@@ -5,7 +5,7 @@
 Occupant view: the owner switched on v4 lines that did nothing ("most do nothing, and only one shows prior history").
 Issue #1459 (reverses the 0.9.6 lock): a chip with nothing in view stays switchable, in the faint no-data style, and
 says why; only a chip the home cannot have (from chart_data.capabilities) is disabled. For both dashboards
-(index.html, new_dashboard.html), two payloads (the live 0.9.5 Zone 1 shape, ``chart_v2_zone1_live_095.json``, and
+(new_dashboard.html), two payloads (the live 0.9.5 Zone 1 shape, ``chart_v2_zone1_live_095.json``, and
 the full mock where v4 has every sensor, ``chart_v2_zone1_24h.json``) and three views (the default 24 h, 6 h, and
 scrolled back into history where the payload has nothing in view), every key chip and every past-lead button:
 
@@ -270,7 +270,7 @@ def live_shape(pg, name):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for page in ("index.html", "new_dashboard.html"):
+    for page in ("new_dashboard.html",):
         for which in ("live", "full"):
             for view in ("24h", "6h", "history"):
                 name = f"{page}:{which}:{view}"

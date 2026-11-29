@@ -125,7 +125,7 @@ test.describe('New dashboard: Status tab', () => {
     await expect(page.locator('#night-card [data-opt]').first()).toBeVisible();
   });
 
-  test('the briefing is collapsed; Regenerate posts the classic body, Send posts without a body', async ({ page }) => {
+  test('the briefing is collapsed; Regenerate posts {notify: false}, Send posts without a body', async ({ page }) => {
     await open(page);
     const details = page.locator('#status-briefing');
     expect(await details.evaluate(d => d.open)).toBe(false);

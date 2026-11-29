@@ -1,6 +1,6 @@
 /* Issue #1230 R5: Analysis tab - is it working, and what can improve?
    Reads only existing endpoints: learning, engines, event_log (diagnostics.control_quality), chart_data
-   (thermal_model), ai_status, investigation_reports. Writes only what classic writes: respond_suggestion,
+   (thermal_model), ai_status, investigation_reports. Writes only respond_suggestion,
    activity_record / ai_investigate (report generation), delete_report, submit_github_issue. */
 (function () {
   'use strict';
@@ -353,7 +353,7 @@
     }).join('') : '<div class="empty">' + esc(T('promises.none')) + '</div>';
   }
 
-  // ---------- suggestions (respond_suggestion, exactly as classic) ----------
+  // ---------- suggestions (respond_suggestion) ----------
   function renderSuggestions() {
     var host = $('an-suggestions'), L = D.learning;
     if (!L) { err(host, D.errs[0] || T('no_data')); return; }
@@ -617,7 +617,7 @@
   }
   ND.downloadFullLogs = downloadFullLogs;
 
-  // ---------- GitHub issue modal (submit_github_issue, as classic) ----------
+  // ---------- GitHub issue modal (submit_github_issue) ----------
   function openIssue(prefill) {
     var m = $('gh-modal');
     if (prefill) { $('github-issue-title').value = prefill.title; $('github-issue-body').value = prefill.body; $('github-issue-labels').value = 'bug'; }
@@ -649,7 +649,7 @@
     try {
       var resp = await fetch('/api/climate_advisor/' + await ND.scopedPath('submit_github_issue'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ title: title, body: body, labels: labels }) });
       var data = await resp.json();
-      if (data.success) { st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', '<a href="' + esc(data.issue_url) + '" target="_blank" rel="noopener"><bdi>#' + esc(data.issue_number) + '</bdi></a>'); $('gh-cancel').textContent = T('issue.close'); }
+      if (data.success) { var num = '<bdi>#' + esc(data.issue_number) + '</bdi>'; /* Issue #1762: link only a github.com address */ st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', /^https:\/\/github\.com\//.test(data.issue_url) ? '<a href="' + esc(data.issue_url) + '" target="_blank" rel="noopener">' + num + '</a>' : num); $('gh-cancel').textContent = T('issue.close'); }
       else if (data.error === 'not_configured') { $('github-modal-not-configured').hidden = false; st.textContent = ''; btn.disabled = false; }
       else { st.textContent = T('issue.failed', { error: data.error || T('issue.unknown_error') }); btn.disabled = false; }
     } catch (e) { st.textContent = T('issue.network_error', { error: e.message }); btn.disabled = false; }

@@ -50,11 +50,16 @@ class TestComfortFamilyArmedDebug:
         sw = {"ts": "2026-10-11T10:00:00", "from": "unknown", "to": "heating", "reason": "breach"}
         state = _debug(ComfortFamilyState.HEATING, "heating", last_switch=sw)
         assert json.loads(json.dumps(state["comfort_family_last_switch"]))["from"] == "unknown"
-        # The dashboard row stringifies and HTML-escapes from/to (with a '?' fallback), never indexes into them.
-        html = (
-            Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "frontend" / "index.html"
+        # The dashboard row reads from/to with a '?' fallback (never indexes into them) and the table escapes the text.
+        js = (
+            Path(__file__).resolve().parent.parent
+            / "custom_components"
+            / "climate_advisor"
+            / "frontend"
+            / "nd_debug.js"
         ).read_text(encoding="utf-8")
-        assert "escapeHtml(String(sw.from || '?'))" in html and "escapeHtml(String(sw.to || '?'))" in html
+        assert "(v.from || '?')" in js and "(v.to || '?')" in js
+        assert "esc(r.v)" in js
 
 
 class TestComfortFamilyHoldDebug:
@@ -109,12 +114,12 @@ class TestComfortFamilyHoldDebug:
 class TestComfortFamilyHoldFrontendContract:
     """API-frontend contract: the Debug tab reads the exact key the coordinator emits, escaped, shown only when set."""
 
-    def test_index_html_reads_key_escaped_and_conditionally(self):
+    def test_debug_tab_reads_the_key_and_escapes_the_row(self):
         from pathlib import Path
 
-        html = (
-            Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "frontend" / "index.html"
+        js = (
+            Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "frontend" / "nd_debug.js"
         ).read_text(encoding="utf-8")
-        assert "data.comfort_family_hold ?" in html  # conditional row: hidden when null
-        assert "escapeHtml(String(data.comfort_family_hold))" in html
-        assert "Comfort Switch Hold" in html
+        assert "'comfort_family_hold'" in js  # the exact key the coordinator emits, in a named group
+        assert "comfort_family_hold:" in js  # its plain-language hint
+        assert "esc(r.v)" in js  # every value is escaped

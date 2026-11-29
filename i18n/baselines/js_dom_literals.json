@@ -1,8 +1,9 @@
 {
-  "description": "hard-coded English at JS/HTML DOM sinks (classic index.html excluded)",
-  "total": 16,
+  "description": "hard-coded English at JS/HTML DOM sinks",
+  "total": 17,
   "files": {
-    "frontend/entry.html": 3,
+    "frontend/entry.html": 2,
+    "frontend/index.html": 2,
     "frontend/nd_analysis.js": 7,
     "frontend/nd_status.js": 1,
     "frontend/new_dashboard.html": 1,

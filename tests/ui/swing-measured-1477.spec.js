@@ -32,12 +32,4 @@ for (const [unit, heat, raw, cool] of [['fahrenheit', '1.5 °F', '1.44 °F', '1.
     await expect(model).toContainText(`Thermostat swing: heat starts ${heat} (measured ${raw}) below the setpoint, cooling ${cool} above`, { timeout: 8000 });
     await expect(model).not.toContainText(`cooling ${cool} (measured`);
   });
-
-  test(`classic dashboard: heat swing row shows stored and measured (${unit})`, async ({ page }) => {
-    await routeChart(page, unit);
-    await page.goto('/');
-    const panel = page.locator('#thermal-model-content');
-    await expect(panel).toContainText(`Heat swing${heat} (measured ${raw}) below setpoint`, { timeout: 8000 });
-    await expect(panel).toContainText(`Cool swing${cool} above setpoint`);  // nothing measured: no note
-  });
 }

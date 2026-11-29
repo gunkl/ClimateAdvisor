@@ -14,9 +14,10 @@ test.describe('Temperature Forecast Chart', () => {
 
   test.beforeEach(async ({ page }) => {
     const errors = [];
-    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    // the browser's own /favicon.ico probe (the mock server has none) is not a page error
+    page.on('console', msg => { if (msg.type() === 'error' && !/\/favicon\.ico$/.test(msg.location().url || '')) errors.push(msg.text()); });
     page.errors = errors;
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     await waitForChart(page);
   });
 
@@ -423,7 +424,7 @@ test.describe('Temperature Forecast Chart', () => {
         unit: 'celsius',
       }),
     }));
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     await page.waitForTimeout(800);
     await page.click('[data-tab="status"]');
     await page.waitForTimeout(600);

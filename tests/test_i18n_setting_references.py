@@ -251,16 +251,13 @@ def test_no_text_names_the_retired_investigator_setting() -> None:
     assert not hits, hits
 
 
-def test_builtin_claude_limit_is_named_by_its_label_on_both_dashboards() -> None:
+def test_builtin_claude_limit_is_named_by_its_label_on_the_dashboard() -> None:
     """Mirror of Issue #1660: with built-in Claude (default Maximum Response Length 4096, below the 8192 a report
     needs) the pre-run warning and the cut-short notice said "max_tokens in climate_advisor"; they name the setting
     and the menu as the options flow shows them."""
     nd = (PKG / "frontend" / "nd_analysis.js").read_text(encoding="utf-8")
     assert "A('limits.builtin_setting')" in nd and "A('limits.builtin_place')" in nd
     assert "'climate_advisor'" not in nd
-    classic = (PKG / "frontend" / "index.html").read_text(encoding="utf-8")
-    assert "_aiBuiltin(l) ? 'Maximum Response Length'" in classic
-    assert "builtin_claude' ? 'climate_advisor'" not in classic
 
 
 def _options_labels(lang: str) -> dict[str, str]:

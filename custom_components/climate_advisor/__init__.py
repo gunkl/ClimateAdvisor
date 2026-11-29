@@ -584,7 +584,6 @@ def _update_builtin_claude_deprecation_issue(hass: HomeAssistant) -> None:
 
 _PANEL_HASH_FILES = (
     "entry.html",
-    "index.html",
     "new_dashboard.html",
     "i18n.js",
     "intl-messageformat.iife.js",
@@ -594,7 +593,7 @@ _PANEL_HASH_FILES = (
 def _panel_asset_bytes(frontend_path: Path) -> bytes:
     """Bytes the panel ?v= hash covers (blocking reads: call in the executor).
 
-    Issue #1341: besides the three pages, the i18n runtime and every catalog file under frontend/i18n/
+    Issue #1341: besides the two pages, the i18n runtime and every catalog file under frontend/i18n/
     (sorted, so the hash is stable) change the hash, so an updated translation busts the iframe cache.
     """
     chunks = [(frontend_path / name).read_bytes() for name in _PANEL_HASH_FILES if (frontend_path / name).is_file()]
@@ -772,8 +771,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
                 for view_cls in (*API_VIEWS, *DASHBOARD_VIEWS, *ZONELESS_VIEWS):
                     hass.http.register_view(view_cls())
 
-                # Register dashboard panel (iframe serving frontend/entry.html, which opens the new dashboard
-                # by default or classic index.html when this browser chose classic)
+                # Register dashboard panel (iframe serving frontend/entry.html, which opens new_dashboard.html)
                 frontend_path = Path(__file__).parent / "frontend"
                 from homeassistant.components.http import StaticPathConfig
 

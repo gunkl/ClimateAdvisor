@@ -38,7 +38,7 @@ async function openWith(page, now) {
     body.v4 = caOnlyV4(now);
     await route.fulfill({ response: resp, body: JSON.stringify(body) });
   });
-  await page.goto('/');
+  await page.goto('/new_dashboard.html');
   await page.waitForFunction(() => document.getElementById('temp-chart') && typeof Chart !== 'undefined'
     && !!Chart.getChart(document.getElementById('temp-chart')), { timeout: 8000 });
 }
@@ -130,7 +130,7 @@ test.describe('CA-reading swap breaks with v4 switched off (Issue #1400 follow-u
       body.ca_swaps = swaps.map((ms) => new Date(ms).toISOString());
       await route.fulfill({ response: resp, body: JSON.stringify(body) });
     });
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     await page.waitForFunction(() => document.getElementById('temp-chart') && typeof Chart !== 'undefined'
       && !!Chart.getChart(document.getElementById('temp-chart')), { timeout: 8000 });
     const res = await page.evaluate((sw) => {

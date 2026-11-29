@@ -200,7 +200,7 @@ class TestStatusPathWiring:
         assert '"hvac_control_issues": _hvac_control_issues' in src
 
     def test_frontend_reads_exact_key_with_single_renderer(self):
-        html = (_PKG / "frontend" / "index.html").read_text(encoding="utf-8")
-        assert html.count("data.hvac_control_issues") == 1
-        assert '(data.hvac_control_issues || []).map(v => `<div class="status-alert"' in html  # Issue #1326 style
-        assert "escapeHtml(v.detail)" in html
+        js = (_PKG / "frontend" / "nd_core.js").read_text(encoding="utf-8")
+        assert js.count("s.hvac_control_issues") == 1
+        assert "(s.invariant_violations || []).concat(s.hvac_control_issues || [])" in js
+        assert "ND.text(v, 'detail')" in js  # the banner shows the issue's detail text

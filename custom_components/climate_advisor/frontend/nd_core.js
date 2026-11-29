@@ -1,12 +1,11 @@
 /* Issue #1230 R5 - new dashboard shell: auth, zone-aware API helpers, tabs, banners, health line, Actions menu.
-   Same auth and zone handling as the classic dashboard (index.html): HA token from the parent window or
-   localStorage 'hassTokens', one 401 retry, the stored zone key shared with classic, entry_id on every call. */
+   Auth and zone handling: HA token from the parent window or localStorage 'hassTokens', one 401 retry, the stored
+   zone key shared with the accuracy page, entry_id on every call. */
 (function () {
   'use strict';
 
   var ND = window.ND = { unit: 'fahrenheit', status: null, zone: null, active: null, mods: {}, handlers: {} };
-  var ZONE_KEY = 'climate_advisor_selected_zone'; // same key as classic and the accuracy page
-  var PREF_KEY = 'climate_advisor_dashboard';     // 'new' | 'classic' (remembered per browser/user)
+  var ZONE_KEY = 'climate_advisor_selected_zone'; // shared with the accuracy page
   var TABS = ['status', 'analysis', 'debug', 'settings'];
   var HA_CONFIG_URL = '/config/integrations/integration/climate_advisor';
   ND.TABS = TABS;
@@ -91,7 +90,7 @@
     try { document.execCommand('copy'); ND.toast(ND.t('dashboard.core.copied')); } catch (e) { ND.toast(ND.t('dashboard.core.copy_failed'), 'err'); }
     document.body.removeChild(ta);
   }
-  ND.md = function (text) { // the classic report renderer: escaped lines, pipe tables, **bold**
+  ND.md = function (text) { // the report renderer: escaped lines, pipe tables, **bold**
     function esc(s) { return ND.esc(s); }
     function inline(s) { return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
     var lines = String(text || '').split('\n'), out = [], i = 0;
@@ -112,7 +111,7 @@
     return out.join('<br>');
   };
 
-  // ---------- auth (as classic) ----------
+  // ---------- auth ----------
   // HA's <home-assistant> element is normally the parent (the panel frame); Issue #1491: also look in the top window,
   // in case this page ends up one frame deeper (CAI18N.hass() tries the parent, then the top window). Without it the
   // only fallback is localStorage 'hassTokens', which the iOS app (external auth) never writes.
@@ -143,7 +142,7 @@
   }
   ND.getToken = getToken;
 
-  // ---------- API (zone-aware; exactly the classic requests) ----------
+  // ---------- API (zone-aware) ----------
   ND.withZone = function (path) {
     if (!ND.zone) return path;
     return path + (path.indexOf('?') >= 0 ? '&' : '?') + 'entry_id=' + encodeURIComponent(ND.zone);
@@ -187,7 +186,7 @@
     return request(path, Object.assign({ method: 'POST', headers: { 'Content-Type': 'application/json' } },
       body !== undefined ? { body: JSON.stringify(body) } : {}), true);
   };
-  ND.stream = function (path, body) { // ai_investigate (server-sent events), as classic
+  ND.stream = function (path, body) { // ai_investigate (server-sent events)
     return request(path, { method: 'POST', headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, false);
   };
 
@@ -416,7 +415,7 @@
     return ND.extra;
   };
 
-  // ---------- actions (the same POSTs as classic) ----------
+  // ---------- actions (POSTs) ----------
   ND.runAction = async function (action, body, btn) {
     if (btn) btn.disabled = true;
     try {
@@ -504,17 +503,13 @@
     });
   }
 
-  // ---------- zone select + classic switch ----------
+  // ---------- zone select ----------
   function initZone() {
     ND.$('zone-select').addEventListener('change', function (e) {
       ND.zone = e.target.value; ND.ls.set(ZONE_KEY, ND.zone);
       ND.loadStatus(); ND.loadExtra();
       ND.emit('zone');
     });
-  }
-  function initSwitch() {
-    ND.ls.set(PREF_KEY, 'new'); // remembered per browser; entry.html (the panel's entry) opens classic only when this is 'classic'
-    ND.$('back-classic').addEventListener('click', function () { ND.ls.set(PREF_KEY, 'classic'); });
   }
 
   // ---------- return tab (Issue #1491) ----------
@@ -533,11 +528,11 @@
   // ---------- boot ----------
   ND.start = async function () {
     ND._booting = true;
-    ND.ls.set(PREF_KEY, 'new'); // remembered at once (before the catalog loads): entry.html reads it on the next open
+    try { localStorage.removeItem('climate_advisor_dashboard'); } catch (e) { /* private mode */ } // an older version's classic/new choice (Issue #1762)
     try { await I.ready; } catch (e) { /* init always resolves */ }
     I.apply(document); // the static markup, in the viewer's language, before the first render
     ND.zone = ND.ls.get(ZONE_KEY) || null;
-    initMenu(); initTabs(); initZone(); initSwitch();
+    initMenu(); initTabs(); initZone();
     ND.emit('init');
     var p = parseHash(), back = takeReturnTab(), fromBack = !p.tab && !!back;
     if (fromBack) p.tab = back;

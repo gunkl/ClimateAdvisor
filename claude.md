@@ -164,7 +164,7 @@ Any new automation phase or state that the occupant (or developer) would want to
 
 - New state fields belong in the coordinator's `data` dict (returned by `_async_update_data()`)
 - Expose them via the status API (`api.py`) under a descriptive key (e.g., `pre_cool_status`, `grace_status`, `nat_vent_status`)
-- Wire into the relevant existing `.status-item` card in `loadStatus()` in `index.html` as an additional `.value` line, shown only when non-null
+- Wire into the relevant existing Status card in `frontend/nd_status.js` as an additional `.n` note line, shown only when non-null
 - Follow the existing pattern: `automation_status` carries the primary state string; feature-specific fields append context when the feature is active
 
 Typical state values a status field should express: `"scheduled (X°F @ HH:MM)"`, `"active (X°F)"`, `"suppressed — reason"`, `null` when inactive (hidden from UI).
@@ -192,7 +192,7 @@ Before adding a branch to any of these three functions that reads an automation-
 
 This is a **data-driven condition** — checking whether the field is populated — not a hardcoded trigger-name allowlist, and deliberately so: `fan_manual_override` is the common/tested case, and `fan_off` reliably clears `_fan_remote_timer_hours` to `None` before starting its own grace period (`on_fan_turned_off()`'s fall-through in `automation.py`), so Status remains the sole duration owner there, unchanged. `physical_drift_correction` (`_reconcile_fan_physical_drift()`'s CORRECT branch) does **not** itself clear `_fan_remote_timer_hours` — `_clear_fan_flags_and_start_grace()` (`automation.py`) only touches `_fan_active`/`_fan_on_since`/`_natural_vent_active`/`_nat_vent_soft_start` — so a fan that physically drifts while an RF-remote timer override is still active in principle reaches this trigger with `_fan_remote_timer_hours` still set. That is not a gap in this fix: because the condition checks the field itself rather than which trigger fired, that case is handled correctly automatically (duration omitted, Fan card deferred to) with no extra code needed. This is exactly why the condition is data-driven rather than a trigger-name allowlist — a maintained list would have had to enumerate this case explicitly and could have gotten it wrong; checking the field can't.
 
-The same audit turned up a third surface of the identical defect class: the Debug tab's "Manual Override (active, X min remaining)" row in `index.html` was computing its countdown from the static configured default grace duration instead of the real active grace's `grace_end_time` — silently wrong for any RF-remote-timer override, since those run far longer than the configured default. Fixed to read `grace_end_time` directly. Three independent surfaces of "duplicate a number instead of reading the one authoritative field" in three related issues (#625, #677, #860) is this codebase's recurring failure mode for grace/timer display — when adding any new duration display, prefer pointing at the field the owning card already reads over recomputing an equivalent value.
+The same audit turned up a third surface of the identical defect class: the Debug tab's "Manual Override (active, X min remaining)" row (in the classic dashboard, removed in 0.9.100) was computing its countdown from the static configured default grace duration instead of the real active grace's `grace_end_time` — silently wrong for any RF-remote-timer override, since those run far longer than the configured default. Fixed to read `grace_end_time` directly. Three independent surfaces of "duplicate a number instead of reading the one authoritative field" in three related issues (#625, #677, #860) is this codebase's recurring failure mode for grace/timer display — when adding any new duration display, prefer pointing at the field the owning card already reads over recomputing an equivalent value.
 
 #### Chart Coverage
 
@@ -586,7 +586,7 @@ Climate Advisor speaks 17 languages (`en fr es de nl ja pt it pl uk ko hi ar ru 
 - **No hard-coded English at occupant sinks** (notifications, entity names/states, API prose, dashboard DOM text and attributes, chart labels). Build a message (`i18n.Msg(key, **params)`, `CAI18N.t(key, params)`), never join rendered sentences, never compare code against English prose; compare codes.
 - Logs, stored reasons (`render_en`), GitHub text and AI input stay English.
 - **Import convention (prevents merge conflicts in the two 21k-line files):** every Python module uses exactly `from . import i18n` and calls `i18n.Msg` / `i18n.render` / `i18n.hass_language(self.hass)`. Never `from .i18n import ...`.
-- The classic `index.html` stays English; the new dashboard, `entry.html` and `prediction_accuracy.html` load `i18n.js` first.
+- The dashboard (`new_dashboard.html`), `entry.html` and `prediction_accuracy.html` load `i18n.js` first. (The English-only classic `index.html` was removed in 0.9.100, Issue #1762.)
 - **Translation guards** (`python tools/i18n.py check`, also run by `tools/validate.py`; detail in `docs/i18n-spec.md`, "Guards and commands"): the four ratchets (`i18n/baselines/*.json`: English literals at Python sinks, English-prose comparisons, English at JS/HTML DOM sinks, physical CSS) may only fall, per file; lower a baseline with `python tools/i18n.py baseline --update` after removing hits, never raise it. Length budgets live in `i18n/budgets.json`. Helpers: `tm-build`/`tm-fill --area A` (translation memory), `prompt --area A --lang L` (translator prompt), `glossary` (warnings only).
 
 ---
@@ -1071,17 +1071,17 @@ Use `OCCUPANCY_HOME`, `OCCUPANCY_AWAY`, `OCCUPANCY_VACATION`, `OCCUPANCY_GUEST` 
 
 `CONFIG_METADATA` in `const.py` is a large dict literal. Use **string literal keys** (e.g., `"ai_enabled"`) rather than `CONF_*` variable references when the variable is defined after the dict in the file. Python dict literals require keys to be defined before the dict is evaluated.
 
-#### Dashboard Frontend (index.html)
+#### Dashboard Frontend (new_dashboard.html + nd_*.js)
 
-The dashboard is a single-file HTML/CSS/JS panel. When adding new status grid cards:
-- Use `<div class="label">` and `<div class="value">` (block elements) inside `.status-item` containers — never `<span>` (inline), which causes labels and values to render side-by-side
-- Match the existing pattern in the Status tab's `loadStatus()` function
+The dashboard is `frontend/new_dashboard.html` plus the plain scripts `nd_core.js` (auth, zone, API helpers, banners), `nd_status.js`, `nd_analysis.js`, `nd_debug.js`, `nd_settings.js` and the shared `chart_v2.js`; `entry.html` is the panel entry that opens it. There is no classic dashboard any more (removed in 0.9.100, Issue #1762). When adding new Status cards:
+- Use `<div class="l">` (label), `<div class="v">` (value) and `.n` (note) block elements inside the `.tile` card — never `<span>` (inline), which causes labels and values to render side-by-side
+- Match the existing card builders in `nd_status.js`
 - For clipboard operations, always include a `document.execCommand('copy')` fallback via temporary textarea — `navigator.clipboard` is unavailable in HA iframe panels without secure context
-- Use `escapeHtml()` for any user-provided or API-returned content rendered as innerHTML
+- Use `ND.esc()` / `CAI18N.esc()` (escapes `& < > " '`) for any user-provided or API-returned content rendered as innerHTML, including sensor `friendly_name` and error messages (Issue #1762)
 
 **Status chart v2 (Issue #1230 R2):** the chart reads one series catalog (`_buildSeries()`): charts, key, hover readout and table view all use it, so add a line there, never in one place only. v4 lines are gated server-side (`v4.ready`); never draw a v4 value the payload withheld. Choices persist in `localStorage` (`ca_chart_v2:<zone>`) inside try/catch. Static checks: `tests/test_status_chart_v2_page.py`.
 
-**Target Band (Issue #119):** The chart overlay previously called "Comfort Band" is now "Target Band". The `get_chart_data()` API response sends `target_band: [{ts, lower, upper}]` — a time-series array, not static scalars. The frontend renders this as a stepped/interpolated shaded region that changes with time of day and occupancy mode. If modifying chart rendering code, never assume `target_band` is a single pair of values; always iterate the array. The `_compute_target_band_schedule()` function in `coordinator.py` is the single source of truth for band logic — do not replicate band calculations in `index.html`.
+**Target Band (Issue #119):** The chart overlay previously called "Comfort Band" is now "Target Band". The `get_chart_data()` API response sends `target_band: [{ts, lower, upper}]` — a time-series array, not static scalars. The frontend renders this as a stepped/interpolated shaded region that changes with time of day and occupancy mode. If modifying chart rendering code, never assume `target_band` is a single pair of values; always iterate the array. The `_compute_target_band_schedule()` function in `coordinator.py` is the single source of truth for band logic — do not replicate band calculations in the frontend.
 
 `_compute_target_band_schedule()` full signature: `(hourly_timestamps, config, occupancy_mode, now, thermal_model=None, classification=None, pre_cool_trigger_h=None, pre_cool_target=None, tou_precondition_window=None, restore_hold=False)`. Key behaviors:
 - When `thermal_model` + `classification` are both provided, sleep temps are derived from `compute_bedtime_setback(config, thermal_model, classification)` — used by the chart and the briefing. The engine arms the raw configured sleep temperatures (`select_comfort_band()`), so they agree unless a sleep temperature is set outside the setback limits (#1089). The awake edges (incl. the aggressive-savings margin) come from `automation.awake_comfort_edges()`, shared with the engine (Issue #1087).
@@ -1092,7 +1092,7 @@ The dashboard is a single-file HTML/CSS/JS panel. When adding new status grid ca
 
 #### API-Frontend Contract
 
-When adding new REST API endpoints or modifying response shapes, verify that the frontend JavaScript reads the exact same key names. Search `index.html` for the endpoint path and check every property access. Common failure: backend returns `monthly_cost_estimate` but frontend reads `monthly_cost`.
+When adding new REST API endpoints or modifying response shapes, verify that the frontend JavaScript reads the exact same key names. Search `frontend/nd_*.js` and `chart_v2.js` for the endpoint path and check every property access. Common failure: backend returns `monthly_cost_estimate` but frontend reads `monthly_cost`.
 
 ### Home Assistant Patterns
 

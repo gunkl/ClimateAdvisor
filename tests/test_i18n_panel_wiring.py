@@ -24,7 +24,7 @@ FE = ROOT / "custom_components" / "climate_advisor" / "frontend"
 def _frontend_copy(tmp_path: Path) -> Path:
     fe = tmp_path / "frontend"
     (fe / "i18n" / "common").mkdir(parents=True)
-    for name in ("entry.html", "index.html", "new_dashboard.html", "i18n.js", "intl-messageformat.iife.js"):
+    for name in ("entry.html", "new_dashboard.html", "i18n.js", "intl-messageformat.iife.js"):
         (fe / name).write_text(f"// {name}", encoding="utf-8")
     (fe / "i18n" / "index.json").write_text('{"languages":["en"],"areas":["common"]}', encoding="utf-8")
     (fe / "i18n" / "common" / "en.json").write_text('{"common.x":"X"}', encoding="utf-8")

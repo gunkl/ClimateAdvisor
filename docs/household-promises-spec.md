@@ -2,6 +2,8 @@
 
 # Household Promises — Territory Spec (Tier 3)
 
+> **Note (0.9.100, Issue #1762):** the classic dashboard (`frontend/index.html`) named in this document was removed (the file is now only a redirect to the dashboard); the dashboard is `new_dashboard.html` + `nd_*.js` (+ `chart_v2.js`). References to `index.html` below describe how the feature was built and tested and are kept as history.
+
 Issue #1128 (epic #1125, Step 3). Design record: `plans/test-automation/03-step3-design.md` (§4, §5, §14).
 
 ## Anchors

@@ -14,7 +14,6 @@ from tests.helpers.chart_i18n import chart_en, read_chart_js
 FE = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "frontend"
 MOD = read_chart_js()
 CSS = (FE / "chart_v2.css").read_text(encoding="utf-8")
-CLASSIC = (FE / "index.html").read_text(encoding="utf-8")
 NEW = (FE / "new_dashboard.html").read_text(encoding="utf-8")
 STATUS_JS = (FE / "nd_status.js").read_text(encoding="utf-8")
 
@@ -26,33 +25,19 @@ def _block(name_start: str, name_end: str) -> str:
 PLAN = _block("// ---- plan: the operation timeline (R3)", "  function init(host)")
 
 
-def test_one_chart_module_serves_both_pages():
-    for html in (CLASSIC, NEW):
-        assert '<script src="chart_v2.js"></script>' in html
-        assert '<link rel="stylesheet" href="chart_v2.css">' in html
-        for lib in ("hammer.min.js", "chart.umd.min.js", "chartjs-plugin-zoom.min.js"):
-            assert f'<script src="{lib}"></script>' in html
-    # the chart code lives in the module only: neither page builds a Chart or draws a dataset itself
-    for html in (CLASSIC, NEW):
-        assert "new Chart(" not in html
+def test_one_chart_module_serves_the_page():
+    assert '<script src="chart_v2.js"></script>' in NEW
+    assert '<link rel="stylesheet" href="chart_v2.css">' in NEW
+    for lib in ("hammer.min.js", "chart.umd.min.js", "chartjs-plugin-zoom.min.js"):
+        assert f'<script src="{lib}"></script>' in NEW
+    # the chart code lives in the module only: the page builds no Chart and draws no dataset itself
+    assert "new Chart(" not in NEW
     assert MOD.count("new Chart(") == 2  # indoor and outdoor
     # the page adapts it through a small host object
     for key in ("zone:", "api:", "onData:"):
-        assert key in CLASSIC and key in STATUS_JS
-    # the chart styles moved with it (the classic page keeps none of them)
+        assert key in STATUS_JS
+    # the chart styles live with the module
     assert ".key-chip" in CSS and ".chart-stack" in CSS and ".plan-row" in CSS
-    assert ".key-chip" not in CLASSIC and ".chart-stack" not in CLASSIC
-
-
-def test_classic_status_has_the_plan_list_under_the_chart():
-    assert (
-        CLASSIC.index('id="chart-card"') < CLASSIC.index('id="plan-card"') < CLASSIC.index('id="thermal-model-panel"')
-    )
-    assert 'id="plan-list"' in CLASSIC and 'aria-live="polite"' in CLASSIC
-    assert "CAChartV2.mountPlan(document.getElementById('plan-list'))" in CLASSIC
-    assert "function loadPlan() { return CAChartV2.loadTimeline(); }" in CLASSIC
-    # refreshed with the chart (same cadence) and by every load of it
-    assert re.search(r"onData: \(data\) => \{[^}]*loadPlan\(\);", CLASSIC, re.S)
 
 
 def test_the_plan_is_read_from_the_timeline_endpoint_and_never_recomputed():
@@ -144,8 +129,6 @@ def test_plan_overlay_draws_markers_on_the_future_side_and_a_path_gated_like_v4(
 def test_new_status_shows_the_nat_vent_range_in_the_plan_list_not_twice():
     assert 'id="status-natvent-line"' in NEW and "natVentLine" in STATUS_JS
     assert "extra: natVentLine" in STATUS_JS
-    # classic keeps it in the Status card note, so its plan list has no foot text
-    assert "extra:" not in CLASSIC[CLASSIC.index("CAChartV2.mountPlan") : CLASSIC.index("CAChartV2.mountPlan") + 120]
 
 
 def test_phone_layout_and_contrast_tokens_for_the_plan_list():

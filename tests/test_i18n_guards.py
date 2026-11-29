@@ -211,7 +211,6 @@ def test_js_dom_finder_ignores_catalog_calls_comments_ids_and_vendor(tmp_path):
     files = {
         "nd_ok.js": js,
         "hammer.min.js": "el.textContent = 'Vendor text goes here';",
-        "index.html": "<p>Classic stays English</p>",
     }
     assert checks.find_js_dom_english(_frontend(tmp_path, files)) == []
 
@@ -245,7 +244,7 @@ def test_physical_css_finder_flags_physical_and_allows_logical(tmp_path):
     )
     js = "el.style.cssText = 'margin-right:4px'; el.style.marginLeft = '2px';"
     good = ".b { margin-inline-start: 4px; padding-inline-end: 2px; text-align: start; inset-inline-start: 0 }\n"
-    hits = checks.find_physical_css(_frontend(tmp_path, {"a.css": css, "b.css": good, "c.js": js, "index.html": css}))
+    hits = checks.find_physical_css(_frontend(tmp_path, {"a.css": css, "b.css": good, "c.js": js}))
     assert sorted({h.file for h in hits}) == ["frontend/a.css", "frontend/c.js"]
     assert len([h for h in hits if h.file == "frontend/a.css"]) == 6
     assert len([h for h in hits if h.file == "frontend/c.js"]) == 2

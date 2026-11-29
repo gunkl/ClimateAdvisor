@@ -409,6 +409,7 @@
   }
 </style>
 <link rel="stylesheet" href="chart_v2.css">
+<script src="escape.js"></script>
 <!-- Hammer.js (MIT) — https://github.com/hammerjs/hammer.js -->
 <script src="hammer.min.js"></script>
 <!-- Chart.js v4 (MIT) — https://github.com/chartjs/Chart.js -->
@@ -1686,7 +1687,7 @@
       let sensorRows = '';
       const sensors = data.door_window_sensors || {};
       for (const [id, info] of Object.entries(sensors)) {
-        sensorRows += `<tr><td>${info.friendly_name}</td><td>${info.open ? 'Open' : 'Closed'}</td></tr>`;
+        sensorRows += `<tr><td>${escapeHtml(info.friendly_name)}</td><td>${info.open ? 'Open' : 'Closed'}</td></tr>`;
       }
 
       el.innerHTML = `
@@ -2560,9 +2561,8 @@
     return unit === 'celsius' ? '°C' : '°F';
   }
 
-  const _HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function escapeHtml(text) {
-    return String(text == null ? '' : text).replace(/[&<>"']/g, c => _HTML_ESC[c]);
+    return window.CAEscape.html(text);
   }
 
   function renderMarkdown(text) {
@@ -2969,9 +2969,9 @@
       });
       const data = await resp.json();
       if (data.success) {
-        const issueUrl = String(data.issue_url || '');
+        const issueUrl = window.CAEscape.githubUrl(data.issue_url);
         const issueNum = escapeHtml(String(data.issue_number ?? ''));
-        statusEl.innerHTML = /^https:\/\//i.test(issueUrl)
+        statusEl.innerHTML = issueUrl
           ? 'Issue created: <a href="' + escapeHtml(issueUrl) + '" target="_blank" rel="noopener">#' + issueNum + '</a>'
           : 'Issue created: #' + issueNum;
         submitBtn.disabled = true;

@@ -649,7 +649,7 @@
     try {
       var resp = await fetch('/api/climate_advisor/' + await ND.scopedPath('submit_github_issue'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ title: title, body: body, labels: labels }) });
       var data = await resp.json();
-      if (data.success) { var iu = String(data.issue_url || ''), inum = esc(data.issue_number); var linkHtml = /^https:\/\//i.test(iu) ? '<a href="' + esc(iu) + '" target="_blank" rel="noopener"><bdi>#' + inum + '</bdi></a>' : '<bdi>#' + inum + '</bdi>'; st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', linkHtml); $('gh-cancel').textContent = T('issue.close'); }
+      if (data.success) { var iu = window.CAEscape.githubUrl(data.issue_url), inum = esc(data.issue_number); var linkHtml = iu ? '<a href="' + esc(iu) + '" target="_blank" rel="noopener"><bdi>#' + inum + '</bdi></a>' : '<bdi>#' + inum + '</bdi>'; st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', linkHtml); $('gh-cancel').textContent = T('issue.close'); }
       else if (data.error === 'not_configured') { $('github-modal-not-configured').hidden = false; st.textContent = ''; btn.disabled = false; }
       else { st.textContent = T('issue.failed', { error: data.error || T('issue.unknown_error') }); btn.disabled = false; }
     } catch (e) { st.textContent = T('issue.network_error', { error: e.message }); btn.disabled = false; }

@@ -28,12 +28,9 @@
     return unit === 'celsius' ? '°C' : '°F';
   }
 
-  // Escapes & < > " ': the output goes into quoted attributes as well as element text. CAI18N.esc when i18n.js is
-  // loaded (the new dashboard); the classic page has no i18n.js, so an equivalent escaper stands in.
-  const _ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  // Escapes & < > " ': delegates to the shared frontend/escape.js helper (Issue #1762).
   function escapeHtml(text) {
-    if (window.CAI18N && window.CAI18N.esc) return window.CAI18N.esc(text);
-    return String(text == null ? '' : text).replace(/[&<>"']/g, c => _ESC[c]);
+    return window.CAEscape.html(text);
   }
 
   // ---- i18n (Issue #1341) ----

@@ -586,6 +586,7 @@ _PANEL_HASH_FILES = (
     "entry.html",
     "index.html",
     "new_dashboard.html",
+    "escape.js",
     "i18n.js",
     "intl-messageformat.iife.js",
 )

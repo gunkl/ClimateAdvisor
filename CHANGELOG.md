@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.97] — 2026-11-29
+
+### Fixed
+- Fix #1762: sensor names containing HTML or quotes (such as from MQTT, Zigbee2MQTT, or ESPHome devices) are now escaped in the classic dashboard's Debug tab, and all dashboards share a single HTML escaper (`frontend/escape.js`) that escapes quotes in attributes as well as HTML tags. As defence in depth, GitHub issue submission also checks on the server that the returned `issue_url` starts with `https://github.com/`.
+
 ## [0.9.96] — 2026-11-29
 
 ### Added

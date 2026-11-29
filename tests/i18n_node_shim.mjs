@@ -32,7 +32,7 @@ export function loadRuntime(opts = {}) {
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  for (const f of ['intl-messageformat.iife.js', 'i18n.js']) {
+  for (const f of ['escape.js', 'intl-messageformat.iife.js', 'i18n.js']) {
     vm.runInContext(fs.readFileSync(path.join(FRONTEND, f), 'utf8'), sandbox, { filename: f });
   }
   return { CAI18N: sandbox.CAI18N, attrs, warns, sandbox };

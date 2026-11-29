@@ -100,9 +100,7 @@
 
   // ---------- escaping ----------
   function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+    return root.CAEscape.html(s);
   }
 
   // A dynamic Latin name (entity id, model, repo) inside right-to-left text: isolated with U+2068..U+2069, as the Python

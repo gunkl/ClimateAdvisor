@@ -1959,10 +1959,12 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
 
             if resp.status == 201:
                 issue = await resp.json()
+                raw_url = str(issue.get("html_url", ""))
+                safe_url = raw_url if raw_url.startswith("https://github.com/") else ""
                 return self.json(
                     {
                         "success": True,
-                        "issue_url": issue.get("html_url", ""),
+                        "issue_url": safe_url,
                         "issue_number": issue.get("number"),
                     }
                 )

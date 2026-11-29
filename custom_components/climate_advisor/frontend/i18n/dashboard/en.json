@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "AI {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · investigations today {today, number}/{limit, number}} other {}} · {cost} this month · {errors, plural, one {# error} other {# errors}}{has_circuit, select, yes { · circuit {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "AI {status}{has_limit, select, yes { · investigations today {today, number}/{limit, number}} other {}} · {errors, plural, one {# error} other {# errors}}{has_circuit, select, yes { · circuit {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "AI status unavailable: {error}",
   "dashboard.analysis.cq.cooling": "Cooling",
   "dashboard.analysis.cq.deferred": "Could have deferred",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "refined",
   "dashboard.analysis.rep.running": "Running...",
   "dashboard.analysis.rep.stream_ended": "Stream ended (no structured response)",
-  "dashboard.analysis.rep.thinking": "Thinking... {text}",
   "dashboard.analysis.rep.truncated": "Report truncated: it hit the max response length.",
   "dashboard.analysis.rep.truncated_empty": "The model produced no visible output despite using the full response budget.",
-  "dashboard.analysis.rep.truncated_empty_status": "The model produced no visible output despite using the full response budget. Try a different reasoning effort or model.",
-  "dashboard.analysis.rep.truncated_status": "Report truncated: it hit the max response length. Increase \"Maximum Response Length\" in AI settings and re-run.",
   "dashboard.analysis.rep.unknown_error": "Unknown error",
   "dashboard.analysis.rep.window.d1": "Last 1 day",
   "dashboard.analysis.rep.window.d30": "Last 30 days",

@@ -1193,7 +1193,7 @@ class TestMigrationV8ToV9:
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
         assert final_data.get("temp_unit") == "fahrenheit"
-        assert entry.version == 21
+        assert entry.version == 22
 
     def test_chain_from_v1_includes_temp_unit(self):
         """v1 entry chains through all migrations and ends up with temp_unit."""
@@ -1225,7 +1225,7 @@ class TestMigrationV8ToV9:
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
         assert final_data.get("temp_unit") == "fahrenheit"
-        assert entry.version == 21
+        assert entry.version == 22
 
 
 # ---------------------------------------------------------------------------
@@ -1286,7 +1286,7 @@ class TestMigrationV9ToV10:
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
         assert final_data.get("welcome_home_debounce_seconds") == 3600
-        assert entry.version == 21
+        assert entry.version == 22
 
     def test_chain_from_v1_includes_debounce(self):
         """v1 entry chains through all migrations and ends up with welcome_home_debounce_seconds."""
@@ -1318,7 +1318,7 @@ class TestMigrationV9ToV10:
         assert result is True
         assert final_data.get("welcome_home_debounce_seconds") == 3600
         assert final_data.get("temp_unit") == "fahrenheit"
-        assert entry.version == 21
+        assert entry.version == 22
 
 
 class TestMigrationV10ToV11:
@@ -1374,7 +1374,7 @@ class TestMigrationV10ToV11:
         assert final_data.get("adaptive_preheat_enabled") is True
         assert final_data.get("adaptive_setback_enabled") is True
         assert final_data.get("weather_bias_enabled") is True
-        assert entry.version == 21
+        assert entry.version == 22
 
 
 class TestMigrationV11ToV12:
@@ -1402,7 +1402,7 @@ class TestMigrationV11ToV12:
         assert final_data.get("default_preheat_minutes") == 120
         assert final_data.get("preheat_safety_margin") == 1.3
         assert final_data.get("max_setback_depth_f") == 8.0
-        assert entry.version == 21
+        assert entry.version == 22
 
     def test_v11_to_v12_existing_values_preserved(self):
         """v11 entry with all threshold keys set retains those values after migration."""
@@ -1434,7 +1434,7 @@ class TestMigrationV11ToV12:
         assert final_data.get("default_preheat_minutes") == 90
         assert final_data.get("preheat_safety_margin") == 1.5
         assert final_data.get("max_setback_depth_f") == 6.0
-        assert entry.version == 21
+        assert entry.version == 22
 
     def test_v11_to_v12_invalid_type_replaced(self):
         """v11 entry where min_preheat_minutes is a non-numeric string gets the default."""
@@ -1455,7 +1455,7 @@ class TestMigrationV11ToV12:
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
         assert final_data.get("min_preheat_minutes") == 30
-        assert entry.version == 21
+        assert entry.version == 22
 
     def test_v11_to_v12_from_v10_chain(self):
         """v10 entry chains through v11 and v12 migrations; all five threshold keys get defaults."""
@@ -1474,7 +1474,7 @@ class TestMigrationV11ToV12:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert entry.version == 21
+        assert entry.version == 22
         assert final_data.get("min_preheat_minutes") == 30
         assert final_data.get("max_preheat_minutes") == 240
         assert final_data.get("default_preheat_minutes") == 120
@@ -1556,11 +1556,6 @@ class TestMigrationV12ToV13:
             DEFAULT_AI_AUTO_REQUESTS_PER_DAY,
             DEFAULT_AI_ENABLED,
             DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
-            DEFAULT_AI_MAX_TOKENS,
-            DEFAULT_AI_MODEL,
-            DEFAULT_AI_MONTHLY_BUDGET,
-            DEFAULT_AI_REASONING_EFFORT,
-            DEFAULT_AI_TEMPERATURE,
         )
 
         entry = _make_config_entry(dict(FULL_CONFIG_V12), version=12)
@@ -1576,14 +1571,17 @@ class TestMigrationV12ToV13:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert entry.version == 21
+        assert entry.version == 22
         assert final_data.get("ai_enabled") is DEFAULT_AI_ENABLED
-        assert final_data.get("ai_api_key") == ""
-        assert final_data.get("ai_model") == DEFAULT_AI_MODEL
-        assert final_data.get("ai_reasoning_effort") == DEFAULT_AI_REASONING_EFFORT
-        assert final_data.get("ai_max_tokens") == DEFAULT_AI_MAX_TOKENS
-        assert final_data.get("ai_temperature") == DEFAULT_AI_TEMPERATURE
-        assert final_data.get("ai_monthly_budget") == DEFAULT_AI_MONTHLY_BUDGET
+        # The built-in Claude settings the v13 step once defaulted are gone after the whole chain (Issue #1650).
+        assert not set(final_data) & {
+            "ai_api_key",
+            "ai_model",
+            "ai_reasoning_effort",
+            "ai_max_tokens",
+            "ai_temperature",
+            "ai_monthly_budget",
+        }
         assert final_data.get("ai_auto_requests_per_day") == DEFAULT_AI_AUTO_REQUESTS_PER_DAY
         assert final_data.get("ai_manual_requests_per_day") == DEFAULT_AI_MANUAL_REQUESTS_PER_DAY
 
@@ -1604,10 +1602,11 @@ class TestMigrationV12ToV13:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert entry.version == 21
+        assert entry.version == 22
         assert final_data.get("ai_enabled") is False
-        assert final_data.get("ai_model") == "claude-sonnet-5"
-        assert final_data.get("ai_max_tokens") == 4096
+        assert final_data.get("ai_auto_requests_per_day") == 5
+        assert "ai_model" not in final_data
+        assert "ai_max_tokens" not in final_data
 
 
 # ---------------------------------------------------------------------------
@@ -1648,18 +1647,18 @@ class TestMigrationV13ToV14:
         """Migration adds all 5 investigator keys with correct defaults."""
         from custom_components.climate_advisor.const import (
             DEFAULT_AI_INVESTIGATOR_ENABLED,
-            DEFAULT_AI_INVESTIGATOR_MAX_TOKENS,
-            DEFAULT_AI_INVESTIGATOR_MODEL,
-            DEFAULT_AI_INVESTIGATOR_REASONING,
             DEFAULT_AI_INVESTIGATOR_RPD,
         )
 
         result = self._run_v13_to_v14_migration(dict(FULL_CONFIG))
         assert result.get("ai_investigator_enabled") is DEFAULT_AI_INVESTIGATOR_ENABLED
-        assert result.get("ai_investigator_model") == DEFAULT_AI_INVESTIGATOR_MODEL
-        assert result.get("ai_investigator_reasoning_effort") == DEFAULT_AI_INVESTIGATOR_REASONING
-        assert result.get("ai_investigator_max_tokens") == DEFAULT_AI_INVESTIGATOR_MAX_TOKENS
         assert result.get("ai_investigator_requests_per_day") == DEFAULT_AI_INVESTIGATOR_RPD
+        # The investigator's own model, reasoning and token keys are retired (v22, Issue #1650).
+        assert not set(result) & {
+            "ai_investigator_model",
+            "ai_investigator_reasoning_effort",
+            "ai_investigator_max_tokens",
+        }
 
     def test_v13_to_v14_adds_exactly_five_investigator_keys_plus_sleep_keys(self):
         """Migration v13→v20 adds the five investigator keys, two sleep keys, four
@@ -1674,11 +1673,10 @@ class TestMigrationV13ToV14:
         # briefing_notifications_enabled (Issue #817 Part 3)
         _threshold_keys = {"threshold_hot", "threshold_warm", "threshold_mild", "threshold_cool"}
         assert new_keys == (
-            set(_INVESTIGATOR_KEYS)
+            {"ai_investigator_enabled", "ai_investigator_requests_per_day"}
             | {"sleep_heat", "sleep_cool"}
             | _threshold_keys
             | {"default_tou_lead_minutes", "briefing_notifications_enabled"}
-            | {"ai_provider"}  # v20→v21 names the AI provider (Issue #1336)
         )
 
     def test_v13_to_v14_preserves_existing_fields(self):
@@ -1698,9 +1696,6 @@ class TestMigrationV13ToV14:
         from custom_components.climate_advisor import async_migrate_entry
         from custom_components.climate_advisor.const import (
             DEFAULT_AI_INVESTIGATOR_ENABLED,
-            DEFAULT_AI_INVESTIGATOR_MAX_TOKENS,
-            DEFAULT_AI_INVESTIGATOR_MODEL,
-            DEFAULT_AI_INVESTIGATOR_REASONING,
             DEFAULT_AI_INVESTIGATOR_RPD,
         )
 
@@ -1717,12 +1712,10 @@ class TestMigrationV13ToV14:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert entry.version == 21
+        assert entry.version == 22
         assert final_data.get("ai_investigator_enabled") is DEFAULT_AI_INVESTIGATOR_ENABLED
-        assert final_data.get("ai_investigator_model") == DEFAULT_AI_INVESTIGATOR_MODEL
-        assert final_data.get("ai_investigator_reasoning_effort") == DEFAULT_AI_INVESTIGATOR_REASONING
-        assert final_data.get("ai_investigator_max_tokens") == DEFAULT_AI_INVESTIGATOR_MAX_TOKENS
         assert final_data.get("ai_investigator_requests_per_day") == DEFAULT_AI_INVESTIGATOR_RPD
+        assert "ai_investigator_model" not in final_data
 
 
 # ---------------------------------------------------------------------------
@@ -1888,7 +1881,7 @@ class TestMigrationV14ToV15:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert final_version[0] == 21
+        assert final_version[0] == 22
 
 
 # ---------------------------------------------------------------------------
@@ -1938,7 +1931,7 @@ class TestMigrationV16ToV17:
 
         assert result is True
         assert entry.data["fan_mode"] == FAN_MODE_WHOLE_HOUSE
-        assert entry.version == 21
+        assert entry.version == 22
 
     def test_non_both_fan_mode_is_preserved(self):
         """fan_mode values other than 'both' are left unchanged."""
@@ -2002,7 +1995,7 @@ class TestMigrationV17ToV18:
 
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert entry.version == 21
+        assert entry.version == 22
 
 
 class TestMigrationV18ToV19:
@@ -2041,7 +2034,7 @@ class TestMigrationV18ToV19:
 
         assert result is True
         assert captured["unique_id"] == "climate.living_room"
-        assert captured["version"] == 21
+        assert captured["version"] == 22
         assert entry.unique_id == "climate.living_room"
 
     def test_v18_to_v19_preserves_existing_unique_id(self):
@@ -2147,7 +2140,7 @@ class TestMigrationV19ToV20:
         result = self._run_migration(hass, entry)
 
         assert result is True
-        assert captured["version"] == 21
+        assert captured["version"] == 22
         assert captured["data"]["briefing_notifications_enabled"] is True
 
     def test_multi_zone_only_stably_first_defaults_true(self):
@@ -2914,25 +2907,39 @@ class TestOptionsFlowClearing:
         data = _run_options_flow(entry_data, [(step, {key: "domain.new_entity"})])
         assert data[key] == "domain.new_entity"
 
-    def test_ai_api_key_preserved_when_blank(self):
-        """Exclusion guard: ai_api_key uses preserve-when-blank, not clear-when-blank."""
-        entry_data = {**FULL_CONFIG_V12, "ai_enabled": False, "ai_api_key": "sk-existing-key"}
+    def test_ai_settings_save_never_writes_a_retired_built_in_claude_key(self):
+        """Issue #1650: the AI step stores only today's AI keys; none of the removed Claude settings come back."""
+        entry_data = {**FULL_CONFIG_V12, "ai_enabled": False}
+        for retired in ("ai_api_key", "ai_model", "ai_max_tokens", "ai_temperature", "ai_monthly_budget"):
+            entry_data.pop(retired, None)
         data = _run_options_flow(
             entry_data,
             [
                 (
                     "async_step_ai_settings",
                     {
-                        "ai_enabled": False,
-                        "ai_api_key": "",
-                        "ai_temperature": 0.5,
-                        "ai_max_tokens": 1024,
-                        "ai_investigator_max_tokens": 4096,
+                        "ai_enabled": True,
+                        "ai_task_entity": "ai_task.test",
+                        "ai_auto_requests_per_day": 4,
+                        "ai_manual_requests_per_day": 10,
+                        "ai_investigator_enabled": True,
+                        "ai_investigator_requests_per_day": 2,
                     },
                 )
             ],
         )
-        assert data["ai_api_key"] == "sk-existing-key"
+        assert data["ai_enabled"] is True
+        assert data["ai_task_entity"] == "ai_task.test"
+        assert data["ai_auto_requests_per_day"] == 4
+        assert not set(data) & {
+            "ai_api_key",
+            "ai_provider",
+            "ai_model",
+            "ai_max_tokens",
+            "ai_temperature",
+            "ai_monthly_budget",
+            "ai_reasoning_effort",
+        }
 
 
 # ---------------------------------------------------------------------------

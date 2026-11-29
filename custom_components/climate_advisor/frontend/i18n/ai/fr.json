@@ -1,7 +1,5 @@
 {
   "ai.limits.advice": "Augmentez-la dans les paramètres de cette intégration dans Home Assistant. Si vous lancez quand même, le rapport peut être incomplet ou échouer.",
-  "ai.limits.builtin_place": "« Paramètres de l’IA » de Climate Advisor",
-  "ai.limits.builtin_setting": "Longueur maximale des réponses",
   "ai.limits.cancel": "Annuler",
   "ai.limits.cancelled": "Analyse annulée.",
   "ai.limits.check": "{kind, select, output {Limite de sortie} context {Fenêtre de contexte} other {Fenêtre de contexte combinée (entrée et sortie)}} : {setting} dans {integration} vaut {value} ; il faut au moins {required}.",

@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "ШІ {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · аналізи сьогодні {today, number}/{limit, number}} other {}} · {cost} цього місяця · {errors, plural, one {# помилка} few {# помилки} many {# помилок} other {# помилки}}{has_circuit, select, yes { · запобіжник {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "ШІ {status}{has_limit, select, yes { · аналізи сьогодні {today, number}/{limit, number}} other {}} · {errors, plural, one {# помилка} few {# помилки} many {# помилок} other {# помилки}}{has_circuit, select, yes { · запобіжник {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "Стан ШІ недоступний: {error}",
   "dashboard.analysis.cq.cooling": "Охолодження",
   "dashboard.analysis.cq.deferred": "Можна було відкласти",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "уточнено",
   "dashboard.analysis.rep.running": "Виконується...",
   "dashboard.analysis.rep.stream_ended": "Потік завершився (немає структурованої відповіді)",
-  "dashboard.analysis.rep.thinking": "Міркування... {text}",
   "dashboard.analysis.rep.truncated": "Звіт обрізано: досягнуто максимальної довжини відповіді.",
   "dashboard.analysis.rep.truncated_empty": "Модель не створила видимого результату, попри використання всього бюджету відповіді.",
-  "dashboard.analysis.rep.truncated_empty_status": "Модель не створила видимого результату, попри використання всього бюджету відповіді. Спробуйте інші зусилля на міркування або іншу модель.",
-  "dashboard.analysis.rep.truncated_status": "Звіт обрізано: досягнуто максимальної довжини відповіді. Збільште «Максимальна довжина відповіді» в розділі «Налаштування ШІ» й запустіть знову.",
   "dashboard.analysis.rep.unknown_error": "Невідома помилка",
   "dashboard.analysis.rep.window.d1": "Останній 1 день",
   "dashboard.analysis.rep.window.d30": "Останні 30 днів",

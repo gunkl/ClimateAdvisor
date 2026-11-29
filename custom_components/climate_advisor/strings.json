@@ -145,16 +145,6 @@
           "notify_service": "The Home Assistant notify service for alerts and daily briefings (e.g. notify.mobile_app_yourphone)."
         }
       },
-      "reauth_ai_key": {
-        "title": "New Claude API key",
-        "description": "Anthropic refused the built-in Claude API key, so the AI features have stopped. Enter a new key. It is tested first, then saved for every zone.",
-        "data": {
-          "ai_api_key": "Claude API Key"
-        },
-        "data_description": {
-          "ai_api_key": "From your Anthropic account. It is tested before it is saved."
-        }
-      },
       "reauth_github_token": {
         "title": "New GitHub token",
         "description": "GitHub refused this zone's token, so reports can no longer be submitted as issues to {repo}. Enter a new token. It is tested first, then saved.",
@@ -182,7 +172,6 @@
       "vacation_heat_above_away_warning": "Vacation heating is warmer than away heating, so a vacation uses more energy than a normal day out. Submit again to keep this.",
       "vacation_cool_below_away_warning": "Vacation cooling is cooler than away cooling, so a vacation uses more energy than a normal day out. Submit again to keep this.",
       "vacation_freeze_warning": "With this setting, vacation heating ends up below 45 °F (7 °C). Pipes can freeze during a long trip. Submit again to keep this.",
-      "ai_connection_failed": "Could not connect to Claude API. Check your API key and try again.",
       "github_token_invalid": "GitHub refused this token. Check that it has not expired and has the issues:write scope.",
       "github_unreachable": "Could not reach GitHub to test the token. Check the connection and try again."
     },
@@ -504,17 +493,10 @@
       },
       "ai_settings": {
         "title": "AI Settings",
-        "description": "These settings apply to all zones.\n\nChoose an AI Task entity from any AI integration in Home Assistant, or leave it empty to use Home Assistant's preferred one.\n\nBuilt-in Claude is deprecated and will be removed. To keep using Claude, add Home Assistant's Anthropic integration, add an AI Task to it, and choose that entity here.\n\nThe AI provider needs a context window of at least 16k tokens and an output limit of at least 8192 tokens, with reasoning set to medium.\n\nAPI key (built-in Claude only): {key_status}",
+        "description": "These settings apply to all zones.\n\nChoose an AI Task entity from any AI integration in Home Assistant, or leave it empty to use Home Assistant's preferred one.\n\nThe AI provider needs a context window of at least 16k tokens and an output limit of at least 8192 tokens, with reasoning set to medium.",
         "data": {
           "ai_enabled": "Enable AI Features",
-          "ai_provider": "AI Provider",
           "ai_task_entity": "AI Task Entity",
-          "ai_api_key": "Claude API Key",
-          "ai_model": "AI Model",
-          "ai_reasoning_effort": "Reasoning Effort",
-          "ai_max_tokens": "Maximum Response Length",
-          "ai_temperature": "Creativity",
-          "ai_monthly_budget": "Monthly Budget Cap",
           "ai_auto_requests_per_day": "Auto Requests Per Day",
           "ai_manual_requests_per_day": "Manual Requests Per Day",
           "ai_investigator_enabled": "Enable Investigative Agent",
@@ -522,14 +504,7 @@
         },
         "data_description": {
           "ai_enabled": "Master switch for all AI-powered features. When disabled, Climate Advisor uses only its built-in coded logic.",
-          "ai_provider": "Home Assistant AI Task uses an AI integration you set up in Home Assistant. Built-in Claude is deprecated and will be removed.",
-          "ai_task_entity": "The AI Task entity to use. Leave empty to use Home Assistant's preferred AI Task entity. Not used by built-in Claude.",
-          "ai_api_key": "Built-in Claude only. Your Anthropic API key. Get one at console.anthropic.com. Leave blank to keep existing key.",
-          "ai_model": "Built-in Claude only. Which Claude model to use. Sonnet is recommended for cost/quality balance.",
-          "ai_reasoning_effort": "Built-in Claude only. How much reasoning effort Claude uses. Higher = better analysis but more cost.",
-          "ai_max_tokens": "Built-in Claude only. Maximum length of AI responses in tokens (256-16384).",
-          "ai_temperature": "Built-in Claude only. Controls randomness. 0 = deterministic, 1.0 = most creative. 0.3 recommended.",
-          "ai_monthly_budget": "Built-in Claude only. Maximum estimated monthly spend in US dollars. Set to 0 for no limit.",
+          "ai_task_entity": "The AI Task entity to use. Leave empty to use Home Assistant's preferred AI Task entity.",
           "ai_auto_requests_per_day": "Maximum automated AI requests per day (resets at midnight).",
           "ai_manual_requests_per_day": "Maximum user-triggered AI requests per day (resets at midnight).",
           "ai_investigator_enabled": "Enable the investigative agent (requires AI to be enabled). Performs deep cross-source analysis to find incongruities and data issues.",
@@ -564,10 +539,6 @@
       "preheat_default_exceeds_max": "Default pre-heat time must not exceed maximum pre-heat time",
       "shadow_same_as_primary": "The comparison engine must be different from the prediction engine. Pick another engine or None.",
       "unknown_engine": "That prediction engine is not available.",
-      "ai_connection_failed": "Could not connect to Claude API. Check your API key and try again.",
-      "ai_key_required": "API key is required when AI features are enabled.",
-      "ai_temperature_out_of_range": "Temperature must be between 0.0 and 1.0.",
-      "ai_max_tokens_out_of_range": "Max tokens value is out of the allowed range for this field.",
       "github_repo_invalid": "Repository must be in owner/repo format (e.g. myuser/MyRepo).",
       "zone_name_too_long": "Zone name must be 50 characters or fewer",
       "whf_entity_shared_zone": "This fan is already controlled by another Climate Advisor zone. A whole-house fan can belong to only one zone. Pick a different fan, or remove it from the other zone first.",
@@ -621,10 +592,6 @@
       "title": "Ambiguous zone selection",
       "description": "Climate Advisor has more than one zone, and a request did not say which zone it was for: {request}. It was {outcome}. Whatever sent it (a script, an automation, a command-line tool or an old browser tab) may be showing another zone's information.\n\nTo fix it, add `?zone=ENTRY_ID` to that request, where ENTRY_ID is the zone's `entry_id` as listed by `GET /api/climate_advisor/status`. The Climate Advisor dashboards already do this. This notice clears the next time Climate Advisor starts."
     },
-    "builtin_claude_deprecated": {
-      "title": "Built-in Claude is deprecated",
-      "description": "Climate Advisor's AI uses built-in Claude, which is deprecated and will be removed in a future release. AI reports stop working when it is removed.\n\nTo move:\n1. Add Home Assistant's Anthropic integration (or another AI integration) and add an AI Task to it.\n2. In the AI Task's options, turn off the recommended model settings, then set the maximum tokens to 8192 or more and the thinking effort to medium.\n3. In Climate Advisor's options, open AI settings, choose Home Assistant AI Task and pick that entity. This applies to all zones.\n\nThis notice clears the next time Climate Advisor starts with no zone using built-in Claude."
-    },
     "ai_settings_unified": {
       "title": "AI settings now apply to all zones",
       "description": "AI settings are now shared by all zones. Your zones had different AI settings, so Climate Advisor kept the settings of {zone} and used them for every zone. The daily AI request limits now count across all zones.\n\nTo change them, open AI settings in any zone's options."
@@ -636,6 +603,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostat reading too high after the heating stopped",
       "description": "At {time} the heating in {zone} stopped before the room reached the setpoint, and {thermostat} jumped to a reading several degrees too high. This usually means the furnace overheated and its high-limit safety switched it off; the thermostat then recalibrates for 10 to 40 minutes. Climate Advisor keeps the false readings out of what it learns, but this zone has no other temperature sensor to read the room from meanwhile: add a sleep sensor or a dedicated indoor sensor in Temperature Sources.\n\nIf this happens often, have the furnace checked: a dirty filter or blocked vents are common causes. Ignore this notice to stop seeing it."
+    },
+    "builtin_claude_removed": {
+      "title": "Built-in Claude was removed",
+      "description": "Climate Advisor no longer has its own Claude client, and the Claude API key it stored has been deleted. AI reports now come from a Home Assistant AI Task entity, and none is chosen yet.\n\nTo get AI reports again, add an AI integration in Home Assistant (for example Anthropic), add an AI Task to it and set its maximum tokens to 8192 or more. Then open Climate Advisor's options, open AI settings and choose that entity. This applies to all zones.\n\nUntil then Climate Advisor writes its plain report without AI. This notice clears the next time Climate Advisor starts after you choose an entity or turn AI off."
     }
   },
   "common": {
@@ -644,7 +615,6 @@
     "schedule_cost_high": "High",
     "schedule_cost_low": "Low",
     "schedule_unnamed": "(unnamed)",
-    "key_status_not_configured": "Not configured",
     "token_status_configured": "configured",
     "token_status_not_configured": "not configured",
     "schedule_add_new": "+ Add a new schedule",
@@ -655,8 +625,7 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, heating only, only while {entity} is on)",
     "ai_limit_output": "{integration}: the output limit ({setting}) is {value} tokens; it needs at least {required}.",
     "ai_limit_context": "{integration}: the context window ({setting}) is {value} tokens; it needs at least {required}.",
-    "ai_limit_combined": "{integration}: the context window ({setting}) is {value} tokens. It holds both the question and the answer, so it needs at least {required}.",
-    "ai_limit_builtin_output": "Built-in Claude: Maximum Response Length is {value} tokens; it needs at least {required}."
+    "ai_limit_combined": "{integration}: the context window ({setting}) is {value} tokens. It holds both the question and the answer, so it needs at least {required}."
   },
   "entity": {
     "binary_sensor": {
@@ -762,8 +731,7 @@
           "inactive": "Inactive",
           "error": "Error",
           "disabled": "Disabled",
-          "circuit_open": "Paused after repeated errors",
-          "budget_exceeded": "Monthly budget reached"
+          "circuit_open": "Paused after repeated errors"
         }
       },
       "indoor_temp": {
@@ -851,18 +819,6 @@
         "fri": "Fri",
         "sat": "Sat",
         "sun": "Sun"
-      }
-    },
-    "ai_reasoning_effort": {
-      "options": {
-        "low": "Low",
-        "medium": "Medium"
-      }
-    },
-    "ai_provider": {
-      "options": {
-        "ha_ai_task": "Home Assistant AI Task",
-        "builtin_claude": "Built-in Claude (deprecated)"
       }
     },
     "suggestion_action": {

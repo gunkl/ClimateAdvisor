@@ -1,22 +1,19 @@
 """Issues #1643 and #1646: a rejected credential asks for a new one, and a zone's setup changes without deleting it.
 
-Occupant view (#1643): the owner's Claude API key is revoked. The next AI request is refused by Anthropic, and Home
-Assistant shows "re-authentication required" for Climate Advisor instead of the AI features quietly stopping. The
-owner types a new key; a key that fails its test is refused with a message, a good one is saved to every zone and
-the zone reloads. The same happens for a zone's GitHub token when GitHub refuses a report submission. Saving a new
-key in the zone's AI settings instead closes the pending card.
+Occupant view (#1643): a zone's GitHub token is revoked. GitHub refuses a report submission, and Home Assistant shows
+"re-authentication required" for Climate Advisor. The owner types a new token; one that fails its test is refused
+with a message, a good one is saved and the zone reloads. (Built-in Claude's API key had the same card until it was
+removed, Issue #1650.)
 
 Occupant view (#1646): the owner replaces the thermostat. In the zone's "Reconfigure" they pick the new thermostat
 (or another weather service); the zone reloads on it with its learning, history and settings kept (owner: "keep
 the data"). A thermostat another zone already runs is refused, in the reconfigure step and in the zone settings.
 
-Real Home Assistant (flow manager, config entries, reload), the real coordinator and the real AI client; only
-Anthropic and GitHub are stood in for.
+Real Home Assistant (flow manager, config entries, reload) and the real coordinator; only GitHub is stood in for.
 """
 
 from __future__ import annotations
 
-import sys
 import types
 from typing import Any
 from unittest.mock import AsyncMock
@@ -29,20 +26,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from tests_ha.house.builder import CA_DOMAIN, CLIMATE_ENTITY, SIM_DOMAIN, WEATHER_ENTITY
 
 pytestmark = pytest.mark.house
-
-_AI = {"ai_enabled": True, "ai_provider": "builtin_claude", "ai_api_key": "old-key", "ai_max_tokens": 8192}
-
-
-class _APIError(Exception):
-    """Stands in for ``anthropic.APIError`` (the anthropic package is not installed here)."""
-
-
-class _Rejected(_APIError):
-    """Stands in for ``anthropic.AuthenticationError``, an ``APIError`` (HTTP 401)."""
-
-
-class _OtherError(Exception):
-    """Stands in for the SDK's rate-limit and timeout errors, which a rejected key is not."""
 
 
 def _reauth_flows(hass) -> list[dict[str, Any]]:
@@ -73,113 +56,6 @@ async def _second_thermostat(hass, house, name: str) -> str:
     assert await hass.config_entries.async_setup(sim.entry_id)
     await hass.async_block_till_done()
     return next(s.entity_id for s in hass.states.async_all("climate") if s.entity_id not in before)
-
-
-@pytest.fixture
-def no_ai_limit_reader(monkeypatch):
-    monkeypatch.setitem(sys.modules, "custom_components.climate_advisor.ai_limits", None)
-
-
-@pytest.fixture
-def anthropic_rejects(monkeypatch):
-    """Anthropic refuses every request with an authentication error; only ``good-key`` passes the key test."""
-    from custom_components.climate_advisor import claude_api
-
-    monkeypatch.setattr(claude_api, "AuthenticationError", _Rejected)
-    monkeypatch.setattr(claude_api, "APIError", _APIError)
-    monkeypatch.setattr(claude_api, "RateLimitError", _OtherError)
-    monkeypatch.setattr(claude_api, "APITimeoutError", _OtherError)
-    monkeypatch.setattr(claude_api, "AI_RETRY_BASE_DELAY_SECONDS", 0)
-
-    async def _test_connection(self, hass=None):
-        return (self._config.get("ai_api_key") == "good-key", "checked")
-
-    monkeypatch.setattr(claude_api.ClaudeAPIClient, "async_test_connection", _test_connection)
-    monkeypatch.setattr(claude_api, "fetch_available_models", AsyncMock(return_value=["claude-sonnet-4-6"]))
-
-
-async def _refused_ai_request(house) -> None:
-    client = house.coordinator.claude_client
-    assert client is not None and client.on_auth_failed is not None
-    calls = []
-
-    async def _single_call(**_kwargs):
-        calls.append(1)
-        raise _Rejected("401 invalid x-api-key")
-
-    client._client = object()  # a key is configured
-    client._single_api_call = _single_call
-    response = await client.async_request("system", "hello")
-    assert response.success is False and "Authentication failed" in (response.error or "")
-    assert len(calls) == 1  # never retried: the same key fails the same way
-    await house.hass.async_block_till_done()
-
-
-async def test_rejected_claude_key_asks_for_a_new_one_and_saves_it_to_every_zone(
-    make_house, anthropic_rejects, no_ai_limit_reader
-) -> None:
-    house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0, ca_config=_AI)
-    hass = house.hass
-    upstairs = await _second_zone(hass, house)
-
-    await _refused_ai_request(house)
-    flows = _reauth_flows(hass)
-    assert len(flows) == 1, flows
-    assert flows[0]["step_id"] == "reauth_ai_key"
-    assert flows[0]["context"]["entry_id"] == house.ca_entry.entry_id  # install-wide key: one card, first zone
-    await _refused_ai_request(house)  # a second refusal while the card is shown starts nothing new
-    assert len(_reauth_flows(hass)) == 1
-
-    flow_id = flows[0]["flow_id"]
-    result = await hass.config_entries.flow.async_configure(flow_id, {"ai_api_key": "still-bad"})
-    assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "ai_connection_failed"}
-    assert house.ca_entry.data["ai_api_key"] == "old-key"
-    result = await hass.config_entries.flow.async_configure(flow_id, {"ai_api_key": "good-key"})
-    assert result["type"] is FlowResultType.ABORT and result["reason"] == "reauth_successful"
-    await hass.async_block_till_done()
-
-    assert house.ca_entry.data["ai_api_key"] == "good-key"
-    assert hass.config_entries.async_get_entry(upstairs.entry_id).data["ai_api_key"] == "good-key"
-    assert house.ca_entry.state is ConfigEntryState.LOADED  # reloaded on the new key
-    assert house.coordinator.claude_client._config["ai_api_key"] == "good-key"
-    assert not _reauth_flows(hass)
-
-
-async def test_new_key_saved_in_ai_settings_closes_the_pending_card(
-    make_house, anthropic_rejects, no_ai_limit_reader
-) -> None:
-    house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0, ca_config=_AI)
-    hass = house.hass
-    await _refused_ai_request(house)
-    assert len(_reauth_flows(hass)) == 1
-
-    options = hass.config_entries.options
-    result = await options.async_init(house.ca_entry.entry_id)
-    result = await options.async_configure(result["flow_id"], {"next_step_id": "ai_settings"})
-    values = {k: v for k, v in _AI.items()} | {"ai_api_key": "good-key", "ai_temperature": 0.3}
-    result = await options.async_configure(result["flow_id"], values)
-    assert result["type"] is FlowResultType.MENU, result
-    await hass.async_block_till_done()
-    assert house.ca_entry.data["ai_api_key"] == "good-key"
-    assert not _reauth_flows(hass)
-
-
-async def test_switching_to_an_ai_task_provider_closes_the_pending_card(
-    make_house, anthropic_rejects, no_ai_limit_reader
-) -> None:
-    house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0, ca_config=_AI)
-    hass = house.hass
-    await _refused_ai_request(house)
-    assert len(_reauth_flows(hass)) == 1
-
-    options = hass.config_entries.options
-    result = await options.async_init(house.ca_entry.entry_id)
-    result = await options.async_configure(result["flow_id"], {"next_step_id": "ai_settings"})
-    values = {**_AI, "ai_provider": "ha_ai_task", "ai_api_key": "", "ai_temperature": 0.3}
-    result = await options.async_configure(result["flow_id"], values)
-    assert result["type"] is FlowResultType.MENU, result
-    await hass.async_block_till_done()
-    assert not _reauth_flows(hass)
 
 
 async def test_rejected_github_token_asks_for_a_new_one(make_house, aioclient_mock) -> None:

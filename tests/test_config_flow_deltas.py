@@ -164,11 +164,8 @@ class TestAdvancedUnits:
         for key, unit in expected.items():
             assert _field_config(result, key)[1]["unit_of_measurement"] == unit, key
 
-    def test_ai_and_fan_units(self, real_number_selectors):
+    def test_fan_units(self, real_number_selectors):
         flow, _ = _make_options_flow({})
-        ai = asyncio.run(flow.async_step_ai_settings(None))
-        assert _field_config(ai, "ai_max_tokens")[1]["unit_of_measurement"] == "tokens"
-        assert _field_config(ai, "ai_monthly_budget")[1]["unit_of_measurement"] == "USD"
         sensors = asyncio.run(flow.async_step_sensors(None))
         assert _field_config(sensors, "fan_min_runtime_per_hour")[1]["unit_of_measurement"] == "minutes"
 

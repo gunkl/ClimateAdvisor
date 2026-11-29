@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import functools
 import logging
 import math
 import re
@@ -21,26 +19,14 @@ from homeassistant.helpers import selector, translation
 
 from . import ai_settings_sync, prediction_engines, reauth, zone_registry
 from .const import (
-    AI_MODELS,
-    AI_PROVIDER_BUILTIN_CLAUDE,
-    AI_PROVIDER_OPTIONS,
-    AI_REASONING_MEDIUM,
-    AI_REASONING_OPTIONS,
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
-    CONF_AI_API_KEY,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
     CONF_AI_ENABLED,
     CONF_AI_INVESTIGATOR_ENABLED,
     CONF_AI_INVESTIGATOR_RPD,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
-    CONF_AI_MAX_TOKENS,
-    CONF_AI_MODEL,
-    CONF_AI_MONTHLY_BUDGET,
-    CONF_AI_PROVIDER,
-    CONF_AI_REASONING_EFFORT,
     CONF_AI_TASK_ENTITY,
-    CONF_AI_TEMPERATURE,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_BRIEFING_NOTIFICATIONS_ENABLED,
@@ -104,12 +90,7 @@ from .const import (
     DEFAULT_AI_INVESTIGATOR_ENABLED,
     DEFAULT_AI_INVESTIGATOR_RPD,
     DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
-    DEFAULT_AI_MAX_TOKENS,
-    DEFAULT_AI_MODEL,
-    DEFAULT_AI_MONTHLY_BUDGET,
-    DEFAULT_AI_REASONING_EFFORT,
     DEFAULT_AI_TASK_ENTITY,
-    DEFAULT_AI_TEMPERATURE,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
@@ -345,12 +326,8 @@ OPTIONS_MENU_OPTIONS = [
 TEMP_UNIT_OPTIONS = [FAHRENHEIT, CELSIUS]
 TEMP_UNIT_SELECTOR = "temp_unit"
 
-# Day-of-week option values of the TOU schedule editor (the labels are ``selector.weekday``) and the AI reasoning
-# effort choices (``selector.ai_reasoning_effort``).
+# Day-of-week option values of the TOU schedule editor (the labels are ``selector.weekday``).
 WEEKDAY_SELECTOR = "weekday"
-AI_REASONING_SELECTOR = "ai_reasoning_effort"
-# Issue #1336: the AI provider choices (``selector.ai_provider``).
-AI_PROVIDER_SELECTOR = "ai_provider"
 # The list step's "add a new schedule" choice. A schedule id is a 32-character hex uuid, so this cannot collide.
 SCHEDULER_ADD = "add_new"
 
@@ -791,7 +768,7 @@ async def _async_check_github_token(hass: HomeAssistant, token: str, repo: str) 
 class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Climate Advisor."""
 
-    VERSION = 21
+    VERSION = 22
 
     # Class-level default so a flow built without __init__ (tests) still works; only ever re-assigned.
     _whf_acknowledged: dict[str, str] = {}
@@ -867,47 +844,8 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     # ---- Reauthentication (Issue #1643) ----
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> config_entries.ConfigFlowResult:
-        """A stored credential was rejected (``reauth.async_request_reauth``); ask for a new one."""
-        credential = entry_data.get(reauth.REAUTH_CREDENTIAL, CONF_AI_API_KEY)
-        if credential == CONF_GITHUB_TOKEN:
-            return await self.async_step_reauth_github_token()
-        return await self.async_step_reauth_ai_key()
-
-    async def async_step_reauth_ai_key(
-        self, user_input: dict[str, Any] | None = None
-    ) -> config_entries.ConfigFlowResult:
-        """New built-in Claude API key: tested, then saved to every zone (the key is install-wide)."""
-        entry = self._get_reauth_entry()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            key = str(user_input.get(CONF_AI_API_KEY, "")).strip()
-            try:
-                from .claude_api import ClaudeAPIClient  # noqa: PLC0415
-
-                test_config = {**entry.data, CONF_AI_API_KEY: key}
-                # The constructor does blocking I/O (TLS bundle), as in the options flow's AI step.
-                client = await self.hass.async_add_executor_job(functools.partial(ClaudeAPIClient, test_config))
-                success, _message = await client.async_test_connection(hass=self.hass)
-            except Exception:  # noqa: BLE001 - a failed test is shown, never raised
-                success = False
-            if not success:
-                errors["base"] = "ai_connection_failed"
-            else:
-                values = ai_settings_sync.extract_ai_values({**entry.data, CONF_AI_API_KEY: key})
-                ai_settings_sync.async_copy_to_other_entries(self.hass, entry.entry_id, values)
-                _LOGGER.info("Reauthentication saved: credential=ai_api_key zone=%s", entry.title)
-                return self.async_update_reload_and_abort(entry, data_updates={CONF_AI_API_KEY: key})
-        return self.async_show_form(
-            step_id="reauth_ai_key",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_AI_API_KEY): selector.TextSelector(
-                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-                    )
-                }
-            ),
-            errors=errors,
-        )
+        """The GitHub token was rejected (``reauth.async_request_reauth``); ask for a new one."""
+        return await self.async_step_reauth_github_token()
 
     async def async_step_reauth_github_token(
         self, user_input: dict[str, Any] | None = None
@@ -2499,131 +2437,33 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     # ---- AI Settings ----
 
     async def async_step_ai_settings(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
-        """AI settings: the AI provider for the whole install (Issue #1336).
+        """AI settings: which Home Assistant AI Task entity writes the reports, and the request limits (Issue #1336).
 
         The values are install-wide: saving here also copies them to every other zone's entry
-        (``ai_settings_sync``). Built-in Claude is deprecated; the API key, the live model list and
-        the connection test apply to it only. After saving, the provider's limits are checked and a
-        warning step is shown when they are known to be too small. The check never blocks saving.
+        (``ai_settings_sync``). After saving, the AI Task provider's limits are checked and a warning step is
+        shown when they are known to be too small. The check never blocks saving.
         """
-        errors: dict[str, str] = {}
         current = self.config_entry.data
 
         if user_input is not None:
-            ai_enabled = user_input.get(CONF_AI_ENABLED, DEFAULT_AI_ENABLED)
-            provider = user_input.get(CONF_AI_PROVIDER) or ai_settings_sync.provider_of(current)
-            builtin = provider == AI_PROVIDER_BUILTIN_CLAUDE
-            new_key = user_input.get(CONF_AI_API_KEY, "")
-            existing_key = current.get(CONF_AI_API_KEY, "")
+            # A cleared AI Task picker is dropped by voluptuous; store "" (HA's preferred entity).
+            merged = {**user_input, CONF_AI_TASK_ENTITY: user_input.get(CONF_AI_TASK_ENTITY) or DEFAULT_AI_TASK_ENTITY}
+            # Apply int() conversion for number fields
+            for key in (CONF_AI_AUTO_REQUESTS_PER_DAY, CONF_AI_MANUAL_REQUESTS_PER_DAY, CONF_AI_INVESTIGATOR_RPD):
+                if key in merged:
+                    merged[key] = int(merged[key])
 
-            # Only built-in Claude needs a key; an AI Task entity carries its own credentials.
-            if ai_enabled and builtin and not new_key and not existing_key:
-                errors[CONF_AI_API_KEY] = "ai_key_required"
-
-            # Validate temperature range
-            ai_temp = user_input.get(CONF_AI_TEMPERATURE, DEFAULT_AI_TEMPERATURE)
-            if not (0.0 <= float(ai_temp) <= 1.0):
-                errors[CONF_AI_TEMPERATURE] = "ai_temperature_out_of_range"
-
-            # Validate max_tokens range. Ceiling raised 8192 -> 16384 (Issue #563
-            # follow-on): claude-sonnet-5 was observed consuming the full 8192-token
-            # budget with zero visible output, and 8192 was already the old ceiling —
-            # there was no way for a user to try more headroom without this change.
-            ai_max_tokens = int(user_input.get(CONF_AI_MAX_TOKENS, DEFAULT_AI_MAX_TOKENS))
-            if not (256 <= ai_max_tokens <= 16384):
-                errors[CONF_AI_MAX_TOKENS] = "ai_max_tokens_out_of_range"
-
-            if not errors and builtin and new_key and new_key != existing_key and ai_enabled:
-                try:
-                    from .claude_api import ClaudeAPIClient
-
-                    test_config = {**current, **user_input}
-                    # ClaudeAPIClient's constructor does blocking I/O (AsyncAnthropic
-                    # reads a local config file and loads the TLS cert bundle) —
-                    # offload it instead of running that inline in this async step.
-                    client = await self.hass.async_add_executor_job(functools.partial(ClaudeAPIClient, test_config))
-                    success, _message = await client.async_test_connection(hass=self.hass)
-                    if not success:
-                        errors["base"] = "ai_connection_failed"
-                except Exception:  # noqa: BLE001
-                    errors["base"] = "ai_connection_failed"
-
-            if not errors:
-                # If the user left the key field blank, preserve the existing key
-                merged = {**user_input, CONF_AI_PROVIDER: provider}
-                if not new_key:
-                    if existing_key:
-                        merged[CONF_AI_API_KEY] = existing_key
-                    else:
-                        merged.pop(CONF_AI_API_KEY, None)
-                # A cleared AI Task picker is dropped by voluptuous; store "" (HA's preferred entity).
-                merged[CONF_AI_TASK_ENTITY] = user_input.get(CONF_AI_TASK_ENTITY) or DEFAULT_AI_TASK_ENTITY
-
-                # Apply int() conversion for number fields
-                for key in (
-                    CONF_AI_MAX_TOKENS,
-                    CONF_AI_MONTHLY_BUDGET,
-                    CONF_AI_AUTO_REQUESTS_PER_DAY,
-                    CONF_AI_MANUAL_REQUESTS_PER_DAY,
-                    CONF_AI_INVESTIGATOR_RPD,
-                ):
-                    if key in merged:
-                        merged[key] = int(merged[key])
-
-                await self._commit_section(merged)
-                saved = dict(self.config_entry.data)
-                # Issue #1336: AI settings are install-wide; every other zone gets the same values.
-                ai_settings_sync.async_copy_to_other_entries(
-                    self.hass, self.config_entry.entry_id, ai_settings_sync.extract_ai_values(saved)
-                )
-                if (new_key and new_key != existing_key) or not builtin or not ai_enabled:
-                    # Issue #1643: a new key saved here answers a pending "re-authentication required" card, and
-                    # so does switching to an AI Task provider or turning AI off (no Claude key is needed then).
-                    reauth.async_dismiss_reauth(
-                        self.hass, self.hass.config_entries.async_entries(DOMAIN), CONF_AI_API_KEY
-                    )
-                failed = await self._async_failed_ai_limits(saved)
-                if failed:
-                    self._ai_limits_text = await self._async_ai_limits_text(failed)
-                    return await self.async_step_ai_limits_warning()
-                return await self.async_step_init()
-
-        # Build masked key status placeholder for description
-        existing_key = current.get(CONF_AI_API_KEY, "")
-        if existing_key:
-            key_status = "••••" + existing_key[-4:] if len(existing_key) > 4 else "••••"
-        else:
-            key_status = _text(await _async_texts(self.hass), "key_status_not_configured")
-
-        current_provider = ai_settings_sync.provider_of(current)
-        if current_provider == AI_PROVIDER_BUILTIN_CLAUDE:
-            # Issue #563: populate the dropdown from Anthropic's live model registry
-            # instead of the hardcoded AI_MODELS list, so newly released models appear
-            # without a CA code change. fetch_available_models() never raises — it
-            # falls back to AI_MODELS on any failure (no key yet, network error, an
-            # unsupported SDK version) — but a config-flow render must never hang on a
-            # slow network either, hence the wrapping timeout here. Built-in Claude only
-            # (Issue #1336): an AI Task provider picks its model in its own integration.
-            from .claude_api import fetch_available_models  # noqa: PLC0415
-
-            try:
-                model_options = await asyncio.wait_for(
-                    fetch_available_models(existing_key, hass=self.hass), timeout=5.0
-                )
-            except Exception:  # noqa: BLE001 — includes asyncio.TimeoutError; must never block config flow render
-                model_options = AI_MODELS
-        else:
-            model_options = AI_MODELS
-        # Issue #1336: keep the stored model selectable even when the list no longer has it, so a Claude-only
-        # field can never stop an AI Task owner from saving (HA rejects a default that is not an option).
-        stored_model = current.get(CONF_AI_MODEL, DEFAULT_AI_MODEL)
-        if stored_model and stored_model not in model_options:
-            model_options = [*model_options, stored_model]
-
-        # Issue #1336: "high" is no longer offered; like the v21 migration, a stored "high" shows as medium.
-        reasoning = current.get(CONF_AI_REASONING_EFFORT, DEFAULT_AI_REASONING_EFFORT)
-        if reasoning not in AI_REASONING_OPTIONS:
-            reasoning = AI_REASONING_MEDIUM
+            await self._commit_section(merged)
+            saved = dict(self.config_entry.data)
+            # Issue #1336: AI settings are install-wide; every other zone gets the same values.
+            ai_settings_sync.async_copy_to_other_entries(
+                self.hass, self.config_entry.entry_id, ai_settings_sync.extract_ai_values(saved)
+            )
+            failed = await self._async_failed_ai_limits(saved)
+            if failed:
+                self._ai_limits_text = await self._async_ai_limits_text(failed)
+                return await self.async_step_ai_limits_warning()
+            return await self.async_step_init()
 
         schema = vol.Schema(
             {
@@ -2631,68 +2471,12 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     CONF_AI_ENABLED,
                     default=current.get(CONF_AI_ENABLED, DEFAULT_AI_ENABLED),
                 ): selector.BooleanSelector(),
-                vol.Optional(CONF_AI_PROVIDER, default=current_provider): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=list(AI_PROVIDER_OPTIONS),
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                        translation_key=AI_PROVIDER_SELECTOR,
-                    )
-                ),
                 # Empty = Home Assistant's preferred AI Task entity (Settings > System > AI).
                 # Same filter as HA's own ai_task/services.yaml.
                 vol.Optional(
                     CONF_AI_TASK_ENTITY,
                     description={"suggested_value": current.get(CONF_AI_TASK_ENTITY) or None},
                 ): _ai_task_entity_selector(),
-                vol.Optional(CONF_AI_API_KEY, default=""): selector.TextSelector(
-                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-                ),
-                vol.Optional(
-                    CONF_AI_MODEL,
-                    default=stored_model,
-                ): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=[{"value": m, "label": m} for m in model_options],
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-                vol.Optional(CONF_AI_REASONING_EFFORT, default=reasoning): selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=list(AI_REASONING_OPTIONS),
-                        mode=selector.SelectSelectorMode.DROPDOWN,
-                        translation_key=AI_REASONING_SELECTOR,
-                    )
-                ),
-                vol.Optional(
-                    CONF_AI_MAX_TOKENS,
-                    default=current.get(CONF_AI_MAX_TOKENS, DEFAULT_AI_MAX_TOKENS),
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=256,
-                        max=16384,
-                        step=256,
-                        unit_of_measurement="tokens",
-                        mode=selector.NumberSelectorMode.BOX,
-                    )
-                ),
-                vol.Optional(
-                    CONF_AI_TEMPERATURE,
-                    default=current.get(CONF_AI_TEMPERATURE, DEFAULT_AI_TEMPERATURE),
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(min=0.0, max=1.0, step=0.1, mode=selector.NumberSelectorMode.SLIDER)
-                ),
-                vol.Optional(
-                    CONF_AI_MONTHLY_BUDGET,
-                    default=current.get(CONF_AI_MONTHLY_BUDGET, DEFAULT_AI_MONTHLY_BUDGET),
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=0,
-                        max=100,
-                        step=1,
-                        unit_of_measurement="USD",
-                        mode=selector.NumberSelectorMode.BOX,
-                    )
-                ),
                 vol.Optional(
                     CONF_AI_AUTO_REQUESTS_PER_DAY,
                     default=current.get(CONF_AI_AUTO_REQUESTS_PER_DAY, DEFAULT_AI_AUTO_REQUESTS_PER_DAY),
@@ -2709,9 +2493,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     CONF_AI_INVESTIGATOR_ENABLED,
                     default=current.get(CONF_AI_INVESTIGATOR_ENABLED, DEFAULT_AI_INVESTIGATOR_ENABLED),
                 ): selector.BooleanSelector(),
-                # Issue #563: investigator-specific model/reasoning/max_tokens fields removed —
-                # the investigator now shares the single AI Model/Reasoning/Max Tokens fields
-                # above instead of a separate persistent config block.
                 vol.Optional(
                     CONF_AI_INVESTIGATOR_RPD,
                     default=current.get(CONF_AI_INVESTIGATOR_RPD, DEFAULT_AI_INVESTIGATOR_RPD),
@@ -2721,12 +2502,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             }
         )
 
-        return self.async_show_form(
-            step_id="ai_settings",
-            data_schema=schema,
-            errors=errors,
-            description_placeholders={"key_status": key_status},
-        )
+        return self.async_show_form(step_id="ai_settings", data_schema=schema)
 
     async def _async_failed_ai_limits(self, data: Mapping[str, Any]) -> list[dict[str, Any]]:
         """The provider limit checks that failed for these saved values (Issue #1336). Never raises.
@@ -2760,13 +2536,10 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         texts = await _async_texts(self.hass)
         lines = []
         for check in failed:
-            integration = check.get("integration")
-            # Built-in Claude has no integration: its one check is the Maximum Response Length field.
-            key = f"ai_limit_{check.get('kind', 'output')}" if integration else "ai_limit_builtin_output"
             line = _text(
                 texts,
-                key,
-                integration=str(integration or ""),
+                f"ai_limit_{check.get('kind', 'output')}",
+                integration=str(check.get("integration") or ""),
                 setting=str(check.get("setting", "")),
                 value=str(check.get("value", "")),
                 required=str(check.get("required", "")),
@@ -2817,7 +2590,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 await self._commit_section(merged)
                 if new_token:
                     # Issue #1643: a new token saved here answers a pending "re-authentication required" card.
-                    reauth.async_dismiss_reauth(self.hass, [self.config_entry], CONF_GITHUB_TOKEN)
+                    reauth.async_dismiss_reauth(self.hass, [self.config_entry])
                 return await self.async_step_init()
 
         existing_token = current.get(CONF_GITHUB_TOKEN, "")

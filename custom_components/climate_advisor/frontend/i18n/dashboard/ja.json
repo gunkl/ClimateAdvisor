@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "AI {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · 本日の調査 {today, number}/{limit, number}} other {}} · 今月 {cost} · {errors, plural, other {エラー#件}}{has_circuit, select, yes { · サーキット {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "AI {status}{has_limit, select, yes { · 本日の調査 {today, number}/{limit, number}} other {}} · {errors, plural, other {エラー#件}}{has_circuit, select, yes { · サーキット {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "AI の状態を取得できません: {error}",
   "dashboard.analysis.cq.cooling": "冷房",
   "dashboard.analysis.cq.deferred": "先送りできた運転",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "調整済み",
   "dashboard.analysis.rep.running": "実行中...",
   "dashboard.analysis.rep.stream_ended": "ストリームが終了しました(構造化された応答なし)",
-  "dashboard.analysis.rep.thinking": "思考中... {text}",
   "dashboard.analysis.rep.truncated": "レポートが途中で切れました。最大応答長に達しました。",
   "dashboard.analysis.rep.truncated_empty": "応答の上限をすべて使い切ったにもかかわらず、モデルは表示できる出力を生成しませんでした。",
-  "dashboard.analysis.rep.truncated_empty_status": "応答の上限をすべて使い切ったにもかかわらず、モデルは表示できる出力を生成しませんでした。推論の強度またはモデルを変更してみてください。",
-  "dashboard.analysis.rep.truncated_status": "レポートが途中で切れました。最大応答長に達しました。「AI の設定」の「最大応答長」を増やして再実行してください。",
   "dashboard.analysis.rep.unknown_error": "不明なエラー",
   "dashboard.analysis.rep.window.d1": "直近 1 日",
   "dashboard.analysis.rep.window.d30": "直近 30 日",

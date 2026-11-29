@@ -147,7 +147,7 @@ class TestRedaction:
         sensitive_keys = {key for key, meta in CONFIG_METADATA.items() if meta.get("sensitive")}
         assert "notify_service" in TO_REDACT
         assert "github_token" in TO_REDACT  # Issue #1062
-        assert sensitive_keys, "expected at least one sensitive CONFIG_METADATA key (ai_api_key)"
+        # No field carries the flag since ai_api_key went with built-in Claude (#1650); the hook stays for the next one.
         assert sensitive_keys <= TO_REDACT
 
     def test_notify_service_value_is_redacted_in_payload(self):
@@ -159,16 +159,6 @@ class TestRedaction:
 
         assert payload["config"]["notify_service"] != "notify.davids_phone"
         assert "davids_phone" not in str(payload)
-
-    def test_sensitive_config_metadata_key_is_redacted_in_payload(self):
-        entry_a = _make_entry("entry_a", "Bedroom")
-        coord_a = _make_coordinator({"ai_api_key": "sk-ant-super-secret-value"})
-        hass = _make_hass({"entry_a": coord_a}, [entry_a])
-
-        payload = asyncio.run(async_get_diagnostics_payload(hass, entry_a))
-
-        assert payload["config"]["ai_api_key"] != "sk-ant-super-secret-value"
-        assert "super-secret" not in str(payload)
 
     def test_github_token_is_redacted_in_payload_and_log_dump_text(self):
         """Issue #1062: the token must not appear anywhere in the payload (download or service log)."""
@@ -208,17 +198,8 @@ class TestRedaction:
                 password_keys.add(getattr(const_mod, arg.attr))
             elif isinstance(arg, ast.Constant):
                 password_keys.add(arg.value)
-        assert {"ai_api_key", "github_token"} <= password_keys, password_keys
+        assert {"github_token"} <= password_keys, password_keys
         assert password_keys <= TO_REDACT, f"password fields missing from TO_REDACT: {password_keys - TO_REDACT}"
-
-    def test_non_secret_token_count_setting_is_not_redacted(self):
-        entry_a = _make_entry("entry_a", "Bedroom")
-        coord_a = _make_coordinator({"ai_max_tokens": 4096})
-        hass = _make_hass({"entry_a": coord_a}, [entry_a])
-
-        payload = asyncio.run(async_get_diagnostics_payload(hass, entry_a))
-
-        assert payload["config"]["ai_max_tokens"] == 4096
 
     def test_non_sensitive_config_values_pass_through_unredacted(self):
         entry_a = _make_entry("entry_a", "Bedroom")
@@ -307,7 +288,7 @@ class TestThermostatSnapshotInPayload:
                 "climate_entity": "climate.t",
                 "temp_unit": "fahrenheit",
                 "notify_service": "notify.davids_phone",
-                "ai_api_key": "sk-ant-super-secret-value",
+                "github_token": "ghp_super-secret-value",
             }
         )
         coord.automation_engine = SimpleNamespace(

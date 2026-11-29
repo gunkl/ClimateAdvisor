@@ -10,7 +10,7 @@ periodic update cycles, and real timer firing.
 
 ```
 tools/integration_harness/
-├── Dockerfile              # Extends HA:2026.10.4 with libfaketime + anthropic
+├── Dockerfile              # Extends HA:2026.10.4 with libfaketime
 ├── docker-compose.yml      # Compose stack: one service (homeassistant)
 ├── docker-entrypoint.sh    # Injects LD_PRELOAD when FAKETIME is set
 ├── conftest.py             # pytest fixtures: boot stack, auth, teardown

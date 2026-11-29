@@ -410,15 +410,13 @@ REQUIRED_REPORT_SECTIONS: tuple[str, ...] = (
 )
 
 
-def report_cut_short(data: Any, *, truncated: bool = False) -> bool:
-    """True when an AI report came back incomplete (Issue #1336): it was truncated, or it has text but at least
-    one required section is empty in ``parse_investigation_response``'s result ``data``.
+def report_cut_short(data: Any) -> bool:
+    """True when an AI report came back incomplete (Issue #1336): it has text but at least one required section is
+    empty in ``parse_investigation_response``'s result ``data``.
 
     An empty reply is not "cut short" (it is a failure, handled elsewhere), and neither is the non-AI fallback
     (its ``full_text`` is empty).
     """
-    if truncated:
-        return True
     if not isinstance(data, dict) or not str(data.get("full_text") or "").strip():
         return False
     return any(not str(data.get(key) or "").strip() for key in REQUIRED_REPORT_SECTIONS)
@@ -727,16 +725,7 @@ async def async_build_github_context(hass: Any) -> str:
 
 
 def register_investigator_skill(registry: AISkillRegistry) -> None:
-    """Create and register the investigator skill with the given registry.
-
-    Issue #563: no per-skill model/max_tokens/reasoning config overrides — the
-    investigator now shares the single `ai_model` (+ its reasoning/token-budget
-    defaults) used everywhere else, instead of a separate persistent
-    `ai_investigator_model` config block. `AISkillRegistry.async_execute()`/
-    `async_execute_streaming()` already fall through to `ClaudeAPIClient`'s
-    general `CONF_AI_MODEL`/`CONF_AI_MAX_TOKENS`/`CONF_AI_REASONING_EFFORT`
-    defaults when a skill sets no `config_key_*` override.
-    """
+    """Create and register the investigator skill with the given registry."""
     skill = AISkillDefinition(
         name=_SKILL_NAME,
         description=(

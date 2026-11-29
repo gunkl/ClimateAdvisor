@@ -3453,11 +3453,6 @@ Complete list of all constants from `const.py` that affect runtime behavior.
 | Constant Name | Default Value | Unit | Description |
 |---|---|---|---|
 | `DEFAULT_AI_ENABLED` | `False` | — | AI features disabled by default; user must opt in |
-| `DEFAULT_AI_MODEL` | `"claude-sonnet-5"` | — | Claude model used for all AI requests |
-| `DEFAULT_AI_REASONING_EFFORT` | `"low"` | — | Reasoning effort level passed to the Claude API |
-| `DEFAULT_AI_MAX_TOKENS` | `4096` | tokens | Maximum tokens per AI response |
-| `DEFAULT_AI_TEMPERATURE` | `0.3` | — | Sampling temperature for AI responses (lower = more deterministic) |
-| `DEFAULT_AI_MONTHLY_BUDGET` | `0` | USD | Monthly spend cap; `0` means no cap |
 | `DEFAULT_AI_AUTO_REQUESTS_PER_DAY` | `5` | requests/day | Maximum automated AI requests per day |
 | `DEFAULT_AI_MANUAL_REQUESTS_PER_DAY` | `20` | requests/day | Maximum user-triggered AI requests per day |
 | `AI_CIRCUIT_BREAKER_THRESHOLD` | `5` | failures | Consecutive failures before the circuit breaker trips |

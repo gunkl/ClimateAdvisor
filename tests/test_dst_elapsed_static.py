@@ -45,7 +45,6 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     + " (lock hold time, DEBUG log)",
     ("automation.py", "remote_offset_state", "dt_util.utcnow() - ctx.reported_at"): _UTC_OR_HA_STATE,
     ("chart_log.py", "_maybe_prune", "now - self._last_prune"): _LOG_THROTTLE,
-    ("claude_api.py", "async_list_models", "now - self._models_cache_ts"): _MONOTONIC,
     ("coordinator.py", "_async_thermostat_changed", "dt_util.now() - _active_start_ts"): _ISO,
     ("coordinator.py", "_async_thermostat_changed", "dt_util.now() - _last_evt_ts"): _ISO,
     ("coordinator.py", "_fan_remote_event_age_seconds", "dt_util.now() - stamp"): _ISO,

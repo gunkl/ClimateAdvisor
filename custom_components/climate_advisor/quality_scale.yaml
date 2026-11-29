@@ -76,7 +76,9 @@ rules:
     comment: PARALLEL_UPDATES = 0 on both platforms (#1651).
   reauthentication-flow:
     status: done
-    comment: Claude key and GitHub token (#1643).
+    comment: >-
+      The GitHub token (#1643). The built-in Claude API key had a second reauth form; it went with built-in Claude
+      (#1650), so the token is the only credential Climate Advisor stores.
   test-coverage:
     status: done
     comment: >-
@@ -136,11 +138,15 @@ rules:
 
   # Platinum
   async-dependency:
-    status: done
-    comment: Becomes exempt when built-in Claude is removed (#1650).
+    status: exempt
+    comment: >-
+      No library dependency: manifest "requirements" is empty since the built-in Claude client (the only user of the
+      anthropic package) was removed in 0.9.99 (#1650).
   inject-websession:
-    status: todo
-    comment: The Claude client does not use Home Assistant's shared web session (#1650).
+    status: exempt
+    comment: >-
+      No library to inject a web session into. Every HTTP call Climate Advisor makes itself uses Home Assistant's
+      shared aiohttp session (api.py, ai_skills_context.py), and AI requests go through HA's AI Task (#1650).
   strict-typing:
     status: todo
     comment: Partial. mypy ratchet in CI, .strict-typing lists the strict modules (#1645, incremental).

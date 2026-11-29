@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "IA {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · investigações hoje {today, number}/{limit, number}} other {}} · {cost} este mês · {errors, plural, one {# erro} many {# de erros} other {# erros}}{has_circuit, select, yes { · disjuntor {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "IA {status}{has_limit, select, yes { · investigações hoje {today, number}/{limit, number}} other {}} · {errors, plural, one {# erro} many {# de erros} other {# erros}}{has_circuit, select, yes { · disjuntor {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "Estado da IA indisponível: {error}",
   "dashboard.analysis.cq.cooling": "Arrefecimento",
   "dashboard.analysis.cq.deferred": "Podia ter sido adiado",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "refinado",
   "dashboard.analysis.rep.running": "A executar…",
   "dashboard.analysis.rep.stream_ended": "Fluxo terminado (sem resposta estruturada)",
-  "dashboard.analysis.rep.thinking": "A pensar… {text}",
   "dashboard.analysis.rep.truncated": "Relatório truncado: atingiu o comprimento máximo da resposta.",
   "dashboard.analysis.rep.truncated_empty": "O modelo não produziu nenhum resultado visível apesar de ter usado todo o orçamento de resposta.",
-  "dashboard.analysis.rep.truncated_empty_status": "O modelo não produziu nenhum resultado visível apesar de ter usado todo o orçamento de resposta. Experimente outro esforço de raciocínio ou outro modelo.",
-  "dashboard.analysis.rep.truncated_status": "Relatório truncado: atingiu o comprimento máximo da resposta. Aumente «Comprimento máximo da resposta» nas definições de IA e execute novamente.",
   "dashboard.analysis.rep.unknown_error": "Erro desconhecido",
   "dashboard.analysis.rep.window.d1": "Último 1 dia",
   "dashboard.analysis.rep.window.d30": "Últimos 30 dias",

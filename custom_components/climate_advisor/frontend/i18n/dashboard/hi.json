@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "AI {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · आज की जांचें {today, number}/{limit, number}} other {}} · इस महीने {cost} · {errors, plural, one {# त्रुटि} other {# त्रुटियां}}{has_circuit, select, yes { · सर्किट {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "AI {status}{has_limit, select, yes { · आज की जांचें {today, number}/{limit, number}} other {}} · {errors, plural, one {# त्रुटि} other {# त्रुटियां}}{has_circuit, select, yes { · सर्किट {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "AI की स्थिति उपलब्ध नहीं: {error}",
   "dashboard.analysis.cq.cooling": "कूलिंग",
   "dashboard.analysis.cq.deferred": "टाला जा सकता था",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "परिष्कृत",
   "dashboard.analysis.rep.running": "चल रहा है...",
   "dashboard.analysis.rep.stream_ended": "स्ट्रीम समाप्त (कोई संरचित उत्तर नहीं)",
-  "dashboard.analysis.rep.thinking": "सोच रहा है... {text}",
   "dashboard.analysis.rep.truncated": "रिपोर्ट कट गई: यह अधिकतम उत्तर लंबाई तक पहुंच गई।",
   "dashboard.analysis.rep.truncated_empty": "पूरा उत्तर बजट उपयोग करने के बावजूद मॉडल ने कोई दिखने वाला आउटपुट नहीं दिया।",
-  "dashboard.analysis.rep.truncated_empty_status": "पूरा उत्तर बजट उपयोग करने के बावजूद मॉडल ने कोई दिखने वाला आउटपुट नहीं दिया। अलग तर्क-प्रयास या मॉडल आज़माएं।",
-  "dashboard.analysis.rep.truncated_status": "रिपोर्ट कट गई: यह अधिकतम उत्तर लंबाई तक पहुंच गई। AI सेटिंग्स में “उत्तर की अधिकतम लंबाई” बढ़ाएं और फिर चलाएं।",
   "dashboard.analysis.rep.unknown_error": "अज्ञात त्रुटि",
   "dashboard.analysis.rep.window.d1": "पिछला 1 दिन",
   "dashboard.analysis.rep.window.d30": "पिछले 30 दिन",

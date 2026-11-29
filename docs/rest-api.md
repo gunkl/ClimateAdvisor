@@ -8,7 +8,7 @@
 |---|---|---|
 | What does api.py own and what does it explicitly not own? | It owns the HTTP view layer — routing, auth enforcement, input validation, and response serialisation. It does NOT own business logic; every action delegates to the coordinator or automation engine. | [Scope](#scope) |
 | How does authentication work and are there any unauthenticated endpoints? | All 27 views (25 in `api.py` `API_VIEWS`, including `ai_limits` since Issue #1336, `zones` in `api.py` `ZONELESS_VIEWS`, plus `settings_extra` in `dashboard_api.py` `DASHBOARD_VIEWS`) set `requires_auth = True`. A HA long-lived access token is required for every endpoint; no unauthenticated endpoints exist. | [Authentication](#authentication) |
-| Which config values are ever redacted and why? | Two fields are redacted: `ai_api_key` (via `"sensitive": True` in CONFIG_METADATA) and `notify_service` (hard-coded name check). Both return `"configured"` or `"not set"` — never the raw value. (`github_token` is not in `CONFIG_METADATA`, so it never appears in this view at all; diagnostics redacts it separately, Issue #1062.) | [Sensitive Field Redaction](#sensitive-field-redaction) |
+| Which config values are ever redacted and why? | One field is redacted: `notify_service` (hard-coded name check); it returns `"configured"` or `"not set"` — never the raw value. The `"sensitive": True` metadata flag is still honoured, but no field carries it since `ai_api_key` was removed (0.9.99). (`github_token` is not in `CONFIG_METADATA`, so it never appears in this view at all; diagnostics redacts it separately, Issue #1062.) | [Sensitive Field Redaction](#sensitive-field-redaction) |
 | What HTTP status codes does the API return and when? | 400 bad input, 403 feature disabled, 429 rate limit, 500 investigation failure, 503 coordinator/AI unavailable. Out-of-range numerics are silently clamped, not rejected. | [Error Handling](#error-handling) |
 | What does `GET /api/climate_advisor/ai_limits` return, and when is it called (Issue #1336)? | The chosen AI provider's readable limits against the requirements: `{provider, entity_id, integration, readable, checks: [{kind, setting, value, required, ok}], ok}`. `ok` is false only when a readable check fails; unreadable = `readable: false`, `checks: []`. The dashboard calls it before every investigation and warns (never blocks). | [GET ai_limits](#get-apiclimate_advisorai_limits-issue-1336) |
 | What did Issue #1336 add to the `ai_investigate` stream? | `key` (+ `params`) on every status event, `error_code` on error events, `cut_short` / `cut_short_code` on the done event; the non-streaming JSON result gets the same three. The protocol is otherwise unchanged. | [AI investigate stream fields](#ai-investigate-stream-fields-issue-1336) |
@@ -201,8 +201,7 @@ view. Built by `ai_limits.async_read_limits(hass, config)`, the same reader the 
 flow's `ai_limits_warning` step uses. Response:
 
 ```json
-{"provider": "ha_ai_task" | "builtin_claude",
- "entity_id": "<resolved entity or null>",
+{"entity_id": "<resolved entity or null>",
  "integration": "<domain or null>",
  "readable": true | false,
  "checks": [{"kind": "output" | "context" | "combined",
@@ -213,8 +212,7 @@ flow's `ai_limits_warning` step uses. Response:
 
 | Field | Meaning |
 |---|---|
-| `provider` | The install's `ai_provider` |
-| `entity_id` | The AI Task entity used: `ai_task_entity`, or HA's preferred entity when that is empty; `null` when none resolves (or for `builtin_claude`) |
+| `entity_id` | The AI Task entity used: `ai_task_entity`, or HA's preferred entity when that is empty; `null` when none resolves |
 | `integration` | The entity's integration domain (`anthropic`, `openai_conversation`, `google_generative_ai_conversation`, `ollama`, ...), or `null` |
 | `readable` | Whether Climate Advisor knows where this provider stores its limits |
 | `checks` | One entry per readable limit. `required` is `AI_REQUIRED_OUTPUT_TOKENS` (8192) for `output`, `AI_REQUIRED_CONTEXT_TOKENS` (16384) for `context`, `AI_REQUIRED_COMBINED_TOKENS` (24576) for `combined`. `value` is the stored setting, or the integration's default when it is absent |
@@ -226,7 +224,6 @@ flow's `ai_limits_warning` step uses. Response:
 | Google | one `output` check on `max_tokens` (absent = 19400) |
 | Ollama | one `combined` check on `num_ctx` (absent = 8192) |
 | OpenRouter, Nabu Casa Cloud, custom | none (`readable: false`) |
-| `builtin_claude` | one `output` check on `ai_max_tokens` |
 
 Detail and sources: [AI Integration: provider limits](ai-integration.md#provider-limits-climate-advisor-can-read).
 
@@ -239,17 +236,16 @@ JSON result gets the same `error_code`, `cut_short` and `cut_short_code`.
 |---|---|---|
 | `{"type": "status", "text": ...}` | `key`, plus `params` if any | `ai.status_gathering`, `ai.status_sending` or `ai.status_provider`. The dashboard renders `key` through `frontend/i18n/ai/<lang>.json` and falls back to `text` |
 | `{"type": "error", "message": ...}` | `error_code` | `ai_output_limit`, `ai_context_limit`, `ai_task_no_entity`, `ai_provider_error`, or `null` |
-| `done` | `cut_short` (bool), and `cut_short_code: "ai_report_cut_short"` when true | `true` when `parse_investigation_response` shows any required section empty while `full_text` is non-empty, or when `truncated` is true |
+| `done` | `cut_short` (bool), and `cut_short_code: "ai_report_cut_short"` when true | `true` when `parse_investigation_response` shows any required section empty while `full_text` is non-empty |
 
-On AI Task the text arrives as one `text` event, then `stop` (no streaming deltas or
-thinking). Contracts: [ai-skills-spec.md](ai-skills-spec.md#cut-short-and-error-codes-issue-1336),
+The text arrives as one `text` event (no streaming deltas or thinking). Contracts: [ai-skills-spec.md](ai-skills-spec.md#cut-short-and-error-codes-issue-1336),
 [claude-api-spec.md](claude-api-spec.md#error-classification).
 
 ## Sensitive Field Redaction
 
 `ClimateAdvisorConfigView` applies a two-case redaction rule before serialising any config setting:
 
-1. **`ai_api_key`** — carries `"sensitive": True` in `CONFIG_METADATA` (the only field that does). Redacted via the metadata check: `meta.get("sensitive")`.
+1. **A `"sensitive": True` flag in `CONFIG_METADATA`** — no field carries it today (`ai_api_key`, the only one, was removed with built-in Claude in 0.9.99). Redacted via the metadata check: `meta.get("sensitive")`.
 2. **`notify_service`** — no metadata flag; redacted via a hard-coded name check: `if key == "notify_service"`.
 
 Both cases substitute `"configured"` if a value is present, or `"not set"` if absent. The raw value is never included in the response. All other fields return their actual value.
@@ -336,7 +332,7 @@ Every occupant-facing prose field keeps its name and its meaning. It is rendered
 ## Invariants
 
 1. Every view class sets `requires_auth = True` — no endpoint is reachable without a valid HA long-lived access token.
-2. `ai_api_key` is never present in any API response — removed at the redaction layer before serialisation, not conditionally.
+2. A field flagged `"sensitive": True` is never present in any API response — redacted at the redaction layer before serialisation, not conditionally (no field carries the flag today).
 3. `notify_service` is never returned as a raw value — redacted by hard-coded name check independent of its metadata flags.
 4. Suggestion accept writes nothing to the HA config entry (Issue #1652); an unknown suggestion key is rejected.
 5. All numeric range parameters are clamped, not rejected — no 400 is issued for an out-of-range numeric param.

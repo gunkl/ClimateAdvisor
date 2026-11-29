@@ -1,7 +1,5 @@
 {
   "ai.limits.advice": "Zwiększ go w ustawieniach tej integracji w Home Assistant. Jeśli mimo to uruchomisz, raport może być niekompletny lub się nie udać.",
-  "ai.limits.builtin_place": "sekcji „Ustawienia AI” Climate Advisor",
-  "ai.limits.builtin_setting": "Maksymalna długość odpowiedzi",
   "ai.limits.cancel": "Anuluj",
   "ai.limits.cancelled": "Analiza anulowana.",
   "ai.limits.check": "{kind, select, output {Limit wyjścia} context {Okno kontekstu} other {Wspólne okno kontekstu (wejście i wyjście)}}: {setting} w {integration} wynosi {value}; potrzeba co najmniej {required}.",

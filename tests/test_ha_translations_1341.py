@@ -81,8 +81,6 @@ ENGLISH_OPTION_LABELS = {
     },
     "temp_unit": {"fahrenheit": "Fahrenheit (°F)", "celsius": "Celsius (°C)"},
     "weekday": {d: d.capitalize() for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")},
-    # Issue #1336: "high" is no longer offered (medium is the highest reasoning effort).
-    "ai_reasoning_effort": {"low": "Low", "medium": "Medium"},
 }
 
 
@@ -150,7 +148,7 @@ class TestEntityNames:
         occupancy = {const.OCCUPANCY_HOME, const.OCCUPANCY_AWAY, const.OCCUPANCY_VACATION, const.OCCUPANCY_GUEST}
         assert occupancy == set(_STRINGS["entity"]["sensor"]["occupancy_mode"]["state"])
         assert {"warming", "cooling", "stable"} <= set(_STRINGS["entity"]["sensor"]["trend_direction"]["state"])
-        ai = {"disabled", "circuit_open", "budget_exceeded", "inactive", "error", "active"}
+        ai = {"disabled", "circuit_open", "inactive", "error", "active"}
         assert ai == set(_STRINGS["entity"]["sensor"]["ai_status"]["state"])
 
 
@@ -166,12 +164,6 @@ class TestSelectors:
         assert set(_options("indoor_temp_source")) == set(config_flow.INDOOR_SOURCE_OPTIONS)
         assert set(_options("thermostat_companion")) == set(config_flow.THERMOSTAT_COMPANION_OPTIONS)
         assert set(_options("temp_unit")) == set(config_flow.TEMP_UNIT_OPTIONS)
-        from custom_components.climate_advisor.const import AI_REASONING_OPTIONS
-
-        assert set(_options("ai_reasoning_effort")) == set(AI_REASONING_OPTIONS)
-        from custom_components.climate_advisor.const import AI_PROVIDER_OPTIONS
-
-        assert set(_options("ai_provider")) == set(AI_PROVIDER_OPTIONS)
 
     def test_every_registered_prediction_engine_has_an_option_entry(self):
         engines = {i for i, _ in prediction_engines.options(False)}
@@ -245,7 +237,6 @@ class TestFlowWords:
         assert _STRINGS["common"]["schedule_add_new"] == "+ Add a new schedule"
 
     def test_status_words_english(self):
-        assert _STRINGS["common"]["key_status_not_configured"] == "Not configured"
         assert _STRINGS["common"]["token_status_configured"] == "configured"
         assert _STRINGS["common"]["token_status_not_configured"] == "not configured"
 

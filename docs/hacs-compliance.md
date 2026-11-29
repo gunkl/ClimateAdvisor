@@ -42,9 +42,9 @@ any human reviewer sees the PR.
 | `after_dependencies` | No | `["ai_task"]` | Issue #1336: load order only, so HA's AI Task is set up before Climate Advisor when the occupant uses it. Not a hard dependency: Climate Advisor runs without any AI provider. Do not move `ai_task` into `dependencies` |
 | `documentation` | Yes | GitHub repo URL | Must resolve to a real page |
 | `integration_type` | Yes | `"service"` | See section above — do not change |
-| `iot_class` | Yes | `"cloud_polling"` | Corrected from `local_polling` in Issue #543 — the HACS default-store reviewer flagged the original value because CA calls the Anthropic cloud API, not just local HA entities. Do not revert. Still correct after Issue #1336 moved the AI Investigator to HA's AI Task (any provider, including a local Ollama): the GitHub-issues context provider calls the cloud, and so does deprecated built-in Claude until it is removed. Keep `cloud_polling` after the removal too. |
+| `iot_class` | Yes | `"cloud_polling"` | Corrected from `local_polling` in Issue #543 — the HACS default-store reviewer flagged the original value because CA calls the Anthropic cloud API, not just local HA entities. Do not revert. Still correct after Issue #1336 moved the AI Investigator to HA's AI Task (any provider, including a local Ollama): the GitHub-issues context provider calls the cloud, and the AI provider the occupant picked may be a cloud one. Built-in Claude, the direct Anthropic call, was removed in 0.9.99 (Issue #1650); keep `cloud_polling`. |
 | `issue_tracker` | Yes | GitHub issues URL | Must resolve to real issues page |
-| `requirements` | Yes | `["anthropic>=0.49.0"]` | pip packages. Needed only by deprecated built-in Claude (Issue #1336); dropped in the release that removes it. The AI Task path needs no package |
+| `requirements` | Yes | `[]` | pip packages. The `anthropic` package was needed only by built-in Claude and was dropped when it was removed in 0.9.99 (Issue #1650); the AI Task path needs no package, so the Platinum rules async-dependency and inject-websession are exempt |
 | `version` | Yes | current semver | Must match `const.py VERSION` |
 
 ## hacs.json Required Fields

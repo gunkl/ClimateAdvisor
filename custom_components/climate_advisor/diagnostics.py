@@ -31,8 +31,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # Redact REDACTED_CONFIG_KEYS ("notify_service" may reveal personal info; "github_token" is a
 # credential, Issue #1062) plus every CONFIG_METADATA key flagged ``"sensitive": True``
-# (currently just "ai_api_key") — reusing the same flag api.py already uses for the config
-# API's sanitization.
+# (none today; the Claude API key was the only one, removed in #1650) — reusing the same flag api.py
+# already uses for the config API's sanitization.
 #
 # Thermostat attributes (serial/MAC/IP/location/owner name) are NOT handled by this
 # exact-key set: their key names are third-party-defined, so `diagnostic_snapshot.py`

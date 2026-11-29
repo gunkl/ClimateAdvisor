@@ -1483,9 +1483,9 @@ class TestIssue911ZoneScopedHandlers:
         assert body["briefing"] == "full briefing text"
         coordinator._regenerate_briefing.assert_not_called()
 
-    def test_investigate_view_truncated_warning_tagged_with_zone(self):
-        """ClimateAdvisorInvestigateView.post() (non-streaming path) logs a WARNING when
-        the AI response was truncated — a second handler on a POST with several guard
+    def test_investigate_view_warning_tagged_with_zone(self):
+        """ClimateAdvisorInvestigateView.post() (non-streaming path) tags a WARNING logged while it stores
+        the report with its zone — a second handler on a POST with several guard
         clauses (AI enabled, investigator enabled, client present, rate limit) before the
         wrapped body, verifying the wrap sits after all of them, not just the two shared
         coordinator-resolution guards every handler has."""
@@ -1504,10 +1504,12 @@ class TestIssue911ZoneScopedHandlers:
         coordinator.zone_label = "zone_under_test"
         coordinator.config = {CONF_AI_ENABLED: True, CONF_AI_INVESTIGATOR_ENABLED: True}
         coordinator.claude_client.check_investigator_rate_limit.return_value = (True, None)
-        coordinator.ai_skills.async_execute = AsyncMock(
-            return_value={"success": True, "source": "ai", "truncated": True, "truncated_empty": False}
-        )
-        coordinator.async_store_investigation_report = AsyncMock()
+        coordinator.ai_skills.async_execute = AsyncMock(return_value={"success": True, "source": "ai"})
+
+        async def _store(result):
+            logging.getLogger("custom_components.climate_advisor.api").warning("probe while storing")
+
+        coordinator.async_store_investigation_report = _store
 
         request = self._make_request(coordinator)
         request.headers = {}
@@ -1522,7 +1524,7 @@ class TestIssue911ZoneScopedHandlers:
             logger.removeHandler(handler)
 
         records = handler.get_records()
-        assert any(r["zone"] == "zone_under_test" and "truncated" in r["message"].lower() for r in records)
+        assert any(r["zone"] == "zone_under_test" and "probe while storing" in r["message"] for r in records)
 
     def test_guard_clauses_return_before_any_coordinator_attribute_access(self):
         """The ambiguous-zone / not-loaded early returns must exit before

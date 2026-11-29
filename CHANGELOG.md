@@ -3,6 +3,21 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.101] — 2026-11-29
+
+### Before you upgrade
+- **If your AI Investigator uses Climate Advisor's own "built-in Claude" (an Anthropic API key pasted into Climate Advisor's AI settings), read this first.** Built-in Claude is gone in this release. After you upgrade:
+  - Your AI stays switched on, but it now runs through a Home Assistant **AI Task** entity. None is chosen for you. Until you choose one, the Investigator uses Home Assistant's preferred AI Task entity if you have set one (Settings > System > AI), and otherwise writes its plain report without AI.
+  - Climate Advisor deletes the Claude API key it stored, and your other built-in Claude settings (model, reasoning, maximum response length, creativity and the monthly budget cap). Nothing else in your settings changes.
+  - A notice in **Settings > Repairs** ("Built-in Claude was removed") tells you the same. It clears the next time Climate Advisor starts after you choose an AI Task entity or turn AI off.
+  - To keep using the same Claude: add Home Assistant's **Anthropic** integration with your key, add an **AI Task** to it, untick *Recommended model settings*, set its maximum tokens to 8192 or more and its thinking effort to medium, then in Climate Advisor open **Configure > AI settings** and choose that AI Task entity. The steps are in [docs/ai-provider-migration.md](docs/ai-provider-migration.md).
+  - What you give up by moving: the report appears all at once instead of writing itself live, Climate Advisor no longer shows a cost estimate or enforces a monthly budget (spending limits are your provider's, for Anthropic the console usage page), and a report that runs out of room is no longer kept and marked cut short (Home Assistant's Anthropic and OpenAI integrations raise an error instead, and you get the plain report and a notice naming the setting to raise). The daily request limits and the circuit breaker are unchanged.
+  - If you never used built-in Claude (you already pick an AI Task entity, or AI is off), nothing changes for you.
+
+### Removed
+- #1650, #1336: the built-in Claude client. Climate Advisor no longer talks to Anthropic itself, so it no longer needs the `anthropic` software package, and the AI settings lose the provider choice, the Claude API key, model, reasoning, maximum response length, creativity and monthly budget fields. The re-authentication card for a rejected Claude key is gone with them (the one for a rejected GitHub token stays). The AI status sensor drops its "monthly budget reached" state, model, provider and monthly cost attributes. The AI Investigator itself is unchanged: it works through any Home Assistant AI Task entity, as it has since 0.9.51.
+- Home Assistant's quality scale: with no library left, the Platinum items "async dependency" and "inject web session" no longer apply and are recorded as exempt.
+
 ## [0.9.100] — 2026-11-29
 
 ### Changed

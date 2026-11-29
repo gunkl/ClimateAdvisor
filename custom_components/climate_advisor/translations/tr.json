@@ -145,16 +145,6 @@
           "notify_service": "Uyarılar ve günlük özetler için Home Assistant notify hizmeti (ör. notify.mobile_app_yourphone)."
         }
       },
-      "reauth_ai_key": {
-        "title": "Yeni Claude API anahtarı",
-        "description": "Anthropic yerleşik Claude API anahtarını reddetti, bu yüzden yapay zekâ özellikleri durdu. Yeni bir anahtar girin. Önce test edilir, ardından tüm bölgeler için kaydedilir.",
-        "data": {
-          "ai_api_key": "Claude API anahtarı"
-        },
-        "data_description": {
-          "ai_api_key": "Anthropic hesabınızdan. Kaydedilmeden önce test edilir."
-        }
-      },
       "reauth_github_token": {
         "title": "Yeni GitHub belirteci",
         "description": "GitHub bu bölgenin belirtecini reddetti, bu yüzden raporlar artık {repo} deposuna issue olarak gönderilemiyor. Yeni bir belirteç girin. Önce test edilir, ardından kaydedilir.",
@@ -182,7 +172,6 @@
       "vacation_heat_above_away_warning": "Tatil ısıtması evde yokken ısıtmadan daha sıcak; bu yüzden tatil, normal bir dışarıda gününden daha fazla enerji harcar. Korumak için yeniden gönderin.",
       "vacation_cool_below_away_warning": "Tatil soğutması evde yokken soğutmadan daha serin; bu yüzden tatil, normal bir dışarıda gününden daha fazla enerji harcar. Korumak için yeniden gönderin.",
       "vacation_freeze_warning": "Bu ayarla tatil ısıtması 45 °F (7 °C) altına düşer. Uzun bir yolculukta borular donabilir. Korumak için yeniden gönderin.",
-      "ai_connection_failed": "Claude API'sine bağlanılamadı. API anahtarınızı kontrol edip yeniden deneyin.",
       "github_token_invalid": "GitHub bu belirteci reddetti. Süresinin dolmadığını ve issues:write kapsamına sahip olduğunu kontrol edin.",
       "github_unreachable": "Belirteci test etmek için GitHub'a ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin."
     },
@@ -504,17 +493,10 @@
       },
       "ai_settings": {
         "title": "Yapay zekâ ayarları",
-        "description": "Bu ayarlar tüm bölgeler için geçerlidir.\n\nHome Assistant'taki herhangi bir yapay zekâ entegrasyonundan bir Yapay Zekâ Görevi varlığı seçin ya da Home Assistant'ın tercih ettiği varlığı kullanmak için boş bırakın.\n\nYerleşik Claude kullanımdan kaldırılıyor ve silinecek. Claude'u kullanmaya devam etmek için Home Assistant'ın Anthropic entegrasyonunu ekleyin, ona bir Yapay Zekâ Görevi ekleyin ve o varlığı burada seçin.\n\nYapay zekâ sağlayıcısının en az 16k token bağlam penceresine ve en az 8192 token çıktı sınırına ihtiyacı vardır; akıl yürütme orta olarak ayarlanmalıdır.\n\nAPI anahtarı (yalnızca yerleşik Claude): {key_status}",
+        "description": "Bu ayarlar tüm bölgeler için geçerlidir.\n\nHome Assistant'taki herhangi bir yapay zekâ entegrasyonundan bir Yapay Zekâ Görevi varlığı seçin ya da Home Assistant'ın tercih ettiği varlığı kullanmak için boş bırakın.\n\nYapay zekâ sağlayıcısının en az 16k token bağlam penceresine ve en az 8192 token çıktı sınırına ihtiyacı vardır; akıl yürütme orta olarak ayarlanmalıdır.",
         "data": {
           "ai_enabled": "Yapay zekâ özelliklerini etkinleştir",
-          "ai_provider": "Yapay zekâ sağlayıcısı",
           "ai_task_entity": "Yapay Zekâ Görevi varlığı",
-          "ai_api_key": "Claude API anahtarı",
-          "ai_model": "Yapay zekâ modeli",
-          "ai_reasoning_effort": "Akıl yürütme çabası",
-          "ai_max_tokens": "Azami yanıt uzunluğu",
-          "ai_temperature": "Yaratıcılık",
-          "ai_monthly_budget": "Aylık bütçe sınırı",
           "ai_auto_requests_per_day": "Günlük otomatik istek sayısı",
           "ai_manual_requests_per_day": "Günlük manuel istek sayısı",
           "ai_investigator_enabled": "Araştırma ajanını etkinleştir",
@@ -522,14 +504,7 @@
         },
         "data_description": {
           "ai_enabled": "Tüm yapay zekâ özellikleri için ana anahtar. Kapalıyken Climate Advisor yalnızca yerleşik kodlanmış mantığını kullanır.",
-          "ai_provider": "Home Assistant Yapay Zekâ Görevi, Home Assistant'ta kurduğunuz bir yapay zekâ entegrasyonunu kullanır. Yerleşik Claude kullanımdan kaldırılıyor ve silinecek.",
-          "ai_task_entity": "Kullanılacak Yapay Zekâ Görevi varlığı. Home Assistant'ın tercih ettiği Yapay Zekâ Görevi varlığını kullanmak için boş bırakın. Yerleşik Claude bunu kullanmaz.",
-          "ai_api_key": "Yalnızca yerleşik Claude. Anthropic API anahtarınız. console.anthropic.com adresinden alabilirsiniz. Mevcut anahtarı korumak için boş bırakın.",
-          "ai_model": "Yalnızca yerleşik Claude. Hangi Claude modelinin kullanılacağı. Maliyet/kalite dengesi için Sonnet önerilir.",
-          "ai_reasoning_effort": "Yalnızca yerleşik Claude. Claude'un ne kadar akıl yürütme çabası harcadığı. Daha yüksek = daha iyi analiz ama daha fazla maliyet.",
-          "ai_max_tokens": "Yalnızca yerleşik Claude. Yapay zekâ yanıtlarının token cinsinden azami uzunluğu (256-16384).",
-          "ai_temperature": "Yalnızca yerleşik Claude. Rastgeleliği kontrol eder. 0 = deterministik, 1,0 = en yaratıcı. 0,3 önerilir.",
-          "ai_monthly_budget": "Yalnızca yerleşik Claude. ABD doları cinsinden tahmini azami aylık harcama. Sınırsız için 0 yapın.",
+          "ai_task_entity": "Kullanılacak Yapay Zekâ Görevi varlığı. Home Assistant'ın tercih ettiği Yapay Zekâ Görevi varlığını kullanmak için boş bırakın.",
           "ai_auto_requests_per_day": "Günlük azami otomatik yapay zekâ isteği sayısı (gece yarısı sıfırlanır).",
           "ai_manual_requests_per_day": "Günlük azami kullanıcı tarafından başlatılan yapay zekâ isteği sayısı (gece yarısı sıfırlanır).",
           "ai_investigator_enabled": "Araştırma ajanını etkinleştirin (yapay zekânın etkin olmasını gerektirir). Tutarsızlıkları ve veri sorunlarını bulmak için kaynaklar arası derin analiz yapar.",
@@ -564,10 +539,6 @@
       "preheat_default_exceeds_max": "Varsayılan ön ısıtma süresi azami ön ısıtma süresini aşmamalıdır",
       "shadow_same_as_primary": "Karşılaştırma motoru tahmin motorundan farklı olmalıdır. Başka bir motor seçin veya Yok'u seçin.",
       "unknown_engine": "Bu tahmin motoru kullanılamıyor.",
-      "ai_connection_failed": "Claude API'sine bağlanılamadı. API anahtarınızı kontrol edip yeniden deneyin.",
-      "ai_key_required": "Yapay zekâ özellikleri etkinken API anahtarı gereklidir.",
-      "ai_temperature_out_of_range": "Sıcaklık 0,0 ile 1,0 arasında olmalıdır.",
-      "ai_max_tokens_out_of_range": "Azami token değeri bu alan için izin verilen aralığın dışında.",
       "github_repo_invalid": "Depo owner/repo biçiminde olmalıdır (ör. myuser/MyRepo).",
       "zone_name_too_long": "Bölge adı en fazla 50 karakter olmalıdır",
       "whf_entity_shared_zone": "Bu fan zaten başka bir Climate Advisor bölgesi tarafından kontrol ediliyor. Bir tüm ev fanı yalnızca tek bir bölgeye ait olabilir. Başka bir fan seçin veya önce diğer bölgeden kaldırın.",
@@ -621,10 +592,6 @@
       "title": "Belirsiz bölge seçimi",
       "description": "Climate Advisor'ın birden fazla bölgesi var ve bir istek hangi bölge için olduğunu belirtmedi: {request}. Sonuç: {outcome}. İsteği gönderen şey (bir betik, bir otomasyon, bir komut satırı aracı veya eski bir tarayıcı sekmesi) başka bir bölgenin bilgilerini gösteriyor olabilir.\n\nDüzeltmek için o isteğe `?zone=ENTRY_ID` ekleyin; ENTRY_ID, `GET /api/climate_advisor/status` ile listelenen bölgenin `entry_id` değeridir. Climate Advisor panoları bunu zaten yapar. Bu bildirim Climate Advisor'ın bir sonraki başlatılışında kaybolur."
     },
-    "builtin_claude_deprecated": {
-      "title": "Yerleşik Claude kullanımdan kaldırılıyor",
-      "description": "Climate Advisor'ın yapay zekâsı yerleşik Claude'u kullanıyor. Yerleşik Claude kullanımdan kaldırılıyor ve gelecekteki bir sürümde silinecek. Silindiğinde yapay zekâ raporları çalışmayı durdurur.\n\nGeçiş için:\n1. Home Assistant'ın Anthropic entegrasyonunu (veya başka bir yapay zekâ entegrasyonunu) ekleyin ve ona bir Yapay Zekâ Görevi ekleyin.\n2. Yapay Zekâ Görevi'nin seçeneklerinde önerilen model ayarlarını kapatın, ardından azami token sayısını 8192 veya üzerine, düşünme çabasını da orta olarak ayarlayın.\n3. Climate Advisor'ın seçeneklerinde yapay zekâ ayarlarını açın, Home Assistant Yapay Zekâ Görevi'ni seçin ve o varlığı belirleyin. Bu, tüm bölgeler için geçerlidir.\n\nBu bildirim, Climate Advisor hiçbir bölge yerleşik Claude'u kullanmadan bir sonraki kez başladığında kaybolur."
-    },
     "ai_settings_unified": {
       "title": "Yapay zekâ ayarları artık tüm bölgeler için geçerli",
       "description": "Yapay zekâ ayarları artık tüm bölgeler tarafından paylaşılıyor. Bölgelerinizin yapay zekâ ayarları farklıydı, bu yüzden Climate Advisor {zone} bölgesinin ayarlarını korudu ve her bölge için kullandı. Günlük yapay zekâ istek sınırları artık tüm bölgeler için toplam olarak sayılır.\n\nDeğiştirmek için herhangi bir bölgenin seçeneklerinde yapay zekâ ayarlarını açın."
@@ -636,6 +603,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Isıtma durduktan sonra termostat değeri çok yüksek",
       "description": "{time} saatinde {zone} bölgesindeki ısıtma oda ayar noktasına ulaşmadan durdu ve {thermostat} birkaç derece yüksek bir değere sıçradı. Bu genellikle kombinin aşırı ısındığı ve aşırı ısınma emniyetinin onu kapattığı anlamına gelir; ardından termostat 10 ila 40 dakika kendini yeniden kalibre eder. Climate Advisor yanlış değerleri öğrendiklerinin dışında tutar, ancak bu bölgede bu arada odayı okuyacak başka bir sıcaklık sensörü yok: Sıcaklık kaynakları bölümünden bir uyku sensörü veya ayrı bir iç mekân sensörü ekleyin.\n\nBu sık oluyorsa kombiyi kontrol ettirin: kirli filtre veya kapanmış menfezler yaygın nedenlerdir. Artık görmemek için bu bildirimi yok sayın."
+    },
+    "builtin_claude_removed": {
+      "title": "Yerleşik Claude kaldırıldı",
+      "description": "Climate Advisor'ın artık kendi Claude istemcisi yok ve sakladığı Claude API anahtarı silindi. Yapay zekâ raporları artık Home Assistant'ın bir Yapay Zekâ Görevi varlığından geliyor ve henüz hiçbiri seçilmedi.\n\nYapay zekâ raporlarını yeniden almak için Home Assistant'a bir yapay zekâ entegrasyonu ekleyin (örneğin Anthropic), ona bir Yapay Zekâ Görevi ekleyin ve en yüksek belirteç sayısını 8192 veya daha fazla yapın. Sonra Climate Advisor seçeneklerini açın, Yapay zekâ ayarları bölümünü açın ve o varlığı seçin. Bu, tüm bölgeler için geçerlidir.\n\nO zamana kadar Climate Advisor sade raporunu yapay zekâ olmadan yazar. Bu bildirim, bir varlık seçtikten veya yapay zekâyı kapattıktan sonra Climate Advisor'ın bir sonraki başlangıcında kaybolur."
     }
   },
   "common": {
@@ -644,7 +615,6 @@
     "schedule_cost_high": "Yüksek",
     "schedule_cost_low": "Düşük",
     "schedule_unnamed": "(adsız)",
-    "key_status_not_configured": "Yapılandırılmadı",
     "token_status_configured": "yapılandırıldı",
     "token_status_not_configured": "yapılandırılmadı",
     "schedule_add_new": "+ Yeni zamanlama ekle",
@@ -655,8 +625,7 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, yalnızca ısıtma, yalnızca {entity} açıkken)",
     "ai_limit_output": "{integration}: çıktı sınırı ({setting}) {value} token; en az {required} gerekiyor.",
     "ai_limit_context": "{integration}: bağlam penceresi ({setting}) {value} token; en az {required} gerekiyor.",
-    "ai_limit_combined": "{integration}: bağlam penceresi ({setting}) {value} token. Hem soruyu hem yanıtı içerdiği için en az {required} gerekiyor.",
-    "ai_limit_builtin_output": "Yerleşik Claude: Azami yanıt uzunluğu {value} token; en az {required} gerekiyor."
+    "ai_limit_combined": "{integration}: bağlam penceresi ({setting}) {value} token. Hem soruyu hem yanıtı içerdiği için en az {required} gerekiyor."
   },
   "entity": {
     "binary_sensor": {
@@ -762,8 +731,7 @@
           "inactive": "Etkin değil",
           "error": "Hata",
           "disabled": "Devre dışı",
-          "circuit_open": "Tekrarlanan hatalardan sonra duraklatıldı",
-          "budget_exceeded": "Aylık bütçeye ulaşıldı"
+          "circuit_open": "Tekrarlanan hatalardan sonra duraklatıldı"
         }
       },
       "indoor_temp": {
@@ -851,18 +819,6 @@
         "fri": "Cum",
         "sat": "Cmt",
         "sun": "Paz"
-      }
-    },
-    "ai_reasoning_effort": {
-      "options": {
-        "low": "Düşük",
-        "medium": "Orta"
-      }
-    },
-    "ai_provider": {
-      "options": {
-        "ha_ai_task": "Home Assistant Yapay Zekâ Görevi",
-        "builtin_claude": "Yerleşik Claude (kaldırılıyor)"
       }
     },
     "suggestion_action": {

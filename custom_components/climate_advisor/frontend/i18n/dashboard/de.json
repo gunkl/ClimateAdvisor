@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "KI {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · Untersuchungen heute {today, number}/{limit, number}} other {}} · {cost} diesen Monat · {errors, plural, one {# Fehler} other {# Fehler}}{has_circuit, select, yes { · Schutzschalter {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "KI {status}{has_limit, select, yes { · Untersuchungen heute {today, number}/{limit, number}} other {}} · {errors, plural, one {# Fehler} other {# Fehler}}{has_circuit, select, yes { · Schutzschalter {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "KI-Status nicht verfügbar: {error}",
   "dashboard.analysis.cq.cooling": "Kühlen",
   "dashboard.analysis.cq.deferred": "Hätte aufgeschoben werden können",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "verfeinert",
   "dashboard.analysis.rep.running": "Läuft …",
   "dashboard.analysis.rep.stream_ended": "Stream beendet (keine strukturierte Antwort)",
-  "dashboard.analysis.rep.thinking": "Denkt nach … {text}",
   "dashboard.analysis.rep.truncated": "Bericht abgeschnitten: Die maximale Antwortlänge wurde erreicht.",
   "dashboard.analysis.rep.truncated_empty": "Das Modell lieferte keine sichtbare Ausgabe, obwohl es das gesamte Antwortbudget nutzte.",
-  "dashboard.analysis.rep.truncated_empty_status": "Das Modell lieferte keine sichtbare Ausgabe, obwohl es das gesamte Antwortbudget nutzte. Versuche einen anderen Denkaufwand oder ein anderes Modell.",
-  "dashboard.analysis.rep.truncated_status": "Bericht abgeschnitten: Die maximale Antwortlänge wurde erreicht. Erhöhe „Maximale Antwortlänge“ in den KI-Einstellungen und führe es erneut aus.",
   "dashboard.analysis.rep.unknown_error": "Unbekannter Fehler",
   "dashboard.analysis.rep.window.d1": "Letzter 1 Tag",
   "dashboard.analysis.rep.window.d30": "Letzte 30 Tage",

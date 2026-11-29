@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Claude intégré : Longueur maximale des réponses est de {value} jetons ; il en faut au moins {required}."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "Fenêtres recommandées",
+        "state": {
+          "on": "Ouvrir maintenant",
+          "off": "Garder fermées"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "Prochaine ouverture"
+          },
+          "next_close": {
+            "name": "Prochaine fermeture"
+          },
+          "reason": {
+            "name": "Raison",
+            "state": {
+              "cooler_outside": "Air plus frais dehors",
+              "free_heating": "L'air plus chaud dehors aide",
+              "humid_outside": "Trop humide dehors",
+              "warming_outside": "Plus chaud dehors que dedans",
+              "too_cool": "Trop frais dehors",
+              "none": "Aucune période d'ouverture"
+            }
+          },
+          "planned_today": {
+            "name": "Prévu aujourd'hui"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "Type de journée",

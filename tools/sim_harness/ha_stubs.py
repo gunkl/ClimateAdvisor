@@ -131,6 +131,7 @@ _HA_MODULES = [
     "homeassistant.helpers.selector",
     "homeassistant.components",
     "homeassistant.components.sensor",
+    "homeassistant.components.binary_sensor",
     "homeassistant.components.switch",
     "homeassistant.components.weather",
     "homeassistant.components.climate",
@@ -345,6 +346,10 @@ class _MockSensorEntity:
 
 class _MockSwitchEntity:
     """Minimal stand-in for homeassistant.components.switch.SwitchEntity (Issue #1341: switch.py is importable)."""
+
+
+class _MockBinarySensorEntity:
+    """Minimal stand-in for homeassistant.components.binary_sensor.BinarySensorEntity (Issue #1749)."""
 
 
 class _MockJsonResponse:
@@ -788,6 +793,7 @@ def install_ha_stubs() -> None:
     sensor = sys.modules["homeassistant.components.sensor"]
     sensor.SensorEntity = _MockSensorEntity
     sys.modules["homeassistant.components.switch"].SwitchEntity = _MockSwitchEntity
+    sys.modules["homeassistant.components.binary_sensor"].BinarySensorEntity = _MockBinarySensorEntity
     sensor.SensorStateClass = _SensorStateClass
     sensor.SensorDeviceClass = _SensorDeviceClass
 

@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "내장 Claude: 최대 응답 길이이(가) {value} 토큰입니다. 최소 {required}이(가) 필요합니다."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "창문 열기 권장",
+        "state": {
+          "on": "지금 열기",
+          "off": "닫아 두기"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "다음 열기"
+          },
+          "next_close": {
+            "name": "다음 닫기"
+          },
+          "reason": {
+            "name": "이유",
+            "state": {
+              "cooler_outside": "바깥 공기가 더 시원함",
+              "free_heating": "바깥의 따뜻한 공기가 도움이 됨",
+              "humid_outside": "바깥이 너무 습함",
+              "warming_outside": "바깥이 실내보다 더 따뜻함",
+              "too_cool": "바깥이 너무 서늘함",
+              "none": "창문 시간대 없음"
+            }
+          },
+          "planned_today": {
+            "name": "오늘 예정됨"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "날씨 유형",

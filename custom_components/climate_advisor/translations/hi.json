@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "बिल्ट-इन Claude: उत्तर की अधिकतम लंबाई {value} टोकन है; कम से कम {required} चाहिए।"
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "खिड़कियाँ खोलने की सलाह",
+        "state": {
+          "on": "अभी खोलें",
+          "off": "बंद रखें"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "अगला खोलना"
+          },
+          "next_close": {
+            "name": "अगला बंद करना"
+          },
+          "reason": {
+            "name": "कारण",
+            "state": {
+              "cooler_outside": "बाहर की हवा ज़्यादा ठंडी है",
+              "free_heating": "बाहर की गर्म हवा से मदद मिलती है",
+              "humid_outside": "बाहर बहुत नमी है",
+              "warming_outside": "बाहर अंदर से ज़्यादा गर्म है",
+              "too_cool": "बाहर बहुत ठंड है",
+              "none": "खिड़की की कोई अवधि नहीं"
+            }
+          },
+          "planned_today": {
+            "name": "आज के लिए नियोजित"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "दिन का प्रकार",

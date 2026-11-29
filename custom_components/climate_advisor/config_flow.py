@@ -15,6 +15,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector, translation
 
@@ -243,6 +244,30 @@ ENGINE_SELECTOR = "prediction_engine"
 
 # Issue #1336: the AI Task picker uses the same filter as HA's own ai_task/services.yaml.
 _AI_TASK_GENERATE_DATA = "ai_task.AITaskEntityFeature.GENERATE_DATA"
+
+
+def _entity_selector(
+    hass: HomeAssistant, domains: list[str], *, multiple: bool = False, keep: Any = ()
+) -> selector.EntitySelector:
+    """An entity picker that never offers Climate Advisor's own entities (Issue #1749).
+
+    The Windows recommended binary sensor must not be chosen as a window contact or an occupancy toggle (it would feed
+    the plan's own answer back into it). A choice already stored (``keep``) is left selectable: no migration."""
+    kept = {k for k in ([keep] if isinstance(keep, str) else list(keep or ())) if isinstance(k, str)}
+    try:
+        own = sorted(
+            e.entity_id
+            for e in er.async_get(hass).entities.values()
+            if e.platform == DOMAIN and e.domain in domains and e.entity_id not in kept
+        )
+    except Exception:  # noqa: BLE001 - a registry read must never break the form
+        own = []
+    config: dict[str, Any] = {"domain": domains}
+    if multiple:
+        config["multiple"] = True
+    if own:
+        config["exclude_entities"] = own
+    return selector.EntitySelector(selector.EntitySelectorConfig(**config))
 
 
 def _ai_task_entity_selector() -> selector.EntitySelector:
@@ -1082,11 +1107,8 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Optional("door_window_sensors", default=values.get("door_window_sensors", [])): (
-                        selector.EntitySelector(
-                            selector.EntitySelectorConfig(
-                                domain=["binary_sensor"],
-                                multiple=True,
-                            )
+                        _entity_selector(
+                            self.hass, ["binary_sensor"], multiple=True, keep=values.get("door_window_sensors", [])
                         )
                     ),
                     vol.Optional(
@@ -1122,23 +1144,17 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Optional(
                         CONF_HOME_TOGGLE,
                         description={"suggested_value": None},
-                    ): selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain=["input_boolean", "binary_sensor", "switch"])
-                    ),
+                    ): _entity_selector(self.hass, ["input_boolean", "binary_sensor", "switch"]),
                     vol.Optional(CONF_HOME_TOGGLE_INVERT, default=False): selector.BooleanSelector(),
                     vol.Optional(
                         CONF_VACATION_TOGGLE,
                         description={"suggested_value": None},
-                    ): selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain=["input_boolean", "binary_sensor", "switch"])
-                    ),
+                    ): _entity_selector(self.hass, ["input_boolean", "binary_sensor", "switch"]),
                     vol.Optional(CONF_VACATION_TOGGLE_INVERT, default=False): selector.BooleanSelector(),
                     vol.Optional(
                         CONF_GUEST_TOGGLE,
                         description={"suggested_value": None},
-                    ): selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain=["input_boolean", "binary_sensor", "switch"])
-                    ),
+                    ): _entity_selector(self.hass, ["input_boolean", "binary_sensor", "switch"]),
                     vol.Optional(CONF_GUEST_TOGGLE_INVERT, default=False): selector.BooleanSelector(),
                 }
             ),
@@ -1679,11 +1695,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         "door_window_sensors",
                         default=current.get("door_window_sensors", []),
-                    ): selector.EntitySelector(
-                        selector.EntitySelectorConfig(
-                            domain=["binary_sensor"],
-                            multiple=True,
-                        )
+                    ): _entity_selector(
+                        self.hass, ["binary_sensor"], multiple=True, keep=current.get("door_window_sensors", [])
                     ),
                     vol.Optional(
                         CONF_SENSOR_POLARITY_INVERTED,
@@ -1764,8 +1777,10 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_FAN_STATE_ENTITY,
                         description={"suggested_value": current.get(CONF_FAN_STATE_ENTITY)},
-                    ): selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain=["fan", "binary_sensor", "input_boolean", "switch"])
+                    ): _entity_selector(
+                        self.hass,
+                        ["fan", "binary_sensor", "input_boolean", "switch"],
+                        keep=current.get(CONF_FAN_STATE_ENTITY),
                     ),
                     vol.Optional(
                         CONF_FAN_STATE_FEEDBACK,
@@ -1833,8 +1848,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_HOME_TOGGLE,
                         description={"suggested_value": current.get(CONF_HOME_TOGGLE)},
-                    ): selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain=["input_boolean", "binary_sensor", "switch"])
+                    ): _entity_selector(
+                        self.hass, ["input_boolean", "binary_sensor", "switch"], keep=current.get(CONF_HOME_TOGGLE)
                     ),
                     vol.Optional(
                         CONF_HOME_TOGGLE_INVERT,
@@ -1843,8 +1858,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_VACATION_TOGGLE,
                         description={"suggested_value": current.get(CONF_VACATION_TOGGLE)},
-                    ): selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain=["input_boolean", "binary_sensor", "switch"])
+                    ): _entity_selector(
+                        self.hass, ["input_boolean", "binary_sensor", "switch"], keep=current.get(CONF_VACATION_TOGGLE)
                     ),
                     vol.Optional(
                         CONF_VACATION_TOGGLE_INVERT,
@@ -1853,8 +1868,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_GUEST_TOGGLE,
                         description={"suggested_value": current.get(CONF_GUEST_TOGGLE)},
-                    ): selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain=["input_boolean", "binary_sensor", "switch"])
+                    ): _entity_selector(
+                        self.hass, ["input_boolean", "binary_sensor", "switch"], keep=current.get(CONF_GUEST_TOGGLE)
                     ),
                     vol.Optional(
                         CONF_GUEST_TOGGLE_INVERT,

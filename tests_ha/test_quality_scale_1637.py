@@ -40,7 +40,7 @@ async def test_zone_is_a_service_device_with_categorized_entities(make_house) ->
 
     entries = er.async_entries_for_config_entry(er.async_get(hass), entry_id)
     by_key = {e.unique_id.removeprefix(f"{entry_id}_"): e for e in entries}
-    assert len(by_key) == 22, sorted(by_key)
+    assert len(by_key) == 23, sorted(by_key)  # 21 sensors, the switch, Windows recommended (#1749)
     for key, ent in by_key.items():
         assert ent.device_id == device.id, key
         expected_category = EntityCategory.DIAGNOSTIC if key in _DIAGNOSTIC else None
@@ -80,6 +80,9 @@ async def test_icon_translations_load(make_house) -> None:
     entity_icons = await async_get_icons(house.hass, "entity", integrations=[CA_DOMAIN])
     assert entity_icons[CA_DOMAIN]["sensor"]["trend_direction"]["state"]["warming"] == "mdi:trending-up"
     assert entity_icons[CA_DOMAIN]["switch"]["automation_enabled"]["default"] == "mdi:robot"
+    windows_icons = entity_icons[CA_DOMAIN]["binary_sensor"]["windows_recommended"]  # Issue #1749
+    assert windows_icons["default"] == "mdi:window-closed-variant"
+    assert windows_icons["state"]["on"] == "mdi:window-open-variant"
     service_icons = await async_get_icons(house.hass, "services", integrations=[CA_DOMAIN])
     assert set(service_icons[CA_DOMAIN]) == {
         "respond_to_suggestion",

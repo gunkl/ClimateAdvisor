@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "組み込み Claude: 最大応答長は {value} トークンです。{required} 以上が必要です。"
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "窓の開放を推奨",
+        "state": {
+          "on": "今すぐ開ける",
+          "off": "閉めたまま"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "次に開ける時刻"
+          },
+          "next_close": {
+            "name": "次に閉める時刻"
+          },
+          "reason": {
+            "name": "理由",
+            "state": {
+              "cooler_outside": "外の空気の方が涼しい",
+              "free_heating": "外の暖かい空気が役立つ",
+              "humid_outside": "外の湿度が高すぎる",
+              "warming_outside": "外の方が室内より暖かい",
+              "too_cool": "外が涼しすぎる",
+              "none": "開放時間帯なし"
+            }
+          },
+          "planned_today": {
+            "name": "今日の予定"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "日のタイプ",

@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "内置 Claude：最大响应长度为 {value} 词元；至少需要 {required}。"
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "建议开窗",
+        "state": {
+          "on": "现在开窗",
+          "off": "保持关闭"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "下次开窗"
+          },
+          "next_close": {
+            "name": "下次关窗"
+          },
+          "reason": {
+            "name": "原因",
+            "state": {
+              "cooler_outside": "室外空气更凉爽",
+              "free_heating": "室外较暖的空气有帮助",
+              "humid_outside": "室外太潮湿",
+              "warming_outside": "室外比室内暖和",
+              "too_cool": "室外太凉",
+              "none": "没有开窗时段"
+            }
+          },
+          "planned_today": {
+            "name": "今天已安排"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "日类型",

@@ -11,6 +11,7 @@
     "ai_skills_investigator.py": 99.1,
     "api.py": 100.0,
     "automation.py": 96.7,
+    "binary_sensor.py": 100.0,
     "briefing.py": 97.5,
     "chart_log.py": 97.0,
     "classification_fsm.py": 100.0,

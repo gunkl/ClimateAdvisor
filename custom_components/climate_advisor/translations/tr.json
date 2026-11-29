@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Yerleşik Claude: Azami yanıt uzunluğu {value} token; en az {required} gerekiyor."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "Pencereleri açma önerisi",
+        "state": {
+          "on": "Şimdi aç",
+          "off": "Kapalı tut"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "Sonraki açma"
+          },
+          "next_close": {
+            "name": "Sonraki kapatma"
+          },
+          "reason": {
+            "name": "Neden",
+            "state": {
+              "cooler_outside": "Dışarıdaki hava daha serin",
+              "free_heating": "Dışarıdaki daha sıcak hava yardımcı olur",
+              "humid_outside": "Dışarısı çok nemli",
+              "warming_outside": "Dışarısı içeriden daha sıcak",
+              "too_cool": "Dışarısı çok serin",
+              "none": "Pencere dönemi yok"
+            }
+          },
+          "planned_today": {
+            "name": "Bugün için planlandı"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "Gün tipi",

@@ -50,6 +50,7 @@ ENGLISH_NAMES = {
     ("sensor", "heat_threshold"): "Heat Threshold",
     ("sensor", "cool_threshold"): "Cool Threshold",
     ("switch", "automation_enabled"): "Automation",
+    ("binary_sensor", "windows_recommended"): "Windows recommended",  # Issue #1749
 }
 
 # The option labels config_flow.py built in Python before they moved to ``selector`` (the before).
@@ -90,7 +91,7 @@ def _options(key: str) -> dict[str, str]:
 
 
 def _sensor_entities() -> list:
-    from custom_components.climate_advisor import sensor, switch
+    from custom_components.climate_advisor import binary_sensor, sensor, switch
 
     coordinator = MagicMock()
     coordinator.data = {}
@@ -104,13 +105,14 @@ def _sensor_entities() -> list:
 
     asyncio.run(sensor.async_setup_entry(hass, entry, added.extend))
     asyncio.run(switch.async_setup_entry(hass, entry, added.extend))
+    asyncio.run(binary_sensor.async_setup_entry(hass, entry, added.extend))  # Issue #1749
     return added
 
 
 class TestEntityNames:
     def test_every_entity_is_named_by_translation_key_not_attr_name(self):
         entities = _sensor_entities()
-        assert len(entities) == 22  # 21 sensors + the automation switch
+        assert len(entities) == 23  # 21 sensors + the automation switch + Windows recommended (#1749)
         for ent in entities:
             assert not hasattr(ent, "_attr_name"), type(ent).__name__
             assert ent._attr_has_entity_name is True
@@ -119,7 +121,10 @@ class TestEntityNames:
     def test_english_names_are_exactly_the_old_hard_coded_names(self):
         platform_of = {}
         for ent in _sensor_entities():
-            platform_of[ent._attr_translation_key] = "switch" if type(ent).__name__.endswith("Switch") else "sensor"
+            name = type(ent).__name__
+            platform_of[ent._attr_translation_key] = (
+                "switch" if name.endswith("Switch") else "binary_sensor" if name.endswith("BinarySensor") else "sensor"
+            )
         assert {(platform_of[k], k): v for (_p, k), v in ENGLISH_NAMES.items()} == {
             (platform_of[k], k): _STRINGS["entity"][platform_of[k]][k]["name"] for (_p, k) in ENGLISH_NAMES
         }

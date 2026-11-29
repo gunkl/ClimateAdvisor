@@ -29,6 +29,7 @@ if "homeassistant" not in sys.modules:
 from homeassistant.helpers.device_registry import DeviceEntryType  # noqa: E402
 from homeassistant.helpers.entity import EntityCategory  # noqa: E402
 
+from custom_components.climate_advisor import binary_sensor as binary_sensor_platform  # noqa: E402
 from custom_components.climate_advisor import entity as entity_mod  # noqa: E402
 from custom_components.climate_advisor import sensor as sensor_platform  # noqa: E402
 from custom_components.climate_advisor import switch as switch_platform  # noqa: E402
@@ -89,10 +90,12 @@ def test_unique_ids_are_unchanged():
     assert {s._attr_unique_id for s in sensors} == {f"zone1_{k}" for k in _SENSOR_KEYS}
     (switch,) = _entities(switch_platform)
     assert switch._attr_unique_id == "zone1_automation_enabled"
+    (windows,) = _entities(binary_sensor_platform)  # Issue #1749
+    assert windows._attr_unique_id == "zone1_windows_recommended"
 
 
 def test_every_entity_uses_the_shared_base_and_translated_name():
-    for ent in [*_entities(sensor_platform), *_entities(switch_platform)]:
+    for ent in [*_entities(sensor_platform), *_entities(switch_platform), *_entities(binary_sensor_platform)]:
         assert isinstance(ent, ClimateAdvisorEntity)
         assert ent._attr_has_entity_name is True
         assert not hasattr(ent, "_attr_name")
@@ -102,7 +105,7 @@ def test_every_entity_uses_the_shared_base_and_translated_name():
 def test_one_service_device_per_zone(monkeypatch):
     # DeviceInfo is a TypedDict in Home Assistant; the unit tier's stub is a mock, so read the fields as a dict.
     monkeypatch.setattr(entity_mod, "DeviceInfo", dict)
-    for ent in [*_entities(sensor_platform), *_entities(switch_platform)]:
+    for ent in [*_entities(sensor_platform), *_entities(switch_platform), *_entities(binary_sensor_platform)]:
         info = ent._attr_device_info
         assert info["identifiers"] == {(DOMAIN, "zone1")}
         assert info["name"] == "Living Room"
@@ -121,11 +124,16 @@ def test_diagnostic_and_disabled_entities():
     (switch,) = _entities(switch_platform)
     assert getattr(switch, "_attr_entity_category", None) is None
     assert getattr(switch, "_attr_entity_registry_enabled_default", True) is True
+    # Windows recommended (#1749) is a primary entity too: not diagnostic, enabled by default.
+    (windows,) = _entities(binary_sensor_platform)
+    assert getattr(windows, "_attr_entity_category", None) is None
+    assert getattr(windows, "_attr_entity_registry_enabled_default", True) is True
 
 
 def test_parallel_updates_set_on_both_platforms():
     assert sensor_platform.PARALLEL_UPDATES == 0
     assert switch_platform.PARALLEL_UPDATES == 0
+    assert binary_sensor_platform.PARALLEL_UPDATES == 0
 
 
 def test_update_failed_message_in_every_language():
@@ -153,7 +161,8 @@ def test_icons_json_covers_every_entity_and_service():
     sensor_keys = {s._attr_translation_key for s in _entities(sensor_platform)}
     assert set(icons["entity"]["sensor"]) == sensor_keys
     assert set(icons["entity"]["switch"]) == {"automation_enabled"}
-    for platform in ("sensor", "switch"):
+    assert set(icons["entity"]["binary_sensor"]) == {"windows_recommended"}  # Issue #1749
+    for platform in ("sensor", "switch", "binary_sensor"):
         for key, spec in icons["entity"][platform].items():
             assert spec["default"].startswith("mdi:"), key
     from custom_components.climate_advisor.services import ZONE_SCOPED_SERVICES
@@ -164,7 +173,7 @@ def test_icons_json_covers_every_entity_and_service():
         "warming": "mdi:trending-up",
         "cooling": "mdi:trending-down",
     }
-    for ent in [*_entities(sensor_platform), *_entities(switch_platform)]:
+    for ent in [*_entities(sensor_platform), *_entities(switch_platform), *_entities(binary_sensor_platform)]:
         assert getattr(ent, "_attr_icon", None) is None, ent._attr_translation_key
     # The one code icon left depends on per-sensor detail, not on the state (documented exception).
     with_property = {

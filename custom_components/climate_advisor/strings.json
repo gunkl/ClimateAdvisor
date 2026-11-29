@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Built-in Claude: Maximum Response Length is {value} tokens; it needs at least {required}."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "Windows recommended",
+        "state": {
+          "on": "Open now",
+          "off": "Keep closed"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "Next open"
+          },
+          "next_close": {
+            "name": "Next close"
+          },
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "cooler_outside": "Cooler air outside",
+              "free_heating": "Warmer air outside helps",
+              "humid_outside": "Too humid outside",
+              "warming_outside": "Warmer outside than inside",
+              "too_cool": "Too cool outside",
+              "none": "No window period"
+            }
+          },
+          "planned_today": {
+            "name": "Planned today"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "Day Type",

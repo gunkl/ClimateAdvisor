@@ -173,19 +173,24 @@ def is_direction_vetoed(step: TimelineStep) -> bool:
     return step.status == "held" and step.meta.get("hold_kind") == DIRECTION_VETO
 
 
-def _live_open_ok(step: TimelineStep, live: CardLive) -> bool:
-    """Whether the live direction rule lets the occupant open the windows for this (already-started) open step."""
+def _open_ok(reason: str, live: CardLive) -> bool:
+    """Whether the live direction rule lets the occupant open the windows for an open step with this ``reason``."""
     if live.humid_dp_f is not None:
         return False  # Issue #1692: humid outdoor air never helps, whatever its temperature
     o, i = live.outdoor, live.indoor
     if o is None or i is None:
         return True  # unknown readings never veto
     if live.direction_ok:
-        if step.reason == "windows_open.free_heating" and o > i:
+        if reason == "windows_open.free_heating" and o > i:
             return True
         if o < i:
             return True
     return False
+
+
+def _live_open_ok(step: TimelineStep, live: CardLive) -> bool:
+    """Whether the live direction rule lets the occupant open the windows for this (already-started) open step."""
+    return _open_ok(step.reason, live)
 
 
 def apply_direction_veto(tl: Timeline, now: datetime, live: CardLive) -> Timeline:
@@ -281,6 +286,107 @@ def window_card_text(
     when the plan has no window step today. See ``window_card_msg`` for the rules."""
     got = window_card_msg(tl, now, live)
     return None if got is None else (card_text(got[0], lang), got[1])
+
+
+# ---------------------------------------------------------------------------
+# Windows recommended (Issue #1749): the plan's window answer as a state, for automations
+# ---------------------------------------------------------------------------
+
+# ``reason`` codes of the Windows recommended binary sensor (machine-stable; the texts are in strings.json,
+# ``entity.binary_sensor.windows_recommended.state_attributes.reason.state``). The recommended-now codes say why opening
+# helps, the others why the windows stay closed.
+WINDOWS_REASON_COOLER = "cooler_outside"  # inside a planned period: cooler outside air helps the house
+WINDOWS_REASON_FREE_HEATING = "free_heating"  # inside a planned period: the outside is warmer and the house needs it
+WINDOWS_REASON_HUMID = "humid_outside"  # the humid-air guard (#1691/#1692) keeps the windows closed
+WINDOWS_REASON_WARMING = "warming_outside"  # outside is not cooler than inside: opening would warm the house
+WINDOWS_REASON_TOO_COOL = "too_cool"  # outside is cooler than a house the heat is holding at its floor
+WINDOWS_REASON_NONE = "none"  # no window period right now (nothing holds the windows shut but the plan itself)
+WINDOWS_REASONS = (
+    WINDOWS_REASON_COOLER,
+    WINDOWS_REASON_FREE_HEATING,
+    WINDOWS_REASON_HUMID,
+    WINDOWS_REASON_WARMING,
+    WINDOWS_REASON_TOO_COOL,
+    WINDOWS_REASON_NONE,
+)
+_VETO_REASONS = {
+    "held.direction_veto.humid": WINDOWS_REASON_HUMID,
+    "held.direction_veto.heat": WINDOWS_REASON_TOO_COOL,
+    "held.direction_veto.warm": WINDOWS_REASON_WARMING,
+}
+
+
+@dataclass(frozen=True)
+class WindowsRecommendation:
+    """The plan's window answer right now: ``on`` (open them now), why, and the plan's next open / close times."""
+
+    on: bool
+    reason: str
+    next_open: datetime | None
+    next_close: datetime | None
+    planned_today: bool  # ANOTHER window period still starts later today (its open step is ahead)
+    refresh_at: datetime | None = None  # when the answer next changes by the plan's own times (the entity's timer)
+
+
+def windows_recommendation(tl: Timeline, now: datetime, live: CardLive) -> WindowsRecommendation:
+    """Whether the plan says the windows should be open now, read off the SAME plan the other surfaces read.
+
+    The answer is the chart strip's "Win plan" row at ``now`` (``planned_windows_open``: a window period of the plan,
+    the live-vetoed one left out) with the Next Action card's live rules on top: with the windows open while the card
+    says "close the windows" (humid air coming in, or the direction rule failing), and with them shut inside a running
+    period whose open step is not the card's step today (open already at plan time, or across midnight), the answer is
+    off. Nothing is planned here; the open and close times are the plan's own steps (a period the live rule vetoes is
+    not counted, as in the briefing and the strips). ``planned_today`` is True when ANOTHER window period still starts
+    later today (its open step is ahead).
+    """
+    tl = apply_direction_veto(tl, now, live)
+    periods = [(o, c) for o, c in window_periods(tl) if o is None or not is_direction_vetoed(o)]
+    opens = [o.ts for o, _c in periods if o is not None and o.ts > now]
+    closes = [c.ts for _o, c in periods if c.ts > now]
+    next_open = min(opens, default=None)
+    next_close = min(closes, default=None)
+    planned_today = any(t.date() == now.date() for t in opens)
+
+    current = next(
+        ((o, c) for o, c in periods if (o.ts if o is not None else now) <= now < c.ts),
+        None,
+    )
+    known = live.outdoor is not None and live.indoor is not None
+
+    def answer(on: bool, reason: str, *, held_until: datetime | None = None) -> WindowsRecommendation:
+        due = [t for t in (next_open, next_close, held_until) if t is not None]
+        return WindowsRecommendation(on, reason, next_open, next_close, planned_today, min(due, default=None))
+
+    def veto_reason() -> str:
+        if live.humid_dp_f is not None:
+            return WINDOWS_REASON_HUMID
+        return WINDOWS_REASON_TOO_COOL if live.heat_side_veto else WINDOWS_REASON_WARMING
+
+    if current is not None:
+        opened, closes_at = current
+        if live.windows_open:
+            if live.humid_dp_f is not None:
+                return answer(False, WINDOWS_REASON_HUMID)
+            if known and not live.direction_ok:
+                return answer(False, veto_reason())
+        elif not _open_ok(opened.reason if opened is not None else "", live):
+            # windows shut inside a running period the open step of which is not today's card step (open already at
+            # plan time, or a period across midnight): the same live open rule the veto applies to the card's step
+            return answer(False, veto_reason(), held_until=closes_at.ts)
+        # the card's own wording for an open that warms the house (outdoor warmer, direction still fine)
+        free_heat = known and live.outdoor is not None and live.indoor is not None and live.outdoor > live.indoor
+        return answer(True, WINDOWS_REASON_FREE_HEATING if free_heat else WINDOWS_REASON_COOLER)
+    step = card_user_step(tl, now, windows_open=live.windows_open)
+    if live.humid_dp_f is not None:
+        reason = WINDOWS_REASON_HUMID
+    elif step is not None and is_direction_vetoed(step):
+        reason = _VETO_REASONS.get(str(step.meta.get("hold")), WINDOWS_REASON_WARMING)
+    else:
+        reason = WINDOWS_REASON_NONE
+    held_close = None
+    if step is not None and is_direction_vetoed(step):
+        held_close = min((c.ts for o, c in window_periods(tl) if o is step and c.ts > now), default=None)
+    return answer(False, reason, held_until=held_close)
 
 
 # Issue #1341 (Q6): the cards whose message tells the occupant to open windows. The harness and the invariant tests

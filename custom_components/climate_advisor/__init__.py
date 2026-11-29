@@ -122,7 +122,7 @@ from .zone_registry import ClimateAdvisorConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["sensor", "switch"]
+PLATFORMS = ["sensor", "binary_sensor", "switch"]
 
 # Set up from the UI only; no YAML configuration (needed now that the integration has async_setup, #1637).
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)

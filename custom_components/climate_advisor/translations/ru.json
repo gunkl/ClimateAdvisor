@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Встроенный Claude: Максимальная длина ответа — {value} токенов; нужно не менее {required}."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "Рекомендовано открыть окна",
+        "state": {
+          "on": "Открыть сейчас",
+          "off": "Держать закрытыми"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "Следующее открытие"
+          },
+          "next_close": {
+            "name": "Следующее закрытие"
+          },
+          "reason": {
+            "name": "Причина",
+            "state": {
+              "cooler_outside": "На улице воздух прохладнее",
+              "free_heating": "Тёплый воздух снаружи помогает",
+              "humid_outside": "На улице слишком влажно",
+              "warming_outside": "На улице теплее, чем в доме",
+              "too_cool": "На улице слишком прохладно",
+              "none": "Нет периода проветривания"
+            }
+          },
+          "planned_today": {
+            "name": "Запланировано на сегодня"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "Тип дня",

@@ -34,6 +34,7 @@ ENGLISH_BEFORE = {
     "ai_status": ("sensor.house_ai_status", "House AI Status"),
     "automation_enabled": ("switch.house_automation", "House Automation"),
     "automation_status": ("sensor.house_status", "House Status"),
+    "windows_recommended": ("binary_sensor.house_windows_recommended", "House Windows recommended"),
     "compliance_score": ("sensor.house_comfort_score", "House Comfort Score"),
     "contact_status": ("sensor.house_contact_sensors", "House Contact Sensors"),
     "cool_threshold": ("sensor.house_cool_threshold", "House Cool Threshold"),
@@ -90,8 +91,9 @@ async def test_english_install_keeps_its_entity_ids_and_friendly_names(make_hous
     # Issue #1637: Trend is disabled by default on a new install, so it has no state (no friendly name) until the
     # user enables it; its entity id is still the one recorded before.
     assert {k: v[:2] for k, v in found.items()} == {**ENGLISH_BEFORE, "trend_direction": ("sensor.house_trend", None)}
-    # 21 sensors + the switch, every one named by its translation key (no hard-coded name).
-    assert len(found) == 22
+    # 21 sensors + the switch + the Windows recommended binary sensor (#1749), every one named by its translation key
+    # (no hard-coded name).
+    assert len(found) == 23
     reg = er.async_get(house.hass)
     for entry in er.async_entries_for_config_entry(reg, house.ca_entry.entry_id):
         assert entry.translation_key == entry.unique_id.removeprefix(f"{house.ca_entry.entry_id}_")

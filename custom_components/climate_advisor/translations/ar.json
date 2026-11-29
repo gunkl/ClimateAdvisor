@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Claude المدمج: الحد الأقصى لطول الرد هو {value} رمز؛ ويلزم {required} على الأقل."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "النوافذ الموصى بها",
+        "state": {
+          "on": "افتحها الآن",
+          "off": "أبقِها مغلقة"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "الفتح التالي"
+          },
+          "next_close": {
+            "name": "الإغلاق التالي"
+          },
+          "reason": {
+            "name": "السبب",
+            "state": {
+              "cooler_outside": "الهواء في الخارج أبرد",
+              "free_heating": "الهواء الأدفأ في الخارج يساعد",
+              "humid_outside": "الرطوبة مرتفعة جدًا في الخارج",
+              "warming_outside": "الجو في الخارج أدفأ منه في الداخل",
+              "too_cool": "الجو في الخارج بارد جدًا",
+              "none": "لا توجد فترة للنوافذ"
+            }
+          },
+          "planned_today": {
+            "name": "مخطط لها اليوم"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "نوع اليوم",

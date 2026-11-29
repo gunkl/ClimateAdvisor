@@ -2,7 +2,7 @@
 
 # AI Provider Migration — Owner's Live-House Test (Issue #1336)
 
-**What the occupant experiences.** An install that used built-in Claude (removed in 0.9.99,
+**What the occupant experiences.** An install that used built-in Claude (removed in 0.9.101,
 [Issue #1650](builtin-claude-removed.md)) moves to Home Assistant's AI Task. After the move, the
 AI Investigator gives the same sectioned report in the same language, from the same Claude
 model, through HA's Anthropic integration. Climate Advisor no longer holds the key. This
@@ -70,7 +70,7 @@ no longer be taken.
 
 - **Other providers** (OpenAI, Google, Ollama, OpenRouter) are covered by the unit and
   real-HA tests with a fake AI Task entity, not by the live house.
-- **Built-in Claude** is gone (0.9.99); see [Built-in Claude removal](builtin-claude-removed.md).
+- **Built-in Claude** is gone (0.9.101); see [Built-in Claude removal](builtin-claude-removed.md).
 
 ## Disclosure Path
 

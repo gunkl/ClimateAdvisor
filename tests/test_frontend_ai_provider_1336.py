@@ -45,7 +45,7 @@ _NEW_SETTINGS_KEYS = [
     "settings.ai_task_entity.label",
     "settings.ai_task_entity.description",
 ]
-# Built-in Claude's settings and notices (removed in 0.9.99, Issue #1650): no catalog may keep them.
+# Built-in Claude's settings and notices (removed in 0.9.101, Issue #1650): no catalog may keep them.
 _REMOVED_KEYS = {
     "settings": [
         "settings.ai_provider.label",

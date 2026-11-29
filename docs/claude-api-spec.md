@@ -2,7 +2,7 @@
 
 # AI Client — Territory Spec (Tier 3)
 
-**Issue #1650:** the built-in Anthropic client was removed in 0.9.99. `ClaudeAPIClient` (the class
+**Issue #1650:** the built-in Anthropic client was removed in 0.9.101. `ClaudeAPIClient` (the class
 and the module `claude_api.py` keep their old names) is now only the AI Task client: it calls
 Home Assistant's `ai_task.async_generate_data` and wraps the call in a circuit breaker, daily
 request limits and a metadata-only request history. Earlier versions of this spec described
@@ -17,7 +17,7 @@ Anthropic SDK.
 | What does `async_request()` return when the circuit is open, and does it update any counters? | `ClaudeResponse(success=False, circuit_open=True)`. No counter, history entry or network call. | [`async_request()` Contract](#async_request-contract) |
 | Is there a retry? | No. A provider that fails at its output limit fails the same way again, and `ai_task` can take up to `AI_TASK_TIMEOUT_SECONDS` (300 s) per attempt. | [The call](#the-call) |
 | Which `error_code` does a failed AI Task call get? | By translation key or message: `ai_output_limit`, `ai_context_limit`, `ai_task_no_entity`, else `ai_provider_error`. | [Error Classification](#error-classification) |
-| Is there a cost figure or monthly budget? | No (removed in 0.9.99). AI Task reports no token usage to callers; spending limits are the provider's. | [What the client does not do](#what-the-client-does-not-do) |
+| Is there a cost figure or monthly budget? | No (removed in 0.9.101). AI Task reports no token usage to callers; spending limits are the provider's. | [What the client does not do](#what-the-client-does-not-do) |
 | Is there one client per zone? | No, one per install: `hass.data[f"{DOMAIN}_ai"]["client"]`, shared by every zone's coordinator. | [One shared client per install](#one-shared-client-per-install-issue-1336) |
 
 ## Scope

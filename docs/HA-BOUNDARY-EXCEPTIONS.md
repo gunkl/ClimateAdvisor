@@ -51,7 +51,7 @@ The standing allowed scope is in [claude.md, Home Assistant Boundary Rule](../cl
 - **Why**: AI Task is Home Assistant's own pattern for "an integration needs an LLM, so let the user bring theirs". It replaced a Climate Advisor-owned key and per-provider code. The limit lookup is the only way to warn before a run: AI Task returns no token counts and no stop reason, and HA's Anthropic and OpenAI integrations raise an error at the output limit instead of returning a partial report.
 - **Risk**: Low. One service call on an entity the owner chose, plus a read of settings the owner can already see in the provider's options. The settings keys are not a public HA API, so a provider change can only turn a warning into "can't check".
 - **Resolution plan**: None needed while AI Task is HA's recommended path. Re-check the read keys at each HA minor release with the limit-reader unit tests.
-- **Built-in Claude** (deprecated in the same issue) called the Anthropic cloud API directly with the owner's key. It was removed in 0.9.99 (Issue #1650), and its line in `claude.md`'s Boundary Rule with it. Climate Advisor no longer calls any AI cloud API itself.
+- **Built-in Claude** (deprecated in the same issue) called the Anthropic cloud API directly with the owner's key. It was removed in 0.9.101 (Issue #1650), and its line in `claude.md`'s Boundary Rule with it. Climate Advisor no longer calls any AI cloud API itself.
 - **Status**: Active. Detail: [AI Integration Brief](ai-integration.md#provider-model-ai-task-first-issue-1336).
 
 ### 4. Worker Processes for Long Pure-Python Jobs (Issue #1722)

@@ -3,7 +3,7 @@
 # Removed: Built-in Claude (Issues #1336, #1650)
 
 **What the occupant experiences.** Built-in Claude (an Anthropic API key pasted into Climate
-Advisor's AI settings) was deprecated in 0.9.51 and removed in 0.9.99. If you used it, your AI
+Advisor's AI settings) was deprecated in 0.9.51 and removed in 0.9.101. If you used it, your AI
 stays on after the upgrade but runs through a Home Assistant AI Task entity, and Climate
 Advisor deletes the key it stored. A notice in **Settings > Repairs** asks you to choose an AI
 Task entity. Until you do, the Investigator uses Home Assistant's preferred AI Task entity if
@@ -14,7 +14,7 @@ and no AI report is written on its own.
 
 | Question | Short answer | → Full answer |
 |---|---|---|
-| What happens to my install when I upgrade to 0.9.99? | Config entry migration v22 removes the API key and the other built-in Claude settings and raises the Repairs notice. AI stays on, with no AI Task entity chosen. | [What the upgrade does](#what-the-upgrade-does) |
+| What happens to my install when I upgrade to 0.9.101? | Config entry migration v22 removes the API key and the other built-in Claude settings and raises the Repairs notice. AI stays on, with no AI Task entity chosen. | [What the upgrade does](#what-the-upgrade-does) |
 | Does Climate Advisor still hold my Claude key? | No. The v22 migration deletes it from every zone's entry and from the v21 backup copy of a zone's own settings. | [What the upgrade does](#what-the-upgrade-does) |
 | How do I keep using Claude? | Add HA's Anthropic integration and an AI Task, untick *Recommended model settings*, set max tokens to 8192 or more and thinking effort to medium, then choose the AI Task entity in Climate Advisor's AI settings. | [How to move](#how-to-move) |
 | What do I lose by moving? | Live streaming of the report, Climate Advisor's cost figure and monthly budget, and the "partial report" flag. | [What changed](#what-changed) |

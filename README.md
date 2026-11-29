@@ -174,7 +174,7 @@ The optional AI Investigator reads what Climate Advisor did and why, and writes 
 
 The report appears all at once when it is ready. Climate Advisor no longer shows the cost of an AI Task run; your provider's account shows usage and spending.
 
-**Used Climate Advisor's built-in Claude before 0.9.99?** Built-in Claude (an Anthropic API key pasted into Climate Advisor) was removed in 0.9.99, and Climate Advisor deleted the key it had stored. Your AI stays on but has no AI Task entity yet, and a notice in **Settings > Repairs** says so. To keep using the same Claude:
+**Used Climate Advisor's built-in Claude before 0.9.101?** Built-in Claude (an Anthropic API key pasted into Climate Advisor) was removed in 0.9.101, and Climate Advisor deleted the key it had stored. Your AI stays on but has no AI Task entity yet, and a notice in **Settings > Repairs** says so. To keep using the same Claude:
 
 1. Add Home Assistant's **Anthropic** integration with your API key, then add an **AI Task** to it.
 2. **Untick "Recommended model settings"** so you can set **max tokens to 8192** (the default is 3000, too small for a full report). Pick the same Claude model you used before and set thinking effort to **medium**.

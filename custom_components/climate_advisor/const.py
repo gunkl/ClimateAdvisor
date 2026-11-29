@@ -2267,7 +2267,7 @@ ATTR_FORECAST_BIAS_CONFIDENCE = "forecast_bias_confidence"
 
 # ---------------------------------------------------------------------------
 # AI Investigator (Issue #68). Every request goes through Home Assistant AI Task (Issue #1336);
-# the built-in Claude client was removed in 0.9.99 (Issue #1650).
+# the built-in Claude client was removed in 0.9.101 (Issue #1650).
 # ---------------------------------------------------------------------------
 
 # Config keys

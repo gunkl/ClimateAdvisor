@@ -14,28 +14,28 @@ for the full audit of what was ported vs. retired as redundant.
 **Issue #1336 (0.9.51):** the AI Investigator can run on any AI provider set up in Home
 Assistant, through HA's AI Task. AI settings are install-wide. See
 [Provider model](#provider-model-ai-task-first-issue-1336).
-**Issue #1650 (0.9.99):** built-in Claude (Climate Advisor's own Anthropic client and key) is
+**Issue #1650 (0.9.101):** built-in Claude (Climate Advisor's own Anthropic client and key) is
 removed. AI Task is the only path; see [Built-in Claude removal](builtin-claude-removed.md).
 
 ## Anchors
 
 | Question | Short answer | → Full answer |
 |---|---|---|
-| Which AI providers can the Investigator use (Issue #1336)? | Any Home Assistant integration that offers an AI Task entity: OpenAI, Google, Anthropic, Ollama, OpenRouter, Nabu Casa Cloud, or a custom one. The occupant picks the entity in AI settings; empty = HA's preferred AI Task entity. Climate Advisor keeps no key. Built-in Claude was removed in 0.9.99. | [Provider model](#provider-model-ai-task-first-issue-1336) |
+| Which AI providers can the Investigator use (Issue #1336)? | Any Home Assistant integration that offers an AI Task entity: OpenAI, Google, Anthropic, Ollama, OpenRouter, Nabu Casa Cloud, or a custom one. The occupant picks the entity in AI settings; empty = HA's preferred AI Task entity. Climate Advisor keeps no key. Built-in Claude was removed in 0.9.101. | [Provider model](#provider-model-ai-task-first-issue-1336) |
 | What does the AI provider need to be set to (Issue #1336)? | A context window of at least 16k tokens for input (owner decision) and an output limit of at least 8192 tokens with reasoning at medium. A window that holds both (Ollama `num_ctx`) needs 24k; suggest 32768. Token sizes are estimates from character counts. | [Provider requirements](#provider-requirements-issue-1336) |
 | Which provider limits can Climate Advisor read and warn about? | Anthropic, OpenAI, Google `max_tokens` (defaults 3000, 3000, 19400) and Ollama `num_ctx` (default 8192). OpenRouter, Nabu Casa Cloud and custom integrations can't be checked. Limits only ever warn; nothing blocks. | [Provider limits](#provider-limits-climate-advisor-can-read) |
 | When is the occupant warned about a too-small limit? | Three times, from one reader (`ai_limits.async_read_limits`): after saving AI settings (`ai_limits_warning` step), before each run (`GET ai_limits`, *Run anyway* / *Cancel*), and after a run that hit a limit or came back cut short (error-code and cut-short notices). | [Limit checks](#limit-checks-warn-never-block) |
 | Are AI settings per zone? | No, install-wide since 0.9.51. The same values sit on every zone's entry (saving in one zone copies them to all), one shared client serves every zone, and migration v21 unified existing per-zone settings. | [Install-wide settings](#install-wide-settings-and-the-shared-client) |
-| What did the move to AI Task give up? | Live streaming (the report appears all at once), cost tracking and the monthly budget, and the "partial report" flag (HA's Anthropic and OpenAI integrations raise an error at the output limit). Accepted by the owner (2026-11-20); built-in Claude, which had all three, was removed in 0.9.99. | [What AI Task does not give](#what-ai-task-does-not-give-accepted-losses) |
-| Which reasoning levels does Climate Advisor offer? | None: reasoning is the AI provider's own setting (medium recommended). The `ai_reasoning_effort` option and the built-in client's extended-thinking path were removed in 0.9.99. | [Reasoning: medium at most](#reasoning-medium-at-most) |
+| What did the move to AI Task give up? | Live streaming (the report appears all at once), cost tracking and the monthly budget, and the "partial report" flag (HA's Anthropic and OpenAI integrations raise an error at the output limit). Accepted by the owner (2026-11-20); built-in Claude, which had all three, was removed in 0.9.101. | [What AI Task does not give](#what-ai-task-does-not-give-accepted-losses) |
+| Which reasoning levels does Climate Advisor offer? | None: reasoning is the AI provider's own setting (medium recommended). The `ai_reasoning_effort` option and the built-in client's extended-thinking path were removed in 0.9.101. | [Reasoning: medium at most](#reasoning-medium-at-most) |
 | What stops the integration from hammering the AI provider during an outage? | A circuit breaker trips after `AI_CIRCUIT_BREAKER_THRESHOLD` consecutive failures, blocks all calls for `AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS`, then probes once in half-open state before re-closing. It is install-wide since the client is shared. | [Circuit Breaker](#circuit-breaker) |
 | How are auto and manual AI requests counted separately, and what resets them? | `auto_requests_today` and `manual_requests_today` are distinct daily counters; `_reset_daily_counters_if_needed()` zeroes both at the top of every `async_request()` call when the date has changed. | [Rate Limiting](#rate-limiting) |
 | What is the fixed return shape from every skill execution, regardless of success or fallback? | Every `async_execute()` call returns a 6-key dict: `{success, source, data, error, input_context, raw_response}`. Source is `"ai"`, `"fallback"`, or `"error"`. | [Return Contract](#return-contract) |
 | Is there still a separate "activity report" skill? | No (Issue #563) — it was merged into `"investigator"`. The dashboard's silent/scheduled report and the on-demand focus-driven investigation are now two entry modes of the same skill, same prompt, same context-provider registry. | [investigator](#investigator-merged-issue-563) |
-| Does the investigator have its own model/token/reasoning config? | No. Those settings were removed with built-in Claude (0.9.99); the provider's own settings apply. The v22 config migration deletes any stored values. | [investigator](#investigator-merged-issue-563) |
+| Does the investigator have its own model/token/reasoning config? | No. Those settings were removed with built-in Claude (0.9.101); the provider's own settings apply. The v22 config migration deletes any stored values. | [investigator](#investigator-merged-issue-563) |
 | Why did the KNOWN-FIXED ISSUES context section used to grow without bound? | `_fix_is_relevant()`'s escape-hatch rule matched any entry with a non-empty `scope_not_covered` field, which was mandatory on every entry — so all 169 entries always passed regardless of the intended version-scoping. Fixed by removing the field entirely and bounding by recency count instead. | [Known Fixes Context](ai-skills-spec.md#known-fixes-context) |
 | What are the full pre/post/invariant contracts for `ClaudeAPIClient.async_request()` and the circuit breaker? | The Tier 3 spec covers the 5-row circuit breaker transition table, the guard sequence for `async_request()`, `ClaudeResponse` mutual-exclusivity invariants, and the AI Task call with its error classification. | [AI client spec](claude-api-spec.md) |
-| How do I move an install from built-in Claude to AI Task, and how is it tested on the owner's house? | Add HA's Anthropic integration and an AI Task subentry, untick *Recommended model settings*, set max tokens to 8192 or more and thinking effort to medium, then pick its entity in AI settings. Upgrading to 0.9.99 does not move you (it deletes the stored key and raises a Repairs notice). The owner's live-house checklist is in the migration doc. | [Built-in Claude removal](builtin-claude-removed.md) |
+| How do I move an install from built-in Claude to AI Task, and how is it tested on the owner's house? | Add HA's Anthropic integration and an AI Task subentry, untick *Recommended model settings*, set max tokens to 8192 or more and thinking effort to medium, then pick its entity in AI settings. Upgrading to 0.9.101 does not move you (it deletes the stored key and raises a Repairs notice). The owner's live-house checklist is in the migration doc. | [Built-in Claude removal](builtin-claude-removed.md) |
 | What are the full contracts for the skill registry, execution pipeline, and the registered skill? | The Tier 3 spec covers `AISkillRegistry` registration and lookup, the 6-step execution pipeline, return contract enforcement, the merged `investigator` skill's context/parse/fallback contracts, and caching behavior. | [AI Skills Framework — Territory Spec](ai-skills-spec.md) |
 
 ---
@@ -52,7 +52,7 @@ appears all at once instead of writing itself live, and it shows no cost. A hous
 keeps their data at home can point it at a local Ollama model.
 
 **One provider path.** `homeassistant.components.ai_task.async_generate_data` on `ai_task_entity`
-(`""` = HA's preferred AI Task entity). There is no provider setting. Until 0.9.99 there was a
+(`""` = HA's preferred AI Task entity). There is no provider setting. Until 0.9.101 there was a
 second one, built-in Claude (Climate Advisor's own Anthropic client and key). Migration v22
 removed it, deleted the stored key and raised the `builtin_claude_removed` Repairs notice for
 installs that used it ([Built-in Claude removal](builtin-claude-removed.md)).
@@ -112,7 +112,7 @@ request limits count across all zones together.
 ### Migration v21 (config entry 20 → 21)
 
 **What the occupant experienced on the first start of 0.9.51.** Nothing broke. An install
-with a Claude key kept using built-in Claude (removed in 0.9.99, see migration v22 below). If exactly one
+with a Claude key kept using built-in Claude (removed in 0.9.101, see migration v22 below). If exactly one
 zone had AI on (the usual case), its settings now apply to every zone. If several zones had
 AI on with different settings, one Repairs notice says which zone's settings were kept.
 
@@ -139,7 +139,7 @@ Downgrades are unsupported, so the new keys need only a release-notes warning.
 
 ### Migration v22 (config entry 21 → 22, Issue #1650)
 
-**What the occupant experiences on the first start of 0.9.99.** If they used built-in
+**What the occupant experiences on the first start of 0.9.101.** If they used built-in
 Claude, AI stays on but runs through AI Task with no entity chosen (HA's preferred AI Task
 entity; with none set, Investigate shows a "choose an AI Task entity" notice), the Claude key Climate Advisor stored is deleted, and
 a Repairs notice ("Built-in Claude was removed") asks them to choose an AI Task entity. If
@@ -277,7 +277,7 @@ level is the AI provider's own setting; medium keeps a normal report inside an 8
 output limit (see [Provider requirements](#provider-requirements-issue-1336)).
 
 - The `ai_reasoning_effort` option (Low or Medium; a stored High became Medium at migration
-  v21) was removed with built-in Claude in 0.9.99. `AI_REASONING_MEDIUM` and
+  v21) was removed with built-in Claude in 0.9.101. `AI_REASONING_MEDIUM` and
   `AI_REASONING_HIGH` stay defined only so migration v21 can convert, and v22 delete, old
   stored values.
 - The built-in client's extended-thinking and adaptive-thinking request shapes are gone.
@@ -327,7 +327,7 @@ output limit (see [Provider requirements](#provider-requirements-issue-1336)).
 
 | Module | Role |
 |---|---|
-| `claude_api.py` | `ClaudeAPIClient`: the AI Task transport, circuit breaker, daily rate limits, persistence (the module and class keep their pre-0.9.99 names). One shared instance per install in `hass.data[f"{DOMAIN}_ai"]` (Issue #1336) |
+| `claude_api.py` | `ClaudeAPIClient`: the AI Task transport, circuit breaker, daily rate limits, persistence (the module and class keep their pre-0.9.101 names). One shared instance per install in `hass.data[f"{DOMAIN}_ai"]` (Issue #1336) |
 | `ai_limits.py` | `async_read_limits(hass, config)`: reads the chosen provider's output limit / `num_ctx` and returns the `ai_limits` checks (Issue #1336) |
 | `ai_settings_sync.py` | Install-wide AI values: `AI_SHARED_KEYS`, `is_ai_configured`, `async_copy_to_other_entries`; plus the v21 migration helpers (`provider_of`, `pick_install_ai_values`, `unified_entry_data`) (Issue #1336) |
 | `ai_skills.py` | `AISkillRegistry` + `AISkillDefinition`: skill registration, lookup, execution pipeline, return contract enforcement |
@@ -367,7 +367,7 @@ A third counter, `_investigator_requests_today`, is checked only by `check_inves
 
 ### No retry, no cost, no budget
 
-There is no retry (a provider that fails at its output limit fails the same way again), no cost estimate and no monthly budget: AI Task returns no token usage, so spending limits are the provider account's. These existed only for built-in Claude (removed in 0.9.99).
+There is no retry (a provider that fails at its output limit fails the same way again), no cost estimate and no monthly budget: AI Task returns no token usage, so spending limits are the provider account's. These existed only for built-in Claude (removed in 0.9.101).
 
 ### Persistence
 

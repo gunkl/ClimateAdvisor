@@ -1,7 +1,7 @@
 """Centralized AI client for Climate Advisor.
 
 Every request goes through Home Assistant AI Task (Issue #1336): any AI integration the occupant set up in
-Home Assistant. The built-in Anthropic client was removed in 0.9.99 (Issue #1650). This module keeps the
+Home Assistant. The built-in Anthropic client was removed in 0.9.101 (Issue #1650). This module keeps the
 resilience guards around the call: the circuit breaker, the daily request limits and the request history.
 """
 
@@ -93,7 +93,7 @@ _CB_HALF_OPEN = "half_open"
 
 @dataclass
 class ClaudeResponse:
-    """The outcome of one AI request (the class keeps its pre-0.9.99 name; every request is an AI Task one)."""
+    """The outcome of one AI request (the class keeps its pre-0.9.101 name; every request is an AI Task one)."""
 
     success: bool
     content: str  # response text (empty on failure)

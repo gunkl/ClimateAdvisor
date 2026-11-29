@@ -141,7 +141,7 @@ rules:
     status: exempt
     comment: >-
       No library dependency: manifest "requirements" is empty since the built-in Claude client (the only user of the
-      anthropic package) was removed in 0.9.99 (#1650).
+      anthropic package) was removed in 0.9.101 (#1650).
   inject-websession:
     status: exempt
     comment: >-

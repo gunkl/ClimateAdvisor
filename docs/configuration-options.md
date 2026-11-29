@@ -22,7 +22,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 
 **Change zone setup** (**⋮ → Reconfigure** on the zone) changes only the Weather Service, Thermostat and Notification Service. The zone keeps its learning and settings.
 
-**Repairs asking for a new token.** If GitHub refuses the token, a Repairs card asks you for a new one (a GitHub Personal Access Token, see [GitHub Integration](#github-integration)). The new token is tested before it is saved. (Until 0.9.99 the same happened for the built-in Claude API key; built-in Claude is gone.)
+**Repairs asking for a new token.** If GitHub refuses the token, a Repairs card asks you for a new one (a GitHub Personal Access Token, see [GitHub Integration](#github-integration)). The new token is tested before it is saved. (Until 0.9.101 the same happened for the built-in Claude API key; built-in Claude is gone.)
 
 ## Core Settings
 
@@ -191,7 +191,7 @@ Each day is classified by its forecast high. The thresholds must go up from Cool
 
 ## AI settings
 
-These apply to every zone: saving them in one zone sets them in all. See [AI Investigator](../README.md#ai-investigator) for setting up a provider. The model, reasoning, response length and creativity are the AI Task's own options in its integration; Climate Advisor no longer has fields for them (or for an API key or a monthly budget, which went with built-in Claude in 0.9.99).
+These apply to every zone: saving them in one zone sets them in all. See [AI Investigator](../README.md#ai-investigator) for setting up a provider. The model, reasoning, response length and creativity are the AI Task's own options in its integration; Climate Advisor no longer has fields for them (or for an API key or a monthly budget, which went with built-in Claude in 0.9.101).
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|

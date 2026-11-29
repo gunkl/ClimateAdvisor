@@ -279,7 +279,7 @@ Since Issue #1336 one AI client serves the whole install, so every zone's AI sta
 
 | Clue | Meaning | Fix on the occupant's side |
 |---|---|---|
-| `builtin_claude_removed` Repairs issue is open | An upgrade to 0.9.99 switched a zone that used built-in Claude to AI Task with no entity chosen (HA's preferred one, else the non-AI report) | Choose an AI Task entity in AI settings, or turn AI off: [Built-in Claude removal](builtin-claude-removed.md) |
+| `builtin_claude_removed` Repairs issue is open | An upgrade to 0.9.101 switched a zone that used built-in Claude to AI Task with no entity chosen (HA's preferred one, else the non-AI report) | Choose an AI Task entity in AI settings, or turn AI off: [Built-in Claude removal](builtin-claude-removed.md) |
 | `GET /api/climate_advisor/ai_limits?zone=<id>` `ok: false` | A readable limit is too small: `checks[]` names the setting, its value and the requirement | Raise it in the provider's integration options (Anthropic/OpenAI `max_tokens` ≥ 8192; Ollama `num_ctx` ≥ 24576, suggest 32768) |
 | `readable: false` | Climate Advisor can't read this provider's limits (OpenRouter, Nabu Casa Cloud, custom) | Check by hand: 16k-token context, 8192-token output, reasoning medium |
 | error `error_code: ai_output_limit` | The provider stopped at its output limit and raised an error, so the whole report was lost | Raise max tokens; on Anthropic untick *Recommended model settings* first (that mode runs at 3000) |

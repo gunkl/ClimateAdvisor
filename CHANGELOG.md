@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.97] — 2026-11-29
+
+### Internal
+- #1760 (project tooling and security only, nothing changes in your house): the nightly auto-diagnosis, which runs Claude with permission to write to the repository, now trusts only text written by the repository owner and by the nightly's own failure report. Before, it picked the issue and the run to look at from any comment on a `nightly-failure` issue and handed it all of them to read, so anyone commenting on a public issue could put instructions in front of it. Now it works only on `nightly-failure` issues the owner or the nightly bot opened, takes the run id only from the exact marker in their text (checking every page of comments), reads a filtered copy of the issue (title, body and their comments), runs only for this repository's own nightly run (schedule or manual), and can use only the `gh` commands it needs. Reported in #1757 by @jeefy; thank you.
+
 ## [0.9.96] — 2026-11-29
 
 ### Added

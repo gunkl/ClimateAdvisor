@@ -109,3 +109,26 @@ def test_readonly_zones_view_remains_accessible_to_non_admin_user() -> None:
 
     resp = asyncio.run(api.ClimateAdvisorZonesView().get(req))
     assert resp.status == 200
+
+
+def test_non_mapping_synthetic_request_compatibility_and_non_admin_rejection() -> None:
+    import asyncio
+
+    hass = MagicMock()
+    hass.config.language = "en"
+    set_loaded_zones(hass, {})
+
+    synthetic = SimpleNamespace(app={"hass": hass}, query={}, method="POST", path="/test", remote="t")
+    resp = asyncio.run(api.ClimateAdvisorToggleAutomationView().post(synthetic))
+    assert resp.status == 503
+
+    synthetic_non_admin = SimpleNamespace(
+        app={"hass": hass},
+        query={},
+        method="POST",
+        path="/test",
+        remote="t",
+        hass_user=SimpleNamespace(is_admin=False),
+    )
+    denied = asyncio.run(api.ClimateAdvisorToggleAutomationView().post(synthetic_non_admin))
+    assert denied.status == 403

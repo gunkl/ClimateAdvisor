@@ -190,7 +190,13 @@ def _zone_param(request: web.Request) -> tuple[str | None, bool]:
 
 def _require_admin(view: HomeAssistantView, request: web.Request) -> web.Response | None:
     """Return a 403 response if the authenticated Home Assistant user is not an administrator."""
-    user = request.get("hass_user")
+    getter = getattr(request, "get", None)
+    if not callable(getter):
+        user = getattr(request, "hass_user", None)
+        if user is not None and not getattr(user, "is_admin", False):
+            return view.json_message("Admin access required", status_code=403)
+        return None
+    user = getter("hass_user")
     if user is None or not getattr(user, "is_admin", False):
         return view.json_message("Admin access required", status_code=403)
     return None

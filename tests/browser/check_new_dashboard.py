@@ -587,7 +587,7 @@ def behaviour(browser):
         problems.append("zone switch did not send entry_id=zone-2")
     # no way back to a removed classic page, and no remembered choice
     if (
-        pg.query_selector("#back-classic")
+        pg.locator("#back-classic").is_visible()
         or pg.evaluate("localStorage.getItem('climate_advisor_dashboard')") is not None
     ):
         problems.append("the dashboard still offers or stores a classic choice")

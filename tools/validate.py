@@ -39,6 +39,15 @@ REQUIRED_MANIFEST_KEYS = {
 
 SEMVER_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
 
+# Issue #1762 (restores the check that used to scan the classic index.html): the dashboard scripts and page may name
+# the Fahrenheit symbol only where the unit is chosen from the payload. Each entry is (file, text of the line) for the
+# legitimate unit helpers that do the choosing without one of the unit-variable patterns in check_hardcoded_units().
+HARDCODED_UNIT_FILES = ("new_dashboard.html", "chart_v2.js", "i18n.js", "pa_view.js")  # plus every nd_*.js
+HARDCODED_UNIT_ALLOWLIST: tuple[tuple[str, str], ...] = (
+    ("nd_night_card.js", "function sym() { return celsius ? "),
+    ("pa_view.js", "function unit() { return (S.data && S.data.unit) || "),
+)
+
 SECRET_PATTERNS = [
     re.compile(r"""['"]([^'"]*(?:password|token|api_key|secret|credential)[^'"]*)['"]""", re.IGNORECASE),
     re.compile(r"""['"]([^'"]*(?:private_key|ssh_key|bearer|authorization)[^'"]*)['"]""", re.IGNORECASE),
@@ -219,6 +228,48 @@ def check_secrets(component_dir):
                     if is_secret_ref and "=" in line and ('""' not in line) and ("''" not in line):
                         result.warn(f"{filename}:{line_num}: possible secret reference: {match[:50]}")
 
+    return result
+
+
+def check_hardcoded_units(component_dir, files=None):
+    """Ensure the dashboard files have no hardcoded \u00b0F symbols outside unit-variable contexts.
+
+    Comment lines are skipped; a line passes when it picks the symbol from a unit variable (patterns below) or is a
+    listed unit helper in HARDCODED_UNIT_ALLOWLIST. ``files`` (names under frontend/) is for the test.
+    """
+    result = CheckResult("Hardcoded Unit Check")
+    frontend = os.path.join(component_dir, "frontend")
+    if files is None:
+        files = sorted(n for n in os.listdir(frontend) if n.startswith("nd_") and n.endswith(".js"))
+        files += list(HARDCODED_UNIT_FILES)
+    unit_var_patterns = (
+        "unitSym",
+        "unitLabel",
+        "tm.unit",
+        "data.unit",
+        "unit ===",
+        "unit ?",
+        "unit:",
+        "=== 'celsius'",
+    )
+    for name in files:
+        path = os.path.join(frontend, name)
+        if not os.path.exists(path):
+            result.warn(f"frontend/{name} not found — skipping unit check")
+            continue
+        with open(path, encoding="utf-8") as f:
+            for line_num, line in enumerate(f, 1):
+                if "\u00b0F" not in line and "\\u00b0F" not in line and "\xb0F" not in line:
+                    continue
+                if line.lstrip().startswith(("//", "/*", "*", "<!--")):
+                    continue
+                if any(p in line for p in unit_var_patterns):
+                    continue
+                if any(n == name and phrase in line for n, phrase in HARDCODED_UNIT_ALLOWLIST):
+                    continue
+                result.error(
+                    f"frontend/{name}:{line_num}: hardcoded \u00b0F — use a unit variable (unitSym/unitLabel) instead"
+                )
     return result
 
 
@@ -432,6 +483,7 @@ def main():
         check_strings(COMPONENT_DIR),
         check_ha_translations(COMPONENT_DIR),
         check_secrets(COMPONENT_DIR),
+        check_hardcoded_units(COMPONENT_DIR),
         check_python_temperature_literals(COMPONENT_DIR),
         check_i18n(COMPONENT_DIR),
     ]

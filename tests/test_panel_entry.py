@@ -17,6 +17,7 @@ from tools.sim_harness.build_coordinator import build_headless_multi_zone
 ROOT = Path(__file__).resolve().parent.parent
 FE = ROOT / "custom_components" / "climate_advisor" / "frontend"
 ENTRY = (FE / "entry.html").read_text(encoding="utf-8")
+STUB = (FE / "index.html").read_text(encoding="utf-8")
 CORE = (FE / "nd_core.js").read_text(encoding="utf-8")
 NEW = (FE / "new_dashboard.html").read_text(encoding="utf-8")
 
@@ -34,16 +35,35 @@ def test_entry_redirects_to_the_dashboard_keeping_hash_and_query():
 
 def test_classic_dashboard_is_gone_everywhere_in_the_frontend():
     """No page, script or link names the removed page or its stored choice (an older stored 'classic' is ignored)."""
-    assert not (FE / "index.html").exists()
     for page in (*FE.glob("*.html"), *FE.glob("*.js")):
         if page.name == "intl-messageformat.iife.js" or ".min." in page.name:
             continue
         text = page.read_text(encoding="utf-8")
-        assert "index.html" not in text and "back-classic" not in text, page.name
-        if page.name != "entry.html":  # entry.html's comment says why the old stored choice is ignored
+        assert "index.html" not in text, page.name
+        if page.name != "new_dashboard.html":  # it keeps one inert hidden anchor, see below
+            assert "back-classic" not in text, page.name
+        if page.name not in ("entry.html", "nd_core.js"):  # these two say why / remove the old stored choice
             assert "climate_advisor_dashboard" not in text, page.name
     assert "localStorage" not in ENTRY  # the stored choice is not read any more
-    assert "PREF_KEY" not in CORE and 'id="back-classic"' not in NEW
+    assert "PREF_KEY" not in CORE and "removeItem('climate_advisor_dashboard')" in CORE  # one-time clean-up
+    # an older cached nd_core.js still looks this element up: it must stay (inert, hidden) for a few releases
+    assert '<a id="back-classic" hidden></a>' in NEW
+
+
+def test_index_html_is_a_redirect_only_stub():
+    """The old URL (bookmarks, copy-over installs) forwards to the dashboard and renders nothing."""
+    assert "location.replace('entry.html' + location.search + location.hash)" in STUB
+    for forbidden in (
+        "innerHTML",
+        "fetch(",
+        "XMLHttpRequest",
+        "localStorage",
+        "<script src",
+        "/api/",
+        "document.write",
+    ):
+        assert forbidden not in STUB, forbidden
+    assert len(STUB.splitlines()) < 20
 
 
 def test_panel_opens_entry_and_the_dashboard_is_served():

@@ -2,7 +2,7 @@
 
 # Multi-Zone Support — Territory Spec (Tier 3)
 
-> **Note (0.9.100, Issue #1762):** the classic dashboard (`frontend/index.html`) named in this document was removed; the dashboard is `new_dashboard.html` + `nd_*.js` (+ `chart_v2.js`). References to `index.html` below describe how the feature was built and tested and are kept as history.
+> **Note (0.9.100, Issue #1762):** the classic dashboard (`frontend/index.html`) named in this document was removed (the file is now only a redirect to the dashboard); the dashboard is `new_dashboard.html` + `nd_*.js` (+ `chart_v2.js`). References to `index.html` below describe how the feature was built and tested and are kept as history.
 
 > **STATUS: Shipped in v0.7.0 (2026-09-01); in production through v0.7.26
 > (26 patch releases since). All nine gaps (plus Gap 10's four sub-findings)

@@ -343,7 +343,7 @@ automation:
 
 ## Dashboard
 
-The **Climate Advisor** sidebar panel opens the dashboard. Links such as `#analysis` or `#settings/...` land on the right tab. (The older "classic" dashboard was removed in 0.9.100; an old bookmark or a remembered "classic" choice opens this dashboard instead.)
+The **Climate Advisor** sidebar panel opens the dashboard. Links such as `#analysis` or `#settings/...` land on the right tab. (The older "classic" dashboard was removed in 0.9.100; an old bookmark to it or a remembered "classic" choice opens this dashboard instead.)
 
 The dashboard's chart: indoor and outdoor as two charts on one time axis, a line per room sensor, the main and comparison prediction lines, a **Plan** overlay marking each step, grouped toggles remembered per browser and zone, history from 6 hours to a year, scroll, zoom and a table view.
 

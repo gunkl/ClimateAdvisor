@@ -720,7 +720,8 @@ def test_header_has_health_actions_and_zone_and_no_link_to_a_classic_page():
         'role="menu"',
     ):
         assert frag in HTML, frag
-    assert "index.html" not in HTML and "back-classic" not in HTML  # Issue #1762: the classic dashboard is gone
+    assert 'href="index.html"' not in HTML and "index.html" not in HTML  # Issue #1762: the classic dashboard is gone
+    assert '<a id="back-classic" hidden></a>' in HTML  # inert, for an older cached nd_core.js
     core = JS["nd_core.js"]
     # remembered with try/catch (private mode); this page never redirects
     assert re.search(r"set: function \(k, v\) \{ try \{ localStorage\.setItem", core)

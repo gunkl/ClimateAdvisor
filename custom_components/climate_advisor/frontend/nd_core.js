@@ -528,6 +528,7 @@
   // ---------- boot ----------
   ND.start = async function () {
     ND._booting = true;
+    try { localStorage.removeItem('climate_advisor_dashboard'); } catch (e) { /* private mode */ } // an older version's classic/new choice (Issue #1762)
     try { await I.ready; } catch (e) { /* init always resolves */ }
     I.apply(document); // the static markup, in the viewer's language, before the first render
     ND.zone = ND.ls.get(ZONE_KEY) || null;

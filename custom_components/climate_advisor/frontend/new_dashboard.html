@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n="dashboard.core.page_title">Climate Advisor - new dashboard (preview)</title>
+<title data-i18n="dashboard.core.page_title">Climate Advisor</title>
 <!-- Issue #1230 R5: the dashboard. Every call below is an
      existing read endpoint or a POST the REST API documents. Scripts are plain files in this folder (no CDN). -->
 <link rel="stylesheet" href="chart_v2.css">
@@ -235,6 +235,10 @@
     </div>
   </div>
 </header>
+
+<!-- Inert, hidden: a browser that kept an older cached nd_core.js after an upgrade still looks this element up
+     (its removed "Back to classic" link) and would stop on "Loading...". Remove after a couple of releases (Issue #1762). -->
+<a id="back-classic" hidden></a>
 
 <div id="banners" aria-label="Alerts" data-i18n-attr="aria-label:dashboard.core.banners_label"></div>
 

@@ -649,7 +649,7 @@
     try {
       var resp = await fetch('/api/climate_advisor/' + await ND.scopedPath('submit_github_issue'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ title: title, body: body, labels: labels }) });
       var data = await resp.json();
-      if (data.success) { st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', '<a href="' + esc(data.issue_url) + '" target="_blank" rel="noopener"><bdi>#' + esc(data.issue_number) + '</bdi></a>'); $('gh-cancel').textContent = T('issue.close'); }
+      if (data.success) { var num = '<bdi>#' + esc(data.issue_number) + '</bdi>'; /* Issue #1762: link only a github.com address */ st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', /^https:\/\/github\.com\//.test(data.issue_url) ? '<a href="' + esc(data.issue_url) + '" target="_blank" rel="noopener">' + num + '</a>' : num); $('gh-cancel').textContent = T('issue.close'); }
       else if (data.error === 'not_configured') { $('github-modal-not-configured').hidden = false; st.textContent = ''; btn.disabled = false; }
       else { st.textContent = T('issue.failed', { error: data.error || T('issue.unknown_error') }); btn.disabled = false; }
     } catch (e) { st.textContent = T('issue.network_error', { error: e.message }); btn.disabled = false; }

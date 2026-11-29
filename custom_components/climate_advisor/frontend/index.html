@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Climate Advisor</title>
+<!-- Issue #1762: the classic dashboard was removed. This file only forwards to the dashboard (through entry.html, which
+     drops a leftover classic=1) so an old bookmark works and a copy-over install does not keep the old page. It renders
+     no data and has no logic beyond the redirect. -->
+<script>location.replace('entry.html' + location.search + location.hash);</script>
+</head>
+<body>
+<noscript><p><a href="entry.html">Open Climate Advisor</a></p></noscript>
+</body>
+</html>

@@ -23,7 +23,6 @@
     return q ? '?' + q : '';
   }
   var target = 'new_dashboard.html' + carryQuery(location.search) + (location.hash || '');
-  window.__carryQuery = carryQuery;
   location.replace(target);
   // the waiting line (normally never seen: replace() leaves this page at once); the timer dies with the page
   setTimeout(function () {
@@ -34,6 +33,6 @@
 </head>
 <body>
 <noscript><p><a href="new_dashboard.html">Open Climate Advisor</a></p></noscript>
-<p><span data-i18n="dashboard.entry.opening">Opening Climate Advisor&hellip;</span> <a href="new_dashboard.html" data-i18n="dashboard.entry.new_dashboard">new dashboard</a></p>
+<p><span data-i18n="dashboard.entry.opening">Opening Climate Advisor&hellip;</span> <a href="new_dashboard.html" data-i18n="dashboard.entry.new_dashboard">Open Climate Advisor</a></p>
 </body>
 </html>

@@ -2,7 +2,8 @@ const { test, expect } = require('@playwright/test');
 
 // Issue #1230 R6a / Issue #1762: the panel's entry (frontend/entry.html) always opens the dashboard; the #hash and the
 // query survive; an old '?classic=1' is dropped and a 'classic' choice an older version stored in this browser is
-// ignored (the classic dashboard was removed), so nobody lands on a blank or missing page.
+// ignored and cleared (the classic dashboard was removed), and the old index.html URL forwards, so nobody lands on a
+// blank or missing page.
 
 const KEY = 'climate_advisor_dashboard';
 const setPref = (page, v) => page.addInitScript(([k, val]) => { try { localStorage.setItem(k, val); } catch (e) {} }, [KEY, v]);
@@ -49,10 +50,22 @@ test.describe('Panel entry', () => {
     await page.waitForURL(/new_dashboard\.html#analysis/);
     await expect(page.locator('#tab-analysis, [data-tab="analysis"]').first()).toBeVisible();
   });
+  test('index.html (an old bookmark) forwards to the dashboard, keeping query and #hash', async ({ page }) => {
+    await page.goto('/index.html?x=1&classic=1#settings');
+    await page.waitForURL(/new_dashboard\.html\?x=1#settings$/);
+    await expect(page.locator('#panel-settings')).toBeVisible();
+    await expect(page.locator('#tab-btn-settings')).toHaveAttribute('aria-selected', 'true');
+  });
+  test('a stored "classic" choice is cleared once the dashboard opens', async ({ page }) => {
+    await setPref(page, 'classic');
+    await page.goto('/new_dashboard.html');
+    await expect(page.locator('#health')).toBeVisible();
+    expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBeNull();
+  });
   test('the dashboard has no way back to a classic page and stores no choice', async ({ page }) => {
     await page.goto('/new_dashboard.html');
     await expect(page.locator('#health')).toBeVisible();
-    await expect(page.locator('#back-classic')).toHaveCount(0);
+    await expect(page.locator('#back-classic')).toBeHidden(); // inert, kept for an older cached nd_core.js
     await expect(page.locator('a[href^="index.html"]')).toHaveCount(0);
     expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBeNull();
   });

@@ -1,4 +1,4 @@
-"""Issue #1230 R2: static checks for the Status chart v2 in ``frontend/index.html``.
+"""Issue #1230 R2: static checks for the Status chart v2 in ``frontend/new_dashboard.html``.
 
 There is no JS runtime in the unit tier, so (like ``test_prediction_accuracy_page.py``) these read the page source and
 assert what matters: every control exists with its aria wiring, every toggle and group is in the key, ranges / scroll /
@@ -15,16 +15,16 @@ from tests.helpers.chart_i18n import chart_en, read_chart_js
 
 ROOT = Path(__file__).resolve().parent.parent
 _FE = ROOT / "custom_components" / "climate_advisor" / "frontend"
-# R6fe: the chart lives in the shared module chart_v2.js (and chart_v2.css); the classic page loads both. The checks
-# below read the classic page plus those two files as one source, as they did when the chart was inline.
+# R6fe: the chart lives in the module chart_v2.js (and chart_v2.css); the dashboard page loads both. The checks
+# below read the page plus those two files as one source, as they did when the chart was inline.
 INDEX = "\n".join(
     read_chart_js() if n == "chart_v2.js" else (_FE / n).read_text(encoding="utf-8")
-    for n in ("index.html", "chart_v2.js", "chart_v2.css")
+    for n in ("new_dashboard.html", "chart_v2.js", "chart_v2.css")
 )
 
 
 def _func(name: str) -> str:
-    # the shared module's definition wins over a page-level wrapper of the same name (classic's loadChart)
+    # the module's definition wins over a page-level wrapper of the same name
     module = read_chart_js()
     m = re.search(rf"  (?:async )?function {name}\(.*?\n  \}}\n", module, re.DOTALL) or re.search(
         rf"  (?:async )?function {name}\(.*?\n  \}}\n", INDEX, re.DOTALL
@@ -51,9 +51,8 @@ def test_time_controls_past_ahead_scroll_now():
         assert f'data-range="{r}"' in INDEX and f"setChartRange('{r}', this)" in INDEX
     for a in ("24h", "48h", "5d", "7d"):
         assert f'data-ahead="{a}"' in INDEX and f"setChartAhead('{a}')" in INDEX
-    # the "now" view always shows at least a day ahead, on both pages (no 12h Ahead button; a stored '12h' migrates)
-    new_page = (_FE / "new_dashboard.html").read_text(encoding="utf-8")
-    assert 'data-ahead="12h"' not in INDEX and 'data-ahead="12h"' not in new_page
+    # the "now" view always shows at least a day ahead (no 12h Ahead button; a stored '12h' migrates)
+    assert 'data-ahead="12h"' not in INDEX
     assert "const CHART_AHEADS = ['24h', '48h', '5d', '7d']" in INDEX and "const MIN_AHEAD_H = 24" in INDEX
     assert 'onclick="shiftChartWindow(-1)"' in INDEX and 'onclick="shiftChartWindow(1)"' in INDEX
     assert 'onclick="chartGoNow()"' in INDEX
@@ -168,7 +167,6 @@ def test_v4_is_drawn_whenever_it_has_data_no_accuracy_gate():
     assert "accuracy check" not in ser
     key = _func("renderKey")
     assert '<a href="prediction_accuracy.html' in key and "How each engine has scored" in key
-    assert "'?from=classic'" in key  # classic's link brings the scoring page back to classic
     # Issue #1459 (reverses the 0.9.6 Lane F lock): a chip with nothing to draw in the view keeps its reason but stays
     # switchable; only a lock (the home cannot have the line, from capabilities) disables it
     assert "disabled: !!lock" in key and "blockOf(s.id, s)" in key and "disabled: !!why" not in key
@@ -246,7 +244,7 @@ def test_touch_tap_pins_the_readout_and_a_second_tap_lets_go():
 
 
 def test_key_folds_at_every_width_and_remembers_it():
-    assert "<summary>Lines " in INDEX
+    assert '<summary><span data-i18n="dashboard.core.chart_lines">Lines</span> ' in INDEX
     assert ".chart-key > summary { display: none; }" not in INDEX  # the fold control shows at every width
     assert '<details class="chart-key" id="chart-key">' in INDEX  # folded on a first visit
     s = _func("_syncKeyOpen")
@@ -297,41 +295,33 @@ def test_every_existing_overlay_is_kept():
 
 
 def test_reading_cards_keep_every_old_reading():
-    cards = _func("renderReadingCards")
+    status = (
+        (_FE / "nd_status.js").read_text(encoding="utf-8") + "\n" + (_FE / "nd_core.js").read_text(encoding="utf-8")
+    )
     for needle in (
         "Outdoor sensor",
-        "_saysVs('The weather service'",
-        "Today",
-        "_trendWords(data.trend_direction",
-        "Doors/Windows",
+        "The weather service",
+        "trend_direction",
         "c.unreadable",
-        "_fanLines(data)",
-        "Occupancy",
-        "Comfort score",
-        "data.automation_status",
-        "data.coordinator_healthy === false",
-        "data.invariant_violations",
-        "data.hvac_control_issues",
-        "data.entity_health_issues",
+        "contact_sensors",
+        "automation_status",
+        "coordinator_healthy === false",
+        "invariant_violations",
+        "hvac_control_issues",
+        "entity_health_issues",
         "pause_suppressed_classification_text",
         "nat_vent_off_threshold",
         "sleep_indoor_sensor_active",
         "remote-offset-line",
-        "data.next_action",
-        "data.next_automation_action",
-        "data.next_automation_time",
+        "next_action",
+        "next_automation_action",
+        "next_automation_time",
         "hvac_runtime_today",
-        "hvacNote",
     ):
-        assert needle in cards, needle
-    fans = _func("_fanLines")
+        assert needle in status, needle
     for needle in ("whf_status", "hvac_fan_status", "fan_status", "fan_remote_timer_hours", "fan_remote_speed"):
-        assert needle in fans, needle
-    assert "contact_sensors" in cards
-    # the thermostat card is the one that carries "HVAC" (the older browser specs find it by that word), and its
-    # line is the plain sentence (Issue #1399: "Heating to 68°F · idle now", not "HVAC heat · idle / 68°F")
-    assert "Indoor · HVAC" in cards and "_hvacSentence(data, unitSym)" in cards
-    assert 'id="status-next"' in INDEX and 'id="status-grid"' in INDEX
+        assert needle in status, needle
+    assert 'id="status-grid"' in INDEX
 
 
 def test_only_bundled_libraries_load_and_the_old_chart_helpers_are_gone():

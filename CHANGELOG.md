@@ -3,6 +3,17 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.100] — 2026-11-29
+
+### Changed
+- #1762: the classic dashboard has been removed. Climate Advisor in the sidebar opens the dashboard that has been the default for a while; the "Back to classic" link is gone and so is the "classic" choice a browser could remember. Nothing is lost: every card, tab, report, suggestion and setting the classic page showed is in the dashboard (Status, Analysis, Debug, Settings), which is also the one that speaks your language. If you had chosen classic, or have a bookmark to it, you land on the dashboard instead (a link such as `#analysis` still goes to that tab). Nothing about how your house is controlled changes.
+
+### Removed
+- #1762: the classic dashboard page (`index.html`) and the code only it used: the "classic" choice stored in the browser, the "Back to classic" and "Try the new dashboard" links, and the checks and tests that covered only that page. The settings and the Home Assistant services are unchanged.
+
+### Security
+- #1762: thanks to @jeefy for the report. The classic page wrote a sensor's name (which can come from another device, such as an MQTT or Zigbee sensor) into the page without escaping it, its text escaper did not escape quotes, and some error messages were written in unescaped. Removing the classic page removes all three. Also, when you send a report to GitHub from the dashboard, Climate Advisor now only passes on the new issue's address if it is on github.com; any other address is dropped (the issue is still created, and its number is shown).
+
 ## [0.9.99] — 2026-11-29
 
 ### Changed

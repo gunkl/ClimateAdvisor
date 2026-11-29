@@ -23,7 +23,7 @@ async function routeChart(page) {
 }
 
 test.describe('A short Away is drawn as one flat Away block (Issue #1425)', () => {
-  for (const path of ['/', '/new_dashboard.html']) {
+  for (const path of ['/new_dashboard.html']) {
     test(`${path}: the band holds flat over the Away row and never slopes`, async ({ page }) => {
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e)));

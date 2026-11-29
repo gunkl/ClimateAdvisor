@@ -2,6 +2,8 @@
 
 # Simulation Feedback Loop -- Tier 2 Brief
 
+> **Note (0.9.100, Issue #1762):** the classic dashboard (`frontend/index.html`) named in this document was removed; the dashboard is `new_dashboard.html` + `nd_*.js` (+ `chart_v2.js`). References to `index.html` below describe how the feature was built and tested and are kept as history.
+
 ## Anchors
 
 | Question | Short answer (<= 2 sentences) | -> Full answer |

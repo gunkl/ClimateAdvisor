@@ -105,7 +105,7 @@ const strips = (page) => page.evaluate(() => ({
   shown: document.getElementById('activity-chart').parentElement.style.display !== 'none',
 }));
 
-for (const url of ['/', '/new_dashboard.html']) {
+for (const url of ['/new_dashboard.html']) {
   test.describe(`Issue #1459: chart controls stay switchable (${url})`, () => {
     test('feels-like with nothing in view: switchable, remembered, and drawn once there is data', async ({ page }) => {
       const state = await open(page, url);

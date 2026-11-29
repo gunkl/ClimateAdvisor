@@ -3,7 +3,7 @@
 The repo has no JS runtime or headless browser, so (like the other frontend tests) these read the
 HTML/JS source and assert the invariants that matter: every control exists with its aria wiring,
 the request URL is built from each control, empty/error states exist, units come from the
-response, only bundled libraries load, and index.html links to the page.
+response, only bundled libraries load, and the dashboard links to the page.
 """
 
 from __future__ import annotations
@@ -22,11 +22,9 @@ PAGE = PAGE_HTML + "\n" + VIEW
 # Issue #1341: the view's words are catalog messages (area dashboard, dashboard.pa.*); the code calls T('key').
 CAT = json.loads((FRONTEND / "i18n" / "dashboard" / "en.json").read_text(encoding="utf-8"))
 CAT_TEXT = "\n".join(CAT.values())
-INDEX = (
-    (FRONTEND / "index.html").read_text(encoding="utf-8")
-    + "\n"
-    + (FRONTEND / "chart_v2.js").read_text(encoding="utf-8")
-)
+ND_CORE = (FRONTEND / "nd_core.js").read_text(encoding="utf-8")
+ND_ANALYSIS = (FRONTEND / "nd_analysis.js").read_text(encoding="utf-8")
+CHART_JS = (FRONTEND / "chart_v2.js").read_text(encoding="utf-8")
 FIXTURE = json.loads((ROOT / "tests" / "fixtures" / "prediction_accuracy_sample.json").read_text(encoding="utf-8"))
 
 
@@ -202,9 +200,10 @@ def test_only_bundled_libraries():
     assert not re.search(r"<link[^>]+href=", PAGE)
 
 
-def test_auth_matches_index_html():
-    for frag in ("home-assistant", "hassTokens", "'Authorization'", "refreshAccessToken", "resp.status === 401"):
-        assert frag in PAGE and frag in INDEX, frag
+def test_auth_matches_the_dashboard():
+    for frag in ("home-assistant", "hassTokens", "refreshAccessToken", "resp.status === 401"):
+        assert frag in PAGE and frag in ND_CORE, frag
+    assert "'Authorization'" in PAGE
 
 
 def test_responsive_and_theme():
@@ -246,14 +245,12 @@ def test_text_contrast_at_least_4_5():
 # ---- dashboard link ----------------------------------------------------------------------------
 
 
-def test_index_links_to_page_in_analysis_tab():
-    # classic's own link says where it came from, so the page's "Back to dashboard" returns to classic
-    assert 'href="prediction_accuracy.html?from=classic" id="prediction-accuracy-link"' in INDEX
-    assert "Prediction accuracy: how each engine has scored" in INDEX  # Issue #1431: no "(preview)"
-    assert "(preview)" not in PAGE and "today’s line" not in PAGE and "v4 (new)" not in PAGE
-    start = INDEX.index('id="tab-ai"')
-    assert "prediction_accuracy.html" in INDEX[start : start + 3000]
-    assert INDEX.count("prediction_accuracy") == 2  # the Analysis link and the chart's note
+def test_dashboard_links_to_page_in_analysis_tab():
+    assert "$('prediction-accuracy-link').href = 'prediction_accuracy.html'" in ND_ANALYSIS
+    assert "(preview)" not in PAGE and "today’s line" not in PAGE and "v4 (new)" not in PAGE  # Issue #1431
+    assert 'href="prediction_accuracy.html"' in CHART_JS  # the chart key's "How each engine has scored" link
+    assert "from=classic" not in PAGE_HTML + CHART_JS  # Issue #1762: no classic dashboard to go back to
+    assert "index.html" not in PAGE_HTML
 
 
 # ---- Issue #1431 -------------------------------------------------------------------------------

@@ -65,7 +65,7 @@ const axes = (page) => page.evaluate(() => {
   return { in: a('temp-chart'), out: a('out-chart') };
 });
 
-for (const path of ['/', '/new_dashboard.html']) {
+for (const path of ['/new_dashboard.html']) {
   test.describe(`humidity and feels-like on the Status charts (${path})`, () => {
     test('four series on the right charts and axes, off by default, with honest gaps', async ({ page }) => {
       const errors = [];
@@ -197,7 +197,7 @@ test('°C payload with no feels-like at all: the empty-view reason is in °C (ch
     delete body.outdoor_feelslike_forecast;
     await route.fulfill({ response: resp, body: JSON.stringify(body) });
   });
-  await open(page, '/');
+  await open(page, '/new_dashboard.html');
   await expect(chip(page, 'out:feelslike')).toBeEnabled();
   await expect(chip(page, 'out:feelslike')).toHaveClass(/no-data/);
   await expect(chip(page, 'out:feelslike')).toHaveAttribute('title',

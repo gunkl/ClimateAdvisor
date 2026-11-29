@@ -494,6 +494,28 @@ class TestSubmitGithubIssueView:
         assert args == ("https://api.github.com/repos/owner/repo/issues",)
         assert kwargs["json"] == {"title": "T", "body": "B", "labels": ["bug"]}
 
+    @pytest.mark.parametrize(
+        "html_url",
+        [
+            "javascript:alert(1)",
+            "http://github.com/o/r/issues/7",
+            "https://github.com.evil.example/o/r/issues/7",
+            "//github.com/o/r/issues/7",
+            None,
+            42,
+        ],
+    )
+    def test_issue_url_off_github_is_not_passed_on(self, html_url):
+        """Issue #1762: the page links this URL, so anything but https://github.com/... is dropped (issue exists)."""
+        session = MagicMock()
+        resp = MagicMock(status=201)
+        resp.json = AsyncMock(return_value={"html_url": html_url, "number": 7})
+        session.post = AsyncMock(return_value=resp)
+
+        response = self._post(self._coord(), session, body={"title": "T"})
+
+        assert response.json_data == {"success": True, "issue_url": "", "issue_number": 7}
+
     def test_network_error(self, caplog):
         session = MagicMock()
         session.post = AsyncMock(side_effect=OSError("offline"))

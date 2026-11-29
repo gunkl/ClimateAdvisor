@@ -1,5 +1,5 @@
-"""Issue #1341 (L9b): chart_v2.js keeps its English in the in-file ``EN`` map (classic index.html never loads
-i18n.js); the catalog ``dashboard.chart.*`` keys must stay identical to it, params included."""
+"""Issue #1341 (L9b): chart_v2.js keeps its English in the in-file ``EN`` map (it renders from it until the
+catalogs have loaded); the catalog ``dashboard.chart.*`` keys must stay identical to it, params included."""
 
 from __future__ import annotations
 

@@ -378,7 +378,7 @@
     loadBacktest();
   }
 
-  // ---------- downloads (same bundle as classic's Download Logs) ----------
+  // ---------- downloads (the Download logs bundle) ----------
   async function downloadLogs() {
     var b = $('dbg-dl-logs'), orig = b.textContent; b.textContent = T('downloading'); b.disabled = true;
     try {

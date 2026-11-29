@@ -1,8 +1,7 @@
-/* Issue #1230 R2/R6fe: chart v2, shared by the classic Status tab (index.html) and the new dashboard.
+/* Issue #1230 R2/R6fe: chart v2, the new dashboard's chart module.
 
-   One implementation, two pages: both load chart.umd.min.js + hammer + the zoom plugin, then this file, and both put
-   the same chart markup (temp-chart, out-chart, activity-chart, chart-key, chart-hover-panel ...) on the page.
-   A page adapts it through the host object passed to CAChartV2.init():
+   The page loads chart.umd.min.js + hammer + the zoom plugin, then this file, and carries the chart markup
+   (temp-chart, out-chart, activity-chart, chart-key, chart-hover-panel ...). A page adapts it through the host object passed to CAChartV2.init():
 
      CAChartV2.init({
        zone():      the selected zone's entry id, or null
@@ -28,19 +27,14 @@
     return unit === 'celsius' ? '°C' : '°F';
   }
 
-  // Escapes & < > " ': the output goes into quoted attributes as well as element text. CAI18N.esc when i18n.js is
-  // loaded (the new dashboard); the classic page has no i18n.js, so an equivalent escaper stands in.
-  const _ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  function escapeHtml(text) {
-    if (window.CAI18N && window.CAI18N.esc) return window.CAI18N.esc(text);
-    return String(text == null ? '' : text).replace(/[&<>"']/g, c => _ESC[c]);
-  }
+  // Escapes & < > " ': the output goes into quoted attributes as well as element text (CAI18N.esc, i18n.js loads first).
+  function escapeHtml(text) { return window.CAI18N.esc(text); }
 
   // ---- i18n (Issue #1341) ----
   // EN is the English text of every chart string; its keys are the catalog keys `dashboard.chart.<id>`
-  // (frontend/i18n/dashboard/en.json, kept identical by tests/test_chart_i18n.py). The classic dashboard (index.html)
-  // never loads i18n.js and stays English, so English renders from this table through the small renderer below
-  // (the same ICU subset as docs/i18n-spec.md); any other language is rendered by CAI18N.tw from the catalog.
+  // (frontend/i18n/dashboard/en.json, kept identical by tests/test_chart_i18n.py). Until the catalogs have loaded
+  // (or when a catalog fails to load) English renders from this table through the small renderer below (the same ICU
+  // subset as docs/i18n-spec.md); any other language is rendered by CAI18N.tw from the catalog.
   /* EN-BEGIN */
   const EN = {
     "lead.hours": "{n, number} h",
@@ -263,7 +257,7 @@
   // Locale for Intl calls: English keeps the browser's own locale (as before), any other language its own.
   function _loc() { const l = _lang(); return l === 'en' ? [] : l; }
   // A date/time through CAI18N.fmt.intl: HA's zone (CAI18N.timeZone) and 12/24 h setting, like every other time on the
-  // dashboard. The classic page has no i18n.js and keeps the browser's own zone.
+  // dashboard.
   function _dtf(opts, loc) {
     const I = window.CAI18N;
     if (I && I.fmt && I.fmt.intl) { const f = I.fmt.intl(opts, loc || _loc()); if (f) return f; }
@@ -1198,8 +1192,7 @@
     const base = S.filter(s => s.sub === 'base');
     const shadowW = eng.shadow && eng.shadow !== 'none' ? _m('engines.shadow', { engine: eng.shadow }) : _m('engines.none_shadow');
     const settingsLink = '<a href="new_dashboard.html#settings">' + escapeHtml(_t('engines.settings_link')) + '</a>';
-    const scoresLink = '<a href="prediction_accuracy.html' + (/new_dashboard\.html$/.test(location.pathname) ? '' : '?from=classic') + // classic: its Back returns to index.html
-      '">' + escapeHtml(_t('engines.scores_link')) + '</a>';
+    const scoresLink = '<a href="prediction_accuracy.html">' + escapeHtml(_t('engines.scores_link')) + '</a>';
     let predHtml = '<div class="key-row" id="chart-main-model"><span class="key-sub">' + escapeHtml(_t('engines.label')) + '</span><span>' +
       _tH('engines.line', { primary: eng.primary, comparison: shadowW }, { link: settingsLink }) +
       (eng.text ? ' ' + escapeHtml(_bk(eng, 'text')) + '.' : '') + ' ' + _tH('engines.scores', {}, { link: scoresLink }) + '</span></div>';

@@ -30,7 +30,7 @@ function weekV4(now) {
   };
 }
 
-async function openWith(page, now, url = '/') {
+async function openWith(page, now, url = '/new_dashboard.html') {
   await page.route('**/api/climate_advisor/chart_data**', async (route) => {
     const resp = await route.fetch();
     const body = await resp.json();

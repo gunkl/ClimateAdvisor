@@ -1,4 +1,4 @@
-"""Household-promise counters are visible on the Debug tab (Issue #1128 I8, Observability Requirements).
+"""Household-promise counters are visible on the dashboard (Issue #1128 I8, Observability Requirements).
 
 Occupant first: a promise that only logs is invisible to the person who runs the house.  The
 counters (how many times each promise was found broken, and when last) must reach the Debug tab
@@ -19,9 +19,9 @@ from custom_components.climate_advisor.engine_inputs import TouAvWindow  # noqa:
 from .test_api import _make_view_request, _simulate_status_get
 from .test_nat_vent_dashboard_target import _make_nat_vent_coord_stub
 
-_INDEX_HTML = (
-    Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "frontend" / "index.html"
-).read_text(encoding="utf-8")
+_FRONTEND = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "frontend"
+_ND_CORE = (_FRONTEND / "nd_core.js").read_text(encoding="utf-8")
+_ND_ANALYSIS = (_FRONTEND / "nd_analysis.js").read_text(encoding="utf-8")
 
 
 def _coord(stats):
@@ -112,19 +112,20 @@ class TestPromiseSummaryThroughTheRealApi:
         assert self._status({})["promise_summary"] is None
 
 
-class TestDebugTabLine:
-    def test_one_value_line_in_the_existing_card_shown_only_when_present(self):
-        assert _INDEX_HTML.count("Household Promises Missed") == 1
-        i = _INDEX_HTML.index("Household Promises Missed")
-        block = _INDEX_HTML[_INDEX_HTML.rindex("${(() => {", 0, i) : i]
-        assert "data.promise_summary" in block
-        assert "return '';" in block  # nothing rendered when null/empty
-        # content is escaped before it reaches innerHTML
-        assert "escapeHtml(String(p.label" in _INDEX_HTML and "escapeHtml(String(p.hits))" in _INDEX_HTML
-        # inside the first Debug-tab card (before the Door/Window Sensors card), not a new card
-        card_start = _INDEX_HTML.rindex('<div class="debug-section">', 0, i)
-        assert _INDEX_HTML.index("Automation Enabled") > card_start
-        assert "<h3>" not in _INDEX_HTML[card_start:i].split("Automation Enabled")[0]
+class TestDashboardLine:
+    def test_status_banner_is_shown_only_when_a_promise_was_missed_and_is_escaped(self):
+        i = _ND_CORE.index("var ps = s.promise_summary;")
+        block = _ND_CORE[i : i + 900]
+        assert "if (ps && ps.total_hits) {" in block  # nothing rendered when null / no promise missed
+        # the label reaches the banner through the escaping helper (ND.th wraps string params in <bdi>, escaped)
+        assert "ND.th(B + 'promise_item'" in block and "ND.text(p, 'label')" in block
+
+    def test_analysis_lists_the_promises_escaped_with_an_empty_state(self):
+        i = _ND_ANALYSIS.index("pr.innerHTML = ps && ps.promises && ps.promises.length")
+        block = _ND_ANALYSIS[i : i + 900]
+        assert "esc(String(p.label || p.promise)" in block
+        assert "esc(p.last_hit ?" in block
+        assert "T('promises.none')" in block  # nothing at all missed: one empty line
 
     def test_coordinator_data_dict_exposes_the_summary(self):
         src = (

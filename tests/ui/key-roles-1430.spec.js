@@ -65,7 +65,7 @@ const predictedLayout = (page) => page.evaluate(() => {
 
 const SERIES_IDS = ['v3', 'v4:_ca', 'base:_ca', 'v4:' + FINER];
 
-for (const url of ['/', '/new_dashboard.html']) {
+for (const url of ['/new_dashboard.html']) {
   test.describe(`chart key follows the engine roles (Issue #1430) (${url})`, () => {
     test('v4 main, v3 comparison: the Main block is v4 and comes first; a history-only sensor has one chip', async ({ page }) => {
       const errors = [];

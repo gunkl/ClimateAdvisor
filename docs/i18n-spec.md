@@ -15,7 +15,7 @@ Issue #1341. Plan and recheck record: the #1341 plan (D1-D9, phases P0a-P5). Thi
 | How do I add or change a user-visible string? | English first, then the 16 translations, then `tools/i18n.py lock`, then `tools/i18n.py check`. | [How to add a string](#how-to-add-a-string-and-the-lane-workflow) |
 | What ICU syntax is allowed? | `{name}`, plural, select (with mandatory `other`), `number` with exactly `::percent ::precision-integer ::.0 ::.00`; apostrophes, argument whitespace and `<` as FormatJS; no tags, no offset, no selectordinal, no date/time, depth at most 2. | [ICU subset](#icu-subset) |
 | How do Python and the dashboard stay identical? | One shared conformance fixture rendered by both (`tests/test_i18n_conformance.py`, `tests/i18n_conformance.mjs`; 1,989 rows including typed params, fallbacks, bad parameters, times and dates), one shared language-resolution table, and a plural-table drift test against `Intl.PluralRules`. | [Conformance](#conformance) |
-| What does the dashboard JS API look like? | `window.CAI18N`: `init`, `lang`, `locale`, `dir`, `t`, `tw`, `fmt.*`, `esc`, `hass`. Loaded first on the new dashboard, `entry.html` and `prediction_accuracy.html`, never on classic `index.html`. | [Dashboard runtime](#dashboard-runtime) |
+| What does the dashboard JS API look like? | `window.CAI18N`: `init`, `lang`, `locale`, `dir`, `t`, `tw`, `fmt.*`, `esc`, `hass`. Loaded first on the dashboard, `entry.html` and `prediction_accuracy.html`. | [Dashboard runtime](#dashboard-runtime) |
 | Why does the panel iframe pick up a corrected translation? | The panel `?v=` hash covers `i18n.js`, the FormatJS bundle and every file under `frontend/i18n/`. | [Cache busting](#cache-busting) |
 
 ## Languages and resolution
@@ -26,7 +26,7 @@ Issue #1341. Plan and recheck record: the #1341 plan (D1-D9, phases P0a-P5). Thi
 - **Backend (D2):** `i18n.hass_language(hass)` = `resolve_language(hass.config.language)`. The backend never mixes two languages.
 - **Dashboard (D2):** per viewer: `?lang=` → parent `hass.language` (the one lookup, `CAI18N.hass()`, which reaches the `home-assistant` element in the parent or top window inside try/catch) → status payload `language` (the backend language, the one documented contract between the two runtimes) → `navigator.language` → `en`. An unsupported code resolves to its nearest shipped language or `en`; it does not fall through to the browser.
 - `<html lang>` is set on every page that loads `i18n.js`, including `entry.html` and `prediction_accuracy.html`. `<html dir>` is `rtl` for `ar` and `ltr` for every other language (`RTL_LAYOUT_READY` in `i18n.js` is `true`: the dashboard CSS uses logical properties, enforced by the `physical_css` ratchet; the charts' own time axis stays left to right inside an `ltr` chart stack); `CAI18N.dir` reports the language's direction so text code can isolate values.
-- Classic `index.html` stays English (owner Q2).
+- (The English-only classic `index.html` that Q2 kept was removed in 0.9.100, Issue #1762: every dashboard page is now translated.)
 
 ### Traditional Chinese (Taiwan), `zh-Hant` (Issue #1656)
 
@@ -134,7 +134,7 @@ Stage 1 adds the file and the `<script>` tags only; no page text uses `t()` yet,
 
 ## Cache busting
 
-The panel registers `entry.html?v=<hash>`. `_panel_asset_bytes` (`__init__.py`) hashes `entry.html`, `index.html`, `new_dashboard.html`, `i18n.js`, `intl-messageformat.iife.js` and every `*.json` under `frontend/i18n/` in sorted order, so a corrected translation changes the hash. The `StaticPathConfig` registration is unchanged. `tests/test_i18n_panel_wiring.py` pins that a changed or added catalog file changes the hash. Catalogs are loaded once in `async_setup`, before any zone is set up (`await hass.async_add_executor_job(i18n.ensure_catalogs)`); `async_setup_entry` repeats the call, a no-op by then. `ensure_catalogs` is thread-safe: Home Assistant sets zones up concurrently, so the attempt counts as done only once it finishes, and a second caller waits for a load in progress instead of rendering with empty catalogs (Issue #1673; `tests/test_i18n_startup_order_1673.py`). Nothing in production drops the catalogs, not even unloading the last zone.
+The panel registers `entry.html?v=<hash>`. `_panel_asset_bytes` (`__init__.py`) hashes `entry.html`, `new_dashboard.html`, `i18n.js`, `intl-messageformat.iife.js` and every `*.json` under `frontend/i18n/` in sorted order, so a corrected translation changes the hash. The `StaticPathConfig` registration is unchanged. `tests/test_i18n_panel_wiring.py` pins that a changed or added catalog file changes the hash. Catalogs are loaded once in `async_setup`, before any zone is set up (`await hass.async_add_executor_job(i18n.ensure_catalogs)`); `async_setup_entry` repeats the call, a no-op by then. `ensure_catalogs` is thread-safe: Home Assistant sets zones up concurrently, so the attempt counts as done only once it finishes, and a second caller waits for a load in progress instead of rendering with empty catalogs (Issue #1673; `tests/test_i18n_startup_order_1673.py`). Nothing in production drops the catalogs, not even unloading the last zone.
 
 ## Conformance
 
@@ -159,7 +159,7 @@ The panel registers `entry.html?v=<hash>`. `_panel_asset_bytes` (`__init__.py`) 
 ## Owner decisions (2026-11-14)
 
 - **Q1** Portuguese ships as `pt` only; `pt-BR` maps to `pt`.
-- **Q2** Classic `index.html` stays English only.
+- **Q2** Classic `index.html` stays English only. (Moot since 0.9.100: the classic dashboard was removed, Issue #1762.)
 - **Q3** The Debug tab's chrome is translated; field names stay English.
 - **Q4** No risk tiers or review gate; every string ships translated.
 - **Q5** No Crowdin; an in-repo tool only.
@@ -167,7 +167,7 @@ The panel registers `entry.html?v=<hash>`. `_panel_asset_bytes` (`__init__.py`) 
 
 ## Non-goals
 
-hreflang and URL routing (a private panel); logs, brand name and email headers stay English; classic `index.html`.
+hreflang and URL routing (a private panel); logs, brand name and email headers stay English.
 
 ## How to add a string and the lane workflow
 
@@ -187,8 +187,8 @@ All check bodies are in `tools/i18n_checks.py`; `tools/validate.py` and `python 
 - **Ratchets** (`i18n/baselines/<name>.json`, per-file counts; a file may never gain hits even if another loses some; the test and `check` print `python tools/i18n.py baseline --update` when counts fall; at zero a guard is absolute; `baseline --init` creates, `--update` only lowers):
   - `py_literals`: English literals at Python sinks (`_notify*` title/message, `_attr_name`, `SelectOptionDict(label=)`, `ServiceValidationError`/`HomeAssistantError`, `async_create_issue` placeholders, API `error/message/detail/prose/text/summary/description/title` in `api.py`/`dashboard_api.py`, `_emit_event` display keys, `detail=`, `EVENT_RENDERERS` returns, `strftime`, bare `°F`/`°C` outside `i18n.py`/`temperature.py`/`time_utils.py`). Logs and docstrings are not sinks.
   - `english_matching`: `startswith`/`endswith`/`in`/`==`/regex against English prose, Python and JS. Stored-English readers (`ai_skills_investigator.py`, `log_capture.py`, `tools/sim_harness/outcomes.py`) are exempt by design (D4).
-  - `js_dom_literals`: English at DOM sinks (`textContent`/`innerText`/`innerHTML`/`title`/`placeholder`/`alt`/`ariaLabel`, `setAttribute` of title/alt/aria-label/placeholder, `createTextNode`, `insertAdjacentHTML`, Chart.js `label`/`text`) and static HTML text in `frontend/*.js` and `*.html`. The classic `index.html` is excluded (stays English); elements with any `data-i18n*` attribute are covered; in `nd_debug.js` only multi-word prose counts (field names are identifiers).
-  - `physical_css`: `margin|padding|border-left/right`, `left:`/`right:`, `text-align`/`float: left|right`, `marginLeft`/`paddingRight` in frontend CSS, HTML and JS style strings (classic `index.html` excluded: never right-to-left).
+  - `js_dom_literals`: English at DOM sinks (`textContent`/`innerText`/`innerHTML`/`title`/`placeholder`/`alt`/`ariaLabel`, `setAttribute` of title/alt/aria-label/placeholder, `createTextNode`, `insertAdjacentHTML`, Chart.js `label`/`text`) and static HTML text in `frontend/*.js` and `*.html`. Elements with any `data-i18n*` attribute are covered; in `nd_debug.js` only multi-word prose counts (field names are identifiers).
+  - `physical_css`: `margin|padding|border-left/right`, `left:`/`right:`, `text-align`/`float: left|right`, `marginLeft`/`paddingRight` in frontend CSS, HTML and JS style strings.
 - **en-XA pseudo-locale** (`i18n.pseudo(text)`, Python side): accents every letter, adds about 35% as a `~` pad, wraps in brackets, keeps ICU syntax. `tests/test_i18n_guards.py` renders EVERY key of both catalogs in en-XA with sampled parameters and fails on an exception, a missing expansion or any ASCII vowel left over (a bypass). Never committed.
 - **Translation memory**: `python tools/i18n.py tm-build` rebuilds `i18n/tm.json` (`sha(en) -> {lang: translation}`) from approved translations (lock equals current English); `tm-fill --area A [--lang L] [--dry-run]` fills missing keys whose identical English already has a translation and records them in the lock. Review reused strings that depend on context.
 - **Translator prompt**: `python tools/i18n.py prompt --area A --lang L` prints the missing and stale keys with English, previous translation, arguments, length budget, notes (`i18n/notes/<area>.json` and/or `frontend/i18n/<area>/_notes.json`, `{key: note}`), the relevant GLOSSARY rows, the language style rules and its CLDR plural categories.

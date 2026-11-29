@@ -1,5 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
+const text = (html) => html.replace(/<[^>]+>/g, ''); // the card's text: numbers sit in <bdi> in the dashboard
+
 // Issue #402: the single-setpoint HVAC status card previously had no CA-vs-actual
 // divergence indicator, unlike the heat_cool card — so a thermostat setpoint that
 // stopped tracking CA's intended target (e.g. suppressed while a whole-house-fan
@@ -30,13 +32,13 @@ test.describe('Status card CA-target divergence indicator (Issue #402)', () => {
       });
     });
 
-    await page.goto('/');
-    await page.waitForSelector('#status-grid', { state: 'visible' });
+    await page.goto('/new_dashboard.html');
+    await page.waitForSelector('#status-hvac-line');
 
-    const hvacItem = page.locator('.status-item', { hasText: 'HVAC' });
+    const hvacItem = page.locator('.tile', { has: page.locator('#status-hvac-line') });
     const html = await hvacItem.innerHTML();
     expect(html).toContain('74');
-    expect(html).toContain('(Climate Advisor wants 72');
+    expect(text(html)).toContain('(Climate Advisor wants 72');
   });
 
   test('shows no annotation when real setpoint matches CA target', async ({ page }) => {
@@ -60,10 +62,10 @@ test.describe('Status card CA-target divergence indicator (Issue #402)', () => {
       });
     });
 
-    await page.goto('/');
-    await page.waitForSelector('#status-grid', { state: 'visible' });
+    await page.goto('/new_dashboard.html');
+    await page.waitForSelector('#status-hvac-line');
 
-    const hvacItem = page.locator('.status-item', { hasText: 'HVAC' });
+    const hvacItem = page.locator('.tile', { has: page.locator('#status-hvac-line') });
     const html = await hvacItem.innerHTML();
     expect(html).toContain('72');
     expect(html).not.toContain('Climate Advisor wants');
@@ -87,7 +89,7 @@ test.describe('Status card CA-target divergence indicator (Issue #402)', () => {
 // automation_status.
 test.describe('Natural Vent info merged into Status card (Issue #407, #409)', () => {
 
-  test('Status card shows the cycling band when nat-vent is active', async ({ page }) => {
+  test('The plan list shows the cycling band when nat-vent is active', async ({ page }) => {
     await page.route('**/api/climate_advisor/status**', (route) => {
       route.fulfill({
         status: 200,
@@ -110,30 +112,27 @@ test.describe('Natural Vent info merged into Status card (Issue #407, #409)', ()
       });
     });
 
-    await page.goto('/');
-    await page.waitForSelector('#status-grid', { state: 'visible' });
+    await page.goto('/new_dashboard.html');
+    await page.waitForSelector('#status-hvac-line');
 
-    // No separate "Natural Vent" card should exist anymore.
-    await expect(page.locator('.status-item .label', { hasText: 'Natural Vent' })).toHaveCount(0);
+    // The cycling band is one line under the plan list; there is no separate "Natural Vent" card.
+    await expect(page.locator('.tile .l', { hasText: 'Natural Vent' })).toHaveCount(0);
 
-    const statusItem = page.locator('.status-item', { hasText: 'Status' }).first();
-    await expect(statusItem).toBeVisible();
-    const html = await statusItem.innerHTML();
-    expect(html).toContain('70');
-    expect(html).toContain('72');
-    // Issue #415: automation_status must never embed a numeric target (it's cached for
-    // up to 30 min while the cycling band is recomputed live on every poll, so a number
-    // here can silently drift from the live band across a sleep-window boundary).
-    expect(html).not.toContain('71');
-    expect(html).toContain('savings mode');
-    // Issue #409: no duplicate naming — "Natural ventilation" must not appear
-    // (the concept is named once, as "nat-vent", in automation_status).
+    const line = page.locator('#status-natvent-line');
+    await expect(line).toBeVisible();
+    const text = await line.innerText();
+    expect(text).toContain('70');
+    expect(text).toContain('72');
+    // Issue #415: the cycling band is recomputed live on every poll, so it never embeds the cached numeric target (71).
+    expect(text).not.toContain('71');
+    expect(text).toContain('savings mode');
+    // Issue #409: no duplicate naming ("Natural ventilation") and no unverified "windows open" claim.
+    const html = await page.locator('#status-grid').innerHTML();
     expect(html).not.toContain('Natural ventilation');
-    // Issue #409: the nat-vent branch must not assert an unverified "windows open" fact.
     expect(html).not.toContain('windows open');
   });
 
-  test('Status card shows no nat-vent line when nat-vent is not active', async ({ page }) => {
+  test('no nat-vent line when nat-vent is not active', async ({ page }) => {
     await page.route('**/api/climate_advisor/status**', (route) => {
       route.fulfill({
         status: 200,
@@ -152,11 +151,11 @@ test.describe('Natural Vent info merged into Status card (Issue #407, #409)', ()
       });
     });
 
-    await page.goto('/');
-    await page.waitForSelector('#status-grid', { state: 'visible' });
+    await page.goto('/new_dashboard.html');
+    await page.waitForSelector('#status-hvac-line');
 
-    const statusItem = page.locator('.status-item', { hasText: 'Status' }).first();
-    const html = await statusItem.innerHTML();
+    await expect(page.locator('#status-natvent-line')).toBeHidden();
+    const html = await page.locator('#status-grid').innerHTML();
     expect(html).not.toContain('Natural ventilation');
   });
 

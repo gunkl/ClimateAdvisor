@@ -432,9 +432,12 @@ class TestOccupantIsToldAboutADarkSensor:
         assert all(d["unreadable"] is False for d in coord._compute_contact_details())
 
     def test_the_dashboard_files_render_the_new_fields(self):
-        html = (REPO_ROOT / "custom_components/climate_advisor/frontend/index.html").read_text(encoding="utf-8")
-        assert "i.detail" in html
-        assert "c.unreadable" in html
+        frontend = REPO_ROOT / "custom_components/climate_advisor/frontend"
+        js = (frontend / "nd_core.js").read_text(encoding="utf-8") + (frontend / "nd_status.js").read_text(
+            encoding="utf-8"
+        )
+        assert "ND.text(i, 'detail')" in js  # the entity-health issue's detail text
+        assert "c.unreadable" in js
 
 
 @pytest.mark.usefixtures("_real_clock")

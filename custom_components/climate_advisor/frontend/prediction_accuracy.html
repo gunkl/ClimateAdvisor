@@ -35,7 +35,7 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
   /* the view's own styles (controls, chart, tiles, table) come with pa_view.js, scoped to .pa-view (Issue #1497) */
   .zone-sel { min-height: 36px; font: inherit; font-size: 13px; color: var(--ink); }
-  /* Same look as the new dashboard's .btn ("Back to classic" in new_dashboard.html) */
+  /* Same look as the new dashboard's .btn */
   .btn {
     display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px;
     border: 1px solid var(--rule); background: var(--panel); color: var(--ink); font-size: 13px;
@@ -54,7 +54,7 @@
 <script src="intl-messageformat.iife.js"></script>
 <script src="i18n.js"></script>
 <script>CAI18N.init({});</script>
-<!-- Bundled libraries only, same files as index.html (no CDN) -->
+<!-- Bundled libraries only, same files as the dashboard (no CDN) -->
 <script src="hammer.min.js"></script>
 <script src="chart.umd.min.js"></script>
 <script src="chartjs-plugin-zoom.min.js"></script>
@@ -66,8 +66,7 @@
     <label class="row small" for="zone-select" id="zone-wrap" hidden><span id="zone-label">Zone</span>
       <select id="zone-select" class="zone-sel"></select>
     </label>
-    <!-- Back to whichever dashboard this browser uses: entry.html applies the remembered
-         'climate_advisor_dashboard' choice (classic -> index.html, otherwise new_dashboard.html). -->
+    <!-- Back to the dashboard: entry.html opens it. -->
     <a class="btn" href="entry.html" id="back-link">Back to dashboard</a>
     <div class="grow"></div>
   </div>
@@ -82,7 +81,7 @@
 <script>
 (function () {
   'use strict';
-  var ZONE_STORAGE_KEY = 'climate_advisor_selected_zone'; // same key as index.html and the dashboards
+  var ZONE_STORAGE_KEY = 'climate_advisor_selected_zone'; // same key as the dashboard
   function $(id) { return document.getElementById(id); }
   // Issue #1341: the page chrome from the catalog once it is loaded (the English text above is the no-JS/no-catalog fallback)
   function applyChrome() {
@@ -97,16 +96,6 @@
     var qz = new URLSearchParams(location.search).get('zone');
     if (qz) zone = qz;
   } catch (e) { /* ignore */ }
-  // Opened from classic (?from=classic): go back to classic even if nothing is remembered (classic may have been
-  // opened for one visit with ?classic=1). The rest of the query is kept; otherwise entry.html picks the dashboard.
-  try {
-    var bq = new URLSearchParams(location.search);
-    if (bq.get('from') === 'classic') {
-      bq.delete('from');
-      var rest = bq.toString();
-      $('back-link').setAttribute('href', 'index.html' + (rest ? '?' + rest : ''));
-    }
-  } catch (e) { /* keep entry.html */ }
   // The zone picker: shown only with more than one zone
   function onZones(zones, current) {
     var sel = $('zone-select'); sel.textContent = '';

@@ -5,11 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Climate Advisor</title>
-<!-- Issue #1230 R6a: the panel's entry. It shows nothing itself: it picks the new dashboard or the classic one and
-     replaces itself with it (location.replace: no extra history entry, no flash of the wrong page, the #hash and the
-     query string are carried over so deep links like #analysis or #settings/... still land). The choice is the
-     'climate_advisor_dashboard' key in this browser's localStorage ('classic' -> classic; unset, 'new', anything else,
-     or storage unavailable -> new). '?classic=1' forces classic for that visit only. -->
+<!-- The panel's entry. It shows nothing itself: it replaces itself with the dashboard (location.replace: no extra
+     history entry, no flash, the #hash and the query string are carried over so deep links like #analysis or
+     #settings/... still land). The classic dashboard was removed (Issue #1762): an old '?classic=1' is dropped from the
+     query, and the 'climate_advisor_dashboard' choice an older version stored in this browser is ignored. -->
 <style>html,body{margin:0;background:Canvas;color:CanvasText;font:14px system-ui,sans-serif}p{padding:16px}</style>
 <!-- Issue #1341: i18n runtime first (FormatJS, then CAI18N). This page only redirects, so it sets <html lang>/dir and, only if the
      redirect is still pending after a moment, fetches the dashboard catalog to word the waiting line. The <noscript> line is
@@ -18,14 +17,13 @@
 <script src="i18n.js"></script>
 <script>
 (function () {
-  function chooseDashboard(pref, search) {
-    if (/(?:^|[?&])classic=1(?:&|$)/.test(search || '')) return 'index.html';
-    return pref === 'classic' ? 'index.html' : 'new_dashboard.html';
+  // The query without a leftover classic=1 (older bookmarks and links)
+  function carryQuery(search) {
+    var q = (search || '').replace(/^\?/, '').split('&').filter(function (p) { return p && p !== 'classic=1'; }).join('&');
+    return q ? '?' + q : '';
   }
-  var pref = null;
-  try { pref = localStorage.getItem('climate_advisor_dashboard'); } catch (e) { pref = null; }
-  var target = chooseDashboard(pref, location.search) + (location.search || '') + (location.hash || '');
-  window.__chooseDashboard = chooseDashboard;
+  var target = 'new_dashboard.html' + carryQuery(location.search) + (location.hash || '');
+  window.__carryQuery = carryQuery;
   location.replace(target);
   // the waiting line (normally never seen: replace() leaves this page at once); the timer dies with the page
   setTimeout(function () {
@@ -35,7 +33,7 @@
 </script>
 </head>
 <body>
-<noscript><p><a href="new_dashboard.html">Open Climate Advisor</a> &middot; <a href="index.html">classic dashboard</a></p></noscript>
-<p><span data-i18n="dashboard.entry.opening">Opening Climate Advisor&hellip;</span> <a href="new_dashboard.html" data-i18n="dashboard.entry.new_dashboard">new dashboard</a> &middot; <a href="index.html" data-i18n="dashboard.entry.classic">classic</a></p>
+<noscript><p><a href="new_dashboard.html">Open Climate Advisor</a></p></noscript>
+<p><span data-i18n="dashboard.entry.opening">Opening Climate Advisor&hellip;</span> <a href="new_dashboard.html" data-i18n="dashboard.entry.new_dashboard">new dashboard</a></p>
 </body>
 </html>

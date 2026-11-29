@@ -84,23 +84,10 @@ async function visitNewTabs(page) { // fire every tab's own fetches (Analysis su
   }
 }
 
-test.describe('Issue #1454: the dashboards never send an unscoped request', () => {
+test.describe('Issue #1454: the dashboard never sends an unscoped request', () => {
   test.describe.configure({ timeout: 40000 });
 
   // (a) restart: the stored zone's calls 503 a few times, then succeed
-  test('classic, restart: the 503 is retried with the same zone and the zone data shows', async ({ page }) => {
-    const ca = await mockCA(page, { down: 2 });
-    await storeZone(page, 'zone-b');
-    await page.goto('/');
-    await expect(page.locator('#status-grid')).toBeVisible({ timeout: 20000 });
-    await expect(page.locator('#status-grid')).toContainText('Following today’s plan');
-    await expect(page.locator('#zone-selector-row .zone-tab-btn.active')).toHaveText('Upstairs');
-    await page.waitForTimeout(800); // the re-fired loads after the recovery
-    expect(ca.unscoped()).toEqual([]);
-    expect(ca.urls.some((u) => u.includes('chart_data') && u.includes('entry_id=zone-b'))).toBe(true);
-    expect(await stored(page)).toBe('zone-b');
-  });
-
   test('new dashboard, restart: the 503 is retried with the same zone and every tab stays scoped', async ({ page }) => {
     const ca = await mockCA(page, { down: 2 });
     await storeZone(page, 'zone-b');
@@ -126,16 +113,6 @@ test.describe('Issue #1454: the dashboards never send an unscoped request', () =
   });
 
   // (b) first load, empty localStorage: the zone list first, then only scoped calls
-  test('classic, first visit: /zones first, the first zone is picked and stored, no unscoped call', async ({ page }) => {
-    const ca = await mockCA(page);
-    await page.goto('/');
-    await expect(page.locator('#status-grid')).toContainText('Following today’s plan');
-    await page.waitForTimeout(800);
-    expect(ca.urls[0]).toContain('/api/climate_advisor/zones');
-    expect(ca.unscoped()).toEqual([]);
-    expect(await stored(page)).toBe('zone-a');
-  });
-
   test('new dashboard, first visit: /zones first, then every tab scoped to the first zone', async ({ page }) => {
     const ca = await mockCA(page);
     await page.goto('/new_dashboard.html');
@@ -158,14 +135,13 @@ test.describe('Issue #1454: the dashboards never send an unscoped request', () =
   });
 
   // (a) + (b): a first visit while Climate Advisor is still starting (no zone listed yet): nothing goes out unscoped
-  for (const [label, path] of [['classic', '/'], ['new dashboard', '/new_dashboard.html']]) {
+  for (const [label, path] of [['new dashboard', '/new_dashboard.html']]) {
     test(`${label}, first visit during a restart: waits for a zone, then loads it`, async ({ page }) => {
       const ca = await mockCA(page, { down: 1 });
       // the first status attempt is never sent (no zone yet), so let /zones flip on its own after 1 s
       setTimeout(() => { ca.state.down = 0; }, 1000);
       await page.goto(path);
-      if (path === '/') await expect(page.locator('#status-grid')).toContainText('Following today’s plan', { timeout: 20000 });
-      else await expect(page.locator('#health-text')).toContainText('Healthy', { timeout: 20000 });
+      await expect(page.locator('#health-text')).toContainText('Healthy', { timeout: 20000 });
       await page.waitForTimeout(800);
       expect(ca.unscoped()).toEqual([]);
       expect(await stored(page)).toBe('zone-a');
@@ -173,8 +149,8 @@ test.describe('Issue #1454: the dashboards never send an unscoped request', () =
   }
 
   // still down after the back-off: a visible "starting" state, still nothing unscoped
-  test('classic and new dashboard: still down after 2 s, 5 s, 10 s says Climate Advisor is starting', async ({ browser }) => {
-    for (const [path, sel] of [['/', '#status-loading'], ['/new_dashboard.html', '#health-text']]) {
+  test('still down after 2 s, 5 s, 10 s says Climate Advisor is starting', async ({ browser }) => {
+    for (const [path, sel] of [['/new_dashboard.html', '#health-text']]) {
       const page = await browser.newPage();
       const ca = await mockCA(page, { down: Infinity });
       await storeZone(page, 'zone-a');
@@ -191,8 +167,8 @@ test.describe('Issue #1454: the dashboards never send an unscoped request', () =
     });
     const urls = [];
     page.on('request', (req) => { if (req.url().includes('/api/climate_advisor/')) urls.push(req.url()); });
-    await page.goto('/'); // the mock server's /zones lists one zone, 'mock-zone'
-    await expect(page.locator('#status-grid')).toBeVisible();
+    await page.goto('/new_dashboard.html'); // the mock server's /zones lists one zone, 'mock-zone'
+    await expect(page.locator('#health-text')).toContainText('Healthy');
     await page.waitForTimeout(800);
     expect(urls.filter((u) => !u.includes('/zones') && !SCOPED.test(u))).toEqual([]);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ca_chart_v2:mock-zone') || 'null'));

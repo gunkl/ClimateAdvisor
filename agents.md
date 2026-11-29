@@ -33,7 +33,7 @@ ClimateAdvisor/
 │   ├── api.py               # REST API views for the dashboard
 │   ├── sensor.py, switch.py # Entities
 │   ├── *_fsm.py, *_decision.py, *_lifecycle.py   # Extracted state machines and pure decisions
-│   ├── frontend/index.html  # Dashboard panel
+│   ├── frontend/new_dashboard.html + nd_*.js  # Dashboard panel
 │   ├── fix_history.jsonl    # Per-issue fix records (written by tools/add_fix_entry.py)
 │   └── manifest.json, strings.json, translations/en.json
 ├── docs/                    # Entry point: 00-PROJECT-INSTRUCTIONS.md (its Anchors table routes to every brief/spec)

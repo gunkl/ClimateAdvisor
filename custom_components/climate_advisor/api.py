@@ -324,7 +324,7 @@ def humid_air_view(engine: Any, unit: str, lang: str | None = None) -> dict[str,
     """The one humid-air Status line (Issues #1691, #1692; #1507 H1) while the guard blocks, else None.
 
     Read live from the engine (``humid_air_verdict()``, the same predicate every fan start and every window-advice
-    surface asks), never re-decided here. The new dashboard and the classic page both read ``humid_air_guard``.
+    surface asks), never re-decided here. The dashboard reads ``humid_air_guard``.
     While it blocks the window advice is always withheld (#1692: gate, card, plan step, night strategy, briefing);
     with a fan for ventilation (``humid_air_status_verdict()``) the line also says the fan was not started.
     ``{code, fan, outdoor_dew_point, indoor_dew_point, ceiling, text, text_msg}``; dew points in the display unit.
@@ -373,12 +373,12 @@ def _ambiguous_zone_payload(hass: HomeAssistant) -> dict[str, Any]:
     """Response body for a POST request refused for ambiguous zone selection.
 
     Issue #885. Reuses the ``zone_selection_required``/``zones``/``zone_count``
-    shape the frontend's ``loadStatus()`` already parses for its own bootstrap
+    shape the frontend's ``ND.loadStatus()`` (nd_core.js) already parses for its own bootstrap
     zone-discovery flow (see ``ClimateAdvisorStatusView.get()`` below), plus a
-    ``message`` key — ``apiFetch()``/``apiPost()`` in ``frontend/index.html``
+    ``message`` key — the request helpers in ``frontend/nd_core.js``
     already surface ``body.message`` as the thrown error's text for any
     non-2xx response, so this renders correctly in the existing UI error paths
-    (e.g. ``doAction()``) with no frontend changes required.
+    (e.g. an Actions-menu call) with no frontend changes required.
     """
     zones = zone_registry.list_zones(hass)
     return {
@@ -411,8 +411,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
         hass = request.app["hass"]
 
         # Issue #813: the dashboard's very first bootstrap call on a fresh
-        # browser/device (no stored zone yet — see index.html's
-        # _hadStoredZoneAtInit) has no entry_id to send, because it's the one
+        # browser/device (no stored zone yet — see nd_core.js's
+        # start-up zone discovery) has no entry_id to send, because it's the one
         # call that exists to DISCOVER what zones there are. Before this,
         # that call went straight into _get_coordinator() -> (no entry_id) ->
         # zone_registry.get_default_coordinator(), which — on a 2+-zone
@@ -429,7 +429,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
         # zone, return a minimal zone-list-only payload instead of guessing;
         # the frontend picks a zone from it, persists the choice, and
         # immediately re-requests this same endpoint with an explicit
-        # entry_id (see index.html's loadStatus()). zone_registry.
+        # entry_id (see nd_core.js's loadStatus()). zone_registry.
         # get_default_coordinator()'s own arbitrary-pick fallback is
         # untouched and still exists for defensive/edge-case callers — this
         # just ensures the dashboard's own bootstrap path never reaches it.
@@ -559,7 +559,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             # the frontend's Status-card line reading data.pause_suppressed_classification was
             # unreachable dead code because this endpoint never included the key. Computed live
             # (not from coordinator.data) for the same freshness reason as ca_target_heat/cool.
-            # The text itself now lives here (backend) instead of hardcoded in index.html, so
+            # The text itself now lives here (backend) instead of hardcoded in the page, so
             # the Status card's text has one source, like every other line on that card.
             _pause_suppressed_classification = (
                 bool(ae.is_paused_by_door) and ae._last_classification_applied is not None
@@ -1902,6 +1902,9 @@ class ClimateAdvisorDeleteReportView(HomeAssistantView):
             return self.json({"success": True, "found": found})
 
 
+_GITHUB_ISSUE_URL_PREFIX = "https://github.com/"
+
+
 class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
     """POST /api/climate_advisor/submit_github_issue — create a GitHub issue from a report."""
 
@@ -1959,10 +1962,17 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
 
             if resp.status == 201:
                 issue = await resp.json()
+                # Issue #1762: the page puts this URL in a link, so only an https://github.com/ address is passed on
+                # (anything else, e.g. a javascript: URL from a proxied or mocked reply, becomes "": the issue was
+                # still created and its number is returned).
+                issue_url = issue.get("html_url", "")
+                if not (isinstance(issue_url, str) and issue_url.startswith(_GITHUB_ISSUE_URL_PREFIX)):
+                    _LOGGER.warning("GitHub issue submission: ignoring a html_url that is not on github.com")
+                    issue_url = ""
                 return self.json(
                     {
                         "success": True,
-                        "issue_url": issue.get("html_url", ""),
+                        "issue_url": issue_url,
                         "issue_number": issue.get("number"),
                     }
                 )

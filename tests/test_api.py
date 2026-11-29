@@ -1068,16 +1068,16 @@ class TestLearningViewTomorrowPlanUnits:
         assert _simulate_learning_get(self._coord("celsius", None))["tomorrow_plan"] is None
 
     def test_frontend_reads_the_keys_the_api_sends(self):
-        """renderTomorrowPlan must read expected_high/expected_low and not convert again."""
+        """The Analysis days table must read expected_high/expected_low and not convert again."""
         from pathlib import Path
 
-        html = (
-            Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "frontend" / "index.html"
+        js = (
+            Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "frontend" / "nd_analysis.js"
         ).read_text(encoding="utf-8")
-        body = html[html.index("function renderTomorrowPlan") :]
-        body = body[: body.index("async function loadSuggestions")]
-        assert "plan.expected_high" in body
-        assert "plan.expected_low" in body
+        at = js.index("T('days.expected'")
+        body = js[at - 200 : at + 200]
+        assert "p.expected_high" in body
+        assert "p.expected_low" in body
         assert "- 32" not in body
         assert "* 5" not in body
 

@@ -1,4 +1,4 @@
-/* Issue #1230 R5: Settings tab. Read-only, exactly like classic: it reads /config (and the new read-only
+/* Issue #1230 R5: Settings tab. Read-only: it reads /config (and the new read-only
    /settings_extra for changed-from-default, TOU schedules and GitHub status) and sends the owner to Home
    Assistant's own options flow to change anything. No write path exists here. */
 (function () {

@@ -1,6 +1,6 @@
 /* Issue #1230 R5: Analysis tab - is it working, and what can improve?
    Reads only existing endpoints: learning, engines, event_log (diagnostics.control_quality), chart_data
-   (thermal_model), ai_status, investigation_reports. Writes only what classic writes: respond_suggestion,
+   (thermal_model), ai_status, investigation_reports. Writes only respond_suggestion,
    activity_record / ai_investigate (report generation), delete_report, submit_github_issue. */
 (function () {
   'use strict';
@@ -353,7 +353,7 @@
     }).join('') : '<div class="empty">' + esc(T('promises.none')) + '</div>';
   }
 
-  // ---------- suggestions (respond_suggestion, exactly as classic) ----------
+  // ---------- suggestions (respond_suggestion) ----------
   function renderSuggestions() {
     var host = $('an-suggestions'), L = D.learning;
     if (!L) { err(host, D.errs[0] || T('no_data')); return; }
@@ -617,7 +617,7 @@
   }
   ND.downloadFullLogs = downloadFullLogs;
 
-  // ---------- GitHub issue modal (submit_github_issue, as classic) ----------
+  // ---------- GitHub issue modal (submit_github_issue) ----------
   function openIssue(prefill) {
     var m = $('gh-modal');
     if (prefill) { $('github-issue-title').value = prefill.title; $('github-issue-body').value = prefill.body; $('github-issue-labels').value = 'bug'; }

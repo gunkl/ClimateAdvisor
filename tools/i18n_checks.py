@@ -388,8 +388,6 @@ Hit = Any  # ast_walk.Hit
 
 # ------------------------------------------------------------------------------------------------ frontend scanning
 VENDOR_JS = frozenset({"chart.umd.min.js", "chartjs-plugin-zoom.min.js", "hammer.min.js", "intl-messageformat.iife.js"})
-# classic dashboard stays English (owner decision); it is also never right-to-left
-CLASSIC_PAGES = frozenset({"index.html"})
 STRICT_DEBUG_FILES = frozenset({"nd_debug.js"})  # debug view: field names are identifiers; only real prose counts
 
 
@@ -547,7 +545,7 @@ def find_js_dom_english(frontend_dir: Path | None = None) -> list[Hit]:
     """English written to DOM sinks (and static HTML text) without ``t()``/``data-i18n`` in the new dashboard pages."""
     hits: list[Hit] = []
     for path in frontend_sources(frontend_dir):
-        if path.suffix == ".css" or path.name in CLASSIC_PAGES:
+        if path.suffix == ".css":
             continue
         name = f"frontend/{path.name}"
         text = path.read_text(encoding="utf-8")
@@ -580,7 +578,7 @@ def find_js_prose_comparisons(frontend_dir: Path | None = None) -> list[Hit]:
     """JS ``startsWith``/``includes``/``===``/regex against literal English prose."""
     hits: list[Hit] = []
     for path in frontend_sources(frontend_dir):
-        if path.suffix == ".css" or path.name in CLASSIC_PAGES:
+        if path.suffix == ".css":
             continue
         name = f"frontend/{path.name}"
         view = _script_view(path, path.read_text(encoding="utf-8"))
@@ -610,8 +608,6 @@ def find_physical_css(frontend_dir: Path | None = None) -> list[Hit]:
     """Physical (non-logical) CSS properties in frontend CSS, HTML and JS style strings."""
     hits: list[Hit] = []
     for path in frontend_sources(frontend_dir):
-        if path.name in CLASSIC_PAGES:
-            continue
         name = f"frontend/{path.name}"
         text = _strip_css_comments(path.read_text(encoding="utf-8"))
         if path.suffix == ".js":
@@ -634,7 +630,7 @@ def find_english_matching() -> list[Hit]:
 RATCHETS: dict[str, tuple[Callable[[], list[Hit]], str]] = {
     "py_literals": (find_py_literals, "hard-coded English at Python occupant sinks"),
     "english_matching": (find_english_matching, "code comparing English prose (Python and JS)"),
-    "js_dom_literals": (find_js_dom_english, "hard-coded English at JS/HTML DOM sinks (classic index.html excluded)"),
+    "js_dom_literals": (find_js_dom_english, "hard-coded English at JS/HTML DOM sinks"),
     "physical_css": (find_physical_css, "physical CSS properties (use logical ones)"),
 }
 

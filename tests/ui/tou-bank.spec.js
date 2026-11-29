@@ -68,17 +68,6 @@ test.describe('Time-of-use bank on the Status cards (Issue #1404)', () => {
     expect(errors).toEqual([]);
   });
 
-  test('classic Status: the Status value and the plan list say the same', async ({ page }) => {
-    await routeAll(page, true);
-    await page.goto('/');
-    await page.waitForFunction(() => /pre-cooling to 77/i.test((document.getElementById('status-grid') || {}).textContent || ''), null, { timeout: 8000 });
-    const grid = await page.locator('#status-grid').innerText();
-    expect(grid).toContain('Pre-cooling to 77°F until the 4:15 PM high-cost period, then back to the Away band 60–80°F');
-    expect(grid).not.toContain('wants 80');
-    await waitPlan(page, '#plan-list');
-    await expect(page.locator('#plan-list > .plan-row').first().locator('.plan-text')).toHaveText(SENTENCE);
-  });
-
   test('control: the pre-#1404 payload is exactly what made the card contradict the thermostat', async ({ page }) => {
     await routeAll(page, false);
     await page.goto('/new_dashboard.html');

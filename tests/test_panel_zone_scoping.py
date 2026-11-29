@@ -34,7 +34,7 @@ from tools.sim_harness.build_coordinator import build_headless_multi_zone
 from tools.sim_harness.multi_zone_assertions import check_multi_zone_assertion
 
 # Every shared view __init__.py registers once (``for view_cls in (*API_VIEWS, *DASHBOARD_VIEWS)``):
-# the classic REST views plus the opt-in dashboard's views (Issue #1230 R5). Derived from the real
+# the REST views plus the dashboard's views (Issue #1230 R5). Derived from the real
 # lists, so adding a view to either never needs this test touched.
 SHARED_VIEWS = [*API_VIEWS, *DASHBOARD_VIEWS, *ZONELESS_VIEWS]
 

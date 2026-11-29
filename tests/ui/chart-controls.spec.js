@@ -70,7 +70,7 @@ async function open(page, url, opts) {
 }
 const chip = (page, id) => page.locator('#chart-key-body [data-series="' + id + '"]');
 
-for (const url of ['/', '/new_dashboard.html']) {
+for (const url of ['/new_dashboard.html']) {
   test.describe(`chart controls on the live 0.9.5 shape (${url})`, () => {
     test('v4 chips only for sensors v4 has data for; the rest on one muted line; history only has one chip', async ({ page }) => {
       await open(page, url);

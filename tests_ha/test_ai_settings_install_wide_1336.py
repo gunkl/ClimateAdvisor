@@ -21,12 +21,7 @@ _AI_LIMITS = "custom_components.climate_advisor.ai_limits"
 
 _SUBMIT = {
     "ai_enabled": True,
-    "ai_provider": "ha_ai_task",
     "ai_task_entity": "ai_task.anthropic",
-    "ai_api_key": "",
-    "ai_temperature": 0.3,
-    "ai_max_tokens": 8192,
-    "ai_monthly_budget": 10,
     "ai_auto_requests_per_day": 5,
     "ai_manual_requests_per_day": 20,
     "ai_investigator_enabled": True,
@@ -81,22 +76,18 @@ async def test_saving_ai_settings_in_one_zone_applies_them_to_every_zone(make_ho
 
     result = await _open_ai_settings(hass, house.ca_entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], _SUBMIT)
-    assert result["type"] is FlowResultType.MENU  # no key needed for AI Task; limits fine -> back to the menu
+    assert result["type"] is FlowResultType.MENU  # no key needed; limits fine -> back to the menu
 
     zone1 = hass.config_entries.async_get_entry(house.ca_entry.entry_id)
     zone2 = hass.config_entries.async_get_entry(upstairs.entry_id)
-    assert zone1.data["ai_provider"] == "ha_ai_task"
     assert zone1.data["ai_task_entity"] == "ai_task.anthropic"
     for key in _SUBMIT:
-        if key == "ai_api_key":
-            continue
         assert zone2.data.get(key) == zone1.data.get(key), key
     assert zone2.data["climate_entity"] != zone1.data["climate_entity"]  # each zone keeps its own thermostat
     reader.assert_awaited_once()
 
     # Small provider limits: the save still happened, then the warning names the setting; submit -> menu.
     reader.return_value = {
-        "provider": "ha_ai_task",
         "entity_id": "ai_task.anthropic",
         "integration": "anthropic",
         "readable": True,
@@ -115,14 +106,3 @@ async def test_saving_ai_settings_in_one_zone_applies_them_to_every_zone(make_ho
     assert hass.config_entries.async_get_entry(house.ca_entry.entry_id).data["ai_task_entity"] == "ai_task.other"
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.MENU
-
-
-async def test_builtin_claude_without_a_key_is_refused_by_the_real_flow(make_house, monkeypatch) -> None:
-    monkeypatch.setitem(sys.modules, _AI_LIMITS, None)  # no reader: the check is skipped, never an error
-    house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
-    hass = house.hass
-    result = await _open_ai_settings(hass, house.ca_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**_SUBMIT, "ai_provider": "builtin_claude"}
-    )
-    assert result["type"] is FlowResultType.FORM and result["errors"] == {"ai_api_key": "ai_key_required"}

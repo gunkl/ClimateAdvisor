@@ -20,21 +20,6 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
-if "anthropic" not in sys.modules:
-    _mock_anthropic = MagicMock()
-    _mock_anthropic.__name__ = "anthropic"
-    _mock_anthropic.__path__ = []
-    _mock_anthropic.__file__ = None
-    _mock_anthropic.__spec__ = None
-    _mock_anthropic.__loader__ = None
-    _mock_anthropic.__package__ = "anthropic"
-    _mock_anthropic.APIError = type("APIError", (Exception,), {})
-    _mock_anthropic.APITimeoutError = type("APITimeoutError", (Exception,), {})
-    _mock_anthropic.RateLimitError = type("RateLimitError", (Exception,), {})
-    _mock_anthropic.NotFoundError = type("NotFoundError", (_mock_anthropic.APIError,), {})
-    _mock_anthropic.AsyncAnthropic = MagicMock()
-    sys.modules["anthropic"] = _mock_anthropic
-
 import types  # noqa: E402
 
 from custom_components.climate_advisor.ai_skills_investigator import (  # noqa: E402

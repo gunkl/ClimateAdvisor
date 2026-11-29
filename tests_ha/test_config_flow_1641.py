@@ -64,7 +64,7 @@ def _other_zone(hass, *, climate: str, fan: str | None = None, title: str = "Ups
     }
     if fan:
         data.update({"fan_mode": "whole_house_fan", "fan_entity": fan})
-    entry = MockConfigEntry(domain=CA_DOMAIN, title=title, unique_id=climate, data=data, version=21)
+    entry = MockConfigEntry(domain=CA_DOMAIN, title=title, unique_id=climate, data=data, version=22)
     entry.add_to_hass(hass)
     return entry
 
@@ -346,47 +346,6 @@ async def test_settings_errors_are_shown_then_fixed(make_house, no_ai_limit_read
     assert house.ca_entry.data["outdoor_temp_entity"] == "sensor.porch_temperature"
 
 
-class _FakeClaudeClient:
-    """Stands in for the built-in Claude client: only the key ``good-key`` connects."""
-
-    def __init__(self, config: dict[str, Any]) -> None:
-        self._key = config.get("ai_api_key", "")
-
-    async def async_test_connection(self, hass=None) -> tuple[bool, str]:
-        if self._key == "explode":
-            raise RuntimeError("network down")
-        return (self._key == "good-key", "checked")
-
-
-@pytest.mark.house
-async def test_ai_key_that_fails_its_connection_test_is_refused_then_a_good_one_saves(
-    make_house, no_ai_limit_reader, monkeypatch
-) -> None:
-    from custom_components.climate_advisor import claude_api
-
-    monkeypatch.setattr(claude_api, "ClaudeAPIClient", _FakeClaudeClient)
-    monkeypatch.setattr(claude_api, "fetch_available_models", AsyncMock(return_value=["claude-sonnet-4-6"]))
-    house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
-    hass, entry_id = house.hass, house.ca_entry.entry_id
-    options = hass.config_entries.options
-
-    result = await _open(hass, entry_id, "ai_settings")
-    # 8192 tokens: enough for the built-in output-length check, so the save goes straight back to the menu.
-    ai = {**_shown_values(result), "ai_enabled": True, "ai_provider": "builtin_claude", "ai_max_tokens": 8192}
-    result = await options.async_configure(result["flow_id"], {**ai, "ai_api_key": ""})
-    _form(result, "ai_settings")
-    assert result["errors"] == {"ai_api_key": "ai_key_required"}
-    for failing in ("bad-key", "explode"):  # a refused key, and a test that could not run at all
-        result = await options.async_configure(result["flow_id"], {**ai, "ai_api_key": failing})
-        _form(result, "ai_settings")
-        assert result["errors"] == {"base": "ai_connection_failed"}, failing
-        assert house.ca_entry.data.get("ai_api_key") != failing  # nothing saved
-    result = await options.async_configure(result["flow_id"], {**ai, "ai_api_key": "good-key"})
-    assert result["type"] is FlowResultType.MENU, result
-    assert house.ca_entry.data["ai_api_key"] == "good-key"
-    assert house.ca_entry.data["ai_provider"] == "builtin_claude"
-
-
 @pytest.mark.house
 async def test_ai_limit_warning_step_returns_to_the_menu(make_house, monkeypatch) -> None:
     reader = AsyncMock(
@@ -405,7 +364,7 @@ async def test_ai_limit_warning_step_returns_to_the_menu(make_house, monkeypatch
     house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
     hass = house.hass
     result = await _open(hass, house.ca_entry.entry_id, "ai_settings")
-    values = {**_shown_values(result), "ai_enabled": True, "ai_provider": "ha_ai_task", "ai_api_key": ""}
+    values = {**_shown_values(result), "ai_enabled": True}
     result = await hass.config_entries.options.async_configure(result["flow_id"], values)
     _form(result, "ai_limits_warning")
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})

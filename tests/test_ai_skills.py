@@ -13,34 +13,14 @@ from custom_components.climate_advisor.claude_api import ClaudeResponse
 # ---------------------------------------------------------------------------
 
 
-def _success_response(
-    content: str = "test response", truncated: bool = False, truncated_empty: bool = False
-) -> ClaudeResponse:
+def _success_response(content: str = "test response") -> ClaudeResponse:
     """Build a successful ClaudeResponse for use in tests."""
-    return ClaudeResponse(
-        success=True,
-        content=content,
-        input_tokens=10,
-        output_tokens=20,
-        estimated_cost=0.001,
-        latency_ms=100.0,
-        stop_reason="max_tokens" if truncated else "end_turn",
-        truncated=truncated,
-        truncated_empty=truncated_empty,
-    )
+    return ClaudeResponse(success=True, content=content, latency_ms=100.0)
 
 
 def _failed_response(error: str = "API error") -> ClaudeResponse:
     """Build a failed ClaudeResponse for use in tests."""
-    return ClaudeResponse(
-        success=False,
-        content="",
-        input_tokens=0,
-        output_tokens=0,
-        estimated_cost=0.0,
-        latency_ms=0.0,
-        error=error,
-    )
+    return ClaudeResponse(success=False, content="", latency_ms=0.0, error=error)
 
 
 def _make_skill(
@@ -163,64 +143,6 @@ class TestAISkillRegistryExecute:
         assert result["data"]["extra"] == "value"
         assert result["raw_response"] == "Great analysis here"
         assert result["input_context"] == "test context"
-
-    def test_execute_propagates_truncated_flag(self):
-        """A response that hit max_tokens propagates truncated=True into the result dict."""
-        registry = AISkillRegistry()
-        skill = _make_skill(name="truncated_skill")
-        registry.register(skill)
-
-        client = _make_claude_client(_success_response(content="cut off mid-sen", truncated=True))
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        result = asyncio.run(registry.async_execute("truncated_skill", hass, coordinator, client))
-
-        assert result["success"] is True
-        assert result["truncated"] is True
-
-    def test_execute_not_truncated_by_default(self):
-        """A normal completion has truncated=False."""
-        registry = AISkillRegistry()
-        skill = _make_skill(name="normal_skill")
-        registry.register(skill)
-
-        client = _make_claude_client(_success_response(content="complete"))
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        result = asyncio.run(registry.async_execute("normal_skill", hass, coordinator, client))
-
-        assert result["truncated"] is False
-
-    def test_execute_propagates_truncated_empty_flag(self):
-        """Issue #563 follow-on: zero-output truncation propagates truncated_empty=True."""
-        registry = AISkillRegistry()
-        skill = _make_skill(name="empty_truncated_skill")
-        registry.register(skill)
-
-        client = _make_claude_client(_success_response(content="", truncated=True, truncated_empty=True))
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        result = asyncio.run(registry.async_execute("empty_truncated_skill", hass, coordinator, client))
-
-        assert result["truncated"] is True
-        assert result["truncated_empty"] is True
-
-    def test_execute_truncated_empty_false_when_content_present(self):
-        registry = AISkillRegistry()
-        skill = _make_skill(name="partial_truncated_skill")
-        registry.register(skill)
-
-        client = _make_claude_client(_success_response(content="cut off mid-sen", truncated=True))
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        result = asyncio.run(registry.async_execute("partial_truncated_skill", hass, coordinator, client))
-
-        assert result["truncated"] is True
-        assert result["truncated_empty"] is False
 
     def test_execute_with_fallback_on_ai_failure(self):
         """When AI fails and a fallback is registered, result comes from fallback."""
@@ -413,30 +335,14 @@ class TestAISkillRegistryExecute:
 # ---------------------------------------------------------------------------
 
 
-def _make_streaming_client(
-    chunks: list[str],
-    raise_on_stream: Exception | None = None,
-    thinking_chunks: list[str] | None = None,
-    stop_reason: str | None = "end_turn",
-    truncated_empty: bool = False,
-) -> MagicMock:
-    """Build a mock client whose async_request_streaming yields typed event dicts.
-
-    Yields ``{"type": "thinking", ...}`` events for each entry in *thinking_chunks*
-    (if provided) before yielding ``{"type": "text", ...}`` events for *chunks*, then
-    a trailing ``{"type": "stop", "stop_reason": ..., "truncated_empty": ...}`` event
-    (unless *stop_reason* is None, mimicking a client that predates the "stop" event).
-    """
+def _make_streaming_client(chunks: list[str], raise_on_stream: Exception | None = None) -> MagicMock:
+    """Build a mock client whose async_request_streaming yields ``{"type": "text", ...}`` events for *chunks*."""
 
     async def _streaming_gen(*_args, **_kwargs):
         if raise_on_stream is not None:
             raise raise_on_stream
-        for t in thinking_chunks or []:
-            yield {"type": "thinking", "text": t}
         for chunk in chunks:
             yield {"type": "text", "text": chunk}
-        if stop_reason is not None:
-            yield {"type": "stop", "stop_reason": stop_reason, "truncated_empty": truncated_empty}
 
     client = MagicMock()
     client.async_request_streaming = _streaming_gen
@@ -523,128 +429,3 @@ class TestAISkillRegistryStreaming:
         done_events = [e for e in events if e.get("type") == "done"]
         assert error_events, f"Expected error event, got: {events}"
         assert not done_events
-
-    def test_streaming_thinking_events_forwarded(self):
-        """thinking events from the API are forwarded as type='thinking' before chunk events."""
-        registry = AISkillRegistry()
-
-        def parser(raw: str) -> dict:
-            return {"summary": raw}
-
-        skill = _make_skill(name="think_skill", response_parser=parser)
-        registry.register(skill)
-
-        client = _make_streaming_client(["Result"], thinking_chunks=["Step 1", "Step 2"])
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        async def _collect():
-            events = []
-            async for ev in registry.async_execute_streaming("think_skill", hass, coordinator, client):
-                events.append(ev)
-            return events
-
-        events = asyncio.run(_collect())
-
-        thinking_events = [e for e in events if e.get("type") == "thinking"]
-        chunk_events = [e for e in events if e.get("type") == "chunk"]
-        done_events = [e for e in events if e.get("type") == "done"]
-
-        assert len(thinking_events) == 2
-        assert thinking_events[0]["text"] == "Step 1"
-        assert thinking_events[1]["text"] == "Step 2"
-        assert len(chunk_events) == 1
-        assert chunk_events[0]["text"] == "Result"
-        # Thinking content must NOT appear in raw_response (only text tokens)
-        assert done_events[0]["raw_response"] == "Result"
-
-    def test_streaming_max_tokens_stop_marks_done_truncated(self):
-        """A 'stop' event with stop_reason='max_tokens' sets truncated=True on the done event."""
-        registry = AISkillRegistry()
-        skill = _make_skill(name="truncated_stream_skill")
-        registry.register(skill)
-
-        client = _make_streaming_client(["cut off"], stop_reason="max_tokens")
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        async def _collect():
-            events = []
-            async for ev in registry.async_execute_streaming("truncated_stream_skill", hass, coordinator, client):
-                events.append(ev)
-            return events
-
-        events = asyncio.run(_collect())
-        done_events = [e for e in events if e.get("type") == "done"]
-
-        assert len(done_events) == 1
-        assert done_events[0]["truncated"] is True
-
-    def test_streaming_truncated_empty_stop_propagates_to_done(self):
-        """Issue #563 follow-on: truncated_empty from the 'stop' event propagates to done."""
-        registry = AISkillRegistry()
-        skill = _make_skill(name="empty_truncated_stream_skill")
-        registry.register(skill)
-
-        client = _make_streaming_client([], stop_reason="max_tokens", truncated_empty=True)
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        async def _collect():
-            events = []
-            async for ev in registry.async_execute_streaming("empty_truncated_stream_skill", hass, coordinator, client):
-                events.append(ev)
-            return events
-
-        events = asyncio.run(_collect())
-        done_events = [e for e in events if e.get("type") == "done"]
-
-        assert len(done_events) == 1
-        assert done_events[0]["truncated"] is True
-        assert done_events[0]["truncated_empty"] is True
-        assert done_events[0]["raw_response"] == ""
-
-    def test_streaming_truncated_empty_false_when_text_present(self):
-        registry = AISkillRegistry()
-        skill = _make_skill(name="partial_truncated_stream_skill")
-        registry.register(skill)
-
-        client = _make_streaming_client(["cut off"], stop_reason="max_tokens", truncated_empty=False)
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        async def _collect():
-            events = []
-            async for ev in registry.async_execute_streaming(
-                "partial_truncated_stream_skill", hass, coordinator, client
-            ):
-                events.append(ev)
-            return events
-
-        events = asyncio.run(_collect())
-        done_events = [e for e in events if e.get("type") == "done"]
-
-        assert done_events[0]["truncated"] is True
-        assert done_events[0]["truncated_empty"] is False
-
-    def test_streaming_end_turn_stop_marks_done_not_truncated(self):
-        """A 'stop' event with stop_reason='end_turn' leaves truncated=False on the done event."""
-        registry = AISkillRegistry()
-        skill = _make_skill(name="complete_stream_skill")
-        registry.register(skill)
-
-        client = _make_streaming_client(["all done"], stop_reason="end_turn")
-        hass = MagicMock()
-        coordinator = MagicMock()
-
-        async def _collect():
-            events = []
-            async for ev in registry.async_execute_streaming("complete_stream_skill", hass, coordinator, client):
-                events.append(ev)
-            return events
-
-        events = asyncio.run(_collect())
-        done_events = [e for e in events if e.get("type") == "done"]
-
-        assert len(done_events) == 1
-        assert done_events[0]["truncated"] is False

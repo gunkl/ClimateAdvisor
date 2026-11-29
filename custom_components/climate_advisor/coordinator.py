@@ -57,7 +57,7 @@ from . import (
     window_span,
 )
 from . import zone_capability as zc
-from .ai_settings_sync import is_ai_configured, provider_of
+from .ai_settings_sync import is_ai_configured
 from .automation import (
     NAT_VENT_START_PREDICTION,
     AutomationEngine,
@@ -151,7 +151,6 @@ from .const import (
     COMPANION_CONSISTENCY_F,
     COMPANION_SENSOR_OFF,
     COMPANION_SENSOR_REFRESH_SECONDS,
-    CONF_AI_API_KEY,
     CONF_AI_ENABLED,
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_BRIEFING_NOTIFICATIONS_ENABLED,
@@ -1423,11 +1422,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # ContextVar during async_setup_entry(), and then registers async_shutdown with
         # config_entry.async_on_unload, so HA calls async_shutdown() a second time on
         # every unload (see async_shutdown()). Outside setup (tests, the simulation
-        # harness) it is None. A plain entry_id is kept separately for the one case that
-        # needs to write back to the config entry
-        # at runtime: async_persist_model_fallback(). Empty string when not supplied
-        # (e.g. the simulation harness, which has no real ConfigEntry) — callers that
-        # need it check for a resolvable entry via hass.config_entries.async_get_entry.
+        # harness) it is None. A plain entry_id is kept separately for the entry-scoped
+        # files and log labels. Empty string when not supplied (e.g. the simulation
+        # harness, which has no real ConfigEntry).
         self._entry_id: str = entry_id
         self._unsub_listeners: list[Any] = []
         self._unsub_dw_listeners: list[Any] = []
@@ -1592,16 +1589,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Event log ring buffer (Issue #76) — timestamped automation events for debug download
         self._event_log: list[dict] = []
 
-        # AI subsystem (only if AI is configured: enabled, plus a key for built-in Claude; AI Task needs no key,
-        # Issue #1336). One client and skill registry serve every zone (install-wide AI settings, Issue #1336):
-        # attached from hass.data[AI_SHARED_DATA_KEY] in async_restore_state(). The actual
-        # ClaudeAPIClient construction does blocking I/O (AsyncAnthropic's
-        # constructor reads ~/.config/anthropic/active_config, loads the TLS
-        # cert bundle, imports pydantic — confirmed live via HA's own
-        # "blocking call" WARNING) and __init__ is synchronous, so it can't be
-        # offloaded here. Deferred to async_restore_state() (already offloads
-        # other blocking startup I/O the same way), which sets
-        # self.claude_client once the executor job completes.
+        # AI subsystem (only if AI is enabled; the AI Task entity carries its own credentials, Issue #1336). One
+        # client and skill registry serve every zone (install-wide AI settings, Issue #1336): attached from
+        # hass.data[AI_SHARED_DATA_KEY] in async_restore_state(), which sets self.claude_client.
         self.claude_client: ClaudeAPIClient | None = None
         self.ai_skills: AISkillRegistry | None = None
         self._investigation_report_history: list[dict] = []
@@ -1620,12 +1610,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             register_investigator_skill(self.ai_skills)
             _LOGGER.debug("AI subsystem registered — client build deferred to async_restore_state()")
         else:
-            _LOGGER.debug(
-                "AI subsystem disabled — enabled: %s, provider: %s, key present: %s",
-                config.get(CONF_AI_ENABLED, False),
-                provider_of(config),
-                bool(config.get(CONF_AI_API_KEY)),
-            )
+            _LOGGER.debug("AI subsystem disabled — enabled: %s", config.get(CONF_AI_ENABLED, False))
 
         # Startup safety — first update checks HVAC state before applying classification
         self._first_run: bool = True
@@ -3473,49 +3458,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if len(self._investigation_report_history) > INVESTIGATION_REPORT_HISTORY_CAP:
             self._investigation_report_history = self._investigation_report_history[-INVESTIGATION_REPORT_HISTORY_CAP:]
         await self._executor_job(self._save_investigation_reports)
-
-    async def async_persist_model_fallback(self, new_model: str) -> None:
-        """Persist an automatic AI-model deprecation fallback (Issue #563).
-
-        Called when claude_api.py's ClaudeResponse.resolved_model differs from the
-        model that was actually requested — meaning a configured model was rejected
-        as invalid/deprecated and claude_api.py substituted a same-tier replacement
-        for that one request. This updates the persisted config entry so future
-        requests use the replacement directly, and updates the in-memory config dict
-        immediately so this doesn't need a full integration reload. Silent + logged
-        (WARNING) — no user-facing notification, per design decision.
-        """
-        from .const import CONF_AI_MODEL  # noqa: PLC0415
-
-        old_model = self.config.get(CONF_AI_MODEL, "")
-        if not self._entry_id:
-            _LOGGER.warning(
-                "AI model auto-migrated %s -> %s (previous model no longer available), "
-                "but no config entry id is available to persist it — will re-detect next request",
-                old_model,
-                new_model,
-            )
-            self.config[CONF_AI_MODEL] = new_model
-            return
-
-        entry = self.hass.config_entries.async_get_entry(self._entry_id)
-        if entry is None:
-            _LOGGER.warning(
-                "AI model auto-migrated %s -> %s, but config entry '%s' could not be found — not persisted",
-                old_model,
-                new_model,
-                self._entry_id,
-            )
-            return
-
-        new_data = {**entry.data, CONF_AI_MODEL: new_model}
-        self.hass.config_entries.async_update_entry(entry, data=new_data)
-        self.config[CONF_AI_MODEL] = new_model
-        _LOGGER.warning(
-            "AI model auto-migrated: %s -> %s (previous model no longer available)",
-            old_model,
-            new_model,
-        )
 
     def get_investigation_report_history(self) -> list[dict]:
         """Return a copy of the investigation report history."""
@@ -24762,28 +24704,22 @@ async def _async_attach_shared_ai_client(coord: Any, ai_client_config: dict[str,
     store = _shared_ai_store(coord)
     client = store.get("client") if store is not None else None
     if client is None:
-        client = await coord._executor_job(functools.partial(_ClaudeAPIClient, ai_client_config))
+        client = _ClaudeAPIClient(ai_client_config)
         if store is not None:
             store["client"] = client
             if coord.ai_skills is not None:
                 store["skills"] = coord.ai_skills
         _LOGGER.info(
-            "AI subsystem initialized — provider: %s, model: %s",
-            provider_of(ai_client_config),
-            ai_client_config.get("ai_model", "unknown"),
+            "AI subsystem initialized — AI Task entity: %s", ai_client_config.get("ai_task_entity") or "preferred"
         )
     else:
         client.update_config(ai_client_config)
-        _LOGGER.info("AI subsystem attached to the shared client — provider: %s", provider_of(ai_client_config))
+        _LOGGER.info("AI subsystem attached to the shared client")
     if store is not None:
         if store.get("skills") is None and coord.ai_skills is not None:
             store["skills"] = coord.ai_skills
         coord.ai_skills = store.get("skills") or coord.ai_skills
     client.hass = coord.hass
-    # Issue #1643: a rejected built-in Claude key asks the owner for a new one (install-wide: one card).
-    from .reauth import async_request_ai_key_reauth  # noqa: PLC0415
-
-    client.on_auth_failed = functools.partial(async_request_ai_key_reauth, coord.hass)
     coord.claude_client = client
 
 

@@ -38,7 +38,7 @@ table is supplied directly as its own `activity_timeline` context provider (regi
 not written by it as output. There is no `sections["timeline"]` override step to reason
 about; the table simply never passes through the model.
 
-The same table renders identically whether or not Claude is reachable — it's built from
+The same table renders identically whether or not the AI is reachable — it's built from
 `coordinator._event_log` directly, independent of the AI call path, so it's available even
 when `investigation_fallback()` (the deterministic fallback) is what actually runs.
 

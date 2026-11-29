@@ -168,18 +168,15 @@ class TestDetailAttributes:
         coord.claude_client.get_status.return_value = {
             "error_count": 2,
             "total_requests": 9,
-            "model": "m",
-            "provider": "ai_task",
+            "ai_task_entity": "ai_task.x",
             "circuit_breaker_state": "open",
         }
         attrs = sensors["ai_status"].extra_state_attributes
         assert attrs["error_count"] == 2
         assert attrs["total_requests"] == 9
-        assert attrs["model_in_use"] == "m"
-        assert attrs["provider"] == "ai_task"
-        assert attrs["ai_task_entity"] == ""
+        assert attrs["ai_task_entity"] == "ai_task.x"
         assert attrs["circuit_breaker"] == "open"
-        assert attrs["monthly_cost_estimate"] == 0.0
+        assert not {"model_in_use", "provider", "monthly_cost_estimate"} & set(attrs)
 
     def test_ai_status_without_a_client_is_disabled(self):
         coord, sensors = _sensors()

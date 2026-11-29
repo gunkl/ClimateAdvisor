@@ -6,7 +6,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.100"
+VERSION = "0.9.101"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -19,8 +19,9 @@ CONF_GITHUB_REPO = "github_repo"
 # Issue #1062: config keys whose values must never appear in diagnostics output (download
 # or dump_diagnostics log). Not CONFIG_METADATA "sensitive" flags: that dict also drives the
 # Settings tab and the suggestion-accept write allowlist, which a secret must not join.
-# ai_api_key is covered by its CONFIG_METADATA "sensitive" flag; diagnostics.TO_REDACT unions both.
-REDACTED_CONFIG_KEYS = frozenset({"notify_service", CONF_GITHUB_TOKEN})
+# "ai_api_key" is the removed built-in Claude key (Issue #1650): the v22 migration deletes it, but it stays here for a
+# few releases as defence in depth, so a key that somehow reappears in a stored entry never reaches a diagnostics file.
+REDACTED_CONFIG_KEYS = frozenset({"notify_service", CONF_GITHUB_TOKEN, "ai_api_key"})
 API_SUBMIT_GITHUB_ISSUE = "/api/climate_advisor/submit_github_issue"
 
 # Default setpoints (°F) — reformatted to match a real, tuned installation's own
@@ -1686,68 +1687,12 @@ CONFIG_METADATA = {
         ),
         "category": "ai_settings",
     },
-    "ai_provider": {
-        "label": "AI Provider",
-        "description": (
-            "Which AI writes the investigation. Home Assistant AI Task uses an AI integration you already"
-            " set up in Home Assistant (for example OpenAI, Google, Anthropic or Ollama)."
-            " Built-in Claude is deprecated and will be removed. Applies to all zones."
-        ),
-        "category": "ai_settings",
-    },
     "ai_task_entity": {
         "label": "AI Task Entity",
         "description": (
             "The Home Assistant AI Task entity that writes the investigation. Leave empty to use Home"
             " Assistant's preferred AI Task entity (Settings > System > AI). It needs a context window of"
             " at least 16k tokens and an output limit of at least 8192 tokens. Applies to all zones."
-        ),
-        "category": "ai_settings",
-    },
-    "ai_api_key": {
-        "label": "Claude API Key",
-        "description": (
-            "Built-in Claude only. Your Anthropic API key. Stored securely in Home Assistant's config entry."
-            " Never logged or exposed in sensor attributes."
-        ),
-        "category": "ai_settings",
-        "sensitive": True,
-    },
-    "ai_model": {
-        "label": "AI Model",
-        "description": (
-            "Built-in Claude only. Which Claude model to use."
-            " Sonnet is recommended for cost/quality balance."
-            " Haiku is cheapest. Opus is most capable but expensive."
-        ),
-        "category": "ai_settings",
-    },
-    "ai_reasoning_effort": {
-        "label": "Reasoning Effort",
-        "description": (
-            "Built-in Claude only. How much reasoning effort Claude uses."
-            " Higher effort produces better analysis but uses more tokens and costs more."
-        ),
-        "category": "ai_settings",
-    },
-    "ai_max_tokens": {
-        "label": "Maximum Response Length",
-        "description": (
-            "Maximum length of AI responses in tokens. Higher values allow more detailed analysis but cost more."
-        ),
-        "category": "ai_settings",
-    },
-    "ai_temperature": {
-        "label": "Creativity",
-        "description": (
-            "Controls randomness in AI responses. 0 = deterministic, 1.0 = most creative. 0.3 recommended for analysis."
-        ),
-        "category": "ai_settings",
-    },
-    "ai_monthly_budget": {
-        "label": "Monthly Budget Cap",
-        "description": (
-            "Maximum estimated monthly spend in USD. Set to 0 for no limit. AI features pause when budget is reached."
         ),
         "category": "ai_settings",
     },
@@ -1778,20 +1723,9 @@ CONFIG_METADATA = {
         ),
         "category": "ai_settings",
     },
-    # ai_investigator_model / ai_investigator_reasoning_effort / ai_investigator_max_tokens
-    # removed from the options UI (Issue #563) — the investigator now shares the single
-    # `ai_model` config used everywhere else, instead of a separate persistent
-    # model/reasoning/token-budget block. The CONF_AI_INVESTIGATOR_MODEL/_REASONING/
-    # _MAX_TOKENS constants and their config-entry migration defaults are kept (not
-    # deleted) purely so the historical v13->v14 config migration in __init__.py
-    # doesn't break for very old installs — nothing reads these values anymore.
     "ai_investigator_requests_per_day": {
         "label": "Investigator Requests Per Day",
-        "description": (
-            "Maximum investigative analysis runs per day."
-            " Each investigation uses extended thinking and is more expensive than other AI requests."
-            " Resets at midnight."
-        ),
+        "description": ("Maximum investigative analysis runs per day. Resets at midnight."),
         "category": "ai_settings",
     },
 }
@@ -2332,123 +2266,50 @@ ATTR_FORECAST_LOW_BIAS = "forecast_low_bias"
 ATTR_FORECAST_BIAS_CONFIDENCE = "forecast_bias_confidence"
 
 # ---------------------------------------------------------------------------
-# AI / Claude API Integration (Issue #68)
+# AI Investigator (Issue #68). Every request goes through Home Assistant AI Task (Issue #1336);
+# the built-in Claude client was removed in 0.9.101 (Issue #1650).
 # ---------------------------------------------------------------------------
 
 # Config keys
 CONF_AI_ENABLED = "ai_enabled"
-CONF_AI_API_KEY = "ai_api_key"
-CONF_AI_MODEL = "ai_model"
-CONF_AI_REASONING_EFFORT = "ai_reasoning_effort"
-CONF_AI_MAX_TOKENS = "ai_max_tokens"
-CONF_AI_TEMPERATURE = "ai_temperature"
-CONF_AI_MONTHLY_BUDGET = "ai_monthly_budget"
 CONF_AI_AUTO_REQUESTS_PER_DAY = "ai_auto_requests_per_day"
 CONF_AI_MANUAL_REQUESTS_PER_DAY = "ai_manual_requests_per_day"
 CONF_AI_INVESTIGATOR_ENABLED = "ai_investigator_enabled"
-CONF_AI_INVESTIGATOR_MODEL = "ai_investigator_model"
-CONF_AI_INVESTIGATOR_REASONING = "ai_investigator_reasoning_effort"
-CONF_AI_INVESTIGATOR_MAX_TOKENS = "ai_investigator_max_tokens"
 CONF_AI_INVESTIGATOR_RPD = "ai_investigator_requests_per_day"
 
 # Defaults
 DEFAULT_AI_ENABLED = False
-DEFAULT_AI_MODEL = "claude-sonnet-5"
-DEFAULT_AI_REASONING_EFFORT = "low"
-DEFAULT_AI_MAX_TOKENS = 4096
-DEFAULT_AI_TEMPERATURE = 0.3
-DEFAULT_AI_MONTHLY_BUDGET = 0  # 0 = no cap
 DEFAULT_AI_AUTO_REQUESTS_PER_DAY = 5
 DEFAULT_AI_MANUAL_REQUESTS_PER_DAY = 20
 DEFAULT_AI_INVESTIGATOR_ENABLED = False
-DEFAULT_AI_INVESTIGATOR_MODEL = "claude-sonnet-4-6"
-DEFAULT_AI_INVESTIGATOR_REASONING = "medium"
-DEFAULT_AI_INVESTIGATOR_MAX_TOKENS = 8192  # must exceed MEDIUM reasoning budget (4096) + output buffer
 DEFAULT_AI_INVESTIGATOR_RPD = 3
 
-# Model options — Issue #563: these are the OFFLINE FALLBACK defaults, not "the" list.
-# claude_api.py's fetch_available_models() fetches the live registry from Anthropic at
-# runtime for both the config flow dropdown and capability-tier deprecation fallback;
-# this static list is only used when that live fetch fails (no network, no API key yet,
-# unsupported SDK version, etc.) — keep it reasonably current, but it is a safety net,
-# not the source of truth for what models are actually available.
-AI_MODEL_SONNET_5 = "claude-sonnet-5"
-AI_MODEL_SONNET = "claude-sonnet-4-6"
-AI_MODEL_OPUS = "claude-opus-4-6"
-AI_MODEL_HAIKU = "claude-haiku-4-5-20251001"
-AI_MODELS = [AI_MODEL_SONNET_5, AI_MODEL_SONNET, AI_MODEL_OPUS, AI_MODEL_HAIKU]
-
-# Per-model request-shape capabilities (Issue #572) — replaces the reactive
-# learn-from-a-live-failure approach (#563/#565/#568/#569), which guaranteed a silent,
-# ~90s zero-output failure on a model's first-ever request before it could "learn" the
-# correct shape, and whose learned state could be lost on a real HA restart (the
-# #568/#569 persistence fix only covered the config-reload shutdown path, not
-# EVENT_HOMEASSISTANT_STOP). This product supports a small, known set of Claude
-# models, not an arbitrary universe of them, so the correct shape is hardcoded here
-# instead of discovered live.
-#
-# Verified 2026-08-05 via direct calls to the Anthropic Messages API (not simulated):
-#   - claude-sonnet-4-6 / claude-opus-4-6 / claude-haiku-4-5-20251001: accept
-#     `temperature`; no thinking control needed at low/medium; legacy
-#     `thinking:{type:enabled,budget_tokens:N}` shape used at "high" only — the
-#     behavior this integration has always used for these models, unchanged.
-#   - claude-sonnet-5 / claude-opus-5: reject `temperature` outright (400,
-#     "`temperature` is deprecated for this model"); reject the legacy thinking shape
-#     outright (400, "`thinking.type.enabled` is not supported for this model. Use
-#     `thinking.type.adaptive`..."); confirmed producing real visible output with the
-#     adaptive shape at both a small test prompt and full production scale
-#     (max_tokens=8192) — claude-sonnet-5's silent zero-output failure without any
-#     thinking control was also independently confirmed at production scale by
-#     Issue #565's own live diagnostic and in live HA logs (2026-08-05).
-#   - claude-fable-5: rejects `temperature` (same family pattern); adaptive shape
-#     assumed by family consistency with sonnet-5/opus-5, not independently
-#     re-confirmed this session.
-#   - claude-haiku-5: does not exist (404 not_found_error as of 2026-08-05) — not a
-#     real model ID, intentionally omitted.
-#
-# A model not in this table (e.g. a brand-new Anthropic release picked from the live
-# model list before this table is updated) falls back to the "legacy" shape — the
-# behavior proven safe for years prior to claude-sonnet-5 — and logs a WARNING naming
-# the model, rather than silently guessing or reactively probing it live.
-AI_THINKING_SHAPE_LEGACY = "legacy"
-AI_THINKING_SHAPE_ADAPTIVE = "adaptive"
-
-AI_MODEL_CAPABILITIES: dict[str, dict] = {
-    AI_MODEL_SONNET: {"thinking_shape": AI_THINKING_SHAPE_LEGACY, "supports_temperature": True},
-    AI_MODEL_OPUS: {"thinking_shape": AI_THINKING_SHAPE_LEGACY, "supports_temperature": True},
-    AI_MODEL_HAIKU: {"thinking_shape": AI_THINKING_SHAPE_LEGACY, "supports_temperature": True},
-    AI_MODEL_SONNET_5: {"thinking_shape": AI_THINKING_SHAPE_ADAPTIVE, "supports_temperature": False},
-    "claude-opus-5": {"thinking_shape": AI_THINKING_SHAPE_ADAPTIVE, "supports_temperature": False},
-    "claude-fable-5": {"thinking_shape": AI_THINKING_SHAPE_ADAPTIVE, "supports_temperature": False},
-}
-
-# Default capabilities for a model not present in AI_MODEL_CAPABILITIES.
-AI_MODEL_CAPABILITIES_DEFAULT: dict = {
-    "thinking_shape": AI_THINKING_SHAPE_LEGACY,
-    "supports_temperature": True,
-}
-
-# Reasoning effort options and budget_tokens mapping
-AI_REASONING_LOW = "low"
+# Retired AI settings (Issue #1650), kept ONLY for the config-entry migrations: v21 (install-wide AI settings) still
+# reads the provider, the key and the reasoning effort of an entry that is older than v21, and v22 removes every
+# retired key from every entry (and from its v21 backup).
+CONF_AI_API_KEY = "ai_api_key"
+CONF_AI_PROVIDER = "ai_provider"
+CONF_AI_REASONING_EFFORT = "ai_reasoning_effort"
+AI_PROVIDER_HA_AI_TASK = "ha_ai_task"
+AI_PROVIDER_BUILTIN_CLAUDE = "builtin_claude"
 AI_REASONING_MEDIUM = "medium"
 AI_REASONING_HIGH = "high"
-# Issue #1336: medium is the highest reasoning effort offered (owner decision); a stored
-# "high" is migrated to "medium" (config entry v21). AI_REASONING_HIGH stays defined only so the
-# migration and old stored values can be recognized.
-AI_REASONING_OPTIONS = [AI_REASONING_LOW, AI_REASONING_MEDIUM]
-AI_REASONING_BUDGET_TOKENS = {
-    AI_REASONING_LOW: 1024,
-    AI_REASONING_MEDIUM: 4096,
-    AI_REASONING_HIGH: 16384,
-}
+AI_RETIRED_KEYS: tuple[str, ...] = (
+    CONF_AI_API_KEY,
+    CONF_AI_PROVIDER,
+    CONF_AI_REASONING_EFFORT,
+    "ai_model",
+    "ai_max_tokens",
+    "ai_temperature",
+    "ai_monthly_budget",
+    "ai_investigator_model",
+    "ai_investigator_reasoning_effort",
+    "ai_investigator_max_tokens",
+)
 
 # Circuit breaker
 AI_CIRCUIT_BREAKER_THRESHOLD = 5  # consecutive failures before tripping
 AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS = 300  # 5 min cooldown
-
-# Retry
-AI_MAX_RETRIES = 3
-AI_RETRY_BASE_DELAY_SECONDS = 1.0  # exponential backoff: 1s, 2s, 4s
 
 # Request history cap (metadata-only deque)
 AI_REQUEST_HISTORY_CAP = 50
@@ -2458,12 +2319,6 @@ AI_REQUEST_HISTORY_CAP = 50
 # ---------------------------------------------------------------------------
 # AI settings are install-wide: the same values are kept on every zone's config entry
 # (ai_settings_sync.py) and one shared AI client serves every zone.
-CONF_AI_PROVIDER = "ai_provider"
-AI_PROVIDER_HA_AI_TASK = "ha_ai_task"
-AI_PROVIDER_BUILTIN_CLAUDE = "builtin_claude"  # deprecated (Issue #1336), removed in a later release
-AI_PROVIDER_OPTIONS = [AI_PROVIDER_HA_AI_TASK, AI_PROVIDER_BUILTIN_CLAUDE]
-DEFAULT_AI_PROVIDER = AI_PROVIDER_HA_AI_TASK  # new installs; v21 migration keeps keyed installs on builtin_claude
-
 # The AI Task entity to use; "" = Home Assistant's preferred AI Task entity
 # (Settings > System > AI).
 CONF_AI_TASK_ENTITY = "ai_task_entity"
@@ -2480,11 +2335,11 @@ AI_REQUIRED_COMBINED_TOKENS = AI_REQUIRED_CONTEXT_TOKENS + AI_REQUIRED_OUTPUT_TO
 
 # Each zone's own AI values from before the install-wide unification (v21 migration),
 # kept only when they differed from the values chosen for the whole install, so no key or
-# setting is lost. Removed together with built-in Claude.
+# setting is lost (the v22 migration then removes the retired keys, the Claude key included, from it).
 AI_SETTINGS_BACKUP_KEY = "ai_settings_backup_1336"
 
 # Install-wide Repairs issues (fixed ids, like zone_resolution_ambiguous)
-ISSUE_BUILTIN_CLAUDE_DEPRECATED = "builtin_claude_deprecated"
+ISSUE_BUILTIN_CLAUDE_REMOVED = "builtin_claude_removed"
 ISSUE_AI_SETTINGS_UNIFIED = "ai_settings_unified"
 
 # Stable error codes for AI failures the occupant is told about (frontend i18n keys)
@@ -2580,12 +2435,6 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "email_occupancy_home": True,
     "email_entity_health": True,
     "ai_enabled": DEFAULT_AI_ENABLED,
-    "ai_provider": DEFAULT_AI_PROVIDER,
-    "ai_model": DEFAULT_AI_MODEL,
-    "ai_reasoning_effort": DEFAULT_AI_REASONING_EFFORT,
-    "ai_max_tokens": DEFAULT_AI_MAX_TOKENS,
-    "ai_temperature": DEFAULT_AI_TEMPERATURE,
-    "ai_monthly_budget": DEFAULT_AI_MONTHLY_BUDGET,
     "ai_auto_requests_per_day": DEFAULT_AI_AUTO_REQUESTS_PER_DAY,
     "ai_manual_requests_per_day": DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
     "ai_investigator_enabled": DEFAULT_AI_INVESTIGATOR_ENABLED,
@@ -2612,7 +2461,6 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         "home_toggle_entity",
         "vacation_toggle_entity",
         "guest_toggle_entity",
-        "ai_api_key",
         "ai_task_entity",
     }
 )

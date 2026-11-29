@@ -16,7 +16,6 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from . import ai_limits, i18n, log_capture, prediction_accuracy, status_text, zone_registry
-from .ai_settings_sync import provider_of
 from .ai_skills_context import OUTDOOR_SENSOR_REASON_LABELS, build_event_timeline_table, build_event_timeline_wire
 from .ai_skills_investigator import report_cut_short
 from .const import (
@@ -1291,8 +1290,6 @@ class ClimateAdvisorAIStatusView(HomeAssistantView):
             if coordinator.claude_client:
                 status = coordinator.claude_client.get_status()
                 history = coordinator.claude_client.get_request_history()
-                # SECURITY: ensure API key is not in the response
-                status.pop("api_key", None)
                 return self.json(
                     {
                         "status": status,
@@ -1303,8 +1300,6 @@ class ClimateAdvisorAIStatusView(HomeAssistantView):
                 {
                     "status": {
                         "status": "disabled",
-                        # Issue #1336: which provider the (install-wide) AI settings name, even while off
-                        "provider": provider_of(coordinator.config),
                         "ai_task_entity": str(coordinator.config.get(CONF_AI_TASK_ENTITY) or ""),
                     },
                     "recent_requests": [],
@@ -1335,9 +1330,9 @@ class ClimateAdvisorAILimitsView(HomeAssistantView):
             return self.json(await ai_limits.async_read_limits(hass, coordinator.config))
 
 
-def _cut_short_fields(data: Any, truncated: bool) -> dict[str, Any]:
+def _cut_short_fields(data: Any) -> dict[str, Any]:
     """``{"cut_short", "cut_short_code"}`` for an investigation result (Issue #1336)."""
-    cut_short = report_cut_short(data, truncated=bool(truncated))
+    cut_short = report_cut_short(data)
     return {"cut_short": cut_short, "cut_short_code": AI_CUT_SHORT if cut_short else None}
 
 
@@ -1513,7 +1508,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                 ):
                     if event.get("type") == "done":
                         # Issue #1336: a reply missing required sections is flagged so the occupant is told
-                        event.update(_cut_short_fields(event.get("data"), event.get("truncated", False)))
+                        event.update(_cut_short_fields(event.get("data")))
                     await stream_resp.write(("data: " + json.dumps(event) + "\n\n").encode())
                     await stream_resp.drain()
                     if event.get("type") == "chunk":
@@ -1529,8 +1524,6 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                             "error": None,
                             "input_context": event.get("input_context", ""),
                             "raw_response": event.get("raw_response", ""),
-                            "truncated": event.get("truncated", False),
-                            "truncated_empty": event.get("truncated_empty", False),
                             "error_code": event.get("error_code"),
                             "cut_short": event.get("cut_short", False),
                             "cut_short_code": event.get("cut_short_code"),
@@ -1542,25 +1535,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                         # No separate post-parse injection needed any more; this also
                         # structurally fixes the old bug where the live SSE stream never
                         # saw the enrichment that only the persisted copy received.
-                        if final_result["truncated_empty"]:
-                            # Issue #563 follow-on: distinct from ordinary truncation — the
-                            # model produced zero visible answer text despite consuming the
-                            # full response budget. "Raise max response length" is misleading
-                            # here since there's no partial content that a bigger budget would
-                            # have salvaged; the model itself may need a different
-                            # reasoning_effort or a much larger ceiling to answer at all.
-                            _LOGGER.warning(
-                                "Investigation report produced zero visible output despite "
-                                "consuming the full response budget — raising Maximum "
-                                "Response Length may not fix this; consider trying a "
-                                "different reasoning effort for this model"
-                            )
-                        elif final_result["truncated"]:
-                            _LOGGER.warning(
-                                "Investigation report truncated: hit max_tokens limit; "
-                                "consider raising Maximum Response Length (AI settings)"
-                            )
-                        elif final_result["cut_short"]:
+                        if final_result["cut_short"]:
                             _LOGGER.warning("Investigation report cut short: required sections missing")
 
                 if final_result and final_result.get("success"):
@@ -1582,22 +1557,10 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
             )
 
             result.setdefault("error_code", None)
-            result.update(_cut_short_fields(result.get("data"), result.get("truncated", False)))
+            result.update(_cut_short_fields(result.get("data")))
             if result.get("success") or result.get("source") == "fallback":
                 # Issue #925: activity_summary already arrives populated in result["data"]
                 # — see streaming path above.
-                if result.get("truncated_empty"):
-                    _LOGGER.warning(
-                        "Investigation report produced zero visible output despite "
-                        "consuming the full response budget — raising Maximum "
-                        "Response Length may not fix this; consider trying a "
-                        "different reasoning effort for this model"
-                    )
-                elif result.get("truncated"):
-                    _LOGGER.warning(
-                        "Investigation report truncated: hit max_tokens limit; "
-                        "consider raising Maximum Response Length (AI settings)"
-                    )
                 coordinator.claude_client.increment_investigator_counter()
                 await coordinator.async_store_investigation_report(result)
                 _LOGGER.info("Investigation complete: source=%s", result.get("source", "unknown"))
@@ -1983,9 +1946,7 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
                 # Issue #1643: the token was revoked or expired; ask the owner for a new one.
                 from .reauth import async_request_reauth  # noqa: PLC0415
 
-                async_request_reauth(
-                    hass, hass.config_entries.async_get_entry(getattr(coordinator, "_entry_id", "")), CONF_GITHUB_TOKEN
-                )
+                async_request_reauth(hass, hass.config_entries.async_get_entry(getattr(coordinator, "_entry_id", "")))
             return self.json(
                 {
                     "success": False,

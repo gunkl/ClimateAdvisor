@@ -145,16 +145,6 @@
           "notify_service": "Le service de notification Home Assistant pour les alertes et les bilans quotidiens (p. ex. notify.mobile_app_yourphone)."
         }
       },
-      "reauth_ai_key": {
-        "title": "Nouvelle clé API Claude",
-        "description": "Anthropic a refusé la clé API Claude intégrée : les fonctions d’IA sont arrêtées. Saisissez une nouvelle clé. Elle est d’abord testée, puis enregistrée pour toutes les zones.",
-        "data": {
-          "ai_api_key": "Clé API Claude"
-        },
-        "data_description": {
-          "ai_api_key": "Depuis votre compte Anthropic. Elle est testée avant d’être enregistrée."
-        }
-      },
       "reauth_github_token": {
         "title": "Nouveau jeton GitHub",
         "description": "GitHub a refusé le jeton de cette zone : les rapports ne peuvent plus être envoyés comme tickets à {repo}. Saisissez un nouveau jeton. Il est d’abord testé, puis enregistré.",
@@ -182,7 +172,6 @@
       "vacation_heat_above_away_warning": "Le chauffage en mode vacances est plus élevé que le chauffage en absence : des vacances consomment donc plus d’énergie qu’une journée d’absence ordinaire. Validez à nouveau pour conserver ce choix.",
       "vacation_cool_below_away_warning": "La climatisation en mode vacances est plus fraîche que la climatisation en absence : des vacances consomment donc plus d’énergie qu’une journée d’absence ordinaire. Validez à nouveau pour conserver ce choix.",
       "vacation_freeze_warning": "Avec ce réglage, le chauffage en mode vacances descend sous 45 °F (7 °C). Les canalisations peuvent geler pendant un long voyage. Validez à nouveau pour conserver ce choix.",
-      "ai_connection_failed": "Impossible de se connecter à l’API Claude. Vérifiez votre clé API et réessayez.",
       "github_token_invalid": "GitHub a refusé ce jeton. Vérifiez qu’il n’a pas expiré et qu’il a la portée issues:write.",
       "github_unreachable": "Impossible de joindre GitHub pour tester le jeton. Vérifiez la connexion et réessayez."
     },
@@ -504,17 +493,10 @@
       },
       "ai_settings": {
         "title": "Paramètres de l’IA",
-        "description": "Ces paramètres s’appliquent à toutes les zones.\n\nChoisissez une entité Tâche IA fournie par n’importe quelle intégration d’IA de Home Assistant, ou laissez vide pour utiliser celle que Home Assistant préfère.\n\nClaude intégré est obsolète et sera supprimé. Pour continuer à utiliser Claude, ajoutez l’intégration Anthropic de Home Assistant, ajoutez-lui une Tâche IA, puis choisissez cette entité ici.\n\nLe fournisseur d’IA doit offrir une fenêtre de contexte d’au moins 16k jetons et une limite de sortie d’au moins 8192 jetons, avec un raisonnement réglé sur moyen.\n\nClé API (Claude intégré uniquement) : {key_status}",
+        "description": "Ces paramètres s’appliquent à toutes les zones.\n\nChoisissez une entité Tâche IA fournie par n’importe quelle intégration d’IA de Home Assistant, ou laissez vide pour utiliser celle que Home Assistant préfère.\n\nLe fournisseur d’IA doit offrir une fenêtre de contexte d’au moins 16k jetons et une limite de sortie d’au moins 8192 jetons, avec un raisonnement réglé sur moyen.",
         "data": {
           "ai_enabled": "Activer les fonctions d’IA",
-          "ai_provider": "Fournisseur d’IA",
           "ai_task_entity": "Entité Tâche IA",
-          "ai_api_key": "Clé API Claude",
-          "ai_model": "Modèle d’IA",
-          "ai_reasoning_effort": "Effort de raisonnement",
-          "ai_max_tokens": "Longueur maximale des réponses",
-          "ai_temperature": "Créativité",
-          "ai_monthly_budget": "Plafond de budget mensuel",
           "ai_auto_requests_per_day": "Requêtes automatiques par jour",
           "ai_manual_requests_per_day": "Requêtes manuelles par jour",
           "ai_investigator_enabled": "Activer l’agent d’investigation",
@@ -522,18 +504,11 @@
         },
         "data_description": {
           "ai_enabled": "Interrupteur général de toutes les fonctions d’IA. Désactivé, Climate Advisor n’utilise que sa logique intégrée.",
-          "ai_provider": "Tâche IA de Home Assistant utilise une intégration d’IA configurée dans Home Assistant. Claude intégré est obsolète et sera supprimé.",
-          "ai_task_entity": "L’entité Tâche IA à utiliser. Laissez vide pour utiliser l’entité Tâche IA préférée de Home Assistant. Non utilisée par Claude intégré.",
-          "ai_api_key": "Claude intégré uniquement. Votre clé API Anthropic. Obtenez-en une sur console.anthropic.com. Laissez vide pour conserver la clé existante.",
-          "ai_model": "Claude intégré uniquement. Modèle Claude à utiliser. Sonnet est recommandé pour l’équilibre coût/qualité.",
-          "ai_reasoning_effort": "Claude intégré uniquement. Niveau d’effort de raisonnement de Claude. Plus élevé = meilleure analyse mais coût plus important.",
-          "ai_max_tokens": "Claude intégré uniquement. Longueur maximale des réponses de l’IA, en jetons (256-16384).",
-          "ai_temperature": "Claude intégré uniquement. Contrôle le caractère aléatoire. 0 = déterministe, 1,0 = le plus créatif. 0,3 recommandé.",
-          "ai_monthly_budget": "Claude intégré uniquement. Dépense mensuelle maximale estimée, en dollars américains. Mettez 0 pour aucune limite.",
+          "ai_task_entity": "L’entité Tâche IA à utiliser. Laissez vide pour utiliser l’entité Tâche IA préférée de Home Assistant.",
           "ai_auto_requests_per_day": "Nombre maximal de requêtes d’IA automatiques par jour (remis à zéro à minuit).",
           "ai_manual_requests_per_day": "Nombre maximal de requêtes d’IA déclenchées par l’utilisateur par jour (remis à zéro à minuit).",
           "ai_investigator_enabled": "Active l’agent d’investigation (nécessite que l’IA soit activée). Effectue une analyse approfondie croisant plusieurs sources pour détecter les incohérences et les problèmes de données.",
-          "ai_investigator_requests_per_day": "Nombre maximal d’analyses d’investigation par jour. Chaque investigation utilise une réflexion étendue. Remis à zéro à minuit."
+          "ai_investigator_requests_per_day": "Nombre maximal d’analyses d’investigation par jour. Remis à zéro à minuit."
         }
       },
       "ai_limits_warning": {
@@ -564,10 +539,6 @@
       "preheat_default_exceeds_max": "La durée de préchauffage par défaut ne doit pas dépasser la durée maximale",
       "shadow_same_as_primary": "Le moteur de comparaison doit être différent du moteur de prévision. Choisissez un autre moteur ou Aucun.",
       "unknown_engine": "Ce moteur de prévision n’est pas disponible.",
-      "ai_connection_failed": "Impossible de se connecter à l’API Claude. Vérifiez votre clé API et réessayez.",
-      "ai_key_required": "La clé API est requise lorsque les fonctions d’IA sont activées.",
-      "ai_temperature_out_of_range": "La température doit être comprise entre 0,0 et 1,0.",
-      "ai_max_tokens_out_of_range": "La valeur du nombre maximal de jetons est hors de la plage autorisée pour ce champ.",
       "github_repo_invalid": "Le dépôt doit être au format propriétaire/dépôt (p. ex. monutilisateur/MonDepot).",
       "zone_name_too_long": "Le nom de la zone doit comporter 50 caractères au maximum",
       "whf_entity_shared_zone": "Ce ventilateur est déjà contrôlé par une autre zone Climate Advisor. Un ventilateur de toute la maison ne peut appartenir qu’à une seule zone. Choisissez un autre ventilateur ou retirez-le d’abord de l’autre zone.",
@@ -621,10 +592,6 @@
       "title": "Sélection de zone ambiguë",
       "description": "Climate Advisor a plusieurs zones, et une requête n’indiquait pas la zone concernée : {request}. Elle a été {outcome}. L’émetteur (un script, une automatisation, un outil en ligne de commande ou un ancien onglet de navigateur) affiche peut-être les informations d’une autre zone.\n\nPour corriger, ajoutez `?zone=ENTRY_ID` à cette requête, où ENTRY_ID est l’`entry_id` de la zone, tel que listé par `GET /api/climate_advisor/status`. Les tableaux de bord Climate Advisor le font déjà. Cet avis disparaît au prochain démarrage de Climate Advisor."
     },
-    "builtin_claude_deprecated": {
-      "title": "Claude intégré est obsolète",
-      "description": "L’IA de Climate Advisor utilise Claude intégré, qui est obsolète et sera supprimé dans une prochaine version. Les rapports d’IA cesseront alors de fonctionner.\n\nPour migrer :\n1. Ajoutez l’intégration Anthropic de Home Assistant (ou une autre intégration d’IA) et ajoutez-lui une Tâche IA.\n2. Dans les options de la Tâche IA, désactivez les paramètres de modèle recommandés, puis réglez le nombre maximal de jetons sur 8192 ou plus et l’effort de réflexion sur moyen.\n3. Dans les options de Climate Advisor, ouvrez Paramètres de l’IA, choisissez Tâche IA de Home Assistant et sélectionnez cette entité. Cela s’applique à toutes les zones.\n\nCet avis disparaît au prochain démarrage de Climate Advisor si aucune zone n’utilise Claude intégré."
-    },
     "ai_settings_unified": {
       "title": "Les paramètres d’IA s’appliquent désormais à toutes les zones",
       "description": "Les paramètres d’IA sont désormais partagés par toutes les zones. Vos zones avaient des paramètres d’IA différents ; Climate Advisor a donc conservé ceux de {zone} et les a appliqués à chaque zone. Les limites quotidiennes de requêtes d’IA comptent désormais pour l’ensemble des zones.\n\nPour les modifier, ouvrez Paramètres de l’IA dans les options de n’importe quelle zone."
@@ -636,6 +603,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostat trop élevé après l’arrêt du chauffage",
       "description": "À {time}, le chauffage de {zone} s’est arrêté avant que la pièce atteigne la consigne, et {thermostat} a sauté à une valeur trop élevée de plusieurs degrés. Cela signifie généralement que la chaudière a surchauffé et que sa sécurité de surchauffe l’a coupée ; le thermostat se recalibre ensuite pendant 10 à 40 minutes. Climate Advisor exclut les fausses valeurs de ce qu’il apprend, mais cette zone n’a pas d’autre capteur de température pour lire la pièce entre-temps : ajoutez un capteur de nuit ou un capteur intérieur dédié dans Sources de température.\n\nSi cela arrive souvent, faites vérifier la chaudière : un filtre encrassé ou des bouches obstruées en sont des causes fréquentes. Ignorez cet avis pour ne plus le voir."
+    },
+    "builtin_claude_removed": {
+      "title": "Claude intégré a été supprimé",
+      "description": "Climate Advisor n’a plus son propre client Claude, et la clé d’API Claude qu’il avait enregistrée a été supprimée. Les rapports d’IA proviennent désormais d’une entité Tâche IA de Home Assistant, et aucune n’est encore choisie.\n\nPour retrouver les rapports d’IA, ajoutez une intégration d’IA dans Home Assistant (par exemple Anthropic) et ajoutez-lui une Tâche IA. Dans l’intégration Anthropic de Home Assistant, cliquez sur Configurer sur la Tâche IA, décochez « Paramètres de modèle recommandés » et réglez les jetons maximum à 8192 ou plus. Ouvrez ensuite les options de Climate Advisor, ouvrez Paramètres de l’IA et choisissez cette entité. Cela s’applique à toutes les zones.\n\nD’ici là, Enquêter affiche un avis qui demande de choisir une entité Tâche IA, et aucun rapport d’IA n’est écrit de lui-même. Cet avis disparaît au prochain démarrage de Climate Advisor après que vous avez choisi une entité ou désactivé l’IA."
     }
   },
   "common": {
@@ -644,7 +615,6 @@
     "schedule_cost_high": "Élevé",
     "schedule_cost_low": "Faible",
     "schedule_unnamed": "(sans nom)",
-    "key_status_not_configured": "Non configuré",
     "token_status_configured": "configuré",
     "token_status_not_configured": "non configuré",
     "schedule_add_new": "+ Ajouter un planning",
@@ -655,8 +625,7 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, chauffage uniquement, seulement si {entity} est activé)",
     "ai_limit_output": "{integration} : la limite de sortie ({setting}) est de {value} jetons ; il en faut au moins {required}.",
     "ai_limit_context": "{integration} : la fenêtre de contexte ({setting}) est de {value} jetons ; il en faut au moins {required}.",
-    "ai_limit_combined": "{integration} : la fenêtre de contexte ({setting}) est de {value} jetons. Elle contient à la fois la question et la réponse, il en faut donc au moins {required}.",
-    "ai_limit_builtin_output": "Claude intégré : Longueur maximale des réponses est de {value} jetons ; il en faut au moins {required}."
+    "ai_limit_combined": "{integration} : la fenêtre de contexte ({setting}) est de {value} jetons. Elle contient à la fois la question et la réponse, il en faut donc au moins {required}."
   },
   "entity": {
     "binary_sensor": {
@@ -762,8 +731,7 @@
           "inactive": "Inactif",
           "error": "Erreur",
           "disabled": "Désactivé",
-          "circuit_open": "En pause après des erreurs répétées",
-          "budget_exceeded": "Budget mensuel atteint"
+          "circuit_open": "En pause après des erreurs répétées"
         }
       },
       "indoor_temp": {
@@ -851,18 +819,6 @@
         "fri": "ven.",
         "sat": "sam.",
         "sun": "dim."
-      }
-    },
-    "ai_reasoning_effort": {
-      "options": {
-        "low": "Faible",
-        "medium": "Moyen"
-      }
-    },
-    "ai_provider": {
-      "options": {
-        "ha_ai_task": "Tâche IA de Home Assistant",
-        "builtin_claude": "Claude intégré (obsolète)"
       }
     },
     "suggestion_action": {

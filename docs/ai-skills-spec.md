@@ -27,14 +27,14 @@ audit.
 | Is there still a separate `activity_report` skill? | No (Issue #563). It's retired; `ai_skills_activity.py` is deleted. The merged `investigator` skill's silent/no-`focus` call is its functional replacement. | [investigator Skill](#investigator-skill) |
 | Why did the KNOWN-FIXED ISSUES context section grow without bound before Issue #563? | `_fix_is_relevant()`'s first rule matched any entry with a non-empty `scope_not_covered` field, which was mandatory on every entry per the release checklist — so all 169 entries always passed regardless of the intended version-scoping. Fixed by removing the field and bounding by recency count (`_select_relevant_fixes()`, 15 most recent + any not-yet-deployed). | [Known Fixes Context](#known-fixes-context) |
 | What is the Issue #205 override false-positive pattern, and how is it detected now? | An `override_detected` event within 60 seconds of an automation-initiated event is a known code-path false positive, not a real user override. `_build_known_override_false_positives()` computes this deterministically and hands the model the result — the prompt no longer asks the model to re-derive it from raw timestamps. | [Event Log Provider](#event-log-provider) |
-| What sensitive config key does `investigator` strip before including config in context? | `ai_api_key` is removed via `.pop()` on a copy of `coordinator.config` before the config block is serialised into the context string. The config block itself is a curated ~11-field subset, not a full dump. | [Config Provider](#config-provider) |
+| What does `investigator` strip before including config in context? | The `ai_settings_backup_1336` copy is removed via `.pop()` on a copy of `coordinator.config` (no AI key exists any more, Issue #1650). The config block itself is a curated ~11-field subset, not a full dump. | [Config Provider](#config-provider) |
 | What does the `THERMAL OBSERVATION PIPELINE` section in the investigator context show? | Per-type committed/rejected counts with top reason codes, NEVER LEARNED flags when `k_active_cool` or `k_active_heat` is None, pending in-flight observations, and engine status. The system prompt now points at these pre-computed markers directly rather than restating the diagnostic rules as prose (Issue #563). | [§Thermal Observation Pipeline Context](#thermal-observation-pipeline-context) |
 | How are times written in the investigator context, and why does each carry a day (Issue #1674)? | Every multi-day section stamps each time `Sat 11-21 10:31` (English weekday, month-day, 24-hour HA-local time; `fmt_day_stamp()` in `ai_skills_context.py`): ACTIVITY TIMELINE rows, ACTIVITY SESSIONS, SYSTEM LOG RECORDS, TIMING CORRELATIONS, KNOWN OVERRIDE FALSE POSITIVES (with seconds), FAN OWNERSHIP HISTORY, the current-override line and the no-AI fallback's notes. A same-day second time drops the day (`Sat 11-21 10:46-11:21`); one past midnight names its own day. The prompt's DAYS AND DATES rule makes the AI keep the weekday and date in every section of its report. | [Day-stamped times](#day-stamped-times-issue-1674) |
 | Why do `observation_count_heat`/`_cool` in `LEARNING — THERMAL MODEL` not match `committed` in `THERMAL OBSERVATION PIPELINE`? | They measure different scopes, both by design: `observation_count_heat`/`_cool` are the evidence behind the heat/cool rates (confidence-grading input: the pre-upgrade count, giving way only as newer informative cycles replace or contradict it, plus the cycle model's weighted informative cycles, Issue #1512; not cumulative: it can fall and stays flat in a quiet season); `committed` is a live count of the observations still kept: each kind keeps its own share of `THERMAL_OBS_CAP` (200), none leaves with time (Issue #1523). A large gap is expected on installs with history and is not data loss (Issue #586). | [§Thermal Observation Pipeline Context](#thermal-observation-pipeline-context) |
-| Does the registry cache skill responses? | No. The registry has no response cache. Every `async_execute()` call builds a fresh context, calls Claude, and parses a new response. | [Caching](#caching) |
-| What invariant holds for `async_execute()` with respect to exceptions? | `async_execute()` never raises to the caller. Every exception inside context building, Claude call, parsing, and fallback invocation is caught and surfaced as a structured error dict. | [Invariants](#invariants) |
-| How does a caller know a report was cut off before Claude finished writing it? | Built-in Claude: `ClaudeAPIClient` inspects the Anthropic API's `stop_reason`; `truncated=True` (present only on the AI success path) iff `stop_reason == "max_tokens"` (Issue #420). AI Task returns no stop reason, so since Issue #1336 the investigate view also sets `cut_short` when `parse_investigation_response` shows a required section empty while `full_text` is non-empty, or when `truncated` is true; then `cut_short_code = "ai_report_cut_short"`. | [Cut-short and error codes](#cut-short-and-error-codes-issue-1336) |
-| Does the skill pipeline change for AI Task providers (Issue #1336)? | No. `async_execute[_streaming]` still calls `claude_client.async_request[_streaming]`; the client picks the transport by `ai_provider`. Prompt, context providers, parser and fallback are reused unchanged. A failure now carries an `error_code` (`ai_output_limit`, `ai_context_limit`, `ai_task_no_entity`, `ai_provider_error`), and status events carry an i18n `key`. | [Cut-short and error codes](#cut-short-and-error-codes-issue-1336) |
+| Does the registry cache skill responses? | No. The registry has no response cache. Every `async_execute()` call builds a fresh context, calls the AI provider, and parses a new response. | [Caching](#caching) |
+| What invariant holds for `async_execute()` with respect to exceptions? | `async_execute()` never raises to the caller. Every exception inside context building, the AI call, parsing, and fallback invocation is caught and surfaced as a structured error dict. | [Invariants](#invariants) |
+| How does a caller know a report was cut off before the AI finished writing it? | AI Task returns no stop reason, and HA's Anthropic and OpenAI integrations raise an error at the output limit (`ai_output_limit`). So the investigate view sets `cut_short` when `parse_investigation_response` shows a required section empty while `full_text` is non-empty; then `cut_short_code = "ai_report_cut_short"`. The old `truncated` flag (Issue #420) came from built-in Claude's `stop_reason` and was removed in 0.9.101; reports saved before then may still carry it. | [Cut-short and error codes](#cut-short-and-error-codes-issue-1336) |
+| Does the skill pipeline depend on the AI provider (Issue #1336)? | No. `async_execute[_streaming]` calls `claude_client.async_request[_streaming]`, which calls AI Task. Prompt, context providers, parser and fallback are provider-independent. A failure carries an `error_code` (`ai_output_limit`, `ai_context_limit`, `ai_task_no_entity`, `ai_provider_error`), and status events carry an i18n `key`. | [Cut-short and error codes](#cut-short-and-error-codes-issue-1336) |
 | Where do the skills and client live with several zones? | One shared registry and client per install, `hass.data[f"{DOMAIN}_ai"]` (`{"client", "skills"}`); `coordinator.ai_skills` points at it. Each run still assembles only its own zone's context (Issue #1336). | [AI Integration: install-wide settings](ai-integration.md#install-wide-settings-and-the-shared-client) |
 
 ---
@@ -49,7 +49,7 @@ built-in skill implementation.
 - **File 3:** `custom_components/climate_advisor/ai_skills_context.py` — `ContextProviderRegistry` + all 15 individual context providers, including the render/timeline functions and the providers ported from the retired `ai_skills_activity.py`
 
 **Does NOT cover:**
-- The AI transports (AI Task and the deprecated Anthropic one), circuit breaker, rate limiting, cost estimation, error classification — covered by `claude_api.py` ([Claude API Client spec](claude-api-spec.md), [AI Task Transport](claude-api-spec.md#ai-task-transport-issue-1336))
+- The AI Task transport, circuit breaker, rate limiting, error classification — covered by `claude_api.py` ([AI client spec](claude-api-spec.md), [The call](claude-api-spec.md#the-call))
 - HA service registration for the `investigator` skill's calls — owned by `coordinator.py`. The separate `ai_activity_report` service and skill entry point were retired entirely in Issue #578 (superseded by the deterministic, non-AI Activity Record).
 - Report history storage (`store_investigation_report()`, `get_investigation_report_history()`) — owned by `coordinator.py`
 
@@ -66,15 +66,13 @@ built-in skill implementation.
 | `system_prompt` | `str` | Yes | — | Passed verbatim to `claude_client.async_request()` as the system prompt |
 | `context_builder` | `Callable` | Yes | — | `async (hass, coordinator, **kwargs) → str`; raises are caught by `async_execute()` |
 | `response_parser` | `Callable` | Yes | — | `(raw_response: str) → dict[str, Any]`; raises are caught and cause fallback invocation |
-| `fallback` | `Callable \| None` | No | `None` | `(coordinator, **kwargs) → dict[str, Any]`; called when Claude fails or parse fails |
+| `fallback` | `Callable \| None` | No | `None` | `(coordinator, **kwargs) → dict[str, Any]`; called when the AI call fails or parse fails |
 | `triggered_by` | `str` | No | `"manual"` | `"auto"` or `"manual"`; determines which daily rate-limit counter is charged |
-| `config_key_model` | `str \| None` | No | `None` | Config key read from `coordinator.config` for per-skill model override |
-| `config_key_max_tokens` | `str \| None` | No | `None` | Config key for per-skill max_tokens override (cast to `int` before use) |
-| `config_key_reasoning` | `str \| None` | No | `None` | Config key for per-skill reasoning_effort override |
+| `parser_takes_language` | `bool` | No | `False` | The parser is called as `parser(raw, language=<code>)` (Issue #1341) |
 
 No type enforcement is performed on callable signatures at registration time.
 
-**Note:** The merged `investigator` skill sets all three config-key overrides to `None` — it shares the global `ai_model`, `ai_reasoning_effort`, and `ai_max_tokens` defaults (Issue #563).
+**Note:** There are no per-skill model, token or reasoning overrides: the `config_key_*` fields were removed in 0.9.101 with built-in Claude. The model, maximum tokens and reasoning are the AI provider's own settings.
 
 ---
 
@@ -122,13 +120,11 @@ No type enforcement is performed on callable signatures at registration time.
 2. **Context build:** `await skill.context_builder(hass, coordinator, **kwargs)`. If an exception is raised:
    - If `skill.fallback` is defined → call `_run_fallback(skill, coordinator, **kwargs)` and return.
    - Else → return `_error_result(f"Context builder failed for {name}")`.
-3. **Per-skill config override resolution:** Read `coordinator.config` for `config_key_model`, `config_key_max_tokens`, `config_key_reasoning` if those keys are set on the skill definition. `max_tokens` is cast to `int` if the config value is not `None`. Missing config keys produce `None` overrides (which `async_request()` treats as "use global defaults").
-4. **Claude call:** `await claude_client.async_request(system_prompt=skill.system_prompt, user_message=context, triggered_by=skill.triggered_by, model=..., max_tokens=..., reasoning_effort=...)`.
-5. **Success path:** If `response.success=True`:
-   - Call `skill.response_parser(response.content)`. If the parser raises, fall through to step 6.
-   - Return `{success: True, source: "ai", data: parsed, error: None, input_context: context, raw_response: response.content, truncated: response.truncated}`.
-   - `response.truncated` (and `response.stop_reason`) come from the Anthropic API's `stop_reason` field, which `ClaudeAPIClient` now inspects on every request (both `async_request` and `async_request_streaming`). `truncated=True` iff `stop_reason == "max_tokens"` — the model was cut off before finishing, not because it chose to stop. This is always logged (DEBUG for any stop_reason, WARNING when truncated) so a cut-off report is diagnosable instead of silently indistinguishable from a complete one (Issue #420).
-6. **Fallback path:** `response.success=False` or parser raised. Log WARNING. If `skill.fallback` is defined → `_run_fallback(skill, coordinator, context=context, **kwargs)`. Else → `_error_result(response.error or "AI request failed...", input_context=context)`.
+3. **AI call:** `await claude_client.async_request(system_prompt=skill.system_prompt, user_message=context, triggered_by=skill.triggered_by)`.
+4. **Success path:** If `response.success=True`:
+   - Call `skill.response_parser(response.content)`. If the parser raises, fall through to step 5.
+   - Return `{success: True, source: "ai", data: parsed, error: None, input_context: context, raw_response: response.content, error_code: None}`.
+5. **Fallback path:** `response.success=False` or parser raised. Log WARNING. If `skill.fallback` is defined → `_run_fallback(skill, coordinator, context=context, **kwargs)`. Else → `_error_result(response.error or "AI request failed...", input_context=context)`.
 
 ### Fallback Trigger Conditions
 
@@ -137,8 +133,8 @@ The fallback is invoked when any of the following occur and `skill.fallback is n
 | Trigger | Where in pipeline |
 |---|---|
 | `context_builder` raises any exception | Step 2 |
-| `ClaudeResponse.success=False` (includes rate limit, circuit open, budget exceeded) | Step 6 |
-| `response_parser` raises any exception | Step 5 → fall through to step 6 |
+| `ClaudeResponse.success=False` (includes rate limit and circuit open) | Step 5 |
+| `response_parser` raises any exception | Step 4 → fall through to step 5 |
 
 If `skill.fallback is None`, all three conditions instead return `_error_result()` with `source="error"`.
 
@@ -153,15 +149,12 @@ Every `async_execute()` call returns exactly this shape:
     "data": dict,  # parsed skill output, fallback output, or {} on error
     "error": str | None,  # error message string; None on success
     "input_context": str,  # assembled context string; "" if context build failed early
-    "raw_response": str,  # Claude's raw text; "" on failure/fallback
-    "truncated": bool,  # True iff Claude's stop_reason was "max_tokens" (AI success path only)
+    "raw_response": str,  # the AI's raw text; "" on failure/fallback
 }
 ```
 
-The first six keys are always present. `truncated` is only present on the AI success path
-(step 5) — fallback and error results omit it, and callers should treat a missing key as
-`False`. On the AI Task transport `truncated` is never true (no stop reason is returned).
-`async_execute()` never raises. The investigate view adds `error_code`, `cut_short` and
+The six keys are always present; the AI-failure fallback and error results also carry
+`error_code`. `async_execute()` never raises. The investigate view adds `error_code`, `cut_short` and
 `cut_short_code` to what it returns ([below](#cut-short-and-error-codes-issue-1336)).
 
 ### Cut-short and error codes (Issue #1336)
@@ -179,7 +172,7 @@ existing protocol is otherwise unchanged.
 |---|---|---|---|
 | `key` (+ `params` if any) | every `{"type": "status", "text": ...}` event | `ai.status_gathering`, `ai.status_sending` or `ai.status_provider` | The dashboard renders `key` from `frontend/i18n/ai/<lang>.json` and falls back to `text` |
 | `error_code` | `{"type": "error", "message": ...}` events, and the non-streaming result | `ai_output_limit` / `ai_context_limit` / `ai_task_no_entity` / `ai_provider_error`, or `null` | From the client's classification ([Error classification](claude-api-spec.md#error-classification)); `null` for failures that are not provider errors (rate limit, circuit open, ...) |
-| `cut_short` | the `done` event, and the non-streaming result | bool | `true` iff `parse_investigation_response(full_text)` has any required section empty while `full_text` is non-empty, **or** `truncated` is true |
+| `cut_short` | the `done` event, and the non-streaming result | bool | `true` iff `parse_investigation_response(full_text)` has any required section empty while `full_text` is non-empty |
 | `cut_short_code` | same, only when `cut_short` | `"ai_report_cut_short"` (`AI_CUT_SHORT`) | Frontend i18n key for the notice |
 
 Required sections are the seven `## HEADER` sections in the [Response Parser](#response-parser)
@@ -187,7 +180,7 @@ table. The check reuses that parser; there is no second parser. A reply that is 
 altogether is not `cut_short` by this rule (`full_text` is empty).
 
 **Pipeline effect:** none. A failure with an `error_code` is still `response.success=False`,
-so step 6 runs the fallback exactly as before; the code only changes what the occupant is
+so step 5 runs the fallback exactly as before; the code only changes what the occupant is
 told.
 
 ### `_run_fallback()` contract
@@ -204,7 +197,7 @@ told.
 
 The registry has no response cache. No memoisation, no TTL, no invalidation path. Every `async_execute()` call:
 - Awaits a fresh `context_builder` call
-- Makes a live Claude API request (subject to the `ClaudeAPIClient` circuit breaker and rate limits)
+- Makes a live AI Task request (subject to the `ClaudeAPIClient` circuit breaker and rate limits)
 - Parses a new response
 
 Response persistence (history storage, timestamps) is the responsibility of `coordinator.py`, not the registry.
@@ -213,7 +206,7 @@ Response persistence (history storage, timestamps) is the responsibility of `coo
 
 ## `investigator` Skill
 
-**Registered name:** `"investigator"` · **triggered_by:** `"manual"` · **No per-skill config overrides** (Issue #563 — shares the global `ai_model`/`ai_reasoning_effort`/`ai_max_tokens` config; `CONF_AI_INVESTIGATOR_MODEL`/`_MAX_TOKENS`/`_REASONING` constants remain defined only so the historical v13→v14 config migration doesn't break old installs — nothing reads them)
+**Registered name:** `"investigator"` · **triggered_by:** `"manual"` · **No per-skill config overrides** (the model, maximum tokens and reasoning are the AI provider's own settings; the stored `ai_investigator_model`/`_max_tokens`/`_reasoning_effort` keys that nothing read since Issue #563 are deleted by the v22 migration)
 
 This is the sole skill in the registry — the former `activity_report` skill is retired. Two
 entry modes share this one definition:
@@ -402,7 +395,7 @@ bounded, lower-jargon input distinct from that raw table.
 
 `build_config_context(hass, coordinator, **kwargs) → str` (`ai_skills_context.py`)
 
-Assembled from `dict(coordinator.config or {})`. Before serialisation, `cfg.pop("ai_api_key", None)` is called. **This is a curated ~11-field subset** (`comfort_heat`, `comfort_cool`, `setback_heat`, `setback_cool`, `wake_time`, `sleep_time`, `briefing_time`, `ai_enabled`, `ai_model`, `learning_enabled`), not a full config dump — an earlier draft of this doc/investigation incorrectly described it as a full dump; verified against source during the Issue #563 pass.
+Assembled from `dict(coordinator.config or {})`. The `ai_settings_backup_1336` copy is dropped before serialisation. **This is a curated ~11-field subset** (`comfort_heat`, `comfort_cool`, `setback_heat`, `setback_cool`, `wake_time`, `sleep_time`, `briefing_time`, `ai_enabled`, `ai_task_entity`, `learning_enabled`), not a full config dump — an earlier draft of this doc/investigation incorrectly described it as a full dump; verified against source during the Issue #563 pass.
 
 ### Daily Records Access Pattern
 
@@ -419,7 +412,7 @@ This bypasses the public `LearningEngine` API. The last 14 records are rendered 
 
 Splits on `## HEADER` lines. Expected headers and output keys:
 
-| Claude header | Output key |
+| AI header | Output key |
 |---|---|
 | `## ACTIVITY SUMMARY` | `"activity_summary"` |
 | `## INCONGRUITIES FOUND` | `"incongruities"` |
@@ -444,7 +437,7 @@ Splits on `## HEADER` lines. Expected headers and output keys:
     "hypotheses": str,
     "recommended_actions": str,
     "assumptions": str,
-    "full_text": str,  # always populated; holds complete raw Claude response
+    "full_text": str,  # always populated; holds complete raw AI response
 }
 ```
 
@@ -471,7 +464,7 @@ injection at all for this field. `investigation_fallback()` still populates
 `"activity_summary"` for the no-AI path, but now via a small, separate, deliberately
 plain deterministic renderer (`build_activity_summary_narrative()`, rewritten in
 `ai_skills_context.py` to consume `_group_timeline_sessions()`'s output) — not the
-LLM's phrasing logic, preserving the fallback's Claude-independence.
+LLM's phrasing logic, preserving the fallback's AI-independence.
 
 **Issue #925 follow-up (v0.7.48) — two further gaps found using the shipped v0.7.47
 feature live:**
@@ -507,20 +500,20 @@ rejection of the model's output.
 
 `investigation_fallback(coordinator, **kwargs) → dict[str, Any]`
 
-Deterministic scan without Claude. Checks:
+Deterministic scan without the AI. Checks:
 - Event log for entries with "error" or "warning" in `type`, filtered to last `kwargs.get("hours", 48)` hours
 - Last 14 daily records for `windows_recommended=True` AND `windows_opened=False` (non-compliant days)
 - `get_compliance_summary()` cross-check: `window_compliance == 0.0` when a `low_window_compliance` suggestion exists
 - `total_manual_overrides > 50` threshold check
 - `frequent_overrides` suggestion evidence `override_count > 50` check
 
-Returns the same 8-key schema as `parse_investigation_response`. `full_text` is `""` (no raw Claude response). `hypotheses` and `recommended_actions` note that AI was unavailable. `activity_summary` is populated via `build_activity_summary_narrative()` (Issue #925) rather than left empty — see [Activity Summary](#activity-sessions-provider) above.
+Returns the same 8-key schema as `parse_investigation_response`. `full_text` is `""` (no raw AI response). `hypotheses` and `recommended_actions` note that AI was unavailable. `activity_summary` is populated via `build_activity_summary_narrative()` (Issue #925) rather than left empty — see [Activity Summary](#activity-sessions-provider) above.
 
 ---
 
 ## Invariants
 
-1. **`async_execute()` never raises.** All exceptions inside context building, Claude calls, parsing, and fallback invocation are caught internally and surfaced as structured error dicts.
+1. **`async_execute()` never raises.** All exceptions inside context building, AI calls, parsing, and fallback invocation are caught internally and surfaced as structured error dicts.
 
 2. **The return dict from `async_execute()` always has exactly six keys.** All code paths — `"ai"`, `"fallback"`, `"error"` — produce `{success, source, data, error, input_context, raw_response}`.
 
@@ -528,9 +521,9 @@ Returns the same 8-key schema as `parse_investigation_response`. `full_text` is 
 
 4. **Duplicate registration overwrites silently.** The registry does not enforce unique names at a type level; duplicate registration is a WARNING, not an error. The last `register()` call wins.
 
-5. **Learning suggestion text and evidence ARE sent to Claude.** Corrected during Issue #563 doc convergence — this invariant previously claimed suggestion text was omitted, which was true only for the retired `activity_report` skill and was never true for `investigator` (the survivor): the `learning` provider's `ACTIVE SUGGESTIONS` sub-section includes each suggestion's full `text` and `evidence`. No suggestion-level filtering is currently applied.
+5. **Learning suggestion text and evidence ARE sent to the AI.** Corrected during Issue #563 doc convergence — this invariant previously claimed suggestion text was omitted, which was true only for the retired `activity_report` skill and was never true for `investigator` (the survivor): the `learning` provider's `ACTIVE SUGGESTIONS` sub-section includes each suggestion's full `text` and `evidence`. No suggestion-level filtering is currently applied.
 
-6. **`ai_api_key` is not sent to Claude.** The `config` provider's config copy is `.pop()`-cleaned before serialisation. The original `coordinator.config` is not mutated (a copy is made via `dict(coordinator.config or {})`).
+6. **Only a curated config subset is sent to the AI.** The `config` provider builds it from a copy and drops the `ai_settings_backup_1336` entry. The original `coordinator.config` is not mutated (a copy is made via `dict(coordinator.config or {})`).
 
 7. **Investigator context build failures are provider-local.** Each of the 16 registered context providers (added `activity_sessions`, Issue #925) is wrapped in its own `try/except`. A failure marks that provider's section as `"  unavailable"` but does not abort the others.
 
@@ -552,10 +545,10 @@ The execution pipeline has no persistent state. From the registry's perspective,
 |---|---|---|
 | Unknown skill name | `_error_result("Unknown skill: {name}")` returned | `{success: False, source: "error", data: {}, error: "Unknown skill: ...", input_context: "", raw_response: ""}` |
 | Context builder raises | Fallback invoked if defined; `_error_result()` otherwise | `{success: True/False, source: "fallback"/"error", ...}` |
-| Claude API fails (`response.success=False`) | Fallback invoked if defined; `_error_result()` otherwise | `{success: True/False, source: "fallback"/"error", ...}` |
+| AI call fails (`response.success=False`) | Fallback invoked if defined; `_error_result()` otherwise | `{success: True/False, source: "fallback"/"error", ...}` |
 | Response parser raises | Fallback invoked if defined; `_error_result()` otherwise | `{success: True/False, source: "fallback"/"error", ...}` |
 | Fallback raises | `_error_result("Both AI and fallback failed for {name}")` | `{success: False, source: "error", data: {}, error: "Both AI and fallback failed...", ...}` |
-| Malformed Claude response (missing sections) | Parser returns dict with missing keys defaulted to `""` | `{success: True, source: "ai", data: {...sections...}}` — no error, partial data |
+| Malformed AI response (missing sections) | Parser returns dict with missing keys defaulted to `""` | `{success: True, source: "ai", data: {...sections...}}` — no error, partial data |
 
 ---
 

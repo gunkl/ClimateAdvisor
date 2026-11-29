@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "IA {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · investigaciones hoy {today, number}/{limit, number}} other {}} · {cost} este mes · {errors, plural, one {# error} many {# de errores} other {# errores}}{has_circuit, select, yes { · circuito {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "IA {status}{has_limit, select, yes { · investigaciones hoy {today, number}/{limit, number}} other {}} · {errors, plural, one {# error} many {# de errores} other {# errores}}{has_circuit, select, yes { · circuito {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "Estado de la IA no disponible: {error}",
   "dashboard.analysis.cq.cooling": "Refrigeración",
   "dashboard.analysis.cq.deferred": "Se podría haber aplazado",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "refinado",
   "dashboard.analysis.rep.running": "En curso…",
   "dashboard.analysis.rep.stream_ended": "Flujo terminado (sin respuesta estructurada)",
-  "dashboard.analysis.rep.thinking": "Razonando… {text}",
   "dashboard.analysis.rep.truncated": "Informe truncado: alcanzó la longitud máxima de respuesta.",
   "dashboard.analysis.rep.truncated_empty": "El modelo no produjo ninguna salida visible pese a usar todo el presupuesto de respuesta.",
-  "dashboard.analysis.rep.truncated_empty_status": "El modelo no produjo ninguna salida visible pese a usar todo el presupuesto de respuesta. Prueba otro esfuerzo de razonamiento u otro modelo.",
-  "dashboard.analysis.rep.truncated_status": "Informe truncado: alcanzó la longitud máxima de respuesta. Aumenta «Longitud máxima de la respuesta» en «Ajustes de la IA» y vuelve a ejecutarlo.",
   "dashboard.analysis.rep.unknown_error": "Error desconocido",
   "dashboard.analysis.rep.window.d1": "Último día",
   "dashboard.analysis.rep.window.d30": "Últimos 30 días",

@@ -112,7 +112,6 @@ The briefing is the main way users interact with Climate Advisor. When making ch
 - `turn_on` / `turn_off` on each zone's configured whole-house fan entity (`CONF_FAN_ENTITY`: the `fan.*` or `switch.*` entity chosen in setup) — no other service on it, and no other fan or switch entity
 - `weather.get_forecasts` (read-only) on each zone's configured weather entity
 - `ai_task.generate_data`, through the Python helper `ai_task.async_generate_data`, on the AI Task entity the owner picked, or on HA's preferred AI Task entity when none is picked; nothing else in `ai_task`. Read-only: that entity's entity-registry entry and its config subentry options, for the limit check. Approved by the owner 2026-11-20 (Issue #1336); see `docs/HA-BOUNDARY-EXCEPTIONS.md` §3 and `docs/ai-integration.md`
-- The Anthropic cloud API, called directly by the built-in Claude client with the owner's own API key (`claude_api.py`, `anthropic` package). Built-in Claude is deprecated (Issue #1336) and stays listed here until the release that removes it
 - Data files in the HA config root, and only these:
   - the per-zone files whose base names are listed in `const.py` `ENTRY_SCOPED_FILES`, the single source of truth (today: state, chart log, learning DB, forecast archive, v4 archive, v4 backtest, v4 model, AI investigation history). Each is stored per zone as `<stem>_<entry_id>.json` and deleted when the zone is deleted; `tests/test_zone_removal_cleanup.py` fails if the package writes a per-zone file that is not listed. The v4 backtest file is read-only to the integration (`tools/predict_backtest.py --publish` writes it)
   - the old one-per-install `climate_advisor_investigation_reports.json` (`INVESTIGATION_REPORTS_FILE`), only until it is split once into every zone's own copy and removed (Issue #1415)
@@ -423,9 +422,9 @@ Call this inside every stub factory function before `object.__new__()` and `type
 
 #### Module-Level sys.modules Mocking
 
-When a test file injects mock packages via `sys.modules` (e.g., `test_claude_api.py` mocks `anthropic`), the mock only takes effect if it runs BEFORE any other test imports the target module. In the full suite, import order is controlled by conftest/other test files, not the mocking test. If the target module has a try/except ImportError guard (like `ANTHROPIC_AVAILABLE`), the guard resolves at first import time.
+When a test file injects mock packages via `sys.modules` (for example a test that stands in for an optional third-party package), the mock only takes effect if it runs BEFORE any other test imports the target module. In the full suite, import order is controlled by conftest/other test files, not the mocking test. If the target module has a try/except ImportError guard (an `<PACKAGE>_AVAILABLE` flag), the guard resolves at first import time.
 
-**Pattern**: In tests that depend on module-level mocking, also patch the module-level variables (e.g., `_mod.ANTHROPIC_AVAILABLE`, `_mod.RateLimitError`) directly on the already-imported module, rather than relying on `sys.modules` ordering.
+**Pattern**: In tests that depend on module-level mocking, also patch the module-level variables (e.g., `_mod.<PACKAGE>_AVAILABLE`) directly on the already-imported module, rather than relying on `sys.modules` ordering.
 
 #### Python 3.14 Async Tests
 

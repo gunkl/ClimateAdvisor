@@ -3,14 +3,13 @@
 Climate Advisor has one config entry per zone and no install-level entry. AI settings are
 install-wide by keeping the same values on every zone's entry:
 
-- ``pick_install_ai_values()`` chooses the values for the whole install from every zone's
-  original values (the stably-first zone with AI configured wins), used once by the
-  config entry v20 -> v21 migration.
-- ``unified_entry_data()`` builds one entry's new data from those values, backing up the
-  entry's own original AI values under ``AI_SETTINGS_BACKUP_KEY`` when they differ, so no
-  key or setting is lost.
 - ``async_copy_to_other_entries()`` copies the AI step's saved values to every other zone
   when the occupant saves the AI step in any zone.
+- ``pick_install_ai_values()`` and ``unified_entry_data()`` (with ``provider_of()`` and the other
+  legacy helpers) exist only for the config entry v20 -> v21 migration, which chose the values
+  for the whole install from every zone's original values (the stably-first zone with AI
+  configured wins) and backed up a zone's own differing values under ``AI_SETTINGS_BACKUP_KEY``.
+  Built-in Claude is gone (Issue #1650); the v22 migration removes its settings.
 
 Stable order is ``hass.config_entries.async_entries(DOMAIN)``, the same order
 ``zone_registry.get_default_coordinator()`` / ``list_zones()`` /
@@ -27,6 +26,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import (
     AI_PROVIDER_BUILTIN_CLAUDE,
     AI_PROVIDER_HA_AI_TASK,
+    AI_RETIRED_KEYS,
     AI_SETTINGS_BACKUP_KEY,
     CONF_AI_API_KEY,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
@@ -34,37 +34,28 @@ from .const import (
     CONF_AI_INVESTIGATOR_ENABLED,
     CONF_AI_INVESTIGATOR_RPD,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
-    CONF_AI_MAX_TOKENS,
-    CONF_AI_MODEL,
-    CONF_AI_MONTHLY_BUDGET,
     CONF_AI_PROVIDER,
-    CONF_AI_REASONING_EFFORT,
     CONF_AI_TASK_ENTITY,
-    CONF_AI_TEMPERATURE,
     DOMAIN,
 )
 
 # Every key the AI settings step owns. These are kept identical on every zone's entry.
 AI_SHARED_KEYS: tuple[str, ...] = (
     CONF_AI_ENABLED,
-    CONF_AI_PROVIDER,
     CONF_AI_TASK_ENTITY,
-    CONF_AI_API_KEY,
-    CONF_AI_MODEL,
-    CONF_AI_REASONING_EFFORT,
-    CONF_AI_MAX_TOKENS,
-    CONF_AI_TEMPERATURE,
-    CONF_AI_MONTHLY_BUDGET,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
     CONF_AI_INVESTIGATOR_ENABLED,
     CONF_AI_INVESTIGATOR_RPD,
 )
 
+# The keys the v21 migration unified: today's keys and the retired ones it still has to carry.
+V21_SHARED_KEYS: tuple[str, ...] = AI_SHARED_KEYS + AI_RETIRED_KEYS
 
-def extract_ai_values(data: Mapping[str, Any]) -> dict[str, Any]:
+
+def extract_ai_values(data: Mapping[str, Any], keys: tuple[str, ...] = AI_SHARED_KEYS) -> dict[str, Any]:
     """The AI keys present in ``data`` (absent keys are left out, not defaulted)."""
-    return {key: data[key] for key in AI_SHARED_KEYS if key in data}
+    return {key: data[key] for key in keys if key in data}
 
 
 def original_ai_values(data: Mapping[str, Any]) -> dict[str, Any]:
@@ -72,11 +63,11 @@ def original_ai_values(data: Mapping[str, Any]) -> dict[str, Any]:
     backup = data.get(AI_SETTINGS_BACKUP_KEY)
     if isinstance(backup, Mapping):
         return dict(backup)
-    return extract_ai_values(data)
+    return extract_ai_values(data, V21_SHARED_KEYS)
 
 
 def provider_of(values: Mapping[str, Any]) -> str:
-    """The provider these values select. Pre-#1336 values have no provider: a key means built-in Claude."""
+    """The provider these values select (v21/v22 migrations only). Without one, a key means built-in Claude."""
     provider = values.get(CONF_AI_PROVIDER)
     if provider in (AI_PROVIDER_HA_AI_TASK, AI_PROVIDER_BUILTIN_CLAUDE):
         return provider
@@ -84,12 +75,27 @@ def provider_of(values: Mapping[str, Any]) -> str:
 
 
 def is_ai_configured(values: Mapping[str, Any]) -> bool:
-    """AI is on and usable: built-in Claude needs a key; AI Task can rely on HA's preferred entity."""
-    if not values.get(CONF_AI_ENABLED):
-        return False
+    """AI is on. AI Task needs nothing else here: an empty entity means Home Assistant's preferred one."""
+    return bool(values.get(CONF_AI_ENABLED))
+
+
+def was_ai_configured_v21(values: Mapping[str, Any]) -> bool:
+    """AI was on and usable under the v21 rules: built-in Claude needed a key (v21 migration only)."""
     if provider_of(values) == AI_PROVIDER_BUILTIN_CLAUDE:
-        return bool(values.get(CONF_AI_API_KEY))
-    return True
+        return bool(values.get(CONF_AI_ENABLED)) and bool(values.get(CONF_AI_API_KEY))
+    return is_ai_configured(values)
+
+
+def comparable_ai_values(values: Mapping[str, Any]) -> dict[str, Any]:
+    """Values as the v21 migration compares them: the retired keys left out, an unset AI Task entity as "".
+
+    A zone that migrated to v22 first holds its values already scrubbed of the retired keys (Issue #1650). A sibling
+    still on v20 must not see that as a different setting (a false "AI settings now apply to all zones" notice and a
+    needless backup), and a retired key is deleted anyway, so it can never be a difference worth reporting.
+    """
+    out = {k: v for k, v in values.items() if k not in AI_RETIRED_KEYS}
+    out.setdefault(CONF_AI_TASK_ENTITY, "")
+    return out
 
 
 def pick_install_ai_values(
@@ -106,11 +112,11 @@ def pick_install_ai_values(
     if normalize:
         # Compare every zone in one form: a zone migrated earlier holds its values already normalized.
         configured = [normalize(dict(v)) if v else v for v in configured]
-    configured = [v for v in configured if is_ai_configured(v)]
+    configured = [v for v in configured if was_ai_configured_v21(v)]
     if not configured:
         return None, False
     winner = configured[0]
-    conflict = any(v != winner for v in configured[1:])
+    conflict = any(comparable_ai_values(v) != comparable_ai_values(winner) for v in configured[1:])
     return dict(winner), conflict
 
 
@@ -128,9 +134,12 @@ def unified_entry_data(
     new_data = dict(data)
     own_original = original_ai_values(data)
     compared = normalize(dict(own_original)) if normalize else own_original
-    if compared != dict(install_values) and AI_SETTINGS_BACKUP_KEY not in new_data:
+    if (
+        comparable_ai_values(compared) != comparable_ai_values(install_values)
+        and AI_SETTINGS_BACKUP_KEY not in new_data
+    ):
         new_data[AI_SETTINGS_BACKUP_KEY] = own_original
-    for key in AI_SHARED_KEYS:
+    for key in V21_SHARED_KEYS:
         new_data.pop(key, None)
     new_data.update(install_values)
     return new_data

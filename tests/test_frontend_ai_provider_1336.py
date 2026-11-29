@@ -42,16 +42,24 @@ _NEW_AI_KEYS = (
     ]
 )
 _NEW_SETTINGS_KEYS = [
-    "settings.ai_provider.label",
-    "settings.ai_provider.description",
     "settings.ai_task_entity.label",
     "settings.ai_task_entity.description",
 ]
-_CLAUDE_ONLY = [
-    "settings.ai_api_key.description",
-    "settings.ai_model.description",
-    "settings.ai_reasoning_effort.description",
-]
+# Built-in Claude's settings and notices (removed in 0.9.101, Issue #1650): no catalog may keep them.
+_REMOVED_KEYS = {
+    "settings": [
+        "settings.ai_provider.label",
+        "settings.ai_api_key.label",
+        "settings.ai_model.label",
+        "settings.ai_reasoning_effort.label",
+        "settings.ai_max_tokens.label",
+        "settings.ai_temperature.label",
+        "settings.ai_monthly_budget.label",
+        "settings.ai.line_model",
+        "settings.ai.status.budget_exceeded",
+    ],
+    "ai": ["ai.limits.builtin_place", "ai.limits.builtin_setting"],
+}
 
 
 def _cat(area: str, lang: str) -> dict[str, str]:
@@ -133,8 +141,20 @@ def test_occupant_labels_are_provider_neutral():
 
 
 @pytest.mark.parametrize("lang", _LANGS)
-def test_claude_only_settings_say_so_in_every_language(lang):
-    en, cat = _cat("settings", "en"), _cat("settings", lang)
-    for key in _CLAUDE_ONLY:
-        assert en[key].startswith("Built-in Claude only. "), key
-        assert "Claude" in cat[key].split(".")[0].split("。")[0], (lang, key)
+def test_built_in_claude_strings_are_gone_from_every_language(lang):
+    for area, keys in _REMOVED_KEYS.items():
+        cat = _cat(area, lang)
+        assert not [k for k in keys if k in cat], (lang, area)
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_the_ai_status_lines_no_longer_carry_a_cost_or_a_model(lang):
+    settings, dashboard = _cat("settings", lang), _cat("dashboard", lang)
+    for line in (settings["settings.ai.line"], dashboard["dashboard.analysis.ai.line"]):
+        assert not {"cost", "model", "has_model"} & _args(line), (lang, line)
+
+
+def test_the_dashboard_no_longer_reads_built_in_claude_fields_from_the_ai_status():
+    settings_js = (_FE / "nd_settings.js").read_text(encoding="utf-8")
+    for src in (_ND, settings_js):
+        assert "monthly_cost_estimate" not in src and "builtin_claude" not in src and "budget_exceeded" not in src

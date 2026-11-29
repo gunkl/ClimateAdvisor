@@ -8,13 +8,13 @@
 |---|---|---|
 | What does api.py own and what does it explicitly not own? | It owns the HTTP view layer — routing, auth enforcement, input validation, and response serialisation. It does NOT own business logic; every action delegates to the coordinator or automation engine. | [Scope](#scope) |
 | How does authentication work and are there any unauthenticated endpoints? | All 27 views (25 in `api.py` `API_VIEWS`, including `ai_limits` since Issue #1336, `zones` in `api.py` `ZONELESS_VIEWS`, plus `settings_extra` in `dashboard_api.py` `DASHBOARD_VIEWS`) set `requires_auth = True`. A HA long-lived access token is required for every endpoint; no unauthenticated endpoints exist. | [Authentication](#authentication) |
-| Which config values are ever redacted and why? | Two fields are redacted: `ai_api_key` (via `"sensitive": True` in CONFIG_METADATA) and `notify_service` (hard-coded name check). Both return `"configured"` or `"not set"` — never the raw value. (`github_token` is not in `CONFIG_METADATA`, so it never appears in this view at all; diagnostics redacts it separately, Issue #1062.) | [Sensitive Field Redaction](#sensitive-field-redaction) |
+| Which config values are ever redacted and why? | One field is redacted: `notify_service` (hard-coded name check); it returns `"configured"` or `"not set"` — never the raw value. The `"sensitive": True` metadata flag is still honoured, but no field carries it since `ai_api_key` was removed (0.9.101). (`github_token` is not in `CONFIG_METADATA`, so it never appears in this view at all; diagnostics redacts it separately, Issue #1062.) | [Sensitive Field Redaction](#sensitive-field-redaction) |
 | What HTTP status codes does the API return and when? | 400 bad input, 403 feature disabled, 429 rate limit, 500 investigation failure, 503 coordinator/AI unavailable. Out-of-range numerics are silently clamped, not rejected. | [Error Handling](#error-handling) |
-| What does `GET /api/climate_advisor/ai_limits` return, and when is it called (Issue #1336)? | The chosen AI provider's readable limits against the requirements: `{provider, entity_id, integration, readable, checks: [{kind, setting, value, required, ok}], ok}`. `ok` is false only when a readable check fails; unreadable = `readable: false`, `checks: []`. The dashboard calls it before every investigation and warns (never blocks). | [GET ai_limits](#get-apiclimate_advisorai_limits-issue-1336) |
+| What does `GET /api/climate_advisor/ai_limits` return, and when is it called (Issue #1336)? | The chosen AI provider's readable limits against the requirements: `{entity_id, integration, readable, checks: [{kind, setting, value, required, ok}], ok}`. `ok` is false only when a readable check fails; unreadable = `readable: false`, `checks: []`. The dashboard calls it before every investigation and warns (never blocks). | [GET ai_limits](#get-apiclimate_advisorai_limits-issue-1336) |
 | What did Issue #1336 add to the `ai_investigate` stream? | `key` (+ `params`) on every status event, `error_code` on error events, `cut_short` / `cut_short_code` on the done event; the non-streaming JSON result gets the same three. The protocol is otherwise unchanged. | [AI investigate stream fields](#ai-investigate-stream-fields-issue-1336) |
 | Why does every zone show the same `ai_status`? | AI settings are install-wide and one client serves every zone (Issue #1336), so `ai_status?zone=<any>` returns the same shared status: counters, circuit breaker and recent requests across all zones. Expected, not a zone-scoping bug. | [Endpoints](#get-endpoints) |
 | How does api.py read coordinator state and why does it sometimes bypass the coordinator cache? | Primary reads use `coordinator.data.get(...)` with safe defaults. Live HVAC state is read via `hass.states.get(climate_entity_id)` to guarantee freshness past the 30-minute update cycle. | [Coordinator Access Pattern](#coordinator-access-pattern) |
-| What security guardrails prevent sensitive data from leaking through the config or AI status endpoints? | `ClimateAdvisorConfigView` applies the two-case redaction rule. `ClimateAdvisorAIStatusView` calls `status.pop("api_key", None)` before serialising. Suggestion accept writes no config at all (Issue #1652); unknown keys are rejected. | [Security Notes](#security-notes) |
+| What security guardrails prevent sensitive data from leaking through the config or AI status endpoints? | `ClimateAdvisorConfigView` applies the two-case redaction rule. `ClimateAdvisorAIStatusView` returns only the client's status counters (the client holds no key). Suggestion accept writes no config at all (Issue #1652); unknown keys are rejected. | [Security Notes](#security-notes) |
 | How does a caller know an `event_log`/`activity_record` response doesn't cover the full requested window? | Both endpoints return `is_truncated` (bool) and `oldest_available` (ISO timestamp or null) alongside their normal payload, computed by comparing the oldest stored event against the requested window's cutoff. | [Event Log Truncation Signal](#event-log-truncation-signal) |
 | What is `hvac_control_issues` in the status response? | A list of `{issue, detail}` entries (same shape as `invariant_violations`) present only while the thermostat is not following Climate Advisor: `mode_not_obeyed` (requested mode vs live mode, minutes), `command_failing` (last attempted mode, minutes; since Issue #1121 shown only once the failure episode is at least `HVAC_CMD_FAIL_BANNER_MIN_AGE_MIN` = 5 min old, and hidden — like `mode_not_obeyed` — while the user owns the thermostat (manual override or its pending confirmation) or the thermostat already reports the failed mode) or, since Issue #1050, `output_stall` (house outside the comfort band for hours with no heating/cooling running; diagnostic text in the user's unit; hidden while a `mode_not_obeyed` entry is open). Empty list when fine; Status-tab only (Issues #1049, #1050). | [Endpoints](#endpoints) |
 | What does `GET /api/climate_advisor/prediction_accuracy` return and where does its data come from? | Prediction engine v4's archived predictions scored against what the room then read, beside v3 and a "no change" baseline, for the "Prediction accuracy (preview)" page. Live v4 archive first, the published backtest file for older history; the DP-8 "How each model has scored" rows are computed live over the last 30 days (Issue #1492); read-only, information only (the rows switch nothing), no decision reads it. | [Prediction accuracy endpoint](#get-apiclimate_advisorprediction_accuracy-issue-1230-r1) |
@@ -72,8 +72,8 @@ The Repairs card ("Ambiguous zone selection") names the request (method, path, c
 | `/api/climate_advisor/automation_state` | Full automation engine debug state | Delegated to `coordinator.get_debug_state()` |
 | `/api/climate_advisor/learning` | Learning engine summary | `today_record`, `yesterday_record`, `tomorrow_plan`, `suggestions`, `compliance`, `comfort_range_low`, `comfort_range_high`, `unit` **Language (Issue #1341):** each `suggestions` item is `{key, text, text_msg}`; `text` is rendered in Home Assistant's language (`i18n.hass_language(hass)`, `generate_suggestions(lang=...)`), `text_msg` is the `Msg.to_wire()` form (`{key, params}`) the dashboard re-renders in the viewer's language. `key` and `text` are unchanged. **Units (Issue #1049):** `tomorrow_plan.expected_high` / `expected_low` are converted at this boundary into the configured `unit` (via `temperature.display_temp()`, on a copy; `coordinator.tomorrow_plan` stays internal °F), matching `comfort_range_*`; the frontend appends the unit symbol and does no conversion. |
 | `/api/climate_advisor/config` | Integration configuration | `settings` list of `{key, value, label, description, category[, unit][, time_unit]}` — sensitive values redacted; temperature settings carry `unit` (always the temperature symbol) and are converted to the user's unit (see [Config Display Transforms](#config-display-transforms)). Issue #1341: a time setting carries `time_unit` (`min` or `s`; the value is already in that unit) and never `unit`, so a client that appends `unit` to a value shows what it always did; each row also carries `label_msg` / `description_msg` and, for a value that is words, `value_msg` (the value as `Msg.to_wire()`): `configured` / `not set` / `N configured`, and the temperature-source rows (`indoor_temp_source`, `outdoor_temp_source`), whose message is `settings.temp_source.*` (label, entity and failure reason as typed `Code` / string params). An enum-like value (`primary_engine`, `fan_mode`, `temp_unit`, ...) stays its stored code in `value`; the dashboard words it from the catalog key `settings.enum.<key>.<value>` |
-| `/api/climate_advisor/ai_status` | AI client health and budget. **The same shared status in every zone** since Issue #1336 (one client per install): counters, circuit breaker and recent requests cover all zones | `status` (api_key removed), `recent_requests` (last 10). On AI Task, cost and token figures are 0 |
-| `/api/climate_advisor/ai_limits` | The chosen AI provider's limits against the requirements, for the pre-run warning (Issue #1336, read-only) | `provider`, `entity_id`, `integration`, `readable`, `checks`, `ok` - see [below](#get-apiclimate_advisorai_limits-issue-1336) |
+| `/api/climate_advisor/ai_status` | AI client health. **The same shared status in every zone** since Issue #1336 (one client per install): counters, circuit breaker and recent requests cover all zones | `status` (status, counters, circuit breaker, `ai_task_entity`, investigator limit), `recent_requests` (last 10: timestamp, skill, latency, success, error; no tokens or cost) |
+| `/api/climate_advisor/ai_limits` | The chosen AI provider's limits against the requirements, for the pre-run warning (Issue #1336, read-only) | `entity_id`, `integration`, `readable`, `checks`, `ok` - see [below](#get-apiclimate_advisorai_limits-issue-1336) |
 | `/api/climate_advisor/investigation_reports` | AI investigator report history | Direct return from `coordinator.get_investigation_report_history()` |
 | `/api/climate_advisor/event_log` | Internal event log | `events`, `total`, `hours` — `hours` param silently clamped if out of range. `is_truncated`, `oldest_available` (Issue #432) — see [Event Log Truncation Signal](#event-log-truncation-signal) |
 | `/api/climate_advisor/engines` | Prediction engine status | `get_engine_status()` of the learning engine plus `unit` and (Issue #1230 R1) `v4` - see [Engines and debug keys](#engines-and-debug-keys-for-v4) |
@@ -201,8 +201,7 @@ view. Built by `ai_limits.async_read_limits(hass, config)`, the same reader the 
 flow's `ai_limits_warning` step uses. Response:
 
 ```json
-{"provider": "ha_ai_task" | "builtin_claude",
- "entity_id": "<resolved entity or null>",
+{"entity_id": "<resolved entity or null>",
  "integration": "<domain or null>",
  "readable": true | false,
  "checks": [{"kind": "output" | "context" | "combined",
@@ -213,8 +212,7 @@ flow's `ai_limits_warning` step uses. Response:
 
 | Field | Meaning |
 |---|---|
-| `provider` | The install's `ai_provider` |
-| `entity_id` | The AI Task entity used: `ai_task_entity`, or HA's preferred entity when that is empty; `null` when none resolves (or for `builtin_claude`) |
+| `entity_id` | The AI Task entity used: `ai_task_entity`, or HA's preferred entity when that is empty; `null` when none resolves |
 | `integration` | The entity's integration domain (`anthropic`, `openai_conversation`, `google_generative_ai_conversation`, `ollama`, ...), or `null` |
 | `readable` | Whether Climate Advisor knows where this provider stores its limits |
 | `checks` | One entry per readable limit. `required` is `AI_REQUIRED_OUTPUT_TOKENS` (8192) for `output`, `AI_REQUIRED_CONTEXT_TOKENS` (16384) for `context`, `AI_REQUIRED_COMBINED_TOKENS` (24576) for `combined`. `value` is the stored setting, or the integration's default when it is absent |
@@ -226,7 +224,6 @@ flow's `ai_limits_warning` step uses. Response:
 | Google | one `output` check on `max_tokens` (absent = 19400) |
 | Ollama | one `combined` check on `num_ctx` (absent = 8192) |
 | OpenRouter, Nabu Casa Cloud, custom | none (`readable: false`) |
-| `builtin_claude` | one `output` check on `ai_max_tokens` |
 
 Detail and sources: [AI Integration: provider limits](ai-integration.md#provider-limits-climate-advisor-can-read).
 
@@ -239,17 +236,16 @@ JSON result gets the same `error_code`, `cut_short` and `cut_short_code`.
 |---|---|---|
 | `{"type": "status", "text": ...}` | `key`, plus `params` if any | `ai.status_gathering`, `ai.status_sending` or `ai.status_provider`. The dashboard renders `key` through `frontend/i18n/ai/<lang>.json` and falls back to `text` |
 | `{"type": "error", "message": ...}` | `error_code` | `ai_output_limit`, `ai_context_limit`, `ai_task_no_entity`, `ai_provider_error`, or `null` |
-| `done` | `cut_short` (bool), and `cut_short_code: "ai_report_cut_short"` when true | `true` when `parse_investigation_response` shows any required section empty while `full_text` is non-empty, or when `truncated` is true |
+| `done` | `cut_short` (bool), and `cut_short_code: "ai_report_cut_short"` when true | `true` when `parse_investigation_response` shows any required section empty while `full_text` is non-empty |
 
-On AI Task the text arrives as one `text` event, then `stop` (no streaming deltas or
-thinking). Contracts: [ai-skills-spec.md](ai-skills-spec.md#cut-short-and-error-codes-issue-1336),
+The text arrives as one `text` event (no streaming deltas or thinking). Contracts: [ai-skills-spec.md](ai-skills-spec.md#cut-short-and-error-codes-issue-1336),
 [claude-api-spec.md](claude-api-spec.md#error-classification).
 
 ## Sensitive Field Redaction
 
 `ClimateAdvisorConfigView` applies a two-case redaction rule before serialising any config setting:
 
-1. **`ai_api_key`** — carries `"sensitive": True` in `CONFIG_METADATA` (the only field that does). Redacted via the metadata check: `meta.get("sensitive")`.
+1. **A `"sensitive": True` flag in `CONFIG_METADATA`** — no field carries it today (`ai_api_key`, the only one, was removed with built-in Claude in 0.9.101). Redacted via the metadata check: `meta.get("sensitive")`.
 2. **`notify_service`** — no metadata flag; redacted via a hard-coded name check: `if key == "notify_service"`.
 
 Both cases substitute `"configured"` if a value is present, or `"not set"` if absent. The raw value is never included in the response. All other fields return their actual value.
@@ -302,7 +298,7 @@ Every occupant-facing prose field keeps its name and its meaning. It is rendered
 |---|---|
 | 400 | Invalid parameter, missing or invalid JSON field, JSON parse failure |
 | 403 | AI feature disabled in config, or investigator feature not enabled |
-| 429 | AI request limit exceeded (either provider) |
+| 429 | AI request limit exceeded |
 | 500 | AI investigation skill returned a failure result |
 | 503 | Coordinator not yet loaded, or AI client unavailable |
 
@@ -328,7 +324,7 @@ Every occupant-facing prose field keeps its name and its meaning. It is rendered
 
 ## Security Notes
 
-- **AI status endpoint**: `status.pop("api_key", None)` is called explicitly before serialising the AI client status dict, regardless of whether the key is present.
+- **AI status endpoint**: the status dict holds counters and the AI Task entity id only; Climate Advisor stores no AI key (removed with built-in Claude, Issue #1650).
 - **Suggestion accept**: Accepting a suggestion writes nothing to the HA config entry and changes no setting (Issue #1652: every suggestion is advice). Unknown keys are rejected with a 400.
 - **Config endpoint**: See [Sensitive Field Redaction](#sensitive-field-redaction) — no raw sensitive value is ever returned.
 - **`current_setpoint`**: Returned as `null` when HVAC mode is off — withheld for UX clarity, not security.
@@ -336,7 +332,7 @@ Every occupant-facing prose field keeps its name and its meaning. It is rendered
 ## Invariants
 
 1. Every view class sets `requires_auth = True` — no endpoint is reachable without a valid HA long-lived access token.
-2. `ai_api_key` is never present in any API response — removed at the redaction layer before serialisation, not conditionally.
+2. A field flagged `"sensitive": True` is never present in any API response — redacted at the redaction layer before serialisation, not conditionally (no field carries the flag today).
 3. `notify_service` is never returned as a raw value — redacted by hard-coded name check independent of its metadata flags.
 4. Suggestion accept writes nothing to the HA config entry (Issue #1652); an unknown suggestion key is rejected.
 5. All numeric range parameters are clamped, not rejected — no 400 is issued for an out-of-range numeric param.

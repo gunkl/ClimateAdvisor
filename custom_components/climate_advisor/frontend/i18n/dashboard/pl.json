@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "AI {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · analizy dziś {today, number}/{limit, number}} other {}} · {cost} w tym miesiącu · {errors, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}{has_circuit, select, yes { · wyłącznik {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "AI {status}{has_limit, select, yes { · analizy dziś {today, number}/{limit, number}} other {}} · {errors, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}{has_circuit, select, yes { · wyłącznik {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "Status AI niedostępny: {error}",
   "dashboard.analysis.cq.cooling": "Chłodzenie",
   "dashboard.analysis.cq.deferred": "Można było odłożyć",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "dopracowane",
   "dashboard.analysis.rep.running": "Trwa...",
   "dashboard.analysis.rep.stream_ended": "Strumień zakończony (brak ustrukturyzowanej odpowiedzi)",
-  "dashboard.analysis.rep.thinking": "Myślenie... {text}",
   "dashboard.analysis.rep.truncated": "Raport obcięty: osiągnął maksymalną długość odpowiedzi.",
   "dashboard.analysis.rep.truncated_empty": "Model nie wytworzył widocznego wyniku mimo zużycia pełnego budżetu odpowiedzi.",
-  "dashboard.analysis.rep.truncated_empty_status": "Model nie wytworzył widocznego wyniku mimo zużycia pełnego budżetu odpowiedzi. Spróbuj innego wysiłku rozumowania lub modelu.",
-  "dashboard.analysis.rep.truncated_status": "Raport obcięty: osiągnął maksymalną długość odpowiedzi. Zwiększ „Maksymalna długość odpowiedzi” w sekcji „Ustawienia AI” i uruchom ponownie.",
   "dashboard.analysis.rep.unknown_error": "Nieznany błąd",
   "dashboard.analysis.rep.window.d1": "Ostatni 1 dzień",
   "dashboard.analysis.rep.window.d30": "Ostatnie 30 dni",

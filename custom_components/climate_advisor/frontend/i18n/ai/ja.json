@@ -1,7 +1,5 @@
 {
   "ai.limits.advice": "Home Assistant のその統合の設定で引き上げてください。このまま実行すると、レポートが途中で切れたり失敗したりする可能性があります。",
-  "ai.limits.builtin_place": "Climate Advisor の「AI の設定」",
-  "ai.limits.builtin_setting": "最大応答長",
   "ai.limits.cancel": "キャンセル",
   "ai.limits.cancelled": "調査をキャンセルしました。",
   "ai.limits.check": "{kind, select, output {出力上限} context {コンテキストウィンドウ} other {入出力共通のコンテキストウィンドウ}}：{integration} の {setting} は {value} です。{required} 以上が必要です。",

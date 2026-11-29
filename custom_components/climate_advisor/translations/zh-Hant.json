@@ -145,16 +145,6 @@
           "notify_service": "用於警示與每日簡報的 Home Assistant 通知服務（例如 notify.mobile_app_yourphone）。"
         }
       },
-      "reauth_ai_key": {
-        "title": "新的 Claude API 金鑰",
-        "description": "Anthropic 拒絕了內建 Claude 的 API 金鑰，因此 AI 功能已停止。請輸入新金鑰。它會先經過測試，再為所有區域儲存。",
-        "data": {
-          "ai_api_key": "Claude API 金鑰"
-        },
-        "data_description": {
-          "ai_api_key": "來自您的 Anthropic 帳戶。儲存前會先測試。"
-        }
-      },
       "reauth_github_token": {
         "title": "新的 GitHub 權杖",
         "description": "GitHub 拒絕了此區域的權杖，因此報告無法再以議題形式提交到 {repo}。請輸入新權杖。它會先經過測試，再儲存。",
@@ -182,7 +172,6 @@
       "vacation_heat_above_away_warning": "度假暖氣溫度比離家暖氣溫度還高，因此度假期間會比平常外出一天更耗能。若要保留此設定，請再次傳送。",
       "vacation_cool_below_away_warning": "度假冷氣溫度比離家冷氣溫度還低，因此度假期間會比平常外出一天更耗能。若要保留此設定，請再次傳送。",
       "vacation_freeze_warning": "依此設定，度假暖氣溫度最終會低於 45 °F（7 °C）。長時間外出旅行時，水管可能會結凍。若要保留此設定，請再次傳送。",
-      "ai_connection_failed": "無法連線至 Claude API。請檢查您的 API 金鑰後再試一次。",
       "github_token_invalid": "GitHub 拒絕了此權杖。請檢查它是否已過期，以及是否具有 issues:write 權限範圍。",
       "github_unreachable": "無法連線至 GitHub 來測試權杖。請檢查網路連線後再試一次。"
     },
@@ -504,17 +493,10 @@
       },
       "ai_settings": {
         "title": "AI 設定",
-        "description": "這些設定會套用至所有區域。\n\n請從 Home Assistant 中任一 AI 整合選擇一個 AI 任務實體，或留空以使用 Home Assistant 的偏好 AI 任務實體。\n\n內建 Claude 已不建議使用，並將被移除。若要繼續使用 Claude，請新增 Home Assistant 的 Anthropic 整合，在其中新增 AI 任務，然後在這裡選擇該實體。\n\nAI 服務提供者的上下文視窗需至少 16k 個 token，輸出上限需至少 8192 個 token，並將推理等級設為「中」。\n\nAPI 金鑰（僅限內建 Claude）：{key_status}",
+        "description": "這些設定會套用至所有區域。\n\n請從 Home Assistant 中任一 AI 整合選擇一個 AI 任務實體，或留空以使用 Home Assistant 的偏好 AI 任務實體。\n\nAI 服務提供者的上下文視窗需至少 16k 個 token，輸出上限需至少 8192 個 token，並將推理等級設為「中」。",
         "data": {
           "ai_enabled": "啟用 AI 功能",
-          "ai_provider": "AI 服務提供者",
           "ai_task_entity": "AI 任務實體",
-          "ai_api_key": "Claude API 金鑰",
-          "ai_model": "AI 模型",
-          "ai_reasoning_effort": "推理等級",
-          "ai_max_tokens": "最大回應長度",
-          "ai_temperature": "創意程度",
-          "ai_monthly_budget": "每月預算上限",
           "ai_auto_requests_per_day": "每日自動請求次數",
           "ai_manual_requests_per_day": "每日手動請求次數",
           "ai_investigator_enabled": "啟用調查助理",
@@ -522,18 +504,11 @@
         },
         "data_description": {
           "ai_enabled": "所有 AI 功能的總開關。停用時，Climate Advisor 只會使用內建的程式邏輯。",
-          "ai_provider": "「Home Assistant AI 任務」使用您在 Home Assistant 中設定的 AI 整合。內建 Claude 已不建議使用，並將被移除。",
-          "ai_task_entity": "要使用的 AI 任務實體。留空則使用 Home Assistant 的偏好 AI 任務實體。內建 Claude 不會使用此設定。",
-          "ai_api_key": "僅限內建 Claude。您的 Anthropic API 金鑰，可至 console.anthropic.com 取得。留空則保留現有金鑰。",
-          "ai_model": "僅限內建 Claude。要使用哪個 Claude 模型。建議使用 Sonnet，可兼顧費用與品質。",
-          "ai_reasoning_effort": "僅限內建 Claude。Claude 投入多少推理。等級越高，分析越好，但費用也越高。",
-          "ai_max_tokens": "僅限內建 Claude。AI 回應的最大長度，以 token 計（256 至 16384）。",
-          "ai_temperature": "僅限內建 Claude。控制隨機程度。0 = 結果固定，1.0 = 最有創意。建議使用 0.3。",
-          "ai_monthly_budget": "僅限內建 Claude。每月預估花費上限，以美元計。設為 0 表示不設上限。",
+          "ai_task_entity": "要使用的 AI 任務實體。留空則使用 Home Assistant 的偏好 AI 任務實體。",
           "ai_auto_requests_per_day": "每日自動 AI 請求次數上限（於午夜重置）。",
           "ai_manual_requests_per_day": "每日由使用者觸發的 AI 請求次數上限（於午夜重置）。",
           "ai_investigator_enabled": "啟用 AI 調查助理（需要先啟用 AI）。它會跨多個資料來源進行深入分析，找出不一致之處與資料問題。",
-          "ai_investigator_requests_per_day": "每日調查分析的執行次數上限。每次調查都會使用延伸思考。於午夜重置。"
+          "ai_investigator_requests_per_day": "每日調查分析的執行次數上限。於午夜重置。"
         }
       },
       "ai_limits_warning": {
@@ -564,10 +539,6 @@
       "preheat_default_exceeds_max": "預設預熱時間不得超過最長預熱時間",
       "shadow_same_as_primary": "比較引擎必須與預測引擎不同。請選擇其他引擎或「無」。",
       "unknown_engine": "無法使用該預測引擎。",
-      "ai_connection_failed": "無法連線至 Claude API。請檢查您的 API 金鑰後再試一次。",
-      "ai_key_required": "啟用 AI 功能時必須提供 API 金鑰。",
-      "ai_temperature_out_of_range": "創意程度（temperature）必須介於 0.0 到 1.0 之間。",
-      "ai_max_tokens_out_of_range": "最大 token 數超出此欄位允許的範圍。",
       "github_repo_invalid": "存放庫必須為 owner/repo 格式（例如 myuser/MyRepo）。",
       "zone_name_too_long": "區域名稱不得超過 50 個字元",
       "whf_entity_shared_zone": "此風扇已由另一個 Climate Advisor 區域控制。一台全屋換氣扇只能屬於一個區域。請選擇其他風扇，或先將它從另一個區域移除。",
@@ -621,10 +592,6 @@
       "title": "區域選擇不明確",
       "description": "Climate Advisor 有多個區域，但有一個請求沒有指明是針對哪個區域：{request}。處理結果：{outcome}。傳送該請求的來源（腳本、自動化、命令列工具或舊的瀏覽器分頁）可能正在顯示另一個區域的資訊。\n\n若要修正，請在該請求中加上 `?zone=ENTRY_ID`，其中 ENTRY_ID 是 `GET /api/climate_advisor/status` 所列出的區域 `entry_id`。Climate Advisor 儀表板已經會這麼做。下次 Climate Advisor 啟動時，此通知就會清除。"
     },
-    "builtin_claude_deprecated": {
-      "title": "內建 Claude 已不建議使用",
-      "description": "Climate Advisor 的 AI 使用內建 Claude，此功能已不建議使用，並將在日後的版本中移除。移除後，AI 報告將無法運作。\n\n移轉方式：\n1. 新增 Home Assistant 的 Anthropic 整合（或其他 AI 整合），並在其中新增 AI 任務。\n2. 在該 AI 任務的選項中，關閉「建議模型設定」，然後將「回應返回最高權杖數」（maximum tokens）設為 8192 以上，並將「思考力度」設為「中」。\n3. 在 Climate Advisor 的選項中開啟「AI 設定」，選擇「Home Assistant AI 任務」並選取該實體。此設定會套用至所有區域。\n\n下次 Climate Advisor 啟動時，若已沒有任何區域使用內建 Claude，此通知就會清除。"
-    },
     "ai_settings_unified": {
       "title": "AI 設定現在套用至所有區域",
       "description": "AI 設定現在由所有區域共用。由於您的各區域原本有不同的 AI 設定，Climate Advisor 保留了 {zone} 的設定，並套用到每個區域。每日 AI 請求次數上限現在會合計所有區域。\n\n若要變更，請在任一區域的選項中開啟「AI 設定」。"
@@ -636,6 +603,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "暖氣停止後溫控器讀數過高",
       "description": "{time}，{zone} 的暖氣在房間達到設定溫度之前停止，{thermostat} 的讀數跳高了幾度。這通常表示暖爐過熱，過熱安全保護將其關閉；之後溫控器會重新校準 10 到 40 分鐘。Climate Advisor 會把錯誤讀數排除在學習之外，但此區域沒有其他溫度感測器可在這段期間讀取房間溫度：請在 溫度來源 中新增睡眠感測器或專用室內感測器。\n\n如果經常發生，請檢修暖爐：濾網髒污或出風口被擋住是常見原因。忽略此通知即可不再看到。"
+    },
+    "builtin_claude_removed": {
+      "title": "內建 Claude 已移除",
+      "description": "Climate Advisor 不再有自己的 Claude 用戶端，它儲存的 Claude API 金鑰也已刪除。AI 報告現在來自 Home Assistant 的 AI 任務實體，目前尚未選擇任何實體。\n\n若要再次取得 AI 報告，請在 Home Assistant 中新增一個 AI 整合（例如 Anthropic），並為它新增一個 AI 任務。在 Home Assistant 的 Anthropic 整合中，點選該 AI 任務的「設定」，取消勾選「建議的模型設定」，並將最大 token 數設為 8192 或更多。然後開啟 Climate Advisor 的選項，進入 AI 設定並選擇該實體。此設定適用於所有區域。\n\n在此之前，點選「調查」會顯示一則通知，請你選擇 AI 任務實體，也不會自動產生任何 AI 報告。選擇實體或關閉 AI 後，Climate Advisor 下次啟動時此通知會消失。"
     }
   },
   "common": {
@@ -644,7 +615,6 @@
     "schedule_cost_high": "高",
     "schedule_cost_low": "低",
     "schedule_unnamed": "（未命名）",
-    "key_status_not_configured": "未設定",
     "token_status_configured": "已設定",
     "token_status_not_configured": "未設定",
     "schedule_add_new": "+ 新增排程",
@@ -655,8 +625,7 @@
     "schedule_summary_heat_entity": "{name} — {days} {window}（{cost}，僅暖氣，僅在 {entity} 開啟時）",
     "ai_limit_output": "{integration}：輸出上限（{setting}）為 {value} 個 token，至少需要 {required} 個。",
     "ai_limit_context": "{integration}：上下文視窗（{setting}）為 {value} 個 token，至少需要 {required} 個。",
-    "ai_limit_combined": "{integration}：上下文視窗（{setting}）為 {value} 個 token。問題與回答都要放在其中，因此至少需要 {required} 個。",
-    "ai_limit_builtin_output": "內建 Claude：「最大回應長度」為 {value} 個 token，至少需要 {required} 個。"
+    "ai_limit_combined": "{integration}：上下文視窗（{setting}）為 {value} 個 token。問題與回答都要放在其中，因此至少需要 {required} 個。"
   },
   "entity": {
     "binary_sensor": {
@@ -762,8 +731,7 @@
           "inactive": "未運作",
           "error": "錯誤",
           "disabled": "已停用",
-          "circuit_open": "多次錯誤後已暫停",
-          "budget_exceeded": "已達每月預算"
+          "circuit_open": "多次錯誤後已暫停"
         }
       },
       "indoor_temp": {
@@ -851,18 +819,6 @@
         "fri": "週五",
         "sat": "週六",
         "sun": "週日"
-      }
-    },
-    "ai_reasoning_effort": {
-      "options": {
-        "low": "低",
-        "medium": "中"
-      }
-    },
-    "ai_provider": {
-      "options": {
-        "ha_ai_task": "Home Assistant AI 任務",
-        "builtin_claude": "內建 Claude（不建議使用）"
       }
     },
     "suggestion_action": {

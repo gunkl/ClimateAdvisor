@@ -42,8 +42,6 @@ from tools.sim_harness.ha_stubs import set_loaded_zones
 _GEN = "custom_components.climate_advisor.claude_api._async_ai_task_generate"
 
 
-# claude_api is imported lazily, never at collection time: tests/test_claude_api.py must be the first to import it
-# (it injects a mock ``anthropic`` package first; see claude.md "Module-Level sys.modules Mocking").
 def _claude_api():
     import importlib  # noqa: PLC0415
 
@@ -73,7 +71,7 @@ _FULL_REPORT = "\n".join(
 
 
 def _task_client(**config):
-    cfg = {"ai_enabled": True, "ai_provider": AI_PROVIDER_HA_AI_TASK, "ai_task_entity": "", **config}
+    cfg = {"ai_enabled": True, "ai_task_entity": "", **config}
     client = ClaudeAPIClient(cfg)
     client.hass = MagicMock()
     return client
@@ -85,23 +83,19 @@ def _task_client(**config):
 
 
 class TestAITaskRequest:
-    def test_success_needs_no_key_and_costs_nothing(self):
+    def test_success_needs_no_key(self):
         client = _task_client(ai_task_entity="ai_task.openai")
         gen = AsyncMock(return_value=SimpleNamespace(data="## HYPOTHESES\nx", conversation_id="c"))
         with patch(_GEN, gen):
             resp = asyncio.run(client.async_request("skill: investigator\nSYS", "CONTEXT"))
         assert resp.success is True
         assert resp.content == "## HYPOTHESES\nx"
-        assert (resp.estimated_cost, resp.input_tokens, resp.output_tokens) == (0.0, 0, 0)
         assert resp.error_code is None
-        assert client._client is None  # no anthropic client in AI Task mode
         kwargs = gen.await_args.kwargs
         assert kwargs["entity_id"] == "ai_task.openai"
         assert kwargs["instructions"] == "skill: investigator\nSYS\n\nCONTEXT"
         assert client.get_request_history()[-1]["success"] is True
         assert client._rate_counters.manual_requests_today == 1
-        # Same guard as the built-in path: the model-fallback persistence must never fire on AI Task
-        assert resp.resolved_model == ""
 
     def test_real_helper_passes_task_name_and_preferred_entity(self):
         fake_ai_task = MagicMock()
@@ -124,7 +118,7 @@ class TestAITaskRequest:
         assert resp.error_code == AI_ERROR_PROVIDER
         assert client._circuit_breaker.consecutive_failures == 1
 
-    def test_failure_trips_breaker_like_builtin(self):
+    def test_failure_trips_the_breaker(self):
         client = _task_client()
         with patch(_GEN, AsyncMock(side_effect=HomeAssistantError("boom"))):
             for _ in range(5):
@@ -133,22 +127,14 @@ class TestAITaskRequest:
         assert resp.circuit_open is True
         assert client.get_status()["status"] == "circuit_open"
 
-    def test_budget_is_not_checked_on_ai_task(self):
-        client = _task_client(ai_monthly_budget=1)
-        client._budget.monthly_cost = 999.0
-        with patch(_GEN, AsyncMock(return_value=SimpleNamespace(data="ok"))):
-            resp = asyncio.run(client.async_request("SYS", "CTX"))
-        assert resp.success is True
-        assert client.get_status()["status"] == "active"
-
-    def test_status_shows_provider_and_entity(self):
+    def test_status_shows_the_entity_and_no_cost_or_model(self):
         st = _task_client(ai_task_entity="ai_task.ollama").get_status()
-        assert st["provider"] == AI_PROVIDER_HA_AI_TASK
         assert st["ai_task_entity"] == "ai_task.ollama"
-        assert st["monthly_cost_estimate"] == 0.0
+        assert st["status"] == "active"
+        assert not {"provider", "model", "monthly_cost_estimate"} & set(st)
 
     def test_unattached_client_is_inactive_and_fails_cleanly(self):
-        client = ClaudeAPIClient({"ai_enabled": True, "ai_provider": AI_PROVIDER_HA_AI_TASK})
+        client = ClaudeAPIClient({"ai_enabled": True})
         assert client.get_status()["status"] == "inactive"
         resp = asyncio.run(client.async_request("SYS", "CTX"))
         assert resp.success is False and resp.error_code == AI_ERROR_PROVIDER
@@ -198,14 +184,11 @@ class TestAITaskStreaming:
     async def _collect(self, client):
         return [e async for e in client.async_request_streaming("SYS", "CTX")]
 
-    def test_one_text_event_then_stop(self):
+    def test_one_text_event(self):
         client = _task_client()
         with patch(_GEN, AsyncMock(return_value=SimpleNamespace(data="REPORT"))):
             events = asyncio.run(self._collect(client))
-        assert events == [
-            {"type": "text", "text": "REPORT"},
-            {"type": "stop", "stop_reason": "end_turn", "truncated_empty": False},
-        ]
+        assert events == [{"type": "text", "text": "REPORT"}]
         assert client._total_requests == 1
         assert client.get_request_history()[-1]["success"] is True
 
@@ -277,13 +260,6 @@ class TestAITaskStreaming:
         assert result["error_code"] == AI_ERROR_NO_ENTITY
 
 
-class TestBuiltinUnchanged:
-    def test_builtin_still_requires_key(self):
-        client = ClaudeAPIClient({"ai_enabled": True, "ai_provider": AI_PROVIDER_BUILTIN_CLAUDE})
-        assert client.uses_ai_task is False
-        assert client.get_status()["status"] == "inactive"
-
-
 # ---------------------------------------------------------------------------
 # Cut short
 # ---------------------------------------------------------------------------
@@ -296,9 +272,6 @@ class TestCutShort:
     def test_missing_section_is_cut_short(self):
         partial = _FULL_REPORT.split("## ASSUMPTIONS")[0]
         assert report_cut_short(parse_investigation_response(partial)) is True
-
-    def test_truncated_is_cut_short(self):
-        assert report_cut_short(parse_investigation_response(_FULL_REPORT), truncated=True) is True
 
     def test_fallback_and_empty_are_not_cut_short(self):
         assert report_cut_short({"full_text": ""}) is False
@@ -323,7 +296,6 @@ class TestCutShort:
                 "error": None,
                 "input_context": "c",
                 "raw_response": partial,
-                "truncated": False,
             }
         )
         coord.async_store_investigation_report = AsyncMock()
@@ -370,7 +342,7 @@ def _read(hass, registry, config):
         return asyncio.run(ai_limits.async_read_limits(hass, config))
 
 
-_TASK_CFG = {"ai_enabled": True, "ai_provider": AI_PROVIDER_HA_AI_TASK, "ai_task_entity": "ai_task.x"}
+_TASK_CFG = {"ai_enabled": True, "ai_task_entity": "ai_task.x"}
 
 
 class TestLimitReader:
@@ -400,7 +372,6 @@ class TestLimitReader:
     def test_other_integration_is_unreadable(self):
         out = _read(*_limits_hass("open_router", {}), _TASK_CFG)
         assert out == {
-            "provider": AI_PROVIDER_HA_AI_TASK,
             "entity_id": "ai_task.x",
             "integration": "open_router",
             "readable": False,
@@ -426,13 +397,6 @@ class TestLimitReader:
         out = _read(*_limits_hass(None, None), _TASK_CFG)
         assert out["readable"] is False and out["integration"] is None
 
-    def test_builtin_reports_its_own_max_tokens(self):
-        out = _read(MagicMock(), MagicMock(), {"ai_api_key": "k", "ai_max_tokens": 4096})
-        assert out["provider"] == AI_PROVIDER_BUILTIN_CLAUDE
-        assert out["checks"] == [
-            {"kind": "output", "setting": "max_tokens", "value": 4096, "required": 8192, "ok": False}
-        ]
-
 
 # ---------------------------------------------------------------------------
 # Migration v20 -> v21
@@ -443,10 +407,7 @@ def _entry(entry_id: str, title: str, data: dict, version: int = 20):
     return SimpleNamespace(entry_id=entry_id, title=title, data=dict(data), version=version, unique_id=entry_id)
 
 
-def _migrate_all(entries):
-    """Run the real async_migrate_entry over every entry in stable order; returns created issues."""
-    from custom_components.climate_advisor import async_migrate_entry
-
+def _hass_for(entries):
     hass = MagicMock()
     hass.config_entries.async_entries.return_value = entries
 
@@ -455,9 +416,22 @@ def _migrate_all(entries):
         entry.version = version
 
     hass.config_entries.async_update_entry.side_effect = _update
+    return hass
+
+
+def _migrate_all(entries):
+    """Run the v20 -> v21 hop (the install-wide unification) on every entry in stable order; returns created issues.
+
+    The whole chain now ends at v22, which deletes the retired keys these tests look at, so the v21 hop is driven
+    on its own.
+    """
+    from custom_components.climate_advisor import _migrate_ai_settings_v21
+
+    hass = _hass_for(entries)
     with patch("custom_components.climate_advisor.ir.async_create_issue") as create:
         for e in entries:
-            assert asyncio.run(async_migrate_entry(hass, e)) is True
+            e.data = _migrate_ai_settings_v21(hass, e)
+            e.version = 21
     return create
 
 
@@ -472,7 +446,8 @@ class TestMigrationV21:
         assert a.version == b.version == 21
         assert a.data["ai_provider"] == AI_PROVIDER_HA_AI_TASK
         assert b.data["ai_reasoning_effort"] == "medium"
-        assert b.data[AI_SETTINGS_BACKUP_KEY]["ai_reasoning_effort"] == "high"  # original kept
+        # A retired setting that differs is not worth a second copy: v22 deletes it (Issue #1650).
+        assert AI_SETTINGS_BACKUP_KEY not in b.data
         create.assert_not_called()
 
     def test_one_zone_configured_copies_to_all(self):
@@ -484,7 +459,7 @@ class TestMigrationV21:
             assert e.data["ai_provider"] == AI_PROVIDER_BUILTIN_CLAUDE  # a key stays on built-in Claude
             assert e.data["ai_reasoning_effort"] == "medium"
         assert a.data[AI_SETTINGS_BACKUP_KEY]["ai_enabled"] is False  # zone A's own originals kept
-        assert b.data[AI_SETTINGS_BACKUP_KEY]["ai_reasoning_effort"] == "high"
+        assert AI_SETTINGS_BACKUP_KEY not in b.data
         create.assert_not_called()
 
     def test_same_values_no_conflict(self):
@@ -504,11 +479,10 @@ class TestMigrationV21:
 
     def test_different_values_keep_first_and_raise_issue(self):
         a = _entry("a", "Upstairs", _ON_KEY)
-        b = _entry("b", "Downstairs", {**_ON_KEY, "ai_api_key": "sk-2", "ai_model": "claude-haiku-4-5"})
+        b = _entry("b", "Downstairs", {**_ON_KEY, "ai_api_key": "sk-2", "ai_auto_requests_per_day": 9})
         create = _migrate_all([a, b])
         assert b.data["ai_api_key"] == "sk-1"
-        assert b.data["ai_model"] == "claude-sonnet-4-6"
-        assert b.data[AI_SETTINGS_BACKUP_KEY]["ai_api_key"] == "sk-2"  # nothing lost
+        assert b.data[AI_SETTINGS_BACKUP_KEY]["ai_auto_requests_per_day"] == 9  # nothing lost
         create.assert_called()
         args, kwargs = create.call_args
         assert args[2] == ISSUE_AI_SETTINGS_UNIFIED
@@ -520,19 +494,12 @@ class TestMigrationV21:
         """The second zone migrating first gives the same result (judged by original values)."""
         a = _entry("a", "Upstairs", _ON_KEY)
         b = _entry("b", "Downstairs", {**_ON_KEY, "ai_api_key": "sk-2"})
-        from custom_components.climate_advisor import async_migrate_entry
+        from custom_components.climate_advisor import _migrate_ai_settings_v21
 
-        hass = MagicMock()
-        hass.config_entries.async_entries.return_value = [a, b]
-
-        def _update(entry, *, data, version, unique_id=None):
-            entry.data = dict(data)
-            entry.version = version
-
-        hass.config_entries.async_update_entry.side_effect = _update
+        hass = _hass_for([a, b])
         with patch("custom_components.climate_advisor.ir.async_create_issue"):
-            asyncio.run(async_migrate_entry(hass, b))
-            asyncio.run(async_migrate_entry(hass, a))
+            b.data = _migrate_ai_settings_v21(hass, b)
+            a.data = _migrate_ai_settings_v21(hass, a)
         assert a.data["ai_api_key"] == b.data["ai_api_key"] == "sk-1"
 
     def test_enabled_without_key_becomes_ai_task(self):
@@ -551,7 +518,7 @@ class TestSharedClientLifecycle:
         from tools.sim_harness._loop import run_coro
         from tools.sim_harness.build_coordinator import async_unload_entry_like_ha, build_headless_multi_zone
 
-        ai = {"ai_enabled": True, "ai_provider": AI_PROVIDER_HA_AI_TASK, "ai_task_entity": "ai_task.x"}
+        ai = {"ai_enabled": True, "ai_task_entity": "ai_task.x"}
         zones, fake_hass, _ = build_headless_multi_zone(
             configs=[
                 {"climate_entity": "climate.a", "zone_title": "A", **ai},
@@ -563,7 +530,6 @@ class TestSharedClientLifecycle:
         assert coords[0].claude_client is coords[1].claude_client is shared["client"]
         assert coords[0].ai_skills is coords[1].ai_skills is shared["skills"]
         assert shared["client"].hass is fake_hass
-        assert shared["client"].uses_ai_task is True
 
         entries = [z["entry"] for z in zones.values()]
         run_coro(async_unload_entry_like_ha(fake_hass, entries[0]))
@@ -572,29 +538,69 @@ class TestSharedClientLifecycle:
         assert AI_SHARED_DATA_KEY not in fake_hass.data
 
 
-class TestDeprecationIssue:
-    def _run(self, datas):
-        from custom_components.climate_advisor import _update_builtin_claude_deprecation_issue
+class TestRemovedIssue:
+    """Issue #1650: the "built-in Claude was removed" notice clears once the occupant has answered it."""
+
+    def _run(self, datas, *, issue_exists=True, preferred=None):
+        from custom_components.climate_advisor import _update_builtin_claude_removed_issue
 
         hass = MagicMock()
-        hass.config_entries.async_entries.return_value = [SimpleNamespace(data=d) for d in datas]
+        hass.config_entries.async_entries.return_value = [
+            SimpleNamespace(entry_id=f"z{i}", data=d) for i, d in enumerate(datas)
+        ]
+        registry = MagicMock()
+        registry.async_get_issue.return_value = object() if issue_exists else None
         with (
-            patch("custom_components.climate_advisor.ir.async_create_issue") as create,
+            patch("custom_components.climate_advisor.ir.async_get", return_value=registry),
             patch("custom_components.climate_advisor.ir.async_delete_issue") as delete,
+            patch("custom_components.climate_advisor.preferred_ai_task_entity", return_value=preferred),
         ):
-            _update_builtin_claude_deprecation_issue(hass)
-        return create, delete
+            _update_builtin_claude_removed_issue(hass)
+        return delete
 
-    def test_raised_while_builtin_claude_in_use(self):
-        create, delete = self._run([{"ai_enabled": True, "ai_api_key": "k", "ai_provider": "builtin_claude"}])
-        args, kwargs = create.call_args
-        assert args[2] == "builtin_claude_deprecated" == kwargs["translation_key"]
-        assert kwargs["is_fixable"] is False
-        delete.assert_not_called()
+    def test_kept_while_ai_is_on_with_no_entity_chosen_and_none_preferred(self):
+        assert not self._run([{"ai_enabled": True, "ai_task_entity": ""}]).called
 
-    def test_deleted_on_ai_task_or_ai_off(self):
-        create, delete = self._run(
-            [{"ai_enabled": True, "ai_provider": "ha_ai_task"}, {"ai_enabled": False, "ai_api_key": "k"}]
-        )
-        create.assert_not_called()
-        delete.assert_called_once()
+    def test_kept_while_any_zone_still_has_no_entity(self):
+        delete = self._run([{"ai_enabled": True, "ai_task_entity": "ai_task.x"}, {"ai_enabled": True}])
+        assert not delete.called
+
+    def test_deleted_once_every_zone_has_an_entity_or_ai_off(self):
+        delete = self._run([{"ai_enabled": True, "ai_task_entity": "ai_task.x"}, {"ai_enabled": False}])
+        delete.assert_called_once_with(delete.call_args.args[0], "climate_advisor", "builtin_claude_removed")
+
+    def test_deleted_when_home_assistant_has_a_preferred_entity(self):
+        assert self._run([{"ai_enabled": True, "ai_task_entity": ""}], preferred="ai_task.pref").called
+
+    def _remove(self, remaining, removed_data):
+        """Delete one zone through the real ``async_remove_entry``; returns the issue-delete mock."""
+        from custom_components.climate_advisor import async_remove_entry
+
+        removed = SimpleNamespace(entry_id="gone", data=removed_data)
+        hass = MagicMock()
+        hass.config_entries.async_entries.return_value = [
+            removed,
+            *[SimpleNamespace(entry_id=f"z{i}", data=d) for i, d in enumerate(remaining)],
+        ]
+        hass.async_add_executor_job = AsyncMock()
+        registry = MagicMock()
+        registry.async_get_issue.return_value = object()
+        with (
+            patch("custom_components.climate_advisor.ir.async_get", return_value=registry),
+            patch("custom_components.climate_advisor.ir.async_delete_issue") as delete,
+            patch("custom_components.climate_advisor.preferred_ai_task_entity", return_value=None),
+        ):
+            asyncio.run(async_remove_entry(hass, removed))
+        return [c for c in delete.call_args_list if c.args[2] == "builtin_claude_removed"]
+
+    def test_deleting_the_last_unanswered_zone_removes_the_notice(self):
+        assert self._remove([], {"ai_enabled": True, "ai_task_entity": ""})
+
+    def test_deleting_the_unanswered_zone_keeps_the_notice_for_another_unanswered_one(self):
+        assert not self._remove([{"ai_enabled": True}], {"ai_enabled": True})
+
+    def test_deleting_the_only_unanswered_zone_removes_the_notice(self):
+        assert self._remove([{"ai_enabled": True, "ai_task_entity": "ai_task.x"}], {"ai_enabled": True})
+
+    def test_nothing_to_do_without_the_issue(self):
+        assert not self._run([{"ai_enabled": False}], issue_exists=False).called

@@ -74,9 +74,7 @@
           "ai_manual_requests_per_day": 5,
           "ai_investigator_enabled": false,
           "ai_investigator_model": "claude-opus-4-5",
-          "ai_investigator_reasoning": "none",
           "ai_investigator_max_tokens": 4096,
-          "ai_investigator_rpd": 2,
           "fan_mode": "disabled",
           "fan_entity": null,
           "fan_min_runtime_per_hour": 10

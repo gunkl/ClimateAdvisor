@@ -305,9 +305,6 @@ REGISTRY: dict[str, dict[str, Any]] = {
         "bisection (ChartStateLog sorted view) and each row's time is parsed once",
         calls=("dt_util.now", "prediction_accuracy.build_prediction_accuracy", "prediction_accuracy.load_backtest"),
     ),
-    # ---- claude_api.py / config_flow.py: the SDK client builds an SSL context and reads the CA bundle ---------------
-    "claude_api.py:AsyncAnthropic": io("Anthropic SDK client construction (SSL context, CA bundle read)"),
-    "config_flow.py:ClaudeAPIClient": io("client construction for the connection test (SSL context)"),
     # ---- coordinator.py: persistence ---------------------------------------------------------------------------
     "coordinator.py:self._chart_log.load": io("chart log JSON read", cpu_ms=45, at=_MAX_LOG),
     "coordinator.py:self._chart_log.save": io("chart log atomic JSON write", cpu_ms=20, at=_MAX_LOG),
@@ -360,7 +357,6 @@ REGISTRY: dict[str, dict[str, Any]] = {
     ),
     "coordinator.py:self._load_investigation_reports": io("investigation report history JSON read"),
     "coordinator.py:self._save_investigation_reports": io("investigation report history atomic JSON write"),
-    "coordinator.py:_ClaudeAPIClient": io("shared Anthropic client construction (SSL context, CA bundle read)"),
     # ---- coordinator.py: the findings -------------------------------------------------------------------------------
     "coordinator.py:self._v4_archive.load": io(
         "v4 archive JSON read at startup: one orjson call per slot, then a columnar build (no put_if_absent per "

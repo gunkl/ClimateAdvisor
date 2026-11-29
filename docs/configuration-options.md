@@ -22,7 +22,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 
 **Change zone setup** (**⋮ → Reconfigure** on the zone) changes only the Weather Service, Thermostat and Notification Service. The zone keeps its learning and settings.
 
-**Repairs asking for a new key or token.** If Anthropic refuses the built-in Claude API key, or GitHub refuses the token, a Repairs card asks you for a new one (Claude API Key or GitHub Personal Access Token, see [AI settings](#ai-settings) and [GitHub Integration](#github-integration)). The new value is tested before it is saved.
+**Repairs asking for a new token.** If GitHub refuses the token, a Repairs card asks you for a new one (a GitHub Personal Access Token, see [GitHub Integration](#github-integration)). The new token is tested before it is saved. (Until 0.9.101 the same happened for the built-in Claude API key; built-in Claude is gone.)
 
 ## Core Settings
 
@@ -191,19 +191,12 @@ Each day is classified by its forecast high. The thresholds must go up from Cool
 
 ## AI settings
 
-These apply to every zone: saving them in one zone sets them in all. See [AI Investigator](../README.md#ai-investigator) for setting up a provider. Settings marked *built-in Claude only* do nothing with a Home Assistant AI Task.
+These apply to every zone: saving them in one zone sets them in all. See [AI Investigator](../README.md#ai-investigator) for setting up a provider. The model, reasoning, response length and creativity are the AI Task's own options in its integration; Climate Advisor no longer has fields for them (or for an API key or a monthly budget, which went with built-in Claude in 0.9.101).
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
 | **Enable AI Features** `ai_enabled` | The master switch for AI features. Off, Climate Advisor uses only its own built-in rules. | Off | On, Off |
-| **AI Provider** `ai_provider` | Home Assistant AI Task uses an AI integration you added to Home Assistant. Built-in Claude is deprecated and will be removed. | Home Assistant AI Task | Home Assistant AI Task, Built-in Claude |
 | **AI Task Entity** `ai_task_entity` | The AI Task entity to use. | Blank: Home Assistant's preferred AI Task entity | An `ai_task` entity |
-| **Claude API Key** `ai_api_key` | *Built-in Claude only.* Your Anthropic API key. It is tested before it is saved. Leave blank to keep the saved key. | Blank | Text (hidden) |
-| **AI Model** `ai_model` | *Built-in Claude only.* Which Claude model to use. | `claude-sonnet-5` | The models your key can use |
-| **Reasoning Effort** `ai_reasoning_effort` | *Built-in Claude only.* More effort gives better analysis at more cost. | Low | Low, Medium |
-| **Maximum Response Length** `ai_max_tokens` | *Built-in Claude only.* The longest answer, in tokens. Too small cuts reports short. | 4096 tokens | 256–16384 tokens, in steps of 256 |
-| **Creativity** `ai_temperature` | *Built-in Claude only.* 0 gives the same answer every time, 1 the most varied. | 0.3 | 0–1, in steps of 0.1 |
-| **Monthly Budget Cap** `ai_monthly_budget` | *Built-in Claude only.* The most Climate Advisor may spend per month, estimated in US dollars. 0 means no cap. | 0 (no cap) | 0–100 USD |
 | **Auto Requests Per Day** `ai_auto_requests_per_day` | The most AI requests Climate Advisor makes on its own per day. Resets at midnight. | 5 | 1–50 |
 | **Manual Requests Per Day** `ai_manual_requests_per_day` | The most AI requests you can start per day. Resets at midnight. | 20 | 1–100 |
 | **Enable Investigative Agent** `ai_investigator_enabled` | Turns on the AI Investigator, which reads what Climate Advisor did and why and writes a report. Needs AI features on. | Off | On, Off |

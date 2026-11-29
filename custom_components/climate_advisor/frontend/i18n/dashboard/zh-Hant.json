@@ -1,5 +1,5 @@
 {
-  "dashboard.analysis.ai.line": "AI {status}{has_model, select, yes { · {model}} other {}}{has_limit, select, yes { · 今日調查 {today, number}/{limit, number}} other {}} · 本月 {cost} · {errors, plural, other {# 個錯誤}}{has_circuit, select, yes { · 斷路器 {circuit}} other {}}",
+  "dashboard.analysis.ai.line": "AI {status}{has_limit, select, yes { · 今日調查 {today, number}/{limit, number}} other {}} · {errors, plural, other {# 個錯誤}}{has_circuit, select, yes { · 斷路器 {circuit}} other {}}",
   "dashboard.analysis.ai.unavailable": "無法取得 AI 狀態：{error}",
   "dashboard.analysis.cq.cooling": "冷氣",
   "dashboard.analysis.cq.deferred": "原本可延後",
@@ -195,11 +195,8 @@
   "dashboard.analysis.rep.refined": "已修訂",
   "dashboard.analysis.rep.running": "執行中……",
   "dashboard.analysis.rep.stream_ended": "串流已結束（沒有結構化回應）",
-  "dashboard.analysis.rep.thinking": "思考中……{text}",
   "dashboard.analysis.rep.truncated": "報告已截斷：已達回應長度上限。",
   "dashboard.analysis.rep.truncated_empty": "模型已用完整個回應額度，卻沒有產生任何可見的輸出。",
-  "dashboard.analysis.rep.truncated_empty_status": "模型已用完整個回應額度，卻沒有產生任何可見的輸出。請改用其他推理等級或模型。",
-  "dashboard.analysis.rep.truncated_status": "報告已截斷：已達回應長度上限。請在 AI 設定中調高「最大回應長度」後重新執行。",
   "dashboard.analysis.rep.unknown_error": "未知錯誤",
   "dashboard.analysis.rep.window.d1": "最近 1 天",
   "dashboard.analysis.rep.window.d30": "最近 30 天",

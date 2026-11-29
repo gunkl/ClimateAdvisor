@@ -116,7 +116,7 @@ WORD_TABLES = [
     (
         "settings",
         "settings.ai.status.",
-        lambda: {"active", "disabled", "circuit_open", "budget_exceeded", "inactive", "error"},
+        lambda: {"active", "disabled", "circuit_open", "inactive", "error"},
     ),
     ("settings", "settings.ai.breaker.", lambda: {"closed", "open", "half_open"}),
     ("common", "common.hvac_mode_word.", lambda: {"heat", "cool", "off", "auto", "heat_cool", "fan_only", "dry"}),

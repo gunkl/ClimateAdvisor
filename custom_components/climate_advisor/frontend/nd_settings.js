@@ -23,7 +23,7 @@
     ['notify', ['briefing_time', 'briefing_notifications_enabled', 'notify_service', 'push_briefing', 'email_briefing', 'push_door_window_pause', 'email_door_window_pause', 'push_occupancy_home', 'email_occupancy_home', 'push_entity_health', 'email_entity_health', 'manual_grace_notify', 'automation_grace_notify', 'email_grace_expired', 'email_grace_repause']],
     ['learning', ['primary_engine', 'shadow_engine', 'learning_enabled', 'weather_bias_enabled', 'adaptive_setback_enabled', 'max_setback_depth_f', 'adaptive_preheat_enabled', 'default_preheat_minutes', 'min_preheat_minutes', 'max_preheat_minutes', 'preheat_safety_margin', 'default_tou_lead_minutes']],
     ['daytypes', ['threshold_hot', 'threshold_warm', 'threshold_mild', 'threshold_cool', 'comfort_deadband_hot_f', 'comfort_deadband_warm_f', 'comfort_deadband_mild_f', 'comfort_deadband_cool_f', 'comfort_deadband_cold_f', 'aggressive_savings', 'humid_overcool_enabled', 'energy_rate', 'heat_power_kw', 'cool_power_kw']],
-    ['ai', ['ai_enabled', 'ai_api_key', 'ai_model', 'ai_reasoning_effort', 'ai_max_tokens', 'ai_temperature', 'ai_monthly_budget', 'ai_auto_requests_per_day', 'ai_manual_requests_per_day', 'ai_investigator_enabled', 'ai_investigator_requests_per_day']]
+    ['ai', ['ai_enabled', 'ai_auto_requests_per_day', 'ai_manual_requests_per_day', 'ai_investigator_enabled', 'ai_investigator_requests_per_day']]
   ];
 
   // A number with its explicit `unit` (the API field `unit` is the temperature symbol, `time_unit` is "min" / "s" for the time settings;
@@ -133,7 +133,7 @@
     }).join('') + '</tbody></table></div>' : '<div class="empty">' + esc(T('tou.none')) + '</div>';
   }
 
-  var AI_STATUS = { active: 1, disabled: 1, circuit_open: 1, budget_exceeded: 1, inactive: 1, error: 1 };
+  var AI_STATUS = { active: 1, disabled: 1, circuit_open: 1, inactive: 1, error: 1 };
   var AI_BREAKER = { closed: 1, open: 1, half_open: 1 };
   function renderIntegrations() {
     var h = '';
@@ -145,14 +145,13 @@
     }
     var a = AI && AI.status;
     if (a) {
-      // status and breaker state are codes from claude_api.py; an unknown code is shown as sent
+      // status and breaker state are codes from the AI client (claude_api.py); an unknown code is shown as sent
       var st = a.status || 'unknown', br = a.circuit_breaker_state || 'closed';
       var stText = AI_STATUS[st] ? T('ai.status.' + st) : String(st).toUpperCase();
       var brText = AI_BREAKER[br] ? T('ai.breaker.' + br) : String(br);
-      var cost = CAI18N.fmt.number(a.monthly_cost_estimate || 0, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      var params = { requests: a.total_requests || 0, errors: a.error_count || 0, cost: cost, breaker: brText, model: iso(a.model || '') };
+      var params = { requests: a.total_requests || 0, errors: a.error_count || 0, breaker: brText };
       h += '<div class="kv"><div>' + esc(T('ai.title')) + '</div><div class="num" style="font-weight:600">' + esc(stText) + '</div><div class="raw">' +
-        esc(T(a.model ? 'ai.line_model' : 'ai.line', params)) + '</div></div>';
+        esc(T('ai.line', params)) + '</div></div>';
     }
     $('set-int-body').innerHTML = h || '<div class="empty">' + esc(T('integrations.unavailable')) + '</div>';
     $('set-foot').textContent = T(X ? 'foot.full' : 'foot.basic');

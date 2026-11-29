@@ -46,6 +46,10 @@ pages() { # $1 = file prefix: p1, p2 ... ; first page only unless --paginate
 case "${pos[0]} ${pos[1]:-}" in
   "label create") exit 0 ;;
   "pr list") [ -f "$d/pr_list.json" ] && emit "$d/pr_list.json" || true ;;
+  "api repos/o/r/actions/workflows/nightly.yml/runs"*) emit "$d/runs.json" ;;
+  "api repos/o/r/actions/runs/"*"/jobs"*) n="${pos[1]#repos/o/r/actions/runs/}"; emit "$d/jobs_${n%%/*}.json" ;;
+  "api repos/o/r/actions/runs/"*) f="$d/run_${pos[1]#repos/o/r/actions/runs/}.json"
+        [ -f "$f" ] || { echo "HTTP 404" >&2; exit 1; }; emit "$f" ;;
   "api repos/o/r/issues/"*"/comments"*) n="${pos[1]#repos/o/r/issues/}"; pages "comments_${n%%/*}" ;;
   "api repos/o/r/issues/"*) f="$d/issue_${pos[1]#repos/o/r/issues/}.json"
         [ -f "$f" ] || { echo "HTTP 404" >&2; exit 1; }; emit "$f" ;;
@@ -69,11 +73,30 @@ def _comment(login: str, body: str) -> dict:
     return {"user": {"login": login}, "body": body, "created_at": "2026-11-29T01:00:00Z"}
 
 
+def _run(run_id: int, path=".github/workflows/nightly.yml", repo="o/r", event="schedule") -> dict:
+    return {"id": run_id, "path": path, "head_repository": {"full_name": repo}, "event": event}
+
+
+def _jobs(*rows) -> dict:
+    return {"jobs": [{"name": n, "conclusion": c, "started_at": a, "completed_at": b} for n, c, a, b in rows]}
+
+
 def _marker(run: int) -> str:
     return f"<!-- nightly-run: {run} -->"
 
 
-def _find(tmp_path: Path, *, event: str, issues: dict, comments=None, run_id="", input_issue="", pr_list=None):
+def _find(
+    tmp_path: Path,
+    *,
+    event: str,
+    issues: dict,
+    comments=None,
+    run_id="",
+    input_issue="",
+    pr_list=None,
+    runs=None,
+    list_override=None,
+):
     """Run the real find-step script. ``issues`` maps number -> issue dict; ``comments`` maps number -> list of
     pages (each a list of comment dicts). Returns (completed process, outputs dict, snapshot text or None, calls)."""
     e = _fake_env(
@@ -97,15 +120,34 @@ def _find(tmp_path: Path, *, event: str, issues: dict, comments=None, run_id="",
         pages = (comments or {}).get(n, [[]])
         for k, page in enumerate(pages, 1):
             (fake / f"comments_{n}_p{k}.json").write_text(json.dumps(page))
-    # the open nightly-failure issues, in two pages so that pagination matters here too
-    listed = [i for i in issues.values() if any(x["name"] == "nightly-failure" for x in i["labels"])]
-    (fake / "list_p1.json").write_text(json.dumps(listed))
+    # the open nightly-failure issues
+    listed = [i for i in issues.values() if any(x["name"] == "nightly-failure" for x in i["labels"] or [])]
+    (fake / "list_p1.json").write_text(json.dumps(listed if list_override is None else list_override))
+    # runs the API knows: every run id named by a marker (or the event) is a valid own nightly run unless overridden
+    ids = {int(x) for x in re.findall(r"nightly-run: (\d+)", json.dumps([issues, comments]))}
+    ids |= {int(run_id)} if run_id.isdigit() else set()
+    known = {i: _run(i) for i in ids} | (runs or {})
+    for i, r in known.items():
+        (fake / f"run_{i}.json").write_text(json.dumps(r))
+    history = {
+        "workflow_runs": [
+            _run(11, event="pull_request", repo="fork/r") | {"id": 11},
+            _run(12, path=".github/workflows/other.yml"),
+            _run(13),
+            _run(14, event="workflow_dispatch"),
+        ]
+    }
+    (fake / "runs.json").write_text(json.dumps(history))
+    (fake / "jobs_13.json").write_text(json.dumps(_jobs(("generated-days (shard 1/4)", "success", "t1", "t2"))))
+    (fake / "jobs_14.json").write_text(json.dumps(_jobs(("seeds", None, "t3", None))))
+    (fake / "jobs_11.json").write_text(json.dumps(_jobs(("EVIL fork job name", "success", "t", "t"))))
     if pr_list is not None:
         (fake / "pr_list.json").write_text(json.dumps(pr_list))
     script = next(s for s in _JOB["steps"] if s.get("id") == "find")["run"]
     proc = subprocess.run(["bash", "-e", "-c", script], env=e, capture_output=True, text=True, cwd=tmp_path)
     out = dict(line.split("=", 1) for line in (tmp_path / "out.txt").read_text().splitlines())
     snap = Path(out["snapshot"]).read_text() if "snapshot" in out else None
+    proc.history = (Path(out["snapshot"]).parent / "recent_runs.tsv").read_text() if "snapshot" in out else None
     calls = (fake / "calls.log").read_text() if (fake / "calls.log").exists() else ""
     return proc, out, snap, calls
 
@@ -125,7 +167,7 @@ def test_the_owner_issue_is_selected_and_an_untrusted_comment_never_reaches_the_
             7: [
                 [
                     _comment("stranger", evil),
-                    _comment(_BOT, "Repeat failure, same signature."),
+                    _comment(_BOT, f"Repeat failure, same signature.\n{_marker(900)}"),
                     _comment(_OWNER, "owner note"),
                 ]
             ]
@@ -266,7 +308,7 @@ def test_the_job_runs_only_for_this_repositorys_own_nightly_from_schedule_or_dis
     # the guard binds the conditions together: dispatch OR (path AND repo AND event AND conclusion)
     compact = re.sub(r"\s+", " ", cond)
     assert "workflow_dispatch' || ( github.event.workflow_run.path" in compact
-    assert compact.count("&&") == 3 and compact.count("||") == 3
+    assert compact.count("&&") == 4 and compact.count("||") == 3
 
 
 def _claude_args() -> str:
@@ -288,9 +330,8 @@ def test_the_agent_gets_least_privilege_gh_and_a_deny_by_default_permission_mode
     gh = sorted(t for t in tools if t.startswith("Bash(gh "))
     assert gh == sorted(
         [
-            "Bash(gh run view:*)",
-            "Bash(gh run list:*)",
-            "Bash(gh run download:*)",
+            "Bash(gh run view ${{ steps.find.outputs.run_id }}:*)",
+            "Bash(gh run download ${{ steps.find.outputs.run_id }}:*)",
             "Bash(gh issue comment ${{ steps.find.outputs.issue }}:*)",
             "Bash(gh issue edit ${{ steps.find.outputs.issue }}:*)",
             "Bash(gh pr create:*)",
@@ -324,4 +365,92 @@ def test_no_untrusted_value_is_interpolated_into_a_run_script_and_the_trust_set_
     find = next(s for s in _JOB["steps"] if s.get("id") == "find")
     assert find["env"]["TRUSTED_AUTHORS"] == "${{ github.repository_owner }} github-actions[bot]"
     # one definition; the jq filter reads it, and the script names no login or association of its own
-    assert "TRUSTED_AUTHORS" in find["run"] and "bot]" not in find["run"] and "author_association" not in find["run"]
+    assert (
+        "TRUSTED_AUTHORS" in find["run"]
+        and "github-actions[bot]" not in find["run"]
+        and "claude[bot]" not in find["run"]
+        and "author_association" not in find["run"]
+    )
+
+
+# ── review fixes (run pinning, run validation, fail-closed, PRs) ─────────────────────────────────────────────────
+@_SHELL
+def test_the_history_the_agent_gets_holds_only_this_repositorys_own_nightly_runs(tmp_path):
+    proc, out, _, calls = _find(tmp_path, event="workflow_run", run_id="900", issues={7: _issue(7, body=_marker(900))})
+    assert proc.returncode == 0, proc.stderr
+    assert "run 13" in proc.history and "generated-days (shard 1/4)\tsuccess\tt1\tt2" in proc.history
+    assert "run 14" in proc.history and "seeds\t-\tt3\t-" in proc.history
+    assert "EVIL" not in proc.history and "run 11" not in proc.history and "run 12" not in proc.history
+    assert "jobs_11" not in calls and "runs/11/" not in calls and "runs/12/" not in calls
+
+
+def test_the_agent_may_view_and_download_only_the_selected_run_and_cannot_list_runs():
+    tools = _allowed_tools()
+    rid = "${{ steps.find.outputs.run_id }}"
+    assert f"Bash(gh run view {rid}:*)" in tools and f"Bash(gh run download {rid}:*)" in tools
+    assert not [t for t in tools if t.startswith("Bash(gh run") and rid not in t]
+    assert "Bash(gh run list:*)" not in tools
+    prompt = next(s for s in _JOB["steps"] if s.get("id") == "claude")["with"]["prompt"]
+    assert "gh run list" not in prompt and ".autofix/recent_runs.tsv" in prompt
+    stage = next(s for s in _JOB["steps"] if "Stage the filtered issue snapshot" in s.get("name", ""))
+    assert "recent_runs.tsv" in stage["run"]
+
+
+@_SHELL
+@pytest.mark.parametrize(
+    "bad",
+    [
+        _run(900, event="pull_request"),
+        _run(900, repo="fork/r"),
+        _run(900, path=".github/workflows/other.yml"),
+        _run(900, path=".github/workflows/nightly.yml@refs/pull/1/merge"),
+    ],
+)
+def test_a_run_that_is_not_this_repositorys_own_scheduled_or_dispatched_nightly_is_refused(tmp_path, bad):
+    issues = {7: _issue(7, body=_marker(900))}
+    for event, kw in (("workflow_run", {"run_id": "900"}), ("workflow_dispatch", {"input_issue": "7"})):
+        sub = tmp_path / event
+        sub.mkdir()
+        proc, out, snap, _ = _find(sub, event=event, issues=issues, runs={900: bad}, **kw)
+        assert not out and snap is None
+        assert (proc.returncode != 0) == (event == "workflow_dispatch")  # a manual run fails loudly
+
+
+@_SHELL
+def test_a_marker_in_a_bot_comment_without_the_marker_shape_is_not_trusted_text(tmp_path):
+    # report-failure's comments carry the marker; other github-actions[bot] text (e.g. the #1625 report) is not read
+    issues = {7: _issue(7, body="no marker")}
+    comments = {7: [[_comment(_BOT, "The automatic diagnosis could not run: please read the run")]]}
+    proc, out, snap, _ = _find(tmp_path, event="workflow_dispatch", input_issue="7", issues=issues, comments=comments)
+    assert proc.returncode != 0 and not out
+    comments = {7: [[_comment(_BOT, "other bot text, no marker"), _comment(_BOT, f"Repeat\n{_marker(5)}")]]}
+    proc, out, snap, _ = _find(
+        tmp_path / "ok", event="workflow_dispatch", input_issue="7", issues=issues, comments=comments
+    )
+    assert out["run_id"] == "5" and "other bot text" not in snap and "Repeat" in snap
+
+
+@_SHELL
+def test_a_jq_failure_while_checking_an_issue_fails_closed(tmp_path):
+    # `labels: null` makes the checking jq filter error; the issue must not be accepted (or skipped silently)
+    broken = _issue(7, "stranger", body=_marker(900)) | {"labels": None}
+    proc, out, snap, _ = _find(tmp_path, event="workflow_run", run_id="900", issues={7: broken}, list_override=[broken])
+    assert proc.returncode != 0 and not out and snap is None
+
+
+@_SHELL
+def test_pull_requests_are_never_selected(tmp_path):
+    pr = _issue(8, body=_marker(900)) | {"pull_request": {"url": "x"}}
+    # in the open list in workflow_run mode (a real issue 7 for another run is also there)
+    proc, out, _, _ = _find(
+        tmp_path / "list", event="workflow_run", run_id="900", issues={8: pr, 7: _issue(7, body=_marker(1))}
+    )
+    assert proc.returncode == 0 and not out
+    # as the dispatch input
+    proc, out, snap, _ = _find(tmp_path / "dispatch", event="workflow_dispatch", input_issue="8", issues={8: pr})
+    assert proc.returncode != 0 and not out and snap is None
+    assert "is a pull request" in proc.stdout + proc.stderr
+
+
+def test_the_guard_also_requires_the_default_branch_and_the_trust_filter_is_the_one_in_the_step():
+    assert "github.event.workflow_run.head_branch == github.event.repository.default_branch" in _JOB["if"]

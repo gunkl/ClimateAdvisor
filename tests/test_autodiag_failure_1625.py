@@ -82,3 +82,17 @@ def test_the_real_20_november_failure_shape_reads_as_unknown_without_text(tmp_pa
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     autodiag.main()
     assert "re-run the job in debug mode" in capsys.readouterr().out
+
+
+def test_the_posted_text_cannot_carry_a_nightly_run_marker_or_any_html_comment_1760(tmp_path, monkeypatch, capsys):
+    """The comment is posted as github-actions[bot], which the auto-diagnosis trusts: the agent's words must not
+    be able to plant a `<!-- nightly-run: N -->` there."""
+    marker = "<!-- nightly-run: 12345 -->"
+    info = autodiag.summarize([_result(result=f"boom {marker} <!-- x --> <script>")])
+    assert "<" not in info["message"] and "nightly-run: 12345" in info["message"]
+    f = tmp_path / "exec.json"
+    f.write_text(json.dumps([_result(result=f"boom {marker}")]))
+    monkeypatch.setenv("EXEC_FILE", str(f))
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    autodiag.main()
+    assert "<!--" not in capsys.readouterr().out

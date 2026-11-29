@@ -1,7 +1,5 @@
 const { test, expect } = require('@playwright/test');
 
-const text = (html) => html.replace(/<[^>]+>/g, ''); // the card's text: numbers sit in <bdi> in the dashboard
-
 // Issue #402: the single-setpoint HVAC status card previously had no CA-vs-actual
 // divergence indicator, unlike the heat_cool card — so a thermostat setpoint that
 // stopped tracking CA's intended target (e.g. suppressed while a whole-house-fan
@@ -38,7 +36,7 @@ test.describe('Status card CA-target divergence indicator (Issue #402)', () => {
     const hvacItem = page.locator('.tile', { has: page.locator('#status-hvac-line') });
     const html = await hvacItem.innerHTML();
     expect(html).toContain('74');
-    expect(text(html)).toContain('(Climate Advisor wants 72');
+    expect(await hvacItem.textContent()).toContain('(Climate Advisor wants 72');
   });
 
   test('shows no annotation when real setpoint matches CA target', async ({ page }) => {

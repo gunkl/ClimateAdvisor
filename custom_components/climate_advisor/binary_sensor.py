@@ -14,7 +14,7 @@ state (Contact Sensors says what is open; this says what the plan wants).
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
@@ -29,8 +29,6 @@ from .zone_registry import ClimateAdvisorConfigEntry
 
 # Coordinator-driven: entities never poll on their own, so no limit on parallel updates (quality scale, #1637).
 PARALLEL_UPDATES = 0
-
-_UNSET: Any = object()  # no answer computed yet (None is a real answer: no plan)
 
 
 async def async_setup_entry(
@@ -59,19 +57,25 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
         super().__init__(coordinator, entry, "windows_recommended")
         self._boundary_cancel: Callable[[], None] | None = None
         self._shown: tuple[Any, ...] | None = None
-        self._cached: Any = _UNSET
+        self._cached: WindowsRecommendation | None = None
+        self._computed = False  # None is a real answer (no plan), so a flag says whether one was computed
 
     def _answer(self) -> WindowsRecommendation | None:
         """The plan's answer as of the last write or refresh (computed once per write, with one ``now``).
 
         Home Assistant reads ``available``, ``is_on`` and the attributes in one state write; they must show the same
         moment, and the plan is read once, not five times."""
-        if self._cached is _UNSET:
+        if not self._computed:
             self._recompute()
-        return self._cached  # type: ignore[return-value]
+        return self._cached
+
+    @property
+    def _ca(self) -> ClimateAdvisorCoordinator:
+        return cast(ClimateAdvisorCoordinator, self.coordinator)
 
     def _recompute(self) -> None:
-        self._cached = self.coordinator.windows_recommendation()
+        self._cached = self._ca.windows_recommendation()
+        self._computed = True
 
     @property
     def available(self) -> bool:
@@ -133,7 +137,7 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
     async def async_added_to_hass(self) -> None:
         """Follow the coordinator's between-cycle refreshes and arm the first timer (the cycle may have run)."""
         await super().async_added_to_hass()
-        self.async_on_remove(self.coordinator.async_add_windows_recommendation_listener(self._refresh))
+        self.async_on_remove(self._ca.async_add_windows_recommendation_listener(self._refresh))
         self._recompute()
         self._shown = self._signature()
         self._arm_boundary()

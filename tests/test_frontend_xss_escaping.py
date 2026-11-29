@@ -18,12 +18,16 @@ def test_classic_dashboard_escape_html_escapes_all_five_html_characters() -> Non
         _INDEX_HTML,
     )
     assert match is not None, "classic dashboard escapeHtml() must use the full [&<>\"'] escaper"
-    assert "div.innerHTML" not in match.group(0)
+    snippet = match.group(0)
+    assert "div.innerHTML" not in snippet
+    for expected in ("'&': '&amp;'", "'<': '&lt;'", "'>': '&gt;'", "'\"': '&quot;'", "\"'\": '&#39;'"):
+        assert expected in snippet
+    assert "/[&<>\"']/g" in snippet
 
     node = shutil.which("node")
     if node:
         script = (
-            match.group(0)
+            snippet
             + "\nconst out = escapeHtml('<img src=\"x\" onerror=\\'alert(1)\\'> & test');"
             + "\nconsole.log(out);"
         )
@@ -32,8 +36,7 @@ def test_classic_dashboard_escape_html_escapes_all_five_html_characters() -> Non
 
 
 def test_classic_dashboard_has_no_unescaped_error_message_in_inner_html() -> None:
-    # Every error catch block that writes to innerHTML must escape e.message.
-    unescaped = re.findall(r"innerHTML\s*=[^\n;]*\+\s*e\.message\b", _INDEX_HTML)
+    unescaped = re.findall(r"innerHTML\s*=[^;]*\+\s*e\.message\b", _INDEX_HTML)
     assert unescaped == []
 
 

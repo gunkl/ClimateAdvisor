@@ -1790,7 +1790,7 @@
       `;
     } catch (e) {
       document.getElementById('automation-state').innerHTML =
-        '<p style="color:var(--danger)">Failed to load: ' + e.message + '</p>';
+        '<p style="color:var(--danger)">Failed to load: ' + escapeHtml(e.message) + '</p>';
     }
   }
 

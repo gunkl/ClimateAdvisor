@@ -25,6 +25,7 @@ def _result(**fields):
         ("OAuth token has expired", "success", "authentication"),
         ("Claude AI usage limit reached|1763600000", "success", "usage limit"),
         ("API Error: 529 Overloaded", "success", "API unavailable"),
+        ("Credit balance is too low", "success", "out of credit"),  # Issue #1764 (seen 2026-11-29)
         ("", "error_max_turns", "turn limit"),
         ("something nobody anticipated", "success", "unknown"),
     ],
@@ -96,3 +97,56 @@ def test_the_posted_text_cannot_carry_a_nightly_run_marker_or_any_html_comment_1
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     autodiag.main()
     assert "<!--" not in capsys.readouterr().out
+
+
+# Issue #1764: the refused tool calls are listed (name + short redacted input), never their output or the transcript.
+def test_denials_lists_tool_and_short_input_only():
+    msgs = [
+        {"type": "assistant", "message": {"content": "private transcript text"}},
+        _result(
+            is_error=False,
+            permission_denials=[
+                {"tool_name": "Bash", "tool_use_id": "t1", "tool_input": {"command": "jq -r .x f.json"}},
+                {"tool_name": "Read", "tool_use_id": "t2", "tool_input": {"file_path": "/etc/passwd"}},
+                {"tool_name": "Bash", "tool_input": {"command": "echo sk-ant-oat01-" + "A" * 40}},
+                "not a dict",
+            ],
+        ),
+    ]
+    lines = autodiag.denials(msgs)
+    assert lines[:2] == ["Bash: jq -r .x f.json", "Read: /etc/passwd"]
+    assert "sk-ant" not in lines[2] and "[redacted]" in lines[2]
+    assert len(lines) == 3 and not any("private transcript" in line for line in lines)
+
+
+def test_denials_without_any_are_an_empty_list():
+    assert autodiag.denials([_result(is_error=False)]) == []
+    assert autodiag.denials([]) == []
+
+
+def test_denials_mode_writes_the_summary_and_exits_cleanly(tmp_path, monkeypatch, capsys):
+    exec_file = tmp_path / "exec.json"
+    exec_file.write_text(
+        json.dumps([_result(permission_denials=[{"tool_name": "Bash", "tool_input": {"command": "find . -name x"}}])]),
+        encoding="utf-8",
+    )
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("EXEC_FILE", str(exec_file))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    autodiag.main_denials()
+    out = capsys.readouterr().out
+    assert "1 tool call(s) refused" in out and "`Bash: find . -name x`" in out
+    assert summary.read_text(encoding="utf-8") == out
+
+
+def test_the_workflow_lists_denials_after_every_diagnosis():
+    import yaml
+
+    wf = yaml.safe_load((_SCRIPT.parent.parent / "workflows" / "nightly-autofix.yml").read_text(encoding="utf-8"))
+    steps = wf["jobs"]["diagnose"]["steps"]
+    names = [s.get("name") for s in steps]
+    i = names.index("List the tool calls the allow-list refused")
+    assert names.index("Diagnose and propose a fix") < i
+    step = steps[i]
+    assert "always()" in step["if"] and "--denials" in step["run"]
+    assert step["env"]["EXEC_FILE"] == "${{ steps.claude.outputs.execution_file }}"

@@ -58,6 +58,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TRUSTED_AUTHORS: ${{ github.repository_owner }} github-actions[bot]
           EVENT_NAME: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           INPUT_ISSUE: ${{ github.event.inputs.issue }}
         run: |
@@ -87,9 +88,10 @@ jobs:
           }
           run_why_not() { # empty when run $1 is a run of this repository's own nightly.yml started by schedule or dispatch
             gh api "repos/$GH_REPO/actions/runs/$1" > "$work/run_$1.json" || return 1
-            jq -r --arg repo "$GH_REPO" 'if .path != ".github/workflows/nightly.yml" then "is not a run of nightly.yml"
+            jq -r --arg repo "$GH_REPO" --arg branch "$DEFAULT_BRANCH" 'if .path != ".github/workflows/nightly.yml" then "is not a run of nightly.yml"
               elif (.head_repository.full_name // "") != $repo then "is not from this repository"
               elif (.event != "schedule" and .event != "workflow_dispatch") then "was not started by schedule or workflow_dispatch"
+              elif .head_branch != $branch then "is not on the default branch"
               else "" end' "$work/run_$1.json"
           }
           if $dispatch; then
@@ -126,17 +128,28 @@ jobs:
           # Earlier runs' timings for a timeout diagnosis, computed here from this repository's own nightly runs only
           # (a fork's pull_request run of a same-named workflow file would show up in `gh run list`, and the agent
           # is not allowed to list runs). Run ids come from the API and are numeric.
+          # Best-effort: a failing API call here must never stop the step (the issue= output below, and so the #1625
+          # failure report, depend on it); it leaves a gap or an empty history and a warning.
           mkdir -p "$snapdir"
-          gh api "repos/$GH_REPO/actions/workflows/nightly.yml/runs?per_page=100" > "$work/runs.json"
           : > "$snapdir/recent_runs.tsv"
-          for rid in $(jq -r --arg repo "$GH_REPO" '[.workflow_runs[] | select(.path == ".github/workflows/nightly.yml"
-              and .head_repository.full_name == $repo and (.event == "schedule" or .event == "workflow_dispatch"))][:14][].id' "$work/runs.json"); do
-            gh api "repos/$GH_REPO/actions/runs/$rid/jobs?per_page=100" > "$work/jobs_$rid.json"
-            jq -r --arg rid "$rid" '"run \($rid)", (.jobs[] | "  \(.name)\t\(.conclusion // "-")\t\(.started_at // "-")\t\(.completed_at // "-")")' \
-              "$work/jobs_$rid.json" >> "$snapdir/recent_runs.tsv"
-          done
+          if gh api "repos/$GH_REPO/actions/workflows/nightly.yml/runs?per_page=100" > "$work/runs.json" 2>/dev/null \
+             && jq -e '.workflow_runs | type == "array"' "$work/runs.json" > /dev/null 2>&1 \
+             && jq -r --arg repo "$GH_REPO" --arg branch "$DEFAULT_BRANCH" '[.workflow_runs[] | select(.path == ".github/workflows/nightly.yml"
+                  and .head_repository.full_name == $repo and .head_branch == $branch and (.event == "schedule" or .event == "workflow_dispatch"))][:14][]
+                  | [.id, .head_branch, .event, (.created_at // "-"), (.conclusion // "-")] | @tsv' "$work/runs.json" > "$work/hist_runs.tsv" 2>/dev/null; then
+            while IFS=$'\t' read -r rid branch ev created concl; do
+              if gh api "repos/$GH_REPO/actions/runs/$rid/jobs?per_page=100" > "$work/jobs_$rid.json" 2>/dev/null \
+                 && jq -r '.jobs[] | "  \(.name)\t\(.conclusion // "-")\t\(.started_at // "-")\t\(.completed_at // "-")"' "$work/jobs_$rid.json" > "$work/jobs_$rid.txt" 2>/dev/null; then
+                { printf 'run %s\tbranch %s\tevent %s\tcreated %s\tconclusion %s\n' "$rid" "$branch" "$ev" "$created" "$concl"; cat "$work/jobs_$rid.txt"; } >> "$snapdir/recent_runs.tsv"
+              else
+                echo "::warning::Could not read the jobs of run $rid; it is left out of the earlier-runs history."
+              fi
+            done < "$work/hist_runs.tsv"
+          else
+            echo "::warning::Could not read this repository's earlier nightly runs (no .workflow_runs in the response); the earlier-runs history is empty."
+            : > "$snapdir/recent_runs.tsv"
+          fi
           # the snapshot the agent reads instead of the issue: title, body and trusted comments only
-          mkdir -p "$snapdir"
           jq -rn --arg trusted "$TRUSTED_AUTHORS" --arg run_id "$run_id" --slurpfile i "$work/issue_$num.json" --slurpfile c "$work/comments_$num.json" \
             "$trusted_def"' $i[0] as $is |
             "# Issue #\($is.number): \($is.title)\n\nNightly run id: \($run_id). Only text written by these authors is included: \($trusted).\n\n## Body\n\n\($is.body // "")\n",
@@ -189,9 +202,11 @@ jobs:
           # Issue #1760: the filtered snapshot (.autofix/issue.md, trusted authors only) is the security control. This
           # allowlist is least privilege only, not a boundary: python/uv/git can run arbitrary code. Anything not
           # listed is denied (--permission-mode default, the action's recommendation for prompt workflows). gh is
-          # limited to viewing/downloading the ONE selected run (never `gh run list`: a fork's pull_request run of a
-          # same-named workflow would be listed), commenting/labelling the one selected issue, and opening the PR; no
-          # gh api and no gh pr list.
+          # limited to viewing/downloading the selected run id, commenting/labelling the one selected issue, and
+          # opening the PR; no gh api and no gh pr list, and no `gh run list` (a fork's pull_request run of a
+          # same-named workflow would be listed). The run pin is least privilege only: `gh run view <id> --job <job
+          # id>` can still show another run's job. The agent has no way to list other runs or jobs; the job ids it
+          # needs are in the precomputed history.
           claude_args: >-
             --max-turns 150
             --permission-mode default

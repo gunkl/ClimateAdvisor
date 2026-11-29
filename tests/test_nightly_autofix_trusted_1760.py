@@ -73,8 +73,16 @@ def _comment(login: str, body: str) -> dict:
     return {"user": {"login": login}, "body": body, "created_at": "2026-11-29T01:00:00Z"}
 
 
-def _run(run_id: int, path=".github/workflows/nightly.yml", repo="o/r", event="schedule") -> dict:
-    return {"id": run_id, "path": path, "head_repository": {"full_name": repo}, "event": event}
+def _run(run_id: int, path=".github/workflows/nightly.yml", repo="o/r", event="schedule", branch="main") -> dict:
+    return {
+        "id": run_id,
+        "path": path,
+        "head_repository": {"full_name": repo},
+        "event": event,
+        "head_branch": branch,
+        "created_at": f"c{run_id}",
+        "conclusion": "failure",
+    }
 
 
 def _jobs(*rows) -> dict:
@@ -96,6 +104,8 @@ def _find(
     pr_list=None,
     runs=None,
     list_override=None,
+    extra_history=(),
+    runs_json=None,
 ):
     """Run the real find-step script. ``issues`` maps number -> issue dict; ``comments`` maps number -> list of
     pages (each a list of comment dicts). Returns (completed process, outputs dict, snapshot text or None, calls)."""
@@ -106,6 +116,7 @@ def _find(
         RUN_ID=run_id,
         INPUT_ISSUE=input_issue,
         # the workflow's own definition, with the owner expression resolved
+        DEFAULT_BRANCH="main",
         TRUSTED_AUTHORS=next(x for x in _JOB["steps"] if x.get("id") == "find")["env"]["TRUSTED_AUTHORS"].replace(
             "${{ github.repository_owner }}", _OWNER
         ),
@@ -135,11 +146,14 @@ def _find(
             _run(12, path=".github/workflows/other.yml"),
             _run(13),
             _run(14, event="workflow_dispatch"),
+            _run(15, event="workflow_dispatch", branch="feature"),
+            *extra_history,
         ]
     }
-    (fake / "runs.json").write_text(json.dumps(history))
+    (fake / "runs.json").write_text(json.dumps(history if runs_json is None else runs_json))
     (fake / "jobs_13.json").write_text(json.dumps(_jobs(("generated-days (shard 1/4)", "success", "t1", "t2"))))
     (fake / "jobs_14.json").write_text(json.dumps(_jobs(("seeds", None, "t3", None))))
+    (fake / "jobs_15.json").write_text(json.dumps(_jobs(("FEATURE branch job", "success", "t", "t"))))
     (fake / "jobs_11.json").write_text(json.dumps(_jobs(("EVIL fork job name", "success", "t", "t"))))
     if pr_list is not None:
         (fake / "pr_list.json").write_text(json.dumps(pr_list))
@@ -380,7 +394,10 @@ def test_the_history_the_agent_gets_holds_only_this_repositorys_own_nightly_runs
     assert proc.returncode == 0, proc.stderr
     assert "run 13" in proc.history and "generated-days (shard 1/4)\tsuccess\tt1\tt2" in proc.history
     assert "run 14" in proc.history and "seeds\t-\tt3\t-" in proc.history
+    assert "run 13\tbranch main\tevent schedule\tcreated c13\tconclusion failure" in proc.history
+    assert "run 14\tbranch main\tevent workflow_dispatch" in proc.history
     assert "EVIL" not in proc.history and "run 11" not in proc.history and "run 12" not in proc.history
+    assert "FEATURE" not in proc.history and "run 15" not in proc.history  # another branch's dispatch
     assert "jobs_11" not in calls and "runs/11/" not in calls and "runs/12/" not in calls
 
 
@@ -404,6 +421,7 @@ def test_the_agent_may_view_and_download_only_the_selected_run_and_cannot_list_r
         _run(900, repo="fork/r"),
         _run(900, path=".github/workflows/other.yml"),
         _run(900, path=".github/workflows/nightly.yml@refs/pull/1/merge"),
+        _run(900, event="workflow_dispatch", branch="feature"),
     ],
 )
 def test_a_run_that_is_not_this_repositorys_own_scheduled_or_dispatched_nightly_is_refused(tmp_path, bad):
@@ -454,3 +472,20 @@ def test_pull_requests_are_never_selected(tmp_path):
 
 def test_the_guard_also_requires_the_default_branch_and_the_trust_filter_is_the_one_in_the_step():
     assert "github.event.workflow_run.head_branch == github.event.repository.default_branch" in _JOB["if"]
+
+
+@_SHELL
+def test_the_history_is_best_effort_a_failing_call_never_stops_the_step(tmp_path):
+    issues = {7: _issue(7, body=_marker(900))}
+    # run 16 is listed but its jobs call fails (no jobs file: the fake exits 1), as with a 5xx or a deleted run
+    proc, out, snap, _ = _find(
+        tmp_path / "one", event="workflow_run", run_id="900", issues=issues, extra_history=[_run(16)]
+    )
+    assert proc.returncode == 0 and out["issue"] == "7" and snap
+    assert "run 13" in proc.history and "run 14" in proc.history and "run 16" not in proc.history
+    assert "Could not read the jobs of run 16" in proc.stdout
+    # the whole listing fails or is not the expected shape: empty history, a warning, the issue still selected
+    for sub, bad in (("list", {}), ("shape", {"message": "Server Error"})):
+        proc, out, snap, _ = _find(tmp_path / sub, event="workflow_run", run_id="900", issues=issues, runs_json=bad)
+        assert proc.returncode == 0 and out["issue"] == "7" and snap, sub
+        assert proc.history == "" and "::warning::" in proc.stdout, sub

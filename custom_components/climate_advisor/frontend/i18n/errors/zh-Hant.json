@@ -1,6 +1,7 @@
 {
   "errors.action_or_feedback_required": "必填：action（accept/dismiss）或 feedback（correct/incorrect）",
   "errors.action_value": "action 必須為 'accept' 或 'dismiss'",
+  "errors.admin_required": "只有 Home Assistant 管理員才能執行此操作。",
   "errors.ai_client_unavailable": "無法使用 AI 用戶端",
   "errors.ai_not_enabled": "AI 功能尚未啟用",
   "errors.automation_toggled": "自動化已{state, select, enabled {啟用} other {停用}}。",

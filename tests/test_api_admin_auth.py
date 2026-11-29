@@ -1,7 +1,8 @@
-"""Admin authorization tests for privileged Climate Advisor REST API views."""
+"""Admin authorization tests for Climate Advisor REST API views (Issue #1761)."""
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -25,7 +26,13 @@ def _make_request(hass: MagicMock, *, user: object | None, method: str) -> Magic
     return req
 
 
-_ADMIN_POST_VIEWS = [
+_ADMIN_ONLY_VIEWS = [
+    api.ClimateAdvisorInvestigateView,
+    api.ClimateAdvisorDeleteReportView,
+    api.ClimateAdvisorSubmitGithubIssueView,
+]
+
+_HOUSEHOLD_POST_VIEWS = [
     api.ClimateAdvisorForceReclassifyView,
     api.ClimateAdvisorSendBriefingView,
     api.ClimateAdvisorRespondSuggestionView,
@@ -33,22 +40,18 @@ _ADMIN_POST_VIEWS = [
     api.ClimateAdvisorResumeFromPauseView,
     api.ClimateAdvisorCancelFanOverrideView,
     api.ClimateAdvisorToggleAutomationView,
-    api.ClimateAdvisorInvestigateView,
-    api.ClimateAdvisorDeleteReportView,
-    api.ClimateAdvisorSubmitGithubIssueView,
 ]
 
-_ADMIN_GET_VIEWS = [
+_HOUSEHOLD_GET_VIEWS = [
     api.ClimateAdvisorEventLogView,
     api.ClimateAdvisorInvestigationReportsView,
+    api.ClimateAdvisorZonesView,
 ]
 
 
-@pytest.mark.parametrize("view_cls", _ADMIN_POST_VIEWS)
+@pytest.mark.parametrize("view_cls", _ADMIN_ONLY_VIEWS)
 @pytest.mark.parametrize("user", [None, SimpleNamespace(is_admin=False)])
-def test_privileged_post_views_reject_non_admin_and_missing_user(view_cls, user) -> None:
-    import asyncio
-
+def test_admin_only_views_reject_non_admin_and_missing_user_with_coded_403(view_cls, user) -> None:
     hass = MagicMock()
     hass.config.language = "en"
     set_loaded_zones(hass, {})
@@ -56,79 +59,39 @@ def test_privileged_post_views_reject_non_admin_and_missing_user(view_cls, user)
 
     resp = asyncio.run(view_cls().post(req))
     assert resp.status == 403
+    body = resp.json_data
+    assert body["error_code"] == "admin_required"
+    assert body["error_msg"]["key"] == "errors.admin_required"
 
 
-@pytest.mark.parametrize("view_cls", _ADMIN_GET_VIEWS)
-@pytest.mark.parametrize("user", [None, SimpleNamespace(is_admin=False)])
-def test_sensitive_get_views_reject_non_admin_and_missing_user(view_cls, user) -> None:
-    import asyncio
-
-    hass = MagicMock()
-    hass.config.language = "en"
-    set_loaded_zones(hass, {})
-    req = _make_request(hass, user=user, method="GET")
-
-    resp = asyncio.run(view_cls().get(req))
-    assert resp.status == 403
-
-
-@pytest.mark.parametrize("view_cls", _ADMIN_POST_VIEWS)
-def test_privileged_post_views_allow_admin_user(view_cls) -> None:
-    import asyncio
-
+@pytest.mark.parametrize("view_cls", _ADMIN_ONLY_VIEWS)
+def test_admin_only_views_allow_admin_user(view_cls) -> None:
     hass = MagicMock()
     hass.config.language = "en"
     set_loaded_zones(hass, {})
     req = _make_request(hass, user=SimpleNamespace(is_admin=True), method="POST")
 
     resp = asyncio.run(view_cls().post(req))
-    # Admin passes authorization and reaches the normal "not_loaded" (503) check.
     assert resp.status == 503
 
 
-@pytest.mark.parametrize("view_cls", _ADMIN_GET_VIEWS)
-def test_sensitive_get_views_allow_admin_user(view_cls) -> None:
-    import asyncio
-
+@pytest.mark.parametrize("view_cls", _HOUSEHOLD_POST_VIEWS)
+def test_household_post_views_remain_open_to_non_admin_user(view_cls) -> None:
     hass = MagicMock()
     hass.config.language = "en"
     set_loaded_zones(hass, {})
-    req = _make_request(hass, user=SimpleNamespace(is_admin=True), method="GET")
+    req = _make_request(hass, user=SimpleNamespace(is_admin=False), method="POST")
 
-    resp = asyncio.run(view_cls().get(req))
+    resp = asyncio.run(view_cls().post(req))
     assert resp.status == 503
 
 
-def test_readonly_zones_view_remains_accessible_to_non_admin_user() -> None:
-    import asyncio
-
+@pytest.mark.parametrize("view_cls", _HOUSEHOLD_GET_VIEWS)
+def test_household_get_views_remain_open_to_non_admin_user(view_cls) -> None:
     hass = MagicMock()
     hass.config.language = "en"
     set_loaded_zones(hass, {})
     req = _make_request(hass, user=SimpleNamespace(is_admin=False), method="GET")
 
-    resp = asyncio.run(api.ClimateAdvisorZonesView().get(req))
-    assert resp.status == 200
-
-
-def test_non_mapping_synthetic_request_compatibility_and_non_admin_rejection() -> None:
-    import asyncio
-
-    hass = MagicMock()
-    hass.config.language = "en"
-    set_loaded_zones(hass, {})
-
-    synthetic = SimpleNamespace(app={"hass": hass}, query={}, method="POST", path="/test", remote="t")
-    resp = asyncio.run(api.ClimateAdvisorToggleAutomationView().post(synthetic))
-    assert resp.status == 503
-
-    synthetic_non_admin = SimpleNamespace(
-        app={"hass": hass},
-        query={},
-        method="POST",
-        path="/test",
-        remote="t",
-        hass_user=SimpleNamespace(is_admin=False),
-    )
-    denied = asyncio.run(api.ClimateAdvisorToggleAutomationView().post(synthetic_non_admin))
-    assert denied.status == 403
+    resp = asyncio.run(view_cls().get(req))
+    assert resp.status in (200, 503)

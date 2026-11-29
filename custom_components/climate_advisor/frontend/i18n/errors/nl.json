@@ -1,6 +1,7 @@
 {
   "errors.action_or_feedback_required": "Vereist: action (accept/dismiss) of feedback (correct/incorrect)",
   "errors.action_value": "action moet 'accept' of 'dismiss' zijn",
+  "errors.admin_required": "Alleen een Home Assistant-beheerder kan dit doen.",
   "errors.ai_client_unavailable": "AI-client niet beschikbaar",
   "errors.ai_not_enabled": "AI-functies zijn niet ingeschakeld",
   "errors.automation_toggled": "Automatisering {state, select, enabled {ingeschakeld} other {uitgeschakeld}}.",

@@ -163,6 +163,7 @@ _HA_MODULES = [
     # first feature in this codebase needing registry stubs.
     "homeassistant.helpers.entity_registry",
     "homeassistant.helpers.device_registry",
+    "homeassistant.helpers.service",
     "aiohttp",
     "aiohttp.web",
 ]
@@ -831,6 +832,12 @@ def install_ha_stubs() -> None:
     # listens for (a real string so tests can fire it on FakeHass's bus).
     sys.modules["homeassistant.helpers.start"].async_at_started = _async_at_started
     helpers.start = sys.modules["homeassistant.helpers.start"]
+
+    def _async_register_admin_service(hass, domain, service, service_func, schema=None, **kwargs):
+        hass.services.async_register(domain, service, service_func, schema=schema, **kwargs)
+
+    sys.modules["homeassistant.helpers.service"].async_register_admin_service = _async_register_admin_service
+    helpers.service = sys.modules["homeassistant.helpers.service"]
     sys.modules["homeassistant.const"].EVENT_HOMEASSISTANT_STARTED = EVENT_HOMEASSISTANT_STARTED
 
     # Issue #808: real AbortFlow exception so _abort_if_unique_id_configured()

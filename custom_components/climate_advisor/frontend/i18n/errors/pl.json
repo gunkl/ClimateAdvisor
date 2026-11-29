@@ -1,6 +1,7 @@
 {
   "errors.action_or_feedback_required": "Wymagane: action (accept/dismiss) lub feedback (correct/incorrect)",
   "errors.action_value": "action musi mieć wartość 'accept' lub 'dismiss'",
+  "errors.admin_required": "Może to zrobić tylko administrator Home Assistant.",
   "errors.ai_client_unavailable": "Klient AI jest niedostępny",
   "errors.ai_not_enabled": "Funkcje AI nie są włączone",
   "errors.automation_toggled": "Automatyzacja {state, select, enabled {włączona} other {wyłączona}}.",

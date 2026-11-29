@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.97] — 2026-11-29
+
+### Fixed
+- Fix #1761: administrative actions — submitting GitHub issues, running AI Investigator reports, deleting saved reports, and resetting learned data (`climate_advisor.reset_learning_data`) — now require a Home Assistant administrator. Non-admin household members keep full access to everyday controls and read-only views in the panel, while admin-only buttons are hidden or disabled for them and the API returns a translated 403 error if called directly.
+
 ## [0.9.96] — 2026-11-29
 
 ### Added

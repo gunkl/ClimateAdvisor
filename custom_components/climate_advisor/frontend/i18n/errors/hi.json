@@ -1,6 +1,7 @@
 {
   "errors.action_or_feedback_required": "आवश्यक: action (accept/dismiss) या feedback (correct/incorrect)",
   "errors.action_value": "action 'accept' या 'dismiss' होना चाहिए",
+  "errors.admin_required": "यह केवल Home Assistant व्यवस्थापक ही कर सकता है।",
   "errors.ai_client_unavailable": "AI क्लाइंट उपलब्ध नहीं है",
   "errors.ai_not_enabled": "AI सुविधाएँ चालू नहीं हैं",
   "errors.automation_toggled": "ऑटोमेशन {state, select, enabled {चालू} other {बंद}} किया गया।",

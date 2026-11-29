@@ -771,6 +771,16 @@
 
   // --- Auth: extract HA token from parent window ---
   // Issue #1491: the parent first (the panel frame), then the top window in case this page is ever one frame deeper
+  function _isAdminUser() {
+    for (const w of [window.parent, window.top]) {
+      try {
+        const ha = w.document.querySelector('home-assistant');
+        if (ha && ha.hass && ha.hass.user) return ha.hass.user.is_admin !== false;
+      } catch (e) { /* cross-origin or not ready */ }
+    }
+    return true;
+  }
+
   function _getHassAuth() {
     for (const w of [window.parent, window.top]) {
       try {
@@ -2084,10 +2094,14 @@
   function _applyAIDisabledState() {
     const type = (document.getElementById('report-type') || {}).value || 'activity_record';
     const isAiType = type !== 'activity_record';
+    const admin = _isAdminUser();
     const notice = document.getElementById('ai-disabled-notice');
     const btn = document.getElementById('run-report-btn');
+    const ghBtn = document.querySelector('[onclick="githubReport()"]');
     if (notice) notice.style.display = (isAiType && _aiDisabled) ? 'block' : 'none';
-    if (btn) { btn.disabled = isAiType && _aiDisabled; btn.style.opacity = (isAiType && _aiDisabled) ? '0.45' : ''; }
+    const disabled = isAiType && (_aiDisabled || !admin);
+    if (btn) { btn.disabled = disabled; btn.style.opacity = disabled ? '0.45' : ''; }
+    if (ghBtn) ghBtn.style.display = admin ? '' : 'none';
   }
 
   function updateReportTypeUI() {
@@ -2756,8 +2770,10 @@
         + '</div>'
         + (summary ? '<div style="font-size:0.78rem;color:var(--text-secondary);margin-top:3px;line-height:1.4;">' + escapeHtml(summary) + '</div>' : '')
         + '</div>'
-        + '<button onclick="event.stopPropagation();deleteReport(' + idx + ')" title="Delete report"'
-        + ' style="background:none;border:none;cursor:pointer;color:var(--text-secondary);font-size:1rem;padding:2px 4px;flex-shrink:0;line-height:1;">🗑</button>'
+        + (_isAdminUser()
+          ? '<button onclick="event.stopPropagation();deleteReport(' + idx + ')" title="Delete report"'
+            + ' style="background:none;border:none;cursor:pointer;color:var(--text-secondary);font-size:1rem;padding:2px 4px;flex-shrink:0;line-height:1;">🗑</button>'
+          : '')
         + '</div>';
     });
     html += '</div>';
@@ -2973,6 +2989,9 @@
         statusEl.innerHTML = 'Issue created: <a href="' + escapeHtml(data.issue_url) + '" target="_blank" rel="noopener">#' + data.issue_number + '</a>';
         submitBtn.disabled = true;
         document.querySelector('#github-issue-modal .btn.secondary').textContent = 'Close';
+      } else if (data.error_code === 'admin_required' || resp.status === 403) {
+        statusEl.textContent = data.error || 'Only a Home Assistant administrator can do this.';
+        submitBtn.disabled = false;
       } else if (data.error === 'not_configured') {
         document.getElementById('github-modal-not-configured').style.display = 'block';
         statusEl.textContent = '';

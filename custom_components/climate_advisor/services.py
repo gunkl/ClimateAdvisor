@@ -23,6 +23,7 @@ import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.service import async_register_admin_service
 
 from . import log_capture, zone_registry
 from .const import DOMAIN
@@ -196,6 +197,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, "force_reclassify", handle_force_reclassify, schema=ENTRY_ID_ONLY_SCHEMA)
     hass.services.async_register(DOMAIN, "resend_briefing", handle_resend_briefing, schema=ENTRY_ID_ONLY_SCHEMA)
     hass.services.async_register(DOMAIN, "dump_diagnostics", handle_dump_diagnostics, schema=ENTRY_ID_ONLY_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, "reset_learning_data", handle_reset_learning_data, schema=RESET_LEARNING_SCHEMA
+    async_register_admin_service(
+        hass, DOMAIN, "reset_learning_data", handle_reset_learning_data, schema=RESET_LEARNING_SCHEMA
     )

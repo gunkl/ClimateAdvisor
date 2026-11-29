@@ -400,8 +400,11 @@
   }
   function applyAiState() {
     var isAi = $('report-type').value !== 'activity_record';
+    var admin = ND.isAdmin();
     $('ai-disabled-notice').hidden = !(isAi && aiDisabled);
-    $('run-report-btn').disabled = isAi && aiDisabled;
+    $('run-report-btn').disabled = isAi && (aiDisabled || !admin);
+    var repIssue = $('rep-issue');
+    if (repIssue) repIssue.hidden = !admin;
   }
 
   // ---------- reports ----------
@@ -570,9 +573,15 @@
       // `message_msg`); a failure inside the stream is an SSE error event (plain text, no code). The 403 body is shown in the
       // viewer's language through its `message_msg`.
       // Issue #1336: an SSE error event (or a JSON error body) with an `error_code` also gets the occupant notice.
-      var notEnabled = !!e && e.status === 403, code = (e && e.cause && e.cause.error_code) || (e && e.body && e.body.error_code) || null;
+      var code = (e && e.cause && e.cause.error_code) || (e && e.body && e.body.error_code) || null;
+      var adminDenied = code === 'admin_required';
+      var notEnabled = !!e && e.status === 403 && !adminDenied;
       var notice = aiNotice(code);
-      status.textContent = T('rep.error_not_enabled', { error: (e && e.body && ND.text(e.body, 'message')) || e.message, hint: notEnabled ? 'yes' : 'no' });
+      if (adminDenied) {
+        status.textContent = (e && e.body && ND.text(e.body, 'error')) || CAI18N.t('errors.admin_required');
+      } else {
+        status.textContent = T('rep.error_not_enabled', { error: (e && e.body && (ND.text(e.body, 'error') || ND.text(e.body, 'message'))) || e.message, hint: notEnabled ? 'yes' : 'no' });
+      }
       content.innerHTML = notice ? '<div class="banner warn" role="alert"><div class="b-text">' + esc(notice) + '</div></div>' : '';
     } finally { reset('Investigate'); }
   }
@@ -650,6 +659,7 @@
       var resp = await fetch('/api/climate_advisor/' + await ND.scopedPath('submit_github_issue'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ title: title, body: body, labels: labels }) });
       var data = await resp.json();
       if (data.success) { st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', '<a href="' + esc(data.issue_url) + '" target="_blank" rel="noopener"><bdi>#' + esc(data.issue_number) + '</bdi></a>'); $('gh-cancel').textContent = T('issue.close'); }
+      else if (data.error_code === 'admin_required' || resp.status === 403) { st.textContent = ND.text(data, 'error') || CAI18N.t('errors.admin_required'); btn.disabled = false; }
       else if (data.error === 'not_configured') { $('github-modal-not-configured').hidden = false; st.textContent = ''; btn.disabled = false; }
       else { st.textContent = T('issue.failed', { error: data.error || T('issue.unknown_error') }); btn.disabled = false; }
     } catch (e) { st.textContent = T('issue.network_error', { error: e.message }); btn.disabled = false; }
@@ -682,7 +692,7 @@
         '<span class="badge">' + esc(T(e.report_type === 'investigation' ? 'hist.investigation' : 'hist.activity')) + '</span>' + (res.truncated_empty ? '<span class="badge changed">' + esc(T('hist.no_output')) + '</span>' : res.truncated ? '<span class="badge changed">' + esc(T('hist.truncated')) + '</span>' : '') +
         '<span class="sub">' + esc(CAI18N.word('dashboard.analysis.source.', res.source || 'unknown')) + '</span></div>' + (sum ? '<div class="small">' + esc(sum) + '</div>' : '') + '</div>' +
         '<div class="acts"><button type="button" class="btn small" data-h="open" data-i="' + i + '">' + esc(T('hist.open')) + '</button><button type="button" class="btn small" data-h="copy" data-i="' + i + '">' + esc(T('hist.copy')) + '</button>' +
-        '<button type="button" class="btn small" data-h="issue" data-i="' + i + '">' + esc(T('hist.issue')) + '</button><button type="button" class="btn small danger" data-h="del" data-i="' + i + '" aria-label="' + esc(T('hist.delete_aria')) + '">' + esc(T('hist.delete')) + '</button></div></div>';
+        (ND.isAdmin() ? '<button type="button" class="btn small" data-h="issue" data-i="' + i + '">' + esc(T('hist.issue')) + '</button><button type="button" class="btn small danger" data-h="del" data-i="' + i + '" aria-label="' + esc(T('hist.delete_aria')) + '">' + esc(T('hist.delete')) + '</button>' : '') + '</div></div>';
     }).join('') + (filtered.length > shown ? '<button type="button" class="btn small" id="hist-more" style="margin-top:8px">' + esc(T('hist.more', { n: filtered.length - shown })) + '</button>' : '');
   }
   function asCurrent(e) { return { reportType: e.report_type || 'activity', timestamp: e.timestamp, result: e.result, focus: e.focus }; }

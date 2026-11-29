@@ -1,6 +1,7 @@
 {
   "errors.action_or_feedback_required": "Gerekli: action (accept/dismiss) veya feedback (correct/incorrect)",
   "errors.action_value": "action 'accept' veya 'dismiss' olmalıdır",
+  "errors.admin_required": "Bunu yalnızca bir Home Assistant yöneticisi yapabilir.",
   "errors.ai_client_unavailable": "Yapay zekâ istemcisi kullanılamıyor",
   "errors.ai_not_enabled": "Yapay zekâ özellikleri etkin değil",
   "errors.automation_toggled": "Otomasyon {state, select, enabled {etkinleştirildi} other {devre dışı bırakıldı}}.",

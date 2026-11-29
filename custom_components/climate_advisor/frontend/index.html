@@ -1838,7 +1838,7 @@
         </table>
       `;
     } catch (e) {
-      if (el) el.innerHTML = '<p style="color:var(--danger)">Failed to load: ' + e.message + '</p>';
+      if (el) el.innerHTML = '<p style="color:var(--danger)">Failed to load: ' + escapeHtml(e.message) + '</p>';
     }
   }
 
@@ -1847,16 +1847,16 @@
     const unitSym = unitSymbol(unit);
     return `
       <table class="kv-table">
-        <tr><td>Date</td><td>${rec.date}</td></tr>
-        <tr><td>Day Type</td><td>${rec.day_type}</td></tr>
-        <tr><td>Trend</td><td>${rec.trend_direction}</td></tr>
+        <tr><td>Date</td><td>${escapeHtml(rec.date)}</td></tr>
+        <tr><td>Day Type</td><td>${escapeHtml(rec.day_type)}</td></tr>
+        <tr><td>Trend</td><td>${escapeHtml(rec.trend_direction)}</td></tr>
         <tr><td>Windows Rec.</td><td>${rec.windows_recommended ? 'Yes' : 'No'}</td></tr>
         <tr><td>Windows Opened</td><td>${rec.windows_opened ? 'Yes' : 'No'}</td></tr>
         <tr><td>HVAC Runtime</td><td>${(rec.hvac_runtime_minutes || 0).toFixed(0)} min</td></tr>
         <tr><td>Fan-Only Runtime</td><td>${(rec.thermostat_fan_only_runtime_minutes || 0).toFixed(0)} min</td></tr>
-        <tr><td>Manual Overrides</td><td>${rec.manual_overrides || 0}</td></tr>
-        <tr><td>Door/Window Pauses</td><td>${rec.door_window_pause_events || 0}</td></tr>
-        <tr title="Time the indoor temperature was outside the target range in effect at the time (your comfort range ${rangeLow != null && rangeHigh != null ? `${rangeLow}–${rangeHigh}${unitSym}` : ''} while awake; your sleep/away range during planned setbacks)"><td>Comfort Violations</td><td>${(rec.comfort_violations_minutes || 0).toFixed(0)} min (${((rec.comfort_violations_minutes || 0) / 1440 * 100).toFixed(0)}% of day)</td></tr>
+        <tr><td>Manual Overrides</td><td>${Number(rec.manual_overrides) || 0}</td></tr>
+        <tr><td>Door/Window Pauses</td><td>${Number(rec.door_window_pause_events) || 0}</td></tr>
+        <tr title="Time the indoor temperature was outside the target range in effect at the time (your comfort range ${rangeLow != null && rangeHigh != null ? `${escapeHtml(rangeLow)}–${escapeHtml(rangeHigh)}${unitSym}` : ''} while awake; your sleep/away range during planned setbacks)"><td>Comfort Violations</td><td>${(rec.comfort_violations_minutes || 0).toFixed(0)} min (${((rec.comfort_violations_minutes || 0) / 1440 * 100).toFixed(0)}% of day)</td></tr>
       </table>
     `;
   }
@@ -1866,14 +1866,14 @@
     const unitSym = unitSymbol(unit);
     return `
       <table class="kv-table">
-        <tr><td>Date</td><td>${plan.date}</td></tr>
-        <tr><td>Expected Day Type</td><td>${plan.day_type}</td></tr>
-        <tr><td>Expected HVAC</td><td>${plan.hvac_mode}</td></tr>
+        <tr><td>Date</td><td>${escapeHtml(plan.date)}</td></tr>
+        <tr><td>Expected Day Type</td><td>${escapeHtml(plan.day_type)}</td></tr>
+        <tr><td>Expected HVAC</td><td>${escapeHtml(plan.hvac_mode)}</td></tr>
         <tr><td>Expected High</td><td>${plan.expected_high != null ? Number(plan.expected_high).toFixed(1) + unitSym : '—'}</td></tr>
         <tr><td>Expected Low</td><td>${plan.expected_low != null ? Number(plan.expected_low).toFixed(1) + unitSym : '—'}</td></tr>
         <tr><td>Windows Rec.</td><td>${plan.windows_recommended ? 'Yes' : 'No'}</td></tr>
-        <tr><td>Window Open</td><td>${plan.window_open_time || '\u2014'}</td></tr>
-        <tr><td>Window Close</td><td>${plan.window_close_time || '\u2014'}</td></tr>
+        <tr><td>Window Open</td><td>${escapeHtml(plan.window_open_time || '\u2014')}</td></tr>
+        <tr><td>Window Close</td><td>${escapeHtml(plan.window_close_time || '\u2014')}</td></tr>
         <tr><td>Pre-Condition</td><td>${plan.pre_condition ? 'Yes' : 'No'}</td></tr>
       </table>
     `;
@@ -1906,7 +1906,7 @@
     } catch (e) {
       const container = document.getElementById('suggestions-container');
       if (container) {
-        container.innerHTML = '<p style="color:var(--danger)">Failed to load: ' + e.message + '</p>';
+        container.innerHTML = '<p style="color:var(--danger)">Failed to load: ' + escapeHtml(e.message) + '</p>';
       }
     }
   }
@@ -1961,7 +1961,7 @@
       }
     } catch (e) {
       const sugEl = document.getElementById('suggestions-container');
-      if (sugEl) sugEl.innerHTML = '<p style="color:var(--danger)">Failed to load: ' + e.message + '</p>';
+      if (sugEl) sugEl.innerHTML = '<p style="color:var(--danger)">Failed to load: ' + escapeHtml(e.message) + '</p>';
       document.getElementById('today-record').innerHTML = '';
       document.getElementById('yesterday-record').innerHTML = '';
       document.getElementById('tomorrow-plan').innerHTML = '';
@@ -2004,15 +2004,15 @@
         const items = grouped[cat];
         if (!items || items.length === 0) return;
         const catLabel = CATEGORY_LABELS[cat] || cat;
-        html += `<div class="settings-group"><h3>${catLabel}</h3>`;
+        html += `<div class="settings-group"><h3>${escapeHtml(catLabel)}</h3>`;
         items.forEach(s => {
           const displayValue = s.value == null ? '<span style="color:var(--text-secondary)">not set</span>'
             : escapeHtml(String(s.value)) + (s.unit ? escapeHtml(s.unit) : s.time_unit ? ' ' + escapeHtml(s.time_unit) : '');
           html += `
             <div class="setting-row">
               <div class="setting-info">
-                <div class="setting-label">${s.label}</div>
-                <div class="setting-description">${s.description}</div>
+                <div class="setting-label">${escapeHtml(s.label)}</div>
+                <div class="setting-description">${escapeHtml(s.description)}</div>
               </div>
               <div class="setting-value">${displayValue}</div>
             </div>`;
@@ -2023,7 +2023,7 @@
       el.innerHTML = html;
     } catch (e) {
       document.getElementById('settings-content').innerHTML =
-        '<p style="color:var(--danger)">Failed to load settings: ' + e.message + '</p>';
+        '<p style="color:var(--danger)">Failed to load settings: ' + escapeHtml(e.message) + '</p>';
     }
   }
 
@@ -2560,10 +2560,9 @@
     return unit === 'celsius' ? '°C' : '°F';
   }
 
+  const _HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    return String(text == null ? '' : text).replace(/[&<>"']/g, c => _HTML_ESC[c]);
   }
 
   function renderMarkdown(text) {
@@ -2970,7 +2969,11 @@
       });
       const data = await resp.json();
       if (data.success) {
-        statusEl.innerHTML = 'Issue created: <a href="' + escapeHtml(data.issue_url) + '" target="_blank" rel="noopener">#' + data.issue_number + '</a>';
+        const issueUrl = String(data.issue_url || '');
+        const issueNum = escapeHtml(String(data.issue_number ?? ''));
+        statusEl.innerHTML = /^https:\/\//i.test(issueUrl)
+          ? 'Issue created: <a href="' + escapeHtml(issueUrl) + '" target="_blank" rel="noopener">#' + issueNum + '</a>'
+          : 'Issue created: #' + issueNum;
         submitBtn.disabled = true;
         document.querySelector('#github-issue-modal .btn.secondary').textContent = 'Close';
       } else if (data.error === 'not_configured') {

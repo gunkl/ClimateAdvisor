@@ -188,6 +188,14 @@ def _zone_param(request: web.Request) -> tuple[str | None, bool]:
     return zone or entry_id, False
 
 
+def _require_admin(view: HomeAssistantView, request: web.Request) -> web.Response | None:
+    """Return a 403 response if the authenticated Home Assistant user is not an administrator."""
+    user = request.get("hass_user")
+    if user is None or not getattr(user, "is_admin", False):
+        return view.json_message("Admin access required", status_code=403)
+    return None
+
+
 def _get_coordinator(hass: HomeAssistant, request: web.Request):
     """Resolve the zone coordinator this request targets.
 
@@ -874,6 +882,8 @@ class ClimateAdvisorForceReclassifyView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -894,6 +904,8 @@ class ClimateAdvisorSendBriefingView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -934,6 +946,8 @@ class ClimateAdvisorRespondSuggestionView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1132,6 +1146,8 @@ class ClimateAdvisorCancelOverrideView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1169,6 +1185,8 @@ class ClimateAdvisorResumeFromPauseView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1218,6 +1236,8 @@ class ClimateAdvisorCancelFanOverrideView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1248,6 +1268,8 @@ class ClimateAdvisorToggleAutomationView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1445,6 +1467,8 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1617,6 +1641,8 @@ class ClimateAdvisorInvestigationReportsView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1636,6 +1662,8 @@ class ClimateAdvisorEventLogView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         from homeassistant.util import dt as dt_util
 
         hass = request.app["hass"]
@@ -1872,6 +1900,8 @@ class ClimateAdvisorDeleteReportView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1910,6 +1940,8 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         import aiohttp
 
         hass = request.app["hass"]

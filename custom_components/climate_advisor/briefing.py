@@ -368,7 +368,7 @@ _BRIEFING_STR: dict[str, dict[str, str]] = {
         "briefing.bedtime_at": "{t} à {when}",
         "briefing.no_setback": "Pas de repli",
         "briefing.row_day_type": "Type de journée",
-        "briefing.row_hvac_mode": "Mode CVC",
+        "briefing.row_hvac_mode": "Chauffage / climatisation",
         "briefing.occ_away": "Occupation : Absent — repli actif",
         "briefing.occ_vacation_deep": "Occupation : Vacances — repli profond actif",
         "briefing.occ_vacation": "Occupation : Vacances — températures vacances actives",

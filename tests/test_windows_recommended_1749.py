@@ -560,15 +560,11 @@ def test_a_cycle_write_is_remembered_so_a_later_refresh_does_not_repeat_it(monke
 
 
 def test_the_five_minute_tick_and_the_out_of_cycle_planning_steps_refresh_the_entity() -> None:
-    """The tick asks the entities to re-read unless its planning step already did; so does a non-cycle timeline run."""
+    """The tick asks the entities to re-read (a live reading may have moved); so does a non-cycle timeline run."""
     me = MagicMock()
-    me._timeline_tick.return_value = False
     ClimateAdvisorCoordinator._async_thermal_sample_tick(me, NOW)
+    me._timeline_tick.assert_called_once_with()
     me._push_windows_recommendation.assert_called_once_with()
-    ran = MagicMock()
-    ran._timeline_tick.return_value = True  # a planning step ran: its own push covers it, not asked twice
-    ClimateAdvisorCoordinator._async_thermal_sample_tick(ran, NOW)
-    assert not ran._push_windows_recommendation.called
     for trigger, pushed in (("occupancy", 1), ("briefing", 1), ("new_day", 1), ("cycle", 0)):
         run = MagicMock()
         ClimateAdvisorCoordinator._timeline_shadow_run(run, trigger)

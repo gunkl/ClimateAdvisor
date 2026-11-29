@@ -2726,8 +2726,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Sample active thermal observations on the 5-min tick."""
         self._refresh_outdoor_temp()
         # Issue #1230 R3a: an engine event marked the timeline stale (override, grace, pause): re-evaluate now.
-        if not self._timeline_tick():  # a planning step already asked the entities (non-cycle trigger)
-            self._push_windows_recommendation()  # Issue #1749: a live reading moved since the cycle
+        self._timeline_tick()
+        self._push_windows_recommendation()  # Issue #1749: a live reading moved since the cycle (writes only on change)
         # Issue #1211 (O4): the planned window period can end with the clock; nothing else fires then.
         self._schedule_planned_window_exit_check()
         # Issue #1128: the household promises' heartbeat (a 45 minute rule cannot ride a 30 minute poll).
@@ -8413,9 +8413,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if event_type in TIMELINE_TRIGGER_EVENTS and getattr(self, "_timeline_latch", None) is not None:
             self._timeline_dirty = event_type
 
-    def _timeline_tick(self) -> bool:
+    def _timeline_tick(self) -> None:
         """The 5-minute planning step: a marked change, or (Issue #1436 audit) a new local day the cycle has not planned
-        yet, now that no read builds the plan. True when it ran a planning step."""
+        yet, now that no read builds the plan."""
         reason = getattr(self, "_timeline_dirty", None)
         if reason is None:
             latch = getattr(self, "_timeline_latch", None)
@@ -8424,7 +8424,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 reason = "new_day"
         if reason is not None:
             self._timeline_shadow_run(reason)
-        return reason is not None
 
     def _timeline_shadow_run(self, trigger: str) -> None:
         """Rebuild (or keep) the timeline. Never raises into the cycle (first failure WARNING, repeats DEBUG)."""

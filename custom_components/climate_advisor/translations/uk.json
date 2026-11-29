@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Вбудований Claude: Максимальна довжина відповіді становить {value} токенів; потрібно щонайменше {required}."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "Рекомендовано вікна",
+        "state": {
+          "on": "Відчинити зараз",
+          "off": "Тримати зачиненими"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "Наступне відчинення"
+          },
+          "next_close": {
+            "name": "Наступне зачинення"
+          },
+          "reason": {
+            "name": "Причина",
+            "state": {
+              "cooler_outside": "Надворі прохолодніше повітря",
+              "free_heating": "Тепліше повітря надворі допомагає",
+              "humid_outside": "Надворі надто волого",
+              "warming_outside": "Надворі теплішає",
+              "too_cool": "Надворі надто прохолодно",
+              "none": "Немає періоду провітрювання"
+            }
+          },
+          "planned_today": {
+            "name": "Заплановано на сьогодні"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "Тип дня",

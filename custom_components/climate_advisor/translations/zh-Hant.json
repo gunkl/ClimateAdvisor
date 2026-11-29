@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "內建 Claude：「最大回應長度」為 {value} 個 token，至少需要 {required} 個。"
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "建議開窗",
+        "state": {
+          "on": "現在開窗",
+          "off": "保持關閉"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "下次開窗"
+          },
+          "next_close": {
+            "name": "下次關窗"
+          },
+          "reason": {
+            "name": "原因",
+            "state": {
+              "cooler_outside": "室外空氣較涼爽",
+              "free_heating": "室外較暖的空氣有幫助",
+              "humid_outside": "室外太潮濕",
+              "warming_outside": "室外正在升溫",
+              "too_cool": "室外太涼",
+              "none": "沒有開窗時段"
+            }
+          },
+          "planned_today": {
+            "name": "今天已安排"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "當日類型",

@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Ingebouwde Claude: Maximale antwoordlengte is {value} tokens; er zijn minstens {required} nodig."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "Ramen aanbevolen",
+        "state": {
+          "on": "Nu openen",
+          "off": "Gesloten houden"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "Volgende opening"
+          },
+          "next_close": {
+            "name": "Volgende sluiting"
+          },
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "cooler_outside": "Koelere lucht buiten",
+              "free_heating": "Warmere lucht buiten helpt",
+              "humid_outside": "Buiten te vochtig",
+              "warming_outside": "Buiten wordt het warmer",
+              "too_cool": "Buiten te koel",
+              "none": "Geen raamperiode"
+            }
+          },
+          "planned_today": {
+            "name": "Vandaag gepland"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "Dagtype",

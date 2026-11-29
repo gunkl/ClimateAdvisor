@@ -565,6 +565,7 @@ from .thermostat_recal import RecalStep, ThermostatRecal
 from .time_utils import instant_after, seconds_since
 from .timeline_surfaces import (
     CardLive,
+    WindowsRecommendation,
     advises_opening,
     apply_direction_veto,
     next_automation_candidates,
@@ -577,6 +578,7 @@ from .timeline_surfaces import (
     tou_bank_end_label,
     window_card_text,
 )
+from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
 from .v4_archive import V3Archive, V4Archive, V4ModelStore
 from .whf_safety_decision import (
     WHF_ACTIVE_HVAC_MODES,
@@ -1524,6 +1526,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1230 R3a: the operation timeline in shadow. Computed beside the plan every cycle and on triggers,
         # shown only in the debug payload; nothing on a decision or display path reads it.
         self._timeline_latch = TimelineLatch()
+        # Issue #1749: the Windows recommended entities' refresh callbacks (the tick and the planning steps call them)
+        self._windows_reco_listeners: list[Callable[[], None]] = []
         self._timeline_last: dict[str, Any] = {}
         # Issue #1730 phase 4: what this zone's build costs the loop (thread CPU: last / max / EWMA), and the
         # install-wide self-measurement (executor job CPU, loop-lag probe, overloaded state) every zone shares.
@@ -2723,6 +2727,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._refresh_outdoor_temp()
         # Issue #1230 R3a: an engine event marked the timeline stale (override, grace, pause): re-evaluate now.
         self._timeline_tick()
+        self._push_windows_recommendation()  # Issue #1749: a window period began or ended since the cycle
         # Issue #1211 (O4): the planned window period can end with the clock; nothing else fires then.
         self._schedule_planned_window_exit_check()
         # Issue #1128: the household promises' heartbeat (a 45 minute rule cannot ride a 30 minute poll).
@@ -8425,6 +8430,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             self._timeline_shadow_run_impl(trigger)
             self._timeline_failed_logged = False
+            if trigger != "cycle":  # the cycle's own listener update follows; out-of-cycle runs push a changed answer
+                self._push_windows_recommendation()
         except Exception:  # noqa: BLE001 - the shadow must never affect the cycle
             if not getattr(self, "_timeline_failed_logged", False):
                 self._timeline_failed_logged = True
@@ -8938,39 +8945,82 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("surface timeline unavailable", exc_info=True)
             return None
 
-    def _apply_live_direction_veto(self, tl: Any) -> Any:
-        """``tl`` with the window step the live direction rule vetoes marked held (never raises, never stores)."""
+    def _card_live(self) -> CardLive | None:
+        """The live readings the Next Action card applies on top of the plan (None when they cannot be read).
+
+        One builder for the plan list's veto and the Windows recommended sensor, so they read the same moment."""
         c = self._current_classification
         if c is None:
-            return tl
+            return None
+        indoor = self._get_indoor_temp()
+        outdoor = self._last_outdoor_temp
+        ae = self.automation_engine
+        armed = decide_sync(self, ae._resolved_comfort_band, c) if ae is not None else None
+        if armed is None:
+            armed = resolve_active_band(c, self.config, occupancy_mode=self._occupancy_mode, now=dt_util.now())
+        humid = self._humid_blocks()
+        return CardLive(
+            unit=self.config.get("temp_unit", "fahrenheit"),
+            indoor=indoor,
+            outdoor=outdoor,
+            windows_open=bool(self._any_sensor_open()),
+            direction_ok=bool(self._outdoor_direction_ok(outdoor, indoor, armed.floor, armed.ceiling, humid=humid)),
+            heat_side_veto=outdoor is not None and indoor is not None and outdoor < indoor,
+            armed_heat=armed.floor,
+            armed_cool=armed.ceiling,
+            humid_dp_f=humid.outdoor_dp_f if humid is not None else None,
+        )
+
+    def _apply_live_direction_veto(self, tl: Any) -> Any:
+        """``tl`` with the window step the live direction rule vetoes marked held (never raises, never stores)."""
         try:
-            indoor = self._get_indoor_temp()
-            outdoor = self._last_outdoor_temp
-            ae = self.automation_engine
-            armed = decide_sync(self, ae._resolved_comfort_band, c) if ae is not None else None
-            if armed is None:
-                armed = resolve_active_band(c, self.config, occupancy_mode=self._occupancy_mode, now=dt_util.now())
-            humid = self._humid_blocks()
-            return apply_direction_veto(
-                tl,
-                dt_util.now(),
-                CardLive(
-                    unit=self.config.get("temp_unit", "fahrenheit"),
-                    indoor=indoor,
-                    outdoor=outdoor,
-                    windows_open=bool(self._any_sensor_open()),
-                    direction_ok=bool(
-                        self._outdoor_direction_ok(outdoor, indoor, armed.floor, armed.ceiling, humid=humid)
-                    ),
-                    heat_side_veto=outdoor is not None and indoor is not None and outdoor < indoor,
-                    armed_heat=armed.floor,
-                    armed_cool=armed.ceiling,
-                    humid_dp_f=humid.outdoor_dp_f if humid is not None else None,
-                ),
-            )
+            live = self._card_live()
+            return tl if live is None else apply_direction_veto(tl, dt_util.now(), live)
         except Exception:  # noqa: BLE001 - a surface keeps the plan as latched rather than fail
             _LOGGER.debug("live direction veto unavailable", exc_info=True)
             return tl
+
+    def windows_recommendation(self) -> WindowsRecommendation | None:
+        """The Windows recommended sensor's answer (Issue #1749), or None while there is no plan (unavailable).
+
+        Read-only, from the one plan every surface reads (``_surface_timeline``, the latched timeline) and the live
+        readings the Next Action card uses (``_card_live``): ``timeline_surfaces.windows_recommendation``. Never raises.
+        """
+        tl = self._surface_timeline(live=False)
+        if tl is None:
+            return None
+        try:
+            live = self._card_live()
+            return None if live is None else plan_windows_recommendation(tl, dt_util.now(), live)
+        except Exception:  # noqa: BLE001 - a sensor reads as unavailable rather than fail the state write
+            _LOGGER.debug("windows recommendation unavailable", exc_info=True)
+            return None
+
+    def async_add_windows_recommendation_listener(self, refresh: Callable[[], None]) -> Callable[[], None]:
+        """Register an entity's refresh for the Windows recommended answer (Issue #1749); returns its remover.
+
+        The entity decides whether the answer changed against what it last wrote, so the coordinator keeps no copy
+        of it that a second writer (the entity's own timer) could leave stale."""
+        listeners = self._windows_reco_listeners
+        listeners.append(refresh)
+
+        def _remove() -> None:
+            if refresh in listeners:
+                listeners.remove(refresh)
+
+        return _remove
+
+    def _push_windows_recommendation(self) -> None:
+        """Ask the Windows recommended entities to re-read the answer between cycles (Issue #1749).
+
+        The cycle's own listener update covers its result; this covers a plan that changed, a live reading that moved
+        or a period that began or ended in between (the 5-minute tick, the occupancy and briefing planning steps).
+        Each entity writes only when its answer changed. Never raises."""
+        for refresh in list(getattr(self, "_windows_reco_listeners", ())):
+            try:
+                refresh()
+            except Exception:  # noqa: BLE001 - a display refresh must never break the tick
+                _LOGGER.debug("windows recommendation refresh failed", exc_info=True)
 
     def timeline_payload(self) -> dict[str, Any] | None:
         """The REST body for ``GET /api/climate_advisor/timeline``: contract dict in the display unit + ``detail``."""

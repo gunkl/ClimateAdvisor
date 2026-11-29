@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Integriertes Claude: Maximale Antwortlänge beträgt {value} Tokens; nötig sind mindestens {required}."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "Fenster empfohlen",
+        "state": {
+          "on": "Jetzt öffnen",
+          "off": "Geschlossen halten"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "Nächstes Öffnen"
+          },
+          "next_close": {
+            "name": "Nächstes Schließen"
+          },
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "cooler_outside": "Kühlere Luft draußen",
+              "free_heating": "Wärmere Luft draußen hilft",
+              "humid_outside": "Draußen zu feucht",
+              "warming_outside": "Draußen wird es wärmer",
+              "too_cool": "Draußen zu kühl",
+              "none": "Kein Lüftungszeitraum"
+            }
+          },
+          "planned_today": {
+            "name": "Heute geplant"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "Tagestyp",

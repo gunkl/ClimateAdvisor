@@ -400,7 +400,7 @@ def check_ha_translations(component_dir):
                 result.error(f"strings.json: services.{svc} has no entry in services.yaml")
 
     # Python <-> catalog.
-    for filename, platform in (("sensor.py", "sensor"), ("switch.py", "switch")):
+    for filename, platform in (("sensor.py", "sensor"), ("binary_sensor.py", "binary_sensor"), ("switch.py", "switch")):
         path = os.path.join(component_dir, filename)
         if not os.path.exists(path):
             continue
@@ -419,7 +419,7 @@ def check_ha_translations(component_dir):
         known = selector_keys | exceptions | set(strings.get("issues", {}))
         for m in re.finditer(r'translation_key\s*=\s*"([a-z0-9_]+)"', text):
             # sensor.py/switch.py set an entity translation_key (checked against the entity section by the tests)
-            if filename not in ("sensor.py", "switch.py") and m.group(1) not in known:
+            if filename not in ("sensor.py", "binary_sensor.py", "switch.py") and m.group(1) not in known:
                 result.error(
                     f"{filename}: translation_key '{m.group(1)}' is not in strings.json (selector/exceptions/issues)"
                 )

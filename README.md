@@ -214,7 +214,7 @@ If an update fails, the zone's sensors show as unavailable until the next good u
 
 ## Entities
 
-Each zone creates **21 sensors** and **1 switch**, grouped under a device named after the zone. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Existing entities keep the IDs they were created with.
+Each zone creates **21 sensors**, **1 binary sensor** (Windows recommended) and **1 switch**, grouped under a device named after the zone. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Existing entities keep the IDs they were created with.
 
 **Diagnostic sensors** (Heat and Cool Threshold, Last Action Time and Reason, AI Status) appear under Diagnostic on the device page and are left out of auto-generated dashboards; they keep their history. **Trend** is disabled by default on new installs, because its value is also an attribute of Day Type: enable it on the device page if you want it as its own sensor. Existing installs keep it as it is.
 
@@ -227,6 +227,7 @@ Each zone creates **21 sensors** and **1 switch**, grouped under a device named 
 | Day Type, Trend | Today's classification and the trend into tomorrow |
 | Daily Briefing | Today's briefing summary; the full text is in the attributes |
 | Your Next Action | What you can do next, such as opening or closing windows |
+| **Windows recommended** (binary sensor) | `on` while the plan says the windows should be open right now, `off` when they should be closed or kept closed (humid outside, outside warming up, too cool, or no window period). Unavailable until the first plan exists. Attributes: `next_open` and `next_close` (the plan's next window times, or empty), `reason` (`cooler_outside`, `free_heating`, `humid_outside`, `warming_outside`, `too_cool` or `none`) and `planned_today` (a window period starts later today). It follows the same plan as Your Next Action, the briefing and the dashboard's Next 24 hours, not your door and window sensors: those say what is open, this says what the plan wants. The state can lag the plan by up to 5 minutes when your readings change; the plan's own open and close times flip it on time |
 | Next Automation Action, Next Automation Time | What Climate Advisor does next, and when |
 | Status | Active, grace, override or paused |
 | Target Temperature | The temperature the house is aiming for right now. While the thermostat is not Off this is the thermostat's own setpoint, so with Automation off (observe-only) it shows the setpoint your own controller set, not Climate Advisor's |
@@ -290,6 +291,24 @@ automation:
       - action: cover.close_cover
         target:
           entity_id: cover.living_room_blinds
+```
+
+**Announce when to open the windows** on a speaker, using the Windows recommended binary sensor (no wording to match, and it works in any language):
+
+```yaml
+automation:
+  - alias: "Climate Advisor: open the windows"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.living_room_windows_recommended
+        to: "on"
+    actions:
+      - action: tts.speak
+        target:
+          entity_id: tts.home_assistant_cloud
+        data:
+          media_player_entity_id: media_player.kitchen
+          message: "Good time to open the windows."
 ```
 
 **Switch to observe-only while the HVAC is being serviced.** With the Automation switch off, Climate Advisor keeps planning and reporting but sends no commands:

@@ -659,6 +659,37 @@
     "ai_limit_builtin_output": "Wbudowany Claude: Maksymalna długość odpowiedzi wynosi {value} tokenów; potrzeba co najmniej {required}."
   },
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "name": "Zalecane otwarcie okien",
+        "state": {
+          "on": "Otwórz teraz",
+          "off": "Trzymaj zamknięte"
+        },
+        "state_attributes": {
+          "next_open": {
+            "name": "Następne otwarcie"
+          },
+          "next_close": {
+            "name": "Następne zamknięcie"
+          },
+          "reason": {
+            "name": "Powód",
+            "state": {
+              "cooler_outside": "Chłodniejsze powietrze na zewnątrz",
+              "free_heating": "Cieplejsze powietrze na zewnątrz pomaga",
+              "humid_outside": "Na zewnątrz zbyt wilgotno",
+              "warming_outside": "Na zewnątrz robi się cieplej",
+              "too_cool": "Na zewnątrz zbyt chłodno",
+              "none": "Brak okresu wietrzenia"
+            }
+          },
+          "planned_today": {
+            "name": "Zaplanowane na dziś"
+          }
+        }
+      }
+    },
     "sensor": {
       "day_type": {
         "name": "Typ dnia",

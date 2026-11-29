@@ -1,5 +1,11 @@
 {
   "entity": {
+    "binary_sensor": {
+      "windows_recommended": {
+        "default": "mdi:window-closed-variant",
+        "state": { "on": "mdi:window-open-variant" }
+      }
+    },
     "sensor": {
       "day_type": { "default": "mdi:weather-partly-cloudy" },
       "trend_direction": {

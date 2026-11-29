@@ -49,33 +49,49 @@ jobs:
           set -euo pipefail
           gh label create needs-human --color FBCA04 --description "Auto-diagnosis found no fix it could show; needs a person" 2>/dev/null || true
           if [ -n "${INPUT_ISSUE:-}" ]; then
-            num="$INPUT_ISSUE"
+            candidates="$INPUT_ISSUE"
           else
             run_id="$RUN_ID"
-            num=$(gh issue list --state open --label nightly-failure --search "\"nightly-run: $RUN_ID\"" \
-              --json number --jq '.[0].number // empty')
+            candidates=$(gh issue list --state open --label nightly-failure --search "\"nightly-run: $RUN_ID\"" \
+              --json number --jq '.[].number')
           fi
-          if [ -z "${num:-}" ]; then echo "No open nightly-failure issue for run ${run_id:-?}; nothing to do."; exit 0; fi
-          # Only diagnose issues authored by github-actions[bot] or the repository owner, and only read
-          # comments from trusted authors so third-party comments on a public issue cannot reach the agent.
-          issue_json=$(gh api "repos/${GH_REPO}/issues/${num}")
-          issue_author=$(printf '%s' "$issue_json" | jq -r '.user.login // empty')
-          if [ "$issue_author" != "github-actions[bot]" ] && [ "$issue_author" != "$GH_OWNER" ]; then
-            echo "Issue #$num was opened by untrusted author '${issue_author}'; refusing auto-diagnosis."
-            exit 0
-          fi
-          comments_json=$(gh api --paginate "repos/${GH_REPO}/issues/${num}/comments?per_page=100" | jq -s 'add // []')
-          trusted_comments=$(printf '%s' "$comments_json" | jq --arg owner "$GH_OWNER" \
-            '[.[] | select(.user.login == "github-actions[bot]" or .user.login == "claude[bot]" or .user.login == $owner)]')
-          if [ -n "${INPUT_ISSUE:-}" ]; then
-            run_id=$(
+          num=""
+          issue_json=""
+          issue_author=""
+          trusted_comments="[]"
+          for candidate in $candidates; do
+            [ -n "$candidate" ] || continue
+            cand_issue=$(gh api "repos/${GH_REPO}/issues/${candidate}")
+            cand_author=$(printf '%s' "$cand_issue" | jq -r '.user.login // empty')
+            if [ "$cand_author" != "github-actions[bot]" ] && [ "$cand_author" != "$GH_OWNER" ]; then
+              echo "Issue #$candidate was opened by untrusted author '${cand_author}'; refusing auto-diagnosis."
+              continue
+            fi
+            cand_comments=$(gh api --paginate "repos/${GH_REPO}/issues/${candidate}/comments?per_page=100" | jq -s 'add // []')
+            cand_trusted=$(printf '%s' "$cand_comments" | jq --arg owner "$GH_OWNER" \
+              '[.[] | select(.user.login == "github-actions[bot]" or .user.login == "claude[bot]" or .user.login == $owner)]')
+            trusted_run_ids=$(
               {
-                printf '%s\n' "$(printf '%s' "$issue_json" | jq -r '.body // ""')"
-                printf '%s' "$trusted_comments" | jq -r --arg owner "$GH_OWNER" \
+                printf '%s\n' "$(printf '%s' "$cand_issue" | jq -r '.body // ""')"
+                printf '%s' "$cand_trusted" | jq -r --arg owner "$GH_OWNER" \
                   '.[] | select(.user.login == "github-actions[bot]" or .user.login == $owner) | .body // ""'
-              } | grep -oE 'nightly-run: [0-9]+' | tail -1 | cut -d' ' -f2 || true
+              } | grep -oE 'nightly-run: [0-9]+' | cut -d' ' -f2 || true
             )
-          fi
+            if [ -z "${INPUT_ISSUE:-}" ]; then
+              if ! printf '%s\n' "$trusted_run_ids" | grep -qx "$RUN_ID"; then
+                echo "Issue #$candidate does not contain nightly-run: $RUN_ID in trusted body/comments; skipping."
+                continue
+              fi
+            else
+              run_id=$(printf '%s\n' "$trusted_run_ids" | tail -1 || true)
+            fi
+            num="$candidate"
+            issue_json="$cand_issue"
+            issue_author="$cand_author"
+            trusted_comments="$cand_trusted"
+            break
+          done
+          if [ -z "${num:-}" ]; then echo "No open nightly-failure issue for run ${run_id:-?}; nothing to do."; exit 0; fi
           # one fix per issue: skip when an open PR already says it fixes this issue
           if [ -n "$(gh pr list --state open --search "\"Fixes #$num\" in:body" --json number --jq '.[0].number // empty')" ]; then
             echo "An open PR already fixes #$num; nothing to do."; exit 0
@@ -120,6 +136,7 @@ jobs:
             actions: read
           claude_args: >-
             --max-turns 150
+            --permission-mode default
             --allowedTools "Bash(gh run:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(git:*),Bash(uv:*),Bash(python:*),Bash(python3:*),Bash(grep:*),Bash(sed:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Read,Edit,Write,Glob,Grep"
           prompt: |
             You are investigating a failed nightly run of Climate Advisor (a Home Assistant integration) in

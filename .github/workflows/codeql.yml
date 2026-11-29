@@ -1,0 +1,50 @@
+name: CodeQL
+
+# Advanced CodeQL setup (replaces GitHub's "default setup", which did not analyse pull requests from forks, so the
+# "protect main" ruleset's code-scanning rule could never clear on an outside contribution, e.g. #1753).
+# Same languages and weekly schedule as the default setup. Read-only apart from uploading the results.
+# The default setup must be switched off (Settings -> Code security -> Code scanning -> CodeQL analysis -> Switch to
+# advanced) or GitHub rejects these results.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

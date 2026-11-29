@@ -679,7 +679,7 @@
               "cooler_outside": "바깥 공기가 더 시원함",
               "free_heating": "바깥의 따뜻한 공기가 도움이 됨",
               "humid_outside": "바깥이 너무 습함",
-              "warming_outside": "바깥 기온이 오르는 중",
+              "warming_outside": "바깥이 실내보다 더 따뜻함",
               "too_cool": "바깥이 너무 서늘함",
               "none": "창문 시간대 없음"
             }

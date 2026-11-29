@@ -679,7 +679,7 @@
               "cooler_outside": "室外空氣較涼爽",
               "free_heating": "室外較暖的空氣有幫助",
               "humid_outside": "室外太潮濕",
-              "warming_outside": "室外正在升溫",
+              "warming_outside": "室外比室內暖和",
               "too_cool": "室外太涼",
               "none": "沒有開窗時段"
             }

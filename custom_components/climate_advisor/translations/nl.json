@@ -679,7 +679,7 @@
               "cooler_outside": "Koelere lucht buiten",
               "free_heating": "Warmere lucht buiten helpt",
               "humid_outside": "Buiten te vochtig",
-              "warming_outside": "Buiten wordt het warmer",
+              "warming_outside": "Buiten warmer dan binnen",
               "too_cool": "Buiten te koel",
               "none": "Geen raamperiode"
             }

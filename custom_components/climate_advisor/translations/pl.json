@@ -679,7 +679,7 @@
               "cooler_outside": "Chłodniejsze powietrze na zewnątrz",
               "free_heating": "Cieplejsze powietrze na zewnątrz pomaga",
               "humid_outside": "Na zewnątrz zbyt wilgotno",
-              "warming_outside": "Na zewnątrz robi się cieplej",
+              "warming_outside": "Na zewnątrz cieplej niż w środku",
               "too_cool": "Na zewnątrz zbyt chłodno",
               "none": "Brak okresu wietrzenia"
             }

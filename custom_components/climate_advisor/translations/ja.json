@@ -679,7 +679,7 @@
               "cooler_outside": "外の空気の方が涼しい",
               "free_heating": "外の暖かい空気が役立つ",
               "humid_outside": "外の湿度が高すぎる",
-              "warming_outside": "外の気温が上がっている",
+              "warming_outside": "外の方が室内より暖かい",
               "too_cool": "外が涼しすぎる",
               "none": "開放時間帯なし"
             }

@@ -354,3 +354,34 @@ async def test_sensor_agrees_with_card_strips_and_plan_all_day(
     if ca_config == {"hvac_season": "heat_only"}:
         # a heating-only zone has no use for cool outside air: so it is never recommended
         assert seen["on"] == 0, seen
+
+
+# --- Climate Advisor's own entities are not offered as contacts or occupancy toggles -------------------------------
+
+
+@pytest.mark.parametrize(
+    ("step", "keys"),
+    [
+        ("sensors", ["door_window_sensors"]),
+        ("occupancy", ["home_toggle_entity", "vacation_toggle_entity", "guest_toggle_entity"]),
+    ],
+)
+async def test_the_pickers_never_offer_the_windows_recommended_sensor(make_house, step, keys) -> None:
+    from homeassistant.data_entry_flow import InvalidData
+
+    house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
+    hass = house.hass
+    own = "binary_sensor.house_windows_recommended"
+    assert hass.states.get(own) is not None
+    result = await hass.config_entries.options.async_init(house.ca_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": step})
+    assert result["step_id"] == step
+    found = {str(k): v for k, v in result["data_schema"].schema.items()}
+    for key in keys:
+        selector = next(v for k, v in found.items() if k == key)
+        assert own in selector.config["exclude_entities"], key
+    # and a submit that names it is refused by the form
+    key = keys[0]
+    value: Any = [own] if key == "door_window_sensors" else own
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(result["flow_id"], {key: value})

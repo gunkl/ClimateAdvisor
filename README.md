@@ -227,7 +227,7 @@ Each zone creates **21 sensors**, **1 binary sensor** (Windows recommended) and 
 | Day Type, Trend | Today's classification and the trend into tomorrow |
 | Daily Briefing | Today's briefing summary; the full text is in the attributes |
 | Your Next Action | What you can do next, such as opening or closing windows |
-| **Windows recommended** (binary sensor) | `on` while the plan says the windows should be open right now, `off` when they should be closed or kept closed (humid outside, outside warming up, too cool, or no window period). Unavailable until the first plan exists. Attributes: `next_open` and `next_close` (the plan's next window times, or empty), `reason` (`cooler_outside`, `free_heating`, `humid_outside`, `warming_outside`, `too_cool` or `none`) and `planned_today` (a window period starts later today). It follows the same plan as Your Next Action, the briefing and the dashboard's Next 24 hours, not your door and window sensors: those say what is open, this says what the plan wants. The state can lag the plan by up to 5 minutes when your readings change; the plan's own open and close times flip it on time |
+| **Windows recommended** (binary sensor) | `on` while the plan says the windows should be open right now, `off` when they should be closed or kept closed (humid outside, outside warming up, too cool, or no window period). Unavailable until the first plan exists. Attributes: `next_open` and `next_close` (the plan's next window times, or empty), `reason` (`cooler_outside`, `free_heating`, `humid_outside`, `warming_outside`, `too_cool` or `none`) and `planned_today` (another window period still starts later today). It is read from the same plan as Your Next Action, the briefing and the dashboard's Next 24 hours (the live air conditions that can hold a window period back are applied the same way), not from your door and window sensors: those say what is open, this says what the plan wants. Live readings (indoor and outdoor temperature, an opened window) reach it within about 5 minutes; the plan's own open and close times flip it on time |
 | Next Automation Action, Next Automation Time | What Climate Advisor does next, and when |
 | Status | Active, grace, override or paused |
 | Target Temperature | The temperature the house is aiming for right now. While the thermostat is not Off this is the thermostat's own setpoint, so with Automation off (observe-only) it shows the setpoint your own controller set, not Climate Advisor's |
@@ -301,6 +301,7 @@ automation:
     triggers:
       - trigger: state
         entity_id: binary_sensor.living_room_windows_recommended
+        from: "off"
         to: "on"
     actions:
       - action: tts.speak

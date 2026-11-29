@@ -679,7 +679,7 @@
               "cooler_outside": "Air plus frais dehors",
               "free_heating": "L'air plus chaud dehors aide",
               "humid_outside": "Trop humide dehors",
-              "warming_outside": "Il fait plus chaud dehors",
+              "warming_outside": "Plus chaud dehors que dedans",
               "too_cool": "Trop frais dehors",
               "none": "Aucune période d'ouverture"
             }

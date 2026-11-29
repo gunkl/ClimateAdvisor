@@ -30,6 +30,8 @@ from .zone_registry import ClimateAdvisorConfigEntry
 # Coordinator-driven: entities never poll on their own, so no limit on parallel updates (quality scale, #1637).
 PARALLEL_UPDATES = 0
 
+_UNSET: Any = object()  # no answer computed yet (None is a real answer: no plan)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -46,7 +48,10 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
 
     Attributes: ``next_open`` / ``next_close`` (ISO timestamps or None: the plan's next window-open and window-close
     steps), ``reason`` (a stable code, see ``timeline_surfaces.WINDOWS_REASONS``; translated by Home Assistant from
-    ``state_attributes.reason``) and ``planned_today`` (a window period starts later today).
+    ``state_attributes.reason``) and ``planned_today`` (another window period still starts later today).
+
+    No ``device_class`` on purpose: the window class reads as the contact sensors' open/closed (on = open window),
+    this says what the plan wants, and its states are translated by this integration ("Open now" / "Keep closed").
     """
 
     def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
@@ -54,10 +59,19 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
         super().__init__(coordinator, entry, "windows_recommended")
         self._boundary_cancel: Callable[[], None] | None = None
         self._shown: tuple[Any, ...] | None = None
+        self._cached: Any = _UNSET
 
     def _answer(self) -> WindowsRecommendation | None:
-        """The plan's answer now, or None while there is no plan."""
-        return self.coordinator.windows_recommendation()
+        """The plan's answer as of the last write or refresh (computed once per write, with one ``now``).
+
+        Home Assistant reads ``available``, ``is_on`` and the attributes in one state write; they must show the same
+        moment, and the plan is read once, not five times."""
+        if self._cached is _UNSET:
+            self._recompute()
+        return self._cached  # type: ignore[return-value]
+
+    def _recompute(self) -> None:
+        self._cached = self.coordinator.windows_recommendation()
 
     @property
     def available(self) -> bool:
@@ -72,7 +86,7 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """The plan's next open and close, the reason code and whether a period is planned later today."""
+        """The plan's next open and close, the reason code and whether another period is planned later today."""
         answer = self._answer()
         if answer is None:
             return {}
@@ -101,6 +115,7 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
     @callback
     def _handle_coordinator_update(self) -> None:
         """The cycle's write: also remember what was shown and arm the timer for the plan's next step."""
+        self._recompute()
         self._shown = self._signature()
         super()._handle_coordinator_update()
         self._arm_boundary()
@@ -108,6 +123,7 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
     @callback
     def _refresh(self) -> None:
         """Re-read the answer between cycles and write only when it changed."""
+        self._recompute()
         signature = self._signature()
         if signature != self._shown:
             self._shown = signature
@@ -118,6 +134,7 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
         """Follow the coordinator's between-cycle refreshes and arm the first timer (the cycle may have run)."""
         await super().async_added_to_hass()
         self.async_on_remove(self.coordinator.async_add_windows_recommendation_listener(self._refresh))
+        self._recompute()
         self._shown = self._signature()
         self._arm_boundary()
 
@@ -136,9 +153,8 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
         answer = self._answer()
         if answer is None:
             return
-        times = [t for t in (answer.next_open, answer.next_close) if t is not None]
-        if times:
-            self._boundary_cancel = async_track_point_in_time(self.hass, self._boundary_reached, min(times))
+        if answer.refresh_at is not None:  # the next open or close step, or the close of a period the live rule holds
+            self._boundary_cancel = async_track_point_in_time(self.hass, self._boundary_reached, answer.refresh_at)
 
     @callback
     def _boundary_reached(self, _now: Any) -> None:

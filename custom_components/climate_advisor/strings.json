@@ -679,7 +679,7 @@
               "cooler_outside": "Cooler air outside",
               "free_heating": "Warmer air outside helps",
               "humid_outside": "Too humid outside",
-              "warming_outside": "Outside is warming up",
+              "warming_outside": "Warmer outside than inside",
               "too_cool": "Too cool outside",
               "none": "No window period"
             }

@@ -272,6 +272,14 @@ def test_windows_already_open_when_the_card_says_close_read_off() -> None:
     assert window_card_msg(tl, inside, cold)[0].key == "timeline.card.close_hold_heat"
 
 
+def _overnight_plan():
+    """A period across midnight: open 22:00, close 02:00 the next day."""
+    return _tl(
+        _step(_at(22, 0), StepKind.WINDOWS_OPEN, Actor.YOU, reason="windows_open"),
+        _step(_at(2, 0, day=1), StepKind.WINDOWS_CLOSE, Actor.YOU),
+    )
+
+
 def _hand_plan(reason: str = "windows_open", *, with_open_step: bool = True):
     """A hand-built one-period plan (16:00-19:00) for the branches the day fixtures do not plan."""
     steps = [_step(_at(19, 0), StepKind.WINDOWS_CLOSE, Actor.YOU)]
@@ -317,6 +325,39 @@ def test_a_period_already_open_when_the_plan_was_made_runs_to_its_close() -> Non
     assert got.on is True and got.reason == "cooler_outside"
     assert got.next_open is None and got.next_close == _at(19, 0) and got.planned_today is False
     assert windows_recommendation(tl, _at(19, 0), _hand_live()).on is False
+
+
+def test_windows_shut_in_a_period_whose_open_step_is_not_the_cards_step_follow_the_live_rule() -> None:
+    """(a) open at plan time and since closed, (b) a period across midnight, before and after midnight."""
+    humid = _hand_live(indoor=72.0, outdoor=66.0, humid_dp_f=66.0, direction_ok=False)
+    warm = _hand_live(indoor=70.0, outdoor=76.0, direction_ok=False)
+    cold = _hand_live(indoor=70.0, outdoor=62.0, direction_ok=False, heat_side_veto=True)
+    dry = _hand_live(indoor=72.0, outdoor=66.0)
+    already_open = _hand_plan(with_open_step=False)
+    for tl, at in ((already_open, _at(16, 0)), (_overnight_plan(), _at(22, 30)), (_overnight_plan(), _at(1, 0, day=1))):
+        assert windows_recommendation(tl, at, dry).on is True
+        for live, reason in ((humid, "humid_outside"), (warm, "warming_outside"), (cold, "too_cool")):
+            got = windows_recommendation(tl, at, live)
+            assert got.on is False and got.reason == reason, (at, reason, got)
+            assert got.refresh_at is not None  # the timer drops the reason when the held period ends
+        # with the windows OPEN the card's own close rule decides, as before
+        assert windows_recommendation(tl, at, _hand_live(indoor=72.0, outdoor=66.0, windows_open=True)).on is True
+    # the card has no window step for a period that closes tomorrow (its veto never sees it): the gap this closes
+    assert window_card_msg(_overnight_plan(), _at(22, 30), warm) is None
+
+
+def test_windows_open_with_outdoor_warmer_and_the_card_saying_close_by_report_free_heating() -> None:
+    """The house is below its floor: the card says "close by" (the open helps), so the reason is not cooler_outside."""
+    tl = _hand_plan("windows_open")
+    for opened in (False, True):
+        live = _hand_live(indoor=66.0, outdoor=72.0, direction_ok=True, windows_open=opened)
+        if opened:
+            got = windows_recommendation(tl, _at(17, 0), live)
+            assert got.on is True and got.reason == "free_heating"
+            assert window_card_msg(tl, _at(17, 0), live)[0].key == "timeline.card.close_by"
+        else:  # shut: the card vetoes the open (outdoor warmer, not a free-heating step), the sensor says why
+            got = windows_recommendation(tl, _at(17, 0), live)
+            assert got.on is False and got.reason == "warming_outside"
 
 
 def test_a_vetoed_period_is_not_counted_in_the_plans_times() -> None:
@@ -398,7 +439,11 @@ def test_unique_id_is_stable_and_the_entity_uses_the_shared_base() -> None:
 
 
 def test_the_boundary_timer_is_armed_at_the_next_plan_step(monkeypatch: pytest.MonkeyPatch) -> None:
-    ent, _ = _entity(WindowsRecommendation(False, "none", NOW + timedelta(hours=9), NOW + timedelta(hours=12), True))
+    ent, _ = _entity(
+        WindowsRecommendation(
+            False, "none", NOW + timedelta(hours=9), NOW + timedelta(hours=12), True, NOW + timedelta(hours=9)
+        )
+    )
     ent.hass = MagicMock()
     cancel = MagicMock()
     armed = MagicMock(return_value=cancel)
@@ -426,7 +471,9 @@ def test_added_to_hass_registers_the_refresh_and_removal_cancels_the_timer(monke
         return None
 
     monkeypatch.setattr(ClimateAdvisorEntity, "async_will_remove_from_hass", _noop, raising=False)
-    ent, coordinator = _entity(WindowsRecommendation(False, "none", NOW + timedelta(hours=2), None, True))
+    ent, coordinator = _entity(
+        WindowsRecommendation(False, "none", NOW + timedelta(hours=2), None, True, NOW + timedelta(hours=2))
+    )
     ent.hass = MagicMock()
     cancel = MagicMock()
     monkeypatch.setattr(binary_sensor_platform, "async_track_point_in_time", MagicMock(return_value=cancel))
@@ -513,14 +560,87 @@ def test_a_cycle_write_is_remembered_so_a_later_refresh_does_not_repeat_it(monke
 
 
 def test_the_five_minute_tick_and_the_out_of_cycle_planning_steps_refresh_the_entity() -> None:
-    """The tick and a non-cycle timeline run ask the entities to re-read; the cycle's own listener update covers it."""
+    """The tick asks the entities to re-read unless its planning step already did; so does a non-cycle timeline run."""
     me = MagicMock()
+    me._timeline_tick.return_value = False
     ClimateAdvisorCoordinator._async_thermal_sample_tick(me, NOW)
     me._push_windows_recommendation.assert_called_once_with()
+    ran = MagicMock()
+    ran._timeline_tick.return_value = True  # a planning step ran: its own push covers it, not asked twice
+    ClimateAdvisorCoordinator._async_thermal_sample_tick(ran, NOW)
+    assert not ran._push_windows_recommendation.called
     for trigger, pushed in (("occupancy", 1), ("briefing", 1), ("new_day", 1), ("cycle", 0)):
         run = MagicMock()
         ClimateAdvisorCoordinator._timeline_shadow_run(run, trigger)
         assert run._push_windows_recommendation.call_count == pushed, trigger
+
+
+def test_the_plan_is_read_once_per_state_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    ent, coordinator = _entity(WindowsRecommendation(True, "cooler_outside", None, NOW + timedelta(hours=1), False))
+    ent.hass = MagicMock()
+    ent.async_write_ha_state = MagicMock()
+    monkeypatch.setattr(binary_sensor_platform, "async_track_point_in_time", MagicMock(return_value=MagicMock()))
+    ent._refresh()
+    # what Home Assistant reads in one write: availability, state, attributes, plus the signature and the timer
+    _ = (ent.available, ent.is_on, ent.extra_state_attributes, ent._signature())
+    assert coordinator.windows_recommendation.call_count == 1
+
+
+def test_the_timer_is_armed_at_a_held_periods_close_and_the_pick_of_next_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    tl = _hand_plan()  # 16:00-19:00
+    live = _hand_live(indoor=70.0, outdoor=75.0, direction_ok=False)
+    held = windows_recommendation(tl, _at(16, 30), live)
+    assert held.on is False and held.next_close is None and held.refresh_at == _at(19, 0)
+    dry = windows_recommendation(tl, _at(15, 0), _hand_live(indoor=72.0, outdoor=66.0))
+    assert dry.refresh_at == _at(16, 0)
+
+
+def test_the_entity_pickers_exclude_climate_advisors_own_entities_but_keep_a_stored_choice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from custom_components.climate_advisor import config_flow
+    from custom_components.climate_advisor.const import DOMAIN
+
+    def ent(entity_id: str, platform: str = DOMAIN):
+        return types.SimpleNamespace(entity_id=entity_id, platform=platform, domain=entity_id.split(".")[0])
+
+    registry = types.SimpleNamespace(
+        entities={
+            "a": ent("binary_sensor.house_windows_recommended"),
+            "b": ent("binary_sensor.den_windows_recommended"),
+            "c": ent("binary_sensor.front_door", "esphome"),
+            "d": ent("switch.house_automation"),
+        }
+    )
+    monkeypatch.setattr(config_flow, "er", types.SimpleNamespace(async_get=lambda _hass: registry))
+
+    class _Sel:  # the unit tier's selector module is a stub: keep what the picker passes
+        def __init__(self, config=None):
+            self.config = config
+
+    monkeypatch.setattr(
+        config_flow,
+        "selector",
+        types.SimpleNamespace(EntitySelector=_Sel, EntitySelectorConfig=lambda **kw: kw),
+    )
+    picked = config_flow._entity_selector(MagicMock(), ["binary_sensor"], multiple=True)
+    assert picked.config["exclude_entities"] == [
+        "binary_sensor.den_windows_recommended",
+        "binary_sensor.house_windows_recommended",
+    ]
+    assert picked.config["multiple"] is True
+    # a choice already stored stays selectable (no migration)
+    kept = config_flow._entity_selector(
+        MagicMock(), ["binary_sensor"], multiple=True, keep=["binary_sensor.den_windows_recommended"]
+    )
+    assert kept.config["exclude_entities"] == ["binary_sensor.house_windows_recommended"]
+    one = config_flow._entity_selector(
+        MagicMock(), ["input_boolean", "binary_sensor", "switch"], keep="binary_sensor.den_windows_recommended"
+    )
+    assert "switch.house_automation" in one.config["exclude_entities"]  # the zone's own switch is not a toggle either
+    assert "binary_sensor.den_windows_recommended" not in one.config["exclude_entities"]
+    monkeypatch.setattr(config_flow, "er", types.SimpleNamespace(async_get=MagicMock(side_effect=RuntimeError)))
+    assert "exclude_entities" not in config_flow._entity_selector(MagicMock(), ["binary_sensor"]).config
 
 
 # --- catalogs, icons, platform registration ----------------------------------------------------------------------

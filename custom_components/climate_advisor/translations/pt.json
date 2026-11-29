@@ -679,7 +679,7 @@
               "cooler_outside": "Ar mais fresco lá fora",
               "free_heating": "O ar mais quente lá fora ajuda",
               "humid_outside": "Demasiado húmido lá fora",
-              "warming_outside": "O exterior está a aquecer",
+              "warming_outside": "Mais quente fora do que dentro",
               "too_cool": "Demasiado fresco lá fora",
               "none": "Sem período de janelas"
             }

@@ -661,7 +661,7 @@
   "entity": {
     "binary_sensor": {
       "windows_recommended": {
-        "name": "Pencereler önerilir",
+        "name": "Pencereleri açma önerisi",
         "state": {
           "on": "Şimdi aç",
           "off": "Kapalı tut"
@@ -679,7 +679,7 @@
               "cooler_outside": "Dışarıdaki hava daha serin",
               "free_heating": "Dışarıdaki daha sıcak hava yardımcı olur",
               "humid_outside": "Dışarısı çok nemli",
-              "warming_outside": "Dışarısı ısınıyor",
+              "warming_outside": "Dışarısı içeriden daha sıcak",
               "too_cool": "Dışarısı çok serin",
               "none": "Pencere dönemi yok"
             }

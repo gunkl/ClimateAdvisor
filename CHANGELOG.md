@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.98] — 2026-11-29
+
+### Internal
+- #1764 (project tooling only, nothing changes in your house): each nightly auto-diagnosis run now lists, in its run summary, the tool calls its allow-list refused (the tool and a short, redacted form of what it tried, never its output), so the list can be tuned. A diagnosis that cannot run because the Anthropic organization behind it is out of credit now says so, with what to do, instead of "unknown".
+
 ## [0.9.97] — 2026-11-29
 
 ### Internal

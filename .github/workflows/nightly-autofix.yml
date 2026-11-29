@@ -280,6 +280,14 @@ jobs:
       # Issue #1625: the action hides Claude's output (this repo is public), so a failed run used to say only
       # "is_error:true". This step pulls out JUST the error message from the execution file -- never the
       # transcript -- redacts anything token-like, names the kind of failure, and tells the issue what to do.
+      - name: List the tool calls the allow-list refused
+        # Issue #1764: names and short, redacted inputs only (never output or the transcript: this repo is public),
+        # so the allow-list above can be tuned. Runs whether or not the diagnosis succeeded.
+        if: ${{ always() && steps.find.outputs.issue }}
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: python3 .github/scripts/autodiag_failure.py --denials || true
+
       - name: Report why the diagnosis could not run
         if: ${{ failure() && steps.find.outputs.issue }}
         env:

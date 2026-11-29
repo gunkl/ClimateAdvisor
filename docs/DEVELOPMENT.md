@@ -295,9 +295,13 @@ a stranger writes may reach it. The only trusted authors are the repository owne
 a failed Claude step used to leave only "is_error:true" in the log. A follow-up step now runs
 `.github/scripts/autodiag_failure.py`. It reads only the final error message from the action's `execution_file`
 (never the transcript), redacts anything token-like, and names the kind of failure: **authentication** (the federation login was
-refused), **usage limit**, **API unavailable**, **turn limit** or
+refused), **out of credit** (the Anthropic organization behind the federation rule needs credit; #1764), **usage limit**, **API unavailable**, **turn limit** or
 **unknown**. It writes that to the job summary, comments it on the nightly-failure issue and labels the issue
 `needs-human`. `claude.yml` (the `@claude` responder) runs the same script on failure, writing only to its job summary.
+
+**Which tool calls the allow-list refused** (Issue #1764). After every diagnosis, `autodiag_failure.py --denials` lists
+the refused tool calls from the execution file's result in the job summary and log: the tool and a short, redacted form
+of its input only (never output or the transcript). Use it to tune the allow-list.
 
 ### Submission check (`submission-check.yml`, Issue #1683)
 

@@ -235,6 +235,7 @@ re-staging files are in [claude.md, Pre-commit Hooks](../claude.md#pre-commit-ho
 | `validate.yml` | `ci-timing` | Warning only (Issue #1745): after every job, `scripts/ci_job_times.sh warn` emits a `::warning::` annotation for any job in the run that finished having used more than 75% of its `timeout-minutes`. Never fails; not required | no |
 | `hassfest.yml` | `validate` | Home Assistant's Hassfest | yes |
 | `hacs.yml` | `hacs` | HACS validation | no |
+| `codeql.yml` | `Analyze (python / javascript-typescript / actions)` | CodeQL code scanning on pushes to `main`, every pull request to `main` (forks included) and weekly. Replaces GitHub's default setup, which did not analyse fork pull requests, so the "protect main" ruleset's code-scanning and code-quality rules could never clear on an outside contribution (#1753). Default setup must stay off (Settings → Code security → CodeQL analysis → Switch to advanced) or GitHub rejects these results | via the ruleset |
 | `nightly.yml` | see [§Nightly](DEVELOPMENT.md#nightly) | Scheduled runs | no |
 | `ha-compare-weekly.yml` | `compare` | Every golden on FakeHass and on real HA, with a diff report | no |
 | `badges.yml` | `unit`, `ha`, `publish` | Both tiers with coverage, then the README badges (see [§Test badges](DEVELOPMENT.md#test-badges)) | no |

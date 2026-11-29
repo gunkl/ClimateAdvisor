@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.99] — 2026-11-29
+
+### Changed
+- #1751: the French texts no longer use the technical acronym "CVC", which most French speakers don't recognise. The equipment is now "chauffage/climatisation", and where the text means the thermostat's own mode it says "mode du thermostat", so it is not confused with the Heat/Cool mode. This covers the daily briefing, the dashboard, notifications, the bedtime fan options and the settings (80 texts). Contributed by @lboue in #1753; thank you.
+
+### Internal
+- #1766 (project tooling only, nothing changes in your house): code scanning (CodeQL) now runs from a workflow in the repository instead of GitHub's default setup, so pull requests from forks get scanned too. Before, an outside contribution could never merge, because the branch rules wait for scan results that never came.
+
 ## [0.9.98] — 2026-11-29
 
 ### Internal

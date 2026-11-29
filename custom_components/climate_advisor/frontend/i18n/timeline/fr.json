@@ -7,7 +7,7 @@
   "timeline.card.open_briefly": "Ouvrez brièvement les fenêtres : il fait plus chaud dehors ({outdoor} contre {indoor}).",
   "timeline.card.open_cooler": "Ouvrez les fenêtres : il fait plus frais dehors maintenant ({outdoor} contre {indoor}).",
   "timeline.card.open_unknown": "Ouvrez les fenêtres : l’air extérieur est peut-être plus frais maintenant.",
-  "timeline.fan.hvac_fan": "ventilateur chauffage/climatisation",
+  "timeline.fan.hvac_fan": "ventilateur du chauffage/climatisation",
   "timeline.fan.whole_house_fan": "ventilateur de toute la maison",
   "timeline.mode.cool": "climatisation",
   "timeline.mode.heat": "chauffage",

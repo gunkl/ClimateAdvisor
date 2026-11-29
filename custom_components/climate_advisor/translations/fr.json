@@ -89,7 +89,7 @@
         "data_description": {
           "door_window_sensors": "Sélectionnez les entités de capteurs binaires à surveiller, y compris les groupes de capteurs binaires qui en réunissent plusieurs.",
           "sensor_polarity_inverted": "Activez cette option si vos capteurs indiquent « on » lorsqu’ils sont fermés et « off » lorsqu’ils sont ouverts, à l’inverse de la norme Home Assistant.",
-          "fan_mode": "Comment contrôler les ventilateurs pour l’aération. « Ventilateur de toute la maison » contrôle une entité de ventilateur dédiée. « Ventilateur chauffage/climatisation » utilise le mode ventilateur du thermostat.",
+          "fan_mode": "Comment contrôler les ventilateurs pour l’aération. « Ventilateur de toute la maison » contrôle une entité de ventilateur dédiée. « Ventilateur du chauffage/climatisation » utilise le mode ventilateur du thermostat.",
           "fan_entity": "L’entité ventilateur ou interrupteur à contrôler (nécessaire uniquement pour le mode ventilateur de toute la maison)."
         }
       },
@@ -127,7 +127,7 @@
           "zone_name": "Un nom court pour cette zone (p. ex. \"Chambre\"). Affiché dans Paramètres → Appareils et services et dans le sélecteur de zone du tableau de bord. Proposé d’après le nom de votre entité climat ; modifiez-le à votre guise.",
           "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. Climate Advisor commence à chauffer ou à rafraîchir jusqu’à votre température de confort avant cette heure.",
           "sleep_time": "L’heure à laquelle votre foyer se couche habituellement. À cette heure, Climate Advisor passe à votre température d’absence/de nuit.",
-          "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan chauffage/climatisation.",
+          "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan de chauffage/climatisation.",
           "briefing_notifications_enabled": "Envoie le bilan quotidien programmé sous forme de notification push pour cette zone. Seule la première zone est activée par défaut, afin qu’un foyer multizone n’envoie pas une copie par zone. Vous pourrez le modifier plus tard dans Notifications."
         }
       },
@@ -299,7 +299,7 @@
           "automation_grace_seconds": "Délai après modification automatique",
           "override_confirm_seconds": "Délai de confirmation de la modification manuelle",
           "fan_mode": "Mode de contrôle du ventilateur",
-          "hvac_fan_restrict_mode": "Restriction du ventilateur chauffage/climatisation",
+          "hvac_fan_restrict_mode": "Restriction du ventilateur du chauffage/climatisation",
           "fan_entity": "Entité du ventilateur",
           "fan_state_entity": "Entité d’état du ventilateur",
           "fan_state_feedback": "Retour d’état du ventilateur fiable",
@@ -316,8 +316,8 @@
           "manual_grace_seconds": "Durée d’attente après un réglage manuel du thermostat avant que Climate Advisor reprenne l’automatisation.",
           "automation_grace_seconds": "Durée d’attente après une modification automatique de Climate Advisor avant d’en autoriser une autre.",
           "override_confirm_seconds": "Délai entre les changements du système et la confirmation d’une modification manuelle. Les événements passagers (redémarrage du thermostat, cycles du ventilateur) qui se résolvent dans ce délai sont ignorés automatiquement. Mettez 0 pour confirmer immédiatement.",
-          "fan_mode": "Comment contrôler les ventilateurs pour l’aération. « Ventilateur de toute la maison » contrôle une entité de ventilateur dédiée. « Ventilateur chauffage/climatisation » utilise le mode ventilateur du thermostat.",
-          "hvac_fan_restrict_mode": "Pour les climats humides, « Chauffage uniquement » n’utilise pas le ventilateur chauffage/climatisation pendant 2 heures après la climatisation tant que la maison est humide, afin d’éviter l’humidité de l’évaporateur mouillé.",
+          "fan_mode": "Comment contrôler les ventilateurs pour l’aération. « Ventilateur de toute la maison » contrôle une entité de ventilateur dédiée. « Ventilateur du chauffage/climatisation » utilise le mode ventilateur du thermostat.",
+          "hvac_fan_restrict_mode": "Pour les climats humides, « Chauffage uniquement » n’utilise pas le ventilateur du chauffage/climatisation pendant 2 heures après la climatisation tant que la maison est humide, afin d’éviter l’humidité de l’évaporateur mouillé.",
           "fan_entity": "L’entité ventilateur ou interrupteur à contrôler (nécessaire uniquement pour le mode ventilateur de toute la maison).",
           "fan_state_entity": "Capteur séparé facultatif pour lire l’état physique du ventilateur (pour les ventilateurs de toute la maison à deux entités). Laissez vide pour utiliser aussi l’entité du ventilateur pour l’état.",
           "fan_state_feedback": "Activez si votre entité de ventilateur ou votre capteur d’état indique l’état réel du moteur (et pas seulement la dernière commande envoyée). Laissez désactivé en cas de doute : CA commandera le ventilateur vers l’état voulu à chaque cycle.",
@@ -361,7 +361,7 @@
         "data_description": {
           "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. Climate Advisor commence à chauffer ou à rafraîchir jusqu’à votre température de confort avant cette heure.",
           "sleep_time": "L’heure à laquelle votre foyer se couche habituellement. À cette heure, Climate Advisor passe à votre température d’absence/de nuit.",
-          "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan chauffage/climatisation."
+          "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan de chauffage/climatisation."
         }
       },
       "scheduler": {
@@ -799,7 +799,7 @@
       "options": {
         "disabled": "Désactivé (aucun contrôle du ventilateur)",
         "whole_house_fan": "Ventilateur de toute la maison (entité dédiée)",
-        "hvac_fan": "Mode ventilateur chauffage/climatisation"
+        "hvac_fan": "Mode ventilateur du chauffage/climatisation"
       }
     },
     "hvac_fan_restrict": {
@@ -945,7 +945,7 @@
     },
     "reset_learning_data": {
       "name": "Réinitialiser les données d’apprentissage",
-      "description": "Réinitialise tout ou partie des données apprises par Climate Advisor. À utiliser après un changement d’équipement chauffage/climatisation, un déménagement, ou pour repartir de zéro.",
+      "description": "Réinitialise tout ou partie des données apprises par Climate Advisor. À utiliser après un changement d’équipement de chauffage/climatisation, un déménagement, ou pour repartir de zéro.",
       "fields": {
         "entry_id": {
           "name": "Zone",
@@ -953,7 +953,7 @@
         },
         "scope": {
           "name": "Portée",
-          "description": "Données à réinitialiser. \"all\" efface tout. \"thermal_model\" efface les observations des cycles chauffage/climatisation. \"weather_bias\" efface les relevés de précision des prévisions. \"suggestions\" permet aux suggestions précédemment ignorées de réapparaître."
+          "description": "Données à réinitialiser. \"all\" efface tout. \"thermal_model\" efface les observations des cycles de chauffage/climatisation. \"weather_bias\" efface les relevés de précision des prévisions. \"suggestions\" permet aux suggestions précédemment ignorées de réapparaître."
         }
       }
     }

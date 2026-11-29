@@ -670,7 +670,9 @@ def test_icon_follows_the_icon_translation_scheme_and_the_platform_is_registered
 
     assert "binary_sensor" in PLATFORMS and PLATFORMS == ["sensor", "binary_sensor", "switch"]
     manifest = json.loads((_PKG / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "0.9.96"
+    from custom_components.climate_advisor.const import VERSION
+
+    assert manifest["version"] == VERSION
 
 
 def test_reason_codes_are_the_documented_machine_stable_set() -> None:

@@ -213,11 +213,11 @@ esac
 """
 
 
-def _fake_env(tmp_path: Path, **extra: str) -> dict[str, str]:
+def _fake_env(tmp_path: Path, fake_gh: str = _FAKE_GH, **extra: str) -> dict[str, str]:
     bindir = tmp_path / "bin"
     bindir.mkdir(parents=True, exist_ok=True)
     gh = bindir / "gh"
-    gh.write_text(_FAKE_GH, encoding="utf-8")
+    gh.write_text(fake_gh, encoding="utf-8")
     gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
     fake = tmp_path / "fake"
     fake.mkdir(parents=True, exist_ok=True)

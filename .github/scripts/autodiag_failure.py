@@ -68,7 +68,10 @@ def load_messages(path: Path) -> list[dict]:
 
 
 def redact(text: str, limit: int = 400) -> str:
-    return " ".join(_TOKEN_LIKE.sub("[redacted]", text).split())[:limit]
+    # Issue #1760: this text is posted on the issue as github-actions[bot], which the auto-diagnosis trusts. "<" is
+    # escaped so the agent's own words cannot carry a "<!-- nightly-run: N -->" marker (or any HTML comment) into
+    # trusted text.
+    return " ".join(_TOKEN_LIKE.sub("[redacted]", text.replace("<", "&lt;")).split())[:limit]
 
 
 def summarize(messages: list[dict]) -> dict[str, str]:

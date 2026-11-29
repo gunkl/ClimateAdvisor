@@ -6,8 +6,9 @@
 Advisor's AI settings) was deprecated in 0.9.51 and removed in 0.9.99. If you used it, your AI
 stays on after the upgrade but runs through a Home Assistant AI Task entity, and Climate
 Advisor deletes the key it stored. A notice in **Settings > Repairs** asks you to choose an AI
-Task entity. Until you do, the Investigator writes its plain report without AI (or uses Home
-Assistant's preferred AI Task entity, if you have set one).
+Task entity. Until you do, the Investigator uses Home Assistant's preferred AI Task entity if
+you have set one. If not, **Investigate** shows a notice asking you to choose an AI Task entity,
+and no AI report is written on its own.
 
 ## Anchors
 
@@ -30,13 +31,15 @@ Config entry version 21 becomes 22, one zone at a time (`__init__.py`, `_migrate
 - **Kept:** `ai_enabled`, `ai_task_entity`, the daily request limits and the investigator
   switch and limit, and every other setting.
 - **A zone that had built-in Claude selected, AI on, and a key:** AI stays on, now on AI Task
-  with `ai_task_entity` empty (Home Assistant's preferred AI Task entity, else the non-AI
-  report). A persistent Repairs issue `builtin_claude_removed` ("Built-in Claude was removed")
+  with `ai_task_entity` empty (Home Assistant's preferred AI Task entity; with none set,
+  Investigate shows the "choose an AI Task entity" notice, `ai_task_no_entity`). A persistent Repairs issue `builtin_claude_removed` ("Built-in Claude was removed")
   is raised and a WARNING is logged. The issue clears on a later setup once every zone has AI
   off or an AI Task entity chosen, or Home Assistant has a preferred AI Task entity.
 - **A zone that had built-in Claude selected and AI on, but no key:** it was not running AI, so
   `ai_enabled` becomes off. No Repairs issue.
 - **A zone already on AI Task, or with AI off:** only the dead keys are deleted.
+
+The config entry moves to version 22. Downgrading is not supported.
 
 The saved request history and daily counters carry over; the `monthly_cost` and `budget_month`
 values in the state file are ignored from then on.
@@ -46,7 +49,7 @@ values in the state file are ignored from then on.
 1. In Home Assistant, **Settings > Devices & services > Add integration > Anthropic**, and
    enter your API key.
 2. Add an **AI Task** to it.
-3. **Untick "Recommended model settings".** That mode saves no max tokens, so it runs at the
+3. Click **Configure** on the AI Task, then **untick "Recommended model settings".** That mode saves no max tokens, so it runs at the
    default of **3000**, which is too small for a full report. Then:
    - choose the same Claude model you used before;
    - set **max tokens to 8192** or more;
@@ -66,7 +69,7 @@ console's usage page. The owner's full test checklist is in
 | Where the key lives | Climate Advisor's AI settings | HA's Anthropic integration |
 | The report | Wrote itself live | Appears all at once when done |
 | Cost and monthly budget in Climate Advisor | Yes | No (use the Anthropic console) |
-| A report that runs out of room | Kept and marked cut short | Anthropic raises an error: you get the non-AI fallback and a notice naming max tokens |
+| A report that runs out of room | Kept and marked cut short | Anthropic raises an error: Investigate shows a notice naming max tokens instead of a report |
 | Daily request limits, circuit breaker, fallback report | Yes | Yes, unchanged |
 | Reasoning | Climate Advisor's setting (low or medium) | The integration's thinking effort (set medium) |
 | Model, creativity | Climate Advisor's AI settings | The AI Task's own options |

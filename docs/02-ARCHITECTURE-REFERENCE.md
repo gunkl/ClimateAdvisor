@@ -312,7 +312,7 @@ Both are rendered in the dashboard as a stepped purple/magenta line: solid past,
 | `sensor.climate_advisor_status` | active/inactive | — |
 | `binary_sensor.climate_advisor_windows_recommended` | on = the plan says the windows should be open now, off = closed or kept closed; unavailable before the first plan (Issue #1749) | next_open, next_close (ISO timestamps or null), reason (`cooler_outside`, `free_heating`, `humid_outside`, `warming_outside`, `too_cool`, `none`), planned_today |
 | `sensor.climate_advisor_occupancy_mode` | home/away/vacation/guest | occupancy_entity_states (raw toggle states) |
-| `sensor.climate_advisor_ai_status` | active/inactive/error/disabled/circuit_open | last_request_time, error_count, total_requests, model_in_use, circuit_breaker, monthly_cost_estimate, auto_requests_today, manual_requests_today. Same values in every zone (one shared client, Issue #1336); cost 0 on AI Task |
+| `sensor.climate_advisor_ai_status` | active/inactive/error/disabled/circuit_open | last_request_time, error_count, total_requests, ai_task_entity, circuit_breaker, auto_requests_today, manual_requests_today. Same values in every zone (one shared client, Issue #1336) |
 
 ## Services Registered
 

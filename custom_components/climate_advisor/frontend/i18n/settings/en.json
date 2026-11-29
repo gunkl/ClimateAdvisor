@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "Enable AI Features",
   "settings.ai_investigator_enabled.description": "Enable the investigative agent, which performs deep cross-source analysis to find incongruities, data quality issues, and system errors. Requires AI to be enabled and configured. Default is off.",
   "settings.ai_investigator_enabled.label": "Enable Investigative Agent",
-  "settings.ai_investigator_requests_per_day.description": "Maximum investigative analysis runs per day. Each investigation uses extended thinking and is more expensive than other AI requests. Resets at midnight.",
+  "settings.ai_investigator_requests_per_day.description": "Maximum investigative analysis runs per day. Resets at midnight.",
   "settings.ai_investigator_requests_per_day.label": "Investigator Requests Per Day",
   "settings.ai_manual_requests_per_day.description": "Maximum user-triggered AI requests per day. Limits on-demand usage from features like the Investigative Analysis report. Resets at midnight.",
   "settings.ai_manual_requests_per_day.label": "Manual Requests Per Day",

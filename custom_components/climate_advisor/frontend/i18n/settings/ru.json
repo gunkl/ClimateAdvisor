@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "Включить функции ИИ",
   "settings.ai_investigator_enabled.description": "Включает агента-аналитика, который выполняет глубокий анализ нескольких источников, чтобы найти несоответствия, проблемы с качеством данных и ошибки системы. Требуется, чтобы ИИ был включён и настроен. По умолчанию выключено.",
   "settings.ai_investigator_enabled.label": "Включить агента-исследователя",
-  "settings.ai_investigator_requests_per_day.description": "Максимальное число анализов в сутки. Каждый анализ использует расширенное рассуждение и дороже других запросов ИИ. Сбрасывается в полночь.",
+  "settings.ai_investigator_requests_per_day.description": "Максимальное число анализов в сутки. Сбрасывается в полночь.",
   "settings.ai_investigator_requests_per_day.label": "Запросов исследователя в день",
   "settings.ai_manual_requests_per_day.description": "Максимальное число запросов ИИ, запущенных пользователем, в сутки. Ограничивает использование по требованию, например отчёта «Анализ ИИ». Сбрасывается в полночь.",
   "settings.ai_manual_requests_per_day.label": "Ручных запросов в день",

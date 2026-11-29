@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "AI 機能を有効にする",
   "settings.ai_investigator_enabled.description": "複数のデータを横断して分析し、矛盾やデータ品質の問題、システムエラーを見つける調査エージェントを有効にします。AI の有効化と設定が必要です。初期設定はオフです。",
   "settings.ai_investigator_enabled.label": "調査エージェントを有効にする",
-  "settings.ai_investigator_requests_per_day.description": "1 日あたりの調査分析の実行上限です。調査では拡張思考を使うため、他の AI リクエストより高額になります。0 時にリセットされます。",
+  "settings.ai_investigator_requests_per_day.description": "1 日あたりの調査分析の実行上限です。0 時にリセットされます。",
   "settings.ai_investigator_requests_per_day.label": "1日あたりの調査リクエスト数",
   "settings.ai_manual_requests_per_day.description": "ユーザーが実行する AI リクエストの 1 日あたりの上限です。調査分析レポートなど、手動で行う利用を制限します。0 時にリセットされます。",
   "settings.ai_manual_requests_per_day.label": "1日あたりの手動リクエスト数",

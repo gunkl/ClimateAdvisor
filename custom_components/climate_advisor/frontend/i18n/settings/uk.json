@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "Увімкнути функції ШІ",
   "settings.ai_investigator_enabled.description": "Вмикає агента-аналітика, який виконує глибокий аналіз кількох джерел, щоб знайти невідповідності, проблеми з якістю даних і помилки системи. Потрібно, щоб ШІ був увімкнений і налаштований. За замовчуванням вимкнено.",
   "settings.ai_investigator_enabled.label": "Увімкнути агента-дослідника",
-  "settings.ai_investigator_requests_per_day.description": "Максимальна кількість аналізів на добу. Кожен аналіз використовує розширене міркування й дорожчий за інші запити ШІ. Скидається опівночі.",
+  "settings.ai_investigator_requests_per_day.description": "Максимальна кількість аналізів на добу. Скидається опівночі.",
   "settings.ai_investigator_requests_per_day.label": "Запитів дослідника на день",
   "settings.ai_manual_requests_per_day.description": "Максимальна кількість запитів ШІ, запущених користувачем, на добу. Обмежує використання на вимогу, наприклад звіту «Дослідження ШІ». Скидається опівночі.",
   "settings.ai_manual_requests_per_day.label": "Ручних запитів на день",

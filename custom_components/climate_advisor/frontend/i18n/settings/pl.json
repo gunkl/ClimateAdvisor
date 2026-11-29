@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "Włącz funkcje AI",
   "settings.ai_investigator_enabled.description": "Włącza agenta analitycznego, który wykonuje dogłębną analizę wielu źródeł, aby znaleźć niespójności, problemy z jakością danych i błędy systemu. Wymaga włączonego i skonfigurowanego AI. Domyślnie wyłączone.",
   "settings.ai_investigator_enabled.label": "Włącz agenta analitycznego",
-  "settings.ai_investigator_requests_per_day.description": "Maksymalna liczba analiz dziennie. Każda analiza korzysta z rozszerzonego rozumowania i jest droższa niż inne żądania AI. Zerowane o północy.",
+  "settings.ai_investigator_requests_per_day.description": "Maksymalna liczba analiz dziennie. Zerowane o północy.",
   "settings.ai_investigator_requests_per_day.label": "Zapytania agenta analitycznego dziennie",
   "settings.ai_manual_requests_per_day.description": "Maksymalna liczba żądań AI uruchamianych przez użytkownika dziennie. Ogranicza użycie na żądanie, np. raportu Analiza AI. Zerowane o północy.",
   "settings.ai_manual_requests_per_day.label": "Ręczne zapytania dziennie",

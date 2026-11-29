@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "每日自動 AI 請求次數上限（於午夜重置）。",
           "ai_manual_requests_per_day": "每日由使用者觸發的 AI 請求次數上限（於午夜重置）。",
           "ai_investigator_enabled": "啟用 AI 調查助理（需要先啟用 AI）。它會跨多個資料來源進行深入分析，找出不一致之處與資料問題。",
-          "ai_investigator_requests_per_day": "每日調查分析的執行次數上限。每次調查都會使用延伸思考。於午夜重置。"
+          "ai_investigator_requests_per_day": "每日調查分析的執行次數上限。於午夜重置。"
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "內建 Claude 已移除",
-      "description": "Climate Advisor 不再有自己的 Claude 用戶端，它儲存的 Claude API 金鑰也已刪除。AI 報告現在來自 Home Assistant 的 AI 任務實體，目前尚未選擇任何實體。\n\n若要再次取得 AI 報告，請在 Home Assistant 中新增一個 AI 整合（例如 Anthropic），為它新增一個 AI 任務，並將最大 token 數設為 8192 或更多。然後開啟 Climate Advisor 的選項，進入 AI 設定並選擇該實體。此設定適用於所有區域。\n\n在此之前，Climate Advisor 會產生不使用 AI 的一般報告。選擇實體或關閉 AI 後，Climate Advisor 下次啟動時此通知會消失。"
+      "description": "Climate Advisor 不再有自己的 Claude 用戶端，它儲存的 Claude API 金鑰也已刪除。AI 報告現在來自 Home Assistant 的 AI 任務實體，目前尚未選擇任何實體。\n\n若要再次取得 AI 報告，請在 Home Assistant 中新增一個 AI 整合（例如 Anthropic），並為它新增一個 AI 任務。在 Home Assistant 的 Anthropic 整合中，點選該 AI 任務的「設定」，取消勾選「建議的模型設定」，並將最大 token 數設為 8192 或更多。然後開啟 Climate Advisor 的選項，進入 AI 設定並選擇該實體。此設定適用於所有區域。\n\n在此之前，點選「調查」會顯示一則通知，請你選擇 AI 任務實體，也不會自動產生任何 AI 報告。選擇實體或關閉 AI 後，Climate Advisor 下次啟動時此通知會消失。"
     }
   },
   "common": {

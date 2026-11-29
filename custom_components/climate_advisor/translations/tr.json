@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "Günlük azami otomatik yapay zekâ isteği sayısı (gece yarısı sıfırlanır).",
           "ai_manual_requests_per_day": "Günlük azami kullanıcı tarafından başlatılan yapay zekâ isteği sayısı (gece yarısı sıfırlanır).",
           "ai_investigator_enabled": "Araştırma ajanını etkinleştirin (yapay zekânın etkin olmasını gerektirir). Tutarsızlıkları ve veri sorunlarını bulmak için kaynaklar arası derin analiz yapar.",
-          "ai_investigator_requests_per_day": "Günlük azami araştırma analizi sayısı. Her araştırma genişletilmiş düşünme kullanır. Gece yarısı sıfırlanır."
+          "ai_investigator_requests_per_day": "Günlük azami araştırma analizi sayısı. Gece yarısı sıfırlanır."
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Yerleşik Claude kaldırıldı",
-      "description": "Climate Advisor'ın artık kendi Claude istemcisi yok ve sakladığı Claude API anahtarı silindi. Yapay zekâ raporları artık Home Assistant'ın bir Yapay Zekâ Görevi varlığından geliyor ve henüz hiçbiri seçilmedi.\n\nYapay zekâ raporlarını yeniden almak için Home Assistant'a bir yapay zekâ entegrasyonu ekleyin (örneğin Anthropic), ona bir Yapay Zekâ Görevi ekleyin ve en yüksek belirteç sayısını 8192 veya daha fazla yapın. Sonra Climate Advisor seçeneklerini açın, Yapay zekâ ayarları bölümünü açın ve o varlığı seçin. Bu, tüm bölgeler için geçerlidir.\n\nO zamana kadar Climate Advisor sade raporunu yapay zekâ olmadan yazar. Bu bildirim, bir varlık seçtikten veya yapay zekâyı kapattıktan sonra Climate Advisor'ın bir sonraki başlangıcında kaybolur."
+      "description": "Climate Advisor'ın artık kendi Claude istemcisi yok ve sakladığı Claude API anahtarı silindi. Yapay zekâ raporları artık Home Assistant'ın bir Yapay Zekâ Görevi varlığından geliyor ve henüz hiçbiri seçilmedi.\n\nYapay zekâ raporlarını yeniden almak için Home Assistant'a bir yapay zekâ entegrasyonu ekleyin (örneğin Anthropic) ve ona bir Yapay Zekâ Görevi ekleyin. Home Assistant'ın Anthropic entegrasyonunda Yapay Zekâ Görevi için Yapılandır'a tıklayın, „Önerilen model ayarları”nın işaretini kaldırın ve en yüksek belirteç sayısını 8192 veya daha fazla yapın. Sonra Climate Advisor seçeneklerini açın, Yapay zekâ ayarları bölümünü açın ve o varlığı seçin. Bu, tüm bölgeler için geçerlidir.\n\nO zamana kadar Araştır, bir Yapay Zekâ Görevi varlığı seçmenizi isteyen bir bildirim gösterir ve kendiliğinden hiçbir yapay zekâ raporu yazılmaz. Bu bildirim, bir varlık seçtikten veya yapay zekâyı kapattıktan sonra Climate Advisor'ın bir sonraki başlangıcında kaybolur."
     }
   },
   "common": {

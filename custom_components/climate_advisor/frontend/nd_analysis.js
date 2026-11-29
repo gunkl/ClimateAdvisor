@@ -391,8 +391,9 @@
     var a = D.ai && D.ai.status, el = $('an-ai-line');
     if (!a) { el.textContent = D.errs[4] ? T('ai.unavailable', { error: D.errs[4] }) : ''; return; }
     aiDisabled = a.status === 'disabled' || !a.status;
-    // a.status / a.model / the breaker state are backend codes and names: shown as they are, isolated for RTL
-    el.textContent = T('ai.line', { status: iso(a.status ? CAI18N.word('settings.ai.status.', a.status) : CAI18N.t('common.unknown')),       has_limit: a.investigator_requests_limit != null ? 'yes' : 'no', today: a.investigator_requests_today || 0, limit: a.investigator_requests_limit == null ? 0 : a.investigator_requests_limit,
+    // a.status and the breaker state are backend codes: shown through the word catalog, isolated for RTL
+    el.textContent = T('ai.line', { status: iso(a.status ? CAI18N.word('settings.ai.status.', a.status) : CAI18N.t('common.unknown')),
+      has_limit: a.investigator_requests_limit != null ? 'yes' : 'no', today: a.investigator_requests_today || 0, limit: a.investigator_requests_limit == null ? 0 : a.investigator_requests_limit,
       errors: a.error_count || 0,
       has_circuit: a.circuit_breaker_state && a.circuit_breaker_state !== 'closed' ? 'yes' : 'no', circuit: iso(CAI18N.word('settings.ai.breaker.', a.circuit_breaker_state || '')) });
     applyAiState();

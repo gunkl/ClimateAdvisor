@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "KI-Funktionen aktivieren",
   "settings.ai_investigator_enabled.description": "Aktiviert den Untersuchungs-Agenten, der Quellen übergreifend tief analysiert, um Widersprüche, Datenqualitätsprobleme und Systemfehler zu finden. Erfordert aktivierte und konfigurierte KI. Standard ist aus.",
   "settings.ai_investigator_enabled.label": "Untersuchungs-Agent aktivieren",
-  "settings.ai_investigator_requests_per_day.description": "Maximale Anzahl an Untersuchungsläufen pro Tag. Jede Untersuchung nutzt erweitertes Denken und ist teurer als andere KI-Anfragen. Wird um Mitternacht zurückgesetzt.",
+  "settings.ai_investigator_requests_per_day.description": "Maximale Anzahl an Untersuchungsläufen pro Tag. Wird um Mitternacht zurückgesetzt.",
   "settings.ai_investigator_requests_per_day.label": "Untersuchungs-Anfragen pro Tag",
   "settings.ai_manual_requests_per_day.description": "Maximale Anzahl manuell ausgelöster KI-Anfragen pro Tag. Begrenzt die Nutzung auf Abruf, z. B. durch den Bericht der Untersuchungsanalyse. Wird um Mitternacht zurückgesetzt.",
   "settings.ai_manual_requests_per_day.label": "Manuelle Anfragen pro Tag",

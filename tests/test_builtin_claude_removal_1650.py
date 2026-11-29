@@ -54,7 +54,7 @@ def _entry(entry_id: str, data: dict, version: int = 21):
     )
 
 
-def _migrate(entries, *, issues=None):
+def _migrate(entries, *, order=None):
     """Run the real async_migrate_entry on every entry; returns the mock that records created Repairs issues."""
     hass = MagicMock()
     hass.config_entries.async_entries.return_value = entries
@@ -65,7 +65,7 @@ def _migrate(entries, *, issues=None):
 
     hass.config_entries.async_update_entry.side_effect = _update
     with patch("custom_components.climate_advisor.ir.async_create_issue") as create:
-        for e in entries:
+        for e in order or entries:
             assert asyncio.run(async_migrate_entry(hass, e)) is True
     return create
 
@@ -186,3 +186,52 @@ class TestNothingReadsTheRetiredSettingsAnyMore:
             if path.name not in allowed and f'"{key}"' in path.read_text(encoding="utf-8")
         ]
         assert offenders == []
+
+
+def _unified_issue_count(create) -> int:
+    """How many distinct notices were raised (the issue id is fixed, so repeated creates are one card)."""
+    return len(
+        {
+            (c.args[2], c.kwargs["translation_placeholders"]["zone"])
+            for c in create.call_args_list
+            if c.args[2] == "ai_settings_unified"
+        }
+    )
+
+
+def _install_wide(e) -> tuple:
+    return tuple(e.data.get(k) or "" for k in ("ai_enabled", "ai_task_entity", "ai_auto_requests_per_day"))
+
+
+class TestSeveralZonesUpgradingOneAtATime:
+    """Home Assistant migrates zone 1 through v21 and v22 before zone 2 starts; the order must not matter."""
+
+    @pytest.mark.parametrize("version", [13, 20])
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_identical_zones_get_no_false_notice_and_no_needless_backup(self, version, reverse):
+        a = _entry("a", {**_CLAUDE_ON, "climate_entity": "climate.a"}, version=version)
+        b = _entry("b", {**_CLAUDE_ON, "climate_entity": "climate.b"}, version=version)
+        create = _migrate([a, b], order=[b, a] if reverse else [a, b])
+        assert _unified_issue_count(create) == 0
+        for e in (a, b):
+            assert e.version == 22 and AI_SETTINGS_BACKUP_KEY not in e.data
+            assert "sk-ant" not in json.dumps(e.data)
+        assert _install_wide(a) == _install_wide(b)
+
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_really_different_zones_get_exactly_one_notice_and_end_identical(self, reverse):
+        a = _entry("a", {**_CLAUDE_ON, "ai_auto_requests_per_day": 2}, version=20)
+        b = _entry("b", {**_CLAUDE_ON, "ai_auto_requests_per_day": 9}, version=20)
+        create = _migrate([a, b], order=[b, a] if reverse else [a, b])
+        assert _unified_issue_count(create) == 1
+        assert _install_wide(a) == _install_wide(b)
+        assert a.data["ai_auto_requests_per_day"] == 2  # the stably-first zone's settings win either way
+
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_a_claude_zone_and_a_zone_with_ai_off_agree_in_either_order(self, reverse):
+        a = _entry("a", _CLAUDE_ON, version=20)
+        b = _entry("b", {"ai_enabled": False, "comfort_heat": 70}, version=20)
+        create = _migrate([a, b], order=[b, a] if reverse else [a, b])
+        assert _unified_issue_count(create) == 0  # one zone had AI on: no disagreement to report
+        assert _install_wide(a) == _install_wide(b)
+        assert a.data["ai_enabled"] is True and b.data["ai_enabled"] is True

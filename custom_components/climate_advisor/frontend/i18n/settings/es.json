@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "Activar funciones de IA",
   "settings.ai_investigator_enabled.description": "Activa el agente investigador, que cruza fuentes en profundidad para encontrar incoherencias, problemas de calidad de datos y errores del sistema. Requiere que la IA esté activada y configurada. Desactivado por defecto.",
   "settings.ai_investigator_enabled.label": "Activar el agente de investigación",
-  "settings.ai_investigator_requests_per_day.description": "Máximo de análisis de investigación por día. Cada investigación usa razonamiento extendido y cuesta más que otras solicitudes de IA. Se reinicia a medianoche.",
+  "settings.ai_investigator_requests_per_day.description": "Máximo de análisis de investigación por día. Se reinicia a medianoche.",
   "settings.ai_investigator_requests_per_day.label": "Solicitudes de investigación por día",
   "settings.ai_manual_requests_per_day.description": "Máximo de solicitudes de IA lanzadas por ti, por día. Limita el uso bajo demanda, como el informe de investigación. Se reinicia a medianoche.",
   "settings.ai_manual_requests_per_day.label": "Solicitudes manuales por día",

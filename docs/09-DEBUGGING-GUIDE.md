@@ -54,7 +54,7 @@ Climate Advisor exposes several sensor entities in Home Assistant. These persist
 | Daily Briefing | `sensor.climate_advisor_daily_briefing` | TLDR summary, truncated (250 chars) only if it exceeds HA's 255-char limit (Issue #555) | `full_briefing`, `tldr` (untruncated) | Today's plan |
 | Occupancy Mode | `sensor.climate_advisor_occupancy_mode` | home / away / guest / vacation | — | Current occupancy |
 | Comfort Score | `sensor.climate_advisor_comfort_score` | 0-100% | `pending_suggestions` | Compliance tracking |
-| AI Status | `sensor.climate_advisor_ai_status` | active / inactive / error / disabled / circuit_open | `last_request_time`, `error_count`, `total_requests`, `model_in_use`, `circuit_breaker`, `monthly_cost_estimate`, `auto_requests_today`, `manual_requests_today` | AI integration health and usage; the same in every zone (one shared client, Issue #1336); cost is 0 on AI Task |
+| AI Status | `sensor.climate_advisor_ai_status` | active / inactive / error / disabled / circuit_open | `last_request_time`, `error_count`, `total_requests`, `ai_task_entity`, `circuit_breaker`, `auto_requests_today`, `manual_requests_today` | AI integration health and request counts; the same in every zone (one shared client, Issue #1336) |
 
 **How to access:**
 - HA UI: Developer Tools → States → filter "climate_advisor"

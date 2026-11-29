@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "تفعيل ميزات الذكاء الاصطناعي",
   "settings.ai_investigator_enabled.description": "يفعّل وكيل التحقيق الذي يجري تحليلًا معمّقًا عبر عدة مصادر لإيجاد التناقضات ومشكلات جودة البيانات وأخطاء النظام. يتطلب تفعيل الذكاء الاصطناعي وضبطه. الافتراضي: معطّل.",
   "settings.ai_investigator_enabled.label": "تفعيل وكيل التحقيق",
-  "settings.ai_investigator_requests_per_day.description": "أقصى عدد من تحليلات التحقيق يوميًا. يستخدم كل تحقيق تفكيرًا ممتدًا وهو أغلى من طلبات الذكاء الاصطناعي الأخرى. يُعاد الضبط عند منتصف الليل.",
+  "settings.ai_investigator_requests_per_day.description": "أقصى عدد من تحليلات التحقيق يوميًا. يُعاد الضبط عند منتصف الليل.",
   "settings.ai_investigator_requests_per_day.label": "طلبات وكيل التحقيق يوميًا",
   "settings.ai_manual_requests_per_day.description": "أقصى عدد من طلبات الذكاء الاصطناعي التي يبدأها المستخدم يوميًا. يحدّ من الاستخدام عند الطلب مثل تقرير التحليل التحقيقي. يُعاد الضبط عند منتصف الليل.",
   "settings.ai_manual_requests_per_day.label": "الطلبات اليدوية يوميًا",

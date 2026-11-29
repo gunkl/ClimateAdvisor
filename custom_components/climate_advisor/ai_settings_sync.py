@@ -86,6 +86,18 @@ def was_ai_configured_v21(values: Mapping[str, Any]) -> bool:
     return is_ai_configured(values)
 
 
+def comparable_ai_values(values: Mapping[str, Any]) -> dict[str, Any]:
+    """Values as the v21 migration compares them: the retired keys left out, an unset AI Task entity as "".
+
+    A zone that migrated to v22 first holds its values already scrubbed of the retired keys (Issue #1650). A sibling
+    still on v20 must not see that as a different setting (a false "AI settings now apply to all zones" notice and a
+    needless backup), and a retired key is deleted anyway, so it can never be a difference worth reporting.
+    """
+    out = {k: v for k, v in values.items() if k not in AI_RETIRED_KEYS}
+    out.setdefault(CONF_AI_TASK_ENTITY, "")
+    return out
+
+
 def pick_install_ai_values(
     entries_data: Iterable[Mapping[str, Any]],
     normalize: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
@@ -104,7 +116,7 @@ def pick_install_ai_values(
     if not configured:
         return None, False
     winner = configured[0]
-    conflict = any(v != winner for v in configured[1:])
+    conflict = any(comparable_ai_values(v) != comparable_ai_values(winner) for v in configured[1:])
     return dict(winner), conflict
 
 
@@ -122,7 +134,10 @@ def unified_entry_data(
     new_data = dict(data)
     own_original = original_ai_values(data)
     compared = normalize(dict(own_original)) if normalize else own_original
-    if compared != dict(install_values) and AI_SETTINGS_BACKUP_KEY not in new_data:
+    if (
+        comparable_ai_values(compared) != comparable_ai_values(install_values)
+        and AI_SETTINGS_BACKUP_KEY not in new_data
+    ):
         new_data[AI_SETTINGS_BACKUP_KEY] = own_original
     for key in V21_SHARED_KEYS:
         new_data.pop(key, None)

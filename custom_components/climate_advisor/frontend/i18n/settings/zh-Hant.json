@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "啟用 AI 功能",
   "settings.ai_investigator_enabled.description": "啟用調查助理，它會跨多個資料來源深入分析，找出不一致之處、資料品質問題與系統錯誤。需先啟用並設定 AI。預設為關閉。",
   "settings.ai_investigator_enabled.label": "啟用調查助理",
-  "settings.ai_investigator_requests_per_day.description": "每日調查分析的執行次數上限。每次調查都會使用延伸思考，費用比其他 AI 請求高。每天午夜重設。",
+  "settings.ai_investigator_requests_per_day.description": "每日調查分析的執行次數上限。每天午夜重設。",
   "settings.ai_investigator_requests_per_day.label": "調查助理每日請求次數",
   "settings.ai_manual_requests_per_day.description": "每日由使用者手動觸發的 AI 請求上限，用於限制「調查分析」報告等隨選功能的用量。每天午夜重設。",
   "settings.ai_manual_requests_per_day.label": "每日手動請求次數",

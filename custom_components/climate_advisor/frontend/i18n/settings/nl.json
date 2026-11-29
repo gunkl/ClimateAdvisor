@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "AI-functies inschakelen",
   "settings.ai_investigator_enabled.description": "Schakelt de onderzoeksagent in, die diepgaand analyses over meerdere bronnen uitvoert om tegenstrijdigheden, problemen met de datakwaliteit en systeemfouten te vinden. Vereist ingeschakelde en geconfigureerde AI. Standaard uit.",
   "settings.ai_investigator_enabled.label": "Onderzoeksagent inschakelen",
-  "settings.ai_investigator_requests_per_day.description": "Maximaal aantal onderzoeksanalyses per dag. Elk onderzoek gebruikt uitgebreid redeneren en is duurder dan andere AI-verzoeken. Wordt om middernacht gereset.",
+  "settings.ai_investigator_requests_per_day.description": "Maximaal aantal onderzoeksanalyses per dag. Wordt om middernacht gereset.",
   "settings.ai_investigator_requests_per_day.label": "Onderzoeksverzoeken per dag",
   "settings.ai_manual_requests_per_day.description": "Maximaal aantal handmatig gestarte AI-verzoeken per dag. Beperkt gebruik op verzoek, bijvoorbeeld via het rapport van de onderzoeksanalyse. Wordt om middernacht gereset.",
   "settings.ai_manual_requests_per_day.label": "Handmatige verzoeken per dag",

@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "Maximaal aantal automatische AI-verzoeken per dag (wordt om middernacht gereset).",
           "ai_manual_requests_per_day": "Maximaal aantal door de gebruiker gestarte AI-verzoeken per dag (wordt om middernacht gereset).",
           "ai_investigator_enabled": "Schakel de onderzoeksagent in (vereist dat AI is ingeschakeld). Voert een diepgaande analyse over meerdere bronnen uit om tegenstrijdigheden en dataproblemen te vinden.",
-          "ai_investigator_requests_per_day": "Maximaal aantal onderzoeksruns per dag. Elk onderzoek gebruikt uitgebreid denken. Wordt om middernacht gereset."
+          "ai_investigator_requests_per_day": "Maximaal aantal onderzoeksruns per dag. Wordt om middernacht gereset."
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Ingebouwde Claude is verwijderd",
-      "description": "Climate Advisor heeft geen eigen Claude-client meer en de Claude-API-sleutel die het opsloeg is verwijderd. AI-rapporten komen nu van een AI-taak-entiteit van Home Assistant en er is nog geen gekozen.\n\nOm weer AI-rapporten te krijgen, voeg je in Home Assistant een AI-integratie toe (bijvoorbeeld Anthropic), voeg je er een AI-taak aan toe en stel je de maximale tokens in op 8192 of meer. Open daarna de opties van Climate Advisor, open de AI-instellingen en kies die entiteit. Dit geldt voor alle zones.\n\nTot die tijd schrijft Climate Advisor zijn eenvoudige rapport zonder AI. Deze melding verdwijnt bij de volgende start van Climate Advisor nadat je een entiteit hebt gekozen of AI hebt uitgezet."
+      "description": "Climate Advisor heeft geen eigen Claude-client meer en de Claude-API-sleutel die het opsloeg is verwijderd. AI-rapporten komen nu van een AI-taak-entiteit van Home Assistant en er is nog geen gekozen.\n\nOm weer AI-rapporten te krijgen, voeg je in Home Assistant een AI-integratie toe (bijvoorbeeld Anthropic) en voeg je er een AI-taak aan toe. Klik in de Anthropic-integratie van Home Assistant bij de AI-taak op Configureren, schakel „Aanbevolen modelinstellingen” uit en stel de maximale tokens in op 8192 of meer. Open daarna de opties van Climate Advisor, open AI-instellingen en kies die entiteit. Dit geldt voor alle zones.\n\nTot die tijd toont Onderzoeken een melding om een AI-taak-entiteit te kiezen en wordt er niet vanzelf een AI-rapport geschreven. Deze melding verdwijnt bij de volgende start van Climate Advisor nadat je een entiteit hebt gekozen of AI hebt uitgezet."
     }
   },
   "common": {

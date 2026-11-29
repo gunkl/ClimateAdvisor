@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "Numero massimo di richieste IA automatiche al giorno (si azzera a mezzanotte).",
           "ai_manual_requests_per_day": "Numero massimo di richieste IA avviate dall’utente al giorno (si azzera a mezzanotte).",
           "ai_investigator_enabled": "Attiva l’agente investigativo (richiede che l’IA sia attiva). Esegue un’analisi approfondita incrociando più fonti per trovare incongruenze e problemi nei dati.",
-          "ai_investigator_requests_per_day": "Numero massimo di analisi investigative al giorno. Ogni indagine usa un ragionamento esteso. Si azzera a mezzanotte."
+          "ai_investigator_requests_per_day": "Numero massimo di analisi investigative al giorno. Si azzera a mezzanotte."
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Claude integrato è stato rimosso",
-      "description": "Climate Advisor non ha più un proprio client Claude e la chiave API di Claude che aveva salvato è stata eliminata. I report IA ora provengono da un’entità Attività IA di Home Assistant e al momento non ne è stata scelta nessuna.\n\nPer riavere i report IA, aggiungi un’integrazione IA in Home Assistant (per esempio Anthropic), aggiungile un’Attività IA e imposta i suoi token massimi a 8192 o più. Poi apri le opzioni di Climate Advisor, apri Impostazioni IA e scegli quell’entità. Questo vale per tutte le zone.\n\nFino ad allora Climate Advisor scrive il suo report semplice senza IA. Questo avviso scompare al prossimo avvio di Climate Advisor dopo che hai scelto un’entità o disattivato l’IA."
+      "description": "Climate Advisor non ha più un proprio client Claude e la chiave API di Claude che aveva salvato è stata eliminata. I report IA ora provengono da un’entità Attività IA di Home Assistant e al momento non ne è stata scelta nessuna.\n\nPer riavere i report IA, aggiungi un’integrazione IA in Home Assistant (per esempio Anthropic) e aggiungile un’Attività IA. Nell’integrazione Anthropic di Home Assistant, fai clic su Configura sull’Attività IA, deseleziona «Impostazioni modello consigliate» e imposta i token massimi a 8192 o più. Poi apri le opzioni di Climate Advisor, apri Impostazioni IA e scegli quell’entità. Questo vale per tutte le zone.\n\nFino ad allora, Indaga mostra un avviso che chiede di scegliere un’entità Attività IA e nessun report IA viene scritto da solo. Questo avviso scompare al prossimo avvio di Climate Advisor dopo che hai scelto un’entità o disattivato l’IA."
     }
   },
   "common": {

@@ -160,6 +160,18 @@ class TestRedaction:
         assert payload["config"]["notify_service"] != "notify.davids_phone"
         assert "davids_phone" not in str(payload)
 
+    def test_a_leftover_built_in_claude_key_is_still_redacted(self):
+        """Issue #1650: the key is deleted by migration v22, but a stray one must never reach a diagnostics file."""
+        assert "ai_api_key" in TO_REDACT
+        entry_a = _make_entry("entry_a", "Bedroom")
+        coord_a = _make_coordinator({"ai_api_key": "sk-ant-super-secret-value"})
+        hass = _make_hass({"entry_a": coord_a}, [entry_a])
+
+        payload = asyncio.run(async_get_diagnostics_payload(hass, entry_a))
+
+        assert payload["config"]["ai_api_key"] != "sk-ant-super-secret-value"
+        assert "super-secret" not in str(payload)
+
     def test_github_token_is_redacted_in_payload_and_log_dump_text(self):
         """Issue #1062: the token must not appear anywhere in the payload (download or service log)."""
         import json

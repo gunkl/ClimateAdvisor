@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "Maximale Anzahl automatischer KI-Anfragen pro Tag (wird um Mitternacht zurückgesetzt).",
           "ai_manual_requests_per_day": "Maximale Anzahl vom Nutzer ausgelöster KI-Anfragen pro Tag (wird um Mitternacht zurückgesetzt).",
           "ai_investigator_enabled": "Den Untersuchungs-Agenten aktivieren (erfordert aktivierte KI). Führt eine tiefe quellenübergreifende Analyse durch, um Widersprüche und Datenprobleme zu finden.",
-          "ai_investigator_requests_per_day": "Maximale Anzahl von Untersuchungsläufen pro Tag. Jede Untersuchung nutzt erweitertes Denken. Wird um Mitternacht zurückgesetzt."
+          "ai_investigator_requests_per_day": "Maximale Anzahl von Untersuchungsläufen pro Tag. Wird um Mitternacht zurückgesetzt."
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Integriertes Claude wurde entfernt",
-      "description": "Climate Advisor hat keinen eigenen Claude-Client mehr, und der dort gespeicherte Claude-API-Schlüssel wurde gelöscht. KI-Berichte kommen jetzt von einer KI-Aufgabe-Entität von Home Assistant, und es ist noch keine ausgewählt.\n\nUm wieder KI-Berichte zu erhalten, füge in Home Assistant eine KI-Integration hinzu (zum Beispiel Anthropic), füge ihr eine KI-Aufgabe hinzu und setze deren maximale Token auf 8192 oder mehr. Öffne dann die Optionen von Climate Advisor, öffne die KI-Einstellungen und wähle diese Entität. Das gilt für alle Zonen.\n\nBis dahin schreibt Climate Advisor seinen einfachen Bericht ohne KI. Dieser Hinweis verschwindet beim nächsten Start von Climate Advisor, nachdem du eine Entität gewählt oder KI ausgeschaltet hast."
+      "description": "Climate Advisor hat keinen eigenen Claude-Client mehr, und der dort gespeicherte Claude-API-Schlüssel wurde gelöscht. KI-Berichte kommen jetzt von einer KI-Aufgabe-Entität von Home Assistant, und es ist noch keine ausgewählt.\n\nUm wieder KI-Berichte zu erhalten, füge in Home Assistant eine KI-Integration hinzu (zum Beispiel Anthropic) und füge ihr eine KI-Aufgabe hinzu. Klicke in der Anthropic-Integration von Home Assistant bei der KI-Aufgabe auf Konfigurieren, deaktiviere „Empfohlene Modelleinstellungen“ und setze die maximalen Token auf 8192 oder mehr. Öffne dann die Optionen von Climate Advisor, öffne die KI-Einstellungen und wähle diese Entität. Das gilt für alle Zonen.\n\nBis dahin zeigt „Untersuchen“ einen Hinweis, dass du eine KI-Aufgabe-Entität wählen sollst, und es wird von selbst kein KI-Bericht geschrieben. Dieser Hinweis verschwindet beim nächsten Start von Climate Advisor, nachdem du eine Entität gewählt oder KI ausgeschaltet hast."
     }
   },
   "common": {

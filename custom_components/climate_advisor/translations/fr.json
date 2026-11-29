@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "Nombre maximal de requêtes d’IA automatiques par jour (remis à zéro à minuit).",
           "ai_manual_requests_per_day": "Nombre maximal de requêtes d’IA déclenchées par l’utilisateur par jour (remis à zéro à minuit).",
           "ai_investigator_enabled": "Active l’agent d’investigation (nécessite que l’IA soit activée). Effectue une analyse approfondie croisant plusieurs sources pour détecter les incohérences et les problèmes de données.",
-          "ai_investigator_requests_per_day": "Nombre maximal d’analyses d’investigation par jour. Chaque investigation utilise une réflexion étendue. Remis à zéro à minuit."
+          "ai_investigator_requests_per_day": "Nombre maximal d’analyses d’investigation par jour. Remis à zéro à minuit."
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Claude intégré a été supprimé",
-      "description": "Climate Advisor n’a plus son propre client Claude, et la clé d’API Claude qu’il avait enregistrée a été supprimée. Les rapports d’IA proviennent désormais d’une entité Tâche IA de Home Assistant, et aucune n’est encore choisie.\n\nPour retrouver les rapports d’IA, ajoutez une intégration d’IA dans Home Assistant (par exemple Anthropic), ajoutez-lui une Tâche IA et réglez ses jetons maximum à 8192 ou plus. Ouvrez ensuite les options de Climate Advisor, ouvrez Paramètres de l’IA et choisissez cette entité. Cela s’applique à toutes les zones.\n\nD’ici là, Climate Advisor rédige son rapport simple sans IA. Cet avis disparaît au prochain démarrage de Climate Advisor après que vous avez choisi une entité ou désactivé l’IA."
+      "description": "Climate Advisor n’a plus son propre client Claude, et la clé d’API Claude qu’il avait enregistrée a été supprimée. Les rapports d’IA proviennent désormais d’une entité Tâche IA de Home Assistant, et aucune n’est encore choisie.\n\nPour retrouver les rapports d’IA, ajoutez une intégration d’IA dans Home Assistant (par exemple Anthropic) et ajoutez-lui une Tâche IA. Dans l’intégration Anthropic de Home Assistant, cliquez sur Configurer sur la Tâche IA, décochez « Paramètres de modèle recommandés » et réglez les jetons maximum à 8192 ou plus. Ouvrez ensuite les options de Climate Advisor, ouvrez Paramètres de l’IA et choisissez cette entité. Cela s’applique à toutes les zones.\n\nD’ici là, Enquêter affiche un avis qui demande de choisir une entité Tâche IA, et aucun rapport d’IA n’est écrit de lui-même. Cet avis disparaît au prochain démarrage de Climate Advisor après que vous avez choisi une entité ou désactivé l’IA."
     }
   },
   "common": {

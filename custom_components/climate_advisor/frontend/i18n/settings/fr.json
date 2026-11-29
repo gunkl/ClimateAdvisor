@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "Activer les fonctions d’IA",
   "settings.ai_investigator_enabled.description": "Active l’agent d’analyse, qui croise en profondeur les sources pour repérer incohérences, problèmes de qualité des données et erreurs système. Nécessite que l’IA soit activée et configurée. Désactivé par défaut.",
   "settings.ai_investigator_enabled.label": "Activer l’agent d’investigation",
-  "settings.ai_investigator_requests_per_day.description": "Nombre maximal d’analyses approfondies par jour. Chaque analyse utilise une réflexion étendue et coûte plus cher que les autres requêtes IA. Remis à zéro à minuit.",
+  "settings.ai_investigator_requests_per_day.description": "Nombre maximal d’analyses approfondies par jour. Remis à zéro à minuit.",
   "settings.ai_investigator_requests_per_day.label": "Requêtes d’investigation par jour",
   "settings.ai_manual_requests_per_day.description": "Nombre maximal de requêtes IA lancées par vous, par jour. Limite l’usage à la demande, comme le rapport d’analyse approfondie. Remis à zéro à minuit.",
   "settings.ai_manual_requests_per_day.label": "Requêtes manuelles par jour",

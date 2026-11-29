@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "Maximum automated AI requests per day (resets at midnight).",
           "ai_manual_requests_per_day": "Maximum user-triggered AI requests per day (resets at midnight).",
           "ai_investigator_enabled": "Enable the investigative agent (requires AI to be enabled). Performs deep cross-source analysis to find incongruities and data issues.",
-          "ai_investigator_requests_per_day": "Maximum investigative analysis runs per day. Each investigation uses extended thinking. Resets at midnight."
+          "ai_investigator_requests_per_day": "Maximum investigative analysis runs per day. Resets at midnight."
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Built-in Claude was removed",
-      "description": "Climate Advisor no longer has its own Claude client, and the Claude API key it stored has been deleted. AI reports now come from a Home Assistant AI Task entity, and none is chosen yet.\n\nTo get AI reports again, add an AI integration in Home Assistant (for example Anthropic), add an AI Task to it and set its maximum tokens to 8192 or more. Then open Climate Advisor's options, open AI settings and choose that entity. This applies to all zones.\n\nUntil then Climate Advisor writes its plain report without AI. This notice clears the next time Climate Advisor starts after you choose an entity or turn AI off."
+      "description": "Climate Advisor no longer has its own Claude client, and the Claude API key it stored has been deleted. AI reports now come from a Home Assistant AI Task entity, and none is chosen yet.\n\nTo get AI reports again, add an AI integration in Home Assistant (for example Anthropic) and add an AI Task to it. In Home Assistant's Anthropic integration, click Configure on the AI Task, untick Recommended model settings, and set maximum tokens to 8192 or more. Then open Climate Advisor's options, open AI settings and choose that entity. This applies to all zones.\n\nUntil then, Investigate shows a notice asking you to choose an AI Task entity, and no AI report is written on its own. This notice clears the next time Climate Advisor starts after you choose an entity or turn AI off."
     }
   },
   "common": {

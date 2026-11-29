@@ -446,7 +446,8 @@ class TestMigrationV21:
         assert a.version == b.version == 21
         assert a.data["ai_provider"] == AI_PROVIDER_HA_AI_TASK
         assert b.data["ai_reasoning_effort"] == "medium"
-        assert b.data[AI_SETTINGS_BACKUP_KEY]["ai_reasoning_effort"] == "high"  # original kept
+        # A retired setting that differs is not worth a second copy: v22 deletes it (Issue #1650).
+        assert AI_SETTINGS_BACKUP_KEY not in b.data
         create.assert_not_called()
 
     def test_one_zone_configured_copies_to_all(self):
@@ -458,7 +459,7 @@ class TestMigrationV21:
             assert e.data["ai_provider"] == AI_PROVIDER_BUILTIN_CLAUDE  # a key stays on built-in Claude
             assert e.data["ai_reasoning_effort"] == "medium"
         assert a.data[AI_SETTINGS_BACKUP_KEY]["ai_enabled"] is False  # zone A's own originals kept
-        assert b.data[AI_SETTINGS_BACKUP_KEY]["ai_reasoning_effort"] == "high"
+        assert AI_SETTINGS_BACKUP_KEY not in b.data
         create.assert_not_called()
 
     def test_same_values_no_conflict(self):
@@ -478,11 +479,10 @@ class TestMigrationV21:
 
     def test_different_values_keep_first_and_raise_issue(self):
         a = _entry("a", "Upstairs", _ON_KEY)
-        b = _entry("b", "Downstairs", {**_ON_KEY, "ai_api_key": "sk-2", "ai_model": "claude-haiku-4-5"})
+        b = _entry("b", "Downstairs", {**_ON_KEY, "ai_api_key": "sk-2", "ai_auto_requests_per_day": 9})
         create = _migrate_all([a, b])
         assert b.data["ai_api_key"] == "sk-1"
-        assert b.data["ai_model"] == "claude-sonnet-4-6"
-        assert b.data[AI_SETTINGS_BACKUP_KEY]["ai_api_key"] == "sk-2"  # nothing lost
+        assert b.data[AI_SETTINGS_BACKUP_KEY]["ai_auto_requests_per_day"] == 9  # nothing lost
         create.assert_called()
         args, kwargs = create.call_args
         assert args[2] == ISSUE_AI_SETTINGS_UNIFIED
@@ -545,7 +545,9 @@ class TestRemovedIssue:
         from custom_components.climate_advisor import _update_builtin_claude_removed_issue
 
         hass = MagicMock()
-        hass.config_entries.async_entries.return_value = [SimpleNamespace(data=d) for d in datas]
+        hass.config_entries.async_entries.return_value = [
+            SimpleNamespace(entry_id=f"z{i}", data=d) for i, d in enumerate(datas)
+        ]
         registry = MagicMock()
         registry.async_get_issue.return_value = object() if issue_exists else None
         with (
@@ -569,6 +571,36 @@ class TestRemovedIssue:
 
     def test_deleted_when_home_assistant_has_a_preferred_entity(self):
         assert self._run([{"ai_enabled": True, "ai_task_entity": ""}], preferred="ai_task.pref").called
+
+    def _remove(self, remaining, removed_data):
+        """Delete one zone through the real ``async_remove_entry``; returns the issue-delete mock."""
+        from custom_components.climate_advisor import async_remove_entry
+
+        removed = SimpleNamespace(entry_id="gone", data=removed_data)
+        hass = MagicMock()
+        hass.config_entries.async_entries.return_value = [
+            removed,
+            *[SimpleNamespace(entry_id=f"z{i}", data=d) for i, d in enumerate(remaining)],
+        ]
+        hass.async_add_executor_job = AsyncMock()
+        registry = MagicMock()
+        registry.async_get_issue.return_value = object()
+        with (
+            patch("custom_components.climate_advisor.ir.async_get", return_value=registry),
+            patch("custom_components.climate_advisor.ir.async_delete_issue") as delete,
+            patch("custom_components.climate_advisor.preferred_ai_task_entity", return_value=None),
+        ):
+            asyncio.run(async_remove_entry(hass, removed))
+        return [c for c in delete.call_args_list if c.args[2] == "builtin_claude_removed"]
+
+    def test_deleting_the_last_unanswered_zone_removes_the_notice(self):
+        assert self._remove([], {"ai_enabled": True, "ai_task_entity": ""})
+
+    def test_deleting_the_unanswered_zone_keeps_the_notice_for_another_unanswered_one(self):
+        assert not self._remove([{"ai_enabled": True}], {"ai_enabled": True})
+
+    def test_deleting_the_only_unanswered_zone_removes_the_notice(self):
+        assert self._remove([{"ai_enabled": True, "ai_task_entity": "ai_task.x"}], {"ai_enabled": True})
 
     def test_nothing_to_do_without_the_issue(self):
         assert not self._run([{"ai_enabled": False}], issue_exists=False).called

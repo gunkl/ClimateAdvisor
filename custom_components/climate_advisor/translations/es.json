@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "Máximo de solicitudes de IA automáticas por día (se reinicia a medianoche).",
           "ai_manual_requests_per_day": "Máximo de solicitudes de IA iniciadas por el usuario por día (se reinicia a medianoche).",
           "ai_investigator_enabled": "Activa el agente de investigación (requiere que la IA esté activada). Realiza un análisis profundo cruzando varias fuentes para encontrar incoherencias y problemas de datos.",
-          "ai_investigator_requests_per_day": "Máximo de análisis de investigación por día. Cada investigación usa razonamiento extendido. Se reinicia a medianoche."
+          "ai_investigator_requests_per_day": "Máximo de análisis de investigación por día. Se reinicia a medianoche."
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Se eliminó Claude integrado",
-      "description": "Climate Advisor ya no tiene su propio cliente de Claude, y se ha borrado la clave de API de Claude que guardaba. Los informes de IA ahora provienen de una entidad de Tarea de IA de Home Assistant, y todavía no hay ninguna elegida.\n\nPara volver a tener informes de IA, añade una integración de IA en Home Assistant (por ejemplo, Anthropic), añádele una Tarea de IA y ajusta sus tokens máximos a 8192 o más. Después abre las opciones de Climate Advisor, abre Ajustes de la IA y elige esa entidad. Esto se aplica a todas las zonas.\n\nHasta entonces, Climate Advisor escribe su informe sencillo sin IA. Este aviso desaparece la próxima vez que se inicie Climate Advisor después de que elijas una entidad o desactives la IA."
+      "description": "Climate Advisor ya no tiene su propio cliente de Claude, y se ha borrado la clave de API de Claude que guardaba. Los informes de IA ahora provienen de una entidad de Tarea de IA de Home Assistant, y todavía no hay ninguna elegida.\n\nPara volver a tener informes de IA, añade una integración de IA en Home Assistant (por ejemplo, Anthropic) y añádele una Tarea de IA. En la integración Anthropic de Home Assistant, pulsa Configurar en la Tarea de IA, desmarca «Ajustes de modelo recomendados» y ajusta los tokens máximos a 8192 o más. Después abre las opciones de Climate Advisor, abre Ajustes de la IA y elige esa entidad. Esto se aplica a todas las zonas.\n\nHasta entonces, Investigar muestra un aviso que pide elegir una entidad de Tarea de IA y no se escribe ningún informe de IA por sí solo. Este aviso desaparece la próxima vez que se inicie Climate Advisor después de que elijas una entidad o desactives la IA."
     }
   },
   "common": {

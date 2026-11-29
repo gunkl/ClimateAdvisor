@@ -594,15 +594,16 @@ def _migrate_ai_settings_v22(hass: HomeAssistant, config_entry: ConfigEntry) -> 
     return data
 
 
-def _update_builtin_claude_removed_issue(hass: HomeAssistant) -> None:
+def _update_builtin_claude_removed_issue(hass: HomeAssistant, *, removing_entry_id: str | None = None) -> None:
     """Delete the "built-in Claude was removed" notice once the occupant has answered it (Issue #1650).
 
     Answered means every zone has AI off or an AI Task entity chosen, or Home Assistant has a preferred AI Task
-    entity. Checked on every setup, so the notice clears on the setup after the occupant's choice.
+    entity. Checked on every setup, so the notice clears on the setup after the occupant's choice, and when a zone is
+    deleted (``removing_entry_id``, which HA still lists while it removes it), so it never outlives the last zone.
     """
     if ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_BUILTIN_CLAUDE_REMOVED) is None:
         return
-    entries = hass.config_entries.async_entries(DOMAIN)
+    entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != removing_entry_id]
     answered = all(not e.data.get(CONF_AI_ENABLED) or e.data.get(CONF_AI_TASK_ENTITY) for e in entries)
     if answered or preferred_ai_task_entity(hass):
         ir.async_delete_issue(hass, DOMAIN, ISSUE_BUILTIN_CLAUDE_REMOVED)
@@ -854,6 +855,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         f"{ISSUE_THERMOSTAT_RECALIBRATION}_{entry.entry_id}",  # Issue #1676
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+    _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650
     try:
         await hass.async_add_executor_job(
             remove_entry_scoped_files, Path(hass.config.config_dir), entry.entry_id, ENTRY_SCOPED_FILES

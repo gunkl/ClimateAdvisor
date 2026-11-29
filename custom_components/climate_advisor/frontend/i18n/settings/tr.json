@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "Yapay zekâ özelliklerini etkinleştir",
   "settings.ai_investigator_enabled.description": "Uyumsuzlukları, veri kalitesi sorunlarını ve sistem hatalarını bulmak için kaynaklar arası derin analiz yapan inceleme aracısını etkinleştirir. Yapay zekânın etkin ve yapılandırılmış olmasını gerektirir. Varsayılan: kapalı.",
   "settings.ai_investigator_enabled.label": "Araştırma ajanını etkinleştir",
-  "settings.ai_investigator_requests_per_day.description": "Günlük en fazla inceleme analizi sayısı. Her inceleme uzun düşünme kullanır ve diğer yapay zekâ isteklerinden daha pahalıdır. Gece yarısı sıfırlanır.",
+  "settings.ai_investigator_requests_per_day.description": "Günlük en fazla inceleme analizi sayısı. Gece yarısı sıfırlanır.",
   "settings.ai_investigator_requests_per_day.label": "Günlük araştırmacı istek sayısı",
   "settings.ai_manual_requests_per_day.description": "Günlük en fazla kullanıcı tarafından başlatılan yapay zekâ isteği sayısı. İnceleme Analizi raporu gibi isteğe bağlı kullanımı sınırlar. Gece yarısı sıfırlanır.",
   "settings.ai_manual_requests_per_day.label": "Günlük manuel istek sayısı",

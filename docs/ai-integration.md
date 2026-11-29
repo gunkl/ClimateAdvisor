@@ -141,7 +141,7 @@ Downgrades are unsupported, so the new keys need only a release-notes warning.
 
 **What the occupant experiences on the first start of 0.9.99.** If they used built-in
 Claude, AI stays on but runs through AI Task with no entity chosen (HA's preferred AI Task
-entity, else the plain non-AI report), the Claude key Climate Advisor stored is deleted, and
+entity; with none set, Investigate shows a "choose an AI Task entity" notice), the Claude key Climate Advisor stored is deleted, and
 a Repairs notice ("Built-in Claude was removed") asks them to choose an AI Task entity. If
 they did not use built-in Claude, nothing changes. Full detail:
 [Built-in Claude removal](builtin-claude-removed.md#what-the-upgrade-does).
@@ -166,8 +166,8 @@ only because an entry older than v21 still passes through v21 before v22.
 
 **What the occupant experiences.** With a provider set to these values, a normal report
 comes back whole. Below them the report can be cut off, and on HA's Anthropic and OpenAI
-integrations a cut-off reply is an error: the occupant loses the whole AI report and gets the
-non-AI fallback instead.
+integrations a cut-off reply is an error: the occupant loses the whole AI report and gets a notice
+naming the setting to raise (the dashboard), or the non-AI fallback (the non-streaming API).
 
 | Requirement | Value | Constant | Basis |
 |---|---|---|---|
@@ -261,7 +261,7 @@ while `full_text` is non-empty. Notices are
 
 **What the occupant experiences.** The report appears all at once when it is done, there is
 no spending figure or monthly cap in Climate Advisor, and a report that runs out of room is
-replaced by the non-AI fallback with a notice, rather than kept half-written. The owner
+replaced by a notice naming the setting to raise (the non-streaming API returns the non-AI fallback), rather than kept half-written. The owner
 accepted all three (2026-11-20).
 
 | Lost on AI Task | Why | What replaces it |

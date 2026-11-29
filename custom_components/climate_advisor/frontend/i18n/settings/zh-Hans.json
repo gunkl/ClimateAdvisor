@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "启用 AI 功能",
   "settings.ai_investigator_enabled.description": "启用调查代理，它会跨数据源深度分析，找出矛盾、数据质量问题和系统错误。需要先启用并配置 AI。默认关闭。",
   "settings.ai_investigator_enabled.label": "启用调查代理",
-  "settings.ai_investigator_requests_per_day.description": "每天运行调查分析的次数上限。每次调查都使用扩展思考，比其他 AI 请求费用更高。每天午夜重置。",
+  "settings.ai_investigator_requests_per_day.description": "每天运行调查分析的次数上限。每天午夜重置。",
   "settings.ai_investigator_requests_per_day.label": "每日调查请求次数",
   "settings.ai_manual_requests_per_day.description": "每天由用户触发的 AI 请求上限。用于限制调查分析报告等按需功能的用量。每天午夜重置。",
   "settings.ai_manual_requests_per_day.label": "每日手动请求次数",

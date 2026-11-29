@@ -19,7 +19,9 @@ CONF_GITHUB_REPO = "github_repo"
 # Issue #1062: config keys whose values must never appear in diagnostics output (download
 # or dump_diagnostics log). Not CONFIG_METADATA "sensitive" flags: that dict also drives the
 # Settings tab and the suggestion-accept write allowlist, which a secret must not join.
-REDACTED_CONFIG_KEYS = frozenset({"notify_service", CONF_GITHUB_TOKEN})
+# "ai_api_key" is the removed built-in Claude key (Issue #1650): the v22 migration deletes it, but it stays here for a
+# few releases as defence in depth, so a key that somehow reappears in a stored entry never reaches a diagnostics file.
+REDACTED_CONFIG_KEYS = frozenset({"notify_service", CONF_GITHUB_TOKEN, "ai_api_key"})
 API_SUBMIT_GITHUB_ISSUE = "/api/climate_advisor/submit_github_issue"
 
 # Default setpoints (°F) — reformatted to match a real, tuned installation's own
@@ -1723,11 +1725,7 @@ CONFIG_METADATA = {
     },
     "ai_investigator_requests_per_day": {
         "label": "Investigator Requests Per Day",
-        "description": (
-            "Maximum investigative analysis runs per day."
-            " Each investigation uses extended thinking and is more expensive than other AI requests."
-            " Resets at midnight."
-        ),
+        "description": ("Maximum investigative analysis runs per day. Resets at midnight."),
         "category": "ai_settings",
     },
 }

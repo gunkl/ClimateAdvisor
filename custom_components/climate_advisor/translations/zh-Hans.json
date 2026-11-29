@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "每日自动 AI 请求的最大次数（午夜重置）。",
           "ai_manual_requests_per_day": "每日用户触发的 AI 请求的最大次数（午夜重置）。",
           "ai_investigator_enabled": "启用调查代理（需要启用 AI）。执行深入的跨数据源分析，以发现不一致和数据问题。",
-          "ai_investigator_requests_per_day": "每日调查分析的最大运行次数。每次调查都使用扩展思考。午夜重置。"
+          "ai_investigator_requests_per_day": "每日调查分析的最大运行次数。午夜重置。"
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "内置 Claude 已移除",
-      "description": "Climate Advisor 不再有自己的 Claude 客户端，它保存的 Claude API 密钥也已删除。AI 报告现在来自 Home Assistant 的 AI 任务实体，目前尚未选择任何实体。\n\n要再次获得 AI 报告，请在 Home Assistant 中添加一个 AI 集成（例如 Anthropic），为它添加一个 AI 任务，并把最大令牌数设为 8192 或更多。然后打开 Climate Advisor 的选项，进入 AI 设置并选择该实体。此设置适用于所有区域。\n\n在此之前，Climate Advisor 会生成不使用 AI 的普通报告。选择实体或关闭 AI 后，Climate Advisor 下次启动时此通知会消失。"
+      "description": "Climate Advisor 不再有自己的 Claude 客户端，它保存的 Claude API 密钥也已删除。AI 报告现在来自 Home Assistant 的 AI 任务实体，目前尚未选择任何实体。\n\n要再次获得 AI 报告，请在 Home Assistant 中添加一个 AI 集成（例如 Anthropic），并为它添加一个 AI 任务。在 Home Assistant 的 Anthropic 集成中，点击该 AI 任务的“配置”，取消勾选“推荐的模型设置”，并把最大令牌数设为 8192 或更多。然后打开 Climate Advisor 的选项，进入 AI 设置并选择该实体。此设置适用于所有区域。\n\n在此之前，点击“调查”会显示一条通知，请你选择 AI 任务实体，也不会自动生成任何 AI 报告。选择实体或关闭 AI 后，Climate Advisor 下次启动时此通知会消失。"
     }
   },
   "common": {

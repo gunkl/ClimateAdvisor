@@ -508,7 +508,7 @@
           "ai_auto_requests_per_day": "1日あたりの自動 AI リクエストの上限です(午前0時にリセット)。",
           "ai_manual_requests_per_day": "1日あたりのユーザー操作による AI リクエストの上限です(午前0時にリセット)。",
           "ai_investigator_enabled": "調査エージェントを有効にします(AI の有効化が必要)。複数のデータソースにまたがる詳細な分析を行い、不整合やデータの問題を見つけます。",
-          "ai_investigator_requests_per_day": "1日あたりの調査分析の実行回数の上限です。各調査では拡張思考を使用します。午前0時にリセットされます。"
+          "ai_investigator_requests_per_day": "1日あたりの調査分析の実行回数の上限です。午前0時にリセットされます。"
         }
       },
       "ai_limits_warning": {
@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "組み込み Claude を削除しました",
-      "description": "Climate Advisor は独自の Claude クライアントを持たなくなり、保存していた Claude API キーも削除されました。AI レポートは Home Assistant の AI タスクエンティティから作成されますが、まだ選択されていません。\n\nAI レポートを再び使うには、Home Assistant に AI インテグレーション（例: Anthropic）を追加し、AI タスクを追加して、最大トークン数を 8192 以上に設定してください。そのうえで Climate Advisor のオプションを開き、「AI の設定」でそのエンティティを選択します。これはすべてのゾーンに適用されます。\n\nそれまでは、Climate Advisor は AI を使わない通常のレポートを作成します。エンティティを選択するか AI をオフにした後、Climate Advisor を次に起動するとこの通知は消えます。"
+      "description": "Climate Advisor は独自の Claude クライアントを持たなくなり、保存していた Claude API キーも削除されました。AI レポートは Home Assistant の AI タスクエンティティから作成されますが、まだ選択されていません。\n\nAI レポートを再び使うには、Home Assistant に AI インテグレーション（例: Anthropic）を追加し、AI タスクを追加してください。Home Assistant の Anthropic インテグレーションで、AI タスクの「設定」をクリックし、「推奨モデル設定」のチェックを外して、最大トークン数を 8192 以上に設定します。そのうえで Climate Advisor のオプションを開き、「AI の設定」でそのエンティティを選択します。これはすべてのゾーンに適用されます。\n\nそれまでは、「調査」を押すと AI タスクエンティティを選択するよう求める通知が表示され、AI レポートは自動では作成されません。エンティティを選択するか AI をオフにした後、Climate Advisor を次に起動するとこの通知は消えます。"
     }
   },
   "common": {

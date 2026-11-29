@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "AI सुविधाएँ चालू करें",
   "settings.ai_investigator_enabled.description": "जांच एजेंट चालू करें, जो विसंगतियों, डेटा गुणवत्ता की समस्याओं और सिस्टम त्रुटियों को खोजने के लिए कई स्रोतों का गहरा विश्लेषण करता है। इसके लिए AI का चालू और कॉन्फ़िगर होना ज़रूरी है। डिफ़ॉल्ट: बंद।",
   "settings.ai_investigator_enabled.label": "जाँच एजेंट चालू करें",
-  "settings.ai_investigator_requests_per_day.description": "प्रति दिन अधिकतम जांच विश्लेषण। हर जांच में विस्तृत सोच का उपयोग होता है और यह अन्य AI अनुरोधों से महंगी है। आधी रात को रीसेट होता है।",
+  "settings.ai_investigator_requests_per_day.description": "प्रति दिन अधिकतम जांच विश्लेषण। आधी रात को रीसेट होता है।",
   "settings.ai_investigator_requests_per_day.label": "प्रतिदिन जाँच एजेंट के अनुरोध",
   "settings.ai_manual_requests_per_day.description": "प्रति दिन उपयोगकर्ता द्वारा शुरू किए गए अधिकतम AI अनुरोध। जांच विश्लेषण रिपोर्ट जैसी ज़रूरत पर चलने वाली सुविधाओं के उपयोग को सीमित करता है। आधी रात को रीसेट होता है।",
   "settings.ai_manual_requests_per_day.label": "प्रतिदिन मैन्युअल अनुरोध",

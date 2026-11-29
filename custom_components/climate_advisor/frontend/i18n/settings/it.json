@@ -21,7 +21,7 @@
   "settings.ai_enabled.label": "Attiva le funzioni IA",
   "settings.ai_investigator_enabled.description": "Attiva l’agente investigativo, che incrocia a fondo le fonti per trovare incongruenze, problemi di qualità dei dati ed errori di sistema. Richiede che l’IA sia attiva e configurata. Disattivato per impostazione predefinita.",
   "settings.ai_investigator_enabled.label": "Attiva l’agente investigativo",
-  "settings.ai_investigator_requests_per_day.description": "Numero massimo di analisi investigative al giorno. Ogni indagine usa un ragionamento esteso e costa più delle altre richieste IA. Si azzera a mezzanotte.",
+  "settings.ai_investigator_requests_per_day.description": "Numero massimo di analisi investigative al giorno. Si azzera a mezzanotte.",
   "settings.ai_investigator_requests_per_day.label": "Richieste dell’agente investigativo al giorno",
   "settings.ai_manual_requests_per_day.description": "Numero massimo di richieste IA avviate da te al giorno. Limita l’uso su richiesta, come il rapporto di indagine. Si azzera a mezzanotte.",
   "settings.ai_manual_requests_per_day.label": "Richieste manuali al giorno",

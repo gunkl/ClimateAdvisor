@@ -13,7 +13,7 @@ const path = require('path');
 // for "_ca" (forecast + no-plan) and the thermostat's finer sensor (past only, from the backtest).
 
 const LIVE = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/chart_v2_zone1_live_095.json'), 'utf8'));
-const FINER = 'sensor.santa_maria_hallway_current_temperature';
+const FINER = 'sensor.thermostat_current_temperature';
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 function shifted(deltaMs) {

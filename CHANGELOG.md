@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.105] — 2026-11-30
+
+### Changed
+- Privacy clean-up of the repository: test data, documentation and the dashboard's sample files no longer contain a real thermostat name, real coordinates, captured home/away timelines or a local file path. The sample files are synthetic or shifted copies that keep the same shapes. No behaviour change.
+
+### Added
+- `tests/test_privacy_guard.py`: fails if a known personal identifier appears in a tracked file. It stores only hashes, never the values.
+
 ## [0.9.102] — 2026-11-30
 
 ### Fixed
@@ -933,7 +941,7 @@ Developer tooling (nothing changes in the home):
 
 - Includes fix 0.8.70 from `main` (#1378 follow-up).
 - Feat #1230 (R1c: switches between room sensors are now visible): every time Climate Advisor changes which sensor it reads the room temperature from, the log and the dashboard's Activity log say so, once, with the sensor's name.
-  - **One clear log line per switch:** for example `Zone "Zone 1": room temperature now from "Santa Maria Hallway Current Temperature" (sensor.santa_maria_hallway_current_temperature, thermostat's finer sensor, 68.72°F) instead of "Santa Maria Hallway" (climate.santa_maria_hallway, thermostat, 69°F): finer sensor proven`. It names the zone, both sensors (friendly name and entity id), what kind of sensor each is (the thermostat, its finer sensor, your dedicated indoor sensor or your sleep sensor), both readings, and why it switched (finer sensor proven, unavailable, stopped updating, more than 1.0 °F apart, two candidate sensors, sleep window started or ended, option set to Off). Before, a switch wrote two differently worded lines, one of which said "changed to the primary source" even when the finer sensor had just taken over.
+  - **One clear log line per switch:** for example `Zone "Zone 1": room temperature now from "Thermostat Current Temperature" (sensor.thermostat_current_temperature, thermostat's finer sensor, 68.72°F) instead of "Thermostat" (climate.thermostat, thermostat, 69°F): finer sensor proven`. It names the zone, both sensors (friendly name and entity id), what kind of sensor each is (the thermostat, its finer sensor, your dedicated indoor sensor or your sleep sensor), both readings, and why it switched (finer sensor proven, unavailable, stopped updating, more than 1.0 °F apart, two candidate sensors, sleep window started or ended, option set to Off). Before, a switch wrote two differently worded lines, one of which said "changed to the primary source" even when the finer sensor had just taken over.
   - **Also in the Activity log:** each switch adds an "indoor source changed" row with the same details.
   - **Quiet when nothing changes:** repeated identical readings and a finer sensor that flaps while it is not in use write nothing. Going back to a sensor after a switch is logged as a switch. While Home Assistant is still starting up nothing is logged; when startup ends you get one line saying which sensor Climate Advisor is using.
 

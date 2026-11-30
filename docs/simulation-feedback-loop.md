@@ -193,7 +193,7 @@ Only scenario JSON files (pending/, golden/) are tracked in git.
 All simulation loop work operates from a dedicated worktree:
 
 ```
-c:/Users/David/Documents/VSCode Projects/ClimateAdvisor-simulation-loop/
+/path/to/ClimateAdvisor-simulation-loop/
     tools/simulation_loop.py          -- the loop agent
     tools/build_historical_scenario.py  -- incident -> BSpec builder
     tools/simulate.py                 -- CLI/MANIFEST shell; engine work in tools/sim_harness/

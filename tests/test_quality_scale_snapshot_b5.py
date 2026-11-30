@@ -37,11 +37,26 @@ def _snapshot(tmp_path: Path, issue: dict, comments: list[dict]) -> str:
     fake = Path(env["FAKE_DIR"])
     (fake / "issue_1637.json").write_text(json.dumps(issue))
     (fake / "comments_1637_p1.json").write_text(json.dumps(comments))
+    pulls = [
+        {"number": 9, "merged_at": "2026-11-20T00:00:00Z", "user": {"login": "gunkl"}, "title": "Merged one"},
+        {"number": 8, "merged_at": None, "user": {"login": "stranger"}, "title": "Closed unmerged"},
+    ]
+    (fake / "pulls_p1.json").write_text(json.dumps(pulls))
+    labelled = [
+        {"number": 7, "state": "open", "title": "Rule x"},
+        {"number": 6, "state": "open", "title": "A PR", "pull_request": {}},
+    ]
+    (fake / "list_p1.json").write_text(json.dumps(labelled))
     work = tmp_path / "ws"
     (work / ".git" / "info").mkdir(parents=True)
     proc = subprocess.run(["bash", "-e", "-c", _SNAP["run"]], env=env, capture_output=True, text=True, cwd=work)
     assert proc.returncode == 0, proc.stderr
     assert ".quality-scale/" in (work / ".git/info/exclude").read_text()
+    lists = (work / ".quality-scale/merged_prs.tsv").read_text() + (
+        work / ".quality-scale/quality_scale_issues.tsv"
+    ).read_text()
+    assert "#9\t2026-11-20T00:00:00Z\tgunkl\tMerged one" in lists and "#7\topen\tRule x" in lists
+    assert "Closed unmerged" not in lists and "A PR" not in lists
     return (work / ".quality-scale/issue.md").read_text()
 
 
@@ -68,7 +83,9 @@ def test_only_the_owner_and_the_status_bots_reach_the_snapshot(tmp_path):
 def test_the_agent_reads_the_snapshot_and_has_no_tool_to_fetch_the_issue():
     step = next(s for s in _STEPS if s.get("id") == "claude")
     tools = re.search(r'--allowedTools "([^"]+)"', step["with"]["claude_args"]).group(1).split(",")
-    assert not [t for t in tools if t.startswith("Bash(gh issue view") or t.startswith("Bash(gh api")]
+    # No gh tool except posting the one comment: `gh issue list --json comments`, `gh pr view --comments` and
+    # `gh api` all return text any stranger can write.
+    assert [t for t in tools if t.startswith("Bash(gh")] == ["Bash(gh issue comment 1637:*)"]
     assert "Bash(gh issue comment 1637:*)" in tools  # it still posts the one status comment
     prompt = step["with"]["prompt"]
     assert "gh issue view" not in prompt and ".quality-scale/issue.md" in prompt

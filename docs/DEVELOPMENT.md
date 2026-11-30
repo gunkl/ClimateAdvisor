@@ -217,7 +217,7 @@ uv run --locked --only-group test ruff check .            # add --fix to auto-fi
 uv run --locked --only-group test ruff format --check .   # drop --check to format
 ```
 
-The pre-commit hooks (ruff `--fix`, ruff-format, validate and the golden integrity check) and the rule about
+The pre-commit hooks (ruff `--fix`, ruff-format, gitleaks on staged changes, validate and the golden integrity check) and the rule about
 re-staging files are in [claude.md, Pre-commit Hooks](../claude.md#pre-commit-hooks).
 
 ## CI
@@ -285,12 +285,13 @@ cannot edit workflows, so a raised cap or more shards is a proposal in the comme
 **What it trusts (Issue #1760).** The agent holds a write token, and anyone can comment on a public issue, so nothing
 a stranger writes may reach it. The only trusted authors are the repository owner and `github-actions[bot]` (what
 `report-failure` writes as); collaborators and `claude[bot]` are not trusted for now. They are defined once, in the
-`TRUSTED_AUTHORS` variable of the "Find the issue" step, and one jq filter applies it everywhere.
+`TRUSTED_AUTHORS` variable of the "Find the issue" step, and one jq filter, in `.github/scripts/trusted_snapshot.sh`,
+applies it everywhere (the quality-scale report uses the same script).
 - **Trigger.** A `workflow_run` starts it only when the run is this repository's own `.github/workflows/nightly.yml`, on the default branch, started by the schedule or a manual dispatch (so a fork's same-named workflow cannot), and failed or was cancelled. The step then checks the chosen run again through the API (path, head repository, default branch, event), in both modes, because a run id is only text: a manual run with a run id that is not such a run fails; an automatic one ends. A manual dispatch needs write access anyway.
 - **Which issue.** Only open issues labelled `nightly-failure` that a trusted author opened. After a run, the issue must contain the exact `<!-- nightly-run: <run id> -->` marker in trusted text (its body, or a trusted comment: a repeat failure puts the marker in a `github-actions[bot]` comment; all comment pages are read; a bot comment counts only if it carries a `nightly-run` marker, so the #1625 failure report and other bot text are not read). `autodiag_failure.py` escapes `<` in what it posts, so the agent's own words cannot plant a marker. By hand, the input must be a number, the issue must carry the label and a trusted opener, and the run id is the last marker in trusted text; with none, or with anything else wrong, the run fails with a message and starts no agent. Automatic runs with nothing matching just end.
 - **What the agent reads.** Not the issue. The step writes a snapshot of its title, body and trusted comments, copies it into the checkout as `.autofix/issue.md` (inside the workspace, where the agent can read it, after checkout so it is not removed, and in `.git/info/exclude` so it is never committed), and the prompt tells the agent to read that file. This filtered snapshot is the security control.
 - **Permissions.** `--permission-mode default` denies whatever is not allowed. `gh` is limited to `gh run view` and `gh run download` of the selected run id (least privilege only: `gh run view <id> --job <job id>` can still show another run's job, but the agent has no way to list other runs or jobs; never `gh run list`: a fork's `pull_request` run of a same-named workflow file would be listed with attacker-chosen names, and a download lands in the workspace), `gh issue comment` and `gh issue edit` for the selected issue number only, and `gh pr create`; there is no `gh api` or `gh pr list`. The earlier-runs timings a timeout diagnosis compares with are computed by the find step from this repository's own schedule/manual nightly runs (last 14 on the default branch, from the API, each run's branch, event, time and conclusion with its jobs; best-effort, a failing call leaves a gap and a warning, never a failed step) and staged as `.autofix/recent_runs.tsv`. This is least privilege, not a boundary: the agent can still run python, uv and git, which can run arbitrary code, so the snapshot, not the allowlist, keeps hostile text away from it. The step scripts take every value from `env`, never from `${{ }}` inside `run:`.
-- **Not covered** (follow-ups in #1760): `quality-scale-report.yml` has the same pattern, the checkout token is readable by the agent, and an outside PR saying "Fixes #N" suppresses the diagnosis. The token's job permissions are unchanged.
+- **Open PRs.** The run skips an issue that an open PR already fixes ("Fixes #N"), but only PRs by a trusted author or `claude[bot]` count, so an outsider's PR cannot switch the diagnosis off. The checkout keeps no credentials (`persist-credentials: false`); the action pushes with its own app token.
 
 **When the diagnosis itself cannot run** (Issue #1625). The action hides Claude's output because the repo is public, so
 a failed Claude step used to leave only "is_error:true" in the log. A follow-up step now runs
@@ -337,7 +338,10 @@ the integration against Home Assistant's quality scale and posts one status comm
 
 It is read-only on the code: it never edits files, the checklist or labels. PRs that complete a rule tick it
 themselves (see claude.md, "Home Assistant Quality Scale: direction of travel"). It logs in the same way as the other
-Claude workflows. On failure, the job summary says why (`autodiag_failure.py`).
+Claude workflows. Like the auto-diagnosis, it never reads the public issue itself: a step first writes
+`.quality-scale/issue.md` (the owner's and the status bots' text only, via `.github/scripts/trusted_snapshot.sh`) plus
+lists of merged PRs and `quality-scale` issues (number, title, author, date), and the agent's only `gh` command is
+posting the one comment. On failure, the job summary says why (`autodiag_failure.py`).
 
 ## Test badges
 

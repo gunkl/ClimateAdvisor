@@ -45,14 +45,15 @@ jobs:
       actions: read
       id-token: write
     steps:
-      # Checked out first: the find step sources .github/scripts/trusted_snapshot.sh from main. Credentials stay
-      # persisted on purpose (no persist-credentials: false): the agent below pushes its fix branch with git from this
-      # checkout, and `contents: write` is that push (B2).
+      # Checked out first: the find step sources .github/scripts/trusted_snapshot.sh from main. No credentials are
+      # kept in the clone: claude-code-action replaces the checkout's credentials with its own app token before the
+      # agent runs, and the agent pushes its fix branch and opens the PR with that token (as claude[bot]).
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
 
       # Issue #1760: the agent below holds a write token, so what it reads and which issue it works on must come from
       # people we trust, not from whoever can comment on a public issue. TRUSTED_AUTHORS is the one definition (the
@@ -135,7 +136,7 @@ jobs:
           # issue. B8: a PR by anyone else saying "Fixes #N" is ignored, so it cannot switch the autofix off.
           gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" | jq -s 'add // []' > "$work/pulls.json"
           if [ -n "$(jq -r --arg trusted "$TRUSTED_AUTHORS $PR_BOT_AUTHORS" --arg marker "" --arg n "$num" "$trusted_def"' [.[] | select(trusted)
-                | select((.body // "") | test("fixes #" + $n + "([^0-9]|$)"; "i"))] | .[0].number // empty' "$work/pulls.json")" ]; then
+                | select((.body // "") | test("(^|[^a-z])fixes #" + $n + "([^0-9]|$)"; "i"))] | .[0].number // empty' "$work/pulls.json")" ]; then
             refuse "An open PR already fixes #$num"
           fi
           # Earlier runs' timings for a timeout diagnosis, computed here from this repository's own nightly runs only
@@ -169,7 +170,7 @@ jobs:
           echo "snapshot=$snapdir/issue.md" >> "$GITHUB_OUTPUT"
 
       # The agent reads the snapshot from the workspace: its Read tool is confined to the working directory, and a
-      # file under it needs no extra --add-dir. It is copied here, after checkout (which would remove it), and kept out
+      # file under it needs no extra --add-dir. It is copied here, into the checkout, and kept out
       # of git (.git/info/exclude) so the agent cannot commit it by accident.
       - name: Stage the filtered issue snapshot for the agent
         if: ${{ steps.find.outputs.issue }}

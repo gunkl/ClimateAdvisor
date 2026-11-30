@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Yerleşik Claude kaldırıldı",
-      "description": "Climate Advisor'ın artık kendi Claude istemcisi yok ve sakladığı Claude API anahtarı silindi. Yapay zekâ raporları artık Home Assistant'ın bir Yapay Zekâ Görevi varlığından geliyor ve henüz hiçbiri seçilmedi.\n\nYapay zekâ raporlarını yeniden almak için Home Assistant'a bir yapay zekâ entegrasyonu ekleyin (örneğin Anthropic) ve ona bir Yapay Zekâ Görevi ekleyin. Home Assistant'ın Anthropic entegrasyonunda Yapay Zekâ Görevi için Yapılandır'a tıklayın, „Önerilen model ayarları”nın işaretini kaldırın ve en yüksek belirteç sayısını 8192 veya daha fazla yapın. Sonra Climate Advisor seçeneklerini açın, Yapay zekâ ayarları bölümünü açın ve o varlığı seçin. Bu, tüm bölgeler için geçerlidir.\n\nO zamana kadar Araştır, bir Yapay Zekâ Görevi varlığı seçmenizi isteyen bir bildirim gösterir ve kendiliğinden hiçbir yapay zekâ raporu yazılmaz. Bu bildirim, bir varlık seçtikten veya yapay zekâyı kapattıktan sonra Climate Advisor'ın bir sonraki başlangıcında kaybolur."
+      "description": "Climate Advisor'ın artık kendi Claude istemcisi yok ve sakladığı Claude API anahtarı silindi. Yapay zekâ raporları artık Home Assistant'ın bir Yapay Zekâ Görevi varlığından geliyor ve henüz hiçbiri seçilmedi.\n\nYapay zekâ raporlarını yeniden almak için Home Assistant'a bir yapay zekâ entegrasyonu ekleyin (örneğin Anthropic) ve ona bir Yapay Zekâ Görevi ekleyin. Home Assistant'ın Anthropic entegrasyonunda Yapay Zekâ Görevi için Yapılandır'a tıklayın, „Önerilen model ayarları”nın işaretini kaldırın ve en yüksek belirteç sayısını 8192 veya daha fazla yapın. Sonra Climate Advisor seçeneklerini açın, Yapay zekâ ayarları bölümünü açın ve o varlığı seçin. Bu, tüm bölgeler için geçerlidir.\n\nO zamana kadar Araştır, bir Yapay Zekâ Görevi varlığı seçmenizi isteyen bir bildirim gösterir ve kendiliğinden hiçbir yapay zekâ raporu yazılmaz. Bu bildirim, bir varlık seçtikten veya yapay zekâyı kapattıktan sonra Climate Advisor'ın bir sonraki başlangıcında kaybolur.\n\nEski anahtarın bir kopyası Home Assistant yedeklerinde hâlâ bulunabilir. Artık kullanmıyorsanız console.anthropic.com adresinden iptal edin (revoke)."
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor {service} işlemini tamamlayamadı: {error}"
+    },
+    "too_frequent": {
+      "message": "{service} bu bölge için az önce kullanıldı. {seconds} sn sonra tekrar deneyin."
     }
   }
 }

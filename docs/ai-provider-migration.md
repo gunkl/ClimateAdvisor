@@ -76,3 +76,12 @@ no longer be taken.
 
 ← Tier 2 parent: [AI Integration Brief](ai-integration.md)
 ↔ [Built-in Claude removal](builtin-claude-removed.md) · [AI client spec](claude-api-spec.md) · [REST API: ai_limits](rest-api.md#get-apiclimate_advisorai_limits-issue-1336)
+
+## The stored Claude key (security hardening)
+
+Every start of the integration removes the stored Claude API key from every zone, including zones disabled during the
+upgrade. A disabled zone that is still below config entry version 22 keeps its other settings and its version (Home
+Assistant does not migrate a disabled entry, so its upgrade runs when it is enabled) and only has the key replaced by
+the marker `removed`; the upgrade still reads "a key was there" to decide on the Repairs notice. The scrub runs from
+`async_setup`, which Home Assistant calls when any zone starts: if every zone is disabled, nothing runs until one is
+enabled. Revoke the old key at console.anthropic.com if it is no longer used.

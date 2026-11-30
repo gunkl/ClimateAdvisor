@@ -8,6 +8,8 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from .claude_api import sanitize_provider_error
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
@@ -240,8 +242,9 @@ class AISkillRegistry:
                     yield {"type": "chunk", "text": event_text}
         except Exception as exc:
             error_code = getattr(exc, "error_code", None)
-            _LOGGER.error("Streaming request failed for skill '%s': error_code=%s %s", name, error_code, exc)
-            yield {"type": "error", "message": str(exc), "error_code": error_code}
+            message = sanitize_provider_error(exc)
+            _LOGGER.error("Streaming request failed for skill '%s': error_code=%s %s", name, error_code, message)
+            yield {"type": "error", "message": message, "error_code": error_code}
             return
 
         try:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import json
 import logging
+import math
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any
@@ -15,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from . import ai_limits, i18n, log_capture, prediction_accuracy, status_text, zone_registry
+from . import ai_limits, cooldown, i18n, log_capture, prediction_accuracy, status_text, zone_registry
 from .ai_skills_context import OUTDOOR_SENSOR_REASON_LABELS, build_event_timeline_table, build_event_timeline_wire
 from .ai_skills_investigator import report_cut_short
 from .const import (
@@ -71,12 +72,15 @@ from .const import (
     DEFAULT_AI_ENABLED,
     DEFAULT_AI_INVESTIGATOR_ENABLED,
     EVENT_LOG_CAP,
+    GITHUB_API_BASE,
     TEMP_SOURCE_CLIMATE_FALLBACK,
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
     TEMP_SOURCE_WEATHER_SERVICE,
     V4_ARCHIVE_LEADS,
     VERSION,
+    github_repo_api_path,
+    github_repo_valid,
 )
 from .engine_inputs import decide, decide_sync
 from .humidity_facts import humid_overcool_enabled
@@ -227,7 +231,7 @@ def _resolve_request_zone(hass: HomeAssistant, request: web.Request, *, allow_gu
     for either one could be the wrong zone.
     """
     zone_id, conflict = _zone_param(request)
-    context = f"{request.method} {request.path} from {request.remote}"
+    context = f"{request.method} {request.path}"  # no client address: warnings reach the AI context and issue bodies
     if conflict:
         _LOGGER.warning(
             "Climate Advisor: %s named two different zones (zone=%s, entry_id=%s) — refused. Send only one.",
@@ -238,6 +242,9 @@ def _resolve_request_zone(hass: HomeAssistant, request: web.Request, *, allow_gu
         return None, True
     return zone_registry.resolve_zone(hass, zone_id, context=context, allow_guess=allow_guess)
 
+
+# The latest ``before_ts`` the chart accepts, in seconds (year 3000): beyond it ``datetime.fromtimestamp`` raises.
+_MAX_CHART_TS = 32503680000.0
 
 # Issue #1341: error code -> catalog key (one literal per key; the English lives in frontend/i18n/errors/en.json).
 _ERROR_KEYS: dict[str, str] = {
@@ -258,6 +265,8 @@ _ERROR_KEYS: dict[str, str] = {
     "timeline_not_ready": "errors.timeline_not_ready",
     "night_strategy_not_ready": "errors.night_strategy_not_ready",
     "invalid_json": "errors.invalid_json",
+    "invalid_before_ts": "errors.invalid_before_ts",
+    "too_frequent": "errors.too_frequent",
     "missing_timestamp": "errors.missing_timestamp",
     "invalid_type": "errors.invalid_type",
     "not_configured": "errors.not_configured",
@@ -282,6 +291,24 @@ def _error_body(hass: HomeAssistant, code: str, **params: Any) -> dict[str, Any]
     body = _msg_fields(hass, i18n.Msg(_ERROR_KEYS[code], **params), "error")
     body["error_code"] = code
     return body
+
+
+async def _json_object(request: web.Request) -> dict[str, Any] | None:
+    """The request's JSON body when it is a JSON object, else ``None`` (no body, bad JSON, or a list/number/string).
+
+    The one body parser of every view: a body that is valid JSON but not an object used to reach ``body.get(...)``
+    and end as a 500. Optional-body views use ``await _json_object(request) or {}``; the others answer 400.
+    """
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001 - any parse failure is "no usable body"
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def _too_frequent(view: HomeAssistantView, hass: HomeAssistant, wait_seconds: int) -> web.Response:
+    """The 429 answer of a refused cooldown claim (``cooldown.claim``)."""
+    return view.json(_error_body(hass, "too_frequent", seconds=wait_seconds), status_code=429)
 
 
 def _coded_extra(hass: HomeAssistant, code: str, **params: Any) -> dict[str, Any]:
@@ -448,7 +475,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 # rule is that every such request is flagged (dashboards on a device's first visit included).
                 zone_registry.flag_unscoped_request(
                     hass,
-                    request=f"{request.method} {request.path} from {request.remote}",
+                    request=f"{request.method} {request.path}",
                     outcome="answered with the list of zones only",
                 )
                 return self.json(
@@ -785,6 +812,9 @@ class ClimateAdvisorChartDataView(HomeAssistantView):
                     before_ts = float(before_ts_str) / 1000.0
                 except ValueError, TypeError:
                     before_ts = None
+                # nan/inf (and a value no date can hold) would raise inside the executor job: refuse it as a 400.
+                if before_ts is not None and not (math.isfinite(before_ts) and 0 <= before_ts <= _MAX_CHART_TS):
+                    return self.json(_error_body(hass, "invalid_before_ts"), status_code=400)
 
             # get_chart_data runs ODE prediction inline — offload to executor to avoid blocking event loop.
             chart_data = await hass.async_add_executor_job(
@@ -916,15 +946,20 @@ class ClimateAdvisorSendBriefingView(HomeAssistantView):
             # sends {"notify": false} — the user is already looking at the screen, so a real
             # notification is unnecessary. Either way this is a manual invocation, so it never
             # sets respect_notification_mute — see _async_send_briefing()'s docstring.
-            try:
-                body = await request.json()
-            except Exception:
-                body = {}
-            notify = bool(body.get("notify", True)) if isinstance(body, dict) else True
+            body = await _json_object(request) or {}
+            notify = bool(body.get("notify", True))
+
+            # A real push/email is throttled (any household member may press the button); a regenerate is not.
+            if notify and (
+                wait := cooldown.claim(coordinator, cooldown.ACTION_BRIEFING, cooldown.BRIEFING_COOLDOWN_SECONDS)
+            ):
+                return _too_frequent(self, hass, wait)
 
             coordinator._briefing_sent_today = False
             from homeassistant.util import dt as dt_util
 
+            # A failed send keeps its claim: the push may already have gone out before a later step (email, saving
+            # state) failed, so releasing it would let repeated presses send unlimited pushes.
             await coordinator._async_send_briefing(dt_util.now(), send_notifications=notify)
             return self.json(
                 {
@@ -950,9 +985,7 @@ class ClimateAdvisorRespondSuggestionView(HomeAssistantView):
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
 
         with log_capture.zone_scope(coordinator.zone_label):
-            try:
-                body = await request.json()
-            except Exception:
+            if (body := await _json_object(request)) is None:
                 return self.json(_error_body(hass, "invalid_json_body"), status_code=400)
 
             action = body.get("action")
@@ -1460,10 +1493,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
 
         with log_capture.zone_scope(coordinator.zone_label):
             # Parse optional JSON body — body may be absent
-            try:
-                body = await request.json()
-            except Exception:
-                body = {}
+            body = await _json_object(request) or {}
 
             focus: str = str(body.get("focus", ""))
             # Issue #920: clamp to 168h (7 days) — the event log's own retention
@@ -1471,7 +1501,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
             # silently did nothing beyond 7 days since the data was never retained.
             try:
                 hours: int = max(1, min(int(body.get("hours", 24)), 168))
-            except ValueError, TypeError:
+            except ValueError, TypeError, OverflowError:  # OverflowError: {"hours": 1e999} parses to inf
                 hours = 24
             deep: bool = bool(body.get("deep", False))
 
@@ -1500,7 +1530,6 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                     headers={
                         "Cache-Control": "no-cache",
                         "X-Accel-Buffering": "no",
-                        "Access-Control-Allow-Origin": "*",
                     }
                 )
                 stream_resp.content_type = "text/event-stream"
@@ -1856,9 +1885,7 @@ class ClimateAdvisorDeleteReportView(HomeAssistantView):
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
 
         with log_capture.zone_scope(coordinator.zone_label):
-            try:
-                body = await request.json()
-            except Exception:
+            if (body := await _json_object(request)) is None:
                 return self.json({"error": "invalid_json", **_coded_extra(hass, "invalid_json")}, status_code=400)
 
             report_type = body.get("report_type", "")
@@ -1903,12 +1930,12 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
         with log_capture.zone_scope(coordinator.zone_label):
             token = coordinator.config.get(CONF_GITHUB_TOKEN, "")
             repo = coordinator.config.get(CONF_GITHUB_REPO, "")
-            if not token or not repo:
+            # A stored repository that fails the format rule (set before it was enforced) is treated as not configured:
+            # it is never put in the request path.
+            if not token or not github_repo_valid(repo):
                 return self.json({"success": False, "error": "not_configured", **_coded_extra(hass, "not_configured")})
 
-            try:
-                body = await request.json()
-            except Exception:
+            if (body := await _json_object(request)) is None:
                 return self.json({"error": "invalid_json", **_coded_extra(hass, "invalid_json")}, status_code=400)
 
             title = str(body.get("title", "")).strip()
@@ -1924,8 +1951,9 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
 
             session = async_get_clientsession(hass)
             try:
-                resp = await session.post(
-                    f"https://api.github.com/repos/{repo}/issues",
+                # ``async with`` releases the connection on every path (the reply was never closed before).
+                async with session.post(
+                    f"{GITHUB_API_BASE}/{github_repo_api_path(repo)}/issues",
                     json={"title": title, "body": issue_body, "labels": labels},
                     headers={
                         "Authorization": f"Bearer {token}",
@@ -1933,13 +1961,22 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
                         "X-GitHub-Api-Version": "2022-11-28",
                     },
                     timeout=aiohttp.ClientTimeout(total=15),
-                )
+                ) as resp:
+                    status = resp.status
+                    issue = None
+                    if status == 201:
+                        # The issue exists now. A reply that is not JSON must not look like a failure (the person
+                        # would retry and file it twice): it is reported as created, without a link.
+                        try:
+                            issue = await resp.json()
+                        except Exception:  # noqa: BLE001
+                            _LOGGER.warning("GitHub issue submission: created, but the reply was not JSON")
             except Exception:
                 _LOGGER.exception("GitHub issue submission: network error")
                 return self.json({"success": False, "error": "network_error", **_coded_extra(hass, "network_error")})
 
-            if resp.status == 201:
-                issue = await resp.json()
+            if status == 201:
+                issue = issue if isinstance(issue, dict) else {}
                 # Issue #1762: the page puts this URL in a link, so only an https://github.com/ address is passed on
                 # (anything else, e.g. a javascript: URL from a proxied or mocked reply, becomes "": the issue was
                 # still created and its number is returned).
@@ -1956,8 +1993,8 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
                 )
 
             # Never log the token — log only the HTTP status
-            _LOGGER.warning("GitHub issue submission: API returned status %d", resp.status)
-            if resp.status == 401:
+            _LOGGER.warning("GitHub issue submission: API returned status %d", status)
+            if status == 401:
                 # Issue #1643: the token was revoked or expired; ask the owner for a new one.
                 from .reauth import async_request_reauth  # noqa: PLC0415
 
@@ -1965,8 +2002,8 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
             return self.json(
                 {
                     "success": False,
-                    "error": f"github_api_{resp.status}",
-                    **_coded_extra(hass, "github_api", status=resp.status),
+                    "error": f"github_api_{status}",
+                    **_coded_extra(hass, "github_api", status=status),
                 }
             )
 

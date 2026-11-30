@@ -249,8 +249,8 @@ Every service takes a **Zone** (`entry_id`), which you pick from the dropdown in
 |---|---|
 | `climate_advisor.respond_to_suggestion` | Accept or dismiss a learning suggestion (`action`, `suggestion_key`) |
 | `climate_advisor.force_reclassify` | Fetch the forecast again and reclassify today |
-| `climate_advisor.resend_briefing` | Rebuild and resend today's briefing |
-| `climate_advisor.dump_diagnostics` | Write a diagnostic snapshot to the HA log |
+| `climate_advisor.resend_briefing` | Rebuild and resend today's briefing (at most once a minute per zone; an earlier repeat is refused with "try again in N s") |
+| `climate_advisor.dump_diagnostics` | Write a diagnostic snapshot to the HA log (at most once every 30 seconds per zone) |
 | `climate_advisor.reset_learning_data` | Reset learned data (`scope`: `all`, `thermal_model`, `weather_bias` or `suggestions`). This can't be undone |
 
 ## Examples

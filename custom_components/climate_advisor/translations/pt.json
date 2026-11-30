@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "O Claude integrado foi removido",
-      "description": "O Climate Advisor já não tem o seu próprio cliente Claude, e a chave de API do Claude que ele guardava foi apagada. Os relatórios de IA agora vêm de uma entidade de Tarefa de IA do Home Assistant, e ainda não há nenhuma escolhida.\n\nPara voltar a ter relatórios de IA, adicione uma integração de IA no Home Assistant (por exemplo, Anthropic) e adicione-lhe uma Tarefa de IA. Na integração Anthropic do Home Assistant, clique em Configurar na Tarefa de IA, desmarque «Definições de modelo recomendadas» e defina os tokens máximos para 8192 ou mais. Depois abra as opções do Climate Advisor, abra Definições de IA e escolha essa entidade. Isto aplica-se a todas as zonas.\n\nAté lá, Investigar mostra um aviso a pedir que escolha uma entidade de Tarefa de IA e nenhum relatório de IA é escrito sozinho. Este aviso desaparece na próxima vez que o Climate Advisor iniciar depois de escolher uma entidade ou desativar a IA."
+      "description": "O Climate Advisor já não tem o seu próprio cliente Claude, e a chave de API do Claude que ele guardava foi apagada. Os relatórios de IA agora vêm de uma entidade de Tarefa de IA do Home Assistant, e ainda não há nenhuma escolhida.\n\nPara voltar a ter relatórios de IA, adicione uma integração de IA no Home Assistant (por exemplo, Anthropic) e adicione-lhe uma Tarefa de IA. Na integração Anthropic do Home Assistant, clique em Configurar na Tarefa de IA, desmarque «Definições de modelo recomendadas» e defina os tokens máximos para 8192 ou mais. Depois abra as opções do Climate Advisor, abra Definições de IA e escolha essa entidade. Isto aplica-se a todas as zonas.\n\nAté lá, Investigar mostra um aviso a pedir que escolha uma entidade de Tarefa de IA e nenhum relatório de IA é escrito sozinho. Este aviso desaparece na próxima vez que o Climate Advisor iniciar depois de escolher uma entidade ou desativar a IA.\n\nUma cópia da chave antiga pode ainda existir nos backups do Home Assistant. Se você não a usa mais, revogue-a em console.anthropic.com."
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "O Climate Advisor não conseguiu concluir {service}: {error}"
+    },
+    "too_frequent": {
+      "message": "{service} acabou de ser usado nesta zona. Tente novamente em {seconds} s."
     }
   }
 }

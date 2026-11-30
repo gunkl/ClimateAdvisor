@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "內建 Claude 已移除",
-      "description": "Climate Advisor 不再有自己的 Claude 用戶端，它儲存的 Claude API 金鑰也已刪除。AI 報告現在來自 Home Assistant 的 AI 任務實體，目前尚未選擇任何實體。\n\n若要再次取得 AI 報告，請在 Home Assistant 中新增一個 AI 整合（例如 Anthropic），並為它新增一個 AI 任務。在 Home Assistant 的 Anthropic 整合中，點選該 AI 任務的「設定」，取消勾選「建議的模型設定」，並將最大 token 數設為 8192 或更多。然後開啟 Climate Advisor 的選項，進入 AI 設定並選擇該實體。此設定適用於所有區域。\n\n在此之前，點選「調查」會顯示一則通知，請你選擇 AI 任務實體，也不會自動產生任何 AI 報告。選擇實體或關閉 AI 後，Climate Advisor 下次啟動時此通知會消失。"
+      "description": "Climate Advisor 不再有自己的 Claude 用戶端，它儲存的 Claude API 金鑰也已刪除。AI 報告現在來自 Home Assistant 的 AI 任務實體，目前尚未選擇任何實體。\n\n若要再次取得 AI 報告，請在 Home Assistant 中新增一個 AI 整合（例如 Anthropic），並為它新增一個 AI 任務。在 Home Assistant 的 Anthropic 整合中，點選該 AI 任務的「設定」，取消勾選「建議的模型設定」，並將最大 token 數設為 8192 或更多。然後開啟 Climate Advisor 的選項，進入 AI 設定並選擇該實體。此設定適用於所有區域。\n\n在此之前，點選「調查」會顯示一則通知，請你選擇 AI 任務實體，也不會自動產生任何 AI 報告。選擇實體或關閉 AI 後，Climate Advisor 下次啟動時此通知會消失。\n\n舊金鑰的副本可能仍保留在 Home Assistant 的備份中。若您不再使用它，請在 console.anthropic.com 撤銷該金鑰。"
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor 無法完成 {service}：{error}"
+    },
+    "too_frequent": {
+      "message": "此區域剛剛使用過 {service}。請在 {seconds} 秒後重試。"
     }
   }
 }

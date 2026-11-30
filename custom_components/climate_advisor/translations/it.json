@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Claude integrato è stato rimosso",
-      "description": "Climate Advisor non ha più un proprio client Claude e la chiave API di Claude che aveva salvato è stata eliminata. I report IA ora provengono da un’entità Attività IA di Home Assistant e al momento non ne è stata scelta nessuna.\n\nPer riavere i report IA, aggiungi un’integrazione IA in Home Assistant (per esempio Anthropic) e aggiungile un’Attività IA. Nell’integrazione Anthropic di Home Assistant, fai clic su Configura sull’Attività IA, deseleziona «Impostazioni modello consigliate» e imposta i token massimi a 8192 o più. Poi apri le opzioni di Climate Advisor, apri Impostazioni IA e scegli quell’entità. Questo vale per tutte le zone.\n\nFino ad allora, Indaga mostra un avviso che chiede di scegliere un’entità Attività IA e nessun report IA viene scritto da solo. Questo avviso scompare al prossimo avvio di Climate Advisor dopo che hai scelto un’entità o disattivato l’IA."
+      "description": "Climate Advisor non ha più un proprio client Claude e la chiave API di Claude che aveva salvato è stata eliminata. I report IA ora provengono da un’entità Attività IA di Home Assistant e al momento non ne è stata scelta nessuna.\n\nPer riavere i report IA, aggiungi un’integrazione IA in Home Assistant (per esempio Anthropic) e aggiungile un’Attività IA. Nell’integrazione Anthropic di Home Assistant, fai clic su Configura sull’Attività IA, deseleziona «Impostazioni modello consigliate» e imposta i token massimi a 8192 o più. Poi apri le opzioni di Climate Advisor, apri Impostazioni IA e scegli quell’entità. Questo vale per tutte le zone.\n\nFino ad allora, Indaga mostra un avviso che chiede di scegliere un’entità Attività IA e nessun report IA viene scritto da solo. Questo avviso scompare al prossimo avvio di Climate Advisor dopo che hai scelto un’entità o disattivato l’IA.\n\nUna copia della vecchia chiave potrebbe essere ancora presente nei backup di Home Assistant. Se non la usi più, revocala su console.anthropic.com."
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor non è riuscito a completare {service}: {error}"
+    },
+    "too_frequent": {
+      "message": "{service} è appena stato usato per questa zona. Riprova tra {seconds} s."
     }
   }
 }

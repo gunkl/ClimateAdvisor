@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import homeassistant.helpers.config_validation as cv
 from homeassistant.config_entries import ConfigEntry
@@ -131,7 +132,60 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """
     await hass.async_add_executor_job(i18n.ensure_catalogs)
     async_setup_services(hass)
+    _scrub_retired_ai_keys(hass)
     return True
+
+
+def _without_retired_ai_keys(data: Mapping[str, Any]) -> dict[str, Any]:
+    """``data`` with every ``AI_RETIRED_KEYS`` key removed, from the entry and from its v21 AI-settings backup.
+
+    The one place the retired Claude settings (the API key above all) are stripped: the v22 migration and the
+    setup-time scrub both use it. Exactly ``AI_RETIRED_KEYS``; no other key is touched.
+    """
+    out = {k: v for k, v in data.items() if k not in AI_RETIRED_KEYS}
+    backup = out.get(AI_SETTINGS_BACKUP_KEY)
+    if isinstance(backup, Mapping):
+        scrubbed = {k: v for k, v in backup.items() if k not in AI_RETIRED_KEYS}
+        if scrubbed:
+            out[AI_SETTINGS_BACKUP_KEY] = scrubbed
+        else:
+            out.pop(AI_SETTINGS_BACKUP_KEY)
+    return out
+
+
+# What replaces the stored Claude key in a zone that is still below v22: a truthy, non-secret marker. The v21 and v22
+# migrations only ask WHETHER a key was there (it decides built-in Claude vs AI Task and the "Built-in Claude was
+# removed" Repairs notice); the v22 migration then deletes it for good.
+_RETIRED_KEY_MARKER = "removed"
+
+
+def _with_key_blanked(data: Mapping[str, Any]) -> dict[str, Any]:
+    """``data`` with the Claude API key (and the one in its v21 backup) replaced by ``_RETIRED_KEY_MARKER``."""
+    out = dict(data)
+    if out.get(CONF_AI_API_KEY):
+        out[CONF_AI_API_KEY] = _RETIRED_KEY_MARKER
+    backup = out.get(AI_SETTINGS_BACKUP_KEY)
+    if isinstance(backup, Mapping) and backup.get(CONF_AI_API_KEY):
+        out[AI_SETTINGS_BACKUP_KEY] = {**backup, CONF_AI_API_KEY: _RETIRED_KEY_MARKER}
+    return out
+
+
+def _scrub_retired_ai_keys(hass: HomeAssistant) -> None:
+    """Remove the stored Claude API key from every zone, disabled zones included, at every start of the integration.
+
+    The v22 migration only runs once per entry, and Home Assistant does not migrate a disabled entry, so a zone
+    disabled during the upgrade would keep its key in ``.storage`` until someone enables it. A zone already at v22
+    loses every retired setting (``_without_retired_ai_keys``). A zone still below v22 keeps its version, so its
+    migration still runs when it is enabled, and only its key is replaced by a marker: the migrations need to
+    know a key existed, never what it was. This runs from ``async_setup``, which Home Assistant calls when any
+    zone of the integration starts: if every zone is disabled nothing starts, and a disabled zone's key goes the
+    next time any zone starts. Never logs a value.
+    """
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        scrubbed = _without_retired_ai_keys(entry.data) if entry.version >= 22 else _with_key_blanked(entry.data)
+        if scrubbed != dict(entry.data):
+            hass.config_entries.async_update_entry(entry, data=scrubbed)
+            _LOGGER.info("Removed retired AI settings from zone %s", entry.title)
 
 
 # Issue #796 Gap 6/8: the REST API views (api.py's API_VIEWS — every view's
@@ -561,15 +615,7 @@ def _migrate_ai_settings_v22(hass: HomeAssistant, config_entry: ConfigEntry) -> 
     data = dict(config_entry.data)
     was_builtin = ai_settings_sync.provider_of(data) == AI_PROVIDER_BUILTIN_CLAUDE and bool(data.get(CONF_AI_ENABLED))
     had_key = bool(data.get(CONF_AI_API_KEY))
-    for key in AI_RETIRED_KEYS:
-        data.pop(key, None)
-    backup = data.get(AI_SETTINGS_BACKUP_KEY)
-    if isinstance(backup, Mapping):
-        scrubbed = {k: v for k, v in backup.items() if k not in AI_RETIRED_KEYS}
-        if scrubbed:
-            data[AI_SETTINGS_BACKUP_KEY] = scrubbed
-        else:
-            data.pop(AI_SETTINGS_BACKUP_KEY)
+    data = _without_retired_ai_keys(data)
     if was_builtin and had_key:
         data.setdefault(CONF_AI_TASK_ENTITY, DEFAULT_AI_TASK_ENTITY)
         ir.async_create_issue(

@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "Pausa di spegnimento della ventola terminata.",
   "errors.feedback_value": "feedback deve essere «correct» o «incorrect»",
   "errors.github_api": "GitHub ha restituito un errore (HTTP {status}).",
+  "errors.invalid_before_ts": "before_ts deve essere un numero finito di millisecondi.",
   "errors.invalid_json": "Il corpo della richiesta non è un JSON valido.",
   "errors.invalid_json_body": "Corpo JSON non valido",
   "errors.invalid_type": "Questo tipo di rapporto non è supportato.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "Obbligatorio: suggestion_key",
   "errors.suggestion_key_unknown": "suggestion_key sconosciuta: {suggestion_key}",
   "errors.timeline_not_ready": "La cronologia delle operazioni non è ancora pronta.",
+  "errors.too_frequent": "È appena stato fatto. Riprova tra {seconds} s.",
   "errors.zone_selection_required": "Sono configurate più zone di Climate Advisor — aggiungere {hint} (uno dei valori entry_id in «zones») in modo che la richiesta indichi esattamente una zona."
 }

@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "पंखा बंद रखने का विराम समाप्त हुआ।",
   "errors.feedback_value": "feedback 'correct' या 'incorrect' होना चाहिए",
   "errors.github_api": "GitHub ने त्रुटि लौटाई (HTTP {status})।",
+  "errors.invalid_before_ts": "before_ts मिलीसेकंड में एक सीमित संख्या होनी चाहिए।",
   "errors.invalid_json": "अनुरोध की बॉडी मान्य JSON नहीं है।",
   "errors.invalid_json_body": "JSON बॉडी अमान्य है",
   "errors.invalid_type": "यह रिपोर्ट प्रकार समर्थित नहीं है।",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "आवश्यक: suggestion_key",
   "errors.suggestion_key_unknown": "अज्ञात suggestion_key: {suggestion_key}",
   "errors.timeline_not_ready": "कार्रवाई की टाइमलाइन अभी तैयार नहीं है।",
+  "errors.too_frequent": "यह अभी-अभी किया गया है। {seconds} सेकंड बाद फिर कोशिश करें।",
   "errors.zone_selection_required": "कई Climate Advisor ज़ोन कॉन्फ़िगर हैं — {hint} जोड़ें ('zones' में दिए गए entry_id मानों में से एक), ताकि अनुरोध में ठीक एक ज़ोन का नाम हो।"
 }

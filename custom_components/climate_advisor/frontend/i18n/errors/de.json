@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "Ventilator-Aus-Pause beendet.",
   "errors.feedback_value": "feedback muss „correct“ oder „incorrect“ sein",
   "errors.github_api": "GitHub hat einen Fehler gemeldet (HTTP {status}).",
+  "errors.invalid_before_ts": "before_ts muss eine endliche Zahl in Millisekunden sein.",
   "errors.invalid_json": "Der Anfragetext ist kein gültiges JSON.",
   "errors.invalid_json_body": "Ungültiger JSON-Text",
   "errors.invalid_type": "Dieser Berichtstyp wird nicht unterstützt.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "Erforderlich: suggestion_key",
   "errors.suggestion_key_unknown": "Unbekannter suggestion_key: {suggestion_key}",
   "errors.timeline_not_ready": "Die Ablaufübersicht ist noch nicht bereit.",
+  "errors.too_frequent": "Das wurde gerade erst ausgeführt. Versuche es in {seconds} s erneut.",
   "errors.zone_selection_required": "Es sind mehrere Climate-Advisor-Zonen eingerichtet — füge {hint} hinzu (einen der entry_id-Werte in „zones“), damit die Anfrage genau eine Zone benennt."
 }

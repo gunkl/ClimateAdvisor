@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "Пауза с выключенным вентилятором завершена.",
   "errors.feedback_value": "feedback должен быть 'correct' или 'incorrect'",
   "errors.github_api": "GitHub вернул ошибку (HTTP {status}).",
+  "errors.invalid_before_ts": "before_ts должно быть конечным числом миллисекунд.",
   "errors.invalid_json": "Тело запроса не является корректным JSON.",
   "errors.invalid_json_body": "Некорректное тело JSON",
   "errors.invalid_type": "Тип отчёта не поддерживается.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "Требуется: suggestion_key",
   "errors.suggestion_key_unknown": "Неизвестный suggestion_key: {suggestion_key}",
   "errors.timeline_not_ready": "Временная шкала операций ещё не готова.",
+  "errors.too_frequent": "Это только что было выполнено. Повторите попытку через {seconds} с.",
   "errors.zone_selection_required": "Настроено несколько зон Climate Advisor — добавьте {hint} (одно из значений entry_id в 'zones'), чтобы запрос указывал ровно одну зону."
 }

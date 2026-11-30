@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Claude intégré a été supprimé",
-      "description": "Climate Advisor n’a plus son propre client Claude, et la clé d’API Claude qu’il avait enregistrée a été supprimée. Les rapports d’IA proviennent désormais d’une entité Tâche IA de Home Assistant, et aucune n’est encore choisie.\n\nPour retrouver les rapports d’IA, ajoutez une intégration d’IA dans Home Assistant (par exemple Anthropic) et ajoutez-lui une Tâche IA. Dans l’intégration Anthropic de Home Assistant, cliquez sur Configurer sur la Tâche IA, décochez « Paramètres de modèle recommandés » et réglez les jetons maximum à 8192 ou plus. Ouvrez ensuite les options de Climate Advisor, ouvrez Paramètres de l’IA et choisissez cette entité. Cela s’applique à toutes les zones.\n\nD’ici là, Enquêter affiche un avis qui demande de choisir une entité Tâche IA, et aucun rapport d’IA n’est écrit de lui-même. Cet avis disparaît au prochain démarrage de Climate Advisor après que vous avez choisi une entité ou désactivé l’IA."
+      "description": "Climate Advisor n’a plus son propre client Claude, et la clé d’API Claude qu’il avait enregistrée a été supprimée. Les rapports d’IA proviennent désormais d’une entité Tâche IA de Home Assistant, et aucune n’est encore choisie.\n\nPour retrouver les rapports d’IA, ajoutez une intégration d’IA dans Home Assistant (par exemple Anthropic) et ajoutez-lui une Tâche IA. Dans l’intégration Anthropic de Home Assistant, cliquez sur Configurer sur la Tâche IA, décochez « Paramètres de modèle recommandés » et réglez les jetons maximum à 8192 ou plus. Ouvrez ensuite les options de Climate Advisor, ouvrez Paramètres de l’IA et choisissez cette entité. Cela s’applique à toutes les zones.\n\nD’ici là, Enquêter affiche un avis qui demande de choisir une entité Tâche IA, et aucun rapport d’IA n’est écrit de lui-même. Cet avis disparaît au prochain démarrage de Climate Advisor après que vous avez choisi une entité ou désactivé l’IA.\n\nUne copie de l’ancienne clé peut subsister dans les sauvegardes de Home Assistant. Si vous ne l’utilisez plus, révoquez-la sur console.anthropic.com."
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor n’a pas pu terminer {service} : {error}"
+    },
+    "too_frequent": {
+      "message": "{service} vient d’être utilisé pour cette zone. Réessayez dans {seconds} s."
     }
   }
 }

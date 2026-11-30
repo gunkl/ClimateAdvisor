@@ -122,6 +122,13 @@ class TestCriticalEntities:
         assert matches[0].criticality == "critical"
         assert matches[0].status == "missing"
 
+    def test_missing_notify_service_name_is_not_exposed(self):
+        """Security: the issue never carries the service name (it can contain a person's name)."""
+        config = {**BASE_CONFIG, "notify_service": "notify.mobile_app_alice_phone"}
+        hass = _make_hass(states={"climate.thermostat": "cool", "weather.home": "sunny"}, services=set())
+        issue = next(i for i in run_entity_health_sweep(hass, config) if i.config_key == "notify_service")
+        assert "alice" not in repr(issue).lower()
+
     def test_notify_service_bare_name_without_domain_prefix(self):
         """notify_service may be stored without the 'notify.' prefix."""
         config = {**BASE_CONFIG, "notify_service": "mobile_app"}

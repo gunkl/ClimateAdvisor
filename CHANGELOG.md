@@ -6,7 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ## [0.9.104] — 2026-11-30
 
 ### Security
-- #9999 (hardening; nothing changes in how your house is controlled): a security review of the integration found several places that told or trusted more than they should. Fixed:
+- #1772 (hardening; nothing changes in how your house is controlled): a security review of the integration found several places that told or trusted more than they should. Fixed:
   - **GitHub issue form:** the incident package is no longer added to a GitHub issue after you have reviewed it. It now appears in the issue text box when you open the form, where you can read, edit or delete it before pressing Submit; what is in the box is exactly what is sent.
   - **Notify service name:** a missing notification service is reported without its name (names such as `notify.mobile_app_<person>` can contain a person's name), so it no longer shows up in the Status page, events, AI reports or diagnostics.
   - **AI provider errors:** the error text from your AI provider is cleaned (web addresses and key-looking strings removed, shortened to 300 characters) before it is stored, shown in a report or put in a GitHub issue.

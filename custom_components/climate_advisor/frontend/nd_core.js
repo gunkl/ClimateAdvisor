@@ -141,6 +141,10 @@
     return null;
   }
   ND.getToken = getToken;
+  ND.isAdmin = function () {
+    var h = I.hass();
+    return !h || !h.user || h.user.is_admin !== false;
+  };
 
   // ---------- API (zone-aware) ----------
   ND.withZone = function (path) {
@@ -175,7 +179,15 @@
     }
     if (!resp.ok) {
       var msg = 'HTTP ' + resp.status, b = null;
-      try { b = await resp.json(); if (b && b.message) msg = b.message; } catch (e) { /* ignore */ }
+      try {
+        b = await resp.json();
+        if (b) {
+          var wire = (b.error_msg && ND.text(b, 'error')) || (b.message_msg && ND.text(b, 'message'));
+          if (wire) msg = wire;
+          else if (b.message) msg = b.message;
+          else if (b.error) msg = b.error;
+        }
+      } catch (e) { /* ignore */ }
       var err = new Error(msg); err.status = resp.status; err.body = b; // callers tell 'no plan yet' (503) from a failure
       throw err;
     }

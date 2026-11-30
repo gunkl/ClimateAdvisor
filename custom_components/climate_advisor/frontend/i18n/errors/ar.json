@@ -1,6 +1,7 @@
 {
   "errors.action_or_feedback_required": "مطلوب: action (accept/dismiss) أو feedback (correct/incorrect)",
   "errors.action_value": "يجب أن يكون action إما 'accept' أو 'dismiss'",
+  "errors.admin_required": "يمكن لمسؤول Home Assistant فقط القيام بذلك.",
   "errors.ai_client_unavailable": "عميل الذكاء الاصطناعي غير متاح",
   "errors.ai_not_enabled": "ميزات الذكاء الاصطناعي غير مفعّلة",
   "errors.automation_toggled": "تم {state, select, enabled {تفعيل} other {تعطيل}} الأتمتة.",

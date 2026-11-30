@@ -187,6 +187,14 @@ def _zone_param(request: web.Request) -> tuple[str | None, bool]:
     return zone or entry_id, False
 
 
+def _require_admin(view: HomeAssistantView, request: web.Request) -> web.Response | None:
+    """Return a 403 response if the authenticated Home Assistant user is not an administrator."""
+    user = request.get("hass_user")
+    if user is None or not getattr(user, "is_admin", False):
+        return view.json(_error_body(request.app["hass"], "admin_required"), status_code=403)
+    return None
+
+
 def _get_coordinator(hass: HomeAssistant, request: web.Request):
     """Resolve the zone coordinator this request targets.
 
@@ -233,6 +241,7 @@ def _resolve_request_zone(hass: HomeAssistant, request: web.Request, *, allow_gu
 
 # Issue #1341: error code -> catalog key (one literal per key; the English lives in frontend/i18n/errors/en.json).
 _ERROR_KEYS: dict[str, str] = {
+    "admin_required": "errors.admin_required",
     "not_loaded": "errors.not_loaded",
     "zone_selection_required": "errors.zone_selection_required",
     "invalid_verbosity": "errors.invalid_verbosity",
@@ -1440,6 +1449,8 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1835,6 +1846,8 @@ class ClimateAdvisorDeleteReportView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         hass = request.app["hass"]
         coordinator, ambiguous_refused = _get_coordinator(hass, request)
         if ambiguous_refused:
@@ -1876,6 +1889,8 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
         import aiohttp
 
         hass = request.app["hass"]

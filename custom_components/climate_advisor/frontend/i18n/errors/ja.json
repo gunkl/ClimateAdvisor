@@ -1,6 +1,7 @@
 {
   "errors.action_or_feedback_required": "必須：action（accept/dismiss）または feedback（correct/incorrect）",
   "errors.action_value": "action は 'accept' または 'dismiss' にしてください",
+  "errors.admin_required": "これを行えるのは Home Assistant の管理者のみです。",
   "errors.ai_client_unavailable": "AI クライアントを利用できません",
   "errors.ai_not_enabled": "AI 機能が有効になっていません",
   "errors.automation_toggled": "自動制御を{state, select, enabled {有効} other {無効}}にしました。",

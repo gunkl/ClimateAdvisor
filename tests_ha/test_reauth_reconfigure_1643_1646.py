@@ -69,6 +69,7 @@ async def test_rejected_github_token_asks_for_a_new_one(make_house, aioclient_mo
     from custom_components.climate_advisor.api import ClimateAdvisorSubmitGithubIssueView
 
     aioclient_mock.post("https://api.github.com/repos/me/house/issues", status=401)
+    admin_user = types.SimpleNamespace(is_admin=True)
     request = types.SimpleNamespace(
         app={"hass": hass},
         method="POST",
@@ -76,6 +77,7 @@ async def test_rejected_github_token_asks_for_a_new_one(make_house, aioclient_mo
         remote="127.0.0.1",
         query={"entry_id": entry_id},
         json=AsyncMock(return_value={"title": "Report", "body": "text"}),
+        get=lambda key, default=None: admin_user if key == "hass_user" else default,
     )
     response = await ClimateAdvisorSubmitGithubIssueView().post(request)
     assert response.status == 200
@@ -107,6 +109,7 @@ async def test_github_submission_refused_for_another_reason_asks_for_nothing(mak
     from custom_components.climate_advisor.api import ClimateAdvisorSubmitGithubIssueView
 
     aioclient_mock.post("https://api.github.com/repos/me/house/issues", status=422)
+    admin_user = types.SimpleNamespace(is_admin=True)
     request = types.SimpleNamespace(
         app={"hass": house.hass},
         method="POST",
@@ -114,6 +117,7 @@ async def test_github_submission_refused_for_another_reason_asks_for_nothing(mak
         remote="127.0.0.1",
         query={"entry_id": house.ca_entry.entry_id},
         json=AsyncMock(return_value={"title": "Report"}),
+        get=lambda key, default=None: admin_user if key == "hass_user" else default,
     )
     await ClimateAdvisorSubmitGithubIssueView().post(request)
     await house.hass.async_block_till_done()

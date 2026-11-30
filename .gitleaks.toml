@@ -1,0 +1,17 @@
+# Secret scanning config for gitleaks (CI: .github/workflows/validate.yml lint job; local: pre-commit).
+# Starts from gitleaks' default rules; the allowlists below hold only reviewed false positives, each as narrow as
+# possible (one rule, one file) so they cannot hide a real key anywhere else.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Throwaway bcrypt hash for the local integration harness user (tools/integration_harness/README.md)"
+paths = ['''^tools/integration_harness/config-seed/\.storage/auth_provider\.homeassistant$''']
+
+[[allowlists]]
+description = "IANA time-zone payloads ({\"key\": \"America/Chicago\"}) in the offload tests, not API keys"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/test_offload_jobs_1722\.py$''']
+regexTarget = "match"
+regexes = ['''key"?:\s*"[A-Z][A-Za-z_]+/[A-Za-z_]+"?$''']

@@ -6,10 +6,20 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ## [0.9.105] — 2026-11-30
 
 ### Changed
-- Privacy clean-up of the repository: test data, documentation and the dashboard's sample files no longer contain a real thermostat name, real coordinates, captured home/away timelines or a local file path. The sample files are synthetic or shifted copies that keep the same shapes. No behaviour change.
+- Privacy clean-up of the repository: test data and documentation now use neutral thermostat and sensor names and neutral coordinates, and a local file path in a doc is generic. The dashboard's sample files and two chart test fixtures are copies of earlier captures with dates shifted, measured temperatures perturbed and entity names replaced; their overall shape (and the order of events in them) is kept, so they are not fully synthetic. No behaviour change.
 
 ### Added
-- `tests/test_privacy_guard.py`: fails if a known personal identifier appears in a tracked file. It stores only hashes, never the values.
+- `tests/test_privacy_guard.py`: fails if a removed personal identifier appears again in a tracked file. It keeps the values as digests rather than in plain text.
+
+## [0.9.103] — 2026-11-30
+
+### Security
+- Repository and CI hardening (nothing in the integration changes for the person at home):
+  - The `@claude` assistant workflow now starts only for text written by the repository owner, and the monthly quality-scale report reads a snapshot of its tracking issue that holds only the owner's and the status bots' comments (the same shared script as the nightly auto-diagnosis, #1760), instead of every public comment; it has no tool left that reads issues or pull requests.
+  - The nightly auto-diagnosis no longer skips an issue because a stranger's pull request says "Fixes #N"; only the owner's, the bots' and the Claude app's pull requests count.
+  - Text from the agent or a log that is quoted in a failure comment can no longer close the quote or mention a user.
+  - Workflow checkouts no longer keep the job token in the cloned repository; the submission check runs only for pull requests into `main`; the test-only Anthropic token exchange workflow is removed.
+  - Added `SECURITY.md` (private vulnerability reporting), a gitleaks secret scan on commit and in CI (every third-party action is now pinned to a commit), and the validation script no longer prints text that looks like a secret.
 
 ## [0.9.102] — 2026-11-30
 

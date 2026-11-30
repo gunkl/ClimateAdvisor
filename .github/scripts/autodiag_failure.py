@@ -82,7 +82,13 @@ def redact(text: str, limit: int = 400) -> str:
     # Issue #1760: this text is posted on the issue as github-actions[bot], which the auto-diagnosis trusts. "<" is
     # escaped so the agent's own words cannot carry a "<!-- nightly-run: N -->" marker (or any HTML comment) into
     # trusted text.
-    return " ".join(_TOKEN_LIKE.sub("[redacted]", text.replace("<", "&lt;")).split())[:limit]
+    #
+    # B7: the result is written inside an inline code span (`...`) of a comment, and the agent's / the log's text is
+    # untrusted. A backtick would close the span and let the rest render as Markdown (links, images), and an "@name"
+    # would mention that user. Backticks become apostrophes (no code span can be closed or opened), and "@" gets a
+    # zero-width space after it, so GitHub finds no mention (the text still reads the same).
+    safe = text.replace("<", "&lt;").replace("`", "'").replace("@", "@\u200b")
+    return " ".join(_TOKEN_LIKE.sub("[redacted]", safe).split())[:limit]
 
 
 def summarize(messages: list[dict]) -> dict[str, str]:

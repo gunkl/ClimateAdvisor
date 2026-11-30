@@ -514,7 +514,7 @@ def test_three_zone_concurrency_real_zone_plus_two_dev_test_zones():
 
     async def _run() -> None:
         await asyncio.gather(
-            _zone_cycle("thermostat", 0.03),
+            _zone_cycle("home_zone", 0.03),
             _zone_cycle("dev_simulated_zone", 0.01),
             _zone_cycle("dev_test_zone_2", 0.02),
         )
@@ -525,6 +525,6 @@ def test_three_zone_concurrency_real_zone_plus_two_dev_test_zones():
         logger.removeHandler(handler)
 
     records = {r["message"]: r["zone"] for r in handler.get_records()}
-    assert records["cycle warning for thermostat"] == "thermostat"
+    assert records["cycle warning for home_zone"] == "home_zone"
     assert records["cycle warning for dev_simulated_zone"] == "dev_simulated_zone"
     assert records["cycle warning for dev_test_zone_2"] == "dev_test_zone_2"

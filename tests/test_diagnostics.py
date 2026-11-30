@@ -239,7 +239,7 @@ class TestNativeHook:
 
 
 # ── coordinate leak detection (rounding-aware, timestamp-safe) ───────────────────────────────────
-_FIXTURE_COORDS = (41.890251, 12.497373)
+_FIXTURE_COORDS = (-33.856784, 151.215297)
 # Any ISO date / datetime fragment: its digits (seconds, fractions) are not coordinates.
 _ISO_FRAGMENT = re.compile(
     r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?"
@@ -262,7 +262,7 @@ def _leaf_values(node):
 def _coordinate_leaks(payload, coords, *, tolerance: float = 0.01) -> list:
     """Leaves of ``payload`` that disclose a coordinate, exactly or rounded.
 
-    * a numeric leaf within ``tolerance`` of a coordinate (so 41.89 and 41.8903 both count);
+    * a numeric leaf within ``tolerance`` of a coordinate (so -33.86 and -33.8568 both count);
     * a string leaf that contains a coordinate to 2+ decimals (rounded or truncated), after
       removing ISO date/time fragments (a timestamp's seconds are not a location).
     """
@@ -327,8 +327,8 @@ class TestThermostatSnapshotInPayload:
             "serial_number": "SN-12345",
             "mac_address": "AA:BB:CC:DD:EE:FF",
             "ip_address": "192.168.1.50",
-            "latitude": 41.890251,
-            "longitude": 12.497373,
+            "latitude": -33.856784,
+            "longitude": 151.215297,
         }
         hass.states.get.side_effect = lambda eid: (
             MagicMock(state="off", attributes=attrs) if eid == "climate.t" else None
@@ -360,9 +360,9 @@ class TestThermostatSnapshotInPayload:
         # Identifier strings are distinctive enough for a substring check on the whole payload.
         for leak in ("SN-12345", "SN-999", "AA:BB:CC:DD:EE:FF", "192.168.1.50"):
             assert leak not in text, leak
-        # Coordinates are numbers, so a raw substring check can collide with a timestamp's seconds
-        # fraction ("...:03:41.890+00:00" contains "41.89"; about 1 run in 600). Check structured
-        # leaves instead, with rounding-aware rules (see _coordinate_leaks).
+        # Coordinates are numbers, so a raw substring check can collide with digits elsewhere (a timestamp's
+        # seconds fraction, a longer number). Check structured leaves instead, with rounding-aware rules
+        # (see _coordinate_leaks).
         assert _coordinate_leaks(payload, _FIXTURE_COORDS) == []
         assert "sams_phone" not in text
         assert "super-secret" not in text
@@ -374,20 +374,20 @@ class TestThermostatSnapshotInPayload:
         clean = asyncio.run(async_get_diagnostics_payload(hass, entry))
         assert _coordinate_leaks(clean, _FIXTURE_COORDS) == []
 
-        for planted in (41.89, 41.8903, 12.5, 12.49, "41.89", "lat=41.8902", "at 12.4974, somewhere"):
+        for planted in (-33.86, -33.8568, 151.22, 151.21, "-33.86", "lat=-33.8568", "at 151.2153, somewhere"):
             sabotaged = {**clean, "recent_hvac_events": [*clean["recent_hvac_events"], {"where": planted}]}
             assert _coordinate_leaks(sabotaged, _FIXTURE_COORDS) == [planted], planted
-        nested = {**clean, "thermostat_snapshot": {**clean["thermostat_snapshot"], "loc": {"lat": 41.890251}}}
-        assert _coordinate_leaks(nested, _FIXTURE_COORDS) == [41.890251]
+        nested = {**clean, "thermostat_snapshot": {**clean["thermostat_snapshot"], "loc": {"lat": -33.856784}}}
+        assert _coordinate_leaks(nested, _FIXTURE_COORDS) == [-33.856784]
 
     def test_coordinate_leak_check_ignores_timestamps_and_ordinary_numbers(self):
         benign = {
-            "ts": "2026-10-30T10:03:41.890251+00:00",
-            "also": "2026-10-30 10:03:41.89",
-            "clock": "10:03:41.890",
+            "ts": "2026-10-30T10:03:33.856784+00:00",
+            "also": "2026-10-30 10:03:33.85",
+            "clock": "10:03:33.856",
             "temp": 72.5,
             "n": 134,
-            "span": "141.89 minutes",
+            "span": "1151.22 minutes",
             "ok": True,
         }
         assert _coordinate_leaks(benign, _FIXTURE_COORDS) == []

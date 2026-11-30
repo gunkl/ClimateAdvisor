@@ -38,13 +38,13 @@ _SENSI_ATTRS = {
     "serial_number": "SN-12345-ABC",
     "mac_address": "AA:BB:CC:DD:EE:FF",
     "ip_address": "192.168.1.77",
-    "latitude": 41.8902,
-    "longitude": 12.4924,
+    "latitude": -33.8568,
+    "longitude": 151.2153,
     "wifi_ssid": "HomeNet",
     "firmware_version": "4.1.2.3",
 }
 
-_LEAKS = ("SN-12345-ABC", "AA:BB:CC:DD:EE:FF", "192.168.1.77", "41.8902", "12.4924", "HomeNet", "Sams")
+_LEAKS = ("SN-12345-ABC", "AA:BB:CC:DD:EE:FF", "192.168.1.77", "-33.8568", "151.2153", "HomeNet", "Sams")
 
 
 def _hass_with(attrs, state="heat", fan_attrs=None):

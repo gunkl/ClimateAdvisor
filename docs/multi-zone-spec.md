@@ -1417,7 +1417,7 @@ the ~5 `async_call_later`-scheduled closures reachable from them — both
 previously documented here as a known, unfixed residual gap. Split off from
 Issue #910, which surfaced the concrete occupant-facing symptom: a 64°F
 "Morning check" warning that actually fired in a different (dev/test) zone
-leaked into the real `thermostat` zone's AI Investigator report,
+leaked into the real `home_zone` zone's AI Investigator report,
 labeled `(zone=unknown zone)`, even though that zone's own logs showed 66°F
 at the same timestamp.
 

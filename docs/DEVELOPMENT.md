@@ -327,6 +327,13 @@ in the Claude Console. No Claude secret is stored in the repository or its Actio
 (The `anthropic-wif-test.yml` check that exchanged a token on every push was removed; to test the rule, run
 **Actions → Nightly failure auto-diagnosis → Run workflow** for a nightly-failure issue.)
 
+**Pinned actions.** Every `uses:` is pinned to a full commit SHA with the version in a comment
+(`tests/test_ci_hardening_wiring.py` enforces it); Dependabot's weekly github-actions update moves the tagged ones.
+`hacs/action` and `home-assistant/actions/hassfest` publish no release tags, so they are pinned to a branch-head
+commit (comment `# main <date>` / `# master <date>`) that Dependabot cannot bump: refresh them by hand now and then with
+`git ls-remote https://github.com/hacs/action refs/heads/main` and
+`git ls-remote https://github.com/home-assistant/actions refs/heads/master`.
+
 ### Quality scale monthly status (`quality-scale-report.yml`)
 
 On the 1st of each month (or by hand: **Actions → Quality scale monthly status → Run workflow**), Claude re-assesses
@@ -340,7 +347,7 @@ It is read-only on the code: it never edits files, the checklist or labels. PRs 
 themselves (see claude.md, "Home Assistant Quality Scale: direction of travel"). It logs in the same way as the other
 Claude workflows. Like the auto-diagnosis, it never reads the public issue itself: a step first writes
 `.quality-scale/issue.md` (the owner's and the status bots' text only, via `.github/scripts/trusted_snapshot.sh`) plus
-lists of merged PRs and `quality-scale` issues (number, title, author, date), and the agent's only `gh` command is
+lists of merged PRs (number, merge time, author, title) and `quality-scale` issues (number, state, title), and the agent's only `gh` command is
 posting the one comment. On failure, the job summary says why (`autodiag_failure.py`).
 
 ## Test badges

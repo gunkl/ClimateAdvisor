@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.104] — 2026-11-30
+## [0.9.103] — 2026-11-30
 
 ### Security
 - Repository and CI hardening (nothing in the integration changes for the person at home):

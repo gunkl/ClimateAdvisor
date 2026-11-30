@@ -120,8 +120,8 @@ class TestProviderErrorSanitised:
     @pytest.mark.parametrize(
         "text",
         [
-            "api_key: 0123456789abcdef0123",
-            "api-key=abcdEFGH1234",
+            "api_key: 0123456789abcdef0123",  # gitleaks:allow (fake value: the redaction input)
+            "api-key=abcdEFGH1234",  # gitleaks:allow (fake value: the redaction input)
             "token = hunter2",
             "password:swordfish",
             "Authorization: abc",

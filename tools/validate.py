@@ -226,7 +226,8 @@ def check_secrets(component_dir):
                     is_secret_ref = any(fp in match.lower() for fp in ["api_key", "token", "password", "secret"])
                     # Only warn if it looks like an actual value assignment
                     if is_secret_ref and "=" in line and ('""' not in line) and ("''" not in line):
-                        result.warn(f"{filename}:{line_num}: possible secret reference: {match[:50]}")
+                        # B10: never print the matched text (it may be a real secret); the location is enough to find it
+                        result.warn(f"{filename}:{line_num}: possible secret reference (matched text not shown)")
 
     return result
 

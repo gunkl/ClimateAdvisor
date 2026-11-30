@@ -20,6 +20,7 @@ import pytest
 from tests.test_nightly_shards_1740 import _AUTOFIX, _SHELL, _fake_env
 
 _JOB = _AUTOFIX["jobs"]["diagnose"]
+_FIND_ENV = next(x for x in _JOB["steps"] if x.get("id") == "find")["env"]
 _OWNER = "gunkl"
 _BOT = "github-actions[bot]"
 
@@ -45,7 +46,7 @@ pages() { # $1 = file prefix: p1, p2 ... ; first page only unless --paginate
 }
 case "${pos[0]} ${pos[1]:-}" in
   "label create") exit 0 ;;
-  "pr list") [ -f "$d/pr_list.json" ] && emit "$d/pr_list.json" || true ;;
+  "api repos/o/r/pulls"*) pages pulls ;;
   "api repos/o/r/actions/workflows/nightly.yml/runs"*) emit "$d/runs.json" ;;
   "api repos/o/r/actions/runs/"*"/jobs"*) n="${pos[1]#repos/o/r/actions/runs/}"; emit "$d/jobs_${n%%/*}.json" ;;
   "api repos/o/r/actions/runs/"*) f="$d/run_${pos[1]#repos/o/r/actions/runs/}.json"
@@ -117,9 +118,10 @@ def _find(
         INPUT_ISSUE=input_issue,
         # the workflow's own definition, with the owner expression resolved
         DEFAULT_BRANCH="main",
-        TRUSTED_AUTHORS=next(x for x in _JOB["steps"] if x.get("id") == "find")["env"]["TRUSTED_AUTHORS"].replace(
-            "${{ github.repository_owner }}", _OWNER
-        ),
+        TRUSTED_AUTHORS=_FIND_ENV["TRUSTED_AUTHORS"].replace("${{ github.repository_owner }}", _OWNER),
+        BOT_MARKER=_FIND_ENV["BOT_MARKER"],
+        PR_BOT_AUTHORS=_FIND_ENV["PR_BOT_AUTHORS"],
+        GITHUB_WORKSPACE=str(Path(__file__).resolve().parent.parent),
         GITHUB_OUTPUT=str(tmp_path / "out.txt"),
         RUNNER_TEMP=str(tmp_path / "runner_tmp"),
     )
@@ -155,8 +157,7 @@ def _find(
     (fake / "jobs_14.json").write_text(json.dumps(_jobs(("seeds", None, "t3", None))))
     (fake / "jobs_15.json").write_text(json.dumps(_jobs(("FEATURE branch job", "success", "t", "t"))))
     (fake / "jobs_11.json").write_text(json.dumps(_jobs(("EVIL fork job name", "success", "t", "t"))))
-    if pr_list is not None:
-        (fake / "pr_list.json").write_text(json.dumps(pr_list))
+    (fake / "pulls_p1.json").write_text(json.dumps(pr_list or []))
     script = next(s for s in _JOB["steps"] if s.get("id") == "find")["run"]
     proc = subprocess.run(["bash", "-e", "-c", script], env=e, capture_output=True, text=True, cwd=tmp_path)
     out = dict(line.split("=", 1) for line in (tmp_path / "out.txt").read_text().splitlines())
@@ -296,16 +297,49 @@ def test_no_trusted_run_id_stops_the_job_without_outputs(tmp_path):
     assert "no nightly-run marker" in proc.stdout + proc.stderr
 
 
+def _pr(number: int, login: str, body: str) -> dict:
+    return {"number": number, "user": {"login": login}, "body": body}
+
+
 @_SHELL
-def test_an_open_pr_that_already_fixes_the_issue_stops_the_job_quietly(tmp_path):
+@pytest.mark.parametrize("login", [_OWNER, "GUNKL", "claude[bot]", _BOT])
+def test_an_open_pr_by_a_trusted_author_that_already_fixes_the_issue_stops_the_job_quietly(tmp_path, login):
     proc, out, _, _ = _find(
         tmp_path,
         event="workflow_run",
         run_id="900",
         issues={7: _issue(7, body=_marker(900))},
-        pr_list=[{"number": 3}],
+        pr_list=[_pr(3, login, "Fixes #7.\n\nbody")],
     )
     assert proc.returncode == 0 and not out
+
+
+@_SHELL
+@pytest.mark.parametrize("event", ["workflow_run", "workflow_dispatch"])
+def test_an_open_pr_by_a_stranger_saying_fixes_does_not_switch_the_autofix_off(tmp_path, event):
+    """B8: anyone can open a PR whose body says "Fixes #N"; that must not make the nightly autofix skip issue N."""
+    kw = {"run_id": "900"} if event == "workflow_run" else {"input_issue": "7"}
+    proc, out, _, _ = _find(
+        tmp_path,
+        event=event,
+        issues={7: _issue(7, body=_marker(900))},
+        pr_list=[_pr(3, "stranger", "Fixes #7"), _pr(4, "dependabot[bot]", "fixes #7")],
+        **kw,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert out["issue"] == "7"
+
+
+@_SHELL
+def test_a_trusted_prs_fixes_line_for_another_issue_number_does_not_match(tmp_path):
+    proc, out, _, _ = _find(
+        tmp_path,
+        event="workflow_run",
+        run_id="900",
+        issues={7: _issue(7, body=_marker(900))},
+        pr_list=[_pr(3, _OWNER, "Fixes #70"), _pr(4, _OWNER, "Fixes #8")],
+    )
+    assert out["issue"] == "7"
 
 
 # ── the workflow wiring ──────────────────────────────────────────────────────────────────────────────────────────
@@ -489,3 +523,16 @@ def test_the_history_is_best_effort_a_failing_call_never_stops_the_step(tmp_path
         proc, out, snap, _ = _find(tmp_path / sub, event="workflow_run", run_id="900", issues=issues, runs_json=bad)
         assert proc.returncode == 0 and out["issue"] == "7" and snap, sub
         assert proc.history == "" and "::warning::" in proc.stdout, sub
+
+
+@_SHELL
+def test_a_word_that_ends_in_fixes_is_not_a_fixes_line(tmp_path):
+    """ "Prefixes #7" or "refixes #7" in a trusted PR body is not "Fixes #7": the match needs a word start."""
+    proc, out, _, _ = _find(
+        tmp_path,
+        event="workflow_run",
+        run_id="900",
+        issues={7: _issue(7, body=_marker(900))},
+        pr_list=[_pr(3, _OWNER, "Prefixes #7 in the docs"), _pr(4, _OWNER, "refixes #7")],
+    )
+    assert out["issue"] == "7"

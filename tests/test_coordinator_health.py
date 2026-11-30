@@ -6,7 +6,7 @@ Covers:
   keep showing the frozen pre-failure snapshot with zero indication anything
   was wrong (Issue #478 Finding C). The fix adds a durable side-channel record
   of the failure (coordinator.py) and surfaces it in the status API/dashboard
-  (api.py, frontend/index.html).
+  (api.py, the dashboard).
 - `_async_update_data()` (now a thin wrapper around `_async_update_data_impl()`)
   records `last_update_error`/`last_update_error_time`/`consecutive_failure_count`
   on failure, persists them, and still re-raises so HA's own

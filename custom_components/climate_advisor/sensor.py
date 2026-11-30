@@ -603,7 +603,7 @@ class ClimateAdvisorAIStatusSensor(ClimateAdvisorBaseSensor):
     # Quality scale entity-device-class (#1648): the fixed set ``ClaudeAPIClient.get_status()`` reports (the state
     # names are in strings.json). The states are unchanged.
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["active", "inactive", "error", "disabled", "circuit_open", "budget_exceeded"]
+    _attr_options = ["active", "inactive", "error", "disabled", "circuit_open"]
 
     def __init__(self, coordinator, entry):
         """Initialize the AI status sensor."""
@@ -618,12 +618,9 @@ class ClimateAdvisorAIStatusSensor(ClimateAdvisorBaseSensor):
                 "last_request_time": status.get("last_request_time"),
                 "error_count": status.get("error_count", 0),
                 "total_requests": status.get("total_requests", 0),
-                "model_in_use": status.get("model"),
-                # Issue #1336: which provider (and AI Task entity, "" = HA's preferred one) writes the reports
-                "provider": status.get("provider"),
+                # Issue #1336: the AI Task entity that writes the reports ("" = HA's preferred one)
                 "ai_task_entity": status.get("ai_task_entity", ""),
                 "circuit_breaker": status.get("circuit_breaker_state", "closed"),
-                "monthly_cost_estimate": status.get("monthly_cost_estimate", 0.0),
                 "auto_requests_today": status.get("auto_requests_today", 0),
                 "manual_requests_today": status.get("manual_requests_today", 0),
             }

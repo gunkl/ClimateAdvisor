@@ -6,7 +6,6 @@ const { test, expect } = require('@playwright/test');
 // the backend's canonical, time-first `text` and the `text_short` row wording (timeline_surfaces.plan_list_text).
 
 const PAGES = [
-  { name: 'classic Status', url: '/', list: '#plan-list' },
   { name: 'new dashboard Status', url: '/new_dashboard.html', list: '#status-plan-list' },
 ];
 

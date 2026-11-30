@@ -1,7 +1,5 @@
 {
   "ai.limits.advice": "Збільште його в налаштуваннях цієї інтеграції в Home Assistant. Якщо все одно запустити, звіт може бути неповним або не вдатися.",
-  "ai.limits.builtin_place": "розділі «Налаштування ШІ» Climate Advisor",
-  "ai.limits.builtin_setting": "Максимальна довжина відповіді",
   "ai.limits.cancel": "Скасувати",
   "ai.limits.cancelled": "Дослідження скасовано.",
   "ai.limits.check": "{kind, select, output {Ліміт виводу} context {Контекстне вікно} other {Спільне контекстне вікно (вхід і вихід)}}: {setting} в {integration} дорівнює {value}; потрібно щонайменше {required}.",

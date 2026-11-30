@@ -2,7 +2,6 @@
 #
 # Extends the official HA stable image with:
 #   - libfaketime  — time control via LD_PRELOAD + FAKETIME env var
-#   - anthropic    — required by climate_advisor manifest.json
 #   - curl         — used by healthcheck and by the entrypoint token script
 #
 # TIME CONTROL
@@ -20,8 +19,6 @@
 # - libfaketime intercepts gettimeofday/clock_gettime at the libc level.
 #   Python's time.time() and datetime.now() both go through glibc, so
 #   dt_util.utcnow() / dt_util.now() inside the integration see the faked time.
-# - anthropic is pre-installed to avoid a network call on every container start.
-#   HA's integration loader would pip-install it anyway, but this is faster for CI.
 
 FROM ghcr.io/home-assistant/home-assistant:2026.10.4
 
@@ -29,10 +26,6 @@ FROM ghcr.io/home-assistant/home-assistant:2026.10.4
 # Base image is Alpine Linux — use apk, not apt-get.
 # libfaketime.so.1 lands at /usr/lib/faketime/libfaketime.so.1 on Alpine.
 RUN apk add --no-cache libfaketime curl
-
-# Pre-install the anthropic package (climate_advisor manifest.json requirement).
-# HA will re-verify on startup but won't re-download if already installed.
-RUN pip3 install --no-cache-dir "anthropic>=0.49.0"
 
 # Wrapper entrypoint: injects LD_PRELOAD when FAKETIME is set, then execs the
 # normal HA entrypoint.  The conditional ensures zero overhead when time control

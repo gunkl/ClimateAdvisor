@@ -94,14 +94,7 @@ EXPECTED_KEYS = {
     "comfort_deadband_cold_f",
     "comfort_family_recency_window_min",
     "ai_enabled",
-    "ai_provider",  # Issue #1336
     "ai_task_entity",  # Issue #1336
-    "ai_api_key",
-    "ai_model",
-    "ai_reasoning_effort",
-    "ai_max_tokens",
-    "ai_temperature",
-    "ai_monthly_budget",
     "ai_auto_requests_per_day",
     "ai_manual_requests_per_day",
     "ai_investigator_enabled",
@@ -385,8 +378,8 @@ class TestSettingsApiI18n:
     def test_prose_values_carry_a_value_msg(self):
         from custom_components.climate_advisor import i18n
 
-        by_key = self._settings({"ai_api_key": "secret", "door_window_sensors": ["a", "b", "c"]})
-        v = by_key["ai_api_key"]
+        by_key = self._settings({"notify_service": "notify.phone", "door_window_sensors": ["a", "b", "c"]})
+        v = by_key["notify_service"]
         assert v["value"] == "configured"
         assert i18n.render_en(i18n.Msg.from_wire(v["value_msg"])) == "configured"
         d = by_key["door_window_sensors"]

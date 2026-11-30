@@ -1,4 +1,4 @@
-/* Chart v2 (Issue #1230 R6fe): the shared chart styles, loaded by index.html (classic) and new_dashboard.html.
+/* Chart v2 (Issue #1230 R6fe): the shared chart styles, loaded by new_dashboard.html.
    Colours come from the page tokens --text --text-secondary --border --primary --primary-light --card-bg --bg
    (new_dashboard.html maps its own tokens onto these names). */
   .chart-container {

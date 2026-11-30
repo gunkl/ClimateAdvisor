@@ -1,11 +1,11 @@
 # ruff: noqa: E501
-"""Issue #1230 R5: static checks for the opt-in new dashboard (frontend/new_dashboard.html + nd_*.js).
+"""Issue #1230 R5: static checks for the dashboard (frontend/new_dashboard.html + nd_*.js).
 
 Like the other frontend tests this reads the source (CI has no browser); the real-browser pass lives in
-tests/browser/check_new_dashboard.py. The heart of this file is the PARITY table: every element of the classic
-dashboard (scanned from index.html, plus the plan's section 7 mapping) and where it lives in the new one. A
-"pending" row is a strict xfail with the reason: when the track that owns it lands its anchor, the row flips to
-XPASS (a failure) and must be moved to "placed", so the table cannot go stale in either direction.
+tests/browser/check_new_dashboard.py. The heart of this file is the PARITY table: every element the dashboard has
+(the table was built from the classic dashboard's elements, which Issue #1762 removed) and the anchors that prove it
+is still on the page. A "pending" row is a strict xfail with the reason: when the track that owns it lands its anchor,
+the row flips to XPASS (a failure) and must be moved to "placed", so the table cannot go stale in either direction.
 """
 
 from __future__ import annotations
@@ -44,8 +44,6 @@ CORPUS = (
 )
 # the page code alone (no catalog text): a phrase found only in a catalog must also have its key referenced (in_catalog)
 CODE_CORPUS = HTML + "\n".join(JS.values()) + "\n" + CHART_JS + "\n" + CHART_CSS
-# the classic page's behaviour = its own file + the shared chart module it loads
-INDEX = (FE / "index.html").read_text(encoding="utf-8") + "\n" + CHART_JS
 FIX = json.loads((ROOT / "tests" / "fixtures" / "new_dashboard_api.json").read_text(encoding="utf-8"))
 
 # ---------------------------------------------------------------------------------------------
@@ -148,10 +146,10 @@ def in_catalog(phrase: str, *, ignore_case: bool = False) -> bool:
 
 
 # ---------------------------------------------------------------------------------------------
-# Parity: classic element -> new home
+# Parity: element -> its home on the dashboard
 # ---------------------------------------------------------------------------------------------
 
-# (classic ids covered, classic anchor in index.html, new home description, anchors that must exist in the new dashboard, status, reason)
+# (former classic ids covered, former classic anchor, home description, anchors that must exist in the dashboard, status, reason)
 PARITY = [
     (
         ["chart-main-model"],
@@ -194,7 +192,7 @@ PARITY = [
     (
         [],
         'id="status-grid"',
-        "Status reading cards (R2 replaced the classic 'Conditions' grid; 'Today' / 'Outdoor sensor' cards)",
+        "Status reading cards ('Today' / 'Outdoor sensor' cards)",
         ["status-card-today", "status-card-outdoor", "status-card-occupancy"],
         "placed",
         "",
@@ -440,7 +438,7 @@ PARITY = [
     (
         ["plan-card", "plan-foot", "plan-list", "plan-sub"],
         "plan-card",
-        "Status 'Next 24 hours' plan list (R3 timeline; classic gained it in R6fe, the new Status has the same list)",
+        "Status 'Next 24 hours' plan list (R3 timeline)",
         ['id="status-plan-list"', "renderPlanList", "may help"],
         "placed",
         "",
@@ -656,26 +654,6 @@ PARITY = [
     ),
 ]
 
-# Classic container ids that are structure only (no behaviour of their own beyond what a row above covers).
-STRUCTURE_IDS: set[str] = {"new-dashboard-link"}  # the one link classic gets to this page
-
-
-def _classic_static_ids() -> set[str]:
-    return {i for i in re.findall(r'\bid="([^"$]+)"', INDEX) if "${" not in i}
-
-
-def test_every_classic_id_is_in_the_parity_table():
-    covered = {i for row in PARITY for i in row[0]} | STRUCTURE_IDS
-    missing = sorted(_classic_static_ids() - covered)
-    assert not missing, f"classic ids with no parity row (add one): {missing}"
-
-
-def test_parity_rows_name_real_classic_elements():
-    for ids, anchor, *_ in PARITY:
-        assert anchor in INDEX, f"classic anchor not found in index.html: {anchor!r}"
-        for i in ids:
-            assert f'id="{i}"' in INDEX, i
-
 
 def _row_param(row):
     ids, anchor, home, anchors, status, reason = row
@@ -733,25 +711,24 @@ def test_tabs_are_an_accessible_tablist_in_the_planned_order():
     assert "hashchange" in core and "history.replaceState" in core  # deep links: #analysis, #settings/comfort
 
 
-def test_header_has_health_actions_zone_and_back_to_classic():
+def test_header_has_health_actions_and_zone_and_no_link_to_a_classic_page():
     for frag in (
         'id="zone-select"',
         'id="health"',
         'id="actions-btn"',
         'aria-haspopup="menu"',
         'role="menu"',
-        'id="back-classic"',
-        'href="index.html"',
     ):
         assert frag in HTML, frag
+    assert 'href="index.html"' not in HTML and "index.html" not in HTML  # Issue #1762: the classic dashboard is gone
+    assert '<a id="back-classic" hidden></a>' in HTML  # inert, for an older cached nd_core.js
     core = JS["nd_core.js"]
-    assert "climate_advisor_dashboard" in core and "'new'" in core and "'classic'" in core
-    # remembered with try/catch (private mode), classic stays the default (this page never redirects classic users)
+    # remembered with try/catch (private mode); this page never redirects
     assert re.search(r"set: function \(k, v\) \{ try \{ localStorage\.setItem", core)
     assert "location.replace" not in core and "location.href =" not in core
 
 
-def test_actions_are_the_classic_posts():
+def test_actions_are_the_documented_posts():
     for ep in (
         "force_reclassify",
         "send_briefing",
@@ -760,7 +737,7 @@ def test_actions_are_the_classic_posts():
         "cancel_fan_override",
         "resume_from_pause",
     ):
-        assert ep in CORPUS and ep in INDEX, ep
+        assert ep in CORPUS, ep
     core = JS["nd_core.js"]
     assert "ND.post = function (path, body)" in core and "method: 'POST'" in core
     # context buttons live only inside banners
@@ -794,7 +771,7 @@ def test_banner_level_roles_and_status_only_promises():
     assert "['status'], 'promises'" in core  # the promise banner is Status-only
 
 
-def test_auth_and_zone_handling_matches_classic():
+def test_auth_and_zone_handling():
     core = JS["nd_core.js"]
     for frag in (
         "hassTokens",
@@ -810,7 +787,6 @@ def test_auth_and_zone_handling_matches_classic():
         "Climate Advisor is starting",
     ):
         assert frag in core, frag
-        assert frag in INDEX, frag
 
 
 def test_no_page_has_an_unscoped_request_path():
@@ -818,7 +794,6 @@ def test_no_page_has_an_unscoped_request_path():
     restart. No dashboard page may keep a way to send a request without a zone (only GET zones names none)."""
     pages = {
         **JS,
-        "index.html": INDEX,
         "prediction_accuracy.html": (FE / "prediction_accuracy.html").read_text("utf-8"),
         "pa_view.js": (FE / "pa_view.js").read_text("utf-8"),  # Issue #1497: the accuracy view, shared
     }
@@ -835,16 +810,6 @@ def test_no_external_resources_and_no_chart_library():
         assert f'<script src="{lib}"></script>' in HTML
     for name in re.findall(r'<script src="([^"]+)"', HTML):
         assert (FE / name).exists(), name
-
-
-def test_classic_has_exactly_one_new_link_in_its_header():
-    """R6a: one "Try the new dashboard" link, visible on every classic tab (above the tab bar). Any other
-    reference is a Settings deep link (the chart key's "change it in Settings" link from the engine registry)."""
-    try_links = INDEX.count('href="new_dashboard.html"')
-    assert try_links == 1
-    assert INDEX.index('href="new_dashboard.html"') < INDEX.index('<div class="tabs">')
-    others = INDEX.count("new_dashboard.html") - try_links
-    assert others == INDEX.count("new_dashboard.html#settings")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -877,7 +842,7 @@ def test_status_banners_poll_status_and_settings_extra():
     assert _endpoints_used(JS["nd_core.js"]) >= {"status", "settings_extra"}
 
 
-def test_analysis_data_calls_and_writes_match_classic():
+def test_analysis_data_calls_and_writes():
     js = JS["nd_analysis.js"]
     assert _endpoints_used(js) >= {
         "learning",
@@ -892,28 +857,16 @@ def test_analysis_data_calls_and_writes_match_classic():
         "submit_github_issue",
         "respond_suggestion",
     }
-    # bodies identical to classic
-    assert (
-        "JSON.stringify({ action: action, suggestion_key: key })" in js
-        and "{ action: action, suggestion_key: key }".replace(" ", "") in INDEX.replace(" ", "")
-    )
-    assert (
-        "JSON.stringify({ feedback: verdict, suggestion_key: key })" in js
-        and "feedback:verdict,suggestion_key:key" in INDEX.replace(" ", "")
-    )
-    assert (
-        "report_type: e.report_type || 'activity', timestamp: e.timestamp" in js
-        and "report_type:entry.report_type||'activity',timestamp:entry.timestamp" in INDEX.replace(" ", "")
-    )
-    assert (
-        "JSON.stringify({ title: title, body: body, labels: labels })" in js
-        and "JSON.stringify({title,body,labels})" in INDEX.replace(" ", "")
-    )
+    # request bodies the backend views read (respond_suggestion, delete_report, submit_github_issue)
+    assert "JSON.stringify({ action: action, suggestion_key: key })" in js
+    assert "JSON.stringify({ feedback: verdict, suggestion_key: key })" in js
+    assert "report_type: e.report_type || 'activity', timestamp: e.timestamp" in js
+    assert "JSON.stringify({ title: title, body: body, labels: labels })" in js
     assert "event_log?hours=168" in js and "activity_record?hours=" in js
     for f in ("hours", "focus", "deep"):
         assert f in js
-    assert "'incident_detected'" in js  # the incident package, as classic
-    # report window options are classic's
+    assert "'incident_detected'" in js  # the incident package
+    # report window options
     for opt in ("Last 6 hours", "Last 7 days", "Last 30 days"):
         assert in_catalog(opt), opt
     for v in ("[6, 'h6']", "[168, 'd7']", "[720, 'd30']"):
@@ -976,10 +929,8 @@ def test_ha_login_lookup_also_reaches_the_top_window_1491():
     """Issue #1491 belt and braces: each page's HA-login lookup tries the parent, then the top window."""
     pages = {
         "pa_view.js": (FE / "pa_view.js").read_text("utf-8"),  # Issue #1497: the accuracy page's view and auth
-        "index.html": (FE / "index.html").read_text("utf-8"),
     }
-    # index.html (no i18n.js) has its own lookup; pa_view.js (always with i18n.js) asks the shared runtime (N1)
-    assert "[window.parent, window.top]" in pages["index.html"]
+    # pa_view.js (always with i18n.js) asks the shared runtime (N1)
     assert "CAI18N.hass()" in pages["pa_view.js"]
     for name, src in pages.items():
         assert "window.parent.document" not in src, name
@@ -1196,9 +1147,7 @@ def test_status_tab_is_assembled_from_the_shared_parts():
     at = [HTML.index(o) for o in order]
     assert at == sorted(at)
     # the chart is the shared module: one implementation for both pages, no copy of its code here
-    assert '<script src="chart_v2.js"></script>' in HTML and '<script src="chart_v2.js"></script>' in (
-        FE / "index.html"
-    ).read_text(encoding="utf-8")
+    assert '<script src="chart_v2.js"></script>' in HTML
     assert '<link rel="stylesheet" href="chart_v2.css">' in HTML
     assert "new Chart(" not in status and "new Chart(" not in HTML and "new Chart(" in CHART_JS
     assert "CAChartV2.init" in status and "CAChartV2.mountPlan" in status and "CAChartV2.loadTimeline" in status
@@ -1211,7 +1160,7 @@ def test_status_tab_is_assembled_from_the_shared_parts():
         "sleep_indoor_sensor_active",
     ):
         assert key in status
-    # the briefing: text, Regenerate (no notification) and Send, the classic calls
+    # the briefing: text, Regenerate (no notification) and Send
     assert "ND.api('briefing')" in status
     assert "ND.runAction('send_briefing', { notify: false }" in status
     assert "ND.runAction('send_briefing', undefined" in status
@@ -1323,7 +1272,7 @@ def test_both_color_schemes_and_units_are_handled():
 
 def test_cycle_model_surfaces_1512():
     """Issues #1512/#1516: Analysis shows the cycle model's rate, grade, coast and the v4-vs-cycle line; Debug has
-    its rows; every cycle rejection code has a label in the new and classic dashboards (old codes stay, marked)."""
+    its rows; every cycle rejection code has a label in the dashboard (old codes stay, marked)."""
     an, dbg = JS["nd_analysis.js"], JS["nd_debug.js"]
     assert "cycleRows(E.decisions)" in an and "coast_area_f" in an
     assert in_catalog("the cycle model measures") and in_catalog("Decisions use")
@@ -1341,7 +1290,6 @@ def test_cycle_model_surfaces_1512():
     for code in codes:
         assert f'"{code}"' in an.replace("'", '"'), code  # the REASON_CODES list
         assert f"dashboard.analysis.reason.{code}" in CATALOG_EN, code
-        assert code + ":" in INDEX, code
     # the retired per-run codes remain for old history, marked as the old method
     assert (
         CATALOG_EN["dashboard.analysis.reason.hvac_run_too_short"]

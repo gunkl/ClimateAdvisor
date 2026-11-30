@@ -16,7 +16,6 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from . import ai_limits, i18n, log_capture, prediction_accuracy, status_text, zone_registry
-from .ai_settings_sync import provider_of
 from .ai_skills_context import OUTDOOR_SENSOR_REASON_LABELS, build_event_timeline_table, build_event_timeline_wire
 from .ai_skills_investigator import report_cut_short
 from .const import (
@@ -333,7 +332,7 @@ def humid_air_view(engine: Any, unit: str, lang: str | None = None) -> dict[str,
     """The one humid-air Status line (Issues #1691, #1692; #1507 H1) while the guard blocks, else None.
 
     Read live from the engine (``humid_air_verdict()``, the same predicate every fan start and every window-advice
-    surface asks), never re-decided here. The new dashboard and the classic page both read ``humid_air_guard``.
+    surface asks), never re-decided here. The dashboard reads ``humid_air_guard``.
     While it blocks the window advice is always withheld (#1692: gate, card, plan step, night strategy, briefing);
     with a fan for ventilation (``humid_air_status_verdict()``) the line also says the fan was not started.
     ``{code, fan, outdoor_dew_point, indoor_dew_point, ceiling, text, text_msg}``; dew points in the display unit.
@@ -382,12 +381,12 @@ def _ambiguous_zone_payload(hass: HomeAssistant) -> dict[str, Any]:
     """Response body for a POST request refused for ambiguous zone selection.
 
     Issue #885. Reuses the ``zone_selection_required``/``zones``/``zone_count``
-    shape the frontend's ``loadStatus()`` already parses for its own bootstrap
+    shape the frontend's ``ND.loadStatus()`` (nd_core.js) already parses for its own bootstrap
     zone-discovery flow (see ``ClimateAdvisorStatusView.get()`` below), plus a
-    ``message`` key — ``apiFetch()``/``apiPost()`` in ``frontend/index.html``
+    ``message`` key — the request helpers in ``frontend/nd_core.js``
     already surface ``body.message`` as the thrown error's text for any
     non-2xx response, so this renders correctly in the existing UI error paths
-    (e.g. ``doAction()``) with no frontend changes required.
+    (e.g. an Actions-menu call) with no frontend changes required.
     """
     zones = zone_registry.list_zones(hass)
     return {
@@ -420,8 +419,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
         hass = request.app["hass"]
 
         # Issue #813: the dashboard's very first bootstrap call on a fresh
-        # browser/device (no stored zone yet — see index.html's
-        # _hadStoredZoneAtInit) has no entry_id to send, because it's the one
+        # browser/device (no stored zone yet — see nd_core.js's
+        # start-up zone discovery) has no entry_id to send, because it's the one
         # call that exists to DISCOVER what zones there are. Before this,
         # that call went straight into _get_coordinator() -> (no entry_id) ->
         # zone_registry.get_default_coordinator(), which — on a 2+-zone
@@ -438,7 +437,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
         # zone, return a minimal zone-list-only payload instead of guessing;
         # the frontend picks a zone from it, persists the choice, and
         # immediately re-requests this same endpoint with an explicit
-        # entry_id (see index.html's loadStatus()). zone_registry.
+        # entry_id (see nd_core.js's loadStatus()). zone_registry.
         # get_default_coordinator()'s own arbitrary-pick fallback is
         # untouched and still exists for defensive/edge-case callers — this
         # just ensures the dashboard's own bootstrap path never reaches it.
@@ -568,7 +567,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             # the frontend's Status-card line reading data.pause_suppressed_classification was
             # unreachable dead code because this endpoint never included the key. Computed live
             # (not from coordinator.data) for the same freshness reason as ca_target_heat/cool.
-            # The text itself now lives here (backend) instead of hardcoded in index.html, so
+            # The text itself now lives here (backend) instead of hardcoded in the page, so
             # the Status card's text has one source, like every other line on that card.
             _pause_suppressed_classification = (
                 bool(ae.is_paused_by_door) and ae._last_classification_applied is not None
@@ -1300,8 +1299,6 @@ class ClimateAdvisorAIStatusView(HomeAssistantView):
             if coordinator.claude_client:
                 status = coordinator.claude_client.get_status()
                 history = coordinator.claude_client.get_request_history()
-                # SECURITY: ensure API key is not in the response
-                status.pop("api_key", None)
                 return self.json(
                     {
                         "status": status,
@@ -1312,8 +1309,6 @@ class ClimateAdvisorAIStatusView(HomeAssistantView):
                 {
                     "status": {
                         "status": "disabled",
-                        # Issue #1336: which provider the (install-wide) AI settings name, even while off
-                        "provider": provider_of(coordinator.config),
                         "ai_task_entity": str(coordinator.config.get(CONF_AI_TASK_ENTITY) or ""),
                     },
                     "recent_requests": [],
@@ -1344,9 +1339,9 @@ class ClimateAdvisorAILimitsView(HomeAssistantView):
             return self.json(await ai_limits.async_read_limits(hass, coordinator.config))
 
 
-def _cut_short_fields(data: Any, truncated: bool) -> dict[str, Any]:
+def _cut_short_fields(data: Any) -> dict[str, Any]:
     """``{"cut_short", "cut_short_code"}`` for an investigation result (Issue #1336)."""
-    cut_short = report_cut_short(data, truncated=bool(truncated))
+    cut_short = report_cut_short(data)
     return {"cut_short": cut_short, "cut_short_code": AI_CUT_SHORT if cut_short else None}
 
 
@@ -1524,7 +1519,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                 ):
                     if event.get("type") == "done":
                         # Issue #1336: a reply missing required sections is flagged so the occupant is told
-                        event.update(_cut_short_fields(event.get("data"), event.get("truncated", False)))
+                        event.update(_cut_short_fields(event.get("data")))
                     await stream_resp.write(("data: " + json.dumps(event) + "\n\n").encode())
                     await stream_resp.drain()
                     if event.get("type") == "chunk":
@@ -1540,8 +1535,6 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                             "error": None,
                             "input_context": event.get("input_context", ""),
                             "raw_response": event.get("raw_response", ""),
-                            "truncated": event.get("truncated", False),
-                            "truncated_empty": event.get("truncated_empty", False),
                             "error_code": event.get("error_code"),
                             "cut_short": event.get("cut_short", False),
                             "cut_short_code": event.get("cut_short_code"),
@@ -1553,25 +1546,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                         # No separate post-parse injection needed any more; this also
                         # structurally fixes the old bug where the live SSE stream never
                         # saw the enrichment that only the persisted copy received.
-                        if final_result["truncated_empty"]:
-                            # Issue #563 follow-on: distinct from ordinary truncation — the
-                            # model produced zero visible answer text despite consuming the
-                            # full response budget. "Raise max response length" is misleading
-                            # here since there's no partial content that a bigger budget would
-                            # have salvaged; the model itself may need a different
-                            # reasoning_effort or a much larger ceiling to answer at all.
-                            _LOGGER.warning(
-                                "Investigation report produced zero visible output despite "
-                                "consuming the full response budget — raising Maximum "
-                                "Response Length may not fix this; consider trying a "
-                                "different reasoning effort for this model"
-                            )
-                        elif final_result["truncated"]:
-                            _LOGGER.warning(
-                                "Investigation report truncated: hit max_tokens limit; "
-                                "consider raising Maximum Response Length (AI settings)"
-                            )
-                        elif final_result["cut_short"]:
+                        if final_result["cut_short"]:
                             _LOGGER.warning("Investigation report cut short: required sections missing")
 
                 if final_result and final_result.get("success"):
@@ -1593,22 +1568,10 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
             )
 
             result.setdefault("error_code", None)
-            result.update(_cut_short_fields(result.get("data"), result.get("truncated", False)))
+            result.update(_cut_short_fields(result.get("data")))
             if result.get("success") or result.get("source") == "fallback":
                 # Issue #925: activity_summary already arrives populated in result["data"]
                 # — see streaming path above.
-                if result.get("truncated_empty"):
-                    _LOGGER.warning(
-                        "Investigation report produced zero visible output despite "
-                        "consuming the full response budget — raising Maximum "
-                        "Response Length may not fix this; consider trying a "
-                        "different reasoning effort for this model"
-                    )
-                elif result.get("truncated"):
-                    _LOGGER.warning(
-                        "Investigation report truncated: hit max_tokens limit; "
-                        "consider raising Maximum Response Length (AI settings)"
-                    )
                 coordinator.claude_client.increment_investigator_counter()
                 await coordinator.async_store_investigation_report(result)
                 _LOGGER.info("Investigation complete: source=%s", result.get("source", "unknown"))
@@ -1915,6 +1878,9 @@ class ClimateAdvisorDeleteReportView(HomeAssistantView):
             return self.json({"success": True, "found": found})
 
 
+_GITHUB_ISSUE_URL_PREFIX = "https://github.com/"
+
+
 class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
     """POST /api/climate_advisor/submit_github_issue — create a GitHub issue from a report."""
 
@@ -1974,10 +1940,17 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
 
             if resp.status == 201:
                 issue = await resp.json()
+                # Issue #1762: the page puts this URL in a link, so only an https://github.com/ address is passed on
+                # (anything else, e.g. a javascript: URL from a proxied or mocked reply, becomes "": the issue was
+                # still created and its number is returned).
+                issue_url = issue.get("html_url", "")
+                if not (isinstance(issue_url, str) and issue_url.startswith(_GITHUB_ISSUE_URL_PREFIX)):
+                    _LOGGER.warning("GitHub issue submission: ignoring a html_url that is not on github.com")
+                    issue_url = ""
                 return self.json(
                     {
                         "success": True,
-                        "issue_url": issue.get("html_url", ""),
+                        "issue_url": issue_url,
                         "issue_number": issue.get("number"),
                     }
                 )
@@ -1988,9 +1961,7 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
                 # Issue #1643: the token was revoked or expired; ask the owner for a new one.
                 from .reauth import async_request_reauth  # noqa: PLC0415
 
-                async_request_reauth(
-                    hass, hass.config_entries.async_get_entry(getattr(coordinator, "_entry_id", "")), CONF_GITHUB_TOKEN
-                )
+                async_request_reauth(hass, hass.config_entries.async_get_entry(getattr(coordinator, "_entry_id", "")))
             return self.json(
                 {
                     "success": False,

@@ -145,16 +145,6 @@
           "notify_service": "Usługa powiadomień Home Assistant dla alertów i codziennych podsumowań (np. notify.mobile_app_yourphone)."
         }
       },
-      "reauth_ai_key": {
-        "title": "Nowy klucz API Claude",
-        "description": "Anthropic odrzucił klucz API wbudowanego Claude, więc funkcje AI przestały działać. Wpisz nowy klucz. Najpierw zostanie sprawdzony, a potem zapisany dla każdej strefy.",
-        "data": {
-          "ai_api_key": "Klucz API Claude"
-        },
-        "data_description": {
-          "ai_api_key": "Z Twojego konta Anthropic. Jest sprawdzany przed zapisaniem."
-        }
-      },
       "reauth_github_token": {
         "title": "Nowy token GitHub",
         "description": "GitHub odrzucił token tej strefy, więc raportów nie można już wysyłać jako zgłoszeń do {repo}. Wpisz nowy token. Najpierw zostanie sprawdzony, a potem zapisany.",
@@ -182,7 +172,6 @@
       "vacation_heat_above_away_warning": "Ogrzewanie podczas wakacji jest cieplejsze niż ogrzewanie podczas nieobecności, więc wakacje zużywają więcej energii niż zwykły dzień poza domem. Zatwierdź ponownie, aby to zachować.",
       "vacation_cool_below_away_warning": "Chłodzenie podczas wakacji jest chłodniejsze niż chłodzenie podczas nieobecności, więc wakacje zużywają więcej energii niż zwykły dzień poza domem. Zatwierdź ponownie, aby to zachować.",
       "vacation_freeze_warning": "Przy tym ustawieniu ogrzewanie podczas wakacji spada poniżej 45 °F (7 °C). Podczas długiego wyjazdu rury mogą zamarznąć. Zatwierdź ponownie, aby to zachować.",
-      "ai_connection_failed": "Nie można połączyć się z API Claude. Sprawdź klucz API i spróbuj ponownie.",
       "github_token_invalid": "GitHub odrzucił ten token. Sprawdź, czy nie wygasł i czy ma zakres issues:write.",
       "github_unreachable": "Nie można połączyć się z GitHub, aby sprawdzić token. Sprawdź połączenie i spróbuj ponownie."
     },
@@ -504,17 +493,10 @@
       },
       "ai_settings": {
         "title": "Ustawienia AI",
-        "description": "Te ustawienia dotyczą wszystkich stref.\n\nWybierz encję Zadanie AI z dowolnej integracji AI w Home Assistant albo zostaw puste, aby użyć encji preferowanej przez Home Assistant.\n\nWbudowany Claude jest przestarzały i zostanie usunięty. Aby dalej korzystać z Claude, dodaj integrację Anthropic w Home Assistant, dodaj do niej Zadanie AI i wybierz tutaj tę encję.\n\nDostawca AI potrzebuje okna kontekstu co najmniej 16k tokenów i limitu odpowiedzi co najmniej 8192 tokenów, z rozumowaniem ustawionym na średnie.\n\nKlucz API (tylko wbudowany Claude): {key_status}",
+        "description": "Te ustawienia dotyczą wszystkich stref.\n\nWybierz encję Zadanie AI z dowolnej integracji AI w Home Assistant albo zostaw puste, aby użyć encji preferowanej przez Home Assistant.\n\nDostawca AI potrzebuje okna kontekstu co najmniej 16k tokenów i limitu odpowiedzi co najmniej 8192 tokenów, z rozumowaniem ustawionym na średnie.",
         "data": {
           "ai_enabled": "Włącz funkcje AI",
-          "ai_provider": "Dostawca AI",
           "ai_task_entity": "Encja Zadanie AI",
-          "ai_api_key": "Klucz API Claude",
-          "ai_model": "Model AI",
-          "ai_reasoning_effort": "Wysiłek rozumowania",
-          "ai_max_tokens": "Maksymalna długość odpowiedzi",
-          "ai_temperature": "Kreatywność",
-          "ai_monthly_budget": "Miesięczny limit budżetu",
           "ai_auto_requests_per_day": "Automatyczne zapytania dziennie",
           "ai_manual_requests_per_day": "Ręczne zapytania dziennie",
           "ai_investigator_enabled": "Włącz agenta analitycznego",
@@ -522,18 +504,11 @@
         },
         "data_description": {
           "ai_enabled": "Główny przełącznik wszystkich funkcji opartych na AI. Po wyłączeniu Climate Advisor używa tylko wbudowanej, zaprogramowanej logiki.",
-          "ai_provider": "Zadanie AI w Home Assistant korzysta z integracji AI skonfigurowanej w Home Assistant. Wbudowany Claude jest przestarzały i zostanie usunięty.",
-          "ai_task_entity": "Encja Zadanie AI, której należy użyć. Zostaw puste, aby użyć preferowanej encji Zadanie AI w Home Assistant. Nieużywane przez wbudowanego Claude.",
-          "ai_api_key": "Tylko wbudowany Claude. Twój klucz API Anthropic. Uzyskasz go na console.anthropic.com. Zostaw puste, aby zachować obecny klucz.",
-          "ai_model": "Tylko wbudowany Claude. Którego modelu Claude używać. Zalecany jest Sonnet jako dobry kompromis między kosztem a jakością.",
-          "ai_reasoning_effort": "Tylko wbudowany Claude. Ile wysiłku rozumowania wkłada Claude. Wyżej = lepsza analiza, ale wyższy koszt.",
-          "ai_max_tokens": "Tylko wbudowany Claude. Maksymalna długość odpowiedzi AI w tokenach (256–16384).",
-          "ai_temperature": "Tylko wbudowany Claude. Steruje losowością. 0 = deterministycznie, 1,0 = najbardziej kreatywnie. Zalecane: 0,3.",
-          "ai_monthly_budget": "Tylko wbudowany Claude. Maksymalne szacowane miesięczne wydatki w dolarach amerykańskich. Ustaw 0 dla braku limitu.",
+          "ai_task_entity": "Encja Zadanie AI, której należy użyć. Zostaw puste, aby użyć preferowanej encji Zadanie AI w Home Assistant.",
           "ai_auto_requests_per_day": "Maksymalna liczba automatycznych zapytań AI dziennie (zerowana o północy).",
           "ai_manual_requests_per_day": "Maksymalna liczba zapytań AI wywołanych przez użytkownika dziennie (zerowana o północy).",
           "ai_investigator_enabled": "Włącz agenta analitycznego (wymaga włączonego AI). Wykonuje głęboką analizę z wielu źródeł, aby znaleźć niespójności i problemy z danymi.",
-          "ai_investigator_requests_per_day": "Maksymalna liczba uruchomień analizy dziennie. Każda analiza korzysta z rozszerzonego rozumowania. Zerowane o północy."
+          "ai_investigator_requests_per_day": "Maksymalna liczba uruchomień analizy dziennie. Zerowane o północy."
         }
       },
       "ai_limits_warning": {
@@ -564,10 +539,6 @@
       "preheat_default_exceeds_max": "Domyślny czas podgrzewania wstępnego nie może przekraczać maksymalnego",
       "shadow_same_as_primary": "Silnik porównawczy musi różnić się od silnika prognoz. Wybierz inny silnik lub Brak.",
       "unknown_engine": "Ten silnik prognoz jest niedostępny.",
-      "ai_connection_failed": "Nie można połączyć się z API Claude. Sprawdź klucz API i spróbuj ponownie.",
-      "ai_key_required": "Klucz API jest wymagany, gdy funkcje AI są włączone.",
-      "ai_temperature_out_of_range": "Wartość musi mieścić się między 0,0 a 1,0.",
-      "ai_max_tokens_out_of_range": "Maksymalna liczba tokenów jest poza dozwolonym zakresem dla tego pola.",
       "github_repo_invalid": "Repozytorium musi mieć format owner/repo (np. myuser/MyRepo).",
       "zone_name_too_long": "Nazwa strefy może mieć maksymalnie 50 znaków",
       "whf_entity_shared_zone": "Ten wentylator jest już sterowany przez inną strefę Climate Advisor. Wentylator całego domu może należeć tylko do jednej strefy. Wybierz inny wentylator lub najpierw usuń go z drugiej strefy.",
@@ -621,10 +592,6 @@
       "title": "Niejednoznaczny wybór strefy",
       "description": "Climate Advisor ma więcej niż jedną strefę, a żądanie nie wskazało, której strefy dotyczy: {request}. Wynik: {outcome}. Cokolwiek je wysłało (skrypt, automatyzacja, narzędzie wiersza poleceń lub stara karta przeglądarki), może pokazywać informacje innej strefy.\n\nAby to naprawić, dodaj do tego żądania `?zone=ENTRY_ID`, gdzie ENTRY_ID to `entry_id` strefy wymienione przez `GET /api/climate_advisor/status`. Pulpity Climate Advisor już to robią. To powiadomienie zniknie przy następnym uruchomieniu Climate Advisor."
     },
-    "builtin_claude_deprecated": {
-      "title": "Wbudowany Claude jest przestarzały",
-      "description": "AI w Climate Advisor korzysta z wbudowanego Claude, który jest przestarzały i zostanie usunięty w przyszłej wersji. Po jego usunięciu raporty AI przestaną działać.\n\nJak przejść:\n1. Dodaj integrację Anthropic w Home Assistant (lub inną integrację AI) i dodaj do niej Zadanie AI.\n2. W opcjach Zadania AI wyłącz zalecane ustawienia modelu, a następnie ustaw maksymalną liczbę tokenów na 8192 lub więcej i wysiłek myślenia na średni.\n3. W opcjach Climate Advisor otwórz Ustawienia AI, wybierz Zadanie AI w Home Assistant i wskaż tę encję. Dotyczy to wszystkich stref.\n\nTo powiadomienie zniknie przy następnym uruchomieniu Climate Advisor, gdy żadna strefa nie będzie korzystać z wbudowanego Claude."
-    },
     "ai_settings_unified": {
       "title": "Ustawienia AI dotyczą teraz wszystkich stref",
       "description": "Ustawienia AI są teraz wspólne dla wszystkich stref. Twoje strefy miały różne ustawienia AI, więc Climate Advisor zachował ustawienia strefy {zone} i użył ich dla każdej strefy. Dzienne limity żądań AI liczą się teraz łącznie dla wszystkich stref.\n\nAby je zmienić, otwórz Ustawienia AI w opcjach dowolnej strefy."
@@ -636,6 +603,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Termostat pokazuje za dużo po zatrzymaniu ogrzewania",
       "description": "O {time} ogrzewanie w strefie {zone} zatrzymało się, zanim pomieszczenie osiągnęło nastawę, a {thermostat} skoczył do wartości zawyżonej o kilka stopni. Zwykle oznacza to, że piec się przegrzał i zabezpieczenie przed przegrzaniem go wyłączyło; potem termostat kalibruje się przez 10–40 minut. Climate Advisor pomija fałszywe odczyty w nauce, ale ta strefa nie ma innego czujnika temperatury, z którego można w tym czasie odczytać pomieszczenie: dodaj czujnik snu lub osobny czujnik wewnętrzny w sekcji Źródła temperatury.\n\nJeśli zdarza się to często, zleć przegląd pieca: brudny filtr lub zasłonięte kratki to częste przyczyny. Zignoruj to powiadomienie, aby przestać je widzieć."
+    },
+    "builtin_claude_removed": {
+      "title": "Wbudowany Claude został usunięty",
+      "description": "Climate Advisor nie ma już własnego klienta Claude, a zapisany w nim klucz API Claude został usunięty. Raporty AI pochodzą teraz z encji Zadanie AI w Home Assistant, a żadna nie jest jeszcze wybrana.\n\nAby znów dostawać raporty AI, dodaj w Home Assistant integrację AI (na przykład Anthropic) i dodaj do niej Zadanie AI. W integracji Anthropic w Home Assistant kliknij Konfiguruj przy Zadaniu AI, odznacz „Zalecane ustawienia modelu” i ustaw maksymalną liczbę tokenów na 8192 lub więcej. Następnie otwórz opcje Climate Advisor, otwórz Ustawienia AI i wybierz tę encję. Dotyczy to wszystkich stref.\n\nDo tego czasu Zbadaj pokazuje powiadomienie z prośbą o wybranie encji Zadanie AI i żaden raport AI nie jest tworzony samoczynnie. To powiadomienie zniknie przy następnym uruchomieniu Climate Advisor po wybraniu encji lub wyłączeniu AI."
     }
   },
   "common": {
@@ -644,7 +615,6 @@
     "schedule_cost_high": "Wysoki",
     "schedule_cost_low": "Niski",
     "schedule_unnamed": "(bez nazwy)",
-    "key_status_not_configured": "Nie skonfigurowano",
     "token_status_configured": "skonfigurowany",
     "token_status_not_configured": "nie skonfigurowano",
     "schedule_add_new": "+ Dodaj nowy harmonogram",
@@ -655,8 +625,7 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, tylko ogrzewanie, tylko gdy {entity} jest włączone)",
     "ai_limit_output": "{integration}: limit odpowiedzi ({setting}) wynosi {value} tokenów; potrzeba co najmniej {required}.",
     "ai_limit_context": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów; potrzeba co najmniej {required}.",
-    "ai_limit_combined": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów. Mieści zarówno pytanie, jak i odpowiedź, więc potrzeba co najmniej {required}.",
-    "ai_limit_builtin_output": "Wbudowany Claude: Maksymalna długość odpowiedzi wynosi {value} tokenów; potrzeba co najmniej {required}."
+    "ai_limit_combined": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów. Mieści zarówno pytanie, jak i odpowiedź, więc potrzeba co najmniej {required}."
   },
   "entity": {
     "binary_sensor": {
@@ -762,8 +731,7 @@
           "inactive": "Nieaktywne",
           "error": "Błąd",
           "disabled": "Wyłączone",
-          "circuit_open": "Wstrzymano po powtarzających się błędach",
-          "budget_exceeded": "Osiągnięto miesięczny budżet"
+          "circuit_open": "Wstrzymano po powtarzających się błędach"
         }
       },
       "indoor_temp": {
@@ -851,18 +819,6 @@
         "fri": "pt.",
         "sat": "sob.",
         "sun": "niedz."
-      }
-    },
-    "ai_reasoning_effort": {
-      "options": {
-        "low": "Niski",
-        "medium": "Średni"
-      }
-    },
-    "ai_provider": {
-      "options": {
-        "ha_ai_task": "Zadanie AI w Home Assistant",
-        "builtin_claude": "Wbudowany Claude (przestarzały)"
       }
     },
     "suggestion_action": {

@@ -6,7 +6,7 @@ const { test, expect } = require('@playwright/test');
 // predicted_activity reproduces that shape (windows recommended and fan active for every hour ahead); the mock's
 // timeline holds one window period (+45 min open to +240 min close) and one heat run (+660 to +780 min).
 
-const PAGES = [['classic', '/'], ['new dashboard', '/new_dashboard.html']];
+const PAGES = [['new dashboard', '/new_dashboard.html']];
 
 async function ready(page, path) {
   await page.goto(path);

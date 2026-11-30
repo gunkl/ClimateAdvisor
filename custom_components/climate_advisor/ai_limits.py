@@ -20,15 +20,10 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .ai_settings_sync import provider_of
 from .const import (
-    AI_PROVIDER_BUILTIN_CLAUDE,
     AI_REQUIRED_COMBINED_TOKENS,
     AI_REQUIRED_OUTPUT_TOKENS,
-    CONF_AI_MAX_TOKENS,
     CONF_AI_TASK_ENTITY,
-    DEFAULT_AI_MAX_TOKENS,
-    DOMAIN,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,7 +59,6 @@ def _as_int(value: Any) -> int | None:
 
 
 def _result(
-    provider: str,
     entity_id: str | None,
     integration: str | None,
     checks: list[dict[str, Any]] | None,
@@ -72,7 +66,6 @@ def _result(
     readable = checks is not None
     checks = checks or []
     return {
-        "provider": provider,
         "entity_id": entity_id,
         "integration": integration,
         "readable": readable,
@@ -81,7 +74,7 @@ def _result(
     }
 
 
-def _preferred_ai_task_entity(hass: HomeAssistant) -> str | None:
+def preferred_ai_task_entity(hass: HomeAssistant) -> str | None:
     """Home Assistant's preferred AI Task entity (Settings > System > AI), or None. Read defensively."""
     try:
         from homeassistant.components.ai_task.const import DATA_PREFERENCES  # noqa: PLC0415
@@ -121,40 +114,33 @@ def _subentry_options(hass: HomeAssistant, entity_id: str) -> tuple[str | None, 
 async def async_read_limits(hass: HomeAssistant, config: Mapping[str, Any]) -> dict[str, Any]:
     """The provider's limits against the requirements, for one zone's (install-wide) AI settings.
 
-    Returns ``{"provider", "entity_id", "integration", "readable", "checks": [{"kind", "setting", "value",
+    Returns ``{"entity_id", "integration", "readable", "checks": [{"kind", "setting", "value",
     "required", "ok"}], "ok"}``. ``ok`` is False only when a readable check fails; an unreadable provider has
     ``readable: False`` and no checks. Never raises.
     """
-    provider = provider_of(config)
-    if provider == AI_PROVIDER_BUILTIN_CLAUDE:
-        value = _as_int(config.get(CONF_AI_MAX_TOKENS, DEFAULT_AI_MAX_TOKENS))
-        if value is None:
-            return _result(provider, None, DOMAIN, None)
-        return _result(provider, None, DOMAIN, [_check("output", "max_tokens", value)])
-
-    entity_id = str(config.get(CONF_AI_TASK_ENTITY) or "") or _preferred_ai_task_entity(hass)
+    entity_id = str(config.get(CONF_AI_TASK_ENTITY) or "") or preferred_ai_task_entity(hass)
     if not entity_id:
         _LOGGER.debug("AI limits unreadable: no AI Task entity chosen and no preferred one set")
-        return _result(provider, None, None, None)
+        return _result(None, None, None)
 
     try:
         integration, options = _subentry_options(hass, entity_id)
     except Exception:  # noqa: BLE001 - a limit check must never break the caller
         _LOGGER.debug("AI limits unreadable: registry lookup failed entity=%s", entity_id, exc_info=True)
-        return _result(provider, entity_id, None, None)
+        return _result(entity_id, None, None)
 
     spec = _PROVIDER_LIMITS.get(integration or "")
     if spec is None or options is None:
         _LOGGER.debug("AI limits unreadable: entity=%s integration=%s", entity_id, integration)
-        return _result(provider, entity_id, integration, None)
+        return _result(entity_id, integration, None)
 
     kind, setting, default = spec
     value = _as_int(options.get(setting, default))
     if value is None:
         _LOGGER.debug("AI limits unreadable: entity=%s %s is not a number", entity_id, setting)
-        return _result(provider, entity_id, integration, None)
+        return _result(entity_id, integration, None)
 
-    result = _result(provider, entity_id, integration, [_check(kind, setting, value)])
+    result = _result(entity_id, integration, [_check(kind, setting, value)])
     if not result["ok"]:
         _LOGGER.info(
             "AI limit below requirement: integration=%s setting=%s value=%d required=%d",

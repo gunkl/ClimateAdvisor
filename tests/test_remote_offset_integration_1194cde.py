@@ -242,15 +242,15 @@ def _index_html() -> str:
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    # classic page + the shared chart module (R6fe moved the chart code out of the page)
+    # the dashboard page + the shared chart module (R6fe moved the chart code out of the page)
     fe = root / "custom_components" / "climate_advisor" / "frontend"
-    return fe.joinpath("index.html").read_text(encoding="utf-8") + "\n" + read_chart_js()
+    return fe.joinpath("new_dashboard.html").read_text(encoding="utf-8") + "\n" + read_chart_js()
 
 
 def test_the_thermostat_set_series_has_a_legend_item_shown_only_with_the_series():
     html = _index_html()
     assert 'id="legend-thermostat-set" style="display:none"' in html, "legend item missing or shown by default"
-    assert "<span>Thermostat set</span>" in html
+    assert 'data-i18n="dashboard.core.chart_thermostat_set">Thermostat set</span>' in html
     assert "_cmdLegend.style.display = _hasCommanded ? '' : 'none'" in html
     assert "if (_hasCommanded) {\n      datasets.push({\n        caId: 'ov:target', label: 'Thermostat set'," in html
 

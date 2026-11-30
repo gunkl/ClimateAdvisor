@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n="dashboard.core.page_title">Climate Advisor - new dashboard (preview)</title>
-<!-- Issue #1230 R5: the opt-in new dashboard. Classic (index.html) stays the default; every call below is an
-     existing read endpoint or the same POST classic makes. Scripts are plain files in this folder (no CDN). -->
+<title data-i18n="dashboard.core.page_title">Climate Advisor</title>
+<!-- Issue #1230 R5: the dashboard. Every call below is an
+     existing read endpoint or a POST the REST API documents. Scripts are plain files in this folder (no CDN). -->
 <link rel="stylesheet" href="chart_v2.css">
 <style>
   :root {
@@ -31,7 +31,7 @@
     --infobg: #14263d; --band: #3987e51f;
     --c1: #5aa0f0; --c2: #f08a5d; --c3: #4cc38a; --c4: #e0b030; --c5: #e57fa8;
   }
-  /* the shared chart (chart_v2.css, also used by the classic page) reads these names: map them onto this page's tokens */
+  /* the shared chart (chart_v2.css) reads these names: map them onto this page's tokens */
   :root { --text: var(--ink); --text-secondary: var(--muted); --border: var(--rule); --primary: var(--s1);
           --primary-light: var(--infobg); --card-bg: var(--panel); }
   * { box-sizing: border-box; }
@@ -233,9 +233,12 @@
         <button type="button" role="menuitem" data-action="toggle_automation" id="menu-toggle-automation" data-i18n="dashboard.core.menu_pause">Pause all automation</button>
       </div>
     </div>
-    <a class="btn" id="back-classic" href="index.html" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" data-i18n="dashboard.core.back_classic">Back to classic</a>
   </div>
 </header>
+
+<!-- Inert, hidden: a browser that kept an older cached nd_core.js after an upgrade still looks this element up
+     (its removed "Back to classic" link) and would stop on "Loading...". Remove after a couple of releases (Issue #1762). -->
+<a id="back-classic" hidden></a>
 
 <div id="banners" aria-label="Alerts" data-i18n-attr="aria-label:dashboard.core.banners_label"></div>
 

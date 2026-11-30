@@ -52,20 +52,20 @@ class TestPreferredEntity:
         hass = MagicMock()
         hass.data = {"real_prefs_key": SimpleNamespace(gen_data_entity_id="ai_task.real")}
         with patch.dict(sys.modules, {"homeassistant.components.ai_task.const": const}):
-            assert ai_limits._preferred_ai_task_entity(hass) == "ai_task.real"
+            assert ai_limits.preferred_ai_task_entity(hass) == "ai_task.real"
 
     def test_unreadable_hass_data_means_no_preferred_entity(self):
         hass = MagicMock()
         hass.data = MagicMock()
         hass.data.get.side_effect = RuntimeError("boom")
-        assert ai_limits._preferred_ai_task_entity(hass) is None
+        assert ai_limits.preferred_ai_task_entity(hass) is None
 
     def test_empty_or_non_string_preference_is_none(self):
         hass = MagicMock()
         hass.data = {"ai_task_preferences": SimpleNamespace(gen_data_entity_id="")}
-        assert ai_limits._preferred_ai_task_entity(hass) is None
+        assert ai_limits.preferred_ai_task_entity(hass) is None
         hass.data = {}
-        assert ai_limits._preferred_ai_task_entity(hass) is None
+        assert ai_limits.preferred_ai_task_entity(hass) is None
 
 
 class TestReader:
@@ -100,14 +100,9 @@ class TestReader:
         registry.async_get.side_effect = RuntimeError("registry not loaded")
         out = _read(MagicMock(), registry, _TASK_CFG)
         assert out == {
-            "provider": AI_PROVIDER_HA_AI_TASK,
             "entity_id": "ai_task.x",
             "integration": None,
             "readable": False,
             "checks": [],
             "ok": True,
         }
-
-    def test_builtin_with_garbage_max_tokens_is_unreadable(self):
-        out = _read(MagicMock(), MagicMock(), {"ai_api_key": "k", "ai_max_tokens": "lots"})
-        assert out["readable"] is False and out["integration"] == "climate_advisor" and out["ok"] is True

@@ -124,7 +124,7 @@ async def test_german_install_reads_german_names_states_flow_words_and_errors(ma
     assert translation.async_translate_state(hass, "hot", "sensor", DOMAIN, "day_type", None) == "Heiß"
     assert translation.async_translate_state(hass, "warm", "sensor", DOMAIN, "day_type", None) == "Warm"
 
-    # The options flow's own words (schedule summary, weekday names, key status).
+    # The options flow's own words (schedule summary, weekday names, token status).
     texts = await config_flow._async_texts(hass)
     schedule = {"name": "Evening", "days": ["mon", "tue"], "start": "16:00:00", "end": "21:00:00", "cost_tag": "high"}
     assert (
@@ -136,7 +136,6 @@ async def test_german_install_reads_german_names_states_flow_words_and_errors(ma
         config_flow.ClimateAdvisorOptionsFlow._format_schedule_summary(legacy, texts)
         == "Evening — Alle Tage 16:00:00-21:00:00 (Niedrig)"
     )
-    assert config_flow._text(texts, "key_status_not_configured") == "Nicht eingerichtet"
     assert config_flow._text(texts, "token_status_configured") == "configured"  # no German entry: English fallback
 
     # Exceptions: translated text is cached for the language; HA's str() of the error is always English.
@@ -151,7 +150,6 @@ async def test_german_install_reads_german_names_states_flow_words_and_errors(ma
         ("temperature_sources", {"outdoor_temp_source", "indoor_temp_source", "thermostat_companion"}),
         ("sensors", {"fan_mode", "hvac_fan_restrict"}),
         ("scheduler_edit", {"weekday"}),
-        ("ai_settings", {"ai_reasoning_effort", "ai_provider"}),
         ("advanced", {"prediction_engine"}),
     ],
 )

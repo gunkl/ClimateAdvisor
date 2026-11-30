@@ -52,17 +52,11 @@ async function openNew(page, u, sensors) {
   await page.waitForSelector('#status-card-outdoor');
   await page.waitForFunction(() => /says/.test((document.querySelector('#status-card-outdoor') || {}).textContent || ''), null, { timeout: 8000 });
 }
-async function openClassic(page, u) {
-  await routeAll(page, u);
-  await page.goto('/');
-  await page.waitForFunction(() => /weather service says/.test((document.getElementById('status-grid') || {}).textContent || ''), null, { timeout: 8000 });
-}
-
 // A line that is only a state word (or "Name: state") says nothing about what it is.
 const BARE = /^(?:[\w ()]+:\s*)?(active|inactive|idle|off|on|running|disabled|unknown|enabled|low|medium|high|true|false)$/i;
 
 test.describe('Status wording helpers (Issue #1399)', () => {
-  for (const pg of [{ name: 'new dashboard', open: openNew, words: 'ND.statusWords' }, { name: 'classic', open: openClassic, words: 'window.CAStatusWords' }]) {
+  for (const pg of [{ name: 'new dashboard', open: openNew, words: 'ND.statusWords' }]) {
     test(`${pg.name}: a gap is worded warmer / cooler / matches, in °F and °C`, async ({ page }) => {
       await pg.open(page, F);
       const out = await page.evaluate((w) => {
@@ -76,7 +70,7 @@ test.describe('Status wording helpers (Issue #1399)', () => {
           W.saysVs('Weather service', 8.6, 8.8, '°C', 'your sensor'),
           W.saysVs('Weather service', 48.3, 47.8, '°F', 'your sensor'),
           W.trendWords('warming', 3), W.trendWords('cooling', 1.7), W.trendWords('stable', 1),
-          // the new dashboard branches on the payload's codes, the classic page still reads the English status text
+          // the new dashboard branches on the payload's codes
           ...(w === 'ND.statusWords' ? [
             W.automationPhrase({ status_code: 'active', automation_status: 'active' }),
             W.automationPhrase({ status_code: 'active_away', automation_status: 'active (away)' }),
@@ -137,13 +131,6 @@ test.describe('Outdoor card and reading cards (Issue #1399)', () => {
       expect(txt).not.toMatch(/[−-]\s*\d+(\.\d+)?\s*°/);
       expect(await card.locator('.n', { hasText: 'weather service says' }).getAttribute('title')).toContain('not a temperature');
     });
-    test(`classic outdoor card, ${sym}: the gap reads as a gap`, async ({ page }) => {
-      await openClassic(page, u);
-      const card = page.locator('.status-item', { hasText: 'Outdoor sensor' });
-      await expect(card.locator('.value')).toHaveText(u.outdoor.toFixed(1) + sym);
-      await expect(card).toContainText(want);
-      expect(await card.innerText()).not.toMatch(/[−-]\s*\d+(\.\d+)?\s*°/);
-    });
   }
 
   test('new dashboard: every card line says what it is, Today leads with the day type', async ({ page }) => {
@@ -159,17 +146,6 @@ test.describe('Outdoor card and reading cards (Issue #1399)', () => {
     await expect(page.locator('#status-card-doors')).toContainText('HVAC fan is running');
     await expect(page.locator('#status-card-doors')).toContainText('The remote set the fan speed to low');
     await expect(page.locator('#status-card-occupancy .v')).toHaveText('Home');
-  });
-
-  test('classic: every card line says what it is, Today leads with the day type', async ({ page }) => {
-    await openClassic(page, F);
-    const lines = await page.$$eval('#status-grid .status-item .note, #status-grid .status-item .value', (els) => els.map((e) => e.innerText.trim()).filter(Boolean));
-    expect(lines.filter((l) => BARE.test(l))).toEqual([]);
-    const today = page.locator('.status-item', { hasText: 'Today' }).first();
-    await expect(today.locator('.value')).toHaveText('Warm');
-    await expect(today.locator('.badge')).toHaveCount(0);
-    await expect(page.locator('#status-grid')).toContainText('Heating to 68°F · idle now');
-    await expect(page.locator('.status-item', { hasText: 'Status' }).first().locator('.value')).toHaveText('Following today’s plan');
   });
 
   for (const vp of [{ name: 'desktop', width: 1280, height: 900, scheme: 'light' }, { name: 'desktop-dark', width: 1280, height: 900, scheme: 'dark' }, { name: 'phone', width: 375, height: 800, scheme: 'light' }]) {

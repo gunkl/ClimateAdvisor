@@ -14,16 +14,13 @@ from custom_components.climate_advisor.ai_skills import (
     STATUS_KEY_GATHERING,
     AISkillDefinition,
     AISkillRegistry,
-    _maybe_persist_model_fallback,
     status_event,
 )
 from custom_components.climate_advisor.claude_api import ClaudeResponse
 
 
 def _ok(content: str = "raw") -> ClaudeResponse:
-    return ClaudeResponse(
-        success=True, content=content, input_tokens=1, output_tokens=1, estimated_cost=0.0, latency_ms=1.0
-    )
+    return ClaudeResponse(success=True, content=content, latency_ms=1.0)
 
 
 def _skill(*, context_builder=None, response_parser=None, fallback=None) -> AISkillDefinition:
@@ -95,32 +92,13 @@ class TestNonStreaming:
             raise RuntimeError("fallback broke")
 
         client = MagicMock()
-        client.async_request = AsyncMock(
-            return_value=ClaudeResponse(
-                success=False, content="", input_tokens=0, output_tokens=0, estimated_cost=0.0, latency_ms=0.0
-            )
-        )
+        client.async_request = AsyncMock(return_value=ClaudeResponse(success=False, content="", latency_ms=0.0))
         result = asyncio.run(
             _registry(_skill(fallback=_boom)).async_execute("s", MagicMock(), MagicMock(config={}), client)
         )
         assert result["success"] is False and result["source"] == "error"
         assert result["error"] == "Both AI and fallback failed for s"
         assert result["input_context"] == "ctx"
-
-
-class TestModelFallbackPersistence:
-    def test_coordinator_without_persist_hook_is_left_alone(self):
-        coord = object()  # no async_persist_model_fallback attribute
-        response = MagicMock(resolved_model="claude-sonnet-other")
-        # Must not raise even though the coordinator cannot persist the substitution.
-        assert asyncio.run(_maybe_persist_model_fallback(coord, "claude-sonnet-4-6", {}, response)) is None
-
-    def test_substitution_is_persisted(self):
-        coord = MagicMock()
-        coord.async_persist_model_fallback = AsyncMock()
-        response = MagicMock(resolved_model="claude-sonnet-other")
-        asyncio.run(_maybe_persist_model_fallback(coord, "claude-sonnet-4-6", {}, response))
-        coord.async_persist_model_fallback.assert_awaited_once_with("claude-sonnet-other")
 
 
 class TestStreaming:
@@ -132,7 +110,7 @@ class TestStreaming:
 
         events = _stream(
             _registry(_skill(context_builder=_ctx)),
-            _streaming_client([{"type": "text", "text": "hi"}, {"type": "stop", "stop_reason": "end_turn"}]),
+            _streaming_client([{"type": "text", "text": "hi"}]),
         )
         texts = [e["text"] for e in events if e["type"] == "status" and e["key"] == STATUS_KEY_GATHERING]
         assert "Loading a…" in texts and "Loading b…" in texts
@@ -148,22 +126,16 @@ class TestStreaming:
     def test_unknown_stream_events_are_ignored(self):
         events = _stream(
             _registry(_skill()),
-            _streaming_client(
-                [
-                    {"type": "ping"},
-                    {"type": "text", "text": "ok"},
-                    {"type": "stop", "stop_reason": "max_tokens", "truncated_empty": False},
-                ]
-            ),
+            _streaming_client([{"type": "ping"}, {"type": "thinking", "text": "hmm"}, {"type": "text", "text": "ok"}]),
         )
-        assert not any(e["type"] == "ping" for e in events)
+        assert not any(e["type"] in ("ping", "thinking") for e in events)
         done = events[-1]
-        assert done["type"] == "done" and done["raw_response"] == "ok" and done["truncated"] is True
+        assert done["type"] == "done" and done["raw_response"] == "ok"
 
     def test_unparseable_streamed_reply_is_done_with_empty_data(self):
         events = _stream(
             _registry(_skill(response_parser=_bad_parser)),
-            _streaming_client([{"type": "text", "text": "garbage"}, {"type": "stop", "stop_reason": "end_turn"}]),
+            _streaming_client([{"type": "text", "text": "garbage"}]),
         )
         done = events[-1]
         assert done["type"] == "done" and done["data"] == {} and done["raw_response"] == "garbage"

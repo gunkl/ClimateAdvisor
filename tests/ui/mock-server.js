@@ -158,25 +158,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Serve index.html — inject a mock auth token so initLoad() fires immediately
-  if (pathname === '/' || pathname === '/index.html') {
-    try {
-      let html = fs.readFileSync(path.join(FRONTEND_DIR, 'index.html'), 'utf8');
-      // Inject script before </head> so localStorage has a token before the IIFE runs
-      const authScript = `<script>
-try { localStorage.setItem('hassTokens', JSON.stringify({access_token:'mock-token'})); } catch(e) {}
-</script>`;
-      html = html.replace('</head>', authScript + '\n</head>');
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    } catch (e) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: e.message }));
-    }
-    return;
-  }
-
-  // The new dashboard (R5/R6fe), same mock token
+  // The dashboard (R5/R6fe), with a mock auth token injected so its first load fires immediately
   if (pathname === '/new_dashboard.html') {
     try {
       let html = fs.readFileSync(path.join(FRONTEND_DIR, 'new_dashboard.html'), 'utf8');
@@ -195,7 +177,7 @@ try { localStorage.setItem('hassTokens', JSON.stringify({access_token:'mock-toke
 
   // Serve frontend JS files
   const jsFiles = ['/hammer.min.js', '/chart.umd.min.js', '/chartjs-plugin-zoom.min.js', '/chart_v2.js'];
-  const ndFiles = /^\/(nd_[a-z_]+\.(js|json)|pa_view\.js|chart_v2\.css|prediction_accuracy\.html|entry\.html|i18n\.js|intl-messageformat\.iife\.js|i18n\/([a-z]+\/)?[A-Za-z-]+\.json)$/; // Issue #1341: the i18n runtime and catalogs
+  const ndFiles = /^\/(nd_[a-z_]+\.(js|json)|pa_view\.js|chart_v2\.css|prediction_accuracy\.html|entry\.html|index\.html|i18n\.js|intl-messageformat\.iife\.js|i18n\/([a-z]+\/)?[A-Za-z-]+\.json)$/; // Issue #1341: the i18n runtime and catalogs
   if (jsFiles.includes(pathname) || ndFiles.test(pathname)) {
     try {
       const filename = pathname.slice(1);

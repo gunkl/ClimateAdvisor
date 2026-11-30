@@ -5,7 +5,7 @@ const { test, expect } = require('@playwright/test');
 // opens to its steps and stays open across the list's refreshes.
 
 const H = 3600000;
-const PAGES = [['classic', '/', '#plan-list'], ['new dashboard', '/new_dashboard.html', '#status-plan-list']];
+const PAGES = [['new dashboard', '/new_dashboard.html', '#status-plan-list']];
 
 function step(ms, kind, actor, text) {
   return { ts: new Date(ms).toISOString(), actor, kind, text, text_short: text, reason: 'x', confidence: 'ok', lead_minutes: actor === 'you' ? 30 : 0, meta: { status: 'planned', id: kind + ms } };

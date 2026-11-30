@@ -1,12 +1,11 @@
 const { test, expect } = require('@playwright/test');
 
 // The chart's hover readout (#chart-hover-panel: Indoor / Predicted / Outdoor / Overlays at the hovered time) sits
-// BELOW the chart stack on both dashboards. Above the chart it reserved a 104px block that was an empty gap whenever
+// BELOW the chart stack on the dashboard. Above the chart it reserved a 104px block that was an empty gap whenever
 // nothing was hovered. Issue #1408: off the chart it now shows the values at NOW ("Now · <time>", a small hover/pin
 // hint); hovered or pinned it follows the pointer, and because it is below the chart its size never moves the chart.
 
 const PAGES = [
-  { name: 'classic', url: '/' },
   { name: 'new dashboard', url: '/new_dashboard.html' },
 ];
 const VIEWPORTS = [

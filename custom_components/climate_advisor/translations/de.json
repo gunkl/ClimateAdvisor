@@ -145,16 +145,6 @@
           "notify_service": "Der Home-Assistant-Benachrichtigungsdienst für Hinweise und Tagesbriefings (z. B. notify.mobile_app_yourphone)."
         }
       },
-      "reauth_ai_key": {
-        "title": "Neuer Claude-API-Schlüssel",
-        "description": "Anthropic hat den integrierten Claude-API-Schlüssel abgelehnt, daher sind die KI-Funktionen gestoppt. Gib einen neuen Schlüssel ein. Er wird zuerst getestet und dann für alle Zonen gespeichert.",
-        "data": {
-          "ai_api_key": "Claude-API-Schlüssel"
-        },
-        "data_description": {
-          "ai_api_key": "Aus deinem Anthropic-Konto. Er wird vor dem Speichern getestet."
-        }
-      },
       "reauth_github_token": {
         "title": "Neues GitHub-Token",
         "description": "GitHub hat das Token dieser Zone abgelehnt, daher können Berichte nicht mehr als Issues an {repo} gesendet werden. Gib ein neues Token ein. Es wird zuerst getestet und dann gespeichert.",
@@ -182,7 +172,6 @@
       "vacation_heat_above_away_warning": "Die Urlaubsheizung ist wärmer als die Abwesenheitsheizung. Ein Urlaub verbraucht also mehr Energie als ein normaler Tag außer Haus. Sende erneut ab, um das beizubehalten.",
       "vacation_cool_below_away_warning": "Die Urlaubskühlung ist kühler als die Abwesenheitskühlung. Ein Urlaub verbraucht also mehr Energie als ein normaler Tag außer Haus. Sende erneut ab, um das beizubehalten.",
       "vacation_freeze_warning": "Mit dieser Einstellung liegt die Urlaubsheizung unter 45 °F (7 °C). Bei einer langen Reise können Leitungen einfrieren. Sende erneut ab, um das beizubehalten.",
-      "ai_connection_failed": "Verbindung zur Claude-API fehlgeschlagen. Prüfe deinen API-Schlüssel und versuche es erneut.",
       "github_token_invalid": "GitHub hat dieses Token abgelehnt. Prüfe, ob es abgelaufen ist und den Bereich issues:write hat.",
       "github_unreachable": "GitHub war zum Testen des Tokens nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
     },
@@ -504,17 +493,10 @@
       },
       "ai_settings": {
         "title": "KI-Einstellungen",
-        "description": "Diese Einstellungen gelten für alle Zonen.\n\nWähle eine KI-Aufgabe-Entität aus einer beliebigen KI-Integration in Home Assistant oder lass das Feld leer, um die bevorzugte Entität von Home Assistant zu verwenden.\n\nDas integrierte Claude ist veraltet und wird entfernt. Um Claude weiter zu nutzen, füge die Anthropic-Integration von Home Assistant hinzu, ergänze dort eine KI-Aufgabe und wähle diese Entität hier aus.\n\nDer KI-Anbieter braucht ein Kontextfenster von mindestens 16k Tokens und ein Ausgabelimit von mindestens 8192 Tokens, mit dem Denkaufwand auf mittel.\n\nAPI-Schlüssel (nur integriertes Claude): {key_status}",
+        "description": "Diese Einstellungen gelten für alle Zonen.\n\nWähle eine KI-Aufgabe-Entität aus einer beliebigen KI-Integration in Home Assistant oder lass das Feld leer, um die bevorzugte Entität von Home Assistant zu verwenden.\n\nDer KI-Anbieter braucht ein Kontextfenster von mindestens 16k Tokens und ein Ausgabelimit von mindestens 8192 Tokens, mit dem Denkaufwand auf mittel.",
         "data": {
           "ai_enabled": "KI-Funktionen aktivieren",
-          "ai_provider": "KI-Anbieter",
           "ai_task_entity": "KI-Aufgabe-Entität",
-          "ai_api_key": "Claude-API-Schlüssel",
-          "ai_model": "KI-Modell",
-          "ai_reasoning_effort": "Denkaufwand",
-          "ai_max_tokens": "Maximale Antwortlänge",
-          "ai_temperature": "Kreativität",
-          "ai_monthly_budget": "Monatliches Budgetlimit",
           "ai_auto_requests_per_day": "Automatische Anfragen pro Tag",
           "ai_manual_requests_per_day": "Manuelle Anfragen pro Tag",
           "ai_investigator_enabled": "Untersuchungs-Agent aktivieren",
@@ -522,18 +504,11 @@
         },
         "data_description": {
           "ai_enabled": "Hauptschalter für alle KI-gestützten Funktionen. Wenn deaktiviert, nutzt Climate Advisor nur seine eingebaute programmierte Logik.",
-          "ai_provider": "Home Assistant KI-Aufgabe nutzt eine KI-Integration, die du in Home Assistant eingerichtet hast. Das integrierte Claude ist veraltet und wird entfernt.",
-          "ai_task_entity": "Die zu verwendende KI-Aufgabe-Entität. Leer lassen, um die bevorzugte KI-Aufgabe-Entität von Home Assistant zu verwenden. Wird vom integrierten Claude nicht genutzt.",
-          "ai_api_key": "Nur integriertes Claude. Dein Anthropic-API-Schlüssel. Du bekommst einen unter console.anthropic.com. Leer lassen, um den vorhandenen Schlüssel zu behalten.",
-          "ai_model": "Nur integriertes Claude. Welches Claude-Modell verwendet wird. Sonnet wird für ein ausgewogenes Verhältnis von Kosten und Qualität empfohlen.",
-          "ai_reasoning_effort": "Nur integriertes Claude. Wie viel Denkaufwand Claude betreibt. Höher = bessere Analyse, aber höhere Kosten.",
-          "ai_max_tokens": "Nur integriertes Claude. Maximale Länge der KI-Antworten in Tokens (256–16384).",
-          "ai_temperature": "Nur integriertes Claude. Steuert die Zufälligkeit. 0 = deterministisch, 1,0 = am kreativsten. Empfohlen: 0,3.",
-          "ai_monthly_budget": "Nur integriertes Claude. Maximal geschätzte Monatsausgaben in US-Dollar. 0 bedeutet kein Limit.",
+          "ai_task_entity": "Die zu verwendende KI-Aufgabe-Entität. Leer lassen, um die bevorzugte KI-Aufgabe-Entität von Home Assistant zu verwenden.",
           "ai_auto_requests_per_day": "Maximale Anzahl automatischer KI-Anfragen pro Tag (wird um Mitternacht zurückgesetzt).",
           "ai_manual_requests_per_day": "Maximale Anzahl vom Nutzer ausgelöster KI-Anfragen pro Tag (wird um Mitternacht zurückgesetzt).",
           "ai_investigator_enabled": "Den Untersuchungs-Agenten aktivieren (erfordert aktivierte KI). Führt eine tiefe quellenübergreifende Analyse durch, um Widersprüche und Datenprobleme zu finden.",
-          "ai_investigator_requests_per_day": "Maximale Anzahl von Untersuchungsläufen pro Tag. Jede Untersuchung nutzt erweitertes Denken. Wird um Mitternacht zurückgesetzt."
+          "ai_investigator_requests_per_day": "Maximale Anzahl von Untersuchungsläufen pro Tag. Wird um Mitternacht zurückgesetzt."
         }
       },
       "ai_limits_warning": {
@@ -564,10 +539,6 @@
       "preheat_default_exceeds_max": "Die Standard-Vorheizzeit darf die maximale Vorheizzeit nicht überschreiten",
       "shadow_same_as_primary": "Die Vergleichs-Engine muss sich von der Vorhersage-Engine unterscheiden. Wähle eine andere Engine oder „Keine“.",
       "unknown_engine": "Diese Vorhersage-Engine ist nicht verfügbar.",
-      "ai_connection_failed": "Verbindung zur Claude-API fehlgeschlagen. Prüfe deinen API-Schlüssel und versuche es erneut.",
-      "ai_key_required": "Ein API-Schlüssel ist erforderlich, wenn KI-Funktionen aktiviert sind.",
-      "ai_temperature_out_of_range": "Der Wert muss zwischen 0,0 und 1,0 liegen.",
-      "ai_max_tokens_out_of_range": "Der Wert für die maximalen Tokens liegt außerhalb des für dieses Feld erlaubten Bereichs.",
       "github_repo_invalid": "Das Repository muss im Format owner/repo angegeben werden (z. B. myuser/MyRepo).",
       "zone_name_too_long": "Der Zonenname darf höchstens 50 Zeichen lang sein",
       "whf_entity_shared_zone": "Dieser Lüfter wird bereits von einer anderen Climate-Advisor-Zone gesteuert. Ein Hausventilator kann nur zu einer Zone gehören. Wähle einen anderen Lüfter oder entferne ihn zuerst aus der anderen Zone.",
@@ -621,10 +592,6 @@
       "title": "Zone nicht eindeutig",
       "description": "Climate Advisor hat mehr als eine Zone, und eine Anfrage hat nicht angegeben, für welche Zone sie gilt: {request}. Ergebnis: {outcome}. Was auch immer sie gesendet hat (ein Skript, eine Automatisierung, ein Kommandozeilenwerkzeug oder ein alter Browser-Tab), zeigt möglicherweise Informationen einer anderen Zone an.\n\nZur Behebung füge dieser Anfrage `?zone=ENTRY_ID` hinzu, wobei ENTRY_ID die `entry_id` der Zone ist, wie sie `GET /api/climate_advisor/status` auflistet. Die Climate-Advisor-Dashboards tun das bereits. Dieser Hinweis verschwindet beim nächsten Start von Climate Advisor."
     },
-    "builtin_claude_deprecated": {
-      "title": "Integriertes Claude ist veraltet",
-      "description": "Die KI von Climate Advisor nutzt das integrierte Claude. Es ist veraltet und wird in einer künftigen Version entfernt. Danach funktionieren KI-Berichte nicht mehr.\n\nSo wechselst du:\n1. Füge die Anthropic-Integration von Home Assistant (oder eine andere KI-Integration) hinzu und ergänze dort eine KI-Aufgabe.\n2. Schalte in den Optionen der KI-Aufgabe die empfohlenen Modelleinstellungen aus und setze dann die maximalen Tokens auf 8192 oder mehr und den Denkaufwand auf mittel.\n3. Öffne in den Optionen von Climate Advisor die KI-Einstellungen, wähle Home Assistant KI-Aufgabe und dann diese Entität. Das gilt für alle Zonen.\n\nDieser Hinweis verschwindet, sobald Climate Advisor startet und keine Zone mehr das integrierte Claude nutzt."
-    },
     "ai_settings_unified": {
       "title": "KI-Einstellungen gelten jetzt für alle Zonen",
       "description": "KI-Einstellungen gelten jetzt gemeinsam für alle Zonen. Deine Zonen hatten unterschiedliche KI-Einstellungen, daher hat Climate Advisor die Einstellungen von {zone} behalten und für jede Zone übernommen. Die täglichen Limits für KI-Anfragen zählen jetzt über alle Zonen hinweg.\n\nZum Ändern öffne die KI-Einstellungen in den Optionen einer beliebigen Zone."
@@ -636,6 +603,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostat zeigt nach dem Heizstopp zu viel an",
       "description": "Um {time} hat die Heizung in {zone} gestoppt, bevor der Raum den Sollwert erreicht hat, und {thermostat} ist auf einen Wert gesprungen, der mehrere Grad zu hoch ist. Meist bedeutet das, dass die Heizung überhitzt ist und ihr Überhitzungsschutz sie abgeschaltet hat; danach kalibriert sich das Thermostat 10 bis 40 Minuten lang neu. Climate Advisor lässt die falschen Werte bei dem weg, was es lernt, aber diese Zone hat keinen anderen Temperatursensor, um den Raum in der Zwischenzeit zu lesen: Füge unter Temperaturquellen einen Schlafsensor oder einen eigenen Innensensor hinzu.\n\nWenn das oft passiert, lass die Heizung prüfen: ein verschmutzter Filter oder verdeckte Lüftungsgitter sind häufige Ursachen. Ignoriere diesen Hinweis, um ihn nicht mehr zu sehen."
+    },
+    "builtin_claude_removed": {
+      "title": "Integriertes Claude wurde entfernt",
+      "description": "Climate Advisor hat keinen eigenen Claude-Client mehr, und der dort gespeicherte Claude-API-Schlüssel wurde gelöscht. KI-Berichte kommen jetzt von einer KI-Aufgabe-Entität von Home Assistant, und es ist noch keine ausgewählt.\n\nUm wieder KI-Berichte zu erhalten, füge in Home Assistant eine KI-Integration hinzu (zum Beispiel Anthropic) und füge ihr eine KI-Aufgabe hinzu. Klicke in der Anthropic-Integration von Home Assistant bei der KI-Aufgabe auf Konfigurieren, deaktiviere „Empfohlene Modelleinstellungen“ und setze die maximalen Token auf 8192 oder mehr. Öffne dann die Optionen von Climate Advisor, öffne die KI-Einstellungen und wähle diese Entität. Das gilt für alle Zonen.\n\nBis dahin zeigt „Untersuchen“ einen Hinweis, dass du eine KI-Aufgabe-Entität wählen sollst, und es wird von selbst kein KI-Bericht geschrieben. Dieser Hinweis verschwindet beim nächsten Start von Climate Advisor, nachdem du eine Entität gewählt oder KI ausgeschaltet hast."
     }
   },
   "common": {
@@ -644,7 +615,6 @@
     "schedule_cost_high": "Hoch",
     "schedule_cost_low": "Niedrig",
     "schedule_unnamed": "(unbenannt)",
-    "key_status_not_configured": "Nicht konfiguriert",
     "token_status_configured": "konfiguriert",
     "token_status_not_configured": "nicht konfiguriert",
     "schedule_add_new": "+ Neuen Zeitplan hinzufügen",
@@ -655,8 +625,7 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, nur Heizen, nur wenn {entity} an ist)",
     "ai_limit_output": "{integration}: Das Ausgabelimit ({setting}) beträgt {value} Tokens; nötig sind mindestens {required}.",
     "ai_limit_context": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens; nötig sind mindestens {required}.",
-    "ai_limit_combined": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens. Es enthält Frage und Antwort zusammen, daher sind mindestens {required} nötig.",
-    "ai_limit_builtin_output": "Integriertes Claude: Maximale Antwortlänge beträgt {value} Tokens; nötig sind mindestens {required}."
+    "ai_limit_combined": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens. Es enthält Frage und Antwort zusammen, daher sind mindestens {required} nötig."
   },
   "entity": {
     "binary_sensor": {
@@ -762,8 +731,7 @@
           "inactive": "Inaktiv",
           "error": "Fehler",
           "disabled": "Deaktiviert",
-          "circuit_open": "Nach wiederholten Fehlern pausiert",
-          "budget_exceeded": "Monatsbudget erreicht"
+          "circuit_open": "Nach wiederholten Fehlern pausiert"
         }
       },
       "indoor_temp": {
@@ -851,18 +819,6 @@
         "fri": "Fr",
         "sat": "Sa",
         "sun": "So"
-      }
-    },
-    "ai_reasoning_effort": {
-      "options": {
-        "low": "Niedrig",
-        "medium": "Mittel"
-      }
-    },
-    "ai_provider": {
-      "options": {
-        "ha_ai_task": "Home Assistant KI-Aufgabe",
-        "builtin_claude": "Integriertes Claude (veraltet)"
       }
     },
     "suggestion_action": {

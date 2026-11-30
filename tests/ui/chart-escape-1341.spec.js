@@ -23,7 +23,7 @@ async function open(page, url) {
   // the key can be collapsed: open it so the chips exist in the DOM either way (they are rendered regardless)
 }
 
-for (const [name, url] of [['classic (no i18n.js)', '/'], ['new dashboard, en', '/new_dashboard.html?lang=en'], ['new dashboard, de', '/new_dashboard.html?lang=de'], ['new dashboard, ar', '/new_dashboard.html?lang=ar'], ['new dashboard, ko', '/new_dashboard.html?lang=ko']]) {
+for (const [name, url] of [['new dashboard, en', '/new_dashboard.html?lang=en'], ['new dashboard, de', '/new_dashboard.html?lang=de'], ['new dashboard, ar', '/new_dashboard.html?lang=ar'], ['new dashboard, ko', '/new_dashboard.html?lang=ko']]) {
   test(`a quote in a sensor name or role cannot break out of an attribute: ${name}`, async ({ page }) => {
     await open(page, url);
     const r = await page.evaluate(() => ({

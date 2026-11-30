@@ -38,7 +38,7 @@ async function bandAt(page, agoHours) {
 }
 
 test.describe('Chart history draws a past time-of-use bank as the hold (Issue #1406)', () => {
-  for (const path of ['/', '/new_dashboard.html']) {
+  for (const path of ['/new_dashboard.html']) {
     test(`${path}: a past bank row with a hold draws the hold; an older row keeps lower/upper`, async ({ page }) => {
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e)));

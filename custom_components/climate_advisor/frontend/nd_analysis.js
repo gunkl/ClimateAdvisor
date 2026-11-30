@@ -1,6 +1,6 @@
 /* Issue #1230 R5: Analysis tab - is it working, and what can improve?
    Reads only existing endpoints: learning, engines, event_log (diagnostics.control_quality), chart_data
-   (thermal_model), ai_status, investigation_reports. Writes only what classic writes: respond_suggestion,
+   (thermal_model), ai_status, investigation_reports. Writes only respond_suggestion,
    activity_record / ai_investigate (report generation), delete_report, submit_github_issue. */
 (function () {
   'use strict';
@@ -353,7 +353,7 @@
     }).join('') : '<div class="empty">' + esc(T('promises.none')) + '</div>';
   }
 
-  // ---------- suggestions (respond_suggestion, exactly as classic) ----------
+  // ---------- suggestions (respond_suggestion) ----------
   function renderSuggestions() {
     var host = $('an-suggestions'), L = D.learning;
     if (!L) { err(host, D.errs[0] || T('no_data')); return; }
@@ -391,10 +391,10 @@
     var a = D.ai && D.ai.status, el = $('an-ai-line');
     if (!a) { el.textContent = D.errs[4] ? T('ai.unavailable', { error: D.errs[4] }) : ''; return; }
     aiDisabled = a.status === 'disabled' || !a.status;
-    // a.status / a.model / the breaker state are backend codes and names: shown as they are, isolated for RTL
-    el.textContent = T('ai.line', { status: iso(a.status ? CAI18N.word('settings.ai.status.', a.status) : CAI18N.t('common.unknown')), has_model: a.model ? 'yes' : 'no', model: iso(a.model || ''),
+    // a.status and the breaker state are backend codes: shown through the word catalog, isolated for RTL
+    el.textContent = T('ai.line', { status: iso(a.status ? CAI18N.word('settings.ai.status.', a.status) : CAI18N.t('common.unknown')),
       has_limit: a.investigator_requests_limit != null ? 'yes' : 'no', today: a.investigator_requests_today || 0, limit: a.investigator_requests_limit == null ? 0 : a.investigator_requests_limit,
-      cost: CAI18N.fmt.number(a.monthly_cost_estimate || 0, { style: 'currency', currency: 'USD' }), errors: a.error_count || 0,
+      errors: a.error_count || 0,
       has_circuit: a.circuit_breaker_state && a.circuit_breaker_state !== 'closed' ? 'yes' : 'no', circuit: iso(CAI18N.word('settings.ai.breaker.', a.circuit_breaker_state || '')) });
     applyAiState();
   }
@@ -482,14 +482,11 @@
   function A(key, params) { return CAI18N.t('ai.' + key, params); }
   var AI_REQ = { output: 8192, context: 16384, combined: 24576 }; // const.AI_REQUIRED_* (docs/ai-integration.md)
   var lastLimits = null;
-  // Issue #1660: built-in Claude's limit is Climate Advisor's own "Maximum Response Length" (AI settings), named as the
-  // options flow shows it, never as the raw option key and domain ("max_tokens in climate_advisor").
-  function builtinLimits(l) { return !!l && l.provider === 'builtin_claude'; }
-  function limitsIntegration(l) { return builtinLimits(l) ? A('limits.builtin_place') : iso((l && l.integration) || '\u2014'); }
-  function limitsSetting(l, c) { return builtinLimits(l) ? A('limits.builtin_setting') : iso(String(c.setting || '')); }
+  function limitsIntegration(l) { return iso((l && l.integration) || '\u2014'); }
+  function limitsSetting(c) { return iso(String(c.setting || '')); }
   function failedChecks(l) { return (l && Array.isArray(l.checks) ? l.checks : []).filter(function (c) { return c && c.ok === false; }); }
   function checkLine(l, c) {
-    return A('limits.check', { kind: c.kind === 'output' || c.kind === 'context' ? c.kind : 'combined', setting: limitsSetting(l, c),
+    return A('limits.check', { kind: c.kind === 'output' || c.kind === 'context' ? c.kind : 'combined', setting: limitsSetting(c),
       integration: limitsIntegration(l), value: Number(c.value) || 0, required: Number(c.required) || 0 });
   }
   // status lines: the catalog message for `key` (with `params`), else the backend's `text`
@@ -503,7 +500,7 @@
     if (code === 'ai_context_limit') return A('notice.ai_context_limit', { context: AI_REQ.context, combined: AI_REQ.combined });
     if (code === 'ai_report_cut_short') {
       var c = failedChecks(lastLimits)[0];
-      return c ? A('notice.ai_report_cut_short', { has_setting: 'yes', setting: limitsSetting(lastLimits, c), integration: limitsIntegration(lastLimits), required: Number(c.required) || AI_REQ.output })
+      return c ? A('notice.ai_report_cut_short', { has_setting: 'yes', setting: limitsSetting(c), integration: limitsIntegration(lastLimits), required: Number(c.required) || AI_REQ.output })
         : A('notice.ai_report_cut_short', { has_setting: 'no', setting: '', integration: '', required: AI_REQ.output });
     }
     return CAI18N.has('ai.notice.' + code) ? A('notice.' + code) : null;
@@ -553,16 +550,13 @@
         for (var i = 0; i < evs.length; i++) {
           if (evs[i].indexOf('data: ') !== 0) continue;
           var ev; try { ev = JSON.parse(evs[i].slice(6)); } catch (e) { continue; }
-          if (ev.type === 'thinking') loading.textContent = T('rep.thinking', { text: ev.text.replace(/[\n]+/g, ' ').trim().slice(-180) });
-          else if (ev.type === 'status') loading.textContent = aiStatusText(ev);
+          if (ev.type === 'status') loading.textContent = aiStatusText(ev);
           else if (ev.type === 'chunk') { var first = !acc.length; acc += ev.text; renderProgress(content, acc, noteHtml); if (first) loading.hidden = true; status.textContent = T('rep.receiving', { n: acc.length }); }
           else if (ev.type === 'done') {
-            var result = { success: ev.success !== false, source: ev.source || 'ai', data: ev.data || {}, error: ev.error || null, raw_response: ev.raw_response || acc, input_context: ev.input_context || '', truncated: !!ev.truncated, truncated_empty: !!ev.truncated_empty, cut_short: !!ev.cut_short, cut_short_code: ev.cut_short_code || null, error_code: ev.error_code || null };
+            var result = { success: ev.success !== false, source: ev.source || 'ai', data: ev.data || {}, error: ev.error || null, raw_response: ev.raw_response || acc, input_context: ev.input_context || '', cut_short: !!ev.cut_short, cut_short_code: ev.cut_short_code || null, error_code: ev.error_code || null };
             currentReport = { reportType: 'investigation', timestamp: new Date().toISOString(), result: result, focus: focus };
             renderReport(currentReport);
-            status.textContent = result.truncated_empty ? T('rep.truncated_empty_status')
-              : result.truncated ? T('rep.truncated_status')
-              : T('rep.completed', { time: CAI18N.fmt.time(new Date()), source: iso(CAI18N.word('dashboard.analysis.source.', result.source)) });
+            status.textContent = T('rep.completed', { time: CAI18N.fmt.time(new Date()), source: iso(CAI18N.word('dashboard.analysis.source.', result.source)) });
             loadHistory();
           } else if (ev.type === 'error') throw new Error(ev.message || T('rep.failed'), { cause: ev });
         }
@@ -626,7 +620,7 @@
   }
   ND.downloadFullLogs = downloadFullLogs;
 
-  // ---------- GitHub issue modal (submit_github_issue, as classic) ----------
+  // ---------- GitHub issue modal (submit_github_issue) ----------
   function openIssue(prefill) {
     var m = $('gh-modal');
     if (prefill) { $('github-issue-title').value = prefill.title; $('github-issue-body').value = prefill.body; $('github-issue-labels').value = 'bug'; }
@@ -658,7 +652,7 @@
     try {
       var resp = await fetch('/api/climate_advisor/' + await ND.scopedPath('submit_github_issue'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ title: title, body: body, labels: labels }) });
       var data = await resp.json();
-      if (data.success) { st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', '<a href="' + esc(data.issue_url) + '" target="_blank" rel="noopener"><bdi>#' + esc(data.issue_number) + '</bdi></a>'); $('gh-cancel').textContent = T('issue.close'); }
+      if (data.success) { var num = '<bdi>#' + esc(data.issue_number) + '</bdi>'; /* Issue #1762: link only a github.com address */ st.innerHTML = esc(T('issue.created', { link: '\u0001' })).replace('\u0001', /^https:\/\/github\.com\//.test(data.issue_url) ? '<a href="' + esc(data.issue_url) + '" target="_blank" rel="noopener">' + num + '</a>' : num); $('gh-cancel').textContent = T('issue.close'); }
       else if (data.error_code === 'admin_required' || resp.status === 403) { st.textContent = ND.text(data, 'error') || CAI18N.t('errors.admin_required'); btn.disabled = false; }
       else if (data.error === 'not_configured') { $('github-modal-not-configured').hidden = false; st.textContent = ''; btn.disabled = false; }
       else { st.textContent = T('issue.failed', { error: data.error || T('issue.unknown_error') }); btn.disabled = false; }

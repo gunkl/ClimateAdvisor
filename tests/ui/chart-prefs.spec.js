@@ -43,7 +43,7 @@ const withSensors = (opts) => async (route) => {
 
 async function open(page, opts) {
   await page.route('**/api/climate_advisor/chart_data**', withSensors(opts));
-  await page.goto('/');
+  await page.goto('/new_dashboard.html');
   await page.waitForFunction(() => document.getElementById('temp-chart') && typeof Chart !== 'undefined'
     && !!Chart.getChart(document.getElementById('temp-chart')), { timeout: 8000 });
   await expect(page.locator('#chart-key-body [data-series="ind:_ca"]')).toHaveCount(1);
@@ -194,13 +194,7 @@ test.describe('Status chart: the "Past v4 lines" row', () => {
 });
 
 test.describe('Status chart: the "How each engine has scored" link', () => {
-  test('classic (index.html) passes ?from=classic so the scoring page comes back to classic', async ({ page }) => {
-    await page.goto('/index.html');
-    await page.waitForFunction(() => !!document.querySelector('#chart-main-model a[href^="prediction_accuracy.html"]'), { timeout: 8000 });
-    await expect(page.locator('#chart-main-model a[href^="prediction_accuracy.html"]')).toHaveAttribute('href', 'prediction_accuracy.html?from=classic');
-  });
-
-  test('the new dashboard keeps the plain link', async ({ page }) => {
+  test('the dashboard keeps the plain link', async ({ page }) => {
     await page.goto('/new_dashboard.html');
     await page.waitForFunction(() => !!document.querySelector('#chart-main-model a[href^="prediction_accuracy.html"]'), { timeout: 8000 });
     await expect(page.locator('#chart-main-model a[href^="prediction_accuracy.html"]')).toHaveAttribute('href', 'prediction_accuracy.html');

@@ -4,8 +4,7 @@
    messages are ICU MessageFormat rendered by the bundled FormatJS (intl-messageformat.iife.js, load it first), and
    the language comes from Home Assistant, not only the browser.
 
-   Loaded FIRST on new_dashboard.html, entry.html and prediction_accuracy.html (never index.html: classic stays
-   English). A failed catalog fetch never breaks a page: init() always resolves; t() then falls back to English,
+   Loaded FIRST on new_dashboard.html, entry.html and prediction_accuracy.html. A failed catalog fetch never breaks a page: init() always resolves; t() then falls back to English,
    then to the key itself. */
 (function (root) {
   'use strict';
@@ -16,7 +15,7 @@
     'settings', 'errors', 'ai'];
   var RTL = ['ar'];
   // #1341: the page layout flips to right-to-left (<html dir="rtl"> for ar) because the dashboard CSS uses logical
-  // properties (the physical_css ratchet is 0 outside the classic index.html, which is never right-to-left). Setting
+  // properties (the physical_css ratchet is 0). Setting
   // this false keeps <html dir> ltr for every language while CAI18N.dir still reports 'rtl' for text code.
   var RTL_LAYOUT_READY = true;
   var FETCH_TIMEOUT_MS = 8000;
@@ -229,7 +228,7 @@
     var f = function (o) { o.timeZone = 'UTC'; return new Intl.DateTimeFormat(IL(lang), o).format(at).replace(/[\u202f\u00a0]/g, ' '); };
     try {
       var s = f({ month: 'short', day: 'numeric' });
-      return weekday ? f({ weekday: 'short' }) + ' ' + s : s;   // "Sat Nov 7": the two parts, as the classic wording
+      return weekday ? f({ weekday: 'short' }) + ' ' + s : s;   // "Sat Nov 7": the two parts, as the English wording
     } catch (e) { return BAD; }
   }
   // date() plus the year when the instant is not in the current year (in the display zone): for "last observed" /

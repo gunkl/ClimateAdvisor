@@ -521,14 +521,13 @@
    "error_count": 4,
    "total_requests": 160,
    "last_request_time": null,
-   "model": "claude-sonnet-5",
    "circuit_breaker_state": "closed",
-   "monthly_cost_estimate": 0.0,
    "auto_requests_today": 0,
    "manual_requests_today": 0,
    "investigator_requests_today": 1,
    "investigator_requests_limit": 10,
-   "investigator_enabled": true
+   "investigator_enabled": true,
+   "ai_task_entity": ""
   },
   "recent_requests": []
  },
@@ -1723,100 +1722,6 @@
     },
     "description_msg": {
      "key": "settings.ai_enabled.description",
-     "params": {}
-    }
-   },
-   {
-    "key": "ai_api_key",
-    "value": "configured",
-    "label": "Claude API Key",
-    "description": "Your Anthropic API key. Stored securely in Home Assistant's config entry. Never logged or exposed in sensor attributes.",
-    "category": "ai_settings",
-    "label_msg": {
-     "key": "settings.ai_api_key.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.ai_api_key.description",
-     "params": {}
-    },
-    "value_msg": {
-     "key": "settings.value_configured",
-     "params": {}
-    }
-   },
-   {
-    "key": "ai_model",
-    "value": "claude-sonnet-5",
-    "label": "AI Model",
-    "description": "Which Claude model to use. Sonnet is recommended for cost/quality balance. Haiku is cheapest. Opus is most capable but expensive.",
-    "category": "ai_settings",
-    "label_msg": {
-     "key": "settings.ai_model.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.ai_model.description",
-     "params": {}
-    }
-   },
-   {
-    "key": "ai_reasoning_effort",
-    "value": "low",
-    "label": "Reasoning Effort",
-    "description": "How much reasoning effort Claude uses. Higher effort produces better analysis but uses more tokens and costs more.",
-    "category": "ai_settings",
-    "label_msg": {
-     "key": "settings.ai_reasoning_effort.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.ai_reasoning_effort.description",
-     "params": {}
-    }
-   },
-   {
-    "key": "ai_max_tokens",
-    "value": 8192,
-    "label": "Maximum Response Length",
-    "description": "Maximum length of AI responses in tokens. Higher values allow more detailed analysis but cost more.",
-    "category": "ai_settings",
-    "label_msg": {
-     "key": "settings.ai_max_tokens.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.ai_max_tokens.description",
-     "params": {}
-    }
-   },
-   {
-    "key": "ai_temperature",
-    "value": 0.3,
-    "label": "Creativity",
-    "description": "Controls randomness in AI responses. 0 = deterministic, 1.0 = most creative. 0.3 recommended for analysis.",
-    "category": "ai_settings",
-    "label_msg": {
-     "key": "settings.ai_temperature.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.ai_temperature.description",
-     "params": {}
-    }
-   },
-   {
-    "key": "ai_monthly_budget",
-    "value": 5,
-    "label": "Monthly Budget Cap",
-    "description": "Maximum estimated monthly spend in USD. Set to 0 for no limit. AI features pause when budget is reached.",
-    "category": "ai_settings",
-    "label_msg": {
-     "key": "settings.ai_monthly_budget.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.ai_monthly_budget.description",
      "params": {}
     }
    },

@@ -539,16 +539,16 @@ class TestFrontend:
         from pathlib import Path
 
         fe = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "frontend"
-        # classic page + the shared chart module (R6fe moved the chart code out of the page)
-        return fe.joinpath("index.html").read_text(encoding="utf-8") + "\n" + read_chart_js()
+        # the Status tab + the shared chart module (R6fe moved the chart code out of the page)
+        return fe.joinpath("nd_status.js").read_text(encoding="utf-8") + "\n" + read_chart_js()
 
     def test_status_card_reads_the_payload_fields(self):
         html = self._html()
-        assert "data.remote_offset && data.remote_offset.text ?" in html
+        assert "d.remote_offset && d.remote_offset.text ?" in html
         assert "ro.expected_setpoint" in html
         assert "remote-offset-line" in html
         # the #402 comparison is kept for a real disagreement
-        assert "(Climate Advisor wants ${escapeHtml(want)})" in html
+        assert "fmt(t('hvac_wants', { want: want }))" in html
 
     def test_chart_draws_the_commanded_setpoint_as_its_own_series(self):
         html = self._html()
@@ -776,7 +776,7 @@ class TestNoClaimWithoutKnowledge:
 
     def test_frontend_uses_the_commanded_value_only_in_the_offset_mode(self):
         html = TestFrontend()._html()
-        assert "(ro && ro.expected_setpoint != null && ro.mode === data.hvac_mode)" in html
+        assert "(ro && ro.expected_setpoint != null && ro.mode === mode)" in html
 
 
 def _bucket_rows(base):

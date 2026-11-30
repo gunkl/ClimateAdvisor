@@ -15,23 +15,6 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
-# Inject a mock anthropic package so ClaudeAPIClient can be imported without a
-# real anthropic installation (same pattern as test_claude_api.py).
-if "anthropic" not in sys.modules:
-    _mock_anthropic = MagicMock()
-    _mock_anthropic.__name__ = "anthropic"
-    _mock_anthropic.__path__ = []
-    _mock_anthropic.__file__ = None
-    _mock_anthropic.__spec__ = None
-    _mock_anthropic.__loader__ = None
-    _mock_anthropic.__package__ = "anthropic"
-    _mock_anthropic.APIError = type("APIError", (Exception,), {})
-    _mock_anthropic.APITimeoutError = type("APITimeoutError", (Exception,), {})
-    _mock_anthropic.RateLimitError = type("RateLimitError", (Exception,), {})
-    _mock_anthropic.NotFoundError = type("NotFoundError", (_mock_anthropic.APIError,), {})
-    _mock_anthropic.AsyncAnthropic = MagicMock()
-    sys.modules["anthropic"] = _mock_anthropic
-
 from custom_components.climate_advisor.ai_skills import AISkillRegistry  # noqa: E402
 from custom_components.climate_advisor.ai_skills_investigator import (  # noqa: E402
     async_build_investigator_context,
@@ -68,8 +51,6 @@ _EXPECTED_FALLBACK_KEYS = {
     "assumptions",
     "full_text",
 }
-
-_TEST_KEY = "sk-ant-test-investigator-key"
 
 
 def _make_learning_mock(
@@ -141,9 +122,8 @@ def _make_coordinator(
         "sleep_time": "22:30",
         "briefing_time": "06:00",
         "ai_enabled": True,
-        "ai_model": "claude-sonnet-4-6",
+        "ai_task_entity": "ai_task.test",
         "learning_enabled": True,
-        "ai_api_key": _TEST_KEY,
     }
     if config_overrides:
         coord.config.update(config_overrides)
@@ -178,20 +158,13 @@ def _make_investigator_client(**overrides) -> ClaudeAPIClient:
     """Return a ClaudeAPIClient configured for the investigator."""
     config = {
         "ai_enabled": True,
-        "ai_api_key": _TEST_KEY,
-        "ai_model": "claude-sonnet-4-6",
-        "ai_reasoning_effort": "medium",
-        "ai_max_tokens": 4096,
-        "ai_temperature": 0.3,
-        "ai_monthly_budget": 0,
         "ai_auto_requests_per_day": 5,
         "ai_manual_requests_per_day": 20,
         "ai_investigator_enabled": True,
         "ai_investigator_requests_per_day": 3,
     }
     config.update(overrides)
-    mock_inner = MagicMock()
-    return ClaudeAPIClient(config=config, client=mock_inner)
+    return ClaudeAPIClient(config=config)
 
 
 # ---------------------------------------------------------------------------
@@ -679,14 +652,16 @@ class TestAsyncBuildInvestigatorContext:
         assert isinstance(context, str)
         assert len(context) > 0
 
-    def test_context_does_not_contain_api_key(self):
-        """The ai_api_key is stripped from the config section of the context."""
-        coord = _make_coordinator()
+    def test_config_section_names_the_ai_task_entity_and_leaves_out_the_backup_copy(self):
+        """The config section shows the AI Task entity, and never the v21 backup of a zone's own AI settings."""
+        coord = _make_coordinator(config_overrides={"ai_settings_backup_1336": {"ai_task_entity": "ai_task.hidden"}})
         hass = _make_hass()
 
         context = asyncio.run(async_build_investigator_context(hass, coord))
 
-        assert _TEST_KEY not in context
+        assert "ai_task_entity:  ai_task.test" in context
+        assert "ai_task.hidden" not in context
+        assert "ai_provider" not in context and "ai_model" not in context
 
     def test_context_contains_current_temperature(self):
         """Climate entity current_temperature appears in the context."""
@@ -778,7 +753,7 @@ class TestAsyncBuildInvestigatorContext:
         """No exception when coordinator.data is empty."""
         coord = _make_coordinator()
         coord.data = {}
-        coord.config = {"ai_api_key": _TEST_KEY}
+        coord.config = {"ai_enabled": True}
         hass = _make_hass()
 
         context = asyncio.run(async_build_investigator_context(hass, coord))
@@ -1068,31 +1043,8 @@ class TestAPIEndpointLogic:
 
         assert resp.status == 200
 
-    def test_post_truncated_result_logs_warning_and_stores_flag(self, caplog):
-        """A truncated skill result logs a WARNING and stores truncated=True (Issue #420)."""
-        coord = self._make_api_coordinator()
-        coord.ai_skills.async_execute = AsyncMock(
-            return_value={
-                "success": True,
-                "source": "ai",
-                "data": {},
-                "error": None,
-                "input_context": "ctx",
-                "raw_response": "cut off",
-                "truncated": True,
-            }
-        )
-
-        with caplog.at_level("WARNING"):
-            resp = asyncio.run(_post_investigate(coord))
-
-        assert resp.status == 200
-        assert any("truncated" in rec.message.lower() for rec in caplog.records)
-        stored = coord.async_store_investigation_report.call_args[0][0]
-        assert stored["truncated"] is True
-
     def test_post_normal_result_does_not_warn(self, caplog):
-        """A normal (non-truncated) result stores truncated=False and logs no warning."""
+        """A normal result is stored and logs no truncation warning (Issue #420)."""
         coord = self._make_api_coordinator()
         coord.ai_skills.async_execute = AsyncMock(
             return_value={
@@ -1102,7 +1054,6 @@ class TestAPIEndpointLogic:
                 "error": None,
                 "input_context": "ctx",
                 "raw_response": "complete report",
-                "truncated": False,
             }
         )
 
@@ -1112,7 +1063,7 @@ class TestAPIEndpointLogic:
         assert resp.status == 200
         assert not any("truncated" in rec.message.lower() for rec in caplog.records)
         stored = coord.async_store_investigation_report.call_args[0][0]
-        assert stored["truncated"] is False
+        assert stored["raw_response"] == "complete report"
 
     def test_get_reports_returns_coordinator_history(self):
         """GET returns the list from get_investigation_report_history()."""

@@ -7,7 +7,6 @@ const { test, expect } = require('@playwright/test');
 // outside the view (scrolled into history) it shows the view's right edge, labelled "<day> <time> (end of view)".
 
 const PAGES = [
-  { name: 'classic', url: '/' },
   { name: 'new dashboard', url: '/new_dashboard.html' },
 ];
 const VIEWPORTS = [

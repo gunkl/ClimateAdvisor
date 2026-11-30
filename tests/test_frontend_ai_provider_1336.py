@@ -19,7 +19,6 @@ from custom_components.climate_advisor import const
 _FE = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "frontend"
 _LANGS = json.loads((_FE / "i18n" / "index.json").read_text(encoding="utf-8"))["languages"]
 _ND = (_FE / "nd_analysis.js").read_text(encoding="utf-8")
-_INDEX = (_FE / "index.html").read_text(encoding="utf-8")
 
 _AI_CODES = [
     const.AI_ERROR_OUTPUT_LIMIT,
@@ -43,16 +42,24 @@ _NEW_AI_KEYS = (
     ]
 )
 _NEW_SETTINGS_KEYS = [
-    "settings.ai_provider.label",
-    "settings.ai_provider.description",
     "settings.ai_task_entity.label",
     "settings.ai_task_entity.description",
 ]
-_CLAUDE_ONLY = [
-    "settings.ai_api_key.description",
-    "settings.ai_model.description",
-    "settings.ai_reasoning_effort.description",
-]
+# Built-in Claude's settings and notices (removed in 0.9.101, Issue #1650): no catalog may keep them.
+_REMOVED_KEYS = {
+    "settings": [
+        "settings.ai_provider.label",
+        "settings.ai_api_key.label",
+        "settings.ai_model.label",
+        "settings.ai_reasoning_effort.label",
+        "settings.ai_max_tokens.label",
+        "settings.ai_temperature.label",
+        "settings.ai_monthly_budget.label",
+        "settings.ai.line_model",
+        "settings.ai.status.budget_exceeded",
+    ],
+    "ai": ["ai.limits.builtin_place", "ai.limits.builtin_setting"],
+}
 
 
 def _cat(area: str, lang: str) -> dict[str, str]:
@@ -91,10 +98,9 @@ def test_every_error_code_has_a_notice_and_the_status_keys_match_the_contract():
 
 
 def test_the_frontend_required_limits_match_the_backend_constants():
-    for src in (_ND, _INDEX):
-        assert f"output: {const.AI_REQUIRED_OUTPUT_TOKENS}" in src
-        assert f"context: {const.AI_REQUIRED_CONTEXT_TOKENS}" in src
-        assert f"combined: {const.AI_REQUIRED_COMBINED_TOKENS}" in src
+    assert f"output: {const.AI_REQUIRED_OUTPUT_TOKENS}" in _ND
+    assert f"context: {const.AI_REQUIRED_CONTEXT_TOKENS}" in _ND
+    assert f"combined: {const.AI_REQUIRED_COMBINED_TOKENS}" in _ND
 
 
 def test_nd_checks_limits_before_streaming_and_only_warns():
@@ -127,24 +133,28 @@ def test_every_ai_key_the_dashboard_uses_is_in_the_catalog():
     assert not missing, missing
 
 
-def test_classic_checks_limits_before_streaming_and_shows_the_notices():
-    body = _INDEX[_INDEX.index("async function _runAIInvestigation()") :]
-    body = body[: body.index("// ---- Unified action buttons ----")]
-    assert body.index("_aiPreRunLimits(content)") < body.index("apiFetchStream('ai_investigate'")
-    assert "apiFetch('ai_limits')" in _INDEX
-    assert "evErr.errorCode = event.error_code" in body
-    for code in _AI_CODES:
-        assert f"code === '{code}'" in _INDEX, code
-
-
 def test_occupant_labels_are_provider_neutral():
-    assert "AI Settings (Claude)" not in _INDEX
-    assert "ai_settings: 'AI Settings'," in _INDEX
+    for page in _FE.glob("*.js"):
+        if page.name == "intl-messageformat.iife.js" or ".min." in page.name:
+            continue
+        assert "AI Settings (Claude)" not in page.read_text(encoding="utf-8"), page.name
 
 
 @pytest.mark.parametrize("lang", _LANGS)
-def test_claude_only_settings_say_so_in_every_language(lang):
-    en, cat = _cat("settings", "en"), _cat("settings", lang)
-    for key in _CLAUDE_ONLY:
-        assert en[key].startswith("Built-in Claude only. "), key
-        assert "Claude" in cat[key].split(".")[0].split("。")[0], (lang, key)
+def test_built_in_claude_strings_are_gone_from_every_language(lang):
+    for area, keys in _REMOVED_KEYS.items():
+        cat = _cat(area, lang)
+        assert not [k for k in keys if k in cat], (lang, area)
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_the_ai_status_lines_no_longer_carry_a_cost_or_a_model(lang):
+    settings, dashboard = _cat("settings", lang), _cat("dashboard", lang)
+    for line in (settings["settings.ai.line"], dashboard["dashboard.analysis.ai.line"]):
+        assert not {"cost", "model", "has_model"} & _args(line), (lang, line)
+
+
+def test_the_dashboard_no_longer_reads_built_in_claude_fields_from_the_ai_status():
+    settings_js = (_FE / "nd_settings.js").read_text(encoding="utf-8")
+    for src in (_ND, settings_js):
+        assert "monthly_cost_estimate" not in src and "builtin_claude" not in src and "budget_exceeded" not in src

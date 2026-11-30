@@ -21,11 +21,11 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.climate_advisor import ai_limits
 from custom_components.climate_advisor.claude_api import ClaudeAPIClient
-from custom_components.climate_advisor.const import AI_ERROR_NO_ENTITY, AI_PROVIDER_HA_AI_TASK
+from custom_components.climate_advisor.const import AI_ERROR_NO_ENTITY
 
 
 async def test_ai_task_unavailable_reports_no_entity(hass) -> None:
-    client = ClaudeAPIClient({"ai_enabled": True, "ai_provider": AI_PROVIDER_HA_AI_TASK, "ai_task_entity": ""})
+    client = ClaudeAPIClient({"ai_enabled": True, "ai_task_entity": ""})
     client.hass = hass
     resp = await client.async_request("S", "C")
     assert resp.success is False
@@ -50,9 +50,7 @@ async def test_limit_reader_uses_real_registry_and_subentry(hass) -> None:
         config_entry=entry,
         config_subentry_id=sub_id,
     )
-    out = await ai_limits.async_read_limits(
-        hass, {"ai_enabled": True, "ai_provider": AI_PROVIDER_HA_AI_TASK, "ai_task_entity": "ai_task.claude_task"}
-    )
+    out = await ai_limits.async_read_limits(hass, {"ai_enabled": True, "ai_task_entity": "ai_task.claude_task"})
     assert out["readable"] is True
     assert out["integration"] == "anthropic"
     assert out["ok"] is False

@@ -1,8 +1,9 @@
 const { test, expect } = require('@playwright/test');
 
-// Issue #796 PR9: dashboard zone selector. The selector row (#zone-selector-row)
+// Issue #796 PR9: dashboard zone selector (the Zone picker, #zone-wrap / #zone-select; reworked for the single
+// dashboard in Issue #1762). The picker
 // must stay hidden/empty for single-zone installs (zone_count <= 1, the
-// overwhelming majority of installs today) and must render one pill button per
+// overwhelming majority of installs today) and must render one option per
 // zone, driven by /api/climate_advisor/status's zones/zone_count fields, only
 // when zone_count > 1. Selecting a zone must re-fetch status scoped to that
 // zone's entry_id (verified via the query string on the follow-up request).
@@ -33,7 +34,7 @@ const TWO_ZONES = [
 
 test.describe('Zone selector (Issue #796 PR9)', () => {
 
-  test('single-zone install: selector row stays hidden (pixel-identical to today)', async ({ page }) => {
+  test('single-zone install: the picker stays hidden', async ({ page }) => {
     await page.route('**/api/climate_advisor/status**', (route) => {
       route.fulfill({
         status: 200,
@@ -53,15 +54,14 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
       });
     });
 
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     await page.waitForSelector('#status-grid', { state: 'visible' });
 
-    const row = page.locator('#zone-selector-row');
-    await expect(row).toBeHidden();
-    expect((await row.innerHTML()).trim()).toBe('');
+    await expect(page.locator('#zone-wrap')).toBeHidden();
+    await expect(page.locator('#zone-select option')).toHaveCount(0);
   });
 
-  test('zero zones (e.g. right after reload): selector row stays hidden', async ({ page }) => {
+  test('zero zones (e.g. right after reload): the picker stays hidden', async ({ page }) => {
     await page.route('**/api/climate_advisor/status**', (route) => {
       route.fulfill({
         status: 200,
@@ -79,13 +79,13 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
       });
     });
 
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     await page.waitForSelector('#status-grid', { state: 'visible' });
 
-    await expect(page.locator('#zone-selector-row')).toBeHidden();
+    await expect(page.locator('#zone-wrap')).toBeHidden();
   });
 
-  test('multi-zone install: renders one button per zone and selecting one re-scopes requests', async ({ page }) => {
+  test('multi-zone install: renders one option per zone and selecting one re-scopes requests', async ({ page }) => {
     await page.route('**/api/climate_advisor/status**', (route) => {
       route.fulfill({
         status: 200,
@@ -108,31 +108,29 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
       });
     });
 
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     await page.waitForSelector('#status-grid', { state: 'visible' });
 
-    const row = page.locator('#zone-selector-row');
-    await expect(row).toBeVisible();
-    const buttons = row.locator('.zone-tab-btn');
-    await expect(buttons).toHaveCount(2);
-    await expect(buttons.nth(0)).toHaveText('Bedroom');
-    await expect(buttons.nth(1)).toHaveText('Living Room');
+    await expect(page.locator('#zone-wrap')).toBeVisible();
+    const sel = page.locator('#zone-select');
+    const options = sel.locator('option');
+    await expect(options).toHaveCount(2);
+    await expect(options.nth(0)).toHaveText('Bedroom');
+    await expect(options.nth(1)).toHaveText('Living Room');
     // First zone selected by default.
-    await expect(buttons.nth(0)).toHaveClass(/active/);
-    await expect(buttons.nth(1)).not.toHaveClass(/active/);
+    await expect(sel).toHaveValue('zone-bedroom');
 
     // Selecting the second zone must trigger a status re-fetch carrying its entry_id.
     const nextStatusRequest = page.waitForRequest((req) =>
       req.url().includes('/api/climate_advisor/status') && req.url().includes('entry_id=zone-living')
     );
-    await buttons.nth(1).click();
+    await sel.selectOption('zone-living');
     await nextStatusRequest;
 
-    await expect(buttons.nth(1)).toHaveClass(/active/);
-    await expect(buttons.nth(0)).not.toHaveClass(/active/);
+    await expect(sel).toHaveValue('zone-living');
   });
 
-  test('multi-zone install: clicking a zone alone (no range-button click) re-fetches the chart with the correct entry_id', async ({ page }) => {
+  test('multi-zone install: choosing a zone alone (no range-button click) re-fetches the chart with the correct entry_id', async ({ page }) => {
     await page.route('**/api/climate_advisor/status**', (route) => {
       route.fulfill({
         status: 200,
@@ -160,11 +158,11 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
     // before the click below, so the later waitForRequest can only be
     // satisfied by a chart request the zone click itself triggers.
     const initialChartResponse = page.waitForResponse((res) => res.url().includes('/api/climate_advisor/chart_data'));
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     await initialChartResponse;
     await page.waitForSelector('#status-grid', { state: 'visible' });
 
-    const buttons = page.locator('#zone-selector-row .zone-tab-btn');
+    const sel = page.locator('#zone-select');
     // No range-button click here — this is the point of the test. Before the
     // Issue #796 Verification fix, _refreshAll() (fired by the zone click)
     // never called loadChart(), so this request would only ever arrive from
@@ -173,7 +171,7 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
     const nextChartRequest = page.waitForRequest((req) =>
       req.url().includes('/api/climate_advisor/chart_data') && req.url().includes('entry_id=zone-living')
     );
-    await buttons.nth(1).click();
+    await sel.selectOption('zone-living');
     await nextChartRequest;
   });
 
@@ -204,14 +202,14 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
       });
     });
 
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     await page.waitForSelector('#status-grid', { state: 'visible' });
 
-    const buttons = page.locator('#zone-selector-row .zone-tab-btn');
+    const sel = page.locator('#zone-select');
     const statusAfterClick = page.waitForRequest((req) =>
       req.url().includes('/api/climate_advisor/status') && req.url().includes('entry_id=zone-living')
     );
-    await buttons.nth(1).click();
+    await sel.selectOption('zone-living');
     await statusAfterClick;
 
     // Reload: this is a genuine first-ever-visit's opposite case — a stored
@@ -226,8 +224,7 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
     await statusAfterReload;
     await page.waitForSelector('#status-grid', { state: 'visible' });
 
-    await expect(buttons.nth(1)).toHaveClass(/active/);
-    await expect(buttons.nth(0)).not.toHaveClass(/active/);
+    await expect(sel).toHaveValue('zone-living');
   });
 
   test('Issue #812: a stored zone that no longer exists falls back gracefully', async ({ page }) => {
@@ -279,21 +276,18 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
       localStorage.setItem('climate_advisor_selected_zone', 'zone-removed');
     });
 
-    await page.goto('/');
+    await page.goto('/new_dashboard.html');
     // The very first /status request carries the stale entry_id and 503s;
     // loadStatus() re-reads the zone list from /zones (Issue #1454: never an
     // unscoped /status), re-picks the first zone and retries it at once.
     await page.waitForSelector('#status-grid', { state: 'visible' });
 
-    const row = page.locator('#zone-selector-row');
-    await expect(row).toBeVisible();
-    const buttons = row.locator('.zone-tab-btn');
-    await expect(buttons).toHaveCount(2);
-    // renderZoneSelector()'s existing validation (zones.some(...)) must
-    // detect the stale entry_id and fall back to the first known zone,
-    // exactly as it already does for the never-selected (null) case.
-    await expect(buttons.nth(0)).toHaveClass(/active/);
-    await expect(buttons.nth(1)).not.toHaveClass(/active/);
+    await expect(page.locator('#zone-wrap')).toBeVisible();
+    const sel = page.locator('#zone-select');
+    await expect(sel.locator('option')).toHaveCount(2);
+    // renderZones()'s validation must detect the stale entry_id and fall back
+    // to the first known zone, exactly as it does for the never-selected (null) case.
+    await expect(sel).toHaveValue('zone-bedroom');
 
     // The fallback must also be re-persisted so the next load doesn't repeat
     // the same stale lookup.
@@ -327,15 +321,14 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
       const scopedStatusRequest = page.waitForRequest((req) =>
         req.url().includes('/api/climate_advisor/status') && req.url().includes('entry_id=zone-bedroom')
       );
-      await page.goto('/');
+      await page.goto('/new_dashboard.html');
       await scopedStatusRequest;
       await page.waitForSelector('#status-grid', { state: 'visible' });
 
       expect(unscopedStatus).toEqual([]);
-      const buttons = page.locator('#zone-selector-row .zone-tab-btn');
-      await expect(buttons).toHaveCount(2);
-      await expect(buttons.nth(0)).toHaveClass(/active/);
-      await expect(page.locator('#status-grid')).toContainText('Following today’s plan');
+      const sel = page.locator('#zone-select');
+      await expect(sel.locator('option')).toHaveCount(2);
+      await expect(sel).toHaveValue('zone-bedroom');
       const stored = await page.evaluate(() => localStorage.getItem('climate_advisor_selected_zone'));
       expect(stored).toBe('zone-bedroom');
     });
@@ -368,13 +361,12 @@ test.describe('Zone selector (Issue #796 PR9)', () => {
         localStorage.setItem('climate_advisor_selected_zone', 'zone-removed');
       });
 
-      await page.goto('/');
+      await page.goto('/new_dashboard.html');
       await page.waitForSelector('#status-grid', { state: 'visible' });
 
-      const buttons = page.locator('#zone-selector-row .zone-tab-btn');
-      await expect(buttons).toHaveCount(2);
-      await expect(buttons.nth(0)).toHaveClass(/active/);
-      await expect(page.locator('#status-grid')).toContainText('Following today’s plan');
+      const sel = page.locator('#zone-select');
+      await expect(sel.locator('option')).toHaveCount(2);
+      await expect(sel).toHaveValue('zone-bedroom');
       expect(unscopedStatus).toEqual([]);
       const stored = await page.evaluate(() => localStorage.getItem('climate_advisor_selected_zone'));
       expect(stored).toBe('zone-bedroom');
@@ -414,26 +406,7 @@ async function routeStatus1418(page) {
 }
 const UNSCOPED_1418 = /\/api\/climate_advisor\/(status|chart_data|automation_state|briefing|learning|engines|timeline|settings_extra)(\?|$)/;
 
-test('Issue #1418 (classic): a zone mid-reload does not leave the page polling with no zone', async ({ page }) => {
-  await routeStatus1418(page);
-  await page.addInitScript(() => localStorage.setItem('climate_advisor_selected_zone', 'zone-bedroom'));
-  await page.goto('/');
-  await page.waitForSelector('#status-grid', { state: 'visible' });
-  const buttons = page.locator('#zone-selector-row .zone-tab-btn');
-  await expect(buttons).toHaveCount(3);
-
-  const unscoped = [];
-  page.on('request', (req) => { if (UNSCOPED_1418.test(req.url()) && !req.url().includes('entry_id=')) unscoped.push(req.url()); });
-  const healed = page.waitForRequest((req) => req.url().includes('/api/climate_advisor/status') && req.url().includes('entry_id=zone-bedroom'));
-  await buttons.nth(1).click();
-  await healed;
-  await expect(buttons.nth(0)).toHaveClass(/active/);
-  await page.waitForTimeout(500);
-  expect(unscoped).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('climate_advisor_selected_zone'))).toBe('zone-bedroom');
-});
-
-test('Issue #1418 (new dashboard): a zone mid-reload does not leave the page polling with no zone', async ({ page }) => {
+test('Issue #1418: a zone mid-reload does not leave the page polling with no zone', async ({ page }) => {
   await routeStatus1418(page);
   await page.addInitScript(() => localStorage.setItem('climate_advisor_selected_zone', 'zone-bedroom'));
   await page.goto('/new_dashboard.html');
@@ -452,7 +425,7 @@ test('Issue #1418 (new dashboard): a zone mid-reload does not leave the page pol
 });
 
 // Issue #1418, second shape: the zone's reload finishes between its 503 and the unscoped retry, so the zone list is
-// unchanged. Before the fix both pages kept the cleared (null) selection because the list "had not changed", and
+// unchanged. Before the fix the page kept the cleared (null) selection because the list "had not changed", and
 // every later request went out with no entry_id. Now the page stays on the zone the owner picked.
 async function routeStatusReloadedOnce(page) {
   let living503 = 1;
@@ -474,24 +447,7 @@ async function routeStatusReloadedOnce(page) {
   });
 }
 
-test('Issue #1418 (classic): a zone back from its reload stays selected and every request names it', async ({ page }) => {
-  await routeStatusReloadedOnce(page);
-  await page.addInitScript(() => localStorage.setItem('climate_advisor_selected_zone', 'zone-bedroom'));
-  await page.goto('/');
-  await page.waitForSelector('#status-grid', { state: 'visible' });
-  const buttons = page.locator('#zone-selector-row .zone-tab-btn');
-  await expect(buttons).toHaveCount(3);
-  const unscoped = [];
-  page.on('request', (req) => { if (UNSCOPED_1418.test(req.url()) && !req.url().includes('entry_id=')) unscoped.push(req.url()); });
-  await buttons.nth(1).click();
-  await expect(buttons.nth(1)).toHaveClass(/active/);
-  await page.waitForTimeout(800);
-  await expect(buttons.nth(1)).toHaveClass(/active/);
-  expect(unscoped).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('climate_advisor_selected_zone'))).toBe('zone-living');
-});
-
-test('Issue #1418 (new dashboard): a zone back from its reload stays selected and every request names it', async ({ page }) => {
+test('Issue #1418: a zone back from its reload stays selected and every request names it', async ({ page }) => {
   await routeStatusReloadedOnce(page);
   await page.addInitScript(() => localStorage.setItem('climate_advisor_selected_zone', 'zone-bedroom'));
   await page.goto('/new_dashboard.html');

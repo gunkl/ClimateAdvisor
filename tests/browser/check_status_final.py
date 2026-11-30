@@ -1,9 +1,9 @@
 # ruff: noqa: E501
-"""Real-browser check of the Status tab on BOTH dashboards (Issue #1230 R6fe). Not collected by pytest (no JS runtime in CI).
+"""Real-browser check of the Status tab on the dashboard (Issue #1230 R6fe). Not collected by pytest (no JS runtime in CI).
 
     pwvenv/bin/python tests/browser/check_status_final.py <repo-root> <screenshot-dir>
 
-The classic page (index.html) and the new dashboard (new_dashboard.html) run the same chart module (chart_v2.js). For
+The dashboard (new_dashboard.html) runs the chart module (chart_v2.js). For
 1280 / 390 px x light / dark, on each page: no console errors or warnings, no horizontal scroll, the "Next 24 hours" list
 (who does each step, "may help" on a low-confidence one, the 30-minute reminder, no mechanism words), the plan overlay chip
 in the Overlays group (toggle, remembered across a reload), every Status control clicked once, and on the new page the text
@@ -775,7 +775,7 @@ def new_status_behaviour(browser):
     ctx.close()
 
 
-def classic_celsius(browser):
+def dashboard_celsius(browser):
     ch = shift(CH["chart_data"], now_local() - dt.datetime.fromisoformat(CH["now"]))
     tl = timeline()
     tl["unit"] = "celsius"
@@ -786,15 +786,15 @@ def classic_celsius(browser):
         {"width": 1280, "height": 900},
         "light",
         {"status": st, "timeline": tl, "chart_data": {**ch, "unit": "celsius"}},
-        name="classic-celsius",
+        name="dashboard-celsius",
     )
-    pg.goto(f"http://127.0.0.1:{PORT}/index.html")
+    pg.goto(f"http://127.0.0.1:{PORT}/new_dashboard.html")
     pg.wait_for_timeout(1500)
     ys = pg.evaluate(
         "Chart.getChart(document.getElementById('temp-chart')).data.datasets.filter(d => d.caId === 'ov:plan')[0].data.map(p => p.y)"
     )
     check(
-        "classic celsius: the plan path is drawn in the payload's unit",
+        "dashboard celsius: the plan path is drawn in the payload's unit",
         ys and max(ys) < 30,
         str(max(ys) if ys else None),
     )
@@ -830,7 +830,7 @@ def v4_ca_only(browser):
             {"id": "v4", "label": "v4", "running": True, "primary": True, "shadow": False, "usable": True},
         ],
     }  # fmt: skip
-    for page in ("index.html", "new_dashboard.html"):
+    for page in ("new_dashboard.html",):
         for scheme in ("light", "dark"):
             name = f"v4-ca:{page}:{scheme}"
             ctx, pg = new_page(
@@ -884,7 +884,7 @@ def tou_bank(browser):
         current_hold=hold,
     )  # fmt: skip
     tl = dict(timeline(), current_hold=hold)
-    for page, plan in (("index.html", "#plan-list"), ("new_dashboard.html", "#status-plan-list")):
+    for page, plan in (("new_dashboard.html", "#status-plan-list"),):
         for label, vp, scheme in (
             ("light-1280", {"width": 1280, "height": 1000}, "light"),
             ("dark-390", {"width": 390, "height": 900}, "dark"),
@@ -932,7 +932,7 @@ def tou_bank_history(browser):
         if (!up || !lo || !up.data.length) return null; const t = Date.now() - ago * 3600000;
         const near = ds => ds.data.reduce((b, p) => (Math.abs(p.x - t) < Math.abs(b.x - t) ? p : b)).y;
         return [near(lo), near(up)]; }"""
-    for page in ("index.html", "new_dashboard.html"):
+    for page in ("new_dashboard.html",):
         for label, vp, scheme in (
             ("light-1280", {"width": 1280, "height": 1000}, "light"),
             ("dark-390", {"width": 390, "height": 900}, "dark"),
@@ -955,7 +955,7 @@ with sync_playwright() as p:
     tou_bank(b)
     tou_bank_history(b)
     v4_ca_only(b)
-    for page in ("index.html", "new_dashboard.html"):
+    for page in ("new_dashboard.html",):
         for label, vp, scheme in [
             ("light-1280", {"width": 1280, "height": 1000}, "light"),
             ("dark-1280", {"width": 1280, "height": 1000}, "dark"),
@@ -964,7 +964,7 @@ with sync_playwright() as p:
         ]:
             run_page(b, page, label, vp, scheme)
     new_status_behaviour(b)
-    classic_celsius(b)
+    dashboard_celsius(b)
     b.close()
 
 check("no unscoped Climate Advisor request (Issue #1454)", not unscoped, "; ".join(sorted(set(unscoped))[:10]))

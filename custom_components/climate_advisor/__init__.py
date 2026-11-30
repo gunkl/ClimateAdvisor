@@ -11,6 +11,7 @@ This integration provides:
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 
 import homeassistant.helpers.config_validation as cv
@@ -20,28 +21,24 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
 
 from . import ai_settings_sync, i18n, log_capture, zone_registry
+from .ai_limits import preferred_ai_task_entity
 from .api import API_VIEWS, ZONELESS_VIEWS
 from .const import (
     AI_PROVIDER_BUILTIN_CLAUDE,
     AI_REASONING_HIGH,
     AI_REASONING_MEDIUM,
+    AI_RETIRED_KEYS,
     AI_SETTINGS_BACKUP_KEY,
     AI_SHARED_DATA_KEY,
     CONF_AI_API_KEY,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
     CONF_AI_ENABLED,
     CONF_AI_INVESTIGATOR_ENABLED,
-    CONF_AI_INVESTIGATOR_MAX_TOKENS,
-    CONF_AI_INVESTIGATOR_MODEL,
-    CONF_AI_INVESTIGATOR_REASONING,
     CONF_AI_INVESTIGATOR_RPD,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
-    CONF_AI_MAX_TOKENS,
-    CONF_AI_MODEL,
-    CONF_AI_MONTHLY_BUDGET,
     CONF_AI_PROVIDER,
     CONF_AI_REASONING_EFFORT,
-    CONF_AI_TEMPERATURE,
+    CONF_AI_TASK_ENTITY,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_BRIEFING_NOTIFICATIONS_ENABLED,
@@ -77,16 +74,9 @@ from .const import (
     DEFAULT_AI_AUTO_REQUESTS_PER_DAY,
     DEFAULT_AI_ENABLED,
     DEFAULT_AI_INVESTIGATOR_ENABLED,
-    DEFAULT_AI_INVESTIGATOR_MAX_TOKENS,
-    DEFAULT_AI_INVESTIGATOR_MODEL,
-    DEFAULT_AI_INVESTIGATOR_REASONING,
     DEFAULT_AI_INVESTIGATOR_RPD,
     DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
-    DEFAULT_AI_MAX_TOKENS,
-    DEFAULT_AI_MODEL,
-    DEFAULT_AI_MONTHLY_BUDGET,
-    DEFAULT_AI_REASONING_EFFORT,
-    DEFAULT_AI_TEMPERATURE,
+    DEFAULT_AI_TASK_ENTITY,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
@@ -103,7 +93,7 @@ from .const import (
     FAN_MODE_BOTH,
     FAN_MODE_WHOLE_HOUSE,
     ISSUE_AI_SETTINGS_UNIFIED,
-    ISSUE_BUILTIN_CLAUDE_DEPRECATED,
+    ISSUE_BUILTIN_CLAUDE_REMOVED,
     ISSUE_THERMOSTAT_RECALIBRATION,
     PANEL_FRONTEND_PATH,
     PANEL_URL,
@@ -336,12 +326,8 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
         _LOGGER.info("Migrating Climate Advisor config entry from version 12 to 13")
         new_data = {**config_entry.data}
         new_data.setdefault(CONF_AI_ENABLED, DEFAULT_AI_ENABLED)
-        new_data.setdefault(CONF_AI_API_KEY, "")
-        new_data.setdefault(CONF_AI_MODEL, DEFAULT_AI_MODEL)
-        new_data.setdefault(CONF_AI_REASONING_EFFORT, DEFAULT_AI_REASONING_EFFORT)
-        new_data.setdefault(CONF_AI_MAX_TOKENS, DEFAULT_AI_MAX_TOKENS)
-        new_data.setdefault(CONF_AI_TEMPERATURE, DEFAULT_AI_TEMPERATURE)
-        new_data.setdefault(CONF_AI_MONTHLY_BUDGET, DEFAULT_AI_MONTHLY_BUDGET)
+        # (The model, key, reasoning, token, temperature and budget defaults this step once wrote are gone with
+        # built-in Claude: the v22 step removes them from every entry anyway, Issue #1650.)
         new_data.setdefault(CONF_AI_AUTO_REQUESTS_PER_DAY, DEFAULT_AI_AUTO_REQUESTS_PER_DAY)
         new_data.setdefault(CONF_AI_MANUAL_REQUESTS_PER_DAY, DEFAULT_AI_MANUAL_REQUESTS_PER_DAY)
         hass.config_entries.async_update_entry(config_entry, data=new_data, version=13)
@@ -351,9 +337,6 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
         _LOGGER.info("Migrating Climate Advisor config entry from version 13 to 14")
         new_data = {**config_entry.data}
         new_data.setdefault(CONF_AI_INVESTIGATOR_ENABLED, DEFAULT_AI_INVESTIGATOR_ENABLED)
-        new_data.setdefault(CONF_AI_INVESTIGATOR_MODEL, DEFAULT_AI_INVESTIGATOR_MODEL)
-        new_data.setdefault(CONF_AI_INVESTIGATOR_REASONING, DEFAULT_AI_INVESTIGATOR_REASONING)
-        new_data.setdefault(CONF_AI_INVESTIGATOR_MAX_TOKENS, DEFAULT_AI_INVESTIGATOR_MAX_TOKENS)
         new_data.setdefault(CONF_AI_INVESTIGATOR_RPD, DEFAULT_AI_INVESTIGATOR_RPD)
         hass.config_entries.async_update_entry(config_entry, data=new_data, version=14)
         _LOGGER.info("Migration to version 14 complete")
@@ -465,6 +448,14 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
         )
         _LOGGER.info("Migration to version 21 complete")
 
+    if config_entry.version == 21:
+        _LOGGER.info("Migrating Climate Advisor config entry from version 21 to 22")
+        new_data = _migrate_ai_settings_v22(hass, config_entry)
+        hass.config_entries.async_update_entry(
+            config_entry, data=new_data, version=22, unique_id=config_entry.unique_id
+        )
+        _LOGGER.info("Migration to version 22 complete")
+
     return True
 
 
@@ -512,7 +503,7 @@ def _migrate_ai_settings_v21(hass: HomeAssistant, config_entry: ConfigEntry) -> 
 
     if values is None:
         # No zone has AI configured: this zone's own values, in their v21 form.
-        own = ai_settings_sync.extract_ai_values(config_entry.data)
+        own = ai_settings_sync.extract_ai_values(config_entry.data, ai_settings_sync.V21_SHARED_KEYS)
         new_data = (
             ai_settings_sync.unified_entry_data(config_entry.data, _ai_v21_values(own), _ai_named_provider)
             if own
@@ -527,7 +518,7 @@ def _migrate_ai_settings_v21(hass: HomeAssistant, config_entry: ConfigEntry) -> 
         (
             e
             for e in entries
-            if ai_settings_sync.is_ai_configured(
+            if ai_settings_sync.was_ai_configured_v21(
                 ai_settings_sync.original_ai_values(
                     config_entry.data if e.entry_id == config_entry.entry_id else e.data
                 )
@@ -557,34 +548,69 @@ def _migrate_ai_settings_v21(hass: HomeAssistant, config_entry: ConfigEntry) -> 
     return new_data
 
 
-def _update_builtin_claude_deprecation_issue(hass: HomeAssistant) -> None:
-    """Raise the install-wide "built-in Claude is deprecated" Repairs notice while any zone uses it (Issue #1336).
+def _migrate_ai_settings_v22(hass: HomeAssistant, config_entry: ConfigEntry) -> dict:
+    """The v21 -> v22 data of one zone (Issue #1650): the built-in Claude client is removed.
 
-    Deleted otherwise, so it clears on the setup after the occupant switches to Home Assistant AI Task.
+    Occupant view: the AI Investigator keeps running through Home Assistant AI Task. A zone that used built-in
+    Claude with a key keeps AI switched on, now on AI Task with no entity chosen (Home Assistant's preferred AI Task
+    entity, else the plain non-AI report), and a persistent Repairs notice asks the occupant to choose an AI Task
+    entity. A zone that had AI on with no key was not running AI, so AI is switched off, as it effectively was.
+    The API key and every other built-in Claude setting (model, reasoning, response length, creativity, monthly
+    budget) is removed, from the entry and from its v21 backup of the zone's own original AI values.
     """
-    entries = hass.config_entries.async_entries(DOMAIN)
-    uses_builtin = isinstance(entries, list) and any(
-        ai_settings_sync.is_ai_configured(e.data) and ai_settings_sync.provider_of(e.data) == AI_PROVIDER_BUILTIN_CLAUDE
-        for e in entries
-    )
-    if uses_builtin:
+    data = dict(config_entry.data)
+    was_builtin = ai_settings_sync.provider_of(data) == AI_PROVIDER_BUILTIN_CLAUDE and bool(data.get(CONF_AI_ENABLED))
+    had_key = bool(data.get(CONF_AI_API_KEY))
+    for key in AI_RETIRED_KEYS:
+        data.pop(key, None)
+    backup = data.get(AI_SETTINGS_BACKUP_KEY)
+    if isinstance(backup, Mapping):
+        scrubbed = {k: v for k, v in backup.items() if k not in AI_RETIRED_KEYS}
+        if scrubbed:
+            data[AI_SETTINGS_BACKUP_KEY] = scrubbed
+        else:
+            data.pop(AI_SETTINGS_BACKUP_KEY)
+    if was_builtin and had_key:
+        data.setdefault(CONF_AI_TASK_ENTITY, DEFAULT_AI_TASK_ENTITY)
         ir.async_create_issue(
             hass,
             DOMAIN,
-            ISSUE_BUILTIN_CLAUDE_DEPRECATED,
+            ISSUE_BUILTIN_CLAUDE_REMOVED,
             is_fixable=False,
-            is_persistent=False,
+            is_persistent=True,
             severity=ir.IssueSeverity.WARNING,
-            translation_key=ISSUE_BUILTIN_CLAUDE_DEPRECATED,
+            translation_key=ISSUE_BUILTIN_CLAUDE_REMOVED,
         )
-        _LOGGER.warning("Built-in Claude is deprecated: choose a Home Assistant AI Task entity in the AI settings")
-    else:
-        ir.async_delete_issue(hass, DOMAIN, ISSUE_BUILTIN_CLAUDE_DEPRECATED)
+        _LOGGER.warning(
+            "Built-in Claude was removed: zone %s now uses Home Assistant AI Task; choose an AI Task entity in the "
+            "AI settings",
+            config_entry.title,
+        )
+    elif was_builtin:
+        data[CONF_AI_ENABLED] = False
+        _LOGGER.info(
+            "Built-in Claude was removed: zone %s had AI on without an API key, so AI stays off", config_entry.title
+        )
+    return data
+
+
+def _update_builtin_claude_removed_issue(hass: HomeAssistant, *, removing_entry_id: str | None = None) -> None:
+    """Delete the "built-in Claude was removed" notice once the occupant has answered it (Issue #1650).
+
+    Answered means every zone has AI off or an AI Task entity chosen, or Home Assistant has a preferred AI Task
+    entity. Checked on every setup, so the notice clears on the setup after the occupant's choice, and when a zone is
+    deleted (``removing_entry_id``, which HA still lists while it removes it), so it never outlives the last zone.
+    """
+    if ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_BUILTIN_CLAUDE_REMOVED) is None:
+        return
+    entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != removing_entry_id]
+    answered = all(not e.data.get(CONF_AI_ENABLED) or e.data.get(CONF_AI_TASK_ENTITY) for e in entries)
+    if answered or preferred_ai_task_entity(hass):
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_BUILTIN_CLAUDE_REMOVED)
 
 
 _PANEL_HASH_FILES = (
     "entry.html",
-    "index.html",
     "new_dashboard.html",
     "i18n.js",
     "intl-messageformat.iife.js",
@@ -594,7 +620,7 @@ _PANEL_HASH_FILES = (
 def _panel_asset_bytes(frontend_path: Path) -> bytes:
     """Bytes the panel ?v= hash covers (blocking reads: call in the executor).
 
-    Issue #1341: besides the three pages, the i18n runtime and every catalog file under frontend/i18n/
+    Issue #1341: besides the two pages, the i18n runtime and every catalog file under frontend/i18n/
     (sorted, so the hash is stable) change the hash, so an updated translation busts the iframe cache.
     """
     chunks = [(frontend_path / name).read_bytes() for name in _PANEL_HASH_FILES if (frontend_path / name).is_file()]
@@ -651,8 +677,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
     # (Issue #812) so this only clears THIS zone's own notice.
     ir.async_delete_issue(hass, DOMAIN, f"reload_needed_{entry.entry_id}")
 
-    # Issue #1336: the deprecation notice follows the install's current AI provider.
-    _update_builtin_claude_deprecation_issue(hass)
+    # Issue #1650: the "built-in Claude was removed" notice clears once the occupant has chosen an AI Task entity.
+    _update_builtin_claude_removed_issue(hass)
 
     # Defer weather entity validation until HA is fully started so all
     # entities are loaded — avoids false "not found" on startup race.
@@ -772,8 +798,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
                 for view_cls in (*API_VIEWS, *DASHBOARD_VIEWS, *ZONELESS_VIEWS):
                     hass.http.register_view(view_cls())
 
-                # Register dashboard panel (iframe serving frontend/entry.html, which opens the new dashboard
-                # by default or classic index.html when this browser chose classic)
+                # Register dashboard panel (iframe serving frontend/entry.html, which opens new_dashboard.html)
                 frontend_path = Path(__file__).parent / "frontend"
                 from homeassistant.components.http import StaticPathConfig
 
@@ -830,6 +855,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         f"{ISSUE_THERMOSTAT_RECALIBRATION}_{entry.entry_id}",  # Issue #1676
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+    _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650
     try:
         await hass.async_add_executor_job(
             remove_entry_scoped_files, Path(hass.config.config_dir), entry.entry_id, ENTRY_SCOPED_FILES

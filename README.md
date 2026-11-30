@@ -174,13 +174,13 @@ The optional AI Investigator reads what Climate Advisor did and why, and writes 
 
 The report appears all at once when it is ready. Climate Advisor no longer shows the cost of an AI Task run; your provider's account shows usage and spending.
 
-**Already using Climate Advisor's built-in Claude?** It still works, but it is deprecated and will be removed in a later release. To move:
+**Used Climate Advisor's built-in Claude before 0.9.101?** Built-in Claude (an Anthropic API key pasted into Climate Advisor) was removed in 0.9.101, and Climate Advisor deleted the key it had stored. Your AI stays on but has no AI Task entity yet, and a notice in **Settings > Repairs** says so. To keep using the same Claude:
 
 1. Add Home Assistant's **Anthropic** integration with your API key, then add an **AI Task** to it.
-2. **Untick "Recommended model settings"** so you can set **max tokens to 8192** (the default is 3000, too small for a full report). Pick the same Claude model you use today and set thinking effort to **medium**.
-3. In Climate Advisor's AI settings, choose the new `ai_task.*` entity. The deprecation notice in AI settings and in **Settings > Repairs** then clears.
+2. **Untick "Recommended model settings"** so you can set **max tokens to 8192** (the default is 3000, too small for a full report). Pick the same Claude model you used before and set thinking effort to **medium**.
+3. In Climate Advisor's AI settings, choose the new `ai_task.*` entity. The notice in **Settings > Repairs** then clears.
 
-Details: [ai-integration](docs/ai-integration.md), [moving from built-in Claude](docs/builtin-claude-deprecated.md).
+Details: [ai-integration](docs/ai-integration.md), [what happens when you upgrade](docs/builtin-claude-removed.md).
 
 ### Multiple zones
 
@@ -238,7 +238,7 @@ Each zone creates **21 sensors**, **1 binary sensor** (Windows recommended) and 
 | Fan Status | Fan state, such as active, manual override or inactive |
 | Contact Sensors | Door/window summary, with per-sensor detail |
 | Indoor Temperature, Outdoor Temperature, Forecast High, Forecast Low | Current readings and today's forecast |
-| AI Status | AI feature state and usage, the same in every zone. Cost is shown only for built-in Claude |
+| AI Status | AI feature state and request counts, the same in every zone |
 | **Automation** (switch) | Off means observe-only: no commands are sent |
 
 ## Services
@@ -343,18 +343,16 @@ automation:
 
 ## Dashboard
 
-The **Climate Advisor** sidebar panel opens the **new dashboard** by default. **Back to classic** is one click away and is remembered in this browser; the classic dashboard stays fully working and offers **Try the new dashboard** in its header. `?classic=1` (or a bookmark of the classic page) opens classic for that visit, and links such as `#analysis` or `#settings/...` still land on the right tab.
+The **Climate Advisor** sidebar panel opens the dashboard. Links such as `#analysis` or `#settings/...` land on the right tab. (The older "classic" dashboard was removed in 0.9.100; an old bookmark to it or a remembered "classic" choice opens this dashboard instead.)
 
-Both dashboards share the same chart: indoor and outdoor as two charts on one time axis, a line per room sensor, the main and comparison prediction lines, a **Plan** overlay marking each step, grouped toggles remembered per browser and zone, history from 6 hours to a year, scroll, zoom and a table view.
+The dashboard's chart: indoor and outdoor as two charts on one time axis, a line per room sensor, the main and comparison prediction lines, a **Plan** overlay marking each step, grouped toggles remembered per browser and zone, history from 6 hours to a year, scroll, zoom and a table view.
 
-The new dashboard has four tabs:
+The dashboard has four tabs:
 
 - **Status:** what Climate Advisor will do next and what you can do, a card for every reading (each room sensor, outdoor against the weather service, today, doors and windows with the fan, occupancy with comfort), the chart, the **Next 24 hours** list (CA steps and your steps, with a reminder 30 minutes ahead of a step you need to do), **Tonight in the bedroom** and the briefing.
 - **Analysis:** headline numbers, yesterday / today / tomorrow (with the estimated cost when set up), your house in plain language, control quality, suggestions, reports (copy, download or submit as a GitHub issue) and prediction accuracy.
 - **Debug:** every internal field in searchable groups, with an event log.
 - **Settings:** a read-only, searchable view of the configuration, with "changed from default" markers. Changes are made in Home Assistant under **Configure**.
-
-The classic dashboard keeps its Status, Analysis (Activity Record, optional AI Investigator, compliance summary, suggestions), Settings and Debug tabs.
 
 The panel is backed by a REST API; see [rest-api](docs/rest-api.md).
 
@@ -384,8 +382,7 @@ After a restart the zone starts even if a cloud thermostat is still loading, and
 **An AI report is cut short or fails.**
 - Raise the limits in your AI provider's AI Task options: max tokens at least 8192, reasoning at medium, and for Ollama a context window of 32768 (see [AI Investigator](#ai-investigator)). Climate Advisor warns before a run when it can see a limit that is too small.
 - **AI Status: Paused after repeated errors** means 5 requests in a row failed. AI pauses for 5 minutes, then tries again. Check the AI provider's own integration for an expired key or an outage.
-- **AI Status: Monthly budget reached** applies to built-in Claude only. Raise the budget in AI settings, or move to an AI Task provider.
-- A **Built-in Claude is deprecated** card in Repairs is a reminder to move; see [moving from built-in Claude](docs/builtin-claude-deprecated.md).
+- A **Built-in Claude was removed** card in Repairs is a reminder to choose an AI Task entity in AI settings; see [what happens when you upgrade](docs/builtin-claude-removed.md). It clears on the next start after you choose one or turn AI off.
 
 **An "Ambiguous zone selection" card** (two or more zones). A script, command-line tool or old browser tab asked Climate Advisor for data without saying which zone. The card says what the request was and how to add the zone to it.
 
@@ -414,7 +411,7 @@ The [debugging guide](docs/09-DEBUGGING-GUIDE.md) goes deeper, for developers an
 | The plan behind Next 24 hours, Next Action and the briefing | [operation-timeline-spec](docs/operation-timeline-spec.md) |
 | Tonight in the bedroom | [night-strategy-spec](docs/night-strategy-spec.md) |
 | AI features (providers, requirements, limits) | [ai-integration](docs/ai-integration.md) |
-| Moving from built-in Claude to an AI Task provider | [builtin-claude-deprecated](docs/builtin-claude-deprecated.md) |
+| Moving from built-in Claude to an AI Task provider | [builtin-claude-removed](docs/builtin-claude-removed.md) |
 | Release history | [CHANGELOG](CHANGELOG.md) |
 
 ## Contributing

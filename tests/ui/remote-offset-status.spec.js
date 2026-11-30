@@ -30,35 +30,37 @@ async function hvacHtml(page, body) {
   await page.route('**/api/climate_advisor/status**', (route) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
-  await page.goto('/');
-  await page.waitForSelector('#status-grid', { state: 'visible' });
-  return page.locator('.status-item', { hasText: 'HVAC' }).innerHTML();
+  await page.goto('/new_dashboard.html');
+  await page.waitForSelector('#status-hvac-line');
+  const tile = page.locator('.tile', { has: page.locator('#status-hvac-line') });
+  // the card's text as the browser renders it (numbers sit in <bdi> in the dashboard), and its markup
+  return { html: await tile.innerHTML(), text: await tile.textContent() };
 }
 
 test.describe('Status card offset line (Issue #1194 d)', () => {
   test('an offset night shows the target and the command, not a (CA: 66) disagreement', async ({ page }) => {
-    const html = await hvacHtml(page, { ...BASE, current_setpoint: 70, remote_offset: OFFSET });
-    expect(html).toContain('Bedroom 66°F target - thermostat set 70°F (4° above the target, clamped at the 4° cap)');
+    const { html, text } = await hvacHtml(page, { ...BASE, current_setpoint: 70, remote_offset: OFFSET });
+    expect(text).toContain('Bedroom 66°F target - thermostat set 70°F (4° above the target, clamped at the 4° cap)');
     expect(html).not.toContain('Climate Advisor wants');
   });
 
   test('a thermostat reporting something other than the commanded value still shows (CA: X)', async ({ page }) => {
-    const html = await hvacHtml(page, { ...BASE, current_setpoint: 74, remote_offset: OFFSET });
-    expect(html).toContain('(Climate Advisor wants 70');
+    const { html, text } = await hvacHtml(page, { ...BASE, current_setpoint: 74, remote_offset: OFFSET });
+    expect(text).toContain('(Climate Advisor wants 70');
   });
 
   test('a thermostat no longer in the offset mode is not compared with the commanded value', async ({ page }) => {
-    const html = await hvacHtml(page, { ...BASE, hvac_mode: 'off', current_setpoint: 74, remote_offset: OFFSET });
+    const { html, text } = await hvacHtml(page, { ...BASE, hvac_mode: 'off', current_setpoint: 74, remote_offset: OFFSET });
     expect(html).not.toContain('Climate Advisor wants');
   });
 
   test('no offset keeps the plain band-edge comparison', async ({ page }) => {
-    const html = await hvacHtml(page, {
+    const { html, text } = await hvacHtml(page, {
       ...BASE,
       current_setpoint: 70,
       remote_offset: { state: 'holding', text: null, expected_setpoint: null, offset_active: false },
     });
-    expect(html).toContain('(Climate Advisor wants 66');
+    expect(text).toContain('(Climate Advisor wants 66');
     expect(html).not.toContain('remote-offset-line');
   });
 });
@@ -69,8 +71,8 @@ test.describe('Chart legend for the commanded setpoint (Issue #1194 d)', () => {
     await page.route('**/api/climate_advisor/status**', (route) => {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BASE) });
     });
-    await page.goto('/');
-    await page.waitForSelector('#status-grid', { state: 'visible' });
+    await page.goto('/new_dashboard.html');
+    await page.waitForSelector('#status-hvac-line');
     await expect(page.locator('#legend-thermostat-set')).toBeHidden();
   });
 });

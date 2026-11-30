@@ -479,7 +479,7 @@ def behaviour(browser):
     if pg.locator("#actions-menu").is_visible():
         problems.append("Escape did not close the Actions menu")
     pg.screenshot(path=str(OUT / "r5-actions-closed.png"))
-    # actions post the classic endpoints
+    # actions post the documented endpoints
     for label, ep in [
         ("Re-plan (reclassify now)", "force_reclassify"),
         ("Send briefing", "send_briefing"),
@@ -522,7 +522,7 @@ def behaviour(browser):
     writes = [(m, e) for m, e, q, b in requests[before:] if m != "GET"]
     if writes or shown < 1:
         problems.append(f"settings interactions wrote {writes} / search shown {shown}")
-    # analysis: suggestion accept uses classic body; report flow
+    # analysis: suggestion accept body; report flow
     pg.goto(f"{BASE}#analysis")
     pg.reload()
     pg.wait_for_timeout(1500)
@@ -533,7 +533,7 @@ def behaviour(browser):
         (e, json.loads(b)) for m, e, q, b in requests[before:] if m == "POST" and e.startswith("respond_suggestion")
     ]
     if posts != [("respond_suggestion" if not posts else posts[0][0], {"action": "accept", "suggestion_key": "k1"})]:
-        problems.append(f"accept suggestion body differs from classic: {posts}")
+        problems.append(f"accept suggestion body is not the documented one: {posts}")
     pg.click("#run-report-btn")
     pg.wait_for_timeout(500)
     if "override" not in pg.locator("#report-content").inner_text():
@@ -585,11 +585,12 @@ def behaviour(browser):
     pg.wait_for_timeout(800)
     if not any("entry_id=zone-2" in q for m, e, q, b in requests[before:]):
         problems.append("zone switch did not send entry_id=zone-2")
-    # back to classic remembers the choice
-    pg.evaluate("document.getElementById('back-classic').addEventListener('click', e => e.preventDefault())")
-    pg.click("#back-classic")
-    if pg.evaluate("localStorage.getItem('climate_advisor_dashboard')") != "classic":
-        problems.append("Back to classic did not remember the choice")
+    # no way back to a removed classic page, and no remembered choice
+    if (
+        pg.locator("#back-classic").is_visible()
+        or pg.evaluate("localStorage.getItem('climate_advisor_dashboard')") is not None
+    ):
+        problems.append("the dashboard still offers or stores a classic choice")
     ctx.close()
     # night card on the live plan: no sample badge, options toggle, steps listed; then the plan without figures; then empty
     ctx, pg = new_page(browser, {"width": 1280, "height": 900}, "dark", name="night")

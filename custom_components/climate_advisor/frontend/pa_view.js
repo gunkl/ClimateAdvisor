@@ -156,7 +156,7 @@
   }
 
   var API_PATH = '/api/climate_advisor/prediction_accuracy';
-  var ZONE_STORAGE_KEY = 'climate_advisor_selected_zone'; // same key as index.html
+  var ZONE_STORAGE_KEY = 'climate_advisor_selected_zone'; // same key as the dashboard
   var CA_SENSOR = '_ca';
   var LEADS = ['1h', '4h', '12h', '24h', '48h', '72h', '120h'];  // Issue #1483: and 2, 3 and 5 days (live archive only)
   var RANGES = ['6h', '12h', '24h', '3d', '7d', '30d', '1y'];
@@ -191,7 +191,7 @@
   // the zoom-drag tint: the page defines --sel; the dashboard has no such token, so fall back to the page's light value
   function selColor() { return cssVar('--sel') || 'rgba(42, 120, 214, 0.12)'; }
 
-  // ---------- auth (same approach as index.html) ----------
+  // ---------- auth ----------
   // Issue #1491: HA's <home-assistant> is normally the parent (the panel frame); also look in the top window in case
   // this page is ever one frame deeper. The localStorage 'hassTokens' fallback is never written by the iOS app.
   function hassAuth() {

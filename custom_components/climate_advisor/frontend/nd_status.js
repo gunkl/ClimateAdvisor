@@ -3,9 +3,9 @@
    What is happening now and what do I need to do?
      - "For you" / "CA next": the status payload's next_action / next_automation_action / next_automation_time
        (the operation timeline is authoritative for them since R3b; nothing here recomputes them);
-     - the reading cards (every reading the classic Status grid had: per indoor sensor, outdoor sensor against the
+     - the reading cards (per indoor sensor, outdoor sensor against the
        weather service, today, doors / windows with the fan, occupancy with the comfort score);
-     - the temperature chart: the shared module chart_v2.js (the same code the classic Status tab runs);
+     - the temperature chart: the shared module chart_v2.js;
      - "Next 24 hours": the operation timeline's steps (chart_v2.js renderPlanList), with the nat-vent cycling range;
      - "Tonight in the bedroom" on GET /api/climate_advisor/night_strategy (nd_night_card.js);
      - the briefing, collapsed, with Regenerate and Send.
@@ -279,7 +279,7 @@
   }
   function initBriefing() {
     ND.$('status-briefing-regenerate').addEventListener('click', function (e) {
-      // the classic Regenerate: refresh the plan shown here, no push or email
+      // Regenerate: refresh the plan shown here, no push or email
       ND.runAction('send_briefing', { notify: false }, e.currentTarget);
     });
     ND.$('status-briefing-send').addEventListener('click', function (e) {

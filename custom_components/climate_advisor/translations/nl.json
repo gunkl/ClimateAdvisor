@@ -145,16 +145,6 @@
           "notify_service": "De Home Assistant-notificatieservice voor meldingen en dagelijkse briefings (bijv. notify.mobile_app_yourphone)."
         }
       },
-      "reauth_ai_key": {
-        "title": "Nieuwe Claude API-sleutel",
-        "description": "Anthropic heeft de ingebouwde Claude API-sleutel geweigerd, dus de AI-functies zijn gestopt. Voer een nieuwe sleutel in. Die wordt eerst getest en daarna voor elke zone opgeslagen.",
-        "data": {
-          "ai_api_key": "Claude API-sleutel"
-        },
-        "data_description": {
-          "ai_api_key": "Uit je Anthropic-account. Wordt getest voordat hij wordt opgeslagen."
-        }
-      },
       "reauth_github_token": {
         "title": "Nieuw GitHub-token",
         "description": "GitHub heeft het token van deze zone geweigerd, dus rapporten kunnen niet meer als issues naar {repo} worden verstuurd. Voer een nieuw token in. Het wordt eerst getest en daarna opgeslagen.",
@@ -182,7 +172,6 @@
       "vacation_heat_above_away_warning": "De vakantieverwarming staat warmer dan de verwarming bij afwezigheid. Een vakantie kost dus meer energie dan een gewone dag van huis. Verstuur opnieuw om dit te behouden.",
       "vacation_cool_below_away_warning": "De vakantiekoeling staat koeler dan de koeling bij afwezigheid. Een vakantie kost dus meer energie dan een gewone dag van huis. Verstuur opnieuw om dit te behouden.",
       "vacation_freeze_warning": "Met deze instelling komt de vakantieverwarming onder 45 °F (7 °C). Tijdens een lange reis kunnen leidingen bevriezen. Verstuur opnieuw om dit te behouden.",
-      "ai_connection_failed": "Kan geen verbinding maken met de Claude API. Controleer je API-sleutel en probeer het opnieuw.",
       "github_token_invalid": "GitHub heeft dit token geweigerd. Controleer of het niet is verlopen en het bereik issues:write heeft.",
       "github_unreachable": "GitHub was niet bereikbaar om het token te testen. Controleer de verbinding en probeer het opnieuw."
     },
@@ -504,17 +493,10 @@
       },
       "ai_settings": {
         "title": "AI-instellingen",
-        "description": "Deze instellingen gelden voor alle zones.\n\nKies een AI-taak-entiteit van een AI-integratie in Home Assistant, of laat het leeg om de voorkeursentiteit van Home Assistant te gebruiken.\n\nIngebouwde Claude is verouderd en wordt verwijderd. Wil je Claude blijven gebruiken, voeg dan de Anthropic-integratie van Home Assistant toe, voeg er een AI-taak aan toe en kies die entiteit hier.\n\nDe AI-aanbieder heeft een contextvenster van minstens 16k tokens nodig en een uitvoerlimiet van minstens 8192 tokens, met redeneren op gemiddeld.\n\nAPI-sleutel (alleen ingebouwde Claude): {key_status}",
+        "description": "Deze instellingen gelden voor alle zones.\n\nKies een AI-taak-entiteit van een AI-integratie in Home Assistant, of laat het leeg om de voorkeursentiteit van Home Assistant te gebruiken.\n\nDe AI-aanbieder heeft een contextvenster van minstens 16k tokens nodig en een uitvoerlimiet van minstens 8192 tokens, met redeneren op gemiddeld.",
         "data": {
           "ai_enabled": "AI-functies inschakelen",
-          "ai_provider": "AI-aanbieder",
           "ai_task_entity": "AI-taak-entiteit",
-          "ai_api_key": "Claude API-sleutel",
-          "ai_model": "AI-model",
-          "ai_reasoning_effort": "Denkinspanning",
-          "ai_max_tokens": "Maximale antwoordlengte",
-          "ai_temperature": "Creativiteit",
-          "ai_monthly_budget": "Maandelijks budgetplafond",
           "ai_auto_requests_per_day": "Automatische verzoeken per dag",
           "ai_manual_requests_per_day": "Handmatige verzoeken per dag",
           "ai_investigator_enabled": "Onderzoeksagent inschakelen",
@@ -522,18 +504,11 @@
         },
         "data_description": {
           "ai_enabled": "Hoofdschakelaar voor alle AI-functies. Indien uitgeschakeld gebruikt Climate Advisor alleen zijn ingebouwde geprogrammeerde logica.",
-          "ai_provider": "Home Assistant AI-taak gebruikt een AI-integratie die je in Home Assistant hebt ingesteld. Ingebouwde Claude is verouderd en wordt verwijderd.",
-          "ai_task_entity": "De AI-taak-entiteit die gebruikt wordt. Laat leeg om de AI-taak-voorkeursentiteit van Home Assistant te gebruiken. Niet gebruikt door ingebouwde Claude.",
-          "ai_api_key": "Alleen ingebouwde Claude. Je Anthropic API-sleutel. Vraag er een aan op console.anthropic.com. Laat leeg om de bestaande sleutel te behouden.",
-          "ai_model": "Alleen ingebouwde Claude. Welk Claude-model wordt gebruikt. Sonnet wordt aanbevolen voor een goede balans tussen kosten en kwaliteit.",
-          "ai_reasoning_effort": "Alleen ingebouwde Claude. Hoeveel denkinspanning Claude levert. Hoger = betere analyse, maar hogere kosten.",
-          "ai_max_tokens": "Alleen ingebouwde Claude. Maximale lengte van AI-antwoorden in tokens (256-16384).",
-          "ai_temperature": "Alleen ingebouwde Claude. Bepaalt de willekeur. 0 = deterministisch, 1,0 = meest creatief. Aanbevolen: 0,3.",
-          "ai_monthly_budget": "Alleen ingebouwde Claude. Maximaal geschatte maandelijkse uitgaven in Amerikaanse dollars. Stel in op 0 voor geen limiet.",
+          "ai_task_entity": "De AI-taak-entiteit die gebruikt wordt. Laat leeg om de AI-taak-voorkeursentiteit van Home Assistant te gebruiken.",
           "ai_auto_requests_per_day": "Maximaal aantal automatische AI-verzoeken per dag (wordt om middernacht gereset).",
           "ai_manual_requests_per_day": "Maximaal aantal door de gebruiker gestarte AI-verzoeken per dag (wordt om middernacht gereset).",
           "ai_investigator_enabled": "Schakel de onderzoeksagent in (vereist dat AI is ingeschakeld). Voert een diepgaande analyse over meerdere bronnen uit om tegenstrijdigheden en dataproblemen te vinden.",
-          "ai_investigator_requests_per_day": "Maximaal aantal onderzoeksruns per dag. Elk onderzoek gebruikt uitgebreid denken. Wordt om middernacht gereset."
+          "ai_investigator_requests_per_day": "Maximaal aantal onderzoeksruns per dag. Wordt om middernacht gereset."
         }
       },
       "ai_limits_warning": {
@@ -564,10 +539,6 @@
       "preheat_default_exceeds_max": "De standaard voorverwarmtijd mag de maximale voorverwarmtijd niet overschrijden",
       "shadow_same_as_primary": "De vergelijkingsengine moet verschillen van de voorspellingsengine. Kies een andere engine of Geen.",
       "unknown_engine": "Die voorspellingsengine is niet beschikbaar.",
-      "ai_connection_failed": "Kan geen verbinding maken met de Claude API. Controleer je API-sleutel en probeer het opnieuw.",
-      "ai_key_required": "Een API-sleutel is vereist als AI-functies zijn ingeschakeld.",
-      "ai_temperature_out_of_range": "De waarde moet tussen 0,0 en 1,0 liggen.",
-      "ai_max_tokens_out_of_range": "De waarde voor maximale tokens valt buiten het toegestane bereik voor dit veld.",
       "github_repo_invalid": "De repository moet het formaat owner/repo hebben (bijv. myuser/MyRepo).",
       "zone_name_too_long": "De zonenaam mag maximaal 50 tekens lang zijn",
       "whf_entity_shared_zone": "Deze ventilator wordt al bediend door een andere Climate Advisor-zone. Een huisventilator kan maar bij één zone horen. Kies een andere ventilator of verwijder hem eerst uit de andere zone.",
@@ -621,10 +592,6 @@
       "title": "Zone niet eenduidig",
       "description": "Climate Advisor heeft meer dan één zone en een verzoek gaf niet aan voor welke zone het bedoeld was: {request}. Resultaat: {outcome}. Wat het ook verstuurde (een script, een automatisering, een opdrachtregelprogramma of een oud browsertabblad), het toont mogelijk de gegevens van een andere zone.\n\nVoeg om dit op te lossen `?zone=ENTRY_ID` toe aan dat verzoek, waarbij ENTRY_ID de `entry_id` van de zone is zoals vermeld door `GET /api/climate_advisor/status`. De Climate Advisor-dashboards doen dit al. Deze melding verdwijnt zodra Climate Advisor opnieuw start."
     },
-    "builtin_claude_deprecated": {
-      "title": "Ingebouwde Claude is verouderd",
-      "description": "De AI van Climate Advisor gebruikt ingebouwde Claude. Die is verouderd en wordt in een toekomstige versie verwijderd. AI-rapporten werken daarna niet meer.\n\nZo stap je over:\n1. Voeg de Anthropic-integratie van Home Assistant (of een andere AI-integratie) toe en voeg er een AI-taak aan toe.\n2. Zet in de opties van de AI-taak de aanbevolen modelinstellingen uit en stel daarna het maximale aantal tokens in op 8192 of meer en de denkinspanning op gemiddeld.\n3. Open in de opties van Climate Advisor de AI-instellingen, kies Home Assistant AI-taak en selecteer die entiteit. Dit geldt voor alle zones.\n\nDeze melding verdwijnt zodra Climate Advisor start en geen enkele zone nog ingebouwde Claude gebruikt."
-    },
     "ai_settings_unified": {
       "title": "AI-instellingen gelden nu voor alle zones",
       "description": "AI-instellingen worden nu door alle zones gedeeld. Je zones hadden verschillende AI-instellingen, dus Climate Advisor heeft de instellingen van {zone} behouden en voor elke zone gebruikt. De dagelijkse limieten voor AI-verzoeken tellen nu voor alle zones samen.\n\nOm ze te wijzigen, open je de AI-instellingen in de opties van een willekeurige zone."
@@ -636,6 +603,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostaat te hoog na het stoppen van de verwarming",
       "description": "Om {time} stopte de verwarming in {zone} voordat de kamer het setpoint bereikte, en {thermostat} sprong naar een waarde die enkele graden te hoog is. Meestal betekent dit dat de ketel oververhit raakte en de oververhittingsbeveiliging hem uitschakelde; daarna kalibreert de thermostaat zich 10 tot 40 minuten opnieuw. Climate Advisor houdt de valse metingen buiten wat het leert, maar deze zone heeft geen andere temperatuursensor om de kamer intussen te lezen: voeg een slaapsensor of eigen binnensensor toe bij Temperatuurbronnen.\n\nAls dit vaak gebeurt, laat de ketel nakijken: een vuil filter of afgedekte roosters zijn veelvoorkomende oorzaken. Negeer deze melding om hem niet meer te zien."
+    },
+    "builtin_claude_removed": {
+      "title": "Ingebouwde Claude is verwijderd",
+      "description": "Climate Advisor heeft geen eigen Claude-client meer en de Claude-API-sleutel die het opsloeg is verwijderd. AI-rapporten komen nu van een AI-taak-entiteit van Home Assistant en er is nog geen gekozen.\n\nOm weer AI-rapporten te krijgen, voeg je in Home Assistant een AI-integratie toe (bijvoorbeeld Anthropic) en voeg je er een AI-taak aan toe. Klik in de Anthropic-integratie van Home Assistant bij de AI-taak op Configureren, schakel „Aanbevolen modelinstellingen” uit en stel de maximale tokens in op 8192 of meer. Open daarna de opties van Climate Advisor, open AI-instellingen en kies die entiteit. Dit geldt voor alle zones.\n\nTot die tijd toont Onderzoeken een melding om een AI-taak-entiteit te kiezen en wordt er niet vanzelf een AI-rapport geschreven. Deze melding verdwijnt bij de volgende start van Climate Advisor nadat je een entiteit hebt gekozen of AI hebt uitgezet."
     }
   },
   "common": {
@@ -644,7 +615,6 @@
     "schedule_cost_high": "Hoog",
     "schedule_cost_low": "Laag",
     "schedule_unnamed": "(naamloos)",
-    "key_status_not_configured": "Niet ingesteld",
     "token_status_configured": "ingesteld",
     "token_status_not_configured": "niet ingesteld",
     "schedule_add_new": "+ Nieuw schema toevoegen",
@@ -655,8 +625,7 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, alleen verwarmen, alleen als {entity} aan staat)",
     "ai_limit_output": "{integration}: de uitvoerlimiet ({setting}) is {value} tokens; er zijn minstens {required} nodig.",
     "ai_limit_context": "{integration}: het contextvenster ({setting}) is {value} tokens; er zijn minstens {required} nodig.",
-    "ai_limit_combined": "{integration}: het contextvenster ({setting}) is {value} tokens. Het bevat zowel de vraag als het antwoord, dus er zijn minstens {required} nodig.",
-    "ai_limit_builtin_output": "Ingebouwde Claude: Maximale antwoordlengte is {value} tokens; er zijn minstens {required} nodig."
+    "ai_limit_combined": "{integration}: het contextvenster ({setting}) is {value} tokens. Het bevat zowel de vraag als het antwoord, dus er zijn minstens {required} nodig."
   },
   "entity": {
     "binary_sensor": {
@@ -762,8 +731,7 @@
           "inactive": "Inactief",
           "error": "Fout",
           "disabled": "Uitgeschakeld",
-          "circuit_open": "Gepauzeerd na herhaalde fouten",
-          "budget_exceeded": "Maandbudget bereikt"
+          "circuit_open": "Gepauzeerd na herhaalde fouten"
         }
       },
       "indoor_temp": {
@@ -851,18 +819,6 @@
         "fri": "Vr",
         "sat": "Za",
         "sun": "Zo"
-      }
-    },
-    "ai_reasoning_effort": {
-      "options": {
-        "low": "Laag",
-        "medium": "Gemiddeld"
-      }
-    },
-    "ai_provider": {
-      "options": {
-        "ha_ai_task": "Home Assistant AI-taak",
-        "builtin_claude": "Ingebouwde Claude (verouderd)"
       }
     },
     "suggestion_action": {

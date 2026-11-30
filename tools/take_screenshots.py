@@ -75,9 +75,9 @@ async def capture(output_dir: Path, tab_names: list[str], visible: bool) -> list
         await page.wait_for_timeout(3000)
         print(f"  URL: {page.url}")
 
-        # ── Find the CA iframe (index.html) ─────────────────────────────
+        # ── Find the CA iframe (new_dashboard.html) ─────────────────────────────
         ca_frame = next(
-            (f for f in page.frames if "climate_advisor/frontend/index.html" in f.url),
+            (f for f in page.frames if "climate_advisor/frontend/new_dashboard.html" in f.url),
             None,
         )
         if ca_frame is None:

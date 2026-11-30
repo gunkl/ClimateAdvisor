@@ -1,7 +1,5 @@
 {
   "ai.limits.advice": "Увеличьте его в настройках этой интеграции в Home Assistant. Если всё же запустить, отчёт может оказаться неполным или не получиться.",
-  "ai.limits.builtin_place": "разделе «Настройки ИИ» Climate Advisor",
-  "ai.limits.builtin_setting": "Максимальная длина ответа",
   "ai.limits.cancel": "Отмена",
   "ai.limits.cancelled": "Анализ отменён.",
   "ai.limits.check": "{kind, select, output {Лимит вывода} context {Контекстное окно} other {Общее контекстное окно (ввод и вывод)}}: {setting} в {integration} равно {value}; нужно не меньше {required}.",

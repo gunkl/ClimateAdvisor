@@ -34,9 +34,7 @@ MENU_AI = "ha:options.step.init.menu_options.ai_settings"
 MENU_CORE = "ha:options.step.init.menu_options.core"
 MENU_SENSORS = "ha:options.step.init.menu_options.sensors"
 MENU_GITHUB = "ha:options.step.init.menu_options.github_settings"
-FIELD_MAX_TOKENS = "ha:options.step.ai_settings.data.ai_max_tokens"
 FIELD_FAN = "ha:options.step.sensors.data.fan_entity"
-PROVIDER_AI_TASK = "ha:selector.ai_provider.options.ha_ai_task"
 TAB_SETTINGS = "fe:dashboard.core.tab_settings"
 TAB_ANALYSIS = "fe:dashboard.core.tab_analysis"
 TAB_DEBUG = "fe:dashboard.core.tab_debug"
@@ -47,15 +45,12 @@ ENGINE = "fe:settings.primary_engine.label"
 # message -> labels it names
 REFERENCES: dict[str, list[str]] = {
     # Options flow (HA) labels named from Climate Advisor text
-    "fe:dashboard.analysis.rep.truncated_status": [FIELD_MAX_TOKENS, MENU_AI],
     "fe:dashboard.analysis.rep.error_not_enabled": [MENU_AI],
     "fe:dashboard.core.gh_not_configured": [MENU_GITHUB],
     "fe:settings.github.add_token": [MENU_GITHUB],
     "fe:ai.notice.ai_task_no_entity": [MENU_AI],
-    "fe:ai.limits.builtin_place": [MENU_AI],
-    "ha:common.ai_limit_builtin_output": [FIELD_MAX_TOKENS],
     "ha:issues.ai_settings_unified.description": [MENU_AI],
-    "ha:issues.builtin_claude_deprecated.description": [MENU_AI, PROVIDER_AI_TASK],
+    "ha:issues.builtin_claude_removed.description": [MENU_AI],
     "ha:config.step.unit.description": [MENU_CORE],
     "ha:config.step.unit.data_description.temp_unit": [MENU_CORE],
     "ha:config.error.whf_command_only_warning": [MENU_SENSORS],
@@ -98,27 +93,21 @@ REFERENCES: dict[str, list[str]] = {
     "ha:options.step.notifications.data_description.briefing_notifications_enabled": [SEND_BRIEFING, ACTIONS],
 }
 
-# Setting names a message puts in quotes: the quoted text must be exactly the label (no "Max." shortening,
-# no extra words). Issue #1660's message is the one that was wrong.
-QUOTED: dict[str, str] = {
-    "fe:dashboard.analysis.rep.truncated_status": FIELD_MAX_TOKENS,
-}
+# Setting names a message puts in quotes: the quoted text must be exactly the label (no shortening, no extra
+# words). Issue #1660's message was the one that was wrong; it went with built-in Claude (#1650).
+QUOTED: dict[str, str] = {}
 
 # Dashboard copies of an options-flow label (the dashboard cannot read translations/<lang>.json): equal in
-# every language. Built-in Claude's limit warnings name its setting with these (Issue #1660 mirror).
-COPIES: dict[str, str] = {
-    "fe:ai.limits.builtin_setting": FIELD_MAX_TOKENS,
-}
+# every language.
+COPIES: dict[str, str] = {}
 
 # English messages that match the "points somewhere" pattern but name nothing of Climate Advisor's own.
 REVIEWED: dict[str, str] = {
     # labels and titles themselves
     "fe:dashboard.core.actions": "label",
-    "fe:settings.ai_max_tokens.label": "label",
     "fe:settings.fan_entity.label": "label",
     "ha:config.step.sensors.data.fan_entity": "label",
     "ha:options.step.sensors.data.fan_entity": "label",
-    "ha:options.step.ai_settings.data.ai_max_tokens": "label",
     "ha:options.step.init.menu_options.core": "label",
     "ha:options.step.init.menu_options.sensors": "label",
     "ha:options.step.init.menu_options.ai_settings": "label",
@@ -210,13 +199,6 @@ def test_dashboard_copy_of_a_label_equals_it(copy: str, lang: str) -> None:
     assert _get(copy, lang) == _get(COPIES[copy], lang), f"[{lang}] {copy} drifted from {COPIES[copy]}"
 
 
-def test_truncated_report_names_maximum_response_length_in_english() -> None:
-    """The Issue #1660 sentence, read as the occupant reads it."""
-    text = _get("fe:dashboard.analysis.rep.truncated_status", "en")
-    assert '"Maximum Response Length"' in text and "AI settings" in text
-    assert "Investigator" not in text
-
-
 def test_every_pointing_english_message_is_listed() -> None:
     found = set()
     for area_dir in sorted((PKG / "frontend" / "i18n").iterdir()):
@@ -249,18 +231,6 @@ def test_no_text_names_the_retired_investigator_setting() -> None:
             text = path.read_text(encoding="utf-8", errors="ignore")
             hits += [f"{path.relative_to(ROOT)}: {name}" for name in _RETIRED if name in text]
     assert not hits, hits
-
-
-def test_builtin_claude_limit_is_named_by_its_label_on_both_dashboards() -> None:
-    """Mirror of Issue #1660: with built-in Claude (default Maximum Response Length 4096, below the 8192 a report
-    needs) the pre-run warning and the cut-short notice said "max_tokens in climate_advisor"; they name the setting
-    and the menu as the options flow shows them."""
-    nd = (PKG / "frontend" / "nd_analysis.js").read_text(encoding="utf-8")
-    assert "A('limits.builtin_setting')" in nd and "A('limits.builtin_place')" in nd
-    assert "'climate_advisor'" not in nd
-    classic = (PKG / "frontend" / "index.html").read_text(encoding="utf-8")
-    assert "_aiBuiltin(l) ? 'Maximum Response Length'" in classic
-    assert "builtin_claude' ? 'climate_advisor'" not in classic
 
 
 def _options_labels(lang: str) -> dict[str, str]:

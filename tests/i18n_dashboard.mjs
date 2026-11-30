@@ -102,7 +102,7 @@ const CODE_WORDS = [
   ['dashboard.analysis.source.', ['automation', 'manual', 'system', 'sensor', 'ai', 'fallback', 'error', 'unknown']],
   ['dashboard.chart.event.', ['classification_change', 'override', 'hvac_action_change', 'occupancy_change', 'occupancy_setback']],
   ['dashboard.status.fan_speed_', ['low', 'medium', 'high']],
-  ['settings.ai.status.', ['active', 'disabled', 'circuit_open', 'budget_exceeded', 'inactive', 'error']],
+  ['settings.ai.status.', ['active', 'disabled', 'circuit_open', 'inactive', 'error']],
   ['settings.ai.breaker.', ['closed', 'open', 'half_open']],
   ['common.hvac_mode_word.', ['heat', 'cool', 'off', 'auto']],
 ];

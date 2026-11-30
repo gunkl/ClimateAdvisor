@@ -89,13 +89,12 @@ test.describe('Prediction accuracy (Issue #1431)', () => {
     await expect(page.locator('#legend-v4-name')).toHaveText('v4 (not running now)');
   });
 
-  test('1. the dashboards no longer call it a preview of a shadow engine', async ({ page }) => {
+  test('1. the dashboard no longer calls it a preview of a shadow engine', async ({ page }) => {
     await page.goto('/new_dashboard.html');
     const sub = page.locator('#panel-analysis section[aria-labelledby="an-pa-h"] > .sub'); // the card's own line (the view inside has its own)
     const text = await sub.textContent();
     expect(text).not.toMatch(/Preview|shadow/);
     expect(text).toContain('main engine');
-    await page.goto('/index.html?classic=1');
     await expect(page.locator('#prediction-accuracy-link')).not.toContainText('preview');
   });
 

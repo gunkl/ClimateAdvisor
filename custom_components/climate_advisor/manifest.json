@@ -9,6 +9,6 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/gunkl/ClimateAdvisor/issues",
-  "requirements": ["anthropic>=0.49.0"],
-  "version": "0.9.97"
+  "requirements": [],
+  "version": "0.9.102"
 }

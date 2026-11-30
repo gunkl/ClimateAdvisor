@@ -3020,7 +3020,7 @@ Also fixed in the same issue: `pause_suppressed_classification` (and a new
 `pause_suppressed_classification_text`) were wired into `ClimateAdvisorStatusView` in `api.py` for
 the first time — the field existed in `get_serializable_state()` (the Debug tab) and was
 documented as a known gap in `KNOWN_FIXES[367]`, but had never been added to the actual Status API
-response, so the frontend's `pause_suppressed_classification` check in `index.html` was
+response, so the frontend's `pause_suppressed_classification` check (in the classic dashboard, since removed) was
 unreachable dead code (identical shape to the `nat_vent_active` gap fixed in the same PR as #367).
 
 **Issue #620 follow-up:** the countdown/reason gap this ontology predicts — mechanism-state
@@ -3453,11 +3453,6 @@ Complete list of all constants from `const.py` that affect runtime behavior.
 | Constant Name | Default Value | Unit | Description |
 |---|---|---|---|
 | `DEFAULT_AI_ENABLED` | `False` | — | AI features disabled by default; user must opt in |
-| `DEFAULT_AI_MODEL` | `"claude-sonnet-5"` | — | Claude model used for all AI requests |
-| `DEFAULT_AI_REASONING_EFFORT` | `"low"` | — | Reasoning effort level passed to the Claude API |
-| `DEFAULT_AI_MAX_TOKENS` | `4096` | tokens | Maximum tokens per AI response |
-| `DEFAULT_AI_TEMPERATURE` | `0.3` | — | Sampling temperature for AI responses (lower = more deterministic) |
-| `DEFAULT_AI_MONTHLY_BUDGET` | `0` | USD | Monthly spend cap; `0` means no cap |
 | `DEFAULT_AI_AUTO_REQUESTS_PER_DAY` | `5` | requests/day | Maximum automated AI requests per day |
 | `DEFAULT_AI_MANUAL_REQUESTS_PER_DAY` | `20` | requests/day | Maximum user-triggered AI requests per day |
 | `AI_CIRCUIT_BREAKER_THRESHOLD` | `5` | failures | Consecutive failures before the circuit breaker trips |
@@ -4416,7 +4411,7 @@ session is never ended by humidity (D4, start-only).
   ceiling_f=<z> -- the fan is not started` (dew points through `humidity_facts.fmt_dp_log`), DEBUG on repeats.
   The spell ends on the coordinator's 5-minute dew-point tick when no H1 latch is on
   (`AutomationEngine.note_humid_spell_over`, the one reset site, so a humid night after a dry windows-shut day still
-  writes its row). Status page (new dashboard and classic page): a line on the outdoor card, "Fan not started: humid
+  writes its row). Status page: a line on the outdoor card, "Fan not started: humid
   outside (dew point X, ...)", only while the guard would refuse a start that could happen (a fan exists for
   ventilation, whatever the day type: `AutomationEngine.humid_air_status_verdict`; `humid_air_guard` in the status API,
   `api.humid_air_view`, catalog `status.humid_air.blocking_ceiling` / `_wetter`).
@@ -4452,7 +4447,7 @@ tick, stepped with the decision's own dew points), so the fan and the advice can
 | Plan list / briefing window step | the running open step is held (`held.direction_veto.humid`, `CardLive.humid_dp_f`); an open window's close step says `timeline.card.close_humid`; `timeline_windows(...).vetoed == "humid"` | `timeline_surfaces.apply_direction_veto` |
 | Night strategy | tonight's options that open windows (windows, fan) are withheld on the LIVE latch (`night_strategy.withhold_outdoor_air`, on every read: the timeline amend and the REST view); closed and the blower stay and the pick is re-made. Tonight's future hours have no humidity forecast: deferred with the other forecast layers | `_timeline_night_apply`, `night_strategy_payload` |
 | Briefing | written while the guard blocks: the day's plan is not a window plan (a copy of the classification with the window flags off), the Windows row says "Closed for now — humid outside (dew point X); I'll update the plan if it dries out". The SHOWN text regenerates when the guard engages or releases (`_briefing_humid_blocking`, saved in `briefing_state`; a state from before 0.9.76 reads as "not blocking"); the morning push itself is never re-sent. A briefing stored before 0.9.76 is restored with the new humidity slot empty (`_BRIEFING_FULL_SLOTS_ADDED`) | `briefing.generate_briefing_msg` |
-| Status line | the ONE humid-air line of #1691, `humid_air_guard` (`api.humid_air_view`, live from `AutomationEngine.humid_air_verdict()`; element `#status-humid-air` on the new and the classic dashboard). While the guard blocks it says the window advice is withheld; with a fan for ventilation it also says the fan was not started: "Fan not started, no open-window advice: humid outside (dew point X, at or above the ceiling Y)", fan-less "No open-window advice: humid outside (...)" (`status.humid_air.blocking_ceiling` / `_wetter`, `fan` select; payload `fan`) | `api.humid_air_view` |
+| Status line | the ONE humid-air line of #1691, `humid_air_guard` (`api.humid_air_view`, live from `AutomationEngine.humid_air_verdict()`; element `#status-humid-air` on the dashboard). While the guard blocks it says the window advice is withheld; with a fan for ventilation it also says the fan was not started: "Fan not started, no open-window advice: humid outside (dew point X, at or above the ceiling Y)", fan-less "No open-window advice: humid outside (...)" (`status.humid_air.blocking_ceiling` / `_wetter`, `fan` select; payload `fan`) | `api.humid_air_view` |
 | Operation timeline | `TimelineSnapshot.humid_air_blocks` (the live latch): no CA nat-vent start step is promised for a window period, and no predicted start; a running session's stop step stays (D4). The night strategy's fan / window advice is withheld with its options (`withhold_outdoor_air`), so with the CA start step gone it never tells the occupant to run the fan or open up instead (REVIEW-W2A-C N2) | `operation_timeline.build_timeline`, `_timeline_snapshot` |
 | Close-the-windows notice | windows open past their delay while the guard blocks: one push (`door_window_pause` preference, no email) and one `humid_windows_close_notice` Activity row per episode. A new episode waits 60 min (`HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES`) after the last notice; one held back by that interval is sent when it runs out if the window is still open (one reminder an hour later). The spacing is in memory: a restart can send one more. Wording: "... close the windows and the AC will take over." only when the thermostat can cool and the mode it returns to (live, else the one the pause or the fan session interrupted, else the active edge of the comfort band the engine arms once the windows close: a blower session holds the thermostat Off with no recorded mode, and on a cooling day that band's ceiling is active) is cool / heat_cool (`ac_takes_over` in the row); otherwise "... close the windows to keep the moisture out." Not while away / vacation (`automation.close_windows_advice_deferred`, shared with the blower close-windows advice). Sent also while Climate Advisor's own fan / nat-vent session is still running (a running session is kept, #1691 D4): humid air is the reason to close, and closing stops the fan (sealed-house stop) and lets the thermostat resume. One close-the-windows push per ventilation session: this notice and the blower advice share `_close_windows_advised`, whichever goes first stands for both | `_tick_humid_windows_notice` (5-minute tick, after the dew-point sample) |
 

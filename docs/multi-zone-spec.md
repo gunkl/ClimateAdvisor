@@ -2,6 +2,8 @@
 
 # Multi-Zone Support — Territory Spec (Tier 3)
 
+> **Note (0.9.100, Issue #1762):** the classic dashboard (`frontend/index.html`) named in this document was removed (the file is now only a redirect to the dashboard); the dashboard is `new_dashboard.html` + `nd_*.js` (+ `chart_v2.js`). References to `index.html` below describe how the feature was built and tested and are kept as history.
+
 > **STATUS: Shipped in v0.7.0 (2026-09-01); in production through v0.7.26
 > (26 patch releases since). All nine gaps (plus Gap 10's four sub-findings)
 > closed and field-proven.**
@@ -188,7 +190,7 @@ status shows the same numbers. Each investigation still looks only at its own zo
 saved in that zone's report history.
 
 This is the one deliberate exception to "a zone is a config entry with its own settings":
-the AI provider (an AI Task entity, or the deprecated built-in Claude key) is a household
+the AI provider (an AI Task entity) is a household
 choice, not a thermostat one. Zones are **not** restructured; there is still no
 install-level config entry.
 
@@ -198,8 +200,8 @@ install-level config entry.
 | **Save** | The existing `ai_settings` options step writes its own entry through `_commit_section` (raising the usual `reload_needed_<entry_id>` issue), then `ai_settings_sync.async_copy_to_other_entries()` writes the same values to every other Climate Advisor entry. Values take effect on reload (Issue #573); reloading the edited zone refreshes the shared client | The existing step and reload issue; no update listener |
 | **A zone added later** | Copies the AI keys from an existing zone | — |
 | **Shared client** | `hass.data[f"{DOMAIN}_ai"] = {"client": ClaudeAPIClient, "skills": AISkillRegistry}`, install-wide, so under its own `hass.data` key and not on a config entry (since Issue #1639 the zones themselves are `entry.runtime_data`, see below). `coordinator.claude_client` / `coordinator.ai_skills` point at it. Created when `is_ai_configured(entry.data)`; each zone's setup or reload calls `update_config()`; the last zone to unload removes it, in the same `if not remaining:` block of `async_unload_entry()` that removes the panel | The existing circuit breaker, counters and history, now install-wide |
-| **Migration v21** | Once, on the first start of 0.9.51: sets `ai_provider` per entry (`provider_of`: a key keeps `builtin_claude`, else `ha_ai_task`), turns `high` reasoning into `medium`, and unifies with `pick_install_ai_values()` over every entry's original values in `hass.config_entries.async_entries(DOMAIN)` order | The stable zone order shared by `get_default_coordinator()`, `list_zones()` and `default_briefing_notifications_enabled()` |
-| **Notices** | `ai_settings_unified` (placeholder `zone`) when configured zones disagreed; `builtin_claude_deprecated` while any configured entry uses built-in Claude. Both install-wide, fixed ids | The `zone_resolution_ambiguous` fixed-id pattern (`zone_registry.py`) |
+| **Migration v21** | Once, on the first start of 0.9.51: sets `ai_provider` per entry (`provider_of`: a key kept `builtin_claude`, else `ha_ai_task`), turns `high` reasoning into `medium`, and unifies with `pick_install_ai_values()` over every entry's original values in `hass.config_entries.async_entries(DOMAIN)` order | The stable zone order shared by `get_default_coordinator()`, `list_zones()` and `default_briefing_notifications_enabled()` |
+| **Notices** | `ai_settings_unified` (placeholder `zone`) when configured zones disagreed; `builtin_claude_removed` (0.9.101, raised by migration v22 for a zone that used built-in Claude, cleared once every zone has AI off or an AI Task entity chosen). Both install-wide, fixed ids | The `zone_resolution_ambiguous` fixed-id pattern (`zone_registry.py`) |
 
 **What happens to existing per-zone AI settings** (migration v21):
 

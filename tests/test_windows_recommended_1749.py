@@ -667,10 +667,11 @@ def test_icon_follows_the_icon_translation_scheme_and_the_platform_is_registered
         "state": {"on": "mdi:window-open-variant"},
     }
     from custom_components.climate_advisor import PLATFORMS
-    from custom_components.climate_advisor.const import VERSION
 
     assert "binary_sensor" in PLATFORMS and PLATFORMS == ["sensor", "binary_sensor", "switch"]
     manifest = json.loads((_PKG / "manifest.json").read_text(encoding="utf-8"))
+    from custom_components.climate_advisor.const import VERSION
+
     assert manifest["version"] == VERSION
 
 

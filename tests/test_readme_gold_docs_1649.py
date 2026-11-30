@@ -45,7 +45,7 @@ def test_gold_docs_sections_present():
 def test_troubleshooting_quotes_real_repairs_titles():
     text = _section("Troubleshooting")
     issues = STRINGS["issues"]
-    for key in ("weather_entity_not_found", "reload_needed", "zone_resolution_ambiguous", "builtin_claude_deprecated"):
+    for key in ("weather_entity_not_found", "reload_needed", "zone_resolution_ambiguous", "builtin_claude_removed"):
         title = issues[key]["title"].rstrip(".")
         assert title in text, f"Troubleshooting should name the '{title}' Repairs card ({key})"
 
@@ -53,7 +53,7 @@ def test_troubleshooting_quotes_real_repairs_titles():
 def test_troubleshooting_quotes_real_ai_status_labels():
     text = _section("Troubleshooting")
     states = STRINGS["entity"]["sensor"]["ai_status"]["state"]
-    for key in ("circuit_open", "budget_exceeded"):
+    for key in ("circuit_open",):
         assert states[key] in text, f"Troubleshooting should use the AI Status label for {key}"
 
 

@@ -3,10 +3,60 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.97] — 2026-11-29
+## [0.9.102] — 2026-11-30
 
 ### Fixed
 - Fix #1761: administrative actions — submitting GitHub issues, running AI Investigator reports, deleting saved reports, and resetting learned data (`climate_advisor.reset_learning_data`) — now require a Home Assistant administrator. Non-admin household members keep full access to everyday controls and read-only views in the panel, while admin-only buttons are hidden or disabled for them and the API returns a translated 403 error if called directly.
+
+## [0.9.101] — 2026-11-29
+
+### Before you upgrade
+- **If your AI Investigator uses Climate Advisor's own "built-in Claude" (an Anthropic API key pasted into Climate Advisor's AI settings), read this first.** Built-in Claude is gone in this release. After you upgrade:
+  - Your AI stays switched on, but it now runs through a Home Assistant **AI Task** entity. None is chosen for you. Until you choose one, the Investigator uses Home Assistant's preferred AI Task entity if you have set one (Settings > System > AI). If not, **Investigate** shows a notice asking you to choose an AI Task entity, and no AI report is written on its own.
+  - Climate Advisor deletes the Claude API key it stored, and your other built-in Claude settings (model, reasoning, maximum response length, creativity and the monthly budget cap). Nothing else in your settings changes.
+  - A notice in **Settings > Repairs** ("Built-in Claude was removed") tells you the same. It clears the next time Climate Advisor starts after you choose an AI Task entity or turn AI off.
+  - To keep using the same Claude: add Home Assistant's **Anthropic** integration with your key, add an **AI Task** to it, click **Configure** on the AI Task, untick *Recommended model settings*, set its maximum tokens to 8192 or more and its thinking effort to medium, then in Climate Advisor open **Configure > AI settings** and choose that AI Task entity. The steps are in [docs/ai-provider-migration.md](docs/ai-provider-migration.md).
+  - What you give up by moving: the report appears all at once instead of writing itself live, Climate Advisor no longer shows a cost estimate or enforces a monthly budget (spending limits are your provider's, for Anthropic the console usage page), and a report that runs out of room is no longer kept and marked cut short (Home Assistant's Anthropic and OpenAI integrations raise an error instead, and **Investigate** shows a notice naming the setting to raise rather than a report). The daily request limits and the circuit breaker are unchanged.
+  - If you never used built-in Claude (you already pick an AI Task entity, or AI is off), your settings and reports do not change. For everyone, the AI Status sensor no longer has the `provider`, `model_in_use` and `monthly_cost_estimate` attributes, and the dashboard's AI status (`/api/climate_advisor/ai_status`) no longer returns `provider`, `model` or `monthly_cost_estimate`. An automation or card that reads them needs updating.
+
+### Removed
+- #1650, #1336: the built-in Claude client. Climate Advisor no longer talks to Anthropic itself, so it no longer needs the `anthropic` software package, and the AI settings lose the provider choice, the Claude API key, model, reasoning, maximum response length, creativity and monthly budget fields. The re-authentication card for a rejected Claude key is gone with them (the one for a rejected GitHub token stays). The AI status sensor drops its "monthly budget reached" state, model, provider and monthly cost attributes. The AI Investigator itself is unchanged: it works through any Home Assistant AI Task entity, as it has since 0.9.51.
+- Home Assistant's quality scale: with no library left, the Platinum items "async dependency" and "inject web session" no longer apply and are recorded as exempt.
+
+### Notes
+- The config entry moves to version 22. Downgrading is not supported.
+
+## [0.9.100] — 2026-11-29
+
+### Changed
+- #1762: the classic dashboard has been removed. Climate Advisor in the sidebar opens the dashboard that has been the default for a while; the "Back to classic" link is gone and so is the "classic" choice a browser could remember. Nothing is lost: every card, tab, report, suggestion and setting the classic page showed is in the dashboard (Status, Analysis, Debug, Settings), which is also the one that speaks your language. If you had chosen classic, or have a bookmark to it, you land on the dashboard instead (a link such as `#analysis` still goes to that tab). Nothing about how your house is controlled changes.
+
+### Removed
+- #1762: the classic dashboard page and the code only it used (`index.html` stays only as a few lines that forward to the dashboard, so old bookmarks and copied-over installs keep working): the "classic" choice stored in the browser, the "Back to classic" and "Try the new dashboard" links, and the checks and tests that covered only that page. The settings and the Home Assistant services are unchanged.
+
+### Security
+- #1762: thanks to @jeefy for the report. The classic page wrote a sensor's name (which can come from another device, such as an MQTT or Zigbee sensor) into the page without escaping it, its text escaper did not escape quotes, and some error messages were written in unescaped. Removing the classic page removes all three. Also, when you send a report to GitHub from the dashboard, the new issue is shown as a link only if its address is on github.com (otherwise just its number; the issue is still created).
+
+### Fixed
+- #1762: on a Celsius install the Debug tab's cycle-model line "sensor steps" showed a Fahrenheit value; it now follows your unit. The dashboard's browser tab is titled "Climate Advisor" instead of "new dashboard (preview)".
+
+## [0.9.99] — 2026-11-29
+
+### Changed
+- #1751: the French texts no longer use the technical acronym "CVC", which most French speakers don't recognise. The equipment is now "chauffage/climatisation", and where the text means the thermostat's own mode it says "mode du thermostat", so it is not confused with the Heat/Cool mode. This covers the daily briefing, the dashboard, notifications, the bedtime fan options and the settings (80 texts). Contributed by @lboue in #1753; thank you.
+
+### Internal
+- #1766 (project tooling only, nothing changes in your house): code scanning (CodeQL) now runs from a workflow in the repository instead of GitHub's default setup, so pull requests from forks get scanned too. Before, an outside contribution could never merge, because the branch rules wait for scan results that never came.
+
+## [0.9.98] — 2026-11-29
+
+### Internal
+- #1764 (project tooling only, nothing changes in your house): each nightly auto-diagnosis run now lists, in its run summary, the tool calls its allow-list refused (the tool and a short, redacted form of what it tried, never its output), so the list can be tuned. A diagnosis that cannot run because the Anthropic organization behind it is out of credit now says so, with what to do, instead of "unknown".
+
+## [0.9.97] — 2026-11-29
+
+### Internal
+- #1760 (project tooling and security only, nothing changes in your house): the nightly auto-diagnosis, which runs Claude with permission to write to the repository, now trusts only text written by the repository owner and by the nightly's own failure report. Before, it picked the issue and the run to look at from any comment on a `nightly-failure` issue and handed it all of them to read, so anyone commenting on a public issue could put instructions in front of it. Now it works only on `nightly-failure` issues the owner or the nightly bot opened, takes the run id only from the exact marker in their text (checking every page of comments), reads a filtered copy of the issue (title, body and their comments), runs only for this repository's own nightly run (schedule or manual), and can use only the `gh` commands it needs. Reported in #1757 by @jeefy; thank you.
 
 ## [0.9.96] — 2026-11-29
 

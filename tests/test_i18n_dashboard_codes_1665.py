@@ -116,7 +116,7 @@ WORD_TABLES = [
     (
         "settings",
         "settings.ai.status.",
-        lambda: {"active", "disabled", "circuit_open", "budget_exceeded", "inactive", "error"},
+        lambda: {"active", "disabled", "circuit_open", "inactive", "error"},
     ),
     ("settings", "settings.ai.breaker.", lambda: {"closed", "open", "half_open"}),
     ("common", "common.hvac_mode_word.", lambda: {"heat", "cool", "off", "auto", "heat_cool", "fan_only", "dry"}),
@@ -253,7 +253,7 @@ def test_each_spot_looks_the_code_up():
 
 
 def test_chart_event_words_are_in_the_in_file_english_map():
-    # the classic page renders the chart from the EN map (no i18n.js): each event word must be there too
+    # until the catalogs load the chart renders from the EN map: each event word must be there too
     for c in _chart_events():
         assert f'"event.{c}": "{c.replace("_", " ")}"' in CHART, c
 

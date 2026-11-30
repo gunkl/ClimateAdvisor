@@ -20,7 +20,7 @@ const withEngines = (pe, extra) => async (route) => {
 };
 
 async function open(page) {
-  await page.goto('/');
+  await page.goto('/new_dashboard.html');
   await page.waitForFunction(() => document.getElementById('temp-chart') && typeof Chart !== 'undefined'
     && !!Chart.getChart(document.getElementById('temp-chart')), { timeout: 8000 });
 }

@@ -523,3 +523,16 @@ def test_the_history_is_best_effort_a_failing_call_never_stops_the_step(tmp_path
         proc, out, snap, _ = _find(tmp_path / sub, event="workflow_run", run_id="900", issues=issues, runs_json=bad)
         assert proc.returncode == 0 and out["issue"] == "7" and snap, sub
         assert proc.history == "" and "::warning::" in proc.stdout, sub
+
+
+@_SHELL
+def test_a_word_that_ends_in_fixes_is_not_a_fixes_line(tmp_path):
+    """ "Prefixes #7" or "refixes #7" in a trusted PR body is not "Fixes #7": the match needs a word start."""
+    proc, out, _, _ = _find(
+        tmp_path,
+        event="workflow_run",
+        run_id="900",
+        issues={7: _issue(7, body=_marker(900))},
+        pr_list=[_pr(3, _OWNER, "Prefixes #7 in the docs"), _pr(4, _OWNER, "refixes #7")],
+    )
+    assert out["issue"] == "7"

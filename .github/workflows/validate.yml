@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0
@@ -73,6 +75,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0
@@ -110,6 +114,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0  # diffs against origin/main
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0
@@ -132,6 +137,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0
@@ -168,6 +175,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0  # compares .strict-typing and the module list with the base branch
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0
@@ -191,6 +199,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
         continue-on-error: true
+        with:
+          persist-credentials: false
 
       # A job that hit its timeout-minutes is reported as "cancelled"; this names it and says how long it ran.
       - name: Name any job that timed out
@@ -246,6 +256,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0
@@ -278,6 +290,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
         continue-on-error: true
+        with:
+          persist-credentials: false
 
       # A slice that hit its 8-minute cap is reported as "cancelled"; this names it and says how long it ran.
       - name: Name any slice that timed out
@@ -317,6 +331,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Warn about jobs near their time limit
         run: bash scripts/ci_job_times.sh warn

@@ -323,8 +323,8 @@ stored token (the submission check's federation use needs this workflow allowed 
 access token that expires in about 10 minutes. The federation rule, organization, service account and workspace IDs in
 the workflow are identifiers, not credentials: what the rule allows (this repository and its workflows) is configured
 in the Claude Console. No Claude secret is stored in the repository or its Actions secrets.
-`anthropic-wif-test.yml` exchanges a token on push and prints the response with the token redacted, as a quick
-check that the rule still works.
+(The `anthropic-wif-test.yml` check that exchanged a token on every push was removed; to test the rule, run
+**Actions → Nightly failure auto-diagnosis → Run workflow** for a nightly-failure issue.)
 
 ### Quality scale monthly status (`quality-scale-report.yml`)
 

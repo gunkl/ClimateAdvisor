@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0
@@ -62,6 +64,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0
@@ -96,6 +100,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@v10.4.0

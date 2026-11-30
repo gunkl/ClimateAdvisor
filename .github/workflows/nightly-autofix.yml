@@ -45,6 +45,15 @@ jobs:
       actions: read
       id-token: write
     steps:
+      # Checked out first: the find step sources .github/scripts/trusted_snapshot.sh from main. Credentials stay
+      # persisted on purpose (no persist-credentials: false): the agent below pushes its fix branch with git from this
+      # checkout, and `contents: write` is that push (B2).
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
       # Issue #1760: the agent below holds a write token, so what it reads and which issue it works on must come from
       # people we trust, not from whoever can comment on a public issue. TRUSTED_AUTHORS is the one definition (the
       # repository owner and the nightly's own report-failure job; collaborators and claude[bot] are not trusted for
@@ -57,6 +66,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TRUSTED_AUTHORS: ${{ github.repository_owner }} github-actions[bot]
+          BOT_MARKER: "<!-- nightly-run: "
+          # authors whose open "Fixes #N" PR makes this run skip the issue: the trusted ones plus the Claude app that
+          # opens the fix PRs (B8: a stranger's PR that says "Fixes #N" must not switch the autofix off)
+          PR_BOT_AUTHORS: claude[bot]
           EVENT_NAME: ${{ github.event_name }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           RUN_ID: ${{ github.event.workflow_run.id }}
@@ -69,21 +82,18 @@ jobs:
           refuse() { if $dispatch; then echo "::error::$*"; exit 1; fi; echo "$*; nothing to do."; exit 0; }
           work=$(mktemp -d)
           snapdir="${RUNNER_TEMP:-$work}/autofix-snapshot"
-          # the one trust filter: select(trusted) on anything with a .user.login
-          trusted_def='def trusted: (.user.login // "" | ascii_downcase) as $l | any(($trusted | ascii_downcase | split(" "))[]; . == $l);
-            def comment_ok: trusted and ((.user.login | endswith("[bot]") | not) or ((.body // "") | contains("<!-- nightly-run: ")));'
-          load() { # fetch issue $1 and ALL its comments
-            gh api "repos/$GH_REPO/issues/$1" > "$work/issue_$1.json"
-            gh api --paginate "repos/$GH_REPO/issues/$1/comments?per_page=100" | jq -s 'add // []' > "$work/comments_$1.json"
-          }
+          # the one trust filter, shared with quality-scale-report.yml (ts_load, ts_snapshot, $ts_jq_defs)
+          source "$GITHUB_WORKSPACE/.github/scripts/trusted_snapshot.sh"
+          trusted_def="$ts_jq_defs"
+          load() { ts_load "$1" "$work"; }
           why_not() { # empty when issue $1 may be used, else the reason it may not
-            jq -r --arg trusted "$TRUSTED_AUTHORS" "$trusted_def"' if .pull_request != null then "is a pull request"
+            jq -r --arg trusted "$TRUSTED_AUTHORS" --arg marker "$BOT_MARKER" "$trusted_def"' if .pull_request != null then "is a pull request"
               elif ([.labels[].name] | index("nightly-failure")) == null then "is not labelled nightly-failure"
               elif trusted | not then "was not opened by a trusted author (\(.user.login))"
               else "" end' "$work/issue_$1.json"
           }
           trusted_text() { # issue body plus trusted comments, the only text a run id is read from
-            jq -rn --arg trusted "$TRUSTED_AUTHORS" --slurpfile i "$work/issue_$1.json" --slurpfile c "$work/comments_$1.json" \
+            jq -rn --arg trusted "$TRUSTED_AUTHORS" --arg marker "$BOT_MARKER" --slurpfile i "$work/issue_$1.json" --slurpfile c "$work/comments_$1.json" \
               "$trusted_def"' [($i[0].body // "")] + [$c[0][] | select(comment_ok) | (.body // "")] | join("\n")'
           }
           run_why_not() { # empty when run $1 is a run of this repository's own nightly.yml started by schedule or dispatch
@@ -121,8 +131,11 @@ jobs:
             done
             [ -n "$num" ] || refuse "No open nightly-failure issue by a trusted author names run $run_id"
           fi
-          # one fix per issue: skip when an open PR already says it fixes this issue
-          if [ -n "$(gh pr list --state open --search "\"Fixes #$num\" in:body" --json number --jq '.[0].number // empty')" ]; then
+          # one fix per issue: skip when an open PR by a trusted author (or the Claude app) already says it fixes this
+          # issue. B8: a PR by anyone else saying "Fixes #N" is ignored, so it cannot switch the autofix off.
+          gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" | jq -s 'add // []' > "$work/pulls.json"
+          if [ -n "$(jq -r --arg trusted "$TRUSTED_AUTHORS $PR_BOT_AUTHORS" --arg marker "" --arg n "$num" "$trusted_def"' [.[] | select(trusted)
+                | select((.body // "") | test("fixes #" + $n + "([^0-9]|$)"; "i"))] | .[0].number // empty' "$work/pulls.json")" ]; then
             refuse "An open PR already fixes #$num"
           fi
           # Earlier runs' timings for a timeout diagnosis, computed here from this repository's own nightly runs only
@@ -150,20 +163,10 @@ jobs:
             : > "$snapdir/recent_runs.tsv"
           fi
           # the snapshot the agent reads instead of the issue: title, body and trusted comments only
-          jq -rn --arg trusted "$TRUSTED_AUTHORS" --arg run_id "$run_id" --slurpfile i "$work/issue_$num.json" --slurpfile c "$work/comments_$num.json" \
-            "$trusted_def"' $i[0] as $is |
-            "# Issue #\($is.number): \($is.title)\n\nNightly run id: \($run_id). Only text written by these authors is included: \($trusted).\n\n## Body\n\n\($is.body // "")\n",
-            ($c[0][] | select(comment_ok) | "\n## Comment by \(.user.login) at \(.created_at)\n\n\(.body // "")\n")' > "$snapdir/issue.md"
+          ts_snapshot "$num" "$work" "Nightly run id: $run_id." > "$snapdir/issue.md"
           echo "issue=$num" >> "$GITHUB_OUTPUT"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "snapshot=$snapdir/issue.md" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout main
-        if: ${{ steps.find.outputs.issue }}
-        uses: actions/checkout@v7
-        with:
-          ref: main
-          fetch-depth: 0
 
       # The agent reads the snapshot from the workspace: its Read tool is confined to the working directory, and a
       # file under it needs no extra --add-dir. It is copied here, after checkout (which would remove it), and kept out

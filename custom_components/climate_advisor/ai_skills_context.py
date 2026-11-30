@@ -1648,8 +1648,9 @@ _UNTRUSTED_CLOSE = "<<<END_UNTRUSTED_GITHUB_ISSUE_TITLES>>>"
 def _untrusted_line(text: Any) -> str:
     """One line of untrusted text that cannot fake the fence or a section: no newline, ``<<<``, ``>>>`` or ``##``."""
     out = " ".join(str(text).split())
-    for marker in ("<<<", ">>>"):
-        out = out.replace(marker, marker[0])
+    # Runs of any length collapse to one character, so no run can be rebuilt into a marker by a single replace.
+    out = re.sub(r"<{2,}", "<", out)
+    out = re.sub(r">{2,}", ">", out)
     return re.sub(r"#{2,}", "#", out)
 
 

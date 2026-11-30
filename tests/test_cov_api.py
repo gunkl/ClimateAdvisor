@@ -634,6 +634,13 @@ class TestInvestigateStreaming:
             )
         return coord, response
 
+    def test_stream_response_headers_allow_no_other_origin(self):
+        """Security: no ``Access-Control-Allow-Origin`` (a wildcard let any web site read the stream)."""
+        self._stream([{"type": "done", "success": False}])
+        headers = {k.lower(): v for k, v in _FakeStream.instances[0].headers.items()}
+        assert "access-control-allow-origin" not in headers
+        assert headers["cache-control"] == "no-cache"
+
     def test_chunks_then_done_are_streamed_and_the_report_stored(self):
         import json as _json
 

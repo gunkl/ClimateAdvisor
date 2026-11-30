@@ -35,3 +35,8 @@ def claim(coordinator: Any, action: str, seconds: float) -> int:
         return max(1, math.ceil(seconds - (now - last)))
     stamps[action] = now
     return 0
+
+
+def release(coordinator: Any, action: str) -> None:
+    """Forget a claim whose action failed, so a retry is not refused for the rest of the window."""
+    _LAST_CLAIM.get(coordinator, {}).pop(action, None)

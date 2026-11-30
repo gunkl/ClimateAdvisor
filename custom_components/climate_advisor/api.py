@@ -958,7 +958,11 @@ class ClimateAdvisorSendBriefingView(HomeAssistantView):
             coordinator._briefing_sent_today = False
             from homeassistant.util import dt as dt_util
 
-            await coordinator._async_send_briefing(dt_util.now(), send_notifications=notify)
+            try:
+                await coordinator._async_send_briefing(dt_util.now(), send_notifications=notify)
+            except Exception:
+                cooldown.release(coordinator, cooldown.ACTION_BRIEFING)  # nothing was sent: a retry is allowed
+                raise
             return self.json(
                 {
                     "status": "ok",
@@ -1499,7 +1503,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
             # silently did nothing beyond 7 days since the data was never retained.
             try:
                 hours: int = max(1, min(int(body.get("hours", 24)), 168))
-            except ValueError, TypeError:
+            except ValueError, TypeError, OverflowError:  # OverflowError: {"hours": 1e999} parses to inf
                 hours = 24
             deep: bool = bool(body.get("deep", False))
 
@@ -1961,7 +1965,14 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
                     timeout=aiohttp.ClientTimeout(total=15),
                 ) as resp:
                     status = resp.status
-                    issue = await resp.json() if status == 201 else None
+                    issue = None
+                    if status == 201:
+                        # The issue exists now. A reply that is not JSON must not look like a failure (the person
+                        # would retry and file it twice): it is reported as created, without a link.
+                        try:
+                            issue = await resp.json()
+                        except Exception:  # noqa: BLE001
+                            _LOGGER.warning("GitHub issue submission: created, but the reply was not JSON")
             except Exception:
                 _LOGGER.exception("GitHub issue submission: network error")
                 return self.json({"success": False, "error": "network_error", **_coded_extra(hass, "network_error")})

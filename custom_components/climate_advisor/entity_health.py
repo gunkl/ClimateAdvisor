@@ -58,7 +58,7 @@ DOOR_WINDOW_SENSOR_CRITICALITY = "degraded"
 THERMOSTAT_CONFIG_KEY = "climate_entity"
 # The notify service name usually carries a person's name (``notify.mobile_app_<person>``), so it is never put on an
 # issue: the issue's ``entity_id`` is this placeholder, which reaches /status, events, AI context and diagnostics.
-NOTIFY_SERVICE_PLACEHOLDER = "notify.(configured service)"
+NOTIFY_SERVICE_PLACEHOLDER = "notify"  # the domain only: language-neutral, like every other entity id shown
 # Issue #1565: each TOU schedule's optional enable entity -- the other list-valued source (one slot per entity).
 TOU_CONDITION_CONFIG_KEY = "schedules.condition_entity"
 TOU_CONDITION_NAME = i18n.Msg("notify.entity.tou_schedule_condition")  # the translatable "friendly name"

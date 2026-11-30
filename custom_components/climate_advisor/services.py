@@ -175,6 +175,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 zone_coordinator._briefing_sent_today = False
                 await zone_coordinator._async_send_briefing(dt_util.now())
             except Exception as err:
+                cooldown.release(zone_coordinator, cooldown.ACTION_BRIEFING)  # nothing was sent: a retry is allowed
                 raise _failed("resend_briefing", err) from err
 
     async def handle_dump_diagnostics(call: ServiceCall) -> None:
@@ -195,6 +196,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 zone_entry = hass.config_entries.async_get_entry(zone_coordinator._entry_id)
                 diag: dict[str, Any] = await async_get_diagnostics_payload(hass, zone_entry)
             except Exception as err:
+                cooldown.release(zone_coordinator, cooldown.ACTION_DIAGNOSTICS)
                 raise _failed("dump_diagnostics", err) from err
             _LOGGER.info("Diagnostic dump requested:\n%s", json.dumps(diag, indent=2, default=str))
 

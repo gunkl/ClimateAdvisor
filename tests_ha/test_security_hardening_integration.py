@@ -14,6 +14,8 @@ import pytest
 from homeassistant.auth.const import GROUP_ID_USER
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.climate_advisor import async_setup
 from custom_components.climate_advisor.const import AI_SETTINGS_BACKUP_KEY, DOMAIN
@@ -61,26 +63,38 @@ async def test_dump_diagnostics_service_cannot_be_called_in_a_loop(make_house) -
     assert "dump_diagnostics" in str(info.value) and "Try again in" in str(info.value)
 
 
-async def test_retired_key_is_scrubbed_from_a_disabled_zone_at_start(make_house) -> None:
+async def test_disabled_v21_zone_loses_its_key_but_still_migrates_when_enabled(make_house) -> None:
+    """A zone disabled during the upgrade is never migrated by Home Assistant: the scrub must reach it anyway."""
     house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
-    hass, entry = house.hass, house.ca_entry
-    hass.config_entries.async_update_entry(
-        entry,
+    hass = house.hass
+    disabled = MockConfigEntry(
+        domain=DOMAIN,
+        title="Guest house",
+        version=21,
         data={
-            **entry.data,
-            "ai_api_key": "sk-ant-came-back",
-            AI_SETTINGS_BACKUP_KEY: {"ai_api_key": "sk-ant-in-backup", "ai_task_entity": "ai_task.x"},
+            **house.ca_entry.data,
+            "ai_enabled": True,
+            "ai_provider": "builtin_claude",
+            "ai_api_key": "sk-ant-leak-in-storage",
+            "ai_model": "claude-sonnet-4-6",
+            AI_SETTINGS_BACKUP_KEY: {"ai_api_key": "sk-ant-leak-in-backup", "ai_provider": "builtin_claude"},
         },
+        disabled_by=ConfigEntryDisabler.USER,
     )
-    await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
+    disabled.add_to_hass(hass)
+
+    assert await async_setup(hass, {})  # what Home Assistant runs at start, before any zone sets up
+
+    assert disabled.version == 21  # not bumped: its own migration still runs when it is enabled
+    assert "sk-ant" not in str(dict(disabled.data))
+    assert disabled.data["ai_api_key"] and disabled.data[AI_SETTINGS_BACKUP_KEY]["ai_api_key"]  # "a key was there"
+    assert house.ca_entry.version == 22 and "sk-ant" not in str(dict(house.ca_entry.data))
+
+    await hass.config_entries.async_set_disabled_by(disabled.entry_id, None)
     await hass.async_block_till_done()
-    assert "ai_api_key" in entry.data  # the setup that would have removed it did not run: the zone is disabled
-
-    assert await async_setup(hass, {})  # what Home Assistant runs once at start, before any zone sets up
-
-    assert "ai_api_key" not in entry.data
-    assert entry.data[AI_SETTINGS_BACKUP_KEY] == {"ai_task_entity": "ai_task.x"}
-    assert "sk-ant" not in str(dict(entry.data))
+    assert disabled.version == 22
+    assert "ai_api_key" not in disabled.data and "ai_provider" not in disabled.data
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "builtin_claude_removed") is not None  # the notice still comes
 
 
 @pytest.mark.parametrize("repo", ["owner/../x", "o/..", "o/r?x=1", "o/r#f", "a/b/c", "o r/x"])

@@ -18,14 +18,16 @@ GITHUB_ISSUES_LIMIT = 15  # max issues to include in context
 
 # The configured "owner/name" repository for issue submission: one owner and one name of GitHub's own characters,
 # nothing that could change the API path (no "/", "?", "#", "%" or a ".." segment).
-_GITHUB_REPO_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+_GITHUB_REPO_RE = re.compile(
+    r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+"
+)  # used with fullmatch: "$" would admit a trailing newline
 
 
 def github_repo_valid(repo: object) -> bool:
     """Whether ``repo`` is a safe ``owner/name`` GitHub repository (the one rule of the form and of the API view)."""
     return (
         isinstance(repo, str)
-        and bool(_GITHUB_REPO_RE.match(repo))
+        and bool(_GITHUB_REPO_RE.fullmatch(repo))
         and ".." not in repo
         and not repo.endswith("/.")  # "." as the name is a path segment, not a repository
     )

@@ -473,7 +473,7 @@ Golden scenarios in `tools/simulations/golden/` are **LOCKED**. The AI MUST NOT 
 
 ### Pre-commit Hooks
 
-This project uses `pre-commit` (`.pre-commit-config.yaml`) with check-yaml, check-json, end-of-file-fixer, trailing-whitespace, mixed-line-ending (scenario JSON), ruff, ruff-format, `tools/validate.py`, `tools/simulate.py --check-integrity` (golden scenarios) and a pre-push `pytest tests/` hook. The ruff hook runs with `--fix`, which can modify files during commit.
+This project uses `pre-commit` (`.pre-commit-config.yaml`) with check-yaml, check-json, end-of-file-fixer, trailing-whitespace, mixed-line-ending (scenario JSON), ruff, ruff-format, gitleaks (staged changes), `tools/validate.py`, `tools/simulate.py --check-integrity` (golden scenarios) and a pre-push `pytest tests/` hook. The ruff hook runs with `--fix`, which can modify files during commit.
 
 **After running `ruff check --fix` or `ruff format`**, always re-stage modified files before committing. Otherwise pre-commit will fail because the staged content differs from the working copy.
 

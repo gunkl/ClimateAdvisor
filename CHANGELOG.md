@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.103] — 2026-11-30
+
+### Security
+- Repository and CI hardening (nothing in the integration changes for the person at home):
+  - The `@claude` assistant workflow now starts only for text written by the repository owner, and the monthly quality-scale report reads a snapshot of its tracking issue that holds only the owner's and the status bots' comments (the same shared script as the nightly auto-diagnosis, #1760), instead of every public comment; it has no tool left that reads issues or pull requests.
+  - The nightly auto-diagnosis no longer skips an issue because a stranger's pull request says "Fixes #N"; only the owner's, the bots' and the Claude app's pull requests count.
+  - Text from the agent or a log that is quoted in a failure comment can no longer close the quote or mention a user.
+  - Workflow checkouts no longer keep the job token in the cloned repository; the submission check runs only for pull requests into `main`; the test-only Anthropic token exchange workflow is removed.
+  - Added `SECURITY.md` (private vulnerability reporting), a gitleaks secret scan on commit and in CI (every third-party action is now pinned to a commit), and the validation script no longer prints text that looks like a secret.
+
 ## [0.9.102] — 2026-11-30
 
 ### Fixed

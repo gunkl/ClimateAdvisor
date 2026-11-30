@@ -135,7 +135,7 @@ uv run --locked --only-group test ruff check .            # add --fix to fix
 uv run --locked --only-group test ruff format --check .   # drop --check to format
 ```
 
-Ruff settings are in `pyproject.toml` (line length 120). The pre-commit hooks (`.pre-commit-config.yaml`) run check-yaml, check-json, whitespace fixers, ruff `--fix`, ruff-format, `tools/validate.py`, `tools/simulate.py --check-integrity` and, on push, pytest. Ruff can change files during a commit: re-stage them and commit again. Lint before running the tests.
+Ruff settings are in `pyproject.toml` (line length 120). The pre-commit hooks (`.pre-commit-config.yaml`) run check-yaml, check-json, whitespace fixers, ruff `--fix`, ruff-format, gitleaks (staged changes), `tools/validate.py`, `tools/simulate.py --check-integrity` and, on push, pytest. Ruff can change files during a commit: re-stage them and commit again. Lint before running the tests.
 
 ### CI
 

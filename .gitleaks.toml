@@ -1,0 +1,16 @@
+# Secret scanning config for gitleaks (CI: .github/workflows/validate.yml lint job; local: pre-commit).
+# Starts from gitleaks' default rules; the allowlist below holds only reviewed false positives.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Reviewed false positives"
+regexTarget = "line"
+paths = [
+  # Throwaway bcrypt hash for the local integration harness user (documented in tools/integration_harness/README.md).
+  '''tools/integration_harness/config-seed/\.storage/auth_provider\.homeassistant''',
+]
+regexes = [
+  # Time-zone payloads: {"key": "America/Chicago", ...} is an IANA zone name, not an API key.
+  '''"key":\s*"[A-Z][A-Za-z_]+/[A-Za-z_/+-]+"''',
+]

@@ -246,7 +246,7 @@ def live_shape(pg, name):
           '#chart-key-body [data-series^="v4:"], #chart-key-body [data-series^="base:"]')]
         .map(b => b.dataset.series + '=' + b.textContent.trim())"""
     )
-    fin = "sensor.santa_maria_hallway_current_temperature"
+    fin = "sensor.thermostat_current_temperature"
     check(
         f"{name}: v4 chips only for the sensors v4 has data for",
         sorted(v4_chips)
@@ -254,7 +254,7 @@ def live_shape(pg, name):
             [
                 "v4:_ca=Climate Advisor reading",
                 "base:_ca=Climate Advisor reading",
-                f"v4:{fin}=Santa Maria thermostat My ecobee Current Temperature",
+                f"v4:{fin}=Main thermostat Current Temperature",
             ]
         ),
         str(v4_chips),

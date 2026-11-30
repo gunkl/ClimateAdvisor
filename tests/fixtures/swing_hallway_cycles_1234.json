@@ -1,5 +1,5 @@
 {
- "_comment": "31 real heat cycles, climate.santa_maria_hallway, 2026-10-24..2026-11-01 (Issue #1234 swing investigation, analysis_filtered.txt). thermostat_* = the climate entity's whole-degree current_temperature; fine_* = the 0.18F hallway sensor. setpoint_age_min = minutes since the setpoint last changed (rounded).",
+ "_comment": "31 real heat cycles, climate.thermostat, 2026-10-24..2026-11-01 (Issue #1234 swing investigation, analysis_filtered.txt). thermostat_* = the climate entity's whole-degree current_temperature; fine_* = the 0.18F hallway sensor. setpoint_age_min = minutes since the setpoint last changed (rounded).",
  "cycles": [
   {
    "on_utc": "2026-10-24T14:08:22",

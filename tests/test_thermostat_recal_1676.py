@@ -48,8 +48,8 @@ from custom_components.climate_advisor.thermostat_recal import (  # noqa: E402
 )
 
 T0 = _dt.datetime(2026, 11, 20, 19, 40, tzinfo=_dt.UTC)
-CLIMATE = "climate.santa_maria_hallway"
-COMP = "sensor.santa_maria_hallway_current_temperature"
+CLIMATE = "climate.thermostat"
+COMP = "sensor.thermostat_current_temperature"
 SLEEP = "sensor.primary_bedroom_temperature_temperature"
 DEDICATED = "sensor.dedicated_indoor"
 COORD = "custom_components.climate_advisor.coordinator"

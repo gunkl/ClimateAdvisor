@@ -11,7 +11,7 @@ const path = require('path');
 //     window has none, so the row said "yet". It now says "none in this view" (and when v4 has them, from v4.past_span).
 
 const LIVE = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/chart_v2_zone1_live_095.json'), 'utf8'));
-const FINER = 'sensor.santa_maria_hallway_current_temperature';
+const FINER = 'sensor.thermostat_current_temperature';
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 function shifted(deltaMs) {
@@ -80,10 +80,10 @@ for (const url of ['/new_dashboard.html']) {
       expect(v4).toEqual([
         'base:_ca=Climate Advisor reading',
         'v4:_ca=Climate Advisor reading',
-        `v4:${FINER}=Santa Maria thermostat My ecobee Current Temperature`,
+        `v4:${FINER}=Main thermostat Current Temperature`,
       ].sort());
       await expect(page.locator('#chart-v4-learning')).toHaveText('v4 is still learning: thermostat, bedroom sensor');
-      await expect(page.locator('#chart-v4-learning')).toHaveAttribute('title', /Santa Maria thermostat My ecobee \(thermostat\), Primary Bedroom Sensor Temperature \(bedroom sensor\)/);
+      await expect(page.locator('#chart-v4-learning')).toHaveAttribute('title', /Main thermostat \(thermostat\), Primary Bedroom Sensor Temperature \(bedroom sensor\)/);
       // the finer sensor: its past (backtest) line can be drawn; it has no no-plan chip (that line is a forecast)
       await expect(chip(page, 'v4:' + FINER)).toBeEnabled();
       await expect(chip(page, 'base:' + FINER)).toHaveCount(0);

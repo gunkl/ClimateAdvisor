@@ -34,17 +34,17 @@ _SENSI_ATTRS = {
     "temperature": 20.0,
     "fan_modes": ["auto", "on"],
     "hvac_action": "idle",
-    "friendly_name": "Davids Upstairs Thermostat",
+    "friendly_name": "Sams Upstairs Thermostat",
     "serial_number": "SN-12345-ABC",
     "mac_address": "AA:BB:CC:DD:EE:FF",
     "ip_address": "192.168.1.77",
-    "latitude": 34.95,
-    "longitude": -120.43,
+    "latitude": -33.8568,
+    "longitude": 151.2153,
     "wifi_ssid": "HomeNet",
     "firmware_version": "4.1.2.3",
 }
 
-_LEAKS = ("SN-12345-ABC", "AA:BB:CC:DD:EE:FF", "192.168.1.77", "34.95", "-120.43", "HomeNet", "Davids")
+_LEAKS = ("SN-12345-ABC", "AA:BB:CC:DD:EE:FF", "192.168.1.77", "-33.8568", "151.2153", "HomeNet", "Sams")
 
 
 def _hass_with(attrs, state="heat", fan_attrs=None):

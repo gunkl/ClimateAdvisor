@@ -45,7 +45,7 @@ def test_the_json_array_and_the_one_message_per_line_forms_both_read(tmp_path):
 
 
 def test_token_like_text_never_reaches_the_summary_or_the_comment():
-    leak = "boom sk-ant-oat01-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij0123456789 and " + "x" * 50
+    leak = "boom sk-ant-oat01-EXAMPLEFAKEEXAMPLEFAKEEXAMPLEFAKE0000000000 and " + "x" * 50
     info = autodiag.summarize([_result(result=leak)])
     assert "sk-ant" not in info["message"] and "x" * 40 not in info["message"]
     assert info["message"].count("[redacted]") == 2

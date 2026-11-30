@@ -212,7 +212,7 @@ Chart-log entries written before 0.7.82 on Celsius installs hold `pred_outdoor` 
 - Pure read: no events, nothing above DEBUG, never raises (a failing source reads `null`; if the whole read fails the coordinator wrapper returns `{}`).
 - Hourly and daily buckets: `_bucket_indoor_sensors()` returns the per-entity mean (2 dp) of the rows that carried the field, under the same `indoor_sensors` key in both shapes. An entity with no numeric reading in the bucket stays in the map as `null`; legacy rows contribute nothing; the key is omitted when no row in the bucket had the field (the `comfort_target` precedent).
 
-Example raw row fragment: `"indoor_sensors": {"climate.living_room": 71.5, "sensor.bedroom_temp": 69.82, "sensor.office_temp": null}`; with a companion: `{"climate.hallway": 69, "sensor.santa_maria_hallway_current_temperature": 68.54}`.
+Example raw row fragment: `"indoor_sensors": {"climate.living_room": 71.5, "sensor.bedroom_temp": 69.82, "sensor.office_temp": null}`; with a companion: `{"climate.hallway": 69, "sensor.thermostat_current_temperature": 68.54}`.
 
 **`indoor` / `indoor_primary` source (0.9.2, R1b):** on the `climate_fallback` source with `thermostat_companion_sensor` = `auto`, these two fields may carry the thermostat's finer companion sensor (e.g. 68.54 instead of the thermostat's 69) once it is proven, per [Bug D](08-COMPUTATION-REFERENCE.md#bug-d--thermostat-companion-sensor-issue-1230-r1b); `indoor_sensors` still lists the thermostat's own attribute and the companion as separate keys, so a fit can tell them apart.
 

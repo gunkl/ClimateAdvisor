@@ -27,9 +27,9 @@ from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordina
 from custom_components.climate_advisor.indoor_temp import CompanionSensors  # noqa: E402
 
 NOW = _dt.datetime(2026, 11, 6, 12, 0, tzinfo=_dt.UTC)
-CLIMATE = "climate.santa_maria_hallway"
-COMP = "sensor.santa_maria_hallway_current_temperature"
-COMP2 = "sensor.santa_maria_hallway_temperature_2"
+CLIMATE = "climate.thermostat"
+COMP = "sensor.thermostat_current_temperature"
+COMP2 = "sensor.thermostat_temperature_2"
 DEDICATED = "sensor.dedicated_indoor"
 SLEEP = "sensor.bedroom_temp"
 COORD_LOGGER = "custom_components.climate_advisor.coordinator"
@@ -49,12 +49,12 @@ def _state(value, name=None, attributes=None, age_h=0):
 
 def _states(climate=69, comp="68.72"):
     out = {
-        CLIMATE: _state("heat", "Santa Maria Hallway", {"current_temperature": climate}),
+        CLIMATE: _state("heat", "Thermostat", {"current_temperature": climate}),
         SLEEP: _state("66.4", "Bedroom"),
         DEDICATED: _state("70.2"),  # no friendly_name: falls back to the id
     }
     if comp is not None:
-        out[COMP] = _state(comp, "Santa Maria Hallway Current Temperature")
+        out[COMP] = _state(comp, "Thermostat Current Temperature")
     return out
 
 
@@ -113,21 +113,21 @@ def test_companion_enters_and_leaves_one_line_each(caplog):
     assert env.tick(caplog) == [] and env.tick(caplog) == []  # repeated identical readings: silent
     assert env.events() == []  # "using" is not a switch
 
-    env.states[COMP] = _state("unavailable", "Santa Maria Hallway Current Temperature")
+    env.states[COMP] = _state("unavailable", "Thermostat Current Temperature")
     out = env.tick(caplog)
     assert out == [
-        'Zone "Zone 1": room temperature now from "Santa Maria Hallway" (climate.santa_maria_hallway, thermostat, 69°F)'
-        ' instead of "Santa Maria Hallway Current Temperature" (sensor.santa_maria_hallway_current_temperature,'
+        'Zone "Zone 1": room temperature now from "Thermostat" (climate.thermostat, thermostat, 69°F)'
+        ' instead of "Thermostat Current Temperature" (sensor.thermostat_current_temperature,'
         " thermostat's finer sensor, no reading): finer sensor unavailable — using the thermostat"
     ]
     assert env.tick(caplog) == []
 
-    env.states[COMP] = _state("68.72", "Santa Maria Hallway Current Temperature")
+    env.states[COMP] = _state("68.72", "Thermostat Current Temperature")
     out = env.tick(caplog)  # returning to the same sensor after a switch is a real change
     assert len(out) == 1
     assert (
-        'now from "Santa Maria Hallway Current Temperature" (sensor.santa_maria_hallway_current_temperature,'
-        ' thermostat\'s finer sensor, 68.72°F) instead of "Santa Maria Hallway" (climate.santa_maria_hallway,'
+        'now from "Thermostat Current Temperature" (sensor.thermostat_current_temperature,'
+        ' thermostat\'s finer sensor, 68.72°F) instead of "Thermostat" (climate.thermostat,'
         " thermostat, 69°F): finer sensor available again" in out[0]
     )
     assert len(env.events()) == 2
@@ -136,30 +136,30 @@ def test_companion_enters_and_leaves_one_line_each(caplog):
 def test_first_proof_line_matches_documented_shape(caplog):
     env = Env(_states(comp=None))  # companion not reporting yet
     env.tick(caplog)
-    env.states[COMP] = _state("68.72", "Santa Maria Hallway Current Temperature")
+    env.states[COMP] = _state("68.72", "Thermostat Current Temperature")
     out = env.tick(caplog)
     assert out == [
-        'Zone "Zone 1": room temperature now from "Santa Maria Hallway Current Temperature"'
-        " (sensor.santa_maria_hallway_current_temperature, thermostat's finer sensor, 68.72°F)"
-        ' instead of "Santa Maria Hallway" (climate.santa_maria_hallway, thermostat, 69°F): finer sensor proven'
+        'Zone "Zone 1": room temperature now from "Thermostat Current Temperature"'
+        " (sensor.thermostat_current_temperature, thermostat's finer sensor, 68.72°F)"
+        ' instead of "Thermostat" (climate.thermostat, thermostat, 69°F): finer sensor proven'
     ]
 
 
 def test_activity_entry_content(caplog):
     env = Env(_states())
     env.tick(caplog)
-    env.states[COMP] = _state("71.9", "Santa Maria Hallway Current Temperature")
+    env.states[COMP] = _state("71.9", "Thermostat Current Temperature")
     env.tick(caplog)
     (event,) = env.events()
     assert event == {
         "zone": "Zone 1",
         "from_entity": COMP,
-        "from_name": "Santa Maria Hallway Current Temperature",
+        "from_name": "Thermostat Current Temperature",
         "from_role": "thermostat's finer sensor",
         "from_role_key": "status.sensor_role.finer_sensor",
         "from_value_f": event["from_value_f"],
         "to_entity": CLIMATE,
-        "to_name": "Santa Maria Hallway",
+        "to_name": "Thermostat",
         "to_role": "thermostat",
         "to_role_key": "status.sensor_role.thermostat",
         "to_value_f": 69.0,
@@ -209,7 +209,7 @@ def test_coalesce_silent_then_one_using_line(caplog):
     env.coord._startup_coalesce_active = False
     out = env.tick(caplog)
     assert len(out) == 1 and "room temperature using " in out[0] and "changed" not in out[0]
-    assert '"Santa Maria Hallway" (climate.santa_maria_hallway, thermostat, 69°F)' in out[0]
+    assert '"Thermostat" (climate.thermostat, thermostat, 69°F)' in out[0]
     assert env.tick(caplog) == []
     assert env.events() == []
 
@@ -223,9 +223,9 @@ def test_nothing_known_yet_logs_nothing(caplog):
 def test_outage_and_same_sensor_return_is_not_a_switch(caplog):
     env = Env(_states(comp=None), entities=())
     env.tick(caplog)
-    env.states[CLIMATE] = _state("unavailable", "Santa Maria Hallway")
+    env.states[CLIMATE] = _state("unavailable", "Thermostat")
     env.tick(caplog)
-    env.states[CLIMATE] = _state("heat", "Santa Maria Hallway", {"current_temperature": 69})
+    env.states[CLIMATE] = _state("heat", "Thermostat", {"current_temperature": 69})
     assert env.tick(caplog) == []
     assert env.events() == []
 
@@ -237,7 +237,7 @@ def test_sleep_sensor_in_and_out(caplog):
     out = env.tick(caplog)
     assert out == [
         'Zone "Zone 1": room temperature now from "Bedroom" (sensor.bedroom_temp, sleep sensor, 66.4°F)'
-        ' instead of "Santa Maria Hallway" (climate.santa_maria_hallway, thermostat, 69°F): sleep window started'
+        ' instead of "Thermostat" (climate.thermostat, thermostat, 69°F): sleep window started'
     ]
     assert env.tick(caplog) == []
     env.sleep_on = False
@@ -313,9 +313,9 @@ def test_activity_entry_registered_and_rendered():
     assert "indoor_source_changed" in _NO_DEDUP
     label, detail = EVENT_RENDERERS["indoor_source_changed"](
         {
-            "to_name": "Santa Maria Hallway Current Temperature",
+            "to_name": "Thermostat Current Temperature",
             "to_role": "thermostat's finer sensor",
-            "from_name": "Santa Maria Hallway",
+            "from_name": "Thermostat",
             "reason": "finer sensor proven",
             "to_value_f": 68.72,
             "from_value_f": 69.0,
@@ -323,8 +323,7 @@ def test_activity_entry_registered_and_rendered():
         "fahrenheit",
     )
     assert label == (
-        "Room temperature now from Santa Maria Hallway Current Temperature (thermostat's finer sensor)"
-        " instead of Santa Maria Hallway"
+        "Room temperature now from Thermostat Current Temperature (thermostat's finer sensor) instead of Thermostat"
     )
     assert detail == "finer sensor proven, now 68.7°F, was 69.0°F"
     assert EVENT_RENDERERS["indoor_source_changed"]({}, "fahrenheit")[0]

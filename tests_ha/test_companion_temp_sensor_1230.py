@@ -17,9 +17,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from tests_ha.test_unload_cleanup import _seed_entry, _setup_zone
 
-TEMP = "sensor.santa_maria_hallway_current_temperature"
-HUMIDITY = "sensor.santa_maria_hallway_humidity"
-DISABLED_TEMP = "sensor.santa_maria_hallway_disabled_temperature"
+TEMP = "sensor.thermostat_current_temperature"
+HUMIDITY = "sensor.thermostat_humidity"
+DISABLED_TEMP = "sensor.thermostat_disabled_temperature"
 OTHER_DEVICE_TEMP = "sensor.garage_temperature"
 
 

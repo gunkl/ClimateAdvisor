@@ -503,8 +503,8 @@ The 23 remaining rejections are data-quality limits of chart_log 1°F resolution
 - 2 borderline: k_active estimates just above the 15.0 °F/hr sanity bound
 
 The live coordinator samples the configured primary indoor reading at the exact HVAC state-change
-moment. With a dedicated sensor that is its native resolution (the owner's 0.18°F
-`sensor.santa_maria_hallway_current_temperature` when configured); on the default `climate_fallback`
+moment. With a dedicated sensor that is its native resolution (for example a thermostat's
+0.18°F companion temperature sensor, when configured); on the default `climate_fallback`
 source it is the thermostat's own `current_temperature`, whole-degree on many thermostats (Issue #1233
 doc fix: the owner's hallway runs on the whole-degree climate entity). The exact-moment sampling is the
 advantage over chart_log's 30-minute rows, not a finer sensor.

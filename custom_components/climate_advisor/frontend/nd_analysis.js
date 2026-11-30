@@ -622,6 +622,9 @@
 
   // ---------- GitHub issue modal (submit_github_issue) ----------
   function openIssue(prefill) {
+    // Issue #1761: submitting uses the owner's stored GitHub token, so only an administrator gets the form. Every
+    // entry point (report button, history rows, activity record) comes through here; the server refuses others too.
+    if (!ND.isAdmin()) return;
     var m = $('gh-modal');
     if (prefill) { $('github-issue-title').value = prefill.title; $('github-issue-body').value = prefill.body; $('github-issue-labels').value = 'bug'; }
     $('github-issue-status').textContent = ''; $('github-modal-not-configured').hidden = true; $('github-submit-btn').disabled = false;

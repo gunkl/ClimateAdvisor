@@ -115,9 +115,11 @@ _ERROR_SECRET_PATTERNS = (
     r"\b(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|xox[a-z])[-_][A-Za-z0-9_-]{6,}",  # a provider key prefix
 )
 _ERROR_SECRET_RE = re.compile("|".join(_ERROR_SECRET_PATTERNS))
-# "api_key: abc", "token=abc", "password: abc": the value is removed whatever its length or shape.
+# "api_key: abc", "client_secret=abc", "access_token=abc", 'password="two words"': the value is removed whatever its
+# length or shape. A prefix joined by "_" or "-" counts ("x_api_key"); "max_tokens: 4096" does not ("tokens").
 _ERROR_KEYVALUE_RE = re.compile(
-    r"\b(api[_-]?key|key|token|secret|password|authorization)(\s*[:=]\s*)\S+", re.IGNORECASE
+    r"\b(\w*?(?:api[_-]?key|key|token|secret|password|authorization))(\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|\S+)",
+    re.IGNORECASE,
 )
 # Any long token with both a letter and a digit (a key of an unknown shape) ...
 _ERROR_LONG_TOKEN_RE = re.compile(r"(?=[A-Za-z0-9_.-]*\d)(?=[A-Za-z0-9_.-]*[A-Za-z])[A-Za-z0-9_.-]{24,}")

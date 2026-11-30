@@ -958,11 +958,9 @@ class ClimateAdvisorSendBriefingView(HomeAssistantView):
             coordinator._briefing_sent_today = False
             from homeassistant.util import dt as dt_util
 
-            try:
-                await coordinator._async_send_briefing(dt_util.now(), send_notifications=notify)
-            except Exception:
-                cooldown.release(coordinator, cooldown.ACTION_BRIEFING)  # nothing was sent: a retry is allowed
-                raise
+            # A failed send keeps its claim: the push may already have gone out before a later step (email, saving
+            # state) failed, so releasing it would let repeated presses send unlimited pushes.
+            await coordinator._async_send_briefing(dt_util.now(), send_notifications=notify)
             return self.json(
                 {
                     "status": "ok",

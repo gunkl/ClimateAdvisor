@@ -125,6 +125,11 @@ class TestProviderErrorSanitised:
             "token = hunter2",
             "password:swordfish",
             "Authorization: abc",
+            "client_secret=abc",
+            "access_token=abc",
+            "auth_token: abc",
+            "x_api_key=abc",
+            'password="hunter2 two"',
         ],
     )
     def test_short_secrets_in_key_value_form_are_removed(self, text):
@@ -412,24 +417,37 @@ class TestThrottle:
         cooldown.release(coord, "never-claimed")
         assert cooldown.claim(coord, "x", 60.0) == 0
 
-    def test_a_failed_send_does_not_block_the_retry(self):
+    def test_a_failed_send_keeps_the_window(self):
+        """The push goes out before the email step; if the email then fails, releasing the claim would let repeated
+        presses send unlimited pushes. A failed send therefore still counts."""
         coord = _coord()
-        coord._async_send_briefing = AsyncMock(side_effect=[RuntimeError("notify service missing"), None])
+        coord._async_send_briefing = AsyncMock(side_effect=[RuntimeError("notify.send_email missing"), None])
         with pytest.raises(RuntimeError):
             _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": True})
-        assert _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": True}).status == 200
+        assert _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": True}).status == 429
+        assert coord._async_send_briefing.await_count == 1
 
-    def test_a_failed_resend_service_does_not_block_the_retry(self):
-        from homeassistant.exceptions import HomeAssistantError
+    def test_a_failed_regenerate_does_not_reopen_a_real_sends_window(self):
+        coord = _coord()
+        coord._async_send_briefing = AsyncMock(side_effect=[None, RuntimeError("boom"), None])
+        assert _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": True}).status == 200
+        with pytest.raises(RuntimeError):
+            _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": False})
+        assert _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": True}).status == 429
+
+    def test_a_failed_resend_service_keeps_the_window(self):
+        from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
         coord = _coord(_entry_id="entry1")
         coord._async_send_briefing = AsyncMock(side_effect=[RuntimeError("gone"), None])
         hass, handlers = self._service_handlers(coord)
         call = SimpleNamespace(data={"entry_id": "entry1"})
-        with pytest.raises(HomeAssistantError):
+        with pytest.raises(HomeAssistantError) as first:
             asyncio.run(handlers["resend_briefing"](call))
-        asyncio.run(handlers["resend_briefing"](call))
-        assert coord._async_send_briefing.await_count == 2
+        assert not isinstance(first.value, ServiceValidationError)
+        with pytest.raises(ServiceValidationError):
+            asyncio.run(handlers["resend_briefing"](call))
+        assert coord._async_send_briefing.await_count == 1
 
     def test_zones_do_not_share_a_window(self):
         a, b = _coord(), _coord()
@@ -628,3 +646,10 @@ class TestIssueTitlesFenced:
         assert text.count("<<<END_UNTRUSTED_GITHUB_ISSUE_TITLES>>>") == 1
         assert not re.search(r"^##", text.split("<<<UNTRUSTED_GITHUB_ISSUE_TITLES>>>", 1)[1], re.M)
         assert "\n" not in text.split("- #2", 1)[1].split("<<<END", 1)[0].strip("\n")
+
+
+def test_key_value_rule_keeps_ordinary_settings():
+    """ "max_tokens: 4096" names a setting, not a secret; it must survive the key=value rule."""
+    from custom_components.climate_advisor.claude_api import sanitize_provider_error
+
+    assert "4096" in sanitize_provider_error("bad request: max_tokens: 4096 too large")

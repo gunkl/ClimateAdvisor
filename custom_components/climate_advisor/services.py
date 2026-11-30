@@ -175,7 +175,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 zone_coordinator._briefing_sent_today = False
                 await zone_coordinator._async_send_briefing(dt_util.now())
             except Exception as err:
-                cooldown.release(zone_coordinator, cooldown.ACTION_BRIEFING)  # nothing was sent: a retry is allowed
+                # The claim is kept: the push may have gone out before a later step failed (see the REST view).
                 raise _failed("resend_briefing", err) from err
 
     async def handle_dump_diagnostics(call: ServiceCall) -> None:

@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "Pausa de apagado del ventilador terminada.",
   "errors.feedback_value": "feedback debe ser «correct» o «incorrect»",
   "errors.github_api": "GitHub devolvió un error (HTTP {status}).",
+  "errors.invalid_before_ts": "before_ts debe ser un número finito de milisegundos.",
   "errors.invalid_json": "El cuerpo de la solicitud no es un JSON válido.",
   "errors.invalid_json_body": "Cuerpo JSON no válido",
   "errors.invalid_type": "No se admite este tipo de informe.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "Obligatorio: suggestion_key",
   "errors.suggestion_key_unknown": "suggestion_key desconocida: {suggestion_key}",
   "errors.timeline_not_ready": "La cronología de operaciones aún no está lista.",
+  "errors.too_frequent": "Eso se acaba de hacer. Inténtalo de nuevo en {seconds} s.",
   "errors.zone_selection_required": "Hay varias zonas de Climate Advisor configuradas — añade {hint} (uno de los valores entry_id de «zones») para que la solicitud indique exactamente una zona."
 }

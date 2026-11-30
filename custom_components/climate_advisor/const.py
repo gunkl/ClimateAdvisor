@@ -1,12 +1,14 @@
 """Constants for Climate Advisor."""
 
+import re
 from typing import Any
+from urllib.parse import quote
 
 DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.103"
+VERSION = "0.9.104"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -14,13 +16,37 @@ GITHUB_API_BASE = "https://api.github.com"
 GITHUB_CONTEXT_TIMEOUT = 5.0  # seconds — skip if API is slow
 GITHUB_ISSUES_LIMIT = 15  # max issues to include in context
 
+# The configured "owner/name" repository for issue submission: one owner and one name of GitHub's own characters,
+# nothing that could change the API path (no "/", "?", "#", "%" or a ".." segment).
+_GITHUB_REPO_RE = re.compile(
+    r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+"
+)  # used with fullmatch: "$" would admit a trailing newline
+
+
+def github_repo_valid(repo: object) -> bool:
+    """Whether ``repo`` is a safe ``owner/name`` GitHub repository (the one rule of the form and of the API view)."""
+    return (
+        isinstance(repo, str)
+        and bool(_GITHUB_REPO_RE.fullmatch(repo))
+        and ".." not in repo
+        and not repo.endswith("/.")  # "." as the name is a path segment, not a repository
+    )
+
+
+def github_repo_api_path(repo: str) -> str:
+    """``repos/<owner>/<name>`` for a repository that passed ``github_repo_valid``, each segment quoted."""
+    owner, name = repo.split("/", 1)
+    return f"repos/{quote(owner, safe='')}/{quote(name, safe='')}"
+
+
 CONF_GITHUB_TOKEN = "github_token"
 CONF_GITHUB_REPO = "github_repo"
 # Issue #1062: config keys whose values must never appear in diagnostics output (download
 # or dump_diagnostics log). Not CONFIG_METADATA "sensitive" flags: that dict also drives the
 # Settings tab and the suggestion-accept write allowlist, which a secret must not join.
-# "ai_api_key" is the removed built-in Claude key (Issue #1650): the v22 migration deletes it, but it stays here for a
-# few releases as defence in depth, so a key that somehow reappears in a stored entry never reaches a diagnostics file.
+# "ai_api_key" is the removed built-in Claude key (Issue #1650). The v22 migration and the scrub at every start delete
+# it, but it stays here permanently as defence in depth (do not remove it): a key that somehow reappears in a stored
+# entry (a restored backup, a downgrade) must never reach a diagnostics file.
 REDACTED_CONFIG_KEYS = frozenset({"notify_service", CONF_GITHUB_TOKEN, "ai_api_key"})
 API_SUBMIT_GITHUB_ISSUE = "/api/climate_advisor/submit_github_issue"
 

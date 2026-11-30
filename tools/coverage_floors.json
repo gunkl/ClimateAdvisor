@@ -25,6 +25,7 @@
     "confirmed_transition.py": 100.0,
     "const.py": 100.0,
     "control_quality.py": 97.8,
+    "cooldown.py": 100.0,
     "coordinator.py": 96.7,
     "cycle_model.py": 95.1,
     "cycle_recorder.py": 95.2,

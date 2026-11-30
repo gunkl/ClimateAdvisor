@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "組み込み Claude を削除しました",
-      "description": "Climate Advisor は独自の Claude クライアントを持たなくなり、保存していた Claude API キーも削除されました。AI レポートは Home Assistant の AI タスクエンティティから作成されますが、まだ選択されていません。\n\nAI レポートを再び使うには、Home Assistant に AI インテグレーション（例: Anthropic）を追加し、AI タスクを追加してください。Home Assistant の Anthropic インテグレーションで、AI タスクの「設定」をクリックし、「推奨モデル設定」のチェックを外して、最大トークン数を 8192 以上に設定します。そのうえで Climate Advisor のオプションを開き、「AI の設定」でそのエンティティを選択します。これはすべてのゾーンに適用されます。\n\nそれまでは、「調査」を押すと AI タスクエンティティを選択するよう求める通知が表示され、AI レポートは自動では作成されません。エンティティを選択するか AI をオフにした後、Climate Advisor を次に起動するとこの通知は消えます。"
+      "description": "Climate Advisor は独自の Claude クライアントを持たなくなり、保存していた Claude API キーも削除されました。AI レポートは Home Assistant の AI タスクエンティティから作成されますが、まだ選択されていません。\n\nAI レポートを再び使うには、Home Assistant に AI インテグレーション（例: Anthropic）を追加し、AI タスクを追加してください。Home Assistant の Anthropic インテグレーションで、AI タスクの「設定」をクリックし、「推奨モデル設定」のチェックを外して、最大トークン数を 8192 以上に設定します。そのうえで Climate Advisor のオプションを開き、「AI の設定」でそのエンティティを選択します。これはすべてのゾーンに適用されます。\n\nそれまでは、「調査」を押すと AI タスクエンティティを選択するよう求める通知が表示され、AI レポートは自動では作成されません。エンティティを選択するか AI をオフにした後、Climate Advisor を次に起動するとこの通知は消えます。\n\n古いキーのコピーが Home Assistant のバックアップに残っている可能性があります。使っていない場合は console.anthropic.com で無効化（取り消し）してください。"
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor は {service} を完了できませんでした: {error}"
+    },
+    "too_frequent": {
+      "message": "このゾーンでは {service} がたった今使用されました。{seconds} 秒後にもう一度お試しください。"
     }
   }
 }

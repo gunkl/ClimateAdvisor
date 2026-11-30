@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import logging
+import re
 import time
 from collections import deque
 from collections.abc import AsyncIterator
@@ -102,6 +103,45 @@ class ClaudeResponse:
     rate_limited: bool = False
     circuit_open: bool = False
     error_code: str | None = None  # Issue #1336: a stable AI_ERROR_* code the occupant is told about
+
+
+# Provider error text (a third-party integration's exception message) is stored in the request history and shown in
+# reports and GitHub issue bodies, so it is cleaned once, here, before it goes anywhere: URLs and key-looking strings
+# are removed, whitespace is collapsed and the length is capped.
+AI_ERROR_TEXT_MAX_CHARS = 300
+_ERROR_URL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://\S+", re.IGNORECASE)
+_ERROR_SECRET_PATTERNS = (
+    r"\b[Bb]earer\s+\S+",  # an Authorization header value
+    r"\b(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|xox[a-z])[-_][A-Za-z0-9_-]{6,}",  # a provider key prefix
+)
+_ERROR_SECRET_RE = re.compile("|".join(_ERROR_SECRET_PATTERNS))
+# "api_key: abc", "client_secret=abc", "access_token=abc", 'password="two words"': the value is removed whatever its
+# length or shape. A prefix joined by "_" or "-" counts ("x_api_key"); "max_tokens: 4096" does not ("tokens").
+_ERROR_KEYVALUE_RE = re.compile(
+    r"\b(\w*?(?:api[_-]?key|key|token|secret|password|authorization))(\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|\S+)",
+    re.IGNORECASE,
+)
+# Any long token with both a letter and a digit (a key of an unknown shape) ...
+_ERROR_LONG_TOKEN_RE = re.compile(r"(?=[A-Za-z0-9_.-]*\d)(?=[A-Za-z0-9_.-]*[A-Za-z])[A-Za-z0-9_.-]{24,}")
+# ... unless it is a Home Assistant entity id (``ai_task.openai_conversation_gpt4o_mini``), which the occupant needs.
+_ENTITY_ID_RE = re.compile(r"[a-z_]+\.[a-z0-9_]+")
+
+
+def _redact_long_token(match: re.Match[str]) -> str:
+    token = match.group(0)
+    return token if _ENTITY_ID_RE.fullmatch(token) else "[redacted]"
+
+
+def sanitize_provider_error(text: object) -> str:
+    """Provider error text made safe to store and show: no URLs, no key-looking strings, one line, capped."""
+    cleaned = _ERROR_URL_RE.sub("[url]", str(text))
+    cleaned = _ERROR_SECRET_RE.sub("[redacted]", cleaned)
+    cleaned = _ERROR_KEYVALUE_RE.sub(r"\1\2[redacted]", cleaned)
+    cleaned = _ERROR_LONG_TOKEN_RE.sub(_redact_long_token, cleaned)
+    cleaned = " ".join(cleaned.split())
+    if len(cleaned) > AI_ERROR_TEXT_MAX_CHARS:
+        cleaned = cleaned[: AI_ERROR_TEXT_MAX_CHARS - 1] + "\u2026"
+    return cleaned
 
 
 class AIProviderError(RuntimeError):
@@ -334,7 +374,7 @@ class ClaudeAPIClient:
             if isinstance(exc, TimeoutError):
                 error = f"AI Task timed out after {AI_TASK_TIMEOUT_SECONDS} s"
             else:
-                error = f"AI Task error: {exc}"
+                error = f"AI Task error: {sanitize_provider_error(exc)}"
             _LOGGER.warning(
                 "AI Task request failed: skill=%s entity=%s error_code=%s error=%s",
                 skill_name,

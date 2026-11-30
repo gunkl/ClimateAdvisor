@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "انتهى إيقاف المروحة المؤقت.",
   "errors.feedback_value": "يجب أن يكون feedback إما 'correct' أو 'incorrect'",
   "errors.github_api": "أعاد GitHub خطأً (HTTP {status}).",
+  "errors.invalid_before_ts": "يجب أن تكون before_ts عددًا منتهيًا بالمللي ثانية.",
   "errors.invalid_json": "نص الطلب ليس JSON صالحًا.",
   "errors.invalid_json_body": "نص JSON غير صالح",
   "errors.invalid_type": "نوع التقرير غير مدعوم.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "مطلوب: suggestion_key",
   "errors.suggestion_key_unknown": "قيمة suggestion_key غير معروفة: {suggestion_key}",
   "errors.timeline_not_ready": "الجدول الزمني للعمليات ليس جاهزًا بعد.",
+  "errors.too_frequent": "تم تنفيذ هذا للتو. حاول مرة أخرى بعد {seconds} ث.",
   "errors.zone_selection_required": "تم إعداد عدة مناطق في Climate Advisor — أضف {hint} (إحدى قيم entry_id في 'zones') ليحدد الطلب منطقة واحدة بالضبط."
 }

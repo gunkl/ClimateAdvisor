@@ -3,6 +3,21 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.104] — 2026-11-30
+
+### Security
+- #1772 (hardening; nothing changes in how your house is controlled): a security review of the integration found several places that told or trusted more than they should. Fixed:
+  - **GitHub issue form:** the incident package is no longer added to a GitHub issue after you have reviewed it. It now appears in the issue text box when you open the form, where you can read, edit or delete it before pressing Submit; what is in the box is exactly what is sent.
+  - **Notify service name:** a missing notification service is reported without its name (names such as `notify.mobile_app_<person>` can contain a person's name), so it no longer shows up in the Status page, events, AI reports or diagnostics.
+  - **AI provider errors:** the error text from your AI provider is cleaned (web addresses and key-looking strings removed, shortened to 300 characters) before it is stored, shown in a report or put in a GitHub issue.
+  - **Old Claude key:** the stored Claude API key is now removed from every zone, disabled zones included, every time Home Assistant starts (not only once at the upgrade). A zone that is disabled and not yet upgraded keeps its settings (so its upgrade still works when you enable it) but loses the key itself. Limit: this runs when any zone of Climate Advisor starts, so if every zone is disabled, a disabled zone's key is removed the next time any zone starts. The other retired AI settings are removed by the upgrade as before. The "Built-in Claude was removed" notice now also reminds you to revoke the old key at console.anthropic.com if you no longer use it (translated into all 17 languages).
+  - **GitHub repository setting:** the repository must be a plain `owner/name` (owner: letters, digits and `-`; name: letters, digits, `-`, `_` and `.`; no `..`), is checked when you save it, and is quoted wherever it is placed in a web address. The GitHub replies are now closed after each use.
+  - **Bad requests:** a request body that is not a JSON object, or a chart `before_ts` of `nan`/`inf`/an impossible date, now gets a clear 400 answer instead of a server error.
+  - **Throttling:** the "Send briefing" button and the `resend_briefing` service send at most one notification per zone per minute, and `dump_diagnostics` writes to the log at most once per 30 seconds; an early repeat is answered with "try again in N s" (HTTP 429 or a service error). "Regenerate" (no notification) is not limited.
+  - **Logs:** WARNING log lines about ambiguous or unscoped dashboard requests no longer include the caller's IP address, which could flow into AI reports.
+  - **Investigation stream:** the live AI investigation stream no longer sends `Access-Control-Allow-Origin: *`, so other web sites cannot read it from a visitor's browser.
+  - **AI prompt:** public GitHub issue titles placed in the AI Investigator's context are fenced as untrusted data (with a notice not to follow instructions in them), so a title cannot talk to the AI.
+
 ## [0.9.103] — 2026-11-30
 
 ### Security

@@ -56,6 +56,9 @@ DOOR_WINDOW_SENSORS_CONFIG_KEY = "door_window_sensors"
 DOOR_WINDOW_SENSOR_NAME = i18n.Msg("notify.entity.door_window_sensor")  # the translatable "friendly name"
 DOOR_WINDOW_SENSOR_CRITICALITY = "degraded"
 THERMOSTAT_CONFIG_KEY = "climate_entity"
+# The notify service name usually carries a person's name (``notify.mobile_app_<person>``), so it is never put on an
+# issue: the issue's ``entity_id`` is this placeholder, which reaches /status, events, AI context and diagnostics.
+NOTIFY_SERVICE_PLACEHOLDER = "notify"  # the domain only: language-neutral, like every other entity id shown
 # Issue #1565: each TOU schedule's optional enable entity -- the other list-valued source (one slot per entity).
 TOU_CONDITION_CONFIG_KEY = "schedules.condition_entity"
 TOU_CONDITION_NAME = i18n.Msg("notify.entity.tou_schedule_condition")  # the translatable "friendly name"
@@ -183,6 +186,9 @@ def _check_scalar_entity(hass: Any, config: dict, config_key: str, meta: dict) -
 def _check_notify_service(hass: Any, config: dict, config_key: str, meta: dict) -> EntityHealthIssue | None:
     """notify_service is a service name (e.g. "notify.mobile_app_x"), not a state entity —
     resolved via hass.services.has_service(), not hass.states.get().
+
+    The returned issue never carries the service name (``NOTIFY_SERVICE_PLACEHOLDER`` instead): it can contain a
+    person's name and issues are published (claude.md "Data Exposure").
     """
     service_value = config.get(config_key)
     if not service_value:
@@ -190,7 +196,7 @@ def _check_notify_service(hass: Any, config: dict, config_key: str, meta: dict) 
     service_name = service_value.split(".")[-1] if "." in service_value else service_value
     if hass.services.has_service("notify", service_name):
         return None
-    return _issue(config_key, service_value, meta["friendly_name"], meta["criticality"], "missing")
+    return _issue(config_key, NOTIFY_SERVICE_PLACEHOLDER, meta["friendly_name"], meta["criticality"], "missing")
 
 
 # Declarative registry — the single source of truth for what gets swept, how

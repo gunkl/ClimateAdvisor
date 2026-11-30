@@ -630,6 +630,7 @@
     $('github-issue-status').textContent = ''; $('github-modal-not-configured').hidden = true; $('github-submit-btn').disabled = false;
     if (m.showModal) m.showModal(); else m.setAttribute('open', '');
     $('github-issue-title').focus();
+    showIncident();
   }
   function closeIssue() { var m = $('gh-modal'); if (m.close) m.close(); else m.removeAttribute('open'); }
   function issueFromReport(entry) {
@@ -638,19 +639,27 @@
     var ts = currentReport.timestamp ? new Date(currentReport.timestamp).toLocaleDateString() : new Date().toLocaleDateString();
     openIssue({ title: 'AI Investigative Analysis - ' + ts, body: formatReport() });
   }
-  async function appendIncident(body) {
+  // The incident package (diagnostic data for scenario reproduction) is put IN the editable issue text, where the person
+  // sees exactly what will be published and can edit or delete it. It is never added silently at submit time.
+  var issueSeq = 0;
+  async function incidentBlock() {
     try {
       var ev = await ND.api('event_log?hours=2'), inc = (ev.events || []).filter(function (e) { return e.type === 'incident_detected'; });
-      if (inc.length) body += '\n\n## Incident Package\n<details>\n<summary>Diagnostic data for scenario reproduction</summary>\n\n```json\n' + JSON.stringify(inc[inc.length - 1], null, 2) + '\n```\n</details>';
+      if (inc.length) return '\n\n## Incident Package\n<details>\n<summary>Diagnostic data for scenario reproduction</summary>\n\n```json\n' + JSON.stringify(inc[inc.length - 1], null, 2) + '\n```\n</details>';
     } catch (e) { /* non-fatal */ }
-    return body;
+    return '';
+  }
+  async function showIncident() {
+    var seq = ++issueSeq, block = await incidentBlock(), ta = $('github-issue-body');
+    // Only for the issue form that asked, and only once: a person's own edit (or removal) of the block is respected.
+    if (seq !== issueSeq || !block || ta.value.indexOf('## Incident Package') >= 0) return;
+    ta.value = ta.value.replace(/\s+$/, '') + block;
   }
   async function submitIssue() {
     var st = $('github-issue-status'), btn = $('github-submit-btn'), title = $('github-issue-title').value.trim();
     var body = $('github-issue-body').value.trim(), labels = $('github-issue-labels').value.split(',').map(function (l) { return l.trim(); }).filter(Boolean);
     if (!title) { st.textContent = T('issue.title_required'); return; }
     st.textContent = T('issue.submitting'); btn.disabled = true;
-    body = await appendIncident(body);
     var token = await ND.getToken();
     try {
       var resp = await fetch('/api/climate_advisor/' + await ND.scopedPath('submit_github_issue'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ title: title, body: body, labels: labels }) });

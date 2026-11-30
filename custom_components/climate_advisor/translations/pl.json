@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Wbudowany Claude został usunięty",
-      "description": "Climate Advisor nie ma już własnego klienta Claude, a zapisany w nim klucz API Claude został usunięty. Raporty AI pochodzą teraz z encji Zadanie AI w Home Assistant, a żadna nie jest jeszcze wybrana.\n\nAby znów dostawać raporty AI, dodaj w Home Assistant integrację AI (na przykład Anthropic) i dodaj do niej Zadanie AI. W integracji Anthropic w Home Assistant kliknij Konfiguruj przy Zadaniu AI, odznacz „Zalecane ustawienia modelu” i ustaw maksymalną liczbę tokenów na 8192 lub więcej. Następnie otwórz opcje Climate Advisor, otwórz Ustawienia AI i wybierz tę encję. Dotyczy to wszystkich stref.\n\nDo tego czasu Zbadaj pokazuje powiadomienie z prośbą o wybranie encji Zadanie AI i żaden raport AI nie jest tworzony samoczynnie. To powiadomienie zniknie przy następnym uruchomieniu Climate Advisor po wybraniu encji lub wyłączeniu AI."
+      "description": "Climate Advisor nie ma już własnego klienta Claude, a zapisany w nim klucz API Claude został usunięty. Raporty AI pochodzą teraz z encji Zadanie AI w Home Assistant, a żadna nie jest jeszcze wybrana.\n\nAby znów dostawać raporty AI, dodaj w Home Assistant integrację AI (na przykład Anthropic) i dodaj do niej Zadanie AI. W integracji Anthropic w Home Assistant kliknij Konfiguruj przy Zadaniu AI, odznacz „Zalecane ustawienia modelu” i ustaw maksymalną liczbę tokenów na 8192 lub więcej. Następnie otwórz opcje Climate Advisor, otwórz Ustawienia AI i wybierz tę encję. Dotyczy to wszystkich stref.\n\nDo tego czasu Zbadaj pokazuje powiadomienie z prośbą o wybranie encji Zadanie AI i żaden raport AI nie jest tworzony samoczynnie. To powiadomienie zniknie przy następnym uruchomieniu Climate Advisor po wybraniu encji lub wyłączeniu AI.\n\nKopia starego klucza może nadal znajdować się w kopiach zapasowych Home Assistant. Jeśli już go nie używasz, unieważnij go na console.anthropic.com."
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor nie mógł wykonać {service}: {error}"
+    },
+    "too_frequent": {
+      "message": "{service} został właśnie użyty dla tej strefy. Spróbuj ponownie za {seconds} s."
     }
   }
 }

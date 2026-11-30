@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Ingebouwde Claude is verwijderd",
-      "description": "Climate Advisor heeft geen eigen Claude-client meer en de Claude-API-sleutel die het opsloeg is verwijderd. AI-rapporten komen nu van een AI-taak-entiteit van Home Assistant en er is nog geen gekozen.\n\nOm weer AI-rapporten te krijgen, voeg je in Home Assistant een AI-integratie toe (bijvoorbeeld Anthropic) en voeg je er een AI-taak aan toe. Klik in de Anthropic-integratie van Home Assistant bij de AI-taak op Configureren, schakel „Aanbevolen modelinstellingen” uit en stel de maximale tokens in op 8192 of meer. Open daarna de opties van Climate Advisor, open AI-instellingen en kies die entiteit. Dit geldt voor alle zones.\n\nTot die tijd toont Onderzoeken een melding om een AI-taak-entiteit te kiezen en wordt er niet vanzelf een AI-rapport geschreven. Deze melding verdwijnt bij de volgende start van Climate Advisor nadat je een entiteit hebt gekozen of AI hebt uitgezet."
+      "description": "Climate Advisor heeft geen eigen Claude-client meer en de Claude-API-sleutel die het opsloeg is verwijderd. AI-rapporten komen nu van een AI-taak-entiteit van Home Assistant en er is nog geen gekozen.\n\nOm weer AI-rapporten te krijgen, voeg je in Home Assistant een AI-integratie toe (bijvoorbeeld Anthropic) en voeg je er een AI-taak aan toe. Klik in de Anthropic-integratie van Home Assistant bij de AI-taak op Configureren, schakel „Aanbevolen modelinstellingen” uit en stel de maximale tokens in op 8192 of meer. Open daarna de opties van Climate Advisor, open AI-instellingen en kies die entiteit. Dit geldt voor alle zones.\n\nTot die tijd toont Onderzoeken een melding om een AI-taak-entiteit te kiezen en wordt er niet vanzelf een AI-rapport geschreven. Deze melding verdwijnt bij de volgende start van Climate Advisor nadat je een entiteit hebt gekozen of AI hebt uitgezet.\n\nEen kopie van de oude sleutel kan nog in back-ups van Home Assistant staan. Gebruik je de sleutel niet meer, trek hem dan in op console.anthropic.com."
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor kon {service} niet voltooien: {error}"
+    },
+    "too_frequent": {
+      "message": "{service} is zojuist voor deze zone gebruikt. Probeer het over {seconds} s opnieuw."
     }
   }
 }

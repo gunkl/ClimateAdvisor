@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Integriertes Claude wurde entfernt",
-      "description": "Climate Advisor hat keinen eigenen Claude-Client mehr, und der dort gespeicherte Claude-API-Schlüssel wurde gelöscht. KI-Berichte kommen jetzt von einer KI-Aufgabe-Entität von Home Assistant, und es ist noch keine ausgewählt.\n\nUm wieder KI-Berichte zu erhalten, füge in Home Assistant eine KI-Integration hinzu (zum Beispiel Anthropic) und füge ihr eine KI-Aufgabe hinzu. Klicke in der Anthropic-Integration von Home Assistant bei der KI-Aufgabe auf Konfigurieren, deaktiviere „Empfohlene Modelleinstellungen“ und setze die maximalen Token auf 8192 oder mehr. Öffne dann die Optionen von Climate Advisor, öffne die KI-Einstellungen und wähle diese Entität. Das gilt für alle Zonen.\n\nBis dahin zeigt „Untersuchen“ einen Hinweis, dass du eine KI-Aufgabe-Entität wählen sollst, und es wird von selbst kein KI-Bericht geschrieben. Dieser Hinweis verschwindet beim nächsten Start von Climate Advisor, nachdem du eine Entität gewählt oder KI ausgeschaltet hast."
+      "description": "Climate Advisor hat keinen eigenen Claude-Client mehr, und der dort gespeicherte Claude-API-Schlüssel wurde gelöscht. KI-Berichte kommen jetzt von einer KI-Aufgabe-Entität von Home Assistant, und es ist noch keine ausgewählt.\n\nUm wieder KI-Berichte zu erhalten, füge in Home Assistant eine KI-Integration hinzu (zum Beispiel Anthropic) und füge ihr eine KI-Aufgabe hinzu. Klicke in der Anthropic-Integration von Home Assistant bei der KI-Aufgabe auf Konfigurieren, deaktiviere „Empfohlene Modelleinstellungen“ und setze die maximalen Token auf 8192 oder mehr. Öffne dann die Optionen von Climate Advisor, öffne die KI-Einstellungen und wähle diese Entität. Das gilt für alle Zonen.\n\nBis dahin zeigt „Untersuchen“ einen Hinweis, dass du eine KI-Aufgabe-Entität wählen sollst, und es wird von selbst kein KI-Bericht geschrieben. Dieser Hinweis verschwindet beim nächsten Start von Climate Advisor, nachdem du eine Entität gewählt oder KI ausgeschaltet hast.\n\nEine Kopie des alten Schlüssels kann noch in Home-Assistant-Backups vorhanden sein. Wenn du ihn nicht mehr verwendest, widerrufe ihn auf console.anthropic.com."
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor konnte {service} nicht ausführen: {error}"
+    },
+    "too_frequent": {
+      "message": "{service} wurde für diese Zone gerade erst verwendet. Versuche es in {seconds} s erneut."
     }
   }
 }

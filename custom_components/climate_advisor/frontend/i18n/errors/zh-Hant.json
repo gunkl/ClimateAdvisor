@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "風扇關閉暫停已結束。",
   "errors.feedback_value": "feedback 必須為 'correct' 或 'incorrect'",
   "errors.github_api": "GitHub 傳回錯誤（HTTP {status}）。",
+  "errors.invalid_before_ts": "before_ts 必須是以毫秒為單位的有限數字。",
   "errors.invalid_json": "請求內容不是有效的 JSON。",
   "errors.invalid_json_body": "JSON 內容無效",
   "errors.invalid_type": "不支援此報告類型。",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "必填：suggestion_key",
   "errors.suggestion_key_unknown": "未知的 suggestion_key：{suggestion_key}",
   "errors.timeline_not_ready": "運作時間軸尚未準備好。",
+  "errors.too_frequent": "剛剛已執行過。請在 {seconds} 秒後重試。",
   "errors.zone_selection_required": "已設定多個 Climate Advisor 區域，請加上 {hint}（使用 'zones' 中的其中一個 entry_id 值），讓請求只指定一個區域。"
 }

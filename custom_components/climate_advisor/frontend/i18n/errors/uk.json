@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "Паузу з вимкненим вентилятором завершено.",
   "errors.feedback_value": "feedback має бути 'correct' або 'incorrect'",
   "errors.github_api": "GitHub повернув помилку (HTTP {status}).",
+  "errors.invalid_before_ts": "before_ts має бути скінченним числом у мілісекундах.",
   "errors.invalid_json": "Тіло запиту не є дійсним JSON.",
   "errors.invalid_json_body": "Недійсне тіло JSON",
   "errors.invalid_type": "Тип звіту не підтримується.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "Потрібно: suggestion_key",
   "errors.suggestion_key_unknown": "Невідомий suggestion_key: {suggestion_key}",
   "errors.timeline_not_ready": "Часова шкала операцій ще не готова.",
+  "errors.too_frequent": "Це щойно було виконано. Спробуйте ще раз через {seconds} с.",
   "errors.zone_selection_required": "Налаштовано кілька зон Climate Advisor — додайте {hint} (одне зі значень entry_id у 'zones'), щоб запит указував рівно одну зону."
 }

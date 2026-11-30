@@ -136,6 +136,8 @@ from .const import (
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
     TEMP_SOURCE_WEATHER_SERVICE,
+    github_repo_api_path,
+    github_repo_valid,
 )
 from .scheduler import (
     ALL_DAYS,
@@ -745,9 +747,12 @@ async def _async_check_github_token(hass: HomeAssistant, token: str, repo: str) 
     import aiohttp  # noqa: PLC0415
     from homeassistant.helpers.aiohttp_client import async_get_clientsession  # noqa: PLC0415
 
-    url = f"{GITHUB_API_BASE}/repos/{repo}" if repo else f"{GITHUB_API_BASE}/user"
+    if repo and not github_repo_valid(repo):
+        repo = ""  # a stored value that fails the repository rule is never put in a URL; check the token alone
+    url = f"{GITHUB_API_BASE}/{github_repo_api_path(repo)}" if repo else f"{GITHUB_API_BASE}/user"
     try:
-        resp = await async_get_clientsession(hass).get(
+        # ``async with`` releases the connection whatever the status.
+        async with async_get_clientsession(hass).get(
             url,
             headers={
                 "Authorization": f"Bearer {token}",
@@ -755,11 +760,12 @@ async def _async_check_github_token(hass: HomeAssistant, token: str, repo: str) 
                 "X-GitHub-Api-Version": "2022-11-28",
             },
             timeout=aiohttp.ClientTimeout(total=15),
-        )
+        ) as resp:
+            status = resp.status
     except Exception:  # noqa: BLE001 - shown as "could not reach GitHub", never raised
         _LOGGER.info("GitHub token check: no answer from GitHub")
         return "github_unreachable"
-    if resp.status == 401:
+    if status == 401:
         _LOGGER.info("GitHub token check: token refused (status 401)")
         return "github_token_invalid"
     return None
@@ -2572,9 +2578,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             new_token = user_input.get(CONF_GITHUB_TOKEN, "").strip()
             repo = user_input.get(CONF_GITHUB_REPO, "").strip()
 
-            import re
-
-            if repo and not re.match(r"^[^/]+/[^/]+$", repo):
+            if repo and not github_repo_valid(repo):
                 errors[CONF_GITHUB_REPO] = "github_repo_invalid"
 
             if not errors:

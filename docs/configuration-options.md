@@ -209,4 +209,4 @@ Lets you submit an Investigator report as a GitHub issue. Both are optional.
 | Setting | What it does | Default | Values |
 |---|---|---|---|
 | **GitHub Personal Access Token** `github_token` | A token with `issues:write` access to the repository. Leave blank to keep the saved token. | Blank | Text (hidden) |
-| **GitHub Repository** `github_repo` | The repository to submit issues to. | Blank | `owner/repo`, for example `gunkl/ClimateAdvisor` |
+| **GitHub Repository** `github_repo` | The repository to submit issues to. | Blank | `owner/repo`, for example `gunkl/ClimateAdvisor`: letters, digits, `-` for the owner; letters, digits, `-`, `_`, `.` for the name; no `..` |

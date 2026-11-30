@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "Fan kapalı duraklaması sona erdi.",
   "errors.feedback_value": "feedback 'correct' veya 'incorrect' olmalıdır",
   "errors.github_api": "GitHub bir hata döndürdü (HTTP {status}).",
+  "errors.invalid_before_ts": "before_ts, milisaniye cinsinden sonlu bir sayı olmalıdır.",
   "errors.invalid_json": "İstek gövdesi geçerli bir JSON değil.",
   "errors.invalid_json_body": "Geçersiz JSON gövdesi",
   "errors.invalid_type": "Rapor türü desteklenmiyor.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "Gerekli: suggestion_key",
   "errors.suggestion_key_unknown": "Bilinmeyen suggestion_key: {suggestion_key}",
   "errors.timeline_not_ready": "İşlem zaman çizelgesi henüz hazır değil.",
+  "errors.too_frequent": "Bu işlem az önce yapıldı. {seconds} sn sonra tekrar deneyin.",
   "errors.zone_selection_required": "Birden fazla Climate Advisor bölgesi yapılandırılmış — isteğin tam olarak tek bir bölgeyi belirtmesi için {hint} ekleyin ('zones' içindeki entry_id değerlerinden biri)."
 }

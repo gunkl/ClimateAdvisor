@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "Pauza z wyłączonym wentylatorem zakończona.",
   "errors.feedback_value": "feedback musi mieć wartość 'correct' lub 'incorrect'",
   "errors.github_api": "GitHub zwrócił błąd (HTTP {status}).",
+  "errors.invalid_before_ts": "before_ts musi być skończoną liczbą milisekund.",
   "errors.invalid_json": "Treść żądania nie jest prawidłowym JSON.",
   "errors.invalid_json_body": "Nieprawidłowa treść JSON",
   "errors.invalid_type": "Typ raportu nie jest obsługiwany.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "Wymagane: suggestion_key",
   "errors.suggestion_key_unknown": "Nieznany suggestion_key: {suggestion_key}",
   "errors.timeline_not_ready": "Oś czasu operacji nie jest jeszcze gotowa.",
+  "errors.too_frequent": "Zostało to właśnie wykonane. Spróbuj ponownie za {seconds} s.",
   "errors.zone_selection_required": "Skonfigurowano wiele stref Climate Advisor — dodaj {hint} (jedną z wartości entry_id w 'zones'), aby żądanie wskazywało dokładnie jedną strefę."
 }

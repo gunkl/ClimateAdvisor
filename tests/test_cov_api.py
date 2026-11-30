@@ -445,6 +445,14 @@ class TestDeleteReportView:
         assert coord._save_investigation_reports.call_count == (1 if found else 0)
 
 
+def _ctx(resp):
+    """What ``session.post(...)`` returns for ``async with``: yields ``resp`` and records that it was released."""
+    cm = MagicMock()
+    cm.__aenter__ = AsyncMock(return_value=resp)
+    cm.__aexit__ = AsyncMock(return_value=False)
+    return cm
+
+
 class TestSubmitGithubIssueView:
     _CONFIG = {"github_token": "tok", "github_repo": "owner/repo"}
 
@@ -481,7 +489,7 @@ class TestSubmitGithubIssueView:
         session = MagicMock()
         resp = MagicMock(status=201)
         resp.json = AsyncMock(return_value={"html_url": "https://github.com/o/r/issues/7", "number": 7})
-        session.post = AsyncMock(return_value=resp)
+        session.post = MagicMock(return_value=_ctx(resp))
 
         response = self._post(self._coord(), session, body={"title": " T ", "body": "B", "labels": "bug,ui"})
 
@@ -510,7 +518,7 @@ class TestSubmitGithubIssueView:
         session = MagicMock()
         resp = MagicMock(status=201)
         resp.json = AsyncMock(return_value={"html_url": html_url, "number": 7})
-        session.post = AsyncMock(return_value=resp)
+        session.post = MagicMock(return_value=_ctx(resp))
 
         response = self._post(self._coord(), session, body={"title": "T"})
 
@@ -518,7 +526,7 @@ class TestSubmitGithubIssueView:
 
     def test_network_error(self, caplog):
         session = MagicMock()
-        session.post = AsyncMock(side_effect=OSError("offline"))
+        session.post = MagicMock(side_effect=OSError("offline"))
         with caplog.at_level(logging.ERROR, logger="custom_components.climate_advisor.api"):
             response = self._post(self._coord(), session, body={"title": "T"})
         assert response.json_data["success"] is False
@@ -527,7 +535,7 @@ class TestSubmitGithubIssueView:
 
     def test_api_error_status(self):
         session = MagicMock()
-        session.post = AsyncMock(return_value=MagicMock(status=422))
+        session.post = MagicMock(return_value=_ctx(MagicMock(status=422)))
         response = self._post(self._coord(), session, body={"title": "T"})
         assert response.json_data["error"] == "github_api_422"
         assert response.json_data["error_msg"]["params"] == {"status": 422}
@@ -535,7 +543,7 @@ class TestSubmitGithubIssueView:
     def test_rejected_token_asks_the_owner_for_a_new_one(self):
         """GitHub 401: the token was revoked, so a reauth is raised for this zone's entry (Issue #1643)."""
         session = MagicMock()
-        session.post = AsyncMock(return_value=MagicMock(status=401))
+        session.post = MagicMock(return_value=_ctx(MagicMock(status=401)))
         coord = self._coord()
         with patch("custom_components.climate_advisor.reauth.async_request_reauth") as reauth:
             response = self._post(coord, session, body={"title": "T"})

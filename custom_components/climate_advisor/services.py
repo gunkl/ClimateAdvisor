@@ -25,7 +25,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.service import async_register_admin_service
 
-from . import log_capture, zone_registry
+from . import cooldown, log_capture, zone_registry
 from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .learning import SUGGESTION_KEYS
@@ -94,6 +94,20 @@ async def async_accept_suggestion(
     await hass.async_add_executor_job(log_capture.bind_zone_for_executor(coordinator.learning.save_state))
 
 
+def _claim_or_refuse(coordinator: ClimateAdvisorCoordinator, service: str, action: str, seconds: float) -> None:
+    """Start the zone's cooldown window for ``action`` or raise the translated "try again in N s" error.
+
+    These two services are open to every household member (no admin gate), and one sends a real notification while
+    the other writes about 70 KB to the log, so a repeat inside the window is refused (``cooldown.claim``).
+    """
+    if wait := cooldown.claim(coordinator, action, seconds):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="too_frequent",
+            translation_placeholders={"service": service, "seconds": str(wait)},
+        )
+
+
 def _failed(service: str, err: Exception) -> HomeAssistantError:
     """The translated error for a service whose work failed (the cause is chained and logged by HA)."""
     return HomeAssistantError(
@@ -153,6 +167,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         from homeassistant.util import dt as dt_util
 
         zone_coordinator = _resolve_zone_coordinator(hass, call)
+        _claim_or_refuse(
+            zone_coordinator, "resend_briefing", cooldown.ACTION_BRIEFING, cooldown.BRIEFING_COOLDOWN_SECONDS
+        )
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
                 zone_coordinator._briefing_sent_today = False
@@ -170,6 +187,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         from .diagnostics import async_get_diagnostics_payload
 
         zone_coordinator = _resolve_zone_coordinator(hass, call)
+        _claim_or_refuse(
+            zone_coordinator, "dump_diagnostics", cooldown.ACTION_DIAGNOSTICS, cooldown.DIAGNOSTICS_COOLDOWN_SECONDS
+        )
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
                 zone_entry = hass.config_entries.async_get_entry(zone_coordinator._entry_id)

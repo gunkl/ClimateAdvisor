@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import logging
+import re
 import time
 from collections import deque
 from collections.abc import AsyncIterator
@@ -102,6 +103,29 @@ class ClaudeResponse:
     rate_limited: bool = False
     circuit_open: bool = False
     error_code: str | None = None  # Issue #1336: a stable AI_ERROR_* code the occupant is told about
+
+
+# Provider error text (a third-party integration's exception message) is stored in the request history and shown in
+# reports and GitHub issue bodies, so it is cleaned once, here, before it goes anywhere: URLs and key-looking strings
+# are removed, whitespace is collapsed and the length is capped.
+AI_ERROR_TEXT_MAX_CHARS = 300
+_ERROR_URL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://\S+", re.IGNORECASE)
+_ERROR_SECRET_PATTERNS = (
+    r"\b[Bb]earer\s+\S+",  # an Authorization header value
+    r"\b(?:sk|pk|rk|ghp|gho|ghu|ghs|ghr|github_pat|xox[a-z])[-_][A-Za-z0-9_-]{6,}",  # a provider key prefix
+    r"\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{24,}\b",  # any long mixed token
+)
+_ERROR_SECRET_RE = re.compile("|".join(_ERROR_SECRET_PATTERNS))
+
+
+def sanitize_provider_error(text: object) -> str:
+    """Provider error text made safe to store and show: no URLs, no key-looking strings, one line, capped."""
+    cleaned = _ERROR_URL_RE.sub("[url]", str(text))
+    cleaned = _ERROR_SECRET_RE.sub("[redacted]", cleaned)
+    cleaned = " ".join(cleaned.split())
+    if len(cleaned) > AI_ERROR_TEXT_MAX_CHARS:
+        cleaned = cleaned[: AI_ERROR_TEXT_MAX_CHARS - 1] + "\u2026"
+    return cleaned
 
 
 class AIProviderError(RuntimeError):
@@ -334,7 +358,7 @@ class ClaudeAPIClient:
             if isinstance(exc, TimeoutError):
                 error = f"AI Task timed out after {AI_TASK_TIMEOUT_SECONDS} s"
             else:
-                error = f"AI Task error: {exc}"
+                error = f"AI Task error: {sanitize_provider_error(exc)}"
             _LOGGER.warning(
                 "AI Task request failed: skill=%s entity=%s error_code=%s error=%s",
                 skill_name,

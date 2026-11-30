@@ -15,6 +15,7 @@
   "errors.fan_pause_ended": "Pauze met ventilator uit beëindigd.",
   "errors.feedback_value": "feedback moet 'correct' of 'incorrect' zijn",
   "errors.github_api": "GitHub gaf een fout terug (HTTP {status}).",
+  "errors.invalid_before_ts": "before_ts moet een eindig getal in milliseconden zijn.",
   "errors.invalid_json": "De aanvraagbody is geen geldige JSON.",
   "errors.invalid_json_body": "Ongeldige JSON-body",
   "errors.invalid_type": "Het rapporttype wordt niet ondersteund.",
@@ -35,5 +36,6 @@
   "errors.suggestion_key_required": "Vereist: suggestion_key",
   "errors.suggestion_key_unknown": "Onbekende suggestion_key: {suggestion_key}",
   "errors.timeline_not_ready": "De tijdlijn van de bewerkingen is nog niet klaar.",
+  "errors.too_frequent": "Dat is net gedaan. Probeer het over {seconds} s opnieuw.",
   "errors.zone_selection_required": "Er zijn meerdere Climate Advisor-zones geconfigureerd — voeg {hint} toe (een van de entry_id-waarden in 'zones') zodat het verzoek precies één zone aanwijst."
 }

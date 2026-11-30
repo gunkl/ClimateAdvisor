@@ -606,7 +606,7 @@
     },
     "builtin_claude_removed": {
       "title": "Built-in Claude was removed",
-      "description": "Climate Advisor no longer has its own Claude client, and the Claude API key it stored has been deleted. AI reports now come from a Home Assistant AI Task entity, and none is chosen yet.\n\nTo get AI reports again, add an AI integration in Home Assistant (for example Anthropic) and add an AI Task to it. In Home Assistant's Anthropic integration, click Configure on the AI Task, untick Recommended model settings, and set maximum tokens to 8192 or more. Then open Climate Advisor's options, open AI settings and choose that entity. This applies to all zones.\n\nUntil then, Investigate shows a notice asking you to choose an AI Task entity, and no AI report is written on its own. This notice clears the next time Climate Advisor starts after you choose an entity or turn AI off."
+      "description": "Climate Advisor no longer has its own Claude client, and the Claude API key it stored has been deleted. AI reports now come from a Home Assistant AI Task entity, and none is chosen yet.\n\nTo get AI reports again, add an AI integration in Home Assistant (for example Anthropic) and add an AI Task to it. In Home Assistant's Anthropic integration, click Configure on the AI Task, untick Recommended model settings, and set maximum tokens to 8192 or more. Then open Climate Advisor's options, open AI settings and choose that entity. This applies to all zones.\n\nUntil then, Investigate shows a notice asking you to choose an AI Task entity, and no AI report is written on its own. This notice clears the next time Climate Advisor starts after you choose an entity or turn AI off.\n\nA copy of the old key may still exist in Home Assistant backups. If you no longer use it, revoke it at console.anthropic.com."
     }
   },
   "common": {
@@ -926,6 +926,9 @@
     },
     "service_failed": {
       "message": "Climate Advisor could not complete {service}: {error}"
+    },
+    "too_frequent": {
+      "message": "{service} was just used for this zone. Try again in {seconds} s."
     }
   }
 }

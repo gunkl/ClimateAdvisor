@@ -157,14 +157,8 @@ class CompanionSensors:
         self.in_use, self.last_value, self.last_value_at = None, None, None
 
 
-def _is_whole(raw: Any) -> bool | None:
-    """True when ``raw`` is a whole number, False when it has a fraction, None when it is not a finite number."""
-    try:
-        value = float(raw)
-    except TypeError, ValueError:
-        return None
-    if not math.isfinite(value):
-        return None
+def _is_whole(value: float) -> bool:
+    """True when the finite number ``value`` is a whole number (within 0.005)."""
     return abs(value - round(value)) < 0.005
 
 
@@ -177,7 +171,7 @@ def _step(values: Iterable[float], minimum: int) -> float | None:
     return min(gaps) if gaps else None
 
 
-def _note_proof(companion: CompanionSensors, entity_id: str, attr_raw: Any, comp_raw: Any) -> None:
+def _note_proof(companion: CompanionSensors, entity_id: str, attr: float, comp: float) -> None:
     """Latch ``entity_id`` as finer than the thermostat's attribute when this consistent reading proves it (#1775).
 
     Paths: (1) the attribute is whole-degree (no fraction ever seen) and the companion shows a fraction, unless the
@@ -187,22 +181,15 @@ def _note_proof(companion: CompanionSensors, entity_id: str, attr_raw: Any, comp
     thermostat, coarser, frozen (too few distinct values) or has no evidence yet is never latched. The caller has
     already required consistency (<= 1 F).
     """
-    try:
-        attr = float(attr_raw)
-        comp = float(comp_raw)
-    except TypeError, ValueError:
-        return
-    if not (math.isfinite(attr) and math.isfinite(comp)):
-        return
     if entity_id in companion.proven:
         return
     attr_step = _step(companion.attr_values, COMPANION_PROOF_MIN_ATTR_VALUES)
     comp_step = _step(companion.comp_values.get(entity_id, ()), COMPANION_PROOF_MIN_COMP_VALUES)
     # Path 1 only while its premise holds: the attribute has never shown a fraction (it IS whole-degree), and the
     # companion is not known to be as coarse as the thermostat (a 0.5 C or whole-C sensor shown in F).
-    never_fractional = all(_is_whole(v) is True for v in companion.attr_values)
+    never_fractional = all(_is_whole(v) for v in companion.attr_values)
     not_coarser = attr_step is None or comp_step is None or comp_step <= attr_step * COMPANION_PROOF_FINER_RATIO
-    if never_fractional and not_coarser and _is_whole(attr) is True and _is_whole(comp) is False:
+    if never_fractional and not_coarser and _is_whole(attr) and not _is_whole(comp):
         companion.proven.add(entity_id)
         return
     if attr_step is None or comp_step is None or comp_step > attr_step * COMPANION_PROOF_FINER_RATIO:
@@ -237,7 +224,9 @@ def _resolve_companion_f(
         attr_f = float(attr_raw)
     except TypeError, ValueError:
         attr_f = None
-    if attr_f is not None and math.isfinite(attr_f):
+    if attr_f is not None and not math.isfinite(attr_f):
+        attr_f = None
+    if attr_f is not None:
         attr_key = round(attr_f, 2)
         if attr_key not in companion.attr_values:
             companion.attr_values.append(attr_key)
@@ -264,15 +253,13 @@ def _resolve_companion_f(
             reasons.append("inconsistent")
             failures[entity_id] = "inconsistent"
             continue
-        try:
-            comp_key = round(float(state.state), 2)
-        except TypeError, ValueError:
-            comp_key = None
-        if comp_key is not None and math.isfinite(comp_key):
-            seen = companion.comp_values.setdefault(entity_id, deque(maxlen=COMPANION_ATTR_HISTORY))
-            if comp_key not in seen:
-                seen.append(comp_key)
-        _note_proof(companion, entity_id, attr_raw, state.state)
+        # The state parsed as a finite number above (read_sensor_state_f), so these conversions cannot fail.
+        comp_native = float(state.state)
+        seen = companion.comp_values.setdefault(entity_id, deque(maxlen=COMPANION_ATTR_HISTORY))
+        if round(comp_native, 2) not in seen:
+            seen.append(round(comp_native, 2))
+        if attr_f is not None:
+            _note_proof(companion, entity_id, attr_f, comp_native)
         if entity_id not in companion.proven:
             reasons.append("not_proven")
             continue

@@ -26,6 +26,7 @@ from custom_components.climate_advisor.const import INDOOR_SENSOR_STALE_HOURS  #
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.indoor_temp import (  # noqa: E402
     CompanionSensors,
+    _resolve_companion_f,
     resolve_indoor_temp_with_provenance,
 )
 
@@ -502,6 +503,34 @@ class TestProofByResolution1775:
         companion = CompanionSensors((COMP,))
         r = _feed(companion, [(69, 68.54)])
         assert r.companion_entity == COMP and companion.proven == {COMP}
+
+    def test_finer_companion_that_sits_on_the_attribute_grid_is_not_proven(self):
+        """Enough history and a finer step, but the reading that completes it sits on the attribute's grid: no proof."""
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(68.5, 68.7), (69.5, 69.9), (70.5, 70.6), (71.5, 71.2), (72.5, 72.5)])
+        assert not companion.proven
+
+    def test_repeated_values_and_unreadable_attribute_do_not_break_the_history(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(69.1, 69.1)] * 3)
+        assert list(companion.attr_values) == [69.1] and list(companion.comp_values[COMP]) == [69.1]
+        for bad in ("abc", "nan", None):
+            state = _state("heat", {"current_temperature": bad})
+            _resolve_companion_f(
+                hass=_hass({COMP: _state("69.1")}),
+                unit="fahrenheit",
+                climate_state=state,
+                climate_val_f=69.0,
+                companion=companion,
+                now=NOW,
+            )
+        assert list(companion.attr_values) == [69.1]  # nothing unreadable was recorded
+        assert not companion.proven
+
+    def test_history_is_capped(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(60 + 0.1 * i, 60 + 0.1 * i) for i in range(40)])
+        assert len(companion.attr_values) == len(companion.comp_values[COMP]) == 16
 
     def test_far_sensor_never_proves_however_long_it_runs(self):
         companion = CompanionSensors((COMP,))

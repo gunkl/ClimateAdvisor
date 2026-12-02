@@ -1842,6 +1842,9 @@ REJECT_FAN_ACTIVATED = "fan_activated"  # the fan started and contaminated the o
 # "fan"), so the stretch may hold unreported furnace/AC heat: not a sun or closed-house measurement
 REJECT_HVAC_UNREPORTED = "hvac_unreported"
 REJECT_HVAC_MODE_SWITCH = "hvac_mode_switch"  # heat <-> cool switched mid-observation
+# Issue #1775: a passive/ventilation stretch that ended normally (HVAC started, a window opened or closed, the fan
+# changed, the window cap): the chart-log fit already ran over it, so it is not a rejection and teaches nothing less.
+REJECT_STRETCH_ENDED = "stretch_ended"
 # Issue #1512/#1516: why a recorded heat/cool cycle did not (fully) feed the pooled cycle model.
 REJECT_CYCLE_TOO_SHORT = "cycle_too_short"  # run shorter than THERMAL_CYCLE_MIN_RUN_MIN
 REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION = "cycle_signal_below_resolution"  # reading moved < 3 resolution steps

@@ -54,6 +54,8 @@
   "activity.fact_blind_min": "{at_least, select, yes {至少} other {}}{minutes} 分钟无读数",
   "activity.fact_breach_in_h": "{hours} 小时后越界",
   "activity.fact_ca_last_tried": "CA 最近一次尝试：{mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes {（{result}）} other {}}",
+  "activity.fact_cycle_exclusion_item": "{reason} (×{n})",
+  "activity.fact_cycle_exclusions": "今日被排除的周期：{reasons}",
   "activity.fact_deadband_applied": "已应用死区：{deadband}",
   "activity.fact_decline_margin": "下降裕量：{margin}°",
   "activity.fact_down_min": "停止 {minutes} 分钟",

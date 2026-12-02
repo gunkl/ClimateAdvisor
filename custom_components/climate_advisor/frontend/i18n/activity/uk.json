@@ -54,6 +54,8 @@
   "activity.fact_blind_min": "без показань {at_least, select, yes {щонайменше } other {}}{minutes} хв",
   "activity.fact_breach_in_h": "перевищення через {hours} год",
   "activity.fact_ca_last_tried": "остання спроба CA: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusion_item": "{reason} (×{n})",
+  "activity.fact_cycle_exclusions": "сьогодні виключені цикли: {reasons}",
   "activity.fact_deadband_applied": "застосовано зону нечутливості: {deadband}",
   "activity.fact_decline_margin": "запас спаду: {margin}°",
   "activity.fact_down_min": "недоступний {minutes} хв",

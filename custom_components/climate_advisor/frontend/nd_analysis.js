@@ -23,8 +23,9 @@
   var loaded = false, loadSeq = 0;
 
   // Reason codes (learning_health rejections) and observation types: the English is in the catalog; an unknown code shows itself.
-  var REASON_CODES = ["indoor_unavailable", "insufficient_samples", "window_elapsed_too_few_samples", "insufficient_decay", "ols_bad_fit", "poor_fit", "state_changed", "outlier", "abandoned", "cycle_too_short", "cycle_signal_below_resolution", "cycle_excluded_window_fan", "cycle_setpoint_change", "cycle_gap_restart", "cycle_thermostat_unavailable", "cycle_no_off_edge", "cycle_sensor_swap", "hvac_run_too_short", "hvac_signal_below_resolution", "no_k_passive", "new_session_started", "fan_activated", "hvac_mode_switch", "hvac_unreported", "ols_bounds"];
+  var REASON_CODES = ["stretch_ended", "indoor_unavailable", "insufficient_samples", "window_elapsed_too_few_samples", "insufficient_decay", "ols_bad_fit", "poor_fit", "state_changed", "outlier", "abandoned", "cycle_too_short", "cycle_signal_below_resolution", "cycle_excluded_window_fan", "cycle_setpoint_change", "cycle_gap_restart", "cycle_thermostat_unavailable", "cycle_no_off_edge", "cycle_sensor_swap", "hvac_run_too_short", "hvac_signal_below_resolution", "no_k_passive", "new_session_started", "fan_activated", "hvac_mode_switch", "hvac_unreported", "ols_bounds"];
   var OBS_KEYS = ["passive_decay", "vent_window_decay", "vent_fan_decay", "solar_gain", "hvac_heat", "hvac_cool", "fan_only_decay", "ventilated_decay"];
+  var STRETCH_KEYS = ["passive_decay", "vent_window_decay", "vent_fan_decay"];  // Issue #1775: their ends are not rejections
   function reasonText(code) { return REASON_CODES.indexOf(code) >= 0 ? T('reason.' + code) : code; }
   // SECTIONS keep the English label (the downloaded Markdown / GitHub issue text stays English, like the ## headers the
   // parser needs); the screen shows T('section.' + key).
@@ -235,6 +236,8 @@
     var E = D.engines, tm = D.chart && D.chart.thermal_model, host = $('an-model');
     if (!E && !tm) { err(host, D.errs[1] || T('no_data')); return; }
     var rows = [], eu = E ? ND.sym(E.unit) : ND.sym(ND.unit);
+    // Issue #1775: learned rates are stored in degrees F per hour whatever the install's unit; show them in it
+    function rateDisp(f) { return f == null ? null : (eu === '\u00b0C' ? f * 5 / 9 : f); }
     function row(plain, raw, conf) { rows.push('<div class="kv"><div>' + esc(plain) + '</div><div class="conf">' + esc(conf || '') + '</div><div class="raw">' + esc(raw) + '</div></div>'); }
     if (E) {
       var dr = {};
@@ -245,8 +248,13 @@
       var calib = function (c) { return T('model.calibration', { value: iso(CAI18N.word('dashboard.analysis.level.', c || 'na')) }); };
       if (kp) row(T('model.holds_heat', { how: Math.abs(kp.value) < 0.05 ? 'well' : 'moderately', hours: Math.round(Math.log(2) / Math.abs(kp.value)) }),
         'k_passive ' + Number(kp.value).toFixed(4) + ' /h · time constant ' + Math.round(1 / Math.abs(kp.value)) + ' h', calib(kp.confidence));
-      if (hv && hv.value) row(T('model.hvac_rates', { heat: nf(hv.value.heat, 1) + eu, cool: nf(Math.abs(hv.value.cool), 1) + eu }),
-        'k_active heat ' + Number(hv.value.heat).toFixed(2) + ' · cool ' + Number(hv.value.cool).toFixed(2) + ' ' + eu + '/h', calib(hv.confidence));
+      // Issue #1775: k_active_heat/cool are only kept current while the legacy engine is primary; on another primary
+      // they are frozen, so the line is hidden there (the cycle line below and the decisions rows carry the live rate)
+      var srcOf = {}; (E.decisions || []).forEach(function (r) { if (r && r.key) srcOf[r.key] = r.source; });
+      // 'none' means that mode has nothing learned yet (e.g. a v3 zone that has only learned cooling): it does not decide
+      var legacyActive = [srcOf.k_active_heat, srcOf.k_active_cool].every(function (s) { return !s || s === 'v3' || s === 'none'; });
+      if (hv && hv.value && legacyActive) row(T('model.hvac_rates', { heat: nf(rateDisp(hv.value.heat), 1) + eu, cool: nf(Math.abs(rateDisp(hv.value.cool)), 1) + eu }),
+        'k_active heat ' + Number(rateDisp(hv.value.heat)).toFixed(2) + ' · cool ' + Number(rateDisp(hv.value.cool)).toFixed(2) + ' ' + eu + '/h', calib(hv.confidence));
       // Issues #1512/#1516: the cycle model's measured heating and cooling rate, how sure it is, and the coast after a run.
       // Rows come from the engines payload (``decisions`` rows with source "cycle"); on a v4 zone decisions keep v4's rate.
       var cyc = cycleRows(E.decisions);
@@ -270,7 +278,7 @@
         var ph = E.solar_phase_offset_h && E.solar_phase_offset_h.active ? E.solar_phase_offset_h.value : 0;
         // solar noon is 13:00 plus the learned phase offset; formatted as a locale time (12/24 h per the viewer's HA setting)
         var peak = CAI18N.fmt.time(new Date(2000, 0, 1, 13 + Math.floor(ph), Math.round((ph % 1) * 60)));
-        row(T('model.sun', { gain: nf(ks.value, 1) + eu, peak: peak }), 'k_solar ' + Number(ks.value).toFixed(3) + ' · phase +' + Number(ph).toFixed(2) + ' h', calib(ks.confidence));
+        row(T('model.sun', { gain: nf(rateDisp(ks.value), 1) + eu, peak: peak }), 'k_solar ' + Number(rateDisp(ks.value)).toFixed(3) + ' ' + eu + '/h · phase +' + Number(ph).toFixed(2) + ' h', calib(ks.confidence));
       }
       // Issue #1505: the window and fan line uses the rates the decisions and the timeline read (``decisions``: v4's own
       // on a v4 zone, v3's learner otherwise), all three from that one source so the ratios compare like with like.
@@ -307,12 +315,19 @@
     if (health) {
       var tot = 0, lines = [];
       OBS_KEYS.forEach(function (k) {
-        var h = health[k]; if (!h || !h.attempts) return;
-        var rej = Object.keys(h.rejections || {}).reduce(function (a, c) { return a + h.rejections[c]; }, 0); tot += rej;
-        var last = h.last_rejection && h.last_rejection.reason_code ? reasonText(h.last_rejection.reason_code) : '';
-        lines.push('<div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(T('obs.' + k)) + '</span><span>' + esc(T('model.obs_line', { kept: h.committed, skipped: rej, has_last: last ? 'yes' : 'no', last: last })) + '</span></div>');
+        var h = health[k]; if (!h || !h.attempts && !h.ended) return;
+        var rej = Object.keys(h.rejections || {}).reduce(function (a, c) { return a + h.rejections[c]; }, 0), ended = h.ended || 0;
+        rej -= ended; if (rej < 0) rej = 0; tot += rej;
+        // Issue #1775: a passive/ventilation stretch that ended after its fit ran is "ended", never "skipped"; the last
+        // reason shown is the last genuine skip (an end is not one)
+        var lr = h.last_rejection, lastIsEnd = lr && (lr.reason_code === 'stretch_ended' || (lr.reason_code === 'abandoned' && !('reason' in lr) && STRETCH_KEYS.indexOf(k) >= 0));
+        var last = lr && lr.reason_code && !lastIsEnd ? reasonText(lr.reason_code) : '';
+        var txt = STRETCH_KEYS.indexOf(k) >= 0
+          ? T('model.ended_line', { n: ended, has_skipped: rej ? 'yes' : 'no', skipped: rej, has_last: last && rej ? 'yes' : 'no', last: last })
+          : T('model.obs_line', { kept: h.committed, skipped: rej, has_last: last ? 'yes' : 'no', last: last });
+        lines.push('<div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(T('obs.' + k)) + '</span><span>' + esc(txt) + '</span></div>');
       });
-      if (lines.length) html += '<details><summary>' + esc(T('model.skipped_by_type', { n: tot })) + '</summary><div class="small" style="display:grid;gap:4px;margin-top:6px">' + lines.join('') + '</div></details>';
+      if (lines.length) html += '<details><summary>' + esc(T('model.outcomes_by_type', { n: tot })) + '</summary><div class="small" style="display:grid;gap:4px;margin-top:6px">' + lines.join('') + '</div></details>';
     }
     host.innerHTML = html;
   }

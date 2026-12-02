@@ -149,6 +149,7 @@ class TestAppendRejection:
         assert set(event) == {
             "obs_type",
             "reason_code",
+            "reason",  # Issue #1775: additive
             "n_samples",
             "n_required",
             "r_squared",

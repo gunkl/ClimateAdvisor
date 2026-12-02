@@ -306,10 +306,15 @@
           rows = rows.concat(decisionRows(E.decisions, v4s && v4s.prediction_engines));
           rows = rows.concat(cycleModelRows(E.decisions));
           // v3's learned values (the learning observations): always collected, whichever engine is primary
+          // Issue #1775: these are stored in degrees F per hour (k_solar, k_active_*) or per hour (the others); say so,
+          // in the install's unit for the degree rates
+          var rateSym = ND.sym(E.unit || ND.unit), rateDisp = function (f) { return typeof f !== 'number' ? f : (rateSym === '°C' ? f * 5 / 9 : f); };
           ['k_passive', 'k_solar', 'solar_phase_offset_h', 'k_vent_window', 'k_vent_fan'].forEach(function (k) {
-            var e = E[k]; if (e) rows.push(row('v3 ' + k, e.active ? fmt(e.value) + (e.confidence ? ' (' + e.confidence + ')' : '') : '(not yet active)', 'v3 learned'));
+            var e = E[k]; if (!e) return;
+            var u = k === 'k_solar' ? ' ' + rateSym + '/h' : (k === 'solar_phase_offset_h' ? ' h' : ' /h');
+            rows.push(row('v3 ' + k, e.active ? fmt(k === 'k_solar' && typeof e.value === 'number' ? rateDisp(e.value) : e.value) + u + (e.confidence ? ' (' + e.confidence + ')' : '') : '(not yet active)', 'v3 learned'));
           });
-          var h = E.k_active_hvac; if (h) rows.push(row('v3 k_active_hvac', h.active && h.value ? 'heat ' + fmt(h.value.heat) + ' · cool ' + fmt(h.value.cool) + (h.confidence ? ' (' + h.confidence + ')' : '') : '(not yet active)', 'v3 learned'));
+          var h = E.k_active_hvac; if (h) rows.push(row('v3 k_active_hvac', h.active && h.value ? 'heat ' + fmt(rateDisp(h.value.heat)) + ' · cool ' + fmt(rateDisp(h.value.cool)) + ' ' + rateSym + '/h' + (h.confidence ? ' (' + h.confidence + ')' : '') : '(not yet active)', 'v3 learned'));
           rows.push(row('v3 model', (E.ode_version || '?') + ' physics · ' + (E.physics_eligible ? 'eligible' : 'not eligible') + (E.physics_eligible_reason ? ' · ' + E.physics_eligible_reason : '')));
         }
       }
@@ -322,10 +327,15 @@
       var tp = A.thermal_pipeline;
       groups.push({ title: T('group.learning_pipeline'), rows: (tp.pending || []).map(function (p) {
         return row('pending ' + p.obs_type, p.status + ' · ' + p.elapsed_minutes + ' min · ' + p.sample_count + ' samples · indoor Δ' + ND.num(ND.dFToDisp(p.indoor_delta_f), 2) + '° · outdoor ' + ND.num(ND.fToDisp(p.outdoor_f), 1) + ND.sym(ND.unit));
-      }).concat(Object.keys(tp.rejection_log_counts || {}).map(function (k) {
-        var n = tp.rejection_log_counts[k], cap = tp.rejection_log_cap;
-        return { k: 'skipped ' + k, v: has(cap) && n >= cap ? cap + ' or more (the list keeps the newest ' + cap + ')' : String(n), hint: 'Observations of this type that were not learned from' };
-      })) });
+      }).concat(Object.keys(tp.rejection_log_counts || {}).reduce(function (acc, k) {
+        // Issue #1775: the list is a rolling buffer of the newest `cap` events per type, not a lifetime count. Passive and
+        // ventilation stretches end normally after their chart-log fit ran ("ended"); only the rest are "skipped".
+        var n = tp.rejection_log_counts[k], cap = tp.rejection_log_cap, ended = (tp.rejection_log_ended || {})[k] || 0;
+        var fmtN = function (c) { return has(cap) && n >= cap ? c + ' or more' : String(c); };  // a full list has dropped older events of either kind
+        if (ended) acc.push({ k: 'ended ' + k, v: fmtN(ended), hint: 'Passive and ventilation stretches that ended (HVAC started, a window or the fan changed, the window cap); not a rejection. Rolling list of the newest ' + (cap || 100) + ' events, not a lifetime total' });
+        if (n - ended > 0 || !ended) acc.push({ k: 'skipped ' + k, v: fmtN(n - ended), hint: 'Observations of this type that were not learned from. Rolling list of the newest ' + (cap || 100) + ' events, not a lifetime total' });
+        return acc;
+      }, [])) });
     }
     var lc = EV && EV.diagnostics && EV.diagnostics.last_command;
     if (lc) groups.push({ title: T('group.last_command'), rows: Object.keys(lc).map(function (k) { return row(k, fmt(lc[k])); }) });

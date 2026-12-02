@@ -284,7 +284,11 @@ def build_fan_profile(
     )
     on_value = None
     for want in _ON_PREFERENCE:
-        on_value = first(lambda i, w=want: _norm(i.mode) == w and i.role is FanRole.ON)
+
+        def _wanted_on(i: FanModeInfo, w: str = want) -> bool:
+            return _norm(i.mode) == w and i.role is FanRole.ON
+
+        on_value = first(_wanted_on)
         if on_value:
             break
     on_value = on_value or first(lambda i: i.role is FanRole.ON)
@@ -386,8 +390,10 @@ class StoredThermostat:
     def from_dict(cls, data: Any) -> StoredThermostat | None:
         if not isinstance(data, dict) or not isinstance(data.get("fingerprint"), str):
             return None
-        ev = data.get("evidence") if isinstance(data.get("evidence"), dict) else {}
-        modes = data.get("fan_modes") if isinstance(data.get("fan_modes"), list) else []
+        raw_ev = data.get("evidence")
+        ev = raw_ev if isinstance(raw_ev, dict) else {}
+        raw_modes = data.get("fan_modes")
+        modes = raw_modes if isinstance(raw_modes, list) else []
 
         def _s(key: str) -> str | None:
             return data.get(key) if isinstance(data.get(key), str) else None

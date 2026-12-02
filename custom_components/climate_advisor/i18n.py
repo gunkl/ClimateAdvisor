@@ -1381,8 +1381,8 @@ def ensure_catalogs() -> None:
     if _LOADED_FROM is not None or _ENSURE_TRIED:
         return
     with _ENSURE_LOCK:
-        if _LOADED_FROM is not None or _ENSURE_TRIED:
-            return
+        if _LOADED_FROM is not None or _ENSURE_TRIED:  # re-check under the lock: another thread may have loaded
+            return  # type: ignore[unreachable]  # mypy cannot see the other thread's write to the module global
         try:
             load_catalogs()
         except Exception as err:  # noqa: BLE001 - any failure (bad JSON, missing file, mismatched index) is non-fatal
@@ -1487,7 +1487,7 @@ def render(msg: Msg | Code | str, lang: str) -> str:
     if isinstance(msg, Code):
         msg = Msg(msg.key)
     if not isinstance(msg, Msg):
-        if _strict():
+        if _strict():  # type: ignore[unreachable]  # defensive guard for untyped callers passing a wrong type
             raise I18nError(f"cannot render {type(msg).__name__}: expected a Msg, Code or str")
         _warn_once(f"render() got a {type(msg).__name__}, not a Msg")
         return ""

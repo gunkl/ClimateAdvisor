@@ -304,16 +304,18 @@ def _transition_from_no_grace(
         return OverrideGraceTransition(current_state, next_state, kind, "resumed", inputs.now)
 
     if kind == OverrideGraceFsmEventKind.OVERRIDE_CANCELLED:
-        outcome = decide_override_cancel_outcome(
+        cancel_outcome = decide_override_cancel_outcome(
             manual_override_active=inputs.manual_override_active,
             fan_override_active=inputs.fan_override_active,
             grace_active=False,
             confirm_pending=current_state[0] == OverrideConfirmState.PENDING,
         )
         next_state = (
-            current_state if outcome == OverrideCancelOutcome.NOOP else (OverrideConfirmState.IDLE, GraceState.NONE)
+            current_state
+            if cancel_outcome == OverrideCancelOutcome.NOOP
+            else (OverrideConfirmState.IDLE, GraceState.NONE)
         )
-        return OverrideGraceTransition(current_state, next_state, kind, outcome.value, inputs.now)
+        return OverrideGraceTransition(current_state, next_state, kind, cancel_outcome.value, inputs.now)
 
     # OVERRIDE_SUPERSEDED / GRACE_TIMER_EXPIRED: not reachable with no grace
     # active (supersession requires an active override's grace already
@@ -364,8 +366,10 @@ def _transition_from_grace_protecting(
         # behind it, FAN_OVERRIDE_DETECTED) is running -- the pause and a protecting grace DO
         # coexist, so this is not a no-op: the press must become a pending confirmation.
         next_state = _land_after_detection(inputs, GraceState.ACTIVE_PROTECTING_OVERRIDE)
-        outcome = "detected" if kind == OverrideGraceFsmEventKind.OVERRIDE_DETECTED else "override_confirmation_started"
-        return OverrideGraceTransition(current_state, next_state, kind, outcome, inputs.now)
+        detect_outcome = (
+            "detected" if kind == OverrideGraceFsmEventKind.OVERRIDE_DETECTED else "override_confirmation_started"
+        )
+        return OverrideGraceTransition(current_state, next_state, kind, detect_outcome, inputs.now)
 
     if kind == OverrideGraceFsmEventKind.OVERRIDE_CONFIRM_EXPIRED and current_state[0] == OverrideConfirmState.PENDING:
         # Issue #1158: a change that became pending under this grace (above) must be able to end, or
@@ -442,15 +446,17 @@ def _transition_from_grace_unprotected(
         return OverrideGraceTransition(current_state, next_state, kind, path.value, inputs.now)
 
     if kind == OverrideGraceFsmEventKind.OVERRIDE_CANCELLED:
-        outcome = decide_override_cancel_outcome(
+        grace_cancel_outcome = decide_override_cancel_outcome(
             manual_override_active=inputs.manual_override_active,
             fan_override_active=inputs.fan_override_active,
             grace_active=True,
         )
         next_state = (
-            current_state if outcome == OverrideCancelOutcome.NOOP else (OverrideConfirmState.IDLE, GraceState.NONE)
+            current_state
+            if grace_cancel_outcome == OverrideCancelOutcome.NOOP
+            else (OverrideConfirmState.IDLE, GraceState.NONE)
         )
-        return OverrideGraceTransition(current_state, next_state, kind, outcome.value, inputs.now)
+        return OverrideGraceTransition(current_state, next_state, kind, grace_cancel_outcome.value, inputs.now)
 
     # OVERRIDE_SUPERSEDED: requires an active override to supersede, not
     # reachable while unprotected. DASHBOARD_RESUME: guards on paused_by_door; defensive no-op.

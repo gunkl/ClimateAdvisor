@@ -247,7 +247,8 @@ def recent_hvac_events(coordinator: Any, limit: int = 40) -> list[dict[str, Any]
     if not isinstance(log, list):
         return []
     picked = [e for e in log if isinstance(e, dict) and str(e.get("type", "")).startswith(_HVAC_EVENT_PREFIXES)]
-    return redact_sensitive(picked[-limit:])
+    redacted: list[dict[str, Any]] = redact_sensitive(picked[-limit:])
+    return redacted
 
 
 def _control_quality_inputs(coordinator: Any, config: dict[str, Any]) -> dict[str, Any] | None:

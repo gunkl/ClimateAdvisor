@@ -41,7 +41,7 @@ rules:
     comment: Each zone's coordinator on entry.runtime_data with a typed alias (#1639).
   test-before-configure:
     status: exempt
-    comment: Setup picks local entities only; the Claude key is tested live where it is entered.
+    comment: Setup picks local entities only; the stored credential is the GitHub token, which the config flow and the re-authentication step test live (#1643).
   test-before-setup:
     status: done
     comment: The first refresh raises not-ready if the update fails; a zone does not wait for its thermostat (#1640).
@@ -73,7 +73,7 @@ rules:
     comment: UpdateFailed; traceback once per outage, recovery once (#1651).
   parallel-updates:
     status: done
-    comment: PARALLEL_UPDATES = 0 on both platforms (#1651).
+    comment: PARALLEL_UPDATES = 0 on all three platforms (sensor, switch, binary_sensor) (#1651).
   reauthentication-flow:
     status: done
     comment: >-
@@ -146,7 +146,7 @@ rules:
     status: exempt
     comment: >-
       No library to inject a web session into. Every HTTP call Climate Advisor makes itself uses Home Assistant's
-      shared aiohttp session (api.py, ai_skills_context.py), and AI requests go through HA's AI Task (#1650).
+      shared aiohttp session (api.py, ai_skills_context.py, config_flow.py), and AI requests go through HA's AI Task (#1650).
   strict-typing:
     status: todo
     comment: Partial. mypy ratchet in CI, .strict-typing lists the strict modules (#1645, incremental).

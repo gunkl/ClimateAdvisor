@@ -85,5 +85,5 @@ def window_open_at(span: Any, ts: datetime) -> bool:
     if not span:
         return False
     if isinstance(span[0], datetime):
-        return span[0] <= ts < span[1]
+        return bool(span[0] <= ts < span[1])
     return any(a <= ts < b for a, b in span)

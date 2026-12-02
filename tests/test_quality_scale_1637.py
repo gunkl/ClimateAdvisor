@@ -9,7 +9,7 @@ These tests pin each rule so a later change cannot silently undo it:
 - common-modules / devices: one shared base entity and device (``entity.py``), ``entry_type=SERVICE``;
 - entity-unique-id: the unique ids are exactly the ones every existing install already has;
 - entity-category / entity-disabled-by-default: which entities, and only those;
-- parallel-updates: both platforms set ``PARALLEL_UPDATES = 0``;
+- parallel-updates: all three platforms set ``PARALLEL_UPDATES = 0``;
 - exception-translations: the new ``update_failed`` message exists in every language and keeps its placeholder.
 """
 

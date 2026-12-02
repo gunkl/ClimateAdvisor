@@ -21,7 +21,7 @@ import datetime
 import functools
 import logging
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -66,7 +66,7 @@ _current_zone_label: contextvars.ContextVar[str | None] = contextvars.ContextVar
 
 
 @contextmanager
-def zone_scope(zone_label: str | None):
+def zone_scope(zone_label: str | None) -> Iterator[None]:
     """Set the ambient zone label for the duration of a ``with`` block.
 
     Covers directly-awaited async code and code scheduled as an asyncio Task

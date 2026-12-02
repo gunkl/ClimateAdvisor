@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.116] — 2026-12-02
+
+### Changed
+- Quality scale (#1637, internal; no behaviour change): six more modules now pass strict type checking and join the strict-typing list: the house-model predictor, the cycle model and recorder, the night strategy, the operation timeline and the learning store. Type annotations and type narrowing only; nothing changes in how your house is controlled or what you see.
+
 ## [0.9.115] — 2026-12-02
 
 ### Fixed

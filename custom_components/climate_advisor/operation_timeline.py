@@ -32,7 +32,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from enum import StrEnum
-from typing import Any
+from typing import Any, cast
 
 from . import i18n
 from .const import (
@@ -846,7 +846,7 @@ class TimelineStep:
 
     @property
     def facts(self) -> Mapping[str, Any]:
-        return self.meta.get("facts", {})
+        return cast("Mapping[str, Any]", self.meta.get("facts", {}))
 
     @property
     def grade(self) -> str:
@@ -2129,7 +2129,7 @@ def build_timeline(
         minute = seg.start.time().replace(second=0, microsecond=0)
         if seg.occupancy in ("home", "guest"):
             edge = _armed_edge(seg, predicted_at(seg.start))
-            facts = {
+            facts: dict[str, Any] = {
                 "t": seg.start,
                 "floor": seg.base_floor,
                 "ceiling": seg.base_ceiling,
@@ -2275,7 +2275,7 @@ def build_timeline(
         if aseg is not None:
             day_mode = snap.day_modes.get(snap.tou_av_start.date(), aseg.mode)
             widen_ceiling = day_mode != "heat"
-            edge = aseg.ceiling + snap.tou_av_expansion_f if widen_ceiling else aseg.floor - snap.tou_av_expansion_f
+            tou_edge = aseg.ceiling + snap.tou_av_expansion_f if widen_ceiling else aseg.floor - snap.tou_av_expansion_f
             label = "vacation" if snap.occupancy_mode == OCCUPANCY_VACATION else "away"
             if snap.tou_av_start > now:
                 add(
@@ -2286,11 +2286,11 @@ def build_timeline(
                     {
                         "t": snap.tou_av_start,
                         "occupancy": label,
-                        "edge": edge,
+                        "edge": tou_edge,
                         "end": snap.tou_av_end,
                         "side": "ceiling" if widen_ceiling else "floor",
                     },
-                    target_f=edge,
+                    target_f=tou_edge,
                     mode=day_mode,
                 )
             add(
@@ -2388,14 +2388,14 @@ def build_timeline(
     hold_until: datetime | None = None
     if (snap.manual_override_active or snap.grace_active) and snap.grace_end is not None and snap.grace_end > now:
         hold_until = snap.grace_end
-        seg = index.at(hold_until)
-        if seg is not None:
+        hold_seg = index.at(hold_until)
+        if hold_seg is not None:
             add(
                 hold_until,
                 StepKind.RESUME_SCHEDULE,
                 "resume_schedule",
                 "high",
-                {"t": hold_until, "floor": seg.floor, "ceiling": seg.ceiling},
+                {"t": hold_until, "floor": hold_seg.floor, "ceiling": hold_seg.ceiling},
             )
     steps = _apply_holds(steps, snap, hold_until, unit, dropped)
     steps.sort(key=lambda s: (s.ts, 0 if s.actor == Actor.CA else 1, s.kind.value))
@@ -2807,6 +2807,7 @@ def _refresh_open_until(steps: list[TimelineStep], now: datetime, unit: str) -> 
             close = next((c for c in steps[i + 1 :] if c.kind == StepKind.WINDOWS_CLOSE and c.ts > s.ts), None)
             if close is not None and s.facts.get("end") != _jsonable(close.ts):
                 facts = {**s.facts, "t": s.ts, "end": close.ts}
+                msg: i18n.Msg | None
                 try:
                     msg = sentence_msg(s.reason, unit, ref=now, **facts)
                     text = _en(msg)

@@ -265,10 +265,10 @@ class CycleRecorder:
     # ------------------------------------------------------------------
 
     def on_edge(
-        self, ts: float, mode: str, T: float | None, out: float | None = None, setpoint: float | None = None
+        self, ts: float | None, mode: str, T: float | None, out: float | None = None, setpoint: float | None = None
     ) -> list[dict[str, Any]]:
         """The equipment started ``mode`` at ``ts`` with indoor ``T`` / outdoor ``out``. Returns closed cycles."""
-        ts = _num(ts)  # type: ignore[assignment]
+        ts = _num(ts)
         if ts is None or mode not in self._modes:
             return []
         closed = self._expire(ts)
@@ -310,9 +310,9 @@ class CycleRecorder:
             c["outdoor"].append([round(ts, 3), o])
         return closed
 
-    def off_edge(self, ts: float, T: float | None = None) -> list[dict[str, Any]]:
+    def off_edge(self, ts: float | None, T: float | None = None) -> list[dict[str, Any]]:
         """The equipment stopped at ``ts``. Ignored when no cycle is running. Returns closed cycles."""
-        ts = _num(ts)  # type: ignore[assignment]
+        ts = _num(ts)
         if ts is None:
             return []
         closed = self._expire(ts)
@@ -328,9 +328,9 @@ class CycleRecorder:
                     closed.append(self._close(mode, CUT_SETPOINT_CHANGE))
         return closed
 
-    def reading(self, ts: float, T: float | None, entity: str | None = None) -> list[dict[str, Any]]:
+    def reading(self, ts: float | None, T: float | None, entity: str | None = None) -> list[dict[str, Any]]:
         """An indoor band-sensor reading changed. Returns closed cycles (a coast window that has elapsed)."""
-        ts = _num(ts)  # type: ignore[assignment]
+        ts = _num(ts)
         temp = _num(T)
         if ts is None:
             return []
@@ -348,9 +348,9 @@ class CycleRecorder:
             self._append(c, ts, temp)
         return closed
 
-    def outdoor(self, ts: float, T_out: float | None) -> list[dict[str, Any]]:
+    def outdoor(self, ts: float | None, T_out: float | None) -> list[dict[str, Any]]:
         """An outdoor temperature reading. Returns closed cycles."""
-        ts = _num(ts)  # type: ignore[assignment]
+        ts = _num(ts)
         o = _num(T_out)
         if ts is None:
             return []
@@ -365,9 +365,9 @@ class CycleRecorder:
                 pts.append([round(ts, 3), o])
         return closed
 
-    def flags(self, ts: float, windows: bool, fan: bool, nat_vent: bool) -> list[dict[str, Any]]:
+    def flags(self, ts: float | None, windows: bool, fan: bool, nat_vent: bool) -> list[dict[str, Any]]:
         """The window / fan / nat-vent state now. A change is stamped on the open cycles at ``ts``."""
-        ts = _num(ts)  # type: ignore[assignment]
+        ts = _num(ts)
         if ts is None:
             return []
         closed = self._expire(ts)
@@ -383,12 +383,12 @@ class CycleRecorder:
                     self._append(c, ts, c["samples"][-1][1], force=True)
         return closed
 
-    def gap(self, ts: float, reason: str) -> list[dict[str, Any]]:
+    def gap(self, ts: float | None, reason: str) -> list[dict[str, Any]]:
         """Home Assistant restarted or the thermostat became unavailable/unknown. NOT an off edge.
 
         Closes every open cycle with ``cut=reason`` and flags the next sample ``gap_before``.
         """
-        ts = _num(ts)  # type: ignore[assignment]
+        ts = _num(ts)
         if ts is None:
             return []
         reason = CUT_RESTART if reason == CUT_RESTART else CUT_UNAVAILABLE
@@ -402,7 +402,7 @@ class CycleRecorder:
         self._gap_bits = CYCLE_FLAG_GAP_BEFORE | (CYCLE_FLAG_UNAVAILABLE if reason == CUT_UNAVAILABLE else 0)
         return closed
 
-    def setpoint_change(self, ts: float, setpoint: float | None = None) -> list[dict[str, Any]]:
+    def setpoint_change(self, ts: float | None, setpoint: float | None = None) -> list[dict[str, Any]]:
         """The setpoint changed (``setpoint``: the new one, for a continuation cycle). Returns closed cycles.
 
         A running cycle is not closed yet: the change is remembered and the run ends at the off edge (or mode switch)
@@ -410,7 +410,7 @@ class CycleRecorder:
         cycle closes now (``cut="setpoint_change"``): its run and the coast so far are kept, the rest is not recorded.
         A second change inside the window keeps the first change's time.
         """
-        ts = _num(ts)  # type: ignore[assignment]
+        ts = _num(ts)
         if ts is None:
             return []
         closed = self._expire(ts)
@@ -426,7 +426,7 @@ class CycleRecorder:
                 closed.append(self._close(mode, CUT_SETPOINT_CHANGE))
         return closed
 
-    def tick(self, ts: float) -> list[dict[str, Any]]:
+    def tick(self, ts: float | None) -> list[dict[str, Any]]:
         """Periodic (5-minute) call: closes cycles whose coast window has elapsed."""
-        ts = _num(ts)  # type: ignore[assignment]
+        ts = _num(ts)
         return [] if ts is None else self._expire(ts)

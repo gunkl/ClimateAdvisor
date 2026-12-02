@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, TypedDict, TypeGuard, cast
 
 from homeassistant.util import dt as dt_util
 
@@ -417,11 +417,12 @@ def _resolve_solar_phase_offset(cache: dict) -> float:
 
     if primary is not None and secondary_qualified:
         keep = _evidence_keep({"keep": cache.get("solar_phase_offset_keep")})
-        return keep * float(primary) + (1.0 - keep) * float(secondary)
+        # narrowing: secondary_qualified => secondary is not None
+        return keep * float(primary) + (1.0 - keep) * float(cast("float", secondary))
     if primary is not None:
         return float(primary)
     if secondary_qualified:
-        return float(secondary)
+        return float(cast("float", secondary))  # narrowing: qualified => not None
 
     # Nothing has ever been learned — use configured default
     return float(THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT)
@@ -443,7 +444,8 @@ def migrate_solar_phase_keep(cache: dict, today: Any) -> bool:
 
     def _old_stale(stamp: Any) -> bool:
         try:
-            return (today - datetime.fromisoformat(str(stamp)[:10]).date()).days > THERMAL_PARAM_STALE_DAYS
+            stale = (today - datetime.fromisoformat(str(stamp)[:10]).date()).days > THERMAL_PARAM_STALE_DAYS
+            return cast("bool", stale)  # ``today`` is Any
         except ValueError, TypeError:
             return True
 
@@ -827,14 +829,15 @@ def compute_k_env_solar(
     pairs = []
     for i in range(len(samples) - 1):
         s0, s1 = samples[i], samples[i + 1]
-        t0_in = s0.get("indoor_temp_f")
-        t1_in = s1.get("indoor_temp_f")
-        t0_out = s0.get("outdoor_temp_f")
-        t1_out = s1.get("outdoor_temp_f")
+        # cast: the ``any(v is None ...)`` skip below proves these six are present
+        t0_in = cast("float", s0.get("indoor_temp_f"))
+        t1_in = cast("float", s1.get("indoor_temp_f"))
+        t0_out = cast("float", s0.get("outdoor_temp_f"))
+        t1_out = cast("float", s1.get("outdoor_temp_f"))
         sf0 = s0.get("solar_factor", 0.0)
         sf1 = s1.get("solar_factor", 0.0)
-        e0 = s0.get("elapsed_minutes")
-        e1 = s1.get("elapsed_minutes")
+        e0 = cast("float", s0.get("elapsed_minutes"))
+        e1 = cast("float", s1.get("elapsed_minutes"))
         if any(v is None for v in (t0_in, t1_in, t0_out, t1_out, e0, e1)):
             continue
         dt_hours = (e1 - e0) / 60.0
@@ -1069,7 +1072,7 @@ def _obs_rate_weight(obs: dict, *, legacy: bool) -> float:
 
 def _newer_share(n_newer: float) -> float:
     """The share of its weight an observation keeps once ``n_newer`` newer ones feed the same rate (Issue #1523)."""
-    return 0.5 ** (n_newer / THERMAL_EVIDENCE_HALF_N)
+    return cast("float", 0.5 ** (n_newer / THERMAL_EVIDENCE_HALF_N))
 
 
 def thermal_obs_kind(obs: dict) -> str:
@@ -1120,7 +1123,7 @@ def aged_rates(observations: list[dict], prior: Any = None) -> dict[str, float]:
     """
     entries: dict[str, list[tuple[float, float, str]]] = {f: [] for f in _AGED_RATE_FIELDS}
 
-    def _num(v: Any) -> bool:
+    def _num(v: Any) -> TypeGuard[float]:
         return isinstance(v, (int, float)) and not isinstance(v, bool)
 
     for o in observations:
@@ -1430,7 +1433,8 @@ class LearningEngine:
                 self._ensure_rate_prior()
                 self._recompute_aged_rates()
                 # Validate rejection_log is a dict; apply per-obs-type cap on load
-                if not isinstance(self._state.rejection_log, dict):
+                # cast Any: loaded JSON may hold any type, which the dataclass annotations cannot say
+                if not isinstance(cast("Any", self._state.rejection_log), dict):
                     self._state.rejection_log = {}
                 else:
                     for _obs_type, _entries in list(self._state.rejection_log.items()):
@@ -1441,9 +1445,9 @@ class LearningEngine:
                 # Validate restart-cause diagnostics fields (Issue #403)
                 if not isinstance(self._state.last_shutdown_version, str):
                     self._state.last_shutdown_version = None
-                if not isinstance(self._state.clean_shutdown, bool):
+                if not isinstance(cast("Any", self._state.clean_shutdown), bool):
                     self._state.clean_shutdown = False
-                if not isinstance(self._state.user_initiated_restart, bool):
+                if not isinstance(cast("Any", self._state.user_initiated_restart), bool):
                     self._state.user_initiated_restart = False
                 if self._state.last_shutdown_kind not in SHUTDOWN_KINDS:
                     self._state.last_shutdown_kind = None
@@ -1666,7 +1670,7 @@ class LearningEngine:
             self._state.thermal_model_cache = cache
         self._ensure_rate_prior()  # the evidence carried at upgrade must exist before the counts are rewritten
 
-        def _num(v: Any) -> bool:
+        def _num(v: Any) -> TypeGuard[float]:
             return isinstance(v, (int, float)) and not isinstance(v, bool)
 
         q = result.get("q")
@@ -1759,7 +1763,7 @@ class LearningEngine:
             rec["held"] = held
         cache[f"cycle_fit_{mode}"] = rec
         if applied:
-            cache[field_name] = round(float(q), 4)
+            cache[field_name] = round(float(cast("float", q)), 4)  # narrowing: applied => usable => q is a number
         elif primary_is_v3:
             held_rate = self._held_rate(cache, mode, None)
             if held_rate is not None:
@@ -2566,7 +2570,7 @@ class LearningEngine:
         """Return a record dict for the given date, or None."""
         for rec in reversed(self._state.records):
             if rec.get("date") == date_str:
-                return rec
+                return cast("dict", rec)
         return None
 
     def generate_suggestions(self, lang: str | None = None) -> list[str]:

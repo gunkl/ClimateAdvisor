@@ -84,12 +84,18 @@ class Env:
         coord._startup_coalesce_active = False
         self.coord = coord
         self.emit = MagicMock()
+        self.now = NOW
+
+    def hold_off_passes(self, caplog):
+        """A failing companion is held for the hold-off (Issue #1775): tick once inside it, then past it."""
+        assert self.tick(caplog) == []
+        self.now += _dt.timedelta(minutes=6)
 
     def tick(self, caplog):
         caplog.clear()
         with (
             patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=self.sleep_on),
-            patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=NOW),
+            patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=self.now),
             patch.object(ClimateAdvisorCoordinator, "_emit_event", self.emit),
         ):
             self.coord._refresh_indoor_sensor_health()
@@ -114,6 +120,7 @@ def test_companion_enters_and_leaves_one_line_each(caplog):
     assert env.events() == []  # "using" is not a switch
 
     env.states[COMP] = _state("unavailable", "Thermostat Current Temperature")
+    env.hold_off_passes(caplog)  # Issue #1775: a blip is held first
     out = env.tick(caplog)
     assert out == [
         'Zone "Zone 1": room temperature now from "Thermostat" (climate.thermostat, thermostat, 69°F)'
@@ -149,6 +156,7 @@ def test_activity_entry_content(caplog):
     env = Env(_states())
     env.tick(caplog)
     env.states[COMP] = _state("71.9", "Thermostat Current Temperature")
+    env.hold_off_passes(caplog)
     env.tick(caplog)
     (event,) = env.events()
     assert event == {
@@ -205,6 +213,7 @@ def test_coalesce_silent_then_one_using_line(caplog):
     env.coord._startup_coalesce_active = True
     assert env.tick(caplog) == []
     env.states[COMP] = _state("unavailable")  # a change during coalescing stays silent too
+    env.hold_off_passes(caplog)
     assert env.tick(caplog) == []
     env.coord._startup_coalesce_active = False
     out = env.tick(caplog)
@@ -303,6 +312,7 @@ def test_note_indoor_companion_writes_no_switch_line(caplog):
     env = Env(_states())
     env.tick(caplog)
     env.states[COMP] = _state("unavailable")
+    env.hold_off_passes(caplog)
     env.tick(caplog)
     assert not [r for r in caplog.records if "finer sensor entity=" in r.getMessage()]
     assert env.coord._indoor_companion_in_use is None

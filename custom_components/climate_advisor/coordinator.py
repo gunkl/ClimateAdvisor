@@ -2970,6 +2970,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if not isinstance(getattr(self, "_thermostat_profiles", None), ThermostatProfileStore):
                 self._thermostat_profiles = ThermostatProfileStore()
             self._thermostat_profiles.load(state["thermostat_profiles"])
+        self._restore_companion_proven(state.get("companion_proven"))  # Issue #1775
         if state_date == yesterday_str and state.get("today_record"):
             try:
                 rec_data = state["today_record"]
@@ -3418,6 +3419,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if isinstance(getattr(self, "_thermostat_profiles", None), ThermostatProfileStore)
                 else None
             ),
+            "companion_proven": self._companion_proven_to_dict(),  # Issue #1775
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
             "vent_k_relearn_1505": getattr(self, "_vent_k_relearn_1505", False),
@@ -3440,6 +3442,33 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # dark survives a restart. Kept across the date boundary (restored before the same-day check).
             "sensor_last_real_reading": dict(self._sensor_last_readings()),
         }
+
+    def _companion_proven_to_dict(self) -> dict[str, str]:
+        """The proven finer companions as ``{companion entity: thermostat entity it was proven against}`` (#1775).
+
+        A companion the discovery no longer lists (removed or disabled) is dropped; with no discovery result yet
+        (registry not ready) nothing is pruned, so a start-up race cannot erase the latch.
+        """
+        companion = getattr(self, "_companion", None)
+        climate = self.config.get("climate_entity")
+        if companion is None or not isinstance(climate, str):
+            return {}
+        known = set(companion.entities)
+        return {e: climate for e in sorted(companion.proven) if not known or e in known}
+
+    def _restore_companion_proven(self, raw: Any) -> None:
+        """Restore the proven set from the state file before the first resolution (#1775); a missing key is empty."""
+        companion = getattr(self, "_companion", None)
+        climate = self.config.get("climate_entity")
+        if companion is None or not isinstance(raw, dict):
+            return
+        known = set(companion.entities)
+        restored = {
+            e for e, against in raw.items() if isinstance(e, str) and against == climate and (not known or e in known)
+        }
+        if restored:
+            companion.proven |= restored
+            _LOGGER.info("Restored %d proven finer companion sensor(s) from the state file", len(restored))
 
     async def _async_save_state(self) -> None:
         """Persist current operational state to disk."""

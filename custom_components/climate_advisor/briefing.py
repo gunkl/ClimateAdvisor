@@ -1054,6 +1054,7 @@ def _tldr_msg(
     elif facts.hot_morning and facts.hot_evening and facts.close is not None:
         # Issue #878: close/open resolved TOGETHER (see resolve_window_pair()) -- the incident (Close by 6:00 PM /
         # Open 5:00 PM+) is prevented when the facts were gathered.
+        assert facts.hot_evening_open is not None  # resolved together with the close (Issue #878)
         windows_row = i18n.Msg(
             "briefing.tldr.windows_hot_both",
             when=facts.close.msg,
@@ -1152,7 +1153,7 @@ def _trend_description(c: DayClassification, temp_unit: str = FAHRENHEIT) -> str
 
 
 def _hot_day_msg(
-    c,
+    c: DayClassification,
     facts: _BriefingFacts,
     fan_mode: str = FAN_MODE_DISABLED,
     temp_unit: str = FAHRENHEIT,
@@ -1194,6 +1195,7 @@ def _hot_day_msg(
 
     close_p = blinds_p = reopen_p = None
     if has_morning:
+        assert close is not None  # has_morning implies a resolved close
         # Issue #878-followup: "already reached" is only meaningful when the dynamic cutoff is in play -- a
         # static fallback hour (including a cutoff dated another day) is a plain configured hour.
         if close.already:
@@ -1202,8 +1204,10 @@ def _hot_day_msg(
             close_p = i18n.Msg("briefing.hot.close_at", threshold=threshold, time=_clock(close.at))
         blinds_p = i18n.Msg("briefing.hot.blinds_after_close", hold=hold, evening="yes" if has_evening else "no")
         if has_evening:
+            assert facts.hot_evening_open is not None
             reopen_p = reopen_clause_msg(_clock(facts.hot_evening_open), reopening_from_closed_all_day=False)
     elif has_evening:
+        assert facts.hot_evening_open is not None
         blinds_p = i18n.Msg("briefing.hot.sealed_evening", hold=hold)
         reopen_p = reopen_clause_msg(_clock(facts.hot_evening_open), reopening_from_closed_all_day=True)
     else:
@@ -1214,7 +1218,7 @@ def _hot_day_msg(
 
 
 def _hot_advisory_msg(
-    c,
+    c: DayClassification,
     facts: _BriefingFacts,
     fan_mode: str = FAN_MODE_DISABLED,
     temp_unit: str = FAHRENHEIT,
@@ -1233,6 +1237,7 @@ def _hot_advisory_msg(
     )
     close_p = reopen_p = None
     if has_morning:
+        assert close is not None  # has_morning implies a resolved close
         close_p = i18n.Msg(
             "briefing.advisory.hot_close",
             threshold=threshold,
@@ -1240,13 +1245,14 @@ def _hot_advisory_msg(
             time=_clock(close.at),
         )
     if has_evening:
+        assert facts.hot_evening_open is not None
         reopen_p = i18n.Msg("briefing.advisory.reopen", time=_clock(facts.hot_evening_open))
     blinds_p = i18n.Msg("briefing.advisory.blinds")
     fan_p = i18n.Msg("briefing.hot.fan") if fan_mode != FAN_MODE_DISABLED and (has_morning or has_evening) else None
     return _slots("briefing.hot.plan", opener=opener, close=close_p, blinds=blinds_p, reopen=reopen_p, fan=fan_p)
 
 
-def _cold_advisory_msg(c, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n.Msg:
+def _cold_advisory_msg(c: DayClassification, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n.Msg:
     """Issue #1488 (mirror): the cool / cold-day plan for a zone that cannot heat now (cool-only equipment, a heat
     lockout, the Cool-only season). Nothing here will heat the house, so the plan is "close up, the sun is your heat",
     with no heater, pre-heat or bedtime set-back promise."""
@@ -1264,7 +1270,7 @@ def _cold_advisory_msg(c, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) ->
 
 
 def _warm_day_msg(
-    c,
+    c: DayClassification,
     facts: _BriefingFacts,
     fan_mode: str = FAN_MODE_DISABLED,
     temp_unit: str = FAHRENHEIT,
@@ -1331,6 +1337,7 @@ def _warm_day_msg(
             # return the nearest future grid point — not a real future prediction. Asserting
             # it as "Close up at {HH:MM}" hours after the real (earlier) crossing already
             # passed is a false future-scheduled claim.
+            assert _close is not None  # _dynamic implies a resolved close
             _already = _close.already
             # Issue #535: two distinct reasons the cutoff can fire — outdoor air rising
             # above indoor (the original predicate), or indoor forecast to reach the
@@ -1438,7 +1445,7 @@ def _warm_day_msg(
 
 
 def _mild_day_msg(
-    c,
+    c: DayClassification,
     facts: _BriefingFacts,
     temp_unit: str = FAHRENHEIT,
     mild_events: dict | None = None,
@@ -1554,7 +1561,7 @@ def _mild_day_msg(
     return _slots("briefing.mild.plan", first=first, near=near, tip=tip, close=close_p, reopen=reopen)
 
 
-def _cool_day_msg(c, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n.Msg:
+def _cool_day_msg(c: DayClassification, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n.Msg:
     """Conversational plan for cool days (45-59°F).
 
     Issue #1231: an empty house (away/vacation) gets the lead line only -- the engine holds the away setback
@@ -1571,7 +1578,7 @@ def _cool_day_msg(c, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n
     return _slots("briefing.cool.plan", lead=lead, bedtime=bedtime)
 
 
-def _cold_day_msg(c, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n.Msg:
+def _cold_day_msg(c: DayClassification, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n.Msg:
     """Conversational plan for cold days (below 45°F).
 
     Issue #1231: an empty house (away/vacation) gets the lead line only. At home, the bedtime target is compared
@@ -1607,9 +1614,9 @@ def _cold_day_msg(c, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n
 
 
 def _leaving_home_msg(
-    c,
-    setback_heat,
-    setback_cool,
+    c: DayClassification,
+    setback_heat: float,
+    setback_cool: float,
     occupancy_mode: str = "home",
     temp_unit: str = FAHRENHEIT,
     automation_overridden: bool = False,
@@ -1682,7 +1689,7 @@ def _leaving_home_msg(
 
 
 def _fresh_air_msg(
-    c,
+    c: DayClassification,
     facts: _BriefingFacts,
     debounce_seconds: int = DEFAULT_SENSOR_DEBOUNCE_SECONDS,
     temp_unit: str = FAHRENHEIT,
@@ -1748,7 +1755,7 @@ def _grace_period_msg(
 
 
 def _tonight_msg(
-    c,
+    c: DayClassification,
     facts: _BriefingFacts,
     temp_unit: str = FAHRENHEIT,
     adaptive_thermal_active: bool = False,

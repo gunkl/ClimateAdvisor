@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.106] — 2026-12-02
+
+### Changed
+- Internal clean-up for Home Assistant's `strict-typing` quality-scale rule (#1637): five more modules (REST API, briefing text, AI context builder, config flow, sensors) now pass strict type checking and are on the ratchet list. Types and annotations only; nothing changes in how your house is controlled or what you see.
+
 ## [0.9.105] — 2026-11-30
 
 ### Changed

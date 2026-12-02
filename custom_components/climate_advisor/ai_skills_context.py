@@ -1053,7 +1053,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     # --- Per-type health from _build_learning_health() ---
     try:
         health: dict = (
-            coordinator._build_learning_health()
+            coordinator._build_learning_health(for_display=True)
             if callable(getattr(coordinator, "_build_learning_health", None))
             else {}
         )
@@ -1086,6 +1086,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     # Issues #1512/#1516: a new session, fan start or mode switch ends a run early by design.
     _OPERATIONAL_CODES = {
         "abandoned",
+        "stretch_ended",  # Issue #1775: a passive/ventilation stretch ended after its chart-log fit ran
         "indoor_unavailable",
         "new_session_started",
         "fan_activated",
@@ -1136,10 +1137,12 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
         type_health = health.get(obs_type, {})
         committed = type_health.get("committed", 0)
         rejections_by_code: dict = type_health.get("rejections", {})
-        total_rejected = sum(rejections_by_code.values())
+        # Issue #1775: a passive/ventilation stretch that ended normally (its chart-log fit ran) is not a rejection
+        ended = int(type_health.get("ended", 0) or 0)
+        total_rejected = max(sum(rejections_by_code.values()) - ended, 0)
 
         # Split rejections into operational interruptions vs quality failures
-        operational_count = sum(rejections_by_code.get(rc, 0) for rc in _OPERATIONAL_CODES)
+        operational_count = max(sum(rejections_by_code.get(rc, 0) for rc in _OPERATIONAL_CODES) - ended, 0)
         quality_failures: dict[str, int] = {
             rc: cnt for rc, cnt in rejections_by_code.items() if rc in _QUALITY_FAILURE_CODES and cnt > 0
         }
@@ -1165,6 +1168,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
             f"{_REJECTION_LOG_CAP}+ (capped)" if total_rejected >= _REJECTION_LOG_CAP else str(total_rejected)
         )
         lines.append(f"  {obs_type}: {committed} committed, {rejected_display} rejected{suffix}")
+        if ended > 0:
+            lines.append(f"    — stretches that ended normally (fitted from the chart log, not rejections): {ended}")
         if total_rejected == 0:
             lines.append("    — no rejections")
         else:
@@ -3912,6 +3917,18 @@ def _render_thermal_learning_no_observations(p: dict, unit: str) -> tuple[Cell, 
     session_count = p.get("thermal_session_count")
     if session_count is not None:
         settings_parts.append(_m("fact_sessions_today", count=_num(session_count)))
+    # Issue #1775: why today's heating/cooling cycles taught the model nothing (code x count, most frequent first)
+    exclusions = p.get("cycle_exclusions")
+    if isinstance(exclusions, dict) and exclusions:
+        counted = [(str(c), int(n)) for c, n in exclusions.items() if isinstance(n, int | float) and n > 0]
+        counted.sort(key=lambda kv: (-kv[1], kv[0]))
+        if counted:
+            # the dashboard's reason sentences, rendered in the viewer's language
+            items: list[Cell] = [
+                _m("fact_cycle_exclusion_item", reason=i18n.Msg(f"dashboard.analysis.reason.{code}"), n=n)
+                for code, n in counted
+            ]
+            settings_parts.append(_m("fact_cycle_exclusions", reasons=_join(items)))
     return label, _join(settings_parts)
 
 

@@ -913,7 +913,7 @@ class TestWallClockTimeout:
         # rolling window's "keeping alive" log no longer applies; being kept is the behaviour that matters.
 
     def test_ventilated_decay_abandons_at_max_window_low_signal(self, caplog):
-        """ventilated_decay started 241 min ago (past 240-min cap), low |ΔT| → abandoned with max_window_exceeded."""
+        """ventilated_decay started 241 min ago (past the 240-min cap), low |ΔT|: re-opened, no event logged (#1775)."""
         # |indoor - outdoor| = 72.1 - 72.0 = 0.1 < THERMAL_VENT_MIN_SIGNAL_F (0.3)
         indoor, outdoor = 72.1, 72.0
         coord = _make_obs_coord(
@@ -942,9 +942,9 @@ class TestWallClockTimeout:
             "ventilated_decay observation should be abandoned after THERMAL_ROLLING_MAX_WINDOW_MINUTES "
             f"({THERMAL_ROLLING_MAX_WINDOW_MINUTES} min) with low signal"
         )
-        assert any("max_window_exceeded" in r.message for r in caplog.records), (
-            "Expected log with reason 'max_window_exceeded'"
-        )
+        # Issue #1775: the re-open at the cap is deliberate, not an outcome: no rejection event, no abandonment log line
+        assert not getattr(coord, "_rejection_log", {}).get(OBS_TYPE_VENT_WINDOW_DECAY)
+        assert not any("max_window_exceeded" in r.message for r in caplog.records)
 
     def test_ventilated_decay_with_signal_mid_stretch_is_not_fitted_from_live_samples(self):
         """ventilated_decay 61 min in, sensor open, indoor has moved: nothing is committed from the live samples.

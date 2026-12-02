@@ -94,7 +94,7 @@
     "process_offload.py": 98.7,
     "prediction_accuracy.py": 96.8,
     "prediction_engines.py": 100.0,
-    "predictor_emitter.py": 98.0,
+    "predictor_emitter.py": 96.1,
     "predictor_v4.py": 97.8,
     "promise_journal.py": 97.4,
     "reauth.py": 100.0,

@@ -143,7 +143,7 @@ async function debugText(engines, pipeline) {
   const b = await boot('nd_debug.js', payloads, 'celsius');
   b.mods.debug.refresh();
   await new Promise((r) => setTimeout(r, 20));
-  return b.els['dbg-groups'].innerHTML.replace(/<[^>]+>/g, '|').replace(/\|+/g, '| ').replace(/\| /g, '| ');
+  return b.els['dbg-groups'].innerHTML.replace(/<[^>]+>/g, '|').replace(/\|+/g, '| ');
 }
 
 await check('Debug: v3 rows carry their unit and the degree rates are converted', async () => {

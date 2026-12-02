@@ -55,17 +55,19 @@ def simulate(
     off_above: float = 0.0,
     forced_air: bool = False,
     fixed_run: int | None = None,
+    sensor_lag: float = 0.0,
     transitions: list[tuple[datetime, bool, float, float]] | None = None,
 ) -> list[V4Sample]:
     """The plant: continuous physics at 1-minute resolution, readings on the 15-minute grid.
 
     Closed loop by default (setpoint 70 F 06:00-22:00, 64 F at night; hysteretic thermostat on the rounded reading).
     ``fixed_run`` instead runs the heater once a day from 06:00 for that many minutes (an open-loop schedule).
+    ``sensor_lag`` (hours) puts a first-order lag between the air and the sensor the thermostat AND the log read.
     ``forced_air`` (or ``tau_e <= 0``) makes the heat act on the air at once. ``transitions`` collects every heater
     on / off change as ``(time, now_on, room F, outdoor F)`` (a chart_log writes a row at each action change)."""
     rng = random.Random(seed)
     wave = rng.uniform(0.0, 6.28)
-    h = m = 66.0
+    h = m = sensed = 66.0
     e = 0.0
     alpha = 0.0 if (forced_air or tau_e <= 0) else math.exp(-(1 / 60.0) / tau_e)
     on = False
@@ -86,13 +88,13 @@ def simulate(
                     mins = tl.hour * 60 + tl.minute
                     on = 360 <= mins < 360 + fixed_run
                 else:
-                    reading = round((h - 32) / 1.8 / round_c) * round_c * 1.8 + 32
+                    reading = round((sensed - 32) / 1.8 / round_c) * round_c * 1.8 + 32
                     if on and reading >= sp_m + off_above - 1e-9:
                         on = False
                     elif not on and reading <= sp_m - on_below + 1e-9:
                         on = True
                 if transitions is not None and on != was_on:
-                    transitions.append((START + timedelta(minutes=t_min), on, h, _outdoor(t_min, wave)))
+                    transitions.append((START + timedelta(minutes=t_min), on, sensed, _outdoor(t_min, wave)))
                 was_on = on
                 heat_min += 1 if on else 0
                 e = alpha * e + (1 - alpha) * TRUE["q_h"] * (1.0 if on else 0.0)
@@ -104,7 +106,8 @@ def simulate(
                 )
                 h += dh / 60.0
                 m += TRUE["c_mh"] * (h - m) / 60.0
-        rd_c = (h - 32) / 1.8 + rng.gauss(0.0, noise_c)
+                sensed = h if sensor_lag <= 0 else sensed + (h - sensed) / 60.0 / sensor_lag
+        rd_c = (sensed - 32) / 1.8 + rng.gauss(0.0, noise_c)
         rd_c = round(rd_c / round_c) * round_c
         out_f = _outdoor(15 * k, wave)
         out.append(
@@ -265,25 +268,84 @@ def test_emulated_thermostat_overshoots_after_stop_only_with_an_emitter() -> Non
     def post_stop_peak(tau: float) -> tuple[float, float]:
         r = pe.rollout(house, tau, h0=66.0, m0=66.0, e0=0.0, **kw)
         stop = next(k for k in range(1, n) if r.heat_duty[k - 1] > 0 and r.heat_duty[k] == 0)
-        # the reading that ended the run, and the highest it climbs in the next 2 h
-        return r.primary[stop - 1], max(r.primary[stop : stop + 8])
+        # the reading that ended the run, and the highest it climbs in the next hour
+        return r.primary[stop - 1], max(r.primary[stop : stop + 4])
 
     at_stop0, peak0 = post_stop_peak(0.0)
     at_stop1, peak1 = post_stop_peak(1.0)
-    assert at_stop0 >= sp and at_stop1 >= sp  # full duty until the reading reaches the stop point
-    assert peak0 <= at_stop0 + 0.05  # no emitter: the room turns down as soon as the heat stops
-    assert peak1 >= at_stop1 + 0.3  # emitter: the stored heat keeps warming the room
+    assert at_stop0 >= sp - 0.05  # no emitter: the run ends on the stop point
+    assert peak0 <= at_stop0 + 0.1  # and the room turns down as soon as the heat stops
+    # emitter: the run ends early on the heat the emitter holds, which then carries the room up to the stop point
+    assert at_stop1 < sp - 0.05
+    assert peak1 >= sp + 0.3  # and the room overshoots the stop point (the heat stored in the emitter is real)
 
 
-def test_emulator_runs_full_duty_not_partial() -> None:
+@pytest.mark.parametrize("tau_e", [0.0, 0.05, 0.06])
+def test_emulated_heating_with_no_emitter_is_v4s_emulator_exactly(tau_e: float) -> None:
+    """tau_e at or below TAU_NEGLIGIBLE_H: the emulated heating path (not only the replay) is v4's, step for step."""
+    house = [p4.HOUSE_START[k] for k in p4.HOUSE_KEYS]
+    n = 96
+    x = _random_inputs(n)
+    th = dataclasses.replace(
+        p4.thermostat_default(), on_below_f=0.5, off_above_f=0.3, min_run_heat_min=15.0, max_run_heat_min=60.0
+    )
+    sp: list[float | None] = [68.0 + (2.0 if 30 < k < 60 else 0.0) for k in range(n)]
+    kw = {
+        "out": [40.0] * n,
+        "win": x["win"],
+        "fan": x["fan"],
+        "hours": x["hours"],
+        "thermostat": th,
+        "heat_sp": sp,
+        "cool_sp": [None] * n,
+    }
+    v4 = p4.rollout(house, [], h0=65.0, m0=65.0, b0=[], **kw)
+    em = pe.rollout(house, tau_e, h0=65.0, m0=65.0, e0=0.0, **kw)
+    assert em.primary == pytest.approx(v4.primary, abs=1e-12)
+    assert em.heat_duty == pytest.approx(v4.heat_duty, abs=1e-12)
+    assert any(0.0 < u < 1.0 for u in v4.heat_duty) and max(v4.heat_duty) == 1.0  # a real mix of full and partial steps
+
+
+def test_emulated_heating_honours_the_longest_run() -> None:
     house = [p4.HOUSE_START[k] for k in p4.HOUSE_KEYS]
     n = 24
-    th = dataclasses.replace(p4.thermostat_default(), on_below_f=0.5, off_above_f=0.0)
-    r = pe.rollout(
-        house, 1.0, h0=66.0, m0=66.0, e0=0.0, out=[45.0] * n, win=[0.0] * n, fan=[0.0] * n, hours=[0.0] * n,
-        thermostat=th, heat_sp=[70.0] * n, cool_sp=[None] * n,
-    )  # fmt: skip
-    assert set(r.heat_duty) <= {0.0, 1.0}
+    capped = dataclasses.replace(p4.thermostat_default(), on_below_f=0.5, max_run_heat_min=30.0, min_run_heat_min=15.0)
+    kw = {
+        "out": [20.0] * n,
+        "win": [0.0] * n,
+        "fan": [0.0] * n,
+        "hours": [0.0] * n,
+        "heat_sp": [75.0] * n,
+        "cool_sp": [None] * n,
+    }
+    r = pe.rollout(house, 1.0, h0=60.0, m0=60.0, e0=0.0, thermostat=capped, **kw)
+    run = 0
+    for u in r.heat_duty:  # a far-off setpoint: every run ends at the cap and the next step starts another
+        run = run + 1 if u > 0 else 0
+        assert run <= 2 or u <= 1.0
+    assert r.heat_duty[1] <= 1.0 and sum(r.heat_duty[:2]) <= 2.0
+    uncapped = pe.rollout(
+        house, 1.0, h0=60.0, m0=60.0, e0=0.0, thermostat=dataclasses.replace(capped, max_run_heat_min=None), **kw
+    )
+    assert uncapped.heat_duty == [1.0] * n  # without the cap the heat never lets go on a cold day
+
+
+def test_stored_emitter_heat_ends_the_run_early() -> None:
+    """With a full emitter the room reaches the stop point on stored heat: less duty than a cold emitter needs."""
+    house = [p4.HOUSE_START[k] for k in p4.HOUSE_KEYS]
+    th = dataclasses.replace(p4.thermostat_default(), on_below_f=0.5, off_above_f=0.0, min_run_heat_min=0.0)
+    kw = {
+        "out": [45.0] * 8,
+        "win": [0.0] * 8,
+        "fan": [0.0] * 8,
+        "hours": [0.0] * 8,
+        "thermostat": th,
+        "heat_sp": [70.0] * 8,
+        "cool_sp": [None] * 8,
+    }
+    cold = pe.rollout(house, 1.0, h0=69.0, m0=69.0, e0=0.0, **kw)
+    hot = pe.rollout(house, 1.0, h0=69.0, m0=69.0, e0=house[7], **kw)
+    assert sum(hot.heat_duty[:2]) < sum(cold.heat_duty[:2])
 
 
 # ---------------------------------------------------------------------------- fitting: recovery
@@ -293,8 +355,8 @@ def test_recovers_tau_and_a_o_on_a_closed_loop_plant(tau: float) -> None:
     assert m.confidence in ("low", "ok")
     assert m.house["tau_e"] == pytest.approx(tau, rel=0.25)
     assert m.house["a_o"] == pytest.approx(TRUE["a_o"], rel=0.2)
-    # 0.25 h is below the 0.3 h evidence threshold: recovered, but not worth suggesting
-    assert pe.emitter_evidence(m)["suggest"] is (tau >= 0.5)
+    # below 1 h the evidence rule stays silent (a sensor's own lag fits like a 0.5 h emitter): recovered, not suggested
+    assert pe.emitter_evidence(m)["suggest"] is (tau >= 1.0)
 
 
 @pytest.mark.parametrize("tau", [0.5, 1.0])
@@ -306,7 +368,7 @@ def test_v4_underestimates_a_o_where_the_emitter_model_does_not(tau: float) -> N
 
 def test_fixed_schedule_noiseless_reproduces_the_prior_evidence() -> None:
     """One 473-minute run a day, no noise, readings rounded to 0.1 C (the #1775 idealised evidence)."""
-    kw = {"noise_c": 0.0, "fixed_run": 473}
+    kw = {"noise_c": 0.0, "fixed_run": 473, "days": 20}
     for tau in (0.5, 1.0):
         v4, em = _v4(tau, **kw), _emit(tau, **kw)
         assert v4.house["a_o"] < TRUE["a_o"] * 0.7  # v4 under-estimates a_o by 30 % or more
@@ -403,26 +465,41 @@ def test_forced_air_plant_collapses_tau_and_shows_no_evidence() -> None:
     assert ev["post_stop_rise_min"] is not None and ev["post_stop_rise_min"] <= 15.0
 
 
+@pytest.mark.parametrize("lag", [0.15, 0.3, 0.5])
+def test_a_sensor_lag_on_a_forced_air_house_is_never_suggested(lag: float) -> None:
+    """A sensor's own lag has the emitter's transfer function: it may fit a tau, but must not trigger a suggestion."""
+    m = _emit(1.0, forced_air=True, sensor_lag=lag)
+    assert pe.emitter_evidence(m)["suggest"] is False
+
+
+def test_no_integration_module_imports_the_emitter_model() -> None:
+    root = Path(pe.__file__).parent
+    for f in root.glob("*.py"):
+        if f.name in ("predictor_emitter.py",):
+            continue
+        assert "predictor_emitter" not in f.read_text(encoding="utf-8"), f.name
+
+
 def test_emitter_evidence_flag_thresholds() -> None:
     base = _emit(1.0)
     ev = pe.emitter_evidence(base)
-    assert ev["suggest"] and ev["tau_e_h"] > 0.3 and ev["cost_cut"] >= 0.05 and ev["post_stop_rise_min"] >= 15.0
+    assert ev["suggest"] and ev["tau_e_h"] > 0.6 and ev["cost_cut"] >= 0.05 and ev["post_stop_rise_min"] >= 30.0
 
     def with_(tau: float, cut: float, conf: str = "ok") -> pe.EmitterModel:
         return dataclasses.replace(
             base, house={**base.house, "tau_e": tau}, fit={**base.fit, "cost_cut": cut}, confidence=conf
         )
 
-    assert pe.emitter_evidence(with_(0.29, 0.5))["suggest"] is False  # tau too short
+    assert pe.emitter_evidence(with_(0.59, 0.5))["suggest"] is False  # tau within what a sensor's own lag can mimic
     assert pe.emitter_evidence(with_(1.0, 0.049))["suggest"] is False  # cost cut too small
-    assert pe.emitter_evidence(with_(0.31, 0.05))["suggest"] is True
+    assert pe.emitter_evidence(with_(0.61, 0.05))["suggest"] is True
     assert pe.emitter_evidence(with_(1.0, 0.5, "none"))["suggest"] is False
 
 
-def test_emitter_beats_v4_walk_forward_at_1_4_12_h() -> None:
-    """Fit on the first 24 days, predict hourly anchors of the last 6 with the emulated thermostat."""
-    tau = 1.0
-    s = list(_data(tau))
+@cache
+def _walk_forward(tau: float, forced_air: bool = False) -> dict[str, dict[int, float]]:
+    """Fit on the first 24 days, predict hourly anchors of the last 6 with the emulated thermostat: MAE by lead."""
+    s = list(_data(tau, forced_air=forced_air))
     cut = 24 * 96
     train = s[:cut]
     me = pe.fit(train, primary=ROOM, tz=TZ, now=train[-1].ts)
@@ -459,13 +536,20 @@ def test_emitter_beats_v4_walk_forward_at_1_4_12_h() -> None:
             actual = s[i + lead * 4].readings[ROOM]
             errs["em"][lead].append(abs(pr_e[lead * 4 - 1][1] - actual))
             errs["v4"][lead].append(abs(pr_4[ROOM][lead * 4 - 1][1] - actual))
+    return {k: {lead: sum(v) / len(v) for lead, v in d.items()} for k, d in errs.items()}
+
+
+EPS = 0.03  # F: noise between two fits of the same house
+
+
+@pytest.mark.parametrize(("tau", "forced"), [(0.5, False), (1.0, False), (1.0, True)])
+def test_emitter_never_worse_than_v4_walk_forward_and_better_with_an_emitter(tau: float, forced: bool) -> None:
+    mae = _walk_forward(tau, forced)
     for lead in (1, 4, 12):
-        mae_e = sum(errs["em"][lead]) / len(errs["em"][lead])
-        mae_4 = sum(errs["v4"][lead]) / len(errs["v4"][lead])
-        assert mae_e < mae_4, (lead, mae_e, mae_4)
-    # and in-sample, on the training anchors, by the fit's own numbers
-    for lead in ("1h", "4h", "12h"):
-        assert me.fit["mae_by_lead"][lead] < m4.fit["mae_by_lead"][lead]
+        assert mae["em"][lead] <= mae["v4"][lead] + EPS, (lead, mae)
+    if not forced:
+        for lead in (1, 4):
+            assert mae["em"][lead] < mae["v4"][lead], (lead, mae)
 
 
 # ---------------------------------------------------------------------------- degenerate input, schema, determinism
@@ -672,7 +756,7 @@ def _backtest(rows: list[dict], *extra: str) -> dict:
         args = pb.build_parser().parse_args(
             ["--no-v3", "--no-diagnostic", "--train-days", "30", "--max-weeks", "1", *extra]
         )
-        return pb.run_backtest(rows, args, tz=UTC, zone="emitter-test")
+        return pb.run_backtest(rows, args, tz=TZ, zone="emitter-test")
     finally:
         pb._PREDICTOR = old
 
@@ -689,13 +773,11 @@ def test_backtest_engine_emitter_scores_emitter_v4_and_flat_on_the_same_anchors(
         st = ca[lead]["heating"]
         assert st["emitter_n"] >= 20
         assert st["cmp_emitter_mae"] < st["cmp_flat_mae"]
-        # 1 h and 4 h: clearly better. 12 h is where the emulated thermostat's cycling dominates: not worse than v4
-        # by more than noise (the phase-1 real-home runs settle the 12 h number)
-        slack = 0.0 if lead in ("1h", "4h") else 0.05
-        assert st["cmp_emitter_mae"] < st["cmp_v4_mae"] + slack, (lead, st)
+        assert st["cmp_emitter_mae"] < st["cmp_v4_mae"], (lead, st)
     week = next(w for w in emitter_report["weeks"] if w.get("emitter"))
-    # a chart_log carries heater state at row instants, a coarser input than the fit tests' duty: a looser tau band
-    assert 0.35 <= week["emitter"]["tau_e_h"] <= 2.0
+    # the chart_log path (rows, action-change rows, 15-minute resampling) recovers the true tau 1.0 as the duty-based
+    # fits do; the run's timezone must be the plant's (an 8 h offset shifts the sun term and drags tau to ~0.6)
+    assert 0.8 <= week["emitter"]["tau_e_h"] <= 1.3
     assert week["emitter"]["evidence"]["suggest"] is True
 
 

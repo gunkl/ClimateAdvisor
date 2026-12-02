@@ -1605,8 +1605,9 @@ def run_backtest(
                     emit_pred = None if res_e is None else {int(round(t.timestamp())): float(v) for t, v in res_e}
                 except Exception:  # noqa: BLE001
                     skipped["emitter_error"] += 1
-                if emit_pred is None:
-                    skipped["emitter_none"] += 1
+                else:
+                    if emit_pred is None:
+                        skipped["emitter_none"] += 1
             v3c: dict[int, float] | None = None
             v3c_asof: dict[int, float] | None = None
             asof_model = v3_models.for_anchor(A) if (v3_enabled and honest) else None

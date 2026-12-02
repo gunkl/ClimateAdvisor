@@ -8,7 +8,8 @@ scored offline (``tools/predict_backtest.py --engine emitter``) before anything 
 Why a separate model: the v4 house treats the heater as a heat source acting on the room air at once. Hot-water
 radiators, underfloor heating and storage / oil-filled heaters release heat through a body that warms up and cools
 down slowly, so the room keeps warming after the thermostat stops and warms slowly after it starts. A forced-air
-fit of such a house mis-reads that lag as a leakier house (a lower ``a_o``), predicts warm-up too fast and stops late.
+fit of such a house mis-reads that lag as a better-insulated house (a LOWER ``a_o``: heat that arrives late looks
+like heat that was never lost), predicts warm-up too fast and stops late.
 
 Model (internal degrees F and hours, 15-minute steps, ``dt`` in hours)::
 
@@ -25,10 +26,12 @@ emitter output (exact for a constant duty within the step), not its end value: w
 ``tau_e -> 0`` ``alpha`` and ``beta`` -> 0 and the model IS v4's (nested: the same arithmetic, step for step). The
 house parameters are v4's; ``tau_e`` is the one addition, fitted on a log scale inside the Levenberg-Marquardt loop.
 
-The thermostat emulator differs from v4's in one place: while heating it runs at FULL duty until the reading reaches
-the stop point (v4 shortens the last step so the room lands on it, which assumes the heat reaches the air at once).
-The overshoot after the stop then comes from ``E`` itself. The stop offset is recalibrated on this model's own grid.
-Cooling keeps v4's partial-duty landing: it is direct into the air.
+The thermostat emulator is v4's (start / stop offsets, minimum and longest run, reading quantisation, a run ending
+inside the step that lands the room on its stop point) with one change: the landing duty counts the heat the emitter
+still holds. A stored share can carry the room to the stop point with no more heat, and the room then keeps rising
+past it as the emitter cools: the real overshoot, which a model without ``E`` cannot make. With no emitter
+(``tau_e`` <= ``TAU_NEGLIGIBLE_H``) the emulated path is v4's exactly. The offsets are recalibrated on this model's own
+rollouts.
 
 Reused from ``predictor_v4`` (imported, not copied): the sample / input / thermostat / forecast / openness types,
 thermostat learning, forecast and openness learning, the anchor problem (``_Problem``) and the chart_log sample
@@ -109,12 +112,19 @@ TAU_E_STARTS = (0.5, 2.0)  # the two LM starts (hours)
 _TAU_ZERO_REF_ITERATIONS = 40  # the tau_e = 0 reference fit starts from the emitter optimum: it converges quickly
 
 # evidence thresholds (``emitter_evidence``)
-EVIDENCE_MIN_TAU_H = 0.3
+# The reading of one sensor cannot tell an emitter's lag from the sensor's own lag: both put the same first-order lag
+# in series with the same room (the cascade commutes), so heat -> reading is identical, and a forced-air house with a
+# 0.5 h sensor lag fits tau_e 0.43 with a 92 % cost cut, like a 0.5 h radiator. Evidence therefore leans on what is
+# physically plausible: an air sensor's lag rarely exceeds ~0.3 h, so the bar is a time constant clearly above that
+# (0.6 h) AND a post-stop rise of at least 30 minutes. A 0.25-0.5 h radiator is not suggested (documented limit);
+# phase 1/2 settle it with a second sensor away from the thermostat.
+EVIDENCE_MIN_TAU_H = 0.6
+EVIDENCE_MIN_RISE_MIN = 30.0
 EVIDENCE_MIN_COST_CUT = 0.05
 
-# stop-offset grid of the heating calibration: the emitter emulator runs at full duty, so a 15-minute step can end
-# well past the stop point and the best offset is usually negative (stop early)
-_CAL_OFF_GRID_HEAT = (-2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0)
+# stop-offset grid of the heating calibration (F): wide on both sides, because the emulated run lands on the stop
+# point only to the extent the stored emitter heat is modelled right
+_CAL_OFF_GRID_HEAT = (-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0)
 _CAL_OFF_GRID_COOL = (-0.5, 0.0, 0.5, 1.0, 1.5, 2.0)
 _POST_STOP_WINDOW_STEPS = 8  # 2 h after a heating run ends
 _POST_STOP_MIN_RISE_F = 0.1
@@ -153,9 +163,15 @@ class EmitterRoll:
 
 
 # --------------------------------------------------------------------------------------- the rollout
+#: A time constant at or below this (hours, 3.6 minutes) is treated as no emitter state at all: ``alpha = beta = 0`` and
+#: the model is v4's step for step, replay and emulation. A forced-air fit collapses to the 0.05 h lower bound, so it
+#: runs exactly v4's physics instead of a 20 % lag it does not have.
+TAU_NEGLIGIBLE_H = 0.06
+
+
 def emitter_alpha(tau_e: float) -> float:
     """Per-step carry of the emitter state: ``exp(-dt / tau_e)``; 0 for ``tau_e <= 0`` (the v4 limit)."""
-    return 0.0 if tau_e <= 1e-9 else math.exp(-_DT_H / tau_e)
+    return 0.0 if tau_e <= TAU_NEGLIGIBLE_H else math.exp(-_DT_H / tau_e)
 
 
 def beta_mean(tau_e: float) -> float:
@@ -164,7 +180,7 @@ def beta_mean(tau_e: float) -> float:
     Over one step the emitter output moves exponentially from ``E`` toward ``q_h * u``; the room is warmed by its
     mean over the step, ``beta*E + (1 - beta)*q_h*u``, not by the end value. 0 for ``tau_e <= 0`` (the v4 limit,
     where the mean IS ``q_h * u``), tends to 1 for a very slow emitter."""
-    return 0.0 if tau_e <= 1e-9 else (tau_e / _DT_H) * (1.0 - math.exp(-_DT_H / tau_e))
+    return 0.0 if tau_e <= TAU_NEGLIGIBLE_H else (tau_e / _DT_H) * (1.0 - math.exp(-_DT_H / tau_e))
 
 
 def rollout(
@@ -270,6 +286,7 @@ def _roll(
         off_below = therm.off_below_f
         min_h = _min_run(therm, heat=True)
         min_c = _min_run(therm, heat=False)
+        max_h = therm.max_run_heat_min if therm.max_run_heat_min is not None else 1e9
         max_c = therm.max_run_cool_min if therm.max_run_cool_min is not None else 1e9
         rstep = therm.reading_step_f if therm.reading_step_f >= 0.05 else 0.0
         uh_l = [0.0] * n
@@ -311,10 +328,19 @@ def _roll(
                 elif sp_c is not None and rd >= sp_c + on_above - 1e-6:
                     mode = -1
             if mode == 1:
-                # full duty until the reading reaches the stop point: the overshoot comes from the emitter state
-                u_h = 1.0
-                elapsed += step_min
-                uh_l[k] = 1.0
+                assert sp_h is not None
+                # The duty that lands the room on the stop point by the end of the step, counting the heat the emitter
+                # still holds (``beta * e``): a stored share can reach the stop point with no more heat (duty 0 but for
+                # the minimum run), and the room then keeps rising past it as the emitter cools - the real overshoot.
+                # With ``beta = 0`` this is v4's rule exactly. Never less than what is left of the minimum run
+                # (#1593), never past the longest run (#1594); a step short of 1 is the run's end.
+                need = (sp_h + off_above - (h + dt * (base + beta * e))) / ((1.0 - beta) * q_h * dt)
+                u = min(_run_duty(need, (min_h - elapsed) / step_min), max(0.0, (max_h - elapsed) / step_min))
+                if u < 1.0:
+                    mode = 0
+                elapsed += step_min * u
+                u_h = u
+                uh_l[k] = u
             elif mode == -1:
                 assert sp_c is not None
                 # cooling is direct into the air: land the room on the stop point (v4's rule), counting the heat the
@@ -905,7 +931,8 @@ def emitter_evidence(model: EmitterModel) -> dict[str, Any]:
     ``tau_e_h`` the fitted time constant; ``cost_cut`` the share of the fit cost the emitter state removes against
     the model's own ``tau_e = 0`` fit; ``post_stop_rise_min`` the median minutes the room keeps warming after heating
     stops (``None`` with too few runs). ``suggest`` (suggest-only, never applied) is True when ``tau_e`` exceeds
-    0.3 h and the cost cut is at least 5 %.
+    0.6 h, the cost cut is at least 5 % AND the post-stop rise is at least 30 minutes: a sensor's own lag fits like
+    an emitter's (see ``EVIDENCE_MIN_TAU_H``), so the bar sits above what an air sensor plausibly lags.
     """
     fit_info = model.fit
     tau = float(model.house["tau_e"])
@@ -917,7 +944,13 @@ def emitter_evidence(model: EmitterModel) -> dict[str, Any]:
         "cost_cut": round(cut_f, 4),
         "post_stop_rise_min": rise if isinstance(rise, (int, float)) else None,
         "post_stop_runs": int(fit_info.get("post_stop_runs", 0) or 0),
-        "suggest": bool(model.confidence != "none" and tau > EVIDENCE_MIN_TAU_H and cut_f >= EVIDENCE_MIN_COST_CUT),
+        "suggest": bool(
+            model.confidence != "none"
+            and tau > EVIDENCE_MIN_TAU_H
+            and cut_f >= EVIDENCE_MIN_COST_CUT
+            and isinstance(rise, (int, float))
+            and rise >= EVIDENCE_MIN_RISE_MIN
+        ),
     }
 
 

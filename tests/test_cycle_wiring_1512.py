@@ -702,6 +702,7 @@ class TestRecorderFeed:
         rig.windows = True
         _heat_cycle(rig, coast=False)
         codes = [e["reason_code"] for e in rig.c._rejection_log.get(OBS_TYPE_HVAC_HEAT, [])]
+        # #1775: open from the on edge, the door cut leaves nothing of the run: still the exclusion code
         assert codes == ["cycle_excluded_window_fan"]
         (cyc,) = rig.c._cycle_store.cycles("heat")
         assert any(s[2] & CYCLE_FLAG_WINDOWS for s in cyc["samples"])

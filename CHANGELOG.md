@@ -3,12 +3,37 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.106] — 2026-12-02
+## [0.9.111] — 2026-12-02
 
 ### Changed
 - #1775 (observe-only, automation off): the forecast lines now follow your thermostat, not Climate Advisor's plan. Climate Advisor sends nothing in observe-only, so the house follows whatever the thermostat is set to. The Status chart's Predicted Indoor lines (the learning model's and the schedule estimate) now hold the thermostat's own mode and setpoint for the whole forecast (heat holds that setpoint on the heating side, cool on the cooling side, off lets the house drift) instead of chasing the plan's comfort band, which could be several degrees lower than a thermostat held at, say, 20 C. This is plain persistence, not a replay of the thermostat's own schedule. In heat/cool (auto) mode, or when the setpoint cannot be read, the plan is used as before, now limited to the heating or cooling Climate Advisor's equipment can actually run (a heat-only zone no longer shows a cooling run at the plan's ceiling). With automation on nothing changes.
 - #1775 (observe-only): a setpoint change on your thermostat (its own schedule step, the app, someone at the wall) is no longer reported as a manual override. While automation is off Climate Advisor has no plan to be overridden, so it no longer starts the 10-minute confirmation and 30-minute grace period, no longer logs override detected / cleared / grace expired for it, and no longer adds it to the day's manual-override count. The Activity table shows one "Thermostat setpoint changed (automation off, not an override)" row with the old and new setpoint instead (translated into all 17 languages). With automation on, setpoint overrides work exactly as before.
 - #1775 (observe-only, what follows from the two changes above): (a) a setpoint changed while automation is off is not protected when you switch automation back on: the plan is re-applied at once. (b) Because those steps are no longer counted as overrides, they no longer feed the "frequent overrides" learning suggestion. (c) Tonight's night-strategy advice is computed from the thermostat-following forecast while automation is off. (d) The timeline's "Next 24 hours" path and the chart's effective-target regime walk still describe the plan (what Climate Advisor would do), not the thermostat, while automation is off; only the chart's Predicted Indoor lines follow the thermostat. (e) A confirmation that was already pending when you switched automation off can still end in a grace period when it expires.
+
+## [0.9.109] — 2026-12-02
+
+### Fixed
+- #1775 (what the Analysis and Debug tabs say about learning; nothing about how the house is controlled or learned changes):
+  - **Rates in your unit.** The house-model card showed "Heating adds about 7.5 °C an hour" for a rate that is 7.5 °F an hour (the number was never converted). The heating and cooling rates, the sun gain and the Debug rows "v3 k_solar" and "v3 k_active_hvac" now show in your unit, and the Debug rows say the unit.
+  - **No stale heating line.** When another prediction engine drives the decisions, the "Heating adds about..." line (a legacy value that no longer updates there) is hidden; the cycle line beside it shows the live rate.
+  - **"Ended", not "skipped".** A passive-window, window-ventilation or fan-ventilation stretch that ends because the heating started, a window opened or closed, or the fan changed is a normal end, and a measurement is fitted from it. The card now says "Passive windows: ended normally: 100" instead of "100 skipped · last: Measurement interrupted", and the Debug tab says "ended passive_decay" and that the list is the newest 100 events, not a lifetime total. Genuine skips (a heating cycle that was too short, a poor fit, a stretch cut short by the heating starting before it had enough readings) stay "skipped". The `thermal_learning_health` sensor attribute keeps the same keys; because normal stretch ends are now stored with their own code, they no longer count there as `abandoned` rejections or attempts, so those passive and window numbers fall as the 100-event list turns over. The fan-ventilation rows are hidden when no fan is configured.
+  - **The reason is kept.** New entries in the learning skip list keep their reason text and a new code `stretch_ended` (added alongside the old keys; old entries still load and show). A ventilation stretch that is simply re-opened at the 4-hour window cap is no longer logged as an event. The AI Investigator counts the new code as a normal end, not a failure.
+  - **A useful end-of-day warning.** "HVAC ran N min but zero thermal observations" now lists why that day's heating and cooling cycles were excluded (for example `cycle_too_short x3`) and points to the log line that really exists ("Thermal HVAC cycle excluded"), not "Thermal obs abandoned". The same list, in plain sentences in your language, is on the Activity record row.
+
+## [0.9.108] — 2026-12-02
+
+### Fixed
+- #1775: a door or window that was open for a few seconds during a heating cycle no longer throws away the whole cycle for learning (one brief door opening in an 8-hour run could leave you with no learning sessions that day). Openings are ignored while they add up to under 2 minutes in a cycle. Once they reach 2 minutes, the cycle is cut where that opening began: the part before it is still used, and nothing after it. Fan and natural-ventilation cycles are excluded as before.
+
+## [0.9.107] — 2026-12-02
+
+### Changed
+- #1637 (internal; no behaviour change): eight more modules now pass the strict type checker (control quality, services, zone registry, chart log, repairs, prediction accuracy, thermal confidence and the cycle store), with added type annotations and type narrowing only. They join the strict-typing list, so they cannot regress.
+
+## [0.9.106] — 2026-12-02
+
+### Changed
+- Internal clean-up for Home Assistant's `strict-typing` quality-scale rule (#1637): five more modules (REST API, briefing text, AI context builder, config flow, sensors) now pass strict type checking and are on the ratchet list. Types and annotations only; nothing changes in how your house is controlled or what you see.
 
 ## [0.9.105] — 2026-11-30
 

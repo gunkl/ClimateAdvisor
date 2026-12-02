@@ -39,7 +39,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import datetime, tzinfo
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from . import hvac_season, i18n
 from .chart_log import epoch_range
@@ -350,15 +350,15 @@ def build_prediction_accuracy(
         if not isinstance(item, Mapping):
             continue
         t = _epoch(item.get("t"))
-        v4 = _num(item.get("v4"))
-        if t is None or v4 is None or not (start <= t < end):
+        bt_v4 = _num(item.get("v4"))
+        if t is None or bt_v4 is None or not (start <= t < end):
             continue
         key = float(slot_key(datetime.fromtimestamp(t, tz)))
         if key in live_slots:
             continue
         points.pop(key, None)  # the backtest's own (hourly) time replaces the chart-row slot it falls on
         points[t] = {
-            "v4": v4,
+            "v4": bt_v4,
             "_bt_actual": _num(item.get("actual")),
             "_bt_v3": _num(item.get("v3")),
             "_bt_flat": _num(item.get("flat")),
@@ -371,11 +371,11 @@ def build_prediction_accuracy(
         a = actual.nearest(t)
         if a is None:
             a = p.get("_bt_actual")
-        row: dict[str, Any] = {"t": _iso(t, tz), "_t": t}
+        out_row: dict[str, Any] = {"t": _iso(t, tz), "_t": t}
         if p.get("v4") is not None:
-            row["v4"] = p["v4"]
+            out_row["v4"] = p["v4"]
         if a is not None:
-            row["actual"] = a
+            out_row["actual"] = a
         if has_v3:
             v3 = v3_series.nearest(t) if v3_series is not None else None
             if v3 is None:
@@ -383,15 +383,15 @@ def build_prediction_accuracy(
             if v3 is None:
                 v3 = p.get("_bt_v3")
             if v3 is not None:
-                row["v3"] = v3
+                out_row["v3"] = v3
         f = actual.nearest(t - lead_s)
         if f is None:
             f = p.get("_bt_flat")  # the backtest tool's no-change value where the chart log no longer has the row
         if f is not None:
             flat[t] = f
-            row["flat"] = f
-        if len(row) > 2:
-            raw.append(row)
+            out_row["flat"] = f
+        if len(out_row) > 2:
+            raw.append(out_row)
 
     stats = _stats(raw, flat)
 
@@ -637,12 +637,12 @@ def _score_row(
     coverage = round(n / len(base), 3) if base else None
 
     def mae(idx: int) -> float | None:
-        errs = [abs(p[idx] - p[0]) for p in common if p[idx] is not None]  # type: ignore[operator]
+        errs = [abs(v - p[0]) for p in common if (v := p[idx]) is not None]
         return round(sum(errs) / len(errs), 3) if errs else None
 
     v4, flat = mae(2), mae(1)
     v3 = mae(3) if with_v3 else None
-    bias = round(sum(p[2] - p[0] for p in common) / n, 3) if n else None  # type: ignore[operator]
+    bias = round(sum(cast(float, p[2]) - p[0] for p in common) / n, 3) if n else None
     beats_v3 = (v4 < v3) if v4 is not None and v3 is not None else None
     beats_flat = (v4 < flat) if v4 is not None and flat is not None else None
     bias_ok = abs(bias) <= SCORECARD_BIAS_LIMIT_F if bias is not None else None
@@ -995,7 +995,7 @@ def build_chart_v4(
         return got or []
 
     future = last_future.get("predictions") if isinstance(last_future, Mapping) else None
-    if not historical and isinstance(future, Mapping):
+    if not historical and last_future is not None and isinstance(future, Mapping):
         now_ts = now.timestamp()
         for sid in ids:
             pts = [(t.timestamp(), v) for t, v in _line(future, sid) if t.timestamp() > now_ts and math.isfinite(v)]

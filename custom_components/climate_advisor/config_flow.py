@@ -8,9 +8,8 @@ import re
 import sys
 import uuid
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
-import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -170,6 +169,13 @@ from .temperature import (
 )
 from .zone_capability import lockout_thresholds_overlap
 
+if TYPE_CHECKING:
+    # Home Assistant installs probatio under the name ``voluptuous`` at runtime (install_as_voluptuous); the
+    # flow-handler signatures are typed against probatio, so type-check against it. Runtime import is unchanged.
+    import probatio as vol
+else:
+    import voluptuous as vol
+
 _LOGGER = logging.getLogger(__name__)
 
 _NOTIFY_SERVICE_RE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
@@ -250,7 +256,7 @@ def _entity_selector(
         config["multiple"] = True
     if own:
         config["exclude_entities"] = own
-    return selector.EntitySelector(selector.EntitySelectorConfig(**config))
+    return selector.EntitySelector(selector.EntitySelectorConfig(**cast("Any", config)))
 
 
 def _ai_task_entity_selector() -> selector.EntitySelector:
@@ -700,7 +706,7 @@ def _setpoint_warnings(hass: HomeAssistant, climate_entity: str | None, values_f
     max_f: float | None = None
     state = hass.states.get(climate_entity) if climate_entity else None
     if state is not None:
-        attrs = state.attributes or {}
+        attrs: Mapping[str, Any] = state.attributes or {}
         modes = attrs.get("hvac_modes")
         if isinstance(modes, (list, tuple)) and modes:
             supports_heat = "heat" in modes or "heat_cool" in modes or "auto" in modes
@@ -1388,7 +1394,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 if key not in converted:
                     continue
                 if key in disp and float(converted[key]) == disp[key]:
-                    converted[key] = float(stored_f[key])
+                    converted[key] = float(cast("float", stored_f[key]))  # key in disp: stored value is set
                 else:
                     converted[key] = to_fahrenheit(converted[key], unit)
             warnings = _setpoint_warnings(self.hass, current.get("climate_entity"), converted)
@@ -1655,7 +1661,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=60,
                             step=1,
                             unit_of_measurement="minutes",
-                            mode="box",
+                            mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
                     vol.Optional(
@@ -1667,7 +1673,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=240,
                             step=1,
                             unit_of_measurement="minutes",
-                            mode="box",
+                            mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
                     vol.Optional(
@@ -1679,7 +1685,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=240,
                             step=1,
                             unit_of_measurement="minutes",
-                            mode="box",
+                            mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
                     vol.Optional(
@@ -1691,7 +1697,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=60,
                             step=1,
                             unit_of_measurement="minutes",
-                            mode="box",
+                            mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
                     vol.Optional(
@@ -1744,7 +1750,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         CONF_FAN_MIN_RUNTIME_PER_HOUR,
                         default=current.get(CONF_FAN_MIN_RUNTIME_PER_HOUR, DEFAULT_FAN_MIN_RUNTIME_PER_HOUR),
                     ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(min=0, max=60, step=1, unit_of_measurement="minutes", mode="box")
+                        selector.NumberSelectorConfig(
+                            min=0, max=60, step=1, unit_of_measurement="minutes", mode=selector.NumberSelectorMode.BOX
+                        )
                     ),
                     vol.Optional(
                         CONF_NAT_VENT_SOFT_START_ENABLED,
@@ -1828,7 +1836,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=480,
                             step=5,
                             unit_of_measurement="minutes",
-                            mode="box",
+                            mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
                 }
@@ -2405,7 +2413,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=ranges[CONF_THRESHOLD_HOT][1],
                             step=ranges[CONF_THRESHOLD_HOT][2],
                             unit_of_measurement=unit_label,
-                            mode="slider",
+                            mode=selector.NumberSelectorMode.SLIDER,
                         )
                     ),
                     vol.Required(CONF_THRESHOLD_WARM, default=warm_disp): selector.NumberSelector(
@@ -2414,7 +2422,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=ranges[CONF_THRESHOLD_WARM][1],
                             step=ranges[CONF_THRESHOLD_WARM][2],
                             unit_of_measurement=unit_label,
-                            mode="slider",
+                            mode=selector.NumberSelectorMode.SLIDER,
                         )
                     ),
                     vol.Required(CONF_THRESHOLD_MILD, default=mild_disp): selector.NumberSelector(
@@ -2423,7 +2431,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=ranges[CONF_THRESHOLD_MILD][1],
                             step=ranges[CONF_THRESHOLD_MILD][2],
                             unit_of_measurement=unit_label,
-                            mode="slider",
+                            mode=selector.NumberSelectorMode.SLIDER,
                         )
                     ),
                     vol.Required(CONF_THRESHOLD_COOL, default=cool_disp): selector.NumberSelector(
@@ -2432,7 +2440,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             max=ranges[CONF_THRESHOLD_COOL][1],
                             step=ranges[CONF_THRESHOLD_COOL][2],
                             unit_of_measurement=unit_label,
-                            mode="slider",
+                            mode=selector.NumberSelectorMode.SLIDER,
                         )
                     ),
                 }

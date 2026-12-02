@@ -355,7 +355,7 @@ def test_k_free_on_fine_pool_after_three_eligible_cycles() -> None:
 # --------------------------------------------------------------------------- gates / exclusions
 def test_window_fan_natvent_flags_exclude_cycle() -> None:
     cyc = synth(q=7.0, seed=10, n=6, lag=1.5)
-    for bit in (2, 4, 8):
+    for bit in (4, 8):  # a windows flag is judged by the #1775 door rule (tests/test_cycle_door_rule_1775.py)
         mod = [dict(c) for c in cyc]
         mod[2]["samples"] = [list(s) for s in cyc[2]["samples"]]
         mod[2]["samples"][20][2] |= bit

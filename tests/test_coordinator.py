@@ -1928,9 +1928,9 @@ class TestBriefingRegeneration:
     def test_end_of_day_watchdog_points_to_real_log_string(self, caplog):
         """Issue #986: the watchdog previously told the user to search HA logs for
         'Thermal obs skipped' — a string never emitted anywhere in the codebase.
-        The real per-observation-discard line is `_abandon_observation()`'s "Thermal
-        obs abandoned [...]" — the watchdog must point at that instead, or anyone
-        following its own advice searches for a phrase that will never match."""
+        The watchdog must point at a line that is really logged, or anyone following
+        its own advice searches for a phrase that will never match (Issue #1775: the real line for a
+        heating/cooling cycle is "Thermal HVAC cycle excluded", written by `_cycle_record_rejection()`)."""
         import logging
         import types
 
@@ -1962,7 +1962,10 @@ class TestBriefingRegeneration:
 
         watchdog_records = [r for r in caplog.records if "Thermal learning watchdog" in r.message]
         assert len(watchdog_records) == 1, f"Expected one watchdog warning, got: {caplog.text}"
-        assert "Thermal obs abandoned" in watchdog_records[0].message
+        # Issue #1775: heating/cooling cycles log "Thermal HVAC cycle excluded", not "Thermal obs abandoned" (that line
+        # belongs to passive/ventilation/solar stretches), so the watchdog points at the cycle line.
+        assert "Thermal HVAC cycle excluded" in watchdog_records[0].message
+        assert "Thermal obs abandoned" not in watchdog_records[0].message
         assert "Thermal obs skipped" not in watchdog_records[0].message
 
 

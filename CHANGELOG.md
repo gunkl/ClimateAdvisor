@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.106] — 2026-12-02
+## [0.9.109] — 2026-12-02
 
 ### Fixed
 - #1775 (what the Analysis and Debug tabs say about learning; nothing about how the house is controlled or learned changes):
@@ -12,6 +12,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
   - **"Ended", not "skipped".** A passive-window, window-ventilation or fan-ventilation stretch that ends because the heating started, a window opened or closed, or the fan changed is a normal end, and a measurement is fitted from it. The card now says "Passive windows: ended normally: 100" instead of "100 skipped · last: Measurement interrupted", and the Debug tab says "ended passive_decay" and that the list is the newest 100 events, not a lifetime total. Genuine skips (a heating cycle that was too short, a poor fit, a stretch cut short by the heating starting before it had enough readings) stay "skipped". The `thermal_learning_health` sensor attribute keeps the same keys; because normal stretch ends are now stored with their own code, they no longer count there as `abandoned` rejections or attempts, so those passive and window numbers fall as the 100-event list turns over. The fan-ventilation rows are hidden when no fan is configured.
   - **The reason is kept.** New entries in the learning skip list keep their reason text and a new code `stretch_ended` (added alongside the old keys; old entries still load and show). A ventilation stretch that is simply re-opened at the 4-hour window cap is no longer logged as an event. The AI Investigator counts the new code as a normal end, not a failure.
   - **A useful end-of-day warning.** "HVAC ran N min but zero thermal observations" now lists why that day's heating and cooling cycles were excluded (for example `cycle_too_short x3`) and points to the log line that really exists ("Thermal HVAC cycle excluded"), not "Thermal obs abandoned". The same list, in plain sentences in your language, is on the Activity record row.
+
+## [0.9.108] — 2026-12-02
+
+### Fixed
+- #1775: a door or window that was open for a few seconds during a heating cycle no longer throws away the whole cycle for learning (one brief door opening in an 8-hour run could leave you with no learning sessions that day). Openings are ignored while they add up to under 2 minutes in a cycle. Once they reach 2 minutes, the cycle is cut where that opening began: the part before it is still used, and nothing after it. Fan and natural-ventilation cycles are excluded as before.
+
+## [0.9.107] — 2026-12-02
+
+### Changed
+- #1637 (internal; no behaviour change): eight more modules now pass the strict type checker (control quality, services, zone registry, chart log, repairs, prediction accuracy, thermal confidence and the cycle store), with added type annotations and type narrowing only. They join the strict-typing list, so they cannot regress.
+
+## [0.9.106] — 2026-12-02
+
+### Changed
+- Internal clean-up for Home Assistant's `strict-typing` quality-scale rule (#1637): five more modules (REST API, briefing text, AI context builder, config flow, sensors) now pass strict type checking and are on the ratchet list. Types and annotations only; nothing changes in how your house is controlled or what you see.
 
 ## [0.9.105] — 2026-11-30
 

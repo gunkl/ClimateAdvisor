@@ -34,8 +34,8 @@ drops ``runtime_data`` itself when the entry unloads, so an unloaded or failed z
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from collections.abc import Iterable, Mapping
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -223,7 +223,7 @@ def fan_entity_owned_by_other_zone(hass: HomeAssistant, fan_entity: str | None, 
     for other in hass.config_entries.async_entries(DOMAIN):
         if entry_id is not None and other.entry_id == entry_id:
             continue
-        data = other.data or {}
+        data: Mapping[str, Any] = other.data or {}
         if data.get(CONF_FAN_MODE) not in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH):
             continue
         other_fan = data.get(CONF_FAN_ENTITY)
@@ -245,7 +245,8 @@ def thermostat_owned_by_other_zone(hass: HomeAssistant, climate_entity: str | No
     for other in hass.config_entries.async_entries(DOMAIN):
         if entry_id is not None and other.entry_id == entry_id:
             continue
-        for owned in (other.unique_id, (other.data or {}).get("climate_entity")):
+        other_data: Mapping[str, Any] = other.data or {}
+        for owned in (other.unique_id, other_data.get("climate_entity")):
             if owned and str(owned).strip().lower() == wanted:
                 return True
     return False

@@ -17,10 +17,9 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import homeassistant.helpers.config_validation as cv
-import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.service import async_register_admin_service
@@ -29,6 +28,12 @@ from . import cooldown, log_capture, zone_registry
 from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .learning import SUGGESTION_KEYS
+
+if TYPE_CHECKING:
+    import probatio as vol
+else:
+    import voluptuous as vol
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -194,6 +199,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
                 zone_entry = hass.config_entries.async_get_entry(zone_coordinator._entry_id)
+                assert zone_entry is not None  # narrowing: an unresolvable entry still fails inside this handler
                 diag: dict[str, Any] = await async_get_diagnostics_payload(hass, zone_entry)
             except Exception as err:
                 cooldown.release(zone_coordinator, cooldown.ACTION_DIAGNOSTICS)

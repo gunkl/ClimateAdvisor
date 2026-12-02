@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.107"
+VERSION = "0.9.108"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -1946,6 +1946,10 @@ THERMAL_CYCLE_RES_HALF_F: float = 0.45
 # The cycle model's version: a fit made by an older model is not replaced until a new eligible cycle arrives, so
 # nothing the decisions use moves at upgrade (the upgrade's startup refit of the same cycles is not new evidence).
 THERMAL_CYCLE_MODEL_VERSION: int = 2
+# Issue #1775: door / window openings whose total open time inside a cycle's window (on edge to the end of the
+# 45-minute coast) is under this many seconds are ignored; once it is reached the cycle is cut where that opening
+# began (what came before is kept). A fixed rule, not a user option.
+THERMAL_CYCLE_DOOR_IGNORE_S: float = 120.0
 THERMAL_CYCLE_TAIL_BACK_MIN: float = 120.0  # superpose earlier off-edge tails this far back (minutes)
 THERMAL_CYCLE_TAUS: tuple[float, ...] = (1.5, 2.5, 4.0, 6.0, 8.0, 11.0, 15.0, 20.0)  # coast time-constant grid (min)
 THERMAL_CYCLE_IRLS_ITERS: int = 5

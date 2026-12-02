@@ -1303,6 +1303,11 @@ def apply_night_strategy(
     """
     ot = _timeline_module()
     Actor, StepKind, TimelineStep, PathPoint = ot.Actor, ot.StepKind, ot.TimelineStep, ot.PathPoint
+    floor: float | None
+    ceiling: float | None
+    t0: datetime | None
+    t1: datetime | None
+    sensor: str | None
     if isinstance(strategy, NightStrategy):
         opt = strategy.best
         floor = strategy.floor_f if floor_f is None else floor_f
@@ -1384,6 +1389,7 @@ def apply_night_strategy(
             if a.kind.startswith("fan") and natvent_covers:
                 continue
             kind = StepKind(a.kind)
+            facts: dict[str, Any]
             if a.kind == "windows_open":
                 key, facts = REASON_WINDOWS_OPEN, {"t": a.ts}
             elif a.kind == "windows_close":

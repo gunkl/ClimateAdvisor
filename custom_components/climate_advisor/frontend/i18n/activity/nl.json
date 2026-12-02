@@ -505,6 +505,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {na een uur nog te hoog — de eigen waarde wordt weer gebruikt} other {tot rust gekomen na het kalibreren}}",
   "activity.thermostat_recal_started": "{name} kalibreert opnieuw na het stoppen van de verwarming (waarde te hoog){has_alt, select, yes { — kamer gelezen van {alt}} other {}}",
   "activity.thermostat_set_to": "Thermostaat ingesteld op {mode}",
+  "activity.thermostat_setpoint_changed": "Streeftemperatuur van de thermostaat gewijzigd (automatisering uit, geen handmatige overschrijving)",
   "activity.thermostat_unchanged": "thermostaat ongewijzigd",
   "activity.thermostat_unchanged_mode": "thermostaat ongewijzigd ({mode})",
   "activity.timeline_limited": "LET OP: de periode bevat meer dan {limit} gebeurtenissen — de laatste {limit} worden getoond.",

@@ -505,6 +505,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {bir saat sonra hâlâ yüksek — kendi değeri yeniden kullanılıyor} other {yeniden kalibrasyondan sonra oturdu}}",
   "activity.thermostat_recal_started": "{name} ısıtma durduktan sonra yeniden kalibre oluyor (değer çok yüksek){has_alt, select, yes { — oda {alt} üzerinden okunuyor} other {}}",
   "activity.thermostat_set_to": "Termostat {mode} olarak ayarlandı",
+  "activity.thermostat_setpoint_changed": "Termostat hedef sıcaklığı değişti (otomasyon kapalı, müdahale sayılmaz)",
   "activity.thermostat_unchanged": "termostat değişmedi",
   "activity.thermostat_unchanged_mode": "termostat değişmedi ({mode})",
   "activity.timeline_limited": "NOT: aralıkta {limit} olaydan fazlası var — en son {limit} olay gösteriliyor.",

@@ -10,6 +10,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 - #1775 (observe-only): a setpoint change on your thermostat (its own schedule step, the app, someone at the wall) is no longer reported as a manual override. While automation is off Climate Advisor has no plan to be overridden, so it no longer starts the 10-minute confirmation and 30-minute grace period, no longer logs override detected / cleared / grace expired for it, and no longer adds it to the day's manual-override count. The Activity table shows one "Thermostat setpoint changed (automation off, not an override)" row with the old and new setpoint instead (translated into all 17 languages). With automation on, setpoint overrides work exactly as before.
 - #1775 (observe-only, what follows from the two changes above): (a) a setpoint changed while automation is off is not protected when you switch automation back on: the plan is re-applied at once. (b) Because those steps are no longer counted as overrides, they no longer feed the "frequent overrides" learning suggestion. (c) Tonight's night-strategy advice is computed from the thermostat-following forecast while automation is off. (d) The timeline's "Next 24 hours" path and the chart's effective-target regime walk still describe the plan (what Climate Advisor would do), not the thermostat, while automation is off; only the chart's Predicted Indoor lines follow the thermostat. (e) A confirmation that was already pending when you switched automation off can still end in a grace period when it expires.
 
+## [0.9.110] — 2026-12-02
+
+### Fixed
+- #1775: a heat-only (or cool-only) thermostat is no longer held at "low confidence" for never having cooled (or heated). The learned house model is now graded on the modes your equipment can actually provide, so leak-aware pre-heat, the TOU setback depth, the timeline's predicted runs and the night plan can use it. The Debug tab says "cooling not available on this thermostat" instead of "cooling not seen". Homes with both heating and cooling, and a "Heat only" / "Cool only" season setting or an outdoor lockout on a thermostat that can do both, are graded exactly as before. Takes effect at the next nightly fit.
+
 ## [0.9.109] — 2026-12-02
 
 ### Fixed

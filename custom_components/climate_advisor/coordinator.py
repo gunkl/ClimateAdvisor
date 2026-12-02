@@ -8138,6 +8138,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                             train_days=V4_FIT_TRAIN_DAYS,
                             sleep_sensor=node.get("sleep_sensor"),
                             climate_entity=self.config.get("climate_entity") or None,
+                            served_modes=self._v4_equipment_modes(),
                         ),
                         WORKER_TIMEOUT_V4_FIT_S,
                     )
@@ -8227,6 +8228,39 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         finally:
             self._v4_fit_running = False
             self._v4_fit_task = None
+
+    def _v4_equipment_modes(self) -> list[str] | None:
+        """The modes the zone's EQUIPMENT can provide, for the v4 fit's confidence gates (Issue #1775), or None (both).
+
+        A mode counts as missing only when its reason is ``equipment`` (the thermostat cannot do it); the season
+        setting and the outdoor lockouts are policy, not equipment, and keep both modes required. While the thermostat
+        advertises nothing (entity unavailable or missing) the answer is unknown, not "both": the modes stored on the
+        current model are kept, so a heat-only home does not fall to ``low`` for a night. Never raises."""
+        try:
+            service = _zone_service_of(self)
+            modes = [
+                m
+                for m in (zc.FAMILY_HEAT, zc.FAMILY_COOL)
+                if service.serves(m) or service.reason(m) != zc.REASON_EQUIPMENT
+            ]
+            if len(modes) == 1:
+                return modes
+            if self._v4_thermostat_modes_unknown():
+                model = self._v4_store.v4_model
+                fit = model.get("fit") if isinstance(model, dict) else None
+                stored = fit.get("served_modes") if isinstance(fit, dict) else None
+                if isinstance(stored, list) and len(stored) == 1 and stored[0] in (zc.FAMILY_HEAT, zc.FAMILY_COOL):
+                    return [str(stored[0])]
+        except Exception:  # noqa: BLE001 - the gates then require both modes, as before
+            return None
+        return None
+
+    def _v4_thermostat_modes_unknown(self) -> bool:
+        """True when the configured thermostat advertises no ``hvac_modes`` now (missing / unavailable entity)."""
+        entity = self.config.get("climate_entity")
+        state = self.hass.states.get(entity) if entity else None
+        attrs = getattr(state, "attributes", None) or {}
+        return not attrs.get("hvac_modes")
 
     def _v4_note_node_choice(
         self, reason: str, previous: Mapping[str, Any] | None, model_dict: Mapping[str, Any]

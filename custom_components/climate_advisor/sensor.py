@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
@@ -122,6 +122,9 @@ async def async_setup_entry(
 
 class ClimateAdvisorBaseSensor(ClimateAdvisorEntity, SensorEntity):
     """Base class for Climate Advisor sensors."""
+
+    # Narrows CoordinatorEntity's generic coordinator to the zone's concrete coordinator (type-only, no runtime effect).
+    coordinator: ClimateAdvisorCoordinator
 
     _empty_data_warned: bool = False
     _truncation_warned: bool = False
@@ -282,7 +285,7 @@ class ClimateAdvisorDayTypeSensor(ClimateAdvisorBaseSensor):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [DAY_TYPE_HOT, DAY_TYPE_WARM, DAY_TYPE_MILD, DAY_TYPE_COOL, DAY_TYPE_COLD, "unknown"]
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_DAY_TYPE)
 
     @property
@@ -310,21 +313,21 @@ class ClimateAdvisorTrendSensor(ClimateAdvisorBaseSensor):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["warming", "cooling", "stable", "unknown"]
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_TREND)
 
 
 class ClimateAdvisorNextActionSensor(_ProseSensor):
     """Sensor showing the next recommended human action."""
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_NEXT_ACTION)
 
 
 class ClimateAdvisorNextAutomationSensor(_ProseSensor):
     """Sensor showing the next scheduled automation action."""
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(
             coordinator,
             entry,
@@ -355,7 +358,7 @@ class ClimateAdvisorNextAutomationTimeSensor(ClimateAdvisorBaseSensor):
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(
             coordinator,
             entry,
@@ -373,7 +376,7 @@ class ClimateAdvisorNextAutomationTimeSensor(ClimateAdvisorBaseSensor):
 class ClimateAdvisorBriefingSensor(ClimateAdvisorBaseSensor):
     """Sensor holding the full daily briefing text."""
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_BRIEFING)
 
     @property
@@ -403,7 +406,7 @@ class ClimateAdvisorComplianceSensor(ClimateAdvisorBaseSensor):
     _attr_native_unit_of_measurement = "%"
     _attr_state_class = SensorStateClass.MEASUREMENT
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_COMPLIANCE_SCORE)
 
     @property
@@ -411,7 +414,7 @@ class ClimateAdvisorComplianceSensor(ClimateAdvisorBaseSensor):
         """Return compliance as a percentage."""
         value = super().native_value
         if value is not None:
-            return round(value * 100, 1)
+            return cast("float", round(value * 100, 1))
         return None
 
     @property
@@ -476,7 +479,7 @@ class ClimateAdvisorComplianceSensor(ClimateAdvisorBaseSensor):
 class ClimateAdvisorStatusSensor(_ProseSensor):
     """Sensor showing the overall automation status."""
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_AUTOMATION_STATUS)
 
 
@@ -487,7 +490,7 @@ class ClimateAdvisorOccupancySensor(ClimateAdvisorBaseSensor):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [OCCUPANCY_HOME, OCCUPANCY_AWAY, OCCUPANCY_VACATION, OCCUPANCY_GUEST]
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         """Initialize the occupancy mode sensor."""
         super().__init__(coordinator, entry, ATTR_OCCUPANCY_MODE)
 
@@ -502,7 +505,7 @@ class ClimateAdvisorLastActionTimeSensor(ClimateAdvisorBaseSensor):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_LAST_ACTION_TIME)
 
     @property
@@ -516,7 +519,7 @@ class ClimateAdvisorLastActionReasonSensor(ClimateAdvisorBaseSensor):
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_LAST_ACTION_REASON)
 
     @property
@@ -543,7 +546,7 @@ class ClimateAdvisorFanStatusSensor(_ProseSensor):
     are exposed as attributes.
     """
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_FAN_STATUS)
 
     @property
@@ -568,7 +571,7 @@ class ClimateAdvisorFanStatusSensor(_ProseSensor):
 class ClimateAdvisorContactStatusSensor(_ProseSensor):
     """Sensor showing the current door/window contact sensor status."""
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator, entry, ATTR_CONTACT_STATUS)
 
     @property
@@ -605,7 +608,7 @@ class ClimateAdvisorAIStatusSensor(ClimateAdvisorBaseSensor):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["active", "inactive", "error", "disabled", "circuit_open"]
 
-    def __init__(self, coordinator, entry):
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         """Initialize the AI status sensor."""
         super().__init__(coordinator, entry, ATTR_AI_STATUS)
 

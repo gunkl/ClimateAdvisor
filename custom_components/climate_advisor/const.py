@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.114"
+VERSION = "0.9.115"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -767,6 +767,20 @@ DEFAULT_THERMOSTAT_COMPANION_SENSOR = COMPANION_SENSOR_AUTO
 # A companion is "consistent" with the thermostat's reading when within this many degrees F (the thermostat's value is
 # the rounded companion); anything wider is a different sensor or room.
 COMPANION_CONSISTENCY_F = 1.0
+# Issue #1775: proving a companion finer. Besides the whole-degree rule, a consistent companion is proven only when it
+# is demonstrably FINER than the thermostat's attribute: each side's resolution is the smallest step between its
+# distinct values seen (``COMPANION_ATTR_HISTORY`` kept; at least ``COMPANION_PROOF_MIN_ATTR_VALUES`` attribute
+# values and ``COMPANION_PROOF_MIN_COMP_VALUES`` companion values), the companion's step must be at most
+# ``COMPANION_PROOF_FINER_RATIO`` of the attribute's, and the current reading must sit off the attribute's grid.
+# Conservative on purpose: a sensor that is not clearly finer is simply not used.
+COMPANION_PROOF_MIN_ATTR_VALUES = 5
+COMPANION_PROOF_MIN_COMP_VALUES = 4
+COMPANION_PROOF_FINER_RATIO = 0.8
+COMPANION_ATTR_HISTORY = 16
+# Issue #1775: a proven companion that turns unavailable / stale / implausible is held (last good value, while still
+# consistent with the thermostat) this long before the room's source falls back to the thermostat, so one transient
+# blip is not two source switches. An inconsistent reading is never held.
+COMPANION_HOLD_OFF_SECONDS = 300.0
 
 # Issue #1676: a thermostat that reports a false high reading right after the furnace shuts itself off (its high-limit
 # safety trips; the Ecobee on the reference home then recalibrates). Thresholds from 9 days of the owner's history

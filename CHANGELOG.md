@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.115] — 2026-12-02
+
+### Fixed
+- #1775: the thermostat's finer companion temperature sensor is no longer forgotten at every Home Assistant restart, update or settings save. The "this sensor is finer" finding is now kept in the zone's saved state, so the room's temperature does not switch between the thermostat and the finer sensor mid-cycle (which split heating/cooling cycles in two and counted them as sensor swaps). A thermostat that reports tenths of a degree (for example 0.1 °C) can now prove a clearly finer companion too, judged by the observed resolution of both instead of waiting for a whole-degree reading (a sensor that is not clearly finer is never used). A short blip of the finer sensor (unavailable, stale or off by more than 1 °F for under 5 minutes) no longer switches the source twice.
+
 ## [0.9.114] — 2026-12-02
 
 ### Added

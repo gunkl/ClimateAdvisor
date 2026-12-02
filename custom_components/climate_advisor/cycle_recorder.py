@@ -217,7 +217,12 @@ class CycleRecorder:
         keep = [
             s
             for i, s in enumerate(samples)
-            if i in (0, n - 1) or i % 2 == 0 or s[2] & CYCLE_FLAG_GAP_BEFORE or (t_off is not None and s[0] == t_off)
+            if i in (0, n - 1)
+            or i % 2 == 0
+            or s[2] & CYCLE_FLAG_GAP_BEFORE
+            or (t_off is not None and s[0] == t_off)
+            # a flag change (door / window open or close stamp) keeps its time: the model adds up open spans (#1775)
+            or s[2] != samples[i - 1][2]
         ]
         c["samples"] = keep
         c["thinned"] = c.get("thinned", 0) + (n - len(keep))

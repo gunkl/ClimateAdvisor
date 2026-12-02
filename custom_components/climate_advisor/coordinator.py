@@ -904,6 +904,10 @@ def _cycle_values(cycle: dict, resolution_f: float | None = None) -> dict:
     if t_on is None or not samples:
         return {"minutes": 0.0, "signal_f": 0.0, "steps": None, "resolution_f": None, "cut": cycle.get("cut")}
     end = t_off if t_off is not None else samples[-1][0]
+    door_cut = cycle_model.door_cut_time(cycle)  # Issue #1775: a door cut shows the part that was kept
+    cut = cycle.get("cut")
+    if door_cut is not None:
+        end, cut = min(end, door_cut), "door_open"
     res = cycle.get("res") or resolution_f
     window_end = end + THERMAL_CYCLE_MOVE_WINDOW_AFTER_OFF_MIN * 60.0
     readings = sorted(s[1] for s in samples if t_on <= s[0] <= window_end)
@@ -915,7 +919,7 @@ def _cycle_values(cycle: dict, resolution_f: float | None = None) -> dict:
         "signal_f": round(signal, 2),
         "steps": round(signal / res, 1) if res else None,
         "resolution_f": res,
-        "cut": cycle.get("cut"),
+        "cut": cut,
     }
 
 

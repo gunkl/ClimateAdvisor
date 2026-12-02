@@ -6,13 +6,15 @@ cut where that opening began (the earlier part is judged as a normal cycle).
 
 from __future__ import annotations
 
+import pytest
+
 from custom_components.climate_advisor import cycle_model as cm
 
 T0 = 1_760_000_000.0
 WIN = cm.FLAG_WINDOWS
 
 
-def _cycle(run_min: float, opens: list[tuple[float, float]], *, extra_flag: int = 0, flags_on_old: bool = False):
+def _cycle(run_min: float, opens: list[tuple[float, float]], *, extra_flag: int = 0):
     """Heating cycle on at T0, off at ``run_min``, 45 min tail; ``opens`` = (start_s, length_s) after the on edge.
 
     A flag change is stamped as an extra sample at the change time (as the recorder does)."""
@@ -73,9 +75,9 @@ def test_open_in_coast_tail_shortens_tail():
     assert max(pc["t"]) - pc["ton"] < 80.0
 
 
-def test_short_kept_part_is_too_short():
+def test_door_cut_that_leaves_too_little_is_the_exclusion_code():
     pc, why = _prep(_cycle(480, [(60.0, 600.0)]))
-    assert pc is None and why == cm.REASON_TOO_SHORT
+    assert pc is None and why == cm.REASON_WINDOW_FAN  # the door caused it
 
 
 def test_fan_flag_still_excludes():
@@ -87,7 +89,102 @@ def test_old_stored_cycle_with_window_flag_whole_run_loads():
     # an old file: the windows flag on every sample after the first minute (no tolerance existed then)
     cyc = _cycle(60, [(60.0, 3600.0 * 2)])
     pc, why = _prep(cyc)
-    assert why == cm.REASON_TOO_SHORT and pc is None
+    assert why == cm.REASON_WINDOW_FAN and pc is None
     # a stored cycle with no flags at all is untouched
     pc, why = _prep(_cycle(60, []))
     assert why is None and pc is not None
+
+
+def test_exactly_120_s_cuts_119_s_does_not():
+    pc, why = _prep(_cycle(480, [(100 * 60.0, 120.0)]))
+    assert why is None and pc["cut"] == "door_open" and abs(pc["rend"] - pc["ton"] - 100.0) < 1e-9
+    pc, why = _prep(_cycle(480, [(100 * 60.0, 119.0)]))
+    assert why is None and pc["cut"] == "" and pc["toff"] is not None
+
+
+def test_two_openings_add_up_to_the_threshold():
+    pc, why = _prep(_cycle(480, [(60 * 60.0, 60.0), (90 * 60.0, 60.0)]))
+    assert why is None and pc["cut"] == "door_open" and abs(pc["rend"] - pc["ton"] - 90.0) < 1e-9
+
+
+def test_flag_set_before_the_on_edge_counts_from_the_on_edge():
+    cyc = _cycle(480, [(-60.0, 60.0 + 30.0)])  # open 60 s before on, closes 30 s after it
+    pc, why = _prep(cyc)
+    assert why is None and pc["cut"] == ""  # only 30 s inside the window
+    cyc = _cycle(480, [(-60.0, 60.0 + 200.0)])
+    pc, why = _prep(cyc)
+    assert pc is None and why == cm.REASON_WINDOW_FAN  # cut at the on edge: nothing kept
+
+
+def test_threshold_crossed_in_the_tail():
+    pc, why = _prep(_cycle(60, [((60 + 5) * 60.0, 60.0), ((60 + 25) * 60.0, 60.0)]))
+    assert why is None and pc["cut"] == "door_open"
+    assert abs(pc["toff"] - pc["ton"] - 60.0) < 1e-9 and max(pc["t"]) - pc["ton"] < 85.0
+
+
+def test_fan_after_the_cut_is_dropped_with_the_rest():
+    cyc = _cycle(480, [(200 * 60.0, 600.0)])
+    for s in cyc["samples"]:
+        if s[0] - T0 > 300 * 60.0:
+            s[2] |= cm.FLAG_FAN  # the fan ran later, after the cut: nothing after the cut is used
+    pc, why = _prep(cyc)
+    assert why is None and pc["cut"] == "door_open"
+    cyc = _cycle(480, [(200 * 60.0, 600.0)])
+    for s in cyc["samples"]:
+        if s[0] - T0 > 100 * 60.0:
+            s[2] |= cm.FLAG_FAN  # the fan before the cut still excludes
+    pc, why = _prep(cyc)
+    assert pc is None and why == cm.REASON_WINDOW_FAN
+
+
+def test_earlier_stored_cut_keeps_its_reason_and_cut():
+    cyc = _cycle(480, [(300 * 60.0, 600.0)])
+    cyc["cut"] = "restart"
+    for s in cyc["samples"]:
+        if s[0] - T0 >= 100 * 60.0:
+            s[2] |= cm.FLAG_GAP_BEFORE
+            break
+    pc, why = _prep(cyc)
+    assert why is None and pc["cut"] == "restart" and abs(pc["rend"] - pc["ton"] - 100.0) < 1e-9
+    assert cm.door_cut_time(cyc) is None
+
+
+@pytest.mark.parametrize("shift", range(12))
+def test_recorder_thinning_keeps_a_short_open_end_to_end(shift):
+    from custom_components.climate_advisor.cycle_recorder import CycleRecorder
+
+    rec = CycleRecorder(True)
+    rec.on_edge(T0, "heat", 60.0, 30.0, 70.0)
+    t_open = T0 + 236 * 60.0 + 20.0 * shift + 5.0  # a 5 s opening between two readings
+    for i in range(1, 8 * 180 + 1):  # 8 h run, a reading every 20 s (well past the 400 sample cap)
+        t = T0 + 20.0 * i
+        if t - 20.0 < t_open < t:
+            rec.flags(t_open, True, False, False)
+            rec.flags(t_open + 5.0, False, False, False)
+        rec.reading(t, 60.0 + 0.0002 * i, "sensor.x")
+    rec.off_edge(T0 + 8 * 3600.0, 60.0 + 0.0002 * 1440)
+    (c,) = rec.tick(T0 + 8 * 3600.0 + 3000.0)
+    assert c["thinned"] > 0
+    pc, why = _prep(c)
+    assert why is None and pc["cut"] == "" and pc["toff"] is not None, (why, pc and pc["cut"])
+
+
+def test_cycle_values_show_the_door_cut():
+    from custom_components.climate_advisor.coordinator import _cycle_values
+
+    v = _cycle_values(_cycle(480, [(200 * 60.0, 600.0)]), 0.1)
+    assert v["cut"] == "door_open" and abs(v["minutes"] - 200.0) < 0.1
+    assert _cycle_values(_cycle(480, []), 0.1)["cut"] is None
+
+
+def test_thin_keeps_every_flag_change_stamp():
+    from custom_components.climate_advisor.cycle_recorder import CycleRecorder
+
+    rows = [[float(i), 60.0, 1] for i in range(40)]
+    rows[11][2] = 1 | WIN  # an open stamp at an odd index
+    rows[12][2] = 1 | WIN
+    rows[13][2] = 1  # its close stamp, also odd
+    c = {"samples": rows, "t_off": None}
+    CycleRecorder._thin(c)
+    kept = {s[0] for s in c["samples"]}
+    assert 11.0 in kept and 13.0 in kept

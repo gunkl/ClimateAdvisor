@@ -1100,8 +1100,9 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     # Reason codes that indicate a signal quality problem worth flagging.
     # Issues #1512/#1516: the cycle model's codes say why a heating or cooling cycle taught the rate model
     # nothing (too short, room moved less than the sensor can show, setpoint changed, a restart or an unavailable
-    # thermostat cut it, a window or fan was involved). The two ``hvac_*`` run codes are HISTORICAL: the per-run
-    # estimator that wrote them is retired, but old entries stay in the stored history until they age out.
+    # thermostat cut it, a fan was involved or door openings added up to 2 minutes). The two ``hvac_*`` run codes are
+    # HISTORICAL: the per-run estimator that wrote them is retired, but old entries stay in the stored history
+    # until they age out.
     _QUALITY_FAILURE_CODES = {
         "too_few_samples",
         "too_few_blocks",

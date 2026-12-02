@@ -26,6 +26,7 @@ from custom_components.climate_advisor.const import INDOOR_SENSOR_STALE_HOURS  #
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.indoor_temp import (  # noqa: E402
     CompanionSensors,
+    _resolve_companion_f,
     resolve_indoor_temp_with_provenance,
 )
 
@@ -224,14 +225,17 @@ def test_climate_unreadable_keeps_todays_failure():
 # ---------------------------------------------------------------------------
 
 
-def _resolve(states, companion):
+LATER = NOW + _dt.timedelta(minutes=6)  # past COMPANION_HOLD_OFF_SECONDS (Issue #1775)
+
+
+def _resolve(states, companion, now=NOW):
     return resolve_indoor_temp_with_provenance(
         hass=_hass(states),
         source="climate_fallback",
         unit="fahrenheit",
         indoor_temp_entity=None,
         climate_entity=CLIMATE,
-        now=NOW,
+        now=now,
         companion=companion,
     )
 
@@ -265,7 +269,9 @@ class TestLatch:
     def test_latched_companion_still_checked_for_consistency_each_reading(self):
         companion = CompanionSensors((COMP,))
         _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("68.54")}, companion)
-        r = _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("73.4")}, companion)
+        bad = {CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("73.4")}
+        _resolve(bad, companion)  # held for the hold-off (Issue #1775) ...
+        r = _resolve(bad, companion, now=LATER)  # ... then clearly wrong: back to the thermostat
         assert (r.value, r.companion_reason) == (69.0, "inconsistent")
         r = _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("68.7")}, companion)
         assert (r.value, r.companion_entity) == (68.7, COMP)
@@ -309,11 +315,11 @@ def _funnel_coord(states, companion):
 
 
 class TestFunnel:
-    def _tick(self, coord, caplog):
+    def _tick(self, coord, caplog, now=NOW):
         caplog.clear()
         with (
             patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=False),
-            patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=NOW),
+            patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=now),
             patch.object(ClimateAdvisorCoordinator, "_emit_event", MagicMock()),
         ):
             coord._refresh_indoor_sensor_health()
@@ -333,13 +339,14 @@ class TestFunnel:
         assert self._tick(coord, caplog) == []
         assert coord._indoor_companion_in_use == COMP
         states[COMP] = _state("unavailable")
-        msgs = self._tick(coord, caplog)  # companion -> thermostat reading
+        assert self._tick(coord, caplog) == []  # a blip inside the hold-off is not a switch (Issue #1775)
+        msgs = self._tick(coord, caplog, LATER)  # companion -> thermostat reading
         assert len(msgs) == 1 and "finer sensor unavailable" in msgs[0]
-        assert self._tick(coord, caplog) == []  # still out: silent, even if the reason changes
+        assert self._tick(coord, caplog, LATER) == []  # still out: silent, even if the reason changes
         states[COMP] = _state("68.6", age_h=INDOOR_SENSOR_STALE_HOURS + 1)
-        assert self._tick(coord, caplog) == []
+        assert self._tick(coord, caplog, LATER) == []
         states[COMP] = _state("68.6")
-        msgs = self._tick(coord, caplog)  # and back: exactly one more
+        msgs = self._tick(coord, caplog, LATER)  # and back: exactly one more
         assert len(msgs) == 1 and "finer sensor available again" in msgs[0]
         assert coord._indoor_companion_in_use == COMP
 
@@ -410,3 +417,246 @@ def test_swing_resolution_and_primary_entity_follow_the_companion():
     ):
         assert off._primary_indoor_entity() == CLIMATE
         assert off._swing_reading_resolution_f() == 1.0
+
+
+# ---------------------------------------------------------------------------
+# Issue #1775: persisted latch, resolution-based proof, hold-off
+# ---------------------------------------------------------------------------
+
+
+def _tenths_states(attr_c, comp_c):
+    return {CLIMATE: _state("heat", {"current_temperature": attr_c}), COMP: _state(str(comp_c))}
+
+
+def _feed(companion, pairs, *, unit="fahrenheit"):
+    """Resolve once per (thermostat attribute, companion state) pair; returns the last reading."""
+    r = None
+    for attr, comp in pairs:
+        r = resolve_indoor_temp_with_provenance(
+            hass=_hass(_tenths_states(attr, comp)),
+            source="climate_fallback",
+            unit=unit,
+            indoor_temp_entity=None,
+            climate_entity=CLIMATE,
+            now=NOW,
+            companion=companion,
+        )
+    return r
+
+
+class TestProofByResolution1775:
+    def test_genuinely_finer_companion_proves_against_a_half_degree_attribute(self):
+        companion = CompanionSensors((COMP,))
+        pairs = [(68.5, 68.54), (69.0, 68.9), (69.5, 69.26), (70.0, 69.8), (70.5, 70.16)]
+        r = _feed(companion, pairs[:-1])
+        assert r.companion_entity is None and not companion.proven  # a fraction was seen: path 1 is closed
+        r = _feed(companion, pairs[-1:])
+        assert r.companion_entity == COMP and COMP in companion.proven  # proven by the grid rule
+
+    def test_hundredth_degree_companion_proves_against_a_tenth_celsius_attribute(self):
+        companion = CompanionSensors((COMP,))
+        pairs = [(20.1, 20.14), (20.2, 20.21), (20.3, 20.33), (20.4, 20.42), (20.5, 20.5 + 0.03)]
+        r = _feed(companion, pairs[:-1], unit="celsius")
+        assert r.companion_entity is None  # 4 attribute values: not enough evidence yet
+        r = _feed(companion, pairs[-1:], unit="celsius")
+        assert r.companion_entity == COMP
+
+    def test_whole_celsius_companion_beside_a_tenth_celsius_attribute_is_not_proven(self):
+        companion = CompanionSensors((COMP,))
+        # Sparse samples (20.1, 20.3, 20.6 ...) make the attribute look 0.2 C-stepped; the whole-degree companion is
+        # still coarser, never finer.
+        attrs = (20.1, 20.3, 20.6, 20.7, 20.9, 21.0, 20.8)
+        _feed(companion, [(a, round(a)) for a in attrs], unit="celsius")
+        assert not companion.proven
+
+    def test_whole_fahrenheit_companion_beside_a_half_degree_attribute_is_not_proven(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(a, round(a)) for a in (68.5, 69.0, 69.5, 70.0, 70.5, 71.0, 70.5, 69.5)])
+        assert not companion.proven
+
+    def test_same_resolution_companion_is_not_proven(self):
+        companion = CompanionSensors((COMP,))
+        r = _feed(companion, [(a, a) for a in (69.1, 69.2, 69.3, 69.4, 69.5, 69.6, 69.7)])
+        assert r.companion_entity is None and not companion.proven
+
+    def test_frozen_companion_is_not_proven(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(a, 69.2) for a in (68.7, 68.9, 69.1, 69.3, 69.5, 69.7, 69.9)])
+        assert not companion.proven
+
+    def test_half_celsius_companion_is_not_proven_when_the_attribute_lands_on_a_whole_number(self):
+        """Case A: a 0.5 C companion reads 20.5 when the 0.1 C attribute lands on 21.0."""
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(20.1, 20.0), (20.3, 20.0), (20.4, 20.0), (20.6, 20.5)], unit="celsius")
+        _feed(companion, [(21.0, 20.5)], unit="celsius")
+        assert not companion.proven
+
+    def test_whole_celsius_companion_in_fahrenheit_is_not_proven_beside_a_whole_fahrenheit_thermostat(self):
+        """Case B: 21 C = 69.8 F beside a whole-F thermostat reading 70, once the steps are known."""
+        companion = CompanionSensors((COMP,))
+        companion.attr_values.extend([66.0, 67.0, 68.0, 69.0, 70.0])  # whole-degree attribute, step 1 F
+        companion.comp_values[COMP] = __import__("collections").deque([64.4, 66.2, 68.0, 71.6], maxlen=16)  # 1.8 F step
+        _feed(companion, [(70, 69.8)])
+        assert not companion.proven
+
+    def test_plain_whole_degree_attribute_with_fractional_companion_still_proves_at_once(self):
+        companion = CompanionSensors((COMP,))
+        r = _feed(companion, [(69, 68.54)])
+        assert r.companion_entity == COMP and companion.proven == {COMP}
+
+    def test_finer_companion_that_sits_on_the_attribute_grid_is_not_proven(self):
+        """Enough history and a finer step, but the reading that completes it sits on the attribute's grid: no proof."""
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(68.5, 68.7), (69.5, 69.9), (70.5, 70.6), (71.5, 71.2), (72.5, 72.5)])
+        assert not companion.proven
+
+    def test_repeated_values_and_unreadable_attribute_do_not_break_the_history(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(69.1, 69.1)] * 3)
+        assert list(companion.attr_values) == [69.1] and list(companion.comp_values[COMP]) == [69.1]
+        for bad in ("abc", "nan", None):
+            state = _state("heat", {"current_temperature": bad})
+            _resolve_companion_f(
+                hass=_hass({COMP: _state("69.1")}),
+                unit="fahrenheit",
+                climate_state=state,
+                climate_val_f=69.0,
+                companion=companion,
+                now=NOW,
+            )
+        assert list(companion.attr_values) == [69.1]  # nothing unreadable was recorded
+        assert not companion.proven
+
+    def test_history_is_capped(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(60 + 0.1 * i, 60 + 0.1 * i) for i in range(40)])
+        assert len(companion.attr_values) == len(companion.comp_values[COMP]) == 16
+
+    def test_far_sensor_never_proves_however_long_it_runs(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(69.0 + 0.1 * (i % 7), 72.0 + 0.1 * (i % 7)) for i in range(30)])  # another room
+        assert not companion.proven
+
+    def test_whole_number_rule_still_proves_at_once(self):
+        companion = CompanionSensors((COMP,))
+        _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("68.54")}, companion)
+        assert companion.proven == {COMP}
+
+
+class TestHoldOff1775:
+    def _proven(self):
+        companion = CompanionSensors((COMP,))
+        _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("68.54")}, companion)
+        return companion
+
+    def test_blip_shorter_than_hold_off_keeps_the_companion(self):
+        companion = self._proven()
+        gone = {CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("unavailable")}
+        r = _resolve(gone, companion, now=NOW + _dt.timedelta(minutes=2))
+        assert (r.value, r.companion_entity) == (68.54, COMP)
+        r = _resolve(_tenths_states(69, 68.6), companion, now=NOW + _dt.timedelta(minutes=3))
+        assert (r.value, r.companion_entity) == (68.6, COMP)
+
+    def test_outage_longer_than_hold_off_falls_back(self):
+        companion = self._proven()
+        gone = {CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("unavailable")}
+        _resolve(gone, companion, now=NOW + _dt.timedelta(minutes=1))
+        r = _resolve(gone, companion, now=NOW + _dt.timedelta(minutes=7))
+        assert (r.value, r.companion_entity, r.companion_reason) == (69.0, None, "unavailable")
+
+    def test_value_hours_old_is_never_served_after_both_sensors_were_gone(self):
+        companion = self._proven()
+        later = NOW + _dt.timedelta(hours=2)
+        both_gone = {CLIMATE: _state("unavailable", {}), COMP: _state("unavailable")}
+        r = _resolve(both_gone, companion, now=later)
+        assert r.value is None and companion.in_use is None  # the held state is cleared with no thermostat reading
+        back = {CLIMATE: _state("heat", {"current_temperature": 69.4}), COMP: _state("unavailable")}
+        r = _resolve(back, companion, now=later + _dt.timedelta(seconds=30))
+        assert (r.value, r.companion_entity) == (69.4, None)
+
+    def test_old_last_value_is_not_held_even_without_a_gap(self):
+        companion = self._proven()
+        gone = {CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("unavailable")}
+        r = _resolve(gone, companion, now=NOW + _dt.timedelta(minutes=5, seconds=1))
+        assert r.companion_entity is None
+
+    def test_inconsistent_reading_is_not_held(self):
+        companion = self._proven()
+        bad = {CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("73.4")}
+        r = _resolve(bad, companion, now=NOW + _dt.timedelta(seconds=30))
+        assert (r.value, r.companion_entity, r.companion_reason) == (69.0, None, "inconsistent")
+
+    def test_held_value_must_still_match_the_thermostat(self):
+        companion = self._proven()
+        moved = {CLIMATE: _state("heat", {"current_temperature": 71}), COMP: _state("unavailable")}
+        r = _resolve(moved, companion, now=NOW + _dt.timedelta(seconds=30))
+        assert (r.value, r.companion_entity) == (71.0, None)
+
+    def test_unproven_companion_is_never_held(self):
+        companion = CompanionSensors((COMP,))
+        r = _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("unavailable")}, companion)
+        assert r.companion_entity is None
+
+
+class TestPersistence1775:
+    def _coord(self, companion, config=None):
+        coord = object.__new__(ClimateAdvisorCoordinator)
+        coord.config = config or {"climate_entity": CLIMATE}
+        coord._companion = companion
+        return coord
+
+    def test_restart_with_persisted_latch_uses_the_companion_at_once(self):
+        before = CompanionSensors((COMP,))
+        _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("68.54")}, before)
+        saved = self._coord(before)._companion_proven_to_dict()
+        assert saved == {COMP: CLIMATE}
+        after = CompanionSensors((COMP,))  # a restart: fresh object
+        self._coord(after)._restore_companion_proven(saved)
+        # The companion reads a whole number, the thermostat is whole: no proof evidence in this reading at all.
+        r = _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("69.0")}, after)
+        assert (r.value, r.companion_entity) == (69.0, COMP)
+
+    def test_without_the_latch_a_restart_forgets(self):
+        r = _resolve(
+            {CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("69.0")}, CompanionSensors((COMP,))
+        )
+        assert r.companion_entity is None
+
+    def test_old_state_without_the_key_loads(self):
+        companion = CompanionSensors((COMP,))
+        coord = self._coord(companion)
+        coord._restore_companion_proven(None)
+        coord._restore_companion_proven("garbage")
+        assert not companion.proven
+
+    def test_other_thermostat_or_removed_companion_is_dropped(self):
+        companion = CompanionSensors((COMP,))
+        self._coord(companion)._restore_companion_proven({COMP: "climate.other", 5: CLIMATE})
+        assert not companion.proven
+        companion.proven.add(COMP)
+        companion.entities = (COMP2,)  # COMP removed from the device
+        assert self._coord(companion)._companion_proven_to_dict() == {COMP: CLIMATE}  # no discovery has run yet: kept
+        companion.discovered = True
+        assert self._coord(companion)._companion_proven_to_dict() == {}
+        companion.entities = ()  # a discovery that ran and found nothing prunes too
+        companion.proven.add(COMP)
+        assert self._coord(companion)._companion_proven_to_dict() == {}
+
+
+class TestDiscoveredGate1775:
+    def _coord(self, running):
+        coord = object.__new__(ClimateAdvisorCoordinator)
+        coord.hass = MagicMock()
+        coord.hass.is_running = running
+        coord.config = {"climate_entity": CLIMATE}
+        coord._companion = CompanionSensors()
+        return coord
+
+    @pytest.mark.parametrize(
+        ("running", "found", "expected"), [(False, (), False), (True, (), True), (False, (COMP,), True)]
+    )
+    def test_empty_discovery_counts_only_once_ha_is_running(self, running, found, expected):
+        coord = self._coord(running)
+        with patch("custom_components.climate_advisor.coordinator.discover_companion_temp_sensors", return_value=found):
+            coord._companion_temp_sensors()
+        assert coord._companion.discovered is expected

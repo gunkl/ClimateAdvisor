@@ -70,8 +70,16 @@ season (heating / summer as defined above; shoulder reported apart), at 1/4/12 h
 v4 MAE < v3 MAE and < flat MAE, |v4 bias| <= 0.5 F, n >= --min-n, v4 coverage >= --min-coverage.
 All MAEs of a row are taken over the SAME anchors (v4, v3 and flat all present).
 
+ENGINE EMITTER (Issue #1775, phase 0): ``--engine emitter`` ALSO fits and scores the radiator / underfloor model
+(``predictor_emitter``) walk-forward on the same weeks, anchors, forecast and setpoints, as one more column next to
+v4 and "no change" (persistence). It decides nothing and the gate above is unchanged (still v4 vs v3). The emitter
+model is primary-node only, so it is scored on ``_ca`` (outside the sleep window, where ``_ca`` is the primary) and
+on the primary sensor; the comparison table shows v4, the emitter model and "no change" over the SAME anchors, plus
+each week's fitted ``tau_e`` and its fit diagnostics (``predictor_emitter.emitter_diagnostics``).
+
 Usage:
     python tools/predict_backtest.py --chart-log chart.json --learning-db learning.json
+    python tools/predict_backtest.py --chart-log chart.json --engine emitter --no-v3
     python tools/predict_backtest.py --zone <entry_id> --json out.json --publish
     python tools/predict_backtest.py --all-zones --since 2026-04-01 --publish
 Needs tools/.deploy.env for SSH (never printed).
@@ -583,6 +591,12 @@ def load_predictor() -> Any:
         module = importlib.import_module("custom_components.climate_advisor.predictor_v4")
     _PREDICTOR = module
     return module
+
+
+def load_emitter() -> Any:
+    """``predictor_emitter`` (the package module: it imports its v4 sibling relatively, so HA is stubbed first)."""
+    _install_ha_stubs()
+    return importlib.import_module("custom_components.climate_advisor.predictor_emitter")
 
 
 def _install_ha_stubs() -> None:
@@ -1106,6 +1120,50 @@ def fit_week_shared(
     return model, primary, nodes
 
 
+def fit_emitter_week(
+    emit_mod: Any,
+    pred: Any,
+    train_rows: list[dict],
+    snaps: list[dict],
+    *,
+    W: datetime,
+    primary: str,
+    aliases: tuple[str, ...],
+    in_sleep: Any,
+    tz: tzinfo,
+    info: dict[str, Any],
+) -> Any:
+    """Fit the emitter model (Issue #1775) on the same training rows, strictly before the week; ``None`` when it
+    cannot (``info["emitter"]`` says why). Records ``tau_e`` and the fit diagnostics in the week's info."""
+    W_ep = W.timestamp()
+    samples = pred.samples_from_chart_log(
+        train_rows,
+        tz=tz,
+        archive_snapshots=snaps or None,
+        primary=None if primary == CA else primary,
+        primary_aliases=aliases,
+        in_sleep=in_sleep,
+    )
+    kept = [x for x in samples if x.ts.timestamp() < W_ep]
+    assert_no_leak(kept, W, "emitter fit samples", key=lambda x: x.ts)
+    try:
+        em = emit_mod.fit(kept, primary=primary, tz=tz, now=W, horizon_h=12)
+    except LeakageError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        info["emitter"] = {"error": f"{type(exc).__name__}: {exc}"}
+        return None
+    info["emitter"] = {
+        "confidence": em.confidence,
+        "reason": (em.fit or {}).get("reason"),
+        "tau_e_h": round(em.house["tau_e"], 3),
+        "house": _jsonable(dict(em.house)),
+        "diagnostics": _jsonable(emit_mod.emitter_diagnostics(em)),
+        "mae_by_lead": _jsonable((em.fit or {}).get("mae_by_lead")),
+    }
+    return em
+
+
 def _model_kw(fn: Any, name: str, model: Any) -> dict[str, Any]:
     """``{name: model}`` when there is one and ``fn`` takes it (an older predictor module does not)."""
     if model is None:
@@ -1202,10 +1260,15 @@ def run_backtest(
     if coord is not None and not v3_models.available:
         log("  v3 replay disabled: no learning DB thermal model (pass --learning-db or use SSH)")
 
+    emit_on = getattr(args, "engine", "v4") == "emitter"
+    emit_mod = load_emitter() if emit_on else None
+    emit_model: Any = None
     records: list[dict] = []
     week_info: list[dict] = []
     src_counts = {"archive": 0, "chart_log": 0}
     skipped = {"no_reading": 0, "no_forecast": 0, "no_setpoint": 0, "v4_none": 0, "v4_error": 0, "v3_error": 0}
+    if emit_on:
+        skipped.update(emitter_none=0, emitter_error=0)
     hygiene_by_season: dict[str, int] = {}
     hygiene_on = not getattr(args, "include_unknown_setpoint", False)
     model = None
@@ -1321,6 +1384,19 @@ def run_backtest(
         if model is None:
             week_info.append(info)
             continue
+        if emit_on and info["fitted"]:
+            emit_model = fit_emitter_week(
+                emit_mod,
+                pred,
+                train_rows,
+                snaps,
+                W=W,
+                primary=primary,
+                aliases=aliases,
+                in_sleep=in_sleep,
+                tz=tz,
+                info=info,
+            )
         info["confidence"] = getattr(model, "confidence", None)
         info["fitted_at"] = getattr(model, "fitted_at", None)
         info["train_fit"] = _jsonable(getattr(model, "fit", None))
@@ -1342,6 +1418,8 @@ def run_backtest(
         )
         si = 0
         mass: float | None = None
+        emit_mass: float | None = None
+        emit_e: float | None = None
         prev_ep: float | None = None
         sensors_model = list(getattr(model, "sensors", nodes))
         # display-only nodes are predicted and scored as their own lines; ``_ca`` and the primary never read them
@@ -1359,11 +1437,16 @@ def run_backtest(
                 s = test_samples[si]
                 s_ep = s.ts.timestamp()
                 if prev_ep is not None and s_ep - prev_ep != STEP_S:
-                    mass = None
+                    mass = emit_mass = emit_e = None
                 try:
                     mass = pred.step_mass(model, mass_f=mass, readings=s.readings, sample=s)
                 except Exception:  # noqa: BLE001
                     mass = None
+                if emit_model is not None:  # the emitter model's own filters (its c_mh / tau_e / q_h differ)
+                    emit_mass = emit_mod.step_mass(
+                        emit_model, mass_f=emit_mass, reading=s.readings.get(emit_model.primary)
+                    )
+                    emit_e = emit_mod.step_emitter(emit_model, emitter_f=emit_e, sample=s)
                 prev_ep = s_ep
                 si += 1
             if hygiene_on:
@@ -1503,6 +1586,28 @@ def run_backtest(
             except Exception:  # noqa: BLE001
                 skipped["v4_error"] += 1
                 v4 = None
+            emit_pred: dict[int, float] | None = None
+            if emit_model is not None:
+                try:
+                    res_e = emit_mod.predict(
+                        emit_model,
+                        now=A,
+                        reading=primary_reading,
+                        mass_f=emit_mass,
+                        emitter_f=emit_e,
+                        inputs=build_inputs(False),
+                        tz=tz,
+                        outdoor_now_f=idx.last_at("outdoor", A.timestamp()),
+                        forecast_now_f=hourly[0],
+                        hvac_action_now=act_now,
+                        run_elapsed_min=run_min,
+                    )
+                    emit_pred = None if res_e is None else {int(round(t.timestamp())): float(v) for t, v in res_e}
+                except Exception:  # noqa: BLE001
+                    skipped["emitter_error"] += 1
+                else:
+                    if emit_pred is None:
+                        skipped["emitter_none"] += 1
             v3c: dict[int, float] | None = None
             v3c_asof: dict[int, float] | None = None
             asof_model = v3_models.for_anchor(A) if (v3_enabled and honest) else None
@@ -1561,6 +1666,10 @@ def run_backtest(
                         v3_unavail = v3_val is None
                     else:
                         v3_val = v3_hind
+                    emit_val = None
+                    if emit_pred is not None and sensor in (CA, sensors_model[0]):
+                        asleep = sensor == CA and sleep_node and in_sleep is not None and in_sleep(T.astimezone(tz))
+                        emit_val = None if asleep else emit_pred.get(t_ep)  # primary node only: not the sleep node
                     records.append(
                         {
                             "sensor": sensor,
@@ -1572,6 +1681,7 @@ def run_backtest(
                             "flat": base,
                             "v4": _v4_value(v4, src_key, sensor, t_ep, T, sleep_node, in_sleep, sensors_model, tz),
                             "v4a": v4a.get(src_key, {}).get(t_ep) if v4a else None,
+                            "emit": emit_val,
                             "v3": v3_val,
                             "v3cur": v3_hind,
                             "v3_unavail": v3_unavail,
@@ -1629,6 +1739,7 @@ def run_backtest(
                 else "chart_log pred_outdoor (lead-0 forecast: absolute errors optimistic, comparison fair)"
             ),
             "skipped": skipped,
+            "engine": "emitter" if emit_on else "v4",
             "setpoint_hygiene": {
                 "enabled": hygiene_on,
                 "excluded_anchors": skipped["no_setpoint"],
@@ -1694,6 +1805,12 @@ def _season_stats(recs: list[dict], sensor: str, v3_enabled: bool) -> dict:
     cur = [r for r in common if r.get("v3cur") is not None]
     mae, bias = _mae_bias([(r["v3cur"], r["actual"]) for r in cur])
     out["v3_current_mae"], out["v3_current_bias"], out["v3_current_n"] = _r(mae), _r(bias), len(cur)
+    both = [r for r in common if r.get("emit") is not None]  # Issue #1775: same anchors for all three lines
+    if both:
+        out["emitter_n"] = len(both)
+        for name, key in (("v4", "v4"), ("flat", "flat"), ("emitter", "emit")):
+            mae, bias = _mae_bias([(r[key], r["actual"]) for r in both])
+            out[f"cmp_{name}_mae"], out[f"cmp_{name}_bias"] = _r(mae), _r(bias)
     diag = [r for r in common if r["v4a"] is not None]
     mae, bias = _mae_bias([(r["v4a"], r["actual"]) for r in diag])
     out["v4_actual_inputs_mae"], out["v4_actual_inputs_bias"] = _r(mae), _r(bias)
@@ -1857,6 +1974,8 @@ def format_report(report: dict) -> str:
                     f"{_f(st.get('logged_pred_indoor_mae'), 8)}{_f(st.get('v3_current_mae'), 7)}"
                     f"{str(st.get('v3_unavailable_n') or '-').rjust(7)}  {mark}"
                 )
+    if run.get("engine") == "emitter":
+        lines += _format_emitter(report)
     s = report["gate_summary"]
     lines += ["", f"DP-8 gate (_ca, heating+summer x 1/4/12 h): {s['passed']}/{s['total']} pass, {s['scored']} scored"]
     for g in report["gate"]:
@@ -1864,6 +1983,47 @@ def format_report(report: dict) -> str:
             lines.append(f"  {g['season']:<8}{g['lead']:>4}  " + "; ".join(g["reasons"] or ["failed"]))
     lines.append(f"ZONE {z}: {'READY - v4 may be shown' if s['ready'] else 'NOT READY - keep showing v3 only'}")
     return "\n".join(lines)
+
+
+def _format_emitter(report: dict) -> list[str]:
+    """``--engine emitter``: v4 vs the radiator / underfloor model vs "no change" on the SAME anchors, and the weekly
+    fitted ``tau_e`` (Issue #1775; informational: nothing here gates or decides)."""
+    lines = [
+        "",
+        "Emitter model (predictor_emitter, phase 0, primary node only): same anchors for the three lines; "
+        "delta = emitter MAE - v4 MAE (negative: the emitter model is better)",
+        f"{'sensor':<34}{'season':<9}{'lead':>5}{'n':>6}{'flat':>7}{'v4':>7}{'emitter':>8}{'delta':>7}{'em bias':>9}",
+    ]
+    for sensor, per_lead in report["stats"].items():
+        for lead in (f"{h}h" for h in LEADS_H):
+            for season in SEASONS:
+                st = per_lead.get(lead, {}).get(season)
+                if not st or not st.get("emitter_n"):
+                    continue
+                delta = (
+                    None
+                    if st["cmp_emitter_mae"] is None or st["cmp_v4_mae"] is None
+                    else st["cmp_emitter_mae"] - st["cmp_v4_mae"]
+                )
+                lines.append(
+                    f"{sensor[:33]:<34}{season:<9}{lead:>5}{st['emitter_n']:>6}{_f(st['cmp_flat_mae'], 7)}"
+                    f"{_f(st['cmp_v4_mae'], 7)}{_f(st['cmp_emitter_mae'], 8)}{_f(delta, 7, sign=True)}"
+                    f"{_f(st['cmp_emitter_bias'], 9, sign=True)}"
+                )
+    lines.append("emitter fit by week (tau_e hours; diagnostics only, the emitter model is user-selected):")
+    for w in report["weeks"]:
+        em = w.get("emitter")
+        if not em:
+            continue
+        if "error" in em:
+            lines.append(f"  {w['week_start'][:10]}  fit error: {em['error']}")
+            continue
+        ev = em.get("diagnostics") or {}
+        lines.append(
+            f"  {w['week_start'][:10]}  conf={em['confidence']:<5} tau_e={em['tau_e_h']:<6} "
+            f"cost_cut={ev.get('cost_cut')} post_stop_rise_min={ev.get('post_stop_rise_min')}"
+        )
+    return lines
 
 
 def write_json(path: str, reports: dict[str, dict], with_points: bool) -> None:
@@ -2151,6 +2311,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="diagnostic (Issue #1726): seed each week's fit from the previous week's model, as the live nightly fit "
         "does (the default backtest fits every week cold, so it cannot see warm-start / restart changes); not with "
         "--no-carry (the warm start would carry the season anyway)",
+    )
+    p.add_argument(
+        "--engine",
+        choices=("v4", "emitter"),
+        default="v4",
+        help="emitter (Issue #1775, phase 0): also fit and score the radiator / underfloor model next to v4 and "
+        '"no change" (extra table; the gate is unchanged); v4 (default): the report as before',
     )
     p.add_argument("--no-v3", action="store_true")
     p.add_argument("--no-diagnostic", action="store_true", help="skip the v4-with-actual-inputs variant")

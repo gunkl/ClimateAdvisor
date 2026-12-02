@@ -507,6 +507,7 @@ python3 tools/predict_backtest.py --chart-log chart.json --learning-db learning.
 python3 tools/predict_backtest.py --zone <entry_id> --json out.json --publish           # SSH, one zone
 python3 tools/predict_backtest.py --all-zones --since 2026-04-01 --publish              # every zone on the host
 python3 tools/predict_backtest.py --local-dir ./copied --zone <entry_id> --max-weeks 4  # quick run on copied files
+python3 tools/predict_backtest.py --chart-log chart.json --engine emitter --no-v3          # also score the radiator / underfloor model (#1775, phase 0; informational)
 ```
 
 SSH mode needs `tools/.deploy.env` (never printed) and discovers files like `thermal_replay.py`; with several zones and neither `--zone` nor `--all-zones` it exits 2 listing them. `--local-dir` treats every `climate_advisor_chart_log_<entry>.json` (plus the matching `climate_advisor_learning_<entry>.json` and `climate_advisor_forecast_archive_<entry>.json`) as one zone.

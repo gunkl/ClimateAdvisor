@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections import deque
 from collections.abc import Iterable
 from datetime import datetime
 from typing import Any, NamedTuple
@@ -58,7 +59,12 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    COMPANION_ATTR_HISTORY,
     COMPANION_CONSISTENCY_F,
+    COMPANION_HOLD_OFF_SECONDS,
+    COMPANION_PROOF_FINER_RATIO,
+    COMPANION_PROOF_MIN_ATTR_VALUES,
+    COMPANION_PROOF_MIN_COMP_VALUES,
     INDOOR_SENSOR_STALE_HOURS,
     REMOTE_CONTEXT_SLEEP,
     REMOTE_OFFSET_FRESHNESS_MINUTES,
@@ -68,6 +74,7 @@ from .const import (
 )
 from .temperature import is_sensor_stale, read_attribute_temp_f, read_sensor_state_f, stale_check_applies
 from .thermostat_recal import ThermostatRecal
+from .time_utils import seconds_since
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -112,31 +119,84 @@ class IndoorTempReading(NamedTuple):
 
 
 class CompanionSensors:
-    """The thermostat-companion candidates for one zone plus the per-lifetime 'finer' latch (Issue #1230 R1b).
+    """The thermostat-companion candidates for one zone plus the 'finer' latch (Issue #1230 R1b, #1775).
 
     One instance per coordinator, shared with its AutomationEngine, so both resolve the same value. ``entities`` is
     refreshed by the coordinator (event loop, registry reads); the resolver only reads it. ``proven`` holds the
-    entities for which a fractional reading has been seen while the thermostat's own attribute was whole-degree - a
-    one-way latch for the coordinator's lifetime, so the source never flaps between 69 and 68.54 on a whole reading.
-    Headless runs (no registry) simply never create one, so resolution is byte-identical to before.
+    entities proven finer than the thermostat's attribute (see ``_note_proof``); the coordinator persists it per entry
+    and restores it at startup, so a restart does not make the source flap. ``in_use`` / ``last_value`` /
+    ``last_value_at`` drive the short hold-off before a proven companion that glitches is dropped (Issue #1775).
+    ``discovered`` is True once a device discovery has really run (not while the registry was not ready); only then
+    does the coordinator prune the persisted set. Headless runs (no registry) never create one.
     """
 
-    __slots__ = ("entities", "proven")
+    __slots__ = (
+        "attr_values",
+        "comp_values",
+        "discovered",
+        "entities",
+        "in_use",
+        "last_value",
+        "last_value_at",
+        "proven",
+    )
 
     def __init__(self, entities: Iterable[str] = ()) -> None:
         self.entities: tuple[str, ...] = tuple(entities)
         self.proven: set[str] = set()
+        self.discovered: bool = False
+        # Recent distinct values (native unit, rounded) of the thermostat's own attribute and of each companion.
+        self.attr_values: deque[float] = deque(maxlen=COMPANION_ATTR_HISTORY)
+        self.comp_values: dict[str, deque[float]] = {}
+        self.in_use: str | None = None
+        self.last_value: float | None = None
+        self.last_value_at: datetime | None = None
+
+    def clear_in_use(self) -> None:
+        """Forget the companion in use and its held value (no usable reading to hold)."""
+        self.in_use, self.last_value, self.last_value_at = None, None, None
 
 
-def _is_whole(raw: Any) -> bool | None:
-    """True when ``raw`` is a whole number, False when it has a fraction, None when it is not a finite number."""
-    try:
-        value = float(raw)
-    except TypeError, ValueError:
-        return None
-    if not math.isfinite(value):
-        return None
+def _is_whole(value: float) -> bool:
+    """True when the finite number ``value`` is a whole number (within 0.005)."""
     return abs(value - round(value)) < 0.005
+
+
+def _step(values: Iterable[float], minimum: int) -> float | None:
+    """Observed resolution: the smallest gap between >= ``minimum`` distinct values, else None."""
+    ordered = sorted(set(values))
+    if len(ordered) < minimum:
+        return None
+    gaps = [round(b - a, 3) for a, b in zip(ordered, ordered[1:], strict=False) if b - a > 0.005]
+    return min(gaps) if gaps else None
+
+
+def _note_proof(companion: CompanionSensors, entity_id: str, attr: float, comp: float) -> None:
+    """Latch ``entity_id`` as finer than the thermostat's attribute when this consistent reading proves it (#1775).
+
+    Paths: (1) the attribute is whole-degree (no fraction ever seen) and the companion shows a fraction, unless the
+    companion's observed step is known and not finer (the original rule, guarded); (2) the companion
+    is demonstrably finer: its observed step (>= 4 distinct values) is at most 0.8 of the attribute's observed step
+    (>= 5 distinct values), and this reading sits off the attribute's grid. A companion that is as coarse as the
+    thermostat, coarser, frozen (too few distinct values) or has no evidence yet is never latched. The caller has
+    already required consistency (<= 1 F).
+    """
+    if entity_id in companion.proven:
+        return
+    attr_step = _step(companion.attr_values, COMPANION_PROOF_MIN_ATTR_VALUES)
+    comp_step = _step(companion.comp_values.get(entity_id, ()), COMPANION_PROOF_MIN_COMP_VALUES)
+    # Path 1 only while its premise holds: the attribute has never shown a fraction (it IS whole-degree), and the
+    # companion is not known to be as coarse as the thermostat (a 0.5 C or whole-C sensor shown in F).
+    never_fractional = all(_is_whole(v) for v in companion.attr_values)
+    not_coarser = attr_step is None or comp_step is None or comp_step <= attr_step * COMPANION_PROOF_FINER_RATIO
+    if never_fractional and not_coarser and _is_whole(attr) and not _is_whole(comp):
+        companion.proven.add(entity_id)
+        return
+    if attr_step is None or comp_step is None or comp_step > attr_step * COMPANION_PROOF_FINER_RATIO:
+        return
+    offset = (comp - attr) / attr_step
+    if abs(offset - round(offset)) * attr_step > 0.005:
+        companion.proven.add(entity_id)
 
 
 def _resolve_companion_f(
@@ -151,41 +211,76 @@ def _resolve_companion_f(
     """The thermostat's companion sensor reading when provably more accurate: ``(value_f, entity, reason)``.
 
     Per reading: (a) consistent - within ``COMPANION_CONSISTENCY_F`` of the thermostat's own reading; (b) finer -
-    latched in ``companion.proven`` the first time a consistent companion shows a fraction while the thermostat's
-    attribute is whole-degree (never latched when the attribute itself has fractions, and not used before it is
+    latched in ``companion.proven`` by ``_note_proof`` (never latched without evidence, and not used before it is
     latched, so there is no flapping). It must also pass the sensor rules (parse, 40-110 F, 12 h stale). With several
     candidates it is used only when exactly one passes everything, else ``reason='ambiguous'``. Failure is a fallback,
-    never an error: ``(None, None, reason)`` and the caller keeps the thermostat's reading.
+    never an error: ``(None, None, reason)`` and the caller keeps the thermostat's reading - except that a proven
+    companion that was in use and now reads unavailable / stale / implausible is held at its last good value while
+    that value is no older than ``COMPANION_HOLD_OFF_SECONDS`` and still consistent with the thermostat's current
+    reading, so a transient blip is not two source switches (Issue #1775). An inconsistent reading is never held.
     """
-    climate_whole = _is_whole(getattr(climate_state, "attributes", {}).get("current_temperature"))
+    attr_raw = getattr(climate_state, "attributes", {}).get("current_temperature")
+    try:
+        attr_f = float(attr_raw)
+    except TypeError, ValueError:
+        attr_f = None
+    if attr_f is not None and not math.isfinite(attr_f):
+        attr_f = None
+    if attr_f is not None:
+        attr_key = round(attr_f, 2)
+        if attr_key not in companion.attr_values:
+            companion.attr_values.append(attr_key)
     accepted: list[tuple[float, str]] = []
     reasons: list[str] = []
+    failures: dict[str, str] = {}
     for entity_id in companion.entities:
         state = hass.states.get(entity_id)
         val_f, reason = read_sensor_state_f(state, unit)
         if reason is not None:
             reasons.append(reason)
+            failures[entity_id] = reason
             continue
         checked = _check_plausible(val_f, entity_id)
         if checked is None:
             reasons.append("implausible")
+            failures[entity_id] = "implausible"
             continue
         if is_sensor_stale(state, INDOOR_SENSOR_STALE_HOURS, now):
             reasons.append("stale")
+            failures[entity_id] = "stale"
             continue
         if abs(checked - climate_val_f) > COMPANION_CONSISTENCY_F:
             reasons.append("inconsistent")
+            failures[entity_id] = "inconsistent"
             continue
-        if entity_id not in companion.proven and climate_whole is True and _is_whole(state.state) is False:
-            companion.proven.add(entity_id)
+        # The state parsed as a finite number above (read_sensor_state_f), so these conversions cannot fail.
+        comp_native = float(state.state)
+        seen = companion.comp_values.setdefault(entity_id, deque(maxlen=COMPANION_ATTR_HISTORY))
+        if round(comp_native, 2) not in seen:
+            seen.append(round(comp_native, 2))
+        if attr_f is not None:
+            _note_proof(companion, entity_id, attr_f, comp_native)
         if entity_id not in companion.proven:
             reasons.append("not_proven")
             continue
         accepted.append((checked, entity_id))
     if len(accepted) == 1:
+        companion.in_use, companion.last_value, companion.last_value_at = accepted[0][1], accepted[0][0], now
         return accepted[0][0], accepted[0][1], None
     if len(accepted) > 1:
         return None, None, "ambiguous"
+    held = companion.in_use
+    if (
+        held is not None
+        and failures.get(held) in ("unavailable", "stale", "implausible", "no_reading", "non_numeric", "non_finite")
+        and companion.last_value is not None
+        and companion.last_value_at is not None
+        and 0 <= seconds_since(companion.last_value_at, now=now) <= COMPANION_HOLD_OFF_SECONDS
+        and abs(companion.last_value - climate_val_f) <= COMPANION_CONSISTENCY_F
+    ):
+        _LOGGER.debug("Companion %s %s; holding last value for the hold-off", held, failures[held])
+        return companion.last_value, held, None
+    companion.clear_in_use()
     return None, None, reasons[0] if reasons else None
 
 
@@ -345,6 +440,8 @@ def resolve_indoor_temp_with_provenance(
         )
         if comp_val is not None:
             primary_val, primary_entity = comp_val, companion_entity
+    elif companion is not None:
+        companion.clear_in_use()  # nothing to compare against now: a held value must not outlive the gap (#1775)
 
     sleep_reason: str | None = None
     if in_sleep_window and sleep_indoor_temp_entity:

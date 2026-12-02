@@ -6,7 +6,8 @@ so a future edit that wires v4 into a decision fails here before it can reach a 
 
 Allowed to mention v4 (anything named ``v4``/``predictor_v4``):
 
-* the shadow modules: ``v4_shadow.py``, ``v4_archive.py``, ``prediction_accuracy.py`` (and ``predictor_v4.py``);
+* the shadow modules: ``v4_shadow.py``, ``v4_archive.py``, ``prediction_accuracy.py`` (and ``predictor_v4.py``), plus
+  the unregistered emitter model ``predictor_emitter.py`` (Issue #1775 phase 0; it builds on v4's solver);
 * the ADVISORY module ``night_strategy.py`` (Issue #1230 R4): it reads v4 to rank bedroom options for the occupant
   to read, never to command anything; ``test_advisory_modules_command_nothing`` pins that it imports nothing that
   decides or calls a service;
@@ -38,7 +39,14 @@ import pytest
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
-_SHADOW_MODULES = {"v4_shadow.py", "v4_archive.py", "prediction_accuracy.py", "predictor_v4.py", "night_replay.py"}
+_SHADOW_MODULES = {
+    "v4_shadow.py",
+    "v4_archive.py",
+    "prediction_accuracy.py",
+    "predictor_v4.py",
+    "night_replay.py",
+    "predictor_emitter.py",  # Issue #1775 phase 0: pure, unregistered, nothing imports it; builds on v4's types
+}
 # The DISPLAY registry (Issue #1230): the primary/shadow engines feed the chart, the Next 24 hours path, the tiles.
 _DISPLAY_MODULES = {"prediction_engines.py"}
 _ADVISORY_MODULES = {"night_strategy.py"}  # advise only (DP-7): see test_advisory_modules_command_nothing

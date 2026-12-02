@@ -217,11 +217,15 @@ Occupant view: per-sensor logging (`indoor_sensors`) began on a known day, so ju
 |---|---|---|
 | `none` | fewer than 3 days of samples that carry a primary reading (`sample_days < 3`; `fit()` returns this model before the search runs, see below), or fewer than 12 anchors, or a non-finite fit, or training MAE at 4 h not at least 10 % below "no change" | returns `None` |
 | `low` | otherwise, but fewer than 10 days of samples, or heating or cooling not yet observed (at least 2 h of duty each, or carried: Issue #1525), or a used mode with fewer than 5 accepted thermostat starts (a carried mode's carried thermostat counts) | predicts |
-| `ok` | at least 10 days, both modes observed, skill gate passed | predicts |
+| `ok` | at least 10 days, both modes observed (only the modes the equipment can provide, Issue #1775), skill gate passed | predicts |
 
 `predict()` also returns `None` when the primary reading is missing or `inputs` is empty.
 
 **Early return under 3 days (Issue #1722).** The "under 3 days" gate depends on `sample_days` alone, and `sample_days` is known before the search. `fit()` therefore returns the `none` model right after the anchor count and `sample_days` checks (`_under_min_days_model`), without the Levenberg-Marquardt search, the thermostat calibration or the MAE pass (over 98 % of the cost of a fit). The model is the default one with `fit["reason"] = "under 3 days of samples"` (`REASON_UNDER_MIN_DAYS`), the same Debug fields the full path fills (`n_anchors`, `heat_seen`, `cool_seen`, `modes`, `frozen`, `thermostat_defaults_used`), the thermostat default substitution for a mode without enough accepted starts, and the carry source kept (`_keep_carry_source`). Only the closed-loop thermostat calibration is skipped. The result is the same confidence as before, only reached without the search.
+
+### Served modes (Issue #1775, reverses #1469 for equipment only)
+
+Owner decision (2026-12-02): "ok needs both heating and cooling" (#1469) kept a heat-only (or cool-only) thermostat at `low` forever, which switched off leak-aware pre-heat, the TOU setback depth, the timeline's predicted runs and the night strategy for that home. `fit(served_modes=...)` takes the modes the zone's **equipment** can provide (`zone_capability`: a family whose reason is `equipment`, i.e. the thermostat does not advertise the mode; the coordinator passes it through the fit job payload key `served_modes`, `run_fit` and `choose_control_model`). The gates (`present` and `known` above) then only require the served modes; the unserved mode's per-mode grade is `unserved` ("not available on this thermostat"). The season setting (Heat only / Cool only) and the outdoor lockouts are **not** equipment: they keep both modes required, exactly as #1469 decided. Absent (old payloads, tests, unknown equipment) = both modes, today's behaviour. The list is stored in `fit["served_modes"]` (additive; older releases ignore it) and read by the Debug words. It takes effect at the next nightly fit; a stored model without the key reads as before.
 
 ### Per-mode grades (Issue #1469)
 

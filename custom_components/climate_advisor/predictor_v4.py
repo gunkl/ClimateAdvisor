@@ -27,7 +27,7 @@ import dataclasses
 import math
 import operator
 import statistics
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
@@ -1266,6 +1266,12 @@ def _dot(a: tuple[int, list[float]], b: tuple[int, list[float]]) -> float:
     return sum(map(operator.mul, a[1][s0 - a[0] : e0 - a[0]], b[1][s0 - b[0] : e0 - b[0]], strict=True))
 
 
+def _served_set(served_modes: Collection[str] | None) -> frozenset[str]:
+    """The modes the equipment serves: ``None`` (absent) or nothing recognisable = both (Issue #1775, additive)."""
+    got = frozenset(m for m in (served_modes or ()) if m in ("heat", "cool"))
+    return got or frozenset(("heat", "cool"))
+
+
 def _mode_grades(
     prob: _Problem,
     hp: Sequence[float],
@@ -1275,6 +1281,7 @@ def _mode_grades(
     seen: Mapping[str, bool],
     accepted: Mapping[str, int],
     step: int,
+    served: Collection[str] = ("heat", "cool"),
 ) -> dict[str, dict[str, Any]]:
     """Heating and cooling graded apart (Issue #1469): ``{mode: {grade, reason, n, mae, flat}}``.
 
@@ -1282,7 +1289,8 @@ def _mode_grades(
     ``ok`` once the shared gates pass (``confidence`` above ``none``, ``GATE_MIN_DAYS_OK`` days) AND the mode has
     ``GATE_MIN_ACCEPTED_STARTS`` usable thermostat starts AND, on the ``GATE_MIN_ANCHORS``+ anchors where that mode
     ran, the model beats "no change" at the skill lead by ``GATE_MIN_SKILL``. A mode the home did not use in the window
-    is ``unseen``. Display only: ``confidence`` (the whole-model grade every decision reads) is unchanged by this."""
+    is ``unseen``; a mode the equipment cannot provide (``served``, Issue #1775) is ``unserved``. Display only:
+    ``confidence`` (the whole-model grade every decision reads) is unchanged by this."""
     if confidence == "none":
         return {m: {"grade": "none", "reason": "no usable fit"} for m in ("heat", "cool")}
     errs = prob.mode_errors(hp, step)
@@ -1293,7 +1301,9 @@ def _mode_grades(
         rec: dict[str, Any] = {"n": len(model_e), "mae": round(m, 3) if m is not None else None}
         rec["flat"] = round(f, 3) if f is not None else None
         word = "heating" if mode == "heat" else "cooling"
-        if not seen.get(mode):
+        if mode not in served:
+            rec.update(grade="unserved", reason=f"{word} not available on this thermostat")
+        elif not seen.get(mode):
             rec.update(grade="unseen", reason=f"{word} not seen")
         elif sample_days < GATE_MIN_DAYS_OK:
             rec.update(grade="low", reason="under 10 days of samples")
@@ -1707,6 +1717,7 @@ def _under_min_days_model(
             seen={"heat": heat_seen, "cool": cool_seen},
             accepted={},
             step=16,
+            served=_served_set(info.get("served_modes")),
         ),
     )
     return dataclasses.replace(base, thermostat=thermostat, fit=info)
@@ -1725,12 +1736,18 @@ def fit(
     warm_start: V4Model | None = None,
     display_sensors: Sequence[str] = (),
     carry_from: V4Model | None = None,
+    served_modes: Collection[str] | None = None,
 ) -> V4Model:
     """Fit the model by bounded Levenberg-Marquardt on multi-step rollout residuals.
 
     ``carry_from`` (Issue #1525; default: ``warm_start``) is the previous model whose learned modes and window / fan
     rates carry through a window with no evidence of them (see CARRY_HALF_RUNS). The backtest passes the previous
     week's model here without warm-starting from it.
+
+    ``served_modes`` (Issue #1775; default ``None`` = both) are the modes the zone's EQUIPMENT can provide. A mode the
+    thermostat cannot do is not required by the confidence gates (a heat-only home is graded on heating alone) and its
+    per-mode grade is ``unserved``; the season policy and outdoor lockouts are NOT equipment and keep both required.
+    Recorded in ``fit["served_modes"]`` when given.
 
     ``display_sensors`` (Issue #1422, from :func:`resolve_display_nodes`) are fitted AFTER the model, house held, by
     :func:`fit_display_nodes` into ``display_nodes``; the rest of the model is exactly what it is without them.
@@ -1774,6 +1791,9 @@ def fit(
         "thermostat_calibration": {},
         "openness_days": openness.days,
     }
+    served = _served_set(served_modes)
+    if served_modes is not None:
+        info["served_modes"] = [m for m in _MODE_GAIN if m in served]
     base = _default_model(primary, sensor_list, fitted_at, thermostat, forecast, info, openness)
     horizon_steps = max(4, int(horizon_h * 60 / V4_STEP_MINUTES))
     if n_samples < 16:
@@ -2142,8 +2162,10 @@ def _fit_problem(
     if ref is not None:
         info["skill_vs_flat"] = round(1.0 - mae_by[ref] / flat_by[ref], 3) if flat_by[ref] > 0 else 0.0
     # A carried mode counts as observed; its thermostat counts as known when the carried one was trusted (#1525).
-    present = {m: seen[m] or m in carried for m in _MODE_GAIN}
-    known = {m: window_ok[m] or bool(m in carried and carried[m]["trusted"]) for m in _MODE_GAIN}
+    # Issue #1775: a mode the equipment cannot provide is not required (a heat-only home is graded on heating alone).
+    served = _served_set(info.get("served_modes"))
+    present = {m: seen[m] or m in carried or m not in served for m in _MODE_GAIN}
+    known = {m: window_ok[m] or bool(m in carried and carried[m]["trusted"]) or m not in served for m in _MODE_GAIN}
     info["thermostat_defaults_used"] = any(seen[m] and not known[m] for m in _MODE_GAIN)
     info["carried"] = {m: {k: v for k, v in rec.items() if k != "pin"} for m, rec in carried.items()}
     if sample_days < GATE_MIN_DAYS_NONE:
@@ -2168,6 +2190,7 @@ def _fit_problem(
         seen={"heat": heat_seen, "cool": cool_seen},
         accepted={"heat": tstats.heat_accepted, "cool": tstats.cool_accepted},
         step=leads.get(ref, 16) if ref is not None else 16,
+        served=served,
     )
     _carry_mode_grades(info["modes"], carried)
     return V4Model(
@@ -3366,6 +3389,7 @@ def choose_control_model(
     horizon_h: int = 12,
     sample_filter: Callable[[list[V4Sample]], list[V4Sample]] | None = None,
     carry_from: V4Model | None = None,
+    served_modes: Collection[str] | None = None,
 ) -> ControlFit:
     """Fit the model the decisions will read: A (stitched ``_ca``) or B (per room), Issue #1432.
 
@@ -3408,6 +3432,7 @@ def choose_control_model(
             horizon_h=horizon_h,
             warm_start=warm_start,
             carry_from=carry_from,
+            served_modes=served_modes,
         )
 
     a_prim, a_nodes = plan.stitched

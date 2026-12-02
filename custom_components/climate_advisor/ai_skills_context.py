@@ -23,7 +23,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from homeassistant.util import dt as dt_util
 
@@ -276,9 +276,7 @@ def _build_known_override_false_positives(events: list, hours: float, now: datet
     filtered_events, _limited = filter_events_by_window(events, hours, now)
 
     resolved: list[tuple[_dt.datetime | None, dict]] = []
-    for entry in filtered_events:
-        if not isinstance(entry, dict):
-            continue
+    for entry in filtered_events:  # already dict-only (filter_events_by_window skips the rest)
         raw_time = entry.get("time")
         event_dt = None
         if isinstance(raw_time, _dt.datetime):
@@ -416,9 +414,7 @@ def _build_timing_correlations(events: list, hours: float, now: datetime.datetim
 
     # Resolve timestamps to UTC datetime objects
     resolved: list[tuple] = []  # (dt | None, event_dict)
-    for entry in filtered_events:
-        if not isinstance(entry, dict):
-            continue
+    for entry in filtered_events:  # already dict-only (filter_events_by_window skips the rest)
         raw_time = entry.get("time")
         event_dt = None
         if isinstance(raw_time, _dt.datetime):
@@ -1100,8 +1096,9 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     # Reason codes that indicate a signal quality problem worth flagging.
     # Issues #1512/#1516: the cycle model's codes say why a heating or cooling cycle taught the rate model
     # nothing (too short, room moved less than the sensor can show, setpoint changed, a restart or an unavailable
-    # thermostat cut it, a window or fan was involved). The two ``hvac_*`` run codes are HISTORICAL: the per-run
-    # estimator that wrote them is retired, but old entries stay in the stored history until they age out.
+    # thermostat cut it, a fan was involved or door openings added up to 2 minutes). The two ``hvac_*`` run codes are
+    # HISTORICAL: the per-run estimator that wrote them is retired, but old entries stay in the stored history
+    # until they age out.
     _QUALITY_FAILURE_CODES = {
         "too_few_samples",
         "too_few_blocks",
@@ -1218,7 +1215,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
             if r.get("source") == "notice":  # owner decision 2026-11-13: no heating/cooling reports at all
                 lines.append(f"  thermostat: {r.get('text')} (rate in use: {r.get('rate_in_use')})")
                 continue
-            val = r.get("value") if isinstance(r.get("value"), dict) else r
+            _row_value = r.get("value")
+            val = _row_value if isinstance(_row_value, dict) else r
             mode = r.get("mode") or ("cool" if "cool" in str(r.get("key", "")) else "heat")
             q, grade = val.get("q"), val.get("grade")
             if not isinstance(q, (int, float)) or isinstance(q, bool):
@@ -1358,7 +1356,7 @@ def filter_events_by_window(
             continue
         # Accept datetime objects or ISO strings
         if isinstance(raw_time, datetime.datetime):
-            event_dt: datetime.datetime | None = raw_time
+            event_dt: datetime.datetime = raw_time
             if event_dt.tzinfo is None:
                 event_dt = event_dt.replace(tzinfo=datetime.UTC)
         else:
@@ -1367,7 +1365,6 @@ def filter_events_by_window(
                 if event_dt.tzinfo is None:
                     event_dt = event_dt.replace(tzinfo=datetime.UTC)
             except ValueError, TypeError:
-                event_dt = None
                 filtered.append(entry)
                 continue
         if event_dt >= cutoff:
@@ -1518,8 +1515,8 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
         _comfort_heat = _cfg_temp("comfort_heat")
         _comfort_cool = _cfg_temp("comfort_cool")
         _vac_heat_f, _vac_cool_f = vacation_edges(cfg)
-        _vac_heat = round(display_temp(_vac_heat_f, _cfg_unit), 1)
-        _vac_cool = round(display_temp(_vac_cool_f, _cfg_unit), 1)
+        _vac_heat = round(cast("float", display_temp(_vac_heat_f, _cfg_unit)), 1)
+        _vac_cool = round(cast("float", display_temp(_vac_cool_f, _cfg_unit)), 1)
         _vac_configured = cfg.get("vacation_heat") is not None or cfg.get("vacation_cool") is not None
         lines = [
             "=== CONFIGURATION ===",
@@ -1898,7 +1895,7 @@ def _event_source_label(event_type: str, data: dict) -> str | None:
     # Explicit source field takes precedence
     source = data.get("source")
     if source in ("automation", "manual"):
-        return source
+        return cast("str", source)
 
     # nat_vent_* prefix -> automation
     if event_type.startswith("nat_vent_"):
@@ -1907,7 +1904,7 @@ def _event_source_label(event_type: str, data: dict) -> str | None:
     # grace_started / grace_expired with source field
     if event_type in ("grace_started", "grace_expired"):
         if source in ("automation", "manual"):
-            return source
+            return cast("str", source)
         return None
 
     if event_type in _AUTO_EVENT_TYPES:
@@ -2048,8 +2045,8 @@ def _field(p: dict, name: str, default: Any = "", *, strip: bool = False) -> Cel
             pass
     value = p.get(name, default)
     if value is None:
-        return default
-    return str(value).strip() if strip else value
+        return cast("Cell", default)
+    return str(value).strip() if strip else cast("Cell", value)
 
 
 def _join(parts: list[Cell], sep: str = "comma") -> Cell:
@@ -2115,7 +2112,7 @@ def _band_setpoint_msg(floor: Any, ceiling: Any, active: Any, unit: str) -> i18n
 
 def _format_band_setpoint(floor: Any, ceiling: Any, active: Any, unit: str) -> str:
     """English text of ``_band_setpoint_msg`` (the AI input and the legacy string callers)."""
-    return record_en(_band_setpoint_msg(floor, ceiling, active, unit))
+    return cast("str", record_en(_band_setpoint_msg(floor, ceiling, active, unit)))
 
 
 # ---------------------------------------------------------------------------
@@ -2972,7 +2969,8 @@ def _render_forecast_model_changed(p: dict, unit: str) -> tuple[Cell, Cell]:
     tmpl = p.get("detail_template")
     if not isinstance(tmpl, str):
         return label, ""
-    temps = p.get("temps_f") if isinstance(p.get("temps_f"), dict) else {}
+    _temps_raw = p.get("temps_f")
+    temps = _temps_raw if isinstance(_temps_raw, dict) else {}
     try:
         return label, tmpl.format(
             **{str(k): format_temp_delta(float(v), unit, 2) for k, v in temps.items() if isinstance(v, (int, float))}
@@ -3988,10 +3986,12 @@ def _render_incident_detected(p: dict, unit: str) -> tuple[Cell, Cell]:
         )
         # Issue #1678: the remote-sensor loop sets the thermostat above (heat) / below (cool) the comfort target.
         target_f = p.get("comfort_target_f")
-        numbers = (
-            isinstance(target_f, (int, float)) and not isinstance(target_f, bool) and isinstance(last_sp, (int, float))
-        )
-        if numbers and abs(float(target_f) - float(last_sp)) > 0.05:
+        if (
+            isinstance(target_f, (int, float))
+            and not isinstance(target_f, bool)
+            and isinstance(last_sp, (int, float))
+            and abs(float(target_f) - float(last_sp)) > 0.05
+        ):
             settings_parts.append(
                 _m("fact_target_commanded", target=_tp(float(target_f), unit), commanded=_tp(float(last_sp), unit))
             )
@@ -4195,7 +4195,7 @@ def _render_comfort_switch_held(p: dict, unit: str) -> tuple[Cell, Cell]:
                 side=_OPPOSITE_SIDE_CODES.get(str(candidate), "other"),
                 minutes=int(round(ran)),
                 has_window=_yn(has_window),
-                window=int(round(window)) if has_window else 0,
+                window=int(round(window)) if isinstance(window, (int, float)) else 0,
             )
         )
     return label, _join(detail_parts, sep="dash")

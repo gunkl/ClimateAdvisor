@@ -509,7 +509,7 @@ def _misarmed(
                 evaluated += 1  # unarmed: a real 0 misarmed minutes, not missing data
             continue
         evaluated += 1
-        assert c.floor is not None and c.ceiling is not None  # narrowing only: ``scorable`` guarantees a stored band
+        assert c.floor is not None and c.ceiling is not None  # narrowing: ``scorable`` guarantees a band
         wrong = indoor < c.floor if c.to_mode == "cool" else indoor > c.ceiling
         if wrong:
             minutes += dur
@@ -556,7 +556,7 @@ def _latencies(
             continue
 
         def outside(v: float, c: _Change = c) -> bool:
-            assert c.floor is not None and c.ceiling is not None  # narrowing only: ``scorable`` guarantees a stored band
+            assert c.floor is not None and c.ceiling is not None  # narrowing: ``scorable`` guarantees a band
             return v > c.ceiling if c.to_mode == "cool" else v < c.floor
 
         if not outside(series[hi - 1][1]):

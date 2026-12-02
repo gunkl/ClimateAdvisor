@@ -273,7 +273,10 @@ def _run_fallback(
 ) -> dict[str, Any]:
     """Run a skill's fallback function."""
     try:
-        data = skill.fallback(coordinator, **kwargs)
+        fallback = skill.fallback
+        if fallback is None:
+            raise TypeError("skill has no fallback")
+        data = fallback(coordinator, **kwargs)
         _LOGGER.info("Using fallback for skill '%s'", skill.name)
         return {
             "success": True,

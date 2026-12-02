@@ -43,7 +43,7 @@ def _local_date(value: Any, tz: tzinfo) -> date | None:
     return dt.astimezone(tz).date()
 
 
-def day_seasons(rows: Iterable[Mapping[str, Any]], tz: tzinfo) -> dict[date, str]:
+def day_seasons(rows: Iterable[object], tz: tzinfo) -> dict[date, str]:
     """``{local date: season}`` for every day the chart-log ``rows`` show heating, cooling or the fan season.
 
     A date absent from the result had none of them (``"shoulder"``). A naive ``ts`` is read in ``tz``.

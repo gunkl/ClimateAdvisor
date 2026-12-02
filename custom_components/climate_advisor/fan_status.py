@@ -14,6 +14,8 @@ dependency-free utility module imported by both ``coordinator.py`` and
 
 from __future__ import annotations
 
+from typing import Any
+
 from .const import REMOTE_SPEED_TOKENS, REMOTE_TIMER_EVENT_HOURS, is_unavailable_state
 
 FAN_STATUS_ACTIVE_VALUES: frozenset[str] = frozenset(
@@ -47,7 +49,7 @@ def is_ca_fan_running(fan_status: str) -> bool:
     return fan_status in FAN_STATUS_ACTIVE_VALUES
 
 
-def fan_entity_on(state) -> bool | None:
+def fan_entity_on(state: Any) -> bool | None:
     """Whether a fan/switch entity's state reads "on": True / False, or None when unknowable.
 
     Issue #1050 (#1048 change 21): the single reading of a fan command entity's state, shared

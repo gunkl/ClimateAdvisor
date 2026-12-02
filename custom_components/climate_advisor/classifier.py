@@ -101,7 +101,7 @@ class DayClassification:
     window_opportunity_evening_start: time | None = None
     window_opportunity_evening_end: time | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Compute recommendations based on classification."""
         self._compute_recommendations()
 
@@ -125,7 +125,7 @@ class DayClassification:
         self.forecast_windows_recommended = bool(helps)
         self.windows_recommended = self.forecast_windows_recommended
 
-    def _compute_recommendations(self):
+    def _compute_recommendations(self) -> None:
         """Derive actionable recommendations from the day type and trend."""
 
         # Determine HVAC mode

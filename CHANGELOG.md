@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.106] — 2026-12-02
+
+### Changed
+- Quality scale (#1637): 25 more modules now pass strict type checking and are added to the strict-typing list (type annotations and narrowing only; no behaviour change). The quality-scale file's wording is corrected: the parallel-updates rule covers all three platforms, the test-before-configure reason names the GitHub token, and the shared web session is credited to `config_flow.py` too.
+
 ## [0.9.105] — 2026-11-30
 
 ### Changed

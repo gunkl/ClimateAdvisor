@@ -22,7 +22,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta, tzinfo
-from typing import Any
+from typing import Any, cast
 
 from . import night_strategy as ns
 from . import predictor_v4 as p4
@@ -129,9 +129,9 @@ def replay_night(
     (the predictor's R1b thermostat emulator + the HVAC pause) from the recorded setpoints, when the night has them."""
     prim = model.primary
     steps = rows[1:]
-    h0 = float(rows[0].readings[prim])
+    h0 = float(cast(float, rows[0].readings[prim]))
     house = [model.house[k] for k in p4.HOUSE_KEYS]
-    out = [float(r.outdoor_f) for r in steps]
+    out = [float(cast(float, r.outdoor_f)) for r in steps]
     win = [1.0 if r.windows_open else 0.0 for r in steps]
     fan = [1.0 if r.fan_running else 0.0 for r in steps]
     hrs = [p4._local_hour(r.ts, tz) for r in steps]
@@ -154,7 +154,7 @@ def replay_night(
         heat_u=uh,
         cool_u=uc,
     )
-    actual = [float(r.readings[prim]) for r in steps]
+    actual = [float(cast(float, r.readings[prim])) for r in steps]
     err = [p - a for p, a in zip(roll.primary, actual, strict=True)]
     flat = [h0 - a for a in actual]
     res: dict[str, object] = {
@@ -174,7 +174,7 @@ def replay_night(
             end=end,
             tz=tz,
             fan_mode="whole_house_fan",
-            outdoor=[(r.ts, float(r.outdoor_f)) for r in steps],
+            outdoor=[(r.ts, float(cast(float, r.outdoor_f))) for r in steps],
             readings={prim: h0},
             floor_f=66.0,
             ceiling_f=72.0,

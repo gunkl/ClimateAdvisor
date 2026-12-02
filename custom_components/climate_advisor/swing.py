@@ -19,7 +19,7 @@ dependency-free (no Home Assistant import) and loadable as a standalone file by 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from statistics import median
@@ -249,7 +249,7 @@ def infer_resolution_f(readings: list[float | None], unit: str | None = None) ->
     return grid_resolution_f(vals, unit)
 
 
-def grid_resolution_f(readings: list[float | None], unit: str | None = None) -> float:
+def grid_resolution_f(readings: Sequence[float | None], unit: str | None = None) -> float:
     """The coarsest reading grid every one of ``readings`` sits on (degF; 0.0 = on none, i.e. fine).
 
     The grid test of ``infer_resolution_f`` without its distinct-readings bar - for a caller that already knows

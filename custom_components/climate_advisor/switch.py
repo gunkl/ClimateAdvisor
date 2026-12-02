@@ -15,7 +15,7 @@ migration it was built to A/B test is complete, and there is only one
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
@@ -76,7 +76,7 @@ class ClimateAdvisorAutomationSwitch(ClimateAdvisorEntity, SwitchEntity):
     @property
     def is_on(self) -> bool:
         """Return True if automation actions are enabled."""
-        return self.coordinator.automation_enabled
+        return bool(cast(ClimateAdvisorCoordinator, self.coordinator).automation_enabled)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable automation actions."""

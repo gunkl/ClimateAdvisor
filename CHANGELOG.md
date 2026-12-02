@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.125] — 2026-12-02
+
+### Fixed
+- #1774: if you are not a Home Assistant administrator and pick an AI report (Investigate) on the Analysis tab, the greyed-out Run report button now says why: "Only a Home Assistant administrator can run AI reports." (shown next to the button and as its tooltip, in all 17 languages). If AI is switched off, only the existing AI-off notice shows; Activity record shows none. Display only: who may run reports is unchanged.
+
 ## [0.9.116] — 2026-12-02
 
 ### Changed

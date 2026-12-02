@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "الـ 24 ساعة القادمة",
   "dashboard.core.readings_label": "القراءات",
   "dashboard.core.refreshed": "تم التحديث",
+  "dashboard.core.report_admin_only": "يمكن لمسؤول Home Assistant فقط تشغيل تقارير الذكاء الاصطناعي.",
   "dashboard.core.report_ai_disabled": "ميزات الذكاء الاصطناعي غير مُعدّة. فعّلها من الإعدادات ← الذكاء الاصطناعي.",
   "dashboard.core.report_choose": "اختر نوع التقرير ثم اضغط إنشاء.",
   "dashboard.core.report_clear": "مسح التواريخ",

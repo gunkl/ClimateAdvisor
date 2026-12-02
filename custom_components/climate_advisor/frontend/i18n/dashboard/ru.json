@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "Следующие 24 часа",
   "dashboard.core.readings_label": "Показания",
   "dashboard.core.refreshed": "Обновлено",
+  "dashboard.core.report_admin_only": "Запускать отчёты ИИ может только администратор Home Assistant.",
   "dashboard.core.report_ai_disabled": "Функции ИИ не настроены. Включите их в Настройки → ИИ.",
   "dashboard.core.report_choose": "Выберите тип отчёта и нажмите Создать.",
   "dashboard.core.report_clear": "Очистить даты",

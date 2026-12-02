@@ -50,4 +50,53 @@ test.describe('Admin-only actions on the dashboard (Issue #1761)', () => {
     await expect(f.locator('[data-h="issue"]').first()).toBeAttached();
     await expect(f.locator('[data-h="del"]').first()).toBeAttached();
   });
+
+  // Issue #1774: say why Run report is greyed out for a household user.
+  const AI_ON = { status: { status: 'active' } };
+  async function aiStatus(page, body) {
+    await page.route('**/api/climate_advisor/ai_status**', (route) => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify(body),
+    }));
+  }
+  const ADMIN_NOTICE = 'Only a Home Assistant administrator can run AI reports.';
+
+  test('a household user picking an AI report sees why the button is disabled (#1774)', async ({ page, baseURL }) => {
+    await aiStatus(page, AI_ON);
+    const f = await dashboardAs(page, baseURL, false);
+    await f.locator('#report-type').selectOption('investigation');
+    await expect(f.locator('#run-report-btn')).toBeDisabled();
+    await expect(f.locator('#ai-admin-notice')).toBeVisible();
+    await expect(f.locator('#ai-admin-notice')).toHaveText(ADMIN_NOTICE);
+    await expect(f.locator('#run-report-btn')).toHaveAttribute('title', ADMIN_NOTICE);
+    await expect(f.locator('#ai-disabled-notice')).toBeHidden();
+  });
+
+  test('Activity record shows no admin notice for a household user (#1774)', async ({ page, baseURL }) => {
+    await aiStatus(page, AI_ON);
+    const f = await dashboardAs(page, baseURL, false);
+    await f.locator('#report-type').selectOption('investigation');
+    await expect(f.locator('#ai-admin-notice')).toBeVisible();
+    await f.locator('#report-type').selectOption('activity_record');
+    await expect(f.locator('#ai-admin-notice')).toBeHidden();
+    await expect(f.locator('#run-report-btn')).toBeEnabled();
+    await expect(f.locator('#run-report-btn')).not.toHaveAttribute('title', /.+/);
+  });
+
+  test('an administrator sees no admin notice (#1774)', async ({ page, baseURL }) => {
+    await aiStatus(page, AI_ON);
+    const f = await dashboardAs(page, baseURL, true);
+    await f.locator('#report-type').selectOption('investigation');
+    await expect(f.locator('#run-report-btn')).toBeEnabled();
+    await expect(f.locator('#ai-admin-notice')).toBeHidden();
+    await expect(f.locator('#run-report-btn')).not.toHaveAttribute('title', /.+/);
+  });
+
+  test('AI off for a household user shows only the AI-off notice (#1774)', async ({ page, baseURL }) => {
+    await aiStatus(page, { status: { status: 'disabled' } });
+    const f = await dashboardAs(page, baseURL, false);
+    await f.locator('#report-type').selectOption('investigation');
+    await expect(f.locator('#ai-disabled-notice')).toBeVisible();
+    await expect(f.locator('#ai-admin-notice')).toBeHidden();
+    await expect(f.locator('#run-report-btn')).toBeDisabled();
+  });
 });

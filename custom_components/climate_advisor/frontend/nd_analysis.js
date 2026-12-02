@@ -417,7 +417,12 @@
     var isAi = $('report-type').value !== 'activity_record';
     var admin = ND.isAdmin();
     $('ai-disabled-notice').hidden = !(isAi && aiDisabled);
+    // Issue #1774: a household (non-admin) user is told why Investigate is greyed out; AI-off takes precedence.
+    var adminOnly = isAi && !aiDisabled && !admin;
+    $('ai-admin-notice').hidden = !adminOnly;
     $('run-report-btn').disabled = isAi && (aiDisabled || !admin);
+    if (adminOnly) $('run-report-btn').title = CAI18N.t('dashboard.core.report_admin_only');
+    else $('run-report-btn').removeAttribute('title');
     var repIssue = $('rep-issue');
     if (repIssue) repIssue.hidden = !admin;
   }

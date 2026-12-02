@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "Sonraki 24 saat",
   "dashboard.core.readings_label": "Okumalar",
   "dashboard.core.refreshed": "Yenilendi",
+  "dashboard.core.report_admin_only": "Yapay zekâ raporlarını yalnızca bir Home Assistant yöneticisi çalıştırabilir.",
   "dashboard.core.report_ai_disabled": "Yapay zekâ özellikleri yapılandırılmadı. Bunları Ayarlar → Yapay zekâ bölümünden etkinleştirin.",
   "dashboard.core.report_choose": "Bir rapor türü seçin ve Oluştur’a basın.",
   "dashboard.core.report_clear": "Tarihleri temizle",

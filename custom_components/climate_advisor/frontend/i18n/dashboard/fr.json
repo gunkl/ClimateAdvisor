@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "Prochaines 24 heures",
   "dashboard.core.readings_label": "Mesures",
   "dashboard.core.refreshed": "Actualisé",
+  "dashboard.core.report_admin_only": "Seul un administrateur de Home Assistant peut lancer des rapports d’IA.",
   "dashboard.core.report_ai_disabled": "Les fonctions d’IA ne sont pas configurées. Activez-les dans Paramètres → IA.",
   "dashboard.core.report_choose": "Choisissez un type de rapport et appuyez sur Générer.",
   "dashboard.core.report_clear": "Effacer les dates",

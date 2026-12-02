@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "향후 24시간",
   "dashboard.core.readings_label": "측정값",
   "dashboard.core.refreshed": "새로 고쳐짐",
+  "dashboard.core.report_admin_only": "AI 보고서는 Home Assistant 관리자만 실행할 수 있습니다.",
   "dashboard.core.report_ai_disabled": "AI 기능이 설정되지 않았습니다. 설정 → AI에서 사용하도록 설정하세요.",
   "dashboard.core.report_choose": "보고서 유형을 선택하고 생성을 누르세요.",
   "dashboard.core.report_clear": "날짜 지우기",

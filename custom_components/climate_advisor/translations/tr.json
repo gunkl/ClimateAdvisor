@@ -209,6 +209,7 @@
           "climate_entity": "Termostat",
           "notify_service": "Bildirim hizmeti",
           "temp_unit": "Sıcaklık birimi",
+          "heating_system": "Isıtma sistemi",
           "zone_name": "Bölge adı"
         },
         "data_description": {
@@ -216,6 +217,7 @@
           "climate_entity": "Climate Advisor'ın izleyeceği ve kontrol edeceği termostat.",
           "notify_service": "Uyarılar ve günlük özetler için Home Assistant notify hizmeti (ör. notify.mobile_app_yourphone).",
           "temp_unit": "Climate Advisor'da gösterilen ve girilen tüm sıcaklıklarda kullanılır. Değiştirdikten sonra yeniden yükleme gerekir ve Climate Advisor sizi uyarır.",
+          "heating_system": "Bu bölgeyi neyin ısıttığı. Kendiniz seçin: Climate Advisor bunu asla tahmin etmez. Zorlamalı hava (kombi veya ısı pompası) varsayılandır ve hiçbir şeyi değiştirmez. Radyatörler veya yerden ısıtma için Climate Advisor, ısının odaya ne kadar yavaş ulaştığına dair bir modeli arka planda öğrenmeye başlar ve Debug sekmesinde ne kadar iyi tahmin ettiğini gösterir. Evin denetiminde şimdilik hiçbir şey değişmez.",
           "zone_name": "Bu bölgenin panoda ve cihaz listesinde gösterilen adı. Yeniden adlandırma varlık kimliklerini değiştirmez."
         }
       },
@@ -847,6 +849,13 @@
         "auto": "Isıtma ve soğutma (gerektikçe)",
         "heat_only": "Yalnızca ısıtma",
         "cool_only": "Yalnızca soğutma"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "forced_air": "Zorlamalı hava (kombi veya ısı pompası)",
+        "radiators": "Radyatörler (sıcak su, yağlı veya depolamalı)",
+        "underfloor": "Yerden ısıtma"
       }
     }
   },

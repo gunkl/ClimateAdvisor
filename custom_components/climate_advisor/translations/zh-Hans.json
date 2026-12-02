@@ -209,6 +209,7 @@
           "climate_entity": "恒温器",
           "notify_service": "通知服务",
           "temp_unit": "温度单位",
+          "heating_system": "供暖方式",
           "zone_name": "区域名称"
         },
         "data_description": {
@@ -216,6 +217,7 @@
           "climate_entity": "Climate Advisor 将监控和控制的恒温器。",
           "notify_service": "用于警报和每日简报的 Home Assistant 通知服务（例如 notify.mobile_app_yourphone）。",
           "temp_unit": "用于 Climate Advisor 中显示和输入的所有温度。更改后需要重新加载，Climate Advisor 会提示您。",
+          "heating_system": "这个区域靠什么供暖。请自行选择，Climate Advisor 从不猜测。强制送风（炉子或热泵）为默认值，不会改变任何东西。选择暖气片或地暖后，Climate Advisor 会在后台开始学习热量到达房间有多慢的模型，并在调试标签页中显示它的预测效果。目前房屋的控制方式不会有任何变化。",
           "zone_name": "此区域在仪表板和设备列表中显示的名称。重命名不会更改实体 ID。"
         }
       },
@@ -847,6 +849,13 @@
         "auto": "制热和制冷（按需）",
         "heat_only": "仅制热",
         "cool_only": "仅制冷"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "forced_air": "强制送风（炉子或热泵）",
+        "radiators": "暖气片（热水、充油或蓄热式）",
+        "underfloor": "地暖"
       }
     }
   },

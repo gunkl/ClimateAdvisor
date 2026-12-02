@@ -32,6 +32,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Weather Service** `weather_entity` | The weather entity whose forecast drives the day type and the plan. Change it if you switch weather integrations. | None (required) | A `weather` entity with a forecast |
 | **Thermostat** `climate_entity` | The thermostat this zone controls. Each thermostat can belong to only one zone. | None (required) | A `climate` entity |
 | **Temperature Unit** `temp_unit` | The unit for every temperature you see and type in Climate Advisor. Changing it needs a reload; Climate Advisor prompts you. Your settings are kept and shown in the new unit. | Fahrenheit | Fahrenheit (°F), Celsius (°C) |
+| **Heating system** `heating_system` | What heats your home: forced air, radiators, or underfloor heating. For radiators and underfloor, Climate Advisor starts learning a model of your system in the background and shows how it compares in the Debug tab. Nothing changes in control yet. | Forced air | Forced air, Radiators, Underfloor |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
 
 ## Temperature Setpoints

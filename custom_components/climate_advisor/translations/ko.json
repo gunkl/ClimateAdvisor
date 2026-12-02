@@ -209,6 +209,7 @@
           "climate_entity": "온도 조절기",
           "notify_service": "알림 서비스",
           "temp_unit": "온도 단위",
+          "heating_system": "난방 방식",
           "zone_name": "구역 이름"
         },
         "data_description": {
@@ -216,6 +217,7 @@
           "climate_entity": "Climate Advisor가 모니터링하고 제어할 온도 조절기입니다.",
           "notify_service": "알림과 일일 브리핑에 사용하는 Home Assistant 알림 서비스입니다 (예: notify.mobile_app_yourphone).",
           "temp_unit": "Climate Advisor에서 표시하고 입력하는 모든 온도에 사용됩니다. 변경 후에는 다시 불러오기가 필요하며 Climate Advisor가 안내합니다.",
+          "heating_system": "이 구역을 데우는 방식입니다. 직접 선택하세요. Climate Advisor는 절대 추측하지 않습니다. 강제 공기(보일러 또는 히트 펌프)가 기본값이며 아무것도 바뀌지 않습니다. 라디에이터나 바닥 난방을 선택하면 Climate Advisor가 열이 방에 얼마나 느리게 도달하는지에 대한 모델을 백그라운드에서 학습하기 시작하고, 디버그 탭에 예측이 얼마나 정확한지 보여 줍니다. 집의 제어 방식은 아직 바뀌지 않습니다.",
           "zone_name": "대시보드와 기기 목록에 이 구역으로 표시되는 이름입니다. 이름을 바꿔도 엔터티 ID는 바뀌지 않습니다."
         }
       },
@@ -847,6 +849,13 @@
         "auto": "난방 및 냉방(필요에 따라)",
         "heat_only": "난방 전용",
         "cool_only": "냉방 전용"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "forced_air": "강제 공기(보일러 또는 히트 펌프)",
+        "radiators": "라디에이터(온수식, 오일식 또는 축열식)",
+        "underfloor": "바닥 난방"
       }
     }
   },

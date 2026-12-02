@@ -417,7 +417,33 @@ REGISTRY: dict[str, dict[str, Any]] = {
     ),
     "coordinator.py:process_job:v4_fit": worker("the v4 fit (21-24 s on x86)"),
     "coordinator.py:process_job:v4_display_fit": worker("the v4 display-only fit"),
+    "coordinator.py:emitter_shadow.fit_job_payload": short_cpu(
+        10,
+        f"train_days=30 (production), {_MAX_LOG}, no forecast snapshots (the chart window scan, no bisection)",
+        "the same windowing and snapshot encoding as v4_shadow.fit_job_payload (3 ms there with bisection); the "
+        "emitter_fit worker does the fit",
+    ),
+    "coordinator.py:emitter_shadow.run_cycle": short_cpu(
+        1.7,
+        "96 filter steps, 672 forecast inputs (168 h), 1 node (the stitched reading)",
+        "emitter model predict, linear in forecast steps; one node only",
+    ),
+    "coordinator.py:emitter_scores.compute_scores": short_cpu(
+        70,
+        f"30-day window over a {_MAX_LOG}, emitter archive 1 line x 4 leads x 400 days, no v4 archive (with one the "
+        "cost is about double)",
+        "heating-day scoring at 1/4/12 h for the emitter, v4 and no-change on the same points; every few hours at most",
+    ),
+    "coordinator.py:self._emitter_store.load": io("emitter model file JSON read (one model dict plus scores)"),
+    "coordinator.py:self._emitter_store.save": io("emitter model file atomic JSON write (one model dict, under 1 ms)"),
+    "coordinator.py:self._emitter_archive.load": io(
+        "emitter archive JSON read", cpu_ms=25, at="1 line x 4 leads x 400 days"
+    ),
+    "coordinator.py:self._emitter_archive.save": io(
+        "emitter archive atomic JSON write", cpu_ms=55, at="1 line x 4 leads x 400 days"
+    ),
     "coordinator.py:process_job:v4_night_replay": worker("the recorded-night replay (34 s on x86)"),
+    "coordinator.py:process_job:emitter_fit": worker("the emitter fit (about 1 s on x86 for 26 days)"),
     "coordinator.py:process_job:cycle_refit": worker("the pooled cycle-model refit (1.2-1.5 s on x86)"),
     # ---- process_offload.py: the callables async_run_job hands to its ``executor_job`` parameter ---------------------
     "process_offload.py:_encode": short_cpu(

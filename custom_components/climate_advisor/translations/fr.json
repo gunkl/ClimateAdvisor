@@ -209,6 +209,7 @@
           "climate_entity": "Thermostat",
           "notify_service": "Service de notification",
           "temp_unit": "Unité de température",
+          "heating_system": "Système de chauffage",
           "zone_name": "Nom de la zone"
         },
         "data_description": {
@@ -216,6 +217,7 @@
           "climate_entity": "Le thermostat que Climate Advisor surveillera et contrôlera.",
           "notify_service": "Le service de notification Home Assistant pour les alertes et les bilans quotidiens (p. ex. notify.mobile_app_yourphone).",
           "temp_unit": "Utilisée pour toutes les températures affichées et saisies dans Climate Advisor. Après modification, un rechargement est nécessaire et Climate Advisor vous le proposera.",
+          "heating_system": "Ce qui chauffe cette zone. Choisissez-le vous-même : Climate Advisor ne le devine jamais. L’air pulsé (chaudière ou pompe à chaleur) est le réglage par défaut et ne change rien. Pour des radiateurs ou un chauffage au sol, Climate Advisor commence à apprendre, en arrière-plan, un modèle de la lenteur avec laquelle votre chaleur atteint la pièce, et montre la qualité de ses prévisions dans l’onglet Débogage. Rien ne change encore dans la régulation de la maison.",
           "zone_name": "Le nom affiché pour cette zone dans le tableau de bord et la liste des appareils. Renommer ne modifie pas les identifiants d’entité."
         }
       },
@@ -847,6 +849,13 @@
         "auto": "Chauffage et climatisation (selon les besoins)",
         "heat_only": "Chauffage seul",
         "cool_only": "Climatisation seule"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "forced_air": "Air pulsé (chaudière ou pompe à chaleur)",
+        "radiators": "Radiateurs (eau chaude, à bain d’huile ou à accumulation)",
+        "underfloor": "Chauffage au sol"
       }
     }
   },

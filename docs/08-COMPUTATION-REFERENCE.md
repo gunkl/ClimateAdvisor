@@ -5049,6 +5049,7 @@ Seven `REJECT_*` constants in `const.py` identify every point where an observati
 | `REJECT_OLS_WRONG_SIGN` | `"ols_wrong_sign"` | OLS produced a positive k_passive (physics violation) |
 | `REJECT_OLS_BOUNDS` | `"ols_bounds"` | k_passive outside `[THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX]` = `[-0.5, -0.001]` hr⁻¹ |
 | `REJECT_ABANDONED` | `"abandoned"` | Observation abandoned before OLS could run (e.g., HVAC mode change, wall-clock timeout) |
+| `REJECT_STRETCH_ENDED` | `"stretch_ended"` | A passive or ventilation stretch ended normally (HVAC started, a window or the fan changed, the window cap, equilibrium) after its chart-log fit already ran over it (Issue #1775). Not a rejection: the Analysis card and the Debug tab call it "ended", the AI context counts it as a normal end, and a vent stretch re-opened at the rolling-window cap (still going, no fit yet) leaves no event at all. Older versions stored these ends as `abandoned` with no `reason` key; for the passive and ventilation types the display reads such an entry as an end (not claiming a fit). A new `abandoned` event (it has a `reason`, e.g. HVAC started before the stretch had enough readings and no fit ran) is a real skip |
 | `REJECT_INDOOR_UNAVAILABLE` | `"indoor_unavailable"` | An HVAC observation could not start because the indoor sensor was unreadable at session start (Issue #1035). Operational interruption, not a signal-quality failure; recorded via `_append_rejection()`, no OLS ran |
 
 ### 21.3 `ThermalRejectionEvent` Fields
@@ -5067,6 +5068,7 @@ Seven `REJECT_*` constants in `const.py` identify every point where an observati
 | `delta_t_required` | `float \| None` | Required ΔT floor (`THERMAL_ROLLING_MIN_DELTA_T_F = 0.2°F`) |
 | `elapsed_minutes` | `int \| None` | Wall-clock duration of the observation in minutes |
 | `timestamp` | `str` | ISO 8601 datetime of the rejection |
+| `reason` | `str` | Issue #1775, additive: the free-text reason the event was recorded with (for example `hvac_started`, `sensor_opened`). Events stored before 0.9.106 have no such key; readers fall back to `reason_code` |
 
 ### 21.4 `compute_k_passive()` 3-Tuple Return
 

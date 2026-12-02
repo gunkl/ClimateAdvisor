@@ -135,7 +135,8 @@ class PendingObservation(TypedDict):
     schema_version: int
 
 
-class ThermalRejectionEvent(TypedDict):
+class ThermalRejectionEvent(TypedDict, total=False):
+    # Issue #1775: ``reason`` (free text) is additive; events stored before 0.9.106 do not carry it
     obs_type: str
     reason_code: str
     n_samples: int

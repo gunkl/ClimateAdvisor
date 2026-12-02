@@ -69,6 +69,7 @@ CYCLE_K_FREE_AFTER: int = _k("THERMAL_CYCLE_K_FREE_AFTER", 3)
 CYCLE_PLATEAU_MIN: float = _k("THERMAL_CYCLE_PLATEAU_MIN", 10.0)
 CYCLE_MAX_CYCLES: int = _k("THERMAL_CYCLE_MAX_FIT_CYCLES", 60)
 CYCLE_SUPERPOSE_MIN: float = _k("THERMAL_CYCLE_TAIL_BACK_MIN", 120.0)
+CYCLE_DOOR_IGNORE_S: float = _k("THERMAL_CYCLE_DOOR_IGNORE_S", 120.0)
 CYCLE_COARSE_EVID_N: float = _k("THERMAL_CYCLE_COARSE_EVID_N", 3)
 CYCLE_FINE_DEFF_MULT: float = _k("THERMAL_CYCLE_DEFF_FINE_MULT", 0.5)
 CYCLE_SOLAR_REGRESSOR: bool = _k("THERMAL_CYCLE_SOLAR_REGRESSOR", False)  # OFF: no poc benefit worth the risk
@@ -210,6 +211,7 @@ _CUT_REASON = {
     "restart": REASON_GAP_RESTART,
     "unavailable": REASON_UNAVAILABLE,
     "setpoint_change": REASON_SETPOINT,
+    "door_open": REASON_WINDOW_FAN,  # Issue #1775: a door cut that left too little is the door's doing
 }
 
 
@@ -507,8 +509,45 @@ def _interp(xs: list[float], ys: list[float], x: float) -> float:
     return ys[i - 1] if x1 <= x0 else ys[i - 1] + (ys[i] - ys[i - 1]) * (x - x0) / (x1 - x0)
 
 
-def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[dict[str, Any] | None, str | None]:
-    """Internal (minutes) cycle from a public cycle dict: window, clean, features source. Returns (cycle, reason)."""
+def _apply_door_rule(samples: list[list[float]], ton: float, end: float) -> tuple[list[list[float]], float | None]:
+    """Door / window tolerance (Issue #1775): returns (samples, cut minute or None).
+
+    Openings (the windows flag, stamped on the cycle at each change) add up over the cycle's window ``[ton, end]``.
+    While the total stays under ``CYCLE_DOOR_IGNORE_S`` the openings are ignored (the flag is cleared on the
+    samples). When an opening takes the total to the tolerance, the cut is the minute that opening started; the
+    caller keeps only what came before. Fan / nat-vent flags are left exactly as recorded.
+    """
+    if not any(_flags(s) & FLAG_WINDOWS for s in samples):
+        return samples, None
+    cum = 0.0
+    start: float | None = None
+    cut: float | None = None
+    spans: list[tuple[float, float]] = []
+    for s in samples:
+        t = s[0] / 60.0
+        if _flags(s) & FLAG_WINDOWS:
+            if start is None:
+                start = max(t, ton)
+        elif start is not None:
+            spans.append((start, max(t, start)))
+            start = None
+    if start is not None:
+        spans.append((start, max(end, start)))
+    for a, b in spans:
+        a, b = min(a, end), min(b, end)
+        if cum + (b - a) * 60.0 >= CYCLE_DOOR_IGNORE_S - 1e-9:
+            cut = a
+            break
+        cum += (b - a) * 60.0
+    out = [[s[0], s[1], int(_flags(s)) & ~FLAG_WINDOWS, *s[3:]] if _flags(s) & FLAG_WINDOWS else s for s in samples]
+    return out, cut
+
+
+def _run_window(cyc: dict[str, Any]) -> dict[str, Any] | None:
+    """The cycle's window after the stored cut and the door rule (Issue #1775), in minutes; None without an off edge.
+
+    Keys: ton, toff, run_end, end, samples (sorted, inside the window), cut (stored cut, or ``"door_open"`` when the
+    door rule cut earlier), door_cut (minute of the door cut or None)."""
     ton = cyc["t_on"] / 60.0
     toff_raw = cyc.get("t_off")
     toff = None if toff_raw is None else toff_raw / 60.0
@@ -530,9 +569,53 @@ def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[
         if run_end is None and samples:
             run_end = samples[-1][0] / 60.0
     if run_end is None:
-        return None, REASON_NO_OFF
+        return None
     end = run_end + (CYCLE_TAIL_MIN if toff is not None else 3.0)
     samples = [s for s in samples if s[0] / 60.0 <= end + 1e-9]
+    # a stored cut ends the recording: an opening still open there counts only up to the last recorded reading
+    win_end = end if not cut else min(end, samples[-1][0] / 60.0) if samples else end
+    samples, door_cut = _apply_door_rule(samples, ton, win_end)
+    if door_cut is not None and (toff is not None or door_cut < run_end - 1e-9):
+        # Issue #1775: door / window openings added up to the tolerance; the cycle is cut where that opening began.
+        # Everything before it is judged as a normal cycle; an off edge after it is not used, and no coast follows.
+        # A stored cut that ended the cycle earlier keeps its own cut and reason.
+        samples = [x for x in samples if x[0] / 60.0 < door_cut - 1e-9]
+        if toff is None or toff > door_cut:
+            toff, run_end = None, max(door_cut, ton)
+            end = run_end + 3.0
+        else:
+            end = door_cut
+        cut = "door_open"
+    else:
+        door_cut = None
+    return {
+        "ton": ton,
+        "toff": toff,
+        "run_end": run_end,
+        "end": end,
+        "samples": samples,
+        "cut": cut,
+        "door_cut": door_cut,
+    }
+
+
+def door_cut_time(cyc: dict[str, Any]) -> float | None:
+    """Epoch second where the door rule cuts ``cyc`` (Issue #1775), or None. Display helper for rejection records."""
+    w = _run_window(cyc)
+    if w is None or w["door_cut"] is None:
+        return None
+    return float(w["door_cut"]) * 60.0
+
+
+def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[dict[str, Any] | None, str | None]:
+    """Internal (minutes) cycle from a public cycle dict: window, clean, features source. Returns (cycle, reason)."""
+    w = _run_window(cyc)
+    if w is None:
+        return None, REASON_NO_OFF
+    ton, toff, run_end, samples, cut = w["ton"], w["toff"], w["run_end"], w["samples"], w["cut"]
+    door_cut = w["door_cut"]
+    # a cut by the door rule that leaves too little is the door's doing: the exclusion code, not "too short"
+    short = REASON_WINDOW_FAN if door_cut is not None else REASON_TOO_SHORT
     if any(_flags(s) & _EXCLUDE_FLAGS for s in samples):
         return None, REASON_WINDOW_FAN
     samples = clean_series(samples, res)
@@ -540,7 +623,7 @@ def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[
     pre = [s for s in samples if s[0] / 60.0 <= ton]
     rows = ([pre[-1]] if pre else []) + [s for s in samples if s[0] / 60.0 > ton]
     if len(rows) < 4 or (not pre and rows[0][0] / 60.0 - ton > 6.0):
-        return None, REASON_TOO_SHORT
+        return None, short
     t = [r[0] / 60.0 for r in rows]
     temps = [float(r[1]) for r in rows]
     outdoor = cyc.get("outdoor") or []

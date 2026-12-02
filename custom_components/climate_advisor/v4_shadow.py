@@ -18,6 +18,7 @@ instead of breaking setup.
 from __future__ import annotations
 
 import dataclasses
+import inspect
 import logging
 import math
 import time
@@ -229,6 +230,7 @@ def fit_job_payload(
     climate_entity: str | None = None,
     raw_snapshots_fn: Callable[[datetime, datetime], list[dict]] | None = None,
     chart_window_fn: Callable[[float, float], list[dict[str, Any]] | None] | None = None,
+    served_modes: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """The JSON payload of :func:`run_fit_job` (Issue #1722): :func:`run_fit`'s arguments, callables as data.
 
@@ -240,7 +242,7 @@ def fit_job_payload(
     entries = list(chart_entries)
     if train_days:
         entries = window_chart_rows(entries, now, train_days, chart_window_fn)
-    return {
+    payload: dict[str, Any] = {
         "chart_entries": entries,
         **snapshot_payload(snapshots_fn, raw_snapshots_fn, fit_snapshot_window(now, train_days), "v4 fit"),
         "tz": encode_tz(tz, now),
@@ -254,6 +256,9 @@ def fit_job_payload(
         "sleep_sensor": sleep_sensor,
         "climate_entity": climate_entity,
     }
+    if served_modes is not None:  # Issue #1775: the modes the equipment can provide; absent = both (additive key)
+        payload["served_modes"] = list(served_modes)
+    return payload
 
 
 def job_clock_and_archive(
@@ -296,6 +301,7 @@ def run_fit_job(payload: Mapping[str, Any]) -> list:
         train_days=payload.get("train_days"),
         sleep_sensor=payload.get("sleep_sensor"),
         climate_entity=payload.get("climate_entity"),
+        **({"served_modes": payload["served_modes"]} if payload.get("served_modes") is not None else {}),
     )
     return list(out)
 
@@ -362,6 +368,7 @@ def run_fit(
     train_days: float | None = None,
     sleep_sensor: str | None = None,
     climate_entity: str | None = None,
+    served_modes: Sequence[str] | None = None,
 ) -> tuple[dict, float, str]:
     """Fit a model from the retained history. Blocking and CPU-bound: run via the executor only.
 
@@ -378,6 +385,9 @@ def run_fit(
     ``primary_aliases`` / ``indoor_primary`` / ``indoor`` outside the sleep window ``in_sleep``) AND its ``_ca`` replay
     is no worse than A's; else A, the ``_ca`` reading alone. ``sleep_sensor`` None = no separate sleep sensor. The
     record is ``model_dict["fit"]["node_choice"]``.
+
+    ``served_modes`` (Issue #1775; ``None`` = both) are the modes the zone's equipment can provide: the confidence gates
+    only require those (see :func:`predictor_v4.fit`).
 
     ``train_days`` bounds the training window to the last N days before ``now`` (rows and forecast snapshots): the
     same rule as the backtest's ``--train-days`` (Issue #1230 R1b). Months-old rows describe a different season, a
@@ -420,6 +430,7 @@ def run_fit(
             in_sleep=in_sleep,
             archive_snapshots=snapshots,
             warm_start=warm,
+            **_served_kw(choose, served_modes),
         )
         model, samples, primary, ordered = chosen.model, chosen.samples, chosen.primary, chosen.nodes
         # Issue #1422: sensors with 3+ days of their OWN history become display-only nodes (chart lines, never control)
@@ -449,12 +460,31 @@ def run_fit(
             p, entries, primary=primary, ordered=ordered, entity_primary=entity_primary, sensors=sensors, tz=tz
         )
         extra: dict[str, Any] = {"display_sensors": display} if display else {}
-        model = p.fit(samples, primary=primary, sensors=ordered, tz=tz, now=now, warm_start=warm, **extra)
+        model = p.fit(
+            samples,
+            primary=primary,
+            sensors=ordered,
+            tz=tz,
+            now=now,
+            warm_start=warm,
+            **extra,
+            **_served_kw(p.fit, served_modes),
+        )
     line = p.summary_line(model) if hasattr(p, "summary_line") else ""
     out = p.to_dict(model)
     if climate_entity and isinstance(out.get("fit"), dict):
         out["fit"]["climate_entity"] = climate_entity  # Issue #1525: which HVAC this model learned
     return out, time.perf_counter() - t0, line
+
+
+def _served_kw(fn: Any, served_modes: Sequence[str] | None) -> dict[str, Any]:
+    """``{"served_modes": ...}`` when given and ``fn`` accepts it (an older engine module is called as before)."""
+    if served_modes is None:
+        return {}
+    try:
+        return {"served_modes": list(served_modes)} if "served_modes" in inspect.signature(fn).parameters else {}
+    except TypeError, ValueError:
+        return {}
 
 
 def model_climate_entity(model_dict: Mapping[str, Any] | None) -> str | None:
@@ -698,10 +728,16 @@ def describe_grade_msgs(summary: Mapping[str, Any] | None) -> tuple[Any, Any]:
     except Exception:  # noqa: BLE001 - the words only; the engine's own gates are the source of truth
         need_starts, need_days = 5, 10.0
     modes = summary.get("modes") if isinstance(summary.get("modes"), Mapping) else {}
+    # Issue #1775: a mode the equipment cannot provide (stored with the model; None = an older model, both served)
+    raw_served = summary.get("served_modes")
+    served_set = {m for m in raw_served if m in ("heat", "cool")} if isinstance(raw_served, list) else set()
+    unserved = {m for m in ("heat", "cool") if served_set and m not in served_set}
 
     def mode_msg(mode: str) -> Any:
         m = modes.get(mode) if isinstance(modes.get(mode), Mapping) else {}
         word, acc, tot, grade = _word_param(mode), m.get("accepted"), m.get("starts"), m.get("grade")
+        if mode in unserved:
+            return M("timeline.v4.mode.not_served", word=word)
         if m.get("carried_grade"):
             # Issue #1525: what the house learned about this mode stands until new runs of it displace it
             new = (
@@ -764,12 +800,18 @@ def describe_grade_msgs(summary: Mapping[str, Any] | None) -> tuple[Any, Any]:
     short = [
         m
         for m in ("heat", "cool")
-        if isinstance(modes.get(m), Mapping) and (modes[m].get("accepted") or 0) < need_starts and m not in carried
+        if isinstance(modes.get(m), Mapping)
+        and (modes[m].get("accepted") or 0) < need_starts
+        and m not in carried
+        and m not in unserved
     ]
     unseen = [
         m
         for m in ("heat", "cool")
-        if isinstance(modes.get(m), Mapping) and not modes[m].get("seen") and not modes[m].get("carried")
+        if isinstance(modes.get(m), Mapping)
+        and not modes[m].get("seen")
+        and not modes[m].get("carried")
+        and m not in unserved
     ]
     why: Any
     kind = _V4_REASON_KINDS.get(code)
@@ -790,11 +832,19 @@ def describe_grade_msgs(summary: Mapping[str, Any] | None) -> tuple[Any, Any]:
         why = M("timeline.v4.why.under_10_days", days=days_w, need=need_days)
     elif kind == "mode_not_observed":
         modes_p = words(unseen) if unseen else M("timeline.v4.one_mode")
-        why = (
-            M("timeline.v4.why.mode_not_observed_window", modes=modes_p, days=span_days)
-            if span_days is not None
-            else M("timeline.v4.why.mode_not_observed", modes=modes_p)
-        )
+        # Issue #1775: no "ok needs both" for a one-mode thermostat
+        if unserved:
+            why = (
+                M("timeline.v4.why.mode_not_observed_served_window", modes=modes_p, days=span_days)
+                if span_days is not None
+                else M("timeline.v4.why.mode_not_observed_served", modes=modes_p)
+            )
+        else:
+            why = (
+                M("timeline.v4.why.mode_not_observed_window", modes=modes_p, days=span_days)
+                if span_days is not None
+                else M("timeline.v4.why.mode_not_observed", modes=modes_p)
+            )
     elif kind == "too_few_starts":
         why = (
             M("timeline.v4.why.too_few_starts", modes=words(short), need=need_starts)
@@ -1200,6 +1250,50 @@ def override_hold(engine: Any, *, mode: str | None, setpoint_f: float | None) ->
     return None
 
 
+def observe_hold(*, mode: str | None, setpoint_f: float | None) -> OverrideHold | None:
+    """The thermostat's own mode and setpoint, held across the whole forecast, for observe-only (Issue #1775).
+
+    With automation off Climate Advisor commands nothing, so the house follows what the thermostat itself is set to
+    (the occupant's setpoint or the thermostat's own schedule), not the plan's band. Plain persistence: the current
+    mode and setpoint are held for the whole horizon (``datetime.max``-like end, so ``holds`` is true for every step).
+    heat / cool hold that setpoint on that side, off holds nothing on; any other mode (heat_cool, auto, unknown) or a
+    missing setpoint returns None (the forecast follows the plan, as before). Pure; display only."""
+    forever = datetime(9999, 12, 31, tzinfo=UTC)
+    if mode == "heat" and isinstance(setpoint_f, (int, float)):
+        return OverrideHold(forever, float(setpoint_f), None)
+    if mode == "cool" and isinstance(setpoint_f, (int, float)):
+        return OverrideHold(forever, None, float(setpoint_f))
+    if mode == "off":
+        return OverrideHold(forever, None, None)
+    return None
+
+
+def apply_hold(inputs: Sequence[Any], hold: OverrideHold | None) -> list[Any]:
+    """The forecast steps with ``hold``'s setpoints on every step it holds (Issue #1775): the observe-only hold applied
+    on its own, for a start-up with no day classification yet. Display only."""
+    if hold is None:
+        return list(inputs)
+    return [
+        dataclasses.replace(i, heat_sp_f=hold.heat_sp_f, cool_sp_f=hold.cool_sp_f) if hold.holds(i.ts) else i
+        for i in inputs
+    ]
+
+
+def mask_sides(inputs: Sequence[Any], *, can_heat: bool, can_cool: bool) -> list[Any]:
+    """The forecast steps with the side the zone's equipment cannot serve switched off (Issue #1775): a heat-only
+    zone gets no emulated cooling at the plan ceiling, a cool-only one no emulated heating. Display only."""
+    if can_heat and can_cool:
+        return list(inputs)
+    return [
+        dataclasses.replace(
+            i,
+            heat_sp_f=i.heat_sp_f if can_heat else None,
+            cool_sp_f=i.cool_sp_f if can_cool else None,
+        )
+        for i in inputs
+    ]
+
+
 # ``automation.BAND_CONTEXT_*`` of the bands the engine arms for an occupied home (no engine import here)
 _ARMED_CONTEXTS = frozenset({"comfort", "prefer_savings", "sleep"})
 
@@ -1554,6 +1648,8 @@ def model_summary(model_dict: Mapping[str, Any] | None) -> dict[str, Any]:
         # Debug tab: why the grade is what it is, and each mode's thermostat starts (the grade's per-mode inputs)
         "confidence_reason": fit.get("reason") or None,
         "sample_days": fit.get("sample_days"),
+        # Issue #1775: the modes the equipment could provide when fitted (None = an older model: both)
+        "served_modes": list(fit["served_modes"]) if isinstance(fit.get("served_modes"), list) else None,
         "modes": {
             mode: {
                 "seen": fit.get(f"{mode}_seen"),

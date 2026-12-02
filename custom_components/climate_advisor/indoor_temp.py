@@ -74,6 +74,7 @@ from .const import (
 )
 from .temperature import is_sensor_stale, read_attribute_temp_f, read_sensor_state_f, stale_check_applies
 from .thermostat_recal import ThermostatRecal
+from .time_utils import seconds_since
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -268,7 +269,7 @@ def _resolve_companion_f(
     if held is not None and held in failures and companion.last_value is not None:
         if companion.lost_since is None:
             companion.lost_since = now
-        if (now - companion.lost_since).total_seconds() < COMPANION_HOLD_OFF_SECONDS:
+        if seconds_since(companion.lost_since, now=now) < COMPANION_HOLD_OFF_SECONDS:
             _LOGGER.debug("Companion %s %s; holding last value for the hold-off", held, failures[held])
             return companion.last_value, held, None
     companion.in_use, companion.last_value, companion.lost_since = None, None, None

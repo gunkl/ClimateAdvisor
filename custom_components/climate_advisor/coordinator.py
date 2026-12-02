@@ -3450,7 +3450,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         (registry not ready) nothing is pruned, so a start-up race cannot erase the latch.
         """
         companion = getattr(self, "_companion", None)
-        climate = self.config.get("climate_entity")
+        climate = (getattr(self, "config", None) or {}).get("climate_entity")  # getattr: bare-object test coordinators
         if companion is None or not isinstance(climate, str):
             return {}
         known = set(companion.entities)
@@ -3459,7 +3459,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _restore_companion_proven(self, raw: Any) -> None:
         """Restore the proven set from the state file before the first resolution (#1775); a missing key is empty."""
         companion = getattr(self, "_companion", None)
-        climate = self.config.get("climate_entity")
+        climate = (getattr(self, "config", None) or {}).get("climate_entity")
         if companion is None or not isinstance(raw, dict):
             return
         known = set(companion.entities)

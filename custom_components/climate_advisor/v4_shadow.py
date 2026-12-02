@@ -1218,6 +1218,17 @@ def observe_hold(*, mode: str | None, setpoint_f: float | None) -> OverrideHold 
     return None
 
 
+def apply_hold(inputs: Sequence[Any], hold: OverrideHold | None) -> list[Any]:
+    """The forecast steps with ``hold``'s setpoints on every step it holds (Issue #1775): the observe-only hold applied
+    on its own, for a start-up with no day classification yet. Display only."""
+    if hold is None:
+        return list(inputs)
+    return [
+        dataclasses.replace(i, heat_sp_f=hold.heat_sp_f, cool_sp_f=hold.cool_sp_f) if hold.holds(i.ts) else i
+        for i in inputs
+    ]
+
+
 def mask_sides(inputs: Sequence[Any], *, can_heat: bool, can_cool: bool) -> list[Any]:
     """The forecast steps with the side the zone's equipment cannot serve switched off (Issue #1775): a heat-only
     zone gets no emulated cooling at the plan ceiling, a cool-only one no emulated heating. Display only."""

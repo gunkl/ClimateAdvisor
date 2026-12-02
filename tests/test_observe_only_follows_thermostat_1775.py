@@ -208,3 +208,60 @@ class TestObserveOnlySetpointChange:
         )
         assert "not an override" in label
         assert "68" in settings and "71" in settings
+
+
+# ── review follow-ups ────────────────────────────────────────────────────────
+
+
+class TestDisplayInputsWiring:
+    def _coord(self, *, enabled, mode, classification=None):
+        coord = _coord(enabled=enabled, mode=mode)
+        coord._read_chart_setpoint = types.MethodType(_get_coordinator_class()._read_chart_setpoint, coord)
+        coord._current_classification = classification
+        coord._occupancy_mode = "home"
+        return coord
+
+    def test_heat_cool_observe_only_masks_the_side_the_zone_cannot_serve(self):
+        coord = self._coord(enabled=False, mode="heat_cool")
+        hold = _get_coordinator_class()._v4_override_hold(coord)
+        assert hold is None
+        with patch.object(coord_mod, "_zone_service_of", return_value=MagicMock(heat=True, cool=False)):
+            out = _get_coordinator_class()._v4_observe_inputs(coord, _steps(3), hold)
+        assert all(i.heat_sp_f == _PLAN_FLOOR and i.cool_sp_f is None for i in out)
+
+    def test_automation_on_is_not_masked(self):
+        coord = self._coord(enabled=True, mode="heat_cool")
+        with patch.object(coord_mod, "_zone_service_of", return_value=MagicMock(heat=True, cool=False)):
+            out = _get_coordinator_class()._v4_observe_inputs(coord, _steps(3), None)
+        assert all(i.cool_sp_f == 78.0 for i in out)
+
+    def test_hold_applies_before_a_day_classification_exists(self):
+        coord = self._coord(enabled=False, mode="heat", classification=None)
+        hold = _get_coordinator_class()._v4_override_hold(coord)
+        out = _get_coordinator_class()._v4_observe_inputs(coord, _steps(3), hold)
+        assert all(i.heat_sp_f == 68.0 and i.cool_sp_f is None for i in out)
+
+
+class TestObserveOnlyEventRules:
+    def test_own_setpoint_reference_is_forgotten(self):
+        coord = _setpoint_change(enabled=False)
+        assert coord.automation_engine.forget_held_own_setpoint.call_count == 1
+
+    def test_mode_and_setpoint_in_one_event_emit_no_setpoint_row(self):
+        coord = _make_coordinator_stub(
+            last_commanded_hvac_mode="heat",
+            last_commanded_hvac_time=_NOW_BASE - timedelta(minutes=30),
+        )
+        coord._automation_enabled = False
+        event = _make_event(old_hvac_mode="heat", new_hvac_mode="cool", old_temp=68.0, new_temp=74.0)
+        mock_dt = MagicMock()
+        mock_dt.now.return_value = _NOW_BASE
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+            asyncio.run(coord._async_thermostat_changed(event))
+        assert not [c for c in coord._emit_event.call_args_list if c.args[0] == "thermostat_setpoint_changed"]
+
+    def test_the_row_is_not_deduplicated_and_is_not_ca_sourced(self):
+        from custom_components.climate_advisor import ai_skills_context as ctx
+
+        assert "thermostat_setpoint_changed" in ctx._NO_DEDUP
+        assert ctx._event_source_label("thermostat_setpoint_changed", {}) == "manual"

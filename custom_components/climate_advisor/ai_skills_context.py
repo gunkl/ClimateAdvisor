@@ -1869,6 +1869,7 @@ _AUTO_EVENT_TYPES = frozenset(
 _MANUAL_EVENT_TYPES = frozenset(
     {
         "override_detected",
+        "thermostat_setpoint_changed",
         "override_confirmed",
         "override_cleared",
         "override_self_resolved",
@@ -4383,6 +4384,7 @@ _NO_DEDUP: frozenset[str] = frozenset(
         "system_restarted",
         "version_changed",
         "override_detected",
+        "thermostat_setpoint_changed",
         "override_confirmed",
         "override_cleared",
         "override_adopted",

@@ -8791,6 +8791,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         return str(climate.state), self._read_chart_setpoint()
 
+    def _v4_observe_inputs(self, inputs: Sequence[Any], hold: Any) -> list[Any]:
+        """Observe-only (automation off) adjustment of the display forecast's steps, after the armed band (Issue #1775):
+        the thermostat's own hold where no day classification exists yet (start-up; the armed band applies it
+        otherwise), else, when the thermostat pins no mode, the plan limited to the sides this zone serves. With
+        automation on the steps are returned as they are. Display only."""
+        out: list[Any] = list(inputs)
+        if getattr(self, "_automation_enabled", True) is not False:
+            return out
+        if self._current_classification is None:
+            out = v4_shadow.apply_hold(out, hold)
+        if hold is None:
+            _svc = _zone_service_of(self)
+            out = v4_shadow.mask_sides(out, can_heat=_svc.heat, can_cool=_svc.cool)
+        return out
+
     def _v4_override_hold(self) -> Any:
         """The occupant override the thermostat holds now, for the v4 display forecast (Issue #1616): a READ of the
         engine's override flag and its grace end, and of the thermostat's live mode and setpoint. Display only.
@@ -9407,11 +9422,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
-        if hold is None and getattr(self, "_automation_enabled", True) is False:
-            # Issue #1775: observe-only on a mode the thermostat does not pin (heat_cool, auto): the plan's band, but
-            # only the sides this zone's equipment serves (no emulated cooling at the ceiling of a heat-only zone).
-            _svc = _zone_service_of(self)
-            inputs = cycle["inputs"] = v4_shadow.mask_sides(inputs, can_heat=_svc.heat, can_cool=_svc.cool)
+        inputs = cycle["inputs"] = self._v4_observe_inputs(inputs, hold)
         held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
         sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if cycle.get("ca_sleep_node") else None
         predictions, new_mass = await self._executor_job(
@@ -14076,6 +14087,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _obs_pairs = [(o, n) for o, n in _obs_pairs if n is not None]
             if _obs_pairs:
                 _o, _n = max(_obs_pairs, key=lambda _p: abs(_p[1] - _p[0]) if _p[0] is not None else 0.0)
+                # As in the counted-override branch: this value is now the thermostat's/occupant's, not CA's last write
+                # (a later return to CA's old value must be seen as a change again; no stale reference after re-enable).
+                self.automation_engine.forget_held_own_setpoint()
                 _LOGGER.info(
                     "Thermostat setpoint changed while automation is off: %s -> %s (mode=%s) -- recorded, "
                     "not an override (Issue #1775)",
@@ -14083,14 +14097,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     new_temp,
                     new_state.state,
                 )
-                self._emit_event(
-                    "thermostat_setpoint_changed",
-                    {
-                        "mode": new_state.state,
-                        "old_setpoint_f": round(_o, 2) if _o is not None else None,
-                        "new_setpoint_f": round(_n, 2),
-                    },
-                )
+                if not _mode_override_detected:  # a mode change in the same event already registered its own record
+                    self._emit_event(
+                        "thermostat_setpoint_changed",
+                        {
+                            "mode": new_state.state,
+                            "old_setpoint_f": round(_o, 2) if _o is not None else None,
+                            "new_setpoint_f": round(_n, 2),
+                        },
+                    )
         elif _setpoint_candidate and not _setpoint_ignored_for_whf and not _setpoint_ignored_while_off:
             # Mark setpoint detection as fired so Block 3 (fan_mode) is suppressed for this event.
             # A single event that changes both setpoint and fan_mode has one root cause; two

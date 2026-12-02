@@ -251,7 +251,8 @@
       // Issue #1775: k_active_heat/cool are only kept current while the legacy engine is primary; on another primary
       // they are frozen, so the line is hidden there (the cycle line below and the decisions rows carry the live rate)
       var srcOf = {}; (E.decisions || []).forEach(function (r) { if (r && r.key) srcOf[r.key] = r.source; });
-      var kaSrc = srcOf.k_active_heat || srcOf.k_active_cool, legacyActive = !kaSrc || kaSrc === 'v3';
+      // 'none' means that mode has nothing learned yet (e.g. a v3 zone that has only learned cooling): it does not decide
+      var legacyActive = [srcOf.k_active_heat, srcOf.k_active_cool].every(function (s) { return !s || s === 'v3' || s === 'none'; });
       if (hv && hv.value && legacyActive) row(T('model.hvac_rates', { heat: nf(rateDisp(hv.value.heat), 1) + eu, cool: nf(Math.abs(rateDisp(hv.value.cool)), 1) + eu }),
         'k_active heat ' + Number(rateDisp(hv.value.heat)).toFixed(2) + ' · cool ' + Number(rateDisp(hv.value.cool)).toFixed(2) + ' ' + eu + '/h', calib(hv.confidence));
       // Issues #1512/#1516: the cycle model's measured heating and cooling rate, how sure it is, and the coast after a run.

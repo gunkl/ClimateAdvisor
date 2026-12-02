@@ -127,6 +127,11 @@ await check('the legacy line is also hidden while another engine is still learni
   assert.doesNotMatch(await analysisCard(learning, null), /Heating adds about/);
 });
 
+await check('a v3 zone that has only learned cooling still shows the legacy line (heat row source "none")', async () => {
+  const coolOnly = ENGINES({ decisions: [{ key: 'k_active_heat', kind: 'rate', value: null, source: 'none' }, { key: 'k_active_cool', kind: 'rate', value: -3.0, source: 'v3' }] });
+  assert.match(await analysisCard(coolOnly, null), /Heating adds about/);
+});
+
 await check('a new "abandoned" entry (it has a reason: cut short before any fit) is a skip, not an end', async () => {
   const health = { passive_decay: H({ attempts: 1, committed: 5, ended: 0, rejections: { abandoned: 1 }, last_rejection: { reason_code: 'abandoned', reason: 'hvac_started' } }) };
   const text = await analysisCard(ENGINES(), health);

@@ -505,6 +505,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {لا يزال مرتفعًا بعد ساعة — تُستخدم قراءته الخاصة مجددًا} other {استقر بعد إعادة المعايرة}}",
   "activity.thermostat_recal_started": "{name} يعيد المعايرة بعد توقف التدفئة (القراءة مرتفعة جدًا){has_alt, select, yes { — تُقرأ الغرفة من {alt}} other {}}",
   "activity.thermostat_set_to": "تم ضبط الثرموستات على {mode}",
+  "activity.thermostat_setpoint_changed": "تغيّرت درجة الحرارة المضبوطة في الثرموستات (الأتمتة متوقفة، وليست تجاوزًا يدويًا)",
   "activity.thermostat_unchanged": "الثرموستات دون تغيير",
   "activity.thermostat_unchanged_mode": "الثرموستات دون تغيير ({mode})",
   "activity.timeline_limited": "ملاحظة: تحتوي الفترة على أكثر من {limit} حدث — يتم عرض أحدث {limit}.",

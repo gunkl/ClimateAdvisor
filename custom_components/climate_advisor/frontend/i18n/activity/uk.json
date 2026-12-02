@@ -505,6 +505,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {через годину досі завищений — знову використовується його власне значення} other {стабілізувався після калібрування}}",
   "activity.thermostat_recal_started": "{name} калібрується після зупинки опалення (завищене значення){has_alt, select, yes { — кімнату читаємо з {alt}} other {}}",
   "activity.thermostat_set_to": "Термостат встановлено на {mode}",
+  "activity.thermostat_setpoint_changed": "Задану температуру термостата змінено (автоматику вимкнено, це не ручне перевизначення)",
   "activity.thermostat_unchanged": "термостат без змін",
   "activity.thermostat_unchanged_mode": "термостат без змін ({mode})",
   "activity.timeline_limited": "УВАГА: вікно містить понад {limit} подій — показано {limit} найновіших.",

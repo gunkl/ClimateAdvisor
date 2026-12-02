@@ -1250,6 +1250,50 @@ def override_hold(engine: Any, *, mode: str | None, setpoint_f: float | None) ->
     return None
 
 
+def observe_hold(*, mode: str | None, setpoint_f: float | None) -> OverrideHold | None:
+    """The thermostat's own mode and setpoint, held across the whole forecast, for observe-only (Issue #1775).
+
+    With automation off Climate Advisor commands nothing, so the house follows what the thermostat itself is set to
+    (the occupant's setpoint or the thermostat's own schedule), not the plan's band. Plain persistence: the current
+    mode and setpoint are held for the whole horizon (``datetime.max``-like end, so ``holds`` is true for every step).
+    heat / cool hold that setpoint on that side, off holds nothing on; any other mode (heat_cool, auto, unknown) or a
+    missing setpoint returns None (the forecast follows the plan, as before). Pure; display only."""
+    forever = datetime(9999, 12, 31, tzinfo=UTC)
+    if mode == "heat" and isinstance(setpoint_f, (int, float)):
+        return OverrideHold(forever, float(setpoint_f), None)
+    if mode == "cool" and isinstance(setpoint_f, (int, float)):
+        return OverrideHold(forever, None, float(setpoint_f))
+    if mode == "off":
+        return OverrideHold(forever, None, None)
+    return None
+
+
+def apply_hold(inputs: Sequence[Any], hold: OverrideHold | None) -> list[Any]:
+    """The forecast steps with ``hold``'s setpoints on every step it holds (Issue #1775): the observe-only hold applied
+    on its own, for a start-up with no day classification yet. Display only."""
+    if hold is None:
+        return list(inputs)
+    return [
+        dataclasses.replace(i, heat_sp_f=hold.heat_sp_f, cool_sp_f=hold.cool_sp_f) if hold.holds(i.ts) else i
+        for i in inputs
+    ]
+
+
+def mask_sides(inputs: Sequence[Any], *, can_heat: bool, can_cool: bool) -> list[Any]:
+    """The forecast steps with the side the zone's equipment cannot serve switched off (Issue #1775): a heat-only
+    zone gets no emulated cooling at the plan ceiling, a cool-only one no emulated heating. Display only."""
+    if can_heat and can_cool:
+        return list(inputs)
+    return [
+        dataclasses.replace(
+            i,
+            heat_sp_f=i.heat_sp_f if can_heat else None,
+            cool_sp_f=i.cool_sp_f if can_cool else None,
+        )
+        for i in inputs
+    ]
+
+
 # ``automation.BAND_CONTEXT_*`` of the bands the engine arms for an occupied home (no engine import here)
 _ARMED_CONTEXTS = frozenset({"comfort", "prefer_savings", "sleep"})
 

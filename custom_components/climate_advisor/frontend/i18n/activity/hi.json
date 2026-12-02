@@ -505,6 +505,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {एक घंटे बाद भी ज़्यादा — उसकी अपनी रीडिंग फिर से इस्तेमाल हो रही है} other {फिर से कैलिब्रेट होने के बाद स्थिर}}",
   "activity.thermostat_recal_started": "{name} हीटिंग रुकने के बाद फिर से कैलिब्रेट हो रहा है (रीडिंग बहुत ज़्यादा){has_alt, select, yes { — कमरा {alt} से पढ़ा जा रहा है} other {}}",
   "activity.thermostat_set_to": "थर्मोस्टैट {mode} पर सेट किया गया",
+  "activity.thermostat_setpoint_changed": "थर्मोस्टैट का सेटपॉइंट बदला (ऑटोमेशन बंद, ओवरराइड नहीं)",
   "activity.thermostat_unchanged": "थर्मोस्टैट में बदलाव नहीं",
   "activity.thermostat_unchanged_mode": "थर्मोस्टैट में बदलाव नहीं ({mode})",
   "activity.timeline_limited": "नोट: इस अवधि में {limit} से ज़्यादा इवेंट हैं — सबसे हाल के {limit} दिखाए जा रहे हैं।",

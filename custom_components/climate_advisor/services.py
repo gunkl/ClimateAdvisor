@@ -199,8 +199,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
                 zone_entry = hass.config_entries.async_get_entry(zone_coordinator._entry_id)
-                if zone_entry is None:  # narrowing: an unresolvable entry fails inside the handler as it always did
-                    raise LookupError(f"config entry {zone_coordinator._entry_id} not found")
+                assert zone_entry is not None  # narrowing: an unresolvable entry fails inside the handler as it always did
                 diag: dict[str, Any] = await async_get_diagnostics_payload(hass, zone_entry)
             except Exception as err:
                 cooldown.release(zone_coordinator, cooldown.ACTION_DIAGNOSTICS)

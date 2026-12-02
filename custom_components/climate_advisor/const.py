@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.106"
+VERSION = "0.9.112"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -1842,6 +1842,9 @@ REJECT_FAN_ACTIVATED = "fan_activated"  # the fan started and contaminated the o
 # "fan"), so the stretch may hold unreported furnace/AC heat: not a sun or closed-house measurement
 REJECT_HVAC_UNREPORTED = "hvac_unreported"
 REJECT_HVAC_MODE_SWITCH = "hvac_mode_switch"  # heat <-> cool switched mid-observation
+# Issue #1775: a passive/ventilation stretch that ended normally (HVAC started, a window opened or closed, the fan
+# changed, the window cap): the chart-log fit already ran over it, so it is not a rejection and teaches nothing less.
+REJECT_STRETCH_ENDED = "stretch_ended"
 # Issue #1512/#1516: why a recorded heat/cool cycle did not (fully) feed the pooled cycle model.
 REJECT_CYCLE_TOO_SHORT = "cycle_too_short"  # run shorter than THERMAL_CYCLE_MIN_RUN_MIN
 REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION = "cycle_signal_below_resolution"  # reading moved < 3 resolution steps
@@ -1946,6 +1949,10 @@ THERMAL_CYCLE_RES_HALF_F: float = 0.45
 # The cycle model's version: a fit made by an older model is not replaced until a new eligible cycle arrives, so
 # nothing the decisions use moves at upgrade (the upgrade's startup refit of the same cycles is not new evidence).
 THERMAL_CYCLE_MODEL_VERSION: int = 2
+# Issue #1775: door / window openings whose total open time inside a cycle's window (on edge to the end of the
+# 45-minute coast) is under this many seconds are ignored; once it is reached the cycle is cut where that opening
+# began (what came before is kept). A fixed rule, not a user option.
+THERMAL_CYCLE_DOOR_IGNORE_S: float = 120.0
 THERMAL_CYCLE_TAIL_BACK_MIN: float = 120.0  # superpose earlier off-edge tails this far back (minutes)
 THERMAL_CYCLE_TAUS: tuple[float, ...] = (1.5, 2.5, 4.0, 6.0, 8.0, 11.0, 15.0, 20.0)  # coast time-constant grid (min)
 THERMAL_CYCLE_IRLS_ITERS: int = 5

@@ -13,6 +13,7 @@ Kept dependency-free (no Home Assistant import) and loadable as a standalone fil
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any, TypeGuard
 
 try:
     from .const import (
@@ -57,7 +58,7 @@ def drop_stored_grades(cache: dict) -> bool:
     return found
 
 
-def _num(v: object) -> bool:
+def _num(v: object) -> TypeGuard[int | float]:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
@@ -80,7 +81,7 @@ def displaced_keep(keep: float, n_new: float, contradicts: bool) -> float:
     if not _num(n_new) or n_new <= 0:
         return keep
     half = THERMAL_EVIDENCE_HALF_N_CONTRADICT if contradicts else THERMAL_EVIDENCE_HALF_N
-    return keep * 0.5 ** (float(n_new) / float(half))
+    return float(keep * 0.5 ** (float(n_new) / float(half)))
 
 
 def _legacy_hvac_evidence(cache: dict, mode: str) -> float:
@@ -97,7 +98,7 @@ def _legacy_hvac_evidence(cache: dict, mode: str) -> float:
     return n * evidence_keep(rec)
 
 
-def _usable(fit: object) -> bool:
+def _usable(fit: object) -> TypeGuard[dict[str, Any]]:
     """A fit with eligible cycles (its grade is above ``none``; ``cycle_model.grade`` is ``none`` iff ne == 0)."""
     return isinstance(fit, dict) and _CYCLE_GRADE_RANK.get(str(fit.get("grade")), 0) > 0
 
@@ -134,7 +135,7 @@ def hvac_evidence_count(cache: dict, mode: str, now: datetime | None = None) -> 
     only for a mode with no ``rate_prior`` entry."""
     del now  # evidence has no clock
     if not isinstance(cache, dict):
-        return 0.0
+        return 0.0  # type: ignore[unreachable]  # defensive: tools/ callers may pass a non-dict cache
     return _legacy_hvac_evidence(cache, mode) + _cycle_hvac_evidence(cache, mode)
 
 
@@ -170,10 +171,11 @@ def passive_evidence_count(cache: dict, now: datetime | None = None) -> float:
     is accepted for callers and ignored.
     """
     del now  # evidence has no clock
-    passive = cache.get("observation_count_passive", 0)
+    passive: float = cache.get("observation_count_passive", 0)
     prior = (cache.get("rate_prior") or {}).get("k_passive") if isinstance(cache.get("rate_prior"), dict) else None
     if not isinstance(prior, dict):
-        return passive + cache.get("observation_count_heat", 0) + cache.get("observation_count_cool", 0)
+        legacy_total: float = passive + cache.get("observation_count_heat", 0) + cache.get("observation_count_cool", 0)
+        return legacy_total
     n = prior.get("n")
     n = float(n) if _num(n) and n > 0 else 1.0
     return passive + n * evidence_keep(prior)
@@ -216,7 +218,7 @@ def grade_hvac_confidence(cache: dict, now: datetime | None = None) -> str:
     cycle nothing here changes, however long the house is quiet."""
     del now  # evidence has no clock
     if not isinstance(cache, dict):
-        return "none"
+        return "none"  # type: ignore[unreachable]  # defensive: tools/ callers may pass a non-dict cache
     best = 0
     total = 0.0
     for mode in ("heat", "cool"):

@@ -274,8 +274,7 @@ def _run_fallback(
     """Run a skill's fallback function."""
     try:
         fallback = skill.fallback
-        if fallback is None:
-            raise TypeError("skill has no fallback")
+        assert fallback is not None  # narrowing: callers only run this when ``skill.fallback`` is set
         data = fallback(coordinator, **kwargs)
         _LOGGER.info("Using fallback for skill '%s'", skill.name)
         return {

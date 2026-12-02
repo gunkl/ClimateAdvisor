@@ -129,6 +129,7 @@ def replay_night(
     (the predictor's R1b thermostat emulator + the HVAC pause) from the recorded setpoints, when the night has them."""
     prim = model.primary
     steps = rows[1:]
+    # casts are type-only: find_nights keeps only nights whose rows all have a primary and an outdoor reading
     h0 = float(cast(float, rows[0].readings[prim]))
     house = [model.house[k] for k in p4.HOUSE_KEYS]
     out = [float(cast(float, r.outdoor_f)) for r in steps]

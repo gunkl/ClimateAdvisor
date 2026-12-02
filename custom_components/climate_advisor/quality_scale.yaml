@@ -41,7 +41,7 @@ rules:
     comment: Each zone's coordinator on entry.runtime_data with a typed alias (#1639).
   test-before-configure:
     status: exempt
-    comment: Setup picks local entities only; the stored credential is the GitHub token, which the config flow tests live where it is entered (#1643).
+    comment: Setup picks local entities only; the stored credential is the GitHub token, which the config flow and the re-authentication step test live (#1643).
   test-before-setup:
     status: done
     comment: The first refresh raises not-ready if the update fails; a zone does not wait for its thermostat (#1640).

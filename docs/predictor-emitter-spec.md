@@ -1,0 +1,105 @@
+<!-- Nav: ← [Predictor v4 Spec](predictor-v4-spec.md) | → [predictor_emitter.py](../custom_components/climate_advisor/predictor_emitter.py) | ↔ [Prediction Engines Spec](prediction-engines-spec.md) [Debugging Guide](09-DEBUGGING-GUIDE.md#prediction-backtest-toolspredict_backtestpy-issue-1230-r1) -->
+
+# Predictor Emitter - Territory Spec (Tier 3, Issue #1775)
+
+## Anchors
+
+| Question | Short answer | → Full answer |
+|---|---|---|
+| What is the emitter model and who is it for? | A separate indoor-temperature prediction model for homes heated through an emitter: hot-water radiators, underfloor heating, storage or oil-filled heaters. Heat from these arrives in the room slowly and keeps arriving after the thermostat stops. v4 treats heat as acting on the room air at once, so on such a home it reads the lag as a better-insulated house (a low `a_o`: 32 / 45 / 58 / 70 % too low for `tau_e` 0.25 / 0.5 / 1 / 2 h in the closed-loop tests, against 5 % or less for this model) and predicts warm-up too fast in the first hour (the fixed-schedule test asserts more than 0.2 F too fast, and this model's error under half of v4's). Forced-air homes are never affected. | [Model](#model) |
+| Does anything use it today? | No. Phase 0 (0.9.114) is a pure module plus offline backtest support. It is not registered as a prediction engine, no coordinator, control, storage, option or UI code reads it, and v4, v3 and the cycle model are unchanged. Nothing is user-visible. | [Phases](#phases) |
+| What does it add to v4? | One parameter, `tau_e` (the emitter time constant, hours; bounds 0.05-3 h, 0.05-8 h for underfloor / storage). With `tau_e` -> 0 the model IS v4's (nested; tested step for step against `predictor_v4.rollout`). | [Model](#model) |
+| How is it checked before anything can choose it? | `python tools/predict_backtest.py --engine emitter` scores it walk-forward next to v4 and "no change" on the same anchors, and prints each week's `tau_e` and fit diagnostics. | [Offline scoring](#offline-scoring) |
+| When may it be promoted? | Emitter MAE at 1, 4 and 12 h at least 0.05 F below v4's over 14 or more heating days; the 2 h bias after a heating start and after a stop at least halved. | [Promotion criteria](#promotion-criteria) |
+| How does a home get the emitter model? | The user chooses it. The `heating_system` option (forced air / radiators / underfloor) is the selector; the house is never auto-detected or auto-suggested as having radiators. Selecting radiators or underfloor makes the emitter engine available and lets the user make it primary. The option is a new config option (one-way, already owner-approved as part of the plan) and arrives with phase 1 or 2; phase 0 has no option. | [Selection](#selection) |
+
+## Scope
+
+- **File:** `custom_components/climate_advisor/predictor_emitter.py` (pure Python; no `hass` import; strict-typed, listed in `.strict-typing`).
+- **Own versioning:** `EMITTER_SCHEMA_VERSION = 1`, engine id `emitter`, label "Radiator / underfloor model" (constants only; not registered).
+- **Reused from `predictor_v4` (imported, not edited):** the sample / input / thermostat / forecast / openness types, `samples_from_chart_log`, `learn_thermostat_detail`, `learn_forecast_correction`, `learn_openness`, the anchor problem `_Problem`, `run_state_at`, `grid_steps`, and the control-node and `ca_line` helpers a later phase needs.
+- **Deliberate duplication:** the Levenberg-Marquardt loop is a copy of the core of `predictor_v4._fit_problem` (which hard-codes `HOUSE_KEYS`). Fold the two into one parametrised routine when the model is promoted.
+- **Phase 0 limits:** primary node only (no extra sensor nodes, no display nodes), no season carry, no warm start.
+
+## Model
+
+15-minute steps, `dt` in hours, inputs of the step ending at each grid point:
+
+```
+alpha = exp(-dt / tau_e)                          exact discretisation: stable for any tau_e
+beta  = (tau_e / dt) * (1 - alpha)                weight of E in the step's MEAN emitter output
+Ebar  = beta * E + (1 - beta) * q_h * u_heat      mean emitter output over the step (F/h): what warms the room
+E'    = alpha * E + (1 - alpha) * q_h * u_heat    emitter state at the end of the step
+dH    = leak*(out - H) + c_hm*(M - H) + s*sun + Ebar - q_c*u_cool
+dM    = c_mh*(H - M)                              hidden thermal mass, as v4
+```
+
+`leak`, `sun`, the hidden-mass node and every other parameter are v4's. Cooling stays direct into the room air.
+
+**Mean, not end value.** The approved plan wrote `E'` in `dH`. With the end value the heat reaches the room half a step early and a 1-minute-resolution plant with `tau_e` = 0.25 / 0.5 / 1 / 2 h was fitted as 0.49 / 0.97 / 1.44 / 2.31 h. With the step mean (exact for a duty that is constant within the step) the 0.25 / 1 / 2 h plants are fitted as 0.23 / 0.99 / 2.06 h and `a_o` within 5 %. `tau_e` -> 0 makes `alpha` and `beta` 0, so `Ebar = q_h * u_heat` and the arithmetic is v4's.
+
+**Parameters** are v4's house set plus `tau_e`. `tau_e` is fitted in log scale inside the Levenberg-Marquardt loop with two starts (0.5 h cold; 2 h from the first start's house) and the lower cost wins. Bounds default to `TAU_E_BOUNDS = (0.05, 3.0)` h (radiator); `fit(..., tau_bounds=TAU_E_BOUNDS_SLOW)` allows up to 8 h (underfloor / storage; phase 4 adds per-type priors). The stored model keeps its bounds.
+
+**Anchor state.** Fit anchors need the emitter state at the anchor: it is filtered from the recorded heating duty with the candidate `tau_e` and `q_h` (like the hidden-mass filter) and restarts cold after a gap. Live use calls `step_emitter` once per 15-minute sample.
+
+**Thermostat emulator (forecasts).** It is v4's emulator (landing duty, minimum run, `max_run_heat_min` of #1594, hysteresis) with one change: the landing duty counts the heat the emitter still holds. At each step the duty `u` that lands the reading on the stop point solves `h + dt*(base + beta*E + (1-beta)*q_h*u) = stop`, so a charged emitter ends the run earlier and a cold one runs longer; the room then overshoots from `E` after the stop, as a real radiator house does. With `tau_e` at or below `TAU_NEGLIGIBLE_H` (0.06 h) `alpha = beta = 0` and the emulation is v4's step for step (tested, partial and full steps, with the longest run). Cooling keeps v4's landing rule. The stop and start offsets are recalibrated on this model's own grid (stop offsets -1.0 to +2.0 F in the heating grid, then start offsets) by closed-loop rollout error on the training anchors.
+
+**Confidence.** The same gates as v4 for the primary node: under 3 days `none`; no 10 % skill over "no change" at 4 h `none`; under 10 days, heating not observed or too few accepted heating starts `low`; else `ok`. `predict()` returns `None` at `none`.
+
+**Cost.** A fit on 30 days of 15-minute data takes about 1.6-2.4 times a v4 fit on the same synthetic data (measured on a loaded shared container, `min` of 3 runs: v4 0.7-0.9 s, emitter 1.2-1.6 s; one forced-air plant 2.3). The extra is the second `tau_e` start, a thinned `tau_e = 0` reference fit and the heat-only calibration; the fit's inner loop is a lean replay rollout.
+
+## Selection
+
+The emitter model is selected by the user, never detected. Phase 0 has no option. From phase 1 or 2, when the engine becomes selectable, the `heating_system` option (forced air / radiators / underfloor) decides: radiators or underfloor makes the emitter engine available and lets the user make it primary; forced air keeps v4.
+
+`emitter_diagnostics(model)` returns `tau_e_h`, `confidence`, `cost_cut`, `post_stop_rise_min` and `post_stop_runs`. They are reported (backtest tables, fit info) and nothing acts on them.
+
+- `cost_cut`: share of the fit cost removed against the model's own `tau_e = 0` fit (`fit["cost_cut"]`; both searched from the same optimum on every second training anchor).
+- `post_stop_rise_min`: median minutes the room keeps warming after a heating run stops (first peak within 2 h, at least 0.1 F above the last heated reading; `None` below 5 runs).
+
+**Known limitation.** A temperature sensor's own lag has exactly the emitter's transfer function, so no statistic of one reading separates them: a forced-air house with a 0.5 h first-order sensor lag fits `tau_e` 0.43 with a cost cut of 0.92. `tau_e` can therefore be inflated by a slow sensor. The user's choice resolves this: a user who selects forced air never runs the emitter model, and one who selects radiators gets a `tau_e` that includes any sensor lag, which is what the prediction needs anyway.
+
+In the tests a forced-air plant collapses `tau_e` toward the 0.05 h lower bound with a cost cut under 5 %.
+
+## Offline scoring
+
+`tools/predict_backtest.py --engine emitter` (default `--engine v4` is the report as before). Each test week the emitter model is fitted on the same training rows as v4, strictly before the week (the leak guard applies), and scored at each anchor beside v4 and "no change" on the same inputs: the same forecast, setpoints, planned windows and in-progress run. A second table lists, per sensor, season and lead, `n`, no-change, v4 and emitter MAE, the delta and the emitter bias over the SAME anchors, then each week's `tau_e` and fit diagnostics. The DP-8 gate, `--publish` and the published JSON are unchanged. The emitter model has no sleep node, so it is scored on `_ca` outside the sleep window and on the primary sensor.
+
+## Phases
+
+| Phase | Content | State |
+|---|---|---|
+| 0 | `predictor_emitter.py`, fit diagnostics, backtest `--engine emitter`, tests, this spec. Unregistered. | 0.9.114 |
+| 1 | Run the backtest on real radiator / underfloor homes; settle the promotion numbers. With phase 2 (whichever first) adds the `heating_system` config option (forced air / radiators / underfloor): a one-way item (new config option), already owner-approved as part of the plan. | planned |
+| 2 | Shadow fit and scoring next to v4 (no decisions). | planned |
+| 3 | Register the engine and make it primary on request, per zone, for homes whose `heating_system` is radiators or underfloor. | planned |
+| 4 | Per-emitter-type priors and bounds, the cycle-model `MODEL_VERSION` bump and emitter-aware control. | planned |
+
+Each later phase is a separate decision; this document does not approve it.
+
+**Phase 1 must settle** (known gaps, measured on the synthetic plants):
+
+- The 12 h lead, and slow-emitter plants below 1 h. Walk-forward in the tests (closed loop, fit on 24 days, score hourly anchors of the last 6) the table is the MEAN over seeds 1-5 of the MAE in F, emitter vs v4, with the mean delta (emitter - v4, negative is better) and the spread (standard deviation over the seeds) of the delta. One seed is one noise draw and one weather wave, and the per-seed delta moves by up to about 0.1 F, so single-seed claims are not made.
+
+| Plant | 1 h emitter / v4 / delta +- sd | 4 h | 12 h |
+|---|---|---|---|
+| tau_e 0.25 h | 0.232 / 0.319 / -0.087 +- 0.027 | 0.401 / 0.357 / +0.044 +- 0.050 | 0.405 / 0.370 / +0.036 +- 0.050 |
+| tau_e 0.5 h | 0.259 / 0.294 / -0.036 +- 0.059 | 0.296 / 0.363 / -0.067 +- 0.046 | 0.417 / 0.405 / +0.012 +- 0.092 |
+| tau_e 1 h | 0.229 / 0.291 / -0.063 +- 0.046 | 0.368 / 0.419 / -0.051 +- 0.013 | 0.524 / 0.527 / -0.002 +- 0.039 |
+| tau_e 2 h | 0.139 / 0.310 / -0.171 +- 0.029 | 0.295 / 0.460 / -0.165 +- 0.050 | 0.414 / 0.474 / -0.060 +- 0.059 |
+| forced air | 0.289 / 0.285 / +0.003 +- 0.004 | 0.271 / 0.284 / -0.013 +- 0.006 | 0.295 / 0.286 / +0.008 +- 0.012 |
+
+  What is asserted (mean over the 5 seeds): forced air within 0.03 F of v4 at every lead; `tau_e` 1 and 2 h better at 1 h and 4 h; `tau_e` 0.5 h better at 4 h and not worse at 1 h; the 12 h delta at most +0.05 F on every emitter plant. What is NOT claimed: any win at 12 h. Plants with `tau_e` 0.25-0.5 h can be WORSE than v4 at 12 h, by up to about 0.1 F on a single seed (seed 3 at 0.5 h: +0.11 at 12 h; at 0.25 h +0.11 at 4 h and 12 h), and the 0.25 h plant is worse at 4 h on average (+0.044): a short lag is small enough that the emulated thermostat's cycle timing over many hours outweighs it. The promotion criterion (at least 0.05 F better at every lead) is therefore not met on these plants at 12 h; phase 1 must fix or accept this on real homes (candidates: shrink `tau_e` toward 0 when the cost cut is small, calibrate the emulator's cycle timing per zone).
+- Coupling to v4's private helpers: `predictor_emitter` imports `_Problem`, `_solve`, `_run_duty`, the sample and anchor builders and the thermostat dataclass from `predictor_v4`. A refactor of those in v4 changes this model; `tests/test_v4_shadow_structural.py` and the nesting test (`tau_e` = 0 equals v4 to 1e-12) are the guards. Phase 2 should promote them to a public surface or copy them.
+- The chart_log path is sound: duty is exact from the action-change rows, and a run in the plant's own timezone recovers `tau_e` 1.05 for 1.0 and 2.09 for 2.0. (A run in the wrong timezone shifts the sun term by hours and drags `tau_e` toward 0.6; phase 1 runs must use the home's zone.)
+
+## Promotion criteria
+
+The emitter model may become selectable for a zone only when, over at least 14 heating days of walk-forward scoring on that zone:
+
+1. its MAE at 1, 4 and 12 h is at least 0.05 F below v4's at each lead;
+2. its bias in the 2 hours after a heating start and in the 2 hours after a heating stop is at least halved against v4's;
+
+## Tests
+
+`tests/test_predictor_emitter.py`: `tau_e` = 0 equals `predictor_v4.rollout` (replay and cooling emulation, to 1e-12); `tau_e` recovery on closed-loop plants of 0.25-2 h with noise and 0.1 C rounding, and 4 h with the slow bounds; v4's `a_o` under-estimate and slow first-hour warm-up on the same plant (idealised fixed 473-minute daily run, 30 days); a forced-air plant with no lag in the diagnostics; tau-to-0 emulation equal to v4's, the longest run honoured, stored emitter heat ending a run early, emulator overshoot after the stop; no integration module importing the model; walk-forward 1/4/12 h MAE against v4 averaged over 5 seeds at `tau_e` 0.5, 1, 2 and forced air (the asserted claims are listed under Phase 1); a slow sensor inflating `tau_e` on forced air (the known limitation); round trip, malformed input, determinism; the backtest option end to end.

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.114] — 2026-12-02
+
+### Added
+- Nothing you will see yet (#1775, phase 0 of a larger plan): groundwork for homes heated by hot-water radiators, underfloor heating or storage heaters. These heat the room slowly and keep warming it after the thermostat stops, which the current prediction model reads as a better-insulated house. A separate, unregistered model (`predictor_emitter.py`, with its own spec `docs/predictor-emitter-spec.md`) and an offline option for the backtest tool (`tools/predict_backtest.py --engine emitter`) now exist so it can be scored against the current model on real history before anything may use it. No setting, entity, stored file or decision changes; forced-air homes and the current prediction models are untouched. Whether and when it is offered is decided in later phases.
+
 ## [0.9.112] — 2026-12-02
 
 ### Changed

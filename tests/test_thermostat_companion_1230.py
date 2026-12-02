@@ -447,8 +447,10 @@ class TestProofByResolution1775:
     def test_genuinely_finer_companion_proves_against_a_half_degree_attribute(self):
         companion = CompanionSensors((COMP,))
         pairs = [(68.5, 68.54), (69.0, 68.9), (69.5, 69.26), (70.0, 69.8), (70.5, 70.16)]
-        r = _feed(companion, pairs)
-        assert r.companion_entity == COMP and COMP in companion.proven
+        r = _feed(companion, pairs[:-1])
+        assert r.companion_entity is None and not companion.proven  # a fraction was seen: path 1 is closed
+        r = _feed(companion, pairs[-1:])
+        assert r.companion_entity == COMP and COMP in companion.proven  # proven by the grid rule
 
     def test_hundredth_degree_companion_proves_against_a_tenth_celsius_attribute(self):
         companion = CompanionSensors((COMP,))
@@ -480,6 +482,26 @@ class TestProofByResolution1775:
         companion = CompanionSensors((COMP,))
         _feed(companion, [(a, 69.2) for a in (68.7, 68.9, 69.1, 69.3, 69.5, 69.7, 69.9)])
         assert not companion.proven
+
+    def test_half_celsius_companion_is_not_proven_when_the_attribute_lands_on_a_whole_number(self):
+        """Case A: a 0.5 C companion reads 20.5 when the 0.1 C attribute lands on 21.0."""
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(20.1, 20.0), (20.3, 20.0), (20.4, 20.0), (20.6, 20.5)], unit="celsius")
+        _feed(companion, [(21.0, 20.5)], unit="celsius")
+        assert not companion.proven
+
+    def test_whole_celsius_companion_in_fahrenheit_is_not_proven_beside_a_whole_fahrenheit_thermostat(self):
+        """Case B: 21 C = 69.8 F beside a whole-F thermostat reading 70, once the steps are known."""
+        companion = CompanionSensors((COMP,))
+        companion.attr_values.extend([66.0, 67.0, 68.0, 69.0, 70.0])  # whole-degree attribute, step 1 F
+        companion.comp_values[COMP] = __import__("collections").deque([64.4, 66.2, 68.0, 71.6], maxlen=16)  # 1.8 F step
+        _feed(companion, [(70, 69.8)])
+        assert not companion.proven
+
+    def test_plain_whole_degree_attribute_with_fractional_companion_still_proves_at_once(self):
+        companion = CompanionSensors((COMP,))
+        r = _feed(companion, [(69, 68.54)])
+        assert r.companion_entity == COMP and companion.proven == {COMP}
 
     def test_far_sensor_never_proves_however_long_it_runs(self):
         companion = CompanionSensors((COMP,))
@@ -590,3 +612,22 @@ class TestPersistence1775:
         companion.entities = ()  # a discovery that ran and found nothing prunes too
         companion.proven.add(COMP)
         assert self._coord(companion)._companion_proven_to_dict() == {}
+
+
+class TestDiscoveredGate1775:
+    def _coord(self, running):
+        coord = object.__new__(ClimateAdvisorCoordinator)
+        coord.hass = MagicMock()
+        coord.hass.is_running = running
+        coord.config = {"climate_entity": CLIMATE}
+        coord._companion = CompanionSensors()
+        return coord
+
+    @pytest.mark.parametrize(
+        ("running", "found", "expected"), [(False, (), False), (True, (), True), (False, (COMP,), True)]
+    )
+    def test_empty_discovery_counts_only_once_ha_is_running(self, running, found, expected):
+        coord = self._coord(running)
+        with patch("custom_components.climate_advisor.coordinator.discover_companion_temp_sensors", return_value=found):
+            coord._companion_temp_sensors()
+        assert coord._companion.discovered is expected

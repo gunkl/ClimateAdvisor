@@ -180,7 +180,8 @@ def _step(values: Iterable[float], minimum: int) -> float | None:
 def _note_proof(companion: CompanionSensors, entity_id: str, attr_raw: Any, comp_raw: Any) -> None:
     """Latch ``entity_id`` as finer than the thermostat's attribute when this consistent reading proves it (#1775).
 
-    Paths: (1) the attribute is whole-degree and the companion shows a fraction (the original rule); (2) the companion
+    Paths: (1) the attribute is whole-degree (no fraction ever seen) and the companion shows a fraction, unless the
+    companion's observed step is known and not finer (the original rule, guarded); (2) the companion
     is demonstrably finer: its observed step (>= 4 distinct values) is at most 0.8 of the attribute's observed step
     (>= 5 distinct values), and this reading sits off the attribute's grid. A companion that is as coarse as the
     thermostat, coarser, frozen (too few distinct values) or has no evidence yet is never latched. The caller has
@@ -195,11 +196,15 @@ def _note_proof(companion: CompanionSensors, entity_id: str, attr_raw: Any, comp
         return
     if entity_id in companion.proven:
         return
-    if _is_whole(attr) is True and _is_whole(comp) is False:
-        companion.proven.add(entity_id)
-        return
     attr_step = _step(companion.attr_values, COMPANION_PROOF_MIN_ATTR_VALUES)
     comp_step = _step(companion.comp_values.get(entity_id, ()), COMPANION_PROOF_MIN_COMP_VALUES)
+    # Path 1 only while its premise holds: the attribute has never shown a fraction (it IS whole-degree), and the
+    # companion is not known to be as coarse as the thermostat (a 0.5 C or whole-C sensor shown in F).
+    never_fractional = all(_is_whole(v) is True for v in companion.attr_values)
+    not_coarser = attr_step is None or comp_step is None or comp_step <= attr_step * COMPANION_PROOF_FINER_RATIO
+    if never_fractional and not_coarser and _is_whole(attr) is True and _is_whole(comp) is False:
+        companion.proven.add(entity_id)
+        return
     if attr_step is None or comp_step is None or comp_step > attr_step * COMPANION_PROOF_FINER_RATIO:
         return
     offset = (comp - attr) / attr_step

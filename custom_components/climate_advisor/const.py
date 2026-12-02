@@ -777,8 +777,9 @@ COMPANION_PROOF_MIN_ATTR_VALUES = 5
 COMPANION_PROOF_MIN_COMP_VALUES = 4
 COMPANION_PROOF_FINER_RATIO = 0.8
 COMPANION_ATTR_HISTORY = 16
-# Issue #1775: a proven companion that turns unavailable / stale / inconsistent is held (last good value) this long
-# before the room's source falls back to the thermostat, so one transient blip is not two source switches.
+# Issue #1775: a proven companion that turns unavailable / stale / implausible is held (last good value, while still
+# consistent with the thermostat) this long before the room's source falls back to the thermostat, so one transient
+# blip is not two source switches. An inconsistent reading is never held.
 COMPANION_HOLD_OFF_SECONDS = 300.0
 
 # Issue #1676: a thermostat that reports a false high reading right after the furnace shuts itself off (its high-limit

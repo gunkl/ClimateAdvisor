@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import voluptuous as vol
-from homeassistant import data_entry_flow
+from typing import TYPE_CHECKING
+
 from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -11,8 +11,15 @@ from homeassistant.helpers import selector
 
 from .const import DOMAIN
 
+if TYPE_CHECKING:
+    import probatio as vol
+    from homeassistant.components.repairs import RepairsFlowResult
+    from homeassistant.config_entries import ConfigEntry
+else:
+    import voluptuous as vol
 
-def _resolve_target_entry(hass: HomeAssistant, entry_id: str | None) -> tuple[object | None, str | None]:
+
+def _resolve_target_entry(hass: HomeAssistant, entry_id: str | None) -> tuple[ConfigEntry | None, str | None]:
     """Resolve ``(entry, entry_id)`` for a repair flow (Issue #812).
 
     Prefers the ``entry_id`` captured on the issue at creation time (via
@@ -50,7 +57,7 @@ class WeatherEntityRepairFlow(RepairsFlow):
         """Store the entry_id captured when the issue was raised (Issue #812)."""
         self._entry_id = entry_id
 
-    async def async_step_init(self, user_input: dict[str, str] | None = None) -> data_entry_flow.FlowResult:
+    async def async_step_init(self, user_input: dict[str, str] | None = None) -> RepairsFlowResult:
         """Handle the repair step."""
         if user_input is not None and "weather_entity" in user_input:
             weather_entity = user_input["weather_entity"]
@@ -115,7 +122,7 @@ class ReloadNeededRepairFlow(RepairsFlow):
         """Store the entry_id captured when the issue was raised (Issue #812)."""
         self._entry_id = entry_id
 
-    async def async_step_init(self, user_input: dict[str, str] | None = None) -> data_entry_flow.FlowResult:
+    async def async_step_init(self, user_input: dict[str, str] | None = None) -> RepairsFlowResult:
         """Confirm and reload."""
         if user_input is not None:
             entry, entry_id = _resolve_target_entry(self.hass, self._entry_id)

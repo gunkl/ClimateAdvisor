@@ -252,7 +252,8 @@ def _facts_scope(coordinator: Any, method: Any, at: datetime) -> contextlib.Abst
     facts = builder(at) if callable(builder) else None
     if not isinstance(facts, EngineFacts) or not callable(scope):
         return contextlib.nullcontext()
-    return scope(facts)
+    ctx: contextlib.AbstractContextManager[Any] = scope(facts)
+    return ctx
 
 
 async def decide(coordinator: Any, method: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any) -> Any:

@@ -116,6 +116,25 @@ class _Cycle:
         "y",
     )
 
+    # Slot types (annotations only; no class-level values, so ``__slots__`` is unaffected).
+    id: str
+    mode: str
+    t_on: float
+    t_off: float | None
+    cut: str | None
+    res: float | None
+    setpoint_f: float | None
+    entity: str | None
+    p: int
+    op: int
+    t: array[int]
+    y: array[int]
+    f: bytes
+    ot: array[int]
+    oy: array[int]
+    end: float
+    w: float | None
+
     def public(self) -> dict[str, Any]:
         t_on = self.t_on
         sc, osc = 10**self.p, 10**self.op

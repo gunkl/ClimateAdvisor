@@ -416,8 +416,8 @@ def _transition_from_normal(current_state: DoorWindowLifecycleState, event: Door
         return DoorWindowTransition(current_state, next_state, kind, "nat_vent_exit_pause", inputs.now)
 
     if kind == DoorWindowFsmEventKind.ALL_SENSORS_CLOSED:
-        outcome = decide_door_close_response(DoorCloseResponseInputs(paused_by_door=False, pre_pause_mode=None))
-        return DoorWindowTransition(current_state, current_state, kind, outcome.value, inputs.now)
+        close_outcome = decide_door_close_response(DoorCloseResponseInputs(paused_by_door=False, pre_pause_mode=None))
+        return DoorWindowTransition(current_state, current_state, kind, close_outcome.value, inputs.now)
 
     # GRACE_TIMER_EXPIRED / MANUAL_OVERRIDE_DURING_PAUSE / DASHBOARD_RESUME: not
     # reachable from NORMAL in production (each has its own early-return guard
@@ -571,8 +571,8 @@ def _transition_from_grace(current_state: DoorWindowLifecycleState, event: DoorW
         )
 
     if kind == DoorWindowFsmEventKind.ALL_SENSORS_CLOSED:
-        outcome = decide_door_close_response(DoorCloseResponseInputs(paused_by_door=False, pre_pause_mode=None))
-        return DoorWindowTransition(current_state, current_state, kind, outcome.value, inputs.now)
+        close_outcome = decide_door_close_response(DoorCloseResponseInputs(paused_by_door=False, pre_pause_mode=None))
+        return DoorWindowTransition(current_state, current_state, kind, close_outcome.value, inputs.now)
 
     if kind == DoorWindowFsmEventKind.GRACE_TIMER_EXPIRED:
         outcome = decide_grace_expiry_outcome(
@@ -590,8 +590,8 @@ def _transition_from_grace(current_state: DoorWindowLifecycleState, event: DoorW
             if inputs.nat_vent_will_start:
                 next_state = DoorWindowLifecycleState.NORMAL
             else:
-                sub = _pause_sub_state(_pause_entry_outcome(inputs))
-                next_state = sub or DoorWindowLifecycleState.NORMAL
+                repause_sub = _pause_sub_state(_pause_entry_outcome(inputs))
+                next_state = repause_sub or DoorWindowLifecycleState.NORMAL
         else:
             next_state = DoorWindowLifecycleState.NORMAL
         return DoorWindowTransition(current_state, next_state, kind, outcome.value, inputs.now)
@@ -634,8 +634,12 @@ def _transition_from_paused_during_grace(
         # either refreshes grace (RESTORE_AND_GRACE) or leaves the existing
         # grace timer untouched (CLEAR_NO_GRACE) — both land on plain GRACE,
         # never NORMAL, since neither branch cancels grace outright.
-        outcome = decide_door_close_response(DoorCloseResponseInputs(paused_by_door=True, pre_pause_mode="restored"))
-        return DoorWindowTransition(current_state, DoorWindowLifecycleState.GRACE, kind, outcome.value, inputs.now)
+        close_outcome = decide_door_close_response(
+            DoorCloseResponseInputs(paused_by_door=True, pre_pause_mode="restored")
+        )
+        return DoorWindowTransition(
+            current_state, DoorWindowLifecycleState.GRACE, kind, close_outcome.value, inputs.now
+        )
 
     if kind == DoorWindowFsmEventKind.MANUAL_OVERRIDE_DURING_PAUSE:
         # Clears pause, leaves grace running (untouched) — lands on GRACE.

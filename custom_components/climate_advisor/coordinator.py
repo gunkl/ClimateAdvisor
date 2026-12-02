@@ -195,6 +195,7 @@ from .const import (
     DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
+    DEFAULT_FAN_MODE,
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_NATURAL_VENT_DELTA,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
@@ -274,6 +275,7 @@ from .const import (
     REJECT_OLS_BOUNDS,
     REJECT_OLS_WRONG_SIGN,
     REJECT_SMALL_DELTA,
+    REJECT_STRETCH_ENDED,
     REJECT_TOO_FEW_BLOCKS,
     REJECT_TOO_FEW_SAMPLES,
     REJECT_WINDOW_TOO_SHORT,
@@ -619,6 +621,9 @@ _WINDOWS_EXTREME_COLD_MARGIN = 15.0
 # Matches the per-obs-type cap enforced by LearningState.rejection_log on load.
 _REJECTION_LOG_CAP: int = 100
 
+# Issue #1775: observation types whose end is a normal end of a stretch (the chart-log fit runs over it)
+_STRETCH_OBS_TYPES: Final = (OBS_TYPE_PASSIVE_DECAY, OBS_TYPE_VENT_WINDOW_DECAY, OBS_TYPE_VENT_FAN_DECAY)
+
 # Issue #805: how often to re-notify about an entity that is still missing/unavailable
 # after the initial ok->missing transition notification. Long enough to never feel like
 # spam (one message per day, not per 30-min cycle — the original bug's failure mode),
@@ -904,6 +909,10 @@ def _cycle_values(cycle: dict, resolution_f: float | None = None) -> dict:
     if t_on is None or not samples:
         return {"minutes": 0.0, "signal_f": 0.0, "steps": None, "resolution_f": None, "cut": cycle.get("cut")}
     end = t_off if t_off is not None else samples[-1][0]
+    door_cut = cycle_model.door_cut_time(cycle)  # Issue #1775: a door cut shows the part that was kept
+    cut = cycle.get("cut")
+    if door_cut is not None:
+        end, cut = min(end, door_cut), "door_open"
     res = cycle.get("res") or resolution_f
     window_end = end + THERMAL_CYCLE_MOVE_WINDOW_AFTER_OFF_MIN * 60.0
     readings = sorted(s[1] for s in samples if t_on <= s[0] <= window_end)
@@ -915,7 +924,7 @@ def _cycle_values(cycle: dict, resolution_f: float | None = None) -> dict:
         "signal_f": round(signal, 2),
         "steps": round(signal / res, 1) if res else None,
         "resolution_f": res,
-        "cut": cycle.get("cut"),
+        "cut": cut,
     }
 
 
@@ -8129,6 +8138,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                             train_days=V4_FIT_TRAIN_DAYS,
                             sleep_sensor=node.get("sleep_sensor"),
                             climate_entity=self.config.get("climate_entity") or None,
+                            served_modes=self._v4_equipment_modes(),
                         ),
                         WORKER_TIMEOUT_V4_FIT_S,
                     )
@@ -8218,6 +8228,39 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         finally:
             self._v4_fit_running = False
             self._v4_fit_task = None
+
+    def _v4_equipment_modes(self) -> list[str] | None:
+        """The modes the zone's EQUIPMENT can provide, for the v4 fit's confidence gates (Issue #1775), or None (both).
+
+        A mode counts as missing only when its reason is ``equipment`` (the thermostat cannot do it); the season
+        setting and the outdoor lockouts are policy, not equipment, and keep both modes required. While the thermostat
+        advertises nothing (entity unavailable or missing) the answer is unknown, not "both": the modes stored on the
+        current model are kept, so a heat-only home does not fall to ``low`` for a night. Never raises."""
+        try:
+            service = _zone_service_of(self)
+            modes = [
+                m
+                for m in (zc.FAMILY_HEAT, zc.FAMILY_COOL)
+                if service.serves(m) or service.reason(m) != zc.REASON_EQUIPMENT
+            ]
+            if len(modes) == 1:
+                return modes
+            if self._v4_thermostat_modes_unknown():
+                model = self._v4_store.v4_model
+                fit = model.get("fit") if isinstance(model, dict) else None
+                stored = fit.get("served_modes") if isinstance(fit, dict) else None
+                if isinstance(stored, list) and len(stored) == 1 and stored[0] in (zc.FAMILY_HEAT, zc.FAMILY_COOL):
+                    return [str(stored[0])]
+        except Exception:  # noqa: BLE001 - the gates then require both modes, as before
+            return None
+        return None
+
+    def _v4_thermostat_modes_unknown(self) -> bool:
+        """True when the configured thermostat advertises no ``hvac_modes`` now (missing / unavailable entity)."""
+        entity = self.config.get("climate_entity")
+        state = self.hass.states.get(entity) if entity else None
+        attrs = getattr(state, "attributes", None) or {}
+        return not attrs.get("hvac_modes")
 
     def _v4_note_node_choice(
         self, reason: str, previous: Mapping[str, Any] | None, model_dict: Mapping[str, Any]
@@ -8780,9 +8823,41 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         plan = night_strategy.plan_night(inp)
         return plan, "ok"
 
+    def _observe_only_thermostat(self) -> tuple[str, float | None] | None:
+        """Observe-only (automation off): the thermostat's live ``(mode, setpoint_f)`` for the display forecasts
+        (Issue #1775), or None while automation is on (the plan applies). Setpoint is None unless heat or cool.
+        A READ; display only."""
+        if getattr(self, "_automation_enabled", True):
+            return None
+        climate = self.hass.states.get(self.config.get("climate_entity", ""))
+        if climate is None:
+            return None
+        return str(climate.state), self._read_chart_setpoint()
+
+    def _v4_observe_inputs(self, inputs: Sequence[Any], hold: Any) -> list[Any]:
+        """Observe-only (automation off) adjustment of the display forecast's steps, after the armed band (Issue #1775):
+        the thermostat's own hold where no day classification exists yet (start-up; the armed band applies it
+        otherwise), else, when the thermostat pins no mode, the plan limited to the sides this zone serves. With
+        automation on the steps are returned as they are. Display only."""
+        out: list[Any] = list(inputs)
+        if getattr(self, "_automation_enabled", True) is not False:
+            return out
+        if self._current_classification is None:
+            out = v4_shadow.apply_hold(out, hold)
+        if hold is None:
+            _svc = _zone_service_of(self)
+            out = v4_shadow.mask_sides(out, can_heat=_svc.heat, can_cool=_svc.cool)
+        return out
+
     def _v4_override_hold(self) -> Any:
         """The occupant override the thermostat holds now, for the v4 display forecast (Issue #1616): a READ of the
-        engine's override flag and its grace end, and of the thermostat's live mode and setpoint. Display only."""
+        engine's override flag and its grace end, and of the thermostat's live mode and setpoint. Display only.
+
+        Issue #1775: in observe-only Climate Advisor commands nothing, so the forecast follows the thermostat's own
+        mode and setpoint for the whole horizon instead (``v4_shadow.observe_hold``)."""
+        observed = self._observe_only_thermostat()
+        if observed is not None:
+            return v4_shadow.observe_hold(mode=observed[0], setpoint_f=observed[1])
         climate = self.hass.states.get(self.config.get("climate_entity", ""))
         return v4_shadow.override_hold(
             self.automation_engine,
@@ -9390,6 +9465,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
+        inputs = cycle["inputs"] = self._v4_observe_inputs(inputs, hold)
         held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
         sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if cycle.get("ca_sleep_node") else None
         predictions, new_mass = await self._executor_job(
@@ -12962,14 +13038,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._flush_runtime_for_mode(self._hvac_session_mode)
             # Watchdog: if HVAC ran significantly but no thermal observations were recorded, warn
             if self._today_record.hvac_runtime_minutes > 30.0 and self._today_record.thermal_session_count == 0:
+                # Issue #1775: the heating/cooling cycle path logs "Thermal HVAC cycle excluded" (one line per
+                # cycle, with its reason); name the reasons of today's cycles instead of an unrelated log line.
+                _excl = self._cycle_exclusions_for_day(self._today_record.date)
+                _excl_txt = ", ".join(f"{c} x{n}" for c, n in sorted(_excl.items(), key=lambda kv: (-kv[1], kv[0])))
                 _LOGGER.warning(
                     "Thermal learning watchdog: %.1f min HVAC runtime today but zero thermal"
-                    " observations recorded — check HA logs for 'Thermal obs abandoned' entries",
+                    " observations recorded; cycles excluded today: %s — see the 'Thermal HVAC cycle excluded'"
+                    " lines in the HA log for each cycle's reason",
                     self._today_record.hvac_runtime_minutes,
+                    _excl_txt or "none recorded",
                 )
                 self._emit_event(
                     "thermal_learning_no_observations",
                     {
+                        "cycle_exclusions": _excl,
                         "hvac_runtime_minutes": round(self._today_record.hvac_runtime_minutes, 1),
                         "thermostat_fan_only_runtime_minutes": round(
                             self._today_record.thermostat_fan_only_runtime_minutes, 1
@@ -14035,7 +14118,45 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 old_temp,
                 new_temp,
             )
-        if _setpoint_candidate and not _setpoint_ignored_for_whf and not _setpoint_ignored_while_off:
+        # Issue #1775: observe-only (automation off) -- Climate Advisor wrote no plan, so a setpoint step (the
+        # thermostat's own schedule, an app, the occupant) is not a deviation from anything and is not an override:
+        # no confirmation, no grace, no manual_overrides count. One Activity row records it instead.
+        _setpoint_observed_only = (
+            _setpoint_candidate
+            and not _setpoint_ignored_for_whf
+            and not _setpoint_ignored_while_off
+            and getattr(self, "_automation_enabled", True) is False
+        )
+        if _setpoint_observed_only:
+            _setpoint_override_detected = True  # one root cause per event: the fan_mode block below stays suppressed
+            _obs_unit = self.config.get("temp_unit", "fahrenheit")
+            _obs_pairs = [
+                (read_attribute_temp_f(old_state, _a, _obs_unit)[0], read_attribute_temp_f(new_state, _a, _obs_unit)[0])
+                for _a in _sp_attrs
+            ]
+            _obs_pairs = [(o, n) for o, n in _obs_pairs if n is not None]
+            if _obs_pairs:
+                _o, _n = max(_obs_pairs, key=lambda _p: abs(_p[1] - _p[0]) if _p[0] is not None else 0.0)
+                # As in the counted-override branch: this value is now the thermostat's/occupant's, not CA's last write
+                # (a later return to CA's old value must be seen as a change again; no stale reference after re-enable).
+                self.automation_engine.forget_held_own_setpoint()
+                _LOGGER.info(
+                    "Thermostat setpoint changed while automation is off: %s -> %s (mode=%s) -- recorded, "
+                    "not an override (Issue #1775)",
+                    old_temp,
+                    new_temp,
+                    new_state.state,
+                )
+                if not _mode_override_detected:  # a mode change in the same event already registered its own record
+                    self._emit_event(
+                        "thermostat_setpoint_changed",
+                        {
+                            "mode": new_state.state,
+                            "old_setpoint_f": round(_o, 2) if _o is not None else None,
+                            "new_setpoint_f": round(_n, 2),
+                        },
+                    )
+        elif _setpoint_candidate and not _setpoint_ignored_for_whf and not _setpoint_ignored_while_off:
             # Mark setpoint detection as fired so Block 3 (fan_mode) is suppressed for this event.
             # A single event that changes both setpoint and fan_mode has one root cause; two
             # simultaneous grace periods from one event would confuse the automation engine.
@@ -16593,28 +16714,28 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 # when it ends, trigger the chart_log fit rather than running OLS.
                 if _is_heating_cooling or _hvac_active:
                     self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "hvac_started")
+                    self._abandon_observation(obs_type, "hvac_started", reason_code=REJECT_STRETCH_ENDED)
                 elif _hvac_unreported:
                     self._abandon_observation(
                         obs_type, "heating/cooling mode with no run reported", reason_code=REJECT_HVAC_UNREPORTED
                     )
                 elif _sensor_open:
                     self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "sensor_opened")
+                    self._abandon_observation(obs_type, "sensor_opened", reason_code=REJECT_STRETCH_ENDED)
                 elif _fan_active:
                     self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "fan_activated", reason_code=REJECT_FAN_ACTIVATED)
+                    self._abandon_observation(obs_type, "fan_activated", reason_code=REJECT_STRETCH_ENDED)
                 elif indoor is not None and outdoor is not None and abs(indoor - outdoor) < THERMAL_PASSIVE_MIN_DELTA_F:
                     recent_temps = [s["indoor_temp_f"] for s in samples_list[-5:]] if len(samples_list) >= 5 else []
                     if recent_temps and (max(recent_temps) - min(recent_temps)) < 0.1:
                         self._run_passive_chart_log_fit(backfill=False)
-                        self._abandon_observation(obs_type, "equilibrium_reached")
+                        self._abandon_observation(obs_type, "equilibrium_reached", reason_code=REJECT_STRETCH_ENDED)
                 else:
                     _max_samples = THERMAL_ROLLING_MAX_WINDOW_MINUTES // (THERMAL_PASSIVE_SAMPLE_INTERVAL_S // 60)
                     if len(samples_list) >= _max_samples:
                         # Hard time cap reached — trigger fit and end observation
                         self._run_passive_chart_log_fit(backfill=False)
-                        self._abandon_observation(obs_type, "max_window_reached")
+                        self._abandon_observation(obs_type, "max_window_reached", reason_code=REJECT_STRETCH_ENDED)
 
             elif obs_type in (OBS_TYPE_VENT_WINDOW_DECAY, OBS_TYPE_VENT_FAN_DECAY):
                 self._evaluate_vent_split_observation(
@@ -16716,11 +16837,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         elif self._obs_elapsed_minutes(obs, now) >= THERMAL_ROLLING_MAX_WINDOW_MINUTES:
             # The stretch is still going: no fit yet (its chart_log window is still growing, and a fit now plus one
             # at the real end would record two overlapping windows). The next trigger re-opens the observation.
-            self._abandon_observation(obs_type, "max_window_exceeded")
+            # Issue #1775: a deliberate re-open, not an outcome: nothing goes in the rejection log
+            self._abandon_observation(obs_type, "max_window_exceeded", record=False)
             return
         if reason is not None:
             run_chart_log_fit(backfill=False)
-            self._abandon_observation(obs_type, reason)
+            # Issue #1775: the fit above already ran over the stretch, so its end is not a rejection
+            self._abandon_observation(obs_type, reason, reason_code=REJECT_STRETCH_ENDED)
 
     # ------------------------------------------------------------------
     # Chart-log dual-estimator helpers
@@ -18048,6 +18171,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             applied,
         )
 
+    def _cycle_exclusions_for_day(self, day: str) -> dict[str, int]:
+        """Reason code -> number of heating/cooling cycles excluded on ``day`` (local ``YYYY-MM-DD``), Issue #1775.
+
+        Read from the stored rejection log (the same entries ``_cycle_record_rejection`` writes), so a restart
+        during the day does not lose the count. The log keeps the newest 100 per type, plenty for one day."""
+        counts: dict[str, int] = {}
+        log = getattr(self, "_rejection_log", None) or {}
+        for obs_type in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
+            for ev in log.get(obs_type, []):
+                if not isinstance(ev, dict) or not str(ev.get("reason_code", "")).startswith("cycle_"):
+                    continue
+                ts = dt_util.parse_datetime(str(ev.get("timestamp") or ""))
+                if ts is None or dt_util.as_local(ts).date().isoformat() != day:
+                    continue
+                code = str(ev["reason_code"])
+                counts[code] = counts.get(code, 0) + 1
+        return counts
+
     def _cycle_record_rejection(self, mode: str, cycle: dict, code: str, values: dict) -> None:
         """Record why a cycle did not feed the fit: its code and the values behind it (learning_health lists them)."""
         obs_type = OBS_TYPE_HVAC_COOL if mode == "cool" else OBS_TYPE_HVAC_HEAT
@@ -18148,11 +18289,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         signal_f: float | None = None,
         minutes: float | None = None,
         k_passive_source: str | None = None,
+        record: bool = True,
     ) -> None:
-        """Discard a pending observation and emit a structured rejection event."""
+        """Discard a pending observation and emit a structured rejection event.
+
+        ``record=False`` (Issue #1775) only drops the pending observation: a deliberate re-open of a stretch that is
+        still going leaves no rejection event, no log line and no save.
+        """
         self._ensure_pending_observations()
         obs = self._pending_observations.pop(obs_type, None)
-        if obs is None:
+        if obs is None or not record:
             return
         if elapsed_minutes is None and obs is not None:
             _start_str = obs.get("start_time")
@@ -18203,6 +18349,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         event = {
             "obs_type": obs_type,
             "reason_code": reason_code or REJECT_ABANDONED,
+            # Issue #1775: the free-text reason, additive (older stored events have none; readers fall back to the code)
+            "reason": reason,
             "n_samples": len(samples),
             "n_required": n_required,
             "r_squared": r_squared,
@@ -18248,7 +18396,27 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Sync to LearningState so rejection_log is persisted by save_state()
         self.learning._state.rejection_log = self._rejection_log
 
-    def _build_learning_health(self) -> dict:
+    def _fan_mode_disabled(self) -> bool:
+        """True when the install has no fan configured (the ventilation-fan learning rows are hidden then)."""
+        cfg = getattr(self, "config", None)
+        return isinstance(cfg, dict) and cfg.get(CONF_FAN_MODE, DEFAULT_FAN_MODE) == FAN_MODE_DISABLED
+
+    @staticmethod
+    def _is_stretch_end(obs_type: str, event: dict) -> bool:
+        """True for a stored event that is a normal end of a passive/ventilation stretch (Issue #1775).
+
+        ``stretch_ended`` is only written after the chart-log fit ran. Versions before 0.9.106 wrote every end of
+        these types as ``abandoned`` with no ``reason`` key, so an ``abandoned`` event WITHOUT that key on a stretch
+        type reads as an end too (shown as "ended", not claimed as fitted). A new ``abandoned`` event (it has a
+        ``reason``) is a stretch cut short before any fit ran, e.g. HVAC started with too few samples: a real skip."""
+        if not isinstance(event, dict):
+            return False
+        code = event.get("reason_code", REJECT_ABANDONED)
+        return code == REJECT_STRETCH_ENDED or (
+            obs_type in _STRETCH_OBS_TYPES and code == REJECT_ABANDONED and "reason" not in event
+        )
+
+    def _build_learning_health(self, *, for_display: bool = False) -> dict:
         """Aggregate _rejection_log into a per-obs-type health dict for get_thermal_model().
 
         Returns a dict keyed by obs_type, each value containing:
@@ -18256,6 +18424,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
           - committed: number of successfully committed observations
           - rejections: per-reason-code counts
           - last_rejection: the most recent rejection event dict, or None
+
+        ``for_display=True`` (the dashboard payload and the AI context, Issue #1775) adds ``ended`` per type (normal
+        stretch ends, see ``_is_stretch_end``), leaves them out of ``attempts`` and drops the ventilation-fan row
+        when no fan is configured. The default keeps the shape the ``thermal_learning_health`` sensor attribute has
+        always had (automations may read it).
         """
         all_obs_types = [
             OBS_TYPE_PASSIVE_DECAY,
@@ -18290,6 +18463,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             REJECT_CYCLE_NO_OFF_EDGE,
             REJECT_CYCLE_SENSOR_SWAP,
         ]
+        if for_display:
+            all_reason_codes.append(REJECT_STRETCH_ENDED)  # the sensor attribute keeps its old set of codes
         _hvac_mode_to_obs_type = {
             "passive": OBS_TYPE_PASSIVE_DECAY,
             "vent_window": OBS_TYPE_VENT_WINDOW_DECAY,
@@ -18301,7 +18476,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         health = {}
         thermal_observations = getattr(self.learning._state, "thermal_observations", [])
         rejection_log = getattr(self, "_rejection_log", {})
+        _fan_off = for_display and self._fan_mode_disabled()
         for obs_type in all_obs_types:
+            if obs_type == OBS_TYPE_VENT_FAN_DECAY and _fan_off:
+                continue  # Issue #1775: no fan configured, so there is nothing to learn about it
             events = rejection_log.get(obs_type, [])
             rejection_counts: dict[str, int] = {rc: 0 for rc in all_reason_codes}
             for ev in events:
@@ -18324,6 +18502,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "rejections": rejection_counts,
                 "last_rejection": last,
             }
+            if for_display:
+                ended = sum(1 for ev in events if self._is_stretch_end(obs_type, ev))
+                health[obs_type]["ended"] = ended
+                health[obs_type]["attempts"] -= ended
 
         # Issue #1512: the pooled cycle model's current fit per mode (the codes above count what it excluded)
         _cache = getattr(self.learning._state, "thermal_model_cache", None)
@@ -21119,7 +21301,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             is_historical = (now - anchor_dt).total_seconds() > 3600
 
         thermal_model = (
-            self.learning.get_thermal_model(learning_health=self._build_learning_health()) if self.learning else {}
+            self.learning.get_thermal_model(learning_health=self._build_learning_health(for_display=True))
+            if self.learning
+            else {}
         )
         unit = self.config.get("temp_unit", "fahrenheit")
         _LOGGER.debug(
@@ -21241,6 +21425,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 band_schedule=_ode_band,
                 tomorrow_window=self._tomorrow_window_plan(),
                 zone_service=_zone_service_of(self),
+                observed=self._observe_only_thermostat(),
             )
             predicted_indoor = [{"ts": p["ts"], "temp": _conv(p["temp"])} for p in _raw_predicted_indoor]
             _fallback_inputs = (_extended_forecast, now, _ode_band)  # the fallback sees the same command (#1694)
@@ -21326,6 +21511,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         band_schedule=_fallback_inputs[2],
                         tomorrow_window=self._tomorrow_window_plan(),
                         zone_service=_zone_service_of(self),
+                        observed=self._observe_only_thermostat(),
                     )
                 ]
             except Exception:  # noqa: BLE001 - optional line
@@ -21593,7 +21779,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         return {
             "pending": pending,
-            "rejection_log_counts": {ot: len(evts) for ot, evts in getattr(self, "_rejection_log", {}).items()},
+            "rejection_log_counts": {
+                ot: len(evts)
+                for ot, evts in getattr(self, "_rejection_log", {}).items()
+                if not (ot == OBS_TYPE_VENT_FAN_DECAY and self._fan_mode_disabled())  # Issue #1775
+            },
+            # Issue #1775: how many of those entries are normal stretch ends (not rejections)
+            "rejection_log_ended": {
+                ot: sum(1 for e in evts if self._is_stretch_end(ot, e))
+                for ot, evts in getattr(self, "_rejection_log", {}).items()
+                if ot in _STRETCH_OBS_TYPES and not (ot == OBS_TYPE_VENT_FAN_DECAY and self._fan_mode_disabled())
+            },
             # each type's list keeps the newest _REJECTION_LOG_CAP rejections: a count at the cap means "at least"
             "rejection_log_cap": _REJECTION_LOG_CAP,
         }
@@ -23093,8 +23289,13 @@ def _build_predicted_indoor_future(
     tou_precondition_window: tuple[datetime, datetime, float, str] | None = None,
     tomorrow_window: tuple[bool, Any, Any] | None = None,
     zone_service: zc.ZoneService | None = None,
+    observed: tuple[str, float | None] | None = None,
 ) -> list[dict]:
     """Build future predicted indoor temps from the automation plan.
+
+    ``observed`` (Issue #1775, observe-only display): the thermostat's own ``(mode, setpoint_f)``. heat / cool with a
+    setpoint hold that setpoint on that side for every hour, off is passive drift; the plan's day mode and band are
+    not used (the zone's equipment still decides what can run). None, or any other mode = the plan, as before.
 
     ``zone_service`` (Issue #1544): the families the zone serves. A day mode the zone cannot run (cool on a heat-only
     zone, heat on a cool-only one, or a side a lockout / the season takes away) is simulated as passive drift, the
@@ -23172,6 +23373,13 @@ def _build_predicted_indoor_future(
     # exact same per-day classification instead of a second, divergent copy) ---
     day_modes = _compute_day_hvac_modes(hourly_forecast, now, classification)
     _service = zone_service if zone_service is not None else zc.FULL_SERVICE
+    _observed_mode: str | None = None
+    _observed_sp: float | None = None
+    if observed is not None and observed[0] in ("heat", "cool", "off"):
+        _observed_mode = observed[0]
+        _observed_sp = observed[1] if observed[0] != "off" and isinstance(observed[1], (int, float)) else None
+        if _observed_mode != "off" and _observed_sp is None:
+            _observed_mode = None  # no setpoint to hold: the plan
     if not day_modes:
         _LOGGER.warning(
             "_build_predicted_indoor_future: no valid entries in %d-entry forecast — "
@@ -23347,6 +23555,11 @@ def _build_predicted_indoor_future(
 
         # Look up pre-computed band entry for this timestamp
         _band = _band_lookup.get(local_ts.isoformat(), {"lower": comfort_heat, "upper": comfort_cool})
+        if _observed_mode is not None:
+            # Issue #1775: observe-only, the thermostat's own mode and setpoint, not the plan's.
+            mode = _observed_mode if _service.serves(_observed_mode) else "off"
+            if _observed_sp is not None:
+                _band = {"lower": _observed_sp, "upper": _observed_sp}
 
         # Per-hour window-open check.
         _hour_windows_open = _k_vent_window is not None and window_span.window_open_at(_window_spans, local_ts)
@@ -23395,6 +23608,7 @@ def _build_predicted_indoor_future(
                 and _arm_decision.target_family == "heating"
                 and mode != "heat"
                 and _service.heat
+                and _observed_mode is None
             ):
                 _LOGGER.debug(
                     "_build_predicted_indoor_future: hour=%s nearest-edge arming overrides day mode %s -> heat "

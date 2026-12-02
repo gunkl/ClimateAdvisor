@@ -36,6 +36,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     OBS_TYPE_SOLAR_GAIN,
     OBS_TYPE_VENT_FAN_DECAY,
     OBS_TYPE_VENT_WINDOW_DECAY,
+    REJECT_STRETCH_ENDED,
     THERMAL_MIN_DECAY_SAMPLES,
     THERMAL_ROLLING_MIN_DELTA_T_F,
     THERMAL_ROLLING_MIN_WINDOW_MINUTES,
@@ -471,7 +472,9 @@ class TestVentSplitPhysicalFan1505:
         with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()):
             coord._sample_all_observations()
         coord._run_vent_fan_chart_log_fit.assert_called_once_with(backfill=False)
-        coord._abandon_observation.assert_any_call(OBS_TYPE_VENT_FAN_DECAY, "fan_paused")
+        coord._abandon_observation.assert_any_call(
+            OBS_TYPE_VENT_FAN_DECAY, "fan_paused", reason_code=REJECT_STRETCH_ENDED
+        )
 
     def test_cap_restarts_without_fitting_a_growing_stretch(self):
         """At the rolling-window cap the stretch is still going: no fit (its window is still growing), restart."""
@@ -488,4 +491,5 @@ class TestVentSplitPhysicalFan1505:
         with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()):
             coord._sample_all_observations()
         coord._run_vent_window_chart_log_fit.assert_not_called()
-        coord._abandon_observation.assert_any_call(OBS_TYPE_VENT_WINDOW_DECAY, "max_window_exceeded")
+        # Issue #1775: a deliberate re-open leaves no rejection event
+        coord._abandon_observation.assert_any_call(OBS_TYPE_VENT_WINDOW_DECAY, "max_window_exceeded", record=False)

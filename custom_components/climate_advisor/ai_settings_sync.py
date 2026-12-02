@@ -70,7 +70,7 @@ def provider_of(values: Mapping[str, Any]) -> str:
     """The provider these values select (v21/v22 migrations only). Without one, a key means built-in Claude."""
     provider = values.get(CONF_AI_PROVIDER)
     if provider in (AI_PROVIDER_HA_AI_TASK, AI_PROVIDER_BUILTIN_CLAUDE):
-        return provider
+        return str(provider)
     return AI_PROVIDER_BUILTIN_CLAUDE if values.get(CONF_AI_API_KEY) else AI_PROVIDER_HA_AI_TASK
 
 

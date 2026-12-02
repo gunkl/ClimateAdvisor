@@ -8,7 +8,7 @@ import logging
 import math
 from dataclasses import asdict
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
@@ -88,6 +88,9 @@ from .learning import SUGGESTION_KEYS
 from .remote_offset import remote_offset_view_for
 from .status_text import code_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
+
+if TYPE_CHECKING:
+    from .coordinator import ClimateAdvisorCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -199,7 +202,7 @@ def _require_admin(view: HomeAssistantView, request: web.Request) -> web.Respons
     return None
 
 
-def _get_coordinator(hass: HomeAssistant, request: web.Request):
+def _get_coordinator(hass: HomeAssistant, request: web.Request) -> tuple[ClimateAdvisorCoordinator | None, bool]:
     """Resolve the zone coordinator this request targets.
 
     Issue #796 Gap 4: previously always returned ``next(iter(entries.values()))``
@@ -224,7 +227,9 @@ def _get_coordinator(hass: HomeAssistant, request: web.Request):
     return _resolve_request_zone(hass, request, allow_guess=(request.method != "POST"))
 
 
-def _resolve_request_zone(hass: HomeAssistant, request: web.Request, *, allow_guess: bool):
+def _resolve_request_zone(
+    hass: HomeAssistant, request: web.Request, *, allow_guess: bool
+) -> tuple[ClimateAdvisorCoordinator | None, bool]:
     """``zone_registry.resolve_zone()`` for this request's ``zone``/``entry_id`` (see ``_zone_param()``).
 
     Conflicting ``zone`` and ``entry_id`` values are refused (``(None, True)``) like an ambiguous request: answering
@@ -1142,7 +1147,7 @@ def _schedule_reclassify_after_cancel(hass: HomeAssistant, coordinator: Any, ae:
     from homeassistant.core import callback
 
     @callback
-    def _apply_after_delay(_now):
+    def _apply_after_delay(_now: datetime) -> None:
         # Issue #911: fires ~10s after the request that scheduled it, well outside that
         # request handler's own zone_scope() block — needs its own explicit wrap so any
         # logging from apply_classification() attributes to the right zone.
@@ -1385,7 +1390,7 @@ def _oldest_event_time(event_log: list[dict]) -> str | None:
     production operation, but restore/merge paths don't guarantee that, and this
     is a correctness-facing truncation signal, not a performance-critical path.
     """
-    times = [e.get("time") for e in event_log if isinstance(e, dict) and e.get("time")]
+    times: list[str] = [t for e in event_log if isinstance(e, dict) and (t := e.get("time"))]
     return min(times) if times else None
 
 
@@ -1457,7 +1462,7 @@ class ClimateAdvisorActivityRecordView(HomeAssistantView):
 
             cutoff_iso = (dt_util.now() - timedelta(hours=hours)).isoformat()
             oldest_stored = _oldest_event_time(event_log)
-            is_truncated = bool(oldest_stored) and oldest_stored > cutoff_iso
+            is_truncated = bool(oldest_stored and oldest_stored > cutoff_iso)
 
             return self.json(
                 {
@@ -1481,7 +1486,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
     name = "api:climate_advisor:ai_investigate"
     requires_auth = True
 
-    async def post(self, request: web.Request) -> web.Response:
+    async def post(self, request: web.Request) -> web.StreamResponse:  # the SSE branch returns the stream itself
         if (denied := _require_admin(self, request)) is not None:
             return denied
         hass = request.app["hass"]
@@ -1525,6 +1530,8 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
             )
 
             accept = request.headers.get("Accept", "")
+            ai_skills = coordinator.ai_skills
+            assert ai_skills is not None  # set together with claude_client when AI is configured
             if "text/event-stream" in accept:
                 stream_resp = web.StreamResponse(
                     headers={
@@ -1537,7 +1544,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
 
                 final_result: dict | None = None
                 chunk_count = 0
-                async for event in coordinator.ai_skills.async_execute_streaming(
+                async for event in ai_skills.async_execute_streaming(
                     "investigator",
                     hass,
                     coordinator,
@@ -1586,7 +1593,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                 await stream_resp.write_eof()
                 return stream_resp
 
-            result = await coordinator.ai_skills.async_execute(
+            result = await ai_skills.async_execute(
                 "investigator",
                 hass,
                 coordinator,
@@ -1659,7 +1666,7 @@ class ClimateAdvisorEventLogView(HomeAssistantView):
             events = [e for e in coordinator._event_log if e.get("time", "") >= cutoff]
 
             oldest_stored = _oldest_event_time(coordinator._event_log)
-            is_truncated = bool(oldest_stored) and oldest_stored > cutoff
+            is_truncated = bool(oldest_stored and oldest_stored > cutoff)
 
             # Issue #968: always include the diagnostic snapshot (entity attributes + CA
             # version) so a downloaded log bundle is self-contained for triage without a

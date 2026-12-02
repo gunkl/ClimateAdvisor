@@ -916,8 +916,8 @@ class V4ModelStore:
         self.v4_mass_at = at if isinstance(at, str) else None
         last = raw.get("last_fit")
         self.last_fit = last if isinstance(last, dict) else None
-        err = raw.get("last_fit_error")
-        self.last_fit_error = err if isinstance(err, str) else None
+        fit_err = raw.get("last_fit_error")
+        self.last_fit_error = fit_err if isinstance(fit_err, str) else None
         night = raw.get("night_validation")
         self.night_validation = night if isinstance(night, dict) else None
         unusable = raw.get("unusable_fit")

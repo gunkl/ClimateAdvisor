@@ -11,7 +11,7 @@
 | What does it add to v4? | One parameter, `tau_e` (the emitter time constant, hours; bounds 0.05-3 h, 0.05-8 h for underfloor / storage). With `tau_e` -> 0 the model IS v4's (nested; tested step for step against `predictor_v4.rollout`). | [Model](#model) |
 | How is it checked before anything can choose it? | `python tools/predict_backtest.py --engine emitter` scores it walk-forward next to v4 and "no change" on the same anchors, and prints each week's `tau_e` and evidence. | [Offline scoring](#offline-scoring) |
 | When may it be promoted? | Emitter MAE at 1, 4 and 12 h at least 0.05 F below v4's over 14 or more heating days; the 2 h bias after a heating start and after a stop at least halved; forced-air zones show no `tau_e` evidence. | [Promotion criteria](#promotion-criteria) |
-| How does a home get identified as an emitter home? | Suggest-only evidence from the fit (`emitter_evidence`): `tau_e` above 0.6 h AND the fit cost cut by at least 5 % AND a post-stop rise of 30 min or more (see Evidence). Phase 0 computes it and wires it nowhere. | [Evidence](#evidence) |
+| How does a home get the emitter model? | The user chooses it. The `heating_system` option (forced air / radiators / underfloor) is the selector; the house is never auto-detected or auto-suggested as having radiators. Selecting radiators or underfloor makes the emitter engine available and lets the user make it primary. The option is a new config option (one-way, already owner-approved as part of the plan) and arrives with phase 1 or 2; phase 0 has no option. | [Selection](#selection) |
 
 ## Scope
 
@@ -48,17 +48,18 @@ dM    = c_mh*(H - M)                              hidden thermal mass, as v4
 
 **Cost.** A fit on 30 days of 15-minute data takes about 1.6-2.4 times a v4 fit on the same synthetic data (measured on a loaded shared container, `min` of 3 runs: v4 0.7-0.9 s, emitter 1.2-1.6 s; one forced-air plant 2.3). The extra is the second `tau_e` start, a thinned `tau_e = 0` reference fit and the heat-only calibration; the fit's inner loop is a lean replay rollout.
 
-## Evidence
+## Selection
 
-`emitter_evidence(model)` returns `tau_e_h`, `cost_cut`, `post_stop_rise_min`, `post_stop_runs` and `suggest`.
+The emitter model is selected by the user, never detected. Phase 0 has no option. From phase 1 or 2, when the engine becomes selectable, the `heating_system` option (forced air / radiators / underfloor) decides: radiators or underfloor makes the emitter engine available and lets the user make it primary; forced air keeps v4.
+
+`emitter_diagnostics(model)` returns `tau_e_h`, `confidence`, `cost_cut`, `post_stop_rise_min` and `post_stop_runs`. They are reported (backtest tables, fit info) and nothing acts on them.
 
 - `cost_cut`: share of the fit cost removed against the model's own `tau_e = 0` fit (`fit["cost_cut"]`; both searched from the same optimum on every second training anchor).
-- `post_stop_rise_min`: median minutes the room keeps warming after a heating run stops (first peak within 2 h, at least 0.1 F above the last heated reading; `None` below 5 runs). About 0-15 min on a forced-air home, 15-60 on a radiator or underfloor home.
-- `suggest`: confidence not `none` AND `tau_e` above 0.6 h (`EVIDENCE_MIN_TAU_H`) AND `cost_cut` at least 5 % AND `post_stop_rise_min` at least 30 (`EVIDENCE_MIN_RISE_MIN`). Suggest-only: nothing applies it, and a person (or phase 3's opt-in) decides.
+- `post_stop_rise_min`: median minutes the room keeps warming after a heating run stops (first peak within 2 h, at least 0.1 F above the last heated reading; `None` below 5 runs).
 
-**Why 0.6 h and a rise bar, not the approved 0.3 h.** A temperature sensor's own lag has exactly the emitter's transfer function (a first-order lag between the heat and the reading), so no statistic of one reading separates them. A forced-air house with a 0.5 h first-order sensor lag fits `tau_e` 0.43 and a cost cut of 0.92, and the 0.3 h rule suggested an emitter that is not there. Sensor lags of 0.15 / 0.3 / 0.5 h are tests (no `suggest`). The rule therefore asks for a lag longer than a sensor plausibly adds (0.6 h) and for a visible post-stop rise. This is a plausibility choice, not a proof: a second sensor (the radiator surface or the return pipe) is what would settle it, and is a phase 1/2 question. A genuine emitter faster than 0.6 h is not suggested; it is still fitted and used by `predict`.
+**Known limitation.** A temperature sensor's own lag has exactly the emitter's transfer function, so no statistic of one reading separates them: a forced-air house with a 0.5 h first-order sensor lag fits `tau_e` 0.43 with a cost cut of 0.92. `tau_e` can therefore be inflated by a slow sensor. The user's choice resolves this: a user who selects forced air never runs the emitter model, and one who selects radiators gets a `tau_e` that includes any sensor lag, which is what the prediction needs anyway.
 
-In the tests a forced-air plant collapses `tau_e` toward the 0.05 h lower bound with a cost cut under 0.2 % and `suggest` False.
+In the tests a forced-air plant collapses `tau_e` toward the 0.05 h lower bound with a cost cut under 5 %.
 
 ## Offline scoring
 
@@ -68,11 +69,11 @@ In the tests a forced-air plant collapses `tau_e` toward the 0.05 h lower bound 
 
 | Phase | Content | State |
 |---|---|---|
-| 0 | `predictor_emitter.py`, evidence helper, backtest `--engine emitter`, tests, this spec. Unregistered. | this change (0.9.106) |
-| 1 | Run the backtest on real radiator / underfloor homes; settle the promotion numbers. | planned |
+| 0 | `predictor_emitter.py`, fit diagnostics, backtest `--engine emitter`, tests, this spec. Unregistered. | this change (0.9.106) |
+| 1 | Run the backtest on real radiator / underfloor homes; settle the promotion numbers. With phase 2 (whichever first) adds the `heating_system` config option (forced air / radiators / underfloor): a one-way item (new config option), already owner-approved as part of the plan. | planned |
 | 2 | Shadow fit and scoring next to v4 (no decisions). | planned |
-| 3 | Register the engine, suggest it from `emitter_evidence`, owner opt-in per zone. | planned |
-| 4 | Per-emitter-type priors (radiator / underfloor / storage) and bounds. | planned |
+| 3 | Register the engine and make it primary on request, per zone, for homes whose `heating_system` is radiators or underfloor. | planned |
+| 4 | Per-emitter-type priors and bounds, the cycle-model `MODEL_VERSION` bump and emitter-aware control. | planned |
 
 Each later phase is a separate decision; this document does not approve it.
 
@@ -88,8 +89,7 @@ The emitter model may become selectable for a zone only when, over at least 14 h
 
 1. its MAE at 1, 4 and 12 h is at least 0.05 F below v4's at each lead;
 2. its bias in the 2 hours after a heating start and in the 2 hours after a heating stop is at least halved against v4's;
-3. forced-air zones in the same data set show no `tau_e` evidence (`suggest` False).
 
 ## Tests
 
-`tests/test_predictor_emitter.py`: `tau_e` = 0 equals `predictor_v4.rollout` (replay and cooling emulation, to 1e-12); `tau_e` recovery on closed-loop plants of 0.25-2 h with noise and 0.1 C rounding, and 4 h with the slow bounds; v4's `a_o` under-estimate and slow first-hour warm-up on the same plant (idealised fixed 473-minute daily run, 30 days); a forced-air plant giving no evidence; tau-to-0 emulation equal to v4's, the longest run honoured, stored emitter heat ending a run early, emulator overshoot after the stop; sensor lags 0.15 / 0.3 / 0.5 h giving no suggestion; no integration module importing the model; walk-forward 1/4/12 h MAE against v4 at `tau_e` 0.5, 1 and forced air (never worse than v4 plus 0.03 F; better at 1 h and 4 h with an emitter); round trip, malformed input, determinism; the backtest option end to end.
+`tests/test_predictor_emitter.py`: `tau_e` = 0 equals `predictor_v4.rollout` (replay and cooling emulation, to 1e-12); `tau_e` recovery on closed-loop plants of 0.25-2 h with noise and 0.1 C rounding, and 4 h with the slow bounds; v4's `a_o` under-estimate and slow first-hour warm-up on the same plant (idealised fixed 473-minute daily run, 30 days); a forced-air plant with no lag in the diagnostics; tau-to-0 emulation equal to v4's, the longest run honoured, stored emitter heat ending a run early, emulator overshoot after the stop; no integration module importing the model; walk-forward 1/4/12 h MAE against v4 at `tau_e` 0.5, 1 and forced air (never worse than v4 plus 0.03 F; better at 1 h and 4 h with an emitter); round trip, malformed input, determinism; the backtest option end to end.

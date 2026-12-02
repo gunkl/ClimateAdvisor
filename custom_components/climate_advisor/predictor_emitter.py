@@ -111,17 +111,6 @@ TAU_E_BOUNDS_SLOW: tuple[float, float] = (0.05, 8.0)
 TAU_E_STARTS = (0.5, 2.0)  # the two LM starts (hours)
 _TAU_ZERO_REF_ITERATIONS = 40  # the tau_e = 0 reference fit starts from the emitter optimum: it converges quickly
 
-# evidence thresholds (``emitter_evidence``)
-# The reading of one sensor cannot tell an emitter's lag from the sensor's own lag: both put the same first-order lag
-# in series with the same room (the cascade commutes), so heat -> reading is identical, and a forced-air house with a
-# 0.5 h sensor lag fits tau_e 0.43 with a 92 % cost cut, like a 0.5 h radiator. Evidence therefore leans on what is
-# physically plausible: an air sensor's lag rarely exceeds ~0.3 h, so the bar is a time constant clearly above that
-# (0.6 h) AND a post-stop rise of at least 30 minutes. A 0.25-0.5 h radiator is not suggested (documented limit);
-# phase 1/2 settle it with a second sensor away from the thermostat.
-EVIDENCE_MIN_TAU_H = 0.6
-EVIDENCE_MIN_RISE_MIN = 30.0
-EVIDENCE_MIN_COST_CUT = 0.05
-
 # stop-offset grid of the heating calibration (F): wide on both sides, because the emulated run lands on the stop
 # point only to the extent the stored emitter heat is modelled right
 _CAL_OFF_GRID_HEAT = (-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0)
@@ -718,7 +707,7 @@ def fit(
     Same residuals, anchors, weights and gates as ``predictor_v4.fit`` for the primary node. ``tau_e`` is fitted
     from two starts (0.5 h and 2 h; the lower cost wins), then a reference fit with ``tau_e`` held at 0 (v4's house
     in this model's arithmetic) starts from the optimum so ``fit["cost_tau0"]`` shows what the emitter state buys
-    (see :func:`emitter_evidence`). Deterministic. Never raises on thin or degenerate data: it returns a model with
+    (see :func:`emitter_diagnostics`). Deterministic. Never raises on thin or degenerate data: it returns a model with
     ``confidence == "none"``.
     """
     fitted_at = now.isoformat()
@@ -924,33 +913,25 @@ def _fit_problem(
     )
 
 
-# ------------------------------------------------------------------------------- evidence
-def emitter_evidence(model: EmitterModel) -> dict[str, Any]:
-    """What a fit says about whether this home heats through an emitter (phase 0: informational, wired nowhere).
+# ------------------------------------------------------------------------------- diagnostics
+def emitter_diagnostics(model: EmitterModel) -> dict[str, Any]:
+    """Plain fit statistics for reports (nothing acts on them: the user chooses the emitter model, never detected).
 
     ``tau_e_h`` the fitted time constant; ``cost_cut`` the share of the fit cost the emitter state removes against
     the model's own ``tau_e = 0`` fit; ``post_stop_rise_min`` the median minutes the room keeps warming after heating
-    stops (``None`` with too few runs). ``suggest`` (suggest-only, never applied) is True when ``tau_e`` exceeds
-    0.6 h, the cost cut is at least 5 % AND the post-stop rise is at least 30 minutes: a sensor's own lag fits like
-    an emitter's (see ``EVIDENCE_MIN_TAU_H``), so the bar sits above what an air sensor plausibly lags.
+    stops (``None`` with too few runs). A slow air sensor lags like an emitter, so ``tau_e_h`` can be inflated on a
+    forced-air home; that is why the model is selected by the user, not inferred.
     """
     fit_info = model.fit
-    tau = float(model.house["tau_e"])
     cut = fit_info.get("cost_cut")
     cut_f = float(cut) if isinstance(cut, (int, float)) and math.isfinite(cut) else 0.0
     rise = fit_info.get("post_stop_rise_min")
     return {
-        "tau_e_h": round(tau, 3),
+        "tau_e_h": round(float(model.house["tau_e"]), 3),
+        "confidence": model.confidence,
         "cost_cut": round(cut_f, 4),
         "post_stop_rise_min": rise if isinstance(rise, (int, float)) else None,
         "post_stop_runs": int(fit_info.get("post_stop_runs", 0) or 0),
-        "suggest": bool(
-            model.confidence != "none"
-            and tau > EVIDENCE_MIN_TAU_H
-            and cut_f >= EVIDENCE_MIN_COST_CUT
-            and isinstance(rise, (int, float))
-            and rise >= EVIDENCE_MIN_RISE_MIN
-        ),
     }
 
 

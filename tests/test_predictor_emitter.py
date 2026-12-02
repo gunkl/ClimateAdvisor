@@ -355,8 +355,7 @@ def test_recovers_tau_and_a_o_on_a_closed_loop_plant(tau: float) -> None:
     assert m.confidence in ("low", "ok")
     assert m.house["tau_e"] == pytest.approx(tau, rel=0.25)
     assert m.house["a_o"] == pytest.approx(TRUE["a_o"], rel=0.2)
-    # below 1 h the evidence rule stays silent (a sensor's own lag fits like a 0.5 h emitter): recovered, not suggested
-    assert pe.emitter_evidence(m)["suggest"] is (tau >= 1.0)
+    assert pe.emitter_diagnostics(m)["cost_cut"] > 0.3
 
 
 @pytest.mark.parametrize("tau", [0.5, 1.0])
@@ -456,20 +455,14 @@ def test_underfloor_time_constant_needs_the_slow_bounds() -> None:
     assert capped.house["tau_e"] <= pe.TAU_E_BOUNDS[1] + 1e-9
 
 
-def test_forced_air_plant_collapses_tau_and_shows_no_evidence() -> None:
+def test_forced_air_plant_collapses_tau_and_the_diagnostics_show_no_lag() -> None:
     m = _emit(1.0, forced_air=True)
-    ev = pe.emitter_evidence(m)
+    d = pe.emitter_diagnostics(m)
     assert m.house["tau_e"] < 0.15  # toward the 0.05 h lower bound
-    assert ev["cost_cut"] < pe.EVIDENCE_MIN_COST_CUT
-    assert ev["suggest"] is False
-    assert ev["post_stop_rise_min"] is not None and ev["post_stop_rise_min"] <= 15.0
-
-
-@pytest.mark.parametrize("lag", [0.15, 0.3, 0.5])
-def test_a_sensor_lag_on_a_forced_air_house_is_never_suggested(lag: float) -> None:
-    """A sensor's own lag has the emitter's transfer function: it may fit a tau, but must not trigger a suggestion."""
-    m = _emit(1.0, forced_air=True, sensor_lag=lag)
-    assert pe.emitter_evidence(m)["suggest"] is False
+    assert d["cost_cut"] < 0.05
+    assert d["post_stop_rise_min"] is not None and d["post_stop_rise_min"] <= 15.0
+    assert set(d) == {"tau_e_h", "confidence", "cost_cut", "post_stop_rise_min", "post_stop_runs"}
+    assert "suggest" not in d
 
 
 def test_no_integration_module_imports_the_emitter_model() -> None:
@@ -478,22 +471,6 @@ def test_no_integration_module_imports_the_emitter_model() -> None:
         if f.name in ("predictor_emitter.py",):
             continue
         assert "predictor_emitter" not in f.read_text(encoding="utf-8"), f.name
-
-
-def test_emitter_evidence_flag_thresholds() -> None:
-    base = _emit(1.0)
-    ev = pe.emitter_evidence(base)
-    assert ev["suggest"] and ev["tau_e_h"] > 0.6 and ev["cost_cut"] >= 0.05 and ev["post_stop_rise_min"] >= 30.0
-
-    def with_(tau: float, cut: float, conf: str = "ok") -> pe.EmitterModel:
-        return dataclasses.replace(
-            base, house={**base.house, "tau_e": tau}, fit={**base.fit, "cost_cut": cut}, confidence=conf
-        )
-
-    assert pe.emitter_evidence(with_(0.59, 0.5))["suggest"] is False  # tau within what a sensor's own lag can mimic
-    assert pe.emitter_evidence(with_(1.0, 0.049))["suggest"] is False  # cost cut too small
-    assert pe.emitter_evidence(with_(0.61, 0.05))["suggest"] is True
-    assert pe.emitter_evidence(with_(1.0, 0.5, "none"))["suggest"] is False
 
 
 @cache
@@ -619,7 +596,6 @@ def test_no_heating_recorded_freezes_tau_and_never_raises() -> None:
     assert m.fit["heat_seen"] is False
     assert "tau_e" in m.fit["frozen"]
     assert m.confidence in ("none", "low")
-    assert not pe.emitter_evidence(m)["suggest"]
 
 
 @pytest.mark.parametrize(
@@ -778,7 +754,7 @@ def test_backtest_engine_emitter_scores_emitter_v4_and_flat_on_the_same_anchors(
     # the chart_log path (rows, action-change rows, 15-minute resampling) recovers the true tau 1.0 as the duty-based
     # fits do; the run's timezone must be the plant's (an 8 h offset shifts the sun term and drags tau to ~0.6)
     assert 0.8 <= week["emitter"]["tau_e_h"] <= 1.3
-    assert week["emitter"]["evidence"]["suggest"] is True
+    assert week["emitter"]["diagnostics"]["cost_cut"] > 0.3
 
 
 def test_backtest_text_report_has_the_emitter_table(emitter_report: dict) -> None:

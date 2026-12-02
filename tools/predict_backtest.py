@@ -75,7 +75,7 @@ ENGINE EMITTER (Issue #1775, phase 0): ``--engine emitter`` ALSO fits and scores
 v4 and "no change" (persistence). It decides nothing and the gate above is unchanged (still v4 vs v3). The emitter
 model is primary-node only, so it is scored on ``_ca`` (outside the sleep window, where ``_ca`` is the primary) and
 on the primary sensor; the comparison table shows v4, the emitter model and "no change" over the SAME anchors, plus
-each week's fitted ``tau_e`` and its evidence (``predictor_emitter.emitter_evidence``).
+each week's fitted ``tau_e`` and its fit diagnostics (``predictor_emitter.emitter_diagnostics``).
 
 Usage:
     python tools/predict_backtest.py --chart-log chart.json --learning-db learning.json
@@ -1134,7 +1134,7 @@ def fit_emitter_week(
     info: dict[str, Any],
 ) -> Any:
     """Fit the emitter model (Issue #1775) on the same training rows, strictly before the week; ``None`` when it
-    cannot (``info["emitter"]`` says why). Records ``tau_e`` and the evidence in the week's info."""
+    cannot (``info["emitter"]`` says why). Records ``tau_e`` and the fit diagnostics in the week's info."""
     W_ep = W.timestamp()
     samples = pred.samples_from_chart_log(
         train_rows,
@@ -1158,7 +1158,7 @@ def fit_emitter_week(
         "reason": (em.fit or {}).get("reason"),
         "tau_e_h": round(em.house["tau_e"], 3),
         "house": _jsonable(dict(em.house)),
-        "evidence": _jsonable(emit_mod.emitter_evidence(em)),
+        "diagnostics": _jsonable(emit_mod.emitter_diagnostics(em)),
         "mae_by_lead": _jsonable((em.fit or {}).get("mae_by_lead")),
     }
     return em
@@ -2010,7 +2010,7 @@ def _format_emitter(report: dict) -> list[str]:
                     f"{_f(st['cmp_v4_mae'], 7)}{_f(st['cmp_emitter_mae'], 8)}{_f(delta, 7, sign=True)}"
                     f"{_f(st['cmp_emitter_bias'], 9, sign=True)}"
                 )
-    lines.append("emitter fit by week (tau_e hours; evidence = suggest-only: tau_e > 0.3 h and cost cut >= 5 %):")
+    lines.append("emitter fit by week (tau_e hours; diagnostics only, the emitter model is user-selected):")
     for w in report["weeks"]:
         em = w.get("emitter")
         if not em:
@@ -2018,11 +2018,10 @@ def _format_emitter(report: dict) -> list[str]:
         if "error" in em:
             lines.append(f"  {w['week_start'][:10]}  fit error: {em['error']}")
             continue
-        ev = em.get("evidence") or {}
+        ev = em.get("diagnostics") or {}
         lines.append(
             f"  {w['week_start'][:10]}  conf={em['confidence']:<5} tau_e={em['tau_e_h']:<6} "
-            f"cost_cut={ev.get('cost_cut')} post_stop_rise_min={ev.get('post_stop_rise_min')} "
-            f"suggest={ev.get('suggest')}"
+            f"cost_cut={ev.get('cost_cut')} post_stop_rise_min={ev.get('post_stop_rise_min')}"
         )
     return lines
 

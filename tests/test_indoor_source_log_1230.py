@@ -156,8 +156,7 @@ def test_activity_entry_content(caplog):
     env = Env(_states())
     env.tick(caplog)
     env.states[COMP] = _state("71.9", "Thermostat Current Temperature")
-    env.hold_off_passes(caplog)
-    env.tick(caplog)
+    env.tick(caplog)  # inconsistent is never held (Issue #1775)
     (event,) = env.events()
     assert event == {
         "zone": "Zone 1",

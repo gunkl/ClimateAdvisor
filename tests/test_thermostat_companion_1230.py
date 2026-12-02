@@ -427,26 +427,12 @@ def _tenths_states(attr_c, comp_c):
     return {CLIMATE: _state("heat", {"current_temperature": attr_c}), COMP: _state(str(comp_c))}
 
 
-class TestProofByResolution1775:
-    def test_tenth_degree_attribute_proves_a_finer_companion(self):
-        """A 0.1 C attribute is never whole, so the old rule never proved; the observed 0.1 step does."""
-        companion = CompanionSensors(
-            (COMP,),
-        )
-        unit = "celsius"
-        for attr, comp in ((20.1, 20.1), (20.2, 20.2), (20.3, 20.3)):  # attribute resolution becomes visible
-            r = resolve_indoor_temp_with_provenance(
-                hass=_hass(_tenths_states(attr, comp)),
-                source="climate_fallback",
-                unit=unit,
-                indoor_temp_entity=None,
-                climate_entity=CLIMATE,
-                now=NOW,
-                companion=companion,
-            )
-            assert r.companion_entity is None  # not yet: finer evidence is missing
+def _feed(companion, pairs, *, unit="fahrenheit"):
+    """Resolve once per (thermostat attribute, companion state) pair; returns the last reading."""
+    r = None
+    for attr, comp in pairs:
         r = resolve_indoor_temp_with_provenance(
-            hass=_hass(_tenths_states(20.3, 20.34)),
+            hass=_hass(_tenths_states(attr, comp)),
             source="climate_fallback",
             unit=unit,
             indoor_temp_entity=None,
@@ -454,22 +440,51 @@ class TestProofByResolution1775:
             now=NOW,
             companion=companion,
         )
+    return r
+
+
+class TestProofByResolution1775:
+    def test_genuinely_finer_companion_proves_against_a_half_degree_attribute(self):
+        companion = CompanionSensors((COMP,))
+        pairs = [(68.5, 68.54), (69.0, 68.9), (69.5, 69.26), (70.0, 69.8), (70.5, 70.16)]
+        r = _feed(companion, pairs)
         assert r.companion_entity == COMP and COMP in companion.proven
+
+    def test_hundredth_degree_companion_proves_against_a_tenth_celsius_attribute(self):
+        companion = CompanionSensors((COMP,))
+        pairs = [(20.1, 20.14), (20.2, 20.21), (20.3, 20.33), (20.4, 20.42), (20.5, 20.5 + 0.03)]
+        r = _feed(companion, pairs[:-1], unit="celsius")
+        assert r.companion_entity is None  # 4 attribute values: not enough evidence yet
+        r = _feed(companion, pairs[-1:], unit="celsius")
+        assert r.companion_entity == COMP
+
+    def test_whole_celsius_companion_beside_a_tenth_celsius_attribute_is_not_proven(self):
+        companion = CompanionSensors((COMP,))
+        # Sparse samples (20.1, 20.3, 20.6 ...) make the attribute look 0.2 C-stepped; the whole-degree companion is
+        # still coarser, never finer.
+        attrs = (20.1, 20.3, 20.6, 20.7, 20.9, 21.0, 20.8)
+        _feed(companion, [(a, round(a)) for a in attrs], unit="celsius")
+        assert not companion.proven
+
+    def test_whole_fahrenheit_companion_beside_a_half_degree_attribute_is_not_proven(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(a, round(a)) for a in (68.5, 69.0, 69.5, 70.0, 70.5, 71.0, 70.5, 69.5)])
+        assert not companion.proven
+
+    def test_same_resolution_companion_is_not_proven(self):
+        companion = CompanionSensors((COMP,))
+        r = _feed(companion, [(a, a) for a in (69.1, 69.2, 69.3, 69.4, 69.5, 69.6, 69.7)])
+        assert r.companion_entity is None and not companion.proven
+
+    def test_frozen_companion_is_not_proven(self):
+        companion = CompanionSensors((COMP,))
+        _feed(companion, [(a, 69.2) for a in (68.7, 68.9, 69.1, 69.3, 69.5, 69.7, 69.9)])
+        assert not companion.proven
 
     def test_far_sensor_never_proves_however_long_it_runs(self):
         companion = CompanionSensors((COMP,))
-        for i in range(30):
-            attr = 69.0 + 0.1 * (i % 7)
-            _resolve(_tenths_states(attr, attr + 3.0), companion)  # a sensor in another room, 5 F apart
+        _feed(companion, [(69.0 + 0.1 * (i % 7), 72.0 + 0.1 * (i % 7)) for i in range(30)])  # another room
         assert not companion.proven
-
-    def test_consistent_tracking_sensor_proves_after_a_streak(self):
-        companion = CompanionSensors((COMP,))
-        used = []
-        for attr in (69.1, 69.2, 69.3, 69.4, 69.5, 69.6, 69.7):
-            r = _resolve(_tenths_states(attr, attr), companion)
-            used.append(r.companion_entity)
-        assert used[0] is None and used[-1] == COMP
 
     def test_whole_number_rule_still_proves_at_once(self):
         companion = CompanionSensors((COMP,))
@@ -490,7 +505,6 @@ class TestHoldOff1775:
         assert (r.value, r.companion_entity) == (68.54, COMP)
         r = _resolve(_tenths_states(69, 68.6), companion, now=NOW + _dt.timedelta(minutes=3))
         assert (r.value, r.companion_entity) == (68.6, COMP)
-        assert companion.lost_since is None  # recovered: the next blip gets a fresh hold-off
 
     def test_outage_longer_than_hold_off_falls_back(self):
         companion = self._proven()
@@ -498,6 +512,34 @@ class TestHoldOff1775:
         _resolve(gone, companion, now=NOW + _dt.timedelta(minutes=1))
         r = _resolve(gone, companion, now=NOW + _dt.timedelta(minutes=7))
         assert (r.value, r.companion_entity, r.companion_reason) == (69.0, None, "unavailable")
+
+    def test_value_hours_old_is_never_served_after_both_sensors_were_gone(self):
+        companion = self._proven()
+        later = NOW + _dt.timedelta(hours=2)
+        both_gone = {CLIMATE: _state("unavailable", {}), COMP: _state("unavailable")}
+        r = _resolve(both_gone, companion, now=later)
+        assert r.value is None and companion.in_use is None  # the held state is cleared with no thermostat reading
+        back = {CLIMATE: _state("heat", {"current_temperature": 69.4}), COMP: _state("unavailable")}
+        r = _resolve(back, companion, now=later + _dt.timedelta(seconds=30))
+        assert (r.value, r.companion_entity) == (69.4, None)
+
+    def test_old_last_value_is_not_held_even_without_a_gap(self):
+        companion = self._proven()
+        gone = {CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("unavailable")}
+        r = _resolve(gone, companion, now=NOW + _dt.timedelta(minutes=5, seconds=1))
+        assert r.companion_entity is None
+
+    def test_inconsistent_reading_is_not_held(self):
+        companion = self._proven()
+        bad = {CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("73.4")}
+        r = _resolve(bad, companion, now=NOW + _dt.timedelta(seconds=30))
+        assert (r.value, r.companion_entity, r.companion_reason) == (69.0, None, "inconsistent")
+
+    def test_held_value_must_still_match_the_thermostat(self):
+        companion = self._proven()
+        moved = {CLIMATE: _state("heat", {"current_temperature": 71}), COMP: _state("unavailable")}
+        r = _resolve(moved, companion, now=NOW + _dt.timedelta(seconds=30))
+        assert (r.value, r.companion_entity) == (71.0, None)
 
     def test_unproven_companion_is_never_held(self):
         companion = CompanionSensors((COMP,))
@@ -538,8 +580,13 @@ class TestPersistence1775:
 
     def test_other_thermostat_or_removed_companion_is_dropped(self):
         companion = CompanionSensors((COMP,))
-        self._coord(companion)._restore_companion_proven({COMP: "climate.other", COMP2: CLIMATE, 5: CLIMATE})
+        self._coord(companion)._restore_companion_proven({COMP: "climate.other", 5: CLIMATE})
         assert not companion.proven
         companion.proven.add(COMP)
         companion.entities = (COMP2,)  # COMP removed from the device
+        assert self._coord(companion)._companion_proven_to_dict() == {COMP: CLIMATE}  # no discovery has run yet: kept
+        companion.discovered = True
+        assert self._coord(companion)._companion_proven_to_dict() == {}
+        companion.entities = ()  # a discovery that ran and found nothing prunes too
+        companion.proven.add(COMP)
         assert self._coord(companion)._companion_proven_to_dict() == {}

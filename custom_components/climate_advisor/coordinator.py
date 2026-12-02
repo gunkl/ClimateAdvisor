@@ -3446,15 +3446,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _companion_proven_to_dict(self) -> dict[str, str]:
         """The proven finer companions as ``{companion entity: thermostat entity it was proven against}`` (#1775).
 
-        A companion the discovery no longer lists (removed or disabled) is dropped; with no discovery result yet
-        (registry not ready) nothing is pruned, so a start-up race cannot erase the latch.
+        A companion the device discovery no longer lists (removed or disabled) is dropped, also when the discovery
+        found nothing at all, but only once a discovery has really run (``companion.discovered``: not an empty answer
+        while HA is still starting), so a start-up race cannot erase the latch.
         """
         companion = getattr(self, "_companion", None)
         climate = (getattr(self, "config", None) or {}).get("climate_entity")  # getattr: bare-object test coordinators
         if companion is None or not isinstance(climate, str):
             return {}
         known = set(companion.entities)
-        return {e: climate for e in sorted(companion.proven) if not known or e in known}
+        proven = list(companion.proven)  # a copy: this runs in the executor thread's save path too
+        return {e: climate for e in sorted(proven) if not companion.discovered or e in known}
 
     def _restore_companion_proven(self, raw: Any) -> None:
         """Restore the proven set from the state file before the first resolution (#1775); a missing key is empty."""
@@ -3462,10 +3464,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         climate = (getattr(self, "config", None) or {}).get("climate_entity")
         if companion is None or not isinstance(raw, dict):
             return
-        known = set(companion.entities)
-        restored = {
-            e for e, against in raw.items() if isinstance(e, str) and against == climate and (not known or e in known)
-        }
+        # No candidate filter here: discovery may not be ready yet; a removed companion is pruned on the next save.
+        restored = {e for e, against in raw.items() if isinstance(e, str) and against == climate}
         if restored:
             companion.proven |= restored
             _LOGGER.info("Restored %d proven finer companion sensor(s) from the state file", len(restored))
@@ -7275,6 +7275,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         companion = getattr(self, "_companion", None)
         if companion is not None:
             companion.entities = found
+            # An empty answer while HA is still starting may only mean the registry is not ready (Issue #1775).
+            companion.discovered = bool(found) or bool(getattr(self.hass, "is_running", True))
         return found
 
     def _companion_sensors(self, entity_id: str, device_class: str, exclude_non_room: bool = True) -> tuple[str, ...]:

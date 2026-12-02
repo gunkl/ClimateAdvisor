@@ -8780,9 +8780,26 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         plan = night_strategy.plan_night(inp)
         return plan, "ok"
 
+    def _observe_only_thermostat(self) -> tuple[str, float | None] | None:
+        """Observe-only (automation off): the thermostat's live ``(mode, setpoint_f)`` for the display forecasts
+        (Issue #1775), or None while automation is on (the plan applies). Setpoint is None unless heat or cool.
+        A READ; display only."""
+        if getattr(self, "_automation_enabled", True):
+            return None
+        climate = self.hass.states.get(self.config.get("climate_entity", ""))
+        if climate is None:
+            return None
+        return str(climate.state), self._read_chart_setpoint()
+
     def _v4_override_hold(self) -> Any:
         """The occupant override the thermostat holds now, for the v4 display forecast (Issue #1616): a READ of the
-        engine's override flag and its grace end, and of the thermostat's live mode and setpoint. Display only."""
+        engine's override flag and its grace end, and of the thermostat's live mode and setpoint. Display only.
+
+        Issue #1775: in observe-only Climate Advisor commands nothing, so the forecast follows the thermostat's own
+        mode and setpoint for the whole horizon instead (``v4_shadow.observe_hold``)."""
+        observed = self._observe_only_thermostat()
+        if observed is not None:
+            return v4_shadow.observe_hold(mode=observed[0], setpoint_f=observed[1])
         climate = self.hass.states.get(self.config.get("climate_entity", ""))
         return v4_shadow.override_hold(
             self.automation_engine,
@@ -9390,6 +9407,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
+        if hold is None and getattr(self, "_automation_enabled", True) is False:
+            # Issue #1775: observe-only on a mode the thermostat does not pin (heat_cool, auto): the plan's band, but
+            # only the sides this zone's equipment serves (no emulated cooling at the ceiling of a heat-only zone).
+            _svc = _zone_service_of(self)
+            inputs = cycle["inputs"] = v4_shadow.mask_sides(inputs, can_heat=_svc.heat, can_cool=_svc.cool)
         held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
         sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if cycle.get("ca_sleep_node") else None
         predictions, new_mass = await self._executor_job(
@@ -14035,7 +14057,41 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 old_temp,
                 new_temp,
             )
-        if _setpoint_candidate and not _setpoint_ignored_for_whf and not _setpoint_ignored_while_off:
+        # Issue #1775: observe-only (automation off) -- Climate Advisor wrote no plan, so a setpoint step (the
+        # thermostat's own schedule, an app, the occupant) is not a deviation from anything and is not an override:
+        # no confirmation, no grace, no manual_overrides count. One Activity row records it instead.
+        _setpoint_observed_only = (
+            _setpoint_candidate
+            and not _setpoint_ignored_for_whf
+            and not _setpoint_ignored_while_off
+            and getattr(self, "_automation_enabled", True) is False
+        )
+        if _setpoint_observed_only:
+            _setpoint_override_detected = True  # one root cause per event: the fan_mode block below stays suppressed
+            _obs_unit = self.config.get("temp_unit", "fahrenheit")
+            _obs_pairs = [
+                (read_attribute_temp_f(old_state, _a, _obs_unit)[0], read_attribute_temp_f(new_state, _a, _obs_unit)[0])
+                for _a in _sp_attrs
+            ]
+            _obs_pairs = [(o, n) for o, n in _obs_pairs if n is not None]
+            if _obs_pairs:
+                _o, _n = max(_obs_pairs, key=lambda _p: abs(_p[1] - _p[0]) if _p[0] is not None else 0.0)
+                _LOGGER.info(
+                    "Thermostat setpoint changed while automation is off: %s -> %s (mode=%s) -- recorded, "
+                    "not an override (Issue #1775)",
+                    old_temp,
+                    new_temp,
+                    new_state.state,
+                )
+                self._emit_event(
+                    "thermostat_setpoint_changed",
+                    {
+                        "mode": new_state.state,
+                        "old_setpoint_f": round(_o, 2) if _o is not None else None,
+                        "new_setpoint_f": round(_n, 2),
+                    },
+                )
+        elif _setpoint_candidate and not _setpoint_ignored_for_whf and not _setpoint_ignored_while_off:
             # Mark setpoint detection as fired so Block 3 (fan_mode) is suppressed for this event.
             # A single event that changes both setpoint and fan_mode has one root cause; two
             # simultaneous grace periods from one event would confuse the automation engine.
@@ -21241,6 +21297,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 band_schedule=_ode_band,
                 tomorrow_window=self._tomorrow_window_plan(),
                 zone_service=_zone_service_of(self),
+                observed=self._observe_only_thermostat(),
             )
             predicted_indoor = [{"ts": p["ts"], "temp": _conv(p["temp"])} for p in _raw_predicted_indoor]
             _fallback_inputs = (_extended_forecast, now, _ode_band)  # the fallback sees the same command (#1694)
@@ -21326,6 +21383,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         band_schedule=_fallback_inputs[2],
                         tomorrow_window=self._tomorrow_window_plan(),
                         zone_service=_zone_service_of(self),
+                        observed=self._observe_only_thermostat(),
                     )
                 ]
             except Exception:  # noqa: BLE001 - optional line
@@ -23093,8 +23151,13 @@ def _build_predicted_indoor_future(
     tou_precondition_window: tuple[datetime, datetime, float, str] | None = None,
     tomorrow_window: tuple[bool, Any, Any] | None = None,
     zone_service: zc.ZoneService | None = None,
+    observed: tuple[str, float | None] | None = None,
 ) -> list[dict]:
     """Build future predicted indoor temps from the automation plan.
+
+    ``observed`` (Issue #1775, observe-only display): the thermostat's own ``(mode, setpoint_f)``. heat / cool with a
+    setpoint hold that setpoint on that side for every hour, off is passive drift; the plan's day mode and band are
+    not used (the zone's equipment still decides what can run). None, or any other mode = the plan, as before.
 
     ``zone_service`` (Issue #1544): the families the zone serves. A day mode the zone cannot run (cool on a heat-only
     zone, heat on a cool-only one, or a side a lockout / the season takes away) is simulated as passive drift, the
@@ -23172,6 +23235,13 @@ def _build_predicted_indoor_future(
     # exact same per-day classification instead of a second, divergent copy) ---
     day_modes = _compute_day_hvac_modes(hourly_forecast, now, classification)
     _service = zone_service if zone_service is not None else zc.FULL_SERVICE
+    _observed_mode: str | None = None
+    _observed_sp: float | None = None
+    if observed is not None and observed[0] in ("heat", "cool", "off"):
+        _observed_mode = observed[0]
+        _observed_sp = observed[1] if observed[0] != "off" and isinstance(observed[1], (int, float)) else None
+        if _observed_mode != "off" and _observed_sp is None:
+            _observed_mode = None  # no setpoint to hold: the plan
     if not day_modes:
         _LOGGER.warning(
             "_build_predicted_indoor_future: no valid entries in %d-entry forecast — "
@@ -23347,6 +23417,11 @@ def _build_predicted_indoor_future(
 
         # Look up pre-computed band entry for this timestamp
         _band = _band_lookup.get(local_ts.isoformat(), {"lower": comfort_heat, "upper": comfort_cool})
+        if _observed_mode is not None:
+            # Issue #1775: observe-only, the thermostat's own mode and setpoint, not the plan's.
+            mode = _observed_mode if _service.serves(_observed_mode) else "off"
+            if _observed_sp is not None:
+                _band = {"lower": _observed_sp, "upper": _observed_sp}
 
         # Per-hour window-open check.
         _hour_windows_open = _k_vent_window is not None and window_span.window_open_at(_window_spans, local_ts)
@@ -23395,6 +23470,7 @@ def _build_predicted_indoor_future(
                 and _arm_decision.target_family == "heating"
                 and mode != "heat"
                 and _service.heat
+                and _observed_mode is None
             ):
                 _LOGGER.debug(
                     "_build_predicted_indoor_future: hour=%s nearest-edge arming overrides day mode %s -> heat "

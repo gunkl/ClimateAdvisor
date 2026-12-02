@@ -2393,6 +2393,21 @@ def _render_override_detected(p: dict, unit: str) -> tuple[Cell, Cell]:
 
 
 @_msg_renderer
+def _render_thermostat_setpoint_changed(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Observe-only (automation off): the thermostat's own setpoint step, not an override (Issue #1775)."""
+    old_t = p.get("old_setpoint_f")
+    new_t = p.get("new_setpoint_f")
+    parts: list[Cell] = []
+    if old_t is not None and new_t is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            parts.append(_setpoint_change_fact(old_t, new_t, unit))
+    elif new_t is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            parts.append(_m("fact_setpoint", target=_tp(float(new_t), unit)))
+    return _m("thermostat_setpoint_changed"), _join(parts)
+
+
+@_msg_renderer
 def _render_ceiling_guard_fired(p: dict, unit: str) -> tuple[Cell, Cell]:
     breach = p.get("breach_time", "")
     lead = p.get("lead_time_min")
@@ -4215,6 +4230,7 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "occupancy_comfort_restore_held": _render_occupancy_comfort_restore_held,
     "pre_cool_applied": _render_pre_cool_applied,
     "override_detected": _render_override_detected,
+    "thermostat_setpoint_changed": _render_thermostat_setpoint_changed,
     "ceiling_guard_fired": _render_ceiling_guard_fired,
     "classification_applied": _render_classification_applied,
     "classification_suppressed_paused": _render_classification_suppressed_paused,

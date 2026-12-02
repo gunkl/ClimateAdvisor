@@ -503,6 +503,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {wciąż zawyżony po godzinie — znów używany jest jego własny odczyt} other {ustabilizowany po kalibracji}}",
   "activity.thermostat_recal_started": "{name} kalibruje się po zatrzymaniu ogrzewania (odczyt zawyżony){has_alt, select, yes { — pomieszczenie odczytywane z {alt}} other {}}",
   "activity.thermostat_set_to": "Termostat ustawiony na {mode}",
+  "activity.thermostat_setpoint_changed": "Zmieniono temperaturę zadaną termostatu (automatyka wyłączona, to nie jest ręczne nadpisanie)",
   "activity.thermostat_unchanged": "termostat bez zmian",
   "activity.thermostat_unchanged_mode": "termostat bez zmian ({mode})",
   "activity.timeline_limited": "UWAGA: okno zawiera więcej niż {limit} zdarzeń — pokazano {limit} najnowszych.",

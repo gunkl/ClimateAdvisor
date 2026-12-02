@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.106] — 2026-12-02
+
+### Changed
+- #1775 (observe-only, automation off): the forecast lines now follow your thermostat, not Climate Advisor's plan. Climate Advisor sends nothing in observe-only, so the house follows whatever the thermostat is set to. The Status chart's Predicted Indoor lines (the learning model's and the schedule estimate) now hold the thermostat's own mode and setpoint for the whole forecast (heat holds that setpoint on the heating side, cool on the cooling side, off lets the house drift) instead of chasing the plan's comfort band, which could be several degrees lower than a thermostat held at, say, 20 C. This is plain persistence, not a replay of the thermostat's own schedule. In heat/cool (auto) mode, or when the setpoint cannot be read, the plan is used as before, now limited to the heating or cooling Climate Advisor's equipment can actually run (a heat-only zone no longer shows a cooling run at the plan's ceiling). With automation on nothing changes.
+- #1775 (observe-only): a setpoint change on your thermostat (its own schedule step, the app, someone at the wall) is no longer reported as a manual override. While automation is off Climate Advisor has no plan to be overridden, so it no longer starts the 10-minute confirmation and 30-minute grace period, no longer logs override detected / cleared / grace expired for it, and no longer adds it to the day's manual-override count. The Activity table shows one "Thermostat setpoint changed (automation off, not an override)" row with the old and new setpoint instead (translated into all 17 languages). With automation on, setpoint overrides work exactly as before.
+
 ## [0.9.105] — 2026-11-30
 
 ### Changed

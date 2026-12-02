@@ -503,6 +503,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {nach einer Stunde noch zu hoch — sein eigener Wert gilt wieder} other {nach der Neukalibrierung beruhigt}}",
   "activity.thermostat_recal_started": "{name} kalibriert sich nach dem Heizstopp neu (Wert zu hoch){has_alt, select, yes { — Raum von {alt} gelesen} other {}}",
   "activity.thermostat_set_to": "Thermostat auf {mode} gesetzt",
+  "activity.thermostat_setpoint_changed": "Solltemperatur des Thermostats geändert (Automatik aus, kein manueller Eingriff)",
   "activity.thermostat_unchanged": "Thermostat unverändert",
   "activity.thermostat_unchanged_mode": "Thermostat unverändert ({mode})",
   "activity.timeline_limited": "HINWEIS: Der Zeitraum enthält mehr als {limit} Ereignisse — angezeigt werden die letzten {limit}.",

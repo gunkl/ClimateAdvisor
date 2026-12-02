@@ -503,6 +503,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {一小時後仍偏高 — 重新使用其本身讀數} other {重新校準後已穩定}}",
   "activity.thermostat_recal_started": "{name} 在暖氣停止後重新校準（讀數過高）{has_alt, select, yes { — 房間溫度改由 {alt} 讀取} other {}}",
   "activity.thermostat_set_to": "溫控器設為 {mode}",
+  "activity.thermostat_setpoint_changed": "溫控器設定溫度已變更(自動化已關閉,不算手動覆寫)",
   "activity.thermostat_unchanged": "溫控器未變更",
   "activity.thermostat_unchanged_mode": "溫控器未變更（{mode}）",
   "activity.timeline_limited": "注意：此時段內的事件超過 {limit} 筆，僅顯示最近的 {limit} 筆。",

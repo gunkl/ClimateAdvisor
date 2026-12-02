@@ -503,6 +503,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {1時間たっても高いまま — 本体の値を再び使用} other {再校正後に安定}}",
   "activity.thermostat_recal_started": "{name} が暖房停止後に再校正中（表示が高すぎます）{has_alt, select, yes { — 室温は {alt} で読み取り} other {}}",
   "activity.thermostat_set_to": "サーモスタットを{mode}に設定",
+  "activity.thermostat_setpoint_changed": "サーモスタットの設定温度が変更されました(自動化オフ、手動オーバーライドではありません)",
   "activity.thermostat_unchanged": "サーモスタットは変更なし",
   "activity.thermostat_unchanged_mode": "サーモスタットは変更なし({mode})",
   "activity.timeline_limited": "注意: この期間には {limit} 件を超えるイベントがあります — 直近の {limit} 件のみ表示しています。",

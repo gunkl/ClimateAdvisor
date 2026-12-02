@@ -503,6 +503,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {sigue alto después de una hora — se vuelve a usar su propia lectura} other {estabilizado tras recalibrarse}}",
   "activity.thermostat_recal_started": "{name} recalibrándose tras parar la calefacción (lectura demasiado alta){has_alt, select, yes { — habitación leída desde {alt}} other {}}",
   "activity.thermostat_set_to": "Termostato ajustado a {mode}",
+  "activity.thermostat_setpoint_changed": "Cambio en la temperatura objetivo del termostato (automatización desactivada, no es una anulación)",
   "activity.thermostat_unchanged": "termostato sin cambios",
   "activity.thermostat_unchanged_mode": "termostato sin cambios ({mode})",
   "activity.timeline_limited": "NOTA: el periodo contiene más de {limit} eventos — se muestran los {limit} más recientes.",

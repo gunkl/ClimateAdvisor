@@ -503,6 +503,7 @@
   "activity.thermostat_recal_ended": "{name} {how, select, timed_out {still reading high after an hour — its own reading is used again} other {settled after recalibrating}}",
   "activity.thermostat_recal_started": "{name} recalibrating after the heating stopped (reading too high){has_alt, select, yes { — room read from {alt}} other {}}",
   "activity.thermostat_set_to": "Thermostat set to {mode}",
+  "activity.thermostat_setpoint_changed": "Thermostat setpoint changed (automation off, not an override)",
   "activity.thermostat_unchanged": "thermostat unchanged",
   "activity.thermostat_unchanged_mode": "thermostat unchanged ({mode})",
   "activity.timeline_limited": "NOTE: window contains more than {limit} events — showing the most recent {limit}.",

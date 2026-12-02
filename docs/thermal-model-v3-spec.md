@@ -269,13 +269,15 @@ A sample is appended only when `elapsed_since_last_sample >= interval_s`. Each s
 |---|---|
 | ran < 3 min | `cycle_too_short` |
 | readings moved < 3 resolution steps in `[on, off + 3 min]` | `cycle_signal_below_resolution` |
-| windows open, fan running or paused (or nat-vent) during the cycle | `cycle_excluded_window_fan` |
+| fan running or paused (or nat-vent) during the cycle; or door / window openings that start before the cut point (see below) when the cut part is still used | `cycle_excluded_window_fan` |
 | setpoint changed and the run before the change was too short | `cycle_setpoint_change` |
 | no off edge and no usable run part | `cycle_no_off_edge` |
 | recorded on an earlier sensor than the pool's current one | `cycle_sensor_swap` |
 | a restart cut it | `cycle_gap_restart` |
 | thermostat unavailable during it | `cycle_thermostat_unavailable` |
 | fit outside `THERMAL_K_ACTIVE_*` bounds | `ols_bounds` |
+
+**Door / window openings (#1775):** openings add up over the cycle's window (on edge to the end of the 45-minute coast). While the total open time is under `THERMAL_CYCLE_DOOR_IGNORE_S` (120 s, fixed, not an option) they are ignored and the cycle is judged as if no door had opened. When an opening takes the total to 120 s, the cycle is cut where that opening started: everything before is kept and judged as a normal cycle (it may still fail `cycle_too_short` and the other rules), nothing after is used. A cut during the run leaves no off edge and no coast; a cut in the coast tail shortens the tail. The cut is made in `cycle_model._prepare` from the stored flag stamps (internal `cut = "door_open"`; nothing new is stored, so old cycle files with window flags are treated the same way). Fan and nat-vent flags still exclude the whole cycle.
 
 **`k_passive` for decisions** is the closed-house `k_passive` (passive chart_log fits plus the aged prior). The cycle model's own leak `k_p_cycle` is a diagnostic only and never drives a decision; there is no run-edge subtraction of `k_passive` any more.
 

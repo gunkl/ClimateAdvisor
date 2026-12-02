@@ -69,6 +69,7 @@ CYCLE_K_FREE_AFTER: int = _k("THERMAL_CYCLE_K_FREE_AFTER", 3)
 CYCLE_PLATEAU_MIN: float = _k("THERMAL_CYCLE_PLATEAU_MIN", 10.0)
 CYCLE_MAX_CYCLES: int = _k("THERMAL_CYCLE_MAX_FIT_CYCLES", 60)
 CYCLE_SUPERPOSE_MIN: float = _k("THERMAL_CYCLE_TAIL_BACK_MIN", 120.0)
+CYCLE_DOOR_IGNORE_S: float = _k("THERMAL_CYCLE_DOOR_IGNORE_S", 120.0)
 CYCLE_COARSE_EVID_N: float = _k("THERMAL_CYCLE_COARSE_EVID_N", 3)
 CYCLE_FINE_DEFF_MULT: float = _k("THERMAL_CYCLE_DEFF_FINE_MULT", 0.5)
 CYCLE_SOLAR_REGRESSOR: bool = _k("THERMAL_CYCLE_SOLAR_REGRESSOR", False)  # OFF: no poc benefit worth the risk
@@ -507,6 +508,40 @@ def _interp(xs: list[float], ys: list[float], x: float) -> float:
     return ys[i - 1] if x1 <= x0 else ys[i - 1] + (ys[i] - ys[i - 1]) * (x - x0) / (x1 - x0)
 
 
+def _apply_door_rule(samples: list[list[float]], ton: float, end: float) -> tuple[list[list[float]], float | None]:
+    """Door / window tolerance (Issue #1775): returns (samples, cut minute or None).
+
+    Openings (the windows flag, stamped on the cycle at each change) add up over the cycle's window ``[ton, end]``.
+    While the total stays under ``CYCLE_DOOR_IGNORE_S`` the openings are ignored (the flag is cleared on the
+    samples). When an opening takes the total to the tolerance, the cut is the minute that opening started; the
+    caller keeps only what came before. Fan / nat-vent flags are left exactly as recorded.
+    """
+    if not any(_flags(s) & FLAG_WINDOWS for s in samples):
+        return samples, None
+    cum = 0.0
+    start: float | None = None
+    cut: float | None = None
+    spans: list[tuple[float, float]] = []
+    for s in samples:
+        t = s[0] / 60.0
+        if _flags(s) & FLAG_WINDOWS:
+            if start is None:
+                start = max(t, ton)
+        elif start is not None:
+            spans.append((start, max(t, start)))
+            start = None
+    if start is not None:
+        spans.append((start, max(end, start)))
+    for a, b in spans:
+        a, b = min(a, end), min(b, end)
+        if cum + (b - a) * 60.0 >= CYCLE_DOOR_IGNORE_S - 1e-9:
+            cut = a
+            break
+        cum += (b - a) * 60.0
+    out = [[s[0], s[1], int(_flags(s)) & ~FLAG_WINDOWS, *s[3:]] if _flags(s) & FLAG_WINDOWS else s for s in samples]
+    return out, cut
+
+
 def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[dict[str, Any] | None, str | None]:
     """Internal (minutes) cycle from a public cycle dict: window, clean, features source. Returns (cycle, reason)."""
     ton = cyc["t_on"] / 60.0
@@ -533,6 +568,17 @@ def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[
         return None, REASON_NO_OFF
     end = run_end + (CYCLE_TAIL_MIN if toff is not None else 3.0)
     samples = [s for s in samples if s[0] / 60.0 <= end + 1e-9]
+    samples, door_cut = _apply_door_rule(samples, ton, end)
+    if door_cut is not None:
+        # Issue #1775: door / window openings added up to the tolerance; the cycle is cut where that opening began.
+        # Everything before it is judged as a normal cycle; an off edge after it is not used, and no coast follows.
+        samples = [x for x in samples if x[0] / 60.0 < door_cut - 1e-9]
+        if toff is None or toff > door_cut:
+            toff, run_end = None, max(door_cut, ton)
+            end = run_end + 3.0
+        else:
+            end = door_cut
+        cut = "door_open"
     if any(_flags(s) & _EXCLUDE_FLAGS for s in samples):
         return None, REASON_WINDOW_FAN
     samples = clean_series(samples, res)

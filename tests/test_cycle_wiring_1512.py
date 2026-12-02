@@ -702,7 +702,8 @@ class TestRecorderFeed:
         rig.windows = True
         _heat_cycle(rig, coast=False)
         codes = [e["reason_code"] for e in rig.c._rejection_log.get(OBS_TYPE_HVAC_HEAT, [])]
-        assert codes == ["cycle_excluded_window_fan"]
+        # #1775: open from the on edge, the cut leaves nothing of the run, so the existing too-short reason applies
+        assert codes == ["cycle_too_short"]
         (cyc,) = rig.c._cycle_store.cycles("heat")
         assert any(s[2] & CYCLE_FLAG_WINDOWS for s in cyc["samples"])
         assert rig.c._today_record.thermal_session_count == 0

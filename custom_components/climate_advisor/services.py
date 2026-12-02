@@ -17,10 +17,9 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import homeassistant.helpers.config_validation as cv
-import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.service import async_register_admin_service
@@ -29,6 +28,12 @@ from . import cooldown, log_capture, zone_registry
 from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .learning import SUGGESTION_KEYS
+
+if TYPE_CHECKING:
+    import probatio as vol
+else:
+    import voluptuous as vol
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,15 +46,15 @@ ZONE_SCOPED_SERVICES = (
     "reset_learning_data",
 )
 
-RESPOND_SUGGESTION_SCHEMA: Any = vol.Schema(
+RESPOND_SUGGESTION_SCHEMA = vol.Schema(
     {
         vol.Required("entry_id"): cv.string,
         vol.Required("action"): vol.In(["accept", "dismiss"]),
         vol.Required("suggestion_key"): cv.string,
     }
 )
-ENTRY_ID_ONLY_SCHEMA: Any = vol.Schema({vol.Required("entry_id"): cv.string})
-RESET_LEARNING_SCHEMA: Any = vol.Schema(
+ENTRY_ID_ONLY_SCHEMA = vol.Schema({vol.Required("entry_id"): cv.string})
+RESET_LEARNING_SCHEMA = vol.Schema(
     {
         vol.Required("entry_id"): cv.string,
         vol.Optional("scope", default="all"): vol.In(["thermal_model", "weather_bias", "suggestions", "all"]),

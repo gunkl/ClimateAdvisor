@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-import voluptuous as vol
 from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -13,14 +12,11 @@ from homeassistant.helpers import selector
 from .const import DOMAIN
 
 if TYPE_CHECKING:
+    import probatio as vol
     from homeassistant.components.repairs import RepairsFlowResult
     from homeassistant.config_entries import ConfigEntry
-
-
-def _form_schema(fields: dict[Any, Any]) -> Any:
-    """Build a form schema, typed ``Any``: HA's stubs expect ``probatio.Schema`` while ``voluptuous.Schema`` is the
-    same class at runtime (HA's compatibility shim), so a plain ``vol.Schema`` fails the stub check."""
-    return vol.Schema(fields)
+else:
+    import voluptuous as vol
 
 
 def _resolve_target_entry(hass: HomeAssistant, entry_id: str | None) -> tuple[ConfigEntry | None, str | None]:
@@ -70,7 +66,7 @@ class WeatherEntityRepairFlow(RepairsFlow):
             if not self.hass.states.get(weather_entity):
                 return self.async_show_form(
                     step_id="init",
-                    data_schema=_form_schema(
+                    data_schema=vol.Schema(
                         {
                             vol.Required("weather_entity"): selector.EntitySelector(
                                 selector.EntitySelectorConfig(domain="weather")
@@ -100,7 +96,7 @@ class WeatherEntityRepairFlow(RepairsFlow):
 
         return self.async_show_form(
             step_id="init",
-            data_schema=_form_schema(
+            data_schema=vol.Schema(
                 {
                     vol.Required("weather_entity"): selector.EntitySelector(
                         selector.EntitySelectorConfig(domain="weather")
@@ -136,7 +132,7 @@ class ReloadNeededRepairFlow(RepairsFlow):
                 ir.async_delete_issue(self.hass, DOMAIN, f"reload_needed_{entry_id}")
             return self.async_create_entry(title="", data={})
 
-        return self.async_show_form(step_id="init", data_schema=_form_schema({}))
+        return self.async_show_form(step_id="init", data_schema=vol.Schema({}))
 
 
 async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict | None) -> RepairsFlow:

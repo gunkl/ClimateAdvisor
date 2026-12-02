@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.110] — 2026-12-02
+
+### Fixed
+- #1775: a heat-only (or cool-only) thermostat is no longer held at "low confidence" for never having cooled (or heated). The learned house model is now graded on the modes your equipment can actually provide, so leak-aware pre-heat, the TOU setback depth, the timeline's predicted runs and the night plan can use it. The Debug tab says "cooling not available on this thermostat" instead of "cooling not seen". Homes with both heating and cooling, and a "Heat only" / "Cool only" season setting or an outdoor lockout on a thermostat that can do both, are graded exactly as before. Takes effect at the next nightly fit.
+
 ## [0.9.109] — 2026-12-02
 
 ### Fixed

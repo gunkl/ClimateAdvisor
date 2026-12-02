@@ -39,12 +39,12 @@ import bisect
 import math
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, TypeGuard, cast
 
 try:  # in the integration package; a standalone tool import (no package, no const.py) uses the same literals
     from . import const as _const
 except ImportError:  # pragma: no cover - standalone import
-    _const = None
+    _const = cast("Any", None)  # standalone import: no package, so no const module (getattr falls to defaults)
 
 
 def _k(name: str, default: Any) -> Any:
@@ -258,7 +258,7 @@ def _inv(a: list[list[float]]) -> list[list[float]] | None:
     return [[cols[j][i] for j in range(n)] for i in range(n)]
 
 
-def _num(v: Any) -> bool:
+def _num(v: Any) -> TypeGuard[float]:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
@@ -660,7 +660,7 @@ def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[
 def _moved_steps(c: dict[str, Any], res: float) -> float:
     """Robust reading movement (resolution steps) over [on, off + 3 min]; one extreme dropped each side."""
     lim = c["rend"] + CYCLE_MOVE_AFTER_OFF_MIN
-    vals = [c["T"][j] for j in range(len(c["t"])) if c["t"][j] <= lim]
+    vals: list[float] = [c["T"][j] for j in range(len(c["t"])) if c["t"][j] <= lim]
     if len(vals) < 2:
         return 0.0
     if len(vals) >= 6:
@@ -731,7 +731,8 @@ def _run_hours(c: dict[str, Any], lag: float | tuple[float, float]) -> list[floa
     ``[ton - delay, rend - delay]``; the sensor lag then applies to it."""
     t = c["t"]
     delay, lag = lag if isinstance(lag, tuple) else (0.0, lag)
-    ton, rend = c["ton"] - delay, c["rend"] - delay
+    ton: float = c["ton"] - delay
+    rend: float = c["rend"] - delay
     dur = max(0.0, rend - ton)
 
     def g(x: float) -> float:
@@ -817,7 +818,13 @@ _REF_INFO: list[float] = []
 def reference_information() -> float:
     """Raw information of the reference cycle: a 10-minute run, one reading a minute, 45-minute tail, no lag."""
     if not _REF_INFO:
-        c = {"t": [float(m) for m in range(-1, 56)], "ton": 0.0, "rend": 10.0, "toff": 10.0, "priors": []}
+        c: dict[str, Any] = {
+            "t": [float(m) for m in range(-1, 56)],
+            "ton": 0.0,
+            "rend": 10.0,
+            "toff": 10.0,
+            "priors": [],
+        }
         c["offs_all"] = [10.0]
         _REF_INFO.append(_raw_information(c["t"], _run_hours(c, 0.0), _coast(c, CYCLE_INFO_TAU)) or 1.0)
     return _REF_INFO[0]
@@ -1624,7 +1631,7 @@ def coarse_sensor_notice(
     word = "heating" if mode == "heat" else "cooling"
     verb = "heats" if mode == "heat" else "cools"
     steps = SENSOR_CLASS_LABELS[cls]
-    ne = int(fit.get("ne")) if _num(fit.get("ne")) else 0
+    ne = int(cast("float", fit.get("ne"))) if _num(fit.get("ne")) else 0
     src = fit.get("prior_source")
     learned = (
         f"; {ne} run{'s' if ne != 1 else ''} that moved it further {'have' if ne != 1 else 'has'} taught it"

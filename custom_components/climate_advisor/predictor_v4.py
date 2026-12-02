@@ -30,7 +30,7 @@ import statistics
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
-from typing import Any
+from typing import Any, cast
 
 V4_SCHEMA_VERSION = 1
 V4_STEP_MINUTES = 15
@@ -247,7 +247,7 @@ class V4Model:
     nodes: Mapping[str, Mapping[str, float]]
     thermostat: V4Thermostat
     forecast: V4ForecastCorrection
-    fit: Mapping[str, Any]
+    fit: dict[str, Any]
     confidence: str
     openness: V4Openness | None = None
     #: Issue #1422: display-only sensor nodes ``{entity_id: node params}`` (ordered). Drawn on the chart, never a
@@ -544,12 +544,14 @@ def _roll_house(
             if mode == 1:
                 stop = sp_h is None
                 if not stop and elapsed >= min_h:
+                    assert sp_h is not None  # narrowing: stop is False only when the heat setpoint is present
                     stop = rd >= sp_h + off_above - 1e-6 or h >= sp_h + off_above - 1e-3
                 if stop:
                     mode = 0
             elif mode == -1:
                 stop = sp_c is None
                 if not stop and elapsed >= min_c:
+                    assert sp_c is not None  # narrowing: stop is False only when the cool setpoint is present
                     stop = rd <= sp_c - off_below + 1e-6 or h <= sp_c - off_below + 1e-3
                 if stop:
                     mode = 0
@@ -836,7 +838,9 @@ def _calibrate_thermostat(
             info[key] = {"calibrated": False, "reason": "too few scored points"}
             continue
 
-        def score(on: float, off: float, rel=rel, is_heat=is_heat, cur=cur) -> tuple[float, float]:
+        def score(
+            on: float, off: float, rel: list[tuple[Any, ...]] = rel, is_heat: bool = is_heat, cur: V4Thermostat = cur
+        ) -> tuple[float, float]:
             """(weighted mean squared error, weighted mean signed error) of the emulated rollouts."""
             if is_heat:
                 t = dataclasses.replace(cur, on_below_f=on, off_above_f=off)
@@ -884,8 +888,8 @@ def _calibrate_thermostat(
         floor_mse = min(c[0] for c in scored)
         near = [c for c in scored if c[0] <= floor_mse * (1.0 + _CAL_MSE_TOLERANCE) + 1e-9]
         best = min(near, key=lambda c: abs(c[1]))
-        best = (best[0], best[2], best[3])
-        sc, on, off = best
+        best_on_off = (best[0], best[2], best[3])
+        sc, on, off = best_on_off
         if is_heat:
             cur = dataclasses.replace(cur, on_below_f=on, off_above_f=off, calibrated=True)
         else:
@@ -1263,7 +1267,7 @@ def _dot(a: tuple[int, list[float]], b: tuple[int, list[float]]) -> float:
     e0 = min(a[0] + len(a[1]), b[0] + len(b[1]))
     if e0 <= s0:
         return 0.0
-    return sum(map(operator.mul, a[1][s0 - a[0] : e0 - a[0]], b[1][s0 - b[0] : e0 - b[0]], strict=True))
+    return cast("float", sum(map(operator.mul, a[1][s0 - a[0] : e0 - a[0]], b[1][s0 - b[0] : e0 - b[0]], strict=True)))
 
 
 def _served_set(served_modes: Collection[str] | None) -> frozenset[str]:
@@ -1366,7 +1370,7 @@ def displaced_keep(keep: float, n_new: float, contradicts: bool) -> float:
     if n_new <= 0:
         return keep
     half = CARRY_HALF_RUNS_CONTRADICT if contradicts else CARRY_HALF_RUNS
-    return keep * 0.5 ** (float(n_new) / half)
+    return cast("float", keep * 0.5 ** (float(n_new) / half))
 
 
 def _carry_record(raw: Any) -> dict[str, Any] | None:
@@ -1374,7 +1378,7 @@ def _carry_record(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, Mapping):
         return None
     try:
-        rec = {
+        rec: dict[str, Any] = {
             "q": float(raw["q"]),
             "on_f": float(raw["on_f"]),
             "off_f": float(raw["off_f"]),
@@ -1495,7 +1499,7 @@ def _start_carries(
     if prev is None or not _carry_source(prev, primary):
         return out
     pfit = prev.fit
-    pcarried = pfit.get("carried") if isinstance(pfit.get("carried"), Mapping) else {}
+    pcarried = cast("Mapping[str, Any]", pfit.get("carried") if isinstance(pfit.get("carried"), Mapping) else {})
     prev_epoch = _iso_epoch(prev.fitted_at)
     for mode in _MODE_GAIN:
         rec_prev = _carry_record(pcarried.get(mode))
@@ -1970,7 +1974,7 @@ def _fit_problem(
         pin_and_tie(hd, ndd)
         return [hd[k] for k in HOUSE_KEYS], [[d[k] for k in NODE_KEYS] for d in ndd]
 
-    def run_lm(max_it: int):
+    def run_lm(max_it: int) -> Any:
         z = to_z()
         hp, nodes = apply_z(z)
         r, passes = prob.all_residuals(hp, nodes)
@@ -2351,9 +2355,9 @@ def fit_display_nodes(
                 if b0 is None:
                     continue
                 traj = _roll_node(params, a.h0, b0, a.out, a.win, hs, sun, a.uh, a.uc, ratio)
-                for k, v, _ in a.targets[1]:
-                    model_err.setdefault(k + 1, []).append(abs(traj[k] - v))
-                    flat_err.setdefault(k + 1, []).append(abs(b0 - v))
+                for ki, v, _ in a.targets[1]:
+                    model_err.setdefault(ki + 1, []).append(abs(traj[ki] - v))
+                    flat_err.setdefault(ki + 1, []).append(abs(b0 - v))
             ref = 16 if 16 in model_err else 4
             m, f = _mae(model_err.get(ref)), _mae(flat_err.get(ref))
             if m is None or f is None or f <= 0 or m > (1.0 - GATE_MIN_SKILL) * f:
@@ -2776,7 +2780,7 @@ def summary_line(model: V4Model) -> str:
 
 def _carried_words(f: Mapping[str, Any]) -> str:
     """``heat(keep 0.84),h/a_f`` - the carried modes with their share and the pinned rates (Issue #1525 log line)."""
-    modes = f.get("carried") if isinstance(f.get("carried"), Mapping) else {}
+    modes = cast("Mapping[str, Any]", f.get("carried") if isinstance(f.get("carried"), Mapping) else {})
     parts = [f"{m}(keep {rec.get('keep')})" for m, rec in modes.items() if isinstance(rec, Mapping)]
     parts += [str(p) for p in (f.get("carried_params") or ()) if str(p) not in ("h/q_h", "h/q_c")]
     return ",".join(parts)
@@ -2882,7 +2886,7 @@ def samples_from_chart_log(
     """
     rows: list[tuple[float, Mapping[str, Any]]] = []
     for e in entries:
-        if not isinstance(e, Mapping):
+        if not isinstance(cast("Any", e), Mapping):  # cast: stored rows may be any type
             continue
         ts = _parse_ts(e.get("ts"), tz)
         if ts is None:
@@ -3127,7 +3131,7 @@ def resolve_display_nodes(
         return []
     rows: list[tuple[float, Mapping[str, Any] | None]] = []
     for r in entries:
-        if not isinstance(r, Mapping):
+        if not isinstance(cast("Any", r), Mapping):  # cast: stored rows may be any type
             continue
         ts = _parse_ts(r.get("ts"), tz)
         if ts is None:
@@ -3167,7 +3171,7 @@ def sensor_history(
     is whatever :func:`_row_primary_value` maps onto the primary (the same mapping the fit's samples use)."""
     rows: list[tuple[float, Mapping[str, Any]]] = []
     for r in entries:
-        if not isinstance(r, Mapping):
+        if not isinstance(cast("Any", r), Mapping):  # cast: stored rows may be any type
             continue
         ts = _parse_ts(r.get("ts"), tz)
         if ts is not None:
@@ -3320,13 +3324,13 @@ def score_ca_lines(
             ratio = hp[8] / hp[7] if hp[7] > 1e-9 else 1.0
             passes = pr.house_pass(hp)
             compose = _ca_composes(m, sleep_node) and sleep_node in pr.extra
-            j = pr.extra.index(sleep_node) if compose else None
+            j = pr.extra.index(cast("str", sleep_node)) if compose else None  # narrowing: compose => sleep_node is set
             nd = [float(m.nodes[sleep_node][k]) for k in NODE_KEYS] if compose and sleep_node else None
             errs: dict[str, list[float]] = {lead: [] for lead in CA_GATE_LEADS}
             for a, (hs, sun) in zip(pr.anchors, passes, strict=True):
                 traj = None
                 if j is not None and nd is not None and a.b0[j] is not None:
-                    traj = _roll_node(nd, a.h0, a.b0[j], a.out, a.win, hs, sun, a.uh, a.uc, ratio)
+                    traj = _roll_node(nd, a.h0, cast("float", a.b0[j]), a.out, a.win, hs, sun, a.uh, a.uc, ratio)
                 for lead in CA_GATE_LEADS:
                     s = _GATE_LEAD_STEPS[lead]
                     if s > a.length:
@@ -3480,7 +3484,7 @@ def _jsonable_choice(choice: Mapping[str, Any]) -> dict[str, Any]:
             return None
         return v
 
-    return clean(choice)
+    return cast("dict[str, Any]", clean(choice))
 
 
 def _hvac_at(tl: list[tuple[float, str]], g: float) -> str | None:
@@ -3544,7 +3548,7 @@ def _archive_index(snaps: Sequence[Mapping[str, Any]] | None, tz: tzinfo) -> tup
         return [], []
     items: list[tuple[float, dict[int, float]]] = []
     for s in snaps:
-        if not isinstance(s, Mapping):
+        if not isinstance(cast("Any", s), Mapping):  # cast: stored snapshots may be any type
             continue
         issued = _parse_ts(s.get("issued"), tz)
         hours = s.get("hours")

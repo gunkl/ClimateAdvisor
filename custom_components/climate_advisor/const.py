@@ -675,13 +675,15 @@ V4_ARCHIVE_LEADS: tuple[str, ...] = ("1h", "4h", "12h", "24h", "48h", "72h", "12
 EMITTER_ARCHIVE_FILE = "climate_advisor_emitter_archive.json"
 EMITTER_ARCHIVE_LEADS: tuple[str, ...] = ("1h", "4h", "12h", "24h")
 EMITTER_MODEL_FILE = "climate_advisor_emitter_model.json"
-EMITTER_SCORE_WINDOW_DAYS = 30  # the running scores cover the last N days
+# The running scores cover the whole retained archive (V4_ARCHIVE_MAX_DAYS), 188 ms at full size.
+EMITTER_SCORE_WINDOW_DAYS = 400
 EMITTER_SCORE_MIN_HEATING_DAYS = (
     14  # the promotion criteria's "at least 14 heating days" (docs/predictor-emitter-spec.md)
 )
 EMITTER_SCORE_LEADS: tuple[str, ...] = ("1h", "4h", "12h")
 EMITTER_POST_EVENT_HOURS = 2.0  # the bias window after a heating start / stop
-WORKER_TIMEOUT_EMITTER_FIT_S = 900  # the nightly / first / retry emitter fit (about 2x a v4 fit; same headroom)
+# The nightly / first / retry emitter fit: the same ceiling as a v4 fit (21-24 s on x86; the emitter fit is lighter).
+WORKER_TIMEOUT_EMITTER_FIT_S = 900
 # Issue #1492: v3's own first-write-wins archive (same format as v4's) at 1/4/12/24 h, so the live scorecard can compare
 # v3 at every look-ahead. The 4 h chart-log ``pred_indoor`` (``_pred_archive``) stays, read first at 4 h.
 # Live evidence 2026-11-09: v3's curve had 95 points from a 48-entry hourly forecast (~47 h), so 24 h is reached while
@@ -1040,10 +1042,11 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "heating_system": {
         "label": "Heating system",
         "description": (
-            "What heats this zone. Choose it yourself; Climate Advisor never guesses. Forced air (furnace or heat"
-            " pump) is the default and changes nothing. For radiators or underfloor heating, Climate Advisor starts"
-            " learning a model of how slowly your heat reaches the room, in the background, and shows how well it"
-            " predicts on the Debug tab. Nothing changes in how the house is controlled yet."
+            "What heats this zone. Choose it yourself; Climate Advisor never guesses. Forced air (warm air blown"
+            " through ducts and vents: furnace or heat pump) is the default and changes nothing. For radiators or"
+            " underfloor heating, Climate Advisor starts learning a model of how slowly your heat reaches the"
+            " room, in the background, and shows how well it predicts on the Debug tab. Nothing changes in how the"
+            " house is controlled yet."
         ),
         "category": "core",
         "default": DEFAULT_HEATING_SYSTEM,

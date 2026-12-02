@@ -259,7 +259,7 @@ async def test_every_settings_section_opens_and_saves_its_shown_values(make_hous
 async def test_heating_system_is_a_core_setting_that_defaults_to_forced_air_and_saves(
     make_house, no_ai_limit_reader
 ) -> None:
-    """Issue #1775: an entry from before the option shows forced air; radiators is saved and reloads the zone."""
+    """Issue #1775: a pre-option entry shows forced air; radiators is saved (the zone then offers a reload)."""
     house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
     hass, entry_id = house.hass, house.ca_entry.entry_id
     options = hass.config_entries.options

@@ -799,3 +799,204 @@ def test_a_flush_that_fails_is_warned_and_never_raised(
     with scheduler.installed():
         run_coro(coord._emitter_flush_on_shutdown())
     assert any("emitter shadow: could not flush on shutdown" in r.getMessage() for r in caplog.records)
+
+
+# ---------------------------------------------------------------------------
+# scoring rules (non-UTC zone, shoulder days, a gap in v4's archive)
+# ---------------------------------------------------------------------------
+
+_LA_NOW = datetime(2026, 1, 25, 12, 0, tzinfo=TZ)
+_LA_START = _LA_NOW - timedelta(days=20)  # 12:00 local; the 4-hour heating cycle runs from here
+
+
+def _phase_bias(ts: datetime) -> float:
+    """+1 F in the two hours after a heating start (0 < phase <= 2 h), -1 F in the two hours after it stops."""
+    phase = ((ts - _LA_START).total_seconds() / 3600.0) % 4.0
+    return 1.0 if 0.0 < phase <= 2.0 else -1.0
+
+
+def _la_world(*, shoulder: frozenset = frozenset(), gap=None, shoulder_extra: float = 3.0, gap_extra: float = 2.0):
+    """20 days of 30-minute rows in America/Los_Angeles: indoor 68, a 2-hour heating run every 4 hours (none on the
+    ``shoulder`` dates). The emitter's forecast is wrong by +/-1 F by phase (+``shoulder_extra`` on a shoulder day,
+    +``gap_extra`` on the ``gap`` date); v4 says 66.5 (1.5 F cold) except on ``gap``, where it has no forecasts."""
+    rows: list[dict] = []
+    t = _LA_START
+    while t <= _LA_NOW:
+        hour = int((t - _LA_START).total_seconds() // 3600)
+        heating = hour % 4 < 2 and t.date() not in shoulder
+        rows.append({"ts": t.isoformat(), "hvac": "heating" if heating else "idle", "indoor": 68.0, "outdoor": 30.0})
+        t += timedelta(minutes=30)
+    emitter = EmitterArchive(Path("/nonexistent-never-written"), entry_id="e")
+    v4 = V4Archive(Path("/nonexistent-never-written"), entry_id="v")
+    t = _LA_START
+    while t <= _LA_NOW:
+        extra = shoulder_extra if t.date() in shoulder else gap_extra if t.date() == gap else 0.0
+        curve = [
+            (t + timedelta(minutes=15 * (i + 1)), 68.0 + _phase_bias(t + timedelta(minutes=15 * (i + 1))) + extra)
+            for i in range(100)
+        ]
+        emitter.record(t, {"_ca": curve}, "_ca")
+        if t.date() != gap:
+            v4.record(t, {"_ca": _curve(t, 66.5)}, "_ca")
+        t += timedelta(minutes=30)
+    return rows, emitter, v4
+
+
+_SHOULDER = frozenset(_LA_START.date() + timedelta(days=d) for d in (5, 6, 7))
+_GAP = (_LA_START + timedelta(days=12)).date()
+
+
+def _score(rows, emitter, v4):
+    return emitter_scores.compute_scores(now=_LA_NOW, chart_rows=rows, emitter_archive=emitter, v4_archive=v4)
+
+
+def test_shoulder_days_are_not_scored() -> None:
+    rows, emitter, v4 = _la_world(shoulder=_SHOULDER)
+    one = _score(rows, emitter, v4)["leads"]["1h"]
+    # the emitter is +/-1 F on heating days and 2-4 F off on shoulder days: only the heating days are scored
+    assert one["emitter_mae"] == pytest.approx(1.0) and one["v4_mae"] == pytest.approx(1.5)
+    assert one["delta"] == pytest.approx(-0.5)
+
+
+def test_a_point_v4_has_no_forecast_for_is_dropped_for_the_emitter_too() -> None:
+    rows, emitter, v4 = _la_world(gap=_GAP)
+    scores = _score(rows, emitter, v4)
+    one = scores["leads"]["1h"]
+    # on the gap day the emitter is 2 F worse; the rule scores both models on the same points only
+    assert one["emitter_mae"] == pytest.approx(1.0) and one["v4_mae"] == pytest.approx(1.5)
+    full_rows, full_emitter, full_v4 = _la_world()
+    assert one["n"] < _score(full_rows, full_emitter, full_v4)["leads"]["1h"]["n"]
+
+
+def test_post_start_and_post_stop_bias_are_not_swapped() -> None:
+    rows, emitter, v4 = _la_world()
+    scores = _score(rows, emitter, v4)
+    assert scores["post_start"]["n"] > 50 and scores["post_stop"]["n"] > 50
+    assert scores["post_start"]["emitter_bias"] == pytest.approx(1.0)
+    assert scores["post_stop"]["emitter_bias"] == pytest.approx(-1.0)
+    assert scores["post_start"]["v4_bias"] == pytest.approx(-1.5) == scores["post_stop"]["v4_bias"]
+
+
+def test_heating_days_count_only_days_the_model_was_scored_on() -> None:
+    """29 days of heating in the chart log but only 14 hours of emitter forecasts: not "30 of 14 needed"."""
+    now = datetime(2026, 1, 30, 12, 0, tzinfo=TZ)
+    rows = []
+    t = now - timedelta(days=29)
+    while t <= now:
+        rows.append(
+            {"ts": t.isoformat(), "hvac": "heating" if t.hour % 4 < 2 else "idle", "indoor": 68.0, "outdoor": 30.0}
+        )
+        t += timedelta(minutes=30)
+    emitter = EmitterArchive(Path("/nonexistent-never-written"), entry_id="e")
+    t = now - timedelta(hours=14)
+    while t <= now:
+        emitter.record(t, {"_ca": _curve(t, 68.5)}, "_ca")
+        t += timedelta(minutes=30)
+    scores = emitter_scores.compute_scores(now=now, chart_rows=rows, emitter_archive=emitter, v4_archive=None)
+    assert scores["heating_days"] <= 2 < scores["min_heating_days"], scores["heating_days"]
+    assert scores["leads"]["1h"]["heating_days"] <= 2 and scores["leads"]["12h"]["heating_days"] <= 2
+
+
+def test_heating_days_skip_the_shoulder_and_the_days_v4_has_no_forecast_for() -> None:
+    rows, emitter, v4 = _la_world(shoulder=_SHOULDER, gap=_GAP)
+    scores = _score(rows, emitter, v4)
+    every_day = {datetime.fromisoformat(r["ts"]).date() for r in rows}
+    # today is not scored yet at the 12 h lead (its forecasts are for later than now)
+    expected = every_day - _SHOULDER - {_GAP, _LA_NOW.date()}
+    assert scores["heating_days"] == len(expected) == scores["leads"]["12h"]["heating_days"]
+
+
+def test_the_summary_converts_errors_to_the_users_unit() -> None:
+    coord, _hass, _scheduler = _build()
+    coord.config[CONF_HEATING_SYSTEM] = "radiators"
+    coord.config["temp_unit"] = "celsius"
+    coord._emitter_store.scores = {
+        "heating_days": 3,
+        "min_heating_days": 14,
+        "leads": {
+            "1h": {"n": 5, "emitter_mae": 1.8, "v4_mae": 3.6, "delta": -1.8, "emitter_bias": -0.9, "v4_bias": 0.0}
+        },
+    }
+    one = coord.emitter_model_summary()["scores"]["leads"]["1h"]  # type: ignore[index]
+    assert one["emitter_mae"] == pytest.approx(1.0) and one["v4_mae"] == pytest.approx(
+        2.0
+    )  # 1.8 F is 1.0 C: a difference
+    assert one["delta"] == pytest.approx(-1.0) and one["emitter_bias"] == pytest.approx(-0.5)
+    assert coord.emitter_model_summary()["unit"] == "°C"  # type: ignore[index]
+
+
+# ---------------------------------------------------------------------------
+# fit order: the emitter never goes ahead of this zone's v4 work
+# ---------------------------------------------------------------------------
+
+
+def test_the_emitter_fit_starts_only_after_v4_has_finished(
+    fake: FakePredictor, stub_fit: list[dict], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    coord, _hass, scheduler = _build()
+    coord.config[CONF_HEATING_SYSTEM] = "radiators"
+    _seed_cycle_inputs(coord, scheduler)
+    seen: dict[str, Any] = {}
+    real_fit = fake.fit
+
+    def spy(*a: Any, **kw: Any):
+        seen["emitter_started_during_v4"] = coord._emitter_fit_running or coord._emitter_fit_task is not None
+        seen["v4_running"] = coord._v4_fit_running
+        seen["emitter_fits_before_v4"] = len(stub_fit)
+        return real_fit(*a, **kw)
+
+    monkeypatch.setattr(fake, "fit", spy)
+    with scheduler.installed():
+        run_coro(coord.async_restore_state())
+        run_coro(coord._v4_nightly_fit())
+        assert coord._emitter_fit_pending == "nightly", "remembered, not started"
+        scheduler.advance_by(0)
+    assert seen == {"emitter_started_during_v4": False, "v4_running": True, "emitter_fits_before_v4": 0}
+    assert len(stub_fit) == 1, "and it ran once v4 was done"
+    assert coord._emitter_fit_pending is None and coord._emitter_store.model is not None
+
+
+def test_first_and_retry_fits_wait_for_v4_too(fake: FakePredictor, stub_fit: list[dict]) -> None:
+    coord, _hass, scheduler = _build()
+    coord.config[CONF_HEATING_SYSTEM] = "radiators"
+    _seed_cycle_inputs(coord, scheduler)
+    with scheduler.installed():
+        run_coro(coord._v4_shadow_cycle())  # starts v4's first fit
+        assert coord._v4_fit_running is True
+        run_coro(coord._emitter_shadow_cycle())  # the emitter's first fit is due, but v4's is running
+        assert coord._emitter_fit_running is False and coord._emitter_fit_pending == "first"
+        scheduler.advance_by(0)
+    assert len(fake.fit_calls) == 1 and len(stub_fit) == 1
+
+
+def test_a_replay_in_flight_also_holds_the_emitter_fit_back(fake: FakePredictor, stub_fit: list[dict]) -> None:
+    coord, _hass, scheduler = _build()
+    coord.config[CONF_HEATING_SYSTEM] = "radiators"
+    coord._v4_night_replay_running = True
+    assert coord._emitter_start_fit("nightly") is False and coord._emitter_fit_pending == "nightly"
+    coord._v4_night_replay_running = False
+    with scheduler.installed():
+        coord._emitter_run_pending()
+        scheduler.advance_by(0)
+    assert len(stub_fit) == 1
+
+
+# ---------------------------------------------------------------------------
+# a refit that lands during a cycle: the filter states of the old model are dropped
+# ---------------------------------------------------------------------------
+
+
+def test_filter_states_of_a_replaced_model_are_not_stored(
+    fake: FakePredictor, monkeypatch: pytest.MonkeyPatch, fitted: dict[str, Any]
+) -> None:
+    coord, scheduler = _radiators(fitted)
+    _seed_cycle_inputs(coord, scheduler)
+    real = emitter_shadow.run_cycle
+
+    def refit_meanwhile(**kw: Any):
+        coord._emitter_store.model = {**fitted["model"], "fitted_at": "2026-02-01T03:15:00+00:00"}  # a new model object
+        return real(**kw)
+
+    monkeypatch.setattr(emitter_shadow, "run_cycle", refit_meanwhile)
+    _cycle(coord, scheduler)
+    assert coord._emitter_store.mass_f is None and coord._emitter_store.state_at is None

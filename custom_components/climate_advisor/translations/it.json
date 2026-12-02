@@ -217,7 +217,7 @@
           "climate_entity": "Il termostato che Climate Advisor monitorerà e controllerà.",
           "notify_service": "Il servizio di notifica di Home Assistant per avvisi e riepiloghi giornalieri (ad es. notify.mobile_app_yourphone).",
           "temp_unit": "Usata per tutte le temperature mostrate e inserite in Climate Advisor. Dopo la modifica è necessario un ricaricamento e Climate Advisor te lo chiederà.",
-          "heating_system": "Ciò che riscalda questa zona. Sceglierlo manualmente: Climate Advisor non lo indovina mai. L’aria forzata (caldaia o pompa di calore) è l’impostazione predefinita e non cambia nulla. Per termosifoni o riscaldamento a pavimento, Climate Advisor inizia a imparare in background un modello di quanto lentamente il calore raggiunge la stanza e mostra quanto bene prevede nella scheda Debug. Per ora non cambia nulla nel controllo della casa.",
+          "heating_system": "Ciò che riscalda questa zona. Sceglierlo manualmente: Climate Advisor non lo indovina mai. L’aria forzata (aria calda soffiata da canali e bocchette: generatore di aria calda o pompa di calore) è l’impostazione predefinita e non cambia nulla. Per termosifoni o riscaldamento a pavimento, Climate Advisor inizia a imparare in background un modello di quanto lentamente il calore raggiunge la stanza e mostra quanto bene prevede nella scheda Debug. Per ora non cambia nulla nel controllo della casa.",
           "zone_name": "Il nome mostrato per questa zona nella dashboard e nell’elenco dei dispositivi. Rinominare non cambia gli ID delle entità."
         }
       },
@@ -853,8 +853,8 @@
     },
     "heating_system": {
       "options": {
-        "forced_air": "Aria forzata (caldaia o pompa di calore)",
-        "radiators": "Termosifoni (acqua calda, a olio o ad accumulo)",
+        "forced_air": "Aria forzata (aria calda soffiata da canali e bocchette: generatore di aria calda o pompa di calore)",
+        "radiators": "Termosifoni (ad acqua calda alimentati da caldaia, o ad accumulo)",
         "underfloor": "Riscaldamento a pavimento"
       }
     }

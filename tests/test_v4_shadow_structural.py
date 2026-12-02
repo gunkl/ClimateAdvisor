@@ -67,6 +67,7 @@ _COORDINATOR_WIRING = {
     # Issue #1775 phase 2: the radiator / underfloor shadow reuses v4's inputs, fit lock and archive. Shadow only: it
     # writes its own files and fields and nothing reads them to decide (tests/test_emitter_shadow_1775.py).
     "_emitter_restore_attempt_throttle",
+    "_emitter_start_fit",  # waits for v4's fit / replay flags (the fit order)
     "_emitter_run_fit",
     "_emitter_shadow_cycle_impl",
     "_emitter_refresh_scores",

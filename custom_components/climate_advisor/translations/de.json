@@ -217,7 +217,7 @@
           "climate_entity": "Das Thermostat, das Climate Advisor überwacht und steuert.",
           "notify_service": "Der Home-Assistant-Benachrichtigungsdienst für Hinweise und Tagesbriefings (z. B. notify.mobile_app_yourphone).",
           "temp_unit": "Gilt für alle Temperaturen, die in Climate Advisor angezeigt und eingegeben werden. Nach einer Änderung ist ein Neuladen nötig, und Climate Advisor fordert dich dazu auf.",
-          "heating_system": "Womit diese Zone geheizt wird. Wähle es selbst aus: Climate Advisor errät es nie. Umluftheizung (Ofen oder Wärmepumpe) ist die Voreinstellung und ändert nichts. Bei Heizkörpern oder Fußbodenheizung beginnt Climate Advisor im Hintergrund, ein Modell dafür zu lernen, wie langsam die Wärme im Raum ankommt, und zeigt im Debug-Tab, wie gut es vorhersagt. An der Steuerung des Hauses ändert sich vorerst nichts.",
+          "heating_system": "Womit diese Zone geheizt wird. Wähle es selbst aus: Climate Advisor errät es nie. Warmluft (über Kanäle und Auslässe geblasen: Lufterhitzer oder Wärmepumpe) ist die Voreinstellung und ändert nichts. Bei Heizkörpern oder Fußbodenheizung beginnt Climate Advisor im Hintergrund, ein Modell dafür zu lernen, wie langsam die Wärme im Raum ankommt, und zeigt im Debug-Tab, wie gut es vorhersagt. An der Steuerung des Hauses ändert sich vorerst nichts.",
           "zone_name": "Der Name dieser Zone im Dashboard und in der Geräteliste. Eine Umbenennung ändert die Entitäts-IDs nicht."
         }
       },
@@ -853,8 +853,8 @@
     },
     "heating_system": {
       "options": {
-        "forced_air": "Umluft (Ofen oder Wärmepumpe)",
-        "radiators": "Heizkörper (Warmwasser, Ölradiator oder Speicherheizung)",
+        "forced_air": "Warmluft (über Kanäle und Auslässe geblasen: Lufterhitzer oder Wärmepumpe)",
+        "radiators": "Heizkörper (Warmwasser, vom Heizkessel gespeist, oder Speicherheizung)",
         "underfloor": "Fußbodenheizung"
       }
     }

@@ -429,10 +429,11 @@ REGISTRY: dict[str, dict[str, Any]] = {
         "emitter model predict, linear in forecast steps; one node only",
     ),
     "coordinator.py:emitter_scores.compute_scores": short_cpu(
-        70,
-        f"30-day window over a {_MAX_LOG}, emitter archive 1 line x 4 leads x 400 days, no v4 archive (with one the "
-        "cost is about double)",
-        "heating-day scoring at 1/4/12 h for the emitter, v4 and no-change on the same points; every few hours at most",
+        200,
+        f"400-day window (the whole archive) over a {_MAX_LOG}, emitter and v4 archives 1 line x 4 leads x 400 days "
+        "(188 ms measured, GC off; 64 ms at 120 days, 30 ms at 30). The post-start/stop bias scan bisects the slots",
+        "heating-day scoring at 1/4/12 h for the emitter, v4 and no-change on the same points; hourly at most (the "
+        "cycle's throttled save), never on the event loop",
     ),
     "coordinator.py:self._emitter_store.load": io("emitter model file JSON read (one model dict plus scores)"),
     "coordinator.py:self._emitter_store.save": io("emitter model file atomic JSON write (one model dict, under 1 ms)"),

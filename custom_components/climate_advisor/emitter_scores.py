@@ -13,7 +13,9 @@ points. Errors are predicted minus actual in degrees F (positive = too warm).
   model is better) and each model's bias;
 * ``post_start`` / ``post_stop``: the 1 h look-ahead's bias at the slots in the 2 hours after a heating run starts and
   after it stops (the lag the model exists for), for both models, over the same points;
-* ``heating_days``: heating days in the window, against the 14 the criteria ask for.
+* ``heating_days`` (per lead, and the top-level number is the 12 h lead's, the slowest to fill): the distinct heating
+  days (of the day the forecast was made) with at least one point scored, against the 14 the criteria ask for. A heating
+  day seen in the chart log that the model was never scored on does not count.
 
 Pure and blocking (it walks the chart rows and reads two archives): run it in the executor. Never reads a file.
 """
@@ -21,6 +23,7 @@ Pure and blocking (it walks the chart rows and reads two archives): run it in th
 from __future__ import annotations
 
 import logging
+from bisect import bisect_right
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import Any
@@ -92,9 +95,10 @@ def _bias_after(
     emit_err: list[float] = []
     v4_err: list[float] = []
     seen: set[int] = set()
+    ordered = sorted(slots)  # bisect to the slots after each event: the scan was events x slots (quadratic)
     for ev in events:
-        for t in slots:
-            if t in seen or not ev < t <= ev + span:
+        for t in ordered[bisect_right(ordered, ev) : bisect_right(ordered, ev + span)]:
+            if t in seen:
                 continue
             a = actual.nearest(t)
             e = emit_line.get(t)
@@ -143,12 +147,6 @@ def compute_scores(
             and start <= (s := slot_key(datetime.fromtimestamp(t, tz))) < end
         }
     )
-    window_heating = {
-        d
-        for d in heating_dates
-        if datetime(d.year, d.month, d.day, tzinfo=tz).timestamp() + 86400 > start
-        and datetime(d.year, d.month, d.day, tzinfo=tz).timestamp() <= end
-    }
 
     leads: dict[str, dict[str, Any]] = {}
     series_1h: tuple[dict[int, float], dict[int, float] | None] = ({}, None)
@@ -158,8 +156,10 @@ def compute_scores(
         v4_line = v4_archive.series(CA_SENSOR, lead, start, end) if v4_archive is not None else {}
         v4_has = bool(v4_line)
         points: list[_Point] = []
+        scored_days: set[date] = set()
         for t in slots:
-            if datetime.fromtimestamp(t - lead_s, tz).date() not in heating_dates:
+            made_on = datetime.fromtimestamp(t - lead_s, tz).date()
+            if made_on not in heating_dates:
                 continue
             a = actual.nearest(t)
             flat = actual.nearest(t - lead_s)
@@ -168,7 +168,8 @@ def compute_scores(
             if a is None or flat is None or e is None or (v4_has and v is None):
                 continue
             points.append((a, flat, e, v))
-        leads[lead] = _lead_row(points)
+            scored_days.add(made_on)
+        leads[lead] = {**_lead_row(points), "heating_days": len(scored_days)}
         if lead == "1h":
             series_1h = (emit_line, v4_line if v4_has else None)
 
@@ -178,7 +179,7 @@ def compute_scores(
         "v": SCORES_VERSION,
         "at": now.isoformat(),
         "window_days": window_days,
-        "heating_days": len(window_heating),
+        "heating_days": leads[EMITTER_SCORE_LEADS[-1]]["heating_days"],
         "min_heating_days": EMITTER_SCORE_MIN_HEATING_DAYS,
         "leads": leads,
         "post_start": _bias_after(starts, actual, emit_1h, v4_1h, slots),

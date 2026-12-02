@@ -217,7 +217,7 @@
           "climate_entity": "O termóstato que o Climate Advisor vai monitorizar e controlar.",
           "notify_service": "O serviço notify do Home Assistant para alertas e resumos diários (por exemplo, notify.mobile_app_yourphone).",
           "temp_unit": "Usada em todas as temperaturas mostradas e introduzidas no Climate Advisor. Depois de a alterar é necessário recarregar, e o Climate Advisor avisa-o.",
-          "heating_system": "O que aquece esta zona. Escolha-o você mesmo: o Climate Advisor nunca o adivinha. Ar forçado (caldeira ou bomba de calor) é o valor predefinido e não altera nada. Com radiadores ou piso radiante, o Climate Advisor começa a aprender, em segundo plano, um modelo de quão lentamente o calor chega à divisão e mostra quão bem prevê no separador Depuração. Por agora nada muda no controlo da casa.",
+          "heating_system": "O que aquece esta zona. Escolha-o você mesmo: o Climate Advisor nunca o adivinha. Ar forçado (ar quente soprado por condutas e grelhas: gerador de ar quente ou bomba de calor) é o valor predefinido e não altera nada. Com radiadores ou piso radiante, o Climate Advisor começa a aprender, em segundo plano, um modelo de quão lentamente o calor chega à divisão e mostra quão bem prevê no separador Depuração. Por agora nada muda no controlo da casa.",
           "zone_name": "O nome mostrado para esta zona no painel e na lista de dispositivos. Mudar o nome não altera os IDs das entidades."
         }
       },
@@ -853,8 +853,8 @@
     },
     "heating_system": {
       "options": {
-        "forced_air": "Ar forçado (caldeira ou bomba de calor)",
-        "radiators": "Radiadores (água quente, a óleo ou de acumulação)",
+        "forced_air": "Ar forçado (ar quente soprado por condutas e grelhas: gerador de ar quente ou bomba de calor)",
+        "radiators": "Radiadores (de água quente alimentados por caldeira, ou de acumulação)",
         "underfloor": "Piso radiante"
       }
     }

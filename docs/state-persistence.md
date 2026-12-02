@@ -122,6 +122,8 @@ Issue #1775 (phase 2), shadow only; the model is in [predictor-emitter-spec.md](
 - `climate_advisor_emitter_archive_<entry_id>.json` (`EmitterArchive` in `emitter_archive.py`, a `V4Archive` with its own file): what the emitter model said 1/4/12/24 h ahead for the reading Climate Advisor uses (`"_ca"`), first write wins, same retention and hourly-throttled save plus a flush at unload.
 - `climate_advisor_emitter_model_<entry_id>.json` (`EmitterModelStore`): `{"v": 1, "model", "mass_f", "emitter_f", "state_at", "last_fit", "last_fit_error", "fit_attempt_at", "scores"}`. Every key is read with `.get`; `v` is written and never checked, so a later release may add keys. A missing, corrupt or odd file loads as "no model" and the next nightly fit (or the first one after startup) rebuilds it. `scores` is `emitter_scores.compute_scores`: per lead (1, 4, 12 h) the emitter's, v4's and "no change" mean absolute error and the two models' bias on the same points, the 1 h bias in the 2 hours after a heating run starts and stops, and the heating days seen against the 14 the promotion criteria ask for.
 
+Switching `heating_system` back to forced air leaves both files on disk, unloaded and untouched, until the zone is removed or the option is switched back to radiators / underfloor, which loads the old archive and model again.
+
 Both are blocking `load` / `save` (executor only), atomic (tempfile + `os.replace`), `0o600` on non-Windows, and neither raises. The fit runs in a worker process (`process_offload` job `emitter_fit`) under the same domain-wide fit lock as v4's.
 
 ### Version Guard

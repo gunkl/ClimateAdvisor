@@ -183,7 +183,9 @@
     var u = em.unit || ND.sym(ND.unit), d = em.diagnostics || null, sc = em.scores || null, rows = [];
     var err = function (x) { return x == null ? DASH : CAI18N.fmt.number(Number(x), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }) + ' ' + u; };
     var bias = function (x) { return x == null ? DASH : (Number(x) > 0 ? '+' : '') + err(x); };
-    rows.push([T('emitter.row.model'), !em.has_model ? T('emitter.v.no_model') : T('emitter.v.model', { when: tDay(em.fitted_at), confidence: em.confidence })]);
+    // A stored model graded "none" (too little history) is not a model yet: say so, with the fit's own reason when it gave one.
+    var notFitted = !em.has_model || em.confidence === 'none';
+    rows.push([T('emitter.row.model'), !notFitted ? T('emitter.v.model', { when: tDay(em.fitted_at), confidence: em.confidence }) : (em.reason ? T('emitter.v.no_model_reason', { reason: em.reason }) : T('emitter.v.no_model'))]);
     if (d) {
       rows.push([T('emitter.row.tau'), T('emitter.v.hours', { hours: ND.num(d.tau_e_h, 2) })]);
       rows.push([T('emitter.row.cost_cut'), T('emitter.v.cost_cut', { pct: ND.num(Number(d.cost_cut) * 100, 0) })]);

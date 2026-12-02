@@ -266,6 +266,8 @@ def display_scores(scores: Mapping[str, Any] | None, delta: Callable[[float], fl
     def conv(row: Any) -> dict[str, Any]:
         src = row if isinstance(row, Mapping) else {}
         out: dict[str, Any] = {"n": int(src.get("n") or 0)}
+        if "heating_days" in src:
+            out["heating_days"] = int(src.get("heating_days") or 0)
         for k in err_keys:
             v = src.get(k)
             out[k] = (

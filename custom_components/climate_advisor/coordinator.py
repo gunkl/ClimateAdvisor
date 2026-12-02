@@ -1511,6 +1511,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._emitter_store = EmitterModelStore(Path(hass.config.config_dir), entry_id=self._entry_id)
         self._emitter_fit_running = False
         self._emitter_fit_task: asyncio.Task[Any] | None = None
+        self._emitter_fit_pending: str | None = None
         self._emitter_last_fit_attempt: float | None = None
         self._emitter_last_archive_save: float | None = None
         self._emitter_cycle_failed_logged = False
@@ -7909,8 +7910,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     async def _v4_nightly_fit(self, _now: Any = None) -> None:
         """03:15 local timer: refit this zone's v4 model (skipped when a fit is already running).
 
-        Issue #1775: a radiators / underfloor zone also refits its emitter model here (the same timer, the same fit
-        lock); an emitter failure is caught inside and never reaches the v4 fit."""
+        Issue #1775: a radiators / underfloor zone also refits its emitter model from this timer, but only AFTER this
+        zone's v4 fit and night replay finish (``_emitter_run_pending``), so it never delays v4; an emitter failure is
+        caught here and never reaches the v4 fit."""
         self._v4_start_fit("nightly")
         try:
             self._emitter_start_fit("nightly")
@@ -7970,6 +7972,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             emitter_task.cancel()
         self._emitter_fit_task = None
         self._emitter_fit_running = False
+        self._emitter_fit_pending = None
 
     def _v4_node_inputs(self) -> dict[str, Any]:
         """What ``v4_shadow.build_samples`` needs, captured on the event loop: the fit's node choice and row mapping.
@@ -8135,6 +8138,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         finally:
             self._v4_night_replay_running = False
             self._v4_night_replay_task_handle = None
+            self._emitter_run_pending()
 
     async def _v4_run_fit(self, reason: str) -> None:
         """Fit off the event loop and store the model; on any failure the previous model is kept."""
@@ -8265,6 +8269,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         finally:
             self._v4_fit_running = False
             self._v4_fit_task = None
+            self._emitter_run_pending()
 
     # ------------------------------------------------------------------
     # Radiator / underfloor model in shadow (Issue #1775, phases 1-2)
@@ -8293,6 +8298,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._emitter_fit_running:
             _LOGGER.debug("emitter fit (%s): skipped, a fit is already running", reason)
             return False
+        if self._v4_fit_running or getattr(self, "_v4_night_replay_running", False):
+            # Never ahead of this zone's v4 work (it would take the shared FIFO lock first and delay v4 and the other
+            # zones' fits): remembered, and started by the tail of the v4 fit / replay (``_emitter_run_pending``).
+            self._emitter_fit_pending = reason
+            _LOGGER.debug("emitter fit (%s): waits for this zone's v4 fit or replay to finish", reason)
+            return False
         self._emitter_fit_running = True
         self._emitter_last_fit_attempt = _monotonic()
         coro = self._emitter_run_fit(reason)
@@ -8303,6 +8314,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._emitter_fit_running = False
             raise
         return True
+
+    def _emitter_run_pending(self) -> None:
+        """The tail of a v4 fit or night replay: start the emitter fit that was waiting for it. Never raises."""
+        reason = getattr(self, "_emitter_fit_pending", None)
+        if reason is None:
+            return
+        self._emitter_fit_pending = None
+        try:
+            self._emitter_start_fit(reason)  # waits again when the other v4 task (fit vs replay) is still running
+        except Exception:  # noqa: BLE001 - the shadow model must never affect v4
+            _LOGGER.warning("emitter fit (%s): could not start; v4 is unaffected", reason, exc_info=True)
 
     def _emitter_restore_attempt_throttle(self) -> None:
         """Seed the 6 h fit-retry throttle from the stored attempt stamp after a restart (as v4's): no refit at once."""
@@ -8435,7 +8457,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("emitter shadow: no chart row for this cycle; skipped")
             return
         # The inputs v4's display cycle predicts from (same forecast, band, windows and hold), so the two are scored on
-        # the same plan. 24 h is the longest look-ahead the archive keeps.
+        # the same plan. 24 h is the longest look-ahead the archive keeps. KNOWN GAP (docs/predictor-emitter-spec.md):
+        # v4's display cycle also hands the emulated bedroom-sensor outer loop (``sleep_loop``, Issue #1553) to its
+        # predict; the emitter model's predict has no such parameter, so the emitter forecast is the plain one.
         cycle = self._v4_cycle_kwargs(now, row, {}, self._v4_store)
         inputs = cycle["inputs"]
         hold = self._v4_override_hold()
@@ -8474,8 +8498,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 step_min=v4_shadow.step_minutes(),
             )
         )
-        if getattr(self, "_shut_down", False) is True:
-            return
+        if getattr(self, "_shut_down", False) is True or store.model is not model_dict:
+            return  # unloaded, or a refit replaced the model meanwhile: these filter states belong to the old one
         store.mass_f, store.emitter_f, store.state_at = new_mass, new_emitter, now.isoformat()
         store.dirty = True
         added = archive.record(now, predictions, str(model_dict.get("primary") or "_ca")) if predictions else 0

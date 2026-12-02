@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.106] — 2026-12-02
+
+### Fixed
+- #1775 (what the Analysis and Debug tabs say about learning; nothing about how the house is controlled or learned changes):
+  - **Rates in your unit.** The house-model card showed "Heating adds about 7.5 °C an hour" for a rate that is 7.5 °F an hour (the number was never converted). The heating and cooling rates, the sun gain and the Debug rows "v3 k_solar" and "v3 k_active_hvac" now show in your unit, and the Debug rows say the unit.
+  - **No stale heating line.** When another prediction engine drives the decisions, the "Heating adds about..." line (a legacy value that no longer updates there) is hidden; the cycle line beside it shows the live rate.
+  - **"Ended", not "skipped".** A passive-window, window-ventilation or fan-ventilation stretch that ends because the heating started, a window opened or closed, or the fan changed was already learned from. The card now says "Passive windows: ended normally: 100" instead of "100 skipped · last: Measurement interrupted", and the Debug tab says "ended passive_decay" and that the list is the newest 100 events, not a lifetime total. Genuine skips (a heating cycle that was too short, a poor fit) stay "skipped". The fan-ventilation rows are hidden when no fan is configured.
+  - **The reason is kept.** New entries in the learning skip list keep their reason text and a new code `stretch_ended` (added alongside the old keys; old entries still load and show). A ventilation stretch that is simply re-opened at the 4-hour window cap is no longer logged as an event. The AI Investigator counts the new code as a normal end, not a failure.
+  - **A useful end-of-day warning.** "HVAC ran N min but zero thermal observations" now lists why that day's heating and cooling cycles were excluded (for example `cycle_too_short x3`) and points to the log line that really exists ("Thermal HVAC cycle excluded"), not "Thermal obs abandoned". The same list is on the Activity record row.
+
 ## [0.9.105] — 2026-11-30
 
 ### Changed

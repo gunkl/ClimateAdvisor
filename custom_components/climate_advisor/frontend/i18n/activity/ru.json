@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "нет показаний {at_least, select, yes {не менее } other {}}{minutes} мин",
   "activity.fact_breach_in_h": "превышение через {hours} ч",
   "activity.fact_ca_last_tried": "последняя попытка CA: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusions": "циклы, исключённые сегодня: {reasons}",
   "activity.fact_deadband_applied": "применена зона нечувствительности: {deadband}",
   "activity.fact_decline_margin": "запас спада: {margin}°",
   "activity.fact_down_min": "недоступен {minutes} мин",

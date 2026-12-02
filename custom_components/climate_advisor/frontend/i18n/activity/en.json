@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "blind {at_least, select, yes {at least } other {}}{minutes} min",
   "activity.fact_breach_in_h": "breach in {hours}h",
   "activity.fact_ca_last_tried": "CA last tried: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusions": "cycles excluded today: {reasons}",
   "activity.fact_deadband_applied": "deadband applied: {deadband}",
   "activity.fact_decline_margin": "decline margin: {margin}°",
   "activity.fact_down_min": "down {minutes} min",

@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "kör {at_least, select, yes {en az } other {}}{minutes} dk",
   "activity.fact_breach_in_h": "{hours} sa içinde aşım",
   "activity.fact_ca_last_tried": "CA'nın son denemesi: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusions": "bugün hariç tutulan döngüler: {reasons}",
   "activity.fact_deadband_applied": "ölü bant uygulandı: {deadband}",
   "activity.fact_decline_margin": "düşüş payı: {margin}°",
   "activity.fact_down_min": "{minutes} dk kapalı",

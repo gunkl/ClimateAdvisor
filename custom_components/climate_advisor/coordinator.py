@@ -195,6 +195,7 @@ from .const import (
     DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
+    DEFAULT_FAN_MODE,
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_NATURAL_VENT_DELTA,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
@@ -274,6 +275,7 @@ from .const import (
     REJECT_OLS_BOUNDS,
     REJECT_OLS_WRONG_SIGN,
     REJECT_SMALL_DELTA,
+    REJECT_STRETCH_ENDED,
     REJECT_TOO_FEW_BLOCKS,
     REJECT_TOO_FEW_SAMPLES,
     REJECT_WINDOW_TOO_SHORT,
@@ -618,6 +620,9 @@ _WINDOWS_EXTREME_COLD_MARGIN = 15.0
 # Maximum rejection events retained per obs_type in the in-memory rejection log.
 # Matches the per-obs-type cap enforced by LearningState.rejection_log on load.
 _REJECTION_LOG_CAP: int = 100
+
+# Issue #1775: observation types whose end is a normal end of a stretch (the chart-log fit runs over it)
+_STRETCH_OBS_TYPES: Final = (OBS_TYPE_PASSIVE_DECAY, OBS_TYPE_VENT_WINDOW_DECAY, OBS_TYPE_VENT_FAN_DECAY)
 
 # Issue #805: how often to re-notify about an entity that is still missing/unavailable
 # after the initial ok->missing transition notification. Long enough to never feel like
@@ -12962,14 +12967,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._flush_runtime_for_mode(self._hvac_session_mode)
             # Watchdog: if HVAC ran significantly but no thermal observations were recorded, warn
             if self._today_record.hvac_runtime_minutes > 30.0 and self._today_record.thermal_session_count == 0:
+                # Issue #1775: the heating/cooling cycle path logs "Thermal HVAC cycle excluded" (one line per
+                # cycle, with its reason); name the reasons of today's cycles instead of an unrelated log line.
+                _excl = self._cycle_exclusions_for_day(self._today_record.date)
+                _excl_txt = ", ".join(f"{c} x{n}" for c, n in sorted(_excl.items(), key=lambda kv: (-kv[1], kv[0])))
                 _LOGGER.warning(
                     "Thermal learning watchdog: %.1f min HVAC runtime today but zero thermal"
-                    " observations recorded — check HA logs for 'Thermal obs abandoned' entries",
+                    " observations recorded; cycles excluded today: %s — see the 'Thermal HVAC cycle excluded'"
+                    " lines in the HA log for each cycle's reason",
                     self._today_record.hvac_runtime_minutes,
+                    _excl_txt or "none recorded",
                 )
                 self._emit_event(
                     "thermal_learning_no_observations",
                     {
+                        "cycle_exclusions": _excl,
                         "hvac_runtime_minutes": round(self._today_record.hvac_runtime_minutes, 1),
                         "thermostat_fan_only_runtime_minutes": round(
                             self._today_record.thermostat_fan_only_runtime_minutes, 1
@@ -16593,28 +16605,28 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 # when it ends, trigger the chart_log fit rather than running OLS.
                 if _is_heating_cooling or _hvac_active:
                     self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "hvac_started")
+                    self._abandon_observation(obs_type, "hvac_started", reason_code=REJECT_STRETCH_ENDED)
                 elif _hvac_unreported:
                     self._abandon_observation(
                         obs_type, "heating/cooling mode with no run reported", reason_code=REJECT_HVAC_UNREPORTED
                     )
                 elif _sensor_open:
                     self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "sensor_opened")
+                    self._abandon_observation(obs_type, "sensor_opened", reason_code=REJECT_STRETCH_ENDED)
                 elif _fan_active:
                     self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "fan_activated", reason_code=REJECT_FAN_ACTIVATED)
+                    self._abandon_observation(obs_type, "fan_activated", reason_code=REJECT_STRETCH_ENDED)
                 elif indoor is not None and outdoor is not None and abs(indoor - outdoor) < THERMAL_PASSIVE_MIN_DELTA_F:
                     recent_temps = [s["indoor_temp_f"] for s in samples_list[-5:]] if len(samples_list) >= 5 else []
                     if recent_temps and (max(recent_temps) - min(recent_temps)) < 0.1:
                         self._run_passive_chart_log_fit(backfill=False)
-                        self._abandon_observation(obs_type, "equilibrium_reached")
+                        self._abandon_observation(obs_type, "equilibrium_reached", reason_code=REJECT_STRETCH_ENDED)
                 else:
                     _max_samples = THERMAL_ROLLING_MAX_WINDOW_MINUTES // (THERMAL_PASSIVE_SAMPLE_INTERVAL_S // 60)
                     if len(samples_list) >= _max_samples:
                         # Hard time cap reached — trigger fit and end observation
                         self._run_passive_chart_log_fit(backfill=False)
-                        self._abandon_observation(obs_type, "max_window_reached")
+                        self._abandon_observation(obs_type, "max_window_reached", reason_code=REJECT_STRETCH_ENDED)
 
             elif obs_type in (OBS_TYPE_VENT_WINDOW_DECAY, OBS_TYPE_VENT_FAN_DECAY):
                 self._evaluate_vent_split_observation(
@@ -16716,11 +16728,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         elif self._obs_elapsed_minutes(obs, now) >= THERMAL_ROLLING_MAX_WINDOW_MINUTES:
             # The stretch is still going: no fit yet (its chart_log window is still growing, and a fit now plus one
             # at the real end would record two overlapping windows). The next trigger re-opens the observation.
-            self._abandon_observation(obs_type, "max_window_exceeded")
+            # Issue #1775: a deliberate re-open, not an outcome: nothing goes in the rejection log
+            self._abandon_observation(obs_type, "max_window_exceeded", record=False)
             return
         if reason is not None:
             run_chart_log_fit(backfill=False)
-            self._abandon_observation(obs_type, reason)
+            # Issue #1775: the fit above already ran over the stretch, so its end is not a rejection
+            self._abandon_observation(obs_type, reason, reason_code=REJECT_STRETCH_ENDED)
 
     # ------------------------------------------------------------------
     # Chart-log dual-estimator helpers
@@ -18048,6 +18062,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             applied,
         )
 
+    def _cycle_exclusions_for_day(self, day: str) -> dict[str, int]:
+        """Reason code -> number of heating/cooling cycles excluded on ``day`` (local ``YYYY-MM-DD``), Issue #1775.
+
+        Read from the stored rejection log (the same entries ``_cycle_record_rejection`` writes), so a restart
+        during the day does not lose the count. The log keeps the newest 100 per type, plenty for one day."""
+        counts: dict[str, int] = {}
+        log = getattr(self, "_rejection_log", None) or {}
+        for obs_type in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
+            for ev in log.get(obs_type, []):
+                if not isinstance(ev, dict) or not str(ev.get("reason_code", "")).startswith("cycle_"):
+                    continue
+                ts = dt_util.parse_datetime(str(ev.get("timestamp") or ""))
+                if ts is None or dt_util.as_local(ts).date().isoformat() != day:
+                    continue
+                code = str(ev["reason_code"])
+                counts[code] = counts.get(code, 0) + 1
+        return counts
+
     def _cycle_record_rejection(self, mode: str, cycle: dict, code: str, values: dict) -> None:
         """Record why a cycle did not feed the fit: its code and the values behind it (learning_health lists them)."""
         obs_type = OBS_TYPE_HVAC_COOL if mode == "cool" else OBS_TYPE_HVAC_HEAT
@@ -18148,11 +18180,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         signal_f: float | None = None,
         minutes: float | None = None,
         k_passive_source: str | None = None,
+        record: bool = True,
     ) -> None:
-        """Discard a pending observation and emit a structured rejection event."""
+        """Discard a pending observation and emit a structured rejection event.
+
+        ``record=False`` (Issue #1775) only drops the pending observation: a deliberate re-open of a stretch that is
+        still going leaves no rejection event, no log line and no save.
+        """
         self._ensure_pending_observations()
         obs = self._pending_observations.pop(obs_type, None)
-        if obs is None:
+        if obs is None or not record:
             return
         if elapsed_minutes is None and obs is not None:
             _start_str = obs.get("start_time")
@@ -18203,6 +18240,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         event = {
             "obs_type": obs_type,
             "reason_code": reason_code or REJECT_ABANDONED,
+            # Issue #1775: the free-text reason, additive (older stored events have none; readers fall back to the code)
+            "reason": reason,
             "n_samples": len(samples),
             "n_required": n_required,
             "r_squared": r_squared,
@@ -18248,13 +18287,29 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Sync to LearningState so rejection_log is persisted by save_state()
         self.learning._state.rejection_log = self._rejection_log
 
+    def _fan_mode_disabled(self) -> bool:
+        """True when the install has no fan configured (the ventilation-fan learning rows are hidden then)."""
+        cfg = getattr(self, "config", None)
+        return isinstance(cfg, dict) and cfg.get(CONF_FAN_MODE, DEFAULT_FAN_MODE) == FAN_MODE_DISABLED
+
+    @staticmethod
+    def _is_stretch_end(obs_type: str, event: dict) -> bool:
+        """True for a stored event that is a normal end of a passive/ventilation stretch (Issue #1775).
+
+        Older versions wrote these with the generic ``abandoned`` code and no ``reason`` key, so for the three
+        stretch types that code counts as an end too."""
+        code = event.get("reason_code", REJECT_ABANDONED) if isinstance(event, dict) else None
+        return code == REJECT_STRETCH_ENDED or (obs_type in _STRETCH_OBS_TYPES and code == REJECT_ABANDONED)
+
     def _build_learning_health(self) -> dict:
         """Aggregate _rejection_log into a per-obs-type health dict for get_thermal_model().
 
         Returns a dict keyed by obs_type, each value containing:
-          - attempts: committed + total rejections
+          - attempts: committed + rejections (stretch ends are not attempts that failed, Issue #1775)
           - committed: number of successfully committed observations
           - rejections: per-reason-code counts
+          - ended: passive/ventilation stretches that ended normally after their chart-log fit ran (the
+            ``stretch_ended`` code, plus the generic ``abandoned`` code older versions wrote for those types)
           - last_rejection: the most recent rejection event dict, or None
         """
         all_obs_types = [
@@ -18273,6 +18328,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             REJECT_OLS_WRONG_SIGN,
             REJECT_OLS_BOUNDS,
             REJECT_ABANDONED,
+            REJECT_STRETCH_ENDED,
             REJECT_INDOOR_UNAVAILABLE,
             REJECT_WINDOW_TOO_SHORT,
             REJECT_NO_INTERIOR_PEAK,
@@ -18301,7 +18357,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         health = {}
         thermal_observations = getattr(self.learning._state, "thermal_observations", [])
         rejection_log = getattr(self, "_rejection_log", {})
+        _fan_off = self._fan_mode_disabled()
         for obs_type in all_obs_types:
+            if obs_type == OBS_TYPE_VENT_FAN_DECAY and _fan_off:
+                continue  # Issue #1775: no fan configured, so there is nothing to learn about it
             events = rejection_log.get(obs_type, [])
             rejection_counts: dict[str, int] = {rc: 0 for rc in all_reason_codes}
             for ev in events:
@@ -18318,10 +18377,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if isinstance(thermal_observations, list)
                 else 0
             )
+            ended = rejection_counts.get(REJECT_STRETCH_ENDED, 0)
+            if obs_type in _STRETCH_OBS_TYPES:
+                ended += rejection_counts.get(REJECT_ABANDONED, 0)  # older versions stored these ends as "abandoned"
             health[obs_type] = {
-                "attempts": committed + sum(rejection_counts.values()),
+                "attempts": committed + sum(rejection_counts.values()) - ended,
                 "committed": committed,
                 "rejections": rejection_counts,
+                "ended": ended,
                 "last_rejection": last,
             }
 
@@ -21593,7 +21656,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         return {
             "pending": pending,
-            "rejection_log_counts": {ot: len(evts) for ot, evts in getattr(self, "_rejection_log", {}).items()},
+            "rejection_log_counts": {
+                ot: len(evts)
+                for ot, evts in getattr(self, "_rejection_log", {}).items()
+                if not (ot == OBS_TYPE_VENT_FAN_DECAY and self._fan_mode_disabled())  # Issue #1775
+            },
+            # Issue #1775: how many of those entries are normal stretch ends (not rejections)
+            "rejection_log_ended": {
+                ot: sum(1 for e in evts if self._is_stretch_end(ot, e))
+                for ot, evts in getattr(self, "_rejection_log", {}).items()
+                if ot in _STRETCH_OBS_TYPES and not (ot == OBS_TYPE_VENT_FAN_DECAY and self._fan_mode_disabled())
+            },
             # each type's list keeps the newest _REJECTION_LOG_CAP rejections: a count at the cap means "at least"
             "rejection_log_cap": _REJECTION_LOG_CAP,
         }

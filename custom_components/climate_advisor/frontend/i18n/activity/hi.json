@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "अंधा {at_least, select, yes {कम से कम } other {}}{minutes} मिनट",
   "activity.fact_breach_in_h": "{hours} घंटे में सीमा पार",
   "activity.fact_ca_last_tried": "CA का आखिरी प्रयास: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusions": "आज बाहर रखे गए चक्र: {reasons}",
   "activity.fact_deadband_applied": "डेडबैंड लागू: {deadband}",
   "activity.fact_decline_margin": "गिरावट का अंतर: {margin}°",
   "activity.fact_down_min": "{minutes} मिनट बंद",

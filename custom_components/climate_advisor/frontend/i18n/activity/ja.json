@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "{at_least, select, yes {少なくとも} other {}}{minutes} 分間取得不可",
   "activity.fact_breach_in_h": "{hours} 時間後に超過",
   "activity.fact_ca_last_tried": "CA の直近の操作: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusions": "本日除外されたサイクル: {reasons}",
   "activity.fact_deadband_applied": "不感帯を適用: {deadband}",
   "activity.fact_decline_margin": "低下マージン: {margin}°",
   "activity.fact_down_min": "{minutes} 分間停止",

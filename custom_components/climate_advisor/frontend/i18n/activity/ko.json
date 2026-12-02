@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "{at_least, select, yes {최소 } other {}}{minutes}분 동안 읽지 못함",
   "activity.fact_breach_in_h": "{hours}시간 후 초과",
   "activity.fact_ca_last_tried": "CA 마지막 시도: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusions": "오늘 제외된 사이클: {reasons}",
   "activity.fact_deadband_applied": "불감대 적용: {deadband}",
   "activity.fact_decline_margin": "하락 여유: {margin}°",
   "activity.fact_down_min": "{minutes}분 동안 중단",

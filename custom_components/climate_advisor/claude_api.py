@@ -552,10 +552,10 @@ class ClaudeAPIClient:
         """
         if triggered_by == "auto":
             limit = self._config.get(CONF_AI_AUTO_REQUESTS_PER_DAY, DEFAULT_AI_AUTO_REQUESTS_PER_DAY)
-            return self._rate_counters.auto_requests_today < limit
+            return bool(self._rate_counters.auto_requests_today < limit)
         else:
             limit = self._config.get(CONF_AI_MANUAL_REQUESTS_PER_DAY, DEFAULT_AI_MANUAL_REQUESTS_PER_DAY)
-            return self._rate_counters.manual_requests_today < limit
+            return bool(self._rate_counters.manual_requests_today < limit)
 
     def check_investigator_rate_limit(self) -> tuple[bool, str]:
         """Check whether an investigator request is allowed under the daily limit.

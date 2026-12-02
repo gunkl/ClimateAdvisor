@@ -8,7 +8,7 @@ import logging
 import math
 from dataclasses import asdict
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
@@ -1068,8 +1068,7 @@ class ClimateAdvisorConfigView(HomeAssistantView):
             config = coordinator.config
             settings = []
 
-            for key, meta_raw in CONFIG_METADATA.items():
-                meta = cast("dict[str, Any]", meta_raw)  # CONFIG_METADATA is inferred as dict[str, dict[str, object]]
+            for key, meta in CONFIG_METADATA.items():
                 value = config.get(key)
                 # Fall back to the metadata default so the UI shows the effective value,
                 # not "not set", when a key was added after the config entry was created.

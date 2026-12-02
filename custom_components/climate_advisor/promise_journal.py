@@ -18,7 +18,7 @@ from collections import OrderedDict, deque
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, TypeGuard
 
 Scalar = str | float | int | bool | None
 Attrs = tuple[tuple[str, Scalar], ...]
@@ -465,10 +465,10 @@ def derive_episodes(
                     # fan runs) emits ``fan_manual_override`` BEFORE the cancel of the old press's grace, so the same
                     # rule keeps the newer press open instead of closing it the instant it started.
                     continue
-                r = reason
+                close_reason = reason
                 if reason == "superseded" and not replaced_soon(i, e.target):
-                    r = "superseded_unreplaced"
-                close(e, m.ts, r)
+                    close_reason = "superseded_unreplaced"
+                close(e, m.ts, close_reason)
         elif k == "fan_off_hold_ended":
             # Issue #1205: the occupant ended the fan-off hold with no fan-off grace running to say so.
             for e in open_eps("fan", "fan_off"):
@@ -714,7 +714,7 @@ def _is_count(v: Any, *, allow_zero: bool = False) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and (0 if allow_zero else 1) <= v < 1_000_000
 
 
-def _is_minutes(v: Any) -> bool:
+def _is_minutes(v: Any) -> TypeGuard[float]:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e9
 
 

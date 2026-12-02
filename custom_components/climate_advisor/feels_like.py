@@ -86,7 +86,7 @@ def wind_chill_f(temp_f: float, wind_mph: float) -> float | None:
     v = _finite(wind_mph)
     if t is None or v is None or t > _WC_MAX_TEMP_F or v <= _WC_MIN_WIND_MPH:
         return None
-    p = v**0.16
+    p: float = v**0.16
     return 35.74 + 0.6215 * t - 35.75 * p + 0.4275 * t * p
 
 

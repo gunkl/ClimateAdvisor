@@ -933,7 +933,7 @@ PANEL_FRONTEND_PATH = "climate-advisor"
 # Configuration metadata for the Settings tab.
 # When adding new config options, update this dict so the Settings tab
 # displays the new option with a proper description.
-CONFIG_METADATA = {
+CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "weather_entity": {
         "label": "Weather Service",
         "description": (

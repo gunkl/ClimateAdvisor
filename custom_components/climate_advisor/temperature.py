@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from .const import (
     ECONOMIZER_TEMP_DELTA,
@@ -103,7 +103,7 @@ def from_fahrenheit(value: float, unit: str) -> float:
     return float(value)
 
 
-def read_state_temp_f(state, attr: str, unit: str) -> float | None:
+def read_state_temp_f(state: Any, attr: str, unit: str) -> float | None:
     """Read a numeric temperature attribute off an HA state object, converting it to
     internal Fahrenheit.
 
@@ -123,7 +123,7 @@ def read_state_temp_f(state, attr: str, unit: str) -> float | None:
     return read_attribute_temp_f(state, attr, unit)[0]
 
 
-def read_attribute_temp_f(state, attr: str, unit: str) -> tuple[float | None, str | None]:
+def read_attribute_temp_f(state: Any, attr: str, unit: str) -> tuple[float | None, str | None]:
     """Read a temperature attribute off an HA state as °F, with the failure reason (Issue #1033).
 
     Returns ``(value_f, None)`` on success, else ``(None, reason)`` with ``reason`` one of
@@ -160,7 +160,7 @@ def stale_check_applies(entity_id: str | None, configured_source: str | None = N
     return not (isinstance(entity_id, str) and entity_id.startswith("input_number."))
 
 
-def is_sensor_stale(state, stale_hours: float, now: datetime) -> bool:
+def is_sensor_stale(state: Any, stale_hours: float, now: datetime) -> bool:
     """True when a sensor state has not been reported for more than ``stale_hours`` (Issues #1032/#1033).
 
     Age comes from ``last_reported`` (updates on every report even when the value is unchanged;
@@ -219,7 +219,7 @@ def reminder_due(last: datetime | None, now: datetime, interval_s: float) -> boo
     return last is None or seconds_since(last, now=now) >= interval_s  # Issue #1244: real time across DST
 
 
-def read_sensor_state_f(state, unit: str) -> tuple[float | None, str | None]:
+def read_sensor_state_f(state: Any, unit: str) -> tuple[float | None, str | None]:
     """Read a temperature sensor/input_number entity's *state* as internal Fahrenheit (Issue #1032).
 
     Sibling of ``read_state_temp_f`` (which reads an *attribute*). Single place that parses a
@@ -233,7 +233,7 @@ def read_sensor_state_f(state, unit: str) -> tuple[float | None, str | None]:
     """
     if state is None:
         return None, "entity_missing"
-    raw = getattr(state, "state", None)
+    raw: Any = getattr(state, "state", None)
     if raw in UNAVAILABLE_STATES:
         return None, "unavailable"
     try:

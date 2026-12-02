@@ -791,7 +791,7 @@ def strip_spans(tl: Timeline, now: datetime, lang: str = "en") -> list[dict[str,
         add("windowsplan", a, b, step)
 
     vetoed_ids = {s.id for s in steps if is_direction_vetoed(s) and s.id}
-    sessions: list[tuple[datetime, datetime, TimelineStep | None]] = []
+    sessions: list[tuple[datetime, datetime, TimelineStep | None, dict[str, Any] | None]] = []
     for a, b, start, stop in _session_spans(steps, StepKind.NAT_VENT_START, StepKind.NAT_VENT_STOP, now):
         if start is not None and start.after in vetoed_ids:
             continue  # the fan session that follows an open the live rule vetoes is not expected either

@@ -188,3 +188,37 @@ def test_thin_keeps_every_flag_change_stamp():
     CycleRecorder._thin(c)
     kept = {s[0] for s in c["samples"]}
     assert 11.0 in kept and 13.0 in kept
+
+
+def _flap(rec, t_start, n, period=3.0, first_open=True):
+    """A chattering door sensor: ``n`` changes ``period`` s apart (each with a reading), starting at ``t_start``."""
+    open_ = first_open
+    for k in range(n):
+        t = t_start + k * period
+        rec.flags(t, open_, False, False)
+        rec.reading(t + 0.5, 60.0 + 0.00001 * k, "sensor.x")
+        open_ = not open_
+
+
+def test_chattering_door_keeps_the_cycle_bounded_and_the_cut_right():
+    from custom_components.climate_advisor.cycle_recorder import CycleRecorder
+
+    cap = 400
+    rec = CycleRecorder(True)
+    rec.on_edge(T0, "heat", 60.0, 30.0, 70.0)
+    for i in range(1, 60 * 3 + 1):  # 60 min of 20 s readings
+        rec.reading(T0 + 20.0 * i, 60.0 + 0.0002 * i, "sensor.x")
+    t_flap = T0 + 60 * 60.0 + 7.0
+    # a short opening first (under the tolerance), then the sensor chatters for the rest of the 8 h run
+    rec.flags(t_flap - 100.0, True, False, False)
+    rec.flags(t_flap - 95.0, False, False, False)
+    _flap(rec, t_flap, 9000)  # ~7.5 h of changes every 3 s
+    (open_cycle,) = rec._open.values()
+    assert len(open_cycle["samples"]) <= 2 * cap
+    rec.off_edge(T0 + 8 * 3600.0, 62.0)
+    (c,) = rec.tick(T0 + 8 * 3600.0 + 3000.0)
+    assert len(c["samples"]) <= 2 * cap and "_thin_at" not in c
+    pc, why = _prep(c)
+    assert why is None and pc["cut"] == "door_open"
+    # openings of 3 s every 6 s reach 120 s after about 4 minutes of chatter (40 openings): the cut is there, not later
+    assert 63.5 <= pc["rend"] - pc["ton"] <= 64.5

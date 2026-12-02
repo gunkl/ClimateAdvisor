@@ -62,6 +62,7 @@ from .const import (
     CYCLE_MAX_SAMPLES,
     CYCLE_POST_OFF_WINDOW_S,
     CYCLE_SETPOINT_OFF_WINDOW_S,
+    THERMAL_CYCLE_DOOR_IGNORE_S,
 )
 
 MODES: tuple[str, str] = ("heat", "cool")
@@ -139,6 +140,7 @@ class CycleRecorder:
         c = self._open.pop(mode)
         c.pop("_sp", None)
         c.pop("_sp_new", None)
+        c.pop("_thin_at", None)
         c["cut"] = cut
         c["res"] = _infer_step([s[1] for s in c["samples"]])
         return c
@@ -206,14 +208,46 @@ class CycleRecorder:
             if not force and last[1] == temp and last[2] == flags:
                 return  # an attribute-only update, not a reading change
         samples.append([round(ts, 3), temp, flags])
-        if len(samples) > self._max_samples:
-            self._thin(c)
+        if len(samples) > c.get("_thin_at", self._max_samples):
+            self._thin(c, self._max_samples)
+            # stamps that must stay can keep the list over the cap: thin again only after it has grown some more,
+            # not on every append (an O(n) pass that drops nothing)
+            if len(c["samples"]) > self._max_samples:
+                c["_thin_at"] = len(c["samples"]) + max(1, self._max_samples // 2)
+            else:
+                c.pop("_thin_at", None)
 
     @staticmethod
-    def _thin(c: dict[str, Any]) -> None:
+    def _door_stamp_limit(c: dict[str, Any]) -> float:
+        """Time up to which door / window flag stamps are worth keeping (Issue #1775).
+
+        The cycle model cuts the cycle where the opening that takes the total open time to
+        ``THERMAL_CYCLE_DOOR_IGNORE_S`` began; nothing after that is used. Returns that start (``inf`` when the total
+        never gets there, so every stamp is kept)."""
+        t_on = c.get("t_on") or 0.0
+        cum = 0.0
+        start: float | None = None
+        samples = c["samples"]
+        last_t = samples[-1][0] if samples else 0.0
+        for s in [*samples, [last_t, 0.0, 0]]:  # a closing sentinel ends a span still open at the last sample
+            if s[2] & CYCLE_FLAG_WINDOWS:
+                if start is None:
+                    start = max(s[0], t_on)
+            elif start is not None:
+                cum += max(0.0, s[0] - start)
+                if cum >= THERMAL_CYCLE_DOOR_IGNORE_S - 1e-9:
+                    return start
+                start = None
+        return math.inf
+
+    @staticmethod
+    def _thin(c: dict[str, Any], cap: int = CYCLE_MAX_SAMPLES) -> None:
         samples = c["samples"]
         n = len(samples)
         t_off = c["t_off"]
+        # Door / window stamps keep their time (the model adds up open spans), up to the crossing opening's start and
+        # only while the list is under twice the cap (a chattering sensor must not make a cycle unbounded).
+        limit = CycleRecorder._door_stamp_limit(c) if n < 2 * cap else -math.inf
         keep = [
             s
             for i, s in enumerate(samples)
@@ -221,8 +255,7 @@ class CycleRecorder:
             or i % 2 == 0
             or s[2] & CYCLE_FLAG_GAP_BEFORE
             or (t_off is not None and s[0] == t_off)
-            # a flag change (door / window open or close stamp) keeps its time: the model adds up open spans (#1775)
-            or s[2] != samples[i - 1][2]
+            or (s[0] <= limit and (s[2] ^ samples[i - 1][2]) & CYCLE_FLAG_WINDOWS)
         ]
         c["samples"] = keep
         c["thinned"] = c.get("thinned", 0) + (n - len(keep))

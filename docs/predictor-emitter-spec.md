@@ -7,7 +7,7 @@
 | Question | Short answer | → Full answer |
 |---|---|---|
 | What is the emitter model and who is it for? | A separate indoor-temperature prediction model for homes heated through an emitter: hot-water radiators, underfloor heating, storage or oil-filled heaters. Heat from these arrives in the room slowly and keeps arriving after the thermostat stops. v4 treats heat as acting on the room air at once, so on such a home it reads the lag as a better-insulated house (a low `a_o`: 32 / 45 / 58 / 70 % too low for `tau_e` 0.25 / 0.5 / 1 / 2 h in the closed-loop tests, against 5 % or less for this model) and predicts warm-up too fast in the first hour (the fixed-schedule test asserts more than 0.2 F too fast, and this model's error under half of v4's). Forced-air homes are never affected. | [Model](#model) |
-| Does anything use it today? | No. Phase 0 (this change, 0.9.106) is a pure module plus offline backtest support. It is not registered as a prediction engine, no coordinator, control, storage, option or UI code reads it, and v4, v3 and the cycle model are unchanged. Nothing is user-visible. | [Phases](#phases) |
+| Does anything use it today? | No. Phase 0 (0.9.114) is a pure module plus offline backtest support. It is not registered as a prediction engine, no coordinator, control, storage, option or UI code reads it, and v4, v3 and the cycle model are unchanged. Nothing is user-visible. | [Phases](#phases) |
 | What does it add to v4? | One parameter, `tau_e` (the emitter time constant, hours; bounds 0.05-3 h, 0.05-8 h for underfloor / storage). With `tau_e` -> 0 the model IS v4's (nested; tested step for step against `predictor_v4.rollout`). | [Model](#model) |
 | How is it checked before anything can choose it? | `python tools/predict_backtest.py --engine emitter` scores it walk-forward next to v4 and "no change" on the same anchors, and prints each week's `tau_e` and fit diagnostics. | [Offline scoring](#offline-scoring) |
 | When may it be promoted? | Emitter MAE at 1, 4 and 12 h at least 0.05 F below v4's over 14 or more heating days; the 2 h bias after a heating start and after a stop at least halved. | [Promotion criteria](#promotion-criteria) |
@@ -69,7 +69,7 @@ In the tests a forced-air plant collapses `tau_e` toward the 0.05 h lower bound 
 
 | Phase | Content | State |
 |---|---|---|
-| 0 | `predictor_emitter.py`, fit diagnostics, backtest `--engine emitter`, tests, this spec. Unregistered. | this change (0.9.106) |
+| 0 | `predictor_emitter.py`, fit diagnostics, backtest `--engine emitter`, tests, this spec. Unregistered. | 0.9.114 |
 | 1 | Run the backtest on real radiator / underfloor homes; settle the promotion numbers. With phase 2 (whichever first) adds the `heating_system` config option (forced air / radiators / underfloor): a one-way item (new config option), already owner-approved as part of the plan. | planned |
 | 2 | Shadow fit and scoring next to v4 (no decisions). | planned |
 | 3 | Register the engine and make it primary on request, per zone, for homes whose `heating_system` is radiators or underfloor. | planned |

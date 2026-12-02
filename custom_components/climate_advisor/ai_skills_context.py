@@ -1057,7 +1057,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     # --- Per-type health from _build_learning_health() ---
     try:
         health: dict = (
-            coordinator._build_learning_health()
+            coordinator._build_learning_health(for_display=True)
             if callable(getattr(coordinator, "_build_learning_health", None))
             else {}
         )
@@ -3922,13 +3922,15 @@ def _render_thermal_learning_no_observations(p: dict, unit: str) -> tuple[Cell, 
     # Issue #1775: why today's heating/cooling cycles taught the model nothing (code x count, most frequent first)
     exclusions = p.get("cycle_exclusions")
     if isinstance(exclusions, dict) and exclusions:
-        reasons = ", ".join(
-            f"{code} x{n}"
-            for code, n in sorted(exclusions.items(), key=lambda kv: (-int(kv[1] or 0), str(kv[0])))
-            if isinstance(n, int | float)
-        )
-        if reasons:
-            settings_parts.append(_m("fact_cycle_exclusions", reasons=reasons))
+        counted = [(str(c), int(n)) for c, n in exclusions.items() if isinstance(n, int | float) and n > 0]
+        counted.sort(key=lambda kv: (-kv[1], kv[0]))
+        if counted:
+            # the dashboard's reason sentences, rendered in the viewer's language
+            items: list[Cell] = [
+                _m("fact_cycle_exclusion_item", reason=i18n.Msg(f"dashboard.analysis.reason.{code}"), n=n)
+                for code, n in counted
+            ]
+            settings_parts.append(_m("fact_cycle_exclusions", reasons=_join(items)))
     return label, _join(settings_parts)
 
 

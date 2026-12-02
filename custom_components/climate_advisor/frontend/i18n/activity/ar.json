@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "أعمى {at_least, select, yes {على الأقل } other {}}{minutes} دقيقة",
   "activity.fact_breach_in_h": "تجاوز خلال {hours} ساعة",
   "activity.fact_ca_last_tried": "آخر محاولة من CA: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusion_item": "{reason} (×{n})",
   "activity.fact_cycle_exclusions": "الدورات المستبعدة اليوم: {reasons}",
   "activity.fact_deadband_applied": "تم تطبيق النطاق الميت: {deadband}",
   "activity.fact_decline_margin": "هامش الانخفاض: {margin}°",

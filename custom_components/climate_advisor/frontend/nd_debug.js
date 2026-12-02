@@ -308,7 +308,7 @@
           // v3's learned values (the learning observations): always collected, whichever engine is primary
           // Issue #1775: these are stored in degrees F per hour (k_solar, k_active_*) or per hour (the others); say so,
           // in the install's unit for the degree rates
-          var rateSym = ND.sym(E.unit || ND.unit), rateDisp = function (f) { return rateSym === '°C' ? f * 5 / 9 : f; };
+          var rateSym = ND.sym(E.unit || ND.unit), rateDisp = function (f) { return typeof f !== 'number' ? f : (rateSym === '°C' ? f * 5 / 9 : f); };
           ['k_passive', 'k_solar', 'solar_phase_offset_h', 'k_vent_window', 'k_vent_fan'].forEach(function (k) {
             var e = E[k]; if (!e) return;
             var u = k === 'k_solar' ? ' ' + rateSym + '/h' : (k === 'solar_phase_offset_h' ? ' h' : ' /h');
@@ -331,8 +331,8 @@
         // Issue #1775: the list is a rolling buffer of the newest `cap` events per type, not a lifetime count. Passive and
         // ventilation stretches end normally after their chart-log fit ran ("ended"); only the rest are "skipped".
         var n = tp.rejection_log_counts[k], cap = tp.rejection_log_cap, ended = (tp.rejection_log_ended || {})[k] || 0;
-        var fmtN = function (c) { return has(cap) && n >= cap ? c + ' or more' : String(c); };
-        if (ended) acc.push({ k: 'ended ' + k, v: fmtN(ended), hint: 'Stretches that ended normally after their chart-log fit ran; not a rejection. Rolling list of the newest ' + (cap || 100) + ' events, not a lifetime total' });
+        var fmtN = function (c) { return has(cap) && n >= cap ? c + ' or more' : String(c); };  // a full list has dropped older events of either kind
+        if (ended) acc.push({ k: 'ended ' + k, v: fmtN(ended), hint: 'Passive and ventilation stretches that ended (HVAC started, a window or the fan changed, the window cap); not a rejection. Rolling list of the newest ' + (cap || 100) + ' events, not a lifetime total' });
         if (n - ended > 0 || !ended) acc.push({ k: 'skipped ' + k, v: fmtN(n - ended), hint: 'Observations of this type that were not learned from. Rolling list of the newest ' + (cap || 100) + ' events, not a lifetime total' });
         return acc;
       }, [])) });

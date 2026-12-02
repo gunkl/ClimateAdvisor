@@ -122,6 +122,17 @@ await check('an old stored "abandoned" end on a passive type is an end too, and 
   assert.match(await analysisCard(ENGINES(), old), /Passive windows/);
 });
 
+await check('the legacy line is also hidden while another engine is still learning (its row has no number, source "default")', async () => {
+  const learning = ENGINES({ decisions: [{ key: 'k_active_heat', kind: 'rate', value: null, source: 'default' }] });
+  assert.doesNotMatch(await analysisCard(learning, null), /Heating adds about/);
+});
+
+await check('a new "abandoned" entry (it has a reason: cut short before any fit) is a skip, not an end', async () => {
+  const health = { passive_decay: H({ attempts: 1, committed: 5, ended: 0, rejections: { abandoned: 1 }, last_rejection: { reason_code: 'abandoned', reason: 'hvac_started' } }) };
+  const text = await analysisCard(ENGINES(), health);
+  assert.match(text, /Passive windows\s+ended normally: 0 · skipped: 1 · last skipped: Measurement interrupted/, text);
+});
+
 async function debugText(engines, pipeline) {
   const payloads = { automation_state: { thermal_pipeline: pipeline, unit: 'celsius' }, engines, event_log: { events: [] }, backtest: {} };
   const b = await boot('nd_debug.js', payloads, 'celsius');
@@ -144,6 +155,12 @@ await check('Debug: the rolling list is not a lifetime count; stretch ends are "
   assert.match(text, /skipped hvac_heat.*?\| 3\|/s, text);
   assert.match(text, /\| 100 or more\|/, text);
   assert.match(text, /not a lifetime total/, text);
+});
+
+await check('Debug: a missing degree rate stays a dash, never "0"', async () => {
+  const e = ENGINES({ k_active_hvac: { active: true, value: { heat: null, cool: -6.0 }, confidence: 'low' } });
+  const text = await debugText(e, { pending: [], rejection_log_counts: {} });
+  assert.match(text, /heat — · cool -3\.333 °C\/h/, text);
 });
 
 console.log('learning_display_1775: ' + n + ' checks passed');

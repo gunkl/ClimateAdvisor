@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "{at_least, select, yes {minstens } other {}}{minutes} min zonder meting",
   "activity.fact_breach_in_h": "overschrijding over {hours} u",
   "activity.fact_ca_last_tried": "CA probeerde laatst: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusion_item": "{reason} (×{n})",
   "activity.fact_cycle_exclusions": "vandaag uitgesloten cycli: {reasons}",
   "activity.fact_deadband_applied": "dode zone toegepast: {deadband}",
   "activity.fact_decline_margin": "dalingsmarge: {margin}°",

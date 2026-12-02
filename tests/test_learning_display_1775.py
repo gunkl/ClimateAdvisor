@@ -63,6 +63,21 @@ class TestStoredReason:
         assert ev["reason"] == "hvac_started"
         assert ev["reason_code"] == REJECT_ABANDONED  # an unclassified end keeps the old code
 
+    def test_a_new_abandoned_event_is_a_skip_but_an_old_one_reads_as_an_end(self):
+        """HVAC starting with too few samples ends a passive stretch with NO chart-log fit: that is a skip, not an
+        'ended normally'. Only an old ``abandoned`` entry (no ``reason`` key) on a stretch type reads as an end."""
+        cls = _get_coordinator_class()
+        coord = _make_coordinator_stub_for_rejection()
+        coord._commit_observation_if_sufficient = types.MethodType(cls._commit_observation_if_sufficient, coord)
+        _seed(coord, OBS_TYPE_PASSIVE_DECAY)
+        coord._commit_observation_if_sufficient(OBS_TYPE_PASSIVE_DECAY, "hvac_started")
+        new = coord._rejection_log[OBS_TYPE_PASSIVE_DECAY][-1]
+        assert new["reason"] == "hvac_started" and new["reason_code"] == REJECT_ABANDONED
+        assert not cls._is_stretch_end(OBS_TYPE_PASSIVE_DECAY, new)
+        assert cls._is_stretch_end(OBS_TYPE_PASSIVE_DECAY, {"reason_code": REJECT_ABANDONED})  # stored by <= 0.9.105
+        assert not cls._is_stretch_end(OBS_TYPE_HVAC_HEAT, {"reason_code": REJECT_ABANDONED})
+        assert cls._is_stretch_end(OBS_TYPE_VENT_FAN_DECAY, {"reason_code": REJECT_STRETCH_ENDED, "reason": "x"})
+
     def test_record_false_leaves_no_event_but_still_drops_the_observation(self):
         coord = _make_coordinator_stub_for_rejection()
         _seed(coord, OBS_TYPE_VENT_WINDOW_DECAY)
@@ -132,25 +147,47 @@ def _health_coord(log, config=None, committed=()):
 class TestLearningHealth:
     def test_stretch_ends_are_counted_apart_from_rejections(self):
         log = {OBS_TYPE_PASSIVE_DECAY: [{"reason_code": REJECT_STRETCH_ENDED}] * 3 + [{"reason_code": "ols_bad_fit"}]}
-        h = _health_coord(log, committed=["passive"])._build_learning_health()[OBS_TYPE_PASSIVE_DECAY]
+        h = _health_coord(log, committed=["passive"])._build_learning_health(for_display=True)[OBS_TYPE_PASSIVE_DECAY]
         assert h["ended"] == 3
         assert h["attempts"] == 2  # 1 committed + 1 real rejection; the ends are not attempts that failed
         assert h["rejections"][REJECT_STRETCH_ENDED] == 3
 
     def test_old_abandoned_entries_on_a_stretch_type_count_as_ends_only_there(self):
         log = {
-            OBS_TYPE_PASSIVE_DECAY: [{"reason_code": REJECT_ABANDONED}] * 4,  # stored before 0.9.106, no "reason" key
+            OBS_TYPE_PASSIVE_DECAY: [{"reason_code": REJECT_ABANDONED}] * 4  # stored before 0.9.106, no "reason" key
+            + [{"reason_code": REJECT_ABANDONED, "reason": "hvac_started"}],  # new: cut short before any fit
             OBS_TYPE_HVAC_HEAT: [{"reason_code": REJECT_ABANDONED}] * 2,
         }
-        h = _health_coord(log)._build_learning_health()
-        assert h[OBS_TYPE_PASSIVE_DECAY]["ended"] == 4
+        h = _health_coord(log)._build_learning_health(for_display=True)
+        assert h[OBS_TYPE_PASSIVE_DECAY]["ended"] == 4  # the new abandoned (it has a reason) is not an end
         assert h[OBS_TYPE_HVAC_HEAT]["ended"] == 0
         assert h[OBS_TYPE_HVAC_HEAT]["attempts"] == 2
 
+    def test_the_sensor_attribute_shape_is_unchanged(self):
+        """The default call (the sensor attribute that automations may read) keeps its shape."""
+        log = {
+            OBS_TYPE_PASSIVE_DECAY: [
+                {"reason_code": REJECT_STRETCH_ENDED, "reason": "x"},
+                {"reason_code": "ols_bad_fit"},
+            ],
+            OBS_TYPE_VENT_FAN_DECAY: [],
+        }
+        h = _health_coord(log, {"fan_mode": "disabled"}, committed=["passive"])._build_learning_health()
+        assert "ended" not in h[OBS_TYPE_PASSIVE_DECAY]
+        assert REJECT_STRETCH_ENDED not in h[OBS_TYPE_PASSIVE_DECAY]["rejections"]
+        assert (
+            h[OBS_TYPE_PASSIVE_DECAY]["attempts"] == 2
+        )  # 1 committed + 1 rejection; the stretch_ended event is not a known code there
+        assert OBS_TYPE_VENT_FAN_DECAY in h
+
     def test_no_fan_rows_when_fan_mode_is_disabled(self):
         log = {OBS_TYPE_VENT_FAN_DECAY: [{"reason_code": REJECT_STRETCH_ENDED}]}
-        assert OBS_TYPE_VENT_FAN_DECAY not in _health_coord(log, {"fan_mode": "disabled"})._build_learning_health()
-        assert OBS_TYPE_VENT_FAN_DECAY in _health_coord(log, {"fan_mode": "whole_house_fan"})._build_learning_health()
+        assert OBS_TYPE_VENT_FAN_DECAY not in _health_coord(log, {"fan_mode": "disabled"})._build_learning_health(
+            for_display=True
+        )
+        assert OBS_TYPE_VENT_FAN_DECAY in _health_coord(log, {"fan_mode": "whole_house_fan"})._build_learning_health(
+            for_display=True
+        )
 
     def test_the_pipeline_summary_counts_ends_apart_and_drops_the_fan_row(self):
         cls = _get_coordinator_class()
@@ -238,7 +275,7 @@ class TestEndOfDayWarning:
             {"hvac_runtime_minutes": 45.0, "cycle_exclusions": {"cycle_setpoint_change": 1, "cycle_too_short": 2}},
             "fahrenheit",
         )
-        assert "cycles excluded today: cycle_too_short x2, cycle_setpoint_change x1" in settings
+        assert "cycles excluded today: Heating or cooling cycle was too short to measure (×2)" in settings
 
     def test_an_old_event_without_the_key_still_renders(self):
         _label, settings = asc.EVENT_RENDERERS["thermal_learning_no_observations"](

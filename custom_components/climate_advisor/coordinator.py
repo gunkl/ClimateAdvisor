@@ -18296,21 +18296,30 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _is_stretch_end(obs_type: str, event: dict) -> bool:
         """True for a stored event that is a normal end of a passive/ventilation stretch (Issue #1775).
 
-        Older versions wrote these with the generic ``abandoned`` code and no ``reason`` key, so for the three
-        stretch types that code counts as an end too."""
-        code = event.get("reason_code", REJECT_ABANDONED) if isinstance(event, dict) else None
-        return code == REJECT_STRETCH_ENDED or (obs_type in _STRETCH_OBS_TYPES and code == REJECT_ABANDONED)
+        ``stretch_ended`` is only written after the chart-log fit ran. Versions before 0.9.106 wrote every end of
+        these types as ``abandoned`` with no ``reason`` key, so an ``abandoned`` event WITHOUT that key on a stretch
+        type reads as an end too (shown as "ended", not claimed as fitted). A new ``abandoned`` event (it has a
+        ``reason``) is a stretch cut short before any fit ran, e.g. HVAC started with too few samples: a real skip."""
+        if not isinstance(event, dict):
+            return False
+        code = event.get("reason_code", REJECT_ABANDONED)
+        return code == REJECT_STRETCH_ENDED or (
+            obs_type in _STRETCH_OBS_TYPES and code == REJECT_ABANDONED and "reason" not in event
+        )
 
-    def _build_learning_health(self) -> dict:
+    def _build_learning_health(self, *, for_display: bool = False) -> dict:
         """Aggregate _rejection_log into a per-obs-type health dict for get_thermal_model().
 
         Returns a dict keyed by obs_type, each value containing:
-          - attempts: committed + rejections (stretch ends are not attempts that failed, Issue #1775)
+          - attempts: committed + total rejections
           - committed: number of successfully committed observations
           - rejections: per-reason-code counts
-          - ended: passive/ventilation stretches that ended normally after their chart-log fit ran (the
-            ``stretch_ended`` code, plus the generic ``abandoned`` code older versions wrote for those types)
           - last_rejection: the most recent rejection event dict, or None
+
+        ``for_display=True`` (the dashboard payload and the AI context, Issue #1775) adds ``ended`` per type (normal
+        stretch ends, see ``_is_stretch_end``), leaves them out of ``attempts`` and drops the ventilation-fan row
+        when no fan is configured. The default keeps the shape the ``thermal_learning_health`` sensor attribute has
+        always had (automations may read it).
         """
         all_obs_types = [
             OBS_TYPE_PASSIVE_DECAY,
@@ -18328,7 +18337,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             REJECT_OLS_WRONG_SIGN,
             REJECT_OLS_BOUNDS,
             REJECT_ABANDONED,
-            REJECT_STRETCH_ENDED,
             REJECT_INDOOR_UNAVAILABLE,
             REJECT_WINDOW_TOO_SHORT,
             REJECT_NO_INTERIOR_PEAK,
@@ -18346,6 +18354,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             REJECT_CYCLE_NO_OFF_EDGE,
             REJECT_CYCLE_SENSOR_SWAP,
         ]
+        if for_display:
+            all_reason_codes.append(REJECT_STRETCH_ENDED)  # the sensor attribute keeps its old set of codes
         _hvac_mode_to_obs_type = {
             "passive": OBS_TYPE_PASSIVE_DECAY,
             "vent_window": OBS_TYPE_VENT_WINDOW_DECAY,
@@ -18357,7 +18367,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         health = {}
         thermal_observations = getattr(self.learning._state, "thermal_observations", [])
         rejection_log = getattr(self, "_rejection_log", {})
-        _fan_off = self._fan_mode_disabled()
+        _fan_off = for_display and self._fan_mode_disabled()
         for obs_type in all_obs_types:
             if obs_type == OBS_TYPE_VENT_FAN_DECAY and _fan_off:
                 continue  # Issue #1775: no fan configured, so there is nothing to learn about it
@@ -18377,16 +18387,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if isinstance(thermal_observations, list)
                 else 0
             )
-            ended = rejection_counts.get(REJECT_STRETCH_ENDED, 0)
-            if obs_type in _STRETCH_OBS_TYPES:
-                ended += rejection_counts.get(REJECT_ABANDONED, 0)  # older versions stored these ends as "abandoned"
             health[obs_type] = {
-                "attempts": committed + sum(rejection_counts.values()) - ended,
+                "attempts": committed + sum(rejection_counts.values()),
                 "committed": committed,
                 "rejections": rejection_counts,
-                "ended": ended,
                 "last_rejection": last,
             }
+            if for_display:
+                ended = sum(1 for ev in events if self._is_stretch_end(obs_type, ev))
+                health[obs_type]["ended"] = ended
+                health[obs_type]["attempts"] -= ended
 
         # Issue #1512: the pooled cycle model's current fit per mode (the codes above count what it excluded)
         _cache = getattr(self.learning._state, "thermal_model_cache", None)
@@ -21182,7 +21192,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             is_historical = (now - anchor_dt).total_seconds() > 3600
 
         thermal_model = (
-            self.learning.get_thermal_model(learning_health=self._build_learning_health()) if self.learning else {}
+            self.learning.get_thermal_model(learning_health=self._build_learning_health(for_display=True))
+            if self.learning
+            else {}
         )
         unit = self.config.get("temp_unit", "fahrenheit")
         _LOGGER.debug(

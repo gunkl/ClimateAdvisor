@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "{at_least, select, yes {pelo menos } other {}}{minutes} min sem leitura",
   "activity.fact_breach_in_h": "excesso dentro de {hours} h",
   "activity.fact_ca_last_tried": "última tentativa do CA: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusion_item": "{reason} (×{n})",
   "activity.fact_cycle_exclusions": "ciclos excluídos hoje: {reasons}",
   "activity.fact_deadband_applied": "zona morta aplicada: {deadband}",
   "activity.fact_decline_margin": "margem de descida: {margin}°",

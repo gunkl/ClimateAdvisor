@@ -54,6 +54,7 @@
   "activity.fact_blind_min": "senza lettura {at_least, select, yes {almeno } other {}}{minutes} min",
   "activity.fact_breach_in_h": "superamento tra {hours} h",
   "activity.fact_ca_last_tried": "ultimo tentativo di CA: {mode}{has_setpoint, select, yes { @ {setpoint}} other {}}{has_result, select, yes { ({result})} other {}}",
+  "activity.fact_cycle_exclusion_item": "{reason} (×{n})",
   "activity.fact_cycle_exclusions": "cicli esclusi oggi: {reasons}",
   "activity.fact_deadband_applied": "banda morta applicata: {deadband}",
   "activity.fact_decline_margin": "margine di calo: {margin}°",

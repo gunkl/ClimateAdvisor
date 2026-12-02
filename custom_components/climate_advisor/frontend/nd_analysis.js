@@ -250,7 +250,8 @@
         'k_passive ' + Number(kp.value).toFixed(4) + ' /h · time constant ' + Math.round(1 / Math.abs(kp.value)) + ' h', calib(kp.confidence));
       // Issue #1775: k_active_heat/cool are only kept current while the legacy engine is primary; on another primary
       // they are frozen, so the line is hidden there (the cycle line below and the decisions rows carry the live rate)
-      var kaSrc = (dr.k_active_heat || dr.k_active_cool || {}).source, legacyActive = !kaSrc || kaSrc === 'v3';
+      var srcOf = {}; (E.decisions || []).forEach(function (r) { if (r && r.key) srcOf[r.key] = r.source; });
+      var kaSrc = srcOf.k_active_heat || srcOf.k_active_cool, legacyActive = !kaSrc || kaSrc === 'v3';
       if (hv && hv.value && legacyActive) row(T('model.hvac_rates', { heat: nf(rateDisp(hv.value.heat), 1) + eu, cool: nf(Math.abs(rateDisp(hv.value.cool)), 1) + eu }),
         'k_active heat ' + Number(rateDisp(hv.value.heat)).toFixed(2) + ' · cool ' + Number(rateDisp(hv.value.cool)).toFixed(2) + ' ' + eu + '/h', calib(hv.confidence));
       // Issues #1512/#1516: the cycle model's measured heating and cooling rate, how sure it is, and the coast after a run.
@@ -318,7 +319,7 @@
         rej -= ended; if (rej < 0) rej = 0; tot += rej;
         // Issue #1775: a passive/ventilation stretch that ended after its fit ran is "ended", never "skipped"; the last
         // reason shown is the last genuine skip (an end is not one)
-        var lr = h.last_rejection, lastIsEnd = lr && (lr.reason_code === 'stretch_ended' || (ended && lr.reason_code === 'abandoned' && STRETCH_KEYS.indexOf(k) >= 0));
+        var lr = h.last_rejection, lastIsEnd = lr && (lr.reason_code === 'stretch_ended' || (lr.reason_code === 'abandoned' && !('reason' in lr) && STRETCH_KEYS.indexOf(k) >= 0));
         var last = lr && lr.reason_code && !lastIsEnd ? reasonText(lr.reason_code) : '';
         var txt = STRETCH_KEYS.indexOf(k) >= 0
           ? T('model.ended_line', { n: ended, has_skipped: rej ? 'yes' : 'no', skipped: rej, has_last: last && rej ? 'yes' : 'no', last: last })

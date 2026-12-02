@@ -15,6 +15,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_registry import RegistryEntryDisabler
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.climate_advisor.const import COMPANION_HOLD_OFF_SECONDS
 from tests_ha.test_unload_cleanup import _seed_entry, _setup_zone
 
 TEMP = "sensor.thermostat_current_temperature"
@@ -85,7 +86,7 @@ async def test_device_temperature_sensor_is_logged_in_a_chart_row(hass: HomeAssi
     await hass.async_block_till_done()
 
 
-async def test_control_reads_the_finer_sensor_and_falls_back(hass: HomeAssistant, tmp_path) -> None:
+async def test_control_reads_the_finer_sensor_and_falls_back(hass: HomeAssistant, tmp_path, freezer) -> None:
     """Issue #1230 R1b: CA's indoor reading is 68.54 (not the thermostat's 69) once proven, 69 when the sensor drops.
 
     Occupant view: heat/cool edges and the chart's ``indoor`` see the real temperature instead of 1 F steps, and a
@@ -107,6 +108,9 @@ async def test_control_reads_the_finer_sensor_and_falls_back(hass: HomeAssistant
     assert reading.source_entity == TEMP and reading.primary_value == 68.54
 
     hass.states.async_set(TEMP, "unavailable")
+    # Issue #1775: a brief dropout is held at the last good value for the hold-off, then falls back to the thermostat.
+    assert coordinator._get_indoor_temp() == 68.54
+    freezer.tick(COMPANION_HOLD_OFF_SECONDS + 1)
     assert coordinator._get_indoor_temp() == 69.0
     assert coordinator._get_indoor_temp_with_provenance().companion_reason == "unavailable"
 

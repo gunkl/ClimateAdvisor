@@ -41,15 +41,15 @@ ZONE_SCOPED_SERVICES = (
     "reset_learning_data",
 )
 
-RESPOND_SUGGESTION_SCHEMA = vol.Schema(
+RESPOND_SUGGESTION_SCHEMA: Any = vol.Schema(
     {
         vol.Required("entry_id"): cv.string,
         vol.Required("action"): vol.In(["accept", "dismiss"]),
         vol.Required("suggestion_key"): cv.string,
     }
 )
-ENTRY_ID_ONLY_SCHEMA = vol.Schema({vol.Required("entry_id"): cv.string})
-RESET_LEARNING_SCHEMA = vol.Schema(
+ENTRY_ID_ONLY_SCHEMA: Any = vol.Schema({vol.Required("entry_id"): cv.string})
+RESET_LEARNING_SCHEMA: Any = vol.Schema(
     {
         vol.Required("entry_id"): cv.string,
         vol.Optional("scope", default="all"): vol.In(["thermal_model", "weather_bias", "suggestions", "all"]),
@@ -194,6 +194,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
                 zone_entry = hass.config_entries.async_get_entry(zone_coordinator._entry_id)
+                if zone_entry is None:  # narrowing: an unresolvable entry fails inside the handler as it always did
+                    raise LookupError(f"config entry {zone_coordinator._entry_id} not found")
                 diag: dict[str, Any] = await async_get_diagnostics_payload(hass, zone_entry)
             except Exception as err:
                 cooldown.release(zone_coordinator, cooldown.ACTION_DIAGNOSTICS)

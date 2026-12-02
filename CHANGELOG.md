@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.106] — 2026-12-02
+
+### Changed
+- #1637 (internal; no behaviour change): eight more modules now pass the strict type checker (control quality, services, zone registry, chart log, repairs, prediction accuracy, thermal confidence and the cycle store), with added type annotations and type narrowing only. They join the strict-typing list, so they cannot regress.
+
 ## [0.9.105] — 2026-11-30
 
 ### Changed

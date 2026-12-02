@@ -13,10 +13,10 @@ import os
 import sys
 import tempfile
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.util import dt as dt_util
 
@@ -45,6 +45,11 @@ def _parse_ts(ts_str: str) -> datetime | None:
 def _row_ts(entry: dict[str, Any]) -> datetime | None:
     """A row's parsed ``ts`` (``None`` when missing or unparseable)."""
     return _parse_ts(entry.get("ts", ""))
+
+
+# Rows reaching a bisection are time-sorted with every ``ts`` parseable (``_time_sorted_rows``), so the key never
+# yields ``None`` there; typed accordingly for ``bisect`` (no runtime change: it is ``_row_ts`` itself).
+_SORTED_ROW_TS = cast("Callable[[dict[str, Any]], datetime]", _row_ts)
 
 
 def _order_after(last: datetime | None, timestamps: Iterable[datetime | None]) -> tuple[bool, datetime | None]:
@@ -103,7 +108,7 @@ def _bucket_comfort_target(group: list[dict[str, Any]]) -> float | None:
     """
     if not any(e.get("comfort_target") is not None for e in group):
         return None
-    vals = [
+    vals: list[float] = [
         e["comfort_target"] if e.get("comfort_target") is not None else e["setpoint"]
         for e in group
         if e.get("comfort_target") is not None or e.get("setpoint") is not None
@@ -441,7 +446,7 @@ class ChartStateLog:
             # (~log2(n) parses) instead of parsing every row of up to a year once an hour on the event loop. Keeps
             # exactly the suffix the walk below would keep.
             rows, n = sorted_rows
-            lo = bisect.bisect_left(rows, cutoff, 0, n, key=_row_ts)
+            lo = bisect.bisect_left(rows, cutoff, 0, n, key=_SORTED_ROW_TS)
             if lo:
                 kept_rows = rows[lo:]
                 self._entries = kept_rows
@@ -493,8 +498,8 @@ class ChartStateLog:
             # instead of parsing every row of up to a year to keep the last few days. The [cutoff, before) slice is
             # exactly what the full scan below keeps.
             rows, n = sorted_rows
-            lo = bisect.bisect_left(rows, cutoff, 0, n, key=_row_ts)
-            hi = bisect.bisect_left(rows, before, lo, n, key=_row_ts) if before is not None else n
+            lo = bisect.bisect_left(rows, cutoff, 0, n, key=_SORTED_ROW_TS)
+            hi = bisect.bisect_left(rows, before, lo, n, key=_SORTED_ROW_TS) if before is not None else n
             filtered = rows[lo:hi]
         else:
             # Out of order (a clock stepped back) or a row without a usable ts: the full scan.
@@ -531,7 +536,7 @@ class ChartStateLog:
     # Internal helpers
     # ------------------------------------------------------------------
 
-    def _note_order(self, entries: list[dict[str, Any]], timestamps: list[datetime | None]) -> None:
+    def _note_order(self, entries: list[dict[str, Any]], timestamps: Sequence[datetime | None]) -> None:
         """Record the time order of ``entries`` from timestamps a full pass already parsed (load / prune)."""
         ordered, last = _order_after(None, timestamps)
         self._order = (entries, len(entries) if ordered else -1, last)

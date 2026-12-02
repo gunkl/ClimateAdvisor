@@ -1290,8 +1290,9 @@ def _mode_grades(
     ``GATE_MIN_ACCEPTED_STARTS`` usable thermostat starts AND, on the ``GATE_MIN_ANCHORS``+ anchors where that mode
     ran, the model beats "no change" at the skill lead by ``GATE_MIN_SKILL``. A mode the home did not use in the window
     is ``unseen``; a mode the equipment cannot provide (``served``, Issue #1775) is ``unserved``.
-    These per-mode grades are display only, but the served modes (Issue #1775) also decide which modes the whole-model ``confidence`` (the grade
-    every decision reads) requires: an unserved mode is not required, see :func:`fit`."""
+    These per-mode grades are display only, but the served modes (Issue #1775) also decide which modes the
+    whole-model ``confidence`` (the grade every decision reads) requires: an unserved mode is not required, see
+    :func:`fit`."""
     if confidence == "none":
         return {m: {"grade": "none", "reason": "no usable fit"} for m in ("heat", "cool")}
     errs = prob.mode_errors(hp, step)

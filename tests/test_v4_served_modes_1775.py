@@ -159,3 +159,75 @@ class TestWords:
         assert s["served_modes"] is None
         why, _ = v4_shadow.describe_grade(s)
         assert "both heating and cooling" in why
+
+
+def _stub(service_kwargs, *, climate_modes=("heat", "cool"), stored_fit=None):
+    state = SimpleNamespace(attributes={"hvac_modes": list(climate_modes)}) if climate_modes is not None else None
+    stub = SimpleNamespace(
+        config={"climate_entity": "climate.t"},
+        hass=SimpleNamespace(states=SimpleNamespace(get=lambda _e: state)),
+        _v4_store=SimpleNamespace(v4_model={"fit": stored_fit} if stored_fit is not None else None),
+        zone_service=lambda: zc.ZoneService(**service_kwargs),
+    )
+    stub._v4_thermostat_modes_unknown = lambda: coord_mod.ClimateAdvisorCoordinator._v4_thermostat_modes_unknown(stub)
+    return stub
+
+
+class TestStickyServedModes:
+    @pytest.fixture(autouse=True)
+    def _service(self, monkeypatch):
+        monkeypatch.setattr(coord_mod, "_zone_service_of", lambda c: c.zone_service())
+
+    def call(self, stub):
+        return coord_mod.ClimateAdvisorCoordinator._v4_equipment_modes(stub)
+
+    def test_unavailable_thermostat_keeps_the_stored_modes(self):
+        stub = _stub({}, climate_modes=None, stored_fit={"served_modes": ["heat"]})
+        assert self.call(stub) == ["heat"]
+
+    def test_unavailable_with_no_stored_modes_is_both(self):
+        assert self.call(_stub({}, climate_modes=None, stored_fit={})) is None
+        assert self.call(_stub({}, climate_modes=None)) is None
+
+    def test_a_thermostat_that_advertises_both_overrides_the_stored_modes(self):
+        stub = _stub({}, stored_fit={"served_modes": ["heat"]})
+        assert self.call(stub) is None
+
+    def test_live_answer_wins_over_stored(self):
+        stub = _stub(
+            {"heat": False, "heat_reason": zc.REASON_EQUIPMENT}, climate_modes=("cool",),
+            stored_fit={"served_modes": ["heat"]},
+        )  # fmt: skip
+        assert self.call(stub) == ["cool"]
+
+
+class TestRunFitWiring:
+    def test_run_fit_passes_the_equipment_modes_into_the_payload(self):
+        import asyncio
+        import functools
+        from unittest.mock import AsyncMock, MagicMock
+
+        captured: dict = {}
+
+        async def process_job(_job, payload_fn, _timeout):
+            captured["fn"] = payload_fn
+            raise RuntimeError("stop after capturing the payload")  # the fit's own failure path keeps the model
+
+        lock = MagicMock()
+        lock.__aenter__ = AsyncMock()
+        lock.__aexit__ = AsyncMock(return_value=False)
+        stub = MagicMock()
+        stub.zone_label = "z"
+        stub._v4_persist_attempt = AsyncMock()
+        stub._v4_node_inputs.return_value = {
+            "primary": HALL, "sensors": [HALL], "aliases": [], "sleep_window": None,
+        }  # fmt: skip
+        stub._v4_fit_lock.return_value = lock
+        stub._process_job = process_job
+        stub._executor_job = AsyncMock()
+        stub._chart_log.raw_entries.return_value = []
+        stub.config = {}
+        stub._v4_equipment_modes.return_value = ["heat"]
+        asyncio.run(coord_mod.ClimateAdvisorCoordinator._v4_run_fit(stub, "nightly"))
+        fn = captured["fn"]
+        assert isinstance(fn, functools.partial) and fn.keywords["served_modes"] == ["heat"]

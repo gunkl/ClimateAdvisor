@@ -155,6 +155,8 @@ class EmitterRoll:
 #: A time constant at or below this (hours, 3.6 minutes) is treated as no emitter state at all: ``alpha = beta = 0`` and
 #: the model is v4's step for step, replay and emulation. A forced-air fit collapses to the 0.05 h lower bound, so it
 #: runs exactly v4's physics instead of a 20 % lag it does not have.
+#: This is a deliberate snap of beta to 0, not a smooth limit: it puts a small step in the cost surface at 0.06 h
+#: (just above it alpha is exp(-0.25/0.06) ~ 0.016), and the bound's lower edge (0.05 h) sits inside the snapped region.
 TAU_NEGLIGIBLE_H = 0.06
 
 

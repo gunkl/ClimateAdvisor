@@ -465,6 +465,15 @@ def test_forced_air_plant_collapses_tau_and_the_diagnostics_show_no_lag() -> Non
     assert "suggest" not in d
 
 
+def test_a_slow_sensor_inflates_tau_e_on_a_forced_air_house() -> None:
+    """Known limitation (spec, Selection): a sensor's own lag fits like an emitter, which is why the user chooses."""
+    plain = _emit(1.0, forced_air=True)
+    lagged = _emit(1.0, forced_air=True, sensor_lag=0.5)
+    assert plain.house["tau_e"] < 0.15
+    assert lagged.house["tau_e"] > 0.3
+    assert pe.emitter_diagnostics(lagged)["cost_cut"] > 0.5
+
+
 def test_no_integration_module_imports_the_emitter_model() -> None:
     root = Path(pe.__file__).parent
     for f in root.glob("*.py"):
@@ -474,9 +483,9 @@ def test_no_integration_module_imports_the_emitter_model() -> None:
 
 
 @cache
-def _walk_forward(tau: float, forced_air: bool = False) -> dict[str, dict[int, float]]:
+def _walk_forward(tau: float, forced_air: bool = False, seed: int = 1) -> dict[str, dict[int, float]]:
     """Fit on the first 24 days, predict hourly anchors of the last 6 with the emulated thermostat: MAE by lead."""
-    s = list(_data(tau, forced_air=forced_air))
+    s = list(_data(tau, forced_air=forced_air, seed=seed))
     cut = 24 * 96
     train = s[:cut]
     me = pe.fit(train, primary=ROOM, tz=TZ, now=train[-1].ts)
@@ -516,17 +525,38 @@ def _walk_forward(tau: float, forced_air: bool = False) -> dict[str, dict[int, f
     return {k: {lead: sum(v) / len(v) for lead, v in d.items()} for k, d in errs.items()}
 
 
-EPS = 0.03  # F: noise between two fits of the same house
+SEEDS = (1, 2, 3, 4, 5)  # fixed in advance, not chosen to pass
 
 
-@pytest.mark.parametrize(("tau", "forced"), [(0.5, False), (1.0, False), (1.0, True)])
-def test_emitter_never_worse_than_v4_walk_forward_and_better_with_an_emitter(tau: float, forced: bool) -> None:
-    mae = _walk_forward(tau, forced)
-    for lead in (1, 4, 12):
-        assert mae["em"][lead] <= mae["v4"][lead] + EPS, (lead, mae)
-    if not forced:
-        for lead in (1, 4):
-            assert mae["em"][lead] < mae["v4"][lead], (lead, mae)
+def _mean_delta(tau: float, forced: bool) -> dict[int, float]:
+    """Mean over SEEDS of (emitter MAE - v4 MAE) per lead, F. One seed is one noise draw and one weather wave: the
+    per-seed delta has a spread of 0.01-0.09 F (measured, see the spec), so only the mean is asserted."""
+    runs = [_walk_forward(tau, forced, sd) for sd in SEEDS]
+    return {lead: sum(r["em"][lead] - r["v4"][lead] for r in runs) / len(runs) for lead in (1, 4, 12)}
+
+
+@pytest.mark.parametrize(
+    ("tau", "forced", "better_1h", "better_4h", "max_12h"),
+    [
+        # measured 5-seed means (em - v4): tau 0.5 -0.036 / -0.067 / +0.012; tau 1 -0.063 / -0.051 / -0.002;
+        # tau 2 -0.171 / -0.165 / -0.060; forced air +0.003 / -0.013 / +0.008. The bounds keep a margin over the
+        # standard error of a 5-seed mean (about 0.02-0.04 F); at 12 h no better-than-v4 claim is made.
+        (0.5, False, 0.0, -0.03, 0.05),
+        (1.0, False, -0.03, -0.03, 0.05),
+        (2.0, False, -0.08, -0.08, 0.05),
+        (1.0, True, None, None, 0.03),
+    ],
+)
+def test_walk_forward_mean_against_v4_over_seeds(
+    tau: float, forced: bool, better_1h: float | None, better_4h: float | None, max_12h: float
+) -> None:
+    d = _mean_delta(tau, forced)
+    if forced:  # no emitter: within noise of v4 at every lead
+        assert all(abs(v) <= 0.03 for v in d.values()), d
+    else:
+        assert better_1h is not None and better_4h is not None
+        assert d[1] <= better_1h and d[4] <= better_4h, d
+    assert d[12] <= max_12h, d
 
 
 # ---------------------------------------------------------------------------- degenerate input, schema, determinism
@@ -749,7 +779,9 @@ def test_backtest_engine_emitter_scores_emitter_v4_and_flat_on_the_same_anchors(
         st = ca[lead]["heating"]
         assert st["emitter_n"] >= 20
         assert st["cmp_emitter_mae"] < st["cmp_flat_mae"]
-        assert st["cmp_emitter_mae"] < st["cmp_v4_mae"], (lead, st)
+        # one seed: 1 h and 4 h are clearly better; 12 h has no better-than-v4 claim (seed spread 0.04-0.09 F)
+        slack = 0.0 if lead != "12h" else 0.05
+        assert st["cmp_emitter_mae"] < st["cmp_v4_mae"] + slack, (lead, st)
     week = next(w for w in emitter_report["weeks"] if w.get("emitter"))
     # the chart_log path (rows, action-change rows, 15-minute resampling) recovers the true tau 1.0 as the duty-based
     # fits do; the run's timezone must be the plant's (an 8 h offset shifts the sun term and drags tau to ~0.6)

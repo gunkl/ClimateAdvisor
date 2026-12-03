@@ -254,8 +254,13 @@ class CaDevThermostatSimConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            # Issue #1533: keep the stored keys that are NOT on this form (the occupancy schedules the options flow
+            # saved), but take every form field only from the submission: Home Assistant omits a cleared optional
+            # field (the off offsets), and it must stay cleared rather than come back from the old data.
+            form_keys = {str(k) for k in _build_schema(defaults={}).schema}
+            kept = {k: v for k, v in entry.data.items() if k not in form_keys}
             return self.async_update_reload_and_abort(
-                entry, data=_apply_rate_presets(user_input), title=user_input["name"]
+                entry, data={**kept, **_apply_rate_presets(user_input)}, title=user_input["name"]
             )
 
         return self.async_show_form(

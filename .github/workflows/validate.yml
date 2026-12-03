@@ -181,8 +181,9 @@ jobs:
         run: python3 tools/coverage_ratchet.py check reports/coverage.json --summary "$GITHUB_STEP_SUMMARY"
 
   # Issue #1645 (Platinum strict-typing): strict mypy over the package, in the real-HA environment (mypy has to see the
-  # real Home Assistant). Modules listed in .strict-typing must stay clean, a module that becomes clean must be added,
-  # nothing may leave the list, and new modules must pass from day one (tools/typing_ratchet.py).
+  # real Home Assistant). The whole package is strict: --require-all fails on any mypy error anywhere in it and on any
+  # module not listed in .strict-typing; nothing may leave the list (tools/typing_ratchet.py). validate-and-test
+  # (required on main) needs this job, so a typing error blocks the merge.
   typing:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -202,7 +203,7 @@ jobs:
       - name: Strict typing ratchet (mypy)
         run: >
           uv run --locked --only-group test-ha python tools/typing_ratchet.py
-          --base "origin/${{ github.base_ref || github.ref_name }}" --summary "$GITHUB_STEP_SUMMARY"
+          --require-all --base "origin/${{ github.base_ref || github.ref_name }}" --summary "$GITHUB_STEP_SUMMARY"
 
   validate-and-test:
     if: always()

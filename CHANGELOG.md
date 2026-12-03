@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.128] — 2026-12-03
+
+### Added
+- #1353 (room sensors, part 1): a new **Rooms** section in the zone's Configure dialog. List up to 10 rooms per zone, each with a name ("Office", "Kids' room") and its own temperature sensor; edit or delete them at any time. Your zone's main indoor sensor and the thermostat's own temperature sensor cannot be used (the zone already reads them); the bedroom (sleep) sensor can. For now the rooms are only saved: nothing changes in how your house is controlled, and saving a room needs no reload. Each room's "heat needed / cool needed" output, for your own register or damper automations, arrives in a following release. Climate Advisor never controls dampers itself. Older releases simply ignore the saved rooms.
+
 ## [0.9.117] — 2026-12-02
 
 ### Added

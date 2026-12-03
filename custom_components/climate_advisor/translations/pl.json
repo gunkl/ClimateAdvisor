@@ -190,6 +190,7 @@
           "core": "Ustawienia podstawowe",
           "setpoints": "Temperatury zadane",
           "temperature_sources": "Źródła temperatury",
+          "rooms": "Pomieszczenia",
           "sensors": "Czujniki i wentylator",
           "occupancy": "Obecność",
           "schedule": "Harmonogram",
@@ -277,6 +278,30 @@
           "sleep_indoor_humidity_entity": "Czujnik wilgotności w sypialni, pokazywany na wykresie Status, gdy aktywny jest harmonogram snu. Tylko do wykresu: żadna decyzja o ogrzewaniu ani chłodzeniu go nie używa. Zostaw puste, aby wykryć automatycznie.",
           "thermostat_companion_sensor": "Wiele termostatów podaje w głównej encji pełne stopnie, ale ma na tym samym urządzeniu także dokładniejszy czujnik temperatury. Tryb Auto używa tego dokładniejszego czujnika, gdy okaże się, że pokazuje ten sam odczyt (w granicach 1 °F, z ułamkami, gdy termostat pokazuje pełne stopnie), a gdy go zabraknie lub się rozjedzie, wraca do odczytu samego termostatu. Dotyczy tylko źródła „wbudowany czujnik termostatu”. Tryb Wył. zawsze używa odczytu samego termostatu.",
           "thermostat_recalibration_guard": "Niektóre termostaty przez mniej więcej 40 minut pokazują wartość zawyżoną o kilka stopni, gdy piec sam się wyłączy (zadziała jego zabezpieczenie przed przegrzaniem), a pomieszczenie jest wciąż poniżej nastawy. Włączone (domyślnie): Climate Advisor wykrywa skok, zapisuje ostrzeżenie, pokazuje powiadomienie w Naprawach, które można zignorować, pomija te odczyty w tym, czego uczy się o domu, i odczytuje pomieszczenie z czujnika snu lub osobnego czujnika wewnętrznego, aż termostat się ustabilizuje. Dotyczy tylko sytuacji, gdy źródłem wewnętrznym jest wbudowany czujnik termostatu. Wyłączone ignoruje skok."
+        }
+      },
+      "rooms": {
+        "title": "Pomieszczenia",
+        "description": "Dodaj do {max} pomieszczeń, każde z własnym czujnikiem temperatury (dodano: {count}). Na razie pomieszczenia są tylko zapisywane: nic się nie zmienia w sterowaniu tą strefą. Kolejna wersja da każdemu pomieszczeniu wyjście „potrzebne grzanie / potrzebne chłodzenie”.",
+        "data": {
+          "room_manage": "Zarządzaj pomieszczeniem"
+        },
+        "data_description": {
+          "room_manage": "Wybierz pomieszczenie do edycji lub dodaj nowe."
+        }
+      },
+      "rooms_edit": {
+        "title": "Pomieszczenie",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy ani czujników samego termostatu; czujnika sypialni można.",
+        "data": {
+          "room_name": "Nazwa pomieszczenia",
+          "room_sensor": "Czujnik temperatury",
+          "delete_room": "Usuń to pomieszczenie"
+        },
+        "data_description": {
+          "room_name": "Krótka nazwa, np. „Gabinet”, do 40 znaków, inna niż nazwy pozostałych pomieszczeń.",
+          "room_sensor": "Czujnik temperatury w tym pomieszczeniu. Każdy czujnik może należeć tylko do jednego pomieszczenia.",
+          "delete_room": "Włącz i zatwierdź, aby usunąć to pomieszczenie."
         }
       },
       "sensors": {
@@ -558,7 +583,16 @@
       "vacation_cool_below_away_warning": "Chłodzenie podczas wakacji jest chłodniejsze niż chłodzenie podczas nieobecności, więc wakacje zużywają więcej energii niż zwykły dzień poza domem. Zatwierdź ponownie, aby to zachować.",
       "vacation_freeze_warning": "Przy tym ustawieniu ogrzewanie podczas wakacji spada poniżej 45 °F (7 °C). Podczas długiego wyjazdu rury mogą zamarznąć. Zatwierdź ponownie, aby to zachować.",
       "thermostat_shared_zone": "Inna strefa Climate Advisor już używa tego termostatu. Wybierz inny termostat.",
-      "lockout_overlap": "Blokada ogrzewania musi być co najmniej 2 °C (3,6 °F) powyżej blokady chłodzenia; w przeciwnym razie, gdy obie są aktywne, są temperatury zewnętrzne, przy których nie wolno ani grzać, ani chłodzić."
+      "lockout_overlap": "Blokada ogrzewania musi być co najmniej 2 °C (3,6 °F) powyżej blokady chłodzenia; w przeciwnym razie, gdy obie są aktywne, są temperatury zewnętrzne, przy których nie wolno ani grzać, ani chłodzić.",
+      "room_name_required": "Wpisz nazwę pomieszczenia.",
+      "room_name_invalid": "Użyj nazwy o długości do 40 znaków, w jednym wierszu.",
+      "room_name_duplicate": "Inne pomieszczenie w tej strefie ma już tę nazwę.",
+      "room_sensor_not_found": "Ten czujnik nie istnieje. Wybierz inny czujnik.",
+      "room_sensor_not_temperature": "Ten czujnik nie mierzy temperatury. Wybierz czujnik temperatury.",
+      "room_sensor_is_main": "To główny czujnik wewnętrzny strefy, którego strefa już używa. Wybierz inny czujnik.",
+      "room_sensor_is_companion": "Ten czujnik należy do termostatu, który strefa już odczytuje. Wybierz inny czujnik.",
+      "room_sensor_duplicate": "Inne pomieszczenie już używa tego czujnika.",
+      "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń (10). Usuń pomieszczenie, aby dodać kolejne."
     }
   },
   "issues": {
@@ -627,7 +661,9 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, tylko ogrzewanie, tylko gdy {entity} jest włączone)",
     "ai_limit_output": "{integration}: limit odpowiedzi ({setting}) wynosi {value} tokenów; potrzeba co najmniej {required}.",
     "ai_limit_context": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów; potrzeba co najmniej {required}.",
-    "ai_limit_combined": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów. Mieści zarówno pytanie, jak i odpowiedź, więc potrzeba co najmniej {required}."
+    "ai_limit_combined": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów. Mieści zarówno pytanie, jak i odpowiedź, więc potrzeba co najmniej {required}.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Dodaj pomieszczenie"
   },
   "entity": {
     "binary_sensor": {

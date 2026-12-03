@@ -190,6 +190,7 @@
           "core": "Core Settings",
           "setpoints": "Temperature Setpoints",
           "temperature_sources": "Temperature Sources",
+          "rooms": "Rooms",
           "sensors": "Sensors & Fan",
           "occupancy": "Occupancy",
           "schedule": "Schedule",
@@ -277,6 +278,30 @@
           "sleep_indoor_humidity_entity": "The humidity sensor in the bedroom, shown on the Status chart while your sleep schedule is active. Chart only: no heating or cooling decision uses it. Leave blank to detect automatically.",
           "thermostat_companion_sensor": "Many thermostats report whole degrees on the main entity but also have a finer temperature sensor on the same device. Auto uses that finer sensor once it proves to be the same reading (within 1 degree F, showing fractions while the thermostat shows whole degrees) and falls back to the thermostat's own reading if it goes missing or disagrees. Only applies to the thermostat's built-in sensor source. Off always uses the thermostat's own reading.",
           "thermostat_recalibration_guard": "Some thermostats report a reading several degrees too high for up to about 40 minutes after the furnace shuts itself off (its high-limit safety trips) while the room is still below the setpoint. When on (default), Climate Advisor spots the jump, logs a warning, shows a Repairs notice you can ignore, keeps those readings out of what it learns about the house, and reads the room from your sleep sensor or dedicated indoor sensor until the thermostat settles. Only applies when the indoor source is the thermostat's built-in sensor. Off ignores the jump."
+        }
+      },
+      "rooms": {
+        "title": "Rooms",
+        "description": "Add up to {max} rooms, each with its own temperature sensor ({count} added). For now the rooms are only saved: nothing changes in how this zone is controlled. A following release gives each room a heat needed / cool needed output.",
+        "data": {
+          "room_manage": "Manage room"
+        },
+        "data_description": {
+          "room_manage": "Choose a room to edit, or add a new one."
+        }
+      },
+      "rooms_edit": {
+        "title": "Room",
+        "description": "Give the room a name and pick its temperature sensor. The zone's main indoor sensor and the thermostat's own sensors cannot be used; the bedroom sensor can.",
+        "data": {
+          "room_name": "Room name",
+          "room_sensor": "Temperature sensor",
+          "delete_room": "Delete this room"
+        },
+        "data_description": {
+          "room_name": "A short name such as \"Office\", up to 40 characters, different from your other rooms.",
+          "room_sensor": "The temperature sensor in this room. Each sensor can belong to one room only.",
+          "delete_room": "Turn on and submit to delete this room."
         }
       },
       "sensors": {
@@ -558,7 +583,16 @@
       "vacation_cool_below_away_warning": "Vacation cooling is cooler than away cooling, so a vacation uses more energy than a normal day out. Submit again to keep this.",
       "vacation_freeze_warning": "With this setting, vacation heating ends up below 45 °F (7 °C). Pipes can freeze during a long trip. Submit again to keep this.",
       "thermostat_shared_zone": "Another Climate Advisor zone already uses this thermostat. Pick a different thermostat.",
-      "lockout_overlap": "The heating lockout must be at least 2 °C (3.6 °F) above the cooling lockout; otherwise, once both have engaged, there are outdoor temperatures at which neither heating nor cooling is allowed."
+      "lockout_overlap": "The heating lockout must be at least 2 °C (3.6 °F) above the cooling lockout; otherwise, once both have engaged, there are outdoor temperatures at which neither heating nor cooling is allowed.",
+      "room_name_required": "Enter a name for the room.",
+      "room_name_invalid": "Use a name of up to 40 characters, on one line.",
+      "room_name_duplicate": "Another room in this zone already has this name.",
+      "room_sensor_not_found": "This sensor does not exist. Pick another sensor.",
+      "room_sensor_not_temperature": "This sensor does not measure temperature. Pick a temperature sensor.",
+      "room_sensor_is_main": "This is the zone's main indoor sensor, which the zone already uses. Pick another sensor.",
+      "room_sensor_is_companion": "This sensor belongs to the thermostat, which the zone already reads. Pick another sensor.",
+      "room_sensor_duplicate": "Another room already uses this sensor.",
+      "rooms_max_reached": "This zone has the most rooms allowed (10). Delete a room to add another."
     }
   },
   "issues": {
@@ -627,7 +661,9 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, heating only, only while {entity} is on)",
     "ai_limit_output": "{integration}: the output limit ({setting}) is {value} tokens; it needs at least {required}.",
     "ai_limit_context": "{integration}: the context window ({setting}) is {value} tokens; it needs at least {required}.",
-    "ai_limit_combined": "{integration}: the context window ({setting}) is {value} tokens. It holds both the question and the answer, so it needs at least {required}."
+    "ai_limit_combined": "{integration}: the context window ({setting}) is {value} tokens. It holds both the question and the answer, so it needs at least {required}.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Add a room"
   },
   "entity": {
     "binary_sensor": {

@@ -190,6 +190,7 @@
           "core": "Kerninstellingen",
           "setpoints": "Streeftemperaturen",
           "temperature_sources": "Temperatuurbronnen",
+          "rooms": "Kamers",
           "sensors": "Sensoren en ventilator",
           "occupancy": "Aanwezigheid",
           "schedule": "Schema",
@@ -277,6 +278,30 @@
           "sleep_indoor_humidity_entity": "De luchtvochtigheidssensor in de slaapkamer, getoond in de statusgrafiek zolang je slaapschema actief is. Alleen voor de grafiek: geen verwarmings- of koelbeslissing gebruikt hem. Laat leeg om automatisch te detecteren.",
           "thermostat_companion_sensor": "Veel thermostaten melden hele graden op de hoofdentiteit, maar hebben op hetzelfde apparaat ook een nauwkeurigere temperatuursensor. ‘Auto’ gebruikt die nauwkeurigere sensor zodra die dezelfde meting blijkt te geven (binnen 1 °F, met decimalen terwijl de thermostaat hele graden toont) en valt terug op de eigen meting van de thermostaat als die ontbreekt of afwijkt. Geldt alleen voor de ingebouwde sensor van de thermostaat als bron. ‘Uit’ gebruikt altijd de eigen meting van de thermostaat.",
           "thermostat_recalibration_guard": "Sommige thermostaten tonen tot ongeveer 40 minuten lang een waarde die enkele graden te hoog is nadat de ketel zichzelf heeft uitgeschakeld (de oververhittingsbeveiliging sprong aan) terwijl de kamer nog onder het setpoint is. Aan (standaard): Climate Advisor ziet de sprong, logt een waarschuwing, toont een Reparaties-melding die je kunt negeren, houdt die metingen buiten wat het over het huis leert en leest de kamer van je slaapsensor of eigen binnensensor tot de thermostaat tot rust komt. Geldt alleen als de binnenbron de ingebouwde sensor van de thermostaat is. Uit negeert de sprong."
+        }
+      },
+      "rooms": {
+        "title": "Kamers",
+        "description": "Voeg tot {max} kamers toe, elk met een eigen temperatuursensor ({count} toegevoegd). Voorlopig worden de kamers alleen opgeslagen: er verandert niets aan hoe deze zone wordt geregeld. Een volgende versie geeft elke kamer een uitvoer 'verwarming nodig / koeling nodig'.",
+        "data": {
+          "room_manage": "Kamer beheren"
+        },
+        "data_description": {
+          "room_manage": "Kies een kamer om te bewerken, of voeg een nieuwe toe."
+        }
+      },
+      "rooms_edit": {
+        "title": "Kamer",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel.",
+        "data": {
+          "room_name": "Kamernaam",
+          "room_sensor": "Temperatuursensor",
+          "delete_room": "Deze kamer verwijderen"
+        },
+        "data_description": {
+          "room_name": "Een korte naam zoals 'Kantoor', maximaal 40 tekens, anders dan je andere kamers.",
+          "room_sensor": "De temperatuursensor in deze kamer. Elke sensor kan maar bij één kamer horen.",
+          "delete_room": "Schakel in en verstuur om deze kamer te verwijderen."
         }
       },
       "sensors": {
@@ -558,7 +583,16 @@
       "vacation_cool_below_away_warning": "De vakantiekoeling staat koeler dan de koeling bij afwezigheid. Een vakantie kost dus meer energie dan een gewone dag van huis. Verstuur opnieuw om dit te behouden.",
       "vacation_freeze_warning": "Met deze instelling komt de vakantieverwarming onder 45 °F (7 °C). Tijdens een lange reis kunnen leidingen bevriezen. Verstuur opnieuw om dit te behouden.",
       "thermostat_shared_zone": "Een andere Climate Advisor-zone gebruikt deze thermostaat al. Kies een andere thermostaat.",
-      "lockout_overlap": "De verwarmingsblokkering moet minstens 2 °C (3,6 °F) boven de koelblokkering liggen; anders zijn er, zodra beide actief zijn, buitentemperaturen waarbij verwarmen noch koelen is toegestaan."
+      "lockout_overlap": "De verwarmingsblokkering moet minstens 2 °C (3,6 °F) boven de koelblokkering liggen; anders zijn er, zodra beide actief zijn, buitentemperaturen waarbij verwarmen noch koelen is toegestaan.",
+      "room_name_required": "Vul een naam in voor de kamer.",
+      "room_name_invalid": "Gebruik een naam van maximaal 40 tekens, op één regel.",
+      "room_name_duplicate": "Een andere kamer in deze zone heeft al deze naam.",
+      "room_sensor_not_found": "Deze sensor bestaat niet. Kies een andere sensor.",
+      "room_sensor_not_temperature": "Deze sensor meet geen temperatuur. Kies een temperatuursensor.",
+      "room_sensor_is_main": "Dit is de hoofdbinnensensor van de zone, die de zone al gebruikt. Kies een andere sensor.",
+      "room_sensor_is_companion": "Deze sensor hoort bij de thermostaat, die de zone al uitleest. Kies een andere sensor.",
+      "room_sensor_duplicate": "Een andere kamer gebruikt deze sensor al.",
+      "rooms_max_reached": "Deze zone heeft het maximale aantal kamers (10). Verwijder een kamer om er een toe te voegen."
     }
   },
   "issues": {
@@ -627,7 +661,9 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, alleen verwarmen, alleen als {entity} aan staat)",
     "ai_limit_output": "{integration}: de uitvoerlimiet ({setting}) is {value} tokens; er zijn minstens {required} nodig.",
     "ai_limit_context": "{integration}: het contextvenster ({setting}) is {value} tokens; er zijn minstens {required} nodig.",
-    "ai_limit_combined": "{integration}: het contextvenster ({setting}) is {value} tokens. Het bevat zowel de vraag als het antwoord, dus er zijn minstens {required} nodig."
+    "ai_limit_combined": "{integration}: het contextvenster ({setting}) is {value} tokens. Het bevat zowel de vraag als het antwoord, dus er zijn minstens {required} nodig.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Kamer toevoegen"
   },
   "entity": {
     "binary_sensor": {

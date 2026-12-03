@@ -68,6 +68,17 @@ All setpoints accept 40–95°F (4–35°C), in steps of 1°F (0.5°C). If a com
 | **Thermostat Finer Sensor** `thermostat_companion_sensor` | Many thermostats show whole degrees but have a finer sensor on the same device. Auto uses it once it proves to be the same reading (68.54°F instead of 69°F) and falls back to the thermostat if it goes missing or disagrees. Applies only when the indoor source is the thermostat. Choose Off if the finer reading looks wrong. | Auto | Auto, Off |
 | **Recalibration Guard** `thermostat_recalibration_guard` | Some thermostats read several degrees too high for up to about 40 minutes after the furnace shuts itself off (its high-limit safety trips) while the room is still below the setpoint. On: Climate Advisor spots the jump, logs a warning, shows an ignorable Repairs notice, keeps those readings out of thermal learning, and reads the room from the sleep sensor or a dedicated indoor sensor until the thermostat settles. Applies only when the indoor source is the thermostat. Off ignores the jump. | On | On, Off |
 
+## Rooms
+
+Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids' room"). For now the rooms are only saved: nothing changes in how the zone is controlled, and saving a room needs no reload. A following release gives each room its own "heat needed / cool needed" output for your register or damper automations. Climate Advisor never controls dampers itself. Design: [rooms-spec.md](rooms-spec.md).
+
+| Setting | What it does | Default | Values |
+|---|---|---|---|
+| **Manage room** `room_manage` | Pick a room to edit, or add a new one. Add is not offered once the zone has 10 rooms. | None | One of your rooms, or Add a room |
+| **Room name** `room_name` | A short name for the room, shown with its outputs. Surrounding spaces are removed. | Blank (required) | Up to 40 characters, one line, different from the zone's other rooms (ignoring case) |
+| **Temperature sensor** `room_sensor` | The temperature sensor in this room. It cannot be the zone's main indoor sensor or one of the thermostat's own sensors (the zone already reads those), and each sensor can belong to one room only. The bedroom sensor (Sleep Indoor Temp Sensor) can also be a room. | None (required) | A temperature `sensor` |
+| **Delete this room** `delete_room` | Turn on and submit to delete the room you are editing. Shown only when editing. | Off | On, Off |
+
 ## Sensors & Fan
 
 | Setting | What it does | Default | Values |

@@ -190,6 +190,7 @@
           "core": "Definições principais",
           "setpoints": "Temperaturas-alvo",
           "temperature_sources": "Fontes de temperatura",
+          "rooms": "Divisões",
           "sensors": "Sensores e ventoinha",
           "occupancy": "Presença",
           "schedule": "Horário",
@@ -277,6 +278,30 @@
           "sleep_indoor_humidity_entity": "O sensor de humidade do quarto, mostrado no gráfico de Estado enquanto o horário de sono está ativo. Apenas para o gráfico: nenhuma decisão de aquecimento ou arrefecimento o usa. Deixe em branco para deteção automática.",
           "thermostat_companion_sensor": "Muitos termóstatos indicam graus inteiros na entidade principal, mas têm também um sensor de temperatura mais preciso no mesmo dispositivo. Auto usa esse sensor mais preciso depois de provar que dá a mesma leitura (dentro de 1 grau F, mostrando frações enquanto o termóstato mostra graus inteiros) e volta à leitura do próprio termóstato se desaparecer ou divergir. Aplica-se apenas à fonte do sensor integrado do termóstato. Desligado usa sempre a leitura do próprio termóstato.",
           "thermostat_recalibration_guard": "Alguns termostatos indicam vários graus a mais durante até cerca de 40 minutos depois de a caldeira se desligar sozinha (a segurança de sobreaquecimento disparou) enquanto a divisão ainda está abaixo do ponto de ajuste. Ligado (predefinição): o Climate Advisor deteta o salto, regista um aviso, mostra um aviso de Reparações que pode ignorar, deixa essas leituras fora do que aprende sobre a casa e lê a divisão a partir do seu sensor de sono ou sensor interior dedicado até o termostato estabilizar. Só se aplica quando a fonte interior é o sensor incorporado do termostato. Desligado ignora o salto."
+        }
+      },
+      "rooms": {
+        "title": "Divisões",
+        "description": "Adicione até {max} divisões, cada uma com o seu próprio sensor de temperatura ({count} adicionadas). Por agora as divisões são apenas guardadas: nada muda na forma como esta zona é controlada. Uma próxima versão dará a cada divisão uma saída «precisa de aquecimento / precisa de arrefecimento».",
+        "data": {
+          "room_manage": "Gerir divisão"
+        },
+        "data_description": {
+          "room_manage": "Escolha uma divisão para editar ou adicione uma nova."
+        }
+      },
+      "rooms_edit": {
+        "title": "Divisão",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
+        "data": {
+          "room_name": "Nome da divisão",
+          "room_sensor": "Sensor de temperatura",
+          "delete_room": "Eliminar esta divisão"
+        },
+        "data_description": {
+          "room_name": "Um nome curto, como «Escritório», com até 40 carateres e diferente das suas outras divisões.",
+          "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão.",
+          "delete_room": "Ative e envie para eliminar esta divisão."
         }
       },
       "sensors": {
@@ -558,7 +583,16 @@
       "vacation_cool_below_away_warning": "O arrefecimento de férias é mais frio do que o arrefecimento em ausência, pelo que umas férias gastam mais energia do que um dia normal fora. Envie novamente para manter.",
       "vacation_freeze_warning": "Com esta definição, o aquecimento de férias fica abaixo de 45 °F (7 °C). Os canos podem congelar durante uma viagem longa. Envie novamente para manter.",
       "thermostat_shared_zone": "Outra zona do Climate Advisor já usa este termóstato. Escolha outro termóstato.",
-      "lockout_overlap": "O bloqueio de aquecimento tem de ficar pelo menos 2 °C (3,6 °F) acima do de arrefecimento; caso contrário, com ambos ativos, há temperaturas exteriores em que nem aquecer nem arrefecer é permitido."
+      "lockout_overlap": "O bloqueio de aquecimento tem de ficar pelo menos 2 °C (3,6 °F) acima do de arrefecimento; caso contrário, com ambos ativos, há temperaturas exteriores em que nem aquecer nem arrefecer é permitido.",
+      "room_name_required": "Introduza um nome para a divisão.",
+      "room_name_invalid": "Use um nome com até 40 carateres, numa só linha.",
+      "room_name_duplicate": "Outra divisão desta zona já tem este nome.",
+      "room_sensor_not_found": "Este sensor não existe. Escolha outro sensor.",
+      "room_sensor_not_temperature": "Este sensor não mede temperatura. Escolha um sensor de temperatura.",
+      "room_sensor_is_main": "Este é o sensor interior principal da zona, que a zona já usa. Escolha outro sensor.",
+      "room_sensor_is_companion": "Este sensor pertence ao termóstato, que a zona já lê. Escolha outro sensor.",
+      "room_sensor_duplicate": "Outra divisão já usa este sensor.",
+      "rooms_max_reached": "Esta zona tem o máximo de divisões permitido (10). Elimine uma divisão para adicionar outra."
     }
   },
   "issues": {
@@ -627,7 +661,9 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, só aquecimento, só quando {entity} estiver ligado)",
     "ai_limit_output": "{integration}: o limite de saída ({setting}) é de {value} tokens; precisa de pelo menos {required}.",
     "ai_limit_context": "{integration}: a janela de contexto ({setting}) é de {value} tokens; precisa de pelo menos {required}.",
-    "ai_limit_combined": "{integration}: a janela de contexto ({setting}) é de {value} tokens. Contém a pergunta e a resposta, por isso precisa de pelo menos {required}."
+    "ai_limit_combined": "{integration}: a janela de contexto ({setting}) é de {value} tokens. Contém a pergunta e a resposta, por isso precisa de pelo menos {required}.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Adicionar uma divisão"
   },
   "entity": {
     "binary_sensor": {

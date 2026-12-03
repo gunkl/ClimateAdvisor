@@ -101,6 +101,7 @@ def _make_options_flow(entry_data: dict):
     flow._updates = {}
     flow._removed = set()
     flow._editing_schedule_id = None
+    flow._editing_room_id = None
     flow.config_entry = _make_config_entry(entry_data)
 
     captured: dict = {}
@@ -2220,6 +2221,7 @@ class TestOptionsFlowMenu:
             "core",
             "setpoints",
             "temperature_sources",
+            "rooms",
             "sensors",
             "occupancy",
             "schedule",

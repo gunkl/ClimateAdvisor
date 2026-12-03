@@ -49,6 +49,7 @@ from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
 from .remote_offset import cap_f, max_magnitude_f
 from .temperature import outdoor_direction_ok_for_thermostat
 from .thermal_confidence import grade_hvac_confidence, grade_solar_confidence
+from .thermal_lead_time import emitter_hold_state
 from .zone_capability import ZoneService
 
 _LOGGER = logging.getLogger(__name__)
@@ -1450,22 +1451,19 @@ class _Simulator:
         t = float(self.start_t)
         mass = t  # the model's hidden mass starts settled at the room
         emitter_e = 0.0  # the emitter's heat (F/h), carried step to step when the stepper has one (phase 4b)
-        step_heat0 = getattr(snap.house_stepper, "step_heat", None)
-        if step_heat0 is not None and grid:
-            # Warm start (4a's emitter_hold_state): a room the thermostat is holding at its heating floor has warm
-            # radiators, not cold ones. Seed with the heat that cancels the room's drift there, floor ``e_start``.
+        if getattr(snap.house_stepper, "step_heat", None) is not None and grid:
+            # Warm start (4a's emitter_hold_state): a room the thermostat is HOLDING at its heating floor (within one
+            # swing of it, either side) has warm radiators, not cold ones. A room well above the floor is not being
+            # heated and a room well under it is catching up from cold: both start cold, as before.
             _g0 = grid[0]
-            if (
-                _g0[8]
-                and _g0[6] is not None
-                and t >= _g0[6] - (r.swing_heat if r.swing_heat is not None else THERMAL_SWING_DEFAULT_F)
-            ):
-                _step = dt_h
-                _free = snap.house_stepper.step(t, t, _g0[1], 0.0, 0.0, _g0[4])[0]
-                _need = (t - _free) / _step
-                emitter_e = float(
-                    max(float(snap.house_stepper.e_start or 0.0), min(float(snap.house_stepper.heat_gain), _need))
+            _sw = r.swing_heat if r.swing_heat is not None else THERMAL_SWING_DEFAULT_F
+            if _g0[8] and _g0[6] is not None and _g0[6] - _sw <= t <= _g0[6] + _sw:
+                _out0 = _g0[1]
+                _hold = emitter_hold_state(
+                    snap.house_stepper, t, lambda _ts: _out0, _g0[0] - timedelta(minutes=SIM_STEP_MINUTES)
                 )
+                if _hold is not None:
+                    emitter_e = _hold
         mass_prev = emitter_prev = 0.0  # set per step on the emitter path
         steps: list[SimStep] = []
         hvac_total = 0.0
@@ -1536,11 +1534,11 @@ class _Simulator:
                         else:
                             lo, hi = 0.0, 1.0
                             for _ in range(EMITTER_DUTY_BISECT_ITERATIONS):
-                                mid = 0.5 * (lo + hi)
-                                if step_heat(t, mass_prev, emitter_prev, mid, *run_args)[0] < hold_floor:
-                                    lo = mid
+                                duty_try = 0.5 * (lo + hi)
+                                if step_heat(t, mass_prev, emitter_prev, duty_try, *run_args)[0] < hold_floor:
+                                    lo = duty_try
                                 else:
-                                    hi = mid
+                                    hi = duty_try
                             duty = hi
                             nxt, mass, emitter_e = step_heat(t, mass_prev, emitter_prev, duty, *run_args)
                         hvac_min, hvac_mode = duty * SIM_STEP_MINUTES, "heat"

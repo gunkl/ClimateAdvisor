@@ -8537,7 +8537,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._current_classification is not None:
             inputs = v4_shadow.with_armed_band(
                 inputs,
-                band_at=band_resolver_for(self._current_classification, self.config),
+                band_at=band_resolver_for(self._current_classification, self.config, self._stop_early_bedtime),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
@@ -9155,7 +9155,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_sensor_label="bedroom sensor" if sleep_entity else None,
             sleep_gap_f=self._sleep_gap_f(reading.primary_value, sleep_entity),
             primary_sensor_label="thermostat",
-            band_at=band_resolver_for(c, self.config),
+            band_at=band_resolver_for(c, self.config, self._stop_early_bedtime),
             occupancy_mode=self._occupancy_mode,
             day_modes=day_modes,
             day_type=c.day_type,
@@ -9991,7 +9991,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._current_classification is not None:
             inputs = cycle["inputs"] = v4_shadow.with_armed_band(
                 inputs,
-                band_at=band_resolver_for(self._current_classification, self.config),
+                band_at=band_resolver_for(self._current_classification, self.config, self._stop_early_bedtime),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
@@ -12334,6 +12334,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._resolve_tou_schedule_state()
         await self._apply_tou_schedule()
         self._push_tou_bank_card_status()
+
+    def _stop_early_bedtime(self) -> datetime | None:
+        """The bedtime an early stop (phase 4b) is armed until, or None when none is in force."""
+        engine = getattr(self, "automation_engine", None)
+        try:
+            if engine is not None and engine.stop_early_active(dt_util.now()) is True:
+                until = getattr(engine, "_stop_early_until", None)
+                return until if isinstance(until, datetime) else None
+        except Exception:  # noqa: BLE001 - a plan read must never fail on this
+            return None
+        return None
 
     async def _async_stop_heating_early_check(self) -> None:
         """Start the bedtime setback ahead of bedtime on the same 5-minute check (Issue #1775, phase 4b).

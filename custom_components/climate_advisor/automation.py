@@ -1313,20 +1313,28 @@ def resolve_active_band(
     )
 
 
-def band_resolver_for(classification: DayClassification, config: dict) -> Callable[[datetime, str], ComfortBand]:
+def band_resolver_for(
+    classification: DayClassification,
+    config: dict,
+    stopped_early_until: Callable[[], datetime | None] | None = None,
+) -> Callable[[datetime, str], ComfortBand]:
     """``(instant, occupancy_mode) -> ComfortBand`` for the operation timeline (Issue #1230 R3a).
 
     The same ``select_comfort_band()`` call ``resolve_active_band()`` makes, but asked about any instant and
     occupancy, so the timeline reads the engine's own band at every wake/sleep boundary instead of keeping a second
     copy of the band maths. Read-only: it commands nothing.
+
+    ``stopped_early_until`` (Issue #1775, phase 4b): when it returns the bedtime of an early stop that is in force,
+    every instant before that bedtime reads the sleep band, so the plan shows the setback the thermostat was told.
     """
 
     def _band(at: datetime, occupancy_mode: str) -> ComfortBand:
+        until = stopped_early_until() if stopped_early_until is not None else None
         return select_comfort_band(
             classification,
             config,
             occupancy_mode=occupancy_mode,
-            in_sleep_window=_in_sleep_window(at, config),
+            in_sleep_window=(until is not None and at < until) or _in_sleep_window(at, config),
             aggressive_savings=bool(config.get("aggressive_savings", False)),
         )
 
@@ -13478,6 +13486,17 @@ class AutomationEngine:
             return None
         return bed if bed > now else bed + timedelta(days=1)
 
+    def _thermostat_already_at(self, floor_f: float) -> bool:
+        """True when the thermostat's live heat setpoint is the given sleep floor (within 0.6 F)."""
+        state = self.hass.states.get(self.climate_entity)
+        if state is None:
+            return False
+        for key in ("temperature", "target_temp_low"):
+            value = read_state_temp_f(state, key, self._temp_unit)
+            if value is not None:
+                return abs(value - floor_f) < 0.6
+        return False
+
     async def maybe_stop_heating_early(
         self, now: datetime, outdoor_at: Callable[[datetime], float | None] | None = None
     ) -> bool:
@@ -13509,6 +13528,14 @@ class AutomationEngine:
             return False
         if self._tou_precondition_active(now):
             return False
+        # An occupant's change that is not confirmed yet is theirs to keep (#1119, as bedtime / wake-up / pre-cool and
+        # apply_classification): writing the sleep setpoint now would be read by the confirm timer as the automation
+        # value and drop the change. A dashboard Resume restore in flight is the one writer too (#1312).
+        if self._scheduled_routine_waits_for_pending_override("bedtime setback (early)"):
+            return False
+        if self.resume_restore_pending:
+            return False
+        await self._sync_paused_by_door_with_live_sensors()  # #620, as the other scheduled routines
         gate = decide_scheduled_band_gate(
             occupancy_mode=self._occupancy_mode,
             manual_override_active=self._manual_override_active,
@@ -13527,6 +13554,11 @@ class AutomationEngine:
         )
         if day_band.active != "floor" or not sleep_band.floor < day_band.floor:
             return False
+        if self._thermostat_already_at(sleep_band.floor):
+            # A reload or restart inside the window loses the in-memory flag while the thermostat still holds the sleep
+            # setpoint this feature wrote: take the flag back with no write, so the next cycle keeps the setback.
+            self._stop_early_until = bed
+            return True
         indoor = self._get_indoor_temp_f()
         if indoor is None:
             return False

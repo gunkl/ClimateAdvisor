@@ -15,6 +15,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
 
@@ -22,6 +23,7 @@ from custom_components.climate_advisor import operation_timeline as ot
 from custom_components.climate_advisor import prediction_engines as pe
 from custom_components.climate_advisor.automation import (
     AutomationEngine,
+    band_resolver_for,
     resolve_active_band,
     select_comfort_band,
 )
@@ -314,7 +316,20 @@ def _engine(
         _apply_comfort_band=_apply,
         _band_num=lambda v: str(v),
         _stop_early_until=None,
+        _override_confirm_pending=False,
+        _deferred_while_pending=False,
+        _override_confirm_mode=None,
+        _override_confirm_time=None,
+        resume_restore_pending=False,
+        _sync_paused_by_door_with_live_sensors=AsyncMock(),
+        hass=SimpleNamespace(states=SimpleNamespace(get=lambda _e: None)),
+        climate_entity="climate.thermostat",
+        _temp_unit="fahrenheit",
     )
+    fake._scheduled_routine_waits_for_pending_override = lambda r: (
+        AutomationEngine._scheduled_routine_waits_for_pending_override(fake, r)
+    )
+    fake._thermostat_already_at = lambda f: AutomationEngine._thermostat_already_at(fake, f)
     for key, value in attrs.items():
         setattr(fake, key, value)
     fake.stop_early_active = lambda now: AutomationEngine.stop_early_active(fake, now)
@@ -499,3 +514,160 @@ def test_the_five_minute_check_waits_while_the_restart_coalesces_and_never_raise
     coord._suppress_during_startup_coalescing = lambda _what: False  # type: ignore[method-assign]
     asyncio.run(coord._async_stop_heating_early_check())  # a failing engine is logged, not raised: bedtime still acts
     assert len(calls) == 1
+
+
+# ----------------------------------------------------------- review fixes: a real engine, not a stub
+def _real_engine(stepper: Any, *, indoor: float = 68.0, climate_target: float | None = None) -> tuple[Any, list[Any]]:
+    """A real ``AutomationEngine`` (MagicMock hass) with an emitter stepper, indoor reading and thermostat setpoint."""
+    hass = MagicMock()
+    hass.services.async_call = AsyncMock()
+    hass.async_create_task = MagicMock(side_effect=lambda coro: coro.close())
+    state = (
+        SimpleNamespace(state="heat", attributes={"temperature": climate_target})
+        if climate_target is not None
+        else None
+    )
+    hass.states.get = MagicMock(return_value=state)
+    eng = AutomationEngine(
+        hass=hass,
+        climate_entity="climate.thermostat",
+        weather_entity="weather.forecast_home",
+        door_window_sensors=[],
+        notify_service="notify.notify",
+        config=dict(_BEDTIME_CFG),
+    )
+    eng._current_classification = classification("cold", comfort_heat=68.0, comfort_cool=74.0)
+    eng._control_stepper = lambda: stepper  # type: ignore[method-assign]
+    eng._get_indoor_temp_f = lambda: indoor  # type: ignore[method-assign]
+    eng._last_outdoor_temp = 38.0
+    eng._sync_paused_by_door_with_live_sensors = AsyncMock()  # type: ignore[method-assign]
+    armed: list[Any] = []
+
+    async def _apply(band: Any, *, reason: Any, mode_reason: str = "selector") -> None:
+        armed.append(band)
+
+    eng._apply_comfort_band = _apply  # type: ignore[method-assign]
+    return eng, armed
+
+
+_EARLY_AT = datetime(2026, 1, 15, 21, 55, tzinfo=TZ)  # 35 minutes before the 22:30 bedtime
+
+
+def test_a_real_engine_stops_early_when_nothing_gets_in_the_way() -> None:
+    eng, armed = _real_engine(_emitter_stepper(1.0))
+    assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is True
+    assert len(armed) == 1 and eng.stop_early_active(_EARLY_AT)
+
+
+def test_an_unconfirmed_manual_change_is_not_overwritten_by_the_early_stop() -> None:
+    """The occupant turned it up a moment ago: the confirm timer decides, the early stop waits (#1119)."""
+    eng, armed = _real_engine(_emitter_stepper(1.0))
+    eng._override_confirm_pending = True
+    assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is False
+    assert armed == [] and eng._stop_early_until is None and eng._deferred_while_pending is True
+    eng._override_confirm_pending = False
+    assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is True  # once confirmed it goes on
+
+
+def test_a_dashboard_resume_restore_in_flight_holds_the_early_stop() -> None:
+    eng, armed = _real_engine(_emitter_stepper(1.0))
+    with patch.object(AutomationEngine, "resume_restore_pending", new_callable=PropertyMock, return_value=True):
+        assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is False
+    assert armed == []
+
+
+def test_the_door_pause_is_reconciled_with_the_live_sensors_before_the_gate() -> None:
+    eng, _armed = _real_engine(_emitter_stepper(1.0))
+
+    async def _pause() -> None:
+        eng._paused_by_door = True
+
+    eng._sync_paused_by_door_with_live_sensors = _pause  # type: ignore[method-assign]
+    assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is False
+
+
+@pytest.mark.parametrize("attr", ["_natural_vent_active", "_whf_owns"])
+def test_natural_ventilation_and_the_whole_house_fan_hold_the_early_stop(attr: str) -> None:
+    eng, armed = _real_engine(_emitter_stepper(1.0))
+    if attr == "_natural_vent_active":
+        eng._natural_vent_active = True
+    else:
+        eng._whf_owns_hvac = lambda: True  # type: ignore[method-assign]
+    assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is False
+    assert armed == []
+
+
+def test_a_restart_inside_the_window_takes_the_early_stop_back_without_writing() -> None:
+    """The flag is in memory; the thermostat still holds the sleep setpoint written before the restart."""
+    eng, armed = _real_engine(_emitter_stepper(1.0), indoor=70.0, climate_target=66.0)
+    assert eng._stop_early_until is None
+    assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is True
+    assert armed == [] and eng.stop_early_active(_EARLY_AT)
+    assert eng._stop_early_until == datetime(2026, 1, 15, 22, 30, tzinfo=TZ)
+
+
+def test_the_cycle_arms_the_sleep_band_while_an_early_stop_is_in_force() -> None:
+    """apply_classification resolves the sleep band between the early stop and bedtime (not the day band)."""
+    eng, _armed = _real_engine(_emitter_stepper(1.0))
+    c = eng._current_classification
+    now = datetime(2026, 1, 15, 22, 0, tzinfo=TZ)
+    eng._stop_early_until = datetime(2026, 1, 15, 22, 30, tzinfo=TZ)
+    bands: list[Any] = []
+
+    async def _capture(band: Any, *, reason: Any, mode_reason: str = "selector") -> None:
+        bands.append(band)
+
+    eng._apply_comfort_band = _capture  # type: ignore[method-assign]
+    with patch("custom_components.climate_advisor.automation.dt_util.now", return_value=now):
+        asyncio.run(eng.apply_classification(c))
+        assert [b.floor for b in bands] and bands[-1].floor == 66.0
+        bands.clear()
+        eng._stop_early_until = None  # the same cycle without it arms the day band
+        asyncio.run(eng.apply_classification(c))
+    assert bands and bands[-1].floor == 68.0
+
+
+def test_the_plan_reads_the_sleep_band_until_bedtime_while_the_early_stop_is_in_force() -> None:
+    c = classification("cold", comfort_heat=68.0, comfort_cool=74.0)
+    at = datetime(2026, 1, 15, 22, 0, tzinfo=TZ)
+    bed = datetime(2026, 1, 15, 22, 30, tzinfo=TZ)
+    plain = band_resolver_for(c, _BEDTIME_CFG)
+    early = band_resolver_for(c, _BEDTIME_CFG, lambda: bed)
+    off = band_resolver_for(c, _BEDTIME_CFG, lambda: None)
+    assert plain(at, "home").floor == 68.0 and off(at, "home").floor == 68.0
+    assert early(at, "home").floor == 66.0 and early(bed - timedelta(seconds=1), "home").floor == 66.0
+    assert early(bed, "home") == plain(bed, "home")  # at bedtime the schedule's own sleep band
+    assert early(bed - timedelta(hours=3), "home").floor == 66.0  # only ever asked from now on
+
+
+@pytest.mark.parametrize("indoor", [70.0, 74.0])
+def test_a_room_well_above_the_floor_plans_exactly_as_a_cold_start(
+    indoor: float, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The warm start needs a room held at the floor (within one swing of it); a warm room is not being heated."""
+    stepper = _emitter_stepper()
+    warm = _sim(_cold_snap(stepper, indoor=indoor)).run([])
+    monkeypatch.setattr(ot, "emitter_hold_state", lambda *a, **k: None)  # the old cold start, always
+    cold = _sim(_cold_snap(stepper, indoor=indoor)).run([])
+    assert warm is not None and cold is not None and repr(warm.steps) == repr(cold.steps)
+
+
+def test_a_room_held_at_the_floor_does_start_warm(monkeypatch: pytest.MonkeyPatch) -> None:
+    stepper = _emitter_stepper()
+    warm = _sim(_cold_snap(stepper, indoor=66.5)).run([])
+    monkeypatch.setattr(ot, "emitter_hold_state", lambda *a, **k: None)
+    cold = _sim(_cold_snap(stepper, indoor=66.5)).run([])
+    assert warm is not None and cold is not None and repr(warm.steps) != repr(cold.steps)
+
+
+def test_the_chart_and_plan_read_the_early_stop_through_the_coordinator() -> None:
+    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+
+    bed = datetime(2026, 1, 15, 22, 30, tzinfo=TZ)
+    coord = ClimateAdvisorCoordinator.__new__(ClimateAdvisorCoordinator)
+    assert coord._stop_early_bedtime() is None  # no engine yet
+    eng = SimpleNamespace(stop_early_active=lambda _n: True, _stop_early_until=bed)
+    coord.automation_engine = eng  # type: ignore[assignment]
+    assert coord._stop_early_bedtime() == bed
+    eng.stop_early_active = lambda _n: False
+    assert coord._stop_early_bedtime() is None

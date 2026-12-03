@@ -2090,8 +2090,10 @@ class AutomationEngine:
         """The message parameter for an internal-°F absolute temperature (Issue #1341; ``_t``'s typed twin).
 
         ``value_f`` is typed Optional because the callers hold sensor readings (``outdoor``, ``indoor``,
-        ``vent_floor``) that are ``float | None`` in the type system but already past the decision gate that needs a
-        reading when a message is built; the value is passed through unchanged, exactly as before typing.
+        ``vent_floor``) that are ``float | None`` in the type system. Every caller sits behind a decision that
+        requires both readings, so None is not expected here. If one did arrive it would be passed through
+        unchanged (as before typing): the parameter renders as BAD_PARAM text in production and raises
+        ``I18nError`` in strict/test mode.
         """
         return i18n.Temp(cast(float, value_f), self._temp_unit, decimals)
 
@@ -3787,7 +3789,7 @@ class AutomationEngine:
             on_since = _dt_cls.fromisoformat(self._fan_on_since)
             if on_since.tzinfo is None:
                 on_since = on_since.replace(tzinfo=UTC)
-            now: Any = dt_util.now()  # Any: test stubs of dt_util may return a non-datetime (guarded below)
+            now: object = dt_util.now()  # a stubbed clock may return a non-datetime (guarded below)
             if not isinstance(now, _dt_cls):
                 return 0.0
             if now.tzinfo is None:
@@ -6531,8 +6533,7 @@ class AutomationEngine:
         failure is shown by ``hvac_mode_applied_recovered`` / ``hvac_command_recovered`` /
         ``hvac_mode_not_applied`` / ``hvac_write_blocked_whf_active`` (Issue #1049).
         """
-        _emit_event = getattr(self, "_emit_event_callback", None)
-        if not _emit_event:
+        if not getattr(self, "_emit_event_callback", None):
             return
         try:
             if self._recent_duplicate(
@@ -6547,8 +6548,10 @@ class AutomationEngine:
                     entry["reason"],
                 )
                 return
+            if self._emit_event_callback is None:  # narrows the type; the guard above already returned for None
+                return
             _mode_set_code = entry["reason"] if entry["reason"] in _MODE_SET_REASON_LABELS else "other"
-            _emit_event(
+            self._emit_event_callback(
                 "thermostat_mode_set",
                 {
                     "zone": self._zone_label(),
@@ -12975,7 +12978,9 @@ class AutomationEngine:
         shows an active grace period that still has time remaining.
         """
         source = self._last_resume_source or "manual"
-        duration = int(cast(int, self._grace_duration_seconds))  # called only with a grace armed (duration set)
+        duration = int(
+            cast(int, self._grace_duration_seconds)
+        )  # nothing in production calls this; after restore_state the value is None
         should_notify = False  # Don't notify on re-scheduled expiry after restart
 
         @callback
@@ -13982,8 +13987,10 @@ class AutomationEngine:
 
         # Get sleep heat floor from current sleep band so we preserve it
         _sleep_band = select_comfort_band(
-            # c is None only for a caller-supplied ``modifier`` with no classification yet; the pre-cool trigger is
-            # armed from a classification and select_comfort_band() reads it unconditionally (as before typing).
+            # KNOWN LATENT CRASH (to be fixed separately): ``c`` can be None here in the restart window. The engine's
+            # ``_current_classification`` is not restored on restart and ``apply_classification`` is skipped for 300 s
+            # by startup coalescing, while the coordinator can fire the pre-cool trigger from its restored
+            # classification. select_comfort_band() then fails on None. The cast only satisfies the type checker.
             cast(DayClassification, c),
             self.config,
             occupancy_mode=self._occupancy_mode,
@@ -17774,8 +17781,7 @@ class AutomationEngine:
     # comment on DAY_TYPE_* — an off day still carries a mild/other day_type), per
     # Design §1's table: "An off-classified day now gets real defense (was zero
     # before) at a conservative tier rather than none."
-    # Keyed by day type; ``None`` (no classification yet) is looked up too, and falls back to the mild tier.
-    _COMFORT_DEADBAND_CONF_BY_DAY_TYPE: dict[str | None, tuple[str, float, float, float]] = {
+    _COMFORT_DEADBAND_CONF_BY_DAY_TYPE: dict[str, tuple[str, float, float, float]] = {
         DAY_TYPE_HOT: (
             CONF_COMFORT_DEADBAND_HOT_F,
             DEFAULT_COMFORT_DEADBAND_HOT_F,
@@ -17819,8 +17825,9 @@ class AutomationEngine:
         the comfort-stall detector (``comfort_stall_decision.stall_margins``) as the extra
         distance past the edge before an against-grain stall is declared.
         It is NOT the arming margin: that is the fixed ``COMFORT_MIN_ARMING_MARGIN_F``."""
+        # No day type (no classification yet) falls back to the mild tier, as does an unknown one.
         conf_key, default, lo, hi = self._COMFORT_DEADBAND_CONF_BY_DAY_TYPE.get(
-            day_type, self._COMFORT_DEADBAND_CONF_BY_DAY_TYPE[DAY_TYPE_MILD]
+            day_type if day_type is not None else DAY_TYPE_MILD, self._COMFORT_DEADBAND_CONF_BY_DAY_TYPE[DAY_TYPE_MILD]
         )
         raw = float(self.config.get(conf_key, default))
         return max(lo, min(hi, raw))
@@ -18228,16 +18235,16 @@ class AutomationEngine:
             decision.hold_window_min if decision.hold_window_min is not None else 0.0,
             fsm_inputs.native_family,
         )
-        _emit_event = getattr(self, "_emit_event_callback", None)
         if (
             _announce
-            and _emit_event
+            and getattr(self, "_emit_event_callback", None)
+            and self._emit_event_callback is not None  # narrows the type; implied by the line above
             and not self._recent_duplicate(
                 "comfort_switch_held", (str(decision.hold_candidate_family), str(current)), window_seconds=600
             )
         ):
             try:
-                _emit_event(
+                self._emit_event_callback(
                     "comfort_switch_held",
                     {
                         "candidate_family": decision.hold_candidate_family,
@@ -20581,7 +20588,7 @@ class AutomationEngine:
                 ts = datetime.fromisoformat(ts_iso)
             except ValueError, TypeError:
                 return False
-            now: Any = dt_util.now()  # Any: a stubbed clock may return a non-datetime (guarded below)
+            now: object = dt_util.now()  # a stubbed clock may return a non-datetime (guarded below)
             if not isinstance(now, datetime):
                 return False
             if ts.tzinfo is None:

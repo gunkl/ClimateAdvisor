@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.128] — 2026-12-03
+
+### Changed
+- Quality scale (#1637, internal; no behaviour change): two more modules now pass strict type checking and join the strict-typing list: the indoor temperature resolver and the shadow prediction model. Type annotations and type narrowing only; nothing changes in how your house is controlled or what you see.
+
 ## [0.9.127] — 2026-12-03
 
 ### Changed

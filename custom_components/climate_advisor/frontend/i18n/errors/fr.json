@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback doit être « correct » ou « incorrect »",
   "errors.github_api": "GitHub a renvoyé une erreur (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts doit être un nombre fini de millisecondes.",
+  "errors.invalid_issue": "Le ticket est trop volumineux : le titre peut compter 256 caractères au plus, le texte 65000, et il peut y avoir 5 étiquettes au maximum, de 50 caractères chacune au plus.",
   "errors.invalid_json": "Le corps de la requête n’est pas un JSON valide.",
   "errors.invalid_json_body": "Corps JSON non valide",
   "errors.invalid_type": "Ce type de rapport n’est pas pris en charge.",

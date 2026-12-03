@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from . import zone_registry
 from .const import CONFIG_METADATA, DOMAIN, REDACTED_CONFIG_KEYS, VERSION
 from .diagnostic_snapshot import async_build_diagnostic_snapshot, recent_hvac_events
+from .rooms import CONF_ROOMS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +41,23 @@ _LOGGER = logging.getLogger(__name__)
 # once. `async_redact_data(payload, TO_REDACT)` below remains the second layer for
 # config secrets.
 TO_REDACT = set(REDACTED_CONFIG_KEYS) | {key for key, meta in CONFIG_METADATA.items() if meta.get("sensitive")}
+
+
+def _config_for_diagnostics(config: Any) -> dict[str, Any]:
+    """The zone config with each room's free-text name replaced by ``room_N`` (Issue #1353).
+
+    A room name is personal ("Emma's room") and diagnostics files get attached to public issues. The
+    room ``id`` and ``sensor`` stay so the file is still useful: the chart log and the room tracker
+    key on the id and never carry the name. ``name`` is not added to ``TO_REDACT`` because
+    ``async_redact_data`` matches keys at every depth.
+    """
+    out = dict(config)
+    rooms = out.get(CONF_ROOMS)
+    if isinstance(rooms, list):
+        out[CONF_ROOMS] = [
+            {**room, "name": f"room_{index}"} if isinstance(room, dict) else room for index, room in enumerate(rooms, 1)
+        ]
+    return out
 
 
 def _chart_data_summary(coordinator: Any) -> dict[str, Any]:
@@ -119,7 +137,7 @@ async def async_get_diagnostics_payload(hass: HomeAssistant, entry: ConfigEntry)
                 "zone_capability": _zone_capability(coordinator),
                 "chart_data_summary": _chart_data_summary(coordinator),
                 "learning_summary": coordinator.learning.get_compliance_summary(),
-                "config": dict(coordinator.config),
+                "config": _config_for_diagnostics(coordinator.config),
                 "briefing_state": {
                     "sent_today": coordinator._briefing_sent_today,
                     "briefing_length": len(coordinator._last_briefing),

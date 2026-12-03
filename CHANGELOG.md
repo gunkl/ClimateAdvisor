@@ -8,6 +8,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Added
 - #1775: the simulator can now model radiator and underfloor homes. A new option makes the simulated house heat through a slow emitter, so the room warms slowly after heating starts and keeps warming after it stops. Off by default; the existing simulated homes and scenarios are unchanged.
 
+## [0.9.135] — 2026-12-03
+
+### Fixed
+- Room names (from the Rooms option) are now hidden in the diagnostics download: each room appears as `room_1`, `room_2`, ... and keeps its id and sensor, so the file is still useful to attach to a public issue. The same applies to the `dump_diagnostics` service.
+- The "report an issue" form on the dashboard now refuses, with a clear error, a title over 256 characters, a body over 65000 characters, or more than 5 labels (each up to 50 characters); GitHub would have rejected these anyway. Normal reports are unchanged. The error message is translated into all 17 languages.
+
+## [0.9.134] — 2026-12-03
+
+### Added
+- #1353 (room sensors, part 5): the dashboard's **Analysis** tab has a new **Rooms** panel for zones that list rooms. For each room it shows the temperature now, whether it needs heat or cooling, how far it runs from the main sensor while the system heats and while it cools (over the last 7 days, with the hours observed), a small trend line and a hint: "open the register more", "close the register a bit" or "balanced". Hints appear once a room has at least 6 hours of heating (or cooling) to judge by, and heating and cooling are shown separately. The limits are 1.5 °F (0.8 °C) from the main sensor, the same as the [Balancing manual registers](docs/balancing-manual-registers.md) guide. It is advice only: Climate Advisor never moves a register, vent or damper, and the panel adds no new sensors or stored data. Translated into all 17 languages. The data comes from a new read-only `GET /api/climate_advisor/rooms` endpoint (see the REST API reference).
+
 ## [0.9.133] — 2026-12-03
 
 ### Changed

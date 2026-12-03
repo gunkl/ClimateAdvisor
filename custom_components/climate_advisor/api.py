@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from . import ai_limits, cooldown, i18n, log_capture, prediction_accuracy, status_text, zone_registry
+from . import ai_limits, cooldown, i18n, log_capture, prediction_accuracy, room_balance, status_text, zone_registry
 from .ai_skills_context import OUTDOOR_SENSOR_REASON_LABELS, build_event_timeline_table, build_event_timeline_wire
 from .ai_skills_investigator import report_cut_short
 from .const import (
@@ -40,6 +40,7 @@ from .const import (
     API_PREDICTION_ACCURACY,
     API_RESPOND_SUGGESTION,
     API_RESUME_FROM_PAUSE,
+    API_ROOMS,
     API_SEND_BRIEFING,
     API_STATUS,
     API_SUBMIT_GITHUB_ISSUE,
@@ -276,6 +277,7 @@ _ERROR_KEYS: dict[str, str] = {
     "invalid_type": "errors.invalid_type",
     "not_configured": "errors.not_configured",
     "missing_title": "errors.missing_title",
+    "invalid_issue": "errors.invalid_issue",
     "network_error": "errors.network_error",
     "github_api": "errors.github_api",
     "investigation_failed": "errors.investigation_failed",
@@ -1858,6 +1860,42 @@ class ClimateAdvisorNightStrategyView(HomeAssistantView):
             return self.json(payload)
 
 
+class ClimateAdvisorRoomsView(HomeAssistantView):
+    """GET /api/climate_advisor/rooms - the Rooms panel: each room's numbers and register advice (Issue #1353, PR 5).
+
+    Query: ``zone`` (entry id; ``entry_id`` also accepted); with several zones and no ``zone`` the answer is 400, the
+    same refusal as ``timeline``. The body is ``room_balance.build_room_balance``: temperatures and offsets in the
+    display unit (``unit``), per room its live demand ``state``, ``temperature``, and per season (``heating`` and
+    ``cooling``, each ``null`` until the room has been observed in it) the observed ``hours``, the mean ``offset`` from
+    the main sensor and the ``advice`` code (``learning``, ``open_more``, ``close_a_bit``, ``balanced``), plus a small
+    ``trend`` series. A zone with no rooms answers ``rooms: []``. Read-only advice: the page shows it and Climate
+    Advisor never moves a register or damper. The chart log is walked in the executor.
+    """
+
+    url = API_ROOMS
+    name = "api:climate_advisor:rooms"
+    requires_auth = True
+
+    async def get(self, request: web.Request) -> web.Response:
+        hass = request.app["hass"]
+        coordinator, ambiguous_refused = _resolve_request_zone(hass, request, allow_guess=False)
+        if ambiguous_refused:
+            return self.json(_ambiguous_zone_payload(hass), status_code=400)
+        if not coordinator:
+            return self.json(_error_body(hass, "not_loaded"), status_code=503)
+        with log_capture.zone_scope(coordinator.zone_label):
+            inputs = coordinator.room_balance_inputs()  # read on the loop; the executor gets plain values only
+            window_fn = inputs.pop("window_fn")
+            raw_fn = inputs.pop("raw_fn")
+
+            def _build() -> dict[str, Any]:
+                # Walks the chart log's last week (a few hundred rows); a short pure-Python pass.
+                rows = room_balance.window_rows(window_fn, raw_fn, inputs["now"])
+                return room_balance.build_room_balance(rows=rows, **inputs)
+
+            return self.json(await hass.async_add_executor_job(log_capture.bind_zone_for_executor(_build)))
+
+
 class ClimateAdvisorZonesView(HomeAssistantView):
     """GET /api/climate_advisor/zones - the loaded zones: ``{zones: [{entry_id, title}], zone_count, version}``.
 
@@ -1918,6 +1956,11 @@ class ClimateAdvisorDeleteReportView(HomeAssistantView):
 
 
 _GITHUB_ISSUE_URL_PREFIX = "https://github.com/"
+# Limits on what the issue form may send (GitHub's own title limit is 256 characters, body 65536).
+_GITHUB_ISSUE_TITLE_MAX = 256
+_GITHUB_ISSUE_BODY_MAX = 65000
+_GITHUB_ISSUE_LABELS_MAX = 5
+_GITHUB_ISSUE_LABEL_MAX = 50
 
 
 class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
@@ -1958,6 +2001,13 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
                 return self.json({"error": "missing_title", **_coded_extra(hass, "missing_title")}, status_code=400)
             if not isinstance(labels, list):
                 labels = ["bug"]
+            if (
+                len(title) > _GITHUB_ISSUE_TITLE_MAX
+                or len(issue_body) > _GITHUB_ISSUE_BODY_MAX
+                or len(labels) > _GITHUB_ISSUE_LABELS_MAX
+                or not all(isinstance(lbl, str) and 0 < len(lbl) <= _GITHUB_ISSUE_LABEL_MAX for lbl in labels)
+            ):
+                return self.json({"error": "invalid_issue", **_coded_extra(hass, "invalid_issue")}, status_code=400)
 
             from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -2047,6 +2097,7 @@ API_VIEWS = [
     ClimateAdvisorPredictionAccuracyView,
     ClimateAdvisorTimelineView,
     ClimateAdvisorNightStrategyView,
+    ClimateAdvisorRoomsView,
 ]
 
 # Issue #1454: views that name no zone by design (registered next to API_VIEWS; they never flag an unscoped request).

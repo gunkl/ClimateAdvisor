@@ -1,0 +1,64 @@
+"""Issue #1353 (R3a PR 5): the Rooms panel's rendering logic and its catalog words.
+
+The Node checks (``tests/rooms_panel_1353.mjs``) run here when Node exists and in CI's i18n step (validate.yml). The
+Playwright specs (``tests/ui/rooms-panel-1353.spec.js``) drive the real page and are not in CI.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+FRONTEND = ROOT / "custom_components" / "climate_advisor" / "frontend"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is not installed")
+def test_rooms_panel_node_checks_pass() -> None:
+    r = subprocess.run(
+        ["node", str(ROOT / "tests" / "rooms_panel_1353.mjs")], capture_output=True, text=True, timeout=120
+    )  # noqa: S603, S607
+    assert r.returncode == 0, r.stderr + r.stdout
+
+
+def test_the_node_check_is_wired_into_ci() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "validate.yml").read_text(encoding="utf-8")
+    assert "node tests/rooms_panel_1353.mjs" in workflow
+
+
+def _catalog(lang: str) -> dict[str, str]:
+    path = FRONTEND / "i18n" / "dashboard" / f"{lang}.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_every_rooms_word_is_translated_with_the_same_arguments_in_every_language() -> None:
+    langs = json.loads((FRONTEND / "i18n" / "index.json").read_text(encoding="utf-8"))["languages"]
+    en = {k: v for k, v in _catalog("en").items() if k.startswith("dashboard.rooms.")}
+    assert len(en) == 28
+    for lang in langs:
+        cat = _catalog(lang)
+        for key, english in en.items():
+            text = cat[key]
+            assert text.strip(), (lang, key)
+            assert set(re.findall(r"\{(\w+)\}", text)) == set(re.findall(r"\{(\w+)\}", english)), (lang, key)
+            if lang != "en" and len(english) > 25:  # short words may be the same in a language (Comfort, Trend)
+                assert text != english, (lang, key, "not translated")
+
+
+def test_the_panel_says_it_is_advice_in_the_markup_and_the_catalog() -> None:
+    html = (FRONTEND / "new_dashboard.html").read_text(encoding="utf-8")
+    assert 'id="analysis-rooms"' in html and 'aria-labelledby="an-rooms-h"' in html
+    assert '<script src="nd_rooms.js"></script>' in html
+    note = _catalog("en")["dashboard.rooms.advice_note"]
+    assert "never moves a register" in note and "Advice only" in note
+
+
+def test_the_panel_only_reads_the_rooms_endpoint() -> None:
+    source = (FRONTEND / "nd_rooms.js").read_text(encoding="utf-8")
+    assert re.findall(r"ND\.(?:api|post)\('([^']+)'", source) == ["rooms"]
+    assert "ND.post" not in source

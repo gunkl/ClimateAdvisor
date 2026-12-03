@@ -807,7 +807,7 @@
   }
 
   ND.register('analysis', {
-    show: function () { if (!loaded || ND._anZone !== ND.zone) { ND._anZone = ND.zone; load(); } loadAccuracy(); },
+    show: function () { if (!loaded || ND._anZone !== ND.zone) { ND._anZone = ND.zone; load(); } loadAccuracy(); if (ND.rooms) ND.rooms.load(); },
     refresh: load
   });
   ND.on('init', init);

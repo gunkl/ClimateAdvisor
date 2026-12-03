@@ -501,7 +501,8 @@ from .promise_journal import (
 )
 from .record_text import msg_text, split_msg_fields
 from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolerates_deviation
-from .room_tracker import read_room_temps_f
+from .room_balance import LiveRoom, main_entity_id
+from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import stored_rooms
 from .scheduler import (
     COST_TAG_HIGH,
@@ -1634,6 +1635,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # client and skill registry serve every zone (install-wide AI settings, Issue #1336): attached from
         # hass.data[AI_SHARED_DATA_KEY] in async_restore_state(), which sets self.claude_client.
         self.claude_client: ClaudeAPIClient | None = None
+        # Issue #1353 (R3a PR 5): the zone's room tracker, set by the sensor platform while the zone is loaded; read by
+        # the Rooms panel's endpoint for each room's current state. None for a zone with no rooms or while unloaded.
+        self.room_tracker: RoomDemandTracker | None = None
         self.ai_skills: AISkillRegistry | None = None
         self._investigation_report_history: list[dict] = []
         self._ai_client_config: dict[str, Any] | None = None
@@ -9554,6 +9558,31 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1436: the chart's activity strips right of NOW, read off this same plan (a view field like text_short).
         out["strips"] = strip_spans(tl, dt_util.now(), lang)
         return out
+
+    def room_balance_inputs(self) -> dict[str, Any]:
+        """Everything the Rooms panel's endpoint needs from this zone, read on the event loop (Issue #1353, PR 5).
+
+        The endpoint builds its payload in the executor from these (``room_balance.build_room_balance`` keywords, the
+        chart log's window readers and the clock), so no coordinator attribute is read off the loop. Read-only: nothing
+        here changes zone state, and nothing here (or in the panel) moves a register or damper.
+        """
+        tracker = self.room_tracker
+        zone_rooms = stored_rooms(self.config)
+        live: dict[str, LiveRoom] = {}
+        for room in zone_rooms:
+            reading = tracker.reading(str(room["id"])) if tracker is not None else None
+            if reading is not None:
+                live[str(room["id"])] = LiveRoom(state=reading.state, temp_f=reading.temp_f)
+        return {
+            "rooms": zone_rooms,
+            "main_entity": main_entity_id(self.config),
+            "live": live,
+            "unit": self.config.get("temp_unit", "fahrenheit"),
+            "zone_hvac_action": self._read_chart_hvac_action() or None,
+            "now": dt_util.now(),
+            "window_fn": self._chart_log.rows_between,
+            "raw_fn": self._chart_log.raw_entries,
+        }
 
     def timeline_operations_lines(self) -> list[str]:
         """The briefing's operations section (read from the timeline), or [] without one."""

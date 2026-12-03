@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback은 'correct' 또는 'incorrect'여야 합니다",
   "errors.github_api": "GitHub에서 오류를 반환했습니다 (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts는 밀리초 단위의 유한한 숫자여야 합니다.",
+  "errors.invalid_issue": "이슈가 너무 큽니다. 제목은 256자, 본문은 65000자까지 가능하며, 레이블은 최대 5개이고 각각 50자 이하여야 합니다.",
   "errors.invalid_json": "요청 본문이 올바른 JSON이 아닙니다.",
   "errors.invalid_json_body": "JSON 본문이 올바르지 않습니다",
   "errors.invalid_type": "지원하지 않는 보고서 유형입니다.",

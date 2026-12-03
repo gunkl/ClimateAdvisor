@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback 'correct' या 'incorrect' होना चाहिए",
   "errors.github_api": "GitHub ने त्रुटि लौटाई (HTTP {status})।",
   "errors.invalid_before_ts": "before_ts मिलीसेकंड में एक सीमित संख्या होनी चाहिए।",
+  "errors.invalid_issue": "इश्यू बहुत बड़ा है: शीर्षक में अधिकतम 256 वर्ण, विवरण में अधिकतम 65000 वर्ण और अधिकतम 5 लेबल हो सकते हैं, जिनमें से प्रत्येक 50 वर्ण तक का हो।",
   "errors.invalid_json": "अनुरोध की बॉडी मान्य JSON नहीं है।",
   "errors.invalid_json_body": "JSON बॉडी अमान्य है",
   "errors.invalid_type": "यह रिपोर्ट प्रकार समर्थित नहीं है।",

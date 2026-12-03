@@ -202,6 +202,15 @@
      auto-sized column shrink to a character or a syllable, so the Activity record printed "16:3 / 7", "Tim / e" and
      "man- / ual". */
   td, th { overflow-wrap: break-word; hyphens: manual; }
+  /* Issue #1353 PR 5: the Rooms panel (Analysis tab) */
+  .rooms-table th, .rooms-table td { text-align: start; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+  .rooms-table thead th { color: var(--ink2); font-weight: 600; }
+  .rooms-advice { margin: 0; padding-inline-start: 16px; }
+  .rooms-table .st-heat { color: var(--heat); font-weight: 600; }
+  .rooms-table .st-cool { color: var(--s1); font-weight: 600; }
+  .rooms-table .st-ok { color: var(--ok); }
+  .rooms-table .st-na { color: var(--muted); }
+  .rooms-table .spark { color: var(--ink2); display: block; }
   button, .btn, .pill, .chip-link, .badge, nav.tabs button, .menu button, summary, th, .tile .l { hyphens: manual; }
   :lang(ja), :lang(zh), :lang(ko) { line-break: strict; }
   [dir="rtl"] .dir-arrow { display: inline-block; transform: scaleX(-1); }
@@ -358,6 +367,13 @@
       </section>
     </div>
 
+    <section class="card" id="analysis-rooms" aria-labelledby="an-rooms-h" hidden>
+      <div class="card-head"><h2 id="an-rooms-h" data-i18n="dashboard.rooms.title">Rooms</h2><span class="sub" id="an-rooms-sub"></span></div>
+      <p class="note" data-i18n="dashboard.rooms.advice_note">Advice only. Climate Advisor never moves a register, vent or damper; you adjust them yourself. Change one or two at a time, never close one all the way, and give it a week before you judge the result.</p>
+      <div id="an-rooms"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+      <details class="small"><summary data-i18n="dashboard.rooms.how_summary">How this is worked out</summary><p id="an-rooms-how" class="note"></p></details>
+    </section>
+
     <section class="card" aria-labelledby="an-sug-h">
       <h2 id="an-sug-h" data-i18n="dashboard.core.analysis_suggestions">Suggestions</h2>
       <div id="an-suggestions"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
@@ -493,6 +509,7 @@
 <script src="nd_night_card.js"></script>
 <script src="nd_status.js"></script>
 <script src="nd_analysis.js"></script>
+<script src="nd_rooms.js"></script>
 <script src="nd_debug.js"></script>
 <script src="nd_settings.js"></script>
 <script>ND.start();</script>

@@ -13486,17 +13486,6 @@ class AutomationEngine:
             return None
         return bed if bed > now else bed + timedelta(days=1)
 
-    def _thermostat_already_at(self, floor_f: float) -> bool:
-        """True when the thermostat's live heat setpoint is the given sleep floor (within 0.6 F)."""
-        state = self.hass.states.get(self.climate_entity)
-        if state is None:
-            return False
-        for key in ("temperature", "target_temp_low"):
-            value = read_state_temp_f(state, key, self._temp_unit)
-            if value is not None:
-                return abs(value - floor_f) < 0.6
-        return False
-
     async def maybe_stop_heating_early(
         self, now: datetime, outdoor_at: Callable[[datetime], float | None] | None = None
     ) -> bool:
@@ -13554,11 +13543,6 @@ class AutomationEngine:
         )
         if day_band.active != "floor" or not sleep_band.floor < day_band.floor:
             return False
-        if self._thermostat_already_at(sleep_band.floor):
-            # A reload or restart inside the window loses the in-memory flag while the thermostat still holds the sleep
-            # setpoint this feature wrote: take the flag back with no write, so the next cycle keeps the setback.
-            self._stop_early_until = bed
-            return True
         indoor = self._get_indoor_temp_f()
         if indoor is None:
             return False

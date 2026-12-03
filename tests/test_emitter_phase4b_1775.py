@@ -329,7 +329,6 @@ def _engine(
     fake._scheduled_routine_waits_for_pending_override = lambda r: (
         AutomationEngine._scheduled_routine_waits_for_pending_override(fake, r)
     )
-    fake._thermostat_already_at = lambda f: AutomationEngine._thermostat_already_at(fake, f)
     for key, value in attrs.items():
         setattr(fake, key, value)
     fake.stop_early_active = lambda now: AutomationEngine.stop_early_active(fake, now)
@@ -597,13 +596,12 @@ def test_natural_ventilation_and_the_whole_house_fan_hold_the_early_stop(attr: s
     assert armed == []
 
 
-def test_a_restart_inside_the_window_takes_the_early_stop_back_without_writing() -> None:
-    """The flag is in memory; the thermostat still holds the sleep setpoint written before the restart."""
-    eng, armed = _real_engine(_emitter_stepper(1.0), indoor=70.0, climate_target=66.0)
-    assert eng._stop_early_until is None
-    assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is True
-    assert armed == [] and eng.stop_early_active(_EARLY_AT)
-    assert eng._stop_early_until == datetime(2026, 1, 15, 22, 30, tzinfo=TZ)
+def test_a_thermostat_already_reading_the_sleep_setpoint_does_not_arm_by_itself() -> None:
+    """A restart inside the window loses the flag and keeps comfort until bedtime (the safe direction): a thermostat
+    that reads the sleep setpoint is no reason to arm; only the normal stop rule, with its comfort-fall guard, is."""
+    eng, armed = _real_engine(_emitter_stepper(1.0), indoor=64.5, climate_target=66.0)  # the room is already cold
+    assert asyncio.run(eng.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is False
+    assert armed == [] and eng._stop_early_until is None and not eng.stop_early_active(_EARLY_AT)
 
 
 def test_the_cycle_arms_the_sleep_band_while_an_early_stop_is_in_force() -> None:

@@ -20,7 +20,7 @@ function weekV4(now) {
   const past = Array.from({ length: 48 }, (_, i) => ({ ts: iso(now - (48 - i) * half), temp: 68 + (i % 5) * 0.2 }));
   const future = Array.from({ length: 6 * 48 }, (_, i) => ({ ts: iso(now + (i + 1) * half), temp: 69 + (i % 7) * 0.2 }));
   return {
-    ready: true, reason: 'ok', scores: null, model: { confidence: 'ok', fitted_at: iso(now - 9 * H) },
+    ready: true, reason: 'ok', model: { confidence: 'ok', fitted_at: iso(now - 9 * H) },
     leads: LEADS, sensors: ['_ca'],
     past: { _ca: Object.fromEntries(LEADS.map((l) => [l, past])) },
     future: { _ca: future }, future_at: iso(now), baseline: { _ca: future },

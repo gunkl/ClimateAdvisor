@@ -70,10 +70,36 @@ class ModeAlignmentOutcome(Enum):
     EXCLUDED_BUSY = "excluded_command_in_progress"  # a newer command is still in flight
     UNREADABLE = "unreadable"  # thermostat unavailable/unknown/None -- cannot judge
     ALIGNED = "aligned"
+    # Issue #1756: requested heat, thermostat reports its schedule "auto", and it is holding the setpoint CA sent
+    ALIGNED_VIA_SETPOINT = "aligned_via_setpoint"
     MISALIGNED = "misaligned"
 
 
 _UNREADABLE_MODE_STATES = frozenset({"", "unavailable", "unknown"})
+
+
+def aligned_via_setpoint(
+    *,
+    requested_mode: str | None,
+    live_state: object,
+    heat_only_schedule_auto: bool,
+    reported_setpoint_f: float | None,
+    commanded_setpoint_f: float | None,
+) -> bool:
+    """Issue #1756: is a thermostat reporting ``auto`` actually holding the heat setpoint Climate Advisor sent?
+
+    Some heat-only thermostats (a Netatmo-like valve) report a manual setpoint as ``auto`` (their schedule mode)
+    and treat ``set_hvac_mode(heat)`` as a boost. Judged by the setpoint, never by a preset name: True only when
+    ALL hold -- heat was requested; the live state is ``auto``; the thermostat is heat-only with a schedule
+    ``auto`` (``ThermostatCapabilities.heat_only_schedule_auto``: heat, no cool, ``auto`` offered, no dual
+    setpoint); and the reported ``temperature`` is within ``_TOLERANCE_F`` of the commanded setpoint. Cool and
+    off are never aligned this way, and a heat/cool (band) ``auto`` is untouched.
+    """
+    if requested_mode != "heat" or live_state != "auto" or not heat_only_schedule_auto:
+        return False
+    if reported_setpoint_f is None or commanded_setpoint_f is None:
+        return False
+    return abs(reported_setpoint_f - commanded_setpoint_f) <= _TOLERANCE_F
 
 
 def decide_mode_alignment(
@@ -88,6 +114,9 @@ def decide_mode_alignment(
     whf_owns_hvac: bool,
     dry_run: bool,
     command_in_progress: bool,
+    heat_only_schedule_auto: bool = False,
+    reported_setpoint_f: float | None = None,
+    commanded_setpoint_f: float | None = None,
 ) -> ModeAlignmentOutcome:
     """Pure read-back decision: is the thermostat in the mode Climate Advisor last requested?
 
@@ -116,4 +145,12 @@ def decide_mode_alignment(
         return ModeAlignmentOutcome.UNREADABLE
     if live_state == requested_mode:
         return ModeAlignmentOutcome.ALIGNED
+    if aligned_via_setpoint(
+        requested_mode=requested_mode,
+        live_state=live_state,
+        heat_only_schedule_auto=heat_only_schedule_auto,
+        reported_setpoint_f=reported_setpoint_f,
+        commanded_setpoint_f=commanded_setpoint_f,
+    ):
+        return ModeAlignmentOutcome.ALIGNED_VIA_SETPOINT
     return ModeAlignmentOutcome.MISALIGNED

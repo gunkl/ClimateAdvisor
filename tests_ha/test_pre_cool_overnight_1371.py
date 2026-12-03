@@ -134,15 +134,16 @@ async def test_pre_cool_still_runs_when_it_fires_inside_the_restart_coalesce(mak
     house.weather.set_conditions(high_f=99.0, low_f=70.0, tomorrow_high_f=75.0)
     house.weather.async_write_ha_state()
 
-    # The restart, just before the trigger: coordinator keeps its plan, the engine has none and the start-up
-    # coalesce is still open so no regular cycle hands it one.
+    # A real restart two minutes before the trigger: the coordinator restores its plan, the engine gets none until
+    # the 300 s start-up coalesce ends, and the 02:30 trigger falls inside that window.
     await house.advance_to(datetime(2026, 7, 16, 2, 28, tzinfo=UTC))
-    coordinator.automation_engine._current_classification = None
-    coordinator._startup_coalesce_active = True
-    assert coordinator._current_classification is not None
+    await house.restart(settle=False)
+    coordinator = house.coordinator
+    assert coordinator._startup_coalesce_active
+    assert coordinator.automation_engine._current_classification is None
 
     await house.advance_to(datetime(2026, 7, 16, 2, 31, tzinfo=UTC))
     applied = [e for e in coordinator._event_log if e.get("type") == "pre_cool_applied"]
     assert len(applied) == 1, [e.get("type") for e in coordinator._event_log][-30:]
     status = coordinator._pre_cool_status
-    assert status is not None and status.code != "scheduled", status
+    assert status is not None and status.code == "active", status

@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pytest
 
+from custom_components.climate_advisor import automation as automation_mod
 from custom_components.climate_advisor import coordinator as coordinator_mod
 from custom_components.climate_advisor.const import OCCUPANCY_HOME
 from custom_components.climate_advisor.invariant_watchdog import PROMISES
@@ -56,17 +57,39 @@ def test_pre_cool_inside_the_restart_coalesce_uses_the_callers_classification(_n
 
 
 def test_engine_classification_wins_over_the_callers(_night):
+    """The engine and the caller hold different plans (heat vs cool day); the band is selected from the engine's."""
     engine, emitted = _restart_engine()
-    engine._current_classification = _make_classification(setback_modifier=-3.0)
-    result = asyncio.run(
-        engine.handle_pre_cool(76.5, False, modifier=-3.0, classification=_make_classification(hvac_mode="heat"))
-    )
+    engine.config.update({"sleep_heat": 60.0, "sleep_cool": 78.0})
+    engine._current_classification = _make_classification(hvac_mode="heat", setback_modifier=-3.0)
+    seen = []
+    real = automation_mod.select_comfort_band
+
+    def spy(classification, *a, **k):
+        seen.append(classification)
+        return real(classification, *a, **k)
+
+    with patch.object(automation_mod, "select_comfort_band", spy):
+        result = asyncio.run(
+            engine.handle_pre_cool(76.5, False, modifier=-3.0, classification=_make_classification(hvac_mode="cool"))
+        )
     assert result.code == "applied", result
+    assert seen and seen[0] is engine._current_classification
+    assert seen[0].hvac_mode == "heat"
 
 
 def test_without_any_classification_the_engine_still_judges_not_eligible():
     engine, _ = _restart_engine()
     assert asyncio.run(engine.handle_pre_cool(76.5, False)).code == "skipped_not_eligible"
+
+
+def test_the_coordinator_hands_its_own_classification_to_the_engine():
+    from tests.test_pre_cool_midnight_1378 import _DEC, _HOT, _at, _c, _coord, _fire
+
+    coord = _coord(_c(95, 75, today_low=70), now=_at(_HOT, 2, 30))
+    coord._pre_cool_decided = _DEC
+    handle = _fire(coord, _at(_HOT, 2, 30))
+    handle.assert_awaited_once()
+    assert handle.await_args.kwargs["classification"] is coord._current_classification
 
 
 # ---------------------------------------------------------------------------
@@ -94,13 +117,18 @@ def test_unmapped_promise_falls_back_to_the_generic_label():
 
 
 def test_thermal_model_reset_during_the_swing_save_does_not_break_the_update(tmp_path, caplog):
+    """The guarded INFO log is the last statement of ``_close_swing_cycle``; the checks below prove the sample was
+    still recorded and saved, and the handler (whose own try/except would log a warning) completed."""
     rig = _Rig(tmp_path, "heat", source="sensor")
     sp = 69.0
     _settled(rig, sp)
     learning = rig.coord.learning
     real_save = learning.save_state
 
+    saves: list[int] = []
+
     def save_then_reset() -> None:
+        saves.append(1)
         real_save()
         learning._state.thermal_model_cache = None  # learning.reset("thermal_model") landing during the await
 
@@ -110,3 +138,4 @@ def test_thermal_model_reset_during_the_swing_save_does_not_break_the_update(tmp
     assert "Swing sampling edge handling failed" not in caplog.text
     assert "Swing sample accepted" in caplog.text
     assert "n=unknown" in caplog.text
+    assert saves  # the save ran (the reset landed inside it)

@@ -15,7 +15,7 @@ Issue #1341. Plan and recheck record: the #1341 plan (D1-D9, phases P0a-P5). Thi
 | How do I add or change a user-visible string? | English first, then the 16 translations, then `tools/i18n.py lock`, then `tools/i18n.py check`. | [How to add a string](#how-to-add-a-string-and-the-lane-workflow) |
 | What ICU syntax is allowed? | `{name}`, plural, select (with mandatory `other`), `number` with exactly `::percent ::precision-integer ::.0 ::.00`; apostrophes, argument whitespace and `<` as FormatJS; no tags, no offset, no selectordinal, no date/time, depth at most 2. | [ICU subset](#icu-subset) |
 | How do Python and the dashboard stay identical? | One shared conformance fixture rendered by both (`tests/test_i18n_conformance.py`, `tests/i18n_conformance.mjs`; 1,989 rows including typed params, fallbacks, bad parameters, times and dates), one shared language-resolution table, and a plural-table drift test against `Intl.PluralRules`. | [Conformance](#conformance) |
-| What does the dashboard JS API look like? | `window.CAI18N`: `init`, `lang`, `locale`, `dir`, `t`, `tw`, `fmt.*`, `esc`, `hass`. Loaded first on the dashboard, `entry.html` and `prediction_accuracy.html`. | [Dashboard runtime](#dashboard-runtime) |
+| What does the dashboard JS API look like? | `window.CAI18N`: `init`, `lang`, `locale`, `dir`, `t`, `tw`, `engineName` (a prediction engine id as its catalog name), `fmt.*`, `esc`, `hass`. Loaded first on the dashboard, `entry.html` and `prediction_accuracy.html`. | [Dashboard runtime](#dashboard-runtime) |
 | Why does the panel iframe pick up a corrected translation? | The panel `?v=` hash covers `i18n.js`, the FormatJS bundle and every file under `frontend/i18n/`. | [Cache busting](#cache-busting) |
 
 ## Languages and resolution

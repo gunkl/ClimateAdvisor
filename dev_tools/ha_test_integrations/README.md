@@ -185,6 +185,15 @@ unchanged.** The pure logic lives in `ca_dev_thermostat_sim/hvac_profile.py`.
   0.4 °F before envelope loss). A new run clears any coast still decaying. Usually
   paired with a blower overrun (the blower is what carries it into the room).
   Default `0` = none.
+- **Radiator emitter** (heating only, config only): `emitter_tau_min` models hot-water
+  radiators / hydronic heat. The boiler's output (the heat rate while a call runs) does not
+  reach the room at once: the heat delivered is a first-order lag of it,
+  `dE/dt = (u·rate − E) / tau_e`. The room therefore warms slowly after the call starts
+  (the first minutes give almost nothing) and keeps warming after it stops
+  (total after-stop heat ≈ `E_at_stop × tau_e`). The thermostat still decides on its own
+  reading, so it overshoots as a radiator house does. Default `0` = off: the burner acts at
+  once, exactly as before. Attributes `emitter_tau_min`, `emitter_f_per_h`. Test helper:
+  `SimProfile.radiators(tau_min=60, heat_rate=...)`.
 - **Thermostat swing** (unchanged keys): `deadband_*_f` is the START distance
   from the target, `off_offset_*_f` the STOP point past the target (signed, in the
   direction of travel). **Rise per maintenance cycle = start distance − stop
@@ -333,6 +342,8 @@ Reconfigure**. This reloads the entry with the new values immediately.
 | `blower_overrun_heat_min` / `blower_overrun_cool_min` | number | 0 | Blower keeps running (`hvac_action: fan`) this long after the burner / compressor stops |
 | `coast_heat_rate_f_per_h` / `coast_cool_rate_f_per_h` | number | 0 | Heating (cooling) still delivered at the stop, decaying |
 | `coast_heat_tau_min` / `coast_cool_tau_min` | number | 0 | Coast time constant (min); total coast = rate × τ |
+| `heat_only` | boolean | off | The climate entity serves only `off` / `heat` (no cooling), like a boiler thermostat |
+| `emitter_tau_min` | number | 0 | Radiator emitter lag (min), heating only: delivered heat = first-order lag of the boiler output; 0 = off |
 
 `deadband_heat_f`/`deadband_cool_f` default to 1.5°F to match production's
 `THERMAL_SWING_DEFAULT_F` — the same "real thermostat swing" value Climate

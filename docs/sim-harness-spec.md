@@ -190,6 +190,18 @@ HeadlessTarry (a proposed Docker harness) is not in this repository; Tier B is t
 
 ---
 
+## Radiator Emitter in the Dev Thermostat Sim (Issue #1775, test infrastructure)
+
+Tier B only (`dev_tools/ha_test_integrations/ca_dev_thermostat_sim`, nothing that ships). The sim's furnace "coast" is a short decaying tail after the burner stops; a hot-water radiator home is different: heat reaches the room slowly after the call starts and keeps arriving after it stops. `emitter_tau_min` (sim entry key; `SimProfile.emitter_tau_min` / `SimProfile.radiators(tau_min=60, heat_rate=...)` in `tests_ha/house/sim_profile.py`) adds that, heating only:
+
+| Item | Behaviour |
+|---|---|
+| Model | `dE/dt = (u * rate - E) / tau_e`; `u` is 1 while a heat run is RUNNING. The room gets the step MEAN of `E` (the discretisation of `predictor_emitter`, docs/predictor-emitter-spec.md "Model"): `alpha = exp(-dt/tau)`, `beta = tau/dt (1 - alpha)`, `Ebar = beta E + (1 - beta) rate u`. The burner's capacity is no longer applied directly while the emitter is on. |
+| Default | `0` = off. The tick takes the old path unchanged, so every existing real-HA suite is identical (checked by running all of `tests_ha`). |
+| Effects | With `tau_e` 60 min the room barely rises in the first minutes (a run of `t` min delivers `rate x (t - tau (1 - exp(-t/tau)))/60` F) and keeps rising after the stop (the held `E` decays with `tau_e`). The thermostat still decides on its own reading, so the home overshoots as a radiator house does. |
+| Attributes | `emitter_tau_min`, `emitter_f_per_h` on the climate entity. |
+| Tests | `dev_tools/ha_test_integrations/ca_dev_thermostat_sim/test_sim_math.py` (the step function), `tests_ha/test_radiator_home_1775.py` (the scenarios a radiator home must satisfy; Phase-1 emitter scenarios slot into its `radiator_house` fixture). |
+
 ## Pre-conditions
 
 1. `install_ha_stubs()` must be called before any `custom_components.climate_advisor.*` import

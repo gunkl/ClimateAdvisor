@@ -56,6 +56,8 @@ from .const import (
     CONF_DEADBAND_COOL_F,
     CONF_DEADBAND_HEAT_F,
     CONF_EDGE_REPORT_DELAY_S,
+    CONF_EMITTER_TAU_MIN,
+    CONF_HEAT_ONLY,
     CONF_HEAT_RATE_PRESET,
     CONF_IDLE_BEFORE_OVERRUN_S,
     CONF_INITIAL_TEMP_F,
@@ -97,6 +99,7 @@ from .hvac_profile import (
     EquipmentState,
     advance_equipment,
     coast_average_f_per_h,
+    emitter_step,
     lag_step,
     precision_value,
     preset_for_rate,
@@ -292,8 +295,13 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
                 coast_tau_min=float(data.get(CONF_COAST_COOL_TAU_MIN, 0.0) or 0.0),
             ),
         }
+        if data.get(CONF_HEAT_ONLY):
+            self._attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
         self._equipment = EquipmentState()
         self._last_coast_f_per_h: float = 0.0
+        # Radiator emitter (heating only): lagged heat in the room, F/h. tau 0 = off, the burner acts at once.
+        self._emitter_tau_min: float = max(0.0, float(data.get(CONF_EMITTER_TAU_MIN, 0.0) or 0.0))
+        self._emitter_f_per_h: float = 0.0
         self._comfort_heat: float = data[CONF_COMFORT_HEAT]
         self._comfort_cool: float = data[CONF_COMFORT_COOL]
         self._outdoor_source: str = data[CONF_OUTDOOR_SOURCE]
@@ -640,6 +648,8 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
             "blower_overrun_heat_min": self._blower["heat"].overrun_min,
             "blower_overrun_cool_min": self._blower["cool"].overrun_min,
             "coast_f_per_h": round(self._last_coast_f_per_h, 3),
+            "emitter_tau_min": self._emitter_tau_min,
+            "emitter_f_per_h": round(self._emitter_f_per_h, 3),
         }
 
     def _reset_compressor_state(self) -> None:
@@ -829,6 +839,17 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         run_dir = self._equipment.direction or mode
         running = self._equipment.phase == PHASE_RUNNING
         coast = coast_average_f_per_h(self._equipment, self._last_update_ts, dt_hours)
+        emitter_active = self._emitter_tau_min > 0
+        if emitter_active:
+            # The boiler's output (its rate while a heat run is RUNNING) feeds the emitter, not the room: the room gets
+            # the emitter's mean output for the interval, which lags the call and outlasts it.
+            drive = abs(self._k_active_heat) if (running and run_dir == "heat") else 0.0
+            self._emitter_f_per_h, emitter_mean = emitter_step(
+                self._emitter_f_per_h, drive, dt_hours, self._emitter_tau_min
+            )
+            coast += emitter_mean if emitter_mean > 1e-6 else 0.0
+            if run_dir == "heat":
+                running = False  # the burner's capacity is already in the emitter term
         self._last_coast_f_per_h = coast
 
         if coast == 0.0:

@@ -1205,21 +1205,6 @@
     }
    },
    {
-    "key": "adaptive_preheat_enabled",
-    "value": true,
-    "label": "Adaptive Pre-heat Timing",
-    "description": "Use learned heating rate to compute pre-heat start time.",
-    "category": "advanced",
-    "label_msg": {
-     "key": "settings.adaptive_preheat_enabled.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.adaptive_preheat_enabled.description",
-     "params": {}
-    }
-   },
-   {
     "key": "adaptive_setback_enabled",
     "value": true,
     "label": "Adaptive Bedtime Setback",
@@ -1250,54 +1235,6 @@
     }
    },
    {
-    "key": "min_preheat_minutes",
-    "value": 30,
-    "label": "Minimum Pre-heat Time",
-    "description": "Shortest pre-heat window the system will ever schedule.",
-    "category": "advanced",
-    "label_msg": {
-     "key": "settings.min_preheat_minutes.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.min_preheat_minutes.description",
-     "params": {}
-    },
-    "time_unit": "min"
-   },
-   {
-    "key": "max_preheat_minutes",
-    "value": 240,
-    "label": "Maximum Pre-heat Time",
-    "description": "Longest pre-heat window the system will ever schedule.",
-    "category": "advanced",
-    "label_msg": {
-     "key": "settings.max_preheat_minutes.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.max_preheat_minutes.description",
-     "params": {}
-    },
-    "time_unit": "min"
-   },
-   {
-    "key": "default_preheat_minutes",
-    "value": 120,
-    "label": "Default Pre-heat Time",
-    "description": "Pre-heat duration used before enough observations are collected.",
-    "category": "advanced",
-    "label_msg": {
-     "key": "settings.default_preheat_minutes.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.default_preheat_minutes.description",
-     "params": {}
-    },
-    "time_unit": "min"
-   },
-   {
     "key": "default_tou_lead_minutes",
     "value": 45,
     "label": "TOU Pre-conditioning Lead Time",
@@ -1312,21 +1249,6 @@
      "params": {}
     },
     "time_unit": "min"
-   },
-   {
-    "key": "preheat_safety_margin",
-    "value": 1.3,
-    "label": "Pre-heat Safety Margin",
-    "description": "Multiplier applied to model-computed pre-heat time as a buffer (e.g. 1.2 = 20% extra).",
-    "category": "advanced",
-    "label_msg": {
-     "key": "settings.preheat_safety_margin.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.preheat_safety_margin.description",
-     "params": {}
-    }
    },
    {
     "key": "max_setback_depth_f",

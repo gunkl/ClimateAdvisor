@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: बेडरूम की खिड़कियाँ बंद करें; CA बेडरूम को {floor} या उससे ऊपर रखता है।",
   "night.sentence_windows_close_predicted": "{t}: बेडरूम की खिड़कियाँ बंद करें (लगभग तब जब बेडरूम {target} पर पहुँचे); CA उसे {floor}+ पर रखता है।",
   "night.sentence_windows_open": "{t}: बेडरूम की खिड़कियाँ खोलें; बाहर की हवा बेडरूम से ज़्यादा ठंडी है।",
-  "night.source_note": "v4 से। आज रात की बेडरूम योजना हमेशा v4 की सीखी हुई दरों पर बनती है, चाहे स्थिति चार्ट कोई भी पूर्वानुमान मॉडल दिखा रहा हो।",
+  "night.source_note": "मानक मॉडल (v4) से। आज रात की बेडरूम योजना हमेशा मानक मॉडल (v4) की सीखी हुई दरों पर बनती है, चाहे स्थिति चार्ट कोई भी पूर्वानुमान मॉडल दिखा रहा हो।",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {आपके लिए # काम कम} other {आपके लिए # काम कम}}",
   "night.tradeoff_actions_more": "{n, plural, one {आपके लिए # काम ज़्यादा} other {आपके लिए # काम ज़्यादा}}",

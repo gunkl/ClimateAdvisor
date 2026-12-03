@@ -68,6 +68,17 @@ All setpoints accept 40–95°F (4–35°C), in steps of 1°F (0.5°C). If a com
 | **Thermostat Finer Sensor** `thermostat_companion_sensor` | Many thermostats show whole degrees but have a finer sensor on the same device. Auto uses it once it proves to be the same reading (68.54°F instead of 69°F) and falls back to the thermostat if it goes missing or disagrees. Applies only when the indoor source is the thermostat. Choose Off if the finer reading looks wrong. | Auto | Auto, Off |
 | **Recalibration Guard** `thermostat_recalibration_guard` | Some thermostats read several degrees too high for up to about 40 minutes after the furnace shuts itself off (its high-limit safety trips) while the room is still below the setpoint. On: Climate Advisor spots the jump, logs a warning, shows an ignorable Repairs notice, keeps those readings out of thermal learning, and reads the room from the sleep sensor or a dedicated indoor sensor until the thermostat settles. Applies only when the indoor source is the thermostat. Off ignores the jump. | On | On, Off |
 
+## Rooms
+
+Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids' room"). For now the rooms are only saved: nothing changes in how the zone is controlled, and saving a room needs no reload. A following release gives each room its own "heat needed / cool needed" output for your register or damper automations. Climate Advisor never controls dampers itself. Design: [rooms-spec.md](rooms-spec.md).
+
+| Setting | What it does | Default | Values |
+|---|---|---|---|
+| **Manage room** `room_manage` | Pick a room to edit, or add a new one. Rooms are listed as "name — sensor name". Add is not offered once the zone has 10 rooms; the screen says so. | None | One of your rooms, or Add a room |
+| **Room name** `room_name` | A short name for the room, shown with its outputs. Surrounding spaces are removed. | Blank (required) | Up to 40 characters, one line, no invisible or control characters, different from the zone's other rooms (ignoring case) |
+| **Temperature sensor** `room_sensor` | The temperature sensor in this room. It cannot be the zone's main indoor sensor, its outdoor sensor or one of the thermostat's own sensors (the zone already reads those). A sensor with no device class is accepted when it reports a number in °F, °C or K, and each sensor can belong to one room only. The bedroom sensor (Sleep Indoor Temp Sensor) can also be a room. | None (required) | A temperature `sensor` |
+| **Delete this room** `delete_room` | Turn on and submit to delete the room you are editing. Shown only when editing. | Off | On, Off |
+
 ## Sensors & Fan
 
 | Setting | What it does | Default | Values |
@@ -154,17 +165,12 @@ Learning only ever gives advice: suggestions never change your settings on their
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | v4 | v4, v3 |
-| **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, v4 |
-| **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time. The three adaptive settings below need it. | On | On, Off |
-| **Adaptive Pre-heat Timing** `adaptive_preheat_enabled` | Times morning pre-heating from how fast your house actually warms, instead of a fixed time. | On | On, Off |
+| **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | Standard model (v4) | Standard model (v4), v3 |
+| **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, Standard model (v4) |
+| **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time. The two adaptive settings below need it. | On | On, Off |
 | **Adaptive Bedtime Setback** `adaptive_setback_enabled` | Sets how far the temperature may drop (or rise) overnight from how fast your house recovers, so it is back on target by morning. | On | On, Off |
 | **Weather Forecast Bias Correction** `weather_bias_enabled` | Corrects tomorrow's forecast for your location, from how far off past forecasts were. | On | On, Off |
-| **Minimum Pre-heat Time** `min_preheat_minutes` | The shortest pre-heat Climate Advisor will ever plan. Must not exceed the maximum. | 30 minutes | 5–60 minutes, in steps of 5 |
-| **Maximum Pre-heat Time** `max_preheat_minutes` | The longest pre-heat Climate Advisor will ever plan. Lower it if the heat comes on too early. | 240 minutes | 30–240 minutes, in steps of 15 |
-| **Default Pre-heat Time** `default_preheat_minutes` | The pre-heat time used until enough has been learned about your house. Must not exceed the maximum. | 120 minutes | 10–120 minutes, in steps of 5 |
 | **TOU Pre-conditioning Lead Time** `default_tou_lead_minutes` | How long before a high-cost period pre-conditioning starts, until your house's real heating and cooling rate is known. | 45 minutes | 30–240 minutes, in steps of 5 |
-| **Pre-heat Safety Margin** `preheat_safety_margin` | Extra time added to the learned pre-heat time, as a multiplier (1.3 = 30% extra). Raise it if the house is still cool at wake-up. | 1.3 | 1.0–2.0, in steps of 0.05 |
 | **Maximum Setback Depth** `max_setback_depth_f` | The largest overnight setback the adaptive setback may choose: how many degrees below (or above) comfort. A *difference*. | 8°F (about 4.4°C) | 1–10°F (0.5–5.6°C) |
 | **Heat/Cool Switch Interval** `comfort_mode_switch_min_interval_s` | The shortest wait between routine switches from heating to cooling or back. A real breach (the room actually past a comfort edge) switches at once. | 600 seconds (10 minutes) | 60–1800 seconds, in steps of 30 |
 | **Prefer savings over comfort** `aggressive_savings` | Favors saving energy: wider temperature swings are allowed before heating or cooling runs. | Off | On, Off |

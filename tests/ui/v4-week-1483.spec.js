@@ -9,7 +9,7 @@ const engines = {
   primary: 'v4', shadow: 'none', fallback: false, fitting: false, primary_state: 'ready', text: '',
   engines: [
     { id: 'v3', label: 'v3', running: true, primary: false, shadow: false, usable: true, confidence: 'high' },
-    { id: 'v4', label: 'v4', running: true, primary: true, shadow: false, usable: true, confidence: 'ok' },
+    { id: 'v4', label: 'Standard model (v4)', running: true, primary: true, shadow: false, usable: true, confidence: 'ok' },
   ],
 };
 const LEADS = ['1h', '4h', '12h', '24h', '48h', '72h', '120h'];
@@ -20,7 +20,7 @@ function weekV4(now) {
   const past = Array.from({ length: 48 }, (_, i) => ({ ts: iso(now - (48 - i) * half), temp: 68 + (i % 5) * 0.2 }));
   const future = Array.from({ length: 6 * 48 }, (_, i) => ({ ts: iso(now + (i + 1) * half), temp: 69 + (i % 7) * 0.2 }));
   return {
-    ready: true, reason: 'ok', scores: null, model: { confidence: 'ok', fitted_at: iso(now - 9 * H) },
+    ready: true, reason: 'ok', model: { confidence: 'ok', fitted_at: iso(now - 9 * H) },
     leads: LEADS, sensors: ['_ca'],
     past: { _ca: Object.fromEntries(LEADS.map((l) => [l, past])) },
     future: { _ca: future }, future_at: iso(now), baseline: { _ca: future },
@@ -98,7 +98,7 @@ test.describe('v4 up to a week ahead (Issue #1483)', () => {
       return c.scales.x.getPixelForValue(Date.now() + off);   // canvas pixels, from the canvas's own left edge
     }, off);
     await page.mouse.move(box.x + await xAt(10 * H), box.y + box.height / 2);
-    await expect(page.locator('#chart-hover-panel')).toContainText('v4 Climate Advisor reading');
+    await expect(page.locator('#chart-hover-panel')).toContainText('Standard model (v4) Climate Advisor reading');
     await expect(page.locator('#chart-hover-panel .plan-qual', { hasText: 'rough' })).toHaveCount(0);
     await page.mouse.move(box.x + await xAt(70 * H), box.y + box.height / 2);
     await expect(page.locator('#chart-hover-panel .plan-qual', { hasText: 'rough' }).first()).toBeVisible();

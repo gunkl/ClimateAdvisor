@@ -735,19 +735,6 @@ def _read_sensor_ids(rows: Sequence[Mapping[str, Any]], wanted: set[str] | None 
 CHART_LEADS = V4_ARCHIVE_LEADS  # Issue #1483: 1 h to 5 days; the backtest publishes 1-24 h only
 
 
-def backtest_scores(backtest: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """The published backtest's row counts as INFORMATION for the chart payload, or None without a backtest.
-
-    Nothing is gated on it: which model the Status chart shows is the occupant's setting, not a pass mark. The counts
-    are descriptive (rows where v4 beats both v3 and "no change", of the rows scored).
-    """
-    summary = backtest.get("gate_summary") if isinstance(backtest, Mapping) else None
-    if not isinstance(summary, Mapping):
-        return None
-    names = {"passed": "v4_best_rows", "scored": "scored_rows", "total": "rows"}
-    return {out: summary[k] for k, out in names.items() if k in summary}
-
-
 class _BucketMemo:
     """Epoch -> ``(group id, bucket start)`` for :func:`_downsample_pairs`, shared by every line of one window.
 
@@ -910,7 +897,6 @@ def build_chart_v4(
     out: dict[str, Any] = {
         "ready": False,
         "reason": "no_model",
-        "scores": backtest_scores(backtest),
         "model": model_out,
         "leads": list(CHART_LEADS),
         "sensors": [],

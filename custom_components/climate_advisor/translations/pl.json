@@ -190,6 +190,7 @@
           "core": "Ustawienia podstawowe",
           "setpoints": "Temperatury zadane",
           "temperature_sources": "Źródła temperatury",
+          "rooms": "Pomieszczenia",
           "sensors": "Czujniki i wentylator",
           "occupancy": "Obecność",
           "schedule": "Harmonogram",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "Czujnik wilgotności w sypialni, pokazywany na wykresie Status, gdy aktywny jest harmonogram snu. Tylko do wykresu: żadna decyzja o ogrzewaniu ani chłodzeniu go nie używa. Zostaw puste, aby wykryć automatycznie.",
           "thermostat_companion_sensor": "Wiele termostatów podaje w głównej encji pełne stopnie, ale ma na tym samym urządzeniu także dokładniejszy czujnik temperatury. Tryb Auto używa tego dokładniejszego czujnika, gdy okaże się, że pokazuje ten sam odczyt (w granicach 1 °F, z ułamkami, gdy termostat pokazuje pełne stopnie), a gdy go zabraknie lub się rozjedzie, wraca do odczytu samego termostatu. Dotyczy tylko źródła „wbudowany czujnik termostatu”. Tryb Wył. zawsze używa odczytu samego termostatu.",
           "thermostat_recalibration_guard": "Niektóre termostaty przez mniej więcej 40 minut pokazują wartość zawyżoną o kilka stopni, gdy piec sam się wyłączy (zadziała jego zabezpieczenie przed przegrzaniem), a pomieszczenie jest wciąż poniżej nastawy. Włączone (domyślnie): Climate Advisor wykrywa skok, zapisuje ostrzeżenie, pokazuje powiadomienie w Naprawach, które można zignorować, pomija te odczyty w tym, czego uczy się o domu, i odczytuje pomieszczenie z czujnika snu lub osobnego czujnika wewnętrznego, aż termostat się ustabilizuje. Dotyczy tylko sytuacji, gdy źródłem wewnętrznym jest wbudowany czujnik termostatu. Wyłączone ignoruje skok."
+        }
+      },
+      "rooms": {
+        "title": "Pomieszczenia",
+        "description": "Dodaj do {max} pomieszczeń, każde z własnym czujnikiem temperatury (dodano: {count}). Na razie pomieszczenia są tylko zapisywane: nic się nie zmienia w sterowaniu tą strefą. Kolejna wersja da każdemu pomieszczeniu wyjście „potrzebne grzanie / potrzebne chłodzenie”.{notice}",
+        "data": {
+          "room_manage": "Zarządzaj pomieszczeniem"
+        },
+        "data_description": {
+          "room_manage": "Wybierz pomieszczenie do edycji lub dodaj nowe."
+        }
+      },
+      "rooms_add": {
+        "title": "Dodaj pomieszczenie",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
+        "data": {
+          "room_name": "Nazwa pomieszczenia",
+          "room_sensor": "Czujnik temperatury"
+        },
+        "data_description": {
+          "room_name": "Krótka nazwa, np. „Gabinet”, do {max_len} znaków, inna niż nazwy pozostałych pomieszczeń.",
+          "room_sensor": "Czujnik temperatury w tym pomieszczeniu. Każdy czujnik może należeć tylko do jednego pomieszczenia."
+        }
+      },
+      "rooms_edit": {
+        "title": "Edytuj pomieszczenie",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
+        "data": {
+          "room_name": "Nazwa pomieszczenia",
+          "room_sensor": "Czujnik temperatury",
+          "delete_room": "Usuń to pomieszczenie"
+        },
+        "data_description": {
+          "room_name": "Krótka nazwa, np. „Gabinet”, do {max_len} znaków, inna niż nazwy pozostałych pomieszczeń.",
+          "room_sensor": "Czujnik temperatury w tym pomieszczeniu. Każdy czujnik może należeć tylko do jednego pomieszczenia.",
+          "delete_room": "Włącz i zatwierdź, aby usunąć to pomieszczenie."
         }
       },
       "sensors": {
@@ -428,14 +465,9 @@
           "primary_engine": "Silnik prognoz",
           "shadow_engine": "Silnik porównawczy",
           "learning_enabled": "Włącz uczenie się i sugestie",
-          "adaptive_preheat_enabled": "Adaptacyjny czas podgrzewania wstępnego",
           "adaptive_setback_enabled": "Adaptacyjne obniżenie na porę snu",
           "weather_bias_enabled": "Korekta błędu prognozy pogody",
-          "min_preheat_minutes": "Minimalny czas podgrzewania wstępnego",
-          "max_preheat_minutes": "Maksymalny czas podgrzewania wstępnego",
-          "default_preheat_minutes": "Domyślny czas podgrzewania wstępnego",
           "default_tou_lead_minutes": "Wyprzedzenie przygotowania pod taryfę TOU",
-          "preheat_safety_margin": "Margines bezpieczeństwa podgrzewania wstępnego",
           "max_setback_depth_f": "Maksymalna głębokość obniżenia",
           "comfort_mode_switch_min_interval_s": "Odstęp przełączania grzanie/chłodzenie",
           "aggressive_savings": "Oszczędność ponad komfort",
@@ -451,17 +483,12 @@
           "cool_power_kw": "Moc chłodzenia"
         },
         "data_description": {
-          "primary_engine": "Którego silnika prognoz używa Climate Advisor: v4 (domyślny) lub v3. Wyznacza czas podgrzewania wstępnego i wstępnego chłodzenia, zabezpieczenie przed przekroczeniem pułapu, moment zamknięcia okien i głębokość obniżenia oraz jest główną linią na wykresie Status i w planie na najbliższe 24 godziny. Dopóki wybrany silnik się uczy, te decyzje działają według zachowania domyślnego (nigdy według drugiego silnika), a wykres pokazuje oszacowanie z harmonogramu.",
+          "primary_engine": "Którego silnika prognoz używa Climate Advisor: model standardowy (v4) (domyślny) lub v3. Wyznacza czas podgrzewania wstępnego i wstępnego chłodzenia, zabezpieczenie przed przekroczeniem pułapu, moment zamknięcia okien i głębokość obniżenia oraz jest główną linią na wykresie Status i w planie na najbliższe 24 godziny. Dopóki wybrany silnik się uczy, te decyzje działają według zachowania domyślnego (nigdy według drugiego silnika), a wykres pokazuje oszacowanie z harmonogramu.",
           "shadow_engine": "Opcjonalny drugi silnik rysowany jako linia porównawcza. Musi różnić się od silnika prognoz. Działają tylko te dwa silniki; każdy inny jest wyłączony.",
           "learning_enabled": "Po włączeniu Climate Advisor uczy się na podstawie Twoich ręcznych zmian i z czasem sugeruje ulepszenia.",
-          "adaptive_preheat_enabled": "Użyj wyuczonego tempa ogrzewania do obliczenia czasu startu podgrzewania wstępnego. Wymaga włączonego uczenia się.",
           "adaptive_setback_enabled": "Użyj wyuczonego tempa ogrzewania/chłodzenia do obliczenia maksymalnej bezpiecznej głębokości obniżenia. Wymaga włączonego uczenia się.",
           "weather_bias_enabled": "Zastosuj korektę specyficzną dla lokalizacji do jutrzejszej prognozy na podstawie zaobserwowanej trafności prognoz. Wymaga włączonego uczenia się.",
-          "min_preheat_minutes": "Najkrótsze okno podgrzewania wstępnego, jakie system kiedykolwiek zaplanuje.",
-          "max_preheat_minutes": "Najdłuższe okno podgrzewania wstępnego, jakie system kiedykolwiek zaplanuje.",
-          "default_preheat_minutes": "Czas podgrzewania wstępnego używany, zanim zbierze się dość obserwacji.",
           "default_tou_lead_minutes": "Jak długo przed zaplanowanym okresem wysokich kosztów zaczyna się przygotowanie pod taryfę TOU; używane, dopóki nie zaobserwowano dość cykli grzania/chłodzenia, by obliczyć rzeczywiste tempo domu.",
-          "preheat_safety_margin": "Mnożnik stosowany do obliczonego przez model czasu podgrzewania wstępnego jako bufor (np. 1,2 = 20% więcej).",
           "max_setback_depth_f": "Największe nocne obniżenie, jakie może obliczyć silnik adaptacyjny.",
           "comfort_mode_switch_min_interval_s": "Minimalny czas oczekiwania między rutynowymi przełączeniami grzanie/chłodzenie, aby uniknąć szybkiego przełączania tam i z powrotem. Rzeczywiste przekroczenie (temperatura wewnętrzna faktycznie poza granicą komfortu) pomija to oczekiwanie i przełącza natychmiast.",
           "aggressive_savings": "Po włączeniu Climate Advisor przedkłada oszczędność energii nad komfort — na przykład toleruje większe wahania temperatury, zanim włączy się ogrzewanie lub chłodzenie.",
@@ -537,8 +564,6 @@
       "invalid_notify_service": "Musi mieć format domena.usługa (np. notify.mobile_app_phone)",
       "schedule_days_required": "Wybierz co najmniej jeden dzień",
       "schedule_start_end_equal": "Godzina początku i końca muszą być różne",
-      "preheat_min_exceeds_max": "Minimalny czas podgrzewania wstępnego nie może przekraczać maksymalnego",
-      "preheat_default_exceeds_max": "Domyślny czas podgrzewania wstępnego nie może przekraczać maksymalnego",
       "shadow_same_as_primary": "Silnik porównawczy musi różnić się od silnika prognoz. Wybierz inny silnik lub Brak.",
       "unknown_engine": "Ten silnik prognoz jest niedostępny.",
       "github_repo_invalid": "Repozytorium musi mieć format owner/repo (np. myuser/MyRepo).",
@@ -558,7 +583,17 @@
       "vacation_cool_below_away_warning": "Chłodzenie podczas wakacji jest chłodniejsze niż chłodzenie podczas nieobecności, więc wakacje zużywają więcej energii niż zwykły dzień poza domem. Zatwierdź ponownie, aby to zachować.",
       "vacation_freeze_warning": "Przy tym ustawieniu ogrzewanie podczas wakacji spada poniżej 45 °F (7 °C). Podczas długiego wyjazdu rury mogą zamarznąć. Zatwierdź ponownie, aby to zachować.",
       "thermostat_shared_zone": "Inna strefa Climate Advisor już używa tego termostatu. Wybierz inny termostat.",
-      "lockout_overlap": "Blokada ogrzewania musi być co najmniej 2 °C (3,6 °F) powyżej blokady chłodzenia; w przeciwnym razie, gdy obie są aktywne, są temperatury zewnętrzne, przy których nie wolno ani grzać, ani chłodzić."
+      "lockout_overlap": "Blokada ogrzewania musi być co najmniej 2 °C (3,6 °F) powyżej blokady chłodzenia; w przeciwnym razie, gdy obie są aktywne, są temperatury zewnętrzne, przy których nie wolno ani grzać, ani chłodzić.",
+      "room_name_required": "Wpisz nazwę pomieszczenia.",
+      "room_name_invalid": "Użyj nazwy o długości do {max_len} znaków, w jednym wierszu, bez znaków niewidocznych i sterujących.",
+      "room_name_duplicate": "Inne pomieszczenie w tej strefie ma już tę nazwę.",
+      "room_sensor_not_found": "Ten czujnik nie istnieje. Wybierz inny czujnik.",
+      "room_sensor_not_temperature": "Ten czujnik nie mierzy temperatury. Wybierz czujnik temperatury.",
+      "room_sensor_is_main": "To główny czujnik wewnętrzny strefy, którego strefa już używa. Wybierz inny czujnik.",
+      "room_sensor_is_outdoor": "To czujnik temperatury zewnętrznej strefy. Wybierz czujnik znajdujący się w pomieszczeniu.",
+      "room_sensor_is_companion": "Ten czujnik należy do termostatu, który strefa już odczytuje. Wybierz inny czujnik.",
+      "room_sensor_duplicate": "Inne pomieszczenie już używa tego czujnika.",
+      "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne."
     }
   },
   "issues": {
@@ -627,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, tylko ogrzewanie, tylko gdy {entity} jest włączone)",
     "ai_limit_output": "{integration}: limit odpowiedzi ({setting}) wynosi {value} tokenów; potrzeba co najmniej {required}.",
     "ai_limit_context": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów; potrzeba co najmniej {required}.",
-    "ai_limit_combined": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów. Mieści zarówno pytanie, jak i odpowiedź, więc potrzeba co najmniej {required}."
+    "ai_limit_combined": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów. Mieści zarówno pytanie, jak i odpowiedź, więc potrzeba co najmniej {required}.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Dodaj pomieszczenie",
+    "rooms_full_notice": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne."
   },
   "entity": {
     "binary_sensor": {
@@ -809,7 +847,7 @@
       "options": {
         "none": "Brak",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Model standardowy (nawiew ciepłego powietrza / pompa ciepła) (v4)"
       }
     },
     "weekday": {

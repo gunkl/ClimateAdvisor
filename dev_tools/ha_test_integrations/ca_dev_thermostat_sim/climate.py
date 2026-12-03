@@ -56,6 +56,8 @@ from .const import (
     CONF_DEADBAND_COOL_F,
     CONF_DEADBAND_HEAT_F,
     CONF_EDGE_REPORT_DELAY_S,
+    CONF_EMITTER_TAU_MIN,
+    CONF_HEAT_ONLY,
     CONF_HEAT_RATE_PRESET,
     CONF_IDLE_BEFORE_OVERRUN_S,
     CONF_INITIAL_TEMP_F,
@@ -97,6 +99,7 @@ from .hvac_profile import (
     EquipmentState,
     advance_equipment,
     coast_average_f_per_h,
+    emitter_step,
     lag_step,
     precision_value,
     preset_for_rate,
@@ -204,6 +207,9 @@ async def async_setup_entry(
     async_add_entities([SimulatedThermostat(entry)])
 
 
+_NETATMO_BOOST_F = 86.0  # 30 C: what a Netatmo-like valve's set_hvac_mode(heat) boosts to (Issue #1756)
+
+
 class SimulatedThermostat(RestoreEntity, ClimateEntity):
     """A synthetic thermostat whose indoor temperature evolves via the real CA ODE."""
 
@@ -292,8 +298,13 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
                 coast_tau_min=float(data.get(CONF_COAST_COOL_TAU_MIN, 0.0) or 0.0),
             ),
         }
+        if data.get(CONF_HEAT_ONLY):
+            self._attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
         self._equipment = EquipmentState()
         self._last_coast_f_per_h: float = 0.0
+        # Radiator emitter (heating only): lagged heat in the room, F/h. tau 0 = off, the burner acts at once.
+        self._emitter_tau_min: float = max(0.0, float(data.get(CONF_EMITTER_TAU_MIN, 0.0) or 0.0))
+        self._emitter_f_per_h: float = 0.0
         self._comfort_heat: float = data[CONF_COMFORT_HEAT]
         self._comfort_cool: float = data[CONF_COMFORT_COOL]
         self._outdoor_source: str = data[CONF_OUTDOOR_SOURCE]
@@ -345,6 +356,10 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         # Setpoint drift (Issue #1397): a HomeKit thermostat reports the setpoint it was told, then ``delay`` seconds
         # later the same setpoint ``offset`` off (18.0 C, then 17.9 C). None = off; only the test house turns it on.
         self._setpoint_drift: tuple[float, float] | None = None
+        # Netatmo-like heat-only valve (Issue #1756): off by default; only the test house turns it on
+        # (``set_netatmo_like``). ``set_hvac_mode(heat)`` is a 30 C boost; ``set_temperature`` is a manual setpoint
+        # that reads back as the schedule mode ``auto`` holding that setpoint.
+        self._netatmo_like: bool = False
 
     async def async_added_to_hass(self) -> None:
         """Restore prior simulated state (if any) and start the tick timer."""
@@ -575,6 +590,13 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
             return current
         return HVACAction(reported_action(self._action_history, dt_util.utcnow(), self._edge_report_delay_s, current))
 
+    @property
+    def _driving_mode(self) -> HVACMode:
+        """The mode the equipment simulates: a Netatmo-like valve's reported ``auto`` drives to its setpoint (heat)."""
+        if self._netatmo_like and self._hvac_mode == HVACMode.AUTO:
+            return HVACMode.HEAT
+        return self._hvac_mode
+
     def _true_action(self) -> HVACAction:
         """What the equipment is doing now (``hvac_action`` shows it ``edge_report_delay_s`` late when that is set)."""
         idle_gap = (
@@ -584,7 +606,7 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         )
         if self._equipment.phase in (PHASE_LEAD_IN, PHASE_OVERRUN) and not idle_gap:
             return HVACAction.FAN
-        if self._hvac_mode == HVACMode.HEAT:
+        if self._driving_mode == HVACMode.HEAT:
             return HVACAction.HEATING if self._actively_driving else HVACAction.IDLE
         if self._hvac_mode == HVACMode.COOL:
             return HVACAction.COOLING if self._actively_driving else HVACAction.IDLE
@@ -640,6 +662,8 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
             "blower_overrun_heat_min": self._blower["heat"].overrun_min,
             "blower_overrun_cool_min": self._blower["cool"].overrun_min,
             "coast_f_per_h": round(self._last_coast_f_per_h, 3),
+            "emitter_tau_min": self._emitter_tau_min,
+            "emitter_f_per_h": round(self._emitter_f_per_h, 3),
         }
 
     def _reset_compressor_state(self) -> None:
@@ -675,6 +699,8 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         if hvac_mode != self._hvac_mode:
             self._reset_compressor_state()
         self._hvac_mode = hvac_mode
+        if self._netatmo_like and hvac_mode == HVACMode.HEAT:
+            self._target_temp = _NETATMO_BOOST_F  # boost: 30 C until the next manual setpoint
         # A mode change is the thermostat's own setting, shown at once even with an edge report delay: never
         # "heating" in Off mode (verification 2026-11-13). The delayed report restarts from the new action.
         self._actively_driving = self._equipment.phase == PHASE_RUNNING
@@ -730,6 +756,24 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         """After reporting each new setpoint, report it again ``offset`` off ``delay_s`` later (None = off, #1397)."""
         self._setpoint_drift = None if offset is None else (float(offset), float(delay_s))
 
+    def set_netatmo_like(self, on: bool = True) -> None:
+        """Behave like a Netatmo-like heat-only valve (Issue #1756; dev tools only, off by default).
+
+        Offers ``auto``/``heat``/``off`` (no cool, no dual setpoint). ``set_hvac_mode(heat)`` is a boost (the
+        setpoint jumps to 30 C); ``set_temperature`` ignores any ``hvac_mode`` kwarg and is a manual setpoint,
+        reported back as ``auto`` holding exactly that setpoint.
+        """
+        self._netatmo_like = bool(on)
+        self._attr_hvac_modes = (
+            [HVACMode.AUTO, HVACMode.HEAT, HVACMode.OFF]
+            if on
+            else [
+                HVACMode.OFF,
+                HVACMode.HEAT,
+                HVACMode.COOL,
+            ]
+        )
+
     def set_echo_delay(self, seconds: float) -> None:
         """Make the thermostat report a set_temperature or set_hvac_mode ``seconds`` after the call (0 = instant)."""
         self._echo_delay_s = float(seconds)
@@ -737,6 +781,11 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
     def _apply_set_temperature(self, kwargs: dict[str, Any]) -> None:
         """Apply (and report) one ``set_temperature`` call -- immediately, or when its cloud echo is due."""
         hvac_mode = kwargs.get("hvac_mode")
+        if self._netatmo_like:
+            hvac_mode = None  # a manual setpoint: the mode kwarg is ignored, the valve reports its schedule mode
+            if kwargs.get("temperature") is not None and self._hvac_mode != HVACMode.AUTO:
+                self._reset_compressor_state()
+                self._hvac_mode = HVACMode.AUTO
         if hvac_mode is not None:
             new_mode = HVACMode(hvac_mode) if not isinstance(hvac_mode, HVACMode) else hvac_mode
             if new_mode != self._hvac_mode:
@@ -813,7 +862,7 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
             self._last_update_ts = now
             return
 
-        if self._hvac_mode == HVACMode.HEAT:
+        if self._driving_mode == HVACMode.HEAT:
             mode, deadband, off_offset = "heat", self._deadband_heat_f, self._off_offset_heat_f
         elif self._hvac_mode == HVACMode.COOL:
             mode, deadband, off_offset = "cool", self._deadband_cool_f, self._off_offset_cool_f
@@ -829,6 +878,17 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         run_dir = self._equipment.direction or mode
         running = self._equipment.phase == PHASE_RUNNING
         coast = coast_average_f_per_h(self._equipment, self._last_update_ts, dt_hours)
+        emitter_active = self._emitter_tau_min > 0
+        if emitter_active:
+            # The boiler's output (its rate while a heat run is RUNNING) feeds the emitter, not the room: the room gets
+            # the emitter's mean output for the interval, which lags the call and outlasts it.
+            drive = abs(self._k_active_heat) if (running and run_dir == "heat") else 0.0
+            self._emitter_f_per_h, emitter_mean = emitter_step(
+                self._emitter_f_per_h, drive, dt_hours, self._emitter_tau_min
+            )
+            coast += emitter_mean if emitter_mean > 1e-6 else 0.0
+            if run_dir == "heat":
+                running = False  # the burner's capacity is already in the emitter term
         self._last_coast_f_per_h = coast
 
         if coast == 0.0:

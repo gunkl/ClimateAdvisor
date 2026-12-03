@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: Schließe die Schlafzimmerfenster; CA hält das Schlafzimmer bei {floor} oder darüber.",
   "night.sentence_windows_close_predicted": "{t}: Schließe die Schlafzimmerfenster (etwa wenn das Schlafzimmer {target} erreicht); CA hält es bei mindestens {floor}.",
   "night.sentence_windows_open": "{t}: Öffne die Schlafzimmerfenster; die Außenluft ist kühler als das Schlafzimmer.",
-  "night.source_note": "Aus v4. Der Plan für das Schlafzimmer heute Nacht beruht immer auf den gelernten Raten von v4, unabhängig davon, welches Vorhersagemodell das Status-Diagramm zeigt.",
+  "night.source_note": "Aus dem Standardmodell (v4). Der Plan für das Schlafzimmer heute Nacht beruht immer auf den gelernten Raten des Standardmodells (v4), unabhängig davon, welches Vorhersagemodell das Status-Diagramm zeigt.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {# Handgriff weniger für dich} other {# Handgriffe weniger für dich}}",
   "night.tradeoff_actions_more": "{n, plural, one {# Handgriff mehr für dich} other {# Handgriffe mehr für dich}}",

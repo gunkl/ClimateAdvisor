@@ -60,7 +60,7 @@ test.describe('Issue #1497: the full accuracy view on the Analysis tab, no frame
     await mockCA(page);
     await page.goto('/new_dashboard.html#analysis');
     const card = page.locator('#panel-analysis section[aria-labelledby="an-pa-h"]');
-    await expect(card.locator('#tiles')).toContainText('v4 average miss', { timeout: 15000 });
+    await expect(card.locator('#tiles')).toContainText('Standard model (v4) average miss', { timeout: 15000 });
     await expect(card.locator('#tiles')).toContainText('0.40 °F');
     await expect(card.locator('#pa-chart')).toBeVisible();
     expect(await page.evaluate(() => window.__paLines().map((l) => l.label))).toEqual(expect.arrayContaining(['Actual', 'v4']));

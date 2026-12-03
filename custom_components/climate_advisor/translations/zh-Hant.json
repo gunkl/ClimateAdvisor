@@ -190,6 +190,7 @@
           "core": "核心設定",
           "setpoints": "設定溫度",
           "temperature_sources": "溫度來源",
+          "rooms": "房間",
           "sensors": "感測器與風扇",
           "occupancy": "在家狀態",
           "schedule": "每日排程",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "臥室的濕度感測器，在睡眠排程期間顯示在「狀態」圖表上。僅用於圖表：任何暖氣或冷氣決策都不會使用它。留空則自動偵測。",
           "thermostat_companion_sensor": "許多溫控器在主要實體上只回報整數度數，但同一個裝置上還有更精細的溫度感測器。「自動」會在確認該感測器的讀數與溫控器相同後改用它（相差在 1 °F 以內，且溫控器顯示整數時它會顯示小數），若該感測器消失或讀數不一致，則改回溫控器本身的讀數。僅適用於溫控器內建感測器的來源。「關閉」則一律使用溫控器本身的讀數。",
           "thermostat_recalibration_guard": "有些溫控器在房間仍低於設定溫度時、暖爐自行關閉（其過熱安全保護跳脫）之後，會在大約 40 分鐘內顯示高出幾度的讀數。開啟（預設）時，Climate Advisor 會辨識這次跳升、記錄警告、顯示一則可忽略的修復通知、把這些讀數排除在對房屋的學習之外，並在溫控器穩定之前改用睡眠感測器或專用室內感測器讀取房間溫度。僅在室內來源為溫控器內建感測器時適用。關閉則忽略跳升。"
+        }
+      },
+      "rooms": {
+        "title": "房間",
+        "description": "最多可新增 {max} 個房間，每個房間使用自己的溫度感測器（已新增 {count} 個）。目前房間只會被儲存：此區域的控制方式不會有任何改變。後續版本將為每個房間提供「需要暖氣／需要冷氣」輸出。{notice}",
+        "data": {
+          "room_manage": "管理房間"
+        },
+        "data_description": {
+          "room_manage": "選擇要編輯的房間，或新增房間。"
+        }
+      },
+      "rooms_add": {
+        "title": "新增房間",
+        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。",
+        "data": {
+          "room_name": "房間名稱",
+          "room_sensor": "溫度感測器"
+        },
+        "data_description": {
+          "room_name": "簡短的名稱，例如「書房」，不超過 {max_len} 個字元，且不能與其他房間同名。",
+          "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。"
+        }
+      },
+      "rooms_edit": {
+        "title": "編輯房間",
+        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。",
+        "data": {
+          "room_name": "房間名稱",
+          "room_sensor": "溫度感測器",
+          "delete_room": "刪除此房間"
+        },
+        "data_description": {
+          "room_name": "簡短的名稱，例如「書房」，不超過 {max_len} 個字元，且不能與其他房間同名。",
+          "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。",
+          "delete_room": "開啟後傳送，即可刪除此房間。"
         }
       },
       "sensors": {
@@ -428,14 +465,9 @@
           "primary_engine": "預測引擎",
           "shadow_engine": "比較引擎",
           "learning_enabled": "啟用學習與建議",
-          "adaptive_preheat_enabled": "自適應預熱時間",
           "adaptive_setback_enabled": "自適應就寢節能調溫",
           "weather_bias_enabled": "天氣預報偏差修正",
-          "min_preheat_minutes": "最短預熱時間",
-          "max_preheat_minutes": "最長預熱時間",
-          "default_preheat_minutes": "預設預熱時間",
           "default_tou_lead_minutes": "時間電價預先調溫提前時間",
-          "preheat_safety_margin": "預熱安全係數",
           "max_setback_depth_f": "最大節能調溫幅度",
           "comfort_mode_switch_min_interval_s": "暖氣/冷氣切換間隔",
           "aggressive_savings": "節能優先於舒適",
@@ -451,17 +483,12 @@
           "cool_power_kw": "冷氣耗電功率"
         },
         "data_description": {
-          "primary_engine": "Climate Advisor 使用的預測引擎：v4（預設）或 v3。它決定預熱與預冷的時機、溫度上限防護、關窗時間與節能調溫幅度，也是「狀態」圖表與「未來 24 小時」計畫中的主線。所選引擎仍在學習時，這些決策會採用預設行為（絕不改用另一個引擎），圖表則顯示排程估計值。",
+          "primary_engine": "Climate Advisor 使用的預測引擎：標準模型（v4）（預設）或 v3。它決定預熱與預冷的時機、溫度上限防護、關窗時間與節能調溫幅度，也是「狀態」圖表與「未來 24 小時」計畫中的主線。所選引擎仍在學習時，這些決策會採用預設行為（絕不改用另一個引擎），圖表則顯示排程估計值。",
           "shadow_engine": "選填的第二個引擎，會以比較線繪製。必須與預測引擎不同。只會執行這兩個引擎，其他引擎一律關閉。",
           "learning_enabled": "啟用後，Climate Advisor 會從您的手動調整中學習，並隨時間提出改善建議。",
-          "adaptive_preheat_enabled": "使用學習到的升溫速率計算預熱開始時間。需要啟用學習功能。",
           "adaptive_setback_enabled": "使用學習到的升溫/降溫速率計算最大安全節能調溫幅度。需要啟用學習功能。",
           "weather_bias_enabled": "根據觀察到的預報準確度，對明天的天氣預報套用針對您所在地的修正。需要啟用學習功能。",
-          "min_preheat_minutes": "系統排定的預熱時間最短不會少於此值。",
-          "max_preheat_minutes": "系統排定的預熱時間最長不會超過此值。",
-          "default_preheat_minutes": "在收集到足夠的觀察資料之前所使用的預熱時間長度。",
           "default_tou_lead_minutes": "在排定的高電價時段開始前多久啟動時間電價預先調溫；在觀察到足夠的暖氣/冷氣循環、算出您家實際的升降溫速率之前，會使用此值。",
-          "preheat_safety_margin": "套用在模型計算出之預熱時間上的緩衝倍數（例如 1.2 = 多 20%）。",
           "max_setback_depth_f": "自適應引擎可計算出的最大夜間節能調溫幅度。",
           "comfort_mode_switch_min_interval_s": "例行暖氣/冷氣切換之間的最短等待時間，以避免快速來回切換。真正越界（室內溫度實際超出舒適範圍邊界）時會忽略此等待，立即切換。",
           "aggressive_savings": "啟用後，Climate Advisor 會以節能為優先，而非舒適，例如在啟動暖氣或冷氣前容許更大的溫度波動。",
@@ -537,8 +564,6 @@
       "invalid_notify_service": "必須為 domain.service 格式（例如 notify.mobile_app_phone）",
       "schedule_days_required": "請至少選擇一天",
       "schedule_start_end_equal": "開始與結束時間必須不同",
-      "preheat_min_exceeds_max": "最短預熱時間不得超過最長預熱時間",
-      "preheat_default_exceeds_max": "預設預熱時間不得超過最長預熱時間",
       "shadow_same_as_primary": "比較引擎必須與預測引擎不同。請選擇其他引擎或「無」。",
       "unknown_engine": "無法使用該預測引擎。",
       "github_repo_invalid": "存放庫必須為 owner/repo 格式（例如 myuser/MyRepo）。",
@@ -558,7 +583,17 @@
       "vacation_cool_below_away_warning": "度假冷氣溫度比離家冷氣溫度還低，因此度假期間會比平常外出一天更耗能。若要保留此設定，請再次傳送。",
       "vacation_freeze_warning": "依此設定，度假暖氣溫度最終會低於 45 °F（7 °C）。長時間外出旅行時，水管可能會結凍。若要保留此設定，請再次傳送。",
       "thermostat_shared_zone": "另一個 Climate Advisor 區域已在使用此溫控器。請選擇其他溫控器。",
-      "lockout_overlap": "暖氣鎖定溫度必須比冷氣鎖定溫度至少高 2 °C (3.6 °F)；否則兩者同時生效時，會有既不允許暖氣也不允許冷氣的室外溫度。"
+      "lockout_overlap": "暖氣鎖定溫度必須比冷氣鎖定溫度至少高 2 °C (3.6 °F)；否則兩者同時生效時，會有既不允許暖氣也不允許冷氣的室外溫度。",
+      "room_name_required": "請輸入房間名稱。",
+      "room_name_invalid": "名稱不得超過 {max_len} 個字元，只能佔一行，且不能包含不可見字元或控制字元。",
+      "room_name_duplicate": "此區域已有同名的房間。",
+      "room_sensor_not_found": "此感測器不存在。請選擇其他感測器。",
+      "room_sensor_not_temperature": "此感測器不測量溫度。請選擇溫度感測器。",
+      "room_sensor_is_main": "這是此區域的主要室內感測器，區域已在使用。請選擇其他感測器。",
+      "room_sensor_is_outdoor": "這是此區域的室外溫度感測器。請選擇位於房間內的感測器。",
+      "room_sensor_is_companion": "此感測器屬於溫控器，區域已在讀取。請選擇其他感測器。",
+      "room_sensor_duplicate": "另一個房間已在使用此感測器。",
+      "rooms_max_reached": "此區域的房間數已達上限（{max} 個）。請先刪除一個房間再新增。"
     }
   },
   "issues": {
@@ -627,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window}（{cost}，僅暖氣，僅在 {entity} 開啟時）",
     "ai_limit_output": "{integration}：輸出上限（{setting}）為 {value} 個 token，至少需要 {required} 個。",
     "ai_limit_context": "{integration}：上下文視窗（{setting}）為 {value} 個 token，至少需要 {required} 個。",
-    "ai_limit_combined": "{integration}：上下文視窗（{setting}）為 {value} 個 token。問題與回答都要放在其中，因此至少需要 {required} 個。"
+    "ai_limit_combined": "{integration}：上下文視窗（{setting}）為 {value} 個 token。問題與回答都要放在其中，因此至少需要 {required} 個。",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ 新增房間",
+    "rooms_full_notice": "此區域的房間數已達上限（{max} 個）。請先刪除一個房間再新增。"
   },
   "entity": {
     "binary_sensor": {
@@ -809,7 +847,7 @@
       "options": {
         "none": "無",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "標準模型（強制送風／熱泵）（v4）"
       }
     },
     "weekday": {

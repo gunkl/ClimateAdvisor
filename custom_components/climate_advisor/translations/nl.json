@@ -190,6 +190,7 @@
           "core": "Kerninstellingen",
           "setpoints": "Streeftemperaturen",
           "temperature_sources": "Temperatuurbronnen",
+          "rooms": "Kamers",
           "sensors": "Sensoren en ventilator",
           "occupancy": "Aanwezigheid",
           "schedule": "Schema",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "De luchtvochtigheidssensor in de slaapkamer, getoond in de statusgrafiek zolang je slaapschema actief is. Alleen voor de grafiek: geen verwarmings- of koelbeslissing gebruikt hem. Laat leeg om automatisch te detecteren.",
           "thermostat_companion_sensor": "Veel thermostaten melden hele graden op de hoofdentiteit, maar hebben op hetzelfde apparaat ook een nauwkeurigere temperatuursensor. ‘Auto’ gebruikt die nauwkeurigere sensor zodra die dezelfde meting blijkt te geven (binnen 1 °F, met decimalen terwijl de thermostaat hele graden toont) en valt terug op de eigen meting van de thermostaat als die ontbreekt of afwijkt. Geldt alleen voor de ingebouwde sensor van de thermostaat als bron. ‘Uit’ gebruikt altijd de eigen meting van de thermostaat.",
           "thermostat_recalibration_guard": "Sommige thermostaten tonen tot ongeveer 40 minuten lang een waarde die enkele graden te hoog is nadat de ketel zichzelf heeft uitgeschakeld (de oververhittingsbeveiliging sprong aan) terwijl de kamer nog onder het setpoint is. Aan (standaard): Climate Advisor ziet de sprong, logt een waarschuwing, toont een Reparaties-melding die je kunt negeren, houdt die metingen buiten wat het over het huis leert en leest de kamer van je slaapsensor of eigen binnensensor tot de thermostaat tot rust komt. Geldt alleen als de binnenbron de ingebouwde sensor van de thermostaat is. Uit negeert de sprong."
+        }
+      },
+      "rooms": {
+        "title": "Kamers",
+        "description": "Voeg tot {max} kamers toe, elk met een eigen temperatuursensor ({count} toegevoegd). Voorlopig worden de kamers alleen opgeslagen: er verandert niets aan hoe deze zone wordt geregeld. Een volgende versie geeft elke kamer een uitvoer 'verwarming nodig / koeling nodig'.{notice}",
+        "data": {
+          "room_manage": "Kamer beheren"
+        },
+        "data_description": {
+          "room_manage": "Kies een kamer om te bewerken, of voeg een nieuwe toe."
+        }
+      },
+      "rooms_add": {
+        "title": "Kamer toevoegen",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel.",
+        "data": {
+          "room_name": "Kamernaam",
+          "room_sensor": "Temperatuursensor"
+        },
+        "data_description": {
+          "room_name": "Een korte naam zoals 'Kantoor', maximaal {max_len} tekens, anders dan je andere kamers.",
+          "room_sensor": "De temperatuursensor in deze kamer. Elke sensor kan maar bij één kamer horen."
+        }
+      },
+      "rooms_edit": {
+        "title": "Kamer bewerken",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel.",
+        "data": {
+          "room_name": "Kamernaam",
+          "room_sensor": "Temperatuursensor",
+          "delete_room": "Deze kamer verwijderen"
+        },
+        "data_description": {
+          "room_name": "Een korte naam zoals 'Kantoor', maximaal {max_len} tekens, anders dan je andere kamers.",
+          "room_sensor": "De temperatuursensor in deze kamer. Elke sensor kan maar bij één kamer horen.",
+          "delete_room": "Schakel in en verstuur om deze kamer te verwijderen."
         }
       },
       "sensors": {
@@ -428,14 +465,9 @@
           "primary_engine": "Voorspellingsengine",
           "shadow_engine": "Vergelijkingsengine",
           "learning_enabled": "Leren en suggesties inschakelen",
-          "adaptive_preheat_enabled": "Adaptieve voorverwarmtijd",
           "adaptive_setback_enabled": "Adaptieve verlaging bij bedtijd",
           "weather_bias_enabled": "Correctie weersvoorspellingsafwijking",
-          "min_preheat_minutes": "Minimale voorverwarmtijd",
-          "max_preheat_minutes": "Maximale voorverwarmtijd",
-          "default_preheat_minutes": "Standaard voorverwarmtijd",
           "default_tou_lead_minutes": "Voorlooptijd TOU-voorconditionering",
-          "preheat_safety_margin": "Veiligheidsmarge voorverwarmen",
           "max_setback_depth_f": "Maximale verlagingsdiepte",
           "comfort_mode_switch_min_interval_s": "Schakelinterval verwarmen/koelen",
           "aggressive_savings": "Besparing boven comfort",
@@ -451,17 +483,12 @@
           "cool_power_kw": "Koelvermogen"
         },
         "data_description": {
-          "primary_engine": "Welke voorspellingsengine Climate Advisor gebruikt: v4 (standaard) of v3. Deze bepaalt de timing van voorverwarmen en voorkoelen, de plafondbeveiliging, het sluitmoment van ramen en de verlagingsdiepte, en is de hoofdlijn in de statusgrafiek en het plan voor de komende 24 uur. Zolang de gekozen engine nog leert, gebruiken die beslissingen hun standaardgedrag (nooit de andere engine) en toont de grafiek de schatting op basis van het schema.",
+          "primary_engine": "Welke voorspellingsengine Climate Advisor gebruikt: standaardmodel (v4) (standaard) of v3. Deze bepaalt de timing van voorverwarmen en voorkoelen, de plafondbeveiliging, het sluitmoment van ramen en de verlagingsdiepte, en is de hoofdlijn in de statusgrafiek en het plan voor de komende 24 uur. Zolang de gekozen engine nog leert, gebruiken die beslissingen hun standaardgedrag (nooit de andere engine) en toont de grafiek de schatting op basis van het schema.",
           "shadow_engine": "Optionele tweede engine die als vergelijkingslijn wordt getekend. Moet verschillen van de voorspellingsengine. Alleen deze twee engines draaien; elke andere staat uit.",
           "learning_enabled": "Indien ingeschakeld leert Climate Advisor van je handmatige aanpassingen en doet het na verloop van tijd verbetervoorstellen.",
-          "adaptive_preheat_enabled": "Gebruik de geleerde verwarmingssnelheid om de starttijd van het voorverwarmen te berekenen. Vereist dat leren is ingeschakeld.",
           "adaptive_setback_enabled": "Gebruik de geleerde verwarmings-/koelsnelheid om de maximaal veilige verlagingsdiepte te berekenen. Vereist dat leren is ingeschakeld.",
           "weather_bias_enabled": "Pas een locatiespecifieke correctie toe op de verwachting voor morgen, gebaseerd op de waargenomen nauwkeurigheid van verwachtingen. Vereist dat leren is ingeschakeld.",
-          "min_preheat_minutes": "Kortste voorverwarmvenster dat het systeem ooit plant.",
-          "max_preheat_minutes": "Langste voorverwarmvenster dat het systeem ooit plant.",
-          "default_preheat_minutes": "Voorverwarmduur die wordt gebruikt voordat er genoeg waarnemingen zijn verzameld.",
           "default_tou_lead_minutes": "Hoe lang vóór een geplande periode met hoge kosten de TOU-voorconditionering begint. Wordt gebruikt totdat genoeg verwarmings-/koelcycli zijn waargenomen om de werkelijke snelheid van je huis te berekenen.",
-          "preheat_safety_margin": "Vermenigvuldiger die als buffer op de door het model berekende voorverwarmtijd wordt toegepast (bijv. 1,2 = 20% extra).",
           "max_setback_depth_f": "Grootste nachtelijke verlaging die de adaptieve engine mag berekenen.",
           "comfort_mode_switch_min_interval_s": "Minimale wachttijd tussen routinematige wisselingen tussen verwarmen en koelen, om snel heen en weer schakelen te voorkomen. Een echte overschrijding (binnentemperatuur daadwerkelijk voorbij een comfortgrens) negeert deze wachttijd en schakelt direct.",
           "aggressive_savings": "Indien ingeschakeld verkiest Climate Advisor energiebesparing boven comfort — bijvoorbeeld door grotere temperatuurschommelingen te tolereren voordat verwarming of koeling draait.",
@@ -537,8 +564,6 @@
       "invalid_notify_service": "Moet het formaat domain.service hebben (bijv. notify.mobile_app_phone)",
       "schedule_days_required": "Selecteer minstens één dag",
       "schedule_start_end_equal": "Begin- en eindtijd moeten verschillen",
-      "preheat_min_exceeds_max": "De minimale voorverwarmtijd mag de maximale voorverwarmtijd niet overschrijden",
-      "preheat_default_exceeds_max": "De standaard voorverwarmtijd mag de maximale voorverwarmtijd niet overschrijden",
       "shadow_same_as_primary": "De vergelijkingsengine moet verschillen van de voorspellingsengine. Kies een andere engine of Geen.",
       "unknown_engine": "Die voorspellingsengine is niet beschikbaar.",
       "github_repo_invalid": "De repository moet het formaat owner/repo hebben (bijv. myuser/MyRepo).",
@@ -558,7 +583,17 @@
       "vacation_cool_below_away_warning": "De vakantiekoeling staat koeler dan de koeling bij afwezigheid. Een vakantie kost dus meer energie dan een gewone dag van huis. Verstuur opnieuw om dit te behouden.",
       "vacation_freeze_warning": "Met deze instelling komt de vakantieverwarming onder 45 °F (7 °C). Tijdens een lange reis kunnen leidingen bevriezen. Verstuur opnieuw om dit te behouden.",
       "thermostat_shared_zone": "Een andere Climate Advisor-zone gebruikt deze thermostaat al. Kies een andere thermostaat.",
-      "lockout_overlap": "De verwarmingsblokkering moet minstens 2 °C (3,6 °F) boven de koelblokkering liggen; anders zijn er, zodra beide actief zijn, buitentemperaturen waarbij verwarmen noch koelen is toegestaan."
+      "lockout_overlap": "De verwarmingsblokkering moet minstens 2 °C (3,6 °F) boven de koelblokkering liggen; anders zijn er, zodra beide actief zijn, buitentemperaturen waarbij verwarmen noch koelen is toegestaan.",
+      "room_name_required": "Vul een naam in voor de kamer.",
+      "room_name_invalid": "Gebruik een naam van maximaal {max_len} tekens op één regel, zonder onzichtbare of besturingstekens.",
+      "room_name_duplicate": "Een andere kamer in deze zone heeft al deze naam.",
+      "room_sensor_not_found": "Deze sensor bestaat niet. Kies een andere sensor.",
+      "room_sensor_not_temperature": "Deze sensor meet geen temperatuur. Kies een temperatuursensor.",
+      "room_sensor_is_main": "Dit is de hoofdbinnensensor van de zone, die de zone al gebruikt. Kies een andere sensor.",
+      "room_sensor_is_outdoor": "Dit is de buitentemperatuursensor van de zone. Kies een sensor in de kamer.",
+      "room_sensor_is_companion": "Deze sensor hoort bij de thermostaat, die de zone al uitleest. Kies een andere sensor.",
+      "room_sensor_duplicate": "Een andere kamer gebruikt deze sensor al.",
+      "rooms_max_reached": "Deze zone heeft het maximale aantal kamers ({max}). Verwijder een kamer om er een toe te voegen."
     }
   },
   "issues": {
@@ -627,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, alleen verwarmen, alleen als {entity} aan staat)",
     "ai_limit_output": "{integration}: de uitvoerlimiet ({setting}) is {value} tokens; er zijn minstens {required} nodig.",
     "ai_limit_context": "{integration}: het contextvenster ({setting}) is {value} tokens; er zijn minstens {required} nodig.",
-    "ai_limit_combined": "{integration}: het contextvenster ({setting}) is {value} tokens. Het bevat zowel de vraag als het antwoord, dus er zijn minstens {required} nodig."
+    "ai_limit_combined": "{integration}: het contextvenster ({setting}) is {value} tokens. Het bevat zowel de vraag als het antwoord, dus er zijn minstens {required} nodig.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Kamer toevoegen",
+    "rooms_full_notice": "Deze zone heeft het maximale aantal kamers ({max}). Verwijder een kamer om er een toe te voegen."
   },
   "entity": {
     "binary_sensor": {
@@ -809,7 +847,7 @@
       "options": {
         "none": "Geen",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Standaardmodel (luchtverwarming / warmtepomp) (v4)"
       }
     },
     "weekday": {

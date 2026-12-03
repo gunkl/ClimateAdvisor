@@ -190,6 +190,7 @@
           "core": "Temel ayarlar",
           "setpoints": "Hedef sıcaklıklar",
           "temperature_sources": "Sıcaklık kaynakları",
+          "rooms": "Odalar",
           "sensors": "Sensörler ve fan",
           "occupancy": "Evde olma bilgisi",
           "schedule": "Zamanlama",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "Uyku zamanlamanız etkinken Durum grafiğinde gösterilen yatak odasındaki nem sensörü. Yalnızca grafik içindir: hiçbir ısıtma veya soğutma kararı bunu kullanmaz. Otomatik algılama için boş bırakın.",
           "thermostat_companion_sensor": "Birçok termostat ana varlıkta tam derece bildirir, ancak aynı cihazda daha hassas bir sıcaklık sensörü de bulunur. Otomatik, bu hassas sensör aynı değeri verdiğini kanıtladığında (1 °F içinde, termostat tam derece gösterirken kesirleri göstererek) onu kullanır; kaybolursa veya uyuşmazsa termostatın kendi değerine döner. Yalnızca termostatın yerleşik sensör kaynağı için geçerlidir. Kapalı her zaman termostatın kendi değerini kullanır.",
           "thermostat_recalibration_guard": "Bazı termostatlar, oda hâlâ ayar noktasının altındayken kombi kendini kapattıktan sonra (aşırı ısınma emniyeti devreye girdiğinde) yaklaşık 40 dakikaya kadar birkaç derece yüksek değer gösterir. Açık (varsayılan): Climate Advisor sıçramayı fark eder, bir uyarı kaydeder, yok sayabileceğiniz bir Onarımlar bildirimi gösterir, bu değerleri ev hakkında öğrendiklerinin dışında tutar ve termostat oturana kadar odayı uyku sensörünüzden veya ayrı iç mekân sensörünüzden okur. Yalnızca iç mekân kaynağı termostatın yerleşik sensörü olduğunda geçerlidir. Kapalı sıçramayı yok sayar."
+        }
+      },
+      "rooms": {
+        "title": "Odalar",
+        "description": "Her biri kendi sıcaklık sensörüne sahip en fazla {max} oda ekleyin ({count} eklendi). Şimdilik odalar yalnızca kaydedilir: bu bölgenin nasıl kontrol edildiğinde hiçbir şey değişmez. Sonraki bir sürüm her odaya \"ısıtma gerekli / soğutma gerekli\" çıkışı verecek.{notice}",
+        "data": {
+          "room_manage": "Odayı yönet"
+        },
+        "data_description": {
+          "room_manage": "Düzenlemek için bir oda seçin veya yeni bir oda ekleyin."
+        }
+      },
+      "rooms_add": {
+        "title": "Oda ekle",
+        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir.",
+        "data": {
+          "room_name": "Oda adı",
+          "room_sensor": "Sıcaklık sensörü"
+        },
+        "data_description": {
+          "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
+          "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir."
+        }
+      },
+      "rooms_edit": {
+        "title": "Odayı düzenle",
+        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir.",
+        "data": {
+          "room_name": "Oda adı",
+          "room_sensor": "Sıcaklık sensörü",
+          "delete_room": "Bu odayı sil"
+        },
+        "data_description": {
+          "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
+          "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir.",
+          "delete_room": "Bu odayı silmek için açın ve gönderin."
         }
       },
       "sensors": {
@@ -428,14 +465,9 @@
           "primary_engine": "Tahmin motoru",
           "shadow_engine": "Karşılaştırma motoru",
           "learning_enabled": "Öğrenme ve önerileri etkinleştir",
-          "adaptive_preheat_enabled": "Uyarlanabilir ön ısıtma zamanlaması",
           "adaptive_setback_enabled": "Uyarlanabilir yatma vakti sıcaklık düşürme",
           "weather_bias_enabled": "Hava durumu tahmin sapması düzeltmesi",
-          "min_preheat_minutes": "Asgari ön ısıtma süresi",
-          "max_preheat_minutes": "Azami ön ısıtma süresi",
-          "default_preheat_minutes": "Varsayılan ön ısıtma süresi",
           "default_tou_lead_minutes": "Tarifeye göre ön hazırlık süresi",
-          "preheat_safety_margin": "Ön ısıtma güvenlik payı",
           "max_setback_depth_f": "Azami sıcaklık düşürme derinliği",
           "comfort_mode_switch_min_interval_s": "Isıtma/soğutma geçiş aralığı",
           "aggressive_savings": "Konfor yerine tasarrufu tercih et",
@@ -451,17 +483,12 @@
           "cool_power_kw": "Soğutma gücü"
         },
         "data_description": {
-          "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: v4 (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir.",
+          "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: Standart model (v4) (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir.",
           "shadow_engine": "Karşılaştırma çizgisi olarak çizilen isteğe bağlı ikinci motor. Tahmin motorundan farklı olmalıdır. Yalnızca bu iki motor çalışır; diğerleri kapatılır.",
           "learning_enabled": "Etkinleştirildiğinde Climate Advisor manuel ayarlarınızdan öğrenir ve zamanla iyileştirmeler önerir.",
-          "adaptive_preheat_enabled": "Ön ısıtma başlangıç saatini hesaplamak için öğrenilen ısıtma hızını kullanın. Öğrenmenin etkin olmasını gerektirir.",
           "adaptive_setback_enabled": "Azami güvenli sıcaklık düşürme derinliğini hesaplamak için öğrenilen ısıtma/soğutma hızını kullanın. Öğrenmenin etkin olmasını gerektirir.",
           "weather_bias_enabled": "Gözlenen tahmin doğruluğuna göre yarının tahminine konuma özgü bir düzeltme uygulayın. Öğrenmenin etkin olmasını gerektirir.",
-          "min_preheat_minutes": "Sistemin planlayacağı en kısa ön ısıtma süresi.",
-          "max_preheat_minutes": "Sistemin planlayacağı en uzun ön ısıtma süresi.",
-          "default_preheat_minutes": "Yeterli gözlem toplanana kadar kullanılan ön ısıtma süresi.",
           "default_tou_lead_minutes": "Evinizin gerçek hızını hesaplamaya yetecek kadar ısıtma/soğutma döngüsü gözlenene kadar kullanılan, planlanmış yüksek maliyetli bir dönemden ne kadar önce tarifeye göre ön hazırlığın başlayacağı.",
-          "preheat_safety_margin": "Model tarafından hesaplanan ön ısıtma süresine tampon olarak uygulanan çarpan (ör. 1,2 = %20 fazla).",
           "max_setback_depth_f": "Uyarlanabilir motorun hesaplayabileceği en büyük gece sıcaklık düşürmesi.",
           "comfort_mode_switch_min_interval_s": "Sürekli ileri geri geçişi önlemek için olağan ısıtma/soğutma geçişleri arasındaki asgari bekleme. Gerçek bir aşım (iç sıcaklığın gerçekten bir konfor sınırını geçmesi) bu beklemeyi yok sayar ve hemen geçiş yapar.",
           "aggressive_savings": "Etkinleştirildiğinde Climate Advisor konfor yerine enerji tasarrufunu önceler; örneğin ısıtma veya soğutma çalışmadan önce daha geniş sıcaklık dalgalanmalarına tolerans gösterir.",
@@ -537,8 +564,6 @@
       "invalid_notify_service": "alan_adı.hizmet biçiminde olmalıdır (ör. notify.mobile_app_phone)",
       "schedule_days_required": "En az bir gün seçin",
       "schedule_start_end_equal": "Başlangıç ve bitiş saati farklı olmalıdır",
-      "preheat_min_exceeds_max": "Asgari ön ısıtma süresi azami ön ısıtma süresini aşmamalıdır",
-      "preheat_default_exceeds_max": "Varsayılan ön ısıtma süresi azami ön ısıtma süresini aşmamalıdır",
       "shadow_same_as_primary": "Karşılaştırma motoru tahmin motorundan farklı olmalıdır. Başka bir motor seçin veya Yok'u seçin.",
       "unknown_engine": "Bu tahmin motoru kullanılamıyor.",
       "github_repo_invalid": "Depo owner/repo biçiminde olmalıdır (ör. myuser/MyRepo).",
@@ -558,7 +583,17 @@
       "vacation_cool_below_away_warning": "Tatil soğutması evde yokken soğutmadan daha serin; bu yüzden tatil, normal bir dışarıda gününden daha fazla enerji harcar. Korumak için yeniden gönderin.",
       "vacation_freeze_warning": "Bu ayarla tatil ısıtması 45 °F (7 °C) altına düşer. Uzun bir yolculukta borular donabilir. Korumak için yeniden gönderin.",
       "thermostat_shared_zone": "Bu termostatı başka bir Climate Advisor bölgesi zaten kullanıyor. Farklı bir termostat seçin.",
-      "lockout_overlap": "Isıtma kilidi soğutma kilidinden en az 2 °C (3,6 °F) yüksek olmalıdır; aksi halde ikisi birden devredeyken ne ısıtmaya ne soğutmaya izin verilen dış sıcaklıklar olur."
+      "lockout_overlap": "Isıtma kilidi soğutma kilidinden en az 2 °C (3,6 °F) yüksek olmalıdır; aksi halde ikisi birden devredeyken ne ısıtmaya ne soğutmaya izin verilen dış sıcaklıklar olur.",
+      "room_name_required": "Oda için bir ad girin.",
+      "room_name_invalid": "Tek satırda, görünmez veya kontrol karakteri içermeyen, en fazla {max_len} karakterlik bir ad kullanın.",
+      "room_name_duplicate": "Bu bölgedeki başka bir oda zaten bu adı kullanıyor.",
+      "room_sensor_not_found": "Bu sensör mevcut değil. Başka bir sensör seçin.",
+      "room_sensor_not_temperature": "Bu sensör sıcaklık ölçmüyor. Bir sıcaklık sensörü seçin.",
+      "room_sensor_is_main": "Bu, bölgenin zaten kullandığı ana iç sensördür. Başka bir sensör seçin.",
+      "room_sensor_is_outdoor": "Bu, bölgenin dış sıcaklık sensörüdür. Odanın içindeki bir sensörü seçin.",
+      "room_sensor_is_companion": "Bu sensör, bölgenin zaten okuduğu termostata aittir. Başka bir sensör seçin.",
+      "room_sensor_duplicate": "Başka bir oda bu sensörü zaten kullanıyor.",
+      "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin."
     }
   },
   "issues": {
@@ -627,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, yalnızca ısıtma, yalnızca {entity} açıkken)",
     "ai_limit_output": "{integration}: çıktı sınırı ({setting}) {value} token; en az {required} gerekiyor.",
     "ai_limit_context": "{integration}: bağlam penceresi ({setting}) {value} token; en az {required} gerekiyor.",
-    "ai_limit_combined": "{integration}: bağlam penceresi ({setting}) {value} token. Hem soruyu hem yanıtı içerdiği için en az {required} gerekiyor."
+    "ai_limit_combined": "{integration}: bağlam penceresi ({setting}) {value} token. Hem soruyu hem yanıtı içerdiği için en az {required} gerekiyor.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Oda ekle",
+    "rooms_full_notice": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin."
   },
   "entity": {
     "binary_sensor": {
@@ -809,7 +847,7 @@
       "options": {
         "none": "Yok",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Standart model (havalı ısıtma / ısı pompası) (v4)"
       }
     },
     "weekday": {

@@ -38,6 +38,7 @@ from .const import (
     CONF_DEADBAND_COOL_F,
     CONF_DEADBAND_HEAT_F,
     CONF_EDGE_REPORT_DELAY_S,
+    CONF_EMITTER_TAU_MIN,
     CONF_HEAT_RATE_PRESET,
     CONF_IDLE_BEFORE_OVERRUN_S,
     CONF_INITIAL_TEMP_F,
@@ -79,6 +80,7 @@ from .hvac_profile import (
     DEFAULT_RATE_PRESET,
     DEFAULT_SENSOR_LAG_MIN,
     EDGE_REPORT_DELAY_MAX_S,
+    EMITTER_TAU_MAX_MIN,
     IDLE_BEFORE_OVERRUN_MAX_S,
     PRECISION_OPTIONS,
     RATE_PRESET_OPTIONS,
@@ -205,6 +207,7 @@ def _build_schema(*, defaults: dict[str, Any]) -> vol.Schema:
                     (CONF_BLOWER_OVERRUN_COOL_MIN, BLOWER_MAX_MIN, 0.5, "min"),
                     (CONF_COAST_COOL_RATE, COAST_RATE_MAX_F_PER_H, 0.1, "°F/hr"),
                     (CONF_COAST_COOL_TAU_MIN, COAST_TAU_MAX_MIN, 0.5, "min"),
+                    (CONF_EMITTER_TAU_MIN, EMITTER_TAU_MAX_MIN, 1.0, "min"),
                 )
             },
         }
@@ -254,8 +257,13 @@ class CaDevThermostatSimConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            # Issue #1533: keep the stored keys that are NOT on this form (the occupancy schedules the options flow
+            # saved), but take every form field only from the submission: Home Assistant omits a cleared optional
+            # field (the off offsets), and it must stay cleared rather than come back from the old data.
+            form_keys = {str(k) for k in _build_schema(defaults={}).schema}
+            kept = {k: v for k, v in entry.data.items() if k not in form_keys}
             return self.async_update_reload_and_abort(
-                entry, data=_apply_rate_presets(user_input), title=user_input["name"]
+                entry, data={**kept, **_apply_rate_presets(user_input)}, title=user_input["name"]
             )
 
         return self.async_show_form(

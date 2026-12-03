@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}：请关上卧室窗户；CA 将卧室保持在 {floor} 或以上。",
   "night.sentence_windows_close_predicted": "{t}：请关上卧室窗户（大约在卧室达到 {target} 时）；CA 将其保持在 {floor} 以上。",
   "night.sentence_windows_open": "{t}：请打开卧室窗户；室外空气比卧室更凉。",
-  "night.source_note": "来自 v4。今晚的卧室方案始终基于 v4 学习到的速率，无论状态图表显示的是哪种预测模型。",
+  "night.source_note": "来自标准模型（v4）。今晚的卧室方案始终基于标准模型（v4）学习到的速率，无论状态图表显示的是哪种预测模型。",
   "night.tradeoff": "{label}：{parts}",
   "night.tradeoff_actions_fewer": "{n, plural, other {您少操作 #次}}",
   "night.tradeoff_actions_more": "{n, plural, other {您多操作 #次}}",

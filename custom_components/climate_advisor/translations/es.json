@@ -190,6 +190,7 @@
           "core": "Ajustes principales",
           "setpoints": "Temperaturas objetivo",
           "temperature_sources": "Fuentes de temperatura",
+          "rooms": "Habitaciones",
           "sensors": "Sensores y ventilador",
           "occupancy": "Presencia",
           "schedule": "Horario",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "El sensor de humedad del dormitorio, mostrado en el gráfico de estado mientras tu horario de sueño está activo. Solo para el gráfico: ninguna decisión de calefacción o refrigeración lo usa. Déjalo en blanco para detectarlo automáticamente.",
           "thermostat_companion_sensor": "Muchos termostatos indican grados enteros en la entidad principal, pero también tienen un sensor de temperatura más fino en el mismo dispositivo. «Auto» usa ese sensor más fino en cuanto demuestra dar la misma lectura (con 1 grado F de margen, mostrando fracciones mientras el termostato muestra grados enteros) y vuelve a la lectura del propio termostato si desaparece o discrepa. Solo se aplica a la fuente del sensor integrado del termostato. «Desactivado» usa siempre la lectura del propio termostato.",
           "thermostat_recalibration_guard": "Algunos termostatos marcan varios grados de más durante hasta unos 40 minutos después de que la caldera se apague sola (salta su seguridad por sobretemperatura) mientras la habitación sigue por debajo de la consigna. Activado (por defecto), Climate Advisor detecta el salto, registra una advertencia, muestra un aviso de Reparaciones que puedes ignorar, deja esas lecturas fuera de lo que aprende sobre la casa y lee la habitación desde tu sensor de noche o tu sensor interior dedicado hasta que el termostato se estabilice. Solo se aplica cuando la fuente interior es el sensor integrado del termostato. Desactivado ignora el salto."
+        }
+      },
+      "rooms": {
+        "title": "Habitaciones",
+        "description": "Añade hasta {max} habitaciones, cada una con su propio sensor de temperatura ({count} añadidas). Por ahora las habitaciones solo se guardan: no cambia nada en cómo se controla esta zona. Una próxima versión dará a cada habitación una salida de «necesita calefacción / necesita refrigeración».{notice}",
+        "data": {
+          "room_manage": "Gestionar habitación"
+        },
+        "data_description": {
+          "room_manage": "Elige una habitación para editarla o añade una nueva."
+        }
+      },
+      "rooms_add": {
+        "title": "Añadir una habitación",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
+        "data": {
+          "room_name": "Nombre de la habitación",
+          "room_sensor": "Sensor de temperatura"
+        },
+        "data_description": {
+          "room_name": "Un nombre corto, como «Despacho», de hasta {max_len} caracteres y distinto de tus otras habitaciones.",
+          "room_sensor": "El sensor de temperatura de esta habitación. Cada sensor solo puede pertenecer a una habitación."
+        }
+      },
+      "rooms_edit": {
+        "title": "Editar habitación",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
+        "data": {
+          "room_name": "Nombre de la habitación",
+          "room_sensor": "Sensor de temperatura",
+          "delete_room": "Eliminar esta habitación"
+        },
+        "data_description": {
+          "room_name": "Un nombre corto, como «Despacho», de hasta {max_len} caracteres y distinto de tus otras habitaciones.",
+          "room_sensor": "El sensor de temperatura de esta habitación. Cada sensor solo puede pertenecer a una habitación.",
+          "delete_room": "Actívalo y envía para eliminar esta habitación."
         }
       },
       "sensors": {
@@ -428,14 +465,9 @@
           "primary_engine": "Motor de predicción",
           "shadow_engine": "Motor de comparación",
           "learning_enabled": "Activar aprendizaje y sugerencias",
-          "adaptive_preheat_enabled": "Precalentamiento adaptativo",
           "adaptive_setback_enabled": "Reducción nocturna adaptativa",
           "weather_bias_enabled": "Corrección del sesgo de la previsión meteorológica",
-          "min_preheat_minutes": "Tiempo mínimo de precalentamiento",
-          "max_preheat_minutes": "Tiempo máximo de precalentamiento",
-          "default_preheat_minutes": "Tiempo de precalentamiento por defecto",
           "default_tou_lead_minutes": "Antelación del acondicionamiento por tarifa por franjas",
-          "preheat_safety_margin": "Margen de seguridad del precalentamiento",
           "max_setback_depth_f": "Profundidad máxima de reducción",
           "comfort_mode_switch_min_interval_s": "Intervalo de cambio calor/frío",
           "aggressive_savings": "Priorizar el ahorro sobre el confort",
@@ -451,17 +483,12 @@
           "cool_power_kw": "Potencia de refrigeración"
         },
         "data_description": {
-          "primary_engine": "Qué motor de predicción usa Climate Advisor: v4 (por defecto) o v3. Determina cuándo precalentar y preenfriar, la protección del techo, la hora de cierre de ventanas y la profundidad de la reducción, y es la línea principal del gráfico de estado y del plan de las próximas 24 horas. Mientras el motor elegido sigue aprendiendo, esas decisiones usan su comportamiento por defecto (nunca el otro motor) y el gráfico muestra la estimación del horario.",
+          "primary_engine": "Qué motor de predicción usa Climate Advisor: el modelo estándar (v4) (por defecto) o v3. Determina cuándo precalentar y preenfriar, la protección del techo, la hora de cierre de ventanas y la profundidad de la reducción, y es la línea principal del gráfico de estado y del plan de las próximas 24 horas. Mientras el motor elegido sigue aprendiendo, esas decisiones usan su comportamiento por defecto (nunca el otro motor) y el gráfico muestra la estimación del horario.",
           "shadow_engine": "Segundo motor opcional dibujado como línea de comparación. Debe ser distinto del motor de predicción. Solo funcionan estos dos motores; cualquier otro se desactiva.",
           "learning_enabled": "Si está activado, Climate Advisor aprende de tus ajustes manuales y sugiere mejoras con el tiempo.",
-          "adaptive_preheat_enabled": "Usa la velocidad de calentamiento aprendida para calcular la hora de inicio del precalentamiento. Requiere que el aprendizaje esté activado.",
           "adaptive_setback_enabled": "Usa la velocidad de calentamiento/enfriamiento aprendida para calcular la profundidad máxima segura de reducción. Requiere que el aprendizaje esté activado.",
           "weather_bias_enabled": "Aplica a la previsión de mañana una corrección específica de tu ubicación, basada en la precisión observada de las previsiones. Requiere que el aprendizaje esté activado.",
-          "min_preheat_minutes": "La ventana de precalentamiento más corta que el sistema programará.",
-          "max_preheat_minutes": "La ventana de precalentamiento más larga que el sistema programará.",
-          "default_preheat_minutes": "Duración del precalentamiento que se usa hasta reunir suficientes observaciones.",
           "default_tou_lead_minutes": "Con cuánta antelación a un periodo de tarifa alta programado empieza el acondicionamiento; se usa hasta observar suficientes ciclos de calor/frío para calcular la velocidad real de tu casa.",
-          "preheat_safety_margin": "Multiplicador aplicado como margen al tiempo de precalentamiento calculado por el modelo (p. ej., 1,2 = 20 % más).",
           "max_setback_depth_f": "La mayor reducción nocturna que el motor adaptativo puede calcular.",
           "comfort_mode_switch_min_interval_s": "Espera mínima entre cambios rutinarios de calor/frío, para evitar idas y venidas rápidas. Una superación real (temperatura interior realmente fuera de un límite de confort) ignora esta espera y cambia de inmediato.",
           "aggressive_savings": "Si está activado, Climate Advisor prioriza el ahorro de energía sobre el confort; por ejemplo, tolerando mayores oscilaciones de temperatura antes de que funcione la calefacción o la refrigeración.",
@@ -537,8 +564,6 @@
       "invalid_notify_service": "Debe tener el formato dominio.servicio (p. ej., notify.mobile_app_phone)",
       "schedule_days_required": "Selecciona al menos un día",
       "schedule_start_end_equal": "La hora de inicio y la de fin deben ser distintas",
-      "preheat_min_exceeds_max": "El tiempo mínimo de precalentamiento no debe superar el máximo",
-      "preheat_default_exceeds_max": "El tiempo de precalentamiento por defecto no debe superar el máximo",
       "shadow_same_as_primary": "El motor de comparación debe ser distinto del motor de predicción. Elige otro motor o Ninguno.",
       "unknown_engine": "Ese motor de predicción no está disponible.",
       "github_repo_invalid": "El repositorio debe tener el formato propietario/repositorio (p. ej., miusuario/MiRepo).",
@@ -558,7 +583,17 @@
       "vacation_cool_below_away_warning": "La refrigeración de vacaciones es más fría que la refrigeración en ausencia, así que unas vacaciones consumen más energía que un día normal fuera. Envía de nuevo para conservarla.",
       "vacation_freeze_warning": "Con este ajuste, la calefacción de vacaciones queda por debajo de 45 °F (7 °C). Las tuberías pueden congelarse durante un viaje largo. Envía de nuevo para conservarla.",
       "thermostat_shared_zone": "Otra zona de Climate Advisor ya usa este termostato. Elige otro termostato.",
-      "lockout_overlap": "El bloqueo de calefacción debe estar al menos 2 °C (3,6 °F) por encima del de refrigeración; si no, una vez activados ambos, hay temperaturas exteriores a las que no se permite ni calentar ni enfriar."
+      "lockout_overlap": "El bloqueo de calefacción debe estar al menos 2 °C (3,6 °F) por encima del de refrigeración; si no, una vez activados ambos, hay temperaturas exteriores a las que no se permite ni calentar ni enfriar.",
+      "room_name_required": "Escribe un nombre para la habitación.",
+      "room_name_invalid": "Usa un nombre de hasta {max_len} caracteres, en una sola línea, sin caracteres invisibles ni de control.",
+      "room_name_duplicate": "Otra habitación de esta zona ya tiene este nombre.",
+      "room_sensor_not_found": "Este sensor no existe. Elige otro sensor.",
+      "room_sensor_not_temperature": "Este sensor no mide temperatura. Elige un sensor de temperatura.",
+      "room_sensor_is_main": "Es el sensor interior principal de la zona, que la zona ya usa. Elige otro sensor.",
+      "room_sensor_is_outdoor": "Es el sensor de temperatura exterior de la zona. Elige un sensor que esté dentro de la habitación.",
+      "room_sensor_is_companion": "Este sensor pertenece al termostato, que la zona ya lee. Elige otro sensor.",
+      "room_sensor_duplicate": "Otra habitación ya usa este sensor.",
+      "rooms_max_reached": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra."
     }
   },
   "issues": {
@@ -627,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, solo calefacción, solo si {entity} está activado)",
     "ai_limit_output": "{integration}: el límite de salida ({setting}) es de {value} tokens; necesita al menos {required}.",
     "ai_limit_context": "{integration}: la ventana de contexto ({setting}) es de {value} tokens; necesita al menos {required}.",
-    "ai_limit_combined": "{integration}: la ventana de contexto ({setting}) es de {value} tokens. Contiene tanto la pregunta como la respuesta, así que necesita al menos {required}."
+    "ai_limit_combined": "{integration}: la ventana de contexto ({setting}) es de {value} tokens. Contiene tanto la pregunta como la respuesta, así que necesita al menos {required}.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Añadir una habitación",
+    "rooms_full_notice": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra."
   },
   "entity": {
     "binary_sensor": {
@@ -809,7 +847,7 @@
       "options": {
         "none": "Ninguno",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Modelo estándar (aire forzado / bomba de calor) (v4)"
       }
     },
     "weekday": {

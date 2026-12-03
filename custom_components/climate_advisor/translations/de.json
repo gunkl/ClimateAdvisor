@@ -190,6 +190,7 @@
           "core": "Kerneinstellungen",
           "setpoints": "Solltemperaturen",
           "temperature_sources": "Temperaturquellen",
+          "rooms": "Räume",
           "sensors": "Sensoren & Lüfter",
           "occupancy": "Anwesenheit",
           "schedule": "Zeitplan",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "Der Luftfeuchtigkeitssensor im Schlafzimmer, der im Status-Diagramm angezeigt wird, solange dein Schlafplan aktiv ist. Nur für das Diagramm: Keine Heiz- oder Kühlentscheidung nutzt ihn. Leer lassen für automatische Erkennung.",
           "thermostat_companion_sensor": "Viele Thermostate melden an der Hauptentität ganze Grad, haben aber am selben Gerät auch einen feineren Temperatursensor. „Auto“ nutzt diesen feineren Sensor, sobald er sich als derselbe Messwert erweist (innerhalb von 1 °F; er zeigt Bruchteile, während das Thermostat ganze Grad zeigt), und fällt auf den Messwert des Thermostats zurück, wenn er fehlt oder abweicht. Gilt nur für die Quelle „eingebauter Thermostat-Sensor“. „Aus“ nutzt immer den Messwert des Thermostats.",
           "thermostat_recalibration_guard": "Manche Thermostate zeigen bis zu etwa 40 Minuten lang mehrere Grad zu viel an, nachdem sich die Heizung selbst abgeschaltet hat (ihr Überhitzungsschutz hat ausgelöst), obwohl der Raum noch unter dem Sollwert liegt. Ein (Standard): Climate Advisor erkennt den Sprung, protokolliert eine Warnung, zeigt einen Reparatur-Hinweis, den du ignorieren kannst, lässt diese Werte bei dem weg, was es über das Haus lernt, und liest den Raum von deinem Schlafsensor oder eigenen Innensensor, bis sich das Thermostat beruhigt hat. Gilt nur, wenn die Innenquelle der eingebaute Sensor des Thermostats ist. Aus ignoriert den Sprung."
+        }
+      },
+      "rooms": {
+        "title": "Räume",
+        "description": "Füge bis zu {max} Räume hinzu, jeden mit eigenem Temperatursensor ({count} hinzugefügt). Vorerst werden die Räume nur gespeichert: An der Regelung dieser Zone ändert sich nichts. Eine kommende Version gibt jedem Raum eine Ausgabe „Heizen nötig / Kühlen nötig“.{notice}",
+        "data": {
+          "room_manage": "Raum verwalten"
+        },
+        "data_description": {
+          "room_manage": "Wähle einen Raum zum Bearbeiten oder füge einen neuen hinzu."
+        }
+      },
+      "rooms_add": {
+        "title": "Raum hinzufügen",
+        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon.",
+        "data": {
+          "room_name": "Raumname",
+          "room_sensor": "Temperatursensor"
+        },
+        "data_description": {
+          "room_name": "Ein kurzer Name wie „Büro“, höchstens {max_len} Zeichen, verschieden von deinen anderen Räumen.",
+          "room_sensor": "Der Temperatursensor in diesem Raum. Jeder Sensor kann nur zu einem Raum gehören."
+        }
+      },
+      "rooms_edit": {
+        "title": "Raum bearbeiten",
+        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon.",
+        "data": {
+          "room_name": "Raumname",
+          "room_sensor": "Temperatursensor",
+          "delete_room": "Diesen Raum löschen"
+        },
+        "data_description": {
+          "room_name": "Ein kurzer Name wie „Büro“, höchstens {max_len} Zeichen, verschieden von deinen anderen Räumen.",
+          "room_sensor": "Der Temperatursensor in diesem Raum. Jeder Sensor kann nur zu einem Raum gehören.",
+          "delete_room": "Aktivieren und absenden, um diesen Raum zu löschen."
         }
       },
       "sensors": {
@@ -428,14 +465,9 @@
           "primary_engine": "Vorhersage-Engine",
           "shadow_engine": "Vergleichs-Engine",
           "learning_enabled": "Lernen & Vorschläge aktivieren",
-          "adaptive_preheat_enabled": "Adaptiver Vorheiz-Zeitpunkt",
           "adaptive_setback_enabled": "Adaptive Absenkung zur Schlafenszeit",
           "weather_bias_enabled": "Korrektur der Wettervorhersage-Abweichung",
-          "min_preheat_minutes": "Minimale Vorheizzeit",
-          "max_preheat_minutes": "Maximale Vorheizzeit",
-          "default_preheat_minutes": "Standard-Vorheizzeit",
           "default_tou_lead_minutes": "Vorlaufzeit der TOU-Vorkonditionierung",
-          "preheat_safety_margin": "Sicherheitsreserve beim Vorheizen",
           "max_setback_depth_f": "Maximale Absenktiefe",
           "comfort_mode_switch_min_interval_s": "Umschaltintervall Heizen/Kühlen",
           "aggressive_savings": "Sparen vor Komfort",
@@ -451,17 +483,12 @@
           "cool_power_kw": "Kühlleistung"
         },
         "data_description": {
-          "primary_engine": "Welche Vorhersage-Engine Climate Advisor verwendet: v4 (Standard) oder v3. Sie bestimmt den Zeitpunkt für Vorheizen und Vorkühlen, den Deckenschutz, den Zeitpunkt zum Fensterschließen und die Absenktiefe, und sie ist die Hauptlinie im Status-Diagramm und im Plan „Nächste 24 Stunden“. Solange die gewählte Engine noch lernt, nutzen diese Entscheidungen ihr Standardverhalten (nie die andere Engine), und das Diagramm zeigt die Zeitplan-Schätzung.",
+          "primary_engine": "Welche Vorhersage-Engine Climate Advisor verwendet: das Standardmodell (v4) (Standard) oder v3. Sie bestimmt den Zeitpunkt für Vorheizen und Vorkühlen, den Deckenschutz, den Zeitpunkt zum Fensterschließen und die Absenktiefe, und sie ist die Hauptlinie im Status-Diagramm und im Plan „Nächste 24 Stunden“. Solange die gewählte Engine noch lernt, nutzen diese Entscheidungen ihr Standardverhalten (nie die andere Engine), und das Diagramm zeigt die Zeitplan-Schätzung.",
           "shadow_engine": "Optionale zweite Engine, die als Vergleichslinie gezeichnet wird. Sie muss sich von der Vorhersage-Engine unterscheiden. Nur diese beiden Engines laufen; jede andere ist ausgeschaltet.",
           "learning_enabled": "Wenn aktiviert, lernt Climate Advisor aus deinen manuellen Anpassungen und schlägt mit der Zeit Verbesserungen vor.",
-          "adaptive_preheat_enabled": "Die gelernte Heizrate nutzen, um den Start des Vorheizens zu berechnen. Erfordert aktiviertes Lernen.",
           "adaptive_setback_enabled": "Die gelernte Heiz-/Kühlrate nutzen, um die maximal sichere Absenktiefe zu berechnen. Erfordert aktiviertes Lernen.",
           "weather_bias_enabled": "Eine ortsspezifische Korrektur auf die Vorhersage für morgen anwenden, basierend auf der beobachteten Genauigkeit der Vorhersagen. Erfordert aktiviertes Lernen.",
-          "min_preheat_minutes": "Kürzestes Vorheizfenster, das das System jemals plant.",
-          "max_preheat_minutes": "Längstes Vorheizfenster, das das System jemals plant.",
-          "default_preheat_minutes": "Vorheizdauer, die verwendet wird, bevor genug Beobachtungen vorliegen.",
           "default_tou_lead_minutes": "Wie lange vor einer geplanten Hochpreisphase die TOU-Vorkonditionierung beginnt. Wird verwendet, bis genug Heiz-/Kühlzyklen beobachtet wurden, um die tatsächliche Rate deines Hauses zu berechnen.",
-          "preheat_safety_margin": "Multiplikator, der als Puffer auf die vom Modell berechnete Vorheizzeit angewendet wird (z. B. 1,2 = 20 % mehr).",
           "max_setback_depth_f": "Größte nächtliche Absenkung, die die adaptive Engine berechnen darf.",
           "comfort_mode_switch_min_interval_s": "Mindestwartezeit zwischen routinemäßigen Umschaltungen zwischen Heizen und Kühlen, um schnelles Hin und Her zu vermeiden. Eine echte Verletzung (Innentemperatur tatsächlich jenseits einer Komfortgrenze) ignoriert diese Wartezeit und schaltet sofort um.",
           "aggressive_savings": "Wenn aktiviert, bevorzugt Climate Advisor Energieeinsparung gegenüber Komfort — zum Beispiel, indem größere Temperaturschwankungen toleriert werden, bevor Heizung oder Kühlung läuft.",
@@ -537,8 +564,6 @@
       "invalid_notify_service": "Muss im Format domain.service sein (z. B. notify.mobile_app_phone)",
       "schedule_days_required": "Wähle mindestens einen Tag aus",
       "schedule_start_end_equal": "Start- und Endzeit müssen sich unterscheiden",
-      "preheat_min_exceeds_max": "Die minimale Vorheizzeit darf die maximale Vorheizzeit nicht überschreiten",
-      "preheat_default_exceeds_max": "Die Standard-Vorheizzeit darf die maximale Vorheizzeit nicht überschreiten",
       "shadow_same_as_primary": "Die Vergleichs-Engine muss sich von der Vorhersage-Engine unterscheiden. Wähle eine andere Engine oder „Keine“.",
       "unknown_engine": "Diese Vorhersage-Engine ist nicht verfügbar.",
       "github_repo_invalid": "Das Repository muss im Format owner/repo angegeben werden (z. B. myuser/MyRepo).",
@@ -558,7 +583,17 @@
       "vacation_cool_below_away_warning": "Die Urlaubskühlung ist kühler als die Abwesenheitskühlung. Ein Urlaub verbraucht also mehr Energie als ein normaler Tag außer Haus. Sende erneut ab, um das beizubehalten.",
       "vacation_freeze_warning": "Mit dieser Einstellung liegt die Urlaubsheizung unter 45 °F (7 °C). Bei einer langen Reise können Leitungen einfrieren. Sende erneut ab, um das beizubehalten.",
       "thermostat_shared_zone": "Eine andere Climate-Advisor-Zone nutzt dieses Thermostat bereits. Wähle ein anderes Thermostat.",
-      "lockout_overlap": "Die Heizsperre muss mindestens 2 °C (3,6 °F) über der Kühlsperre liegen; sonst gibt es, sobald beide aktiv sind, Außentemperaturen, bei denen weder Heizen noch Kühlen erlaubt ist."
+      "lockout_overlap": "Die Heizsperre muss mindestens 2 °C (3,6 °F) über der Kühlsperre liegen; sonst gibt es, sobald beide aktiv sind, Außentemperaturen, bei denen weder Heizen noch Kühlen erlaubt ist.",
+      "room_name_required": "Gib einen Namen für den Raum ein.",
+      "room_name_invalid": "Verwende einen Namen mit höchstens {max_len} Zeichen in einer Zeile, ohne unsichtbare oder Steuerzeichen.",
+      "room_name_duplicate": "Ein anderer Raum in dieser Zone hat bereits diesen Namen.",
+      "room_sensor_not_found": "Dieser Sensor existiert nicht. Wähle einen anderen Sensor.",
+      "room_sensor_not_temperature": "Dieser Sensor misst keine Temperatur. Wähle einen Temperatursensor.",
+      "room_sensor_is_main": "Das ist der Haupt-Innensensor der Zone, den die Zone bereits nutzt. Wähle einen anderen Sensor.",
+      "room_sensor_is_outdoor": "Das ist der Außentemperatursensor der Zone. Wähle einen Sensor im Raum.",
+      "room_sensor_is_companion": "Dieser Sensor gehört zum Thermostat, das die Zone bereits ausliest. Wähle einen anderen Sensor.",
+      "room_sensor_duplicate": "Ein anderer Raum nutzt diesen Sensor bereits.",
+      "rooms_max_reached": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen."
     }
   },
   "issues": {
@@ -627,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, nur Heizen, nur wenn {entity} an ist)",
     "ai_limit_output": "{integration}: Das Ausgabelimit ({setting}) beträgt {value} Tokens; nötig sind mindestens {required}.",
     "ai_limit_context": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens; nötig sind mindestens {required}.",
-    "ai_limit_combined": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens. Es enthält Frage und Antwort zusammen, daher sind mindestens {required} nötig."
+    "ai_limit_combined": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens. Es enthält Frage und Antwort zusammen, daher sind mindestens {required} nötig.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Raum hinzufügen",
+    "rooms_full_notice": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen."
   },
   "entity": {
     "binary_sensor": {
@@ -809,7 +847,7 @@
       "options": {
         "none": "Keine",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Standardmodell (Warmluft / Wärmepumpe) (v4)"
       }
     },
     "weekday": {

@@ -413,6 +413,29 @@ def test_coast() -> None:
     )
 
 
+def test_emitter() -> None:
+    """``emitter_step``: a first-order lag from the boiler output to the heat in the room (radiators, #1775)."""
+    dt = 30 / 3600
+    _check("tau 0 is off: the drive acts at once", hp.emitter_step(0.0, 12.0, dt, 0.0) == (12.0, 12.0))
+    e, total = 0.0, 0.0
+    first_mean = None
+    for _ in range(2 * 120):  # a 2 h call, 30 s ticks
+        e, mean = hp.emitter_step(e, 12.0, dt, 60.0)
+        total += mean * dt
+        first_mean = first_mean if first_mean is not None else mean
+    exact = 12.0 * (2.0 - 1.0 * (1 - math.exp(-2.0)))  # integral of rate*(1-exp(-t/tau)) over 2 h, tau 1 h
+    _check(
+        f"first tick delivers almost nothing ({first_mean:.3f} F/h of 12)", first_mean is not None and first_mean < 0.2
+    )
+    _check(f"2 h of heat delivers {total:.3f} F (exact {exact:.3f})", abs(total - exact) < 0.01)
+    _check(f"after 2 h E is {e:.2f} F/h = 12 x (1 - e^-2)", abs(e - 12.0 * (1 - math.exp(-2.0))) < 1e-6)
+    held, after = e, 0.0
+    for _ in range(10 * 120):  # call stops; 10 h later the held heat is spent
+        held, mean = hp.emitter_step(held, 0.0, dt, 60.0)
+        after += mean * dt
+    _check(f"after the stop it still delivers {after:.3f} F = E x tau", abs(after - e * 1.0) < 0.05 and held < 0.05)
+
+
 def test_rise_per_cycle_arithmetic() -> None:
     _check("default swing: rise per cycle = 1.5 - 0.9 = 0.6 F", abs(hp.rise_per_cycle_f(1.5, 0.9) - 0.6) < 1e-12)
     _check("start 1.5 below, stop at target: 1.5 F", hp.rise_per_cycle_f(1.5, 0.0) == 1.5)

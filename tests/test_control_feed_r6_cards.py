@@ -91,7 +91,7 @@ def test_the_learning_note_names_the_bank_the_guard_and_the_window_close_time() 
     assert state["control"]["ready"] is False and state["control"]["source"] == "defaults"
     assert state["control"]["text"] == (
         "Climate Advisor is using its default plan for pre-heat, the time-of-use bank, the ceiling guard, "
-        "setbacks and the window close time until v4 has learned your home."
+        "setbacks and the window close time until Standard model (v4) has learned your home."
     )
 
 

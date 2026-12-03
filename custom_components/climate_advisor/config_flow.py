@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector, translation
 
-from . import ai_settings_sync, prediction_engines, reauth, zone_registry
+from . import ai_settings_sync, prediction_engines, reauth, rooms, zone_registry
 from .const import (
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
@@ -141,6 +141,7 @@ from .const import (
     github_repo_api_path,
     github_repo_valid,
 )
+from .indoor_temp import discover_companion_temp_sensors
 from .scheduler import (
     ALL_DAYS,
     APPLIES_TO_BOTH,
@@ -323,6 +324,7 @@ OPTIONS_MENU_OPTIONS = [
     "core",
     "setpoints",
     "temperature_sources",
+    "rooms",
     "sensors",
     "occupancy",
     "schedule",
@@ -341,6 +343,8 @@ TEMP_UNIT_SELECTOR = "temp_unit"
 WEEKDAY_SELECTOR = "weekday"
 # The list step's "add a new schedule" choice. A schedule id is a 32-character hex uuid, so this cannot collide.
 SCHEDULER_ADD = "add_new"
+# The room list's "add a room" choice (Issue #1353). A room id is a 32-character hex uuid, so this cannot collide.
+ROOMS_ADD = "add_new"
 
 
 def _suggest_zone_name(hass: HomeAssistant, climate_entity: str | None) -> str:
@@ -1200,6 +1204,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     _setpoints_acknowledged: dict[str, Any] = {}
     # Issue #1336: the failed AI limit checks shown by async_step_ai_limits_warning.
     _ai_limits_text: str = ""
+    # Issue #1353: the room async_step_rooms_edit() edits (None: none picked).
+    _editing_room_id: str | None = None
 
     def __init__(self) -> None:
         """Initialize the options flow."""
@@ -1217,6 +1223,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         # Which schedule (by id) async_step_scheduler_edit() is editing, set by
         # async_step_scheduler() before navigating in; None means "add new" (Issue #786).
         self._editing_schedule_id: str | None = None
+        # Which room (by id) async_step_rooms_edit() is editing; None when adding (Issue #1353).
+        self._editing_room_id: str | None = None
 
     def _apply_step_input(self, user_input: dict[str, Any], clearable_keys: tuple[str, ...]) -> None:
         """Merge a step's input; treat any omitted clearable optional-entity key as an explicit clear.
@@ -1236,7 +1244,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 self._updates.pop(key, None)
         self._updates.update(user_input)
 
-    async def _commit_section(self, user_input: dict[str, Any], clearable_keys: tuple[str, ...] = ()) -> None:
+    async def _commit_section(
+        self, user_input: dict[str, Any], clearable_keys: tuple[str, ...] = (), *, reload_needed: bool = True
+    ) -> None:
         """Persist one section's submitted values immediately — write only, no reload (Issue #573).
 
         Previously (Issue #557), Submit both wrote the config entry AND
@@ -1250,6 +1260,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         page) or HA restarts — a "reload_needed" repair issue is raised to make
         that visible on the integration's page rather than requiring a
         dedicated in-flow reload control.
+
+        ``reload_needed=False`` (Issue #1353): the section's keys are not read by the running zone yet (the
+        room list, until its outputs ship), so saving changes nothing a reload would apply and no repair is raised.
         """
         if clearable_keys:
             self._apply_step_input(user_input, clearable_keys)
@@ -1261,6 +1274,11 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             data.pop(key, None)
 
         self.hass.config_entries.async_update_entry(self.config_entry, data=data)
+        if not reload_needed:
+            _LOGGER.info("Options section saved — nothing to reload")
+            self._updates = {}
+            self._removed = set()
+            return
         # Issue #812: entry-scoped issue_id + data={"entry_id": ...} so a
         # multi-zone install's Repairs "Fix" targets THIS zone specifically,
         # not always the first config entry — see repairs.py's
@@ -1604,6 +1622,179 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 }
             ),
             errors=errors,
+        )
+
+    # ---- Rooms: extra room temperature sensors (Issue #1353, R3a PR 1) ----
+
+    def _room_sensor_facts(self, sensor: str) -> tuple[bool, bool]:
+        """Whether ``sensor`` exists (a state or a registry entry) and reads temperature, from the live HA state.
+
+        A registered sensor that has no state right now (offline) still exists; its registry device class decides.
+        """
+        if not sensor.startswith("sensor."):
+            return False, False
+        state = self.hass.states.get(sensor)
+        reg_entry = er.async_get(self.hass).async_get(sensor)
+        if state is None and reg_entry is None:
+            return False, False
+        device_class = state.attributes.get("device_class") if state is not None else None
+        if device_class is None and reg_entry is not None:
+            device_class = reg_entry.device_class or reg_entry.original_device_class
+        unit = state.attributes.get("unit_of_measurement") if state is not None else None
+        return True, rooms.is_temperature_sensor(device_class, unit, state.state if state is not None else None)
+
+    def _zone_main_indoor_sensor(self) -> str | None:
+        """The zone's main indoor sensor: the picked entity while the indoor source is a sensor or helper."""
+        data = self.config_entry.data
+        if data.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
+            return cast(str | None, data.get("indoor_temp_entity"))
+        return None
+
+    def _zone_outdoor_sensor(self) -> str | None:
+        """The zone's outdoor temperature sensor: the picked entity while the outdoor source is a sensor or helper."""
+        data = self.config_entry.data
+        if data.get("outdoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
+            return cast(str | None, data.get("outdoor_temp_entity"))
+        return None
+
+    def _room_sensor_label(self, sensor: str) -> str:
+        """The sensor's friendly name for the room list, or its entity id when it has no state."""
+        state = self.hass.states.get(sensor) if sensor else None
+        return state.name if state is not None else sensor
+
+    async def async_step_rooms(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
+        """List the zone's rooms; choose one to edit, or add a new one while under ``MAX_ROOMS``."""
+        room_list = rooms.stored_rooms(self.config_entry.data)
+
+        if user_input is not None:
+            selection = user_input["room_manage"]
+            if selection == ROOMS_ADD:
+                self._editing_room_id = None
+                return await self.async_step_rooms_add()
+            self._editing_room_id = selection
+            return await self.async_step_rooms_edit()
+
+        texts = await _async_texts(self.hass)
+        options = [
+            selector.SelectOptionDict(
+                value=r["id"],
+                label=_text(
+                    texts,
+                    "room_summary",
+                    name=str(r.get("name", "")),
+                    sensor=self._room_sensor_label(str(r.get("sensor", ""))),
+                ),
+            )
+            for r in room_list
+        ]
+        notice = ""
+        if len(room_list) < rooms.MAX_ROOMS:
+            options.append(selector.SelectOptionDict(value=ROOMS_ADD, label=_text(texts, "room_add_new")))
+        else:
+            # At the cap "Add" is not offered; the description says why (a notice, not an error).
+            notice = "\n\n" + _text(texts, "rooms_full_notice", max=str(rooms.MAX_ROOMS))
+
+        return self.async_show_form(
+            step_id="rooms",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("room_manage"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.LIST)
+                    ),
+                }
+            ),
+            description_placeholders={"count": str(len(room_list)), "max": str(rooms.MAX_ROOMS), "notice": notice},
+        )
+
+    async def async_step_rooms_add(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
+        """Add one room (a new uuid). Saving needs no reload: nothing reads the rooms yet (no repair is raised)."""
+        return await self._room_form("rooms_add", None, user_input)
+
+    async def async_step_rooms_edit(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
+        """Edit or delete one room (its id is kept). A room that no longer exists returns to the list."""
+        editing_id = self._editing_room_id
+        existing = next((r for r in rooms.stored_rooms(self.config_entry.data) if r["id"] == editing_id), None)
+        if existing is None:
+            # Deleted elsewhere (another open settings dialog) since it was picked: never turn the edit into an add.
+            _LOGGER.info("Room edit abandoned: the room no longer exists")
+            self._editing_room_id = None
+            return await self.async_step_rooms()
+        return await self._room_form("rooms_edit", existing, user_input)
+
+    async def _room_form(
+        self, step_id: str, existing: dict[str, Any] | None, user_input: dict[str, Any] | None
+    ) -> config_entries.ConfigFlowResult:
+        """The add/edit form of one room: validate, save without a reload, or show the form again with errors."""
+        errors: dict[str, str] = {}
+        room_list = rooms.stored_rooms(self.config_entry.data)
+        editing_id = existing["id"] if existing is not None else None
+
+        if user_input is not None:
+            if existing is not None and user_input.get("delete_room"):
+                room_list = [r for r in room_list if r["id"] != editing_id]
+                await self._commit_section({rooms.CONF_ROOMS: room_list}, reload_needed=False)
+                _LOGGER.info("Room deleted: rooms=%d", len(room_list))
+                self._editing_room_id = None
+                return await self.async_step_rooms()
+
+            name = rooms.normalize_room_name(user_input.get("room_name"))
+            sensor = str(user_input.get("room_sensor") or "")
+            if existing is None and len(room_list) >= rooms.MAX_ROOMS:
+                # Defensive: the list step offers no "Add" at the cap.
+                errors["base"] = "rooms_max_reached"
+            if name_error := rooms.room_name_error(name, room_list, editing_id):
+                errors["room_name"] = name_error
+            exists, is_temperature = self._room_sensor_facts(sensor)
+            sensor_error = rooms.room_sensor_error(
+                sensor,
+                room_list,
+                editing_id,
+                exists=exists,
+                is_temperature=is_temperature,
+                main_sensor=self._zone_main_indoor_sensor(),
+                outdoor_sensor=self._zone_outdoor_sensor(),
+                companions=discover_companion_temp_sensors(self.hass, self.config_entry.data.get("climate_entity")),
+            )
+            if sensor_error:
+                errors["room_sensor"] = sensor_error
+            if errors:
+                _LOGGER.info("Room rejected: errors=%s", ",".join(sorted(errors.values())))
+            else:
+                room = rooms.build_room(existing, name, sensor)
+                if existing is not None:
+                    room_list = [room if r["id"] == editing_id else r for r in room_list]
+                else:
+                    room_list = [*room_list, room]
+                await self._commit_section({rooms.CONF_ROOMS: room_list}, reload_needed=False)
+                _LOGGER.info("Room %s: rooms=%d", "updated" if existing is not None else "added", len(room_list))
+                self._editing_room_id = None
+                return await self.async_step_rooms()
+
+        # A validation error keeps what the user just typed.
+        defaults = (
+            user_input
+            if user_input is not None
+            else {
+                "room_name": (existing or {}).get("name", ""),
+                "room_sensor": (existing or {}).get("sensor"),
+            }
+        )
+        schema_dict: dict[Any, Any] = {
+            vol.Required("room_name", default=defaults.get("room_name") or ""): selector.TextSelector(),
+            # Domain only: the server rules decide what reads temperature (a device class, or a numeric reading in a
+            # temperature unit), so a sensor with no device class can be picked too.
+            vol.Required(
+                "room_sensor", description={"suggested_value": defaults.get("room_sensor")}
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+        }
+        if existing is not None:
+            schema_dict[vol.Optional("delete_room", default=False)] = selector.BooleanSelector()
+
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=vol.Schema(schema_dict),
+            errors=errors,
+            description_placeholders={"max": str(rooms.MAX_ROOMS), "max_len": str(rooms.ROOM_NAME_MAX_LENGTH)},
         )
 
     # ---- Sensors & Fan ----
@@ -2161,13 +2352,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            min_p = user_input.get("min_preheat_minutes", 30)
-            max_p = user_input.get("max_preheat_minutes", 240)
-            default_p = user_input.get("default_preheat_minutes", 120)
-            if min_p > max_p:
-                errors["min_preheat_minutes"] = "preheat_min_exceeds_max"
-            if default_p > max_p:
-                errors["default_preheat_minutes"] = "preheat_default_exceeds_max"
             engine_error = prediction_engines.validate(
                 user_input.get(CONF_PRIMARY_ENGINE, DEFAULT_PRIMARY_ENGINE),
                 user_input.get(CONF_SHADOW_ENGINE, DEFAULT_SHADOW_ENGINE),
@@ -2216,10 +2400,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         default=current.get("learning_enabled", True),
                     ): selector.BooleanSelector(),
                     vol.Required(
-                        "adaptive_preheat_enabled",
-                        default=current.get("adaptive_preheat_enabled", True),
-                    ): selector.BooleanSelector(),
-                    vol.Required(
                         "adaptive_setback_enabled",
                         default=current.get("adaptive_setback_enabled", True),
                     ): selector.BooleanSelector(),
@@ -2227,42 +2407,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         "weather_bias_enabled",
                         default=current.get("weather_bias_enabled", True),
                     ): selector.BooleanSelector(),
-                    vol.Required(
-                        "min_preheat_minutes",
-                        default=current.get("min_preheat_minutes", 30),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=5,
-                            max=60,
-                            step=5,
-                            unit_of_measurement="minutes",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
-                    vol.Required(
-                        "max_preheat_minutes",
-                        default=current.get("max_preheat_minutes", 240),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=30,
-                            max=240,
-                            step=15,
-                            unit_of_measurement="minutes",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
-                    vol.Required(
-                        "default_preheat_minutes",
-                        default=current.get("default_preheat_minutes", 120),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=10,
-                            max=120,
-                            step=5,
-                            unit_of_measurement="minutes",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
                     vol.Required(
                         "default_tou_lead_minutes",
                         default=current.get("default_tou_lead_minutes", 45),
@@ -2274,12 +2418,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             unit_of_measurement="minutes",
                             mode=selector.NumberSelectorMode.BOX,
                         )
-                    ),
-                    vol.Required(
-                        "preheat_safety_margin",
-                        default=current.get("preheat_safety_margin", 1.3),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(min=1.0, max=2.0, step=0.05, mode=selector.NumberSelectorMode.BOX)
                     ),
                     vol.Required(
                         "max_setback_depth_f",

@@ -73,6 +73,12 @@ CONF_COAST_HEAT_RATE = "coast_heat_rate_f_per_h"  # furnace heat delivered after
 CONF_COAST_HEAT_TAU_MIN = "coast_heat_tau_min"
 CONF_COAST_COOL_RATE = "coast_cool_rate_f_per_h"  # cold coil still cooling after the compressor stops
 CONF_COAST_COOL_TAU_MIN = "coast_cool_tau_min"
+# True: the thermostat serves only off / heat (a boiler or radiator thermostat with no cooling), so the climate entity's
+# ``hvac_modes`` has no ``cool``. Config only; default False = off / heat / cool as before.
+CONF_HEAT_ONLY = "heat_only"
+# Radiator / hydronic emitter (heating only): the heat reaching the room is a first-order lag of the boiler output with
+# this time constant, so it warms up slowly after the call starts and keeps heating after it stops. 0 = off (default).
+CONF_EMITTER_TAU_MIN = "emitter_tau_min"
 
 PLATFORMS = ["climate", "switch", "number", "select", "sensor"]
 

@@ -100,6 +100,7 @@ custom_components.climate_advisor.reauth
 custom_components.climate_advisor.record_text
 custom_components.climate_advisor.remote_offset
 custom_components.climate_advisor.repairs
+custom_components.climate_advisor.rooms
 custom_components.climate_advisor.scheduler
 custom_components.climate_advisor.self_measure
 custom_components.climate_advisor.sensor

@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: 침실 창문을 닫으세요. CA가 침실을 {floor} 이상으로 유지합니다.",
   "night.sentence_windows_close_predicted": "{t}: 침실 창문을 닫으세요(침실이 {target}에 도달할 즈음). CA가 {floor} 이상으로 유지합니다.",
   "night.sentence_windows_open": "{t}: 침실 창문을 여세요. 바깥 공기가 침실보다 시원합니다.",
-  "night.source_note": "v4 기준입니다. 오늘 밤 침실 계획은 상태 차트에 어떤 예측 모델이 표시되든 항상 v4의 학습된 값을 기반으로 합니다.",
+  "night.source_note": "표준 모델 (v4) 기준입니다. 오늘 밤 침실 계획은 상태 차트에 어떤 예측 모델이 표시되든 항상 표준 모델 (v4)의 학습된 값을 기반으로 합니다.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, other {직접 하실 일이 #번 줄어듭니다}}",
   "night.tradeoff_actions_more": "{n, plural, other {직접 하실 일이 #번 늘어납니다}}",

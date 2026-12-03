@@ -190,6 +190,7 @@
           "core": "Definições principais",
           "setpoints": "Temperaturas-alvo",
           "temperature_sources": "Fontes de temperatura",
+          "rooms": "Divisões",
           "sensors": "Sensores e ventoinha",
           "occupancy": "Presença",
           "schedule": "Horário",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "O sensor de humidade do quarto, mostrado no gráfico de Estado enquanto o horário de sono está ativo. Apenas para o gráfico: nenhuma decisão de aquecimento ou arrefecimento o usa. Deixe em branco para deteção automática.",
           "thermostat_companion_sensor": "Muitos termóstatos indicam graus inteiros na entidade principal, mas têm também um sensor de temperatura mais preciso no mesmo dispositivo. Auto usa esse sensor mais preciso depois de provar que dá a mesma leitura (dentro de 1 grau F, mostrando frações enquanto o termóstato mostra graus inteiros) e volta à leitura do próprio termóstato se desaparecer ou divergir. Aplica-se apenas à fonte do sensor integrado do termóstato. Desligado usa sempre a leitura do próprio termóstato.",
           "thermostat_recalibration_guard": "Alguns termostatos indicam vários graus a mais durante até cerca de 40 minutos depois de a caldeira se desligar sozinha (a segurança de sobreaquecimento disparou) enquanto a divisão ainda está abaixo do ponto de ajuste. Ligado (predefinição): o Climate Advisor deteta o salto, regista um aviso, mostra um aviso de Reparações que pode ignorar, deixa essas leituras fora do que aprende sobre a casa e lê a divisão a partir do seu sensor de sono ou sensor interior dedicado até o termostato estabilizar. Só se aplica quando a fonte interior é o sensor incorporado do termostato. Desligado ignora o salto."
+        }
+      },
+      "rooms": {
+        "title": "Divisões",
+        "description": "Adicione até {max} divisões, cada uma com o seu próprio sensor de temperatura ({count} adicionadas). Por agora as divisões são apenas guardadas: nada muda na forma como esta zona é controlada. Uma próxima versão dará a cada divisão uma saída «precisa de aquecimento / precisa de arrefecimento».{notice}",
+        "data": {
+          "room_manage": "Gerir divisão"
+        },
+        "data_description": {
+          "room_manage": "Escolha uma divisão para editar ou adicione uma nova."
+        }
+      },
+      "rooms_add": {
+        "title": "Adicionar uma divisão",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
+        "data": {
+          "room_name": "Nome da divisão",
+          "room_sensor": "Sensor de temperatura"
+        },
+        "data_description": {
+          "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
+          "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão."
+        }
+      },
+      "rooms_edit": {
+        "title": "Editar divisão",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
+        "data": {
+          "room_name": "Nome da divisão",
+          "room_sensor": "Sensor de temperatura",
+          "delete_room": "Eliminar esta divisão"
+        },
+        "data_description": {
+          "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
+          "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão.",
+          "delete_room": "Ative e envie para eliminar esta divisão."
         }
       },
       "sensors": {
@@ -428,14 +465,9 @@
           "primary_engine": "Motor de previsão",
           "shadow_engine": "Motor de comparação",
           "learning_enabled": "Ativar aprendizagem e sugestões",
-          "adaptive_preheat_enabled": "Tempo de pré-aquecimento adaptativo",
           "adaptive_setback_enabled": "Redução noturna adaptativa",
           "weather_bias_enabled": "Correção do desvio da previsão meteorológica",
-          "min_preheat_minutes": "Tempo mínimo de pré-aquecimento",
-          "max_preheat_minutes": "Tempo máximo de pré-aquecimento",
-          "default_preheat_minutes": "Tempo de pré-aquecimento predefinido",
           "default_tou_lead_minutes": "Antecedência do pré-condicionamento por tarifa",
-          "preheat_safety_margin": "Margem de segurança do pré-aquecimento",
           "max_setback_depth_f": "Profundidade máxima da redução",
           "comfort_mode_switch_min_interval_s": "Intervalo de alternância aquecimento/arrefecimento",
           "aggressive_savings": "Preferir poupança ao conforto",
@@ -451,17 +483,12 @@
           "cool_power_kw": "Potência de arrefecimento"
         },
         "data_description": {
-          "primary_engine": "Que motor de previsão o Climate Advisor usa: v4 (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário.",
+          "primary_engine": "Que motor de previsão o Climate Advisor usa: o modelo padrão (v4) (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário.",
           "shadow_engine": "Segundo motor opcional, desenhado como linha de comparação. Tem de ser diferente do motor de previsão. Só estes dois motores funcionam; qualquer outro fica desligado.",
           "learning_enabled": "Quando ativado, o Climate Advisor aprende com os seus ajustes manuais e sugere melhorias ao longo do tempo.",
-          "adaptive_preheat_enabled": "Usar a taxa de aquecimento aprendida para calcular a hora de início do pré-aquecimento. Requer a aprendizagem ativada.",
           "adaptive_setback_enabled": "Usar a taxa de aquecimento/arrefecimento aprendida para calcular a profundidade máxima segura da redução. Requer a aprendizagem ativada.",
           "weather_bias_enabled": "Aplicar à previsão de amanhã uma correção específica da localização, com base na precisão observada das previsões. Requer a aprendizagem ativada.",
-          "min_preheat_minutes": "A janela de pré-aquecimento mais curta que o sistema agenda.",
-          "max_preheat_minutes": "A janela de pré-aquecimento mais longa que o sistema agenda.",
-          "default_preheat_minutes": "Duração do pré-aquecimento usada até haver observações suficientes.",
           "default_tou_lead_minutes": "Com que antecedência de um período de custo elevado começa o pré-condicionamento por tarifa, usada até haver ciclos de aquecimento/arrefecimento suficientes para calcular a taxa real da sua casa.",
-          "preheat_safety_margin": "Multiplicador aplicado ao tempo de pré-aquecimento calculado pelo modelo, como margem (por exemplo, 1,2 = 20% extra).",
           "max_setback_depth_f": "A maior redução noturna que o motor adaptativo pode calcular.",
           "comfort_mode_switch_min_interval_s": "Espera mínima entre alternâncias habituais de aquecimento/arrefecimento, para evitar vaivéns rápidos. Uma ultrapassagem real (temperatura interior efetivamente além do limite de conforto) ignora esta espera e muda de imediato.",
           "aggressive_savings": "Quando ativado, o Climate Advisor privilegia a poupança de energia em vez do conforto — por exemplo, tolerando maiores oscilações de temperatura antes de aquecer ou arrefecer.",
@@ -537,8 +564,6 @@
       "invalid_notify_service": "Tem de estar no formato domínio.serviço (por exemplo, notify.mobile_app_phone)",
       "schedule_days_required": "Selecione pelo menos um dia",
       "schedule_start_end_equal": "A hora de início e a de fim têm de ser diferentes",
-      "preheat_min_exceeds_max": "O tempo mínimo de pré-aquecimento não pode exceder o máximo",
-      "preheat_default_exceeds_max": "O tempo de pré-aquecimento predefinido não pode exceder o máximo",
       "shadow_same_as_primary": "O motor de comparação tem de ser diferente do motor de previsão. Escolha outro motor ou Nenhum.",
       "unknown_engine": "Esse motor de previsão não está disponível.",
       "github_repo_invalid": "O repositório tem de estar no formato owner/repo (por exemplo, myuser/MyRepo).",
@@ -558,7 +583,17 @@
       "vacation_cool_below_away_warning": "O arrefecimento de férias é mais frio do que o arrefecimento em ausência, pelo que umas férias gastam mais energia do que um dia normal fora. Envie novamente para manter.",
       "vacation_freeze_warning": "Com esta definição, o aquecimento de férias fica abaixo de 45 °F (7 °C). Os canos podem congelar durante uma viagem longa. Envie novamente para manter.",
       "thermostat_shared_zone": "Outra zona do Climate Advisor já usa este termóstato. Escolha outro termóstato.",
-      "lockout_overlap": "O bloqueio de aquecimento tem de ficar pelo menos 2 °C (3,6 °F) acima do de arrefecimento; caso contrário, com ambos ativos, há temperaturas exteriores em que nem aquecer nem arrefecer é permitido."
+      "lockout_overlap": "O bloqueio de aquecimento tem de ficar pelo menos 2 °C (3,6 °F) acima do de arrefecimento; caso contrário, com ambos ativos, há temperaturas exteriores em que nem aquecer nem arrefecer é permitido.",
+      "room_name_required": "Introduza um nome para a divisão.",
+      "room_name_invalid": "Use um nome com até {max_len} carateres, numa só linha, sem carateres invisíveis ou de controlo.",
+      "room_name_duplicate": "Outra divisão desta zona já tem este nome.",
+      "room_sensor_not_found": "Este sensor não existe. Escolha outro sensor.",
+      "room_sensor_not_temperature": "Este sensor não mede temperatura. Escolha um sensor de temperatura.",
+      "room_sensor_is_main": "Este é o sensor interior principal da zona, que a zona já usa. Escolha outro sensor.",
+      "room_sensor_is_outdoor": "Este é o sensor de temperatura exterior da zona. Escolha um sensor que esteja dentro da divisão.",
+      "room_sensor_is_companion": "Este sensor pertence ao termóstato, que a zona já lê. Escolha outro sensor.",
+      "room_sensor_duplicate": "Outra divisão já usa este sensor.",
+      "rooms_max_reached": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra."
     }
   },
   "issues": {
@@ -627,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, só aquecimento, só quando {entity} estiver ligado)",
     "ai_limit_output": "{integration}: o limite de saída ({setting}) é de {value} tokens; precisa de pelo menos {required}.",
     "ai_limit_context": "{integration}: a janela de contexto ({setting}) é de {value} tokens; precisa de pelo menos {required}.",
-    "ai_limit_combined": "{integration}: a janela de contexto ({setting}) é de {value} tokens. Contém a pergunta e a resposta, por isso precisa de pelo menos {required}."
+    "ai_limit_combined": "{integration}: a janela de contexto ({setting}) é de {value} tokens. Contém a pergunta e a resposta, por isso precisa de pelo menos {required}.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Adicionar uma divisão",
+    "rooms_full_notice": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra."
   },
   "entity": {
     "binary_sensor": {
@@ -809,7 +847,7 @@
       "options": {
         "none": "Nenhum",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Modelo padrão (ar forçado / bomba de calor) (v4)"
       }
     },
     "weekday": {

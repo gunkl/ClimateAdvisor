@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: feche as janelas do quarto; o CA mantém o quarto em {floor} ou mais.",
   "night.sentence_windows_close_predicted": "{t}: feche as janelas do quarto (aproximadamente quando o quarto atingir {target}); o CA mantém-no em {floor} ou mais.",
   "night.sentence_windows_open": "{t}: abra as janelas do quarto; o ar exterior está mais fresco do que o quarto.",
-  "night.source_note": "Segundo a v4. O plano do quarto para esta noite baseia-se sempre nas taxas aprendidas da v4, qualquer que seja o modelo de previsão mostrado no gráfico de Estado.",
+  "night.source_note": "Segundo o modelo padrão (v4). O plano do quarto para esta noite baseia-se sempre nas taxas aprendidas do modelo padrão (v4), qualquer que seja o modelo de previsão mostrado no gráfico de Estado.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {# ação a menos para si} many {# de ações a menos para si} other {# ações a menos para si}}",
   "night.tradeoff_actions_more": "{n, plural, one {# ação a mais para si} many {# de ações a mais para si} other {# ações a mais para si}}",

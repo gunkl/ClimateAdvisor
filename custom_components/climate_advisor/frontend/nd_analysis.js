@@ -9,6 +9,7 @@
   // in the viewer's language; numbers are passed as numbers so ICU formats them. Names that are Latin text (engine ids,
   // models, error text from the backend) are isolated with U+2068..U+2069 in RTL text, as the Python renderer does.
   function T(key, params) { return CAI18N.t('dashboard.analysis.' + key, params); }
+  function engLabel(id) { return id === 'v4' ? CAI18N.t('dashboard.debug.engine_v4_name') : id; }
   var iso = CAI18N.iso;
   // locale number with fixed decimals, no grouping (the old toFixed output in English); null/NaN -> the dash
   function nf(v, d) {
@@ -105,7 +106,7 @@
         n: ps && ps.total_hits ? (lastHit ? T('kpi.promises_note_last', { when: ND.fmtDateTime(lastHit) }) : T('kpi.promises_note')) : T('kpi.promises_none'),
         t: T('kpi.promises_tip') },
       { l: T('kpi.pred_error'), v: pe ? nf(pe.mae, 1) + '°' : '—',
-        n: pe ? T('kpi.pred_note', { engine: iso(pe.engine), bias: (pe.bias > 0 ? '+' : '') + nf(pe.bias, 1), dir: pe.bias > 0 ? 'warm' : 'cool' }) : T('kpi.pred_none'),
+        n: pe ? T('kpi.pred_note', { engine: iso(engLabel(pe.engine)), bias: (pe.bias > 0 ? '+' : '') + nf(pe.bias, 1), dir: pe.bias > 0 ? 'warm' : 'cool' }) : T('kpi.pred_none'),
         t: T('kpi.pred_tip') }
     ];
     host.innerHTML = tiles.map(function (t) {
@@ -351,7 +352,7 @@
       }).join('') + '</div>';
       // Issue #1475: these bars score the forecast v3 logs (pred_indoor); say so when v3 is not the main engine
       var prim = (D.acc && D.acc.primary_engine) || (D.engines && D.engines.v4 && D.engines.v4.prediction_engines && D.engines.v4.prediction_engines.primary);
-      $('an-pe-src').textContent = prim && prim !== 'v3' ? T('cq.pe_src', { engine: iso(prim) }) : '';
+      $('an-pe-src').textContent = prim && prim !== 'v3' ? T('cq.pe_src', { engine: iso(engLabel(prim)) }) : '';
       var H = q.prediction_error.horizons, rowsPe = [[T('cq.h30'), H['30m']], [T('cq.h60'), H['60m']], [T('cq.h2'), H['120m']], [T('cq.h4'), q.prediction_error.archive_lead]].filter(function (r) { return r[1]; });
       var mx = Math.max.apply(null, rowsPe.map(function (r) { return r[1].mean_abs_f; }).concat([1]));
       pe.innerHTML = rowsPe.map(function (r) {

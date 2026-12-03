@@ -8,6 +8,41 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Changed
 - Quality scale (#1637, internal; no behaviour change): three more modules now pass strict type checking and join the strict-typing list: the indoor temperature resolver, the shadow prediction model and the integration's setup module. Type annotations and type narrowing only; nothing changes in how your house is controlled or what you see.
 
+## [0.9.126] — 2026-12-03
+
+### Added
+- #1353 (room sensors, part 1): a new **Rooms** section in the zone's Configure dialog. List up to 10 rooms per zone, each with a name ("Office", "Kids' room") and its own temperature sensor; edit or delete them at any time. Your zone's main indoor sensor and the thermostat's own temperature sensor cannot be used (the zone already reads them); the bedroom (sleep) sensor can. For now the rooms are only saved: nothing changes in how your house is controlled, and saving a room needs no reload. Each room's "heat needed / cool needed" output, for your own register or damper automations, arrives in a following release. Climate Advisor never controls dampers itself. Older releases simply ignore the saved rooms.
+
+## [0.9.125] — 2026-12-03
+
+### Changed
+- #1775 (internal; nothing changes in how the house is controlled): a real-Home-Assistant test suite for radiator (hot-water) homes. The dev thermostat simulator gains a radiator emitter (`emitter_tau_min`, off by default: the heat reaches the room slowly after the call starts and keeps arriving after it stops) and a heat-only mode (`heat_only`), and a new suite models the reporter's home (a heat-only thermostat, degrees C with 0.5 / 0.1 steps, a companion sensor, heating runs of hours) and checks what the #1775 changes do on it: the learned model is not held at low confidence for cooling that cannot happen, long cycles and the 2-minute door rule are learned correctly, the finer companion sensor is proven, kept across a reload and held through a dropout, observe-only follows the thermostat, the slow first hour of a call for heat raises no alarm, and the heating-system option: radiators and underfloor run the shadow model beside the current one without changing any command, forced air runs and stores nothing, and the model survives a restart. Also a lint fix: a long import line in `ai_skills_investigator.py` is wrapped (ruff I001).
+
+## [0.9.124] — 2026-12-03
+
+### Changed
+- #1775: the default prediction engine (v4) is now shown as "Standard model (v4)", and as "Standard model (forced air / heat pump) (v4)" in the engine pickers, so it reads as a pair with the "Radiator / underfloor model". Only the displayed name changed: the engine, your settings, entity ids and stored data are untouched, and "v4" stays in brackets so you can still recognise it. Chart legends, the Prediction accuracy page, the Debug tab, the Night plan note, the Settings and Configure engine pickers, and every translation are updated.
+
+## [0.9.123] — 2026-12-03
+
+### Removed
+- #1377: removed five pre-heat settings from Advanced options that had no effect: Adaptive Pre-heat Timing, Minimum Pre-heat Time, Maximum Pre-heat Time, Default Pre-heat Time and Pre-heat Safety Margin. Nothing read them, so removing them changes no behaviour. Values already saved in your configuration are left in place and ignored, so downgrading still works.
+
+## [0.9.122] — 2026-12-03
+
+### Fixed
+- #1756: a heat-only thermostat that keeps Climate Advisor's setpoint but reports its own schedule mode (`auto`), as a Netatmo thermostat does, is no longer shown as "not following the requested mode". Climate Advisor now judges such a thermostat by its setpoint: when it reports `auto` and holds the temperature Climate Advisor sent, the heat request counts as applied. This closes the false warning and Activity Log episode, and stops it from holding back the "house isn't warming" alert on Status. Climate Advisor also stops sending a heat mode switch before every setpoint write to such a thermostat (on a Netatmo that switch is a 30 °C boost) once it has seen the setpoint held; one switch after a restart is still sent. Nothing changes for thermostats that stay Off or in another mode (Sensi, ecobee), for heat/cool thermostats in `auto`, or for a heat-only thermostat whose schedule overrides the setpoint: they still warn and still get the switch.
+
+## [0.9.121] — 2026-12-03
+
+### Fixed
+- #1533 (developer tooling only; nothing changes for users): Reconfigure on the dev thermostat simulator no longer drops the occupancy schedules saved in its options. Fields you clear on the form stay cleared, and settings the form does not show are left alone.
+
+## [0.9.120] — 2026-12-03
+
+### Changed
+- #1495 (internal; nothing you will see changes): the Status chart's data no longer carries the `v4.scores` row counts copied from the last deploy-time backtest. No page or report showed them, and they only changed when a new version was deployed.
+
 ## [0.9.119] — 2026-12-03
 
 ### Fixed

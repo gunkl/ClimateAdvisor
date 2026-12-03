@@ -161,7 +161,7 @@ def test_v4_is_drawn_whenever_it_has_data_no_accuracy_gate():
     ser = _func("_buildSeries")
     assert "const v4Ready = v4.ready === true" in ser
     assert "v4Ready ? [...past, ...fut] : []" in ser and "v4Ready ? base : []" in ser and "v4Ready ? corr : []" in ser
-    assert "'v4 is switched off (Settings, Prediction engine)'" in ser
+    assert "'Standard model (v4) is switched off (Settings, Prediction engine)'" in ser
     assert "'v4 has no data for this zone yet (it is still learning this house)'" in ser
     assert "const v4Lock = _capLock(cd, 'v4_running')" in ser and "disabledReason: v4Lock, note: why" in ser
     assert "accuracy check" not in ser
@@ -202,7 +202,7 @@ def test_the_servers_v4_ready_is_has_data_not_an_accuracy_verdict():
     poor = {"gate_summary": {"passed": 0, "scored": 10, "total": 10}}  # v4 beat v3 on none of the rows
     out = _block({"has_model": True, "confidence": "low", "fitted_at": "2026-11-05T03:15:00+00:00"}, poor)
     assert out["ready"] is True and out["reason"] == "ok"
-    assert out["scores"] == {"v4_best_rows": 0, "scored_rows": 10, "rows": 10}  # information only
+    assert "scores" not in out  # Issue #1495
     none = _block(None, None)
     assert none["ready"] is False and none["reason"] == "no_model"  # nothing to draw is the only "not ready"
 

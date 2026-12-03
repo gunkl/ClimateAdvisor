@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: zamknij okna w sypialni; CA utrzymuje w sypialni co najmniej {floor}.",
   "night.sentence_windows_close_predicted": "{t}: zamknij okna w sypialni (mniej więcej gdy w sypialni będzie {target}); CA utrzymuje co najmniej {floor}.",
   "night.sentence_windows_open": "{t}: otwórz okna w sypialni; powietrze na zewnątrz jest chłodniejsze niż w sypialni.",
-  "night.source_note": "Na podstawie v4. Dzisiejszy plan dla sypialni zawsze opiera się na wyuczonych wartościach v4, niezależnie od modelu prognoz pokazanego na wykresie Status.",
+  "night.source_note": "Na podstawie modelu standardowego (v4). Dzisiejszy plan dla sypialni zawsze opiera się na wyuczonych wartościach modelu standardowego (v4), niezależnie od modelu prognoz pokazanego na wykresie Status.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {# czynność mniej do wykonania} few {# czynności mniej do wykonania} many {# czynności mniej do wykonania} other {# czynności mniej do wykonania}}",
   "night.tradeoff_actions_more": "{n, plural, one {# czynność więcej do wykonania} few {# czynności więcej do wykonania} many {# czynności więcej do wykonania} other {# czynności więcej do wykonania}}",

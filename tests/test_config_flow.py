@@ -101,6 +101,7 @@ def _make_options_flow(entry_data: dict):
     flow._updates = {}
     flow._removed = set()
     flow._editing_schedule_id = None
+    flow._editing_room_id = None
     flow.config_entry = _make_config_entry(entry_data)
 
     captured: dict = {}
@@ -186,6 +187,14 @@ FULL_CONFIG_V10 = {
     if k not in ("adaptive_preheat_enabled", "adaptive_setback_enabled", "weather_bias_enabled")
 }
 # v11 = v10 + three adaptive keys; does NOT contain the five v12 preheat/setback threshold keys
+# The five Advanced settings removed in Issue #1377 (a stored value is left in place and ignored)
+_REMOVED_PREHEAT_KEYS = (
+    "adaptive_preheat_enabled",
+    "min_preheat_minutes",
+    "max_preheat_minutes",
+    "default_preheat_minutes",
+    "preheat_safety_margin",
+)
 _V12_THRESHOLD_KEYS = (
     "min_preheat_minutes",
     "max_preheat_minutes",
@@ -1327,23 +1336,22 @@ class TestMigrationV10ToV11:
     def _run_v10_to_v11_migration(self, v10_data: dict) -> dict:
         """Inline replication of v10→v11 migration logic for isolated testing."""
         new_data = {**v10_data}
-        new_data.setdefault("adaptive_preheat_enabled", True)
         new_data.setdefault("adaptive_setback_enabled", True)
         new_data.setdefault("weather_bias_enabled", True)
         return new_data
 
-    def test_v10_to_v11_adds_three_new_keys(self):
-        """v10 data without the three new keys gets them added with True defaults."""
+    def test_v10_to_v11_adds_two_new_keys(self):
+        """v10 data without the two live adaptive keys gets them added with True defaults (Issue #1377)."""
         result = self._run_v10_to_v11_migration(dict(FULL_CONFIG_V10))
-        assert result["adaptive_preheat_enabled"] is True
+        assert "adaptive_preheat_enabled" not in result
         assert result["adaptive_setback_enabled"] is True
         assert result["weather_bias_enabled"] is True
 
     def test_v10_to_v11_does_not_overwrite_existing_false_value(self):
-        """If adaptive_preheat_enabled already exists as False, setdefault preserves it."""
-        v10_with_preheat = {**FULL_CONFIG_V10, "adaptive_preheat_enabled": False}
-        result = self._run_v10_to_v11_migration(v10_with_preheat)
-        assert result["adaptive_preheat_enabled"] is False
+        """If adaptive_setback_enabled already exists as False, setdefault preserves it."""
+        v10_with_setback = {**FULL_CONFIG_V10, "adaptive_setback_enabled": False}
+        result = self._run_v10_to_v11_migration(v10_with_setback)
+        assert result["adaptive_setback_enabled"] is False
 
     def test_v10_to_v11_preserves_other_fields(self):
         """All existing v10 fields survive migration unchanged."""
@@ -1371,7 +1379,7 @@ class TestMigrationV10ToV11:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert final_data.get("adaptive_preheat_enabled") is True
+        assert "adaptive_preheat_enabled" not in final_data  # Issue #1377: no longer defaulted
         assert final_data.get("adaptive_setback_enabled") is True
         assert final_data.get("weather_bias_enabled") is True
         assert entry.version == 22
@@ -1381,7 +1389,7 @@ class TestMigrationV11ToV12:
     """Tests for config entry migration from version 11 to version 12."""
 
     def test_v11_to_v12_defaults_set(self):
-        """v11 entry with no threshold keys gets all five keys with correct defaults."""
+        """v11 entry with no threshold keys gets only max_setback_depth_f; no pre-heat keys (Issue #1377)."""
         from custom_components.climate_advisor import async_migrate_entry
 
         entry = _make_config_entry(dict(FULL_CONFIG_V11), version=11)
@@ -1397,10 +1405,8 @@ class TestMigrationV11ToV12:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert final_data.get("min_preheat_minutes") == 30
-        assert final_data.get("max_preheat_minutes") == 240
-        assert final_data.get("default_preheat_minutes") == 120
-        assert final_data.get("preheat_safety_margin") == 1.3
+        for key in _REMOVED_PREHEAT_KEYS:  # nothing is added or changed; a stored value is just carried along
+            assert final_data.get(key) == FULL_CONFIG_V11.get(key), key
         assert final_data.get("max_setback_depth_f") == 8.0
         assert entry.version == 22
 
@@ -1437,7 +1443,7 @@ class TestMigrationV11ToV12:
         assert entry.version == 22
 
     def test_v11_to_v12_invalid_type_replaced(self):
-        """v11 entry where min_preheat_minutes is a non-numeric string gets the default."""
+        """A stored min_preheat_minutes is ignored, not repaired or stripped (Issue #1377)."""
         from custom_components.climate_advisor import async_migrate_entry
 
         v11_bad = {**FULL_CONFIG_V11, "min_preheat_minutes": "bad"}
@@ -1454,11 +1460,11 @@ class TestMigrationV11ToV12:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        assert final_data.get("min_preheat_minutes") == 30
+        assert final_data.get("min_preheat_minutes") == "bad"
         assert entry.version == 22
 
     def test_v11_to_v12_from_v10_chain(self):
-        """v10 entry chains through v11 and v12 migrations; all five threshold keys get defaults."""
+        """v10 entry chains through v11 and v12 migrations; only max_setback_depth_f gets a default."""
         from custom_components.climate_advisor import async_migrate_entry
 
         entry = _make_config_entry(dict(FULL_CONFIG_V10), version=10)
@@ -1475,10 +1481,8 @@ class TestMigrationV11ToV12:
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
         assert entry.version == 22
-        assert final_data.get("min_preheat_minutes") == 30
-        assert final_data.get("max_preheat_minutes") == 240
-        assert final_data.get("default_preheat_minutes") == 120
-        assert final_data.get("preheat_safety_margin") == 1.3
+        for key in _REMOVED_PREHEAT_KEYS:
+            assert key not in final_data, key
         assert final_data.get("max_setback_depth_f") == 8.0
 
 
@@ -2220,6 +2224,7 @@ class TestOptionsFlowMenu:
             "core",
             "setpoints",
             "temperature_sources",
+            "rooms",
             "sensors",
             "occupancy",
             "schedule",

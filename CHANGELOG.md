@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.117] — 2026-12-02
+
+### Added
+- #1775 (phases 1 and 2, shadow only): choose your heating system. A new setting, Heating system (in the dashboard's Settings panel under Equipment, and in the integration's Configure dialog under Core), lets you say whether your home is heated by forced air (the default, and what every existing home keeps), radiators or underfloor heating. For radiators and underfloor, Climate Advisor starts learning a model of your system in the background (every night, beside the existing prediction model) and keeps a running score of how well it predicts your house, including right after heating starts and stops. The Debug tab shows it as "Radiator / underfloor model (shadow)" next to the current model: the fitted time constant, how much better it fits than a model with no lag, how long the room keeps warming after heat stops, and its average miss 1, 4 and 12 hours ahead against the current model and "no change". Nothing changes in control yet (it is also not offered as a choice of prediction model yet): nothing uses this model to decide anything, and it is never chosen for you. Forced-air homes run nothing new and store nothing new. Two new files per radiators or underfloor zone (the model and its score archive) are removed with the zone; an older release simply ignores them and the new setting.
+
 ## [0.9.116] — 2026-12-02
 
 ### Changed

@@ -34,6 +34,7 @@ JOBS: Final[Mapping[str, str]] = {
     "v4_display_fit": "v4_shadow:run_display_fit_job",
     "v4_night_replay": "night_replay:run_nightly_job",
     "cycle_refit": "cycle_model:refit_job",
+    "emitter_fit": "emitter_shadow:run_fit_job",  # Issue #1775: the radiator / underfloor model's nightly fit
 }
 
 #: ``"process"`` (production) or ``"thread"`` (unit tier, set in ``tests/conftest.py``).

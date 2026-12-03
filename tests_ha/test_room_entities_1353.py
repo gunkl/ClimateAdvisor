@@ -442,6 +442,36 @@ async def test_adding_a_room_through_the_options_flow_creates_its_entities_after
     assert state.attributes["friendly_name"] == "House Den comfort demand"
 
 
+@pytest.mark.parametrize(
+    ("heating_system", "expected"),
+    [
+        ("forced_air", "forced_air"),
+        ("radiators", "radiators"),
+        ("underfloor", "underfloor"),
+        (..., "forced_air"),  # an entry from before the option stores nothing
+    ],
+)
+async def test_the_demand_sensor_says_which_heating_system_the_zone_has(make_house, heating_system, expected) -> None:
+    """Issue #1775: the zone's own setting rides on the demand sensor (never detected) so one automation can branch."""
+    house = await _house(make_house, heating_system=heating_system)
+    assert _demand(house).attributes["heating_system"] == expected
+    assert _demand(house, BEDROOM_ID).attributes["heating_system"] == expected
+
+
+async def test_changing_the_heating_system_and_reloading_updates_the_attribute_without_a_new_entity(make_house) -> None:
+    house = await _house(make_house, heating_system="radiators")
+    hass, entry = house.hass, house.ca_entry
+    entity_id = _entity_id(house, OFFICE_ID, "demand")
+    assert _demand(house).attributes["heating_system"] == "radiators"
+
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "heating_system": "underfloor"})
+    await house.reload_zone()
+
+    assert _entity_id(house, OFFICE_ID, "demand") == entity_id, "same entity, same unique id"
+    assert _demand(house).attributes["heating_system"] == "underfloor"
+    assert _demand(house).state == "satisfied", "only an attribute changed"
+
+
 async def test_a_room_whose_sensor_later_became_the_main_sensor_keeps_working_and_logs_once(make_house, caplog) -> None:
     caplog.set_level(logging.INFO, logger="custom_components.climate_advisor.room_tracker")
     rooms = [{"id": OFFICE_ID, "name": "Office", "sensor": MAIN}]  # the main indoor sensor is also a room's sensor

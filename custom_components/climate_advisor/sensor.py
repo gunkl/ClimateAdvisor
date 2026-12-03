@@ -57,11 +57,14 @@ from .const import (
     ATTR_THERMAL_HEATING_RATE,
     ATTR_TREND,
     ATTR_TREND_MAGNITUDE,
+    CONF_HEATING_SYSTEM,
     DAY_TYPE_COLD,
     DAY_TYPE_COOL,
     DAY_TYPE_HOT,
     DAY_TYPE_MILD,
     DAY_TYPE_WARM,
+    DEFAULT_HEATING_SYSTEM,
+    HEATING_SYSTEM_OPTIONS,
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
@@ -889,6 +892,15 @@ class _ClimateAdvisorRoomSensor(ClimateAdvisorEntity, SensorEntity):
         return str(self.coordinator.config.get("temp_unit", FAHRENHEIT))
 
     @property
+    def _heating_system(self) -> str:
+        """The zone's own ``heating_system`` setting (forced_air / radiators / underfloor); never detected.
+
+        A value outside the three, or no stored option, reads as forced air, as everywhere else.
+        """
+        value = str(self.coordinator.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM))
+        return value if value in HEATING_SYSTEM_OPTIONS else DEFAULT_HEATING_SYSTEM
+
+    @property
     def available(self) -> bool:
         """Unavailable while the zone's last update failed or the room's sensor reads nothing usable."""
         reading = self._reading
@@ -925,7 +937,8 @@ class ClimateAdvisorRoomDemandSensor(_ClimateAdvisorRoomSensor):
 
     "Needed" = the room is outside the comfort band in force now (the same edges as the Heat / Cool Threshold sensors),
     by more than the entry margin and with the hysteresis and minimum hold of ``room_demand.py``. Observe-only keeps
-    publishing: ``automation_enabled`` says whether Climate Advisor is controlling. It never moves a damper.
+    publishing: ``automation_enabled`` says whether Climate Advisor is controlling. ``heating_system`` is the zone's own
+    setting (forced_air / radiators / underfloor) so one automation can branch. It never moves a damper or valve.
     """
 
     _kind = KIND_DEMAND
@@ -956,6 +969,7 @@ class ClimateAdvisorRoomDemandSensor(_ClimateAdvisorRoomSensor):
             "band_context": reading.band_context,
             "zone_hvac_action": reading.zone_hvac_action,
             "automation_enabled": reading.automation_enabled,
+            "heating_system": self._heating_system,
         }
 
 

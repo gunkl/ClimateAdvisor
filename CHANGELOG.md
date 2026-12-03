@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.137] — 2026-12-03
+
+### Fixed
+- Room names (from the Rooms option) are now hidden in the diagnostics download: each room appears as `room_1`, `room_2`, ... and keeps its id and sensor, so the file is still useful to attach to a public issue. The same applies to the `dump_diagnostics` service.
+- The "report an issue" form on the dashboard now refuses, with a clear error, a title over 256 characters, a body over 65000 characters, or more than 5 labels (each up to 50 characters); GitHub would have rejected these anyway. Normal reports are unchanged. The error message is translated into all 17 languages.
+
 ## [0.9.134] — 2026-12-03
 
 ### Added

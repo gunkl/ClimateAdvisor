@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback має бути 'correct' або 'incorrect'",
   "errors.github_api": "GitHub повернув помилку (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts має бути скінченним числом у мілісекундах.",
+  "errors.invalid_issue": "Запит завеликий: заголовок може містити до 256 символів, текст до 65000, а міток може бути не більше 5, кожна не довша за 50 символів.",
   "errors.invalid_json": "Тіло запиту не є дійсним JSON.",
   "errors.invalid_json_body": "Недійсне тіло JSON",
   "errors.invalid_type": "Тип звіту не підтримується.",

@@ -187,7 +187,7 @@ class V4Engine:
     """The per-sensor v4 engine: ``v4_shadow`` fit/predict, its model file and its ``V4Archive`` (1/4/12/24 h)."""
 
     id = ENGINE_V4
-    label = "v4"
+    label = "Standard model (v4)"
     state_file = V4_MODEL_FILE
     archive_file = V4_ARCHIVE_FILE
     _rates_cache: tuple[Any, dict[str, Any]] | None = None

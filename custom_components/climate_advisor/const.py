@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.123"
+VERSION = "0.9.124"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -1440,11 +1440,11 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "primary_engine": {
         "label": "Prediction engine",
         "description": (
-            "Which prediction engine Climate Advisor uses: v4 (default, a per-sensor model learned from your house)"
-            " or v3 (the established model). It times pre-heat and pre-cool, the ceiling guard, the window-close time"
-            " and setback depth, and it is the main line on the Status chart and the Next 24 hours plan. While it is"
-            " still learning, those decisions use their default behaviour (never the other engine) and the chart"
-            " shows the schedule estimate."
+            "Which prediction engine Climate Advisor uses: Standard model (v4) (default, a per-sensor model"
+            " learned from your house) or v3 (the established model). It times pre-heat and pre-cool, the ceiling"
+            " guard, the window-close time and setback depth, and it is the main line on the Status chart and the"
+            " Next 24 hours plan. While it is still learning, those decisions use their default behaviour (never the"
+            " other engine) and the chart shows the schedule estimate."
         ),
         "category": "advanced",
         "default": DEFAULT_PRIMARY_ENGINE,

@@ -51,7 +51,7 @@ ENGINES = {
     "primary": "v4", "shadow": "v3", "fallback": False, "fitting": False, "primary_state": "ready", "text": "",
     "engines": [
         {"id": "v3", "label": "v3", "running": True, "primary": False, "shadow": True, "usable": True},
-        {"id": "v4", "label": "v4", "running": True, "primary": True, "shadow": False, "usable": True},
+        {"id": "v4", "label": "Standard model (v4)", "running": True, "primary": True, "shadow": False, "usable": True},
     ],
 }  # fmt: skip
 

@@ -446,7 +446,7 @@
           "cool_power_kw": "Potência de arrefecimento"
         },
         "data_description": {
-          "primary_engine": "Que motor de previsão o Climate Advisor usa: v4 (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário.",
+          "primary_engine": "Que motor de previsão o Climate Advisor usa: o modelo padrão (v4) (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário.",
           "shadow_engine": "Segundo motor opcional, desenhado como linha de comparação. Tem de ser diferente do motor de previsão. Só estes dois motores funcionam; qualquer outro fica desligado.",
           "learning_enabled": "Quando ativado, o Climate Advisor aprende com os seus ajustes manuais e sugere melhorias ao longo do tempo.",
           "adaptive_setback_enabled": "Usar a taxa de aquecimento/arrefecimento aprendida para calcular a profundidade máxima segura da redução. Requer a aprendizagem ativada.",
@@ -797,7 +797,7 @@
       "options": {
         "none": "Nenhum",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Modelo padrão (ar forçado / bomba de calor) (v4)"
       }
     },
     "weekday": {

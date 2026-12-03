@@ -116,7 +116,7 @@
       '',
       '    <div class="legend" id="legend">',
       '      <span class="k">' + line('stroke-width="2"') + e('legend.actual') + '</span>',
-      '      <span class="k" style="color: var(--s1)">' + line('stroke-width="2.5"') + '<span id="legend-v4-name">v4</span></span>',
+      '      <span class="k" style="color: var(--s1)">' + line('stroke-width="2.5"') + '<span id="legend-v4-name">Standard model (v4)</span></span>',
       '      <span class="k" id="legend-v3" style="color: var(--s2)">' + line('stroke-width="2" stroke-dasharray="5 3"') + '<span id="legend-v3-name">v3</span></span>',
       '      <span class="k" id="legend-flat" style="color: var(--muted)">' + line('stroke-width="1.5" stroke-dasharray="1 3" stroke-linecap="round"') + e('legend.flat') + '</span>',
       '      <span class="k" id="legend-swap" style="color: var(--muted)" hidden><svg width="10" height="12" aria-hidden="true"><line x1="5" y1="0" x2="5" y2="12" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"></line></svg>' + e('legend.swap') + '</span>',
@@ -363,7 +363,8 @@
     if (shadow === id) return 'comparison';
     return 'off';
   }
-  function engineName(id) { var r = engineRole(id); return r ? T('engine.named', { id: id, role: T('role.' + r) }) : id; }
+  function engineLabel(id) { return id === 'v4' ? T('engine.v4_name') : id; }
+  function engineName(id) { var r = engineRole(id); return r ? T('engine.named', { id: engineLabel(id), role: T('role.' + r) }) : engineLabel(id); }
   function renderControls() {
     var gs = $('grp-sensor'); gs.textContent = '';
     sensorList().forEach(function (s) {

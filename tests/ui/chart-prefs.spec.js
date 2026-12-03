@@ -14,7 +14,7 @@ const engines = (primary, shadow) => ({
   primary, shadow, fallback: false, fitting: false, primary_state: 'ready', text: '',
   engines: [
     { id: 'v3', label: 'v3', running: true, primary: primary === 'v3', shadow: shadow === 'v3', usable: true, confidence: 'high' },
-    { id: 'v4', label: 'v4', running: true, primary: primary === 'v4', shadow: shadow === 'v4', usable: true, confidence: 'medium' },
+    { id: 'v4', label: 'Standard model (v4)', running: true, primary: primary === 'v4', shadow: shadow === 'v4', usable: true, confidence: 'medium' },
   ],
 });
 
@@ -153,7 +153,7 @@ test.describe('Status chart: the "Past v4 lines" row', () => {
   test('says what it does: v4 predicted N h earlier, only left of Now', async ({ page }) => {
     await open(page);
     const row = page.locator('#chart-lead-row');
-    await expect(row.locator('#chart-lead-label')).toHaveText('Past v4 lines: predicted');
+    await expect(row.locator('#chart-lead-label')).toHaveText('Past Standard model (v4) lines: predicted');
     await expect(row).toHaveAttribute('title', /predicted that many hours earlier.*only the past part of the v4 lines/);
     await expect(row.locator('[role="group"]')).toHaveAttribute('aria-labelledby', 'chart-lead-label');
     await expect(row.locator('[role="group"]')).toHaveAttribute('aria-describedby', 'chart-lead-help');
@@ -221,7 +221,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone'
       await expect(sum(page)).toContainText('Edit');
       await expect(page.locator('#chart-key-body')).toBeHidden();
       const it = await items(page);
-      expect(it).toEqual(expect.arrayContaining(['CA reading', 'v3', 'v4 Living room', 'Plan']));
+      expect(it).toEqual(expect.arrayContaining(['CA reading', 'v3', 'Standard model (v4) Living room', 'Plan']));
       expect(it).not.toContain('Living room');   // the sensor's own line is off by default
       expect(it).not.toContain('Humidity');      // an overlay that starts off
       await expect(sum(page).locator('#chart-key-count')).toHaveText('(' + it.length + ')');

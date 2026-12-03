@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: cierra las ventanas del dormitorio; CA mantiene el dormitorio en {floor} o más.",
   "night.sentence_windows_close_predicted": "{t}: cierra las ventanas del dormitorio (aproximadamente cuando el dormitorio llegue a {target}); CA lo mantiene en {floor} o más.",
   "night.sentence_windows_open": "{t}: abre las ventanas del dormitorio; el aire exterior está más fresco que el dormitorio.",
-  "night.source_note": "Según v4. El plan de esta noche para el dormitorio siempre se basa en las tasas aprendidas de v4, sea cual sea el modelo de predicción que muestre el gráfico de Estado.",
+  "night.source_note": "Según el modelo estándar (v4). El plan de esta noche para el dormitorio siempre se basa en las tasas aprendidas del modelo estándar (v4), sea cual sea el modelo de predicción que muestre el gráfico de Estado.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {# acción menos para ti} many {# de acciones menos para ti} other {# acciones menos para ti}}",
   "night.tradeoff_actions_more": "{n, plural, one {# acción más para ti} many {# de acciones más para ti} other {# acciones más para ti}}",

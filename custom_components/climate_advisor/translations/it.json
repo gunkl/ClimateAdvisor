@@ -446,7 +446,7 @@
           "cool_power_kw": "Potenza di raffreddamento"
         },
         "data_description": {
-          "primary_engine": "Quale motore di previsione usa Climate Advisor: v4 (predefinito) o v3. Determina i tempi di preriscaldamento e preraffreddamento, la protezione del tetto di temperatura, l’ora di chiusura delle finestre e la profondità della riduzione, ed è la linea principale del grafico di stato e del piano delle prossime 24 ore. Finché il motore scelto sta ancora imparando, queste decisioni usano il comportamento predefinito (mai l’altro motore) e il grafico mostra la stima del programma.",
+          "primary_engine": "Quale motore di previsione usa Climate Advisor: il modello standard (v4) (predefinito) o v3. Determina i tempi di preriscaldamento e preraffreddamento, la protezione del tetto di temperatura, l’ora di chiusura delle finestre e la profondità della riduzione, ed è la linea principale del grafico di stato e del piano delle prossime 24 ore. Finché il motore scelto sta ancora imparando, queste decisioni usano il comportamento predefinito (mai l’altro motore) e il grafico mostra la stima del programma.",
           "shadow_engine": "Secondo motore facoltativo disegnato come linea di confronto. Deve essere diverso dal motore di previsione. Funzionano solo questi due motori; ogni altro viene disattivato.",
           "learning_enabled": "Se attivo, Climate Advisor impara dalle tue regolazioni manuali e nel tempo suggerisce miglioramenti.",
           "adaptive_setback_enabled": "Usa la velocità di riscaldamento/raffreddamento appresa per calcolare la profondità massima sicura della riduzione. Richiede che l’apprendimento sia attivo.",
@@ -797,7 +797,7 @@
       "options": {
         "none": "Nessuno",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Modello standard (aria forzata / pompa di calore) (v4)"
       }
     },
     "weekday": {

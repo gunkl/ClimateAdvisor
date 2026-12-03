@@ -465,14 +465,9 @@
           "primary_engine": "Motor de predicción",
           "shadow_engine": "Motor de comparación",
           "learning_enabled": "Activar aprendizaje y sugerencias",
-          "adaptive_preheat_enabled": "Precalentamiento adaptativo",
           "adaptive_setback_enabled": "Reducción nocturna adaptativa",
           "weather_bias_enabled": "Corrección del sesgo de la previsión meteorológica",
-          "min_preheat_minutes": "Tiempo mínimo de precalentamiento",
-          "max_preheat_minutes": "Tiempo máximo de precalentamiento",
-          "default_preheat_minutes": "Tiempo de precalentamiento por defecto",
           "default_tou_lead_minutes": "Antelación del acondicionamiento por tarifa por franjas",
-          "preheat_safety_margin": "Margen de seguridad del precalentamiento",
           "max_setback_depth_f": "Profundidad máxima de reducción",
           "comfort_mode_switch_min_interval_s": "Intervalo de cambio calor/frío",
           "aggressive_savings": "Priorizar el ahorro sobre el confort",
@@ -488,17 +483,12 @@
           "cool_power_kw": "Potencia de refrigeración"
         },
         "data_description": {
-          "primary_engine": "Qué motor de predicción usa Climate Advisor: v4 (por defecto) o v3. Determina cuándo precalentar y preenfriar, la protección del techo, la hora de cierre de ventanas y la profundidad de la reducción, y es la línea principal del gráfico de estado y del plan de las próximas 24 horas. Mientras el motor elegido sigue aprendiendo, esas decisiones usan su comportamiento por defecto (nunca el otro motor) y el gráfico muestra la estimación del horario.",
+          "primary_engine": "Qué motor de predicción usa Climate Advisor: el modelo estándar (v4) (por defecto) o v3. Determina cuándo precalentar y preenfriar, la protección del techo, la hora de cierre de ventanas y la profundidad de la reducción, y es la línea principal del gráfico de estado y del plan de las próximas 24 horas. Mientras el motor elegido sigue aprendiendo, esas decisiones usan su comportamiento por defecto (nunca el otro motor) y el gráfico muestra la estimación del horario.",
           "shadow_engine": "Segundo motor opcional dibujado como línea de comparación. Debe ser distinto del motor de predicción. Solo funcionan estos dos motores; cualquier otro se desactiva.",
           "learning_enabled": "Si está activado, Climate Advisor aprende de tus ajustes manuales y sugiere mejoras con el tiempo.",
-          "adaptive_preheat_enabled": "Usa la velocidad de calentamiento aprendida para calcular la hora de inicio del precalentamiento. Requiere que el aprendizaje esté activado.",
           "adaptive_setback_enabled": "Usa la velocidad de calentamiento/enfriamiento aprendida para calcular la profundidad máxima segura de reducción. Requiere que el aprendizaje esté activado.",
           "weather_bias_enabled": "Aplica a la previsión de mañana una corrección específica de tu ubicación, basada en la precisión observada de las previsiones. Requiere que el aprendizaje esté activado.",
-          "min_preheat_minutes": "La ventana de precalentamiento más corta que el sistema programará.",
-          "max_preheat_minutes": "La ventana de precalentamiento más larga que el sistema programará.",
-          "default_preheat_minutes": "Duración del precalentamiento que se usa hasta reunir suficientes observaciones.",
           "default_tou_lead_minutes": "Con cuánta antelación a un periodo de tarifa alta programado empieza el acondicionamiento; se usa hasta observar suficientes ciclos de calor/frío para calcular la velocidad real de tu casa.",
-          "preheat_safety_margin": "Multiplicador aplicado como margen al tiempo de precalentamiento calculado por el modelo (p. ej., 1,2 = 20 % más).",
           "max_setback_depth_f": "La mayor reducción nocturna que el motor adaptativo puede calcular.",
           "comfort_mode_switch_min_interval_s": "Espera mínima entre cambios rutinarios de calor/frío, para evitar idas y venidas rápidas. Una superación real (temperatura interior realmente fuera de un límite de confort) ignora esta espera y cambia de inmediato.",
           "aggressive_savings": "Si está activado, Climate Advisor prioriza el ahorro de energía sobre el confort; por ejemplo, tolerando mayores oscilaciones de temperatura antes de que funcione la calefacción o la refrigeración.",
@@ -574,8 +564,6 @@
       "invalid_notify_service": "Debe tener el formato dominio.servicio (p. ej., notify.mobile_app_phone)",
       "schedule_days_required": "Selecciona al menos un día",
       "schedule_start_end_equal": "La hora de inicio y la de fin deben ser distintas",
-      "preheat_min_exceeds_max": "El tiempo mínimo de precalentamiento no debe superar el máximo",
-      "preheat_default_exceeds_max": "El tiempo de precalentamiento por defecto no debe superar el máximo",
       "shadow_same_as_primary": "El motor de comparación debe ser distinto del motor de predicción. Elige otro motor o Ninguno.",
       "unknown_engine": "Ese motor de predicción no está disponible.",
       "github_repo_invalid": "El repositorio debe tener el formato propietario/repositorio (p. ej., miusuario/MiRepo).",
@@ -859,7 +847,7 @@
       "options": {
         "none": "Ninguno",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Modelo estándar (aire forzado / bomba de calor) (v4)"
       }
     },
     "weekday": {

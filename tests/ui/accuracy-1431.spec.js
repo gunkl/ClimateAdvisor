@@ -73,7 +73,7 @@ function segments(data) {
 test.describe('Prediction accuracy (Issue #1431)', () => {
   test('1. engine labels follow the primary / comparison roles, no pre-O3 wording', async ({ page }) => {
     await mock(page, { primary: 'v4', shadow: 'v3' });
-    await expect(page.locator('#legend-v4-name')).toHaveText('v4 (main engine)');
+    await expect(page.locator('#legend-v4-name')).toHaveText('Standard model (v4) (main engine)');
     await expect(page.locator('#legend-v3-name')).toHaveText('v3 (comparison)');
     const body = await page.locator('body').innerText();
     for (const stale of ['today’s line', "today's line", '(new)', 'Preview', 'preview', 'runs in shadow']) {
@@ -82,11 +82,11 @@ test.describe('Prediction accuracy (Issue #1431)', () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await mock(page, { primary: 'v3', shadow: 'v4' });
     await expect(page.locator('#legend-v3-name')).toHaveText('v3 (main engine)');
-    await expect(page.locator('#legend-v4-name')).toHaveText('v4 (comparison)');
+    await expect(page.locator('#legend-v4-name')).toHaveText('Standard model (v4) (comparison)');
     await expect(page.locator('#tiles .tile').first()).toContainText('v3 average miss');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await mock(page, { primary: 'v3', shadow: 'none' });
-    await expect(page.locator('#legend-v4-name')).toHaveText('v4 (not running now)');
+    await expect(page.locator('#legend-v4-name')).toHaveText('Standard model (v4) (not running now)');
   });
 
   test('1. the dashboard no longer calls it a preview of a shadow engine', async ({ page }) => {
@@ -138,7 +138,7 @@ test.describe('Prediction accuracy (Issue #1431)', () => {
   test('4. sensor buttons with no data are labelled or disabled, with the reason on hover', async ({ page }) => {
     const seen = await mock(page);
     const bed = page.locator('#grp-sensor button[data-value="sensor.bedroom"]');
-    await expect(bed).toContainText('no v4 data yet');
+    await expect(bed).toContainText('no Standard model (v4) data yet');
     await expect(bed).toHaveAttribute('title', /#1422/);
     await expect(bed).not.toHaveAttribute('aria-disabled', 'true');
     const attic = page.locator('#grp-sensor button[data-value="sensor.attic"]');

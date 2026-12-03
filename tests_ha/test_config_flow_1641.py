@@ -315,21 +315,12 @@ async def test_settings_errors_are_shown_then_fixed(make_house, no_ai_limit_read
     assert result["type"] is FlowResultType.MENU
     assert house.ca_entry.data["threshold_cool"] == 40
 
-    # Advanced: preheat minimum and default above the maximum, then fixed.
+    # Advanced: the five pre-heat settings were removed (Issue #1377); the form no longer shows them.
     result = await _open(hass, entry_id, "advanced")
     advanced = _shown_values(result)
-    bad = {**advanced, "min_preheat_minutes": 50, "default_preheat_minutes": 100, "max_preheat_minutes": 40}
-    result = await options.async_configure(result["flow_id"], bad)
-    _form(result, "advanced")
-    assert result["errors"] == {
-        "min_preheat_minutes": "preheat_min_exceeds_max",
-        "default_preheat_minutes": "preheat_default_exceeds_max",
-    }
-    result = await options.async_configure(
-        result["flow_id"], {**bad, "min_preheat_minutes": 30, "default_preheat_minutes": 35}
-    )
+    assert not {"adaptive_preheat_enabled", "min_preheat_minutes", "max_preheat_minutes"} & set(advanced)
+    result = await options.async_configure(result["flow_id"], advanced)
     assert result["type"] is FlowResultType.MENU
-    assert house.ca_entry.data["max_preheat_minutes"] == 40
 
     # A cost-period schedule with no days, then one whose start equals its end, then a good one.
     result = await _open(hass, entry_id, "scheduler")

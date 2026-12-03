@@ -69,7 +69,6 @@ EXPECTED_KEYS = {
     "sleep_cool",
     "briefing_time",
     "learning_enabled",
-    "adaptive_preheat_enabled",
     "adaptive_setback_enabled",
     "weather_bias_enabled",
     "aggressive_savings",
@@ -81,11 +80,7 @@ EXPECTED_KEYS = {
     "guest_toggle_invert",
     "temp_unit",
     "welcome_home_debounce_seconds",
-    "min_preheat_minutes",
-    "max_preheat_minutes",
-    "default_preheat_minutes",
     "default_tou_lead_minutes",
-    "preheat_safety_margin",
     "max_setback_depth_f",
     "comfort_mode_switch_min_interval_s",
     "comfort_deadband_hot_f",
@@ -391,3 +386,21 @@ class TestSettingsApiI18n:
         d = by_key["door_window_sensors"]
         assert d["value"] == "3 configured"
         assert i18n.render_en(i18n.Msg.from_wire(d["value_msg"])) == "3 configured"
+
+
+# Issue #1377: the five pre-heat settings that controlled nothing are gone from the settings metadata
+@pytest.mark.parametrize(
+    "key",
+    [
+        "adaptive_preheat_enabled",
+        "min_preheat_minutes",
+        "max_preheat_minutes",
+        "default_preheat_minutes",
+        "preheat_safety_margin",
+    ],
+)
+def test_removed_preheat_settings_are_not_in_metadata_or_defaults(key):
+    from custom_components.climate_advisor import const
+
+    assert key not in const.CONFIG_METADATA
+    assert key not in const._METADATA_DEFAULTS

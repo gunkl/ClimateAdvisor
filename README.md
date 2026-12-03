@@ -50,12 +50,12 @@ A Home Assistant integration that runs your thermostat from the weather forecast
 
 Climate Advisor ships two prediction engines and picks the one you choose, per zone, under **Configure → Learning & Behavior**:
 
-- **Prediction engine** (default **v4**). Its forecast is the main prediction line on the Status chart and drives the "Next 24 hours" path. It also runs the house: it decides when the ceiling guard switches the AC on ahead of a warm afternoon, when the time-of-use pre-cool or pre-heat starts, how deep the bedtime setback is sized and when the window period closes.
+- **Prediction engine** (default **Standard model (v4)**: the model for forced-air and heat-pump homes; the choices are listed as "Standard model (forced air / heat pump) (v4)" and "v3"). Its forecast is the main prediction line on the Status chart and drives the "Next 24 hours" path. It also runs the house: it decides when the ceiling guard switches the AC on ahead of a warm afternoon, when the time-of-use pre-cool or pre-heat starts, how deep the bedtime setback is sized and when the window period closes.
 - **Comparison engine** (default **none**). An optional second engine, drawn as a comparison line next to the main one. It never acts on the house. It must be different from the prediction engine.
 
 Only the engines you pick run (v3's basic learning, such as your thermostat's swing, is always collected).
 
-v4 fits a model of your house every night between 3:15 and 3:45 (a "thermal mass" for the walls and furniture, a line per room sensor, your thermostat's own on/off pattern and a correction for how far your weather forecast is usually off). v3 is the older engine, kept as an option.
+The Standard model (v4) fits a model of your house every night between 3:15 and 3:45 (a "thermal mass" for the walls and furniture, a line per room sensor, your thermostat's own on/off pattern and a correction for how far your weather forecast is usually off). v3 is the older engine, kept as an option.
 
 **While the chosen engine is still learning** (the first days after switching, or no usable fit yet), Climate Advisor behaves exactly like a fresh install: default lead times and setbacks, and no early AC switch-on. It never borrows the other engine. The chart shows the plain schedule estimate with "Prediction: learning — showing the schedule estimate", and the note says Climate Advisor is using its default plan until the engine has learned your home. The log says so once, and again when the engine takes over.
 
@@ -114,7 +114,7 @@ Turn your thermostat's own schedule back on if you turned it off for Climate Adv
 
 ### Upgrading to 0.9.4
 
-- **The prediction engine becomes v4** on every zone (no migration step; you can switch back to v3 in Configure → Learning & Behavior). If a zone has no v4 model yet, its first fit starts from your recorded history within minutes of the restart, as soon as Climate Advisor's startup window (about 5 minutes) has ended. Until it lands the zone runs on the default plan described above, and v4 takes over at the next 30-minute cycle after the fit. A fit that finds too little usable history is retried, at most every 6 hours, and the nightly fit keeps going.
+- **The prediction engine becomes the Standard model (v4)** on every zone (no migration step; you can switch back to v3 in Configure → Learning & Behavior). If a zone has no v4 model yet, its first fit starts from your recorded history within minutes of the restart, as soon as Climate Advisor's startup window (about 5 minutes) has ended. Until it lands the zone runs on the default plan described above, and v4 takes over at the next 30-minute cycle after the fit. A fit that finds too little usable history is retried, at most every 6 hours, and the nightly fit keeps going.
 - **The new dashboard opens by default.** See [Dashboard](#dashboard).
 - **Rolling back to 0.9.3** is safe: the learning file is untouched (and now ignores fields it does not recognise), and the new per-zone files are simply left on disk and ignored. The one loss: rolling back on the same day loses that day's in-progress daily record.
 
@@ -138,7 +138,7 @@ Everything is editable afterwards under **Configure**. The options there also co
 - time-of-use schedules;
 - notifications;
 - **Temperature Sources:** **Thermostat Finer Sensor** (Auto by default). Many thermostats show whole degrees but also have a finer sensor on the same device; once it proves to be the same reading, Climate Advisor uses it (68.54°F instead of 69°F) and falls back to the thermostat's own reading if it goes missing or disagrees;
-- **Learning & Behavior:** the prediction and comparison engines, **Prefer Savings Over Comfort**, adaptive pre-heat and setback, and the optional energy rate, heating power and cooling power for the cost estimate;
+- **Learning & Behavior:** the prediction and comparison engines, **Prefer Savings Over Comfort**, adaptive setback, and the optional energy rate, heating power and cooling power for the cost estimate;
 - **Sensors & Fan:** door/window sensors, the fan and the natural-ventilation soft start;
 - day-type thresholds;
 - AI settings, which apply to every zone (see [AI Investigator](#ai-investigator));
@@ -406,7 +406,7 @@ The [debugging guide](docs/09-DEBUGGING-GUIDE.md) goes deeper, for developers an
 | Troubleshooting for users | [Troubleshooting](#troubleshooting) |
 | Debugging guide (developers, advanced users) | [09-DEBUGGING-GUIDE](docs/09-DEBUGGING-GUIDE.md) |
 | Prediction engines (choice, fallback, what they control) | [prediction-engines-spec](docs/prediction-engines-spec.md) |
-| Prediction engine v4 | [predictor-v4-spec](docs/predictor-v4-spec.md) |
+| Prediction engine: Standard model (v4) | [predictor-v4-spec](docs/predictor-v4-spec.md) |
 | Thermal model v3 | [thermal-model-v3-spec](docs/thermal-model-v3-spec.md) |
 | The plan behind Next 24 hours, Next Action and the briefing | [operation-timeline-spec](docs/operation-timeline-spec.md) |
 | Tonight in the bedroom | [night-strategy-spec](docs/night-strategy-spec.md) |

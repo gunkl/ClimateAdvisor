@@ -296,7 +296,7 @@ def night(show_numbers=True) -> dict:
     d = _night(show_numbers)
     d["source_model"] = "v4"
     d["source_note"] = (
-        "From v4. Tonight's bedroom plan is always built on v4's learned rates, whichever prediction model the Status chart shows."
+        "From the Standard model (v4). Tonight's bedroom plan is always built on the Standard model (v4)'s learned rates, whichever prediction model the Status chart shows."
     )
     d["headline"] = "Keep the windows closed tonight; CA keeps the heat for the bedroom at 66°F."
     d["tradeoffs"] = (
@@ -827,7 +827,7 @@ def v4_ca_only(browser):
         "primary": "v4", "shadow": "none", "fallback": False, "fitting": False, "primary_state": "ready", "text": "",
         "engines": [
             {"id": "v3", "label": "v3", "running": False, "primary": False, "shadow": False, "usable": True},
-            {"id": "v4", "label": "v4", "running": True, "primary": True, "shadow": False, "usable": True},
+            {"id": "v4", "label": "Standard model (v4)", "running": True, "primary": True, "shadow": False, "usable": True},
         ],
     }  # fmt: skip
     for page in ("new_dashboard.html",):

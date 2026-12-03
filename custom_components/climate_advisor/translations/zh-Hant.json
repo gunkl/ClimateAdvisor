@@ -465,14 +465,9 @@
           "primary_engine": "預測引擎",
           "shadow_engine": "比較引擎",
           "learning_enabled": "啟用學習與建議",
-          "adaptive_preheat_enabled": "自適應預熱時間",
           "adaptive_setback_enabled": "自適應就寢節能調溫",
           "weather_bias_enabled": "天氣預報偏差修正",
-          "min_preheat_minutes": "最短預熱時間",
-          "max_preheat_minutes": "最長預熱時間",
-          "default_preheat_minutes": "預設預熱時間",
           "default_tou_lead_minutes": "時間電價預先調溫提前時間",
-          "preheat_safety_margin": "預熱安全係數",
           "max_setback_depth_f": "最大節能調溫幅度",
           "comfort_mode_switch_min_interval_s": "暖氣/冷氣切換間隔",
           "aggressive_savings": "節能優先於舒適",
@@ -488,17 +483,12 @@
           "cool_power_kw": "冷氣耗電功率"
         },
         "data_description": {
-          "primary_engine": "Climate Advisor 使用的預測引擎：v4（預設）或 v3。它決定預熱與預冷的時機、溫度上限防護、關窗時間與節能調溫幅度，也是「狀態」圖表與「未來 24 小時」計畫中的主線。所選引擎仍在學習時，這些決策會採用預設行為（絕不改用另一個引擎），圖表則顯示排程估計值。",
+          "primary_engine": "Climate Advisor 使用的預測引擎：標準模型（v4）（預設）或 v3。它決定預熱與預冷的時機、溫度上限防護、關窗時間與節能調溫幅度，也是「狀態」圖表與「未來 24 小時」計畫中的主線。所選引擎仍在學習時，這些決策會採用預設行為（絕不改用另一個引擎），圖表則顯示排程估計值。",
           "shadow_engine": "選填的第二個引擎，會以比較線繪製。必須與預測引擎不同。只會執行這兩個引擎，其他引擎一律關閉。",
           "learning_enabled": "啟用後，Climate Advisor 會從您的手動調整中學習，並隨時間提出改善建議。",
-          "adaptive_preheat_enabled": "使用學習到的升溫速率計算預熱開始時間。需要啟用學習功能。",
           "adaptive_setback_enabled": "使用學習到的升溫/降溫速率計算最大安全節能調溫幅度。需要啟用學習功能。",
           "weather_bias_enabled": "根據觀察到的預報準確度，對明天的天氣預報套用針對您所在地的修正。需要啟用學習功能。",
-          "min_preheat_minutes": "系統排定的預熱時間最短不會少於此值。",
-          "max_preheat_minutes": "系統排定的預熱時間最長不會超過此值。",
-          "default_preheat_minutes": "在收集到足夠的觀察資料之前所使用的預熱時間長度。",
           "default_tou_lead_minutes": "在排定的高電價時段開始前多久啟動時間電價預先調溫；在觀察到足夠的暖氣/冷氣循環、算出您家實際的升降溫速率之前，會使用此值。",
-          "preheat_safety_margin": "套用在模型計算出之預熱時間上的緩衝倍數（例如 1.2 = 多 20%）。",
           "max_setback_depth_f": "自適應引擎可計算出的最大夜間節能調溫幅度。",
           "comfort_mode_switch_min_interval_s": "例行暖氣/冷氣切換之間的最短等待時間，以避免快速來回切換。真正越界（室內溫度實際超出舒適範圍邊界）時會忽略此等待，立即切換。",
           "aggressive_savings": "啟用後，Climate Advisor 會以節能為優先，而非舒適，例如在啟動暖氣或冷氣前容許更大的溫度波動。",
@@ -574,8 +564,6 @@
       "invalid_notify_service": "必須為 domain.service 格式（例如 notify.mobile_app_phone）",
       "schedule_days_required": "請至少選擇一天",
       "schedule_start_end_equal": "開始與結束時間必須不同",
-      "preheat_min_exceeds_max": "最短預熱時間不得超過最長預熱時間",
-      "preheat_default_exceeds_max": "預設預熱時間不得超過最長預熱時間",
       "shadow_same_as_primary": "比較引擎必須與預測引擎不同。請選擇其他引擎或「無」。",
       "unknown_engine": "無法使用該預測引擎。",
       "github_repo_invalid": "存放庫必須為 owner/repo 格式（例如 myuser/MyRepo）。",
@@ -859,7 +847,7 @@
       "options": {
         "none": "無",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "標準模型（強制送風／熱泵）（v4）"
       }
     },
     "weekday": {

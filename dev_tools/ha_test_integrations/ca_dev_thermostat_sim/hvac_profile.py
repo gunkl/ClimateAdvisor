@@ -236,6 +236,26 @@ def coast_average_f_per_h(state: EquipmentState, now: datetime, dt_hours: float)
     return avg if state.coast_direction == "heat" else -avg
 
 
+EMITTER_TAU_MAX_MIN = 480.0
+
+
+def emitter_step(emitter_f_per_h: float, drive_f_per_h: float, dt_hours: float, tau_min: float) -> tuple[float, float]:
+    """One step of a radiator / hydronic emitter: a first-order lag from the boiler output to the heat in the room.
+
+    ``dE/dt = (drive - E) / tau``, with ``drive`` the boiler's output (its rate while the call runs, else 0). Returns
+    ``(E at the end of the step, mean E over the step)``; the mean is what warms the room (exact for a drive that is
+    constant within the step, as ``predictor_emitter`` discretises it). ``tau_min <= 0`` is no emitter: the drive acts
+    at once (end = mean = drive).
+    """
+    if tau_min <= 0 or dt_hours <= 0:
+        return drive_f_per_h, drive_f_per_h
+    tau_h = tau_min / 60.0
+    alpha = math.exp(-dt_hours / tau_h)
+    beta = (tau_h / dt_hours) * (1.0 - alpha)
+    mean = beta * emitter_f_per_h + (1.0 - beta) * drive_f_per_h
+    return alpha * emitter_f_per_h + (1.0 - alpha) * drive_f_per_h, mean
+
+
 def coast_total_f(rate_f_per_h: float, tau_min: float) -> float:
     """Total coast delivered after a stop, in F of room temperature before envelope loss: ``rate * tau``."""
     return rate_f_per_h * tau_min / 60.0

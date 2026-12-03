@@ -107,13 +107,8 @@ _SEED_ONLY_KEYS = (
     "sleep_heat",
     "sleep_cool",
     "max_setback_depth_f",
-    "adaptive_preheat_enabled",
     "adaptive_setback_enabled",
     "weather_bias_enabled",
-    "min_preheat_minutes",
-    "max_preheat_minutes",
-    "default_preheat_minutes",
-    "preheat_safety_margin",
     "welcome_home_debounce",
 )
 _NOOP_EVENTS = frozenset({"fan_cycle_on", "fan_cycle_off", "grace_start", "grace_end"})

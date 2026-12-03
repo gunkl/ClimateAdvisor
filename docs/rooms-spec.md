@@ -12,7 +12,7 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 
 | PR | Scope | State |
 |---|---|---|
-| 1 | Storage, Configure → Rooms (list/add/edit/delete, validation, 17 languages), docs row | **shipped in 0.9.128** |
+| 1 | Storage, Configure → Rooms (list/add/edit/delete, validation, 17 languages), docs row | **shipped in 0.9.126** |
 | 2 | Pure decision module `room_demand.py` (strict typed) plus decision-table unit tests (°F and °C, hysteresis, dwell, stale) | planned |
 | 3 | Coordinator wiring (listeners, latch, chart_log) and the two entity types, real-HA tests (create, remove, translate, unavailable, observe-only), a simulation scenario showing no chatter | planned |
 | 4 | README entity table and example automations; quality-scale notes; a "Balancing manual registers" guide (see below) | planned |

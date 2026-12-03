@@ -71,11 +71,11 @@ for (const url of ['/new_dashboard.html']) {
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e)));
       await open(page, url);
-      await expect(page.locator('#chart-main-model')).toContainText('Main prediction: v4');
+      await expect(page.locator('#chart-main-model')).toContainText('Main prediction: Standard model (v4)');
       await expect(page.locator('#chart-main-model')).toContainText('Comparison: v3');
       const L = await predictedLayout(page);
       expect(L.map(b => [b.id, b.engine, b.head])).toEqual([
-        ['chart-role-main', 'v4', 'Main · v4'],
+        ['chart-role-main', 'v4', 'Main · Standard model (v4)'],
         ['chart-role-comparison', 'v3', 'Comparison · v3'],
       ]);
       const main = L[0].rows.filter(r => r.ids.length);
@@ -95,10 +95,10 @@ for (const url of ['/new_dashboard.html']) {
       await expect(page.locator('#chart-key-body')).not.toContainText("Today's prediction");
       // accessible names say what each line is and the engine's role
       await expect(page.locator('[data-series="v3"]')).toHaveAttribute('aria-label', /^Climate Advisor reading, v3 prediction \(comparison\)/);
-      await expect(page.locator('[data-series="v4:_ca"]')).toHaveAttribute('aria-label', /^Climate Advisor reading, v4 forecast with plan \(main prediction\)/);
-      await expect(page.locator('[data-series="base:_ca"]')).toHaveAttribute('aria-label', /^Climate Advisor reading, v4 forecast if Climate Advisor did nothing \(main prediction\)/);
-      await expect(page.locator('[data-series="v4:' + FINER + '"]')).toHaveAttribute('aria-label', /, v4 past predictions only \(main prediction\)/);
-      await expect(page.locator('#chart-role-main')).toHaveAttribute('aria-label', 'Main prediction: v4');
+      await expect(page.locator('[data-series="v4:_ca"]')).toHaveAttribute('aria-label', /^Climate Advisor reading, Standard model \(v4\) forecast with plan \(main prediction\)/);
+      await expect(page.locator('[data-series="base:_ca"]')).toHaveAttribute('aria-label', /^Climate Advisor reading, Standard model \(v4\) forecast if Climate Advisor did nothing \(main prediction\)/);
+      await expect(page.locator('[data-series="v4:' + FINER + '"]')).toHaveAttribute('aria-label', /, Standard model \(v4\) past predictions only \(main prediction\)/);
+      await expect(page.locator('#chart-role-main')).toHaveAttribute('aria-label', 'Main prediction: Standard model (v4)');
       expect(errors).toEqual([]);
     });
 
@@ -108,7 +108,7 @@ for (const url of ['/new_dashboard.html']) {
       const L = await predictedLayout(page);
       expect(L.map(b => [b.id, b.engine, b.head])).toEqual([
         ['chart-role-main', 'v3', 'Main · v3'],
-        ['chart-role-comparison', 'v4', 'Comparison · v4'],
+        ['chart-role-comparison', 'v4', 'Comparison · Standard model (v4)'],
       ]);
       expect(L[0].rows).toEqual([{ label: 'Prediction', ids: ['v3'] }]);
       expect(L[1].rows.filter(r => r.ids.length).map(r => r.label)).toEqual(
@@ -122,7 +122,7 @@ for (const url of ['/new_dashboard.html']) {
       await expect(page.locator('#chart-main-model')).toContainText('No comparison engine');
       await expect(page.locator('#chart-role-comparison')).toHaveCount(0);
       const L = await predictedLayout(page);
-      expect(L.map(b => [b.id, b.head])).toEqual([['chart-role-main', 'Main · v3'], ['other', 'Not selected · v4']]);
+      expect(L.map(b => [b.id, b.head])).toEqual([['chart-role-main', 'Main · v3'], ['other', 'Not selected · Standard model (v4)']]);
     });
 
     test('while the main engine is learning the schedule estimate sits in the Main block', async ({ page }) => {
@@ -139,7 +139,7 @@ for (const url of ['/new_dashboard.html']) {
     test('mirror: the hover readout and the folded summary list the main engine first', async ({ page }) => {
       const order = async () => {
         const t = await page.locator('#chart-hover-panel').innerText();
-        return [t.indexOf('v4 Climate Advisor reading:'), t.indexOf('v3:')];
+        return [t.indexOf('Standard model (v4) Climate Advisor reading:'), t.indexOf('v3:')];
       };
       await open(page, url);
       await expect(page.locator('#chart-hover-panel')).toContainText('v3:');
@@ -154,7 +154,7 @@ for (const url of ['/new_dashboard.html']) {
       await page.locator('#chart-key > summary').click();   // fold: "Showing: CA reading · v3 · v4 ..."
       await expect(page.locator('#chart-key > summary')).toContainText('Showing:');
       const sum = await page.locator('#chart-key > summary').innerText();
-      expect(sum.indexOf('v3')).toBeLessThan(sum.indexOf('v4 '));
+      expect(sum.indexOf('v3')).toBeLessThan(sum.indexOf('Standard model'));
     });
 
     test('the plotted lines and their ids do not depend on the roles', async ({ page }) => {

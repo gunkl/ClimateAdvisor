@@ -42,8 +42,12 @@ class SimProfile:
     coast_heat_tau_min: float = 0.0
     coast_cool_rate_f_per_h: float = 0.0
     coast_cool_tau_min: float = 0.0
+    emitter_tau_min: float = (
+        0.0  # radiators / hydronic: heat reaches the room as a first-order lag of the boiler (heat only)
+    )
     edge_report_delay_s: float = 0.0  # hvac_action reported this late (a cloud-polled thermostat); 0 = on time
     idle_before_overrun_s: float = 0.0  # "idle" this long between the stop and the overrun's "fan" (Ecobee: 1 s)
+    heat_only: bool = False  # the thermostat serves only off / heat (no cooling), like a boiler thermostat
     report_hvac_action: bool = True  # False: no hvac_action attribute at all (a thermostat that never says)
     extra: dict[str, Any] = field(default_factory=dict)  # any other sim entry key (deadband_heat_f, ...)
 
@@ -51,6 +55,16 @@ class SimProfile:
     def preset(cls, name: str, **kwargs: Any) -> SimProfile:
         """Both directions at one rate preset."""
         return cls(heat_rate=name, cool_rate=name, **kwargs)
+
+    @classmethod
+    def radiators(cls, tau_min: float = 60.0, heat_rate: float | str = "normal", **kwargs: Any) -> SimProfile:
+        """A hot-water radiator home: heat-only boiler output through an emitter with time constant ``tau_min``.
+
+        The room warms slowly after the call starts and keeps warming after it stops (``dE/dt = (u*rate - E)/tau``).
+        ``heat_rate`` is the boiler's gross rate; the delivered rate approaches it after a few ``tau_min``.
+        """
+        kwargs.setdefault("heat_only", True)  # a boiler thermostat: off / heat
+        return cls(heat_rate=heat_rate, emitter_tau_min=tau_min, **kwargs)
 
     def to_sim_config(self) -> dict[str, Any]:
         """The ``ca_dev_thermostat_sim`` entry keys for this profile (only the non-default ones)."""
@@ -79,6 +93,7 @@ class SimProfile:
             "coast_heat_tau_min",
             "coast_cool_rate_f_per_h",
             "coast_cool_tau_min",
+            "emitter_tau_min",
             "edge_report_delay_s",
             "idle_before_overrun_s",
         ):
@@ -86,6 +101,8 @@ class SimProfile:
                 out[key] = float(value)
         if not self.report_hvac_action:
             out["report_hvac_action"] = False
+        if self.heat_only:
+            out["heat_only"] = True
         out.update(self.extra)
         return out
 

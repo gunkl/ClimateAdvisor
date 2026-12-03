@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: sluit de slaapkamerramen; CA houdt de slaapkamer op {floor} of hoger.",
   "night.sentence_windows_close_predicted": "{t}: sluit de slaapkamerramen (ongeveer wanneer de slaapkamer {target} bereikt); CA houdt hem op minimaal {floor}.",
   "night.sentence_windows_open": "{t}: zet de slaapkamerramen open; de buitenlucht is koeler dan de slaapkamer.",
-  "night.source_note": "Van v4. Het plan voor de slaapkamer van vannacht is altijd gebaseerd op de aangeleerde waarden van v4, welk voorspellingsmodel de statusgrafiek ook toont.",
+  "night.source_note": "Van standaardmodel (v4). Het plan voor de slaapkamer van vannacht is altijd gebaseerd op de aangeleerde waarden van standaardmodel (v4), welk voorspellingsmodel de statusgrafiek ook toont.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {# handeling minder voor jou} other {# handelingen minder voor jou}}",
   "night.tradeoff_actions_more": "{n, plural, one {# handeling meer voor jou} other {# handelingen meer voor jou}}",

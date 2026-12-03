@@ -2352,13 +2352,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            min_p = user_input.get("min_preheat_minutes", 30)
-            max_p = user_input.get("max_preheat_minutes", 240)
-            default_p = user_input.get("default_preheat_minutes", 120)
-            if min_p > max_p:
-                errors["min_preheat_minutes"] = "preheat_min_exceeds_max"
-            if default_p > max_p:
-                errors["default_preheat_minutes"] = "preheat_default_exceeds_max"
             engine_error = prediction_engines.validate(
                 user_input.get(CONF_PRIMARY_ENGINE, DEFAULT_PRIMARY_ENGINE),
                 user_input.get(CONF_SHADOW_ENGINE, DEFAULT_SHADOW_ENGINE),
@@ -2407,10 +2400,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         default=current.get("learning_enabled", True),
                     ): selector.BooleanSelector(),
                     vol.Required(
-                        "adaptive_preheat_enabled",
-                        default=current.get("adaptive_preheat_enabled", True),
-                    ): selector.BooleanSelector(),
-                    vol.Required(
                         "adaptive_setback_enabled",
                         default=current.get("adaptive_setback_enabled", True),
                     ): selector.BooleanSelector(),
@@ -2418,42 +2407,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         "weather_bias_enabled",
                         default=current.get("weather_bias_enabled", True),
                     ): selector.BooleanSelector(),
-                    vol.Required(
-                        "min_preheat_minutes",
-                        default=current.get("min_preheat_minutes", 30),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=5,
-                            max=60,
-                            step=5,
-                            unit_of_measurement="minutes",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
-                    vol.Required(
-                        "max_preheat_minutes",
-                        default=current.get("max_preheat_minutes", 240),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=30,
-                            max=240,
-                            step=15,
-                            unit_of_measurement="minutes",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
-                    vol.Required(
-                        "default_preheat_minutes",
-                        default=current.get("default_preheat_minutes", 120),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=10,
-                            max=120,
-                            step=5,
-                            unit_of_measurement="minutes",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
                     vol.Required(
                         "default_tou_lead_minutes",
                         default=current.get("default_tou_lead_minutes", 45),
@@ -2465,12 +2418,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             unit_of_measurement="minutes",
                             mode=selector.NumberSelectorMode.BOX,
                         )
-                    ),
-                    vol.Required(
-                        "preheat_safety_margin",
-                        default=current.get("preheat_safety_margin", 1.3),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(min=1.0, max=2.0, step=0.05, mode=selector.NumberSelectorMode.BOX)
                     ),
                     vol.Required(
                         "max_setback_depth_f",

@@ -3,10 +3,25 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.128] — 2026-12-03
+## [0.9.126] — 2026-12-03
 
 ### Added
 - #1353 (room sensors, part 1): a new **Rooms** section in the zone's Configure dialog. List up to 10 rooms per zone, each with a name ("Office", "Kids' room") and its own temperature sensor; edit or delete them at any time. Your zone's main indoor sensor and the thermostat's own temperature sensor cannot be used (the zone already reads them); the bedroom (sleep) sensor can. For now the rooms are only saved: nothing changes in how your house is controlled, and saving a room needs no reload. Each room's "heat needed / cool needed" output, for your own register or damper automations, arrives in a following release. Climate Advisor never controls dampers itself. Older releases simply ignore the saved rooms.
+
+## [0.9.125] — 2026-12-03
+
+### Changed
+- #1775 (internal; nothing changes in how the house is controlled): a real-Home-Assistant test suite for radiator (hot-water) homes. The dev thermostat simulator gains a radiator emitter (`emitter_tau_min`, off by default: the heat reaches the room slowly after the call starts and keeps arriving after it stops) and a heat-only mode (`heat_only`), and a new suite models the reporter's home (a heat-only thermostat, degrees C with 0.5 / 0.1 steps, a companion sensor, heating runs of hours) and checks what the #1775 changes do on it: the learned model is not held at low confidence for cooling that cannot happen, long cycles and the 2-minute door rule are learned correctly, the finer companion sensor is proven, kept across a reload and held through a dropout, observe-only follows the thermostat, the slow first hour of a call for heat raises no alarm, and the heating-system option: radiators and underfloor run the shadow model beside the current one without changing any command, forced air runs and stores nothing, and the model survives a restart. Also a lint fix: a long import line in `ai_skills_investigator.py` is wrapped (ruff I001).
+
+## [0.9.124] — 2026-12-03
+
+### Changed
+- #1775: the default prediction engine (v4) is now shown as "Standard model (v4)", and as "Standard model (forced air / heat pump) (v4)" in the engine pickers, so it reads as a pair with the "Radiator / underfloor model". Only the displayed name changed: the engine, your settings, entity ids and stored data are untouched, and "v4" stays in brackets so you can still recognise it. Chart legends, the Prediction accuracy page, the Debug tab, the Night plan note, the Settings and Configure engine pickers, and every translation are updated.
+
+## [0.9.123] — 2026-12-03
+
+### Removed
+- #1377: removed five pre-heat settings from Advanced options that had no effect: Adaptive Pre-heat Timing, Minimum Pre-heat Time, Maximum Pre-heat Time, Default Pre-heat Time and Pre-heat Safety Margin. Nothing read them, so removing them changes no behaviour. Values already saved in your configuration are left in place and ignored, so downgrading still works.
 
 ## [0.9.122] — 2026-12-03
 

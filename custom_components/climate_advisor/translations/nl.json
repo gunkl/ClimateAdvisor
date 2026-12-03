@@ -465,14 +465,9 @@
           "primary_engine": "Voorspellingsengine",
           "shadow_engine": "Vergelijkingsengine",
           "learning_enabled": "Leren en suggesties inschakelen",
-          "adaptive_preheat_enabled": "Adaptieve voorverwarmtijd",
           "adaptive_setback_enabled": "Adaptieve verlaging bij bedtijd",
           "weather_bias_enabled": "Correctie weersvoorspellingsafwijking",
-          "min_preheat_minutes": "Minimale voorverwarmtijd",
-          "max_preheat_minutes": "Maximale voorverwarmtijd",
-          "default_preheat_minutes": "Standaard voorverwarmtijd",
           "default_tou_lead_minutes": "Voorlooptijd TOU-voorconditionering",
-          "preheat_safety_margin": "Veiligheidsmarge voorverwarmen",
           "max_setback_depth_f": "Maximale verlagingsdiepte",
           "comfort_mode_switch_min_interval_s": "Schakelinterval verwarmen/koelen",
           "aggressive_savings": "Besparing boven comfort",
@@ -488,17 +483,12 @@
           "cool_power_kw": "Koelvermogen"
         },
         "data_description": {
-          "primary_engine": "Welke voorspellingsengine Climate Advisor gebruikt: v4 (standaard) of v3. Deze bepaalt de timing van voorverwarmen en voorkoelen, de plafondbeveiliging, het sluitmoment van ramen en de verlagingsdiepte, en is de hoofdlijn in de statusgrafiek en het plan voor de komende 24 uur. Zolang de gekozen engine nog leert, gebruiken die beslissingen hun standaardgedrag (nooit de andere engine) en toont de grafiek de schatting op basis van het schema.",
+          "primary_engine": "Welke voorspellingsengine Climate Advisor gebruikt: standaardmodel (v4) (standaard) of v3. Deze bepaalt de timing van voorverwarmen en voorkoelen, de plafondbeveiliging, het sluitmoment van ramen en de verlagingsdiepte, en is de hoofdlijn in de statusgrafiek en het plan voor de komende 24 uur. Zolang de gekozen engine nog leert, gebruiken die beslissingen hun standaardgedrag (nooit de andere engine) en toont de grafiek de schatting op basis van het schema.",
           "shadow_engine": "Optionele tweede engine die als vergelijkingslijn wordt getekend. Moet verschillen van de voorspellingsengine. Alleen deze twee engines draaien; elke andere staat uit.",
           "learning_enabled": "Indien ingeschakeld leert Climate Advisor van je handmatige aanpassingen en doet het na verloop van tijd verbetervoorstellen.",
-          "adaptive_preheat_enabled": "Gebruik de geleerde verwarmingssnelheid om de starttijd van het voorverwarmen te berekenen. Vereist dat leren is ingeschakeld.",
           "adaptive_setback_enabled": "Gebruik de geleerde verwarmings-/koelsnelheid om de maximaal veilige verlagingsdiepte te berekenen. Vereist dat leren is ingeschakeld.",
           "weather_bias_enabled": "Pas een locatiespecifieke correctie toe op de verwachting voor morgen, gebaseerd op de waargenomen nauwkeurigheid van verwachtingen. Vereist dat leren is ingeschakeld.",
-          "min_preheat_minutes": "Kortste voorverwarmvenster dat het systeem ooit plant.",
-          "max_preheat_minutes": "Langste voorverwarmvenster dat het systeem ooit plant.",
-          "default_preheat_minutes": "Voorverwarmduur die wordt gebruikt voordat er genoeg waarnemingen zijn verzameld.",
           "default_tou_lead_minutes": "Hoe lang vóór een geplande periode met hoge kosten de TOU-voorconditionering begint. Wordt gebruikt totdat genoeg verwarmings-/koelcycli zijn waargenomen om de werkelijke snelheid van je huis te berekenen.",
-          "preheat_safety_margin": "Vermenigvuldiger die als buffer op de door het model berekende voorverwarmtijd wordt toegepast (bijv. 1,2 = 20% extra).",
           "max_setback_depth_f": "Grootste nachtelijke verlaging die de adaptieve engine mag berekenen.",
           "comfort_mode_switch_min_interval_s": "Minimale wachttijd tussen routinematige wisselingen tussen verwarmen en koelen, om snel heen en weer schakelen te voorkomen. Een echte overschrijding (binnentemperatuur daadwerkelijk voorbij een comfortgrens) negeert deze wachttijd en schakelt direct.",
           "aggressive_savings": "Indien ingeschakeld verkiest Climate Advisor energiebesparing boven comfort — bijvoorbeeld door grotere temperatuurschommelingen te tolereren voordat verwarming of koeling draait.",
@@ -574,8 +564,6 @@
       "invalid_notify_service": "Moet het formaat domain.service hebben (bijv. notify.mobile_app_phone)",
       "schedule_days_required": "Selecteer minstens één dag",
       "schedule_start_end_equal": "Begin- en eindtijd moeten verschillen",
-      "preheat_min_exceeds_max": "De minimale voorverwarmtijd mag de maximale voorverwarmtijd niet overschrijden",
-      "preheat_default_exceeds_max": "De standaard voorverwarmtijd mag de maximale voorverwarmtijd niet overschrijden",
       "shadow_same_as_primary": "De vergelijkingsengine moet verschillen van de voorspellingsengine. Kies een andere engine of Geen.",
       "unknown_engine": "Die voorspellingsengine is niet beschikbaar.",
       "github_repo_invalid": "De repository moet het formaat owner/repo hebben (bijv. myuser/MyRepo).",
@@ -859,7 +847,7 @@
       "options": {
         "none": "Geen",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Standaardmodel (luchtverwarming / warmtepomp) (v4)"
       }
     },
     "weekday": {

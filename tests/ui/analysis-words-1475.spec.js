@@ -65,7 +65,7 @@ test.describe('Analysis tab in words (#1475)', () => {
     await expect(tile(page, 'Promises missed').locator('.n')).toHaveText(/^last 30 days · last /);
     await expect(tile(page, 'Promises missed').locator('.n')).not.toContainText('24 h');
     await expect(tile(page, 'Prediction error, 4 h').locator('.v')).toHaveText('0.5°');
-    await expect(tile(page, 'Prediction error, 4 h').locator('.n')).toHaveText('v4, last 24 h · runs +0.2° warm');
+    await expect(tile(page, 'Prediction error, 4 h').locator('.n')).toHaveText('Standard model (v4), last 24 h · runs +0.2° warm');
     await expect(page.locator('#an-compliance')).toContainText('Over the last 14 of 91 recorded days');
     await expect(page.locator('#an-compliance')).not.toContainText('in total');
   });

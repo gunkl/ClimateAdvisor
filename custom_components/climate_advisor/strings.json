@@ -209,6 +209,7 @@
           "climate_entity": "Thermostat",
           "notify_service": "Notification Service",
           "temp_unit": "Temperature Unit",
+          "heating_system": "Heating system",
           "zone_name": "Zone Name"
         },
         "data_description": {
@@ -216,6 +217,7 @@
           "climate_entity": "The thermostat Climate Advisor will monitor and control.",
           "notify_service": "The Home Assistant notify service for alerts and daily briefings (e.g. notify.mobile_app_yourphone).",
           "temp_unit": "Used for every temperature shown and entered in Climate Advisor. After changing it a reload is needed, and Climate Advisor will prompt you.",
+          "heating_system": "What heats this zone. Choose it yourself; Climate Advisor never guesses. Forced air (warm air blown through ducts and vents: furnace or heat pump) is the default and changes nothing. For radiators or underfloor heating, Climate Advisor starts learning a model of how slowly your heat reaches the room, in the background, and shows how well it predicts on the Debug tab. Nothing changes in how the house is controlled yet.",
           "zone_name": "The name shown for this zone in the dashboard and device list. Renaming does not change entity IDs."
         }
       },
@@ -847,6 +849,13 @@
         "auto": "Heating and cooling (as needed)",
         "heat_only": "Heating only",
         "cool_only": "Cooling only"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "forced_air": "Forced air (warm air blown through ducts and vents: furnace or heat pump)",
+        "radiators": "Radiators (hot-water, boiler-fed, or storage heaters)",
+        "underfloor": "Underfloor (in-floor) heating"
       }
     }
   },

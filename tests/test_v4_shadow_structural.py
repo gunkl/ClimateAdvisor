@@ -45,7 +45,12 @@ _SHADOW_MODULES = {
     "prediction_accuracy.py",
     "predictor_v4.py",
     "night_replay.py",
-    "predictor_emitter.py",  # Issue #1775 phase 0: pure, unregistered, nothing imports it; builds on v4's types
+    "predictor_emitter.py",  # Issue #1775 phase 0: pure, unregistered, builds on v4's types
+    # Issue #1775 phase 2: the radiator / underfloor model in shadow. Scores it against v4's archive and reuses v4's
+    # fit / archive helpers; nothing in a decision path imports them (only the coordinator's shadow methods call them).
+    "emitter_shadow.py",
+    "emitter_scores.py",
+    "emitter_archive.py",
 }
 # The DISPLAY registry (Issue #1230): the primary/shadow engines feed the chart, the Next 24 hours path, the tiles.
 _DISPLAY_MODULES = {"prediction_engines.py"}
@@ -59,6 +64,13 @@ _COORDINATOR_WIRING = {
     "async_shutdown",
     # Issue #1423/#1438: the EVENT_HOMEASSISTANT_STOP write task flushes the v4 archive like async_shutdown does.
     "_persist_on_ha_stop",
+    # Issue #1775 phase 2: the radiator / underfloor shadow reuses v4's inputs, fit lock and archive. Shadow only: it
+    # writes its own files and fields and nothing reads them to decide (tests/test_emitter_shadow_1775.py).
+    "_emitter_restore_attempt_throttle",
+    "_emitter_start_fit",  # waits for v4's fit / replay flags (the fit order)
+    "_emitter_run_fit",
+    "_emitter_shadow_cycle_impl",
+    "_emitter_refresh_scores",
     "_async_update_data_impl",
     "get_debug_state",
     # Issue #1230 R2: the Status chart DISPLAYS v4 (when v4 has data or the occupant selected it). Display only:

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.137] — 2026-12-03
+
+### Fixed
+- #1505: when the standard model (v4) never saw an open window or the fan running, it no longer guesses how much heat they lose. Before, its starting guesses reached the timeline and the natural-ventilation decisions as if they were measured, because the "no data" marker was read in the wrong form. Those rates now stay empty until real window or fan data has been seen, as they already did for the radiator / underfloor model.
+
 ## [0.9.136] — 2026-12-03
 
 ### Added

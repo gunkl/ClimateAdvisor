@@ -15,7 +15,8 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 | 1 | Storage, Configure → Rooms (list/add/edit/delete, validation, 17 languages), docs row | **shipped in 0.9.128** |
 | 2 | Pure decision module `room_demand.py` (strict typed) plus decision-table unit tests (°F and °C, hysteresis, dwell, stale) | planned |
 | 3 | Coordinator wiring (listeners, latch, chart_log) and the two entity types, real-HA tests (create, remove, translate, unavailable, observe-only), a simulation scenario showing no chatter | planned |
-| 4 | README entity table and example automations; quality-scale notes | planned |
+| 4 | README entity table and example automations; quality-scale notes; a "Balancing manual registers" guide (see below) | planned |
+| 5 | Rooms panel in the Climate Advisor dashboard: per-room performance and register/airflow advice, display only (see below) | planned |
 
 ## Owner decisions (2026-12-03)
 
@@ -98,6 +99,27 @@ PR 3 decides what such a room shows.
   when something changed.
 - Stale-entity cleanup when a room is deleted.
 
+## Owner additions (2026-12-03)
+
+**PR 4 docs: "Balancing manual registers" guide.** A per-room imbalance template sensor (`offset_from_main`, only
+while heating or cooling), a 7-day `statistics` mean, a dashboard card ranking rooms with "open more / close a bit"
+hints, and an optional weekly digest automation; the same for cooling, with the advice reversed.
+
+**PR 5 (new): Rooms panel in the CA dashboard** (display only, two-way door): per zone, each room's performance and
+a register/airflow recommendation to even out heating (and cooling).
+
+- Data: the room readings already in chart_log (Q5) plus `hvac_action`; no new stored format, no new entities.
+- Per room: current temperature, demand state, average offset from the main sensor while heating (and while
+  cooling) over the last 7 days, hours of heating observed, a trend sparkline.
+- Recommendation (proposed defaults): needs at least 6 h of heating in the window; mean offset at or below
+  -1.5 °F (-0.8 °C) → "open register more / more airflow"; at or above +1.5 °F → "close register a bit / less
+  airflow"; within ±1.5 °F → "balanced"; under 6 h → "learning". Cooling uses the cooling-time offset with the
+  advice reversed. Shown separately per season when both have data.
+- The wording makes clear it is advice; Climate Advisor does not move registers or dampers.
+- Translated (17 languages); Playwright UI tests plus unit tests for the advice computation; a real-HA test for the
+  data endpoint.
+- This is the display half of R3b (balancing advice); R3b entities, if ever wanted, stay a separate decision.
+
 ## Not in R3a
 
 - Room readings in control, learning, the sleep offset loop or recalibration.
@@ -105,7 +127,7 @@ PR 3 decides what such a room shows.
 
 ## Roadmap after R3a
 
-- **R3b, balancing advice:** each room's offset from the main sensor, sampled every 5 min only while `hvac_action`
+- **R3b, balancing advice** (its display half is PR 5 above): each room's offset from the main sensor, sampled every 5 min only while `hvac_action`
   is heating or cooling, kept per season; ranked suggestions (never "fully close", at most two at a time).
 - **R3c, steering and the bedroom migration:** per-entry "drives" (heat/cool/both) and "when" (always, schedule,
   sleep window, occupancy); generalises the #1194 outer loop; the bedroom sensor becomes one entry; zone-level

@@ -1,4 +1,4 @@
-"""Register balance advice per room (Issue #1353, R3a PR 5): ``room_balance.py``, the pure module behind the Rooms panel.
+"""Register balance advice per room (Issue #1353, R3a PR 5): ``room_balance.py``, behind the Rooms panel.
 
 The advice table (heating and cooling, the 1.5 F / 0.8 C edges, the 6 h boundary), the time-weighted offsets read from
 chart_log rows, gaps, a room added mid-window, missing data, Celsius, the sparkline and the live fields.
@@ -330,9 +330,22 @@ def test_trend_in_celsius_and_a_row_at_the_window_edge():
 
 # ------------------------------------------------------------------------------------------ small readers
 def test_main_entity_is_the_configured_sensor_or_the_thermostat():
-    assert rb.main_entity_id({"indoor_temp_source": "sensor", "indoor_temp_entity": "sensor.hall", "climate_entity": MAIN}) == "sensor.hall"
-    assert rb.main_entity_id({"indoor_temp_source": "input_number", "indoor_temp_entity": "input_number.t", "climate_entity": MAIN}) == "input_number.t"
-    assert rb.main_entity_id({"indoor_temp_source": "climate_fallback", "indoor_temp_entity": "sensor.hall", "climate_entity": MAIN}) == MAIN
+    assert (
+        rb.main_entity_id({"indoor_temp_source": "sensor", "indoor_temp_entity": "sensor.hall", "climate_entity": MAIN})
+        == "sensor.hall"
+    )
+    assert (
+        rb.main_entity_id(
+            {"indoor_temp_source": "input_number", "indoor_temp_entity": "input_number.t", "climate_entity": MAIN}
+        )
+        == "input_number.t"
+    )
+    assert (
+        rb.main_entity_id(
+            {"indoor_temp_source": "climate_fallback", "indoor_temp_entity": "sensor.hall", "climate_entity": MAIN}
+        )
+        == MAIN
+    )
     assert rb.main_entity_id({"climate_entity": MAIN}) == MAIN
     assert rb.main_entity_id({"indoor_temp_source": "sensor"}) == ""
     assert rb.main_entity_id({}) == ""

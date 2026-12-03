@@ -12,6 +12,8 @@ You need at least one room added under **Configure → Rooms** (see [rooms-spec.
 and how it is checked). The room sensors appear after you reload the zone when Home Assistant asks you to (the
 "reload needed" repair notice). Each zone has its own room list; repeat this for each zone.
 
+If you would rather not build these yourself, the **Rooms** panel on the Climate Advisor dashboard's Analysis tab shows the same offsets (room minus main sensor, only while the system heats or cools, over the last 7 days), the hours observed and the same hints, with the same limits (1.5 °F or 0.8 °C, 6 hours). It appears for any zone with rooms, needs no templates or helpers, and is advice only: Climate Advisor never moves a register.
+
 ## What the room sensors tell you
 
 Each room gets a **comfort demand** sensor and a **comfort delta** sensor (the delta sensor is disabled by default).

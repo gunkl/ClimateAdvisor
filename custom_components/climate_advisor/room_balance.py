@@ -156,7 +156,9 @@ def _season_block(seasons: Mapping[str, _Season], season: str, unit: str) -> dic
     }
 
 
-def _trend(points: Sequence[tuple[float, float]], lo: float, buckets: int, step_s: float, unit: str) -> list[float | None]:
+def _trend(
+    points: Sequence[tuple[float, float]], lo: float, buckets: int, step_s: float, unit: str
+) -> list[float | None]:
     """The room's temperature as a small series: the mean of each ``step_s`` bucket from ``lo``, None where empty.
 
     An empty list when the room has no reading in the window at all (the panel then draws no sparkline).

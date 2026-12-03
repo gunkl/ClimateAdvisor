@@ -1,0 +1,168 @@
+// Issue #1353 (R3a PR 5): the Rooms panel on the Analysis tab. Runs the shipped nd_rooms.js in a vm with a stub of the
+// shell (ND) and the real CAI18N: the table, the advice words, both seasons, learning, Celsius, escaping, the sparkline,
+// the section hiding for a zone with no rooms and the load / failure paths.
+// Usage: node tests/rooms_panel_1353.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { loadRuntime, FRONTEND } from './i18n_node_shim.mjs';
+
+let n = 0;
+async function check(name, fn) {
+  try { await fn(); n++; } catch (e) { console.error('FAIL ' + name + ': ' + (e && e.stack || e)); process.exit(1); }
+}
+
+async function boot(opts = {}) {
+  const rt = loadRuntime({ hassLanguage: opts.lang });
+  await rt.CAI18N.init({});
+  const els = {};
+  const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false });
+  const handlers = {};
+  const ND = {
+    active: 'analysis', unit: 'fahrenheit', zone: 'z1',
+    $: el, esc: rt.CAI18N.esc,
+    sym: (u) => (u === 'celsius' || u === '°C' ? '°C' : '°F'),
+    num: (v, d) => rt.CAI18N.fmt.number(Number(v), { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }),
+    on: (ev, fn) => { (handlers[ev] = handlers[ev] || []).push(fn); },
+    api: async (p) => { if (opts.fail) throw opts.fail; ND.calls.push(p); return opts.payload; },
+    calls: [],
+  };
+  const sb = rt.sandbox;
+  sb.ND = ND; sb.window = sb; sb.CAI18N = rt.CAI18N;
+  vm.runInContext(fs.readFileSync(path.join(FRONTEND, 'nd_rooms.js'), 'utf8'), sb, { filename: 'nd_rooms.js' });
+  return { ND, els, handlers, rooms: ND.rooms, CAI18N: rt.CAI18N };
+}
+const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+const block = (hours, offset, advice) => ({ hours, offset, advice });
+const room = (over) => Object.assign({ id: 'r1', name: 'Office', state: 'satisfied', temperature: 68.4, heating: null, cooling: null, trend: [] }, over);
+const payload = (rooms, over) => Object.assign({ unit: 'fahrenheit', window_days: 7, min_hours: 6, limit: 1.5, zone_hvac_action: 'heating', rooms }, over);
+
+await check('the advice words match the guide: open the register more, close it a bit, balanced', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(payload([
+    room({ id: 'a', name: 'Office', heating: block(12.3, -2.1, 'open_more') }),
+    room({ id: 'b', name: 'Den', heating: block(12.3, 2.0, 'close_a_bit') }),
+    room({ id: 'c', name: 'Hall', heating: block(12.3, 0.4, 'balanced') }),
+  ])));
+  assert.match(text, /Heating: Open the register more \(more airflow\)/, text);
+  assert.match(text, /Heating: Close the register a bit \(less airflow\)/, text);
+  assert.match(text, /Heating: Balanced, leave it as it is/, text);
+  assert.match(text, /-2\.1°F \(12\.3\s?h observed\)/, text);
+  assert.match(text, /\+2\.0°F/, text);
+});
+
+await check('heating and cooling are shown separately, each with its own advice', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(payload([room({ heating: block(8, -2, 'open_more'), cooling: block(7, -2, 'close_a_bit') })])));
+  assert.match(text, /Heating: Open the register more/, text);
+  assert.match(text, /Cooling: Close the register a bit/, text);
+});
+
+await check('under six hours the room is still learning, with the hours so far', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(payload([room({ heating: block(2.5, -3, 'learning') })])));
+  assert.match(text, /Heating: Still learning \(2\.5\s?h of 6\s?h\)/, text);
+  assert.doesNotMatch(text, /Open the register/, text);
+});
+
+await check('with no heating or cooling seen at all the panel says advice waits, per room and overall', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(payload([room({})])));
+  assert.match(text, /No heating or cooling has been observed yet\. Advice appears after 6\s?h of heating or cooling\./, text);
+  assert.match(text, /Still learning: no heating or cooling seen yet/, text);
+});
+
+await check('demand states are words, not colours alone, and an unknown one reads as no reading', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(payload([
+    room({ id: 'a', state: 'heat_needed' }), room({ id: 'b', state: 'cool_needed' }), room({ id: 'c', state: 'unavailable', temperature: null }), room({ id: 'd', state: 'weird' }),
+  ])));
+  for (const w of ['Heat needed', 'Cool needed', 'No reading']) assert.match(text, new RegExp(w), text);
+});
+
+await check('Celsius zones show the unit the API sent', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(payload([room({ temperature: 20.5, heating: block(9, -0.9, 'open_more') })], { unit: 'celsius', limit: 0.8 })));
+  assert.match(text, /20\.5°C/, text);
+  assert.match(text, /-0\.9°C \(9\s?h observed\)/, text);
+});
+
+await check('table is accessible: caption, column and row headers, an aria-labelled sparkline', async () => {
+  const b = await boot();
+  const html = b.rooms.html(payload([room({ name: 'Office', trend: [60, 61, null, 63, 64] })]));
+  assert.match(html, /<caption class="sr-only">Rooms in this zone/, html);
+  assert.equal((html.match(/<th scope="col">/g) || []).length, 7);
+  assert.match(html, /<th scope="row">Office<\/th>/, html);
+  assert.match(html, /<svg class="spark"[^>]*role="img" aria-label="Office: temperature over the last 7 days, from 60\.0°F to 64\.0°F"/, html);
+  assert.equal((html.match(/<polyline/g) || []).length, 2, 'a gap breaks the line');
+});
+
+await check('a one-point segment is a dot and an empty trend says no readings', async () => {
+  const b = await boot();
+  assert.match(b.rooms.sparkline(room({ trend: [null, 65, null] }), payload([])), /<circle/);
+  assert.match(plain(b.rooms.sparkline(room({ trend: [] }), payload([]))), /No readings/);
+  assert.doesNotMatch(b.rooms.sparkline(room({ trend: [65, 65, 65] }), payload([])), /NaN/);
+});
+
+await check('a room name is escaped', async () => {
+  const b = await boot();
+  const html = b.rooms.html(payload([room({ name: '<img src=x onerror=alert(1)>', trend: [60, 61] })]));
+  assert.doesNotMatch(html, /<img/, html);
+  assert.match(html, /&lt;img/, html);
+});
+
+await check('render shows the section for a zone with rooms and hides it for one without', async () => {
+  const b = await boot();
+  b.rooms.render(payload([room({ heating: block(8, -2, 'open_more') })]));
+  assert.equal(b.els['analysis-rooms'].hidden, false);
+  assert.equal(b.els['an-rooms-sub'].textContent, 'Last 7 days');
+  assert.match(b.els['an-rooms-how'].textContent, /1\.5°F or more away from the main sensor.*6\s?h/);
+  b.rooms.render(payload([]));
+  assert.equal(b.els['analysis-rooms'].hidden, true);
+});
+
+await check('load asks for rooms only while the Analysis tab is open, and a 404 / 503 leaves the section hidden', async () => {
+  const b = await boot({ payload: payload([room({})]) });
+  b.ND.active = 'status';
+  await b.rooms.load();
+  assert.deepEqual(b.ND.calls, []);
+  b.ND.active = 'analysis';
+  await b.rooms.load();
+  assert.deepEqual(b.ND.calls, ['rooms']);
+  assert.equal(b.els['analysis-rooms'].hidden, false);
+  for (const status of [404, 503]) {
+    const f = await boot({ fail: Object.assign(new Error('x'), { status }) });
+    await f.rooms.load();
+    assert.equal(f.els['analysis-rooms'].hidden, true);
+  }
+});
+
+await check('a failure after the panel was shown is reported in the panel', async () => {
+  const b = await boot({ payload: payload([room({})]) });
+  await b.rooms.load();
+  const failing = await boot({ fail: Object.assign(new Error('boom'), { status: 500 }) });
+  failing.rooms.render(payload([room({})]));
+  await failing.rooms.load();
+  assert.match(plain(failing.els['an-rooms'].innerHTML), /Could not load the rooms: boom/);
+});
+
+await check('a zone switch hides the panel until the new zone answers; refresh events reload', async () => {
+  const b = await boot({ payload: payload([room({})]) });
+  await b.rooms.load();
+  b.handlers.zone[0]();
+  assert.equal(b.els['analysis-rooms'].hidden, true);
+  for (const ev of ['refresh', 'state-changed', 'poll']) assert.equal(b.handlers[ev].length, 1);
+});
+
+await check('the panel renders in German and Arabic with no raw key', async () => {
+  for (const lang of ['de', 'ar', 'ja']) {
+    const b = await boot({ lang });
+    const html = b.rooms.html(payload([room({ heating: block(8, -2, 'open_more'), cooling: block(2, 1, 'learning') })]));
+    assert.doesNotMatch(html, /dashboard\.rooms/, lang + ': ' + html);
+    assert.doesNotMatch(plain(html), /Open the register more/, lang + ' is translated');
+  }
+});
+
+console.log('rooms_panel_1353: ' + n + ' checks passed');

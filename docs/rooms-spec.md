@@ -16,7 +16,7 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 | 2 | Pure decision module `room_demand.py` (strict typed) plus decision-table unit tests (°F and °C, hysteresis, dwell, stale) | **shipped in 0.9.127** |
 | 3 | Coordinator wiring (listeners, latch, chart_log) and the two entity types, real-HA tests (create, remove, translate, unavailable, observe-only), a simulation scenario showing no chatter | **shipped in 0.9.129** |
 | 4 | README Rooms section, entity row and an example automation; quality-scale notes; the [Balancing manual registers](balancing-manual-registers.md) guide; small PR 3 follow-ups (offset plausibility guard, dropout-grace wording) | **shipped in 0.9.131** |
-| 5 | Rooms panel in the Climate Advisor dashboard: per-room performance and register/airflow advice, display only (see below) | planned |
+| 5 | Rooms panel in the Climate Advisor dashboard: per-room performance and register/airflow advice, display only (see below) | **shipped in 0.9.132** |
 
 ## Owner decisions (2026-12-03)
 
@@ -227,8 +227,8 @@ tier (not in `tools/simulations`, whose scenario format drives the control engin
 while heating or cooling), a 7-day `statistics` mean, a dashboard card ranking rooms with "open more / close a bit"
 hints, and an optional weekly digest automation; the same for cooling, with the advice reversed.
 
-**PR 5 (new): Rooms panel in the CA dashboard** (display only, two-way door): per zone, each room's performance and
-a register/airflow recommendation to even out heating (and cooling).
+**PR 5: Rooms panel in the CA dashboard (shipped in 0.9.132)** (display only, two-way door): per zone, each room's
+performance and a register/airflow recommendation to even out heating (and cooling).
 
 - Data: the room readings already in chart_log (Q5) plus `hvac_action`; no new stored format, no new entities.
 - Per room: current temperature, demand state, average offset from the main sensor while heating (and while
@@ -241,6 +241,36 @@ a register/airflow recommendation to even out heating (and cooling).
 - Translated (17 languages); Playwright UI tests plus unit tests for the advice computation; a real-HA test for the
   data endpoint.
 - This is the display half of R3b (balancing advice); R3b entities, if ever wanted, stay a separate decision.
+
+### Rooms panel, as built (0.9.132)
+
+- **Where:** a "Rooms" card on the dashboard's **Analysis** tab (`#analysis/rooms`), shown only when the zone lists
+  rooms (hidden for a zone without rooms, or against an install whose backend lacks the endpoint). `nd_rooms.js`;
+  every word is a `dashboard.rooms.*` catalog message in the 17 languages.
+- **Data:** `GET /api/climate_advisor/rooms` ([rest-api.md](rest-api.md)). `room_balance.py` (pure, strict typed) reads
+  chart_log's last 7 days: each row's `room_temps`, the main sensor's reading in `indoor_sensors` (the same entity
+  `offset_from_main` uses: the configured indoor sensor or `input_number`, else the thermostat; never the sleep-window
+  swap) and the thermostat's `hvac`. The live state and temperature come from the zone's `RoomDemandTracker`
+  (`coordinator.room_tracker`, set while the sensor platform is loaded). No new entity, option or stored format.
+- **Offset and hours:** per room and per season (`heating` / `cooling` rows), the room minus the main sensor, weighted by
+  the time until the next row; a stretch longer than 60 minutes between rows (a restart, an outage) counts for nothing,
+  and the newest row counts until now. Hours are those observed with both readings present, so a room added mid-window
+  counts from its first reading.
+- **Advice** (the guide's numbers): at least 6 h in the season, else `learning`. Heating: mean offset at or below
+  -1.5 °F (-0.8 °C) `open_more`, at or above +1.5 °F (+0.8 °C) `close_a_bit`, else `balanced`. Cooling is the same with
+  the advice reversed. The limit is compared with the mean in the zone's display unit (scale only), constants
+  `ROOM_BALANCE_*` in `const.py`; 0.8 °C is the limit as a Celsius zone reads it, so what the person sees is what the
+  rule used. Heating and cooling are shown separately; a season with no observation is empty.
+- **Sparkline:** the room's temperature as 3-hour means over the window (56 points, `null` where nothing was read).
+- **Off the loop:** the chart log is walked in an executor job (`api.py:ClimateAdvisorRoomsView.get._build`, a
+  `short_cpu` entry of the executor registry: about 18 ms for 10 rooms and 1,000 rows); the coordinator reads its inputs on
+  the loop first (`room_balance_inputs`).
+- **Advice only:** the panel says so; nothing in it moves a register, and it has no write path.
+- **Tests:** `tests/test_room_balance_1353.py` (advice table including the 1.5 °F / 0.8 °C edges, the 6 h boundary,
+  cooling reversal, gaps, a room added mid-window, missing data, Celsius, the sparkline), `tests/test_rooms_api_1353.py`,
+  `tests/rooms_panel_1353.mjs` (run by `tests/test_rooms_panel_1353.py` and in CI's i18n step),
+  `tests_ha/test_rooms_panel_1353.py` (real Home Assistant: the endpoint's payload and auth) and the Playwright spec
+  `tests/ui/rooms-panel-1353.spec.js` (not in CI).
 
 ## Not in R3a
 

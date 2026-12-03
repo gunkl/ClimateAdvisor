@@ -1635,7 +1635,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # client and skill registry serve every zone (install-wide AI settings, Issue #1336): attached from
         # hass.data[AI_SHARED_DATA_KEY] in async_restore_state(), which sets self.claude_client.
         self.claude_client: ClaudeAPIClient | None = None
-        # Issue #1353 (R3a PR 5): the zone's room tracker, set by the sensor platform while the zone is loaded and read by
+        # Issue #1353 (R3a PR 5): the zone's room tracker, set by the sensor platform while the zone is loaded; read by
         # the Rooms panel's endpoint for each room's current state. None for a zone with no rooms or while unloaded.
         self.room_tracker: RoomDemandTracker | None = None
         self.ai_skills: AISkillRegistry | None = None

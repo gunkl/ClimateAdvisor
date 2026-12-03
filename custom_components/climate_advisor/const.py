@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.131"
+VERSION = "0.9.132"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -2538,7 +2538,7 @@ ROOM_STALE_MINUTES: float = REMOTE_OFFSET_FRESHNESS_MINUTES
 # minimum hold. Exactly this long is still remembered; longer and the room starts fresh. Minutes, no temperature unit.
 ROOM_DROPOUT_GRACE_MINUTES = 15
 
-# Register balance advice (Issue #1353, R3a PR 5; room_balance.py). Display only: Climate Advisor never moves a register.
+# Register balance advice (Issue #1353, R3a PR 5; room_balance.py). Display only: it never moves a register.
 # The window the advice looks back over.
 ROOM_BALANCE_WINDOW_DAYS = 7
 # A season (heating or cooling) needs at least this many observed hours in the window before a room gets advice.

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.132] — 2026-12-03
+
+### Added
+- #1353 (room sensors, part 5): the dashboard's **Analysis** tab has a new **Rooms** panel for zones that list rooms. For each room it shows the temperature now, whether it needs heat or cooling, how far it runs from the main sensor while the system heats and while it cools (over the last 7 days, with the hours observed), a small trend line and a hint: "open the register more", "close the register a bit" or "balanced". Hints appear once a room has at least 6 hours of heating (or cooling) to judge by, and heating and cooling are shown separately. The limits are 1.5 °F (0.8 °C) from the main sensor, the same as the [Balancing manual registers](docs/balancing-manual-registers.md) guide. It is advice only: Climate Advisor never moves a register, vent or damper, and the panel adds no new sensors or stored data. Translated into all 17 languages. The data comes from a new read-only `GET /api/climate_advisor/rooms` endpoint (see the REST API reference).
+
 ## [0.9.131] — 2026-12-03
 
 ### Added

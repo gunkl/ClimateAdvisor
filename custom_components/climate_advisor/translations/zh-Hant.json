@@ -483,8 +483,8 @@
           "cool_power_kw": "冷氣耗電功率"
         },
         "data_description": {
-          "primary_engine": "Climate Advisor 使用的預測引擎：標準模型（v4）（預設）或 v3。它決定預熱與預冷的時機、溫度上限防護、關窗時間與節能調溫幅度，也是「狀態」圖表與「未來 24 小時」計畫中的主線。所選引擎仍在學習時，這些決策會採用預設行為（絕不改用另一個引擎），圖表則顯示排程估計值。 暖氣片／地暖模型適用於使用暖氣片或地暖的住宅。",
-          "shadow_engine": "選填的第二個引擎，會以比較線繪製。必須與預測引擎不同。只會執行這兩個引擎，其他引擎一律關閉。 暖氣片／地暖模型適用於使用暖氣片或地暖的住宅。",
+          "primary_engine": "Climate Advisor 使用的預測引擎：標準模型（v4）（預設）或 v3。它決定預熱與預冷的時機、溫度上限防護、關窗時間與節能調溫幅度，也是「狀態」圖表與「未來 24 小時」計畫中的主線。所選引擎仍在學習時，這些決策會採用預設行為（絕不改用另一個引擎），圖表則顯示排程估計值。將核心設定中的暖氣系統設為暖氣片或地暖後，這裡會出現暖氣片／地暖模型。",
+          "shadow_engine": "選填的第二個引擎，會以比較線繪製。必須與預測引擎不同。只會執行這兩個引擎，其他引擎一律關閉。將核心設定中的暖氣系統設為暖氣片或地暖後，這裡會出現暖氣片／地暖模型。",
           "learning_enabled": "啟用後，Climate Advisor 會從您的手動調整中學習，並隨時間提出改善建議。",
           "adaptive_setback_enabled": "使用學習到的升溫/降溫速率計算最大安全節能調溫幅度。需要啟用學習功能。",
           "weather_bias_enabled": "根據觀察到的預報準確度，對明天的天氣預報套用針對您所在地的修正。需要啟用學習功能。",
@@ -858,7 +858,7 @@
       "options": {
         "none": "無",
         "v3": "v3",
-        "v4": "標準模型（強制送風／熱泵）（v4）",
+        "v4": "標準模型（v4）",
         "emitter": "暖氣片／地暖模型"
       }
     },
@@ -916,7 +916,7 @@
       "fields": {
         "entry_id": {
           "name": "區域",
-          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。自 Issue #796 起為必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
         },
         "action": {
           "name": "操作",
@@ -934,7 +934,7 @@
       "fields": {
         "entry_id": {
           "name": "區域",
-          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。自 Issue #796 起為必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
         }
       }
     },
@@ -944,7 +944,7 @@
       "fields": {
         "entry_id": {
           "name": "區域",
-          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。自 Issue #796 起為必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
         }
       }
     },
@@ -954,7 +954,7 @@
       "fields": {
         "entry_id": {
           "name": "區域",
-          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。自 Issue #796 起為必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
         }
       }
     },
@@ -964,7 +964,7 @@
       "fields": {
         "entry_id": {
           "name": "區域",
-          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。自 Issue #796 起為必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。呼叫前請再次確認，此服務會刪除資料。"
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。呼叫前請再次確認，此服務會刪除資料。"
         },
         "scope": {
           "name": "範圍",

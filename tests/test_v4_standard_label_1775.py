@@ -1,7 +1,7 @@
 """The v4 engine's occupant-facing name is "Standard model (v4)" (Issue #1775, display only).
 
-The engine id, option values and every key stay ``v4``; only the shown text changed. The pickers use the roomy
-"Standard model (forced air / heat pump) (v4)" so the two engines read as a pair ("Radiator / underfloor model").
+The engine id, option values and every key stay ``v4``; only the shown text changed. Since the pre-1.0 UX review (M6)
+the pickers use the same "Standard model (v4)" as the dashboard and HA, next to "Radiator / underfloor model".
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def test_engine_state_text_uses_the_label() -> None:
 
 
 def test_english_picker_labels_and_pairing() -> None:
-    full = "Standard model (forced air / heat pump) (v4)"
+    full = "Standard model (v4)"
     settings = _area("settings", "en")
     assert settings["settings.enum.primary_engine.v4"] == full
     assert settings["settings.enum.shadow_engine.v4"] == full
@@ -70,6 +70,6 @@ def test_every_locale_shows_the_new_name(lang: str) -> None:
         assert text.strip() not in ("v4", "")  # never the bare id again
         assert "v4" in text  # the recognisable qualifier stays
     assert len({short[0], short[1], short[2]}) == 1  # one compact name everywhere
-    assert shown[0] == shown[1] == shown[2]  # one roomy name in every picker
-    assert len(shown[0]) > len(short[0])  # the roomy form carries the heating-system qualifier
+    assert shown[0] == shown[1] == shown[2]  # one name in every picker
+    assert shown[0] == short[0]  # UX review M6: pickers, dashboard and HA use the same name
     assert dash["dashboard.debug.engine_v4_name"] == short[0]

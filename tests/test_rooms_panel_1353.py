@@ -39,7 +39,7 @@ def _catalog(lang: str) -> dict[str, str]:
 def test_every_rooms_word_is_translated_with_the_same_arguments_in_every_language() -> None:
     langs = json.loads((FRONTEND / "i18n" / "index.json").read_text(encoding="utf-8"))["languages"]
     en = {k: v for k, v in _catalog("en").items() if k.startswith("dashboard.rooms.")}
-    assert len(en) == 28
+    assert len(en) == 34
     for lang in langs:
         cat = _catalog(lang)
         for key, english in en.items():

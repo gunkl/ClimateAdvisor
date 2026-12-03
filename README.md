@@ -63,7 +63,7 @@ You can also pick a second engine as a comparison line on the chart; it never co
 
 Under **Configure → Rooms** you can add up to 10 extra temperature sensors per zone, one per room. After you reload the zone (Home Assistant shows a "reload needed" notice), each room gets a **comfort demand** sensor (`heat_needed`, `cool_needed` or `satisfied`, against the comfort range in force now) and a **comfort delta** sensor. Use them to see which rooms are off and to adjust registers by hand or in your own automations. Climate Advisor only reports here: it never moves a register or damper, and room readings do not change how the house is controlled. See [rooms-spec](docs/rooms-spec.md) and [Balancing manual registers](docs/balancing-manual-registers.md).
 
-The **Rooms** card on the dashboard's Analysis tab does this comparison for you: each room's average offset from the main sensor while heating and while cooling over the last 7 days, with a hint to open a register more or close it a bit.
+The **Rooms** card on the dashboard's Analysis tab does this comparison for you: each room's average offset from the main sensor while heating and while cooling over the last 7 days, with a hint to open a register more or close it a bit (for radiator and underfloor zones, to turn the radiator or floor-loop valve up or down a little).
 
 ### Whole-house fans
 

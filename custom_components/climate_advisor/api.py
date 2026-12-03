@@ -78,9 +78,11 @@ from .const import (
     CONF_ENERGY_RATE,
     CONF_GITHUB_REPO,
     CONF_GITHUB_TOKEN,
+    CONF_HEATING_SYSTEM,
     CONFIG_METADATA,
     DEFAULT_AI_ENABLED,
     DEFAULT_AI_INVESTIGATOR_ENABLED,
+    DEFAULT_HEATING_SYSTEM,
     EVENT_LOG_CAP,
     GITHUB_API_BASE,
     TEMP_SOURCE_CLIMATE_FALLBACK,
@@ -1882,8 +1884,10 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
     display unit (``unit``), per room its live demand ``state``, ``temperature``, and per season (``heating`` and
     ``cooling``, each ``null`` until the room has been observed in it) the observed ``hours``, the mean ``offset`` from
     the main sensor and the ``advice`` code (``learning``, ``open_more``, ``close_a_bit``, ``balanced``), plus a small
-    ``trend`` series. A zone with no rooms answers ``rooms: []``. Read-only advice: the page shows it and Climate
-    Advisor never moves a register or damper. The chart log is walked in the executor.
+    ``trend`` series, and ``heating_system`` (the zone's setting: the panel words the heating advice for a valve in
+    radiators / underfloor zones, a register otherwise). A zone with no rooms answers ``rooms: []``. Read-only advice:
+    the page shows it and Climate Advisor never moves a register, valve or damper. The chart log is walked in the
+    executor.
     """
 
     url = API_ROOMS
@@ -1902,11 +1906,14 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
             inputs = coordinator.room_balance_inputs()
             window_fn = inputs.pop("window_fn")
             raw_fn = inputs.pop("raw_fn")
+            # The zone's own setting decides the advice words (valve for radiators / underfloor, register for forced
+            # air); never auto-detected. An entry from before the option is forced air.
+            heating_system = str(coordinator.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM))
 
             def _build() -> dict[str, Any]:
                 # Walks the chart log's last week (a few hundred rows); a short pure-Python pass.
                 rows = room_balance.window_rows(window_fn, raw_fn, inputs["now"])
-                return room_balance.build_room_balance(rows=rows, **inputs)
+                return {**room_balance.build_room_balance(rows=rows, **inputs), "heating_system": heating_system}
 
             return self.json(await hass.async_add_executor_job(log_capture.bind_zone_for_executor(_build)))
 

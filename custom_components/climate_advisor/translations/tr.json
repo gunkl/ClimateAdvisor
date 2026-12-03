@@ -483,8 +483,8 @@
           "cool_power_kw": "Soğutma gücü"
         },
         "data_description": {
-          "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: Standart model (v4) (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir. Radyatör / yerden ısıtma modeli, radyatörlü veya yerden ısıtmalı evlerde kullanılabilir.",
-          "shadow_engine": "Karşılaştırma çizgisi olarak çizilen isteğe bağlı ikinci motor. Tahmin motorundan farklı olmalıdır. Yalnızca bu iki motor çalışır; diğerleri kapatılır. Radyatör / yerden ısıtma modeli, radyatörlü veya yerden ısıtmalı evlerde kullanılabilir.",
+          "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: Standart model (v4) (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir. Radyatör / yerden ısıtma modeli, Isıtma sistemi (Temel ayarlar altında) radyatör veya yerden ısıtma olarak ayarlandığında burada görünür.",
+          "shadow_engine": "Karşılaştırma çizgisi olarak çizilen isteğe bağlı ikinci motor. Tahmin motorundan farklı olmalıdır. Yalnızca bu iki motor çalışır; diğerleri kapatılır. Radyatör / yerden ısıtma modeli, Isıtma sistemi (Temel ayarlar altında) radyatör veya yerden ısıtma olarak ayarlandığında burada görünür.",
           "learning_enabled": "Etkinleştirildiğinde Climate Advisor manuel ayarlarınızdan öğrenir ve zamanla iyileştirmeler önerir.",
           "adaptive_setback_enabled": "Azami güvenli sıcaklık düşürme derinliğini hesaplamak için öğrenilen ısıtma/soğutma hızını kullanın. Öğrenmenin etkin olmasını gerektirir.",
           "weather_bias_enabled": "Gözlenen tahmin doğruluğuna göre yarının tahminine konuma özgü bir düzeltme uygulayın. Öğrenmenin etkin olmasını gerektirir.",
@@ -858,7 +858,7 @@
       "options": {
         "none": "Yok",
         "v3": "v3",
-        "v4": "Standart model (havalı ısıtma / ısı pompası) (v4)",
+        "v4": "Standart model (v4)",
         "emitter": "Radyatör / yerden ısıtma modeli"
       }
     },
@@ -916,7 +916,7 @@
       "fields": {
         "entry_id": {
           "name": "Bölge",
-          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Issue #796'dan beri zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
         },
         "action": {
           "name": "Eylem",
@@ -934,7 +934,7 @@
       "fields": {
         "entry_id": {
           "name": "Bölge",
-          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Issue #796'dan beri zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
         }
       }
     },
@@ -944,7 +944,7 @@
       "fields": {
         "entry_id": {
           "name": "Bölge",
-          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Issue #796'dan beri zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
         }
       }
     },
@@ -954,7 +954,7 @@
       "fields": {
         "entry_id": {
           "name": "Bölge",
-          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Issue #796'dan beri zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
         }
       }
     },
@@ -964,7 +964,7 @@
       "fields": {
         "entry_id": {
           "name": "Bölge",
-          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Issue #796'dan beri zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur. Çağırmadan önce iyice kontrol edin; bu hizmet yıkıcıdır."
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur. Çağırmadan önce iyice kontrol edin; bu hizmet yıkıcıdır."
         },
         "scope": {
           "name": "Kapsam",

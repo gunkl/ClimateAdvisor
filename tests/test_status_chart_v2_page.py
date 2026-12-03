@@ -161,8 +161,8 @@ def test_v4_is_drawn_whenever_it_has_data_no_accuracy_gate():
     ser = _func("_buildSeries")
     assert "const v4Ready = v4.ready === true" in ser
     assert "v4Ready ? [...past, ...fut] : []" in ser and "v4Ready ? base : []" in ser and "v4Ready ? corr : []" in ser
-    assert "'Standard model (v4) is switched off (Settings, Prediction engine)'" in ser
-    assert "'v4 has no data for this zone yet (it is still learning this house)'" in ser
+    assert "'The Standard model is switched off (Settings, Prediction engine)'" in ser
+    assert "'The Standard model has no data for this zone yet (it is still learning this house)'" in ser
     assert "const v4Lock = _capLock(cd, 'v4_running')" in ser and "disabledReason: v4Lock, note: why" in ser
     assert "accuracy check" not in ser
     key = _func("renderKey")

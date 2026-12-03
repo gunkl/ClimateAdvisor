@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.139] — 2026-12-03
+
+### Changed
+- Clearer wording across the dashboard. Sentences that said "v4" now say "the Standard model" (or are engine-neutral, such as the "Past prediction lines" row in the chart key, which also shows for the Radiator / underfloor model). The engine pickers read "Standard model (v4)" everywhere, and the help for the prediction engine now says where the Radiator / underfloor model appears (once Heating system is set to radiators or underfloor). The Debug tab says why the Radiator / underfloor model is not fitted yet in plain words, calls it "trial, not in use", and shows its confidence as low or good. The radiator model's chart line is announced as such by screen readers, and the Prediction accuracy page names the comparison engine properly. Issue numbers no longer appear in settings descriptions, service fields or dashboard messages. Japanese and Chinese text lost a stray space after the full stop.
+- Radiator and underfloor homes get valve advice on the Rooms card: for the heating season it says to turn the room's radiator or floor-loop valve up or down a little instead of opening or closing a register (your Heating system setting decides; forced-air homes are unchanged). The offset columns are now labelled "Offset while heating" and "Offset while cooling", Advice sits right after Comfort, the trend graph is hidden on narrow phone screens so the advice stays in view, and a zero offset no longer shows a minus sign.
+
 ## [0.9.138] — 2026-12-03
 
 ### Fixed

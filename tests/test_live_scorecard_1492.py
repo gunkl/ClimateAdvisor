@@ -91,7 +91,7 @@ def test_rows_change_when_the_archived_points_change(tmp_path: Path) -> None:
     g, b = good[("heating", "4h")], bad[("heating", "4h")]
     assert g["v4"] == pytest.approx(0.2, abs=1e-6) and b["v4"] == pytest.approx(1.5, abs=1e-6)
     assert g["pass"] is True and g["beats_v3"] is True and g["beats_flat"] is True
-    assert b["pass"] is False and b["beats_v3"] is False and "v4 not better than v3" in b["reasons"]
+    assert b["pass"] is False and b["beats_v3"] is False and "The Standard model is no better than v3" in b["reasons"]
     assert b["bias_ok"] is False
 
 

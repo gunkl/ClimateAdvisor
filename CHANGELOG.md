@@ -8,6 +8,26 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Removed
 - #1377: removed five pre-heat settings from Advanced options that had no effect: Adaptive Pre-heat Timing, Minimum Pre-heat Time, Maximum Pre-heat Time, Default Pre-heat Time and Pre-heat Safety Margin. Nothing read them, so removing them changes no behaviour. Values already saved in your configuration are left in place and ignored, so downgrading still works.
 
+## [0.9.121] — 2026-12-03
+
+### Fixed
+- #1533 (developer tooling only; nothing changes for users): Reconfigure on the dev thermostat simulator no longer drops the occupancy schedules saved in its options. Fields you clear on the form stay cleared, and settings the form does not show are left alone.
+
+## [0.9.120] — 2026-12-03
+
+### Changed
+- #1495 (internal; nothing you will see changes): the Status chart's data no longer carries the `v4.scores` row counts copied from the last deploy-time backtest. No page or report showed them, and they only changed when a new version was deployed.
+
+## [0.9.119] — 2026-12-03
+
+### Fixed
+- #1532: homes whose heating or cooling runs can never be learned from (a whole-degree thermostat with short runs, for example) no longer get the same nightly warning. When every skipped cycle that day was too short or below the sensor's resolution, Climate Advisor now warns once per run, says plainly that this is not a fault, and logs it at a quieter level on later nights.
+
+## [0.9.118] — 2026-12-03
+
+### Fixed
+- #1774: if you are not a Home Assistant administrator and pick an AI report (Investigate) on the Analysis tab, the greyed-out Run report button now says why: "Only a Home Assistant administrator can run AI reports." (shown next to the button and as its tooltip, in all 17 languages). If AI is switched off, only the existing AI-off notice shows; Activity record shows none. Display only: who may run reports is unchanged.
+
 ## [0.9.117] — 2026-12-02
 
 ### Added

@@ -3872,17 +3872,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         A/B shadow proof (it was already effectively pure).
         """
         cfg = self.config
-        guest_entity: Any = cfg.get(CONF_GUEST_TOGGLE)  # Any: the truthiness guard below is the narrowing
-        vacation_entity: Any = cfg.get(CONF_VACATION_TOGGLE)
-        home_entity: Any = cfg.get(CONF_HOME_TOGGLE)
+        guest_entity: str | None = cfg.get(CONF_GUEST_TOGGLE)
+        vacation_entity: str | None = cfg.get(CONF_VACATION_TOGGLE)
+        home_entity: str | None = cfg.get(CONF_HOME_TOGGLE)
         inputs = OccupancyPriorityInputs(
             guest_configured=bool(guest_entity),
-            guest_on=bool(guest_entity) and self._is_toggle_on(guest_entity, cfg.get(CONF_GUEST_TOGGLE_INVERT, False)),
+            guest_on=bool(guest_entity and self._is_toggle_on(guest_entity, cfg.get(CONF_GUEST_TOGGLE_INVERT, False))),
             vacation_configured=bool(vacation_entity),
-            vacation_on=bool(vacation_entity)
-            and self._is_toggle_on(vacation_entity, cfg.get(CONF_VACATION_TOGGLE_INVERT, False)),
+            vacation_on=bool(
+                vacation_entity and self._is_toggle_on(vacation_entity, cfg.get(CONF_VACATION_TOGGLE_INVERT, False))
+            ),
             home_configured=bool(home_entity),
-            home_on=bool(home_entity) and self._is_toggle_on(home_entity, cfg.get(CONF_HOME_TOGGLE_INVERT, False)),
+            home_on=bool(home_entity and self._is_toggle_on(home_entity, cfg.get(CONF_HOME_TOGGLE_INVERT, False))),
         )
         return decide_occupancy_priority(inputs)
 
@@ -7874,8 +7875,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Fallback: deprecated forecast attribute
         weather_state = self.hass.states.get(weather_entity)
         if weather_state:
-            attr_forecast: list = weather_state.attributes.get("forecast", [])
-            return attr_forecast
+            # the attribute is returned exactly as the entity reports it (as before; a provider may report None)
+            return cast(list, weather_state.attributes.get("forecast", []))
         return []
 
     async def _get_hourly_forecast_data(self) -> list:
@@ -12423,8 +12424,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _pre_cool_decision(self) -> PreCoolDecision | None:
         """``_pre_cool_decided`` when it is a real record (Issue #1378; tests build partial coordinators)."""
         decided = getattr(self, "_pre_cool_decided", None)
-        # PreCoolDecision is a NamedTuple, so a real record is a tuple (isinstance cannot name it as one).
-        return cast(PreCoolDecision, decided) if isinstance(decided, tuple) else None
+        # Production and tests only ever assign a PreCoolDecision or None here.
+        return decided if isinstance(decided, PreCoolDecision) else None
 
     def _pre_cool_modifier_for_night(self, at: datetime) -> float | None:
         """Pre-cool eligibility for the night containing ``at``, on the day it wakes into (Issue #1378)."""
@@ -13497,9 +13498,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         3. Log the profile once whenever a role, a sent value or a problem changes (INFO), and a WARNING while no
            safe fan-off value exists.
         """
-        entity: Any = self.config.get("climate_entity")
+        entity: str | None = self.config.get("climate_entity")
         state = self.hass.states.get(entity) if entity else None
-        if state is None or state.state in ("unavailable", "unknown"):
+        if not entity or state is None or state.state in ("unavailable", "unknown"):  # no entity -> no state
             self._thermostat_profile_last_ts = None  # no reading: do not credit the gap to any mode
             return
         store = self._thermostat_profiles
@@ -14349,7 +14350,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _LOGGER.debug(
                     "Skipping pause-override: thermostat confirmed automation command (mode=%s, commanded %.1fs ago)",
                     _last_cmd_mode,
-                    # _is_expected_confirmation is normally true because of a stamped command time (see above).
+                    # Every _record_commanded_mode caller stamps _last_commanded_hvac_time in the same synchronous
+                    # step, and neither field is persisted, so the time is set whenever a command was recorded.
                     seconds_since(cast(datetime, _last_cmd_time), now=dt_util.now()),
                 )
             elif not _any_command_pending and not self._is_recent_hvac_command(threshold_seconds=3.0):
@@ -17010,7 +17012,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             verdict.sample["off_point_f"],
             before,
             model.get(f"swing_{mode}_f"),
-            # record_swing_sample() (above) has created the cache by now.
+            # record_swing_sample() created the cache, but not necessarily still: the awaited save_state above lets
+            # learning.reset("thermal_model") (service, executor thread) set it to None. Known latent crash: only
+            # this INFO log and the rest of the handler are lost (to be fixed separately).
             len(cast(dict, self.learning._state.thermal_model_cache).get(f"swing_{mode}_samples") or []),
         )
 
@@ -17547,28 +17551,26 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         a_valid = result_a is not None and result_a.get("k") is not None
         b_valid = result_b is not None and result_b.get("k") is not None
-        # Read only where a_valid / b_valid says the result is a dict (mypy cannot follow those flags).
-        a_res = cast(dict, result_a)
-        b_res = cast(dict, result_b)
-
         if not a_valid and not b_valid:
             return None
 
-        if a_valid and not b_valid:
-            chosen = dict(a_res)
+        if result_a is not None and a_valid and not b_valid:
+            chosen = dict(result_a)
             chosen["grade"] = "low"
             return chosen
 
         r2_b = result_b.get("r_squared") if result_b else None
 
-        if not a_valid and b_valid:
+        if result_b is not None and not a_valid and b_valid:
             if r2_b is None or r2_b < THERMAL_DUAL_OLS_OK:
                 return None
-            chosen = dict(b_res)
+            chosen = dict(result_b)
             chosen["grade"] = "medium" if r2_b >= THERMAL_DUAL_OLS_GOOD else "low"
             return chosen
 
-        # Both valid
+        # Both valid (a_valid and b_valid both hold here, so both results are dicts; mypy cannot follow the flags)
+        a_res = cast(dict, result_a)
+        b_res = cast(dict, result_b)
         if r2_b is None or r2_b < THERMAL_DUAL_OLS_OK:
             chosen = dict(a_res)
             chosen["grade"] = "low"

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.143] — 2026-12-03
+
+### Added
+- #1353, #1775: homes with radiators or underfloor heating now get examples for driving smart radiator valves (TRVs), valve switches and floor-loop actuators from the room sensors: a new guide, "Smart radiator valves and floor-loop actuators", and a short example in the README. The room comfort demand sensors also say which heating system the zone has (a new `heating_system` attribute: `forced_air`, `radiators` or `underfloor`, taken from your Heating system setting), so one automation can behave differently for a radiator zone. Climate Advisor still never moves a valve; the automations are yours.
+
 ## [0.9.142] — 2026-12-03
 
 ### Changed

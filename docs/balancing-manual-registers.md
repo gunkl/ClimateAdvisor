@@ -9,7 +9,7 @@ which register to adjust.
 same offsets mean the room's radiator or floor-loop valve should be turned up or down a little, and the dashboard's
 Rooms panel says so for the heating season ("Turn this room's radiator or floor-loop valve up a little"). The zone's own
 setting decides this; Climate Advisor never guesses it. Cooling advice keeps the register wording (such homes rarely
-have ducted cooling). The thresholds, the 6-hour minimum and the rule of changing one or two at a time are the same.
+have ducted cooling). The thresholds, the 6-hour minimum and the rule of changing one or two at a time are the same. To have smart radiator valves or floor-loop actuators follow the room sensors automatically, see [Smart radiator valves and floor-loop actuators](room-radiator-valves.md); each demand sensor's `heating_system` attribute (`forced_air`, `radiators` or `underfloor`) says which kind of zone it is.
 
 **Climate Advisor never moves a register, vent or damper.** Everything here is advice you read and act on yourself.
 The pieces below are standard Home Assistant helpers, templates and cards; none of them change how Climate Advisor
@@ -35,6 +35,8 @@ Comfort delta is how far outside the band the room is (0 inside it). The demand 
 The demand sensor's `offset_from_main` attribute is the room's temperature minus the zone's main indoor sensor, in your
 zone's unit. A room that reads 2 °F below the main sensor shows `-2.0`. It is empty when either reading is missing,
 when the main reading looks implausible (outside 40 to 110 °F) or when the main sensor has been silent for 12 hours.
+
+Its `heating_system` attribute is the zone's own Heating system setting (`forced_air`, `radiators` or `underfloor`; a zone from before the setting reads `forced_air`).
 
 Its `zone_hvac_action` attribute is what the thermostat reports it is doing: `heating`, `cooling`, `idle` and so on.
 

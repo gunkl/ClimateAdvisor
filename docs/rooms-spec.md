@@ -4,8 +4,8 @@ Part of 1.0 Release 3 (#1353), placed next, ahead of Release 2 (#1545); partly s
 design on 2026-12-03. This spec is the contract later PRs build on.
 
 **Purpose.** A zone can list up to 10 extra temperature sensors ("rooms"). Each room will get an output that says
-whether it needs heat or cooling, so occupants can trim registers by hand or drive their own damper automations.
-**Climate Advisor never commands dampers or registers** (HA Boundary Rule, `claude.md`); it only publishes demand.
+whether it needs heat or cooling, so occupants can trim registers by hand or drive their own automations for dampers, radiator valves or floor-loop actuators.
+**Climate Advisor never commands dampers, registers, radiator valves (TRVs) or floor-loop actuators** (HA Boundary Rule, `claude.md`); it only publishes demand.
 Room readings do not enter control, learning, the sleep offset loop or recalibration in R3a.
 
 ## Status
@@ -40,6 +40,7 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 | Q10 | Observe-only: keep publishing, with an `automation_enabled` attribute | two-way |
 | Q11 | No zone-level "safe state" or count entities until steering (R3c) | deferred |
 | Q12 | README example automations (register notification, damper); a blueprint waits for R3c | two-way |
+| Q13 | The demand sensor carries `heating_system` (`forced_air` / `radiators` / `underfloor`): the zone's own setting, never detected, read as `forced_air` when absent or unknown. Additive attribute (no entity, state or unique id change). Examples for TRVs, valve switches and floor actuators in [room-radiator-valves.md](room-radiator-valves.md) | two-way |
 
 ## Storage (PR 1, as built)
 

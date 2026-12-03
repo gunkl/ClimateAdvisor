@@ -61,7 +61,7 @@ You can also pick a second engine as a comparison line on the chart; it never co
 
 ### Rooms
 
-Under **Configure → Rooms** you can add up to 10 extra temperature sensors per zone, one per room. After you reload the zone (Home Assistant shows a "reload needed" notice), each room gets a **comfort demand** sensor (`heat_needed`, `cool_needed` or `satisfied`, against the comfort range in force now) and a **comfort delta** sensor. Use them to see which rooms are off and to adjust registers by hand or in your own automations. Climate Advisor only reports here: it never moves a register or damper, and room readings do not change how the house is controlled. See [rooms-spec](docs/rooms-spec.md) and [Balancing manual registers](docs/balancing-manual-registers.md).
+Under **Configure → Rooms** you can add up to 10 extra temperature sensors per zone, one per room. After you reload the zone (Home Assistant shows a "reload needed" notice), each room gets a **comfort demand** sensor (`heat_needed`, `cool_needed` or `satisfied`, against the comfort range in force now) and a **comfort delta** sensor. Use them to see which rooms are off and to adjust registers by hand or in your own automations. Climate Advisor only reports here: it never moves a register or damper, and room readings do not change how the house is controlled. Each comfort demand sensor also says which heating system the zone has (the `heating_system` attribute: `forced_air`, `radiators` or `underfloor`), so one automation can drive dampers, smart radiator valves or floor-loop actuators. See [rooms-spec](docs/rooms-spec.md), [Balancing manual registers](docs/balancing-manual-registers.md) and [Smart radiator valves and floor-loop actuators](docs/room-radiator-valves.md).
 
 The **Rooms** card on the dashboard's Analysis tab does this comparison for you: each room's average offset from the main sensor while heating and while cooling over the last 7 days, with a hint to open a register more or close it a bit (for radiator and underfloor zones, to turn the radiator or floor-loop valve up or down a little).
 
@@ -158,7 +158,7 @@ If an update fails, the zone's sensors show as unavailable until the next good u
 
 ### Known limitations
 
-One thermostat per zone. Registers and dampers are never controlled. Heat-only, cool-only and non-Ecobee systems are less tested.
+One thermostat per zone. Registers, dampers and radiator valves are never controlled. Heat-only, cool-only and non-Ecobee systems are less tested.
 
 ## Entities
 
@@ -254,6 +254,29 @@ automation:
           message: "The office has been below the comfort range for 30 minutes. Open its register a bit."
 ```
 
+Radiators or underfloor heating: let a smart radiator valve (TRV) follow the comfort range in force, instead of a fixed schedule. The zone's Heat Threshold sensor is the bottom edge of that range; the `heating_system` attribute makes the automation do nothing in a zone that is not a radiator or underfloor zone (while the room sensor is unavailable its attributes are gone, so the valve stops following the range; in an all-radiator home you can drop that check). Some TRVs only take 0.5° steps; round to the half if yours does. For plain valve switches and floor-loop actuators see [Smart radiator valves and floor-loop actuators](docs/room-radiator-valves.md):
+
+```yaml
+automation:
+  - alias: "Climate Advisor: Office valve follows the comfort range"
+    triggers:
+      - trigger: state
+        entity_id: sensor.living_room_heat_threshold
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ is_number(states('sensor.living_room_heat_threshold'))
+             and state_attr('sensor.living_room_office_comfort_demand', 'heating_system') in ['radiators', 'underfloor'] }}
+    actions:
+      - action: climate.set_temperature
+        target:
+          entity_id: climate.office_trv
+        data:
+          temperature: "{{ states('sensor.living_room_heat_threshold') | float | round(1) }}"
+```
+
 Fetch the forecast again when the weather service comes back after an outage. To find a zone's `entry_id`, pick the zone in the action editor and switch to YAML mode:
 
 ```yaml
@@ -312,7 +335,7 @@ The [debugging guide](docs/09-DEBUGGING-GUIDE.md) goes further, for advanced use
 |---|---|
 | Every option | [configuration-options](docs/configuration-options.md) |
 | Prediction engines | [prediction-engines-spec](docs/prediction-engines-spec.md), [predictor-v4-spec](docs/predictor-v4-spec.md) |
-| Rooms and manual registers | [rooms-spec](docs/rooms-spec.md), [balancing-manual-registers](docs/balancing-manual-registers.md) |
+| Rooms, manual registers and radiator valves | [rooms-spec](docs/rooms-spec.md), [balancing-manual-registers](docs/balancing-manual-registers.md), [room-radiator-valves](docs/room-radiator-valves.md) |
 | AI features | [ai-integration](docs/ai-integration.md) |
 | Using Climate Advisor in your own automations | [03-HA-AUTOMATION-UI-GUIDE](docs/03-HA-AUTOMATION-UI-GUIDE.md) |
 | How decisions are made | [01-STRATEGY-AND-DESIGN](docs/01-STRATEGY-AND-DESIGN.md), [08-COMPUTATION-REFERENCE](docs/08-COMPUTATION-REFERENCE.md) |

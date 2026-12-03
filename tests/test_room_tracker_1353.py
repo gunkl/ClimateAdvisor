@@ -639,8 +639,25 @@ class TestEntities:
             "band_context": "comfort",
             "zone_hvac_action": "heating",
             "automation_enabled": True,
+            "heating_system": "forced_air",
         }
         assert entity._attr_options == ["heat_needed", "cool_needed", "satisfied"]
+
+    @pytest.mark.parametrize(
+        ("config", "expected"),
+        [
+            ({}, "forced_air"),
+            ({"heating_system": "forced_air"}, "forced_air"),
+            ({"heating_system": "radiators"}, "radiators"),
+            ({"heating_system": "underfloor"}, "underfloor"),
+            ({"heating_system": "steam"}, "forced_air"),
+            ({"heating_system": None}, "forced_air"),
+        ],
+    )
+    def test_demand_says_which_heating_system_the_zone_has(self, monkeypatch, config, expected):
+        entity, _ = _entity(sensor_platform.ClimateAdvisorRoomDemandSensor, monkeypatch, {ROOM["sensor"]: _state(72.0)})
+        entity.coordinator.config.update(config)
+        assert entity.extra_state_attributes["heating_system"] == expected
 
     def test_demand_attributes_in_celsius_use_scale_only_for_delta_and_offset(self, monkeypatch):
         entity, _ = _entity(

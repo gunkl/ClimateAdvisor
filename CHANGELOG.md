@@ -8,6 +8,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Changed
 - #1775 (internal; nothing changes in how the house is controlled): a real-Home-Assistant test suite for radiator (hot-water) homes. The dev thermostat simulator gains a radiator emitter (`emitter_tau_min`, off by default: the heat reaches the room slowly after the call starts and keeps arriving after it stops) and a heat-only mode (`heat_only`), and a new suite models the reporter's home (a heat-only thermostat, degrees C with 0.5 / 0.1 steps, a companion sensor, heating runs of hours) and checks what the #1775 changes do on it: the learned model is not held at low confidence for cooling that cannot happen, long cycles and the 2-minute door rule are learned correctly, the finer companion sensor is proven, kept across a reload and held through a dropout, observe-only follows the thermostat, the slow first hour of a call for heat raises no alarm, and the heating-system option: radiators and underfloor run the shadow model beside the current one without changing any command, forced air runs and stores nothing, and the model survives a restart.
 
+## [0.9.119] — 2026-12-03
+
+### Fixed
+- #1532: homes whose heating or cooling runs can never be learned from (a whole-degree thermostat with short runs, for example) no longer get the same nightly warning. When every skipped cycle that day was too short or below the sensor's resolution, Climate Advisor now warns once per run, says plainly that this is not a fault, and logs it at a quieter level on later nights.
+
 ## [0.9.118] — 2026-12-03
 
 ### Fixed

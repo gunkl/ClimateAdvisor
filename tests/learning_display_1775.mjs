@@ -101,12 +101,13 @@ await check('the legacy heating line is hidden when another engine drives the de
   assert.match(await analysisCard(v3, null), /Heating adds about/);
 });
 
-const H = (o) => Object.assign({ attempts: 0, committed: 0, rejections: {}, ended: 0, last_rejection: null }, o);
+// the shape coordinator._build_learning_health(for_display=True) sends: the server already left the stretch ends out of skipped / last_skip
+const H = (o) => Object.assign({ attempts: 0, committed: 0, rejections: {}, ended: 0, skips: {}, skipped: 0, last_rejection: null, last_skip: null }, o);
 
 await check('stretch ends read "ended normally", not skipped; genuine rejections stay skipped', async () => {
   const health = {
     passive_decay: H({ attempts: 0, committed: 5, ended: 100, rejections: { stretch_ended: 100 }, last_rejection: { reason_code: 'stretch_ended' } }),
-    hvac_heat: H({ attempts: 3, committed: 1, rejections: { cycle_too_short: 2 }, last_rejection: { reason_code: 'cycle_too_short' } }),
+    hvac_heat: H({ attempts: 3, committed: 1, rejections: { cycle_too_short: 2 }, skipped: 2, last_rejection: { reason_code: 'cycle_too_short' }, last_skip: { reason_code: 'cycle_too_short' } }),
   };
   const text = await analysisCard(ENGINES(), health);
   assert.match(text, /Passive windows\s+ended normally: 100/, text);
@@ -133,9 +134,22 @@ await check('a v3 zone that has only learned cooling still shows the legacy line
 });
 
 await check('a new "abandoned" entry (it has a reason: cut short before any fit) is a skip, not an end', async () => {
-  const health = { passive_decay: H({ attempts: 1, committed: 5, ended: 0, rejections: { abandoned: 1 }, last_rejection: { reason_code: 'abandoned', reason: 'hvac_started' } }) };
+  const health = { passive_decay: H({ attempts: 1, committed: 5, ended: 0, rejections: { abandoned: 1 }, skipped: 1, last_rejection: { reason_code: 'abandoned', reason: 'hvac_started' }, last_skip: { reason_code: 'abandoned', reason: 'hvac_started' } }) };
   const text = await analysisCard(ENGINES(), health);
   assert.match(text, /Passive windows\s+ended normally: 0 · skipped: 1 · last skipped: Measurement interrupted/, text);
+});
+
+await check('the last reason shown is the last real skip even when the newest event is an end (F3)', async () => {
+  const health = { passive_decay: H({ attempts: 2, committed: 5, ended: 3, rejections: { stretch_ended: 3, ols_bad_fit: 1 }, skips: { ols_bad_fit: 1 }, skipped: 1,
+    last_rejection: { reason_code: 'stretch_ended' }, last_skip: { reason_code: 'ols_bad_fit' } }) };
+  const text = await analysisCard(ENGINES(), health);
+  assert.match(text, /Passive windows\s+ended normally: 3 · skipped: 1 · last skipped: /, text);
+  assert.doesNotMatch(text, /last skipped: stretch_ended/, text);
+});
+
+await check('the skipped total comes from the server (the page does not subtract the ends)', async () => {
+  const health = { hvac_heat: H({ attempts: 9, committed: 1, rejections: { cycle_too_short: 8 }, ended: 5, skipped: 3, last_skip: { reason_code: 'cycle_too_short' } }) };
+  assert.match(await analysisCard(ENGINES(), health), /Heating cycles\s+1 kept, 3 skipped/);
 });
 
 async function debugText(engines, pipeline) {

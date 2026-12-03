@@ -52,21 +52,15 @@
     if (typeof v === 'number') return withUnit(v, s.unit || s.time_unit);
     return String(v) + (s.unit ? (s.unit === 'fahrenheit' || s.unit === '°F' ? '°F' : ' ' + s.unit) : '');
   }
-  // Issue #1775: the engine actually in use, as prediction_engines.primary_id / shadow_id reads it. The stored "emitter" is
-  // only available while the heating system is radiators or underfloor (const.EMITTER_HEATING_SYSTEMS); otherwise the
-  // primary reads as v4 and the comparison as none, and a comparison equal to the primary reads as none. The stored value
-  // is kept (it applies again when the heating system is switched back); this view shows what is in force.
-  var EMITTER_SYSTEMS = { radiators: 1, underfloor: 1 };
+  // Issue #1775: the engine actually in use. The server sends it as `effective` on primary_engine / shadow_engine
+  // (prediction_engines.primary_id / shadow_id); the stored `value` is kept (it applies again when the heating system
+  // is switched back). `same`: the saved comparison is the saved prediction engine itself, so no comparison line is drawn
+  // (the heating system has nothing to do with it).
   var CUR = {};
-  function effectiveEngine(s) {
-    if (s.key !== 'primary_engine' && s.key !== 'shadow_engine') return s.value;
-    var ok = !!(CUR.heating_system && EMITTER_SYSTEMS[CUR.heating_system.value]);
-    var primary = CUR.primary_engine ? CUR.primary_engine.value : s.value;
-    if (primary === 'emitter' && !ok) primary = 'v4';
-    if (s.key === 'primary_engine') return primary;
-    var shadow = s.value;
-    if (shadow === 'emitter' && !ok) shadow = 'none';
-    return shadow !== 'none' && shadow === primary ? 'none' : shadow;
+  function effectiveEngine(s) { return s.effective != null ? s.effective : s.value; }
+  function sameAsPrimary(s) {
+    var p = CUR.primary_engine;
+    return s.key === 'shadow_engine' && s.effective === 'none' && s.value !== 'none' && !!p && s.value === p.value;
   }
   function labelOf(s) { return W(s.label_msg, s.label || s.key); }
   function descOf(s) { return W(s.description_msg, s.description || ''); }
@@ -99,7 +93,7 @@
       return '<section class="card" id="settings-' + g.id + '" tabindex="-1" style="padding:10px 12px;gap:4px"><h2 style="font-size:15px">' + esc(g.title) + '</h2><div class="sub">' + esc(g.blurb) + '</div>' +
         g.rows.map(function (s) {
           var def = defaultText(s.key, s);
-          var eff = effectiveEngine(s), engNote = eff !== s.value ? T('engine_in_use', { engine: iso(enumText(s.key, eff) || String(eff)), stored: iso(enumText(s.key, s.value) || String(s.value)) }) : '';
+          var eff = effectiveEngine(s), engNote = eff !== s.value ? T(sameAsPrimary(s) ? 'engine_in_use_same' : 'engine_in_use', { engine: iso(enumText(s.key, eff) || String(eff)), stored: iso(enumText(s.key, s.value) || String(s.value)) }) : '';
           return '<div style="border-top:1px solid var(--rule);padding:6px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>' + esc(labelOf(s)) +
             (def ? ' <span class="badge changed">' + esc(T('badge_changed')) + '</span>' : '') + '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(fmt(s)) + '</bdi></span></div>' +
             (def ? '<div class="sub" style="text-align:end">' + esc(def) + '</div>' : '') +

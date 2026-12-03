@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "пока мало данных",
   "dashboard.analysis.kpi.pred_note": "{engine}, последние 24 ч · смещение {bias}° {dir, select, warm {в тепло} other {в холод}}",
   "dashboard.analysis.kpi.pred_tip": "Насколько основной прогноз на 4 часа вперёд отличался от того, что произошло, за последние 24 часа (подробнее: Debug > Backtest)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, все оценённые до сих пор дни отопления · смещение {bias}° {dir, select, warm {в тепло} other {в холод}}",
+  "dashboard.analysis.kpi.pred_tip_all": "Насколько основной прогноз на 4 часа вперёд отличался от того, что произошло, за период: все оценённые до сих пор дни отопления (подробнее: Debug > Модель радиаторов / тёплого пола)",
   "dashboard.analysis.kpi.promises": "Нарушенные обещания",
   "dashboard.analysis.kpi.promises_none": "нет за последние 30 дней",
   "dashboard.analysis.kpi.promises_note": "последние 30 дней",

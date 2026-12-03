@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "数据尚不足",
   "dashboard.analysis.kpi.pred_note": "{engine}，最近 24 小时 · 预测比实际{dir, select, warm {偏高} other {偏低}} {bias}°",
   "dashboard.analysis.kpi.pred_tip": "过去 24 小时内，主预测提前 4 小时的结果与实际情况相差多少（更多内容见调试 > 回测）",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}，迄今已评分的所有供暖日 · 预测比实际{dir, select, warm {偏高} other {偏低}} {bias}°",
+  "dashboard.analysis.kpi.pred_tip_all": "迄今已评分的所有供暖日内，主预测提前 4 小时的结果与实际情况相差多少（更多内容见调试 > 暖气片/地暖模型）",
   "dashboard.analysis.kpi.promises": "未兑现的承诺",
   "dashboard.analysis.kpi.promises_none": "最近 30 天没有",
   "dashboard.analysis.kpi.promises_note": "最近 30 天",

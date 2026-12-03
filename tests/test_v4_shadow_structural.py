@@ -404,6 +404,8 @@ _SELECTION_COORDINATOR_METHODS = {
     "_cycle_primary_is_v3",
     "primary_engine_id",
     "shadow_engine_id",
+    "effective_engines",  # Issue #1775: the read-only Settings view's "engine in force" (display only)
+    "_emitter_active",  # Issue #1775: is the zone radiators / underfloor (prediction_engines.is_emitter_system)
     "engine_running",
     "prediction_engines_payload",
     "control_thermal_model",
@@ -543,9 +545,12 @@ def test_the_shadow_is_never_read_by_a_decision_path() -> None:
     for line, name, where in _selection_refs(tree):
         if name in _SHADOW_NAMES and where:
             method = where[1] if where[0] == "ClimateAdvisorCoordinator" and len(where) > 1 else where[0]
-            assert method in {"shadow_engine_id", "prediction_engines_payload", "get_chart_data"} or method.startswith(
-                ("_v4", "v4_")
-            ), f"line {line}: shadow name {name} in {method}"
+            assert method in {
+                "shadow_engine_id",
+                "effective_engines",
+                "prediction_engines_payload",
+                "get_chart_data",
+            } or method.startswith(("_v4", "v4_")), f"line {line}: shadow name {name} in {method}"
     registry = ast.parse((_PKG / "prediction_engines.py").read_text(encoding="utf-8"))
     for fn in (n for n in ast.walk(registry) if isinstance(n, ast.FunctionDef)):
         if fn.name in {

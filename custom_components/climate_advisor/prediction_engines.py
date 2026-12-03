@@ -293,9 +293,7 @@ class EmitterEngine:
 
     def available(self, config: Mapping[str, Any] | None) -> bool:
         """True when ``heating_system`` is radiators or underfloor (no option stored, or no config: forced air)."""
-        if config is None:
-            return False
-        return config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS
+        return is_emitter_system(config)
 
     def fit(self, history: Mapping[str, Any]) -> Any:
         from . import emitter_shadow  # noqa: PLC0415
@@ -405,6 +403,13 @@ def _warn_once(key: str, msg: str, *args: Any) -> None:
     if key not in _warned:
         _warned.add(key)
         _LOGGER.warning(msg, *args)
+
+
+def is_emitter_system(config: Mapping[str, Any] | None) -> bool:
+    """True when the zone's ``heating_system`` is radiators or underfloor. An entry from before the option, a missing
+    or an unknown value reads as forced air (the default), so nothing runs for it. The one copy: ``emitter_shadow``
+    and the coordinator use it too."""
+    return (config or {}).get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS
 
 
 def is_available(engine: PredictionEngine, config: Mapping[str, Any] | None) -> bool:

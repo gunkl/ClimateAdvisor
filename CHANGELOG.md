@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.139] — 2026-12-03
+
+### Fixed
+- #1353: a room's "offset from main sensor" and the Rooms panel now agree when the main indoor sensor reports in a different temperature unit than the zone. Both read the main sensor the way the rest of Climate Advisor does (in the zone's unit); before, the room entity converted it by the sensor's own unit and the panel did not. Room sensors are still read in their own unit.
+- #1775: the Analysis tab's "Prediction error, 4 h" tile for a radiator / underfloor home now says it covers every heating day scored so far (it said "last 24 h" and pointed at the wrong Debug section) and no longer goes blank when the 24-hour accuracy figures are unavailable. Its bias is shown as a size and a direction ("0.4° cool"), never "-0.0°".
+- #1775: Settings: when the saved comparison engine is the same as the saved prediction engine, the "In use" note now says so (it claimed the choice would apply again with a different heating system). The engine in use is now worked out once, by the integration, for the Settings tab. The Analysis tab's "last skipped" reason for learning outcomes is now the last real skip, even when the newest event was a normal end.
+
+### Changed
+- Internal: one shared rule each for the zone's main indoor entity, the radiator / underfloor check and the learning "ended" events (no change in behaviour beyond the fixes above).
+
 ## [0.9.134] — 2026-12-03
 
 ### Added

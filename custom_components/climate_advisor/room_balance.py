@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from .chart_log import _parse_ts
 from .const import (
     ROOM_BALANCE_LIMIT_C,
     ROOM_BALANCE_LIMIT_F,
@@ -42,10 +43,8 @@ from .const import (
     ROOM_BALANCE_MIN_HOURS,
     ROOM_BALANCE_TREND_STEP_MINUTES,
     ROOM_BALANCE_WINDOW_DAYS,
-    TEMP_SOURCE_INPUT_NUMBER,
-    TEMP_SOURCE_SENSOR,
 )
-from .room_demand import STATE_UNAVAILABLE
+from .room_demand import STATE_UNAVAILABLE, numeric_temperature_f
 from .temperature import CELSIUS, display_delta, display_temp
 
 SEASON_HEATING = "heating"
@@ -56,8 +55,6 @@ ADVICE_OPEN_MORE = "open_more"
 ADVICE_CLOSE_A_BIT = "close_a_bit"
 ADVICE_BALANCED = "balanced"
 ADVICE_LEARNING = "learning"
-
-# Float noise guard for the limit comparison: 1.44 F is 0.8 C to the last printed digit, and it must read as 0.8.
 
 
 @dataclass(frozen=True)
@@ -74,18 +71,6 @@ class _Season:
 
     seconds: float = 0.0
     weighted_offset_f: float = 0.0
-
-
-def main_entity_id(config: Mapping[str, Any]) -> str:
-    """The entity whose reading in a chart row's ``indoor_sensors`` is the zone's main indoor temperature.
-
-    The same choice ``room_tracker`` makes for ``offset_from_main``: the configured indoor sensor (or ``input_number``)
-    when that is the source, else the thermostat. Never the sleep-window swap: ``indoor_sensors`` is read on every row
-    whichever source is in use.
-    """
-    if config.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-        return str(config.get("indoor_temp_entity") or "")
-    return str(config.get("climate_entity") or "")
 
 
 def limit_for_unit(unit: str) -> float:
@@ -113,25 +98,10 @@ def advice_for(season: str, seconds: float, mean_offset_f: float | None, unit: s
     return ADVICE_BALANCED
 
 
-def _number(value: object) -> float | None:
-    """A finite real number (not a bool, not NaN or infinity), else None."""
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        return None
-    return float(value)
-
-
 def _epoch(row: Mapping[str, Any]) -> float | None:
     """A chart row's ``ts`` as epoch seconds (a naive one is UTC, like chart_log), or None when unreadable."""
-    ts = row.get("ts")
-    if not isinstance(ts, str):
-        return None
-    try:
-        parsed = datetime.fromisoformat(ts)
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed.timestamp()
+    parsed = _parse_ts(row.get("ts", ""))
+    return None if parsed is None else parsed.timestamp()
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -183,7 +153,8 @@ def window_rows(
     """The chart rows of the advice window: found by bisection when the log is time sorted, else every row.
 
     ``window_fn`` is ``ChartStateLog.rows_between`` (a superset of the window, or None when the log is out of order);
-    ``raw_fn`` is ``ChartStateLog.raw_entries``. ``build_room_balance`` applies the exact window itself.
+    ``raw_fn`` is ``ChartStateLog.raw_entries``. ``build_room_balance`` applies the exact window itself. The raw rows
+    are taken only when the bisected window is unavailable (``v4_shadow.window_chart_rows`` needs them up front).
     """
     end = now.timestamp()
     rows = window_fn(end - ROOM_BALANCE_WINDOW_DAYS * 86400.0, end)
@@ -203,7 +174,8 @@ def build_room_balance(
     """The Rooms panel's payload for one zone, in the zone's display unit.
 
     ``rows``: chart_log rows (any order; rows outside the window are ignored). ``rooms``: the zone's stored rooms
-    (``rooms.stored_rooms``: ``id``, ``name``, ``sensor``), in the order to show. ``main_entity``: ``main_entity_id``.
+    (``rooms.stored_rooms``: ``id``, ``name``, ``sensor``), in the order to show. ``main_entity``:
+    ``rooms.main_indoor_entity``.
     ``live``: each room's current state and temperature by room id; a room missing from it reads as unavailable.
     ``now``: an aware datetime.
     """
@@ -230,13 +202,13 @@ def build_room_balance(
         room_temps = _mapping(row.get("room_temps"))
         if not room_temps:
             continue
-        main_f = _number(_mapping(row.get("indoor_sensors")).get(main_entity))
+        main_f = numeric_temperature_f(_mapping(row.get("indoor_sensors")).get(main_entity))
         season = _season_of(row)
         duration = stop - t
         # What this row observes: the season and the main reading, only for a counted stretch (no gap, main readable).
         observed = (season, main_f) if season is not None and main_f is not None and 0 < duration <= max_gap_s else None
         for room_id in room_ids:
-            temp_f = _number(room_temps.get(room_id))
+            temp_f = numeric_temperature_f(room_temps.get(room_id))
             if temp_f is None:
                 continue
             points[room_id].append((t, temp_f))

@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "поки замало даних",
   "dashboard.analysis.kpi.pred_note": "{engine}, останні 24 год · зсув {bias}° {dir, select, warm {у тепло} other {у холод}}",
   "dashboard.analysis.kpi.pred_tip": "Наскільки основний прогноз на 4 години вперед відрізнявся від того, що сталося, за останні 24 години (докладніше: Debug > Backtest)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, усі оцінені досі дні опалення · зсув {bias}° {dir, select, warm {у тепло} other {у холод}}",
+  "dashboard.analysis.kpi.pred_tip_all": "Наскільки основний прогноз на 4 години вперед відрізнявся від того, що сталося, за період: усі оцінені досі дні опалення (докладніше: Debug > Модель радіаторів / теплої підлоги)",
   "dashboard.analysis.kpi.promises": "Порушені обіцянки",
   "dashboard.analysis.kpi.promises_none": "немає за останні 30 днів",
   "dashboard.analysis.kpi.promises_note": "останні 30 днів",

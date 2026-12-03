@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "Was dich eine Kilowattstunde kostet, in deiner Währung. Optional: Zusammen mit der Heiz- und Kühlleistung unten kann der Analyse-Tab damit die Kosten jedes Tages schätzen. Bleibt das Feld leer, werden keine Kosten angezeigt.",
   "settings.energy_rate.label": "Energiepreis",
   "settings.engine_in_use": "In Verwendung: {engine}. Deine gespeicherte Auswahl ({stored}) gilt wieder, wenn das Heizsystem Heizkörper oder Fußbodenheizung ist.",
+  "settings.engine_in_use_same": "In Verwendung: {engine}. Deine gespeicherte Vergleichs-Engine ({stored}) ist dieselbe wie die Vorhersage-Engine, daher wird keine Vergleichslinie gezeichnet. Wähle unter Konfigurieren → Lernen & Verhalten eine andere.",
   "settings.enum.fan_mode.both": "Hausventilator und Heizungs-/Klimagebläse",
   "settings.enum.fan_mode.disabled": "Deaktiviert (keine Lüftersteuerung)",
   "settings.enum.fan_mode.hvac_fan": "Heizungs-/Klimagebläse",

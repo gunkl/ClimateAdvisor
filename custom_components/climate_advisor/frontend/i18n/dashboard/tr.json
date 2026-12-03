@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "henüz yeterli veri yok",
   "dashboard.analysis.kpi.pred_note": "{engine}, son 24 sa · {dir, select, warm {sıcak} other {soğuk}} yönde {bias}° sapıyor",
   "dashboard.analysis.kpi.pred_tip": "Ana tahminin 4 saat öncesinden gerçekleşenden ne kadar saptığı, son 24 saat için (daha fazlası için Hata ayıklama > Geriye dönük test)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, şu ana kadar puanlanan tüm ısıtma günleri · {dir, select, warm {sıcak} other {soğuk}} yönde {bias}° sapıyor",
+  "dashboard.analysis.kpi.pred_tip_all": "Ana tahminin 4 saat öncesinden gerçekleşenden ne kadar saptığı, şu ana kadar puanlanan tüm ısıtma günleri için (daha fazlası için Hata ayıklama > Radyatör / yerden ısıtma modeli)",
   "dashboard.analysis.kpi.promises": "Kaçırılan sözler",
   "dashboard.analysis.kpi.promises_none": "son 30 günde yok",
   "dashboard.analysis.kpi.promises_note": "son 30 gün",

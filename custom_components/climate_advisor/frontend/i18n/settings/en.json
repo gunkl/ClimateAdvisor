@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "What a kilowatt-hour costs you, in your own currency. Optional: with the heating and cooling power below it lets the Analysis tab estimate each day's cost. Left blank, no cost is shown.",
   "settings.energy_rate.label": "Energy Rate",
   "settings.engine_in_use": "In use: {engine}. Your saved choice ({stored}) applies again when the heating system is radiators or underfloor.",
+  "settings.engine_in_use_same": "In use: {engine}. Your saved comparison engine ({stored}) is the same as the prediction engine, so no comparison line is drawn. Choose a different one under Configure → Learning & Behavior.",
   "settings.enum.fan_mode.both": "Whole-house fan and HVAC fan",
   "settings.enum.fan_mode.disabled": "Disabled (no fan control)",
   "settings.enum.fan_mode.hvac_fan": "HVAC fan",

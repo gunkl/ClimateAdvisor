@@ -92,11 +92,13 @@ async function debugText(engines) {
 
 await check('a radiators zone shows the shadow model group with the diagnostics beside v4', async () => {
   const text = await debugText(ENGINES({ emitter: EMITTER() }));
-  assert.match(text, /Radiator \/ underfloor model \(shadow\)/, text);
-  assert.match(text, /Emitter time constant\W+1\.25 h/, text);
-  assert.match(text, /Gain from modelling the emitter\W+77% less fit error/, text);
+  assert.match(text, /Radiator \/ underfloor model \(trial, not in use\)/, text);
+  assert.doesNotMatch(text, /\(shadow\)/, text);
+  assert.match(text, /Radiator \/ floor warm-up time\W+1\.25 h/, text);
+  assert.match(text, /Gain from modelling the warm-up lag\W+77% less fit error/, text);
   assert.match(text, /Warming after heat stops\W+About 18 min \(median of 7 runs\)/, text);
-  assert.match(text, /Fitted .*confidence ok/, text);
+  assert.match(text, /Fitted .*confidence good/, text);
+  assert.doesNotMatch(text, /confidence ok/, text);
   assert.match(text, /Heating days scored\W+9 of the 14 needed/, text);
 });
 
@@ -119,12 +121,40 @@ await check('no model yet, no scores yet, and a failed fit are said in words', a
   assert.match(fewRuns, /Not enough heating runs yet/, fewRuns);
 });
 
-await check('a stored model graded "none" is not a fitted model: the not-fitted text, with the fit reason', async () => {
-  const none = await debugText(ENGINES({ emitter: EMITTER({ confidence: 'none', reason: 'only 2 days of history' }) }));
-  assert.match(none, /Model\W+Not fitted yet: it needs a few days of history \(only 2 days of history\)/, none);
+await check('a stored model graded "none" is not a fitted model: the not-fitted text, with the fit reason in words', async () => {
+  const none = await debugText(ENGINES({ emitter: EMITTER({ confidence: 'none', reason: 'under 3 days of samples', reason_code: 'under_min_days' }) }));
+  assert.match(none, /Model\W+Not fitted yet: it needs at least 3 days of history/, none);
   assert.doesNotMatch(none, /Fitted .*confidence none/, none);
+  assert.doesNotMatch(none, /few days of history/, none);
   const bare = await debugText(ENGINES({ emitter: EMITTER({ confidence: 'none' }) }));
   assert.match(bare, /Model\W+Not fitted yet: it needs a few days of history\W/, bare);
+});
+
+await check('every fit reason code has its own sentence; the backend English text is never shown', async () => {
+  const want = {
+    under_min_days: /Not fitted yet: it needs at least 3 days of history/,
+    diverged: /Not fitted yet: the last fit did not settle/,
+    no_skill: /Not fitted yet: it does not yet beat .no change. 4 hours ahead by 10 %/,
+  };
+  for (const [code, rx] of Object.entries(want)) {
+    const t = await debugText(ENGINES({ emitter: EMITTER({ confidence: 'none', reason: 'RAW ENGLISH ' + code, reason_code: code }) }));
+    assert.match(t, rx, code);
+    assert.doesNotMatch(t, /RAW ENGLISH/, code);
+  }
+  const unknown = await debugText(ENGINES({ emitter: EMITTER({ confidence: 'none', reason: 'RAW ENGLISH', reason_code: 'from_the_future' }) }));
+  assert.match(unknown, /Not fitted yet: it needs a few days of history\W/, unknown);
+  assert.doesNotMatch(unknown, /RAW ENGLISH/, unknown);
+});
+
+await check('a low-confidence fit shows its grade and its reason in words', async () => {
+  const cases = { under_ok_days: 'it is still short of 10 days of history', no_heat: 'no heating seen yet', few_starts: 'too few heating starts seen yet' };
+  for (const [code, words] of Object.entries(cases)) {
+    const t = await debugText(ENGINES({ emitter: EMITTER({ confidence: 'low', reason: 'RAW ENGLISH', reason_code: code }) }));
+    assert.match(t, new RegExp('Fitted .*confidence low \\(' + words + '\\)'), t);
+    assert.doesNotMatch(t, /RAW ENGLISH/, code);
+  }
+  const ok = await debugText(ENGINES({ emitter: EMITTER({ confidence: 'ok', reason: null, reason_code: null }) }));
+  assert.match(ok, /Fitted [^|]*confidence good\W/, ok);
 });
 
 await check('the scores line names the model for both heating systems, never just "radiator"', async () => {
@@ -136,7 +166,7 @@ await check('the scores line names the model for both heating systems, never jus
 await check('a forced-air zone (no emitter in the payload) shows no such group, and v4 is untouched', async () => {
   const text = await debugText(ENGINES());
   assert.doesNotMatch(text, /underfloor model/, text);
-  assert.doesNotMatch(text, /Emitter time constant/, text);
+  assert.doesNotMatch(text, /warm-up time/, text);
 });
 
 await check('the group is a shadow: it is labelled as such and offers no control', async () => {

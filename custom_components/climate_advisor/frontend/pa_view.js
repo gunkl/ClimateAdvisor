@@ -793,7 +793,7 @@
     var emitterLead = { l: engineName('emitter'), v: '—', n: T('tile.emitter_where') };
     var tiles = selected === 'v3' ? [v3Miss, v4Miss, v3Bias] : selected === 'emitter' ? [emitterLead, v4Miss, v3Miss] : [v4Miss, v3Miss, v4Bias];
     var shadowId = S.data && S.data.shadow_engine ? S.data.shadow_engine : 'none';
-    tiles[0].n += ' · ' + T('tile.main_note', { shadow: shadowId === 'emitter' ? engineLabel('emitter') : shadowId });  // separate facts joined by a dot
+    tiles[0].n += ' · ' + T('tile.main_note', { shadow: shadowId === 'none' ? 'none' : engineLabel(shadowId) });  // separate facts joined by a dot
     if (sc.flat_mae != null) tiles.push({ l: T('legend.flat'), v: fmiss(sc.flat_mae), n: sc.n_flat ? T('tile.flat_n', { n: sc.n_flat }) : T('tile.flat') });
     box.innerHTML = tiles.map(function (t) {
       return '<div class="tile"><div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="n">' + esc(t.n) + '</div></div>';

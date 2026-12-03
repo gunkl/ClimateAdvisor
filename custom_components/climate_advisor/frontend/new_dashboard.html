@@ -211,6 +211,7 @@
   .rooms-table .st-ok { color: var(--ok); }
   .rooms-table .st-na { color: var(--muted); }
   .rooms-table .spark { color: var(--ink2); display: block; }
+  @media (max-width: 520px) { .rooms-table .trend-cell, .rooms-table thead th:last-child { display: none; } }
   button, .btn, .pill, .chip-link, .badge, nav.tabs button, .menu button, summary, th, .tile .l { hyphens: manual; }
   :lang(ja), :lang(zh), :lang(ko) { line-break: strict; }
   [dir="rtl"] .dir-arrow { display: inline-block; transform: scaleX(-1); }
@@ -369,7 +370,7 @@
 
     <section class="card" id="analysis-rooms" aria-labelledby="an-rooms-h" hidden>
       <div class="card-head"><h2 id="an-rooms-h" data-i18n="dashboard.rooms.title">Rooms</h2><span class="sub" id="an-rooms-sub"></span></div>
-      <p class="note" data-i18n="dashboard.rooms.advice_note">Advice only. Climate Advisor never moves a register, vent or damper; you adjust them yourself. Change one or two at a time, never close one all the way, and give it a week before you judge the result.</p>
+      <p class="note" id="an-rooms-note" data-i18n="dashboard.rooms.advice_note">Advice only. Climate Advisor never moves a register, vent or damper; you adjust them yourself. Change one or two at a time, never close one all the way, and give it a week before you judge the result.</p>
       <div id="an-rooms"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
       <details class="small"><summary data-i18n="dashboard.rooms.how_summary">How this is worked out</summary><p id="an-rooms-how" class="note"></p></details>
     </section>

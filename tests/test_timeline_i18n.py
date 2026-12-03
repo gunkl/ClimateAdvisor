@@ -292,7 +292,7 @@ def test_unusable_refit_sentences() -> None:
     assert v4_shadow.describe_unusable_fit(None) == "" and v4_shadow.describe_unusable_fit_msg(None) is None
     assert v4_shadow.unusable_fit_notice({"count": 1}) == ""
     assert v4_shadow.unusable_fit_notice(rec) == (
-        "v4 could not refit your home the last 3 times (fit diverged); pre-heat, pre-cool and the other decisions "
+        "The Standard model could not refit your home the last 3 times (fit diverged); pre-heat, pre-cool and the other decisions "
         "still use the model from 2026-11-10"
     )
     # an unknown stored reason is shown as stored
@@ -316,12 +316,12 @@ _CHOICE = {
 def test_node_choice_words_in_the_readers_unit_and_the_legacy_text_unchanged() -> None:
     names = {"sensor.a": "Hallway", "sensor.b": "Bedroom"}
     head, reason = v4_shadow.describe_node_choice_msgs(_CHOICE, unit="fahrenheit", names=names, changed=True)
-    assert i18n.render_en(head) == "v4 now forecasts each room separately (thermostat by day, bedroom at night)"
+    assert i18n.render_en(head) == "The Standard model now forecasts each room separately (thermostat by day, bedroom at night)"
     text = i18n.render_en(reason)
     assert text.startswith("both rooms have 3+ days of readings (Hallway 5.0 days, Bedroom 4.5 days) and the per-room")
     assert "0.70°F vs 0.80°F at 4 h (1 h 0.40°F vs 0.50°F, 12 h 0.80°F vs 0.90°F)" in text
     legacy_head, legacy_reason = v4_shadow.describe_node_choice(_CHOICE, names=names)
-    assert legacy_head == "v4 forecasts each room separately (thermostat by day, bedroom at night)"
+    assert legacy_head == "The Standard model forecasts each room separately (thermostat by day, bedroom at night)"
     assert legacy_reason == text
     wire = json.loads(json.dumps(reason.to_wire()))
     assert i18n.render_en(i18n.Msg.from_wire(wire)) == text  # typed TempDelta params survive the wire

@@ -63,6 +63,8 @@ _FRONTEND_PREFIXES = {name: set(_PREFIX_LITERAL.findall(text)) for name, text in
 # Keys the frontend builds by string concatenation at run time (found by grep, one family each): (key prefix, module,
 # the source text that builds it). The test also checks that the snippet exists and that every entry still matches a key.
 DYNAMIC_KEY_FAMILIES = (
+    ("dashboard.debug.emitter.reason.", "nd_debug.js", "T('emitter.reason.' + em.reason_code)"),
+    ("dashboard.debug.emitter.v.confidence.", "nd_debug.js", "T('emitter.v.confidence.' + em.confidence)"),
     ("dashboard.analysis.grade.", "nd_analysis.js", "T('grade.' +"),
     ("dashboard.analysis.obs.", "nd_analysis.js", "T('obs.' + k)"),
     ("dashboard.analysis.reason.", "nd_analysis.js", "T('reason.' + code)"),

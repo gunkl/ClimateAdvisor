@@ -30,13 +30,14 @@ ROOMS = [
 _TEMP_F = {"unit_of_measurement": "°F", "device_class": "temperature"}
 
 
-async def _house(make_house, *, rooms=ROOMS):
+async def _house(make_house, *, rooms=ROOMS, heating_system=None):
     house = await make_house(
         units="us",
         profile="scripted",
         initial_indoor_f=72.0,
         extra_states={MAIN: "72.0", OFFICE: "72.0", BEDROOM: "72.0"},
-        ca_config={"indoor_temp_source": "sensor", "indoor_temp_entity": MAIN, "rooms": rooms},
+        ca_config={"indoor_temp_source": "sensor", "indoor_temp_entity": MAIN, "rooms": rooms}
+        | ({"heating_system": heating_system} if heating_system else {}),
     )
     for entity_id in (MAIN, OFFICE, BEDROOM):
         house.hass.states.async_set(entity_id, house.hass.states.get(entity_id).state, _TEMP_F)
@@ -104,6 +105,24 @@ async def test_a_zone_with_no_rooms_answers_an_empty_list(make_house, hass_clien
     resp = await client.get("/api/climate_advisor/rooms", params={"zone": house.ca_entry.entry_id})
     assert resp.status == 200
     assert (await resp.json())["rooms"] == []
+
+
+@pytest.mark.parametrize(
+    ("heating_system", "expected"),
+    [(None, "forced_air"), ("forced_air", "forced_air"), ("radiators", "radiators"), ("underfloor", "underfloor")],
+)
+async def test_the_payload_names_the_zones_heating_system(
+    make_house, hass_client, hass_admin_user, heating_system, expected
+) -> None:
+    """A radiators / underfloor zone's panel shows valve wording for heating, forced air keeps the register wording:
+    the panel reads ``heating_system`` from this payload (the zone's own setting, never auto-detected). The advice
+    codes are the same in every zone; only the words differ (tests/rooms_panel_1353.mjs)."""
+    house = await _house(make_house, heating_system=heating_system)
+    _seed_heating(house, hours=8, office_offset=-2.0, bedroom_offset=2.0)
+    client = await _client(house, hass_client, hass_admin_user)
+    body = await (await client.get("/api/climate_advisor/rooms", params={"zone": house.ca_entry.entry_id})).json()
+    assert body["heating_system"] == expected
+    assert [r["heating"]["advice"] for r in body["rooms"]] == ["open_more", "close_a_bit"]
 
 
 async def test_the_endpoint_needs_a_token(make_house, hass_client_no_auth) -> None:

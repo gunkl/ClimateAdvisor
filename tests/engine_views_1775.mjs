@@ -112,8 +112,8 @@ await check('a radiators home shows the saved emitter choice as it is, with no n
 
 await check('forced air with a stored emitter choice shows the engine in force and why', async () => {
   const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'emitter', shadow_engine: 'v4' });
-  assert.match(text, /In use: Standard model \(forced air \/ heat pump\) \(v4\)\. Your saved choice \(Radiator \/ underfloor model\) applies again/, text);
-  assert.match(text, /In use: None\. Your saved choice \(Standard model \(forced air \/ heat pump\) \(v4\)\)/, 'the comparison that would equal the primary reads as none');
+  assert.match(text, /In use: Standard model \(v4\)\. Your saved choice \(Radiator \/ underfloor model\) applies again/, text);
+  assert.match(text, /In use: None\. Your saved choice \(Standard model \(v4\)\)/, 'the comparison that would equal the primary reads as none');
 });
 
 await check('forced air with a stored emitter comparison engine reads as none', async () => {

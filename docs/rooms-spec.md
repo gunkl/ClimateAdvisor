@@ -265,7 +265,14 @@ performance and a register/airflow recommendation to even out heating (and cooli
 - **Off the loop:** the chart log is walked in an executor job (`api.py:ClimateAdvisorRoomsView.get._build`, a
   `short_cpu` entry of the executor registry: about 18 ms for 10 rooms and 1,000 rows); the coordinator reads its inputs on
   the loop first (`room_balance_inputs`).
-- **Advice only:** the panel says so; nothing in it moves a register, and it has no write path.
+- **Valve wording for radiators / underfloor (0.9.140, UX review):** the payload carries the zone's `heating_system`
+  (`api.py`, read from the zone's own config: forced air when the option is absent; never auto-detected). For
+  `radiators` / `underfloor` the panel words the **heating** advice for a valve (`dashboard.rooms.advice.open_more_valve`
+  / `close_a_bit_valve`: "Turn this room's radiator or floor-loop valve up / down a little") and the note says
+  "valve, register or damper" (`advice_note_valve`). The advice codes, thresholds and cooling wording are unchanged.
+- **Columns (0.9.140):** Room, Now, Comfort, Advice, Offset while heating, Offset while cooling, Trend. Advice sits next
+  to Comfort and the Trend sparkline is hidden under 520 px, so the actionable cell is on screen on a phone.
+- **Advice only:** the panel says so; nothing in it moves a register or a valve, and it has no write path.
 - **Tests:** `tests/test_room_balance_1353.py` (advice table including the 1.5 °F / 0.8 °C edges, the 6 h boundary,
   cooling reversal, gaps, a room added mid-window, missing data, Celsius, the sparkline), `tests/test_rooms_api_1353.py`,
   `tests/rooms_panel_1353.mjs` (run by `tests/test_rooms_panel_1353.py` and in CI's i18n step),

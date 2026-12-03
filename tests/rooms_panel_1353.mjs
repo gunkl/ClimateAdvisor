@@ -165,4 +165,61 @@ await check('the panel renders in German and Arabic with no raw key', async () =
   }
 });
 
+await check('a radiators or underfloor zone gets valve wording for heating; cooling and forced air keep the register words', async () => {
+  const b = await boot();
+  const rooms = [
+    room({ id: 'a', name: 'Office', heating: block(12, -2.1, 'open_more'), cooling: block(8, -2, 'close_a_bit') }),
+    room({ id: 'b', name: 'Den', heating: block(12, 2.0, 'close_a_bit') }),
+  ];
+  for (const system of ['radiators', 'underfloor']) {
+    const text = plain(b.rooms.html(payload(rooms, { heating_system: system })));
+    assert.match(text, /Heating: Turn this room.s radiator or floor-loop valve up a little/, system + text);
+    assert.match(text, /Heating: Turn this room.s radiator or floor-loop valve down a little/, system + text);
+    assert.match(text, /Cooling: Close the register a bit \(less airflow\)/, 'cooling keeps the register words: ' + text);
+    assert.doesNotMatch(text, /Heating: (Open|Close) the register/, system + text);
+  }
+  for (const over of [{ heating_system: 'forced_air' }, {}]) {
+    const text = plain(b.rooms.html(payload(rooms, over)));
+    assert.match(text, /Heating: Open the register more \(more airflow\)/, text);
+    assert.match(text, /Heating: Close the register a bit \(less airflow\)/, text);
+    assert.doesNotMatch(text, /valve/, text);
+  }
+});
+
+await check('balanced and learning read the same in every zone; the note names the valve only for radiators / underfloor', async () => {
+  const b = await boot();
+  const rooms = [room({ heating: block(12, 0.2, 'balanced'), cooling: block(2, 0, 'learning') })];
+  for (const system of ['radiators', 'forced_air']) {
+    const text = plain(b.rooms.html(payload(rooms, { heating_system: system })));
+    assert.match(text, /Heating: Balanced, leave it as it is/, text);
+    assert.match(text, /Cooling: Still learning/, text);
+  }
+  b.rooms.render(payload(rooms, { heating_system: 'underfloor' }));
+  assert.match(b.els['an-rooms-note'].textContent, /never moves a valve, register or damper/);
+  b.rooms.render(payload(rooms, { heating_system: 'forced_air' }));
+  assert.match(b.els['an-rooms-note'].textContent, /never moves a register, vent or damper/);
+});
+
+await check('the valve wording is translated (no English left in German)', async () => {
+  const b = await boot({ lang: 'de' });
+  const html = b.rooms.html(payload([room({ heating: block(8, -2, 'open_more') })], { heating_system: 'radiators' }));
+  assert.doesNotMatch(html, /dashboard\.rooms/, html);
+  assert.doesNotMatch(plain(html), /valve/, plain(html));
+  assert.match(plain(html), /ventil/i, plain(html));
+});
+
+await check('the offset columns say what they are, and Advice comes right after Comfort', async () => {
+  const b = await boot();
+  const html = b.rooms.html(payload([room({})]));
+  const heads = [...html.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1]);
+  assert.deepEqual(heads, ['Room', 'Now', 'Comfort', 'Advice', 'Offset while heating', 'Offset while cooling', 'Trend']);
+});
+
+await check('a zero offset never shows a minus sign or a plus sign', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(payload([room({ heating: block(8, -0.04, 'balanced'), cooling: block(8, 0.02, 'balanced') })])));
+  assert.match(text, /0\.0°F \(8\s?h observed\)/, text);
+  assert.doesNotMatch(text, /[-+]0\.0/, text);
+});
+
 console.log('rooms_panel_1353: ' + n + ' checks passed');

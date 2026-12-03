@@ -244,6 +244,30 @@ def run_cycle(
 # ---------------------------------------------------------------------------
 
 
+# The fit's English reason text -> a stable code the dashboard words in the viewer's language (Issue #1775). The text
+# itself stays in the stored model; an unknown text (a future reason) gives no code and the panel shows none.
+_REASON_CODES: dict[str, str] = {
+    "under 3 days of samples": "under_min_days",
+    "too few samples": "under_min_days",
+    "too few anchors": "under_min_days",
+    "fit diverged": "diverged",
+    "non-finite initial cost": "diverged",
+    "does not beat no-change at 4 h by 10 %": "no_skill",
+    "under 10 days of samples": "under_ok_days",
+    "heating not yet observed": "no_heat",
+    "too few accepted thermostat starts in heating": "few_starts",
+}
+
+
+def reason_code(reason: str | None) -> str | None:
+    """The code for a fit reason text (``under_min_days``, ``diverged``, ``no_skill``, ``under_ok_days``, ``no_heat``,
+    ``few_starts``), or None for no reason or one this table does not know (an unexpected
+    ``fit failed: ...`` text): the panel then shows no reason rather than English text."""
+    if not reason:
+        return None
+    return _REASON_CODES.get(reason)
+
+
 def model_summary(model_dict: Mapping[str, Any] | None) -> dict[str, Any]:
     """The stored model in plain fields for the Debug tab; ``has_model`` False for none / unreadable. Never raises.
 
@@ -266,6 +290,7 @@ def model_summary(model_dict: Mapping[str, Any] | None) -> dict[str, Any]:
             "span_days": fit.get("span_days"),
             "n_anchors": fit.get("n_anchors"),
             "reason": fit.get("reason") or None,
+            "reason_code": reason_code(fit.get("reason")),
             "diagnostics": predictor_emitter.emitter_diagnostics(model),
         }
     except Exception:  # noqa: BLE001 - a debug field must never raise

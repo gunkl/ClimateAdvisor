@@ -483,8 +483,8 @@
           "cool_power_kw": "Puissance de climatisation"
         },
         "data_description": {
-          "primary_engine": "Moteur de prévision utilisé par Climate Advisor : le modèle standard (v4) (par défaut) ou v3. Il détermine le moment du préchauffage et du prérefroidissement, la protection du plafond, l’heure de fermeture des fenêtres et la profondeur de réduction ; c’est la courbe principale du graphique d’état et du plan des prochaines 24 heures. Tant que le moteur choisi apprend encore, ces décisions suivent leur comportement par défaut (jamais l’autre moteur) et le graphique affiche l’estimation du planning. « Modèle radiateurs / chauffage au sol » est disponible pour les logements avec radiateurs ou chauffage au sol.",
-          "shadow_engine": "Second moteur facultatif, tracé comme courbe de comparaison. Il doit être différent du moteur de prévision. Seuls ces deux moteurs fonctionnent ; tout autre est désactivé. « Modèle radiateurs / chauffage au sol » est disponible pour les logements avec radiateurs ou chauffage au sol.",
+          "primary_engine": "Moteur de prévision utilisé par Climate Advisor : le modèle standard (v4) (par défaut) ou v3. Il détermine le moment du préchauffage et du prérefroidissement, la protection du plafond, l’heure de fermeture des fenêtres et la profondeur de réduction ; c’est la courbe principale du graphique d’état et du plan des prochaines 24 heures. Tant que le moteur choisi apprend encore, ces décisions suivent leur comportement par défaut (jamais l’autre moteur) et le graphique affiche l’estimation du planning. « Modèle radiateurs / chauffage au sol » apparaît ici dès que Système de chauffage (dans Réglages principaux) est réglé sur radiateurs ou chauffage au sol.",
+          "shadow_engine": "Second moteur facultatif, tracé comme courbe de comparaison. Il doit être différent du moteur de prévision. Seuls ces deux moteurs fonctionnent ; tout autre est désactivé. « Modèle radiateurs / chauffage au sol » apparaît ici dès que Système de chauffage (dans Réglages principaux) est réglé sur radiateurs ou chauffage au sol.",
           "learning_enabled": "Si activé, Climate Advisor apprend de vos réglages manuels et propose des améliorations au fil du temps.",
           "adaptive_setback_enabled": "Utilise la vitesse de chauffe/refroidissement apprise pour calculer la profondeur maximale de réduction sans risque. Nécessite que l’apprentissage soit activé.",
           "weather_bias_enabled": "Applique aux prévisions de demain une correction propre à votre lieu, fondée sur la précision observée des prévisions. Nécessite que l’apprentissage soit activé.",
@@ -858,7 +858,7 @@
       "options": {
         "none": "Aucun",
         "v3": "v3",
-        "v4": "Modèle standard (air pulsé / pompe à chaleur) (v4)",
+        "v4": "Modèle standard (v4)",
         "emitter": "Modèle radiateurs / chauffage au sol"
       }
     },
@@ -916,7 +916,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire depuis le ticket #796 : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
         },
         "action": {
           "name": "Action",
@@ -934,7 +934,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire depuis le ticket #796 : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
         }
       }
     },
@@ -944,7 +944,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire depuis le ticket #796 : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
         }
       }
     },
@@ -954,7 +954,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire depuis le ticket #796 : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
         }
       }
     },
@@ -964,7 +964,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire depuis le ticket #796 : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné. Vérifiez bien avant d’appeler : ce service est destructeur."
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné. Vérifiez bien avant d’appeler : ce service est destructeur."
         },
         "scope": {
           "name": "Portée",

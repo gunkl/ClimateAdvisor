@@ -41,6 +41,8 @@ TAB_DEBUG = "fe:dashboard.core.tab_debug"
 ACTIONS = "fe:dashboard.core.actions"
 SEND_BRIEFING = "fe:dashboard.core.menu_send_briefing"
 ENGINE = "fe:settings.primary_engine.label"
+HS_MENU = "ha:options.step.core.title"
+HS_FIELD = "ha:options.step.core.data.heating_system"
 
 # message -> labels it names
 REFERENCES: dict[str, list[str]] = {
@@ -77,7 +79,6 @@ REFERENCES: dict[str, list[str]] = {
     "fe:dashboard.analysis.days.cost_set_rate": [TAB_SETTINGS],
     "fe:dashboard.chart.role.aria.other": [TAB_SETTINGS],
     "fe:dashboard.chart.role.word.other": [TAB_SETTINGS],
-    "fe:dashboard.chart.empty.v4_other_leads": ["fe:dashboard.chart.lead.label|head"],
     "fe:dashboard.analysis.days.tip.hvac_mode": ["fe:dashboard.analysis.days.row.hvac_runtime"],
     "fe:status.auto.override_stuck": [TAB_DEBUG],
     "fe:briefing.suggestions": [TAB_ANALYSIS],
@@ -90,6 +91,11 @@ REFERENCES: dict[str, list[str]] = {
     "fe:learning.suggestion.humid_overcool": [TAB_SETTINGS, "fe:settings.humid_overcool_enabled.label"],
     "fe:settings.energy_rate.description": [TAB_ANALYSIS],
     "fe:settings.heating_system.description": [TAB_DEBUG],  # Issue #1775
+    # The engine help says where the Radiator / underfloor model appears: Core Settings > Heating system
+    "fe:settings.primary_engine.description": [HS_MENU, HS_FIELD],
+    "fe:settings.shadow_engine.description": [HS_MENU, HS_FIELD],
+    "ha:options.step.advanced.data_description.primary_engine": [HS_MENU, HS_FIELD],
+    "ha:options.step.advanced.data_description.shadow_engine": [HS_MENU, HS_FIELD],
     "fe:dashboard.pa.tile.emitter_where": [TAB_DEBUG],  # Issue #1775 (phase 3)
     "ha:options.step.core.data_description.heating_system": [TAB_DEBUG],
     "fe:settings.briefing_notifications_enabled.description": [SEND_BRIEFING, ACTIONS],

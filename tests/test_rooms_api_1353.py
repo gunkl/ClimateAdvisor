@@ -45,9 +45,10 @@ def _request(coordinators: dict, query: dict | None = None):
     return req
 
 
-def _coord(rows=None, rooms=ROOMS):
+def _coord(rows=None, rooms=ROOMS, config=None):
     c = MagicMock()
     c.zone_label = "Zone"
+    c.config = {} if config is None else config
     log_rows = _rows() if rows is None else rows
     c.room_balance_inputs.return_value = {
         "rooms": rooms,
@@ -79,6 +80,27 @@ def test_the_endpoint_builds_the_payload_off_the_loop(monkeypatch: pytest.Monkey
     assert office["state"] == "heat_needed" and office["temperature"] == 66.0
     assert office["heating"]["advice"] == "open_more"
     req.app["hass"].async_add_executor_job.assert_awaited_once()  # the chart log walk runs in the executor
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        ({}, "forced_air"),  # an entry from before the option behaves as forced air
+        ({"heating_system": "forced_air"}, "forced_air"),
+        ({"heating_system": "radiators"}, "radiators"),
+        ({"heating_system": "underfloor"}, "underfloor"),
+    ],
+)
+def test_the_payload_carries_the_zones_heating_system(
+    monkeypatch: pytest.MonkeyPatch, config: dict, expected: str
+) -> None:
+    """The panel words heating advice for a valve in radiator / underfloor zones: the zone's own setting decides."""
+    monkeypatch.setattr("custom_components.climate_advisor.zone_registry.ir.async_create_issue", MagicMock())
+    monkeypatch.setattr("custom_components.climate_advisor.api.zone_registry.list_zones", lambda _h: [])
+    req = _request({"zoneA": _coord(config=config)}, {"zone": "zoneA"})
+    resp = asyncio.run(ClimateAdvisorRoomsView().get(req))
+    assert resp.status == 200 and resp.json_data["heating_system"] == expected
+    assert resp.json_data["rooms"][0]["heating"]["advice"] == "open_more"  # the advice code itself is unchanged
 
 
 def test_the_endpoint_answers_503_and_400(monkeypatch: pytest.MonkeyPatch) -> None:

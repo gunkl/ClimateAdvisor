@@ -154,9 +154,6 @@ class TestAdvancedUnits:
     def test_unit_labels(self, real_number_selectors):
         result, _ = _advanced({})
         expected = {
-            "min_preheat_minutes": "minutes",
-            "max_preheat_minutes": "minutes",
-            "default_preheat_minutes": "minutes",
             "default_tou_lead_minutes": "minutes",
             "comfort_family_recency_window_min": "minutes",
             "comfort_mode_switch_min_interval_s": "seconds",
@@ -269,3 +266,31 @@ class TestZoneRename:
         result = asyncio.run(flow.async_step_core(self._core_input("x" * 51)))
         assert result["errors"]["zone_name"] == "zone_name_too_long"
         assert calls == []
+
+
+_REMOVED_PREHEAT_KEYS = (
+    "adaptive_preheat_enabled",
+    "min_preheat_minutes",
+    "max_preheat_minutes",
+    "default_preheat_minutes",
+    "preheat_safety_margin",
+)
+
+
+class TestRemovedPreheatSettings:
+    """Issue #1377: five pre-heat settings that controlled nothing are gone from the Advanced form."""
+
+    def test_advanced_form_does_not_offer_them(self, real_number_selectors):
+        result, _ = _advanced({})
+        shown = {str(k) for k in result["data_schema"].schema}
+        assert shown.isdisjoint(_REMOVED_PREHEAT_KEYS)
+
+    def test_an_entry_with_the_old_keys_stored_still_opens_and_saves_and_keeps_them(self, real_number_selectors):
+        old = dict.fromkeys(_REMOVED_PREHEAT_KEYS, 1)
+        old.update(min_preheat_minutes=45, max_preheat_minutes=180, preheat_safety_margin=1.5)
+        result, _ = _advanced(old)
+        assert result["type"] == "form"
+        _, captured = _advanced(old, _form_values(old))
+        # Downgrade-safe: the stored values are neither stripped nor used.
+        assert captured["data"]["min_preheat_minutes"] == 45
+        assert captured["data"]["preheat_safety_margin"] == 1.5

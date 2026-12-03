@@ -138,7 +138,7 @@ Everything is editable afterwards under **Configure**. The options there also co
 - time-of-use schedules;
 - notifications;
 - **Temperature Sources:** **Thermostat Finer Sensor** (Auto by default). Many thermostats show whole degrees but also have a finer sensor on the same device; once it proves to be the same reading, Climate Advisor uses it (68.54°F instead of 69°F) and falls back to the thermostat's own reading if it goes missing or disagrees;
-- **Learning & Behavior:** the prediction and comparison engines, **Prefer Savings Over Comfort**, adaptive pre-heat and setback, and the optional energy rate, heating power and cooling power for the cost estimate;
+- **Learning & Behavior:** the prediction and comparison engines, **Prefer Savings Over Comfort**, adaptive setback, and the optional energy rate, heating power and cooling power for the cost estimate;
 - **Sensors & Fan:** door/window sensors, the fan and the natural-ventilation soft start;
 - day-type thresholds;
 - AI settings, which apply to every zone (see [AI Investigator](#ai-investigator));

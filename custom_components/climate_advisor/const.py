@@ -127,15 +127,10 @@ CONF_TEMP_UNIT = "temp_unit"
 DEFAULT_TEMP_UNIT = "fahrenheit"
 
 # Thermal learning feature toggles (Issue #61)
-CONF_ADAPTIVE_PREHEAT = "adaptive_preheat_enabled"
 CONF_ADAPTIVE_SETBACK = "adaptive_setback_enabled"
 CONF_WEATHER_BIAS = "weather_bias_enabled"
 
 # Thermal learning threshold config keys (Issue #62)
-CONF_MIN_PREHEAT_MINUTES = "min_preheat_minutes"
-CONF_MAX_PREHEAT_MINUTES = "max_preheat_minutes"
-CONF_DEFAULT_PREHEAT_MINUTES = "default_preheat_minutes"
-CONF_PREHEAT_SAFETY_MARGIN = "preheat_safety_margin"
 CONF_MAX_SETBACK_DEPTH = "max_setback_depth_f"
 
 # TOU pre-conditioning fallback lead time (Issue #797) — used by resolve_tou_phase()
@@ -1472,11 +1467,6 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "advanced",
     },
-    "adaptive_preheat_enabled": {
-        "category": "advanced",
-        "label": "Adaptive Pre-heat Timing",
-        "description": "Use learned heating rate to compute pre-heat start time.",
-    },
     "adaptive_setback_enabled": {
         "category": "advanced",
         "label": "Adaptive Bedtime Setback",
@@ -1488,24 +1478,6 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "Apply a location-specific correction to tomorrow's forecast based on observed forecast accuracy."
         ),
-    },
-    "min_preheat_minutes": {
-        "label": "Minimum Pre-heat Time",
-        "time_unit": "min",
-        "description": "Shortest pre-heat window the system will ever schedule.",
-        "category": "advanced",
-    },
-    "max_preheat_minutes": {
-        "label": "Maximum Pre-heat Time",
-        "time_unit": "min",
-        "description": "Longest pre-heat window the system will ever schedule.",
-        "category": "advanced",
-    },
-    "default_preheat_minutes": {
-        "label": "Default Pre-heat Time",
-        "time_unit": "min",
-        "description": "Pre-heat duration used before enough observations are collected.",
-        "category": "advanced",
     },
     "default_tou_lead_minutes": {
         "label": "TOU Pre-conditioning Lead Time",
@@ -1542,11 +1514,6 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "advanced",
         "no_default": True,
-    },
-    "preheat_safety_margin": {
-        "label": "Pre-heat Safety Margin",
-        "description": ("Multiplier applied to model-computed pre-heat time as a buffer (e.g. 1.2 = 20% extra)."),
-        "category": "advanced",
     },
     "max_setback_depth_f": {
         "label": "Maximum Setback Depth",
@@ -1827,8 +1794,6 @@ THERMAL_MIN_R_SQUARED = 0.2  # reject observation if R² below this
 THERMAL_MIN_POST_HEAT_SAMPLES = 4  # min post-heat samples to commit (Issue #130: lowered from 10, enables short cycles)
 THERMAL_SAMPLE_INTERVAL_SECONDS = 60  # sampling cadence during an active HVAC run
 THERMAL_MAX_ACTIVE_SAMPLES = 120  # cap on active_samples list per event
-DEFAULT_PREHEAT_MINUTES = 120  # fallback when no model data
-MIN_PREHEAT_MINUTES = 30  # clamp floor
 DEFAULT_TOU_LEAD_MINUTES = 45  # fallback lead time when k_active_heat/k_active_cool not yet learned (Issue #797)
 # Issue #899: cap on the away/vacation TOU split-delta precondition (degrees banked below/
 # above the setback edge, and degrees the band edge is temporarily widened during the TOU
@@ -1836,8 +1801,6 @@ DEFAULT_TOU_LEAD_MINUTES = 45  # fallback lead time when k_active_heat/k_active_
 # when the home's passive thermal rate (k_passive) isn't confidently known yet — see
 # scheduler.py's resolve_tou_away_vacation_phase() docstring.
 TOU_SETBACK_PRECOND_MAX_DELTA_F = 6.0
-MAX_PREHEAT_MINUTES = 240  # clamp ceiling (4 hrs)
-PREHEAT_SAFETY_MARGIN = 1.3  # multiply computed time by this
 DEFAULT_SETBACK_DEPTH_F = 4.0  # preserved fallback (current heat setback)
 DEFAULT_SETBACK_DEPTH_COOL_F = 3.0  # preserved fallback (current cool setback)
 
@@ -2490,14 +2453,9 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "primary_engine": DEFAULT_PRIMARY_ENGINE,
     "shadow_engine": DEFAULT_SHADOW_ENGINE,
     "learning_enabled": True,
-    "adaptive_preheat_enabled": True,
     "adaptive_setback_enabled": True,
     "weather_bias_enabled": True,
-    "min_preheat_minutes": 30,
-    "max_preheat_minutes": 240,
-    "default_preheat_minutes": 120,
     "default_tou_lead_minutes": DEFAULT_TOU_LEAD_MINUTES,
-    "preheat_safety_margin": 1.3,
     "max_setback_depth_f": 8.0,  # config_flow._DELTA_FIELDS_F (a degF delta; guarded by a test)
     "aggressive_savings": False,
     "humid_overcool_enabled": DEFAULT_HUMID_OVERCOOL_ENABLED,

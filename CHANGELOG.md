@@ -8,6 +8,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Changed
 - #1775: the default prediction engine (v4) is now shown as "Standard model (v4)", and as "Standard model (forced air / heat pump) (v4)" in the engine pickers, so it reads as a pair with the "Radiator / underfloor model". Only the displayed name changed: the engine, your settings, entity ids and stored data are untouched, and "v4" stays in brackets so you can still recognise it. Chart legends, the Prediction accuracy page, the Debug tab, the Night plan note, the Settings and Configure engine pickers, and every translation are updated.
 
+## [0.9.119] — 2026-12-03
+
+### Fixed
+- #1532: homes whose heating or cooling runs can never be learned from (a whole-degree thermostat with short runs, for example) no longer get the same nightly warning. When every skipped cycle that day was too short or below the sensor's resolution, Climate Advisor now warns once per run, says plainly that this is not a fault, and logs it at a quieter level on later nights.
+
+## [0.9.118] — 2026-12-03
+
+### Fixed
+- #1774: if you are not a Home Assistant administrator and pick an AI report (Investigate) on the Analysis tab, the greyed-out Run report button now says why: "Only a Home Assistant administrator can run AI reports." (shown next to the button and as its tooltip, in all 17 languages). If AI is switched off, only the existing AI-off notice shows; Activity record shows none. Display only: who may run reports is unchanged.
+
 ## [0.9.117] — 2026-12-02
 
 ### Added

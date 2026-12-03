@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "今後24時間",
   "dashboard.core.readings_label": "測定値",
   "dashboard.core.refreshed": "更新しました",
+  "dashboard.core.report_admin_only": "AI レポートを実行できるのは Home Assistant の管理者のみです。",
   "dashboard.core.report_ai_disabled": "AI 機能は設定されていません。「設定」→「AI」で有効にしてください。",
   "dashboard.core.report_choose": "レポートの種類を選んで「生成」を押してください。",
   "dashboard.core.report_clear": "日付をクリア",

@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "未来 24 小时",
   "dashboard.core.readings_label": "读数",
   "dashboard.core.refreshed": "已刷新",
+  "dashboard.core.report_admin_only": "只有 Home Assistant 管理员才能运行 AI 报告。",
   "dashboard.core.report_ai_disabled": "尚未配置 AI 功能。请在“设置”→“AI”中启用。",
   "dashboard.core.report_choose": "请选择报告类型，然后点击“生成”。",
   "dashboard.core.report_clear": "清除日期",

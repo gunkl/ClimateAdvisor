@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "Nächste 24 Stunden",
   "dashboard.core.readings_label": "Messwerte",
   "dashboard.core.refreshed": "Aktualisiert",
+  "dashboard.core.report_admin_only": "Nur ein Home-Assistant-Administrator kann KI-Berichte ausführen.",
   "dashboard.core.report_ai_disabled": "KI-Funktionen sind nicht eingerichtet. Aktiviere sie unter Einstellungen → KI.",
   "dashboard.core.report_choose": "Wähle einen Berichtstyp und drücke Erstellen.",
   "dashboard.core.report_clear": "Datum löschen",

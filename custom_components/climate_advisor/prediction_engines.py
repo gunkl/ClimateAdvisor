@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import bisect
 import logging
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -198,7 +199,7 @@ class V3Engine:
         return out
 
 
-class _HouseModelEngine:
+class _HouseModelEngine(ABC):
     """What v4 and the radiator / underfloor model share: a fitted nine-parameter house model, the ``*_shadow``
     module that fits and predicts it, a ``predictor_*`` module that reads it back, a model store and an archive on
     the source (the coordinator), and the same control interface (``control_model`` rates cache, ``control_path``,
@@ -222,18 +223,21 @@ class _HouseModelEngine:
     emitter_aware = False  # True: the house stepper also carries the emitter-aware fields (step_heat / coast)
     _rates_cache: tuple[Any, dict[str, Any]] | None = None
 
+    @abstractmethod
     def _shadow(self) -> Any:
-        raise NotImplementedError
+        """The engine's ``*_shadow`` module (``run_fit`` / ``run_cycle``), imported lazily."""
 
+    @abstractmethod
     def _predictor(self) -> Any:
-        raise NotImplementedError
+        """The engine's ``predictor_*`` module (``from_dict`` / ``control_rates``), imported lazily."""
 
+    @abstractmethod
     def _run_cycle(self, state: Any, plan_inputs: Mapping[str, Any]) -> Any:
         """The shadow module's ``run_cycle`` predictions (``{sensor: [(ts, temp_f)]}``)."""
-        raise NotImplementedError
 
+    @abstractmethod
     def _paths(self, source: Any, future: Any) -> dict[str, Path]:
-        raise NotImplementedError
+        """``{sensor: [(ts, temp_f)]}`` from a cached forecast (``future``), with the ``_ca`` line derived."""
 
     def loader(self) -> Callable[[dict[str, Any]], Any]:
         """The model's ``from_dict`` (None for a model that cannot be read back)."""

@@ -421,8 +421,14 @@
     var adminOnly = isAi && !aiDisabled && !admin;
     $('ai-admin-notice').hidden = !adminOnly;
     $('run-report-btn').disabled = isAi && (aiDisabled || !admin);
-    if (adminOnly) $('run-report-btn').title = CAI18N.t('dashboard.core.report_admin_only');
-    else $('run-report-btn').removeAttribute('title');
+    var runBtn = $('run-report-btn');
+    if (adminOnly) {
+      runBtn.title = CAI18N.t('dashboard.core.report_admin_only');
+      runBtn.setAttribute('aria-describedby', 'ai-admin-notice');
+    } else {
+      runBtn.removeAttribute('title');
+      runBtn.removeAttribute('aria-describedby');
+    }
     var repIssue = $('rep-issue');
     if (repIssue) repIssue.hidden = !admin;
   }

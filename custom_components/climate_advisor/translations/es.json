@@ -209,6 +209,7 @@
           "climate_entity": "Termostato",
           "notify_service": "Servicio de notificaciones",
           "temp_unit": "Unidad de temperatura",
+          "heating_system": "Sistema de calefacción",
           "zone_name": "Nombre de la zona"
         },
         "data_description": {
@@ -216,6 +217,7 @@
           "climate_entity": "El termostato que Climate Advisor supervisará y controlará.",
           "notify_service": "El servicio de notificaciones de Home Assistant para alertas y resúmenes diarios (p. ej., notify.mobile_app_yourphone).",
           "temp_unit": "Se usa para todas las temperaturas que se muestran e introducen en Climate Advisor. Tras cambiarla es necesario recargar y Climate Advisor te lo indicará.",
+          "heating_system": "Lo que calienta esta zona. Elígelo tú: Climate Advisor nunca lo adivina. El aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor) es el valor predeterminado y no cambia nada. Con radiadores o suelo radiante, Climate Advisor empieza a aprender en segundo plano un modelo de lo lento que llega el calor a la habitación y muestra lo bien que predice en la pestaña Depuración. Por ahora no cambia nada en el control de la casa.",
           "zone_name": "El nombre que se muestra para esta zona en el panel y en la lista de dispositivos. Cambiar el nombre no modifica los ID de entidad."
         }
       },
@@ -847,6 +849,13 @@
         "auto": "Calefacción y refrigeración (según sea necesario)",
         "heat_only": "Solo calefacción",
         "cool_only": "Solo refrigeración"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "forced_air": "Aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor)",
+        "radiators": "Radiadores (de agua caliente alimentados por caldera, o de acumulación)",
+        "underfloor": "Suelo radiante (calefacción por el suelo)"
       }
     }
   },

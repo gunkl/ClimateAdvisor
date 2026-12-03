@@ -68,6 +68,7 @@ test.describe('Admin-only actions on the dashboard (Issue #1761)', () => {
     await expect(f.locator('#ai-admin-notice')).toBeVisible();
     await expect(f.locator('#ai-admin-notice')).toHaveText(ADMIN_NOTICE);
     await expect(f.locator('#run-report-btn')).toHaveAttribute('title', ADMIN_NOTICE);
+    await expect(f.locator('#run-report-btn')).toHaveAttribute('aria-describedby', 'ai-admin-notice');
     await expect(f.locator('#ai-disabled-notice')).toBeHidden();
   });
 
@@ -80,6 +81,7 @@ test.describe('Admin-only actions on the dashboard (Issue #1761)', () => {
     await expect(f.locator('#ai-admin-notice')).toBeHidden();
     await expect(f.locator('#run-report-btn')).toBeEnabled();
     await expect(f.locator('#run-report-btn')).not.toHaveAttribute('title', /.+/);
+    await expect(f.locator('#run-report-btn')).not.toHaveAttribute('aria-describedby', /.+/);
   });
 
   test('an administrator sees no admin notice (#1774)', async ({ page, baseURL }) => {
@@ -89,6 +91,7 @@ test.describe('Admin-only actions on the dashboard (Issue #1761)', () => {
     await expect(f.locator('#run-report-btn')).toBeEnabled();
     await expect(f.locator('#ai-admin-notice')).toBeHidden();
     await expect(f.locator('#run-report-btn')).not.toHaveAttribute('title', /.+/);
+    await expect(f.locator('#run-report-btn')).not.toHaveAttribute('aria-describedby', /.+/);
   });
 
   test('AI off for a household user shows only the AI-off notice (#1774)', async ({ page, baseURL }) => {

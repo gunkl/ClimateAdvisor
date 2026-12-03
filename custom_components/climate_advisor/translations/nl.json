@@ -209,6 +209,7 @@
           "climate_entity": "Thermostaat",
           "notify_service": "Notificatieservice",
           "temp_unit": "Temperatuureenheid",
+          "heating_system": "Verwarmingssysteem",
           "zone_name": "Zonenaam"
         },
         "data_description": {
@@ -216,6 +217,7 @@
           "climate_entity": "De thermostaat die Climate Advisor bewaakt en bedient.",
           "notify_service": "De Home Assistant-notificatieservice voor meldingen en dagelijkse briefings (bijv. notify.mobile_app_yourphone).",
           "temp_unit": "Wordt gebruikt voor elke temperatuur die in Climate Advisor wordt getoond en ingevoerd. Na een wijziging is een herlaadactie nodig en Climate Advisor vraagt je daarom.",
+          "heating_system": "Waarmee deze zone wordt verwarmd. Kies het zelf: Climate Advisor raadt het nooit. Luchtverwarming (warme lucht via kanalen en roosters: luchtverwarmer of warmtepomp) is de standaard en verandert niets. Bij radiatoren of vloerverwarming begint Climate Advisor op de achtergrond een model te leren van hoe langzaam de warmte de kamer bereikt, en laat op het tabblad Debug zien hoe goed het voorspelt. Er verandert nog niets aan hoe het huis wordt aangestuurd.",
           "zone_name": "De naam van deze zone in het dashboard en de apparatenlijst. Hernoemen verandert de entiteits-ID's niet."
         }
       },
@@ -847,6 +849,13 @@
         "auto": "Verwarmen en koelen (naar behoefte)",
         "heat_only": "Alleen verwarmen",
         "cool_only": "Alleen koelen"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "forced_air": "Luchtverwarming (warme lucht via kanalen en roosters: luchtverwarmer of warmtepomp)",
+        "radiators": "Radiatoren (warm water, door een ketel gevoed, of accumulerende kachels)",
+        "underfloor": "Vloerverwarming"
       }
     }
   },

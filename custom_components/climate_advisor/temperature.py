@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, NamedTuple
 
 from .const import (
@@ -169,10 +169,20 @@ def is_sensor_stale(state: Any, stale_hours: float, now: datetime) -> bool:
     (stub environments), so a missing timestamp can never mark a healthy sensor failed.
     """
     last_seen = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
+    return is_timestamp_stale(last_seen, stale_hours, now)
+
+
+def is_timestamp_stale(last_seen: Any, stale_hours: float, now: datetime) -> bool:
+    """True when ``last_seen`` is more than ``stale_hours`` before ``now`` (exactly ``stale_hours`` is fresh).
+
+    The pure comparison behind ``is_sensor_stale`` and the per-room demand rule (``room_demand.py``). Fails open
+    (False, fresh) when ``last_seen`` is not a ``datetime`` or cannot be compared with ``now`` (naive against
+    aware); a timestamp in the future is fresh.
+    """
     if not isinstance(last_seen, datetime):
         return False
     try:
-        return now - last_seen > timedelta(hours=stale_hours)
+        return seconds_since(last_seen, now=now) > stale_hours * 3600.0
     except TypeError:
         return False
 

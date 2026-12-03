@@ -302,7 +302,7 @@ class TestLogging:
         ev = events[0][1]
         assert (ev["from_model"], ev["to_model"]) == ("stitched", "per_room")
         label, detail = EVENT_RENDERERS["forecast_model_changed"](ev, "fahrenheit")
-        assert label == "v4 now forecasts each room separately (thermostat by day, bedroom at night)"
+        assert label == "The Standard model now forecasts each room separately (thermostat by day, bedroom at night)"
         assert "both rooms have 3+ days of readings (Hallway 6.0 days, Bedroom 6.0 days)" in detail
         assert "the per-room forecast scored" in detail and "°F vs " in detail
         line = next(r.getMessage() for r in caplog.records if "decisions use the" in r.getMessage())
@@ -326,7 +326,7 @@ class TestLogging:
         with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"):
             events, _f = _note(per_room, stitched)
         label, detail = EVENT_RENDERERS["forecast_model_changed"](events[0][1], "fahrenheit")
-        assert label.startswith("v4 now forecasts from the stitched Climate Advisor reading")
+        assert label.startswith("The Standard model now forecasts from the stitched Climate Advisor reading")
         assert "Bedroom has only 2.0 days of its own readings (needs 3)" in detail
         assert "never forecast from Hallway's room" in detail
 
@@ -384,7 +384,7 @@ class TestCoordinatorFit:
         assert len(rows()) == 1  # same choice again: no second row
         summary = coord.v4_model_summary()
         assert summary["forecast_model"]["model"] == "per_room"
-        assert summary["forecast_model"]["text"].startswith("v4 forecasts each room separately")
+        assert summary["forecast_model"]["text"].startswith("The Standard model forecasts each room separately")
         assert "node_choice" not in summary  # raw degrees F stay out of the debug payload
 
     def test_the_sleep_node_is_passed_for_a_room_node_model(self, monkeypatch, live_like):

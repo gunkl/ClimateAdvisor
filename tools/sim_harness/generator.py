@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import random
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -352,8 +352,12 @@ def strip_fan_vocabulary(plan_dict: dict) -> dict:
     return plan_dict
 
 
-def build_plan(day_seed: int, profile: str = "coordinator") -> DayPlan:
-    """Draw one household day.  Pure function of ``(day_seed, profile)``."""
+def build_plan(day_seed: int, profile: str = "coordinator", *, emitter_tau_h: float | None = None) -> DayPlan:
+    """Draw one household day.  Pure function of ``(day_seed, profile)``.
+
+    ``emitter_tau_h`` (Issue #1775) makes the plant a radiator / underfloor home with that emitter time constant in
+    hours. It is applied AFTER every draw, so the day is otherwise the same one; ``None`` is today's plant, byte for
+    byte."""
     if profile not in PROFILES:
         raise ValueError(f"unknown profile {profile!r}; choose from {PROFILES}")
     rng = random.Random(f"plan:{day_seed}:{profile}")
@@ -407,6 +411,8 @@ def build_plan(day_seed: int, profile: str = "coordinator") -> DayPlan:
     config["door_window_sensors"] = sensors
 
     house = HouseParams.draw(rng)
+    if emitter_tau_h is not None:
+        house = replace(house, emitter_tau_h=float(emitter_tau_h))
     indoor_start = round(rng.uniform(comfort_heat - 2.0, comfort_cool + 2.0), 1)
     reclassify = rng.choice([None, 30, 30])
     if use_coordinator:
@@ -865,8 +871,8 @@ def run_plan(plan: DayPlan, *, probe: bool = True, extra_scenario: dict | None =
 # ═══════════════════════════════════════════════════════════════════════════════
 # Batches, findings, replay
 # ═══════════════════════════════════════════════════════════════════════════════
-def run_day(day_seed: int, profile: str = "coordinator") -> RunRecord:
-    return run_plan(build_plan(day_seed, profile))
+def run_day(day_seed: int, profile: str = "coordinator", *, emitter_tau_h: float | None = None) -> RunRecord:
+    return run_plan(build_plan(day_seed, profile, emitter_tau_h=emitter_tau_h))
 
 
 @dataclass
@@ -932,6 +938,7 @@ def run_batch(
     stop_on_promise: str | None = None,
     save_dir: Path | None = None,
     on_record: Any = None,
+    emitter_tau_h: float | None = None,
 ) -> BatchResult:
     """Run ``days`` generated days for one master seed.  A run that raises is recorded, not fatal."""
     out = BatchResult(master_seed=master_seed, days=0, seconds=0.0)
@@ -939,7 +946,7 @@ def run_batch(
     for index in range(days):
         ds = day_seed_of(master_seed, index)
         try:
-            rec = run_day(ds, profile)
+            rec = run_day(ds, profile, emitter_tau_h=emitter_tau_h)
         except Exception as exc:  # noqa: BLE001 - a generator/harness fault must not hide the other days
             out.errors.append((ds, f"{type(exc).__name__}: {exc}"))
             continue

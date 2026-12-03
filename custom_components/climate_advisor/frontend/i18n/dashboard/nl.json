@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "Komende 24 uur",
   "dashboard.core.readings_label": "Metingen",
   "dashboard.core.refreshed": "Vernieuwd",
+  "dashboard.core.report_admin_only": "Alleen een Home Assistant-beheerder kan AI-rapporten uitvoeren.",
   "dashboard.core.report_ai_disabled": "AI-functies zijn niet ingesteld. Schakel ze in via Instellingen → AI.",
   "dashboard.core.report_choose": "Kies een rapporttype en druk op Genereren.",
   "dashboard.core.report_clear": "Datums wissen",

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.124] — 2026-12-02
+
+### Fixed
+- #1756: a heat-only thermostat that keeps Climate Advisor's setpoint but reports its own schedule mode (`auto`), as a Netatmo thermostat does, is no longer shown as "not following the requested mode". Climate Advisor now judges such a thermostat by its setpoint: when it reports `auto` and holds the temperature Climate Advisor sent, the heat request counts as applied. This closes the false warning and Activity Log episode, and stops it from holding back the "house isn't warming" alert on Status. Climate Advisor also stops sending a heat mode switch before every setpoint write to such a thermostat (on a Netatmo that switch is a 30 °C boost) once it has seen the setpoint held; one switch after a restart is still sent. Nothing changes for thermostats that stay Off or in another mode (Sensi, ecobee), for heat/cool thermostats in `auto`, or for a heat-only thermostat whose schedule overrides the setpoint: they still warn and still get the switch.
+
 ## [0.9.116] — 2026-12-02
 
 ### Changed

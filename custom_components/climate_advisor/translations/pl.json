@@ -483,8 +483,8 @@
           "cool_power_kw": "Moc chłodzenia"
         },
         "data_description": {
-          "primary_engine": "Którego silnika prognoz używa Climate Advisor: model standardowy (v4) (domyślny) lub v3. Wyznacza czas podgrzewania wstępnego i wstępnego chłodzenia, zabezpieczenie przed przekroczeniem pułapu, moment zamknięcia okien i głębokość obniżenia oraz jest główną linią na wykresie Status i w planie na najbliższe 24 godziny. Dopóki wybrany silnik się uczy, te decyzje działają według zachowania domyślnego (nigdy według drugiego silnika), a wykres pokazuje oszacowanie z harmonogramu. „Model grzejników / ogrzewania podłogowego” jest dostępny dla domów z grzejnikami lub ogrzewaniem podłogowym.",
-          "shadow_engine": "Opcjonalny drugi silnik rysowany jako linia porównawcza. Musi różnić się od silnika prognoz. Działają tylko te dwa silniki; każdy inny jest wyłączony. „Model grzejników / ogrzewania podłogowego” jest dostępny dla domów z grzejnikami lub ogrzewaniem podłogowym.",
+          "primary_engine": "Którego silnika prognoz używa Climate Advisor: model standardowy (v4) (domyślny) lub v3. Wyznacza czas podgrzewania wstępnego i wstępnego chłodzenia, zabezpieczenie przed przekroczeniem pułapu, moment zamknięcia okien i głębokość obniżenia oraz jest główną linią na wykresie Status i w planie na najbliższe 24 godziny. Dopóki wybrany silnik się uczy, te decyzje działają według zachowania domyślnego (nigdy według drugiego silnika), a wykres pokazuje oszacowanie z harmonogramu. „Model grzejników / ogrzewania podłogowego” pojawia się tutaj, gdy System grzewczy (w Ustawienia podstawowe) jest ustawione na grzejniki lub ogrzewanie podłogowe.",
+          "shadow_engine": "Opcjonalny drugi silnik rysowany jako linia porównawcza. Musi różnić się od silnika prognoz. Działają tylko te dwa silniki; każdy inny jest wyłączony. „Model grzejników / ogrzewania podłogowego” pojawia się tutaj, gdy System grzewczy (w Ustawienia podstawowe) jest ustawione na grzejniki lub ogrzewanie podłogowe.",
           "learning_enabled": "Po włączeniu Climate Advisor uczy się na podstawie Twoich ręcznych zmian i z czasem sugeruje ulepszenia.",
           "adaptive_setback_enabled": "Użyj wyuczonego tempa ogrzewania/chłodzenia do obliczenia maksymalnej bezpiecznej głębokości obniżenia. Wymaga włączonego uczenia się.",
           "weather_bias_enabled": "Zastosuj korektę specyficzną dla lokalizacji do jutrzejszej prognozy na podstawie zaobserwowanej trafności prognoz. Wymaga włączonego uczenia się.",
@@ -858,7 +858,7 @@
       "options": {
         "none": "Brak",
         "v3": "v3",
-        "v4": "Model standardowy (nawiew ciepłego powietrza / pompa ciepła) (v4)",
+        "v4": "Model standardowy (v4)",
         "emitter": "Model grzejników / ogrzewania podłogowego"
       }
     },
@@ -916,7 +916,7 @@
       "fields": {
         "entry_id": {
           "name": "Strefa",
-          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane od Issue #796 — przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
         },
         "action": {
           "name": "Działanie",
@@ -934,7 +934,7 @@
       "fields": {
         "entry_id": {
           "name": "Strefa",
-          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane od Issue #796 — przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
         }
       }
     },
@@ -944,7 +944,7 @@
       "fields": {
         "entry_id": {
           "name": "Strefa",
-          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane od Issue #796 — przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
         }
       }
     },
@@ -954,7 +954,7 @@
       "fields": {
         "entry_id": {
           "name": "Strefa",
-          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane od Issue #796 — przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
         }
       }
     },
@@ -964,7 +964,7 @@
       "fields": {
         "entry_id": {
           "name": "Strefa",
-          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane od Issue #796 — przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie. Sprawdź to dokładnie przed wywołaniem — ta usługa nieodwracalnie usuwa dane."
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie. Sprawdź to dokładnie przed wywołaniem — ta usługa nieodwracalnie usuwa dane."
         },
         "scope": {
           "name": "Zakres",

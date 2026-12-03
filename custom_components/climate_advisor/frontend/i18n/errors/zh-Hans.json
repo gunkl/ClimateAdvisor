@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback 必须是 'correct' 或 'incorrect'",
   "errors.github_api": "GitHub 返回了错误（HTTP {status}）。",
   "errors.invalid_before_ts": "before_ts 必须是以毫秒为单位的有限数字。",
+  "errors.invalid_issue": "问题内容过大：标题最多 256 个字符，正文最多 65000 个字符，标签最多 5 个，每个最多 50 个字符。",
   "errors.invalid_json": "请求正文不是有效的 JSON。",
   "errors.invalid_json_body": "JSON 正文无效",
   "errors.invalid_type": "不支持该报告类型。",

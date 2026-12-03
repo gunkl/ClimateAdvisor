@@ -130,9 +130,9 @@ class TestAPIViewList:
     """Test the API_VIEWS registry."""
 
     def test_correct_count(self):
-        assert (
-            len(API_VIEWS) == 25
-        )  # Issue #1230 R1: + PredictionAccuracyView; R3b: + TimelineView; R6: + NightStrategyView; #1336: + AILimits
+        # Issue #1230 R1: + PredictionAccuracyView; R3b: + TimelineView; R6: + NightStrategyView; #1336: + AILimits;
+        # #1353: + RoomsView
+        assert len(API_VIEWS) == 26
 
     def test_all_are_callable(self):
         for view_cls in API_VIEWS:

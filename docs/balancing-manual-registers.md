@@ -4,6 +4,13 @@ If your vents or registers are opened and closed by hand, some rooms end up cold
 winter and warmer in summer. Climate Advisor's room sensors can show you which ones, and by how much, so you know
 which register to adjust.
 
+**Radiators and underfloor heating.** This guide is about hand-set registers and vents (forced air). If the zone's
+**Heating system** setting (Configure → Core Settings) is radiators or underfloor, there is no register to open: the
+same offsets mean the room's radiator or floor-loop valve should be turned up or down a little, and the dashboard's
+Rooms panel says so for the heating season ("Turn this room's radiator or floor-loop valve up a little"). The zone's own
+setting decides this; Climate Advisor never guesses it. Cooling advice keeps the register wording (such homes rarely
+have ducted cooling). The thresholds, the 6-hour minimum and the rule of changing one or two at a time are the same.
+
 **Climate Advisor never moves a register, vent or damper.** Everything here is advice you read and act on yourself.
 The pieces below are standard Home Assistant helpers, templates and cards; none of them change how Climate Advisor
 controls the house.
@@ -11,6 +18,8 @@ controls the house.
 You need at least one room added under **Configure → Rooms** (see [rooms-spec.md](rooms-spec.md) for what a room is
 and how it is checked). The room sensors appear after you reload the zone when Home Assistant asks you to (the
 "reload needed" repair notice). Each zone has its own room list; repeat this for each zone.
+
+If you would rather not build these yourself, the **Rooms** panel on the Climate Advisor dashboard's Analysis tab shows the same offsets (room minus main sensor, only while the system heats or cools, over the last 7 days), the hours observed and the same hints, with the same limits (1.5 °F or 0.8 °C, 6 hours). It appears for any zone with rooms, needs no templates or helpers, and is advice only: Climate Advisor never moves a register or a valve.
 
 ## What the room sensors tell you
 

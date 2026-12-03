@@ -310,7 +310,7 @@ def test_control_rates_export_v4s_window_and_fan_rates_in_v3s_keys_1505() -> Non
 def test_a_frozen_window_or_fan_term_is_not_exported_1505() -> None:
     """A term v4 never saw data for keeps its start value: that is not a measurement, so it is not handed on."""
     model = v4_model_from_spec({"confidence": "ok", "house": {"a_o": 0.05, "a_w": 0.1, "a_f": 0.3}})
-    model.setdefault("fit", {})["frozen"] = ["a_w", "a_f"]
+    model.setdefault("fit", {})["frozen"] = ["h/a_w", "h/a_f"]  # v4's real encoding (node-prefixed)
     rates = p4.control_rates(p4.from_dict(model))
     assert rates["k_vent_window"] is None and rates["k_vent_fan"] is None
     assert rates["confidence_k_vent"] == "none"

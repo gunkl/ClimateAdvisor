@@ -167,7 +167,7 @@ def test_fixture_matches_contract_shape():
 
 def test_empty_and_error_states():
     both = PAGE + CAT_TEXT
-    assert "v4 has not been fitted yet; it fits nightly at 3:15" in both
+    assert "The Standard model has not been fitted yet; it fits nightly at 3:15" in both
     assert "isEmptyModel" in PAGE and "conf === 'none'" in PAGE
     assert "role', 'alert'" in PAGE and "Could not load prediction accuracy" in both
     assert "id = 'retry'" in PAGE
@@ -277,14 +277,14 @@ def test_explanation_and_no_v4_wording():
     assert "T('explain'" in ex
     assert "Each point is a past prediction" in CAT["dashboard.pa.explain"]
     assert "lone dots mean the predictions there are spaced out" in CAT["dashboard.pa.explain"]
-    assert "v4 hasn’t learned this sensor yet (see #1422)" in CAT["dashboard.pa.sensor.why_no_v4"]
+    assert "The Standard model hasn’t learned this sensor yet" in CAT["dashboard.pa.sensor.why_no_v4"]
 
 
 def test_sensor_buttons_without_data_are_labelled_or_disabled():
     av = _func("sensorAvail")
     assert "has_v4 === false" in av and "has_readings === false" in av
     assert "T('sensor.tag_no_v4')" in av and CAT["dashboard.pa.sensor.tag_no_v4"] == "no Standard model (v4) data yet"
-    assert "#1422" in CAT["dashboard.pa.sensor.why_no_v4"]
+    assert "#1422" not in CAT["dashboard.pa.sensor.why_no_v4"]
     assert "aria-disabled" in _func("renderControls")
 
 

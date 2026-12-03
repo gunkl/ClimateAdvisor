@@ -36,7 +36,7 @@ def test_the_accuracy_tiles_lead_with_the_main_engine_including_the_emitter_mode
     assert "selected === 'emitter' ? [emitterLead, v4Miss, v3Miss]" in body
     assert "engineName('emitter')" in body, "the lead tile is named with its role (main engine)"
     assert "T('tile.emitter_where')" in body
-    assert "shadowId === 'emitter' ? engineLabel('emitter') : shadowId" in body, "a comparison emitter has its name"
+    assert "shadowId === 'none' ? 'none' : engineLabel(shadowId)" in body, "a comparison emitter has its name"
 
 
 def test_the_new_view_words_are_catalog_text_in_every_language() -> None:

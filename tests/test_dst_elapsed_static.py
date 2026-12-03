@@ -50,7 +50,7 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("coordinator.py", "_fan_remote_event_age_seconds", "dt_util.now() - stamp"): _ISO,
     ("coordinator.py", "_sample_all_observations", "now - active_start"): _ISO,
     ("coordinator.py", "_sample_all_observations", "now - start_ts"): _ISO,
-    ("coordinator.py", "_sample_all_observations", "now - dt_util.parse_datetime(_last_s)"): _ISO,
+    ("coordinator.py", "_sample_all_observations", "now - cast(datetime, dt_util.parse_datetime(_last_s))"): _ISO,
     ("coordinator.py", "_sample_all_observations", "now - _first_ts"): _ISO,
     ("coordinator.py", "_obs_elapsed_minutes", "now - start"): _ISO,
     ("coordinator.py", "_cycle_refit_due_modes", "now_ts - last"): _MONOTONIC,

@@ -32,7 +32,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from enum import StrEnum
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 from . import i18n
 from .const import (
@@ -703,7 +703,23 @@ class BandSpec:
     context: str = "comfort"  # comfort | prefer_savings | sleep | away | vacation | tou_expansion
 
 
-BandFn = Callable[[datetime, str], BandSpec]  # (instant, occupancy_mode) -> band; the engine's own resolver
+class BandLike(Protocol):
+    """What the timeline reads of a band: ``BandSpec`` or the engine's ``ComfortBand`` (same four fields)."""
+
+    @property
+    def floor(self) -> float: ...
+
+    @property
+    def ceiling(self) -> float: ...
+
+    @property
+    def active(self) -> str: ...
+
+    @property
+    def context(self) -> str: ...
+
+
+BandFn = Callable[[datetime, str], BandLike]  # (instant, occupancy_mode) -> band; the engine's own resolver
 
 
 @dataclass

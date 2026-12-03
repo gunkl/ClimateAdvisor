@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.3] — 2026-12-03
+
+### Internal
+- #1645: `coordinator.py` now passes strict type checking; no change in behavior. With it, every module of the integration but `automation.py` is under strict typing (#1637). Along the way, an older copy of the daily solar phase re-fit that a later definition in the same class always replaced was removed.
+
 ## [1.0.2] — 2026-12-03
 
 ### Internal

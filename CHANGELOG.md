@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.136] — 2026-12-03
+
+### Added
+- #1775: the simulator can now model radiator and underfloor homes. A new option makes the simulated house heat through a slow emitter, so the room warms slowly after heating starts and keeps warming after it stops. Off by default; the existing simulated homes and scenarios are unchanged.
+
 ## [0.9.133] — 2026-12-03
 
 ### Changed

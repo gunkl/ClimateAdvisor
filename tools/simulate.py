@@ -690,6 +690,14 @@ def main() -> int:
     parser.add_argument("--shrink", action="store_true", help="with --replay-generated: also write a shrunk copy")
     parser.add_argument("--profile", default="coordinator", help="generator profile: coordinator | engine | mixed")
     parser.add_argument(
+        "--emitter-tau-h",
+        type=float,
+        metavar="HOURS",
+        help="Issue #1775: with --generate / --generate-day, model a radiator / underfloor home: heating charges a "
+        "first-order emitter with this time constant (hours), so the room keeps warming after the heat stops. "
+        "Default: the forced-air plant",
+    )
+    parser.add_argument(
         "--waiver-ledger",
         metavar="PATH",
         help="Issue #1153: with --generate, judge hard hits against this strict, issue-linked waiver ledger "
@@ -814,7 +822,7 @@ def _run(args: argparse.Namespace) -> int:
         if args.replay_generated:
             return _replay.cli_replay(args.replay_generated, do_shrink=args.shrink)
         if args.generate_day is not None:
-            return _replay.cli_generate_day(args.generate_day, args.profile)
+            return _replay.cli_generate_day(args.generate_day, args.profile, emitter_tau_h=args.emitter_tau_h)
         return _replay.cli_generate(
             args.seeds,
             args.generate,
@@ -824,6 +832,7 @@ def _run(args: argparse.Namespace) -> int:
             issue_state_file=args.issue_state_file,
             hits_out=args.hits_out,
             defer_stale=args.ledger_defer_stale,
+            emitter_tau_h=args.emitter_tau_h,
         )
 
     for d in STATE_DIRS.values():

@@ -15,7 +15,7 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 | 1 | Storage, Configure → Rooms (list/add/edit/delete, validation, 17 languages), docs row | **shipped in 0.9.126** |
 | 2 | Pure decision module `room_demand.py` (strict typed) plus decision-table unit tests (°F and °C, hysteresis, dwell, stale) | **shipped in 0.9.127** |
 | 3 | Coordinator wiring (listeners, latch, chart_log) and the two entity types, real-HA tests (create, remove, translate, unavailable, observe-only), a simulation scenario showing no chatter | **shipped in 0.9.129** |
-| 4 | README entity table and example automations; quality-scale notes; a "Balancing manual registers" guide (see below) | planned |
+| 4 | README Rooms section, entity row and an example automation; quality-scale notes; the [Balancing manual registers](balancing-manual-registers.md) guide; small PR 3 follow-ups (offset plausibility guard, dropout-grace wording) | **shipped in 0.9.131** |
 | 5 | Rooms panel in the Climate Advisor dashboard: per-room performance and register/airflow advice, display only (see below) | planned |
 
 ## Owner decisions (2026-12-03)
@@ -127,7 +127,7 @@ staleness comparison is the shared pure `temperature.is_timestamp_stale` (also u
 | Flip | `heat_needed` → `cool_needed` (or back) directly when the room crosses the whole band and passes the far entry margin |
 | Minimum hold | after any state is entered (satisfied included) no change for 10 min; a change is allowed at exactly 10 min; a direct flip obeys it too; no latch time means no hold; an entry time in the future (clock moved back) or not comparable with `now` counts as an expired hold, never a freeze; the original entry time is kept while the state is held |
 | Unavailable | sensor unavailable, non-numeric (None, text, bool, NaN, infinity), no usable band, or last seen more than 120 min ago (exactly 120 min is still fresh) → `unavailable`, `delta_f` None, and `decide_room_demand` returns no latch (see the dropout grace below for what the caller keeps). A missing or incomparable `last_seen` (not a datetime, naive against aware) counts as fresh, like `is_sensor_stale` |
-| Dropout grace (0.9.129) | the caller keeps the room's last held state and entry time through an unavailable or silent period of up to `ROOM_DROPOUT_GRACE_MINUTES` (15; exactly 15 is still kept) and feeds them back when the sensor returns, so hysteresis and the hold carry on as if there had been no gap. The entity still shows `unavailable` during the dropout. The hold clock keeps running through the gap (the entry time is not moved, so a release that came due during a 10-minute dropout shows as soon as the sensor returns). After more than 15 minutes unavailable the latch is dropped and the room starts fresh (no hold). A gap start in the future or not comparable with `now` counts as over. Pure helpers `RoomLatch`, `latch_for_decision(latch, now)` and `latch_after(previous, decision, now)` in `room_demand.py`, so `decide_room_demand` itself stays unchanged |
+| Dropout grace (0.9.129) | the caller keeps the room's last held state and entry time through an unavailable period (sensor unavailable or silent, or the zone's band missing: every `unavailable` decision counts the same) of up to `ROOM_DROPOUT_GRACE_MINUTES` (15; exactly 15 is still kept) and feeds them back when the sensor returns, so hysteresis and the hold carry on as if there had been no gap. The entity still shows `unavailable` during the dropout. The hold clock keeps running through the gap (the entry time is not moved, so a release that came due during a 10-minute dropout shows as soon as the sensor returns). After more than 15 minutes unavailable the latch is dropped and the room starts fresh (no hold). A gap start in the future or not comparable with `now` counts as over. Pure helpers `RoomLatch`, `latch_for_decision(latch, now)` and `latch_after(previous, decision, now)` in `room_demand.py`, so `decide_room_demand` itself stays unchanged |
 | Delta | `delta_f` = signed distance outside the band now: negative below low, positive above high, 0.0 inside; unrounded; always against the band in force, not the latch |
 | Band change mid-latch | the latch is re-evaluated against the new band (an away/vacation context switch); the minimum hold still applies |
 
@@ -159,7 +159,7 @@ never the unique id.
 Demand attributes (all in the zone's display unit; absolute temperatures with `display_temp`, delta and offset
 scale-only): `source_entity` (the room sensor), `temperature`, `target_low`, `target_high` (the band edges in force,
 from `active_thresholds_for()`, the same dict the Heat / Cool Threshold sensors read), `delta`, `offset_from_main`
-(room minus the zone's main indoor reading, never the sleep-window swap; None when either is unreadable. The main reading is read without the indoor resolver, which keeps companion and recalibration state and must not run on every room event: it is the configured indoor sensor (or `input_number`) read like a room sensor, in its own unit and with the 12-hour silence rule, or else the thermostat's `current_temperature`; the thermostat's finer companion sensor is not used here),
+(room minus the zone's main indoor reading, never the sleep-window swap; None when either is unreadable. The main reading is read without the indoor resolver, which keeps companion and recalibration state and must not run on every room event: it is the configured indoor sensor (or `input_number`) read like a room sensor, in its own unit and with the 12-hour silence rule, or else the thermostat's `current_temperature`; the thermostat's finer companion sensor is not used here. Since 0.9.131 a main reading outside the plausible indoor range, 40 to 110 °F (`indoor_temp.MIN_PLAUSIBLE_INDOOR_F` / `MAX_PLAUSIBLE_INDOOR_F`, the range the indoor resolver applies), counts as no reading, so a thermostat glitch cannot produce a huge offset; and any exception while reading the main sensor blanks only this attribute (logged once per room at debug), never the room's state),
 `band_context` (the band's `context`: comfort, prefer_savings, sleep, away, vacation, tou_expansion, tou_bank),
 `zone_hvac_action` (the thermostat's `hvac_action`, None when it reports none) and `automation_enabled` (False in
 observe-only: the room outputs keep publishing, Q10). Q4: away and vacation keep computing against the setback band;
@@ -223,7 +223,7 @@ tier (not in `tools/simulations`, whose scenario format drives the control engin
 
 ## Owner additions (2026-12-03)
 
-**PR 4 docs: "Balancing manual registers" guide.** A per-room imbalance template sensor (`offset_from_main`, only
+**PR 4 docs: ["Balancing manual registers" guide](balancing-manual-registers.md) (shipped in 0.9.131).** A per-room imbalance template sensor (`offset_from_main`, only
 while heating or cooling), a 7-day `statistics` mean, a dashboard card ranking rooms with "open more / close a bit"
 hints, and an optional weekly digest automation; the same for cooling, with the advice reversed.
 

@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Räume",
-        "description": "Füge bis zu {max} Räume hinzu, jeden mit eigenem Temperatursensor ({count} hinzugefügt). Vorerst werden die Räume nur gespeichert: An der Regelung dieser Zone ändert sich nichts. Eine kommende Version gibt jedem Raum eine Ausgabe „Heizen nötig / Kühlen nötig“.{notice}",
+        "description": "Füge bis zu {max} Räume hinzu, jeden mit eigenem Temperatursensor ({count} hinzugefügt). Jeder Raum erhält einen Sensor „Komfortbedarf“ (Heizbedarf / Kühlbedarf / erfüllt) und einen Sensor „Komfortabweichung“ (standardmäßig deaktiviert). Lade Climate Advisor nach dem Speichern neu, um die Änderungen zu übernehmen. Die Räume ändern nie, wie diese Zone geregelt wird.{notice}",
         "data": {
           "room_manage": "Raum verwalten"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Kühlschwelle"
+      },
+      "room_comfort_demand": {
+        "name": "{room} Komfortbedarf",
+        "state": {
+          "heat_needed": "Heizbedarf",
+          "cool_needed": "Kühlbedarf",
+          "satisfied": "Erfüllt"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} Komfortabweichung"
       }
     },
     "switch": {

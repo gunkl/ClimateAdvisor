@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Habitaciones",
-        "description": "Añade hasta {max} habitaciones, cada una con su propio sensor de temperatura ({count} añadidas). Por ahora las habitaciones solo se guardan: no cambia nada en cómo se controla esta zona. Una próxima versión dará a cada habitación una salida de «necesita calefacción / necesita refrigeración».{notice}",
+        "description": "Añade hasta {max} habitaciones, cada una con su propio sensor de temperatura ({count} añadidas). Cada habitación recibe un sensor de «demanda de confort» (necesita calefacción / necesita refrigeración / satisfecho) y un sensor de «desviación de confort» (desactivado por defecto). Recarga Climate Advisor tras guardar para aplicar los cambios. Las habitaciones nunca cambian cómo se controla esta zona.{notice}",
         "data": {
           "room_manage": "Gestionar habitación"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Umbral de refrigeración"
+      },
+      "room_comfort_demand": {
+        "name": "{room} demanda de confort",
+        "state": {
+          "heat_needed": "Necesita calefacción",
+          "cool_needed": "Necesita refrigeración",
+          "satisfied": "Satisfecho"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} desviación de confort"
       }
     },
     "switch": {

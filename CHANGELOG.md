@@ -8,6 +8,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Added
 - #1775 (phase 3): radiator and underfloor homes can now choose the **Radiator / underfloor model** as the prediction engine (or as the comparison engine) in the zone's Configure dialog (the Settings tab shows which engine is in use). It is offered only when the heating system is set to radiators or underfloor, and it is never picked for you. Chosen, it times pre-heating, the ceiling guard, the window-close time and setback depth, and draws the chart line and Next 24 hours plan, exactly as the standard model does; while it is still learning your home, Climate Advisor uses its default plan and the chart shows the schedule estimate. If you later switch the heating system back to forced air, the zone uses the standard model and your choice comes back when you switch to radiators again. For the bedroom sensor at night its forecast follows the standard model's rule, which for this one-room model means no separate bedroom adjustment. Nothing else in how the house is controlled changes. An older version of Climate Advisor does not know the new choice and falls back to the standard model.
 
+## [0.9.129] — 2026-12-03
+
+### Added
+- #1353 (room sensors, part 3): each room you add under Configure -> Rooms now gets two sensors on that zone's device. **"<Room> comfort demand"** says `heat needed`, `cool needed` or `satisfied` (translated in every supported language) and shows the room's temperature, the comfort band, how far outside it the room is, and whether the zone is in observe-only mode; it reads `unavailable` when the room's sensor is unavailable, missing or has been silent for more than 120 minutes (and goes unavailable right at 120 minutes). A sensor that drops out for 15 minutes or less does not make the room forget its state. **"<Room> comfort delta"** is the same distance as a number in your temperature unit (0 while the room is inside the band); it is a temperature difference, so changing its unit in the entity settings converts it correctly (no 32-degree offset), and it is switched off by default; enable it from the entity settings if you want to chart it. A room needs heat only once it is more than 0.5 °F (0.3 °C) below the comfort band and is released once it is a little way back inside (0.5 °F / 0.3 °C), and a state is held for at least 10 minutes, so the outputs do not flicker at the edge. Use them in your own register or damper automations: Climate Advisor never controls dampers, and rooms never change how the zone is controlled or learned. The held state is not saved, so after a restart a room starts fresh.
+- Each room's temperature is also recorded in the zone's chart history (older versions simply ignore the extra data).
+
+### Changed
+- Saving changes under Configure -> Rooms now asks you to reload the integration (the usual repair prompt), because the room sensors are created when the zone loads: new or renamed rooms appear after that reload. Deleting a room removes its sensors.
+
 ## [0.9.128] — 2026-12-03
 
 ### Changed

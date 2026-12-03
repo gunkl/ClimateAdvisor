@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Stanze",
-        "description": "Aggiungi fino a {max} stanze, ognuna con il proprio sensore di temperatura ({count} aggiunte). Per ora le stanze vengono solo salvate: nulla cambia nel modo in cui questa zona viene controllata. Una prossima versione darà a ogni stanza un'uscita «serve riscaldamento / serve raffrescamento».{notice}",
+        "description": "Aggiungi fino a {max} stanze, ognuna con il proprio sensore di temperatura ({count} aggiunte). Ogni stanza riceve un sensore «richiesta di comfort» (serve riscaldamento / serve raffrescamento / soddisfatto) e un sensore «scostamento di comfort» (disattivato per impostazione predefinita). Ricarica Climate Advisor dopo il salvataggio per applicare le modifiche. Le stanze non cambiano mai il modo in cui questa zona viene controllata.{notice}",
         "data": {
           "room_manage": "Gestisci stanza"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Soglia di raffreddamento"
+      },
+      "room_comfort_demand": {
+        "name": "{room} richiesta di comfort",
+        "state": {
+          "heat_needed": "Serve riscaldamento",
+          "cool_needed": "Serve raffrescamento",
+          "satisfied": "Soddisfatto"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} scostamento di comfort"
       }
     },
     "switch": {

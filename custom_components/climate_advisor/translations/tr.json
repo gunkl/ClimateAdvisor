@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Odalar",
-        "description": "Her biri kendi sıcaklık sensörüne sahip en fazla {max} oda ekleyin ({count} eklendi). Şimdilik odalar yalnızca kaydedilir: bu bölgenin nasıl kontrol edildiğinde hiçbir şey değişmez. Sonraki bir sürüm her odaya \"ısıtma gerekli / soğutma gerekli\" çıkışı verecek.{notice}",
+        "description": "Her biri kendi sıcaklık sensörüne sahip en fazla {max} oda ekleyin ({count} eklendi). Her oda bir \"konfor ihtiyacı\" sensörü (ısıtma gerekli / soğutma gerekli / yeterli) ve bir \"konfor sapması\" sensörü (varsayılan olarak devre dışı) alır. Değişiklikleri uygulamak için kaydettikten sonra Climate Advisor'ı yeniden yükleyin. Odalar bu bölgenin nasıl kontrol edildiğini asla değiştirmez.{notice}",
         "data": {
           "room_manage": "Odayı yönet"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Soğutma eşiği"
+      },
+      "room_comfort_demand": {
+        "name": "{room} konfor ihtiyacı",
+        "state": {
+          "heat_needed": "Isıtma gerekli",
+          "cool_needed": "Soğutma gerekli",
+          "satisfied": "Yeterli"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} konfor sapması"
       }
     },
     "switch": {

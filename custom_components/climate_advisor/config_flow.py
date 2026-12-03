@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector, translation
 
-from . import ai_settings_sync, prediction_engines, reauth, rooms, zone_registry
+from . import ai_settings_sync, prediction_engines, reauth, room_tracker, rooms, zone_registry
 from .const import (
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
@@ -1247,9 +1247,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 self._updates.pop(key, None)
         self._updates.update(user_input)
 
-    async def _commit_section(
-        self, user_input: dict[str, Any], clearable_keys: tuple[str, ...] = (), *, reload_needed: bool = True
-    ) -> None:
+    async def _commit_section(self, user_input: dict[str, Any], clearable_keys: tuple[str, ...] = ()) -> None:
         """Persist one section's submitted values immediately — write only, no reload (Issue #573).
 
         Previously (Issue #557), Submit both wrote the config entry AND
@@ -1263,9 +1261,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         page) or HA restarts — a "reload_needed" repair issue is raised to make
         that visible on the integration's page rather than requiring a
         dedicated in-flow reload control.
-
-        ``reload_needed=False`` (Issue #1353): the section's keys are not read by the running zone yet (the
-        room list, until its outputs ship), so saving changes nothing a reload would apply and no repair is raised.
         """
         if clearable_keys:
             self._apply_step_input(user_input, clearable_keys)
@@ -1277,11 +1272,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             data.pop(key, None)
 
         self.hass.config_entries.async_update_entry(self.config_entry, data=data)
-        if not reload_needed:
-            _LOGGER.info("Options section saved — nothing to reload")
-            self._updates = {}
-            self._removed = set()
-            return
         # Issue #812: entry-scoped issue_id + data={"entry_id": ...} so a
         # multi-zone install's Repairs "Fix" targets THIS zone specifically,
         # not always the first config entry — see repairs.py's
@@ -1710,7 +1700,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         )
 
     async def async_step_rooms_add(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
-        """Add one room (a new uuid). Saving needs no reload: nothing reads the rooms yet (no repair is raised)."""
+        """Add one room (a new uuid). Saving raises the "reload needed" repair: the room's outputs appear on reload."""
         return await self._room_form("rooms_add", None, user_input)
 
     async def async_step_rooms_edit(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
@@ -1727,7 +1717,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     async def _room_form(
         self, step_id: str, existing: dict[str, Any] | None, user_input: dict[str, Any] | None
     ) -> config_entries.ConfigFlowResult:
-        """The add/edit form of one room: validate, save without a reload, or show the form again with errors."""
+        """The add/edit form of one room: validate and save (a reload applies it), or show the form with errors."""
         errors: dict[str, str] = {}
         room_list = rooms.stored_rooms(self.config_entry.data)
         editing_id = existing["id"] if existing is not None else None
@@ -1735,7 +1725,11 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             if existing is not None and user_input.get("delete_room"):
                 room_list = [r for r in room_list if r["id"] != editing_id]
-                await self._commit_section({rooms.CONF_ROOMS: room_list}, reload_needed=False)
+                await self._commit_section({rooms.CONF_ROOMS: room_list})
+                # The room's two outputs go with it now; the reload (the repair above) rebuilds the rest (Issue #1353).
+                room_tracker.remove_stale_room_entities(
+                    self.hass, self.config_entry.entry_id, [r["id"] for r in room_list]
+                )
                 _LOGGER.info("Room deleted: rooms=%d", len(room_list))
                 self._editing_room_id = None
                 return await self.async_step_rooms()
@@ -1768,7 +1762,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     room_list = [room if r["id"] == editing_id else r for r in room_list]
                 else:
                     room_list = [*room_list, room]
-                await self._commit_section({rooms.CONF_ROOMS: room_list}, reload_needed=False)
+                await self._commit_section({rooms.CONF_ROOMS: room_list})
                 _LOGGER.info("Room %s: rooms=%d", "updated" if existing is not None else "added", len(room_list))
                 self._editing_room_id = None
                 return await self.async_step_rooms()

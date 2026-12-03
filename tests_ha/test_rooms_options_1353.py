@@ -5,7 +5,8 @@ sensor. Later they rename it and point it at another sensor, and finally delete 
 form with a message: no sensor, a sensor that is not a temperature (a humidity sensor), the zone's main indoor
 sensor, the thermostat's own temperature sensor, a sensor another room uses, a name another room has. The
 bedroom (sleep) sensor is allowed. At 10 rooms "Add a room" is gone and the form says why. Saving a room changes
-nothing in how the zone runs yet, so the zone is not reloaded and no "reload needed" repair appears. A zone saved
+nothing in the running zone until it reloads: the save raises the "reload needed" repair (PR 3 of #1353 made the
+zone read the rooms) and does not reload by itself. A zone saved
 before rooms existed, or one whose rooms carry a field from a later release, still loads.
 
 Real Home Assistant: the FlowManager, schema and selector validation, the entity and device registries (the
@@ -110,7 +111,7 @@ def _reload_issue(house):
     return ir.async_get(house.hass).async_get_issue(CA_DOMAIN, f"reload_needed_{house.ca_entry.entry_id}")
 
 
-async def test_add_edit_delete_a_room_without_a_reload(make_house) -> None:
+async def test_add_edit_delete_a_room_asks_for_a_reload_but_does_not_reload(make_house) -> None:
     house = await _house(make_house)
     assert "rooms" not in house.ca_entry.data, "a zone from before rooms stores nothing"
     coordinator = house.ca_entry.runtime_data
@@ -143,11 +144,12 @@ async def test_add_edit_delete_a_room_without_a_reload(make_house) -> None:
     assert house.ca_entry.data["rooms"] == []
     assert _choices(result) == ["add_new"]
 
-    # Nothing reads the rooms yet: the zone was not reloaded and no "reload needed" repair was raised.
+    # The zone reads the rooms (R3a PR 3): the save raises the "reload needed" repair and leaves the running zone as it
+    # was (no reload by itself; the room outputs appear with the reload).
     assert house.ca_entry.state is ConfigEntryState.LOADED
     assert house.ca_entry.runtime_data is coordinator
     assert "rooms" not in coordinator.config
-    assert _reload_issue(house) is None
+    assert _reload_issue(house) is not None
 
 
 async def test_every_room_error_is_shown_and_the_bedroom_sensor_is_allowed(make_house) -> None:
@@ -197,7 +199,7 @@ async def test_every_room_error_is_shown_and_the_bedroom_sensor_is_allowed(make_
         ("Bedroom", BEDROOM),
         ("Den", NO_CLASS),
     ]
-    assert _reload_issue(house) is None
+    assert _reload_issue(house) is not None
 
 
 async def test_the_eleventh_room_is_refused(make_house) -> None:

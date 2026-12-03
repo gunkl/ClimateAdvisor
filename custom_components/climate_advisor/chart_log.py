@@ -116,14 +116,18 @@ def _bucket_comfort_target(group: list[dict[str, Any]]) -> float | None:
     return round(sum(vals) / len(vals), 1)
 
 
-def _bucket_indoor_sensors(group: list[dict[str, Any]]) -> dict[str, float | None] | None:
+def _bucket_indoor_sensors(
+    group: list[dict[str, Any]], field: str = "indoor_sensors"
+) -> dict[str, float | None] | None:
     """Per-entity mean (2 dp) of the rows' ``indoor_sensors``, or None when no row in the bucket carried the field.
 
     Issue #1230 R0. Same precedent as ``comfort_target``: the key appears only when at least one row has it, under the
     same name in the hourly and daily shapes. An entity whose every reading in the bucket is None stays in the mapping
     as None (the sensor was configured but silent). Legacy rows without the field contribute nothing.
+
+    ``field`` names the per-row mapping: ``room_temps`` (Issue #1353, keyed by room id) is bucketed by the same rule.
     """
-    maps = [e["indoor_sensors"] for e in group if isinstance(e.get("indoor_sensors"), dict)]
+    maps = [e[field] for e in group if isinstance(e.get(field), dict)]
     if not maps:
         return None
     vals: dict[str, list[float]] = {}
@@ -309,6 +313,7 @@ class ChartStateLog:
         indoor_primary: float | None = None,
         comfort_target: float | None = None,
         indoor_sensors: dict[str, float | None] | None = None,
+        room_temps: dict[str, float | None] | None = None,
         occupancy: str | None = None,
         override: bool | None = None,
         band_sensor: str | None = None,
@@ -349,6 +354,14 @@ class ChartStateLog:
             one line per sensor. The key is present only when a mapping is given (new rows from the coordinator always
             give one); older rows lack it. Informational only: nothing reads it for a decision or a display, and
             ``get_chart_data()`` strips it from ``state_log`` (Issue #1230 R0).
+        room_temps: each room's sensor reading, ``{room_id: temp_f_or_None}`` in internal F rounded to 2 dp, one entry
+            per room the zone lists (Issue #1353, R3a). ``None`` = the room read nothing usable (missing, unavailable,
+            non-numeric, or silent for more than ``ROOM_STALE_MINUTES``). Keyed by the room's stored id, never its
+            sensor or name, so a rename or a swapped sensor keeps its line. A separate key from ``indoor_sensors`` on
+            purpose: the v4 thermal model fits a node per ``indoor_sensors`` entry, and room readings never enter
+            control or learning. The key is present only when a mapping is given (the coordinator gives none for a
+            zone with no rooms); older rows lack it, and an older release reading a newer file ignores it. Display and
+            the later balancing advice only; ``get_chart_data()`` strips it from ``state_log``.
         occupancy: the zone occupancy mode on this row (home, away, vacation or guest; Issue #1230 R2),
             so the Status chart can draw an Away / Vacation strip. Written when given; absent on older rows.
         override: True while a manual override or its grace period is active on this row (Issue #1230 R2). Written only
@@ -407,6 +420,8 @@ class ChartStateLog:
             entry["comfort_target"] = comfort_target
         if indoor_sensors is not None:
             entry["indoor_sensors"] = dict(indoor_sensors)
+        if room_temps is not None:
+            entry["room_temps"] = dict(room_temps)
         if occupancy is not None:
             entry["occupancy"] = occupancy
         if override:
@@ -632,6 +647,7 @@ class ChartStateLog:
             nat_vent_target_vals = [e["nat_vent_target"] for e in group if e.get("nat_vent_target") is not None]
             comfort_target = _bucket_comfort_target(group)
             indoor_sensors = _bucket_indoor_sensors(group)
+            room_temps = _bucket_indoor_sensors(group, "room_temps")
 
             summary: dict[str, Any] = {
                 "ts": bucket_key,
@@ -658,6 +674,8 @@ class ChartStateLog:
                 summary["comfort_target"] = comfort_target
             if indoor_sensors is not None:
                 summary["indoor_sensors"] = indoor_sensors
+            if room_temps is not None:
+                summary["room_temps"] = room_temps
             summary.update(_bucket_hold(group))
             summary.update(_bucket_context(group))
             summary.update(_bucket_optional_means(group, HUMIDITY_FEELSLIKE_KEYS))
@@ -693,6 +711,7 @@ class ChartStateLog:
             nat_vent_target_vals = [e["nat_vent_target"] for e in group if e.get("nat_vent_target") is not None]
             comfort_target = _bucket_comfort_target(group)
             indoor_sensors = _bucket_indoor_sensors(group)
+            room_temps = _bucket_indoor_sensors(group, "room_temps")
 
             summary: dict[str, Any] = {
                 "ts": f"{day_key}T00:00:00+00:00",
@@ -725,6 +744,8 @@ class ChartStateLog:
                 summary["comfort_target"] = comfort_target
             if indoor_sensors is not None:
                 summary["indoor_sensors"] = indoor_sensors
+            if room_temps is not None:
+                summary["room_temps"] = room_temps
             summary.update(_bucket_hold(group))
             summary.update(_bucket_context(group))
             summary.update(_bucket_optional_means(group, HUMIDITY_FEELSLIKE_KEYS))

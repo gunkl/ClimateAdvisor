@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Rooms",
-        "description": "Add up to {max} rooms, each with its own temperature sensor ({count} added). For now the rooms are only saved: nothing changes in how this zone is controlled. A following release gives each room a heat needed / cool needed output.{notice}",
+        "description": "Add up to {max} rooms, each with its own temperature sensor ({count} added). Each room gets a \"comfort demand\" sensor (heat needed / cool needed / satisfied) and a \"comfort delta\" sensor (disabled by default). Reload Climate Advisor after saving to apply changes. Rooms never change how this zone is controlled.{notice}",
         "data": {
           "room_manage": "Manage room"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Cool Threshold"
+      },
+      "room_comfort_demand": {
+        "name": "{room} comfort demand",
+        "state": {
+          "heat_needed": "Heat needed",
+          "cool_needed": "Cool needed",
+          "satisfied": "Satisfied"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} comfort delta"
       }
     },
     "switch": {

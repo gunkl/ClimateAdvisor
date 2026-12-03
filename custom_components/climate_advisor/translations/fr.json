@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Pièces",
-        "description": "Ajoutez jusqu'à {max} pièces, chacune avec son propre capteur de température ({count} ajoutées). Pour l'instant, les pièces sont seulement enregistrées : rien ne change dans la régulation de cette zone. Une prochaine version donnera à chaque pièce une sortie « chauffage nécessaire / refroidissement nécessaire ».{notice}",
+        "description": "Ajoutez jusqu'à {max} pièces, chacune avec son propre capteur de température ({count} ajoutées). Chaque pièce obtient un capteur « demande de confort » (chauffage nécessaire / refroidissement nécessaire / satisfait) et un capteur « écart de confort » (désactivé par défaut). Rechargez Climate Advisor après l'enregistrement pour appliquer les changements. Les pièces ne changent jamais la régulation de cette zone.{notice}",
         "data": {
           "room_manage": "Gérer la pièce"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Seuil de climatisation"
+      },
+      "room_comfort_demand": {
+        "name": "{room} demande de confort",
+        "state": {
+          "heat_needed": "Chauffage nécessaire",
+          "cool_needed": "Refroidissement nécessaire",
+          "satisfied": "Satisfait"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} écart de confort"
       }
     },
     "switch": {

@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Kamers",
-        "description": "Voeg tot {max} kamers toe, elk met een eigen temperatuursensor ({count} toegevoegd). Voorlopig worden de kamers alleen opgeslagen: er verandert niets aan hoe deze zone wordt geregeld. Een volgende versie geeft elke kamer een uitvoer 'verwarming nodig / koeling nodig'.{notice}",
+        "description": "Voeg tot {max} kamers toe, elk met een eigen temperatuursensor ({count} toegevoegd). Elke kamer krijgt een sensor 'comfortvraag' (verwarming nodig / koeling nodig / voldaan) en een sensor 'comfortafwijking' (standaard uitgeschakeld). Laad Climate Advisor na het opslaan opnieuw om de wijzigingen toe te passen. De kamers veranderen nooit hoe deze zone wordt geregeld.{notice}",
         "data": {
           "room_manage": "Kamer beheren"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Koeldrempel"
+      },
+      "room_comfort_demand": {
+        "name": "{room} comfortvraag",
+        "state": {
+          "heat_needed": "Verwarming nodig",
+          "cool_needed": "Koeling nodig",
+          "satisfied": "Voldaan"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} comfortafwijking"
       }
     },
     "switch": {

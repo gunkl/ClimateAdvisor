@@ -8,6 +8,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Added
 - #1353 (room sensors, part 1): a new **Rooms** section in the zone's Configure dialog. List up to 10 rooms per zone, each with a name ("Office", "Kids' room") and its own temperature sensor; edit or delete them at any time. Your zone's main indoor sensor and the thermostat's own temperature sensor cannot be used (the zone already reads them); the bedroom (sleep) sensor can. For now the rooms are only saved: nothing changes in how your house is controlled, and saving a room needs no reload. Each room's "heat needed / cool needed" output, for your own register or damper automations, arrives in a following release. Climate Advisor never controls dampers itself. Older releases simply ignore the saved rooms.
 
+## [0.9.122] — 2026-12-03
+
+### Fixed
+- #1756: a heat-only thermostat that keeps Climate Advisor's setpoint but reports its own schedule mode (`auto`), as a Netatmo thermostat does, is no longer shown as "not following the requested mode". Climate Advisor now judges such a thermostat by its setpoint: when it reports `auto` and holds the temperature Climate Advisor sent, the heat request counts as applied. This closes the false warning and Activity Log episode, and stops it from holding back the "house isn't warming" alert on Status. Climate Advisor also stops sending a heat mode switch before every setpoint write to such a thermostat (on a Netatmo that switch is a 30 °C boost) once it has seen the setpoint held; one switch after a restart is still sent. Nothing changes for thermostats that stay Off or in another mode (Sensi, ecobee), for heat/cool thermostats in `auto`, or for a heat-only thermostat whose schedule overrides the setpoint: they still warn and still get the switch.
+
+## [0.9.121] — 2026-12-03
+
+### Fixed
+- #1533 (developer tooling only; nothing changes for users): Reconfigure on the dev thermostat simulator no longer drops the occupancy schedules saved in its options. Fields you clear on the form stay cleared, and settings the form does not show are left alone.
+
+## [0.9.120] — 2026-12-03
+
+### Changed
+- #1495 (internal; nothing you will see changes): the Status chart's data no longer carries the `v4.scores` row counts copied from the last deploy-time backtest. No page or report showed them, and they only changed when a new version was deployed.
+
 ## [0.9.119] — 2026-12-03
 
 ### Fixed

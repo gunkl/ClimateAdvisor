@@ -23,7 +23,11 @@ from custom_components.climate_advisor.automation import (
     hvac_outcome_label,
 )
 from custom_components.climate_advisor.const import OWN_WRITE_ECHO_WINDOW_S
-from custom_components.climate_advisor.setpoint_verify_decision import ModeAlignmentOutcome, decide_mode_alignment
+from custom_components.climate_advisor.setpoint_verify_decision import (
+    ModeAlignmentOutcome,
+    aligned_via_setpoint,
+    decide_mode_alignment,
+)
 
 NOW = datetime(2026, 1, 12, 7, 0, 0, tzinfo=UTC)
 
@@ -81,6 +85,65 @@ class TestDecideModeAlignment:
     @pytest.mark.parametrize("live", [None, "", "unavailable", "unknown", 3])
     def test_unreadable_thermostat_cannot_be_judged(self, live):
         assert decide_mode_alignment(**_kw(live_state=live)) is ModeAlignmentOutcome.UNREADABLE
+
+
+class TestAlignedViaSetpoint:
+    """Issue #1756: a heat-only thermostat's schedule ``auto`` that holds the commanded setpoint is applied."""
+
+    def _kw(self, **over):
+        base = dict(
+            live_state="auto", heat_only_schedule_auto=True, reported_setpoint_f=70.0, commanded_setpoint_f=70.0
+        )
+        base.update(over)
+        return _kw(**base)
+
+    def test_heat_only_auto_holding_the_setpoint_is_its_own_outcome(self):
+        assert decide_mode_alignment(**self._kw()) is ModeAlignmentOutcome.ALIGNED_VIA_SETPOINT
+
+    def test_within_tolerance_holds_and_beyond_it_does_not(self):
+        assert decide_mode_alignment(**self._kw(reported_setpoint_f=70.5)) is ModeAlignmentOutcome.ALIGNED_VIA_SETPOINT
+        assert decide_mode_alignment(**self._kw(reported_setpoint_f=71.0)) is ModeAlignmentOutcome.MISALIGNED
+
+    def test_celsius_valve_rounding_to_half_degrees_still_holds(self):
+        # A 0.5 °C-step valve given 21.2 °C reports 21.0 °C; both are compared in internal °F (69.8 vs 70.16 °F).
+        commanded_f = 21.2 * 9 / 5 + 32
+        reported_f = 21.0 * 9 / 5 + 32
+        kw = self._kw(reported_setpoint_f=reported_f, commanded_setpoint_f=commanded_f)
+        assert decide_mode_alignment(**kw) is ModeAlignmentOutcome.ALIGNED_VIA_SETPOINT
+        # A schedule that moved it to 19 °C does not hold it.
+        kw = self._kw(reported_setpoint_f=19.0 * 9 / 5 + 32, commanded_setpoint_f=commanded_f)
+        assert decide_mode_alignment(**kw) is ModeAlignmentOutcome.MISALIGNED
+
+    @pytest.mark.parametrize("reported", [None, 86.0])
+    def test_setpoint_not_held_or_unreported_stays_misaligned(self, reported):
+        assert decide_mode_alignment(**self._kw(reported_setpoint_f=reported)) is ModeAlignmentOutcome.MISALIGNED
+
+    def test_no_commanded_setpoint_stays_misaligned(self):
+        assert decide_mode_alignment(**self._kw(commanded_setpoint_f=None)) is ModeAlignmentOutcome.MISALIGNED
+
+    def test_heat_cool_or_dual_setpoint_auto_is_untouched(self):
+        assert decide_mode_alignment(**self._kw(heat_only_schedule_auto=False)) is ModeAlignmentOutcome.MISALIGNED
+
+    def test_cool_is_never_aligned_via_auto(self):
+        assert decide_mode_alignment(**self._kw(requested_mode="cool")) is ModeAlignmentOutcome.MISALIGNED
+
+    def test_requested_off_vs_live_auto_stays_misaligned(self):
+        assert decide_mode_alignment(**self._kw(requested_mode="off")) is ModeAlignmentOutcome.MISALIGNED
+
+    @pytest.mark.parametrize("live", ["off", "cool", "heat_cool"])
+    def test_only_auto_counts_sensi_off_stays_misaligned(self, live):
+        kw = self._kw()
+        kw["live_state"] = live
+        assert decide_mode_alignment(**kw) is ModeAlignmentOutcome.MISALIGNED
+
+    def test_predicate_directly(self):
+        assert aligned_via_setpoint(
+            requested_mode="heat",
+            live_state="auto",
+            heat_only_schedule_auto=True,
+            reported_setpoint_f=70.0,
+            commanded_setpoint_f=70.0,
+        )
 
 
 def _engine(state: str = "off", *, temperature=None) -> AutomationEngine:
@@ -423,3 +486,168 @@ class TestRenderers:
         assert "accepting commands" in label
         for ev in ("hvac_mode_not_applied", "hvac_mode_applied_recovered", "hvac_command_recovered"):
             assert ev in _ctx._NO_DEDUP
+
+
+# --- Issue #1756: a Netatmo-like heat-only valve -------------------------------------------------------------------
+
+
+def _netatmo_engine(*, holds_setpoint: bool = True, modes=("auto", "heat", "off"), supported_features: int = 1):
+    """A Netatmo-like thermostat double: ``set_hvac_mode(heat)`` is a boost to 30 C (86 F); ``set_temperature`` is a
+    manual setpoint that reads back as ``auto`` holding it (``holds_setpoint=False``: the schedule overrides it)."""
+    engine = _engine("auto", temperature=60.0)
+    st = engine.hass.states.get.return_value
+    st.attributes = {"hvac_modes": list(modes), "supported_features": supported_features, "temperature": 60.0}
+    calls: list[tuple[str, dict]] = []
+
+    async def _call(domain, service, data, **_kw):
+        calls.append((service, dict(data)))
+        if service == "set_hvac_mode":
+            st.state = data["hvac_mode"]
+            if data["hvac_mode"] == "heat":
+                st.attributes["temperature"] = 86.0  # boost
+        elif service == "set_temperature":
+            st.state = "auto"
+            st.attributes["temperature"] = data["temperature"] if holds_setpoint else 62.0
+
+    engine.hass.services.async_call = AsyncMock(side_effect=_call)
+    engine.calls = calls
+    return engine
+
+
+def _mode_calls(engine):
+    return [d["hvac_mode"] for s, d in engine.calls if s == "set_hvac_mode"]
+
+
+class TestNetatmoLikeAutoHoldsSetpoint:
+    def _write_and_read_back(self, engine, timers):
+        asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
+        timers.fire(engine, 10)
+        timers.fire(engine, 130)
+
+    def test_auto_holding_the_setpoint_opens_no_episode(self):
+        engine = _netatmo_engine()
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            self._write_and_read_back(engine, timers)
+        assert "hvac_mode_not_applied" not in _names(engine)
+        assert engine._hvac_write_record.episode_reason is None
+        assert engine._auto_holds_setpoint is True
+
+    def test_open_false_episode_closes_through_reconcile(self):
+        engine = _netatmo_engine()
+        engine._update_write_record(episode_reason="heat", mismatch_since=NOW)
+        engine._last_commanded_hvac_mode = "heat"
+        engine._pending_setpoint_single = 70.0
+        engine._pending_setpoint_mode = "heat"
+        engine.hass.states.get.return_value.state = "auto"
+        engine.hass.states.get.return_value.attributes["temperature"] = 70.0
+        with patch.object(automation_module.dt_util, "now", return_value=NOW):
+            engine.reconcile_mode_episode()
+        assert engine._hvac_write_record.episode_reason is None
+        assert "hvac_mode_applied_recovered" in _names(engine)
+
+    def test_boost_loop_stops_after_the_setpoint_was_seen_held(self):
+        engine = _netatmo_engine()
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            self._write_and_read_back(engine, timers)
+            assert _mode_calls(engine) == ["heat"], "the first write sends one explicit heat switch"
+            engine._mode_switch_marker = None  # a later cycle, well past the dedupe window
+            asyncio.run(engine._set_temperature(71.0, reason="t2", mode="heat"))
+        assert _mode_calls(engine) == ["heat"], "no second boost once auto was seen holding the setpoint"
+        assert [s for s, _ in engine.calls][-1] == "set_temperature"
+
+    def test_flag_clears_when_a_later_read_in_auto_does_not_hold(self):
+        engine = _netatmo_engine()
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            self._write_and_read_back(engine, timers)
+            assert engine._auto_holds_setpoint is True
+            st = engine.hass.states.get.return_value
+            st.state = "auto"
+            st.attributes["temperature"] = 62.0  # the schedule took over
+            engine._hvac_command_pending = False
+            timers.fire(engine, 130)
+        assert engine._auto_holds_setpoint is False
+
+    def _write_and_read_back_misaligned(self, engine, timers):
+        asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
+        timers.fire(engine, 10)
+        _past_echo_window(timers, engine)
+
+    def test_never_skips_on_capabilities_alone(self):
+        """A heat-only valve whose schedule overrides the setpoint keeps getting the switch (and the warning)."""
+        engine = _netatmo_engine(holds_setpoint=False)
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            self._write_and_read_back_misaligned(engine, timers)
+            engine._mode_switch_marker = None
+            asyncio.run(engine._set_temperature(71.0, reason="t2", mode="heat"))
+        assert engine._auto_holds_setpoint is False
+        assert _mode_calls(engine) == ["heat", "heat"]
+        assert _names(engine).count("hvac_mode_not_applied") == 1
+
+    def test_heat_cool_thermostat_in_auto_with_matching_setpoint_still_warns(self):
+        engine = _netatmo_engine(modes=("auto", "heat", "cool", "off"), supported_features=3)
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            self._write_and_read_back_misaligned(engine, timers)
+        assert engine._auto_holds_setpoint is False
+        assert _names(engine).count("hvac_mode_not_applied") == 1
+
+    def test_sensi_like_off_still_warns_and_still_gets_the_switch(self):
+        engine = _engine("off", temperature=None)
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
+            timers.fire(engine, 10)
+            _past_echo_window(timers, engine)
+        assert "hvac_mode_not_applied" in _names(engine)
+        assert [c.args[1] for c in engine.hass.services.async_call.call_args_list][0] == "set_hvac_mode"
+
+
+class TestDiagnosticsLiveStateMatches:
+    """Issue #1756: ``last_command.live_state_matches_commanded`` agrees with the engine's own read-back."""
+
+    def _last_command(self, engine):
+        from types import SimpleNamespace
+
+        from custom_components.climate_advisor.diagnostic_snapshot import build_diagnostic_snapshot
+
+        coordinator = SimpleNamespace(
+            config={"climate_entity": "climate.thermostat", "temp_unit": "fahrenheit"},
+            automation_engine=engine,
+            _event_log=[],
+        )
+        return build_diagnostic_snapshot(engine.hass, coordinator)["last_command"]
+
+    def test_auto_holding_the_setpoint_matches(self):
+        engine = _netatmo_engine()
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
+        last = self._last_command(engine)
+        assert (last["mode"], last["live_state"]) == ("heat", "auto")
+        assert last["live_state_matches_commanded"] is True
+
+    def test_auto_not_holding_the_setpoint_does_not_match(self):
+        engine = _netatmo_engine(holds_setpoint=False)
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
+        assert self._last_command(engine)["live_state_matches_commanded"] is False
+
+    def test_sensi_off_does_not_match(self):
+        engine = _engine("off")
+        p1, p2, p3 = _patched(_Timers())
+        with p1, p2, p3:
+            asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
+        assert self._last_command(engine)["live_state_matches_commanded"] is False

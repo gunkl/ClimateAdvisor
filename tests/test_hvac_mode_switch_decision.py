@@ -64,6 +64,34 @@ class TestDecideExplicitModeSwitch:
         )
 
 
+class TestAutoHoldsSetpointSkipsTheSwitch:
+    """Issue #1756: once a read-back saw a heat-only ``auto`` hold the setpoint, the heat switch is skipped."""
+
+    def _decide(self, **over):
+        kw = dict(
+            commanded_mode="heat",
+            live_state="auto",
+            advertised_modes=("auto", "heat", "off"),
+            recent_switch_to_mode=False,
+            auto_holds_setpoint=True,
+        )
+        kw.update(over)
+        return decide_explicit_mode_switch(**kw)
+
+    def test_skipped_in_auto_once_the_setpoint_was_seen_held(self):
+        assert self._decide() is False
+
+    def test_still_switches_without_the_remembered_hold(self):
+        assert self._decide(auto_holds_setpoint=False) is True
+
+    @pytest.mark.parametrize("live", ["off", "cool", "heat_cool"])
+    def test_other_live_modes_still_switch_even_with_the_hold_remembered(self, live):
+        assert self._decide(live_state=live) is True  # Sensi/ecobee live off keeps getting the switch
+
+    def test_cool_is_never_skipped(self):
+        assert self._decide(commanded_mode="cool", advertised_modes=("auto", "cool", "heat", "off")) is True
+
+
 def _mock_engine(state: str = "off", modes=("off", "heat", "cool")) -> AutomationEngine:
     hass = MagicMock()
     hass.services.async_call = AsyncMock()

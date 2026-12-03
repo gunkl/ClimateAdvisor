@@ -21,7 +21,14 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor import automation as _am  # noqa: E402
-from tests.test_hvac_mode_alignment import NOW, _engine, _past_echo_window, _patched, _Timers  # noqa: E402
+from tests.test_hvac_mode_alignment import (  # noqa: E402
+    NOW,
+    _engine,
+    _netatmo_engine,
+    _past_echo_window,
+    _patched,
+    _Timers,
+)
 
 _PKG = Path(__file__).parent.parent / "custom_components" / "climate_advisor"
 
@@ -71,6 +78,18 @@ class TestComputeHvacControlIssues:
         assert [i["issue"] for i in out] == ["mode_not_obeyed"]
         d = out[0]["detail"]
         assert "heat" in d and "'off'" in d and "12 min" in d
+
+    def test_heat_only_auto_holding_the_setpoint_is_not_listed_as_not_obeyed(self):
+        """Issue #1756: the entry never contradicts a heat-only 'auto' that holds the setpoint CA sent."""
+        engine = _netatmo_engine(holds_setpoint=False)  # the schedule overrides it, so the episode opens
+        timers = _Timers()
+        p1, p2, p3 = _patched(timers)
+        with p1, p2, p3:
+            opened = _open_mode_episode(engine, timers)
+        coord = _coord(engine)
+        assert [i["issue"] for i in _issues(coord, opened + timedelta(minutes=12))] == ["mode_not_obeyed"]
+        engine.hass.states.get.return_value.attributes["temperature"] = 70.0  # now it holds CA's setpoint
+        assert _issues(coord, opened + timedelta(minutes=13)) == []
 
     def test_clears_when_episode_recovers(self):
         engine = _engine("off")

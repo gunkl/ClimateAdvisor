@@ -195,7 +195,7 @@ async def test_chart_data_carries_the_status_chart_v2_keys_and_the_engine_block(
     )
     resp = await client.get("/api/climate_advisor/chart_data", params={"entry_id": entry.entry_id, "range": "24h"})
     body = await resp.json()
-    assert body["v4"]["scores"] == {"v4_best_rows": 6, "scored_rows": 6, "rows": 6}
+    assert "scores" not in body["v4"]  # Issue #1495
     assert body["v4"]["ready"] is False and body["v4"]["reason"] == "no_model"  # still no model: nothing invented
     assert body["v4"]["corrected_outdoor"] == {"past": [], "future": []}  # no model yet: nothing invented
 

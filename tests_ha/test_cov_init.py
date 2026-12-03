@@ -2,8 +2,8 @@
 
 Occupant view: an owner upgrading from an old release whose weather entity was renamed keeps a working zone
 when Home Assistant has exactly one weather entity (it is picked up), and is told to pick one in the settings
-when it is ambiguous; stored preheat settings of the wrong type come back as the documented defaults instead
-of breaking the zone. Deleting a zone never fails because its files could not be removed.
+when it is ambiguous; stored toggles of the wrong type come back as the documented defaults instead of
+breaking the zone, and the removed pre-heat settings (#1377) are left alone. Deleting a zone never fails because its files could not be removed.
 
 Real Home Assistant: real config entries and state machine; ``async_migrate_entry`` / ``async_remove_entry``
 are called the way Home Assistant calls them.

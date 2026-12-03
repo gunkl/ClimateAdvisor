@@ -311,8 +311,7 @@ async def test_settings_errors_are_shown_then_fixed(make_house, no_ai_limit_read
     assert result["type"] is FlowResultType.MENU
     assert house.ca_entry.data["threshold_cool"] == 40
 
-    # Advanced: the five pre-heat settings were removed (Issue #1377); the form no longer shows them, and an
-    # entry that still stores them keeps those values untouched.
+    # Advanced: the five pre-heat settings were removed (Issue #1377); the form no longer shows them.
     result = await _open(hass, entry_id, "advanced")
     advanced = _shown_values(result)
     assert not {"adaptive_preheat_enabled", "min_preheat_minutes", "max_preheat_minutes"} & set(advanced)

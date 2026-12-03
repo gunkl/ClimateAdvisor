@@ -156,7 +156,7 @@ Learning only ever gives advice: suggestions never change your settings on their
 |---|---|---|---|
 | **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | v4 | v4, v3 |
 | **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, v4 |
-| **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time. The three adaptive settings below need it. | On | On, Off |
+| **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time. The two adaptive settings below need it. | On | On, Off |
 | **Adaptive Bedtime Setback** `adaptive_setback_enabled` | Sets how far the temperature may drop (or rise) overnight from how fast your house recovers, so it is back on target by morning. | On | On, Off |
 | **Weather Forecast Bias Correction** `weather_bias_enabled` | Corrects tomorrow's forecast for your location, from how far off past forecasts were. | On | On, Off |
 | **TOU Pre-conditioning Lead Time** `default_tou_lead_minutes` | How long before a high-cost period pre-conditioning starts, until your house's real heating and cooling rate is known. | 45 minutes | 30–240 minutes, in steps of 5 |

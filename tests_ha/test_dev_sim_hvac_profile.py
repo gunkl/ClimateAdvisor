@@ -164,3 +164,80 @@ async def test_edge_delay_never_shows_heating_in_off_mode(make_sim) -> None:
     assert house.thermostat.action == "heating"
     await house.occupant_sets_thermostat(mode="off")
     assert house.thermostat.action != "heating"
+
+
+# ---- radiator emitter (Issue #1775): heat reaches the room as a first-order lag of the boiler ----
+_RADIATOR_HOUSE = {**WINTER, "outdoor_f": 60.0, "high_f": 60.0, "low_f": 60.0, "initial_indoor_f": 66.0}
+
+
+async def _calling_for_heat(house, setpoint_f: float = 80.0) -> None:
+    """Automation off, the occupant asks for far more heat than the room can reach: the boiler runs until told."""
+    await house.set_automation(False)
+    await house.occupant_sets_thermostat(mode="heat", setpoint_f=setpoint_f)
+
+
+async def _air_trace(house, minutes: int) -> list[float]:
+    sim = sim_entity(house)
+    out = []
+    for _ in range(minutes * 2):
+        await house.advance(seconds=30)
+        out.append(sim._current_temp)
+    return out
+
+
+async def test_emitter_off_is_the_old_furnace(make_sim) -> None:
+    """tau 0 (the default): the room warms at once, as before; the entity says no emitter is configured."""
+    house = await make_sim(profile=SimProfile(heat_rate=12.0), **_RADIATOR_HOUSE)
+    assert house.hass.states.get(CLIMATE_ENTITY).attributes["emitter_tau_min"] == 0.0
+    await _calling_for_heat(house)
+    start = sim_entity(house)._current_temp
+    trace = await _air_trace(house, 6)
+    assert trace[-1] - start > 0.8, trace  # 12 F/h gross, ~0.9 F/h loss at this gap: about +1 F in 6 min
+
+
+async def test_emitter_warms_up_slowly_and_keeps_heating_after_the_stop(make_sim) -> None:
+    """tau 60: almost no heat in the first minutes; after the call ends the room keeps rising, then falls."""
+    house = await make_sim(profile=SimProfile.radiators(tau_min=60, heat_rate=12.0), **_RADIATOR_HOUSE)
+    sim = sim_entity(house)
+    attrs = house.hass.states.get(CLIMATE_ENTITY).attributes
+    assert attrs["emitter_tau_min"] == 60.0 and attrs["hvac_modes"] == ["off", "heat"]
+    await _calling_for_heat(house)
+    start = sim._current_temp
+    trace = await _air_trace(house, 6)
+    # the radiator has delivered ~0.06 F of heat in 6 min (12 F/h x t^2 / 2 tau) against ~+1 F with no emitter
+    assert trace[-1] - start < 0.15, trace
+    assert min(trace) < trace[-1], trace
+    assert 0.0 < house.hass.states.get(CLIMATE_ENTITY).attributes["emitter_f_per_h"] < 3.0
+
+    trace = await _air_trace(house, 90)  # the emitter is now hot: the room climbs
+    assert trace[-1] > start + 2.0, (start, trace[-1])
+    held = house.hass.states.get(CLIMATE_ENTITY).attributes["emitter_f_per_h"]
+    assert held > 8.0, held
+
+    # the occupant ends the call: the burner stops, the emitter still holds heat and the room keeps rising
+    await house.occupant_sets_thermostat(mode="off")
+    at_stop = sim._current_temp
+    after = await _air_trace(house, 120)
+    assert max(after) > at_stop + 0.8, (at_stop, max(after))
+    assert after[-1] < max(after) - 0.3, "the room only cools once the held heat is spent"
+    assert house.hass.states.get(CLIMATE_ENTITY).attributes["emitter_f_per_h"] < 0.2 * held  # two time constants later
+
+
+async def test_emitter_zero_stops_dead_with_the_call(make_sim) -> None:
+    """The same stop with no emitter: no heat is held, the room never rises after the burner stops."""
+    house = await make_sim(profile=SimProfile(heat_rate=12.0), **_RADIATOR_HOUSE)
+    sim = sim_entity(house)
+    await _calling_for_heat(house)
+    await _air_trace(house, 30)
+    await house.occupant_sets_thermostat(mode="off")
+    at_stop = sim._current_temp
+    after = await _air_trace(house, 60)
+    assert max(after) <= at_stop + 0.02, (at_stop, max(after))
+
+
+@pytest.mark.parametrize(
+    ("heat_only", "modes"), [(True, ["off", "heat"]), (False, ["off", "heat", "cool"])], ids=["heat_only", "default"]
+)
+async def test_heat_only_thermostat_serves_off_and_heat(make_sim, heat_only, modes) -> None:
+    house = await make_sim(profile=SimProfile(heat_only=heat_only), **WINTER)
+    assert house.hass.states.get(CLIMATE_ENTITY).attributes["hvac_modes"] == modes

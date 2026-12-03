@@ -38,6 +38,7 @@ from .const import (
     CONF_DEADBAND_COOL_F,
     CONF_DEADBAND_HEAT_F,
     CONF_EDGE_REPORT_DELAY_S,
+    CONF_EMITTER_TAU_MIN,
     CONF_HEAT_RATE_PRESET,
     CONF_IDLE_BEFORE_OVERRUN_S,
     CONF_INITIAL_TEMP_F,
@@ -79,6 +80,7 @@ from .hvac_profile import (
     DEFAULT_RATE_PRESET,
     DEFAULT_SENSOR_LAG_MIN,
     EDGE_REPORT_DELAY_MAX_S,
+    EMITTER_TAU_MAX_MIN,
     IDLE_BEFORE_OVERRUN_MAX_S,
     PRECISION_OPTIONS,
     RATE_PRESET_OPTIONS,
@@ -205,6 +207,7 @@ def _build_schema(*, defaults: dict[str, Any]) -> vol.Schema:
                     (CONF_BLOWER_OVERRUN_COOL_MIN, BLOWER_MAX_MIN, 0.5, "min"),
                     (CONF_COAST_COOL_RATE, COAST_RATE_MAX_F_PER_H, 0.1, "°F/hr"),
                     (CONF_COAST_COOL_TAU_MIN, COAST_TAU_MAX_MIN, 0.5, "min"),
+                    (CONF_EMITTER_TAU_MIN, EMITTER_TAU_MAX_MIN, 1.0, "min"),
                 )
             },
         }

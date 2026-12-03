@@ -38,10 +38,11 @@ from __future__ import annotations
 
 import bisect
 import logging
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeGuard, cast, runtime_checkable
 
 from .const import (
     CONF_HEATING_SYSTEM,
@@ -198,25 +199,57 @@ class V3Engine:
         return out
 
 
-class V4Engine:
-    """The per-sensor v4 engine: ``v4_shadow`` fit/predict, its model file and its ``V4Archive`` (1/4/12/24 h)."""
+class _HouseModelEngine(ABC):
+    """What v4 and the radiator / underfloor model share: a fitted nine-parameter house model, the ``*_shadow``
+    module that fits and predicts it, a ``predictor_*`` module that reads it back, a model store and an archive on
+    the source (the coordinator), and the same control interface (``control_model`` rates cache, ``control_path``,
+    ``HouseStepper``).
 
-    id = ENGINE_V4
-    label = "Standard model (v4)"
-    state_file = V4_MODEL_FILE
-    archive_file = V4_ARCHIVE_FILE
+    A subclass names its pieces (the class attributes below) and its two modules (``_shadow`` / ``_predictor``, imported
+    lazily) and keeps only what really differs: ``_run_cycle`` (the shadow's own return shape), ``_paths`` (how the
+    ``_ca`` line is derived) and, for the radiator model, ``available``. Everything that branches on "which engine" in
+    this module reads these attributes instead of an engine id."""
+
+    id: str
+    label: str
+    state_file: str
+    archive_file: str
+    fit_running_attr: str  # the source's flag that is True while this engine's fit runs
+    store_attr: str  # the source's model store (a coordinator attribute) ...
+    model_attr: str  # ... and the attribute of that store holding the fitted model dict
+    future_attr: str  # the source's newest display forecast ({"predictions": ...})
+    control_future_attr: str  # the source's forecast computed this cycle before the decisions
+    archive_attr: str  # the source's archive of what the engine said 1/4/12/24 h ahead
+    emitter_aware = False  # True: the house stepper also carries the emitter-aware fields (step_heat / coast)
     _rates_cache: tuple[Any, dict[str, Any]] | None = None
 
-    def fit(self, history: Mapping[str, Any]) -> Any:
-        from . import v4_shadow  # noqa: PLC0415
+    @abstractmethod
+    def _shadow(self) -> Any:
+        """The engine's ``*_shadow`` module (``run_fit`` / ``run_cycle``), imported lazily."""
 
-        model, _seconds, _summary = v4_shadow.run_fit(**dict(history))
+    @abstractmethod
+    def _predictor(self) -> Any:
+        """The engine's ``predictor_*`` module (``from_dict`` / ``control_rates``), imported lazily."""
+
+    @abstractmethod
+    def _run_cycle(self, state: Any, plan_inputs: Mapping[str, Any]) -> Any:
+        """The shadow module's ``run_cycle`` predictions (``{sensor: [(ts, temp_f)]}``)."""
+
+    @abstractmethod
+    def _paths(self, source: Any, future: Any) -> dict[str, Path]:
+        """``{sensor: [(ts, temp_f)]}`` from a cached forecast (``future``), with the ``_ca`` line derived."""
+
+    def loader(self) -> Callable[[dict[str, Any]], Any]:
+        """The model's ``from_dict`` (the loader returns None for a model that cannot be read back)."""
+        loader: Callable[[dict[str, Any]], Any] = self._predictor().from_dict
+        return loader
+
+    def fit(self, history: Mapping[str, Any]) -> Any:
+        model, _seconds, _summary = self._shadow().run_fit(**dict(history))
         return model
 
     def predict(self, state: Any, horizon_hours: float, plan_inputs: Mapping[str, Any]) -> dict[str, Path]:
-        from . import v4_shadow  # noqa: PLC0415
-
-        preds, _mass = v4_shadow.run_cycle(model_dict=state, **dict(plan_inputs))
+        preds = self._run_cycle(state, plan_inputs)
         if not preds:
             return {}
         out: dict[str, Path] = {}
@@ -231,9 +264,66 @@ class V4Engine:
         return str(state.get("confidence", "none")) if isinstance(state, Mapping) else "none"
 
     def state_of(self, source: Any) -> Any:
-        store = getattr(source, "_v4_store", None)
-        model = getattr(store, "v4_model", None)
+        store = getattr(source, self.store_attr, None)
+        model = getattr(store, self.model_attr, None)
         return model if isinstance(model, Mapping) else None
+
+    def future_path(self, source: Any) -> dict[str, Path]:
+        return self._paths(source, getattr(source, self.future_attr, None))
+
+    def control_model(self, state: Any, base: Mapping[str, Any] | None) -> dict[str, Any]:
+        """``base`` (the v3 thermal-model dict; swing, solar phase, ... stay v3's) with the model's rate scalars laid
+        over (``predictor_*.control_rates``; the emitter model uses v4's maths on its own house)."""
+        predictor = self._predictor()
+        out = dict(base or {})
+        if not isinstance(state, Mapping):
+            return out
+        key = (state.get("fitted_at"), state.get("confidence"), tuple(sorted((state.get("house") or {}).items())))
+        cached = self._rates_cache
+        if cached is None or cached[0] != key:
+            model = predictor.from_dict(dict(state))
+            cached = (key, predictor.control_rates(model) if model is not None else {})
+            self._rates_cache = cached
+        out.update(cached[1])
+        return out
+
+    def control_path(self, source: Any, now: datetime) -> dict[str, Path]:
+        """The forward prediction the coordinator computed THIS cycle before the decisions; none when stale."""
+        future = getattr(source, self.control_future_attr, None)
+        return _fresh_control_paths(lambda f: self._paths(source, f), future, now)
+
+    def past(self, source: Any, sensor: str, lead: str, start: float, end: float) -> dict[int, float]:
+        archive = getattr(source, self.archive_attr, None)
+        return dict(archive.series(sensor, lead, start, end)) if archive is not None else {}
+
+
+class V4Engine(_HouseModelEngine):
+    """The per-sensor v4 engine: ``v4_shadow`` fit/predict, its model file and its ``V4Archive`` (1/4/12/24 h)."""
+
+    id = ENGINE_V4
+    label = "Standard model (v4)"
+    state_file = V4_MODEL_FILE
+    archive_file = V4_ARCHIVE_FILE
+    fit_running_attr = "_v4_fit_running"
+    store_attr = "_v4_store"
+    model_attr = "v4_model"
+    future_attr = "_v4_last_future"
+    control_future_attr = "_v4_control_future"
+    archive_attr = "_v4_archive"
+
+    def _shadow(self) -> Any:
+        from . import v4_shadow  # noqa: PLC0415
+
+        return v4_shadow
+
+    def _predictor(self) -> Any:
+        from . import predictor_v4  # noqa: PLC0415
+
+        return predictor_v4
+
+    def _run_cycle(self, state: Any, plan_inputs: Mapping[str, Any]) -> Any:
+        preds, _mass = self._shadow().run_cycle(model_dict=state, **dict(plan_inputs))
+        return preds
 
     def _paths(self, source: Any, future: Any) -> dict[str, Path]:
         preds = future.get("predictions") if isinstance(future, Mapping) else None
@@ -249,36 +339,24 @@ class V4Engine:
                 out[CA_LINE] = list(out[primary])
         return out
 
-    def future_path(self, source: Any) -> dict[str, Path]:
-        return self._paths(source, getattr(source, "_v4_last_future", None))
+    def unusable_fit_notes(self, source: Any) -> tuple[str, str]:
+        """``(notice, refit_note)`` for refits that keep coming back unusable while the learned model stays in use
+        (Issue #1529, display only): the Status chart note from ``V4_UNUSABLE_WARN_REFITS`` in a row, and the AI context
+        line from the first one (with the count)."""
+        from . import v4_shadow  # noqa: PLC0415
 
-    def control_model(self, state: Any, base: Mapping[str, Any] | None) -> dict[str, Any]:
-        """``base`` (the v3 thermal-model dict; swing, solar phase, ... stay v3's) with v4's rate scalars laid over."""
-        from . import predictor_v4  # noqa: PLC0415
-
-        out = dict(base or {})
-        if not isinstance(state, Mapping):
-            return out
-        key = (state.get("fitted_at"), state.get("confidence"), tuple(sorted((state.get("house") or {}).items())))
-        cached = self._rates_cache
-        if cached is None or cached[0] != key:
-            model = predictor_v4.from_dict(dict(state))
-            cached = (key, predictor_v4.control_rates(model) if model is not None else {})
-            self._rates_cache = cached
-        out.update(cached[1])
-        return out
-
-    def control_path(self, source: Any, now: datetime) -> dict[str, Path]:
-        """The forward prediction the coordinator computed THIS cycle before the decisions; none when stale."""
-        future = getattr(source, "_v4_control_future", None)
-        return _fresh_control_paths(lambda f: self._paths(source, f), future, now)
-
-    def past(self, source: Any, sensor: str, lead: str, start: float, end: float) -> dict[int, float]:
-        archive = getattr(source, "_v4_archive", None)
-        return dict(archive.series(sensor, lead, start, end)) if archive is not None else {}
+        rec = getattr(getattr(source, "_v4_store", None), "unusable_fit", None)
+        notice = v4_shadow.unusable_fit_notice(rec)
+        refit_note = ""
+        if isinstance(rec, dict):
+            refit_note = (
+                f"{self.label}: {v4_shadow.describe_unusable_fit(rec)} (decisions still use that "
+                f"model; {rec.get('count', 1)} unusable refit(s) in a row)"
+            )
+        return notice, refit_note
 
 
-class EmitterEngine:
+class EmitterEngine(_HouseModelEngine):
     """The radiator / underfloor model (Issue #1775, phase 3): ``emitter_shadow`` fit/predict, its model file and its
     ``EmitterArchive`` (1/4/12/24 h), for the one line it predicts, ``_ca``.
 
@@ -289,41 +367,33 @@ class EmitterEngine:
     label = EMITTER_ENGINE_LABEL
     state_file = EMITTER_MODEL_FILE
     archive_file = EMITTER_ARCHIVE_FILE
-    _rates_cache: tuple[Any, dict[str, Any]] | None = None
+    fit_running_attr = "_emitter_fit_running"
+    store_attr = "_emitter_store"
+    model_attr = "model"
+    future_attr = "_emitter_last_future"
+    control_future_attr = "_emitter_control_future"
+    archive_attr = "_emitter_archive"
+    emitter_aware = True
 
     def available(self, config: Mapping[str, Any] | None) -> bool:
         """True when ``heating_system`` is radiators or underfloor (no option stored, or no config: forced air)."""
         return is_emitter_system(config)
 
-    def fit(self, history: Mapping[str, Any]) -> Any:
+    def _shadow(self) -> Any:
         from . import emitter_shadow  # noqa: PLC0415
 
-        model, _seconds, _summary = emitter_shadow.run_fit(**dict(history))
-        return model
+        return emitter_shadow
 
-    def predict(self, state: Any, horizon_hours: float, plan_inputs: Mapping[str, Any]) -> dict[str, Path]:
-        from . import emitter_shadow  # noqa: PLC0415
+    def _predictor(self) -> Any:
+        from . import predictor_emitter  # noqa: PLC0415
 
-        preds, _mass, _emitter = emitter_shadow.run_cycle(model_dict=state, **dict(plan_inputs))
-        if not preds:
-            return {}
-        out: dict[str, Path] = {}
-        for sensor, pts in preds.items():
-            if not pts:
-                continue
-            end = pts[0][0].timestamp() + horizon_hours * 3600.0
-            out[str(sensor)] = [(t, float(v)) for t, v in pts if t.timestamp() <= end]
-        return out
+        return predictor_emitter
 
-    def confidence(self, state: Any) -> str:
-        return str(state.get("confidence", "none")) if isinstance(state, Mapping) else "none"
+    def _run_cycle(self, state: Any, plan_inputs: Mapping[str, Any]) -> Any:
+        preds, _mass, _emitter = self._shadow().run_cycle(model_dict=state, **dict(plan_inputs))
+        return preds
 
-    def state_of(self, source: Any) -> Any:
-        store = getattr(source, "_emitter_store", None)
-        model = getattr(store, "model", None)
-        return model if isinstance(model, Mapping) else None
-
-    def _paths(self, future: Any) -> dict[str, Path]:
+    def _paths(self, source: Any, future: Any) -> dict[str, Path]:
         preds = future.get("predictions") if isinstance(future, Mapping) else None
         if not isinstance(preds, Mapping):
             return {}
@@ -332,33 +402,6 @@ class EmitterEngine:
         if CA_LINE not in out and primary is not None:  # the model's one node IS the reading Climate Advisor uses
             out[CA_LINE] = list(out[primary])
         return out
-
-    def future_path(self, source: Any) -> dict[str, Path]:
-        return self._paths(getattr(source, "_emitter_last_future", None))
-
-    def control_model(self, state: Any, base: Mapping[str, Any] | None) -> dict[str, Any]:
-        """``base`` (the v3 thermal-model dict) with the emitter model's rate scalars over it (v4's maths)."""
-        from . import predictor_emitter  # noqa: PLC0415
-
-        out = dict(base or {})
-        if not isinstance(state, Mapping):
-            return out
-        key = (state.get("fitted_at"), state.get("confidence"), tuple(sorted((state.get("house") or {}).items())))
-        cached = self._rates_cache
-        if cached is None or cached[0] != key:
-            model = predictor_emitter.from_dict(dict(state))
-            cached = (key, predictor_emitter.control_rates(model) if model is not None else {})
-            self._rates_cache = cached
-        out.update(cached[1])
-        return out
-
-    def control_path(self, source: Any, now: datetime) -> dict[str, Path]:
-        """The forward prediction the coordinator computed THIS cycle before the decisions; none when stale."""
-        return _fresh_control_paths(self._paths, getattr(source, "_emitter_control_future", None), now)
-
-    def past(self, source: Any, sensor: str, lead: str, start: float, end: float) -> dict[int, float]:
-        archive = getattr(source, "_emitter_archive", None)
-        return dict(archive.series(sensor, lead, start, end)) if archive is not None else {}
 
 
 def _fresh_control_paths(paths: Callable[[Any], dict[str, Path]], future: Any, now: datetime) -> dict[str, Path]:
@@ -538,13 +581,8 @@ def engine_state(source: Any, config: Mapping[str, Any] | None) -> dict[str, Any
             }
         )
     prim = next(c for c in catalogue if c["id"] == primary)
-    fitting = (
-        bool(getattr(source, "_v4_fit_running", False))
-        if primary == ENGINE_V4
-        else bool(getattr(source, "_emitter_fit_running", False))
-        if primary == ENGINE_EMITTER
-        else False
-    )
+    fit_attr = getattr(ENGINES[primary], "fit_running_attr", None)  # v3 (and a v5 without one) never "fits" here
+    fitting = bool(getattr(source, fit_attr, False)) if fit_attr else False
     fallback = not prim["usable"]
     if fallback and fitting:
         text = f"Learning: {ENGINES[primary].label} is fitting from your history"
@@ -555,17 +593,10 @@ def engine_state(source: Any, config: Mapping[str, Any] | None) -> dict[str, Any
     ready = (not fallback) and control_capable(ENGINES[primary])
     # Issue #1529: refits that keep coming back unusable while the learned model stays in use (display only)
     notice = refit_note = ""
-    if primary == ENGINE_V4 and not fallback:
+    notes = getattr(ENGINES[primary], "unusable_fit_notes", None)  # an engine that reports unusable refits (v4)
+    if callable(notes) and not fallback:
         try:
-            from . import v4_shadow  # noqa: PLC0415
-
-            rec = getattr(getattr(source, "_v4_store", None), "unusable_fit", None)
-            notice = v4_shadow.unusable_fit_notice(rec)  # Status chart note: from V4_UNUSABLE_WARN_REFITS in a row
-            if isinstance(rec, dict):  # AI context: from the first one, with the count
-                refit_note = (
-                    f"{ENGINES[primary].label}: {v4_shadow.describe_unusable_fit(rec)} (decisions still use that "
-                    f"model; {rec.get('count', 1)} unusable refit(s) in a row)"
-                )
+            notice, refit_note = notes(source)  # Status chart note / AI context line
         except Exception:  # noqa: BLE001 - display only
             notice = refit_note = ""
     return {
@@ -607,7 +638,18 @@ def _control_engine(config: Mapping[str, Any] | None) -> PredictionEngine:
     return ENGINES[primary_id(config)]
 
 
-def control_capable(engine: PredictionEngine) -> bool:
+@runtime_checkable
+class ControlEngine(PredictionEngine, Protocol):
+    """An engine that can drive decisions: it also answers the two control questions."""
+
+    def control_model(self, state: Any, base: Mapping[str, Any] | None) -> dict[str, Any]:
+        """``base`` (the v3 thermal-model dict) with this engine's rate scalars laid over it."""
+
+    def control_path(self, source: Any, now: datetime) -> dict[str, Path]:
+        """The forward prediction computed this cycle before the decisions (empty when stale)."""
+
+
+def control_capable(engine: PredictionEngine) -> TypeGuard[ControlEngine]:
     """An engine can drive decisions when it answers both control questions (a v5 without them stays display-only)."""
     return callable(getattr(engine, "control_model", None)) and callable(getattr(engine, "control_path", None))
 
@@ -672,12 +714,11 @@ def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepp
     heating at its instant rate (documented in ``docs/predictor-emitter-spec.md``)."""
     try:
         engine = _control_engine(config)
-        if engine.id not in (ENGINE_V4, ENGINE_EMITTER) or not control_ready(source, config):
+        if not isinstance(engine, _HouseModelEngine) or not control_ready(source, config):
             return None
         from . import predictor_emitter, predictor_v4  # noqa: PLC0415
 
-        loader = predictor_v4.from_dict if engine.id == ENGINE_V4 else predictor_emitter.from_dict
-        model = loader(dict(engine.state_of(source) or {}))
+        model = engine.loader()(dict(engine.state_of(source) or {}))
         if model is None:
             return None
         house = tuple(float(model.house[k]) for k in predictor_v4.HOUSE_KEYS)
@@ -686,7 +727,7 @@ def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepp
             return predictor_v4.free_step(house, t, mass, out=outdoor, win=win, fan=fan, hour=hour)
 
         heat_gain, cool_gain = max(house[7], 0.0), max(house[8], 0.0)
-        if engine.id == ENGINE_EMITTER and model.house["tau_e"] > predictor_emitter.TAU_NEGLIGIBLE_H:
+        if engine.emitter_aware and model.house["tau_e"] > predictor_emitter.TAU_NEGLIGIBLE_H:
             tau_e = float(model.house["tau_e"])
 
             def _step_heat(
@@ -727,7 +768,7 @@ def control_model(source: Any, config: Mapping[str, Any] | None, base: Any) -> A
         return base  # v3's own model, the very object the learning engine holds (identity: nothing changes for v3)
     if control_ready(source, config):
         try:
-            return engine.control_model(engine.state_of(source), base)  # type: ignore[attr-defined,no-any-return]
+            return cast("ControlEngine", engine).control_model(engine.state_of(source), base)
         except Exception:  # noqa: BLE001 - a broken engine reads as "not learned": the defaults, never a crash
             _LOGGER.debug("prediction engine %s: control_model failed", engine.id, exc_info=True)
     return {**dict(base or {}), **CONTROL_BLANK_MODEL}
@@ -739,7 +780,7 @@ def control_path(source: Any, config: Mapping[str, Any] | None, now: datetime) -
     if not control_ready(source, config):
         return None
     try:
-        pts = primary_path(engine.control_path(source, now))  # type: ignore[attr-defined]
+        pts = primary_path(cast("ControlEngine", engine).control_path(source, now))
     except Exception:  # noqa: BLE001
         _LOGGER.debug("prediction engine %s: control_path failed", engine.id, exc_info=True)
         return None

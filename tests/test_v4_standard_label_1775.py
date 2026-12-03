@@ -64,7 +64,8 @@ def test_every_locale_shows_the_new_name(lang: str) -> None:
     ]
     dash = _area("dashboard", lang)
     short = [
-        dash[k] for k in ("dashboard.pa.gate.th.v4", "dashboard.chart.series.engine_v4", "dashboard.pa.engine.v4_name")
+        dash[k]
+        for k in ("dashboard.pa.gate.th.v4", "dashboard.chart.series.engine_v4", "dashboard.debug.engine_v4_name")
     ]
     for text in shown + short:
         assert text.strip() not in ("v4", "")  # never the bare id again

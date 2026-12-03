@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "मानक मॉडल (v4)",
   "dashboard.chart.series.engine_emitter": "रेडिएटर / अंडरफ़्लोर मॉडल",
   "dashboard.pa.engine.emitter_name": "रेडिएटर / अंडरफ़्लोर मॉडल",
-  "dashboard.debug.engine_emitter_name": "रेडिएटर / अंडरफ़्लोर मॉडल"
+  "dashboard.debug.engine_emitter_name": "रेडिएटर / अंडरफ़्लोर मॉडल",
+  "dashboard.pa.tile.emitter_where": "इसका स्कोर डीबग टैब में है, यहाँ चार्ट में नहीं"
 }

@@ -776,7 +776,8 @@
 
   function renderTiles() {
     var sc = scoreInView(), v3 = hasV3(), box = $('tiles');
-    var selected = (S.data && S.data.primary_engine) === 'v3' ? 'v3' : 'v4'; // the primary engine chosen in Settings leads; the comparison engine follows
+    var primaryId = S.data && S.data.primary_engine;
+    var selected = primaryId === 'v3' ? 'v3' : primaryId === 'emitter' ? 'emitter' : 'v4'; // the primary engine chosen in Settings leads; the comparison engine follows
     var inView = function (n) { return T('tile.n_predictions', { n: n }); };
     var v4Miss = { l: T('tile.v4_miss'), v: fmiss(sc.v4_mae), n: sc.n ? inView(sc.n) : T('tile.no_v4_scored') };
     var v3Running = !S.data || S.data.primary_engine === 'v3' || S.data.shadow_engine === 'v3';
@@ -787,8 +788,12 @@
     var v3Miss = { l: T('tile.v3_miss'), v: v3 ? fmiss(sc.v3_mae) : '—', n: v3 ? (sc.n_v3 ? T('tile.v3_n', { engine: engineName('v3'), n: sc.n_v3 }) : engineName('v3')) : v3Why };
     var v4Bias = { l: T('tile.v4_bias'), v: fbias(sc.v4_bias), n: v3 ? T('tile.v3_bias_note', { v: fbias(sc.v3_bias) }) : T('tile.in_view') };
     var v3Bias = { l: T('tile.v3_bias'), v: v3 ? fbias(sc.v3_bias) : '—', n: T('tile.v4_bias_note', { v: fbias(sc.v4_bias) }) };
-    var tiles = selected === 'v3' ? [v3Miss, v4Miss, v3Bias] : [v4Miss, v3Miss, v4Bias];
-    tiles[0].n += ' · ' + T('tile.main_note', { shadow: S.data && S.data.shadow_engine ? S.data.shadow_engine : 'none' });  // separate facts joined by a dot
+    // Issue #1775: this page scores the archives of v4 and v3; the radiator / underfloor model's scores are on the Debug tab, so as
+    // the main engine it still leads (named, with where its numbers are) instead of v4 being shown as the main prediction.
+    var emitterLead = { l: engineName('emitter'), v: '—', n: T('tile.emitter_where') };
+    var tiles = selected === 'v3' ? [v3Miss, v4Miss, v3Bias] : selected === 'emitter' ? [emitterLead, v4Miss, v3Miss] : [v4Miss, v3Miss, v4Bias];
+    var shadowId = S.data && S.data.shadow_engine ? S.data.shadow_engine : 'none';
+    tiles[0].n += ' · ' + T('tile.main_note', { shadow: shadowId === 'emitter' ? engineLabel('emitter') : shadowId });  // separate facts joined by a dot
     if (sc.flat_mae != null) tiles.push({ l: T('legend.flat'), v: fmiss(sc.flat_mae), n: sc.n_flat ? T('tile.flat_n', { n: sc.n_flat }) : T('tile.flat') });
     box.innerHTML = tiles.map(function (t) {
       return '<div class="tile"><div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="n">' + esc(t.n) + '</div></div>';

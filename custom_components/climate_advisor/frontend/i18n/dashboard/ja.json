@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "標準モデル（v4）",
   "dashboard.chart.series.engine_emitter": "ラジエーター／床暖房モデル",
   "dashboard.pa.engine.emitter_name": "ラジエーター／床暖房モデル",
-  "dashboard.debug.engine_emitter_name": "ラジエーター／床暖房モデル"
+  "dashboard.debug.engine_emitter_name": "ラジエーター／床暖房モデル",
+  "dashboard.pa.tile.emitter_where": "評価はデバッグタブにあり、ここではグラフ化されません"
 }

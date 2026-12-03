@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Modello standard (v4)",
   "dashboard.chart.series.engine_emitter": "Modello termosifoni / riscaldamento a pavimento",
   "dashboard.pa.engine.emitter_name": "Modello termosifoni / riscaldamento a pavimento",
-  "dashboard.debug.engine_emitter_name": "Modello termosifoni / riscaldamento a pavimento"
+  "dashboard.debug.engine_emitter_name": "Modello termosifoni / riscaldamento a pavimento",
+  "dashboard.pa.tile.emitter_where": "Valutato nella scheda Debug, non tracciato qui"
 }

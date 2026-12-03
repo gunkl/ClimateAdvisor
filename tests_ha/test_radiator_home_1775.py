@@ -456,7 +456,7 @@ async def test_emitter_shadow_runs_beside_v4_and_changes_no_control(radiator_hou
 
     await house.advance(hours=2)  # the 30-minute cycles now archive the shadow's forecasts beside v4's
     assert sum(coord.emitter_model_summary()["archive_slots"].values()) > 0
-    assert set(_plan_commands(house)) == set(_PLAN_COMMANDS), _plan_commands(house)  # no control change
+    assert _plan_commands(house) == _PLAN_COMMANDS, _plan_commands(house)  # no control change
     assert _emitter_files(house), "the shadow writes its own files for an emitter zone"
 
 
@@ -471,7 +471,7 @@ async def test_forced_air_default_runs_and_stores_no_shadow(radiator_house, monk
     assert coord._emitter_start_fit("nightly") is False
     await house.advance(hours=2)
     assert coord.emitter_model_summary() is None and _emitter_files(house) == []
-    assert set(_plan_commands(house)) == set(_PLAN_COMMANDS), _plan_commands(house)
+    assert _plan_commands(house) == _PLAN_COMMANDS, _plan_commands(house)
 
     # choosing radiators later (the settings save reloads the zone) switches the shadow on
     await house.reload_zone(heating_system="radiators")
@@ -538,7 +538,7 @@ async def test_the_emitter_model_as_primary_drives_the_plan_and_the_chart_once_i
     assert chart["emitter"]["ready"] is True and chart["emitter"]["future"]["_ca"], chart["emitter"]
     assert chart["v4"]["reason"] == "not_running"
     assert coord.emitter_model_summary()["label"] == "Radiator / underfloor model"  # no "(shadow)": it is in charge
-    assert set(_plan_commands(house)) == set(_PLAN_COMMANDS), _plan_commands(house)
+    assert _plan_commands(house) == [("set_temperature", "heat", 21.11)] * 7, _plan_commands(house)
 
 
 async def test_switching_the_heating_system_to_forced_air_falls_back_and_switching_back_restores(

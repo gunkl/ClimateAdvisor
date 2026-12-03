@@ -75,6 +75,7 @@ _COORDINATOR_WIRING = {
     # (``_v4_cycle_kwargs`` / ``_v4_live_row``), its own filter state, its pre-decision cycle (the control feed calls it
     # through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
     "_emitter_filter_state",
+    "_emitter_sleep_window",  # v4's own rule for adding the bedroom loop (``_v4_sleep_node``)
     "_emitter_control_cycle",
     "emitter_chart_series",
     "_async_update_data_impl",

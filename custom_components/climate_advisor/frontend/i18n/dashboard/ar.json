@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "النموذج القياسي (v4)",
   "dashboard.chart.series.engine_emitter": "نموذج المشعّات / التدفئة تحت الأرضية",
   "dashboard.pa.engine.emitter_name": "نموذج المشعّات / التدفئة تحت الأرضية",
-  "dashboard.debug.engine_emitter_name": "نموذج المشعّات / التدفئة تحت الأرضية"
+  "dashboard.debug.engine_emitter_name": "نموذج المشعّات / التدفئة تحت الأرضية",
+  "dashboard.pa.tile.emitter_where": "تُعرض نتائجه في تبويب التصحيح ولا تُرسم هنا"
 }

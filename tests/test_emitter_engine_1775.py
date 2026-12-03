@@ -227,6 +227,66 @@ def test_the_display_path_and_the_archive_come_from_the_emitters_own_state() -> 
     assert engine.future_path(SimpleNamespace()) == {}
 
 
+# --------------------------------------------------------------------------- the engine contract (fit / predict)
+def test_the_engine_fits_and_predicts_through_the_registry_contract(fitted: dict[str, Any]) -> None:  # noqa: F811
+    from tests.test_predictor_emitter import TZ
+
+    engine = pe.ENGINES["emitter"]
+    model = engine.fit(  # type: ignore[attr-defined]
+        {
+            "chart_entries": fitted["rows"], "snapshots_fn": lambda *_a, **_k: [], "tz": TZ, "now": fitted["now"],
+            "heating_system": "radiators", "train_days": 30.0,
+        }
+    )  # fmt: skip
+    assert model["primary"] == "_ca" and engine.confidence(model) in ("low", "ok")
+    start = fitted["now"].astimezone(TZ).replace(hour=20, minute=0, second=0, microsecond=0)
+    fields = {
+        "outdoor_f": 35.0, "forecast_outdoor_f": 35.0, "hvac_action": "idle", "fan_running": False,
+        "windows_open": False, "heat_sp_f": 66.0, "cool_sp_f": None,
+    }  # fmt: skip
+    plan = dict(
+        now=start, tz=TZ, reading=65.0, mass_f=None, emitter_f=None, steps=1, sample_fields=fields,
+        inputs=_inputs(start, 24),
+    )  # fmt: skip
+    out = engine.predict(model, 2.0, plan)
+    assert list(out) == ["_ca"] and 0 < len(out["_ca"]) <= 9, "cut at the horizon (2 h of 15-minute points + the first)"
+    assert len(engine.predict(model, 5.0, plan)["_ca"]) > 9
+    assert engine.predict({**model, "confidence": "none"}, 2.0, plan) == {}, "still learning: nothing predicted"
+
+
+def test_the_engine_skips_an_empty_curve_and_keeps_the_rest(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = _START
+    curve = [(now + timedelta(minutes=15 * k), 66.0) for k in range(1, 6)]
+    monkeypatch.setattr(emitter_shadow, "run_cycle", lambda **_kw: ({"empty": [], "_ca": curve}, None, None))
+    out = pe.ENGINES["emitter"].predict({}, 0.5, {})
+    assert list(out) == ["_ca"] and len(out["_ca"]) == 3
+
+
+def test_the_models_one_line_is_copied_to_the_reading_climate_advisor_uses() -> None:
+    now = _START
+    curve = [(now + timedelta(minutes=15), 66.0)]
+    engine = pe.ENGINES["emitter"]
+    src = SimpleNamespace(_emitter_last_future={"predictions": {"_ca_node": curve, "none": []}})
+    paths = engine.future_path(src)
+    assert paths == {"_ca_node": curve, "_ca": curve} and paths["_ca"] is not curve
+    own = SimpleNamespace(_emitter_last_future={"predictions": {"_ca": curve}})
+    assert list(engine.future_path(own)) == ["_ca"]
+    assert engine.future_path(SimpleNamespace(_emitter_last_future={"predictions": "bad"})) == {}
+
+
+def test_control_model_of_a_missing_or_unreadable_state_is_the_base_model_and_the_rates_are_cached(
+    fitted: dict[str, Any],  # noqa: F811
+) -> None:
+    engine = pe.ENGINES["emitter"]
+    base = {"k_active_heat": 2.0}
+    assert engine.control_model(None, base) == base and engine.control_model("junk", None) == {}  # type: ignore[attr-defined]
+    assert engine.control_model({"schema_version": 999}, base)["k_active_heat"] == 2.0  # type: ignore[attr-defined]
+    first = engine.control_model(fitted["model"], base)  # type: ignore[attr-defined]
+    cached = engine._rates_cache  # type: ignore[attr-defined]
+    assert engine.control_model(fitted["model"], base) == first  # type: ignore[attr-defined]
+    assert engine._rates_cache is cached, "the same fit reads the cached scalars"  # type: ignore[attr-defined]
+
+
 # ------------------------------------------------------------------------------------------- sleep loop parity
 class _Raise(p4.SleepLoop):
     """A remote loop that lifts the heat setpoint by 3 F in the sleep window and records what it was asked."""
@@ -315,6 +375,29 @@ def test_the_loop_carries_the_emitter_state_through_the_steps(fitted: dict[str, 
     assert hot[4][1] > cold[4][1], "a charged emitter warms the room more than a cold one, inside the loop too"
 
 
+def test_a_cooling_run_is_carried_through_the_loop_steps_like_a_heating_one(fitted: dict[str, Any]) -> None:  # noqa: F811
+    """A hot night with the cool setpoint far below the room: the run in progress is cooling step after step, so
+    the loop is told ``running=-1`` and the result equals the plain rollout when the loop changes nothing."""
+    from tests.test_predictor_emitter import TZ
+
+    model = _model(fitted)
+    start = fitted["now"].astimezone(TZ).replace(hour=21, minute=0, second=0, microsecond=0)
+    hot = [
+        p4.V4Input(ts=start + timedelta(minutes=15 * (i + 1)), outdoor_f=98.0, heat_sp_f=None, cool_sp_f=60.0)
+        for i in range(24)
+    ]
+    kw = dict(now=start, reading=85.0, mass_f=None, emitter_f=0.0, inputs=hot, tz=TZ, hvac_action_now="cooling")
+    window = dict(ca_sleep_time="22:00", ca_wake_time="06:00")
+    loop = _Raise()
+    looped = pem.predict(model, sleep_loop=loop, run_elapsed_min=30.0, **window, **kw)
+    plain = pem.predict(model, run_elapsed_min=30.0, **kw)
+    assert looped is not None and plain is not None
+    assert any(c["running"] == -1 for c in loop.calls), "the cooling run carries from step to step"
+    assert looped[-1][1] < looped[0][1], "cooling pulls the room down"
+    same = pem.predict(model, sleep_loop=p4.SleepLoop(), run_elapsed_min=30.0, **window, **kw)
+    assert same is not None and [v for _t, v in same] == pytest.approx([v for _t, v in plain], abs=1e-9)
+
+
 def test_the_baseline_has_no_setpoints_and_no_loop(fitted: dict[str, Any]) -> None:  # noqa: F811
     from tests.test_predictor_emitter import TZ
 
@@ -353,7 +436,7 @@ def _refresh(coord, scheduler) -> None:
         run_coro(coord._refresh_control_prediction())
 
 
-def test_an_emitter_primary_with_a_fit_feeds_the_decisions_its_own_no_thermostat_path(
+def test_an_emitter_primary_with_a_fit_feeds_the_decisions_its_own_path(
     fitted: dict[str, Any],  # noqa: F811
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -373,8 +456,36 @@ def test_an_emitter_primary_with_a_fit_feeds_the_decisions_its_own_no_thermostat
     assert model["confidence"] in ("low", "medium") and model["k_active_heat"] > 0
     assert "Decisions now use prediction engine emitter (was: startup)" in caplog.text
     assert coord.primary_engine_id() == "emitter" and coord.engine_running("emitter") and not coord.engine_running("v4")
-    # the house drifts to the 55-64 F outdoor temperature with nothing heating: the path falls
     assert path[-1]["temp"] < path[0]["temp"]
+
+
+def test_the_decisions_path_is_the_no_thermostat_baseline_that_can_leave_the_band(
+    fitted: dict[str, Any],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``_emitter_control_cycle`` must ask for the BASELINE (the house on its own), as v4's does: the ceiling guard and
+    the nat-vent plan ask "when does the house leave the band by itself?", which a held path never answers."""
+    coord, _hass, scheduler = _build()
+    _ready(coord, scheduler, fitted)
+    coord._hourly_forecast_temps = _hourly(scheduler.now(), base=0.0)  # a cold day: the house sinks fast on its own
+    seen: dict[str, Any] = {}
+    real = emitter_shadow.run_cycle
+
+    def spy(**kw: Any) -> Any:
+        seen.update(kw)
+        return real(**kw)
+
+    monkeypatch.setattr(emitter_shadow, "run_cycle", spy)
+    _refresh(coord, scheduler)
+    assert seen["baseline"] is True, "the control cycle must request the no-thermostat baseline"
+    path = coord.control_predicted_indoor()
+    assert path
+    low = 68.0  # the band's lower edge in _bands()
+    assert min(e["temp"] for e in path) < low - 2.0, "with nothing heating the house falls well below the band edge"
+    # the same inputs as the plain plan (thermostat acting) hold the band edge: the two are not the same path
+    held, _m, _e = real(**{**seen, "baseline": False})
+    assert held is not None and min(v for _t, v in next(iter(held.values()))) > low - 2.0
+    assert min(e["temp"] for e in path) < min(v for _t, v in next(iter(held.values()))) - 2.0
 
 
 def test_an_emitter_primary_still_learning_runs_the_defaults_and_never_borrows_v4(
@@ -459,7 +570,7 @@ def test_the_pre_decision_prediction_writes_no_emitter_state(fitted: dict[str, A
     assert coord._emitter_archive.slot_count() == {}
 
 
-def test_the_display_cycle_draws_the_emitter_line_and_the_plan_with_a_week_and_the_sleep_loop(
+def test_the_display_cycle_draws_the_emitter_line_and_the_plan_with_a_week(
     fake: Any,  # noqa: F811
     fitted: dict[str, Any],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
@@ -478,7 +589,7 @@ def test_the_display_cycle_draws_the_emitter_line_and_the_plan_with_a_week_and_t
     monkeypatch.setattr(emitter_shadow, "run_cycle", spy)
     with scheduler.installed():
         run_coro(coord._emitter_shadow_cycle())
-    assert seen["sleep_loop"] is not None and (seen["ca_sleep_time"], seen["ca_wake_time"]) == ("22:00", "06:00")
+    assert seen["sleep_loop"] is None and seen["ca_sleep_time"] is None, "v4's rule: no bedroom node, no loop"
     assert len(seen["inputs"]) > 96, "a week while the model is the primary, like v4's display line"
     future = coord._emitter_last_future
     assert future is not None and future["predictions"]["_ca"]
@@ -492,6 +603,29 @@ def test_the_display_cycle_draws_the_emitter_line_and_the_plan_with_a_week_and_t
     assert block["ready"] is True and "_ca" in block["sensors"] and block["future"]["_ca"]
     summary = coord.emitter_model_summary()
     assert summary is not None and summary["label"] == "Radiator / underfloor model" and summary["primary"] is True
+
+
+def test_the_sleep_loop_is_added_only_when_the_model_separates_the_bedroom_node(
+    fake: Any,  # noqa: F811
+    fitted: dict[str, Any],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """v4's rule (``_v4_sleep_node``): the outer loop is emulated only when the sleep sensor is a node of the model.
+    The emitter model's one ``_ca`` node never is, so the same sensor and window leave it without the loop; a model
+    that lists the sensor as a node gets the loop with the window."""
+    coord, _hass, scheduler = _build()
+    _ready(coord, scheduler, fitted)
+    coord.config.update({"sleep_indoor_temp_entity": "sensor.bedroom", "sleep_time": "22:00", "wake_time": "06:00"})
+    assert coord._emitter_sleep_window(fitted["model"]) == (None, None)
+    assert coord._emitter_sleep_window({**fitted["model"], "sensors": ["sensor.bedroom"]}) == ("22:00", "06:00")
+    coord._emitter_store.model = {**fitted["model"], "sensors": ["sensor.bedroom"]}
+    _seed_cycle_inputs(coord, scheduler)
+    seen: dict[str, Any] = {}
+    real = emitter_shadow.run_cycle
+    monkeypatch.setattr(emitter_shadow, "run_cycle", lambda **kw: (seen.update(kw), real(**kw))[1])
+    with scheduler.installed():
+        run_coro(coord._emitter_shadow_cycle())
+    assert seen["sleep_loop"] is not None and (seen["ca_sleep_time"], seen["ca_wake_time"]) == ("22:00", "06:00")
 
 
 def test_as_a_shadow_only_it_keeps_the_24_hour_plain_forecast_and_the_shadow_label(

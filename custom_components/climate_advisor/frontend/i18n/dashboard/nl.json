@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Standaardmodel (v4)",
   "dashboard.chart.series.engine_emitter": "Radiator-/vloerverwarmingsmodel",
   "dashboard.pa.engine.emitter_name": "Radiator-/vloerverwarmingsmodel",
-  "dashboard.debug.engine_emitter_name": "Radiator-/vloerverwarmingsmodel"
+  "dashboard.debug.engine_emitter_name": "Radiator-/vloerverwarmingsmodel",
+  "dashboard.pa.tile.emitter_where": "Gescoord op het tabblad Debug, hier niet getekend"
 }

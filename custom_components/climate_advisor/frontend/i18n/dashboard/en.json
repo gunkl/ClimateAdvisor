@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Standard model (v4)",
   "dashboard.chart.series.engine_emitter": "Radiator / underfloor model",
   "dashboard.pa.engine.emitter_name": "Radiator / underfloor model",
-  "dashboard.debug.engine_emitter_name": "Radiator / underfloor model"
+  "dashboard.debug.engine_emitter_name": "Radiator / underfloor model",
+  "dashboard.pa.tile.emitter_where": "Scored on the Debug tab, not charted here"
 }

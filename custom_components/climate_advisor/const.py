@@ -1448,7 +1448,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             " learned from your house) or v3 (the established model). It times pre-heat and pre-cool, the ceiling"
             " guard, the window-close time and setback depth, and it is the main line on the Status chart and the"
             " Next 24 hours plan. While it is still learning, those decisions use their default behaviour (never the"
-            " other engine) and the chart shows the schedule estimate."
+            " other engine) and the chart shows the schedule estimate. The Radiator / underfloor model is available"
+            " for radiator and underfloor homes."
         ),
         "category": "advanced",
         "default": DEFAULT_PRIMARY_ENGINE,
@@ -1458,7 +1459,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "An optional second engine drawn as a comparison line next to the main prediction. It must differ from"
             " the prediction engine. Only the prediction engine and the comparison engine run; any other engine is"
-            " switched off."
+            " switched off. The Radiator / underfloor model is available for radiator and underfloor homes."
         ),
         "category": "advanced",
         "default": DEFAULT_SHADOW_ENGINE,

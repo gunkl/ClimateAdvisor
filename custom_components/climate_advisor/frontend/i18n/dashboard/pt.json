@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Modelo padrão (v4)",
   "dashboard.chart.series.engine_emitter": "Modelo de radiadores / piso radiante",
   "dashboard.pa.engine.emitter_name": "Modelo de radiadores / piso radiante",
-  "dashboard.debug.engine_emitter_name": "Modelo de radiadores / piso radiante"
+  "dashboard.debug.engine_emitter_name": "Modelo de radiadores / piso radiante",
+  "dashboard.pa.tile.emitter_where": "Avaliado no separador Depuração, não representado aqui"
 }

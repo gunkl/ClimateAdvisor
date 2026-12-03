@@ -8515,10 +8515,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 hold=hold,
             )
         inputs = self._v4_observe_inputs(inputs, hold)
-        # Issue #1553 / #1775 (phase 3): inside the sleep window the house regulates the bedroom through the remote
-        # sensor loop; the forecast emulates it with the live rule as v4's does, so the two are like for like. The model
-        # has no sleep node, so it needs only the configured sleep sensor and window (see the model module).
-        sleep_time, wake_time = self._emitter_sleep_window()
+        # Issue #1553 / #1775 (phase 3): v4 emulates the bedroom-sensor loop only when the sleep sensor is a node of its
+        # model (``_v4_sleep_node``); the radiator / underfloor model has the one ``_ca`` node and no such node, so the
+        # same rule leaves it with the plain forecast. The hook stays so a model with a bedroom node can use it.
+        sleep_time, wake_time = self._emitter_sleep_window(model_dict)
         held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
         sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if sleep_time else None
         mass, emitter, steps = self._emitter_filter_state(now, store)
@@ -8583,13 +8583,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None, None, 1
         return store.mass_f, store.emitter_f, max(1, round(gap / step_s))
 
-    def _emitter_sleep_window(self) -> tuple[str | None, str | None]:
-        """``(sleep_time, wake_time)`` when a sleep sensor and window are configured (the remote loop can act), else
-        ``(None, None)``: the radiator / underfloor model has no sleep node, so the loop emulation needs only these."""
-        if not self.config.get("sleep_indoor_temp_entity"):
-            return None, None
-        sleep_time, wake_time = self.config.get("sleep_time"), self.config.get("wake_time")
-        return (sleep_time, wake_time) if sleep_time and wake_time else (None, None)
+    def _emitter_sleep_window(self, model_dict: Mapping[str, Any]) -> tuple[str | None, str | None]:
+        """``(sleep_time, wake_time)`` when the sleep sensor is a node of the model, else ``(None, None)``: v4's
+        own rule (``_v4_sleep_node``). The radiator / underfloor model has only the ``_ca`` node, so today this is
+        always ``(None, None)`` and its forecast carries no bedroom-loop emulation."""
+        _node, sleep_time, wake_time = self._v4_sleep_node(model_dict)
+        return sleep_time, wake_time
 
     async def _emitter_control_cycle(self) -> None:
         """Before the decisions: predict 24 h with the radiator / underfloor model from the live readings, as
@@ -8615,7 +8614,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     emitter_shadow.run_cycle,
                     model_dict=model_dict,
                     now=now,
-                    tz=now.tzinfo,
+                    tz=cycle["tz"],
                     reading=cycle["readings"].get("_ca"),
                     mass_f=mass,
                     emitter_f=emitter,

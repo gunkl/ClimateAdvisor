@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Стандартная модель (v4)",
   "dashboard.chart.series.engine_emitter": "Модель радиаторов / тёплого пола",
   "dashboard.pa.engine.emitter_name": "Модель радиаторов / тёплого пола",
-  "dashboard.debug.engine_emitter_name": "Модель радиаторов / тёплого пола"
+  "dashboard.debug.engine_emitter_name": "Модель радиаторов / тёплого пола",
+  "dashboard.pa.tile.emitter_where": "Оценивается на вкладке «Debug», здесь не отображается"
 }

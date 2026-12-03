@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "표준 모델 (v4)",
   "dashboard.chart.series.engine_emitter": "라디에이터 / 바닥 난방 모델",
   "dashboard.pa.engine.emitter_name": "라디에이터 / 바닥 난방 모델",
-  "dashboard.debug.engine_emitter_name": "라디에이터 / 바닥 난방 모델"
+  "dashboard.debug.engine_emitter_name": "라디에이터 / 바닥 난방 모델",
+  "dashboard.pa.tile.emitter_where": "점수는 디버그 탭에 있으며 여기에는 그래프로 표시되지 않습니다"
 }

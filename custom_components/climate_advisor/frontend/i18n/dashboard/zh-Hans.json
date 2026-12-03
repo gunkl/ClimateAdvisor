@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "标准模型（v4）",
   "dashboard.chart.series.engine_emitter": "暖气片/地暖模型",
   "dashboard.pa.engine.emitter_name": "暖气片/地暖模型",
-  "dashboard.debug.engine_emitter_name": "暖气片/地暖模型"
+  "dashboard.debug.engine_emitter_name": "暖气片/地暖模型",
+  "dashboard.pa.tile.emitter_where": "评分见调试标签页，此处不绘制"
 }

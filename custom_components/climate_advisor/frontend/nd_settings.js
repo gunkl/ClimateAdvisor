@@ -43,7 +43,7 @@
     return typeof v === 'string' && CAI18N.has('settings.' + k) ? T(k) : null;
   }
   function fmt(s) {
-    var v = s.value;
+    var v = effectiveEngine(s);
     if (s.value_msg) { var vm = CAI18N.tw(s.value_msg); if (vm && vm !== s.value_msg.key) return vm; }
     var en = enumText(s.key, v); if (en != null) return en;
     if (v === true) return T('value.on'); if (v === false) return T('value.off'); if (v == null || v === '') return T('value.not_set');
@@ -51,6 +51,22 @@
     if (typeof v === 'object') return JSON.stringify(v);
     if (typeof v === 'number') return withUnit(v, s.unit || s.time_unit);
     return String(v) + (s.unit ? (s.unit === 'fahrenheit' || s.unit === '°F' ? '°F' : ' ' + s.unit) : '');
+  }
+  // Issue #1775: the engine actually in use, as prediction_engines.primary_id / shadow_id reads it. The stored "emitter" is
+  // only available while the heating system is radiators or underfloor (const.EMITTER_HEATING_SYSTEMS); otherwise the
+  // primary reads as v4 and the comparison as none, and a comparison equal to the primary reads as none. The stored value
+  // is kept (it applies again when the heating system is switched back); this view shows what is in force.
+  var EMITTER_SYSTEMS = { radiators: 1, underfloor: 1 };
+  var CUR = {};
+  function effectiveEngine(s) {
+    if (s.key !== 'primary_engine' && s.key !== 'shadow_engine') return s.value;
+    var ok = !!(CUR.heating_system && EMITTER_SYSTEMS[CUR.heating_system.value]);
+    var primary = CUR.primary_engine ? CUR.primary_engine.value : s.value;
+    if (primary === 'emitter' && !ok) primary = 'v4';
+    if (s.key === 'primary_engine') return primary;
+    var shadow = s.value;
+    if (shadow === 'emitter' && !ok) shadow = 'none';
+    return shadow !== 'none' && shadow === primary ? 'none' : shadow;
   }
   function labelOf(s) { return W(s.label_msg, s.label || s.key); }
   function descOf(s) { return W(s.description_msg, s.description || ''); }
@@ -69,6 +85,7 @@
     var q = ($('set-search').value || '').toLocaleLowerCase(CAI18N.lang), showDesc = $('set-desc').checked, onlyChanged = $('set-changed').checked;
     var by = {}, used = {}, groups = [], total = 0;
     C.forEach(function (s) { by[s.key] = s; });
+    CUR = by;
     function add(id, keys) {
       var rows = keys.filter(function (k) { return by[k]; }).map(function (k) { used[k] = 1; return by[k]; }).filter(function (s) {
         if (onlyChanged && !(X && X.changed && X.changed[s.key])) return false;
@@ -82,9 +99,11 @@
       return '<section class="card" id="settings-' + g.id + '" tabindex="-1" style="padding:10px 12px;gap:4px"><h2 style="font-size:15px">' + esc(g.title) + '</h2><div class="sub">' + esc(g.blurb) + '</div>' +
         g.rows.map(function (s) {
           var def = defaultText(s.key, s);
+          var eff = effectiveEngine(s), engNote = eff !== s.value ? T('engine_in_use', { engine: iso(enumText(s.key, eff) || String(eff)), stored: iso(enumText(s.key, s.value) || String(s.value)) }) : '';
           return '<div style="border-top:1px solid var(--rule);padding:6px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>' + esc(labelOf(s)) +
             (def ? ' <span class="badge changed">' + esc(T('badge_changed')) + '</span>' : '') + '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(fmt(s)) + '</bdi></span></div>' +
             (def ? '<div class="sub" style="text-align:end">' + esc(def) + '</div>' : '') +
+            (engNote ? '<div class="sub" style="text-align:end">' + esc(engNote) + '</div>' : '') +
             (showDesc && descOf(s) ? '<div class="sub" style="margin-top:2px;line-height:1.4">' + esc(descOf(s)) + '</div>' : '') + '</div>';
         }).join('') + '</section>';
     }).join('') || '<div class="empty">' + esc(T('no_match')) + '</div>';

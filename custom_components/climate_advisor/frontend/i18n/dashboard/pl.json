@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Model standardowy (v4)",
   "dashboard.chart.series.engine_emitter": "Model grzejników / ogrzewania podłogowego",
   "dashboard.pa.engine.emitter_name": "Model grzejników / ogrzewania podłogowego",
-  "dashboard.debug.engine_emitter_name": "Model grzejników / ogrzewania podłogowego"
+  "dashboard.debug.engine_emitter_name": "Model grzejników / ogrzewania podłogowego",
+  "dashboard.pa.tile.emitter_where": "Oceniany na karcie Debugowanie, nie jest tu wykreślany"
 }

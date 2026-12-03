@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Стандартна модель (v4)",
   "dashboard.chart.series.engine_emitter": "Модель радіаторів / теплої підлоги",
   "dashboard.pa.engine.emitter_name": "Модель радіаторів / теплої підлоги",
-  "dashboard.debug.engine_emitter_name": "Модель радіаторів / теплої підлоги"
+  "dashboard.debug.engine_emitter_name": "Модель радіаторів / теплої підлоги",
+  "dashboard.pa.tile.emitter_where": "Оцінюється на вкладці «Debug», тут не відображається"
 }

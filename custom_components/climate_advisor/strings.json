@@ -483,8 +483,8 @@
           "cool_power_kw": "Cooling Power"
         },
         "data_description": {
-          "primary_engine": "Which prediction engine Climate Advisor uses: Standard model (v4) (default) or v3. It times pre-heat and pre-cool, the ceiling guard, the window-close time and setback depth, and it is the main line on the Status chart and the Next 24 hours plan. While the chosen engine is still learning, those decisions use their default behaviour (never the other engine) and the chart shows the schedule estimate.",
-          "shadow_engine": "Optional second engine drawn as a comparison line. It must differ from the prediction engine. Only these two engines run; any other is switched off.",
+          "primary_engine": "Which prediction engine Climate Advisor uses: Standard model (v4) (default) or v3. It times pre-heat and pre-cool, the ceiling guard, the window-close time and setback depth, and it is the main line on the Status chart and the Next 24 hours plan. While the chosen engine is still learning, those decisions use their default behaviour (never the other engine) and the chart shows the schedule estimate. The Radiator / underfloor model is available for radiator and underfloor homes.",
+          "shadow_engine": "Optional second engine drawn as a comparison line. It must differ from the prediction engine. Only these two engines run; any other is switched off. The Radiator / underfloor model is available for radiator and underfloor homes.",
           "learning_enabled": "When enabled, Climate Advisor learns from your manual adjustments and suggests improvements over time.",
           "adaptive_setback_enabled": "Use learned heating/cooling rate to compute maximum safe setback depth. Requires learning to be enabled.",
           "weather_bias_enabled": "Apply a location-specific correction to tomorrow's forecast based on observed forecast accuracy. Requires learning to be enabled.",

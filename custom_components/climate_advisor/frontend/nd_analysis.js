@@ -117,7 +117,14 @@
   // The primary engine's live 4 h miss over the last 24 h (prediction_accuracy, already in the user's unit), or null
   function primaryMiss() {
     var a = D.acc, s = a && a.stats; if (!s) return null;
-    var eng = a.primary_engine || 'v4', mae = s[eng + '_mae'], bias = s[eng + '_bias'];
+    var eng = a.primary_engine || 'v4';
+    if (eng === 'emitter') {
+      // Issue #1775: the prediction-accuracy stats score v4 and v3 only; the radiator / underfloor model keeps its own 4 h score
+      // (engines.emitter.scores, already in the user's unit), none until it has been scored.
+      var r = D.engines && D.engines.emitter && D.engines.emitter.scores && D.engines.emitter.scores.leads && D.engines.emitter.scores.leads['4h'];
+      return r && r.n && r.emitter_mae != null ? { engine: eng, mae: r.emitter_mae, bias: r.emitter_bias || 0 } : null;
+    }
+    var mae = s[eng + '_mae'], bias = s[eng + '_bias'];
     return mae == null ? null : { engine: eng, mae: mae, bias: bias || 0 };
   }
   function promiseLastHit(ps) {

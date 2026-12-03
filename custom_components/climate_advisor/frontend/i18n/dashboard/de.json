@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Standardmodell (v4)",
   "dashboard.chart.series.engine_emitter": "Heizkörper-/Fußbodenheizungsmodell",
   "dashboard.pa.engine.emitter_name": "Heizkörper-/Fußbodenheizungsmodell",
-  "dashboard.debug.engine_emitter_name": "Heizkörper-/Fußbodenheizungsmodell"
+  "dashboard.debug.engine_emitter_name": "Heizkörper-/Fußbodenheizungsmodell",
+  "dashboard.pa.tile.emitter_where": "Bewertung im Debug-Tab, hier nicht eingezeichnet"
 }

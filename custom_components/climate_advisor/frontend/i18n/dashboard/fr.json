@@ -947,5 +947,6 @@
   "dashboard.chart.series.engine_v4": "Modèle standard (v4)",
   "dashboard.chart.series.engine_emitter": "Modèle radiateurs / chauffage au sol",
   "dashboard.pa.engine.emitter_name": "Modèle radiateurs / chauffage au sol",
-  "dashboard.debug.engine_emitter_name": "Modèle radiateurs / chauffage au sol"
+  "dashboard.debug.engine_emitter_name": "Modèle radiateurs / chauffage au sol",
+  "dashboard.pa.tile.emitter_where": "Évalué dans l’onglet Débogage, non tracé ici"
 }

@@ -2,7 +2,11 @@
 
 Climate Advisor runs your thermostat from the weather forecast, your daily schedule, occupancy and your door and window sensors. It learns how your house heats and cools, and tells you when opening or closing the windows would help.
 
-[![Latest Release](https://img.shields.io/github/v/release/gunkl/ClimateAdvisor?label=released&style=flat-square)](https://github.com/gunkl/ClimateAdvisor/releases/latest)
+<!-- PRERELEASE-NOTE:start (delete this block, up to PRERELEASE-NOTE:end, when 1.0 is released as stable) -->
+> **Climate Advisor 1.0 is a pre-release.** The Marketplace offers stable releases by default, so you have to ask for it. With the Marketplace (Home Assistant 2026.11 and newer), open the Climate Advisor device under **Settings → Devices & services → Marketplace**, enable its **Pre-release** entity and turn the switch on; the update then appears under **Settings → Updates**. With HACS or a manual install, download it from the [Releases page](https://github.com/gunkl/ClimateAdvisor/releases), which lists pre-releases. Make a Home Assistant backup first. What is new and what to check before upgrading: the [1.0.0 release notes](https://github.com/gunkl/ClimateAdvisor/releases/tag/v1.0.0).
+<!-- PRERELEASE-NOTE:end -->
+
+[![Latest Release](https://img.shields.io/github/v/release/gunkl/ClimateAdvisor?include_prereleases&label=released&style=flat-square)](https://github.com/gunkl/ClimateAdvisor/releases)
 [![Development Version](https://img.shields.io/github/manifest-json/v/gunkl/ClimateAdvisor?filename=custom_components%2Fclimate_advisor%2Fmanifest.json&label=development&style=flat-square)](https://github.com/gunkl/ClimateAdvisor/blob/main/custom_components/climate_advisor/manifest.json)
 
 [![Test coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgunkl%2FClimateAdvisor%2Fbadges%2Fcoverage.json&style=flat-square)](https://github.com/gunkl/ClimateAdvisor/actions/workflows/badges.yml)
@@ -88,9 +92,7 @@ If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, no
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gunkl&repository=ClimateAdvisor&category=integration)
 
-**Manually:** copy `custom_components/climate_advisor` from the [latest release](https://github.com/gunkl/ClimateAdvisor/releases/latest) into your `config/custom_components/` folder and restart Home Assistant.
-
-Climate Advisor 1.0 is currently a pre-release. With the Marketplace, open the Climate Advisor device under **Settings → Devices & services → Marketplace**, enable its **Pre-release** entity and turn the switch on. With HACS or a manual install, download it from the [Releases page](https://github.com/gunkl/ClimateAdvisor/releases), which lists pre-releases.
+**Manually:** copy `custom_components/climate_advisor` from the release you want (see the [Releases page](https://github.com/gunkl/ClimateAdvisor/releases)) into your `config/custom_components/` folder and restart Home Assistant.
 
 When the install finishes, the setup page opens; if it doesn't, add Climate Advisor under **Settings → Devices & services → Add integration**.
 

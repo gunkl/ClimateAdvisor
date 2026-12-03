@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: 모드 전환 빈도",
   "status.promise.no_blind_fan_start": "{n}: 실내 온도 불명 시 팬 시작 안 함",
   "status.promise.observe_only_silence": "{n}: 관찰 전용 중 무동작",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: 수동 변경 존중",
   "status.promise.settling_flip": "{n}: 전환 안정화",
   "status.promise.whf_sealed": "{n}: 환기 송풍기 사용 시 밀폐",

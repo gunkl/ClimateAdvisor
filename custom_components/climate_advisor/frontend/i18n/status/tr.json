@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: mod değiştirme sıklığı",
   "status.promise.no_blind_fan_start": "{n}: iç okuma olmadan fan başlatılmıyor",
   "status.promise.observe_only_silence": "{n}: yalnızca gözlem modunda sessizlik",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: manuel değişikliğe saygı gösterildi",
   "status.promise.settling_flip": "{n}: dengelenme sırasında geçiş",
   "status.promise.whf_sealed": "{n}: ev kapalıyken tüm ev fanı",

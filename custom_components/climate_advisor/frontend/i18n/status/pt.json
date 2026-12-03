@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: frequência de troca de modo",
   "status.promise.no_blind_fan_start": "{n}: sem arranque da ventoinha sem sensor interior",
   "status.promise.observe_only_silence": "{n}: silêncio no modo só de observação",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: alteração manual respeitada",
   "status.promise.settling_flip": "{n}: troca de estabilização",
   "status.promise.whf_sealed": "{n}: ventoinha vedada",

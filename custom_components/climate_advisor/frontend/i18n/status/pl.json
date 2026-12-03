@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: częstość zmian trybu",
   "status.promise.no_blind_fan_start": "{n}: brak startu wentylatora bez odczytu wewnętrznego",
   "status.promise.observe_only_silence": "{n}: cisza w trybie obserwacji",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: ręczna zmiana uszanowana",
   "status.promise.settling_flip": "{n}: przełączenie w trakcie stabilizacji",
   "status.promise.whf_sealed": "{n}: wentylator całego domu przy zamkniętym domu",

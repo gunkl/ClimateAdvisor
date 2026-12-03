@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: frecuencia de cambio de modo",
   "status.promise.no_blind_fan_start": "{n}: sin arranque del ventilador sin sensor interior",
   "status.promise.observe_only_silence": "{n}: silencio en modo solo observación",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: cambio manual respetado",
   "status.promise.settling_flip": "{n}: cambio de estabilización",
   "status.promise.whf_sealed": "{n}: ventilador sellado",

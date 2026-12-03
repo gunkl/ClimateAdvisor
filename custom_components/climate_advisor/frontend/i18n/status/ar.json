@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: معدل تبديل الوضع",
   "status.promise.no_blind_fan_start": "{n}: عدم تشغيل المروحة عند غياب قراءة الحرارة الداخلية",
   "status.promise.observe_only_silence": "{n}: عدم التدخل في وضع المراقبة فقط",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: احترام التغيير اليدوي",
   "status.promise.settling_flip": "{n}: استقرار التبديل",
   "status.promise.whf_sealed": "{n}: إغلاق المنزل أثناء تشغيل مروحة المنزل",

@@ -16,7 +16,6 @@ a few simulated hours (the fit scenario seeds the chart log instead of simulatin
 
 from __future__ import annotations
 
-import dataclasses
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -30,7 +29,6 @@ from custom_components.climate_advisor.const import (
     THERMAL_SWING_DEFAULT_F,
 )
 from custom_components.climate_advisor.invariant_watchdog import PROMISES, PromiseConfig
-from custom_components.climate_advisor.scheduler import resolve_tou_phase, schedule_from_dict
 from custom_components.climate_advisor.thermal_lead_time import emitter_stop_early_minutes
 from tests_ha.house.radiator_plant import radiator_chart_rows
 from tests_ha.house.sim_profile import CLIMATE_ENTITY, COMPANION_ENTITY, SimProfile, sim_entity
@@ -407,15 +405,16 @@ async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_h
 _PLAN_COMMANDS = [("set_temperature", "heat", 21.11)] * 5  # what the plan sends in this window, whatever the system
 
 
-def _seed_history(house, monkeypatch) -> None:
-    """Two weeks of radiator history in the chart log; the real fits then run through the coordinator."""
+def _seed_history(house, monkeypatch, *, tau_e_min: float = 60.0) -> None:
+    """Two weeks of radiator history (``tau_e_min`` the plant's emitter time constant) in the chart log; the real
+    fits then run through the coordinator."""
 
     async def _no_replay(reason: str) -> None:
         return None
 
     coord = house.coordinator
     primary = coord.config["climate_entity"]
-    coord._chart_log._entries.extend(radiator_chart_rows(dt_util.now(), primary))
+    coord._chart_log._entries.extend(radiator_chart_rows(dt_util.now(), primary, tau_e_min=tau_e_min))
     monkeypatch.setattr(coord, "_read_chart_indoor_sensors", lambda: {primary: 68.0})
     monkeypatch.setattr(coord, "_v4_run_night_replay", _no_replay)
     monkeypatch.setattr(process_offload, "default_mode", "thread")
@@ -577,78 +576,66 @@ async def test_switching_the_heating_system_to_forced_air_falls_back_and_switchi
 
 
 # ---- (h) the pre-heat lead steps the radiators warming up (#1775 phase 4a) ----
-def _bank_lead_minutes(house, monkeypatch, *, hours_ahead: float = 3.0) -> float:
-    """What the coordinator's own TOU resolution says the lead is: a high-cost period ``hours_ahead`` away, the room
-    held at 66 F, the bank heating toward 70 F. The coordinator reads the primary's stepper and rates itself."""
-    coord = house.coordinator
-    now = dt_util.now()
-    start = now + timedelta(hours=hours_ahead)
-    coord.config["schedules"] = [
-        {"id": "peak1", "name": "Peak", "days": ["all"], "start": start.strftime("%H:%M"), "end": "23:59",
-         "cost_tag": "high"}
-    ]  # fmt: skip
-    coord.config["comfort_cool"] = 70.0
-    monkeypatch.setattr(coord, "_get_indoor_temp", lambda: 66.0)
-    assert coord._current_classification is not None and coord._current_classification.hvac_mode == "heat"
-    coord._resolve_tou_schedule_state()
+_PEAK_19 = {"id": "peak1", "name": "Peak", "days": ["all"], "start": "19:00", "end": "22:00", "cost_tag": "high"}
+_BANK_CONFIG = {"comfort_heat": 66.0, "comfort_cool": 72.0, "schedules": [_PEAK_19], "default_tou_lead_minutes": 45}
+_BANK_TARGET_C = (72.0 - 32.0) * 5.0 / 9.0
+
+
+def _setpoint_c(house) -> float:
+    return float(_state(house).attributes["temperature"])
+
+
+def _bank_lead_minutes(coord) -> float:
     res = coord._tou_phase_resolution
     assert res is not None and res.schedule_start is not None and res.precondition_start is not None, res
     return (res.schedule_start - res.precondition_start).total_seconds() / 60.0
 
 
-async def test_the_emitter_primary_pre_heats_earlier_than_the_same_house_with_no_lag(
-    radiator_house, monkeypatch
+@pytest.mark.parametrize("lag", [True, False], ids=["radiators_1h", "no_lag"])
+async def test_the_bank_starts_earlier_on_the_emitter_model_than_on_a_house_with_no_lag(
+    radiator_house, monkeypatch, lag
 ) -> None:
-    """The radiators of this house warm up with a ~1 h time constant. With the Radiator / underfloor model in charge
-    the bank (and every other pre-heat) starts earlier, to allow for that; the same fitted house with the lag at the
-    model's lower bound (a forced-air-like fit) gets the old lead."""
-    house = await radiator_house(ca_config={"heating_system": "radiators", "primary_engine": "emitter"})
+    """A high-cost period at 19:00 UTC; the room is held at 66 F and the bank heats it to 72 F. Radiators with a ~1 h
+    time constant warm up slowly, so the Radiator / underfloor model starts the bank well before the no-lag lead
+    would; at 17:00 the thermostat is already at the bank's 72 F on that house and not yet on the house whose fitted
+    lag fitted from a plant with next to no lag (a few minutes), which waits for its own, much shorter lead."""
+    house = await radiator_house(ca_config={"heating_system": "radiators", "primary_engine": "emitter", **_BANK_CONFIG})
     coord = house.coordinator
-    _seed_history(house, monkeypatch)
+    _seed_history(house, monkeypatch, tau_e_min=60.0 if lag else 0.5)
     await _emitter_fit(coord)
-    await house.advance(hours=2)
-    assert coord.prediction_engines_payload()["control"]["ready"] is True
     stepper = coord.control_house_stepper()
-    assert stepper is not None and stepper.step_heat is not None and stepper.coast is not None
-    tau_fitted = coord._emitter_store.model["house"]["tau_e"]
-    assert 0.7 <= tau_fitted <= 1.8, tau_fitted
+    assert stepper is not None, "the model has learned this home"
+    tau_e = coord._emitter_store.model["house"]["tau_e"]
+    assert (tau_e > 0.7) if lag else (tau_e < 0.2), tau_e  # fitted from the plant: ~1 h radiators, or minutes
 
-    with_lag = _bank_lead_minutes(house, monkeypatch)
+    await house.advance_to(datetime(2026, 1, 15, 17, 0, tzinfo=UTC))
+    assert coord._current_classification is not None and coord._current_classification.hvac_mode == "heat"
+    if lag:
+        assert _setpoint_c(house) == pytest.approx(_BANK_TARGET_C, abs=0.3), _setpoint_c(house)
+        assert _bank_lead_minutes(coord) > 120.0
+    else:
+        assert _setpoint_c(house) < _BANK_TARGET_C - 2.0, _setpoint_c(house)  # the plan's setpoint, not the bank's
+        await house.advance_to(datetime(2026, 1, 15, 18, 40, tzinfo=UTC))  # its own lead has started by now
+        assert _setpoint_c(house) == pytest.approx(_BANK_TARGET_C, abs=0.3), _setpoint_c(house)
+        assert _bank_lead_minutes(coord) < 90.0
 
-    model = coord._emitter_store.model
-    coord._emitter_store.model = {**model, "house": {**model["house"], "tau_e": 0.05}}  # the lower bound: no lag
-    flat = coord.control_house_stepper()
-    assert flat is not None and (flat.step_heat, flat.coast) == (None, None)
-    without_lag = _bank_lead_minutes(house, monkeypatch)
-    assert with_lag > without_lag + 30.0, (with_lag, without_lag)  # starts well over half an hour earlier
+
+# the old lead, the number the base commit (523a1900, before phase 4a) gives this house at 15:30
+_OLD_FORCED_AIR_LEAD_MIN = 185.04830131666668
 
 
 async def test_a_forced_air_zone_gets_the_lead_it_always_got(radiator_house, monkeypatch) -> None:
-    """The control: a forced-air zone (v4 primary, no emitter fields on its stepper) has the old lead, which is the
-    plain stepper's, and heating_system does not touch it."""
-    house = await radiator_house()
+    """The control: a forced-air zone (v4 primary, no emitter fields on its stepper) has the lead it had before phase 4a
+    (a number taken from the base commit), and heating_system does not touch it."""
+    house = await radiator_house(ca_config=_BANK_CONFIG)
     await _nightly_fit(house, monkeypatch)
     coord = house.coordinator
     stepper = coord.control_house_stepper()
     assert stepper is not None, "v4 has learned this home"
     assert (stepper.step_heat, stepper.coast, stepper.e_start) == (None, None, None)
-    lead = _bank_lead_minutes(house, monkeypatch)
-    monkeypatch.setattr(coord, "control_house_stepper", lambda: dataclasses.replace(stepper))
-    assert _bank_lead_minutes(house, monkeypatch) == lead
-    schedule = schedule_from_dict(coord.config["schedules"][0])
-    assert schedule is not None
-    direct = resolve_tou_phase(
-        [schedule],
-        dt_util.now(),
-        66.0,
-        "heat",
-        coord.control_thermal_model(coord._thermal_model),
-        coord.config,
-        outdoor_at=coord._outdoor_forecast_at,
-        house_stepper=stepper,
-    )
-    assert direct.schedule_start is not None and direct.precondition_start is not None
-    assert (direct.schedule_start - direct.precondition_start).total_seconds() / 60.0 == pytest.approx(lead)
+    await house.advance_to(datetime(2026, 1, 15, 15, 30, tzinfo=UTC))
+    assert coord._current_classification is not None and coord._current_classification.hvac_mode == "heat"
+    assert _bank_lead_minutes(coord) == pytest.approx(_OLD_FORCED_AIR_LEAD_MIN, abs=0.5)
 
 
 # ---- (i) the bedtime setback starts a coast early on a radiator home (#1775 phase 4b) ----

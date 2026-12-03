@@ -171,6 +171,62 @@ def stepper_lead_minutes(
         return None
 
 
+def emitter_hold_state(
+    stepper: Any,
+    start_temp: float,
+    outdoor_at: Callable[[datetime], float | None],
+    start_ts: datetime,
+) -> float | None:
+    """The emitter state a lead starts from (F/h): what it takes to HOLD the room at ``start_temp`` there and then.
+
+    Every real caller starts from a house the thermostat is holding at a heating setpoint, so the radiators are warm,
+    not cold. The hold value is the heat that cancels the room's drift at ``start_temp`` (the equipment-off step with
+    the mass settled at the room), clamped to ``[stepper.e_start, heat_gain]`` (``e_start`` is the cold floor, 0.0): a
+    house the model says needs no heat to hold (warm outdoors, strong sun) starts cold. ``None`` without an outdoor."""
+    here = outdoor_at(start_ts + timedelta(minutes=STEPPER_STEP_MINUTES))
+    if here is None:
+        return None
+    local = dt_util.as_local(start_ts + timedelta(minutes=STEPPER_STEP_MINUTES))
+    t = float(start_temp)
+    free = stepper.step(t, t, float(here), 0.0, 0.0, local.hour + local.minute / 60.0)[0]
+    need = (t - free) / (STEPPER_STEP_MINUTES / 60.0)
+    floor = float(stepper.e_start or 0.0)
+    return float(max(floor, min(float(stepper.heat_gain), need)))
+
+
+def emitter_reach_minutes(
+    stepper: Any,
+    start_temp: float,
+    target_temp: float,
+    outdoor_at: Callable[[datetime], float | None],
+    start_ts: datetime,
+    max_minutes: float,
+) -> float | None:
+    """Minutes for the room to reach ``target_temp`` with the heating LEFT ON, from the same warm emitter start as
+    ``emitter_run_and_coast_minutes`` (the last step interpolated). ``inf`` when not reached within ``max_minutes``;
+    ``None`` without an outdoor temperature. The lead never exceeds this: the bank holds its setpoint until the room
+    reaches the target, so stopping early is not something a lead can count on."""
+    e = emitter_hold_state(stepper, start_temp, outdoor_at, start_ts)
+    if e is None:
+        return None
+    t = float(start_temp)
+    mass = t
+    ts = start_ts
+    out: float | None = None
+    for i in range(int(math.ceil(max_minutes / STEPPER_STEP_MINUTES))):
+        ts = ts + timedelta(minutes=STEPPER_STEP_MINUTES)
+        here = outdoor_at(ts)
+        out = float(here) if here is not None else out
+        assert out is not None  # narrowing: the first step reads the outdoor that emitter_hold_state already read
+        local = dt_util.as_local(ts)
+        t1, mass, e = stepper.step_heat(t, mass, e, 1.0, out, 0.0, 0.0, local.hour + local.minute / 60.0)
+        if t1 >= target_temp:
+            frac = (target_temp - t) / (t1 - t) if t1 != t else 1.0
+            return (i + max(0.0, min(1.0, frac))) * STEPPER_STEP_MINUTES
+        t = t1
+    return math.inf
+
+
 def emitter_run_and_coast_minutes(
     stepper: Any,
     start_temp: float,
@@ -180,26 +236,30 @@ def emitter_run_and_coast_minutes(
     max_minutes: float,
 ) -> tuple[float, float] | None:
     """``(run, coast)`` minutes of a heating run on a radiator / underfloor primary (Issue #1775, phase 4a): the
-    heating runs ``run`` minutes from a cold emitter (``stepper.e_start``), stops, and the room then keeps rising
-    ``coast`` minutes to a peak that reaches ``target_temp``. The house starts settled at ``start_temp``.
+    heating runs ``run`` minutes from the emitter state that holds the room at ``start_temp``
+    (``emitter_hold_state``), stops, and the room then keeps rising ``coast`` minutes to a peak that reaches
+    ``target_temp``. The house starts settled at ``start_temp``.
 
     The emitter state is stepped, so the first part of the run is the warm-up lag; "reached" is the room's PEAK after
-    the stop (``stepper.coast``), so the run is shorter than the time the room itself takes to reach the target. The
-    last step is a partial run: its duty is found so the peak lands on the target. ``(inf, 0.0)`` when the target is
-    not reached within ``max_minutes`` of run; ``None`` when there is no outdoor temperature to step with."""
+    the stop (``stepper.coast``). The last step is a partial run: its duty is found so the peak lands on the target.
+    Any rise after the stop counts as coast, including a free rise from sun or a warm outdoor, which is why the lead
+    is capped by ``emitter_reach_minutes``. ``(inf, 0.0)`` when the target is not reached within ``max_minutes`` of
+    run; ``None`` when there is no outdoor temperature to step with."""
     step_heat = stepper.step_heat
     coast = stepper.coast
     t = float(start_temp)
     mass = t
-    e = float(stepper.e_start or 0.0)
+    e0 = emitter_hold_state(stepper, start_temp, outdoor_at, start_ts)
+    if e0 is None:
+        return None
+    e = e0
     ts = start_ts
     out: float | None = None
     for i in range(int(math.ceil(max_minutes / STEPPER_STEP_MINUTES))):
         ts = ts + timedelta(minutes=STEPPER_STEP_MINUTES)
         here = outdoor_at(ts)
         out = float(here) if here is not None else out
-        if out is None:
-            return None
+        assert out is not None  # narrowing: the first step reads the outdoor that emitter_hold_state already read
         local = dt_util.as_local(ts)  # the sun term follows the home's clock, not the forecast's UTC
         hour = local.hour + local.minute / 60.0
         t1, m1, e1 = step_heat(t, mass, e, 1.0, out, 0.0, 0.0, hour)
@@ -229,16 +289,20 @@ def _emitter_lead_minutes(
     max_minutes: float,
     safety_multiplier: float,
 ) -> float | None:
-    """The pre-heat lead for a radiator / underfloor primary (Issue #1775, phase 4a): ``stepper_lead_minutes`` with
-    the emitter state stepped. The lead is the run plus the minutes the room then keeps rising to the target
-    (``emitter_run_and_coast_minutes``): it starts earlier than the instant-heat lead (the warm-up lag) while the
-    heating itself runs less long (it stops once the coast will carry the room to the target). Same safety margin and
-    clamps as the instant lead; a target not reached returns ``max_minutes``."""
+    """The time-of-use pre-heat lead for a radiator / underfloor primary (Issue #1775, phase 4a):
+    ``stepper_lead_minutes`` with the emitter state stepped, from the warm emitter that holds the room.
+
+    The lead is the run plus the minutes the room then keeps rising to the target (``emitter_run_and_coast_minutes``),
+    so it starts earlier than the instant-heat lead (the warm-up lag). It never exceeds the time the room takes to
+    reach the target with the heating left on (``emitter_reach_minutes``): the bank holds its setpoint until the room
+    is there and nothing stops the heating early. Same safety margin and clamps as the instant lead; a target not
+    reached returns ``max_minutes``."""
     got = emitter_run_and_coast_minutes(stepper, start_temp, target_temp, outdoor_at, start_ts, max_minutes)
-    if got is None:
+    reach = emitter_reach_minutes(stepper, start_temp, target_temp, outdoor_at, start_ts, max_minutes)
+    if got is None or reach is None:
         return None
     run, coast_min = got
-    return max(min_minutes, min(max_minutes, (run + coast_min) * safety_multiplier))
+    return max(min_minutes, min(max_minutes, min(run + coast_min, reach) * safety_multiplier))
 
 
 # The longest a stop may precede a scheduled setpoint drop (Issue #1775, phase 4b): a floor that keeps the room rising

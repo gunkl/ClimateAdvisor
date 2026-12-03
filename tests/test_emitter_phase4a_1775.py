@@ -1,8 +1,9 @@
 """Radiator / underfloor model, phase 4a (Issue #1775): emitter-type priors, the emitter-aware ``HouseStepper`` and the
 pre-heat lead that steps the emitter.
 
-Occupant view: a home on the Radiator / underfloor model starts pre-heating earlier, to allow for the radiators warming
-up, and stops the heating sooner, because the room keeps warming after the heating stops. A forced-air home (v3 / v4)
+Occupant view: a home on the Radiator / underfloor model starts its time-of-use pre-heating earlier, to allow for the
+radiators warming up (the bank holds its setpoint until the room reaches the target, so nothing stops the heating
+early). A forced-air home (v3 / v4)
 gets exactly the lead it got before. An underfloor home's model starts looking for a slow heater in the hours range.
 """
 
@@ -25,6 +26,8 @@ from custom_components.climate_advisor import predictor_v4 as p4
 from custom_components.climate_advisor.prediction_engines import HouseStepper
 from custom_components.climate_advisor.thermal_lead_time import (
     compute_lead_minutes_from_rate,
+    emitter_hold_state,
+    emitter_reach_minutes,
     emitter_run_and_coast_minutes,
     stepper_lead_minutes,
     stepper_lead_minutes_before,
@@ -271,11 +274,11 @@ def _instant(stepper: HouseStepper) -> HouseStepper:
     return dataclasses.replace(stepper, step_heat=None, coast=None, e_start=None)
 
 
-def _minutes_until_room_reaches(stepper: HouseStepper, start: float, target: float) -> float:
-    """The heating left on, the emitter stepped: minutes until the room's own reading reaches ``target``."""
+def _minutes_until_room_reaches(stepper: HouseStepper, start: float, target: float, e0: float = 0.0) -> float:
+    """The heating left on, the emitter stepped from ``e0``: minutes until the room's own reading reaches ``target``."""
     assert stepper.step_heat is not None
     t = mass = start
-    e = 0.0
+    e = e0
     for i in range(1, 200):
         t, mass, e = stepper.step_heat(t, mass, e, 1.0, _OUT, 0.0, 0.0, 3.0 + 0.25 * i)
         if t >= target:
@@ -283,7 +286,10 @@ def _minutes_until_room_reaches(stepper: HouseStepper, start: float, target: flo
     raise AssertionError("never reached")
 
 
-def test_with_the_emitter_the_lead_starts_earlier_and_the_run_is_shorter() -> None:
+_OUTDOOR = lambda _w: _OUT  # noqa: E731
+
+
+def test_with_the_emitter_the_lead_starts_earlier_and_never_exceeds_the_left_on_reach() -> None:
     stepper = pe.control_stepper(_emitter_source(1.0), RADIATORS)
     assert stepper is not None
     kw = {"min_minutes": 0.0, "max_minutes": 600.0, "safety_multiplier": 1.0}
@@ -291,11 +297,42 @@ def test_with_the_emitter_the_lead_starts_earlier_and_the_run_is_shorter() -> No
     instant = _lead(_instant(stepper), **kw)
     assert with_e is not None and instant is not None
     assert with_e > instant + 15.0, (with_e, instant)  # the warm-up lag: start earlier
-    run, coast_min = emitter_run_and_coast_minutes(stepper, 64.0, 70.0, lambda _w: _OUT, _AT, 600.0)  # type: ignore[misc]
-    assert run + coast_min == pytest.approx(with_e)
-    assert coast_min >= 30.0, coast_min  # the room keeps rising after the stop
-    # the heating itself stops sooner than the time the room takes to reach the target with it left on
-    assert run < _minutes_until_room_reaches(stepper, 64.0, 70.0) - 15.0, run
+    reach = emitter_reach_minutes(stepper, 64.0, 70.0, _OUTDOOR, _AT, 600.0)
+    run, coast_min = emitter_run_and_coast_minutes(stepper, 64.0, 70.0, _OUTDOOR, _AT, 600.0)  # type: ignore[misc]
+    assert reach is not None and coast_min >= 15.0  # the room does keep rising after a stop
+    # the bank holds the setpoint until the room is there: the lead is capped by the left-on reach, whatever the coast
+    assert with_e == pytest.approx(min(run + coast_min, reach)) and with_e <= reach + 1e-9
+    # and the reach is the stepped reach from the warm emitter that holds the room (one 15-minute step of slack)
+    hold = emitter_hold_state(stepper, 64.0, _OUTDOOR, _AT)
+    assert hold is not None and hold > 0.5
+    assert reach == pytest.approx(_minutes_until_room_reaches(stepper, 64.0, 70.0, hold), abs=15.0)
+
+
+def test_the_cap_binds_when_coast_would_carry_the_lead_past_the_reach() -> None:
+    """A slow floor in a warm, sunny-enough house: run + coast is longer than the room takes with the heat left on
+    (the free rise counts as coast), so the lead is the reach."""
+    stepper = pe.control_stepper(_emitter_source(2.0), RADIATORS)
+    assert stepper is not None
+    run, coast_min = emitter_run_and_coast_minutes(stepper, 64.0, 70.0, _OUTDOOR, _AT, 600.0)  # type: ignore[misc]
+    reach = emitter_reach_minutes(stepper, 64.0, 70.0, _OUTDOOR, _AT, 600.0)
+    assert reach is not None and run + coast_min > reach + 5.0
+    assert _lead(stepper, min_minutes=0.0, max_minutes=600.0, safety_multiplier=1.0) == pytest.approx(reach)
+
+
+def test_the_emitter_starts_warm_when_the_house_needs_heat_to_hold_and_cold_when_it_does_not() -> None:
+    stepper = pe.control_stepper(_emitter_source(1.0), RADIATORS)
+    assert stepper is not None
+    cold_out = emitter_hold_state(stepper, 66.0, lambda _w: 20.0, _AT)
+    mild_out = emitter_hold_state(stepper, 66.0, lambda _w: 50.0, _AT)
+    warm_out = emitter_hold_state(stepper, 66.0, lambda _w: 90.0, _AT)
+    assert cold_out is not None and mild_out is not None and warm_out is not None
+    assert cold_out > mild_out > 0.0 and warm_out == 0.0  # nothing to hold against: cold
+    assert cold_out <= stepper.heat_gain
+    # a warm start reaches the target sooner than a cold one
+    warm = emitter_reach_minutes(stepper, 64.0, 70.0, _OUTDOOR, _AT, 600.0)
+    assert warm is not None and warm < _minutes_until_room_reaches(stepper, 64.0, 70.0, 0.0)
+    assert emitter_hold_state(stepper, 66.0, lambda _w: None, _AT) is None
+    assert emitter_reach_minutes(stepper, 66.0, 70.0, lambda _w: None, _AT, 60.0) is None
 
 
 def test_a_slower_emitter_starts_earlier_still() -> None:
@@ -343,13 +380,12 @@ def test_the_emitter_lead_edges() -> None:
     assert _lead(stepper, 40.0, 95.0, out=0.0, max_minutes=60.0) == 60.0
     assert emitter_run_and_coast_minutes(stepper, 40.0, 95.0, lambda _w: 0.0, _AT, 60.0) == (math.inf, 0.0)
     # the outdoor temperature may be missing after the first step: the last one is held
-    seen = iter([40.0, None, None, None, None, None, None, None, None, None, None, None])
     got = stepper_lead_minutes(
         stepper,
         start_temp=64.0,
         target_temp=70.0,
         cooling=False,
-        outdoor_at=lambda _w: next(seen, None),
+        outdoor_at=lambda w: 40.0 if w <= _AT + timedelta(minutes=15) else None,
         start_ts=_AT,
     )
     assert got is not None
@@ -371,9 +407,10 @@ def test_the_lead_before_an_event_settles_with_the_emitter() -> None:
     assert with_e is not None and instant is not None and with_e > instant
 
 
-def test_every_heating_consumer_gets_the_longer_lead_through_the_shared_function() -> None:
-    """``compute_lead_minutes_from_rate`` is where the TOU bank, the ceiling guard and the nat-vent plan take the lead
-    from: a medium / high confidence emitter model starts earlier, a low one still gets the plain formula."""
+def test_the_shared_lead_function_gives_the_emitter_lead_at_medium_confidence_only() -> None:
+    """``compute_lead_minutes_from_rate`` (the heating time-of-use bank's lead; the ceiling guard and the nat-vent
+    plan are cooling-only): a medium / high confidence emitter model starts earlier, a low one gets the plain
+    formula."""
     stepper = pe.control_stepper(_emitter_source(1.0), RADIATORS)
     assert stepper is not None
     event = _AT + timedelta(hours=8)
@@ -399,3 +436,32 @@ def test_every_heating_consumer_gets_the_longer_lead_through_the_shared_function
     assert lead("medium", stepper) > lead("medium", _instant(stepper)) + 15.0
     assert lead("low", stepper) == lead("low", _instant(stepper))  # the gate is unchanged
     assert lead("none", stepper) == pytest.approx(6.0 / 4.0 * 60.0 * 1.3)
+
+
+def test_the_out_of_reach_warning_follows_the_left_on_reach_not_the_coast(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the lead capped at 240 min a slow floor must not log "looks out of reach" when the room does reach the
+    target inside the cap (only the coast used to push the lead past it); it still does when the reach itself is out."""
+    from custom_components.climate_advisor import thermal_lead_time as tlt  # noqa: PLC0415
+
+    warned: list[str] = []
+    monkeypatch.setattr(tlt, "_warn_out_of_reach", lambda label, *a, **k: warned.append(label))
+    stepper = pe.control_stepper(_emitter_source(1.0), RADIATORS)
+    assert stepper is not None
+    reach = emitter_reach_minutes(stepper, 64.0, 70.0, _OUTDOOR, _AT, 600.0)
+    assert reach is not None and 130.0 < reach < 200.0
+
+    def lead(cap: float) -> float:
+        return compute_lead_minutes_from_rate(
+            6.0, 4.0, min_minutes=30.0, max_minutes=cap, safety_multiplier=1.3, fallback_minutes=45.0,
+            start_temp=64.0, target_temp=70.0, outdoor_temp=_OUT, k_passive=-0.05, house_stepper=stepper,
+            outdoor_at=_OUTDOOR, event_ts=_AT + timedelta(hours=8), confidence="medium", warn_label="Time-of-use bank",
+        )  # fmt: skip
+
+    assert lead(reach + 10.0) == reach + 10.0 and warned == []  # pinned at the cap by the margin: reachable, no warning
+    assert lead(reach - 20.0) == reach - 20.0 and warned == ["Time-of-use bank"]  # the reach itself is out
+
+
+def test_the_coast_search_stops_at_the_six_hour_cap() -> None:
+    house = [float(_emit(1.0).house[k]) for k in p4.HOUSE_KEYS]
+    minutes, peak = pem.coast(house, 8.0, 70.0, 70.0, 6.0, out=70.0, win=0.0, fan=0.0, hour=3.0)
+    assert minutes == pem.COAST_MAX_STEPS * 15.0 == 360.0 and peak > 70.0

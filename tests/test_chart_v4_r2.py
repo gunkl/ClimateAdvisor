@@ -212,7 +212,7 @@ class TestV4Block:
     def test_no_backtest_does_not_withhold_v4_there_is_no_accuracy_gate(self, tmp_path):
         coord = _coord(tmp_path, model=_model(), archive=_archive_with(tmp_path), last_future=_future())
         v4 = _chart(coord)["v4"]
-        assert v4["ready"] is True and v4["reason"] == "ok" and v4["scores"] is None
+        assert v4["ready"] is True and v4["reason"] == "ok"
         # Issue #1400: the "_ca" line is drawn too (broken at every sensor swap), next to the per-sensor lines
         assert set(v4["past"]) == {"_ca", HALL, BED, FINE} and set(v4["future"]) == {"_ca", HALL, BED}
         assert v4["corrected_outdoor"]["future"]
@@ -223,7 +223,7 @@ class TestV4Block:
         )
         v4 = _chart(coord)["v4"]
         assert v4["ready"] is True and v4["reason"] == "ok"
-        assert v4["scores"] == {"v4_best_rows": 4, "scored_rows": 9, "rows": 9}  # information only
+        assert "scores" not in v4  # Issue #1495: the deploy-time row counts are gone from the payload
         assert "gate" not in v4 and "note" not in v4
         assert v4["past"] and v4["future"]
 

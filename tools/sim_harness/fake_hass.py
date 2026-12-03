@@ -34,6 +34,10 @@ class FakeHomeAssistantError(Exception):
 # Opt-in per-entity thermostat quirks (Issue #1048). Default entities obey every
 # kwarg exactly as before; only entities explicitly marked here deviate.
 QUIRK_SENSI_LIKE = "sensi_like"
+# Issue #1756: a Netatmo-like heat-only valve. ``set_hvac_mode(heat)`` is a boost (the setpoint jumps to 30 C); a
+# ``set_temperature`` is a manual setpoint, reported as ``auto`` holding that setpoint (the mode kwarg is ignored).
+QUIRK_NETATMO_LIKE = "netatmo_like"
+NETATMO_BOOST_F = 86.0  # 30 C
 
 # Issue #1310: the FakeHass thermostat's own start/stop deadband (F), the real-HA sim thermostat's default
 # (``ca_dev_thermostat_sim`` DEFAULT_DEADBAND_HEAT_F / DEFAULT_DEADBAND_COOL_F).
@@ -299,6 +303,10 @@ class _FakeServices:
         (HomeAssistantError). A non-blocking call swallows the rejection (real HA
         logs and drops it) and leaves state unchanged; a ``blocking=True`` call
         raises ``FakeHomeAssistantError``. ``climate.set_hvac_mode`` works normally.
+
+        ``QUIRK_NETATMO_LIKE`` models a Netatmo-like heat-only valve (Issue #1756): ``set_hvac_mode(heat)`` is a
+        boost (``temperature`` jumps to ``NETATMO_BOOST_F``); ``set_temperature`` ignores the ``hvac_mode`` kwarg and
+        reads back as state ``auto`` holding exactly the setpoint it was given.
         """
         self._quirks.setdefault(entity_id, set()).add(quirk)
 
@@ -465,11 +473,16 @@ class _FakeServices:
         attrs = dict(existing.attributes) if existing is not None else {}
 
         if domain == "climate":
+            _netatmo = self.has_quirk(entity_id, QUIRK_NETATMO_LIKE)
             if service == "set_hvac_mode" and "hvac_mode" in data:
                 state_str = data["hvac_mode"]
+                if _netatmo and state_str == "heat":
+                    attrs["temperature"] = NETATMO_BOOST_F  # heat is a boost
             elif service == "set_temperature":
-                if "hvac_mode" in data and not self.has_quirk(entity_id, QUIRK_SENSI_LIKE):
+                if "hvac_mode" in data and not self.has_quirk(entity_id, QUIRK_SENSI_LIKE) and not _netatmo:
                     state_str = data["hvac_mode"]
+                if _netatmo and "temperature" in data:
+                    state_str = "auto"  # a manual setpoint reads back as the schedule mode holding that setpoint
                 if "temperature" in data:
                     attrs["temperature"] = data["temperature"]
                 if "target_temp_low" in data:

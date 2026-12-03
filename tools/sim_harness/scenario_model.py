@@ -254,6 +254,7 @@ def snapshot_engine_state(engine: Any) -> dict[str, Any]:
 
     for attr in (
         "_natural_vent_active",
+        "_auto_holds_setpoint",  # Issue #1756: a read-back saw a heat-only "auto" hold the commanded setpoint
         "_manual_override_active",
         "_grace_active",
         "_paused_by_door",

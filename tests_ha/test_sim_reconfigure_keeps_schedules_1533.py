@@ -44,3 +44,24 @@ async def test_reconfigure_keeps_occupancy_schedules(make_house) -> None:
     await hass.async_block_till_done()
 
     assert sim.data["occupancy_schedules"] == _SCHEDULES
+
+
+async def test_reconfigure_lets_a_cleared_optional_field_stay_cleared(make_house) -> None:
+    house = await make_house(units="us", profile="closed_loop", initial_indoor_f=72.0)
+    hass, sim = house.hass, house.sim_entry
+    hass.config_entries.async_update_entry(
+        sim, data={**sim.data, "off_offset_heat_f": 0.5, "occupancy_schedules": _SCHEDULES}
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        SIM_DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": sim.entry_id}
+    )
+    # Submit every pre-filled required field, but not the optional off offset (the developer cleared it).
+    shown = {str(k): k.default() for k in result["data_schema"].schema if k.default is not vol.UNDEFINED}
+    assert "off_offset_heat_f" not in shown
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], shown)
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "reconfigure_successful", result
+    await hass.async_block_till_done()
+
+    assert "off_offset_heat_f" not in sim.data
+    assert sim.data["occupancy_schedules"] == _SCHEDULES

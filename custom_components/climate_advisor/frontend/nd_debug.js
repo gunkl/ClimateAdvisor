@@ -176,6 +176,37 @@
     return rows;
   }
 
+  // ---------- Radiator / underfloor model in shadow (Issue #1775, phase 2) ----------
+  // em = engines.emitter (coordinator.emitter_model_summary(); absent for a forced-air zone). Shadow only: nothing reads
+  // this model to decide anything. Errors arrive in the user's unit (em.unit); every word comes from the catalog.
+  function emitterRows(em) {
+    var u = em.unit || ND.sym(ND.unit), d = em.diagnostics || null, sc = em.scores || null, rows = [];
+    var err = function (x) { return x == null ? DASH : CAI18N.fmt.number(Number(x), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }) + ' ' + u; };
+    var bias = function (x) { return x == null ? DASH : (Number(x) > 0 ? '+' : '') + err(x); };
+    // A stored model graded "none" (too little history) is not a model yet: say so, with the fit's own reason when it gave one.
+    var notFitted = !em.has_model || em.confidence === 'none';
+    rows.push([T('emitter.row.model'), !notFitted ? T('emitter.v.model', { when: tDay(em.fitted_at), confidence: em.confidence }) : (em.reason ? T('emitter.v.no_model_reason', { reason: em.reason }) : T('emitter.v.no_model'))]);
+    if (d) {
+      rows.push([T('emitter.row.tau'), T('emitter.v.hours', { hours: ND.num(d.tau_e_h, 2) })]);
+      rows.push([T('emitter.row.cost_cut'), T('emitter.v.cost_cut', { pct: ND.num(Number(d.cost_cut) * 100, 0) })]);
+      rows.push([T('emitter.row.post_stop'), d.post_stop_rise_min == null ? T('emitter.v.not_enough_runs') : T('emitter.v.post_stop', { minutes: ND.num(d.post_stop_rise_min, 0), runs: d.post_stop_runs })]);
+    }
+    var lf = em.last_fit || {};
+    if (em.last_fit_error || lf.ok === false) rows.push([T('emitter.row.last_fit'), T('emitter.v.fit_failed')]);
+    else if (lf.at) rows.push([T('emitter.row.last_fit'), tDay(lf.at)]);
+    if (!sc) { rows.push([T('emitter.row.scores'), T('emitter.v.collecting')]); return rows; }
+    rows.push([T('emitter.row.heating_days'), T('emitter.v.heating_days', { days: sc.heating_days || 0, need: sc.min_heating_days || 14 })]);
+    ['1h', '4h', '12h'].forEach(function (lead) {
+      var r = (sc.leads || {})[lead]; if (!r) return;
+      rows.push([T('emitter.row.err', { hours: parseInt(lead, 10) }), !r.n ? T('emitter.v.collecting') : T('emitter.v.err', { emitter: err(r.emitter_mae), v4: err(r.v4_mae), flat: err(r.flat_mae), n: r.n })]);
+    });
+    [['post_start', T('emitter.row.bias_start')], ['post_stop', T('emitter.row.bias_stop')]].forEach(function (k) {
+      var r = sc[k[0]]; if (!r) return;
+      rows.push([k[1], !r.n ? T('emitter.v.collecting') : T('emitter.v.bias', { emitter: bias(r.emitter_bias), v4: bias(r.v4_bias), n: r.n })]);
+    });
+    return rows;
+  }
+
   // ---------- what the decisions read, and from where (engines payload's decisions list) ----------
   var DEC_LABEL = { confidence: 'Decision grade', k_passive: 'Decisions: heat-loss rate', k_active_heat: 'Decisions: heating rate',
     k_active_cool: 'Decisions: cooling rate', k_solar: 'Decisions: sun gain', solar_phase_offset_h: 'Decisions: sun timing',
@@ -321,6 +352,8 @@
       if (TITLE_KEY[g[0]] === 'group.plan' && A && 'operation_timeline' in A) rows = rowsOf(planRows(A.operation_timeline));
       if (TITLE_KEY[g[0]] === 'group.performance' && A && 'performance' in A) rows = rowsOf(perfRows(A.performance));
       groups.push({ title: T(TITLE_KEY[g[0]]), rows: rows });
+      // Issue #1775: the radiator / underfloor model beside v4 (a radiators / underfloor zone only; shadow, decides nothing)
+      if (TITLE_KEY[g[0]] === 'group.engines' && E && E.emitter) groups.push({ title: T('group.emitter'), rows: rowsOf(emitterRows(E.emitter)) });
     });
     if (A && A.classification) { groups.splice(8, 0, { title: T('group.classification'), rows: classificationRows(A.classification) }); }
     if (A && A.thermal_pipeline) {

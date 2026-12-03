@@ -274,6 +274,7 @@ class TestEnginesView:
         coord.learning.get_engine_status.return_value = {"engines": []}
         del coord.v4_model_summary
         del coord.decision_rates_summary
+        del coord.emitter_model_summary
 
         response, _ = _call(api.ClimateAdvisorEnginesView, coord)
 

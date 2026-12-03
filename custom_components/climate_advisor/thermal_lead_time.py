@@ -305,6 +305,79 @@ def _emitter_lead_minutes(
     return max(min_minutes, min(max_minutes, min(run + coast_min, reach) * safety_multiplier))
 
 
+# The longest a stop may precede a scheduled setpoint drop (Issue #1775, phase 4b): a floor that keeps the room rising
+# longer than this is still stopped no earlier than this before the drop.
+STOP_EARLY_MAX_MINUTES = 90.0
+
+
+def emitter_stop_early_minutes(
+    stepper: Any,
+    *,
+    indoor: float,
+    comfort_floor: float,
+    tolerance_f: float,
+    outdoor_at: Callable[[datetime], float | None],
+    now: datetime,
+    minutes_to_drop: float,
+    max_early: float = STOP_EARLY_MAX_MINUTES,
+) -> float:
+    """How many minutes before a scheduled heating-setpoint drop a radiator / underfloor primary may stop heating
+    (Issue #1775, phase 4b); ``0.0`` when it should not stop early.
+
+    Occupant view: radiators and a floor keep the room warm for a while after the boiler stops, so lowering the
+    setpoint that many minutes before bedtime saves that heat and the room is still as warm at bedtime as it would
+    have been. The answer is the coast: the minutes (whole 15-minute steps) the room keeps rising after the heating
+    stops at the end of an on-phase of the hold, at most ``max_early``.
+
+    The on-phase is modelled, not read: the house holds ``comfort_floor`` with the emitter giving, on average, what the
+    house loses (the heat one equipment-off step takes off the room); a thermostat cycle then runs the heating from
+    ``tolerance_f`` under the floor back up to it, which charges the emitter above that average, and the coast is
+    what that charge carries the room on after the stop (``stepper.coast``).
+
+    Never when it would cost comfort: ``0.0`` when the room is already more than ``tolerance_f`` under
+    ``comfort_floor``, or when, with the emitter only at its average (the worst case, no charge), stepping the stop
+    forward to the drop (``minutes_to_drop``, outdoor from ``outdoor_at``) the room falls more than ``tolerance_f``
+    under the floor before it; a fall part way shortens the stop to the steps before it. A stepper without the emitter
+    fields (v4, v3, forced air) returns ``0.0``. Never raises."""
+    try:
+        step_heat = getattr(stepper, "step_heat", None)
+        coast = getattr(stepper, "coast", None)
+        if step_heat is None or coast is None or minutes_to_drop <= 0 or indoor < comfort_floor - tolerance_f:
+            return 0.0
+        out = outdoor_at(now)
+        if out is None:
+            return 0.0
+        local = dt_util.as_local(now)
+        hour = local.hour + local.minute / 60.0
+        free, _m, _e = step_heat(indoor, indoor, 0.0, 0.0, float(out), 0.0, 0.0, hour)
+        hold_e = max(0.0, (indoor - free) * 60.0 / STEPPER_STEP_MINUTES)  # F/h the emitter gives to hold the room
+        # one on-phase of the hold: from the bottom of the swing up to the floor with the heating on
+        t, mass, e = comfort_floor - tolerance_f, indoor, hold_e
+        for _ in range(int(STOP_EARLY_MAX_MINUTES * 4 / STEPPER_STEP_MINUTES)):
+            if t >= comfort_floor:
+                break
+            t, mass, e = step_heat(t, mass, e, 1.0, float(out), 0.0, 0.0, hour)
+        else:
+            return 0.0  # the heating never gets the room back up to the floor: nothing to carry it
+        minutes, _peak = coast(t, mass, e, float(out), 0.0, 0.0, hour)
+        early = min(float(minutes), max_early)
+        if early <= 0.0:
+            return 0.0
+        t, mass, e = indoor, indoor, hold_e
+        ts = now
+        for k in range(int(math.ceil(min(early, minutes_to_drop) / STEPPER_STEP_MINUTES))):
+            ts = ts + timedelta(minutes=STEPPER_STEP_MINUTES)
+            here = outdoor_at(ts)
+            out = float(here) if here is not None else out
+            local = dt_util.as_local(ts)
+            t, mass, e = step_heat(t, mass, e, 0.0, float(out), 0.0, 0.0, local.hour + local.minute / 60.0)
+            if t < comfort_floor - tolerance_f:
+                return k * float(STEPPER_STEP_MINUTES)
+        return early
+    except Exception:  # noqa: BLE001 - a broken model must never break the decision: no early stop
+        return 0.0
+
+
 def stepper_lead_minutes_before(
     stepper: Any,
     *,

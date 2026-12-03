@@ -154,6 +154,7 @@ from tools.sim_harness.scenario_model import (  # noqa: E402
     daily_schedule_fires_at,
     merged_scenario_config,
     parse_event_time,
+    pin_scenario_emitter_model,
     pin_scenario_thermal_model,
     pin_scenario_v4_model,
     pre_cool_timer_fired_at,
@@ -513,6 +514,9 @@ class FakeHassSession:
         # primary engine (``config.primary_engine``, harness default v3) reads it for the decisions' rates and path.
         if "v4_model" in scenario and isinstance(scenario["v4_model"], dict) and coordinator is not None:
             pin_scenario_v4_model(coordinator, scenario["v4_model"])
+        # Issue #1775: ``emitter_model`` is the same for a zone whose primary is the radiator / underfloor model.
+        if "emitter_model" in scenario and isinstance(scenario["emitter_model"], dict) and coordinator is not None:
+            pin_scenario_emitter_model(coordinator, scenario["emitter_model"])
         if "hourly_forecast" in scenario and isinstance(scenario["hourly_forecast"], list) and coordinator is not None:
             # Production's coordinator owns the forecast (_refresh_hourly_forecast); the engine holds no copy.
             coordinator._hourly_forecast_temps = scenario["hourly_forecast"]

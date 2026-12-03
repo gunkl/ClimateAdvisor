@@ -8527,7 +8527,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._current_classification is not None:
             inputs = v4_shadow.with_armed_band(
                 inputs,
-                band_at=band_resolver_for(self._current_classification, self.config),
+                band_at=band_resolver_for(self._current_classification, self.config, self._stop_early_bedtime),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
@@ -9149,7 +9149,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_sensor_label="bedroom sensor" if sleep_entity else None,
             sleep_gap_f=self._sleep_gap_f(reading.primary_value, sleep_entity),
             primary_sensor_label="thermostat",
-            band_at=band_resolver_for(c, self.config),
+            band_at=band_resolver_for(c, self.config, self._stop_early_bedtime),
             occupancy_mode=self._occupancy_mode,
             day_modes=day_modes,
             day_type=c.day_type,
@@ -9985,7 +9985,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._current_classification is not None:
             inputs = cycle["inputs"] = v4_shadow.with_armed_band(
                 inputs,
-                band_at=band_resolver_for(self._current_classification, self.config),
+                band_at=band_resolver_for(self._current_classification, self.config, self._stop_early_bedtime),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
@@ -12309,6 +12309,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         arrives). Only the bank is touched: no classification re-apply, so the comfort setpoint is not written first
         (the 76-then-68 flicker of the cycle path). Cheap no-op unless a window has just opened: the cached
         resolution says banking has not started yet and the window start has passed."""
+        await self._async_stop_heating_early_check()
         resolution = getattr(self, "_tou_phase_resolution", None)
         if resolution is None or resolution.schedule_id is None:
             return
@@ -12327,6 +12328,34 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._resolve_tou_schedule_state()
         await self._apply_tou_schedule()
         self._push_tou_bank_card_status()
+
+    def _stop_early_bedtime(self) -> datetime | None:
+        """The bedtime an early stop (phase 4b) is armed until, or None when none is in force."""
+        engine = getattr(self, "automation_engine", None)
+        try:
+            if engine is not None and engine.stop_early_active(dt_util.now()) is True:
+                until = getattr(engine, "_stop_early_until", None)
+                return until if isinstance(until, datetime) else None
+        except Exception:  # noqa: BLE001 - a plan read must never fail on this
+            return None
+        return None
+
+    async def _async_stop_heating_early_check(self) -> None:
+        """Start the bedtime setback ahead of bedtime on the same 5-minute check (Issue #1775, phase 4b).
+
+        A radiator / underfloor home keeps warming after the heating stops, so the engine arms the sleep band that many
+        minutes before ``sleep_time`` (``AutomationEngine.maybe_stop_heating_early``). No other timer: this is a cheap
+        no-op everywhere but the last 90 minutes before bedtime on a zone whose primary is the emitter model; the
+        bedtime trigger itself is unchanged and finds the band already armed."""
+        try:
+            engine = getattr(self, "automation_engine", None)  # getattr: tests build coordinators via __new__
+            if engine is None or getattr(self, "_current_classification", None) is None:
+                return
+            if self._suppress_during_startup_coalescing("stop-early check"):
+                return
+            await decide(self, engine.maybe_stop_heating_early, dt_util.now(), self._outdoor_forecast_at)
+        except Exception:  # noqa: BLE001 - an early stop is an optimisation: bedtime applies the setback regardless
+            _LOGGER.debug("stop-early check failed", exc_info=True)
 
     def _tou_precondition_window_tuple(self) -> tuple[datetime, datetime, float, str] | None:
         """Build the ``tou_precondition_window`` tuple ``_compute_target_band_schedule()``

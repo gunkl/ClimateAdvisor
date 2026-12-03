@@ -6,7 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ## [0.9.133] — 2026-12-03
 
 ### Changed
-- README rewritten: current install steps (the Marketplace built into Home Assistant 2026.11 and newer, HACS on 2026.3 to 2026.10, or a manual copy), a short Requirements and Privacy section, the Radiator / underfloor model next to the Standard model (v4), and a compact docs index. Old version notes and option defaults were removed; defaults are in [Configuration options](docs/configuration-options.md) and history stays in this changelog. Documentation only, nothing changes in how Climate Advisor works.
+- README rewritten: install from the Marketplace (Home Assistant 2026.11+), HACS (2026.3–2026.10) or by hand; new Requirements and Privacy sections; the Radiator / underfloor model listed. Version notes and option defaults removed (defaults are in [Configuration options](docs/configuration-options.md)). No change to how Climate Advisor works. The configuration reference now says the Radiator / underfloor model can be chosen as the prediction engine.
 
 ## [0.9.131] — 2026-12-03
 

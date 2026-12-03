@@ -108,7 +108,7 @@ async def test_guide_chain(recorder_mock, hass, freezer):
 
 
 async def test_readme_reminder_automation(hass, freezer):
-    section = README.split("**Remind yourself to open a register**")[1]
+    section = README.split("Remind yourself to open a register when")[1]
     automation = yaml.safe_load(re.findall(r"```yaml\n(.*?)```", section, re.S)[0])
     calls = async_mock_service(hass, "notify", "mobile_app_my_phone")
     hass.states.async_set(DEMAND, "satisfied")

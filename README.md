@@ -29,9 +29,9 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 - Each morning it classifies the day from the forecast (hot, warm, mild, cool or cold) and sends a short briefing: what it will do, and what you can do, such as opening the windows in the morning.
 - It keeps the house inside your comfort range by setting one heat or cool setpoint at the edge of the range, and changes it at wake-up, bedtime and when you leave or come home.
 - If you change the thermostat yourself, it leaves your change alone for a while before going back to its plan.
-- When a door or window has been open for a while, it pauses heating and cooling, and resumes when it closes.
+- When a door or window has been open past its delay, it pauses heating and cooling (unless you turned them on yourself) and resumes when it closes. A sensor that stops reporting keeps the pause.
 - When the outside air can do the job, it runs a whole-house fan or the thermostat's fan instead of the AC.
-- It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks.
+- It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks. After about two weeks it offers suggestions on the Analysis tab.
 - It warns you when the thermostat, weather source or a sensor stops responding.
 - Turn its Automation switch off and it keeps planning and reporting without sending any commands (observe-only).
 
@@ -53,9 +53,9 @@ The temperature thresholds between day types can be changed under **Configure �
 
 Under **Configure → Learning & Behavior** you choose the engine that plans for each zone:
 
-- **Standard model (v4)**, listed as "Standard model (forced air / heat pump) (v4)", for forced-air and heat-pump homes. It refits a model of your house every night.
-- **Radiator / underfloor model**, offered when the zone's heating system (under **Configure → Core Settings**) is set to radiators or underfloor heating.
-- **v3**, the older engine.
+- Standard model (v4), for forced-air and heat-pump homes. It refits a model of your house every night.
+- Radiator / underfloor model, offered when the zone's heating system (under **Configure → Core Settings**) is set to radiators or underfloor heating.
+- v3, the older engine.
 
 You can also pick a second engine as a comparison line on the chart; it never controls anything. Until the chosen engine has learned enough about your house, Climate Advisor uses its default plan and says so on the chart. See [prediction-engines-spec](docs/prediction-engines-spec.md).
 
@@ -65,7 +65,7 @@ Under **Configure → Rooms** you can add up to 10 extra temperature sensors per
 
 ### Whole-house fans
 
-A whole-house fan needs at least one door or window sensor; without one, setup warns you and the configuration is not supported. Climate Advisor never runs the fan with every door and window closed, and never runs the fan and the heating or AC at the same time. The optional QuietCool RF remote support needs the [`gunkl/quietcool-house-fan`](https://github.com/gunkl/quietcool-house-fan) firmware; see [fan-remote-spec](docs/fan-remote-spec.md).
+A whole-house fan needs at least one door or window sensor; without one, setup warns you and the configuration is not supported. Climate Advisor never runs the fan with every door and window closed, and never runs the fan and the heating or AC at the same time. If the fan reports its on/off state through another entity, add it; otherwise Climate Advisor can't see whether the fan is running. The optional QuietCool RF remote support needs the [`gunkl/quietcool-house-fan`](https://github.com/gunkl/quietcool-house-fan) firmware; see [fan-remote-spec](docs/fan-remote-spec.md).
 
 ### Bedroom sensor at night
 
@@ -80,7 +80,7 @@ If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, no
 
 ## Installation
 
-**Home Assistant 2026.11 and newer:** HACS is now built in as the Marketplace. Go to **Settings → Marketplace**, search for "Climate Advisor", open it and select **Install**. If Home Assistant needs a restart first, a repair under **Settings → System → Repairs** tells you and can restart it for you. To get pre-releases, open the Climate Advisor device under **Settings → Devices & services → Marketplace**, enable its **Pre-release** entity and turn the switch on.
+**Home Assistant 2026.11 and newer:** the Marketplace replaced HACS in 2026.11. Go to **Settings → Marketplace**, search for "Climate Advisor", open it and select **Install**. If Home Assistant needs a restart first, a repair under **Settings → System → Repairs** tells you and can restart it for you. If you installed with HACS, nothing changes: after you update to 2026.11 the Marketplace takes over and keeps updating it. Updates appear under **Settings → Updates**.
 
 **Home Assistant 2026.3 to 2026.10:** install it from [HACS](https://hacs.xyz): search for "Climate Advisor", download it and restart Home Assistant.
 
@@ -88,7 +88,9 @@ If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, no
 
 **Manually:** copy `custom_components/climate_advisor` from the [latest release](https://github.com/gunkl/ClimateAdvisor/releases/latest) into your `config/custom_components/` folder and restart Home Assistant.
 
-Then add it under **Settings → Devices & services → Add integration → Climate Advisor** (with the Marketplace, the setup page may open on its own after the install).
+Climate Advisor 1.0 is currently a pre-release. With the Marketplace, open the Climate Advisor device under **Settings → Devices & services → Marketplace**, enable its **Pre-release** entity and turn the switch on. With HACS or a manual install, download it from the [Releases page](https://github.com/gunkl/ClimateAdvisor/releases), which lists pre-releases.
+
+When the install finishes, the setup page opens; if it doesn't, add Climate Advisor under **Settings → Devices & services → Add integration**.
 
 ### Removing Climate Advisor
 
@@ -104,26 +106,24 @@ The setup wizard asks for:
 
 1. The weather entity, the thermostat (`climate` entity) and a notification service for the briefing.
 2. °F or °C.
-3. Your comfort and setback temperatures for heating and cooling, and optional sleep temperatures. If a combination would make heating and cooling fight, a warning appears; press Submit again to keep it anyway.
-4. Where indoor and outdoor temperatures come from: the weather service, a sensor, an input number, or the thermostat (indoor only).
+3. Your comfort, away and sleep temperatures for heating and cooling. If a combination would make heating and cooling fight, a warning appears; press Submit again to keep it anyway.
+4. Where indoor and outdoor temperatures come from: the weather service (outdoor only), a sensor, an input number, or the thermostat (indoor only).
 5. Door and window sensors, and your fan, if any.
 6. Optional home/away, vacation and guest toggles.
 7. The zone name, wake time, bedtime and briefing time.
 
-Everything can be changed later under **Configure**, which also has rooms, time-of-use schedules, notifications, learning options, day-type thresholds, AI settings and GitHub settings. Every option is described in [Configuration options](docs/configuration-options.md).
+Everything can be changed later under **Configure**, which also has rooms, time-of-use schedules, notifications, learning options, day-type thresholds, AI settings and GitHub Integration. Every option is described in [Configuration options](docs/configuration-options.md).
 
 ### Thermostat requirements
 
-Climate Advisor decides; the thermostat carries out its commands. Set the thermostat up so it keeps them:
+The thermostat must keep the setpoints Climate Advisor sends:
 
 - Turn off its built-in schedules and "smart" home/away features (on an Ecobee, also Smart Recovery).
 - Set holds to last until changed (on an Ecobee: Hold Action → Until I change it).
 
-Heat-only and cool-only systems work, but are less tested than systems with both.
-
 ### Supported devices
 
-Climate Advisor works with Home Assistant entities, not brands. Any `climate` entity that supports heat and/or cool and setting a target temperature should work, as should any `weather` entity with a forecast and any `fan` or `switch` for a whole-house fan. Only Ecobee thermostats (through Home Assistant's Ecobee integration) have been tested. If you use something else, please open an issue saying whether it worked.
+Any `climate` entity that supports heat and/or cool and setting a target temperature should work, as should any `weather` entity with a forecast and any `fan` or `switch` for a whole-house fan. Only Ecobee thermostats (through Home Assistant's Ecobee integration) have been tested. If you use something else, please open an issue saying whether it worked.
 
 ### AI Investigator
 
@@ -139,12 +139,12 @@ If you used Climate Advisor's old built-in Claude (an Anthropic API key entered 
 
 Climate Advisor runs inside Home Assistant and gets weather from the weather entity you choose. It sends data outside your network only in these cases:
 
-- **AI reports**, if you turn AI on: your house data goes to the AI provider behind the AI Task entity. With a local model such as Ollama it stays at home. While building a report it also reads the public list of Climate Advisor issues from GitHub; nothing about your house is sent there.
-- **Submitting a report as a GitHub issue**, only when you press the button and have set a GitHub token under **Configure → GitHub Integration**.
+- AI reports, if you turn AI on: your house data goes to the AI provider behind the AI Task entity. With a local model such as Ollama it stays at home. While building a report it also reads the public list of Climate Advisor issues from GitHub; nothing about your house is sent there.
+- Submitting a report as a GitHub issue, only when you press the button and have set a GitHub token under **Configure → GitHub Integration**.
 
 ### Multiple zones
 
-Each thermostat is its own zone, with its own settings, learning and dashboard data. Run **Add integration → Climate Advisor** again for each thermostat. With more than one zone, the dashboard shows a zone selector and every service asks for the zone. Only the AI settings are shared. See [multi-zone-spec](docs/multi-zone-spec.md).
+Each thermostat is its own zone, with its own settings, learning and dashboard data. Run **Add integration → Climate Advisor** again for each thermostat. With more than one zone, the dashboard shows a zone selector. Only the AI settings are shared. See [multi-zone-spec](docs/multi-zone-spec.md).
 
 ### How data updates
 
@@ -156,12 +156,7 @@ If an update fails, the zone's sensors show as unavailable until the next good u
 
 ### Known limitations
 
-- One thermostat per zone.
-- The thermostat's own schedules and "smart" features must be off.
-- Heat-only and cool-only systems are less tested.
-- Only Ecobee thermostats have been tested.
-- A new zone uses default timings until it has learned how the house heats and cools.
-- The AI Investigator needs an AI provider in Home Assistant; everything else works without one.
+One thermostat per zone. Registers and dampers are never controlled. Heat-only, cool-only and non-Ecobee systems are less tested.
 
 ## Entities
 
@@ -174,7 +169,7 @@ Each zone creates 21 sensors, 1 binary sensor and 1 switch on a device named aft
 | Your Next Action | What you can do next, such as opening or closing windows |
 | Windows recommended (binary sensor) | `on` while the plan says the windows should be open. Attributes: `next_open`, `next_close`, `reason`, `planned_today`. It follows the plan, not your door and window sensors |
 | Next Automation Action, Next Automation Time | What Climate Advisor does next, and when (a timestamp) |
-| Status | Active, grace, override or paused |
+| Status | What Climate Advisor is doing now, such as active, ventilating, paused for an open window, or a grace period after your change |
 | Target Temperature | The temperature the house is aiming for now (the thermostat's own setpoint) |
 | Heat Threshold, Cool Threshold | The range Climate Advisor holds right now: it heats below one and cools above the other. The `context` attribute says which range (comfort, sleep, away, ...) is in force |
 | Comfort Score | How much of the time the house stayed in range |
@@ -203,7 +198,7 @@ Every service takes a **Zone** (`entry_id`), picked from a list in the action ed
 
 Climate Advisor needs no automations to run the house. These use its sensors in your own automations, for a zone named "Living Room"; check your entity IDs on the zone's device page.
 
-**Send Your Next Action to your phone when it changes:**
+Send Your Next Action to your phone when it changes:
 
 ```yaml
 automation:
@@ -221,7 +216,7 @@ automation:
           message: "{{ trigger.to_state.state }}"
 ```
 
-**Announce when to open the windows** (works in any language, since it uses the binary sensor's state):
+Announce when to open the windows (works in any language, since it uses the binary sensor's state):
 
 ```yaml
 automation:
@@ -240,7 +235,7 @@ automation:
           message: "Good time to open the windows."
 ```
 
-**Remind yourself to open a register** when a room has needed heat for half an hour (find your room's sensor under Settings → Entities, search "comfort demand"):
+Remind yourself to open a register when a room has needed heat for half an hour (find your room's sensor under Settings → Entities, search "comfort demand"):
 
 ```yaml
 automation:
@@ -257,7 +252,7 @@ automation:
           message: "The office has been below the comfort range for 30 minutes. Open its register a bit."
 ```
 
-**Fetch the forecast again when the weather service comes back** after an outage. To find a zone's `entry_id`, pick the zone in the action editor and switch to YAML mode:
+Fetch the forecast again when the weather service comes back after an outage. To find a zone's `entry_id`, pick the zone in the action editor and switch to YAML mode:
 
 ```yaml
 automation:
@@ -276,10 +271,10 @@ automation:
 
 The **Climate Advisor** panel in the sidebar has four tabs:
 
-- **Status:** what Climate Advisor will do next and what you can do, current readings, the temperature chart, the Next 24 hours plan, tonight's bedroom advice and the briefing.
-- **Analysis:** comfort and runtime numbers, what it has learned about your house, suggestions, AI reports and prediction accuracy.
-- **Debug:** internal values and an event log, plus diagnostics and log downloads.
-- **Settings:** a read-only view of the configuration. Changes are made under **Configure**.
+- Status: what Climate Advisor will do next and what you can do, current readings, the temperature chart, the Next 24 hours plan, tonight's bedroom advice and the briefing.
+- Analysis: comfort and runtime numbers, what it has learned about your house, suggestions, AI reports and prediction accuracy.
+- Debug: internal values and an event log, plus diagnostics and log downloads.
+- Settings: a read-only view of the configuration. Changes are made under **Configure**.
 
 The panel is backed by a [REST API](docs/rest-api.md).
 

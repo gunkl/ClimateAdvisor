@@ -9734,7 +9734,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The ``v4`` block of ``get_chart_data()`` (Issue #1230 R2). Runs in the chart-data executor job.
 
         Occupant view: while v4 is the primary or comparison engine the Status chart draws its lines whenever it has
-        anything to draw - there is no accuracy gate (a published backtest only adds descriptive ``scores``). That
+        anything to draw - there is no accuracy gate. That
         includes v4's "Climate Advisor reading" (``_ca``) line, the only line of a ``_ca``-only model (Issue #1400),
         broken at every bedtime / wake-up sensor swap (``breaks["_ca"]``, from ``ca_swap_epochs``: the chart log's
         ``band_sensor`` changes, else the configured sleep window), plus one line per modelled sensor. DISPLAY ONLY:

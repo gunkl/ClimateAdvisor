@@ -80,7 +80,7 @@ If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, no
 
 ## Installation
 
-**Home Assistant 2026.11 and newer:** HACS is now built into Home Assistant as the Marketplace, found under **Settings**. Open the Marketplace, search for "Climate Advisor" and install it.
+**Home Assistant 2026.11 and newer:** HACS is now built in as the Marketplace. Go to **Settings → Marketplace**, search for "Climate Advisor", open it and select **Install**. If Home Assistant needs a restart first, a repair under **Settings → System → Repairs** tells you and can restart it for you. To get pre-releases, open the Climate Advisor device under **Settings → Devices & services → Marketplace**, enable its **Pre-release** entity and turn the switch on.
 
 **Home Assistant 2026.3 to 2026.10:** install it from [HACS](https://hacs.xyz): search for "Climate Advisor", download it and restart Home Assistant.
 
@@ -88,7 +88,7 @@ If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, no
 
 **Manually:** copy `custom_components/climate_advisor` from the [latest release](https://github.com/gunkl/ClimateAdvisor/releases/latest) into your `config/custom_components/` folder and restart Home Assistant.
 
-Then add it: **Settings → Devices & services → Add integration → Climate Advisor**.
+Then add it under **Settings → Devices & services → Add integration → Climate Advisor** (with the Marketplace, the setup page may open on its own after the install).
 
 ### Removing Climate Advisor
 

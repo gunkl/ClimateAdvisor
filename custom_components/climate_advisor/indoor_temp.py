@@ -219,7 +219,7 @@ def _resolve_companion_f(
     that value is no older than ``COMPANION_HOLD_OFF_SECONDS`` and still consistent with the thermostat's current
     reading, so a transient blip is not two source switches (Issue #1775). An inconsistent reading is never held.
     """
-    attr_raw = getattr(climate_state, "attributes", {}).get("current_temperature")
+    attr_raw: Any = getattr(climate_state, "attributes", {}).get("current_temperature")
     try:
         attr_f = float(attr_raw)
     except TypeError, ValueError:
@@ -240,6 +240,7 @@ def _resolve_companion_f(
             reasons.append(reason)
             failures[entity_id] = reason
             continue
+        assert val_f is not None  # narrowing: read_*_f returns reason=None only with a value
         checked = _check_plausible(val_f, entity_id)
         if checked is None:
             reasons.append("implausible")
@@ -308,6 +309,7 @@ def _resolve_primary_indoor_temp_f(
         if reason is not None:
             _LOGGER.debug("Indoor temp entity %s unusable: reason=%s", indoor_temp_entity, reason)
             return None, None, reason
+        assert val_f is not None  # narrowing: read_*_f returns reason=None only with a value
         checked = _check_plausible(val_f, indoor_temp_entity)
         if checked is None:
             return None, None, "implausible"
@@ -326,6 +328,7 @@ def _resolve_primary_indoor_temp_f(
             reason = "unavailable"
         _LOGGER.debug("Indoor temp from climate entity %s unusable: reason=%s", climate_entity, reason)
         return None, None, reason
+    assert val_f is not None  # narrowing: read_*_f returns reason=None only with a value
     checked = _check_plausible(val_f, climate_entity)
     if checked is None:
         return None, None, "implausible"
@@ -341,6 +344,7 @@ def _resolve_sleep_indoor_temp_f(
     if reason is not None:
         _LOGGER.debug("Sleep indoor sensor %s unusable: reason=%s", sleep_indoor_temp_entity, reason)
         return None, reason
+    assert val_f is not None  # narrowing: read_*_f returns reason=None only with a value
     checked = _check_plausible(val_f, sleep_indoor_temp_entity)
     if checked is None:
         return None, "implausible"

@@ -12,6 +12,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Changed
 - Saving changes under Configure -> Rooms now asks you to reload the integration (the usual repair prompt), because the room sensors are created when the zone loads: new or renamed rooms appear after that reload. Deleting a room removes its sensors.
 
+## [0.9.128] — 2026-12-03
+
+### Changed
+- Quality scale (#1637, internal; no behaviour change): two more modules now pass strict type checking and join the strict-typing list: the indoor temperature resolver and the shadow prediction model. Type annotations and type narrowing only; nothing changes in how your house is controlled or what you see.
+
 ## [0.9.127] — 2026-12-03
 
 ### Changed

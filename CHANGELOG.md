@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.126] — 2026-12-03
+
+### Fixed
+- #1532: homes whose heating or cooling runs can never be learned from (a whole-degree thermostat with short runs, for example) no longer get the same nightly warning. When every skipped cycle that day was too short or below the sensor's resolution, Climate Advisor now warns once per run, says plainly that this is not a fault, and logs it at a quieter level on later nights.
+
 ## [0.9.116] — 2026-12-02
 
 ### Changed

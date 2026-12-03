@@ -592,6 +592,9 @@ from .whf_safety_decision import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Issue #1532: cycle exclusions that say the house cannot be learned from, not that something broke.
+_STRUCTURAL_CYCLE_REASONS = frozenset({REJECT_CYCLE_TOO_SHORT, REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION})
 _V4_FIT_LOCK_KEY = "climate_advisor_v4_fit_lock"  # hass.data key of the domain-wide v4 fit lock (Issue #1230 R1b, M5)
 _CYCLE_FIT_LOCK_KEY = "climate_advisor_cycle_fit_lock"  # hass.data key: domain-wide cycle refit worker lock (#1722)
 # Issue #1422: the off-cycle fit that only folds newly qualified display-only sensor nodes into the stored model.
@@ -1789,6 +1792,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._pending_thermal_event: dict | None = None
         self._pending_observations: dict = {}  # keyed by obs_type string
         self._rejection_log: dict[str, list[dict]] = {}  # keyed by obs_type; capped at _REJECTION_LOG_CAP
+        self._structural_watchdog_warned: bool = False  # Issue #1532: in-memory, once per run (nothing stored)
         self._startup_hvac_initialized: bool = False  # Issue #96: prevents repeated late-start init
         self._untracked_fan_active: bool = False  # Issue #331 follow-up: entry/exit dedup for fan_running_untracked
         self._fan_state_entity_unavailable_warned: bool = False  # Issue #359: WHF Type 2 fallback warning dedup
@@ -13073,13 +13077,32 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 # cycle, with its reason); name the reasons of today's cycles instead of an unrelated log line.
                 _excl = self._cycle_exclusions_for_day(self._today_record.date)
                 _excl_txt = ", ".join(f"{c} x{n}" for c, n in sorted(_excl.items(), key=lambda kv: (-kv[1], kv[0])))
-                _LOGGER.warning(
-                    "Thermal learning watchdog: %.1f min HVAC runtime today but zero thermal"
-                    " observations recorded; cycles excluded today: %s — see the 'Thermal HVAC cycle excluded'"
-                    " lines in the HA log for each cycle's reason",
-                    self._today_record.hvac_runtime_minutes,
-                    _excl_txt or "none recorded",
-                )
+                # Issue #1532: when EVERY exclusion today is structural (the sensor's resolution or the runs' length
+                # cannot identify a rate) nothing is broken and it repeats every night, so say so, warn on the first
+                # such day of this run only, then log at INFO. Any other reason, or none recorded, stays a WARNING.
+                if _excl and all(c in _STRUCTURAL_CYCLE_REASONS for c in _excl):
+                    _structural_fmt = (
+                        "Thermal learning watchdog: %.1f min HVAC runtime today but zero thermal observations"
+                        " recorded; every cycle excluded today is structural, not a fault (%s): the thermostat's"
+                        " sensor resolution or the length of the runs cannot identify a rate. %s"
+                    )
+                    _first = not self._structural_watchdog_warned
+                    self._structural_watchdog_warned = True
+                    _LOGGER.log(
+                        logging.WARNING if _first else logging.INFO,
+                        _structural_fmt,
+                        self._today_record.hvac_runtime_minutes,
+                        _excl_txt,
+                        "Warned once; later days of this run log this at INFO." if _first else "Logged at INFO.",
+                    )
+                else:
+                    _LOGGER.warning(
+                        "Thermal learning watchdog: %.1f min HVAC runtime today but zero thermal"
+                        " observations recorded; cycles excluded today: %s — see the 'Thermal HVAC cycle excluded'"
+                        " lines in the HA log for each cycle's reason",
+                        self._today_record.hvac_runtime_minutes,
+                        _excl_txt or "none recorded",
+                    )
                 self._emit_event(
                     "thermal_learning_no_observations",
                     {

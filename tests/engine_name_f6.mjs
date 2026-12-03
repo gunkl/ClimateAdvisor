@@ -8,8 +8,8 @@ import { loadRuntime, FRONTEND } from './i18n_node_shim.mjs';
 
 const cat = (lang) => JSON.parse(fs.readFileSync(path.join(FRONTEND, 'i18n', 'dashboard', lang + '.json'), 'utf8'));
 const FAMILIES = {
-  v4: ['dashboard.debug.engine_v4_name', 'dashboard.chart.series.engine_v4', 'dashboard.pa.engine.v4_name'],
-  emitter: ['dashboard.debug.engine_emitter_name', 'dashboard.chart.series.engine_emitter', 'dashboard.pa.engine.emitter_name'],
+  v4: ['dashboard.debug.engine_v4_name', 'dashboard.chart.series.engine_v4'],
+  emitter: ['dashboard.debug.engine_emitter_name', 'dashboard.chart.series.engine_emitter'],
 };
 const langs = JSON.parse(fs.readFileSync(path.join(FRONTEND, 'i18n', 'index.json'), 'utf8')).languages;
 

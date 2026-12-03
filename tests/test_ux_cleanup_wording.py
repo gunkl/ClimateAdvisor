@@ -103,7 +103,7 @@ def test_the_standard_model_has_one_name_in_the_dropdown_the_dashboard_and_ha(la
     dash = json.loads((FRONTEND / "i18n" / "dashboard" / f"{lang}.json").read_text(encoding="utf-8"))
     settings = json.loads((FRONTEND / "i18n" / "settings" / f"{lang}.json").read_text(encoding="utf-8"))
     ha = json.loads((PKG / "translations" / f"{lang}.json").read_text(encoding="utf-8"))
-    name = dash["dashboard.pa.engine.v4_name"]
+    name = dash["dashboard.debug.engine_v4_name"]
     assert dash["dashboard.chart.series.engine_v4"] == dash["dashboard.debug.engine_v4_name"] == name
     assert settings["settings.enum.primary_engine.v4"] == settings["settings.enum.shadow_engine.v4"] == name
     assert ha["selector"]["prediction_engine"]["options"]["v4"] == name

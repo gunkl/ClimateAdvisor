@@ -24,6 +24,7 @@ custom_components.climate_advisor.confirmed_transition
 custom_components.climate_advisor.const
 custom_components.climate_advisor.control_quality
 custom_components.climate_advisor.cooldown
+custom_components.climate_advisor.coordinator
 custom_components.climate_advisor.cycle_model
 custom_components.climate_advisor.cycle_recorder
 custom_components.climate_advisor.cycle_store

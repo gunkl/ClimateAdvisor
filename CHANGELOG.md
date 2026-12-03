@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.3] — 2026-12-03
+
+### Internal
+- #1645: `coordinator.py` now passes strict type checking; no change in behavior. With it, every module of the integration but `automation.py` is under strict typing (#1637). Along the way, an older copy of the daily solar phase re-fit that a later definition in the same class always replaced was removed.
+
 ## [1.0.0] — 2026-12-03
 
 Released as a GitHub pre-release. Climate Advisor 1.0 rolls up everything since the last stable release (0.9.105), that is 0.9.106 to 0.9.143 below; read those entries for the details. Fixes after this release will be numbered 1.0.1, 1.0.2 and so on. No code change in this entry beyond the version number.

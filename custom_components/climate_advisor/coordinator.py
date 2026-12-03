@@ -1434,7 +1434,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     _stall_last_push: datetime | None = None
     # Loop-computed once per cycle; read (never recomputed) by the executor-thread chart path.
     _occupancy_restore_held_cache: bool = False
-    _stall_status: dict[str, str] | None = None  # the open hvac_control_issues entry, else None
+    _stall_status: dict[str, Any] | None = None  # the open hvac_control_issues entry, else None
     # Issue #1102: shut-down latch. Set once, first thing in async_shutdown(); a dead
     # instance (left reachable by a timer or listener after a reload) refuses to act.
     # Class-level default so coordinators built via object.__new__ in tests still work.
@@ -1981,10 +1981,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.last_update_error_time: str | None = None
         self.consecutive_failure_count: int = 0
 
-    def _engine_request_refresh(self) -> None:
-        """Schedule a coordinator refresh (the engine's ``request_refresh`` callback; it ignores any return)."""
-        self.hass.async_create_task(self.async_request_refresh())
-
     def _build_production_automation_callbacks(self) -> AutomationEngineCallbacks:
         """Build the callback bundle wired onto the real, acting AutomationEngine.
 
@@ -2014,7 +2010,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1289: per-sensor "reads open (not dark) and past its own delay" -- the nat-vent START read.
             sensor_open_settled=self._any_sensor_open_and_settled,
             emit_event=self._emit_event,
-            request_refresh=self._engine_request_refresh,
+            # the engine ignores the callback's return value, so the task this lambda returns is dropped as before
+            request_refresh=cast(Callable[[], None], lambda: self.hass.async_create_task(self.async_request_refresh())),
             push_card_status=self._push_override_card_status,
             # Issue #359: post-grace fan check callback — called by engine when any
             # grace period expires.
@@ -20241,7 +20238,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _thermostat_hvac_mode(self) -> str | None:
         """The climate entity's current hvac mode (its state string), or None when unknown."""
-        ae = self.automation_engine
+        ae: AutomationEngine | None = self.automation_engine  # None on a partially built coordinator (tests)
         if ae is None:
             return None
         state = self.hass.states.get(ae.climate_entity)
@@ -20621,13 +20618,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         named on the card even when no grace runs at all (the grace branch already adds them via
         ``_grace_status_detail()``).
         """
-        status = self._compute_automation_status_core()
-        if not isinstance(status, CodedText):  # a plain string (a test double): no code, no message
-            status = CodedText("unknown", None, text=str(status))
+        core_status: object = self._compute_automation_status_core()  # object: a test double may return a plain string
+        if not isinstance(core_status, CodedText):  # a plain string (a test double): no code, no message
+            status = CodedText("unknown", None, text=str(core_status))
             if status == "disabled" or status.startswith("starting"):
                 return status
-        elif status.code == "disabled" or status.code.startswith("starting"):
-            return status
+        else:
+            status = core_status
+            if status.code == "disabled" or status.code.startswith("starting"):
+                return status
         ae = self.automation_engine
         trigger = getattr(ae, "_last_grace_trigger", None) if getattr(ae, "_grace_active", False) is True else ""
         extra = self._separate_fan_request_detail(ae, trigger if isinstance(trigger, str) else "")
@@ -20637,7 +20636,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if status.msg is None:
             return CodedText(status.code, None, text=f"{status}{extra}")
         return CodedText(
-            status.code, i18n.Msg("status.auto.with_fan_requests", base=status.msg, requests=extra.msg or "")
+            status.code,
+            # a non-empty detail is the CodedText ``_separate_fan_request_detail`` builds (its other result is "")
+            i18n.Msg("status.auto.with_fan_requests", base=status.msg, requests=cast(CodedText, extra).msg or ""),
         )
 
     def _compute_automation_status_core(self) -> CodedText:
@@ -21404,9 +21405,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         the fan off (or leaves the occupant's fan running) until the request's own deadline. isinstance guards: tests
         stub the engine as a bare MagicMock.
         """
-        now = dt_util.now()
-        if not isinstance(now, datetime):
+        now_raw: object = dt_util.now()  # object: tests stub the clock
+        if not isinstance(now_raw, datetime):
             return ""
+        now = now_raw
 
         def _at(value: Any) -> i18n.Time | None:
             if not isinstance(value, datetime):
@@ -21464,9 +21466,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         end_dt = dt_util.parse_datetime(end_iso)
         if not isinstance(end_dt, datetime):
             return ""
-        now = dt_util.now()
-        if not isinstance(now, datetime):
+        now_raw: object = dt_util.now()  # object: tests stub the clock
+        if not isinstance(now_raw, datetime):
             return ""
+        now = now_raw
         remaining_s = (end_dt - now).total_seconds()
         if remaining_s <= 0:
             return ""
@@ -21539,18 +21542,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         _tl = self._surface_timeline()
         if _tl is not None:
-            candidates: list[tuple[datetime, i18n.Msg | str]] = list(_bank_cand)
+            timeline_candidates: list[tuple[datetime, i18n.Msg | str]] = list(_bank_cand)
             _unit_na = self.config.get("temp_unit", "fahrenheit")
             for _step_dt, _step_label, _step in next_automation_candidates(_tl, now, _unit_na):
-                candidates.append((_step_dt, _step_label))
-            candidates.sort(key=lambda e: e[0])
-            if not candidates:
+                timeline_candidates.append((_step_dt, _step_label))
+            timeline_candidates.sort(key=lambda e: e[0])
+            if not timeline_candidates:
                 _LOGGER.info("Next-automation: No more actions today")
                 return (
                     CodedText("no_more_actions", i18n.Msg("status.next_automation.no_more_actions")),
                     CodedText("none", None, text=""),
                 )
-            _next_dt, _next_desc = candidates[0]
+            _next_dt, _next_desc = timeline_candidates[0]
             _next_time = _clock_text(_next_dt)
             _LOGGER.info("Next-automation (timeline): %s at %s", _label_text(_next_desc), _next_time)
             return (_label_text(_next_desc), _next_time)
@@ -21847,7 +21850,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             }
             tl = self._surface_timeline()
             today = dt_util.now().date()
-            periods = [p for p in timeline_windows(tl, today).periods if p[0] is not None] if tl is not None else []
+            periods = (
+                [(a, b) for a, b in timeline_windows(tl, today).periods if a is not None] if tl is not None else []
+            )
             out["plan_windows"] = [[a.time().isoformat(), b.time().isoformat() if b else None] for a, b in periods]
             outs = [t for _, t in (self._outdoor_temp_history or [])]
             ins = [t for _, t in (self._indoor_temp_history or [])]
@@ -21876,7 +21881,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return base
         tomorrow = (dt_util.now() + timedelta(days=1)).date()
         day = next((d for d in getattr(tl, "days", ()) if d.get("date") == tomorrow), None)
-        periods = [p for p in timeline_windows(tl, tomorrow).periods if p[0] is not None]
+        periods = [(a, b) for a, b in timeline_windows(tl, tomorrow).periods if a is not None]
         out = dict(base)
         if day is not None:
             for key in ("day_type", "trend_direction", "hvac_mode", "pre_condition", "expected_high", "expected_low"):
@@ -22573,10 +22578,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if not isinstance(hold, dict):
                 return None
             candidate = hold.get("candidate_family")
-            depth = hold.get("depth_f")
-            tolerance = hold.get("tolerance_f")
-            ran = hold.get("opposite_ran_min_ago")
-            window = hold.get("window_min")
+            # Any: the all(isinstance(...)) check below is what makes these numbers
+            depth: Any = hold.get("depth_f")
+            tolerance: Any = hold.get("tolerance_f")
+            ran: Any = hold.get("opposite_ran_min_ago")
+            window: Any = hold.get("window_min")
             if not isinstance(candidate, str) or not all(
                 isinstance(v, (int, float)) and not isinstance(v, bool) for v in (depth, tolerance, ran, window)
             ):
@@ -22613,7 +22619,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         msg = getattr(ae, "_last_action_reason_msg", None)
         if isinstance(msg, i18n.Msg):
             return i18n.render(msg, i18n.hass_language(getattr(self, "hass", None)))
-        return ae._last_action_reason
+        reason: str | None = ae._last_action_reason
+        return reason
 
     @staticmethod
     def _last_action_reason_wire(ae: Any) -> dict | None:
@@ -22753,7 +22760,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "comfort_family_hold": self._comfort_family_hold_text(ae, dt_util.now(), unit),
             "comfort_family_hold_msg": self._comfort_family_hold_wire(ae, dt_util.now(), unit),
             "comfort_family_last_switch": (
-                dict(ae._last_comfort_switch) if getattr(ae, "_last_comfort_switch", None) else None
+                dict(last_comfort_switch)
+                if (last_comfort_switch := getattr(ae, "_last_comfort_switch", None))
+                else None
             ),
             "economizer_active": ae.economizer_session_active,
             "economizer_phase": ae._economizer_phase,
@@ -22788,7 +22797,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "startup_coalesce_seconds_remaining": (
                 max(
                     0.0,
-                    (dt_util.parse_datetime(self._startup_coalesce_expiry) - dt_util.now()).total_seconds(),
+                    (
+                        cast(datetime, dt_util.parse_datetime(self._startup_coalesce_expiry)) - dt_util.now()
+                    ).total_seconds(),
                 )
                 if self._startup_coalesce_expiry and self._startup_coalesce_active
                 else None
@@ -22808,7 +22819,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 and not ae._grace_active
                 and ae._grace_end_time is not None
                 and dt_util.parse_datetime(ae._grace_end_time) is not None
-                and dt_util.now() > dt_util.parse_datetime(ae._grace_end_time)
+                and dt_util.now() > cast(datetime, dt_util.parse_datetime(ae._grace_end_time))
             ),
             # Bug 3 (Issue #321): nat-vent cycling visibility in debug pane
             "nat_vent_active": ae._natural_vent_active,
@@ -23006,14 +23017,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if self._whf_unknown_sensor_cancel is not None:  # Issue #1144
                 self._whf_unknown_sensor_cancel()
                 self._whf_unknown_sensor_cancel = None
-            if getattr(self, "_lead_in_recheck_cancel", None) is not None:  # Issue #1535
-                self._lead_in_recheck_cancel()
+            lead_in_cancel = getattr(self, "_lead_in_recheck_cancel", None)
+            if lead_in_cancel is not None:  # Issue #1535
+                lead_in_cancel()
                 self._lead_in_recheck_cancel = None
-            if getattr(self, "_dropped_change_recheck_cancel", None) is not None:  # Issue #1603
-                self._dropped_change_recheck_cancel()
+            dropped_cancel = getattr(self, "_dropped_change_recheck_cancel", None)
+            if dropped_cancel is not None:  # Issue #1603
+                dropped_cancel()
                 self._dropped_change_recheck_cancel = None
-            if getattr(self, "_whf_release_reclassify_cancel", None) is not None:  # Issue #1215
-                self._whf_release_reclassify_cancel()
+            reclassify_cancel = getattr(self, "_whf_release_reclassify_cancel", None)
+            if reclassify_cancel is not None:  # Issue #1215
+                reclassify_cancel()
                 self._whf_release_reclassify_cancel = None
 
             for unsub in self._unsub_listeners:
@@ -23126,9 +23140,9 @@ def _outdoor_conditional_diff(outdoor: float, thermal_factors: dict) -> float:
     boundaries (THERMAL_COLD_BUCKET_LIMIT_F, THERMAL_MILD_BUCKET_LIMIT_F) eliminates the
     hard jump that occurs when outdoor crosses a threshold.
     """
-    cold = thermal_factors.get("cold_diff", 15.0)
-    mild = thermal_factors.get("mild_diff", 8.0)
-    warm = thermal_factors.get("warm_diff", 0.0)
+    cold: float = thermal_factors.get("cold_diff", 15.0)
+    mild: float = thermal_factors.get("mild_diff", 8.0)
+    warm: float = thermal_factors.get("warm_diff", 0.0)
 
     _cold_lo = THERMAL_COLD_BUCKET_LIMIT_F - THERMAL_BUCKET_INTERP_HALF_F
     _cold_hi = THERMAL_COLD_BUCKET_LIMIT_F + THERMAL_BUCKET_INTERP_HALF_F
@@ -23319,8 +23333,8 @@ def _is_ac_duty_solar_day(day_entries: list[dict]) -> tuple[bool, str]:
     stability_entries = [
         e
         for e in day_entries
-        if _entry_hour(e) is not None
-        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= _entry_hour(e) < THERMAL_SOLAR_PHASE_AC_STABILITY_WINDOW_END_H
+        if (hour := _entry_hour(e)) is not None
+        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= hour < THERMAL_SOLAR_PHASE_AC_STABILITY_WINDOW_END_H
     ]
 
     # Gate 1: must have setpoint_cool field in at least one stability-window entry
@@ -23341,8 +23355,8 @@ def _is_ac_duty_solar_day(day_entries: list[dict]) -> tuple[bool, str]:
         1
         for e in day_entries
         if e.get("hvac") == "cool"
-        and _entry_hour(e) is not None
-        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= _entry_hour(e) < THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H
+        and (hour := _entry_hour(e)) is not None
+        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= hour < THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H
     )
     if peak_cool_count < THERMAL_SOLAR_PHASE_AC_MIN_COOL_ENTRIES:
         return False, REJECT_AC_INSUFFICIENT_MIDDAY_ACTIVITY
@@ -23352,8 +23366,8 @@ def _is_ac_duty_solar_day(day_entries: list[dict]) -> tuple[bool, str]:
     breach = any(
         e.get("indoor", 0) > median_setpoint
         for e in day_entries
-        if _entry_hour(e) is not None
-        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= _entry_hour(e) < THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H
+        if (hour := _entry_hour(e)) is not None
+        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= hour < THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H
     )
     if not breach:
         return False, REJECT_AC_NO_SETPOINT_BREACH
@@ -23378,8 +23392,7 @@ def _estimate_ac_duty_solar_phase(day_entries: list[dict]) -> float | None:
         h = _entry_hour(e)
         _start = THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H
         _end = THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H
-        in_peak = h is not None and _start <= h < _end
-        if not in_peak:
+        if h is None or not (_start <= h < _end):
             continue
         total_counts[h] = total_counts.get(h, 0) + 1
         if e.get("hvac") == "cool":
@@ -24226,7 +24239,7 @@ def _build_predicted_indoor_future(
         fallback_hours=0,  # v3 never invented a span without planned times
     )
 
-    result = []
+    result: list[dict[str, Any]] = []
     skipped_past = 0
     _t_current = current_indoor_temp  # running indoor temp for physics simulation
     _prev_ts = now  # previous timestamp for dt calculation
@@ -24620,7 +24633,8 @@ def _unexpired_hourly_forecast(hourly_forecast: list[dict] | None, now: datetime
     for entry in hourly_forecast:
         if not _parse_forecast_entries([entry]):
             continue
-        dt_obj = datetime.fromisoformat(entry.get("datetime") or entry.get("time"))
+        raw_dt: Any = entry.get("datetime") or entry.get("time")
+        dt_obj = datetime.fromisoformat(raw_dt)
         if dt_obj.tzinfo is None:
             dt_obj = dt_obj.replace(tzinfo=now.tzinfo)
         if now.tzinfo is None:
@@ -24825,7 +24839,7 @@ def _build_extended_hourly_forecast(
         # in local time), which is idempotent for already-aware input. This
         # only affects the transient sort key, not the stored "datetime"
         # string values in the returned entries.
-        dt_str = entry.get("datetime") or entry.get("time")
+        dt_str: Any = entry.get("datetime") or entry.get("time")
         dt_obj = datetime.fromisoformat(dt_str)
         return dt_util.as_local(dt_obj)
 
@@ -24858,7 +24872,7 @@ def _build_future_forecast_outdoor(
     chart future region is never blank on daily-only weather integrations.
     """
     now = dt_util.now()
-    result = []
+    result: list[dict[str, Any]] = []
     for dt_obj, temp in _parse_forecast_entries(hourly_forecast):
         local_dt = dt_util.as_local(dt_obj) if dt_obj.tzinfo else dt_obj
         if local_dt < now:
@@ -24893,12 +24907,13 @@ def _build_outdoor_humidity_feelslike_forecast(
     humidity: list[dict] = []
     feels: list[dict] = []
     carried = False
-    for entry in hourly_forecast:
+    raw_entries: list[Any] = hourly_forecast  # Any: the isinstance guard below drops malformed entries
+    for entry in raw_entries:
         if not isinstance(entry, dict):
             continue
-        dt_str = entry.get("datetime") or entry.get("time")
+        dt_str: Any = entry.get("datetime") or entry.get("time")
         try:
-            dt_obj = datetime.fromisoformat(dt_str)  # type: ignore[arg-type]
+            dt_obj = datetime.fromisoformat(dt_str)
         except ValueError, TypeError:
             continue
         local_dt = dt_util.as_local(dt_obj) if dt_obj.tzinfo else dt_obj

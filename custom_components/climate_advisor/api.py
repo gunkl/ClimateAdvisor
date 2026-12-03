@@ -1715,6 +1715,11 @@ class ClimateAdvisorEnginesView(HomeAssistantView):
             # Issue #1230 R1: the v4 shadow model beside the v3 engines (Debug visibility only).
             if hasattr(coordinator, "v4_model_summary"):
                 status["v4"] = coordinator.v4_model_summary()
+            # Issue #1775: the radiator / underfloor model in shadow, only for a radiators / underfloor zone
+            if hasattr(coordinator, "emitter_model_summary"):
+                emitter = coordinator.emitter_model_summary()
+                if emitter is not None:
+                    status["emitter"] = emitter
             # The rates the decisions read now and where each comes from (the rows above are v3's learned values)
             if hasattr(coordinator, "decision_rates_summary"):
                 status["decisions"] = coordinator.decision_rates_summary()

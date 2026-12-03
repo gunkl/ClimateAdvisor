@@ -50,6 +50,7 @@ from .const import (
     CONF_GUEST_TOGGLE_INVERT,
     CONF_HEAT_LOCKOUT_OUTDOOR_TEMP,
     CONF_HEAT_POWER_KW,
+    CONF_HEATING_SYSTEM,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
     CONF_HUMID_AIR_GUARD_CEILING_F,
@@ -95,6 +96,7 @@ from .const import (
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MIN_RUNTIME_PER_HOUR,
     DEFAULT_FAN_MODE,
+    DEFAULT_HEATING_SYSTEM,
     DEFAULT_HUMID_AIR_GUARD_CEILING_F,
     DEFAULT_HUMID_AIR_GUARD_ENABLED,
     DEFAULT_HUMID_OVERCOOL_ENABLED,
@@ -125,6 +127,7 @@ from .const import (
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
     GITHUB_API_BASE,
+    HEATING_SYSTEM_OPTIONS,
     HVAC_FAN_RESTRICT_BOTH,
     HVAC_FAN_RESTRICT_COOL,
     HVAC_FAN_RESTRICT_HEAT,
@@ -544,6 +547,7 @@ _VACATION_KEYS: tuple[str, ...] = (CONF_VACATION_HEAT, CONF_VACATION_COOL)
 # Issue #1699: optional OUTDOOR lockout temperatures (options flow only; blank = no lockout), stored in °F.
 _LOCKOUT_KEYS: tuple[str, ...] = (CONF_COOL_LOCKOUT_OUTDOOR_TEMP, CONF_HEAT_LOCKOUT_OUTDOOR_TEMP)
 HVAC_SEASON_SELECTOR = "hvac_season"
+HEATING_SYSTEM_SELECTOR = "heating_system"  # Issue #1775: forced air / radiators / underfloor
 
 
 def lockout_slider_range(is_celsius: bool) -> tuple[float, float, float]:
@@ -1339,6 +1343,16 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             options=TEMP_UNIT_OPTIONS,
                             translation_key=TEMP_UNIT_SELECTOR,
                             mode=selector.SelectSelectorMode.LIST,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_HEATING_SYSTEM,
+                        default=current.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=list(HEATING_SYSTEM_OPTIONS),
+                            translation_key=HEATING_SYSTEM_SELECTOR,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
                         )
                     ),
                     vol.Required(

@@ -1450,6 +1450,22 @@ class _Simulator:
         t = float(self.start_t)
         mass = t  # the model's hidden mass starts settled at the room
         emitter_e = 0.0  # the emitter's heat (F/h), carried step to step when the stepper has one (phase 4b)
+        step_heat0 = getattr(snap.house_stepper, "step_heat", None)
+        if step_heat0 is not None and grid:
+            # Warm start (4a's emitter_hold_state): a room the thermostat is holding at its heating floor has warm
+            # radiators, not cold ones. Seed with the heat that cancels the room's drift there, floor ``e_start``.
+            _g0 = grid[0]
+            if (
+                _g0[8]
+                and _g0[6] is not None
+                and t >= _g0[6] - (r.swing_heat if r.swing_heat is not None else THERMAL_SWING_DEFAULT_F)
+            ):
+                _step = dt_h
+                _free = snap.house_stepper.step(t, t, _g0[1], 0.0, 0.0, _g0[4])[0]
+                _need = (t - _free) / _step
+                emitter_e = float(
+                    max(float(snap.house_stepper.e_start or 0.0), min(float(snap.house_stepper.heat_gain), _need))
+                )
         mass_prev = emitter_prev = 0.0  # set per step on the emitter path
         steps: list[SimStep] = []
         hvac_total = 0.0

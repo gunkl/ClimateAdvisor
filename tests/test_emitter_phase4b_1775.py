@@ -52,6 +52,19 @@ def _sim(snap: Any, hours: float = 12.0) -> ot._Simulator:
 
 
 # ------------------------------------------------------------------------- the timeline steps the emitter
+def test_a_room_held_at_the_floor_starts_the_plan_with_warm_radiators() -> None:
+    """Phase 4a's warm start: a room the thermostat is holding at its floor keeps its heat in the first step, where
+    a cold room (64 F against the 66 F floor, not held) has the warm-up lag."""
+    stepper = _emitter_stepper()
+    held = _sim(_cold_snap(stepper, indoor=66.0)).run([])
+    cold = _sim(_cold_snap(stepper, indoor=64.0)).run([])
+    assert held is not None and cold is not None
+    assert held.steps[0].temp >= 66.0 - 0.01  # held: the radiators already give what the room loses
+    assert held.steps[0].hvac_min < ot.SIM_STEP_MINUTES  # a part of a step, not a full step of catch-up
+    assert cold.steps[0].temp < 64.0  # a cold start still falls behind in its first step
+    assert cold.steps[0].hvac_min == pytest.approx(ot.SIM_STEP_MINUTES)
+
+
 def test_the_plan_with_an_emitter_warms_up_slowly_and_keeps_rising_after_the_heating_stops() -> None:
     """From 64 F against a 66 F night floor: the instant model gains at once and never exceeds the floor; the
     emitter model needs the warm-up and, once the heating stops, the room keeps rising above the floor."""

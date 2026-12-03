@@ -8,6 +8,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Internal
 - #1645: `coordinator.py` now passes strict type checking; no change in behavior. With it, every module of the integration but `automation.py` is under strict typing (#1637). Along the way, an older copy of the daily solar phase re-fit that a later definition in the same class always replaced was removed.
 
+## [1.0.2] — 2026-12-03
+
+### Internal
+- Quality scale (#1645, internal; no behavior change): `automation.py`, the control core, now passes strict type checking and joins the strict-typing list. Type annotations and type narrowing only; nothing changes in how your house is controlled or what you see.
+
+## [1.0.1] — 2026-12-03
+
+### Changed
+- #1775: the three Radiator / underfloor model scenarios (an earlier pre-heat, an earlier bedtime setback and its forced-air control) are now signed golden tests, so every change is checked against them. The simulator's briefing check now treats the early bedtime setback like the sleep window, because the morning briefing describes the awake day. No change in behavior.
+
 ## [1.0.0] — 2026-12-03
 
 Released as a GitHub pre-release. Climate Advisor 1.0 rolls up everything since the last stable release (0.9.105), that is 0.9.106 to 0.9.143 below; read those entries for the details. Fixes after this release will be numbered 1.0.1, 1.0.2 and so on. No code change in this entry beyond the version number.

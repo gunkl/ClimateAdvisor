@@ -9,7 +9,7 @@ never loads twice).
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, overload
 
 from . import i18n
 
@@ -38,6 +38,10 @@ class MsgText(str):
         return obj
 
 
+@overload
+def msg_text(value: i18n.Msg) -> MsgText: ...
+@overload
+def msg_text[T](value: T) -> T: ...
 def msg_text(value: Any) -> Any:
     """``Msg`` -> ``MsgText`` (English text plus the message); ``str``/``MsgText``/``None`` pass through unchanged."""
     return MsgText(value) if isinstance(value, i18n.Msg) else value

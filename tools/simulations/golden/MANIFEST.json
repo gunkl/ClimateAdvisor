@@ -912,5 +912,20 @@
     "sha256": "e5bd20aa454fe944112976d990639c5cc387b4dce59839dbcf8647c8b4d87fc0",
     "signed": "2026-11-23",
     "issue": 1705
+  },
+  "emitter_preheat_starts_earlier_1775": {
+    "sha256": "71d882e96ebb79d55f3096ff041424048f3ba0c883dbfccdafc53a54b82e5bec",
+    "signed": "2026-12-03",
+    "issue": 1775
+  },
+  "emitter_setback_starts_before_bedtime_1775": {
+    "sha256": "4c31897d514c8dcde7cd14354110610aa0f732ede6b738f39f381b7dffed5685",
+    "signed": "2026-12-03",
+    "issue": 1775
+  },
+  "emitter_setback_forced_air_control_1775": {
+    "sha256": "f80773835a8882f8bcfb37b04f12baa863ee5c6d1fed2f91eb777f41e43c38ba",
+    "signed": "2026-12-03",
+    "issue": 1775
   }
 }

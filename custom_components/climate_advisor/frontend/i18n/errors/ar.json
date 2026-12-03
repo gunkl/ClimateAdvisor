@@ -16,6 +16,7 @@
   "errors.feedback_value": "يجب أن يكون feedback إما 'correct' أو 'incorrect'",
   "errors.github_api": "أعاد GitHub خطأً (HTTP {status}).",
   "errors.invalid_before_ts": "يجب أن تكون before_ts عددًا منتهيًا بالمللي ثانية.",
+  "errors.invalid_issue": "المشكلة كبيرة جدًا: يمكن أن يصل العنوان إلى 256 حرفًا والنص إلى 65000 حرف، ويمكن إضافة 5 تسميات كحد أقصى، لا يزيد طول كل منها عن 50 حرفًا.",
   "errors.invalid_json": "نص الطلب ليس JSON صالحًا.",
   "errors.invalid_json_body": "نص JSON غير صالح",
   "errors.invalid_type": "نوع التقرير غير مدعوم.",

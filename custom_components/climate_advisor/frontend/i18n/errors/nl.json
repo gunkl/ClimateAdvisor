@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback moet 'correct' of 'incorrect' zijn",
   "errors.github_api": "GitHub gaf een fout terug (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts moet een eindig getal in milliseconden zijn.",
+  "errors.invalid_issue": "De melding is te groot: de titel mag maximaal 256 tekens bevatten, de tekst maximaal 65000, en er zijn hoogstens 5 labels van elk maximaal 50 tekens toegestaan.",
   "errors.invalid_json": "De aanvraagbody is geen geldige JSON.",
   "errors.invalid_json_body": "Ongeldige JSON-body",
   "errors.invalid_type": "Het rapporttype wordt niet ondersteund.",

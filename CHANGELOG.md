@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.139] — 2026-12-03
+## [0.9.138] — 2026-12-03
 
 ### Fixed
 - #1353: a room's "offset from main sensor" and the Rooms panel now agree when the main indoor sensor reports in a different temperature unit than the zone. Both read the main sensor the way the rest of Climate Advisor does (in the zone's unit); before, the room entity converted it by the sensor's own unit and the panel did not. Room sensors are still read in their own unit.
@@ -12,6 +12,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Changed
 - Internal: one shared rule each for the zone's main indoor entity, the radiator / underfloor check and the learning "ended" events (no change in behaviour beyond the fixes above).
+
+## [0.9.137] — 2026-12-03
+
+### Fixed
+- #1505: when the standard model (v4) never saw an open window or the fan running, it no longer guesses how much heat they lose. Before, its starting guesses reached the timeline and the natural-ventilation decisions as if they were measured, because the "no data" marker was read in the wrong form. Those rates now stay empty until real window or fan data has been seen, as they already did for the radiator / underfloor model.
+
+## [0.9.136] — 2026-12-03
+
+### Added
+- #1775: the simulator can now model radiator and underfloor homes. A new option makes the simulated house heat through a slow emitter, so the room warms slowly after heating starts and keeps warming after it stops. Off by default; the existing simulated homes and scenarios are unchanged.
+
+## [0.9.135] — 2026-12-03
+
+### Fixed
+- Room names (from the Rooms option) are now hidden in the diagnostics download: each room appears as `room_1`, `room_2`, ... and keeps its id and sensor, so the file is still useful to attach to a public issue. The same applies to the `dump_diagnostics` service.
+- The "report an issue" form on the dashboard now refuses, with a clear error, a title over 256 characters, a body over 65000 characters, or more than 5 labels (each up to 50 characters); GitHub would have rejected these anyway. Normal reports are unchanged. The error message is translated into all 17 languages.
 
 ## [0.9.134] — 2026-12-03
 

@@ -61,8 +61,9 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
   up, so a save writes the entry and raises the usual `reload_needed` repair (the room outputs appear, change or go
   with the reload; the options flow never reloads by itself). In 0.9.126 and 0.9.127 nothing read the list, so a save
   raised no repair; the `reload_needed=False` option of `_commit_section` went away with PR 3.
-- **Diagnostics:** the zone's `config` block shows the rooms (names and sensor ids) unredacted once the zone has
-  reloaded, the same as TOU schedule names and every other entity id in that block.
+- **Diagnostics:** the zone's `config` block shows the rooms with ids and sensor ids but each name replaced by `room_N`
+  (0.9.135, `diagnostics._config_for_diagnostics`): a room name is free text that can be personal ("Emma's room") and the
+  file is often attached to public issues. The chart log and the room tracker use the room id and carry no name.
 
 ## Configure → Rooms (PR 1, as built)
 

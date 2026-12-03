@@ -804,3 +804,19 @@ def test_backtest_default_engine_is_unchanged() -> None:
     assert "emitter_n" not in rep["stats"]["_ca"]["4h"]["heating"]
     assert "emitter_none" not in rep["run"]["skipped"]
     assert "Emitter model" not in pb.format_report(rep)
+
+
+def test_real_fits_with_no_window_or_fan_data_export_no_vent_rates() -> None:
+    """The leak rates of a window / fan the fit never saw are start values, not measurements, for BOTH engines.
+
+    v4 writes ``fit["frozen"]`` node-prefixed (``h/a_w``), the emitter model bare (``a_w``); ``rates_from_house`` read
+    only the bare form, so v4 handed those start values to the decisions.
+    """
+    m4 = _v4(1.0, days=10)
+    me = _emit(1.0, days=10)
+    assert {"h/a_w", "h/a_f"} <= set(m4.fit["frozen"])  # v4's real encoding
+    assert {"a_w", "a_f"} <= set(me.fit["frozen"])  # the emitter's
+    assert m4.confidence != "none" and me.confidence != "none"
+    for rates in (p4.control_rates(m4), pe.control_rates(me)):
+        assert rates["k_vent_window"] is None and rates["k_vent_fan"] is None
+        assert rates["confidence_k_vent"] == "none"

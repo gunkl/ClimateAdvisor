@@ -286,6 +286,7 @@ _ERROR_KEYS: dict[str, str] = {
     "invalid_type": "errors.invalid_type",
     "not_configured": "errors.not_configured",
     "missing_title": "errors.missing_title",
+    "invalid_issue": "errors.invalid_issue",
     "network_error": "errors.network_error",
     "github_api": "errors.github_api",
     "investigation_failed": "errors.investigation_failed",
@@ -1970,6 +1971,11 @@ class ClimateAdvisorDeleteReportView(HomeAssistantView):
 
 
 _GITHUB_ISSUE_URL_PREFIX = "https://github.com/"
+# Limits on what the issue form may send (GitHub's own title limit is 256 characters, body 65536).
+_GITHUB_ISSUE_TITLE_MAX = 256
+_GITHUB_ISSUE_BODY_MAX = 65000
+_GITHUB_ISSUE_LABELS_MAX = 5
+_GITHUB_ISSUE_LABEL_MAX = 50
 
 
 class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
@@ -2010,6 +2016,13 @@ class ClimateAdvisorSubmitGithubIssueView(HomeAssistantView):
                 return self.json({"error": "missing_title", **_coded_extra(hass, "missing_title")}, status_code=400)
             if not isinstance(labels, list):
                 labels = ["bug"]
+            if (
+                len(title) > _GITHUB_ISSUE_TITLE_MAX
+                or len(issue_body) > _GITHUB_ISSUE_BODY_MAX
+                or len(labels) > _GITHUB_ISSUE_LABELS_MAX
+                or not all(isinstance(lbl, str) and 0 < len(lbl) <= _GITHUB_ISSUE_LABEL_MAX for lbl in labels)
+            ):
+                return self.json({"error": "invalid_issue", **_coded_extra(hass, "invalid_issue")}, status_code=400)
 
             from homeassistant.helpers.aiohttp_client import async_get_clientsession
 

@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback musi mieć wartość 'correct' lub 'incorrect'",
   "errors.github_api": "GitHub zwrócił błąd (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts musi być skończoną liczbą milisekund.",
+  "errors.invalid_issue": "Zgłoszenie jest zbyt duże: tytuł może mieć do 256 znaków, treść do 65000, a etykiet może być najwyżej 5, każda do 50 znaków.",
   "errors.invalid_json": "Treść żądania nie jest prawidłowym JSON.",
   "errors.invalid_json_body": "Nieprawidłowa treść JSON",
   "errors.invalid_type": "Typ raportu nie jest obsługiwany.",

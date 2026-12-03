@@ -304,7 +304,7 @@ def model_summary(model_dict: Mapping[str, Any] | None) -> dict[str, Any]:
         return empty
 
 
-def display_scores(scores: Mapping[str, Any] | None, delta: Callable[[float], float]) -> dict[str, Any] | None:
+def display_scores(scores: Mapping[str, Any] | None, delta: Callable[[float], float | None]) -> dict[str, Any] | None:
     """The stored scores (degrees F) with each error converted by ``delta`` for display; ``None`` when there are none.
 
     ``delta`` converts a temperature DIFFERENCE (``temperature.display_delta`` in the user's unit); the counts and the

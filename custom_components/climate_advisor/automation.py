@@ -1875,6 +1875,8 @@ class AutomationEngineCallbacks:
 class AutomationEngine:
     """Manages HVAC automations based on daily classification."""
 
+    # Issue #1756: class-level default so an engine built via object.__new__ (tests) still resolves
+    _auto_holds_setpoint: bool = False
     # Issue #1230 R1b: class-level default so an engine built via object.__new__ (tests) still resolves; the
     # coordinator assigns its shared holder in __init__.
     indoor_companion: CompanionSensors | None = None

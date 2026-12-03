@@ -104,6 +104,16 @@ class TestAlignedViaSetpoint:
         assert decide_mode_alignment(**self._kw(reported_setpoint_f=70.5)) is ModeAlignmentOutcome.ALIGNED_VIA_SETPOINT
         assert decide_mode_alignment(**self._kw(reported_setpoint_f=71.0)) is ModeAlignmentOutcome.MISALIGNED
 
+    def test_celsius_valve_rounding_to_half_degrees_still_holds(self):
+        # A 0.5 °C-step valve given 21.2 °C reports 21.0 °C; both are compared in internal °F (69.8 vs 70.16 °F).
+        commanded_f = 21.2 * 9 / 5 + 32
+        reported_f = 21.0 * 9 / 5 + 32
+        kw = self._kw(reported_setpoint_f=reported_f, commanded_setpoint_f=commanded_f)
+        assert decide_mode_alignment(**kw) is ModeAlignmentOutcome.ALIGNED_VIA_SETPOINT
+        # A schedule that moved it to 19 °C does not hold it.
+        kw = self._kw(reported_setpoint_f=19.0 * 9 / 5 + 32, commanded_setpoint_f=commanded_f)
+        assert decide_mode_alignment(**kw) is ModeAlignmentOutcome.MISALIGNED
+
     @pytest.mark.parametrize("reported", [None, 86.0])
     def test_setpoint_not_held_or_unreported_stays_misaligned(self, reported):
         assert decide_mode_alignment(**self._kw(reported_setpoint_f=reported)) is ModeAlignmentOutcome.MISALIGNED

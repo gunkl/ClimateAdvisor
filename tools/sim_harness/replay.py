@@ -123,10 +123,10 @@ def cli_replay(path: str, *, do_shrink: bool = False) -> int:
     return 1 if report.hard else 0
 
 
-def cli_generate_day(day_seed: int, profile: str, *, save: bool = False) -> int:
+def cli_generate_day(day_seed: int, profile: str, *, save: bool = False, emitter_tau_h: float | None = None) -> int:
     """Generate and judge one day by its seed (the one-command repro for a seed)."""
     _quiet()
-    rec = run_day(day_seed, profile)
+    rec = run_day(day_seed, profile, emitter_tau_h=emitter_tau_h)
     print(
         f"day_seed={day_seed} profile={profile} unit={rec.plan.unit} high={rec.plan.forecast['high']}F "
         f"events={len(rec.scenario['events'])} {rec.seconds:.2f}s"
@@ -157,6 +157,7 @@ def cli_generate(
     issue_state_file: str | None = None,
     hits_out: str | None = None,
     defer_stale: bool = False,
+    emitter_tau_h: float | None = None,
 ) -> int:
     """Run ``days`` generated days for each master seed; exit 1 if any hard promise broke or any day crashed.
 
@@ -172,7 +173,7 @@ def cli_generate(
     crashed = 0
     all_hits: list[tuple[int, object]] = []
     for ms in master_seeds:
-        res = run_batch(ms, days, profile, save_dir=FAILURES_DIR if save else None)
+        res = run_batch(ms, days, profile, save_dir=FAILURES_DIR if save else None, emitter_tau_h=emitter_tau_h)
         s = res.to_summary()
         print(
             f"master_seed={ms}: {res.days} days in {res.seconds:.1f}s ({s['mean_seconds_per_day']}s/day), "
@@ -278,6 +279,12 @@ def judge_with_ledger(
     return 0 if (ev.clean and not crashed) else 1
 
 
+EMITTER_TAU_HELP = (
+    "Issue #1775: model a radiator / underfloor home (heating charges a first-order emitter with this time constant in "
+    "hours, so the room keeps warming after the heat stops); with --generate / --generate-day. Default: forced air"
+)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Replay or generate household days")
     ap.add_argument("file", nargs="?", help="saved generated-day scenario to replay")
@@ -289,11 +296,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--waiver-ledger", metavar="PATH", help="Issue #1153: judge --generate hits against this ledger")
     ap.add_argument("--issue-state", choices=("github", "offline"), default="offline")
     ap.add_argument("--issue-state-file", metavar="PATH", help="offline: JSON {issue: open|closed}")
+    ap.add_argument("--emitter-tau-h", type=float, metavar="HOURS", help=EMITTER_TAU_HELP)
     args = ap.parse_args(argv)
     if args.file:
         return cli_replay(args.file, do_shrink=args.shrink)
     if args.generate_day is not None:
-        return cli_generate_day(args.generate_day, args.profile)
+        return cli_generate_day(args.generate_day, args.profile, emitter_tau_h=args.emitter_tau_h)
     if args.generate:
         return cli_generate(
             args.seeds,
@@ -302,6 +310,7 @@ def main(argv: list[str] | None = None) -> int:
             ledger_path=args.waiver_ledger,
             issue_state=args.issue_state,
             issue_state_file=args.issue_state_file,
+            emitter_tau_h=args.emitter_tau_h,
         )
     ap.print_help()
     return 0

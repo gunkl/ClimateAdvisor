@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback muss „correct“ oder „incorrect“ sein",
   "errors.github_api": "GitHub hat einen Fehler gemeldet (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts muss eine endliche Zahl in Millisekunden sein.",
+  "errors.invalid_issue": "Das Issue ist zu groß: Der Titel darf höchstens 256 Zeichen und der Text höchstens 65000 Zeichen haben, und es sind höchstens 5 Labels mit je bis zu 50 Zeichen erlaubt.",
   "errors.invalid_json": "Der Anfragetext ist kein gültiges JSON.",
   "errors.invalid_json_body": "Ungültiger JSON-Text",
   "errors.invalid_type": "Dieser Berichtstyp wird nicht unterstützt.",

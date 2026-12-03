@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback must be 'correct' or 'incorrect'",
   "errors.github_api": "GitHub returned an error (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts must be a finite number of milliseconds.",
+  "errors.invalid_issue": "The issue is too large: the title may have up to 256 characters, the text up to 65000, and there can be at most 5 labels of up to 50 characters each.",
   "errors.invalid_json": "The request body is not valid JSON.",
   "errors.invalid_json_body": "Invalid JSON body",
   "errors.invalid_type": "The report type is not supported.",

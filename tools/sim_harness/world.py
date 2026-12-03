@@ -142,6 +142,12 @@ class HouseParams:
     # Issue #1194 (e): an optional second node, the bedroom a remote sensor reads.  None (the default, and what every
     # drawn day uses) keeps the single-zone house and serialises exactly as before.
     bedroom: BedroomParams | None = None
+    # Issue #1775 (radiator / underfloor plant): the emitter's first-order time constant in HOURS. ``None`` (the
+    # default, and what every drawn day uses) is the forced-air plant: the heating duty heats the air at once. A
+    # number makes the duty charge an emitter state E (``E' = a*E + (1-a)*heat_gain*u``, ``a = exp(-dt/tau)``) and E
+    # heats the air, so the room keeps warming after the heat stops and warms slower after a start (the equations of
+    # predictor_emitter).
+    emitter_tau_h: float | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.bedroom, dict):  # a plan / replay file round-trips the nested node as a plain dict
@@ -153,6 +159,8 @@ class HouseParams:
             d.pop("off_offset_f", None)
         if d.get("bedroom") is None:  # ... and as before Issue #1194 (e)
             d.pop("bedroom", None)
+        if d.get("emitter_tau_h") is None:  # ... and as before Issue #1775
+            d.pop("emitter_tau_h", None)
         return d
 
     @classmethod
@@ -261,6 +269,7 @@ class ToyHouse:
         self.p = params
         self.indoor_f = float(indoor_f)
         self.running: str | None = None  # "heating" | "cooling" | None
+        self.emitter_f_hr = 0.0  # Issue #1775: the emitter's stored heat as F/hr into the air (0 = off or forced air)
         # Issue #1194 (e): the bedroom node exists only when the house is given one (default: none, nothing changes).
         self.bedroom: BedroomNode | None = (
             BedroomNode(params.bedroom, float(indoor_f if bedroom_f is None else bedroom_f))
@@ -297,9 +306,18 @@ class ToyHouse:
         dt = minutes / 60.0
         k = self.p.k_env_per_hr * (self.p.window_k_mult if windows_open else 1.0)
         delta = k * (outdoor_f - self.indoor_f) * dt + self.p.solar_f_hr * solar_factor * dt
-        if self.running == "heating":
-            delta += self.p.heat_gain_f_hr * dt
-        elif self.running == "cooling":
+        tau_h = self.p.emitter_tau_h
+        if tau_h is None:
+            if self.running == "heating":
+                delta += self.p.heat_gain_f_hr * dt
+        else:
+            # Issue #1775: the duty charges the emitter (exact first-order step, stable for any tau); the emitter heats
+            # the air. tau -> 0 gives alpha = 0, E = q_h * u, i.e. the forced-air line above.
+            alpha = math.exp(-dt / tau_h) if tau_h > 0 else 0.0
+            drive = self.p.heat_gain_f_hr if self.running == "heating" else 0.0
+            self.emitter_f_hr = alpha * self.emitter_f_hr + (1.0 - alpha) * drive
+            delta += self.emitter_f_hr * dt
+        if self.running == "cooling":
             delta -= self.p.cool_gain_f_hr * dt
         self.indoor_f += delta
         if self.bedroom is not None:  # the second node follows the hallway under the same equipment state

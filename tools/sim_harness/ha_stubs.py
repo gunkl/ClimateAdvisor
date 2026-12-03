@@ -692,6 +692,7 @@ class _SensorStateClass(_enum.StrEnum):
 
 class _SensorDeviceClass(_enum.StrEnum):
     TEMPERATURE = "temperature"
+    TEMPERATURE_DELTA = "temperature_delta"  # #1353: a room's distance outside the comfort band
     HUMIDITY = "humidity"
     PRESSURE = "pressure"
     POWER = "power"

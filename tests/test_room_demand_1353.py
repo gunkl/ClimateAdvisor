@@ -8,6 +8,7 @@ import pytest
 
 from custom_components.climate_advisor import room_demand as rd
 from custom_components.climate_advisor.const import (
+    ROOM_DROPOUT_GRACE_MINUTES,
     ROOM_ENTER_MARGIN_F,
     ROOM_MIN_HOLD_MINUTES,
     ROOM_RELEASE_MARGIN_F,
@@ -322,3 +323,91 @@ def test_unchanged_state_keeps_original_entry_time_across_polls():
         t = NOW + timedelta(minutes=minute)
         r = decide(60.0, latch=r.latch_state, since=r.latch_since, now=t, last_seen=t)
         assert (r.state, r.latch_since) == (H, NOW), minute
+
+
+# ---- the dropout grace: the latch survives a short unavailable period ----
+GAP_NOW = NOW + timedelta(minutes=30)
+UNAVAILABLE = decide(None, available=False)
+
+
+def test_dropout_grace_is_fifteen_minutes():
+    assert ROOM_DROPOUT_GRACE_MINUTES == 15
+
+
+@pytest.mark.parametrize(
+    ("gap_minutes", "kept"),
+    [
+        (0, True),
+        (5, True),
+        (ROOM_DROPOUT_GRACE_MINUTES, True),  # exactly the grace is still remembered
+        (ROOM_DROPOUT_GRACE_MINUTES + 0.01, False),
+        (20, False),
+        (-1, False),  # the clock moved back: never carry a latch across bad time
+    ],
+)
+def test_latch_for_decision_forgets_only_after_the_grace(gap_minutes, kept):
+    gap_start = GAP_NOW - timedelta(minutes=gap_minutes)
+    latch = rd.RoomLatch(H, NOW, gap_start)
+    assert rd.latch_for_decision(latch, GAP_NOW) == ((H, NOW) if kept else (None, None))
+
+
+def test_latch_for_decision_without_a_gap_is_the_latch():
+    assert rd.latch_for_decision(rd.RoomLatch(C, NOW), GAP_NOW) == (C, NOW)
+    assert rd.latch_for_decision(rd.RoomLatch(), GAP_NOW) == (None, None)
+
+
+def test_latch_for_decision_with_an_incomparable_gap_start_forgets():
+    naive = datetime(2026, 12, 3, 12, 0)
+    assert rd.latch_for_decision(rd.RoomLatch(H, NOW, naive), GAP_NOW) == (None, None)
+
+
+def test_a_reading_decision_becomes_the_latch_and_ends_a_gap():
+    reading = decide(60.0)
+    assert rd.latch_after(rd.RoomLatch(S, LONG_AGO, NOW), reading, NOW) == rd.RoomLatch(H, NOW, None)
+
+
+def test_an_unavailable_decision_keeps_the_latch_and_starts_the_gap():
+    held = rd.RoomLatch(H, NOW)
+    first = rd.latch_after(held, UNAVAILABLE, GAP_NOW)
+    assert first == rd.RoomLatch(H, NOW, GAP_NOW)
+    later = rd.latch_after(first, UNAVAILABLE, GAP_NOW + timedelta(minutes=ROOM_DROPOUT_GRACE_MINUTES))
+    assert later == rd.RoomLatch(H, NOW, GAP_NOW), "the gap started once: it is not restarted by each unavailable"
+    over = rd.latch_after(first, UNAVAILABLE, GAP_NOW + timedelta(minutes=ROOM_DROPOUT_GRACE_MINUTES, seconds=1))
+    assert over == rd.RoomLatch(), "an outage past the grace drops the latch"
+
+
+def test_unavailable_with_nothing_held_stays_nothing_held():
+    assert rd.latch_after(rd.RoomLatch(), UNAVAILABLE, GAP_NOW).state is None
+
+
+def _run(readings):
+    """Feed (minutes, temp or None) readings through decide + the latch helpers; return the visible states."""
+    held = rd.RoomLatch()
+    out = []
+    for minute, temp in readings:
+        now = NOW + timedelta(minutes=minute)
+        state, since = rd.latch_for_decision(held, now)
+        decision = decide(temp, latch=state, since=since, last_seen=now, available=temp is not None, now=now)
+        held = rd.latch_after(held, decision, now)
+        out.append(decision.state)
+    return out
+
+
+def test_a_room_in_the_release_zone_survives_a_blip_and_returns_with_its_state():
+    release_zone = BAND["heat"] + ROOM_RELEASE_MARGIN_F - 0.3  # inside the band, not yet far enough inside to release
+    cold = BAND["heat"] - 2.0
+    states = _run([(0, cold), (20, release_zone), (25, None), (30, release_zone)])
+    assert states == [H, H, rd.STATE_UNAVAILABLE, H], "without the grace the room would return as satisfied"
+
+
+def test_a_room_in_the_release_zone_after_a_long_outage_starts_fresh():
+    release_zone = BAND["heat"] + ROOM_RELEASE_MARGIN_F - 0.3
+    states = _run([(0, BAND["heat"] - 2.0), (20, release_zone), (25, None), (41, None), (45, release_zone)])
+    assert states == [H, H, rd.STATE_UNAVAILABLE, rd.STATE_UNAVAILABLE, S]
+
+
+def test_the_hold_clock_runs_through_the_gap():
+    cold = BAND["heat"] - 2.0
+    inside = BAND["heat"] + 2.0  # well inside: wants satisfied
+    # entered at minute 0, blip from 2 to 7, back at minute 8 (inside the 10-minute hold), then at minute 11.
+    assert _run([(0, cold), (2, None), (8, inside), (11, inside)]) == [H, rd.STATE_UNAVAILABLE, H, S]

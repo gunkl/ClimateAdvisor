@@ -20,8 +20,12 @@ Rules (the band edges are the ones the Heat / Cool Threshold sensors show, ``aut
   edge (at or past it); a room that crosses the whole band flips directly to the other state;
 * after a state is entered it is held for ``ROOM_MIN_HOLD_MINUTES`` before any change (a direct flip too);
 * a sensor that is unavailable, non-numeric, or not reported for more than ``ROOM_STALE_MINUTES`` is
-  ``unavailable`` and the latch is reset (the next reading starts fresh, with no dwell). Exactly
-  ``ROOM_STALE_MINUTES`` is still fresh.
+  ``unavailable`` (``decide_room_demand`` itself returns no latch). Exactly ``ROOM_STALE_MINUTES`` is still fresh.
+* the CALLER keeps the room's latch through a short dropout (``RoomLatch`` / ``latch_after``): the last held state
+  and its entry time are remembered for up to ``ROOM_DROPOUT_GRACE_MINUTES`` of unavailability and fed back when the
+  sensor returns, so hysteresis and the minimum hold carry on as if there had been no gap (the entry time is not
+  moved, so the hold clock keeps running through the gap). After a longer outage the room starts fresh, with no dwell.
+  The entity still shows unavailable during the dropout.
 
 ``last_seen`` is when the sensor last reported. The caller (PR 3) passes HA's ``state.last_reported`` falling back
 to ``state.last_updated``, as ``temperature.is_sensor_stale`` does: HA does not move ``last_updated`` when the value
@@ -39,6 +43,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from .const import (
+    ROOM_DROPOUT_GRACE_MINUTES,
     ROOM_ENTER_MARGIN_F,
     ROOM_MIN_HOLD_MINUTES,
     ROOM_RELEASE_MARGIN_F,
@@ -161,6 +166,57 @@ def decide_room_demand(
     if _hold_active(latch_since, now):
         return RoomDemand(latched, delta, latched, latch_since)
     return RoomDemand(wanted, delta, wanted, now)
+
+
+@dataclass(frozen=True)
+class RoomLatch:
+    """What the caller remembers for one room between decisions.
+
+    ``state`` / ``since``: the held state and when it was entered (None, None at start). ``gap_since``: when the
+    current unavailable period began (None while the room reads).
+    """
+
+    state: str | None = None
+    since: datetime | None = None
+    gap_since: datetime | None = None
+
+
+def _gap_over(gap_since: datetime | None, now: datetime) -> bool:
+    """True when the unavailable period that began at ``gap_since`` has outlasted ``ROOM_DROPOUT_GRACE_MINUTES``.
+
+    Exactly the grace is still remembered. A start in the future (the clock moved back) or one that cannot be
+    compared with ``now`` counts as over: never carry a latch across bad time.
+    """
+    if gap_since is None:
+        return False
+    try:
+        age = now - gap_since
+    except TypeError:
+        return True
+    return not timedelta(0) <= age <= timedelta(minutes=ROOM_DROPOUT_GRACE_MINUTES)
+
+
+def latch_for_decision(latch: RoomLatch, now: datetime) -> tuple[str | None, datetime | None]:
+    """The ``(latch_state, latch_since)`` to feed ``decide_room_demand``: the remembered latch, unless the room has
+    been unavailable for longer than ``ROOM_DROPOUT_GRACE_MINUTES`` (then ``(None, None)``: start fresh)."""
+    if _gap_over(latch.gap_since, now):
+        return None, None
+    return latch.state, latch.since
+
+
+def latch_after(previous: RoomLatch, decision: RoomDemand, now: datetime) -> RoomLatch:
+    """The latch to remember after ``decision``.
+
+    A reading room remembers the decision's latch (no gap). An unavailable room keeps the previous latch and starts
+    (or continues) its gap; once the gap outlasts ``ROOM_DROPOUT_GRACE_MINUTES`` the latch is dropped, so a long
+    outage is a fresh start.
+    """
+    if decision.state != STATE_UNAVAILABLE:
+        return RoomLatch(decision.latch_state, decision.latch_since, None)
+    gap_since = previous.gap_since if previous.gap_since is not None else now
+    if _gap_over(gap_since, now):
+        return RoomLatch()
+    return RoomLatch(previous.state, previous.since, gap_since)
 
 
 def offset_from_main(room_f: object, main_f: object) -> float | None:

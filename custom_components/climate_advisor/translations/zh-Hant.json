@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "房間",
-        "description": "最多可新增 {max} 個房間，每個房間使用自己的溫度感測器（已新增 {count} 個）。目前房間只會被儲存：此區域的控制方式不會有任何改變。後續版本將為每個房間提供「需要暖氣／需要冷氣」輸出。{notice}",
+        "description": "最多可新增 {max} 個房間，每個房間使用自己的溫度感測器（已新增 {count} 個）。每個房間會得到一個「舒適需求」感測器（需要暖氣／需要冷氣／已滿足）和一個「舒適偏差」感測器（預設停用）。儲存後請重新載入 Climate Advisor 以套用變更。房間不會改變此區域的控制方式。{notice}",
         "data": {
           "room_manage": "管理房間"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "冷氣臨界溫度"
+      },
+      "room_comfort_demand": {
+        "name": "{room} 舒適需求",
+        "state": {
+          "heat_needed": "需要暖氣",
+          "cool_needed": "需要冷氣",
+          "satisfied": "已滿足"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} 舒適偏差"
       }
     },
     "switch": {

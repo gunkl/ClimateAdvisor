@@ -499,6 +499,8 @@ from .promise_journal import (
 )
 from .record_text import msg_text, split_msg_fields
 from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolerates_deviation
+from .room_tracker import read_room_temps_f
+from .rooms import stored_rooms
 from .scheduler import (
     COST_TAG_HIGH,
     Schedule,
@@ -704,8 +706,9 @@ _CHART_LOG_CONVERTED_TEMP_KEYS: Final[tuple[str, ...]] = (
 # Issue #1230 R0: chart-log keys that get_chart_data() deliberately REMOVES from ``state_log``. ``indoor_sensors`` is a
 # nested {entity_id: degrees F} mapping for the v4 thermal model (read from the raw file); no frontend or
 # post-conversion reader uses it, so stripping (not converting) guarantees a Celsius state_log can never carry a stray F
-# value and keeps the 24h/3d raw payload small. tests/test_chart_celsius.py requires every dict kwarg here.
-_CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = ("indoor_sensors",)
+# value and keeps the 24h/3d raw payload small. Issue #1353: ``room_temps`` ({room_id: degrees F}) is the same kind of
+# field. tests/test_chart_celsius.py requires every dict kwarg here.
+_CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = ("indoor_sensors", "room_temps")
 
 # The occupancy toggles a zone can configure (home / vacation / guest): the listeners and the chart capability block.
 _OCCUPANCY_TOGGLE_KEYS: Final[tuple[str, ...]] = (CONF_HOME_TOGGLE, CONF_VACATION_TOGGLE, CONF_GUEST_TOGGLE)
@@ -5766,6 +5769,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         upper=_band_upper_cc,
                         nat_vent_target=self._nat_vent_target_now(),
                         indoor_sensors=self._read_chart_indoor_sensors(),
+                        room_temps=self._read_chart_room_temps(),
                         recal_false=self._chart_recal_false(),
                         **self._read_chart_context(
                             indoor=forecast.current_indoor_temp, outdoor=forecast.current_outdoor_temp
@@ -6471,6 +6475,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     upper=_band_upper_poll,
                     nat_vent_target=self._nat_vent_target_now(),
                     indoor_sensors=self._read_chart_indoor_sensors(),
+                    room_temps=self._read_chart_room_temps(),
                     recal_false=self._chart_recal_false(),
                     **self._read_chart_context(indoor=indoor_temp, outdoor=outdoor_temp),
                 )
@@ -7763,6 +7768,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never fail on the sensor snapshot
             _LOGGER.debug("chart_log: indoor sensor snapshot failed", exc_info=True)
             return {}
+
+    def _read_chart_room_temps(self) -> dict[str, float | None] | None:
+        """Every room's reading for chart_log's ``room_temps`` (Issue #1353): ``{room_id: internal F (2 dp) | None}``.
+
+        None (no key on the row) for a zone with no rooms, so those zones' logs do not change. Read on every row, under
+        the room outputs' own rules (``room_tracker.read_room_temps_f``: a reading the output would call unavailable is
+        None). Pure read: no events, nothing above DEBUG; never raises into a chart row.
+        """
+        try:
+            zone_rooms = stored_rooms(self.config)
+            if not zone_rooms:
+                return None
+            return read_room_temps_f(
+                self.hass, zone_rooms, self.config.get("temp_unit", "fahrenheit"), dt_util.utcnow()
+            )
+        except Exception:  # noqa: BLE001 - a chart row must never fail on the room snapshot
+            _LOGGER.debug("chart_log: room temperature snapshot failed", exc_info=True)
+            return None
 
     def _zone_log_id(self) -> str:
         """Zone identifier for log lines: the config entry id, else the climate entity (Issue #1233)."""
@@ -12048,6 +12071,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 upper=_upper,
                 nat_vent_target=self._nat_vent_target_now(),
                 indoor_sensors=self._read_chart_indoor_sensors(),
+                room_temps=self._read_chart_room_temps(),
                 recal_false=self._chart_recal_false(),
                 **self._read_chart_context(indoor=_indoor_occ, outdoor=_outdoor_occ),
             )
@@ -14194,6 +14218,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     upper=_band_upper_ov,
                     nat_vent_target=self._nat_vent_target_now(),
                     indoor_sensors=self._read_chart_indoor_sensors(),
+                    room_temps=self._read_chart_room_temps(),
                     recal_false=self._chart_recal_false(),
                     **self._read_chart_context(indoor=_indoor, outdoor=_outdoor_val),
                 )
@@ -23622,6 +23647,7 @@ async def _append_thermostat_chart_row(self: Any, new_action: Any, *, event: str
             upper=_band_upper_hac,
             nat_vent_target=self._nat_vent_target_now(),
             indoor_sensors=self._read_chart_indoor_sensors(),
+            room_temps=self._read_chart_room_temps(),
             recal_false=self._chart_recal_false(),
             # outdoor=None on this row, so no outdoor feels-like (same value the row stores)
             **self._read_chart_context(indoor=_indoor_hac, outdoor=None),

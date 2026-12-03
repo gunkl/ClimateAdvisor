@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.128"
+VERSION = "0.9.129"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -2527,3 +2527,7 @@ ROOM_MIN_HOLD_MINUTES = 10
 # A room sensor not reported for more than this long is treated as unavailable (the same 120 min as the remote
 # offset sensors; exactly this long is still fresh).
 ROOM_STALE_MINUTES: float = REMOTE_OFFSET_FRESHNESS_MINUTES
+# A room's last held state (and when it was entered) is remembered through an unavailable / silent period of up to
+# this many minutes, so a short sensor dropout (a battery blip, a radio gap) does not wipe the hysteresis and the
+# minimum hold. Exactly this long is still remembered; longer and the room starts fresh. Minutes, no temperature unit.
+ROOM_DROPOUT_GRACE_MINUTES = 15

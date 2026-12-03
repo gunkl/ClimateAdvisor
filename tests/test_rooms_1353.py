@@ -4,8 +4,9 @@ Occupant view: in Configure → Rooms the owner lists up to 10 rooms, each a nam
 A room can not use the zone's main indoor sensor or the thermostat's own sensor (the zone already reads
 those), a sensor that is not a temperature, a sensor another room uses, or a name another room has. Editing
 a room keeps its id (its future outputs are keyed by it) and any field a later release stored on it. Saving
-needs no reload, so no "reload needed" repair appears. The real flow is driven through Home Assistant in
-``tests_ha/test_rooms_options_1353.py``; this file covers the pure rules and the step handlers directly.
+raises the usual "reload needed" repair (since 0.9.129; new rooms appear after the reload). The real flow is driven
+through Home Assistant in ``tests_ha/test_rooms_options_1353.py``; this file covers the pure rules and the step
+handlers directly.
 """
 
 from __future__ import annotations
@@ -197,7 +198,7 @@ def _drive(flow, steps):
 
 
 class TestRoomsSteps:
-    def test_add_then_edit_keeps_id_and_unknown_fields_without_a_repair(self):
+    def test_add_then_edit_keeps_id_and_unknown_fields_and_raises_the_reload_repair(self):
         flow, captured, companions = _flow(dict(FULL_CONFIG))
         with companions, patch(f"{_CF}.ir.async_create_issue") as create_issue:
             result = _drive(
@@ -222,7 +223,10 @@ class TestRoomsSteps:
         assert captured["data"]["rooms"] == [
             {"id": added["id"], "name": "Study", "sensor": "sensor.study", "drives": "heat"}
         ]
-        create_issue.assert_not_called()
+        # Issue #1353 (PR 3): the zone reads the rooms now, so each save raises the "reload needed" repair (the
+        # outputs appear on the reload); the flow itself never reloads.
+        assert create_issue.call_count == 2
+        assert {c.kwargs["translation_key"] for c in create_issue.call_args_list} == {"reload_needed"}
         flow.hass.config_entries.async_reload.assert_not_called()
 
     def test_delete(self):

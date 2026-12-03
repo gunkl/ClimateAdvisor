@@ -14,7 +14,7 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 |---|---|---|
 | 1 | Storage, Configure → Rooms (list/add/edit/delete, validation, 17 languages), docs row | **shipped in 0.9.126** |
 | 2 | Pure decision module `room_demand.py` (strict typed) plus decision-table unit tests (°F and °C, hysteresis, dwell, stale) | **shipped in 0.9.127** |
-| 3 | Coordinator wiring (listeners, latch, chart_log) and the two entity types, real-HA tests (create, remove, translate, unavailable, observe-only), a simulation scenario showing no chatter | planned |
+| 3 | Coordinator wiring (listeners, latch, chart_log) and the two entity types, real-HA tests (create, remove, translate, unavailable, observe-only), a simulation scenario showing no chatter | **shipped in 0.9.129** |
 | 4 | README entity table and example automations; quality-scale notes; a "Balancing manual registers" guide (see below) | planned |
 | 5 | Rooms panel in the Climate Advisor dashboard: per-room performance and register/airflow advice, display only (see below) | planned |
 
@@ -22,7 +22,7 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 
 | # | Decision | Door |
 |---|---|---|
-| Q1 | Per room: one ENUM status sensor (`heat_needed` / `cool_needed` / `satisfied`) plus a numeric signed-delta sensor, disabled by default | one-way |
+| Q1 | Per room: one ENUM status sensor (`heat_needed` / `cool_needed` / `satisfied`) plus a numeric signed-delta sensor, disabled by default. The delta sensor's device class is `temperature_delta` (owner decision 2026-12-03): HA converts a temperature-class value between units with the 32-degree offset, which is wrong for a difference, while `temperature_delta` converts by scale only, so a unit change in the entity settings (or in statistics) never turns a 2-degree gap into 35.6. It exists in every supported Home Assistant (checked: present in 2025.11 and every later release; `hacs.json` asks for 2026.3) | one-way |
 | Q2 | "Needed" = the room is outside the zone's band in force now (`automation.active_thresholds_for()`, the same edges as the Heat/Cool Threshold sensors). `offset_from_main` and `zone_hvac_action` are attributes | one-way |
 | Q7 | The main and bedroom sensors keep their current roles. The bedroom sensor may also be listed as a room, to get an output. No migration | two-way |
 | Q13 | R3a under #1353, shipped next | two-way |
@@ -57,10 +57,10 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 - **Reading:** always `rooms.stored_rooms(config)`: a missing key (an entry from before rooms) or a non-list value
   reads as `[]`; an entry that is not a dict with a string `id` is skipped. No config-entry version bump and no
   migration: older releases ignore the key.
-- **Saving needs no reload in PR 1:** nothing reads the rooms yet, so the rooms steps call
-  `_commit_section(..., reload_needed=False)`: the entry is written, the running zone is not reloaded and no
-  `reload_needed` repair is raised. **PR 3 must switch this to `reload_needed=True`** once the coordinator reads the
-  list (or rebuild its listeners on an entry update).
+- **Saving raises the reload repair (since PR 3, 0.9.129):** the zone reads the rooms when its sensor platform is set
+  up, so a save writes the entry and raises the usual `reload_needed` repair (the room outputs appear, change or go
+  with the reload; the options flow never reloads by itself). In 0.9.126 and 0.9.127 nothing read the list, so a save
+  raised no repair; the `reload_needed=False` option of `_commit_section` went away with PR 3.
 - **Diagnostics:** the zone's `config` block shows the rooms (names and sensor ids) unredacted once the zone has
   reloaded, the same as TOU schedule names and every other entity id in that block.
 
@@ -97,8 +97,9 @@ The bedroom (sleep) sensor is allowed (Q7).
 
 **Not re-validated later:** the rules run only when a room is saved. A later change elsewhere (the main indoor or
 outdoor source switched to a room's sensor, a thermostat that gains a companion sensor, a sensor that loses its
-temperature class) leaves the stored room as it is. PR 3 must tolerate such rooms (for example by keeping their
-output, or marking them unavailable with a reason), never fail setup on them.
+temperature class) leaves the stored room as it is. PR 3 tolerates such rooms: the room is evaluated as usual (or shows
+unavailable when its sensor reads nothing usable), the overlap with the main, outdoor or companion sensor is logged once
+at INFO (room id and role, never the room's name), and setup never fails on them.
 
 ## Decision rules (PR 2, as built: `room_demand.py`)
 
@@ -108,7 +109,7 @@ non-finite values, and converts °C/K to °F); `room_demand.numeric_temperature_
 rejects numeric strings, so it is not a substitute. The margins are °F deltas (0.5 °F is about 0.28 °C, displayed as
 0.3 °C; no Celsius maths happens in the decision, so °C and °F rooms at the same real temperature always agree).
 Constants live in `const.py` (`ROOM_ENTER_MARGIN_F`, `ROOM_RELEASE_MARGIN_F`, `ROOM_MIN_HOLD_MINUTES`,
-`ROOM_STALE_MINUTES`, the last aliasing `REMOTE_OFFSET_FRESHNESS_MINUTES`).
+`ROOM_STALE_MINUTES`, the last aliasing `REMOTE_OFFSET_FRESHNESS_MINUTES`; since 0.9.129 also `ROOM_DROPOUT_GRACE_MINUTES`, below).
 
 `decide_room_demand(*, temp_f, band, latch_state, latch_since, last_seen, available, now)` (keyword-only) returns a
 frozen `RoomDemand(state, delta_f, latch_state, latch_since)`. `band` is the `active_thresholds_for()` dict (`heat` =
@@ -125,26 +126,100 @@ staleness comparison is the shared pure `temperature.is_timestamp_stale` (also u
 | Release | a latched state returns to `satisfied` once temp is at or past 0.5 °F back inside the edge (heat: ≥ low + 0.5; cool: ≤ high − 0.5) |
 | Flip | `heat_needed` → `cool_needed` (or back) directly when the room crosses the whole band and passes the far entry margin |
 | Minimum hold | after any state is entered (satisfied included) no change for 10 min; a change is allowed at exactly 10 min; a direct flip obeys it too; no latch time means no hold; an entry time in the future (clock moved back) or not comparable with `now` counts as an expired hold, never a freeze; the original entry time is kept while the state is held |
-| Unavailable | sensor unavailable, non-numeric (None, text, bool, NaN, infinity), no usable band, or last seen more than 120 min ago (exactly 120 min is still fresh) → `unavailable`, `delta_f` None, latch reset (the next reading starts fresh, no hold). A missing or incomparable `last_seen` (not a datetime, naive against aware) counts as fresh, like `is_sensor_stale` |
+| Unavailable | sensor unavailable, non-numeric (None, text, bool, NaN, infinity), no usable band, or last seen more than 120 min ago (exactly 120 min is still fresh) → `unavailable`, `delta_f` None, and `decide_room_demand` returns no latch (see the dropout grace below for what the caller keeps). A missing or incomparable `last_seen` (not a datetime, naive against aware) counts as fresh, like `is_sensor_stale` |
+| Dropout grace (0.9.129) | the caller keeps the room's last held state and entry time through an unavailable or silent period of up to `ROOM_DROPOUT_GRACE_MINUTES` (15; exactly 15 is still kept) and feeds them back when the sensor returns, so hysteresis and the hold carry on as if there had been no gap. The entity still shows `unavailable` during the dropout. The hold clock keeps running through the gap (the entry time is not moved, so a release that came due during a 10-minute dropout shows as soon as the sensor returns). After more than 15 minutes unavailable the latch is dropped and the room starts fresh (no hold). A gap start in the future or not comparable with `now` counts as over. Pure helpers `RoomLatch`, `latch_for_decision(latch, now)` and `latch_after(previous, decision, now)` in `room_demand.py`, so `decide_room_demand` itself stays unchanged |
 | Delta | `delta_f` = signed distance outside the band now: negative below low, positive above high, 0.0 inside; unrounded; always against the band in force, not the latch |
 | Band change mid-latch | the latch is re-evaluated against the new band (an away/vacation context switch); the minimum hold still applies |
 
 Helpers for PR 3: `offset_from_main(room_f, main_f)` (room − main, None if either is not a number),
 `state_translation_key(state)` (the state name for the three real states, None for `unavailable`),
-`band_edges(band)` and `band_delta_f(temp, low, high)`. The coordinator owns the latch and feeds it back on the
-next call. PR 3 notes: show the delta with `temperature.convert_delta` / `display_delta` (never `to_fahrenheit`, which would add 32); a single unavailable blip resets the latch, so PR 3's no-chatter simulation must include a blip. Nothing reads this module yet: no entity, listener, option or user-visible string changed in 0.9.127.
+`band_edges(band)` and `band_delta_f(temp, low, high)`. The caller (`room_tracker.py`) owns the latch as a `RoomLatch` and feeds it back on the
+next call through `latch_for_decision` / `latch_after`. PR 3 notes: show the delta with `temperature.convert_delta` / `display_delta` (never `to_fahrenheit`, which would add 32); the no-chatter simulation includes unavailable blips of 5, 10 and 15 minutes (each costs only its own unavailable pair, plus at most two extra changes over a week) and a 20-minute outage (the latch resets). In 0.9.127 nothing read this module; since 0.9.129 `room_tracker.py` calls it.
 
-## Entities (PR 3, planned)
+## Entities (PR 3, as built in 0.9.129: `room_tracker.py` and `sensor.py`)
 
-- `sensor.<zone>_<room>_comfort_demand`: ENUM device class, translated states, unique id
-  `<entry_id>_room_<uuid>_demand`, on the zone device.
-  - Attributes: `source_entity`, `temperature`, `target_low`, `target_high`, `delta`, `offset_from_main`,
-    `band_context`, `zone_hvac_action`, `automation_enabled`.
-- `sensor.<zone>_<room>_comfort_delta`: signed °F/°C distance outside the band (0 inside); disabled by default; no
-  temperature device class (avoids HA's -32 unit-conversion offset on a delta); unit set explicitly.
-- Updated on room-sensor state changes (event listener), on band-context changes and on each cycle; written only
-  when something changed.
-- Stale-entity cleanup when a room is deleted.
+Two sensors per room, both on the zone's device, created when the zone's sensor platform loads (so a room added or
+renamed in Configure appears or changes after the reload the "reload needed" notice asks for; a deleted room's
+sensors disappear at once). The name is the room's own name plus a
+translated suffix (`entity.sensor.room_comfort_demand.name` = `"{room} comfort demand"`, `room_comfort_delta` =
+`"{room} comfort delta"`, with a `room` translation placeholder, in all 17 languages), so the entity ids look like
+`sensor.<zone>_<room>_comfort_demand`. The entity id is built once when first registered; a rename changes the name,
+never the unique id.
+
+| | `comfort_demand` | `comfort_delta` |
+|---|---|---|
+| Unique id | `<entry_id>_room_<room id>_demand` | `<entry_id>_room_<room id>_delta` |
+| Device class | `enum`, options `heat_needed`, `cool_needed`, `satisfied` (states translated: `entity.sensor.room_comfort_demand.state.*`) | `temperature_delta` (scale-only unit conversion: a temperature class would make HA convert a difference with the 32-degree offset); state class `measurement` |
+| Value | the decision of `room_demand.decide_room_demand` | signed distance outside the band in the zone's display unit (`temp_unit`): negative below the low edge, positive above the high edge, 0 inside; converted with `temperature.display_delta` (scale only, never `from_fahrenheit`), rounded to 1 decimal |
+| Unit | none | `°F` or `°C`, set explicitly from `temp_unit` |
+| Enabled by default | yes | **no** (disabled by default; the demand sensor carries the same number as its `delta` attribute) |
+| Unavailable | Home Assistant's own state, never a state of its own: the room's sensor is missing, `unavailable`, non-numeric, silent more than 120 min, no band, or the zone's last coordinator update failed | same |
+| Icons | `icons.json`: fire / snowflake / thermometer-check by state | thermometer-lines |
+
+Demand attributes (all in the zone's display unit; absolute temperatures with `display_temp`, delta and offset
+scale-only): `source_entity` (the room sensor), `temperature`, `target_low`, `target_high` (the band edges in force,
+from `active_thresholds_for()`, the same dict the Heat / Cool Threshold sensors read), `delta`, `offset_from_main`
+(room minus the zone's main indoor reading, never the sleep-window swap; None when either is unreadable. The main reading is read without the indoor resolver, which keeps companion and recalibration state and must not run on every room event: it is the configured indoor sensor (or `input_number`) read like a room sensor, in its own unit and with the 12-hour silence rule, or else the thermostat's `current_temperature`; the thermostat's finer companion sensor is not used here),
+`band_context` (the band's `context`: comfort, prefer_savings, sleep, away, vacation, tou_expansion, tou_bank),
+`zone_hvac_action` (the thermostat's `hvac_action`, None when it reports none) and `automation_enabled` (False in
+observe-only: the room outputs keep publishing, Q10). Q4: away and vacation keep computing against the setback band;
+`band_context` says which.
+
+**Reading the room sensor.** `room_tracker.read_room_temp_f` = `temperature.read_sensor_state_f` on the sensor's own
+`unit_of_measurement` when it is °F, °C or K (HA converts temperature sensors to its unit system and says so in that
+attribute), else the zone's `temp_unit`. `last_seen` is `state.last_reported`, falling back to `state.last_updated`
+(`temperature.state_last_seen`, the one helper `is_sensor_stale` uses too). No plausibility window is applied (a reading of 0 degrees is a reading); the decision
+rule's own unavailable rules decide.
+
+**When a room is decided (`RoomDemandTracker`, one per loaded zone, built in `sensor.async_setup_entry` and released with
+the entry).** On a state change of the room sensor; on a repeated report of the same state
+(`async_track_state_report_event`: a steady sensor that was silent returns the moment it speaks); on every coordinator
+update (each 30-minute cycle and every refresh request, which is what an occupancy, classification or schedule band
+change causes: the room entities call `refresh` from their coordinator update, so the band in force is re-read); and when
+a state's 10-minute hold ends (one one-shot timer per room, armed only while a hold is running, cancelled on unload), so
+a steady room is released when the hold allows, not at the next cycle; when the room's sensor reaches 120 minutes of
+silence (one one-shot timer per room at last seen + 120 minutes, re-armed on every report, cancelled on unload), so a
+silent sensor shows unavailable at 120 minutes and not at the next cycle after it; and when the thermostat's state
+changes (its `hvac_action` is shown on every room as `zone_hvac_action`). The entities are told, and write their state, only
+when the room's `RoomReading` (a frozen dataclass, compared by equality) changed; a refresh that changes nothing writes
+nothing. An entity also checks its own (availability, value, attributes) before any write, so a coordinator failure that
+flips availability is written once.
+
+**The latch is in memory only.** The held state and when it was entered are not stored: after a restart or a reload the
+first reading starts a room fresh, with no hold, and shows the plain answer for the band in force (a room sitting in the
+0.5-degree release zone then reads `satisfied`). Persisting it would add a stored format for at most ten minutes of
+hysteresis. While running, a short dropout does not reset it: the dropout grace above keeps the held state and entry
+time through up to 15 minutes of unavailable or silent sensor (the entity shows `unavailable` meanwhile, then decides with
+the remembered latch); a longer outage starts the room fresh.
+
+**Cleanup.** `room_tracker.remove_stale_room_entities(hass, entry_id, keep_room_ids)` removes the entity registry entries
+whose unique id is `<entry_id>_room_<id>_<demand|delta>` for a room not kept. It runs when the options flow deletes a
+room (so both entities, the disabled delta sensor included, are gone at once) and whenever the sensor platform loads (a
+room removed by any route leaves nothing behind). Other entries are never touched.
+
+**Not read by anything else.** The room readings do not enter control, learning, the sleep offset loop or recalibration.
+
+### chart_log: `room_temps` (Q5)
+
+Every row the coordinator writes (all five `append` sites) carries `room_temps`: `{room id: internal °F (2 dp) | null}`,
+one entry per room the zone lists, `null` when the room reads nothing usable or has been silent for more than 120 minutes
+(the moments its output is unavailable). It is a separate key from `indoor_sensors` on purpose (the v4 model fits a node
+per `indoor_sensors` entry), is keyed by the room's stored id (a rename or a swapped sensor keeps its line), is written
+only when the zone has rooms (no key, no growth, otherwise), and is stripped from `get_chart_data()`'s `state_log`.
+Hourly and daily buckets carry the per-room mean under the same key. Additive and downgrade-safe: an older release
+ignores the unknown key when it loads the file, and rows from before rooms have no key. Format details:
+[chart-log-spec.md](chart-log-spec.md#room-temps-field-issue-1353).
+
+### Tests
+
+`tests/test_room_tracker_1353.py` (reader, tracker, entities, chart_log round trip including an old-format file, a
+seven-day simulation of a room at the edge with and without unavailable blips) and
+`tests_ha/test_room_entities_1353.py` (real Home Assistant: entities and registry, translated names and states in all 17
+languages and in German, transitions with hysteresis and dwell on the frozen clock, stale and unavailable sensors,
+the delta sensor and its unit change, a Celsius install, observe-only, a 5-minute blip in the release zone and a 20-minute
+outage, the silent-sensor timer, the thermostat state change, deleting and adding a room through the options flow, the reload
+repair, a room whose sensor is the main sensor, a missing sensor, the chart row). The simulation lives in the unit
+tier (not in `tools/simulations`, whose scenario format drives the control engine, not room outputs).
 
 ## Owner additions (2026-12-03)
 

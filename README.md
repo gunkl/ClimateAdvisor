@@ -96,6 +96,10 @@ The thresholds are adjustable. A trend of 5°F or more into tomorrow adjusts the
 
 Set a **Sleep Indoor Temp Sensor** to keep the bedroom, not the hallway, on target while the sleep schedule is active. Climate Advisor raises the hallway setpoint a step at a time, at most 4°F (2°C) past your sleep temperature, so the furnace or AC actually runs for the bedroom. It steps back down once the bedroom is on target. The Status card and the chart show the extra degrees. Cooling works the same way but has only been tested in simulation.
 
+### Rooms
+
+Under **Configure → Rooms** you can list up to 10 extra temperature sensors per zone, one for each room. After you reload the zone when Home Assistant asks (the "reload needed" notice), every room gets a **comfort demand** sensor (`heat_needed`, `cool_needed` or `satisfied`, against the comfort band in force now) and a **comfort delta** sensor, so you can see which rooms are off and trim registers by hand or run your own automations. Climate Advisor only reports; it never moves a register or damper, and room readings do not affect how the house is controlled. See [rooms-spec](docs/rooms-spec.md) for the details and [Balancing manual registers](docs/balancing-manual-registers.md) for a guide to evening out heating and cooling with them.
+
 ## Installation
 
 **HACS (recommended):** search for "Climate Advisor" in HACS, install it, and restart Home Assistant. Then go to **Settings → Devices & Services → Add Integration → Climate Advisor**.
@@ -236,6 +240,7 @@ Each zone creates **21 sensors**, **1 binary sensor** (Windows recommended) and 
 | Occupancy Mode | Home, away, vacation or guest |
 | Last Action Time, Last Action Reason | The last thermostat change and why |
 | Fan Status | Fan state, such as active, manual override or inactive |
+| `<Room> comfort demand`, `<Room> comfort delta` (one pair per room you add under Configure → Rooms) | Whether the room needs heat, needs cooling or is satisfied, and how far outside the comfort band it is (0 inside). The demand sensor's attributes include the room's temperature, the band, `offset_from_main` (room minus the main indoor sensor) and `zone_hvac_action` (what the thermostat is doing). Comfort delta is disabled by default, because the demand sensor carries the same number as `delta`. These are extra to the sensor count above |
 | Contact Sensors | Door/window summary, with per-sensor detail |
 | Indoor Temperature, Outdoor Temperature, Forecast High, Forecast Low | Current readings and today's forecast |
 | AI Status | AI feature state and request counts, the same in every zone |
@@ -311,6 +316,25 @@ automation:
           media_player_entity_id: media_player.kitchen
           message: "Good time to open the windows."
 ```
+
+**Remind yourself to open a register** when a room has needed heat for half an hour. Use your room's real entity id (Settings → Entities, search "comfort demand"); the sensor's values are `heat_needed`, `cool_needed` and `satisfied`:
+
+```yaml
+automation:
+  - alias: "Climate Advisor: Office is cold"
+    triggers:
+      - trigger: state
+        entity_id: sensor.living_room_office_comfort_demand
+        to: "heat_needed"
+        for: "00:30:00"
+    actions:
+      - action: notify.mobile_app_my_phone
+        data:
+          title: "Climate Advisor"
+          message: "The office has been below the comfort band for 30 minutes. Open its register a bit."
+```
+
+To even out registers over a week instead, see [Balancing manual registers](docs/balancing-manual-registers.md).
 
 **Switch to observe-only while the HVAC is being serviced.** With the Automation switch off, Climate Advisor keeps planning and reporting but sends no commands:
 
@@ -410,6 +434,8 @@ The [debugging guide](docs/09-DEBUGGING-GUIDE.md) goes deeper, for developers an
 | Thermal model v3 | [thermal-model-v3-spec](docs/thermal-model-v3-spec.md) |
 | The plan behind Next 24 hours, Next Action and the briefing | [operation-timeline-spec](docs/operation-timeline-spec.md) |
 | Tonight in the bedroom | [night-strategy-spec](docs/night-strategy-spec.md) |
+| Room sensors (comfort demand per room) | [rooms-spec](docs/rooms-spec.md) |
+| Balancing manual registers with the room sensors | [balancing-manual-registers](docs/balancing-manual-registers.md) |
 | AI features (providers, requirements, limits) | [ai-integration](docs/ai-integration.md) |
 | Moving from built-in Claude to an AI Task provider | [builtin-claude-removed](docs/builtin-claude-removed.md) |
 | Release history | [CHANGELOG](CHANGELOG.md) |

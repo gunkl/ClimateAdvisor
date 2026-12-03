@@ -3,6 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.131] — 2026-12-03
+
+### Added
+- #1353 (room sensors, part 4): a new guide, [Balancing manual registers](docs/balancing-manual-registers.md), shows how to use the room sensors to even out heating and cooling when vents are set by hand: a heating-only offset sensor per room, a 7-day average, a dashboard card with open/close hints and an optional weekly notification. Climate Advisor still never moves a register. The README gains a short Rooms section and an example reminder automation.
+
+### Fixed
+- A room's "offset from main sensor" now stays empty when the main indoor reading is outside 40 to 110 °F (the same range Climate Advisor trusts for the indoor temperature), so a thermostat glitch no longer shows a huge offset. A failure reading the main sensor blanks only that offset, never the room's own state.
+- Wording of the 0.9.129 entry corrected (when a silent room sensor goes unavailable).
+
+### Changed
+- Internal: one shared helper now decides when a temperature sensor last reported (no change in behaviour).
+
 ## [0.9.130] — 2026-12-03
 
 ### Added
@@ -11,7 +23,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ## [0.9.129] — 2026-12-03
 
 ### Added
-- #1353 (room sensors, part 3): each room you add under Configure -> Rooms now gets two sensors on that zone's device. **"<Room> comfort demand"** says `heat needed`, `cool needed` or `satisfied` (translated in every supported language) and shows the room's temperature, the comfort band, how far outside it the room is, and whether the zone is in observe-only mode; it reads `unavailable` when the room's sensor is unavailable, missing or has been silent for more than 120 minutes (and goes unavailable right at 120 minutes). A sensor that drops out for 15 minutes or less does not make the room forget its state. **"<Room> comfort delta"** is the same distance as a number in your temperature unit (0 while the room is inside the band); it is a temperature difference, so changing its unit in the entity settings converts it correctly (no 32-degree offset), and it is switched off by default; enable it from the entity settings if you want to chart it. A room needs heat only once it is more than 0.5 °F (0.3 °C) below the comfort band and is released once it is a little way back inside (0.5 °F / 0.3 °C), and a state is held for at least 10 minutes, so the outputs do not flicker at the edge. Use them in your own register or damper automations: Climate Advisor never controls dampers, and rooms never change how the zone is controlled or learned. The held state is not saved, so after a restart a room starts fresh.
+- #1353 (room sensors, part 3): each room you add under Configure -> Rooms now gets two sensors on that zone's device. **"<Room> comfort demand"** says `heat needed`, `cool needed` or `satisfied` (translated in every supported language) and shows the room's temperature, the comfort band, how far outside it the room is, and whether the zone is in observe-only mode; it reads `unavailable` when the room's sensor is unavailable, missing or has not reported for 2 hours (it flips to unavailable the moment the 2 hours are up, not at the next update). A sensor that drops out for 15 minutes or less does not make the room forget its state. **"<Room> comfort delta"** is the same distance as a number in your temperature unit (0 while the room is inside the band); it is a temperature difference, so changing its unit in the entity settings converts it correctly (no 32-degree offset), and it is switched off by default; enable it from the entity settings if you want to chart it. A room needs heat only once it is more than 0.5 °F (0.3 °C) below the comfort band and is released once it is a little way back inside (0.5 °F / 0.3 °C), and a state is held for at least 10 minutes, so the outputs do not flicker at the edge. Use them in your own register or damper automations: Climate Advisor never controls dampers, and rooms never change how the zone is controlled or learned. The held state is not saved, so after a restart a room starts fresh.
 - Each room's temperature is also recorded in the zone's chart history (older versions simply ignore the extra data).
 
 ### Changed

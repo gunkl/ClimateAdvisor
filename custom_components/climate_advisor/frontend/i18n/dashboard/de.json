@@ -944,5 +944,8 @@
   "dashboard.chart.ds.band_advisory": "Zielbereich ({family, select, cool {Kühl} other {Heiz}}grenze nur Hinweis: {reason, select, equipment {kein Gerät} outdoor_lockout {Außentemperatur-Sperre} season {Einstellung „Heizen und Kühlen erlaubt“} other {nicht verfügbar}})",
   "dashboard.pa.engine.v4_name": "Standardmodell (v4)",
   "dashboard.debug.engine_v4_name": "Standardmodell (v4)",
-  "dashboard.chart.series.engine_v4": "Standardmodell (v4)"
+  "dashboard.chart.series.engine_v4": "Standardmodell (v4)",
+  "dashboard.chart.series.engine_emitter": "Heizkörper-/Fußbodenheizungsmodell",
+  "dashboard.pa.engine.emitter_name": "Heizkörper-/Fußbodenheizungsmodell",
+  "dashboard.debug.engine_emitter_name": "Heizkörper-/Fußbodenheizungsmodell"
 }

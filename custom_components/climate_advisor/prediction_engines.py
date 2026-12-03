@@ -23,6 +23,14 @@ values, so no decision module imports this one or names an engine (``tests/test_
 The SHADOW engine never reaches this code: nothing below reads ``shadow_id``. When the primary has no usable fit the
 decisions use today's "learning not finished" defaults, never the other engine.
 
+AVAILABILITY (Issue #1775, phase 3). An engine may declare ``available(config)``; one without it is always available.
+The radiator / underfloor model (``emitter``) is available only while the zone's ``heating_system`` is radiators or
+underfloor. The user chooses that system, it is never detected. An unavailable engine is not offered by the options form
+(``options``), is refused by ``validate``, is left out of the display catalogue, and reads as the default engine
+(primary) or "none" (comparison) wherever the stored choice is read (``primary_id`` / ``shadow_id``): the value is
+kept, so switching ``heating_system`` back restores the choice, and one warning is logged per bad value. Releases before
+0.9.130 know no ``emitter``: they treat the stored value like any unknown one (primary -> v4, comparison -> none).
+
 An engine is read through a ``source`` (the coordinator, duck-typed), so this module needs no Home Assistant import.
 """
 
@@ -36,10 +44,17 @@ from datetime import datetime
 from typing import Any, Protocol, runtime_checkable
 
 from .const import (
+    CONF_HEATING_SYSTEM,
     CONF_PRIMARY_ENGINE,
     CONF_SHADOW_ENGINE,
+    DEFAULT_HEATING_SYSTEM,
     DEFAULT_PRIMARY_ENGINE,
     DEFAULT_SHADOW_ENGINE,
+    EMITTER_ARCHIVE_FILE,
+    EMITTER_ENGINE_LABEL,
+    EMITTER_HEATING_SYSTEMS,
+    EMITTER_MODEL_FILE,
+    ENGINE_EMITTER,
     ENGINE_NONE,
     ENGINE_V3,
     ENGINE_V4,
@@ -256,24 +271,114 @@ class V4Engine:
     def control_path(self, source: Any, now: datetime) -> dict[str, Path]:
         """The forward prediction the coordinator computed THIS cycle before the decisions; none when stale."""
         future = getattr(source, "_v4_control_future", None)
-        at = future.get("at") if isinstance(future, Mapping) else None
-        try:
-            stamp = datetime.fromisoformat(at) if isinstance(at, str) else None
-        except ValueError:
-            stamp = None
-        if stamp is None:
-            return {}
-        try:
-            age = (now - stamp).total_seconds()
-        except TypeError:  # naive vs aware: cannot order them, so do not trust it
-            return {}
-        if age < -60.0 or age > CONTROL_PATH_MAX_AGE_S:
-            return {}
-        return self._paths(source, future)
+        return _fresh_control_paths(lambda f: self._paths(source, f), future, now)
 
     def past(self, source: Any, sensor: str, lead: str, start: float, end: float) -> dict[int, float]:
         archive = getattr(source, "_v4_archive", None)
         return dict(archive.series(sensor, lead, start, end)) if archive is not None else {}
+
+
+class EmitterEngine:
+    """The radiator / underfloor model (Issue #1775, phase 3): ``emitter_shadow`` fit/predict, its model file and its
+    ``EmitterArchive`` (1/4/12/24 h), for the one line it predicts, ``_ca``.
+
+    Selectable (``available``) only for a zone whose ``heating_system`` is radiators or underfloor. It drives exactly
+    what v4 drives, through the same control interface (``control_model`` / ``control_path`` / ``HouseStepper``)."""
+
+    id = ENGINE_EMITTER
+    label = EMITTER_ENGINE_LABEL
+    state_file = EMITTER_MODEL_FILE
+    archive_file = EMITTER_ARCHIVE_FILE
+    _rates_cache: tuple[Any, dict[str, Any]] | None = None
+
+    def available(self, config: Mapping[str, Any] | None) -> bool:
+        """True when ``heating_system`` is radiators or underfloor (no option stored, or no config: forced air)."""
+        if config is None:
+            return False
+        return config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS
+
+    def fit(self, history: Mapping[str, Any]) -> Any:
+        from . import emitter_shadow  # noqa: PLC0415
+
+        model, _seconds, _summary = emitter_shadow.run_fit(**dict(history))
+        return model
+
+    def predict(self, state: Any, horizon_hours: float, plan_inputs: Mapping[str, Any]) -> dict[str, Path]:
+        from . import emitter_shadow  # noqa: PLC0415
+
+        preds, _mass, _emitter = emitter_shadow.run_cycle(model_dict=state, **dict(plan_inputs))
+        if not preds:
+            return {}
+        out: dict[str, Path] = {}
+        for sensor, pts in preds.items():
+            if not pts:
+                continue
+            end = pts[0][0].timestamp() + horizon_hours * 3600.0
+            out[str(sensor)] = [(t, float(v)) for t, v in pts if t.timestamp() <= end]
+        return out
+
+    def confidence(self, state: Any) -> str:
+        return str(state.get("confidence", "none")) if isinstance(state, Mapping) else "none"
+
+    def state_of(self, source: Any) -> Any:
+        store = getattr(source, "_emitter_store", None)
+        model = getattr(store, "model", None)
+        return model if isinstance(model, Mapping) else None
+
+    def _paths(self, future: Any) -> dict[str, Path]:
+        preds = future.get("predictions") if isinstance(future, Mapping) else None
+        if not isinstance(preds, Mapping):
+            return {}
+        out = {str(k): [(t, float(v)) for t, v in pts] for k, pts in preds.items() if pts}
+        primary = next(iter(out), None)
+        if CA_LINE not in out and primary is not None:  # the model's one node IS the reading Climate Advisor uses
+            out[CA_LINE] = list(out[primary])
+        return out
+
+    def future_path(self, source: Any) -> dict[str, Path]:
+        return self._paths(getattr(source, "_emitter_last_future", None))
+
+    def control_model(self, state: Any, base: Mapping[str, Any] | None) -> dict[str, Any]:
+        """``base`` (the v3 thermal-model dict) with the emitter model's rate scalars over it (v4's maths)."""
+        from . import predictor_emitter  # noqa: PLC0415
+
+        out = dict(base or {})
+        if not isinstance(state, Mapping):
+            return out
+        key = (state.get("fitted_at"), state.get("confidence"), tuple(sorted((state.get("house") or {}).items())))
+        cached = self._rates_cache
+        if cached is None or cached[0] != key:
+            model = predictor_emitter.from_dict(dict(state))
+            cached = (key, predictor_emitter.control_rates(model) if model is not None else {})
+            self._rates_cache = cached
+        out.update(cached[1])
+        return out
+
+    def control_path(self, source: Any, now: datetime) -> dict[str, Path]:
+        """The forward prediction the coordinator computed THIS cycle before the decisions; none when stale."""
+        return _fresh_control_paths(self._paths, getattr(source, "_emitter_control_future", None), now)
+
+    def past(self, source: Any, sensor: str, lead: str, start: float, end: float) -> dict[int, float]:
+        archive = getattr(source, "_emitter_archive", None)
+        return dict(archive.series(sensor, lead, start, end)) if archive is not None else {}
+
+
+def _fresh_control_paths(paths: Callable[[Any], dict[str, Path]], future: Any, now: datetime) -> dict[str, Path]:
+    """``paths(future)`` when ``future`` was computed this cycle (within ``CONTROL_PATH_MAX_AGE_S``), else none."""
+    at = future.get("at") if isinstance(future, Mapping) else None
+    try:
+        stamp = datetime.fromisoformat(at) if isinstance(at, str) else None
+    except ValueError:
+        stamp = None
+    if stamp is None:
+        return {}
+    try:
+        age = (now - stamp).total_seconds()
+    except TypeError:  # naive vs aware: cannot order them, so do not trust it
+        return {}
+    if age < -60.0 or age > CONTROL_PATH_MAX_AGE_S:
+        return {}
+    return paths(future)
 
 
 ENGINES: dict[str, PredictionEngine] = {}
@@ -291,6 +396,7 @@ def unregister(engine_id: str) -> None:
 
 register(V3Engine())
 register(V4Engine())
+register(EmitterEngine())
 
 _warned: set[str] = set()
 
@@ -301,22 +407,48 @@ def _warn_once(key: str, msg: str, *args: Any) -> None:
         _LOGGER.warning(msg, *args)
 
 
+def is_available(engine: PredictionEngine, config: Mapping[str, Any] | None) -> bool:
+    """True when ``engine`` may be chosen for this zone (an engine without ``available`` always may)."""
+    check = getattr(engine, "available", None)
+    return bool(check(config)) if callable(check) else True
+
+
 def primary_id(config: Mapping[str, Any] | None) -> str:
-    """The configured primary engine; an unknown value reads as the default (one warning per bad value)."""
+    """The configured primary engine; an unknown value, or an engine that is not available for this zone (``emitter``
+    while ``heating_system`` is not radiators / underfloor), reads as the default (one warning per bad value). The
+    stored value is never changed, so switching ``heating_system`` back restores the choice."""
     raw = (config or {}).get(CONF_PRIMARY_ENGINE, DEFAULT_PRIMARY_ENGINE)
     if isinstance(raw, str) and raw in ENGINES:
-        return raw
+        if is_available(ENGINES[raw], config):
+            return raw
+        _warn_once(
+            f"p:{raw}:na",
+            "primary_engine %r is not available for heating_system %r: using %s (the stored choice is kept)",
+            raw,
+            (config or {}).get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM),
+            DEFAULT_PRIMARY_ENGINE,
+        )
+        return DEFAULT_PRIMARY_ENGINE if DEFAULT_PRIMARY_ENGINE in ENGINES else next(iter(ENGINES))
     _warn_once(f"p:{raw}", "Unknown primary_engine %r: using %s", raw, DEFAULT_PRIMARY_ENGINE)
     return DEFAULT_PRIMARY_ENGINE if DEFAULT_PRIMARY_ENGINE in ENGINES else next(iter(ENGINES))
 
 
 def shadow_id(config: Mapping[str, Any] | None) -> str:
-    """The configured shadow engine or ``"none"``. Unknown, or equal to the primary, reads as none (one warning)."""
+    """The configured shadow engine or ``"none"``. Unknown, not available for this zone, or equal to the primary, reads
+    as none (one warning); the stored value is kept."""
     raw = (config or {}).get(CONF_SHADOW_ENGINE, DEFAULT_SHADOW_ENGINE)
     if raw in (None, "", ENGINE_NONE):
         return ENGINE_NONE
     if not isinstance(raw, str) or raw not in ENGINES:
         _warn_once(f"s:{raw}", "Unknown shadow_engine %r: no comparison engine", raw)
+        return ENGINE_NONE
+    if not is_available(ENGINES[raw], config):
+        _warn_once(
+            f"s:{raw}:na",
+            "shadow_engine %r is not available for heating_system %r: no comparison engine (the stored choice is kept)",
+            raw,
+            (config or {}).get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM),
+        )
         return ENGINE_NONE
     if raw == primary_id(config):
         _warn_once(f"s=p:{raw}", "shadow_engine %r equals the primary engine: no comparison engine", raw)
@@ -346,20 +478,28 @@ def is_running(config: Mapping[str, Any] | None, engine_id: str) -> bool:
     return engine_id in running_ids(config)
 
 
-def validate(primary: str, shadow: str) -> str | None:
-    """An options-form error key, or None. The shadow, when set, must differ from the primary."""
-    if primary not in ENGINES:
+def validate(primary: str, shadow: str, config: Mapping[str, Any] | None = None) -> str | None:
+    """An options-form error key, or None. The shadow, when set, must differ from the primary.
+
+    ``config`` (the zone's stored settings) decides which engines are available: an engine the zone cannot use
+    (``emitter`` while ``heating_system`` is forced air) is ``unknown_engine``, as if it were not registered. With no
+    ``config`` every registered engine that needs none is valid."""
+    if primary not in ENGINES or not is_available(ENGINES[primary], config):
         return "unknown_engine"
-    if shadow not in (ENGINE_NONE, "") and shadow not in ENGINES:
-        return "unknown_engine"
-    if shadow not in (ENGINE_NONE, "") and shadow == primary:
-        return "shadow_same_as_primary"
+    if shadow not in (ENGINE_NONE, ""):
+        if shadow not in ENGINES or not is_available(ENGINES[shadow], config):
+            return "unknown_engine"
+        if shadow == primary:
+            return "shadow_same_as_primary"
     return None
 
 
-def options(include_none: bool) -> list[tuple[str, str]]:
-    """``[(id, label)]`` for the settings forms, straight from the registry (plus "none" for the shadow)."""
-    out = [(e.id, e.label) for e in ENGINES.values()]
+def options(include_none: bool, config: Mapping[str, Any] | None = None) -> list[tuple[str, str]]:
+    """``[(id, label)]`` for the settings forms, straight from the registry (plus "none" for the shadow).
+
+    Only the engines available for the zone are offered (``config`` = its stored settings; the radiator / underfloor
+    model needs ``heating_system`` radiators or underfloor, so without a config it is not offered)."""
+    out = [(e.id, e.label) for e in ENGINES.values() if is_available(e, config)]
     return ([(ENGINE_NONE, "None")] + out) if include_none else out
 
 
@@ -373,6 +513,8 @@ def engine_state(source: Any, config: Mapping[str, Any] | None) -> dict[str, Any
     running = running_ids(config)
     catalogue = []
     for e in ENGINES.values():
+        if not is_available(e, config):
+            continue  # an engine this zone cannot use (emitter on forced air) is not in the catalogue at all
         is_run = e.id in running
         try:
             ok = usable(e, source) if is_run else False
@@ -391,7 +533,13 @@ def engine_state(source: Any, config: Mapping[str, Any] | None) -> dict[str, Any
             }
         )
     prim = next(c for c in catalogue if c["id"] == primary)
-    fitting = bool(getattr(source, "_v4_fit_running", False)) if primary == ENGINE_V4 else False
+    fitting = (
+        bool(getattr(source, "_v4_fit_running", False))
+        if primary == ENGINE_V4
+        else bool(getattr(source, "_emitter_fit_running", False))
+        if primary == ENGINE_EMITTER
+        else False
+    )
     fallback = not prim["usable"]
     if fallback and fitting:
         text = f"Learning: {ENGINES[primary].label} is fitting from your history"
@@ -479,17 +627,19 @@ class HouseStepper:
 
 
 def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepper | None:
-    """The primary's house model as a ``HouseStepper`` when it has one and a usable fit (v4 today), else None.
+    """The primary's house model as a ``HouseStepper`` when it has one and a usable fit (v4, or the radiator /
+    underfloor model: the same nine house parameters, equipment off), else None.
 
     Issue #1505: the operation timeline simulates window plans with the primary's own model, so its window times tell
     the same story as the engine's nat-vent close (a single-node rate taken out of v4 ignores the house's mass)."""
     try:
         engine = _control_engine(config)
-        if engine.id != ENGINE_V4 or not control_ready(source, config):
+        if engine.id not in (ENGINE_V4, ENGINE_EMITTER) or not control_ready(source, config):
             return None
-        from . import predictor_v4  # noqa: PLC0415
+        from . import predictor_emitter, predictor_v4  # noqa: PLC0415
 
-        model = predictor_v4.from_dict(dict(engine.state_of(source) or {}))
+        loader = predictor_v4.from_dict if engine.id == ENGINE_V4 else predictor_emitter.from_dict
+        model = loader(dict(engine.state_of(source) or {}))
         if model is None:
             return None
         house = tuple(float(model.house[k]) for k in predictor_v4.HOUSE_KEYS)

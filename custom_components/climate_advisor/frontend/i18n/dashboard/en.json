@@ -944,5 +944,8 @@
   "dashboard.chart.ds.band_advisory": "Target Band ({family, select, cool {cooling} other {heating}} edge advisory: {reason, select, equipment {no equipment} outdoor_lockout {outdoor lockout} season {Heating and cooling allowed setting} other {unavailable}})",
   "dashboard.pa.engine.v4_name": "Standard model (v4)",
   "dashboard.debug.engine_v4_name": "Standard model (v4)",
-  "dashboard.chart.series.engine_v4": "Standard model (v4)"
+  "dashboard.chart.series.engine_v4": "Standard model (v4)",
+  "dashboard.chart.series.engine_emitter": "Radiator / underfloor model",
+  "dashboard.pa.engine.emitter_name": "Radiator / underfloor model",
+  "dashboard.debug.engine_emitter_name": "Radiator / underfloor model"
 }

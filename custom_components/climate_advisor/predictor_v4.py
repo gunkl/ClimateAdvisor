@@ -3619,7 +3619,18 @@ CONTROL_CONFIDENCE = {"low": "low", "ok": "medium"}  # v4's grades in the grades
 
 
 def control_rates(model: V4Model) -> dict[str, Any]:
-    """The thermal-model scalars the rate decisions read, derived from a fitted v4 model.
+    """The thermal-model scalars the rate decisions read, derived from a fitted v4 model (see ``rates_from_house``)."""
+    return rates_from_house(model.house, model.confidence, model.fit)
+
+
+def rates_from_house(
+    house_params: Mapping[str, float], confidence: str, fit: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """The thermal-model scalars the rate decisions read, from a fitted house (v4's nine ``HOUSE_KEYS`` values).
+
+    Shared by v4 (``control_rates``) and the radiator / underfloor model (#1775, phase 3), whose house is v4's nine
+    parameters plus ``tau_e``: its decisions read the same scalars from the same arithmetic (parity, no emitter-aware
+    control yet).
 
     Occupant view: pre-heat, the time-of-use bank, the setback depth and the ceiling guard's lead time ask "how many
     degrees per hour does my heating (cooling) deliver?" and "how fast does the house drift to the outdoor
@@ -3635,9 +3646,9 @@ def control_rates(model: V4Model) -> dict[str, Any]:
       same convention; ``a_o`` is bounded to ``[0.001, 0.5]``, v3's own bounds).
     * ``confidence`` / ``confidence_k_passive``: v4 ``low`` -> ``low``, ``ok`` -> ``medium`` ("none" never gets here).
     """
-    if model.confidence == "none":
+    if confidence == "none":
         return {}
-    house = [float(model.house[k]) for k in HOUSE_KEYS]
+    house = [float(house_params[k]) for k in HOUSE_KEYS]
     leakless = list(house)
     leakless[0] = 0.0  # a_o: the gross heater gain, not net of the leak back to a (here: equal) outdoor
     n = CONTROL_RATE_STEPS
@@ -3657,8 +3668,8 @@ def control_rates(model: V4Model) -> dict[str, Any]:
     hours = n * _DT_H
     k_heat = max(0.0, (heat.primary[-1] - h0) / hours)
     k_cool = min(0.0, (cool.primary[-1] - h0) / hours)
-    grade = CONTROL_CONFIDENCE.get(model.confidence, "low")
-    a_o = min(max(float(model.house["a_o"]), 0.001), 0.5)
+    grade = CONTROL_CONFIDENCE.get(confidence, "low")
+    a_o = min(max(float(house_params["a_o"]), 0.001), 0.5)
     out: dict[str, Any] = {
         "k_active_heat": k_heat,
         "k_active_cool": k_cool,
@@ -3674,11 +3685,11 @@ def control_rates(model: V4Model) -> dict[str, Any]:
     # Issue #1505: the window and fan leak v4 fitted together with the envelope, mass, sun and equipment, in v3's
     # keys and sign (the total rate toward outdoor with windows open, without / with the fan running). A term with no
     # data behind it (``fit["frozen"]``) is not exported: its start value is not a measurement.
-    frozen = set((model.fit or {}).get("frozen") or ())
+    frozen = set((fit or {}).get("frozen") or ())
     if "a_w" not in frozen:
-        out["k_vent_window"] = -(a_o + max(float(model.house["a_w"]), 0.0))
+        out["k_vent_window"] = -(a_o + max(float(house_params["a_w"]), 0.0))
         out["confidence_k_vent"] = grade
     if "a_f" not in frozen:
-        out["k_vent_fan"] = -(a_o + max(float(model.house["a_f"]), 0.0))
+        out["k_vent_fan"] = -(a_o + max(float(house_params["a_f"]), 0.0))
         out["confidence_k_vent"] = grade
     return out

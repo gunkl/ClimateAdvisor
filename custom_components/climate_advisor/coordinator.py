@@ -218,6 +218,8 @@ from .const import (
     DROPPED_CHANGE_RECHECK_S,
     ECONOMIZER_EVENING_START_HOUR,
     ECONOMIZER_TEMP_DELTA,
+    EMITTER_ENGINE_LABEL,
+    ENGINE_EMITTER,
     ENGINE_V3,
     EVENT_LOG_CAP,
     EVENT_LOG_MAX_AGE_HOURS,
@@ -1549,7 +1551,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._v4_control_future: dict[str, Any] | None = None
         self._control_path: list[dict] | None = None
         self._control_mode: str | None = None  # last logged: "defaults" | "<engine id>"
-        self._control_cyclers: dict[str, Any] = {"v4": self._v4_control_cycle}
+        # Issue #1775 (phase 3): the radiator / underfloor model's ``_v4_last_future`` / ``_v4_control_future``
+        self._emitter_last_future: dict[str, Any] | None = None
+        self._emitter_control_future: dict[str, Any] | None = None
+        self._control_cyclers: dict[str, Any] = {
+            "v4": self._v4_control_cycle,
+            "emitter": self._emitter_control_cycle,
+        }
         # Issue #1230 R3a: the operation timeline in shadow. Computed beside the plan every cycle and on triggers,
         # shown only in the debug payload; nothing on a decision or display path reads it.
         self._timeline_latch = TimelineLatch()
@@ -8479,6 +8487,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
             # First fit once startup coalescing is over; a stored "none" model (too little history yet) is retried at
             # most every 6 h instead of waiting for the 03:15 refit, like v4's.
+            self._emitter_last_future = None  # nothing usable to draw from
             if getattr(self, "_startup_coalesce_active", False) is not True and not self._emitter_fit_running:
                 last = self._emitter_last_fit_attempt
                 if last is None or _monotonic() - last >= V4_FIT_RETRY_MIN_INTERVAL_S:
@@ -8492,10 +8501,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("emitter shadow: no chart row for this cycle; skipped")
             return
         # The inputs v4's display cycle predicts from (same forecast, band, windows and hold), so the two are scored on
-        # the same plan. 24 h is the longest look-ahead the archive keeps. KNOWN GAP (docs/predictor-emitter-spec.md):
-        # v4's display cycle also hands the emulated bedroom-sensor outer loop (``sleep_loop``, Issue #1553) to its
-        # predict; the emitter model's predict has no such parameter, so the emitter forecast is the plain one.
-        cycle = self._v4_cycle_kwargs(now, row, {}, self._v4_store)
+        # the same plan. 24 h is the longest look-ahead the archive keeps; while the model is the primary or the
+        # comparison engine the display line runs as far as v4's does (a week, Issue #1483).
+        shown = self.engine_running(ENGINE_EMITTER)
+        cycle = self._v4_cycle_kwargs(now, row, {}, self._v4_store, week=shown)
         inputs = cycle["inputs"]
         hold = self._v4_override_hold()
         if self._current_classification is not None:
@@ -8506,14 +8515,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 hold=hold,
             )
         inputs = self._v4_observe_inputs(inputs, hold)
-        at = dt_util.parse_datetime(store.state_at) if store.state_at else None
-        step_s = v4_shadow.step_minutes() * 60
-        gap = seconds_since(at, now=now) if at is not None else None
-        mass, emitter, steps = store.mass_f, store.emitter_f, 1
-        if mass is None or gap is None or gap < 0 or gap > V4_MASS_MAX_GAP_S:
-            mass, emitter = None, None  # re-seed from the reading
-        else:
-            steps = max(1, round(gap / step_s))
+        # Issue #1553 / #1775 (phase 3): inside the sleep window the house regulates the bedroom through the remote
+        # sensor loop; the forecast emulates it with the live rule as v4's does, so the two are like for like. The model
+        # has no sleep node, so it needs only the configured sleep sensor and window (see the model module).
+        sleep_time, wake_time = self._emitter_sleep_window()
+        held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
+        sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if sleep_time else None
+        mass, emitter, steps = self._emitter_filter_state(now, store)
         predictions, new_mass, new_emitter = await self._executor_job(
             functools.partial(
                 emitter_shadow.run_cycle,
@@ -8531,12 +8539,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 hvac_action_now=cycle["hvac_action_now"],
                 run_elapsed_min=cycle["run_elapsed_min"],
                 step_min=v4_shadow.step_minutes(),
+                ca_sleep_time=sleep_time,
+                ca_wake_time=wake_time,
+                sleep_loop=sleep_loop,
             )
         )
         if getattr(self, "_shut_down", False) is True or store.model is not model_dict:
             return  # unloaded, or a refit replaced the model meanwhile: these filter states belong to the old one
         store.mass_f, store.emitter_f, store.state_at = new_mass, new_emitter, now.isoformat()
         store.dirty = True
+        # What the Status chart and the "Next 24 hours" plan read while the model is the primary or comparison engine.
+        self._emitter_last_future = (
+            {"at": now.isoformat(), "predictions": predictions, "hourly_until": self._v4_hourly_until(now)}
+            if predictions and inputs
+            else None
+        )
         added = archive.record(now, predictions, str(model_dict.get("primary") or "_ca")) if predictions else 0
         # The files are rewritten at most hourly (and once at shutdown); the scores are refreshed just before.
         mono = _monotonic()
@@ -8553,6 +8570,80 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             bool(predictions),
             len(inputs),
             added,
+            (_perf_counter() - started) * 1000.0,
+        )
+
+    def _emitter_filter_state(self, now: datetime, store: Any) -> tuple[float | None, float | None, int]:
+        """``(mass_f, emitter_f, steps)`` to start from: the stored filter states and the 15-minute steps to
+        advance them to ``now``, or ``(None, None, 1)`` to re-seed from the reading after a long gap (as v4's mass)."""
+        at = dt_util.parse_datetime(store.state_at) if store.state_at else None
+        step_s = v4_shadow.step_minutes() * 60
+        gap = seconds_since(at, now=now) if at is not None else None
+        if store.mass_f is None or gap is None or gap < 0 or gap > V4_MASS_MAX_GAP_S:
+            return None, None, 1
+        return store.mass_f, store.emitter_f, max(1, round(gap / step_s))
+
+    def _emitter_sleep_window(self) -> tuple[str | None, str | None]:
+        """``(sleep_time, wake_time)`` when a sleep sensor and window are configured (the remote loop can act), else
+        ``(None, None)``: the radiator / underfloor model has no sleep node, so the loop emulation needs only these."""
+        if not self.config.get("sleep_indoor_temp_entity"):
+            return None, None
+        sleep_time, wake_time = self.config.get("sleep_time"), self.config.get("wake_time")
+        return (sleep_time, wake_time) if sleep_time and wake_time else (None, None)
+
+    async def _emitter_control_cycle(self) -> None:
+        """Before the decisions: predict 24 h with the radiator / underfloor model from the live readings, as
+        ``_v4_control_cycle`` does for v4 (Issue #1775, phase 3). Same baseline (the house's own drift, no thermostat
+        acting), same inputs, same freshness rule; writes no filter state, archive or chart extras (the post-chart cycle
+        owns those). A failure leaves ``_emitter_control_future`` unset: the decisions use the schedule estimate."""
+        self._emitter_control_future = None
+        store = getattr(self, "_emitter_store", None)
+        model_dict = store.model if store is not None else None
+        if (
+            not self._emitter_active()
+            or not isinstance(model_dict, dict)
+            or model_dict.get("confidence", "none") == "none"
+        ):
+            return
+        started = _perf_counter()
+        try:
+            now = dt_util.now()
+            cycle = self._v4_cycle_kwargs(now, self._v4_live_row(now), {}, self._v4_store)
+            mass, emitter, steps = self._emitter_filter_state(now, store)
+            predictions, _mass, _emitter = await self._executor_job(
+                functools.partial(
+                    emitter_shadow.run_cycle,
+                    model_dict=model_dict,
+                    now=now,
+                    tz=now.tzinfo,
+                    reading=cycle["readings"].get("_ca"),
+                    mass_f=mass,
+                    emitter_f=emitter,
+                    steps=steps,
+                    sample_fields=cycle["sample_fields"],
+                    inputs=cycle["inputs"],
+                    outdoor_now_f=cycle["outdoor_now_f"],
+                    forecast_now_f=cycle["forecast_now_f"],
+                    hvac_action_now=cycle["hvac_action_now"],
+                    run_elapsed_min=cycle["run_elapsed_min"],
+                    step_min=v4_shadow.step_minutes(),
+                    baseline=True,
+                )
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - the decisions use the schedule estimate for this cycle
+            _LOGGER.warning(
+                "radiator / underfloor model prediction for the decisions failed; using the schedule estimate",
+                exc_info=True,
+            )
+            return
+        if getattr(self, "_shut_down", False) is True or not predictions or not cycle["inputs"]:
+            return
+        self._emitter_control_future = {"at": now.isoformat(), "predictions": predictions}
+        _LOGGER.debug(
+            "emitter control prediction: %d points, cost=%.1fms",
+            len(next(iter(predictions.values()), [])),
             (_perf_counter() - started) * 1000.0,
         )
 
@@ -8602,7 +8693,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             unit = self.config.get("temp_unit", "fahrenheit")
             store = self._emitter_store
             out = emitter_shadow.model_summary(store.model)
-            out["label"] = emitter_shadow.SHADOW_LABEL
+            # "(shadow)" only while it is not the engine in charge: as the primary it is the model, not a shadow of it
+            out["primary"] = self.primary_engine_id() == ENGINE_EMITTER
+            out["label"] = EMITTER_ENGINE_LABEL if out["primary"] else emitter_shadow.SHADOW_LABEL
             out["heating_system"] = self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)
             out["unit"] = UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT])
             out["fit_running"] = self._emitter_fit_running
@@ -10143,6 +10236,44 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         except Exception:  # noqa: BLE001 - display only; a failure must never break chart_data
             _LOGGER.debug("v4 chart series failed", exc_info=True)
+            return {**off, "reason": "error"}
+
+    def emitter_chart_series(
+        self,
+        *,
+        now: datetime,
+        start: float,
+        end: float,
+        range_str: str,
+        unit: str,
+        historical: bool,
+        raw_log: Sequence[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """The ``emitter`` block of ``get_chart_data()`` (Issue #1775, phase 3): the v4 block's shape for the radiator /
+        underfloor model's one line (``_ca``), drawn while it is the primary or comparison engine. Runs in the
+        chart-data executor job. DISPLAY ONLY; never raises (a failure reads as "not ready")."""
+        off: dict[str, Any] = {"ready": False, "reason": "not_running", "leads": [], "sensors": []}
+        try:
+            store = getattr(self, "_emitter_store", None)
+            archive = getattr(self, "_emitter_archive", None)
+            if store is None or archive is None or not self.engine_running(ENGINE_EMITTER):
+                return off
+            return build_chart_v4(
+                now=now,
+                start=start,
+                end=end,
+                range_str=range_str,
+                unit=unit,
+                historical=historical,
+                archive=archive,
+                backtest=None,
+                model=emitter_shadow.model_summary(store.model),
+                last_future=getattr(self, "_emitter_last_future", None),
+                sensor_ids=[],
+                ca_swaps=self._chart_ca_swaps(raw_log, start, end, now=now, historical=historical),
+            )
+        except Exception:  # noqa: BLE001 - display only; a failure must never break chart_data
+            _LOGGER.debug("emitter chart series failed", exc_info=True)
             return {**off, "reason": "error"}
 
     # ------------------------------------------------------------------------------------------------------------
@@ -21883,6 +22014,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sensor_ids=_shown_sensor_ids,
             raw_log=log_entries,
         )
+        _emitter_block = self.emitter_chart_series(
+            now=now,
+            start=_window_end - CHART_RANGE_DAYS.get(range_str, 1.0) * 86400.0,
+            end=_window_end,
+            range_str=range_str,
+            unit=unit,
+            historical=is_historical,
+            raw_log=log_entries,
+        )
         # Issue #1400 follow-up: CA's sensor swaps for EVERY line that follows the reading CA uses, any engine
         # (the v4 block's breaks only exist while v4 does). None at daily resolution: a daily mean is no one sensor's.
         _ca_swaps: list[str] = []
@@ -22136,6 +22276,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "indoor_sensors": _indoor_sensors_out,
             "actual_indoor_sensors": _actual_by_sensor,
             "v4": _v4_block,
+            "emitter": _emitter_block,  # Issue #1775 (phase 3): the same shape for the radiator / underfloor model
             # Issue #1400: [iso, ...] sensor swaps; v4.breaks._ca stays as the same times within v4's 24 h horizon.
             "ca_swaps": _ca_swaps,
             "prediction_engines": _engines_block,

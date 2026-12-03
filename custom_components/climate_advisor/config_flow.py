@@ -286,14 +286,17 @@ def _ai_task_entity_selector() -> selector.EntitySelector:
 # Issue #835: restricts *when* the hvac_fan/both fan mechanism is allowed to run,
 # based on which HVAC mode last ran — avoids raising humidity by circulating air
 # over wet coils shortly after a cooling cycle.
-def _engine_select(include_none: bool) -> selector.SelectSelectorConfig:
+def _engine_select(include_none: bool, config: Mapping[str, Any] | None = None) -> selector.SelectSelectorConfig:
     """The engine dropdown, straight from the engine registry (a newly registered engine appears with no edit here).
+
+    ``config`` (the zone's stored settings) decides which engines are offered: the radiator / underfloor model only
+    while ``heating_system`` is radiators or underfloor (Issue #1775, phase 3).
 
     Every choice is a plain value; its label is ``strings.json`` ``selector.prediction_engine.options.<id>``
     (``tests/test_ha_translations_1341.py`` fails when a registered engine has no entry).
     """
     # HA rejects a list that mixes plain values and dicts, so every engine is a plain value too.
-    options: list[str] = [i for i, _label in prediction_engines.options(False)]
+    options: list[str] = [i for i, _label in prediction_engines.options(False, config)]
     if include_none:
         options.insert(0, ENGINE_NONE)
     return selector.SelectSelectorConfig(
@@ -2355,6 +2358,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             engine_error = prediction_engines.validate(
                 user_input.get(CONF_PRIMARY_ENGINE, DEFAULT_PRIMARY_ENGINE),
                 user_input.get(CONF_SHADOW_ENGINE, DEFAULT_SHADOW_ENGINE),
+                self.config_entry.data,
             )
             if engine_error:
                 errors[CONF_SHADOW_ENGINE] = engine_error
@@ -2389,12 +2393,14 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 {
                     vol.Required(
                         CONF_PRIMARY_ENGINE,
-                        default=current.get(CONF_PRIMARY_ENGINE, DEFAULT_PRIMARY_ENGINE),
-                    ): selector.SelectSelector(_engine_select(False)),
+                        # the engine in effect: a stored choice this zone cannot use (emitter after heating_system went
+                        # back to forced air) shows as the default, and the stored value stays until this form is saved
+                        default=prediction_engines.primary_id(current),
+                    ): selector.SelectSelector(_engine_select(False, current)),
                     vol.Required(
                         CONF_SHADOW_ENGINE,
-                        default=current.get(CONF_SHADOW_ENGINE, DEFAULT_SHADOW_ENGINE),
-                    ): selector.SelectSelector(_engine_select(True)),
+                        default=prediction_engines.shadow_id(current),
+                    ): selector.SelectSelector(_engine_select(True, current)),
                     vol.Required(
                         "learning_enabled",
                         default=current.get("learning_enabled", True),

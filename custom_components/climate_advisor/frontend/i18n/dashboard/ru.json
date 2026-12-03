@@ -944,5 +944,8 @@
   "dashboard.chart.ds.band_advisory": "Целевой диапазон (граница {family, select, cool {охлаждения} other {обогрева}} только совет: {reason, select, equipment {нет оборудования} outdoor_lockout {уличная блокировка} season {настройка «Разрешены отопление и охлаждение»} other {недоступно}})",
   "dashboard.pa.engine.v4_name": "Стандартная модель (v4)",
   "dashboard.debug.engine_v4_name": "Стандартная модель (v4)",
-  "dashboard.chart.series.engine_v4": "Стандартная модель (v4)"
+  "dashboard.chart.series.engine_v4": "Стандартная модель (v4)",
+  "dashboard.chart.series.engine_emitter": "Модель радиаторов / тёплого пола",
+  "dashboard.pa.engine.emitter_name": "Модель радиаторов / тёплого пола",
+  "dashboard.debug.engine_emitter_name": "Модель радиаторов / тёплого пола"
 }

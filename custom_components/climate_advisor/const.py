@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.128"
+VERSION = "0.9.130"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -343,6 +343,10 @@ CONF_SHADOW_ENGINE = "shadow_engine"
 ENGINE_NONE = "none"  # shadow_engine's "no shadow"
 ENGINE_V3 = "v3"
 ENGINE_V4 = "v4"
+# Issue #1775 (phase 3): the radiator / underfloor model. A valid primary_engine / shadow_engine value ONLY while
+# heating_system is radiators or underfloor (``prediction_engines.EmitterEngine.available``); never detected.
+ENGINE_EMITTER = "emitter"
+EMITTER_ENGINE_LABEL = "Radiator / underfloor model"
 DEFAULT_PRIMARY_ENGINE = ENGINE_V4  # upgrades AND new installs (owner decision); read with this default, no migration
 DEFAULT_SHADOW_ENGINE = ENGINE_NONE
 CONF_HVAC_FAN_RESTRICT_MODE = "hvac_fan_restrict_mode"
@@ -1054,8 +1058,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "What heats this zone. Choose it yourself; Climate Advisor never guesses. Forced air (warm air blown"
             " through ducts and vents: furnace or heat pump) is the default and changes nothing. For radiators or"
             " underfloor heating, Climate Advisor starts learning a model of how slowly your heat reaches the"
-            " room, in the background, and shows how well it predicts on the Debug tab. Nothing changes in how the"
-            " house is controlled yet."
+            " room, in the background, and shows how well it predicts on the Debug tab. You can then choose it as the"
+            " prediction engine; until you do, nothing changes in how the house is controlled."
         ),
         "category": "core",
         "default": DEFAULT_HEATING_SYSTEM,

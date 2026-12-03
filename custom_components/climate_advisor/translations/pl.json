@@ -218,7 +218,7 @@
           "climate_entity": "Termostat, który Climate Advisor będzie monitorować i sterować.",
           "notify_service": "Usługa powiadomień Home Assistant dla alertów i codziennych podsumowań (np. notify.mobile_app_yourphone).",
           "temp_unit": "Używana dla każdej temperatury wyświetlanej i wprowadzanej w Climate Advisor. Po zmianie wymagane jest ponowne wczytanie, o czym poinformuje Climate Advisor.",
-          "heating_system": "Czym ogrzewana jest ta strefa. Wybierz go sam: Climate Advisor nigdy go nie zgaduje. Nawiew ciepłego powietrza (kanałami i kratkami: nagrzewnica lub pompa ciepła) to ustawienie domyślne i nic nie zmienia. Przy grzejnikach lub ogrzewaniu podłogowym Climate Advisor zaczyna w tle uczyć się modelu tego, jak wolno ciepło dociera do pomieszczenia, i pokazuje na karcie Debugowanie, jak dobrze przewiduje. Na razie nic się nie zmienia w sterowaniu domem.",
+          "heating_system": "Czym ogrzewana jest ta strefa. Wybierz go sam: Climate Advisor nigdy go nie zgaduje. Nawiew ciepłego powietrza (kanałami i kratkami: nagrzewnica lub pompa ciepła) to ustawienie domyślne i nic nie zmienia. Przy grzejnikach lub ogrzewaniu podłogowym Climate Advisor zaczyna w tle uczyć się modelu tego, jak wolno ciepło dociera do pomieszczenia, i pokazuje na karcie Debugowanie, jak dobrze przewiduje. Możesz go potem wybrać jako silnik prognoz; dopóki tego nie zrobisz, nic się nie zmienia w sterowaniu domem.",
           "zone_name": "Nazwa tej strefy na pulpicie i w liście urządzeń. Zmiana nazwy nie zmienia identyfikatorów encji."
         }
       },
@@ -847,7 +847,8 @@
       "options": {
         "none": "Brak",
         "v3": "v3",
-        "v4": "Model standardowy (nawiew ciepłego powietrza / pompa ciepła) (v4)"
+        "v4": "Model standardowy (nawiew ciepłego powietrza / pompa ciepła) (v4)",
+        "emitter": "Model grzejników / ogrzewania podłogowego"
       }
     },
     "weekday": {

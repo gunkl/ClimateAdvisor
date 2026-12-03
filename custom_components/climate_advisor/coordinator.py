@@ -13133,6 +13133,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             indoor_temp=indoor_temp,
             nat_vent_just_closed=nat_vent_just_closed,
             modifier=_modifier,
+            # Issue #1645: the engine has no plan of its own until apply_classification() runs (not for 300 s after
+            # a restart); the coordinator's restored one is what judged this night eligible, so it is used too.
+            classification=self._current_classification,
         )
         _LOGGER.info("Pre-cool trigger handler completed: %s", result)
         # Issue #1341: compare the result's code, never its English text.
@@ -16261,9 +16264,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _label_msg = (
                 i18n.Msg(_label_key, n=spec.label)
                 if _label_key
-                # Latent bug found by strict typing (reported on #1645, not fixed here): Msg(key, **params) already
-                # takes ``key``, so this raises TypeError if a promise lacks a label key (all 10 have one today).
-                else i18n.Msg("status.promise.other", n=spec.label, key=spec.key.replace("_", " "))  # type: ignore[misc]
+                else i18n.Msg("status.promise.other", n=spec.label, promise=spec.key.replace("_", " "))
             )
             rows.append(
                 {
@@ -16997,9 +16998,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
             return
         model = self.learning.get_thermal_model() or {}
+        # record_swing_sample() created the cache, but not necessarily still: the awaited save_state above lets
+        # learning.reset("thermal_model") (service, executor thread) set it to None. Read it again here and say so
+        # in the log instead of failing the handler (Issue #1645).
+        _cache_now = self.learning._state.thermal_model_cache
+        _sample_count: int | str = (
+            len(_cache_now.get(f"swing_{mode}_samples") or []) if _cache_now is not None else "unknown (model reset)"
+        )
         _LOGGER.info(
             "Swing sample accepted: zone=%s mode=%s value=%.2f setpoint=%.1f setpoint_age_s=%s on=%.2f off=%.2f"
-            " source=%s resolution=%.1f off_point=%s median %s->%s (n=%d)",
+            " source=%s resolution=%.1f off_point=%s median %s->%s (n=%s)",
             self._zone_log_id(),
             mode,
             verdict.sample["value_f"],
@@ -17012,10 +17020,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             verdict.sample["off_point_f"],
             before,
             model.get(f"swing_{mode}_f"),
-            # record_swing_sample() created the cache, but not necessarily still: the awaited save_state above lets
-            # learning.reset("thermal_model") (service, executor thread) set it to None. Known latent crash: only
-            # this INFO log and the rest of the handler are lost (to be fixed separately).
-            len(cast(dict, self.learning._state.thermal_model_cache).get(f"swing_{mode}_samples") or []),
+            _sample_count,
         )
 
     # ------------------------------------------------------------------

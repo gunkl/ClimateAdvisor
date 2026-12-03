@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: frequentie van moduswissels",
   "status.promise.no_blind_fan_start": "{n}: geen ventilatorstart zonder binnenmeting",
   "status.promise.observe_only_silence": "{n}: stilte in waarneemmodus",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: handmatige wijziging gerespecteerd",
   "status.promise.settling_flip": "{n}: wissel tijdens tot rust komen",
   "status.promise.whf_sealed": "{n}: huisventilator bij gesloten huis",

@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: mode flip rate",
   "status.promise.no_blind_fan_start": "{n}: no blind fan start",
   "status.promise.observe_only_silence": "{n}: observe only silence",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: override respected",
   "status.promise.settling_flip": "{n}: settling flip",
   "status.promise.whf_sealed": "{n}: whf sealed",

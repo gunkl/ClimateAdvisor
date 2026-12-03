@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}：模式切換頻率",
   "status.promise.no_blind_fan_start": "{n}：沒有室內讀數時不啟動風扇",
   "status.promise.observe_only_silence": "{n}：僅觀察模式不送出指令",
-  "status.promise.other": "{n}：{key}",
+  "status.promise.other": "{n}：{promise}",
   "status.promise.override_respected": "{n}：尊重手動變更",
   "status.promise.settling_flip": "{n}：穩定期間的切換",
   "status.promise.whf_sealed": "{n}：門窗緊閉時不開全屋換氣扇",

@@ -13818,7 +13818,12 @@ class AutomationEngine:
             )
 
     async def handle_pre_cool(
-        self, indoor_temp: float | None, nat_vent_just_closed: bool, *, modifier: float | None = None
+        self,
+        indoor_temp: float | None,
+        nat_vent_just_closed: bool,
+        *,
+        modifier: float | None = None,
+        classification: DayClassification | None = None,
     ) -> CodedText:
         """Apply overnight pre-cool setpoint to bank cold thermal mass before a hot day.
 
@@ -13829,12 +13834,16 @@ class AutomationEngine:
         ``modifier``: the eligibility the caller already judged for this night (the coordinator, which knows
         when the trigger was decided and which day the night wakes into -- Issue #1378). ``None`` judges it
         from the current classification as before.
+        ``classification``: the plan the caller holds when this engine has none yet. After a restart the coordinator
+        restores its classification at once, but the engine only gets one from ``apply_classification()``, which is
+        skipped for the 300 s start-up coalesce; a pre-cool trigger falling in that window used to crash on the
+        missing plan and lose the night's pre-cool. The engine's own classification wins when it has one.
         Suppressed when nat-vent already brought indoor to or below the target.
         Returns a short status for logging: a ``CodedText`` (Issue #1341) whose text is the English line, whose ``code``
         is what the coordinator compares (``skipped_*``, ``suppressed_session``, ``suppressed_achieved``, ``applied``,
         ``not_applied``) and whose ``msg`` carries the same line, with typed params, for the viewer's language.
         """
-        c = self._current_classification
+        c = self._current_classification or classification
         _modifier = modifier if modifier is not None else (resolve_pre_cool_modifier(c, self.config) if c else None)
         if _modifier is None:
             _LOGGER.info(
@@ -13986,12 +13995,12 @@ class AutomationEngine:
             )
 
         # Get sleep heat floor from current sleep band so we preserve it
+        # narrowing: a caller-judged modifier exists only when the caller holds a classification, and the engine's
+        # own judgment (modifier None) returned above without one. (The coordinator passes its restored plan, so a
+        # restart inside the start-up coalesce, before apply_classification() ran, still gets its pre-cool.)
+        assert c is not None  # narrowing: see above
         _sleep_band = select_comfort_band(
-            # KNOWN LATENT CRASH (to be fixed separately): ``c`` can be None here in the restart window. The engine's
-            # ``_current_classification`` is not restored on restart and ``apply_classification`` is skipped for 300 s
-            # by startup coalescing, while the coordinator can fire the pre-cool trigger from its restored
-            # classification. select_comfort_band() then fails on None. The cast only satisfies the type checker.
-            cast(DayClassification, c),
+            c,
             self.config,
             occupancy_mode=self._occupancy_mode,
             in_sleep_window=True,

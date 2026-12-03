@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: मोड बदलने की दर",
   "status.promise.no_blind_fan_start": "{n}: अंदर का तापमान अज्ञात होने पर पंखा शुरू नहीं करना",
   "status.promise.observe_only_silence": "{n}: केवल निगरानी में कोई कार्रवाई नहीं",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: मैन्युअल बदलाव का सम्मान",
   "status.promise.settling_flip": "{n}: बदलाव का स्थिर होना",
   "status.promise.whf_sealed": "{n}: पूरे घर का पंखा चलते समय घर बंद",

@@ -216,7 +216,7 @@
   "status.promise.mode_flip_rate": "{n}: Häufigkeit von Moduswechseln",
   "status.promise.no_blind_fan_start": "{n}: kein Ventilatorstart ohne Innensensor",
   "status.promise.observe_only_silence": "{n}: Stille im reinen Beobachtungsmodus",
-  "status.promise.other": "{n}: {key}",
+  "status.promise.other": "{n}: {promise}",
   "status.promise.override_respected": "{n}: manuelle Änderung respektiert",
   "status.promise.settling_flip": "{n}: Wechsel beim Einpendeln",
   "status.promise.whf_sealed": "{n}: Ventilator abgedichtet",

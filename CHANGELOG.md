@@ -3,6 +3,13 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.5] — 2026-12-03
+
+### Fixed
+- After a restart shortly before the overnight pre-cool, the pre-cool now still runs. Before, the night's pre-cool was lost and the status kept saying "scheduled".
+- The debug status page no longer breaks if a promise check has no label.
+- Resetting the learned thermal model while Climate Advisor is saving no longer interrupts that update.
+
 ## [1.0.3] — 2026-12-03
 
 ### Internal

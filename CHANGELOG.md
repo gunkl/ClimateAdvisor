@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.142] — 2026-12-03
+## [0.9.141] — 2026-12-03
 
 ### Internal
 - The standard model (v4) and the radiator / underfloor model now share one engine base, the dashboard has one engine-name helper, and `prediction_engines.py` is strictly typed (no change in behaviour).

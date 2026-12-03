@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.120] — 2026-12-03
+
+### Changed
+- #1495 (internal; nothing you will see changes): the Status chart's data no longer carries the `v4.scores` row counts copied from the last deploy-time backtest. No page or report showed them, and they only changed when a new version was deployed.
+
 ## [0.9.119] — 2026-12-03
 
 ### Fixed

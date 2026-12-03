@@ -363,7 +363,7 @@
     if (shadow === id) return 'comparison';
     return 'off';
   }
-  function engineLabel(id) { return id === 'v4' ? T('engine.v4_name') : id; }
+  function engineLabel(id) { return id === 'v4' ? T('engine.v4_name') : id === 'emitter' ? T('engine.emitter_name') : id; }
   function engineName(id) { var r = engineRole(id); return r ? T('engine.named', { id: engineLabel(id), role: T('role.' + r) }) : engineLabel(id); }
   function renderControls() {
     var gs = $('grp-sensor'); gs.textContent = '';

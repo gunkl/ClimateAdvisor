@@ -9,7 +9,7 @@
   // in the viewer's language; numbers are passed as numbers so ICU formats them. Names that are Latin text (engine ids,
   // models, error text from the backend) are isolated with U+2068..U+2069 in RTL text, as the Python renderer does.
   function T(key, params) { return CAI18N.t('dashboard.analysis.' + key, params); }
-  function engLabel(id) { return id === 'v4' ? CAI18N.t('dashboard.debug.engine_v4_name') : id; }
+  function engLabel(id) { return id === 'v4' ? CAI18N.t('dashboard.debug.engine_v4_name') : id === 'emitter' ? CAI18N.t('dashboard.debug.engine_emitter_name') : id; }
   var iso = CAI18N.iso;
   // locale number with fixed decimals, no grouping (the old toFixed output in English); null/NaN -> the dash
   function nf(v, d) {

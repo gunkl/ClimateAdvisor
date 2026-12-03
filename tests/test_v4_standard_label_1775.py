@@ -25,7 +25,9 @@ def test_engine_label_and_ids() -> None:
     assert pe.ENGINES["v4"].label == "Standard model (v4)"
     assert pe.ENGINES["v4"].id == "v4"
     assert pe.ENGINES["v3"].label == "v3"
-    assert [i for i, _ in pe.options(False)] == ["v3", "v4"]  # the stored values are untouched
+    # the stored values are untouched; the radiator / underfloor model is offered only with its heating system (phase 3)
+    assert [i for i, _ in pe.options(False)] == ["v3", "v4"]
+    assert [i for i, _ in pe.options(False, {"heating_system": "radiators"})] == ["v3", "v4", "emitter"]
 
 
 def test_engine_state_text_uses_the_label() -> None:
@@ -40,7 +42,12 @@ def test_english_picker_labels_and_pairing() -> None:
     assert settings["settings.enum.shadow_engine.v4"] == full
     assert settings["settings.enum.primary_engine.v3"] == "v3"
     ha = json.loads((PKG / "strings.json").read_text(encoding="utf-8"))
-    assert ha["selector"]["prediction_engine"]["options"] == {"none": "None", "v3": "v3", "v4": full}
+    assert ha["selector"]["prediction_engine"]["options"] == {
+        "none": "None",
+        "v3": "v3",
+        "v4": full,
+        "emitter": "Radiator / underfloor model",
+    }
     dash = _area("dashboard", "en")
     assert dash["dashboard.debug.group.emitter"].startswith("Radiator / underfloor model")
     assert "Radiator / underfloor model {emitter} · Standard model (v4) {v4}" in dash["dashboard.debug.emitter.v.bias"]

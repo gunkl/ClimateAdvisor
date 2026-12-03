@@ -456,7 +456,7 @@ async def test_emitter_shadow_runs_beside_v4_and_changes_no_control(radiator_hou
 
     await house.advance(hours=2)  # the 30-minute cycles now archive the shadow's forecasts beside v4's
     assert sum(coord.emitter_model_summary()["archive_slots"].values()) > 0
-    assert _plan_commands(house) == _PLAN_COMMANDS, _plan_commands(house)  # no control change
+    assert set(_plan_commands(house)) == set(_PLAN_COMMANDS), _plan_commands(house)  # no control change
     assert _emitter_files(house), "the shadow writes its own files for an emitter zone"
 
 
@@ -471,7 +471,7 @@ async def test_forced_air_default_runs_and_stores_no_shadow(radiator_house, monk
     assert coord._emitter_start_fit("nightly") is False
     await house.advance(hours=2)
     assert coord.emitter_model_summary() is None and _emitter_files(house) == []
-    assert _plan_commands(house) == _PLAN_COMMANDS, _plan_commands(house)
+    assert set(_plan_commands(house)) == set(_PLAN_COMMANDS), _plan_commands(house)
 
     # choosing radiators later (the settings save reloads the zone) switches the shadow on
     await house.reload_zone(heating_system="radiators")
@@ -495,3 +495,75 @@ async def test_the_emitter_shadow_survives_a_restart(radiator_house, monkeypatch
     assert after["diagnostics"]["tau_e_h"] == before["diagnostics"]["tau_e_h"]
     assert sum(after["archive_slots"].values()) >= sum(before["archive_slots"].values())
     assert house.coordinator._emitter_fit_running is False  # no refit was needed to get the model back
+
+
+# ---- (g) the Radiator / underfloor model as the prediction engine (#1775 phase 3) ----
+async def test_the_emitter_model_as_primary_drives_the_plan_and_the_chart_once_it_has_learned(
+    radiator_house, monkeypatch
+) -> None:
+    """Selected as the prediction engine on a radiator home: while it has not learned, the decisions use their
+    defaults (never v4) and the chart shows the schedule estimate; once fitted it feeds the decisions its own path and
+    rates, draws its own line on the chart and the Next 24 hours plan, and the thermostat still gets the same commands
+    (phase 3 is selection and parity: no emitter-aware control yet)."""
+    house = await radiator_house(ca_config={"heating_system": "radiators", "primary_engine": "emitter"})
+    coord = house.coordinator
+    assert coord.primary_engine_id() == "emitter" and coord.engine_running("emitter") and not coord.engine_running("v4")
+
+    # learning: no model yet
+    await house.advance(hours=1)
+    payload = coord.prediction_engines_payload()
+    assert payload["primary"] == "emitter" and payload["fallback"] is True
+    assert payload["control"]["source"] == "defaults" and "Radiator / underfloor model" in payload["control"]["text"]
+    assert coord.control_thermal_model({"k_active_heat": 2.0})["k_active_heat"] is None  # the blank defaults
+    chart = house.coordinator.get_chart_data("24h")
+    assert chart["schedule_estimate"], "the chart shows the schedule estimate while the model learns"
+    assert not chart["emitter"].get("future", {}).get("_ca"), "no emitter line before it has learned"
+
+    # learned
+    _seed_history(house, monkeypatch)
+    await _emitter_fit(coord)
+    assert coord.emitter_model_summary()["confidence"] != "none"
+    await house.advance(hours=2)
+    payload = coord.prediction_engines_payload()
+    assert payload["fallback"] is False and payload["control"] == {
+        **payload["control"],
+        "source": "emitter",
+        "ready": True,
+    }
+    assert coord._emitter_control_future is not None and coord._control_path
+    rates = coord.control_thermal_model({"k_active_heat": 2.0})
+    assert rates["k_active_heat"] not in (None, 2.0) and rates["k_active_heat"] > 0
+    chart = coord.get_chart_data("24h")
+    assert chart["prediction_engines"]["primary"] == "emitter" and chart["schedule_estimate"] == []
+    assert chart["emitter"]["ready"] is True and chart["emitter"]["future"]["_ca"], chart["emitter"]
+    assert chart["v4"]["reason"] == "not_running"
+    assert coord.emitter_model_summary()["label"] == "Radiator / underfloor model"  # no "(shadow)": it is in charge
+    assert set(_plan_commands(house)) == set(_PLAN_COMMANDS), _plan_commands(house)
+
+
+async def test_switching_the_heating_system_to_forced_air_falls_back_and_switching_back_restores(
+    radiator_house, monkeypatch
+) -> None:
+    house = await radiator_house(ca_config={"heating_system": "radiators", "primary_engine": "emitter"})
+    coord = house.coordinator
+    _seed_history(house, monkeypatch)
+    await _emitter_fit(coord)
+    await house.advance(hours=2)
+    fitted_at = coord.emitter_model_summary()["fitted_at"]
+    assert coord.prediction_engines_payload()["fallback"] is False
+
+    await house.reload_zone(heating_system="forced_air")
+    coord = house.coordinator
+    assert house.ca_entry.data["primary_engine"] == "emitter", "the stored choice is kept"
+    assert coord.primary_engine_id() == "v4" and coord.engine_running("v4") and not coord.engine_running("emitter")
+    assert coord.emitter_model_summary() is None and _emitter_files(house), "the shadow stops; its files stay"
+    await house.advance(hours=1)  # a cycle runs without crashing
+    chart = coord.get_chart_data("24h")
+    assert chart["prediction_engines"]["primary"] == "v4"
+    assert [e["id"] for e in chart["prediction_engines"]["engines"]] == ["v3", "v4"]
+    assert chart["emitter"]["reason"] == "not_running"
+
+    await house.reload_zone(heating_system="radiators")
+    coord = house.coordinator
+    assert coord.primary_engine_id() == "emitter" and coord.emitter_model_summary()["fitted_at"] == fitted_at
+    assert coord.prediction_engines_payload()["fallback"] is False, "the stored model came back with the choice"

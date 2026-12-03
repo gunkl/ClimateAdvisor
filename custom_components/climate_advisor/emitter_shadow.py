@@ -1,9 +1,10 @@
-"""The radiator / underfloor model running in shadow (Issue #1775, phase 2): the pure halves of the wiring.
+"""The radiator / underfloor model: the pure halves of its wiring (Issue #1775, phases 2 and 3).
 
 Occupant view: for a zone whose ``heating_system`` is radiators or underfloor, Climate Advisor learns a model of how
-slowly that heat reaches the room, in the background, and keeps score of how well it predicts. Nothing the occupant sees
-or feels changes: no decision, setpoint, Status number or chart line reads the model, and an error here is caught by the
-coordinator and only logged. A forced-air zone (the default) runs and stores nothing.
+slowly that heat reaches the room, in the background, and keeps score of how well it predicts. Until the occupant picks
+it as the prediction engine (Settings -> Prediction engine, phase 3) nothing the occupant sees or feels changes: no
+decision, setpoint, Status number or chart line reads the model. An error here is caught by the coordinator and only
+logged. A forced-air zone (the default) runs and stores nothing.
 
 This module holds no state and touches no Home Assistant objects, so every function is safe to run in an executor thread
 or a worker process. The coordinator (``_emitter_*`` methods) owns scheduling and the stored files
@@ -19,6 +20,7 @@ rows and forecasts a v4 fit sees on the same night.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import math
 import time
@@ -32,7 +34,7 @@ from .const import (
     EMITTER_HEATING_SYSTEMS,
     HEATING_SYSTEM_UNDERFLOOR,
 )
-from .predictor_v4 import CA_NODE, V4Input, V4Sample, samples_from_chart_log
+from .predictor_v4 import CA_NODE, SleepLoop, V4Input, V4Sample, samples_from_chart_log
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -183,8 +185,18 @@ def run_cycle(
     hvac_action_now: str | None = None,
     run_elapsed_min: float | None = None,
     step_min: int = 15,
+    baseline: bool = False,
+    ca_sleep_time: str | None = None,
+    ca_wake_time: str | None = None,
+    sleep_loop: SleepLoop | None = None,
 ) -> tuple[dict[str, list[tuple[datetime, float]]] | None, float | None, float | None]:
     """Advance the hidden-mass and emitter filters ``steps`` grid steps, then predict. Blocking CPU: use the executor.
+
+    ``baseline=True`` (Issue #1775, phase 3; v4's ``run_cycle(baseline=True)``) predicts the house with NO thermostat
+    setpoints and nothing running: "when does the house leave the band on its own?", the question the ceiling guard and
+    the nat-vent plan ask of the primary engine. ``sleep_loop`` (with ``ca_sleep_time`` / ``ca_wake_time``, the display
+    cycle only) emulates the remote-sensor outer loop in the sleep window, as v4's display forecast does (Issue #1553);
+    the baseline never uses it.
 
     Returns ``(predictions, mass_f, emitter_f)``. ``predictions`` is ``{primary: [(ts, temp_f), ...]}`` or ``None`` when
     the confidence is ``none``, the reading is missing or there is no forecast to predict from (the filters were still
@@ -204,18 +216,25 @@ def run_cycle(
         emitter = predictor_emitter.step_emitter(model, emitter_f=emitter, sample=sample)
     if not inputs:
         return None, mass, emitter
+    inputs = list(inputs)
+    if baseline:
+        inputs = [dataclasses.replace(i, heat_sp_f=None, cool_sp_f=None) for i in inputs]
+        hvac_action_now = None  # no HVAC in the baseline: nothing is running
     curve = predictor_emitter.predict(
         model,
         now=now,
         reading=reading,
         mass_f=mass,
         emitter_f=emitter,
-        inputs=list(inputs),
+        inputs=inputs,
         tz=tz,
         outdoor_now_f=outdoor_now_f,
         forecast_now_f=forecast_now_f,
         hvac_action_now=hvac_action_now,
         run_elapsed_min=run_elapsed_min,
+        ca_sleep_time=ca_sleep_time,
+        ca_wake_time=ca_wake_time,
+        sleep_loop=None if baseline else sleep_loop,
     )
     return ({model.primary: curve} if curve else None), mass, emitter
 

@@ -1,0 +1,123 @@
+"""GET /api/climate_advisor/rooms and the coordinator's inputs for it (Issue #1353, R3a PR 5)."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from custom_components.climate_advisor import room_balance
+from custom_components.climate_advisor.api import API_VIEWS, ClimateAdvisorRoomsView
+from custom_components.climate_advisor.const import API_ROOMS
+from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from tools.sim_harness.ha_stubs import set_loaded_zones
+
+NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
+ROOMS = [{"id": "r1", "name": "Office", "sensor": "sensor.office"}]
+
+
+def _rows():
+    out = []
+    for i in range(16):  # 8 h of heating, the Office 2 F under the main sensor
+        out.append(
+            {
+                "ts": (NOW - timedelta(minutes=30 * (16 - i))).isoformat(),
+                "hvac": "heating",
+                "indoor_sensors": {"climate.z": 70.0},
+                "room_temps": {"r1": 68.0},
+            }
+        )
+    return out
+
+
+def _request(coordinators: dict, query: dict | None = None):
+    hass = MagicMock()
+    set_loaded_zones(hass, coordinators)
+    hass.config_entries.async_entries = MagicMock(return_value=[])
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda fn: fn())
+    req = MagicMock()
+    req.app = {"hass": hass}
+    req.method, req.path, req.remote = "GET", API_ROOMS, "127.0.0.1"
+    req.query = req.rel_url.query = query or {}
+    return req
+
+
+def _coord(rows=None, rooms=ROOMS):
+    c = MagicMock()
+    c.zone_label = "Zone"
+    log_rows = _rows() if rows is None else rows
+    c.room_balance_inputs.return_value = {
+        "rooms": rooms,
+        "main_entity": "climate.z",
+        "live": {"r1": room_balance.LiveRoom("heat_needed", 66.0)},
+        "unit": "fahrenheit",
+        "zone_hvac_action": "heating",
+        "now": NOW,
+        "window_fn": lambda lo, hi: log_rows,
+        "raw_fn": lambda: log_rows,
+    }
+    return c
+
+
+def test_the_endpoint_is_registered_authenticated_and_read_only() -> None:
+    assert ClimateAdvisorRoomsView in API_VIEWS
+    assert ClimateAdvisorRoomsView.requires_auth is True
+    assert ClimateAdvisorRoomsView.url == "/api/climate_advisor/rooms"
+    assert not hasattr(ClimateAdvisorRoomsView, "post")
+
+
+def test_the_endpoint_builds_the_payload_off_the_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("custom_components.climate_advisor.zone_registry.ir.async_create_issue", MagicMock())
+    monkeypatch.setattr("custom_components.climate_advisor.api.zone_registry.list_zones", lambda _h: [])
+    req = _request({"zoneA": _coord()}, {"zone": "zoneA"})
+    resp = asyncio.run(ClimateAdvisorRoomsView().get(req))
+    assert resp.status == 200
+    office = resp.json_data["rooms"][0]
+    assert office["state"] == "heat_needed" and office["temperature"] == 66.0
+    assert office["heating"]["advice"] == "open_more"
+    req.app["hass"].async_add_executor_job.assert_awaited_once()  # the chart log walk runs in the executor
+
+
+def test_the_endpoint_answers_503_and_400(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("custom_components.climate_advisor.zone_registry.ir.async_create_issue", MagicMock())
+    monkeypatch.setattr("custom_components.climate_advisor.api.zone_registry.list_zones", lambda _h: [])
+    assert asyncio.run(ClimateAdvisorRoomsView().get(_request({}))).status == 503
+    a, b = _coord(), _coord()
+    assert asyncio.run(ClimateAdvisorRoomsView().get(_request({"zoneA": a, "zoneB": b}))).status == 400
+    assert not a.room_balance_inputs.called  # never the wrong house
+    resp = asyncio.run(ClimateAdvisorRoomsView().get(_request({"zoneA": a, "zoneB": b}, {"zone": "zoneB"})))
+    assert resp.status == 200 and b.room_balance_inputs.called and not a.room_balance_inputs.called
+
+
+def test_a_zone_without_rooms_answers_an_empty_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("custom_components.climate_advisor.zone_registry.ir.async_create_issue", MagicMock())
+    monkeypatch.setattr("custom_components.climate_advisor.api.zone_registry.list_zones", lambda _h: [])
+    resp = asyncio.run(ClimateAdvisorRoomsView().get(_request({"zoneA": _coord(rooms=[])}, {"zone": "zoneA"})))
+    assert resp.status == 200 and resp.json_data["rooms"] == []
+
+
+def test_coordinator_inputs_read_the_tracker_and_the_config() -> None:
+    tracker = MagicMock()
+    tracker.reading.side_effect = lambda rid: SimpleNamespace(state="satisfied", temp_f=70.5) if rid == "r1" else None
+    log = MagicMock()
+    fake = SimpleNamespace(
+        room_tracker=tracker,
+        config={
+            "rooms": [*ROOMS, {"id": "r2", "name": "Den", "sensor": "sensor.den"}],
+            "indoor_temp_source": "sensor",
+            "indoor_temp_entity": "sensor.hall",
+            "temp_unit": "celsius",
+        },
+        _chart_log=log,
+        _read_chart_hvac_action=lambda: "",
+    )
+    out = ClimateAdvisorCoordinator.room_balance_inputs(fake)  # type: ignore[arg-type]
+    assert out["main_entity"] == "sensor.hall" and out["unit"] == "celsius"
+    assert out["live"] == {"r1": room_balance.LiveRoom("satisfied", 70.5)}  # r2 has no reading yet
+    assert out["zone_hvac_action"] is None
+    assert out["window_fn"] is log.rows_between and out["raw_fn"] is log.raw_entries
+    fake.room_tracker = None  # unloaded or no rooms
+    assert ClimateAdvisorCoordinator.room_balance_inputs(fake)["live"] == {}  # type: ignore[arg-type]

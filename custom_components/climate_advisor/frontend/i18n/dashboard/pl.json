@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "Następne 24 godziny",
   "dashboard.core.readings_label": "Odczyty",
   "dashboard.core.refreshed": "Odświeżono",
+  "dashboard.core.report_admin_only": "Tylko administrator Home Assistant może uruchamiać raporty AI.",
   "dashboard.core.report_ai_disabled": "Funkcje AI nie są skonfigurowane. Włącz je w Ustawienia → AI.",
   "dashboard.core.report_choose": "Wybierz typ raportu i naciśnij Generuj.",
   "dashboard.core.report_clear": "Wyczyść daty",

@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "Наступні 24 години",
   "dashboard.core.readings_label": "Показання",
   "dashboard.core.refreshed": "Оновлено",
+  "dashboard.core.report_admin_only": "Запускати звіти ШІ може лише адміністратор Home Assistant.",
   "dashboard.core.report_ai_disabled": "Функції ШІ не налаштовано. Увімкніть їх у Налаштування → ШІ.",
   "dashboard.core.report_choose": "Виберіть тип звіту й натисніть Створити.",
   "dashboard.core.report_clear": "Очистити дати",

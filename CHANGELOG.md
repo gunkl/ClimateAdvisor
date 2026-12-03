@@ -8,6 +8,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Added
 - #1353 (room sensors, part 1): a new **Rooms** section in the zone's Configure dialog. List up to 10 rooms per zone, each with a name ("Office", "Kids' room") and its own temperature sensor; edit or delete them at any time. Your zone's main indoor sensor and the thermostat's own temperature sensor cannot be used (the zone already reads them); the bedroom (sleep) sensor can. For now the rooms are only saved: nothing changes in how your house is controlled, and saving a room needs no reload. Each room's "heat needed / cool needed" output, for your own register or damper automations, arrives in a following release. Climate Advisor never controls dampers itself. Older releases simply ignore the saved rooms.
 
+## [0.9.119] — 2026-12-03
+
+### Fixed
+- #1532: homes whose heating or cooling runs can never be learned from (a whole-degree thermostat with short runs, for example) no longer get the same nightly warning. When every skipped cycle that day was too short or below the sensor's resolution, Climate Advisor now warns once per run, says plainly that this is not a fault, and logs it at a quieter level on later nights.
+
+## [0.9.118] — 2026-12-03
+
+### Fixed
+- #1774: if you are not a Home Assistant administrator and pick an AI report (Investigate) on the Analysis tab, the greyed-out Run report button now says why: "Only a Home Assistant administrator can run AI reports." (shown next to the button and as its tooltip, in all 17 languages). If AI is switched off, only the existing AI-off notice shows; Activity record shows none. Display only: who may run reports is unchanged.
+
 ## [0.9.117] — 2026-12-02
 
 ### Added

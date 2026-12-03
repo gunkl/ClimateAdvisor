@@ -558,6 +558,7 @@
   "dashboard.core.plan_title": "Prossime 24 ore",
   "dashboard.core.readings_label": "Letture",
   "dashboard.core.refreshed": "Aggiornato",
+  "dashboard.core.report_admin_only": "Solo un amministratore di Home Assistant può eseguire i report IA.",
   "dashboard.core.report_ai_disabled": "Le funzioni IA non sono configurate. Attivarle in Impostazioni → IA.",
   "dashboard.core.report_choose": "Scegliere un tipo di rapporto e premere Genera.",
   "dashboard.core.report_clear": "Cancella date",

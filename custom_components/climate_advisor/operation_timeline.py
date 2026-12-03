@@ -62,6 +62,8 @@ TIMELINE_SCHEMA_VERSION = 1
 TIMELINE_HORIZON_HOURS = 48
 TIMELINE_OUTLOOK_MAX_HOURS = 168
 SIM_STEP_MINUTES = 15
+# Bisection steps for the duty of a held step on a radiator / underfloor primary (Issue #1775, phase 4b).
+EMITTER_DUTY_BISECT_ITERATIONS = 10
 YOU_STEP_LEAD_MIN = 30  # DP-4: a "you" step is shown this long before it is due (push is optional and off by default)
 DISCOMFORT_FH_PER_HVAC_H = 1.0  # DP-2: 1 F-hour outside the band (beyond the swing) weighs the same as 1 h of HVAC
 WINDOW_MIN_HVAC_SAVED_MIN = 10.0  # plan section 6: a window period must save this much HVAC...
@@ -1383,8 +1385,9 @@ class _Simulator:
         self._grid_cache: list[tuple] | None = None
         self._grid_ends: list[datetime] = []  # the grid's step end times, for ``run(until=...)``
         self._mids_sorted = True  # False on a DST night: the wall-clock grid repeats epochs (Issue #1734)
-        # The first no-window run: (mid-step epochs, its steps, per-step (t, mass, hvac, disc) after each step).
-        self._base: tuple[list[float], list[SimStep], list[tuple[float, float, float, float]]] | None = None
+        # The first no-window run: (mid-step epochs, its steps, per-step (t, mass, hvac, disc, e) after each step);
+        # ``e`` is the emitter state (Issue #1775 phase 4b), 0.0 and unused without the stepper's emitter fields.
+        self._base: tuple[list[float], list[SimStep], list[tuple[float, float, float, float, float]]] | None = None
         self.steps_simulated = 0  # work counter (tests): grid steps actually computed, prefix reuse excluded
 
     def _grid(self) -> list[tuple]:
@@ -1446,6 +1449,8 @@ class _Simulator:
         span_pts = [(a.timestamp(), b.timestamp()) for a, b in spans]
         t = float(self.start_t)
         mass = t  # the model's hidden mass starts settled at the room
+        emitter_e = 0.0  # the emitter's heat (F/h), carried step to step when the stepper has one (phase 4b)
+        mass_prev = emitter_prev = 0.0  # set per step on the emitter path
         steps: list[SimStep] = []
         hvac_total = 0.0
         disc_total = 0.0
@@ -1468,20 +1473,31 @@ class _Simulator:
             if i0 > 0:
                 _mids, base_steps, traj = base
                 steps = base_steps[:i0]
-                t, mass, hvac_total, disc_total = traj[i0 - 1]
+                t, mass, hvac_total, disc_total, emitter_e = traj[i0 - 1]
         record = base is None and not span_pts and until is None  # the base run is always whole
-        traj_out: list[tuple[float, float, float, float]] = []
+        traj_out: list[tuple[float, float, float, float, float]] = []
         stepper = snap.house_stepper
+        step_heat = getattr(stepper, "step_heat", None)  # a radiator / underfloor primary (Issue #1775, phase 4b)
         sw_h = r.swing_heat if r.swing_heat is not None else THERMAL_SWING_DEFAULT_F
         sw_c = r.swing_cool if r.swing_cool is not None else THERMAL_SWING_DEFAULT_F
         for ts_next, out, seg, mid, hour, q_sun, hold_floor, hold_ceiling, can_heat, can_cool in grid[i0:i1]:
             open_ = any(a <= mid < b for a, b in span_pts)
-            if stepper is not None:
+            if step_heat is not None:
+                # Issue #1775 (phase 4b): the emitter's heat is a state, not instant. ``free`` is the room with the
+                # heating off from the carried emitter heat (what the radiators still give), the hold below runs the
+                # heating for the fraction of the step that brings the room to the floor, and the emitter keeps it.
+                fan_on = open_ and fan_would_run(snap, seg, out, t)
+                win_in, fan_in = (1.0 if open_ else 0.0), (1.0 if fan_on else 0.0)
+                mass_prev, emitter_prev = mass, emitter_e  # the state this step starts from (the hold re-steps it)
+                free, mass, emitter_e = step_heat(t, mass, emitter_e, 0.0, out, win_in, fan_in, hour)
+                heat_rate: float | None = stepper.heat_gain or None
+                cool_rate: float | None = stepper.cool_gain or None
+            elif stepper is not None:
                 # the primary's own model: windows and the fan are inputs to its leak, the mass carries step to step
                 fan_on = open_ and fan_would_run(snap, seg, out, t)
                 free, mass = stepper.step(t, mass, out, 1.0 if open_ else 0.0, 1.0 if fan_on else 0.0, hour)
-                heat_rate: float | None = stepper.heat_gain or None
-                cool_rate: float | None = stepper.cool_gain or None
+                heat_rate = stepper.heat_gain or None
+                cool_rate = stepper.cool_gain or None
             else:
                 k = open_hour_rate(snap, r, seg, out, t) if open_ else r.k_passive
                 free = ode_step(t, out, k, q_sun, dt_h)
@@ -1495,9 +1511,27 @@ class _Simulator:
                 # vacation band is just a wider band). The equipment rate is the learned one; the run is the
                 # fraction of the step needed to get back to the edge.
                 if free < hold_floor and can_heat and heat_rate:
-                    rate = heat_rate
-                    gain = min(hold_floor - free, rate * dt_h)
-                    nxt, hvac_min, hvac_mode = free + gain, gain / rate * 60.0, "heat"
+                    if step_heat is not None:
+                        # the duty (0..1) of this step that lands the room on the floor; full duty when it cannot
+                        run_args = (out, win_in, fan_in, hour)
+                        full = step_heat(t, mass_prev, emitter_prev, 1.0, *run_args)
+                        if full[0] <= hold_floor:
+                            duty, (nxt, mass, emitter_e) = 1.0, full
+                        else:
+                            lo, hi = 0.0, 1.0
+                            for _ in range(EMITTER_DUTY_BISECT_ITERATIONS):
+                                mid = 0.5 * (lo + hi)
+                                if step_heat(t, mass_prev, emitter_prev, mid, *run_args)[0] < hold_floor:
+                                    lo = mid
+                                else:
+                                    hi = mid
+                            duty = hi
+                            nxt, mass, emitter_e = step_heat(t, mass_prev, emitter_prev, duty, *run_args)
+                        hvac_min, hvac_mode = duty * SIM_STEP_MINUTES, "heat"
+                    else:
+                        rate = heat_rate
+                        gain = min(hold_floor - free, rate * dt_h)
+                        nxt, hvac_min, hvac_mode = free + gain, gain / rate * 60.0, "heat"
                 elif free > hold_ceiling and can_cool and cool_rate:
                     rate = cool_rate
                     gain = min(free - hold_ceiling, rate * dt_h)
@@ -1510,7 +1544,7 @@ class _Simulator:
             disc_total += disc_fh
             t = nxt
             if record:
-                traj_out.append((t, mass, hvac_total, disc_total))
+                traj_out.append((t, mass, hvac_total, disc_total, emitter_e))
         self.steps_simulated += i1 - i0
         if record:
             self._base = ([g[3] for g in grid], list(steps), traj_out)

@@ -145,6 +145,7 @@ from .const import (
     SETPOINT_HOLD_TOLERANCE_F,
     SETPOINT_RETRY_DELAY_S,
     TEMP_SOURCE_CLIMATE_FALLBACK,
+    THERMAL_SWING_DEFAULT_F,
     TIMER_BOUNDARY_SETTLE_SECONDS,
     TREND_THRESHOLD_MODERATE,
     TREND_THRESHOLD_SIGNIFICANT,
@@ -372,6 +373,7 @@ from .temperature import (
     state_last_seen,
     to_fahrenheit,
 )
+from .thermal_lead_time import STOP_EARLY_MAX_MINUTES, emitter_stop_early_minutes
 from .thermostat_profile import FanProfile, live_fan_profile
 from .thermostat_recal import ThermostatRecal
 from .time_utils import instant_after, seconds_since
@@ -1287,8 +1289,12 @@ def resolve_active_band(
     occupancy_mode: str,
     now: datetime,
     tou_expansion_f: float = 0.0,
+    stopped_early: bool = False,
 ) -> ComfortBand:
     """The comfort band the thermostat is armed with right now (Issue #1080).
+
+    ``stopped_early`` (Issue #1775, phase 4b): the radiator / underfloor primary has already lowered the heating
+    setpoint ahead of bedtime (``AutomationEngine.stop_early_active``), so the sleep band is what is armed.
 
     The ONE place the per-cycle ``select_comfort_band()`` inputs are assembled -- sleep window,
     aggressive savings, and the TOU away/vacation expansion -- so the engine's restore resolver,
@@ -1301,7 +1307,7 @@ def resolve_active_band(
         classification,
         config,
         occupancy_mode=occupancy_mode,
-        in_sleep_window=_in_sleep_window(now, config),
+        in_sleep_window=stopped_early or _in_sleep_window(now, config),
         aggressive_savings=bool(config.get("aggressive_savings", False)),
         tou_expansion_f=tou_expansion_f,
     )
@@ -1375,6 +1381,7 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
             occupancy_mode=coordinator._occupancy_mode,
             now=now,
             tou_expansion_f=(ae._active_tou_av_window().expansion_f if ae is not None else 0.0),
+            stopped_early=ae is not None and ae.stop_early_active(now) is True,
         )
         # Issue #1371: a held overnight pre-cool is what the thermostat is armed with, so the status API and the
         # threshold sensors quote it (the same substitution apply_classification() makes).
@@ -2833,6 +2840,9 @@ class AutomationEngine:
         # Issue #1517: likewise the primary engine's house model (an engine-neutral ``HouseStepper``) for the ceiling
         # guard's lead time; None on a bare engine or while the primary is still learning.
         self._control_stepper_provider: Callable[[], Any] | None = None
+        # Issue #1775 (phase 4b): set while the heating setpoint has been lowered ahead of bedtime because the radiators
+        # keep the room warm (``maybe_stop_heating_early``); the bedtime it stops early for. None = not stopped early.
+        self._stop_early_until: datetime | None = None
         # Issue #1556/#1566: the coordinator's learned thermostat fan profile (``live_fan_profile`` over its profile
         # store); None on a bare engine (headless tools) = a name-only profile of the live fan_modes list.
         self._fan_profile_provider: Callable[[], FanProfile] | None = None
@@ -5823,7 +5833,7 @@ class AutomationEngine:
                 classification,
                 self.config,
                 occupancy_mode=self._occupancy_mode,
-                in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
+                in_sleep_window=self.stop_early_active(dt_util.now()) or _in_sleep_window(dt_util.now(), self.config),
                 aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             )
             # Issue #1371: an overnight pre-cool in force is kept, not overwritten by the plain sleep band.
@@ -8665,6 +8675,7 @@ class AutomationEngine:
                 # Issue #1080: handle_occupancy_away/vacation arm the TOU-expanded band, so the
                 # read-only readers (status, incidents, override matching) must resolve it too.
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
+                stopped_early=self.stop_early_active(dt_util.now()),
             )
             held = self._hold_pre_cool_band(band)
             return held if isinstance(held, ComfortBand) else band
@@ -13448,6 +13459,108 @@ class AutomationEngine:
             result = await self._deactivate_fan(reason=reason)
             if end_nat_vent_session:
                 self._end_nat_vent_session(result)
+
+    def stop_early_active(self, now: datetime) -> bool:
+        """True from the moment the heating setpoint was lowered ahead of bedtime until that bedtime (Issue #1775,
+        phase 4b). While true, the sleep band is the band in force (``apply_classification`` and every reader)."""
+        until = getattr(self, "_stop_early_until", None)  # getattr: tests build engines via __new__
+        return until is not None and now < until
+
+    def _next_bedtime(self, now: datetime) -> datetime | None:
+        """The next ``sleep_time`` after ``now`` (local), or None when it is unset or malformed."""
+        raw = self.config.get("sleep_time")
+        if not raw:
+            return None
+        try:
+            parts = str(raw).split(":")
+            bed = now.replace(hour=int(parts[0]), minute=int(parts[1]), second=0, microsecond=0)
+        except ValueError, IndexError, TypeError:
+            return None
+        return bed if bed > now else bed + timedelta(days=1)
+
+    async def maybe_stop_heating_early(
+        self, now: datetime, outdoor_at: Callable[[datetime], float | None] | None = None
+    ) -> bool:
+        """Lower the heating setpoint a little before bedtime when the radiators / floor will carry the room (Issue
+        #1775, phase 4b). Returns True when the sleep band was armed early.
+
+        Occupant view: on a radiator or underfloor home using the Radiator / underfloor model, the boiler stopping at
+        bedtime leaves the room warming for half an hour or more. So the setback starts that many minutes before the
+        scheduled bedtime and the room is as warm at bedtime as it would have been, with less heat spent. Called from
+        the coordinator's existing 5-minute check, and the bedtime handler itself is untouched: this only brings the
+        same sleep band forward.
+
+        Only on a heating day, awake, with the day band holding its floor and the sleep band lower (a real setback),
+        no gate deferring (occupancy, override, door pause, nat-vent / fan, a time-of-use bank), and the primary
+        engine's stepper carrying the emitter fields; ``thermal_lead_time.emitter_stop_early_minutes`` bounds the lead
+        (at most 90 minutes) and refuses it when the room would fall under the comfort floor before bedtime. Forced
+        air, v4 and v3 have no emitter fields, so the answer is always "no" there."""
+        c = self._current_classification
+        if c is None or c.hvac_mode != "heat" or self.stop_early_active(now) or _in_sleep_window(now, self.config):
+            return False
+        bed = self._next_bedtime(now)
+        if bed is None:
+            return False
+        minutes_to_drop = (bed - now).total_seconds() / 60.0
+        if minutes_to_drop > STOP_EARLY_MAX_MINUTES:
+            return False
+        stepper = self._control_stepper()
+        if stepper is None or getattr(stepper, "step_heat", None) is None:
+            return False
+        if self._tou_precondition_active(now):
+            return False
+        gate = decide_scheduled_band_gate(
+            occupancy_mode=self._occupancy_mode,
+            manual_override_active=self._manual_override_active,
+            paused_by_door=self._paused_by_door,
+            natural_vent_active=self._natural_vent_active,
+            whf_owns_hvac=self._whf_owns_hvac(),
+        )
+        if gate != ScheduledBandGate.PROCEED:
+            return False
+        aggressive = bool(self.config.get("aggressive_savings", False))
+        day_band = select_comfort_band(
+            c, self.config, occupancy_mode=self._occupancy_mode, in_sleep_window=False, aggressive_savings=aggressive
+        )
+        sleep_band = select_comfort_band(
+            c, self.config, occupancy_mode=self._occupancy_mode, in_sleep_window=True, aggressive_savings=aggressive
+        )
+        if day_band.active != "floor" or not sleep_band.floor < day_band.floor:
+            return False
+        indoor = self._get_indoor_temp_f()
+        if indoor is None:
+            return False
+        swing = self._control_model().get("swing_heat_f")
+        tolerance = float(swing) if isinstance(swing, (int, float)) and swing > 0 else THERMAL_SWING_DEFAULT_F
+        early = emitter_stop_early_minutes(
+            stepper,
+            indoor=indoor,
+            comfort_floor=day_band.floor,
+            tolerance_f=tolerance,
+            outdoor_at=outdoor_at if outdoor_at is not None else (lambda _t: self._last_outdoor_temp),
+            now=now,
+            minutes_to_drop=minutes_to_drop,
+        )
+        if early <= 0.0 or minutes_to_drop > early:
+            return False
+        _LOGGER.info(
+            "Bedtime setback starting early: radiator / underfloor model, the room keeps warming about %.0f min after "
+            "the heating stops; bedtime in %.0f min, indoor %.1f F, sleep floor %.1f F",
+            early,
+            minutes_to_drop,
+            indoor,
+            sleep_band.floor,
+        )
+        self._stop_early_until = bed
+        await self._apply_comfort_band(
+            sleep_band,
+            reason=_R(
+                "reason_bedtime_sleep_band",
+                floor=self._band_num(sleep_band.floor),
+                ceiling=self._band_num(sleep_band.ceiling),
+            ),
+        )
+        return True
 
     async def handle_bedtime(self) -> None:
         """Apply bedtime setback."""

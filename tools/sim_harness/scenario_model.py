@@ -229,6 +229,43 @@ def pin_scenario_v4_model(coordinator: Any, spec: dict) -> None:
     coordinator._v4_start_fit = lambda *_a, **_k: False  # noqa: SLF001 - the pinned model is not refitted
 
 
+def emitter_model_from_spec(spec: dict) -> dict:
+    """A valid stored radiator / underfloor model dict from a compact scenario ``emitter_model`` spec (Issue #1775).
+
+    The same compact shape as ``v4_model_from_spec`` plus ``tau_e`` (hours) in ``house``; the house parameters not
+    given keep the model's start values. Goes through the model's own ``_default_model`` / ``to_dict`` so ``from_dict``
+    accepts it exactly as it accepts a fitted model. ``{"model": {...}}`` is a whole stored model, used as given."""
+    from custom_components.climate_advisor import predictor_emitter as pe  # noqa: PLC0415
+    from custom_components.climate_advisor import predictor_v4 as p  # noqa: PLC0415
+
+    if isinstance(spec.get("model"), dict):
+        return dict(spec["model"])
+    bounds = pe.TAU_E_BOUNDS_SLOW if spec.get("heating_system") == "underfloor" else pe.TAU_E_BOUNDS
+    model = pe._default_model(  # noqa: SLF001 - the fixture builder is the model's sanctioned constructor
+        str(spec.get("primary", "_ca")),
+        str(spec.get("fitted_at", "2026-01-01T00:00:00+00:00")),
+        p.thermostat_default(),
+        pe.EmitterForecast(hourly_bias_f=tuple([0.0] * 24), nowcast_tau_h=3.0),
+        {"reason": ""},
+        None,
+        bounds,
+    )
+    house = dict(model.house)
+    house.update({k: float(v) for k, v in (spec.get("house") or {}).items()})
+    model = replace(model, house=house, confidence=str(spec.get("confidence", "ok")))
+    return pe.to_dict(model)
+
+
+def pin_scenario_emitter_model(coordinator: Any, spec: dict) -> None:
+    """Install the scenario's fitted radiator / underfloor model and keep it for the whole run (Issue #1775): the
+    counterpart of ``pin_scenario_v4_model`` for a zone whose primary engine is the emitter model."""
+    store = getattr(coordinator, "_emitter_store", None)
+    if store is None:
+        return
+    store.model = emitter_model_from_spec(spec)
+    coordinator._emitter_start_fit = lambda *_a, **_k: False  # noqa: SLF001 - the pinned model is not refitted
+
+
 def pin_scenario_thermal_model(coordinator: Any, model: dict) -> None:
     """Make a coordinator-mode run use the scenario's ``thermal_model`` through every refresh (Issue #1211).
 

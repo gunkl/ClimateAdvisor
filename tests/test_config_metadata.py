@@ -144,6 +144,11 @@ _NOT_SETTINGS = {
     # Issues #1558/#1565: fields of one TOU schedule (inside "schedules"), not zone settings
     "applies_to",
     "condition_entity",
+    # Issue #1353: fields of one room (inside "rooms"), not zone settings
+    "room_manage",
+    "room_name",
+    "room_sensor",
+    "delete_room",
 }
 _UNREGISTERED_NO_DEFAULT = {"github_repo", "github_token", "indoor_temp_entity", "outdoor_temp_entity"}
 

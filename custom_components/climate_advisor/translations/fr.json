@@ -190,6 +190,7 @@
           "core": "Réglages principaux",
           "setpoints": "Consignes de température",
           "temperature_sources": "Sources de température",
+          "rooms": "Pièces",
           "sensors": "Capteurs et ventilateur",
           "occupancy": "Présence",
           "schedule": "Planification",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "Le capteur d’humidité de la chambre, affiché sur le graphique d’état tant que votre planning de nuit est actif. Graphique uniquement : aucune décision de chauffage ou de climatisation ne l’utilise. Laissez vide pour une détection automatique.",
           "thermostat_companion_sensor": "De nombreux thermostats indiquent des degrés entiers sur l’entité principale mais disposent aussi d’un capteur de température plus précis sur le même appareil. « Auto » utilise ce capteur plus précis dès qu’il s’avère donner la même mesure (à 1 degré F près, en affichant les fractions quand le thermostat affiche des degrés entiers) et revient à la mesure du thermostat s’il disparaît ou diverge. S’applique uniquement à la source « capteur intégré du thermostat ». « Désactivé » utilise toujours la mesure du thermostat.",
           "thermostat_recalibration_guard": "Certains thermostats affichent une valeur trop élevée de plusieurs degrés pendant jusqu’à environ 40 minutes après que la chaudière s’est arrêtée d’elle-même (sa sécurité de surchauffe s’est déclenchée) alors que la pièce est encore sous la consigne. Activé (par défaut), Climate Advisor repère ce saut, enregistre un avertissement, affiche un avis Réparations que vous pouvez ignorer, exclut ces valeurs de ce qu’il apprend sur la maison et lit la pièce depuis votre capteur de nuit ou votre capteur intérieur dédié jusqu’à ce que le thermostat se stabilise. Ne s’applique que si la source intérieure est le capteur intégré du thermostat. Désactivé ignore le saut."
+        }
+      },
+      "rooms": {
+        "title": "Pièces",
+        "description": "Ajoutez jusqu'à {max} pièces, chacune avec son propre capteur de température ({count} ajoutées). Pour l'instant, les pièces sont seulement enregistrées : rien ne change dans la régulation de cette zone. Une prochaine version donnera à chaque pièce une sortie « chauffage nécessaire / refroidissement nécessaire ».{notice}",
+        "data": {
+          "room_manage": "Gérer la pièce"
+        },
+        "data_description": {
+          "room_manage": "Choisissez une pièce à modifier, ou ajoutez-en une nouvelle."
+        }
+      },
+      "rooms_add": {
+        "title": "Ajouter une pièce",
+        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si.",
+        "data": {
+          "room_name": "Nom de la pièce",
+          "room_sensor": "Capteur de température"
+        },
+        "data_description": {
+          "room_name": "Un nom court, par exemple « Bureau », de {max_len} caractères au maximum, différent de vos autres pièces.",
+          "room_sensor": "Le capteur de température de cette pièce. Chaque capteur ne peut appartenir qu'à une seule pièce."
+        }
+      },
+      "rooms_edit": {
+        "title": "Modifier la pièce",
+        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si.",
+        "data": {
+          "room_name": "Nom de la pièce",
+          "room_sensor": "Capteur de température",
+          "delete_room": "Supprimer cette pièce"
+        },
+        "data_description": {
+          "room_name": "Un nom court, par exemple « Bureau », de {max_len} caractères au maximum, différent de vos autres pièces.",
+          "room_sensor": "Le capteur de température de cette pièce. Chaque capteur ne peut appartenir qu'à une seule pièce.",
+          "delete_room": "Activez et validez pour supprimer cette pièce."
         }
       },
       "sensors": {
@@ -546,7 +583,17 @@
       "vacation_cool_below_away_warning": "La climatisation en mode vacances est plus fraîche que la climatisation en absence : des vacances consomment donc plus d’énergie qu’une journée d’absence ordinaire. Validez à nouveau pour conserver ce choix.",
       "vacation_freeze_warning": "Avec ce réglage, le chauffage en mode vacances descend sous 45 °F (7 °C). Les canalisations peuvent geler pendant un long voyage. Validez à nouveau pour conserver ce choix.",
       "thermostat_shared_zone": "Une autre zone Climate Advisor utilise déjà ce thermostat. Choisissez un autre thermostat.",
-      "lockout_overlap": "Le verrouillage du chauffage doit être au moins 2 °C (3,6 °F) au-dessus de celui de la climatisation ; sinon, une fois les deux engagés, à certaines températures extérieures ni le chauffage ni la climatisation ne sont permis."
+      "lockout_overlap": "Le verrouillage du chauffage doit être au moins 2 °C (3,6 °F) au-dessus de celui de la climatisation ; sinon, une fois les deux engagés, à certaines températures extérieures ni le chauffage ni la climatisation ne sont permis.",
+      "room_name_required": "Saisissez un nom pour la pièce.",
+      "room_name_invalid": "Utilisez un nom de {max_len} caractères au maximum, sur une seule ligne, sans caractères invisibles ni de contrôle.",
+      "room_name_duplicate": "Une autre pièce de cette zone porte déjà ce nom.",
+      "room_sensor_not_found": "Ce capteur n'existe pas. Choisissez un autre capteur.",
+      "room_sensor_not_temperature": "Ce capteur ne mesure pas la température. Choisissez un capteur de température.",
+      "room_sensor_is_main": "C'est le capteur intérieur principal de la zone, que la zone utilise déjà. Choisissez un autre capteur.",
+      "room_sensor_is_outdoor": "C'est le capteur de température extérieure de la zone. Choisissez un capteur situé dans la pièce.",
+      "room_sensor_is_companion": "Ce capteur appartient au thermostat, que la zone lit déjà. Choisissez un autre capteur.",
+      "room_sensor_duplicate": "Une autre pièce utilise déjà ce capteur.",
+      "rooms_max_reached": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre."
     }
   },
   "issues": {
@@ -615,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, chauffage uniquement, seulement si {entity} est activé)",
     "ai_limit_output": "{integration} : la limite de sortie ({setting}) est de {value} jetons ; il en faut au moins {required}.",
     "ai_limit_context": "{integration} : la fenêtre de contexte ({setting}) est de {value} jetons ; il en faut au moins {required}.",
-    "ai_limit_combined": "{integration} : la fenêtre de contexte ({setting}) est de {value} jetons. Elle contient à la fois la question et la réponse, il en faut donc au moins {required}."
+    "ai_limit_combined": "{integration} : la fenêtre de contexte ({setting}) est de {value} jetons. Elle contient à la fois la question et la réponse, il en faut donc au moins {required}.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Ajouter une pièce",
+    "rooms_full_notice": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre."
   },
   "entity": {
     "binary_sensor": {

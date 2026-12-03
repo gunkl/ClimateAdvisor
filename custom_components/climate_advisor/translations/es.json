@@ -190,6 +190,7 @@
           "core": "Ajustes principales",
           "setpoints": "Temperaturas objetivo",
           "temperature_sources": "Fuentes de temperatura",
+          "rooms": "Habitaciones",
           "sensors": "Sensores y ventilador",
           "occupancy": "Presencia",
           "schedule": "Horario",
@@ -277,6 +278,42 @@
           "sleep_indoor_humidity_entity": "El sensor de humedad del dormitorio, mostrado en el gráfico de estado mientras tu horario de sueño está activo. Solo para el gráfico: ninguna decisión de calefacción o refrigeración lo usa. Déjalo en blanco para detectarlo automáticamente.",
           "thermostat_companion_sensor": "Muchos termostatos indican grados enteros en la entidad principal, pero también tienen un sensor de temperatura más fino en el mismo dispositivo. «Auto» usa ese sensor más fino en cuanto demuestra dar la misma lectura (con 1 grado F de margen, mostrando fracciones mientras el termostato muestra grados enteros) y vuelve a la lectura del propio termostato si desaparece o discrepa. Solo se aplica a la fuente del sensor integrado del termostato. «Desactivado» usa siempre la lectura del propio termostato.",
           "thermostat_recalibration_guard": "Algunos termostatos marcan varios grados de más durante hasta unos 40 minutos después de que la caldera se apague sola (salta su seguridad por sobretemperatura) mientras la habitación sigue por debajo de la consigna. Activado (por defecto), Climate Advisor detecta el salto, registra una advertencia, muestra un aviso de Reparaciones que puedes ignorar, deja esas lecturas fuera de lo que aprende sobre la casa y lee la habitación desde tu sensor de noche o tu sensor interior dedicado hasta que el termostato se estabilice. Solo se aplica cuando la fuente interior es el sensor integrado del termostato. Desactivado ignora el salto."
+        }
+      },
+      "rooms": {
+        "title": "Habitaciones",
+        "description": "Añade hasta {max} habitaciones, cada una con su propio sensor de temperatura ({count} añadidas). Por ahora las habitaciones solo se guardan: no cambia nada en cómo se controla esta zona. Una próxima versión dará a cada habitación una salida de «necesita calefacción / necesita refrigeración».{notice}",
+        "data": {
+          "room_manage": "Gestionar habitación"
+        },
+        "data_description": {
+          "room_manage": "Elige una habitación para editarla o añade una nueva."
+        }
+      },
+      "rooms_add": {
+        "title": "Añadir una habitación",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
+        "data": {
+          "room_name": "Nombre de la habitación",
+          "room_sensor": "Sensor de temperatura"
+        },
+        "data_description": {
+          "room_name": "Un nombre corto, como «Despacho», de hasta {max_len} caracteres y distinto de tus otras habitaciones.",
+          "room_sensor": "El sensor de temperatura de esta habitación. Cada sensor solo puede pertenecer a una habitación."
+        }
+      },
+      "rooms_edit": {
+        "title": "Editar habitación",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
+        "data": {
+          "room_name": "Nombre de la habitación",
+          "room_sensor": "Sensor de temperatura",
+          "delete_room": "Eliminar esta habitación"
+        },
+        "data_description": {
+          "room_name": "Un nombre corto, como «Despacho», de hasta {max_len} caracteres y distinto de tus otras habitaciones.",
+          "room_sensor": "El sensor de temperatura de esta habitación. Cada sensor solo puede pertenecer a una habitación.",
+          "delete_room": "Actívalo y envía para eliminar esta habitación."
         }
       },
       "sensors": {
@@ -546,7 +583,17 @@
       "vacation_cool_below_away_warning": "La refrigeración de vacaciones es más fría que la refrigeración en ausencia, así que unas vacaciones consumen más energía que un día normal fuera. Envía de nuevo para conservarla.",
       "vacation_freeze_warning": "Con este ajuste, la calefacción de vacaciones queda por debajo de 45 °F (7 °C). Las tuberías pueden congelarse durante un viaje largo. Envía de nuevo para conservarla.",
       "thermostat_shared_zone": "Otra zona de Climate Advisor ya usa este termostato. Elige otro termostato.",
-      "lockout_overlap": "El bloqueo de calefacción debe estar al menos 2 °C (3,6 °F) por encima del de refrigeración; si no, una vez activados ambos, hay temperaturas exteriores a las que no se permite ni calentar ni enfriar."
+      "lockout_overlap": "El bloqueo de calefacción debe estar al menos 2 °C (3,6 °F) por encima del de refrigeración; si no, una vez activados ambos, hay temperaturas exteriores a las que no se permite ni calentar ni enfriar.",
+      "room_name_required": "Escribe un nombre para la habitación.",
+      "room_name_invalid": "Usa un nombre de hasta {max_len} caracteres, en una sola línea, sin caracteres invisibles ni de control.",
+      "room_name_duplicate": "Otra habitación de esta zona ya tiene este nombre.",
+      "room_sensor_not_found": "Este sensor no existe. Elige otro sensor.",
+      "room_sensor_not_temperature": "Este sensor no mide temperatura. Elige un sensor de temperatura.",
+      "room_sensor_is_main": "Es el sensor interior principal de la zona, que la zona ya usa. Elige otro sensor.",
+      "room_sensor_is_outdoor": "Es el sensor de temperatura exterior de la zona. Elige un sensor que esté dentro de la habitación.",
+      "room_sensor_is_companion": "Este sensor pertenece al termostato, que la zona ya lee. Elige otro sensor.",
+      "room_sensor_duplicate": "Otra habitación ya usa este sensor.",
+      "rooms_max_reached": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra."
     }
   },
   "issues": {
@@ -615,7 +662,10 @@
     "schedule_summary_heat_entity": "{name} — {days} {window} ({cost}, solo calefacción, solo si {entity} está activado)",
     "ai_limit_output": "{integration}: el límite de salida ({setting}) es de {value} tokens; necesita al menos {required}.",
     "ai_limit_context": "{integration}: la ventana de contexto ({setting}) es de {value} tokens; necesita al menos {required}.",
-    "ai_limit_combined": "{integration}: la ventana de contexto ({setting}) es de {value} tokens. Contiene tanto la pregunta como la respuesta, así que necesita al menos {required}."
+    "ai_limit_combined": "{integration}: la ventana de contexto ({setting}) es de {value} tokens. Contiene tanto la pregunta como la respuesta, así que necesita al menos {required}.",
+    "room_summary": "{name} — {sensor}",
+    "room_add_new": "+ Añadir una habitación",
+    "rooms_full_notice": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra."
   },
   "entity": {
     "binary_sensor": {

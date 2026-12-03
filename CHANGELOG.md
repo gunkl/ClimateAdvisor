@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.127] — 2026-12-03
+
+### Fixed
+- #1533 (developer tooling only; nothing changes for users): Reconfigure on the dev thermostat simulator no longer drops the occupancy schedules saved in its options. Only the fields shown on the form are updated.
+
 ## [0.9.116] — 2026-12-02
 
 ### Changed

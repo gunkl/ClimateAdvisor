@@ -254,8 +254,10 @@ class CaDevThermostatSimConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            # Issue #1533: merge into the stored data. The form only carries the physics/comfort/tick-rate
+            # fields, so replacing the data would drop keys the options flow saved (the occupancy schedules).
             return self.async_update_reload_and_abort(
-                entry, data=_apply_rate_presets(user_input), title=user_input["name"]
+                entry, data={**entry.data, **_apply_rate_presets(user_input)}, title=user_input["name"]
             )
 
         return self.async_show_form(

@@ -19614,7 +19614,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         user_owns = bool(ae._manual_change_protected())
 
         def _contradicted(mode: str) -> bool:
-            return user_owns or live == mode
+            # Issue #1756: a heat-only "auto" that holds the setpoint CA sent is not a contradiction either
+            return user_owns or live == mode or ae.live_mode_aligned_via_setpoint(mode) is True
 
         if isinstance(requested, str) and requested and not _contradicted(requested):
             mins = _minutes_since(getattr(rec, "mismatch_since", None))

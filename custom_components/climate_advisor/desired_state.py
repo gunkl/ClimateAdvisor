@@ -458,6 +458,7 @@ def decide_explicit_mode_switch(
     live_state: object,
     advertised_modes: tuple[str, ...] | list[str],
     recent_switch_to_mode: bool,
+    auto_holds_setpoint: bool = False,
 ) -> bool:
     """True when a setpoint write must be preceded by an explicit ``climate.set_hvac_mode``.
 
@@ -468,6 +469,9 @@ def decide_explicit_mode_switch(
     commanded one (Off, Auto, heat_cool and the opposite mode all count; None / non-string /
     unavailable / unknown never trigger a mode call); and no successful mode command to this
     same mode went out moments ago. Adds no pause / override / window guard of its own.
+
+    Issue #1756: ``auto_holds_setpoint`` (a read-back already saw this thermostat hold the setpoint in ``auto``)
+    skips the Heat switch while live is ``auto`` -- on a Netatmo-like valve that switch is a 30 degC boost.
     """
     if commanded_mode not in _EXPLICIT_SWITCH_MODES:
         return False
@@ -476,6 +480,8 @@ def decide_explicit_mode_switch(
     if not isinstance(live_state, str) or not live_state or live_state in _UNREADABLE_LIVE_STATES:
         return False
     if live_state == commanded_mode:
+        return False
+    if auto_holds_setpoint and commanded_mode == "heat" and live_state == "auto":
         return False
     return not recent_switch_to_mode
 

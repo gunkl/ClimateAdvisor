@@ -203,6 +203,12 @@ def _build_capabilities(attrs: dict[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
+def _aligned_via_setpoint(engine: Any, commanded_mode: str) -> bool:
+    """Issue #1756: the engine's own "reports auto but holds the setpoint" verdict (mirrors its read-back)."""
+    check = getattr(engine, "live_mode_aligned_via_setpoint", None)
+    return callable(check) and check(commanded_mode) is True
+
+
 def _build_last_command(coordinator: Any, live_state: str | None, unit: str) -> dict[str, Any] | None:
     """What Climate Advisor last asked the thermostat to do, and how it went (Issue #1049).
 
@@ -231,7 +237,9 @@ def _build_last_command(coordinator: Any, live_state: str | None, unit: str) -> 
         "result": _str_or_none(getattr(result, "value", None)),
         "live_state": live_state,
         "live_state_matches_commanded": (
-            (live_state == commanded_mode) if commanded_mode is not None and live_state is not None else None
+            (live_state == commanded_mode or _aligned_via_setpoint(engine, commanded_mode))
+            if commanded_mode is not None and live_state is not None
+            else None
         ),
         "read_back_skip_reason": _str_or_none(getattr(record, "apply_skip_reason", None)),
         "mode_mismatch_since": _iso(getattr(record, "mismatch_since", None)),

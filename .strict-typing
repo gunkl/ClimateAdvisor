@@ -2,6 +2,7 @@
 # Checked by tools/typing_ratchet.py in CI: a listed module must stay clean, and a module that becomes clean must
 # be added, so this list only grows. New modules must pass from day one. Update with:
 #   uv run --locked --only-group test-ha python tools/typing_ratchet.py --update
+custom_components.climate_advisor
 custom_components.climate_advisor.ai_limits
 custom_components.climate_advisor.ai_settings_sync
 custom_components.climate_advisor.ai_skills
@@ -59,6 +60,7 @@ custom_components.climate_advisor.hvac_action
 custom_components.climate_advisor.hvac_season
 custom_components.climate_advisor.i18n
 custom_components.climate_advisor.incident_payload
+custom_components.climate_advisor.indoor_temp
 custom_components.climate_advisor.invariant_watchdog
 custom_components.climate_advisor.learning
 custom_components.climate_advisor.lifecycle_dispatcher
@@ -115,6 +117,7 @@ custom_components.climate_advisor.thermostat_recal
 custom_components.climate_advisor.time_utils
 custom_components.climate_advisor.timeline_surfaces
 custom_components.climate_advisor.v4_archive
+custom_components.climate_advisor.v4_shadow
 custom_components.climate_advisor.whf_safety_decision
 custom_components.climate_advisor.window_span
 custom_components.climate_advisor.zone_capability

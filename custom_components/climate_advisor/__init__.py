@@ -370,9 +370,9 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
             if not isinstance(new_data[key], (int, float)):
                 new_data[key] = default
         _float_defaults = {"preheat_safety_margin": 1.3, "max_setback_depth_f": 8.0}
-        for key, default in _float_defaults.items():
+        for key, float_default in _float_defaults.items():
             if not isinstance(new_data[key], (int, float)):
-                new_data[key] = default
+                new_data[key] = float_default
         hass.config_entries.async_update_entry(config_entry, data=new_data, version=12)
         _LOGGER.info("Migration to version 12 complete")
 

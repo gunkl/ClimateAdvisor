@@ -58,6 +58,7 @@
   // (the heating system has nothing to do with it).
   var CUR = {};
   function effectiveEngine(s) { return s.effective != null ? s.effective : s.value; }
+  // A stored id this version does not know (a later release's engine) gets no "applies again" note: it never will.
   function sameAsPrimary(s) {
     var p = CUR.primary_engine;
     return s.key === 'shadow_engine' && s.effective === 'none' && s.value !== 'none' && !!p && s.value === p.value;
@@ -93,7 +94,7 @@
       return '<section class="card" id="settings-' + g.id + '" tabindex="-1" style="padding:10px 12px;gap:4px"><h2 style="font-size:15px">' + esc(g.title) + '</h2><div class="sub">' + esc(g.blurb) + '</div>' +
         g.rows.map(function (s) {
           var def = defaultText(s.key, s);
-          var eff = effectiveEngine(s), engNote = eff !== s.value ? T(sameAsPrimary(s) ? 'engine_in_use_same' : 'engine_in_use', { engine: iso(enumText(s.key, eff) || String(eff)), stored: iso(enumText(s.key, s.value) || String(s.value)) }) : '';
+          var eff = effectiveEngine(s), engNote = eff !== s.value && enumText(s.key, s.value) != null ? T(sameAsPrimary(s) ? 'engine_in_use_same' : 'engine_in_use', { engine: iso(enumText(s.key, eff) || String(eff)), stored: iso(enumText(s.key, s.value) || String(s.value)) }) : '';
           return '<div style="border-top:1px solid var(--rule);padding:6px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>' + esc(labelOf(s)) +
             (def ? ' <span class="badge changed">' + esc(T('badge_changed')) + '</span>' : '') + '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(fmt(s)) + '</bdi></span></div>' +
             (def ? '<div class="sub" style="text-align:end">' + esc(def) + '</div>' : '') +

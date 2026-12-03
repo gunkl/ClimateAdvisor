@@ -73,6 +73,7 @@ SCENARIOS = [
     ({"heating_system": "radiators", "primary_engine": "emitter", "shadow_engine": "v4"}, "emitter", "v4"),
     ({"heating_system": "radiators", "primary_engine": "emitter", "shadow_engine": "emitter"}, "emitter", "none"),
     ({"heating_system": "forced_air", "primary_engine": "v3", "shadow_engine": "v3"}, "v3", "none"),
+    ({"heating_system": "forced_air", "primary_engine": "emitter", "shadow_engine": "emitter"}, "v4", "none"),
     ({"heating_system": "forced_air", "primary_engine": "v9", "shadow_engine": "none"}, "v4", "none"),
 ]
 
@@ -95,9 +96,11 @@ def test_the_settings_tab_shows_what_python_decided(tmp_path):
             assert "is the same as the prediction engine" in text, (config, text)
         elif stored_shadow not in ("none", shadow):
             assert "applies again" in text, (config, text)
-        if stored_primary != primary:
+        if stored_primary not in ("v3", "v4", "emitter"):
+            assert "In use:" not in text and "applies again" not in text, (config, text)  # unknown id: no false promise
+        elif stored_primary != primary:
             assert "In use: Standard model" in text, (config, text)
-        if stored_primary == primary and stored_shadow in ("none", shadow):
+        elif stored_primary == primary and stored_shadow in ("none", shadow):
             assert "In use:" not in text, (config, text)
 
 

@@ -138,7 +138,8 @@ await check('a saved comparison equal to the saved prediction engine says so, ne
 
 await check('the settings view shows the server\'s effective engine and never re-derives it (an engine id it does not know)', async () => {
   const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'v9', shadow_engine: 'none' }, { primary_engine: 'v4', shadow_engine: 'none' });
-  assert.match(text, /In use: Standard model \(forced air \/ heat pump\) \(v4\)\. Your saved choice \(v9\)/, text);
+  assert.match(text, /Standard model \(forced air \/ heat pump\) \(v4\)/, text);
+  assert.doesNotMatch(text, /applies again|In use:/, 'an unknown stored id is shown with no false promise');
 });
 
 await check('a payload without the effective field shows the stored values with no note', async () => {

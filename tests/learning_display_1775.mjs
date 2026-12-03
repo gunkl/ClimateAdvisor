@@ -143,7 +143,7 @@ await check('the last reason shown is the last real skip even when the newest ev
   const health = { passive_decay: H({ attempts: 2, committed: 5, ended: 3, rejections: { stretch_ended: 3, ols_bad_fit: 1 }, skips: { ols_bad_fit: 1 }, skipped: 1,
     last_rejection: { reason_code: 'stretch_ended' }, last_skip: { reason_code: 'ols_bad_fit' } }) };
   const text = await analysisCard(ENGINES(), health);
-  assert.match(text, /Passive windows\s+ended normally: 3 · skipped: 1 · last skipped: /, text);
+  assert.match(text, /Passive windows\s+ended normally: 3 · skipped: 1 · last skipped: Reading was too noisy to trust/, text);
   assert.doesNotMatch(text, /last skipped: stretch_ended/, text);
 });
 

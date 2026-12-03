@@ -1897,9 +1897,8 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
         if not coordinator:
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
         with log_capture.zone_scope(coordinator.zone_label):
-            inputs = (
-                coordinator.room_balance_inputs()
-            )  # the live readings are taken on the loop; the executor gets those values and the chart log's two readers
+            # the live readings are taken on the loop; the executor gets those values and the chart log's two readers
+            inputs = coordinator.room_balance_inputs()
             window_fn = inputs.pop("window_fn")
             raw_fn = inputs.pop("raw_fn")
 

@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Räume",
-        "description": "Füge bis zu {max} Räume hinzu, jeden mit eigenem Temperatursensor ({count} hinzugefügt). Vorerst werden die Räume nur gespeichert: An der Regelung dieser Zone ändert sich nichts. Eine kommende Version gibt jedem Raum eine Ausgabe „Heizen nötig / Kühlen nötig“.",
+        "description": "Füge bis zu {max} Räume hinzu, jeden mit eigenem Temperatursensor ({count} hinzugefügt). Vorerst werden die Räume nur gespeichert: An der Regelung dieser Zone ändert sich nichts. Eine kommende Version gibt jedem Raum eine Ausgabe „Heizen nötig / Kühlen nötig“.{notice}",
         "data": {
           "room_manage": "Raum verwalten"
         },
@@ -290,16 +290,28 @@
           "room_manage": "Wähle einen Raum zum Bearbeiten oder füge einen neuen hinzu."
         }
       },
+      "rooms_add": {
+        "title": "Raum hinzufügen",
+        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon.",
+        "data": {
+          "room_name": "Raumname",
+          "room_sensor": "Temperatursensor"
+        },
+        "data_description": {
+          "room_name": "Ein kurzer Name wie „Büro“, höchstens {max_len} Zeichen, verschieden von deinen anderen Räumen.",
+          "room_sensor": "Der Temperatursensor in diesem Raum. Jeder Sensor kann nur zu einem Raum gehören."
+        }
+      },
       "rooms_edit": {
-        "title": "Raum",
-        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon.",
+        "title": "Raum bearbeiten",
+        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon.",
         "data": {
           "room_name": "Raumname",
           "room_sensor": "Temperatursensor",
           "delete_room": "Diesen Raum löschen"
         },
         "data_description": {
-          "room_name": "Ein kurzer Name wie „Büro“, höchstens 40 Zeichen, verschieden von deinen anderen Räumen.",
+          "room_name": "Ein kurzer Name wie „Büro“, höchstens {max_len} Zeichen, verschieden von deinen anderen Räumen.",
           "room_sensor": "Der Temperatursensor in diesem Raum. Jeder Sensor kann nur zu einem Raum gehören.",
           "delete_room": "Aktivieren und absenden, um diesen Raum zu löschen."
         }
@@ -585,14 +597,15 @@
       "thermostat_shared_zone": "Eine andere Climate-Advisor-Zone nutzt dieses Thermostat bereits. Wähle ein anderes Thermostat.",
       "lockout_overlap": "Die Heizsperre muss mindestens 2 °C (3,6 °F) über der Kühlsperre liegen; sonst gibt es, sobald beide aktiv sind, Außentemperaturen, bei denen weder Heizen noch Kühlen erlaubt ist.",
       "room_name_required": "Gib einen Namen für den Raum ein.",
-      "room_name_invalid": "Verwende einen Namen mit höchstens 40 Zeichen in einer Zeile.",
+      "room_name_invalid": "Verwende einen Namen mit höchstens {max_len} Zeichen in einer Zeile, ohne unsichtbare oder Steuerzeichen.",
       "room_name_duplicate": "Ein anderer Raum in dieser Zone hat bereits diesen Namen.",
       "room_sensor_not_found": "Dieser Sensor existiert nicht. Wähle einen anderen Sensor.",
       "room_sensor_not_temperature": "Dieser Sensor misst keine Temperatur. Wähle einen Temperatursensor.",
       "room_sensor_is_main": "Das ist der Haupt-Innensensor der Zone, den die Zone bereits nutzt. Wähle einen anderen Sensor.",
+      "room_sensor_is_outdoor": "Das ist der Außentemperatursensor der Zone. Wähle einen Sensor im Raum.",
       "room_sensor_is_companion": "Dieser Sensor gehört zum Thermostat, das die Zone bereits ausliest. Wähle einen anderen Sensor.",
       "room_sensor_duplicate": "Ein anderer Raum nutzt diesen Sensor bereits.",
-      "rooms_max_reached": "Diese Zone hat die höchstmögliche Zahl an Räumen (10). Lösche einen Raum, um einen weiteren hinzuzufügen."
+      "rooms_max_reached": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen."
     }
   },
   "issues": {
@@ -663,7 +676,8 @@
     "ai_limit_context": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens; nötig sind mindestens {required}.",
     "ai_limit_combined": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens. Es enthält Frage und Antwort zusammen, daher sind mindestens {required} nötig.",
     "room_summary": "{name} — {sensor}",
-    "room_add_new": "+ Raum hinzufügen"
+    "room_add_new": "+ Raum hinzufügen",
+    "rooms_full_notice": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen."
   },
   "entity": {
     "binary_sensor": {

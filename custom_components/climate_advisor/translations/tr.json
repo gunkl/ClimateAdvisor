@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Odalar",
-        "description": "Her biri kendi sıcaklık sensörüne sahip en fazla {max} oda ekleyin ({count} eklendi). Şimdilik odalar yalnızca kaydedilir: bu bölgenin nasıl kontrol edildiğinde hiçbir şey değişmez. Sonraki bir sürüm her odaya \"ısıtma gerekli / soğutma gerekli\" çıkışı verecek.",
+        "description": "Her biri kendi sıcaklık sensörüne sahip en fazla {max} oda ekleyin ({count} eklendi). Şimdilik odalar yalnızca kaydedilir: bu bölgenin nasıl kontrol edildiğinde hiçbir şey değişmez. Sonraki bir sürüm her odaya \"ısıtma gerekli / soğutma gerekli\" çıkışı verecek.{notice}",
         "data": {
           "room_manage": "Odayı yönet"
         },
@@ -290,16 +290,28 @@
           "room_manage": "Düzenlemek için bir oda seçin veya yeni bir oda ekleyin."
         }
       },
+      "rooms_add": {
+        "title": "Oda ekle",
+        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir.",
+        "data": {
+          "room_name": "Oda adı",
+          "room_sensor": "Sıcaklık sensörü"
+        },
+        "data_description": {
+          "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
+          "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir."
+        }
+      },
       "rooms_edit": {
-        "title": "Oda",
-        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir.",
+        "title": "Odayı düzenle",
+        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir.",
         "data": {
           "room_name": "Oda adı",
           "room_sensor": "Sıcaklık sensörü",
           "delete_room": "Bu odayı sil"
         },
         "data_description": {
-          "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla 40 karakter ve diğer odalarınızdan farklı.",
+          "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
           "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir.",
           "delete_room": "Bu odayı silmek için açın ve gönderin."
         }
@@ -585,14 +597,15 @@
       "thermostat_shared_zone": "Bu termostatı başka bir Climate Advisor bölgesi zaten kullanıyor. Farklı bir termostat seçin.",
       "lockout_overlap": "Isıtma kilidi soğutma kilidinden en az 2 °C (3,6 °F) yüksek olmalıdır; aksi halde ikisi birden devredeyken ne ısıtmaya ne soğutmaya izin verilen dış sıcaklıklar olur.",
       "room_name_required": "Oda için bir ad girin.",
-      "room_name_invalid": "Tek satırda en fazla 40 karakterlik bir ad kullanın.",
+      "room_name_invalid": "Tek satırda, görünmez veya kontrol karakteri içermeyen, en fazla {max_len} karakterlik bir ad kullanın.",
       "room_name_duplicate": "Bu bölgedeki başka bir oda zaten bu adı kullanıyor.",
       "room_sensor_not_found": "Bu sensör mevcut değil. Başka bir sensör seçin.",
       "room_sensor_not_temperature": "Bu sensör sıcaklık ölçmüyor. Bir sıcaklık sensörü seçin.",
       "room_sensor_is_main": "Bu, bölgenin zaten kullandığı ana iç sensördür. Başka bir sensör seçin.",
+      "room_sensor_is_outdoor": "Bu, bölgenin dış sıcaklık sensörüdür. Odanın içindeki bir sensörü seçin.",
       "room_sensor_is_companion": "Bu sensör, bölgenin zaten okuduğu termostata aittir. Başka bir sensör seçin.",
       "room_sensor_duplicate": "Başka bir oda bu sensörü zaten kullanıyor.",
-      "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı (10) var. Başka bir oda eklemek için bir odayı silin."
+      "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin."
     }
   },
   "issues": {
@@ -663,7 +676,8 @@
     "ai_limit_context": "{integration}: bağlam penceresi ({setting}) {value} token; en az {required} gerekiyor.",
     "ai_limit_combined": "{integration}: bağlam penceresi ({setting}) {value} token. Hem soruyu hem yanıtı içerdiği için en az {required} gerekiyor.",
     "room_summary": "{name} — {sensor}",
-    "room_add_new": "+ Oda ekle"
+    "room_add_new": "+ Oda ekle",
+    "rooms_full_notice": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin."
   },
   "entity": {
     "binary_sensor": {

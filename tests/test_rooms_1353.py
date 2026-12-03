@@ -64,17 +64,46 @@ class TestRoomName:
     def test_one_line(self):
         assert rooms.room_name_error("Office\nupstairs", [], None) == "room_name_invalid"
 
+    @pytest.mark.parametrize(
+        "char",
+        [
+            "\u200b",  # zero-width space (Cf)
+            "\u200d",  # zero-width joiner (Cf)
+            "\u202e",  # right-to-left override (Cf)
+            "\ufeff",  # byte order mark / zero-width no-break space (Cf)
+            "\u2028",  # line separator (Zl)
+            "\u2029",  # paragraph separator (Zp)
+        ],
+    )
+    def test_invisible_and_separator_characters(self, char):
+        assert rooms.room_name_error(f"Off{char}ice", [], None) == "room_name_invalid"
+        # A name made only of them is refused: Cf survives trimming (invalid); Zl/Zp trim away (required).
+        only = rooms.normalize_room_name(char * 3)
+        expected = "room_name_required" if char in "\u2028\u2029" else "room_name_invalid"
+        assert rooms.room_name_error(only, [], None) == expected
+
+    def test_name_is_stored_nfc(self):
+        assert rooms.normalize_room_name("Cafe\u0301") == "Caf\u00e9"
+
     def test_unique_ignoring_case(self):
         existing = [_room("a", "Office", "sensor.a")]
         assert rooms.room_name_error("OFFICE", existing, None) == "room_name_duplicate"
         assert rooms.room_name_error("ofFice", existing, "a") is None, "a room may keep its own name"
         assert rooms.room_name_error("Den", existing, None) is None
 
+    def test_unique_after_nfc_and_casefold(self):
+        existing = [_room("a", "Caf\u00e9", "sensor.a"), _room("b", "Stra\u00dfe", "sensor.b")]
+        assert rooms.room_name_error(rooms.normalize_room_name("CAFE\u0301"), existing, None) == "room_name_duplicate"
+        assert rooms.room_name_error("STRASSE", existing, None) == "room_name_duplicate", "casefold, not lower()"
+        decomposed = [_room("c", "Cafe\u0301", "sensor.c")]  # stored by hand, not NFC
+        assert rooms.room_name_error("caf\u00e9", decomposed, None) == "room_name_duplicate"
+
 
 class TestRoomSensor:
     @staticmethod
     def _err(sensor="sensor.office", existing=(), editing=None, **kw):
-        args = {"exists": True, "is_temperature": True, "main_sensor": None, "companions": ()} | kw
+        args = {"exists": True, "is_temperature": True, "main_sensor": None, "outdoor_sensor": None, "companions": ()}
+        args |= kw
         return rooms.room_sensor_error(sensor, list(existing), editing, **args)
 
     def test_acceptable(self):
@@ -89,6 +118,10 @@ class TestRoomSensor:
     def test_main_indoor_sensor_is_rejected(self):
         assert self._err(main_sensor="sensor.office") == "room_sensor_is_main"
         assert self._err(main_sensor="sensor.hall") is None
+
+    def test_outdoor_sensor_is_rejected(self):
+        assert self._err(outdoor_sensor="sensor.office") == "room_sensor_is_outdoor"
+        assert self._err(outdoor_sensor="sensor.porch") is None
 
     def test_thermostat_companion_is_rejected(self):
         assert self._err(companions=("sensor.office",)) == "room_sensor_is_companion"
@@ -128,13 +161,20 @@ class TestBuildRoom:
         assert room == {"id": "abc", "name": "Study", "sensor": "sensor.study", "drives": "heat", "own_range": [68, 74]}
 
 
-def test_english_strings_name_the_limits():
-    """The 40-character and 10-room limits are written in the strings; they must match the code."""
-    strings = json.loads((_PKG / "strings.json").read_text(encoding="utf-8"))
-    errors = strings["options"]["error"]
-    assert str(rooms.ROOM_NAME_MAX_LENGTH) in errors["room_name_invalid"]
-    assert f"({rooms.MAX_ROOMS})" in errors["rooms_max_reached"]
-    assert str(rooms.ROOM_NAME_MAX_LENGTH) in strings["options"]["step"]["rooms_edit"]["data_description"]["room_name"]
+def test_limits_reach_every_language_through_placeholders():
+    """The limits are placeholders filled from the code, never numbers written into the text, in all languages."""
+    for path in [_PKG / "strings.json", *sorted((_PKG / "translations").glob("*.json"))]:
+        catalog = json.loads(path.read_text(encoding="utf-8"))
+        options = catalog["options"]
+        for text in (
+            options["error"]["room_name_invalid"],
+            options["step"]["rooms_add"]["data_description"]["room_name"],
+            options["step"]["rooms_edit"]["data_description"]["room_name"],
+        ):
+            assert "{max_len}" in text and "40" not in text, (path.name, text)
+        for text in (options["error"]["rooms_max_reached"], catalog["common"]["rooms_full_notice"]):
+            assert "{max}" in text and "10" not in text, (path.name, text)
+        assert "{notice}" in options["step"]["rooms"]["description"], path.name
 
 
 # --------------------------------------------------------------------------- step handlers (REAL, stub tier)
@@ -164,7 +204,7 @@ class TestRoomsSteps:
                 flow,
                 [
                     ("async_step_rooms", {"room_manage": "add_new"}),
-                    ("async_step_rooms_edit", {"room_name": "  Office ", "room_sensor": "sensor.office"}),
+                    ("async_step_rooms_add", {"room_name": "  Office ", "room_sensor": "sensor.office"}),
                 ],
             )
             assert result["step_id"] == "rooms"
@@ -207,13 +247,13 @@ class TestRoomsSteps:
                     flow,
                     [
                         ("async_step_rooms", {"room_manage": "add_new"}),
-                        ("async_step_rooms_edit", {"room_name": "Hall", "room_sensor": "sensor.hall"}),
+                        ("async_step_rooms_add", {"room_name": "Hall", "room_sensor": "sensor.hall"}),
                     ],
                 )
             if expected is None:
                 assert result["step_id"] == "rooms" and captured["data"]["rooms"][0]["sensor"] == "sensor.hall"
             else:
-                assert result["step_id"] == "rooms_edit" and result["errors"] == expected
+                assert result["step_id"] == "rooms_add" and result["errors"] == expected
                 assert "data" not in captured
 
     def test_errors_keep_what_was_typed(self):
@@ -223,7 +263,7 @@ class TestRoomsSteps:
                 flow,
                 [
                     ("async_step_rooms", {"room_manage": "add_new"}),
-                    ("async_step_rooms_edit", {"room_name": "Office", "room_sensor": "sensor.humidity"}),
+                    ("async_step_rooms_add", {"room_name": "Office", "room_sensor": "sensor.humidity"}),
                 ],
             )
         assert result["errors"] == {"room_sensor": "room_sensor_not_temperature"}
@@ -238,9 +278,53 @@ class TestRoomsSteps:
         with companions:
             listed = _drive(flow, [("async_step_rooms", None)])
             # The option list itself (no "Add") is checked through real Home Assistant (tests_ha).
-            assert listed["errors"] == {"base": "rooms_max_reached"}
-            assert listed["description_placeholders"] == {"count": "10", "max": "10"}
-            flow._editing_room_id = None  # the defensive path: an add that reached the editor anyway
-            result = _drive(flow, [("async_step_rooms_edit", {"room_name": "Eleven", "room_sensor": "sensor.r11"})])
+            assert not listed.get("errors"), "the cap is a notice in the description, not a red error"
+            placeholders = listed["description_placeholders"]
+            assert placeholders["count"] == "10" and placeholders["max"] == "10"
+            assert placeholders["notice"].startswith("\n\n") and placeholders["notice"].strip()
+            # the defensive path: an add that reached the form anyway
+            result = _drive(flow, [("async_step_rooms_add", {"room_name": "Eleven", "room_sensor": "sensor.r11"})])
         assert result["errors"] == {"base": "rooms_max_reached"}
         assert "data" not in captured
+
+    def test_under_the_cap_there_is_no_notice(self):
+        flow, _captured, companions = _flow(dict(FULL_CONFIG))
+        with companions:
+            listed = _drive(flow, [("async_step_rooms", None)])
+        assert listed["description_placeholders"] == {"count": "0", "max": "10", "notice": ""}
+
+    def test_outdoor_sensor_only_counts_while_the_outdoor_source_is_a_sensor(self):
+        base = {**FULL_CONFIG, "outdoor_temp_entity": "sensor.porch"}
+        for source, expected in (("sensor", {"room_sensor": "room_sensor_is_outdoor"}), ("weather_service", None)):
+            flow, captured, companions = _flow({**base, "outdoor_temp_source": source})
+            with companions:
+                result = _drive(
+                    flow,
+                    [
+                        ("async_step_rooms", {"room_manage": "add_new"}),
+                        ("async_step_rooms_add", {"room_name": "Porch", "room_sensor": "sensor.porch"}),
+                    ],
+                )
+            assert result.get("errors") == expected if expected else captured["data"]["rooms"][0]["name"] == "Porch"
+
+    def test_edit_of_a_room_deleted_meanwhile_returns_to_the_list_and_adds_nothing(self):
+        data = {**FULL_CONFIG, "rooms": [_room("a", "A", "sensor.a")]}
+        flow, captured, companions = _flow(data)
+        with companions:
+            form = _drive(flow, [("async_step_rooms", {"room_manage": "a"})])
+            assert form["step_id"] == "rooms_edit"
+            flow.config_entry.data["rooms"] = []  # deleted from another settings dialog
+            result = _drive(flow, [("async_step_rooms_edit", {"room_name": "A", "room_sensor": "sensor.a"})])
+        assert result["step_id"] == "rooms"
+        assert "data" not in captured, "nothing was saved: the edit did not turn into an add"
+        assert flow._editing_room_id is None
+
+    def test_add_and_edit_have_their_own_step(self):
+        data = {**FULL_CONFIG, "rooms": [_room("a", "A", "sensor.a")]}
+        flow, _captured, companions = _flow(data)
+        with companions:
+            add = _drive(flow, [("async_step_rooms", {"room_manage": "add_new"})])
+            edit = _drive(flow, [("async_step_rooms", {"room_manage": "a"})])
+        assert add["step_id"] == "rooms_add" and edit["step_id"] == "rooms_edit"
+        assert "delete_room" in {str(k) for k in edit["data_schema"].schema}
+        assert add["description_placeholders"] == {"max": "10", "max_len": "40"}

@@ -243,7 +243,7 @@ async def test_every_settings_section_opens_and_saves_its_shown_values(make_hous
             continue  # adding a schedule is its own test below
         if step == "rooms":
             result = await hass.config_entries.options.async_configure(result["flow_id"], {"room_manage": "add_new"})
-            _form(result, "rooms_edit")
+            _form(result, "rooms_add")
             continue  # rooms have their own tests (test_rooms_options_1353.py)
         values = _shown_values(result)
         result = await hass.config_entries.options.async_configure(result["flow_id"], values)

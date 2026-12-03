@@ -74,9 +74,9 @@ Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids'
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Manage room** `room_manage` | Pick a room to edit, or add a new one. Add is not offered once the zone has 10 rooms. | None | One of your rooms, or Add a room |
-| **Room name** `room_name` | A short name for the room, shown with its outputs. Surrounding spaces are removed. | Blank (required) | Up to 40 characters, one line, different from the zone's other rooms (ignoring case) |
-| **Temperature sensor** `room_sensor` | The temperature sensor in this room. It cannot be the zone's main indoor sensor or one of the thermostat's own sensors (the zone already reads those), and each sensor can belong to one room only. The bedroom sensor (Sleep Indoor Temp Sensor) can also be a room. | None (required) | A temperature `sensor` |
+| **Manage room** `room_manage` | Pick a room to edit, or add a new one. Rooms are listed as "name — sensor name". Add is not offered once the zone has 10 rooms; the screen says so. | None | One of your rooms, or Add a room |
+| **Room name** `room_name` | A short name for the room, shown with its outputs. Surrounding spaces are removed. | Blank (required) | Up to 40 characters, one line, no invisible or control characters, different from the zone's other rooms (ignoring case) |
+| **Temperature sensor** `room_sensor` | The temperature sensor in this room. It cannot be the zone's main indoor sensor, its outdoor sensor or one of the thermostat's own sensors (the zone already reads those). A sensor with no device class is accepted when it reports a number in °F, °C or K, and each sensor can belong to one room only. The bedroom sensor (Sleep Indoor Temp Sensor) can also be a room. | None (required) | A temperature `sensor` |
 | **Delete this room** `delete_room` | Turn on and submit to delete the room you are editing. Shown only when editing. | Off | On, Off |
 
 ## Sensors & Fan

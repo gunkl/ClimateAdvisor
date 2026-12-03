@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Pomieszczenia",
-        "description": "Dodaj do {max} pomieszczeń, każde z własnym czujnikiem temperatury (dodano: {count}). Na razie pomieszczenia są tylko zapisywane: nic się nie zmienia w sterowaniu tą strefą. Kolejna wersja da każdemu pomieszczeniu wyjście „potrzebne grzanie / potrzebne chłodzenie”.",
+        "description": "Dodaj do {max} pomieszczeń, każde z własnym czujnikiem temperatury (dodano: {count}). Na razie pomieszczenia są tylko zapisywane: nic się nie zmienia w sterowaniu tą strefą. Kolejna wersja da każdemu pomieszczeniu wyjście „potrzebne grzanie / potrzebne chłodzenie”.{notice}",
         "data": {
           "room_manage": "Zarządzaj pomieszczeniem"
         },
@@ -290,16 +290,28 @@
           "room_manage": "Wybierz pomieszczenie do edycji lub dodaj nowe."
         }
       },
+      "rooms_add": {
+        "title": "Dodaj pomieszczenie",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
+        "data": {
+          "room_name": "Nazwa pomieszczenia",
+          "room_sensor": "Czujnik temperatury"
+        },
+        "data_description": {
+          "room_name": "Krótka nazwa, np. „Gabinet”, do {max_len} znaków, inna niż nazwy pozostałych pomieszczeń.",
+          "room_sensor": "Czujnik temperatury w tym pomieszczeniu. Każdy czujnik może należeć tylko do jednego pomieszczenia."
+        }
+      },
       "rooms_edit": {
-        "title": "Pomieszczenie",
-        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy ani czujników samego termostatu; czujnika sypialni można.",
+        "title": "Edytuj pomieszczenie",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
         "data": {
           "room_name": "Nazwa pomieszczenia",
           "room_sensor": "Czujnik temperatury",
           "delete_room": "Usuń to pomieszczenie"
         },
         "data_description": {
-          "room_name": "Krótka nazwa, np. „Gabinet”, do 40 znaków, inna niż nazwy pozostałych pomieszczeń.",
+          "room_name": "Krótka nazwa, np. „Gabinet”, do {max_len} znaków, inna niż nazwy pozostałych pomieszczeń.",
           "room_sensor": "Czujnik temperatury w tym pomieszczeniu. Każdy czujnik może należeć tylko do jednego pomieszczenia.",
           "delete_room": "Włącz i zatwierdź, aby usunąć to pomieszczenie."
         }
@@ -585,14 +597,15 @@
       "thermostat_shared_zone": "Inna strefa Climate Advisor już używa tego termostatu. Wybierz inny termostat.",
       "lockout_overlap": "Blokada ogrzewania musi być co najmniej 2 °C (3,6 °F) powyżej blokady chłodzenia; w przeciwnym razie, gdy obie są aktywne, są temperatury zewnętrzne, przy których nie wolno ani grzać, ani chłodzić.",
       "room_name_required": "Wpisz nazwę pomieszczenia.",
-      "room_name_invalid": "Użyj nazwy o długości do 40 znaków, w jednym wierszu.",
+      "room_name_invalid": "Użyj nazwy o długości do {max_len} znaków, w jednym wierszu, bez znaków niewidocznych i sterujących.",
       "room_name_duplicate": "Inne pomieszczenie w tej strefie ma już tę nazwę.",
       "room_sensor_not_found": "Ten czujnik nie istnieje. Wybierz inny czujnik.",
       "room_sensor_not_temperature": "Ten czujnik nie mierzy temperatury. Wybierz czujnik temperatury.",
       "room_sensor_is_main": "To główny czujnik wewnętrzny strefy, którego strefa już używa. Wybierz inny czujnik.",
+      "room_sensor_is_outdoor": "To czujnik temperatury zewnętrznej strefy. Wybierz czujnik znajdujący się w pomieszczeniu.",
       "room_sensor_is_companion": "Ten czujnik należy do termostatu, który strefa już odczytuje. Wybierz inny czujnik.",
       "room_sensor_duplicate": "Inne pomieszczenie już używa tego czujnika.",
-      "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń (10). Usuń pomieszczenie, aby dodać kolejne."
+      "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne."
     }
   },
   "issues": {
@@ -663,7 +676,8 @@
     "ai_limit_context": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów; potrzeba co najmniej {required}.",
     "ai_limit_combined": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów. Mieści zarówno pytanie, jak i odpowiedź, więc potrzeba co najmniej {required}.",
     "room_summary": "{name} — {sensor}",
-    "room_add_new": "+ Dodaj pomieszczenie"
+    "room_add_new": "+ Dodaj pomieszczenie",
+    "rooms_full_notice": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne."
   },
   "entity": {
     "binary_sensor": {

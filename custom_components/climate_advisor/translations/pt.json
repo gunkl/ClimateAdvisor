@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Divisões",
-        "description": "Adicione até {max} divisões, cada uma com o seu próprio sensor de temperatura ({count} adicionadas). Por agora as divisões são apenas guardadas: nada muda na forma como esta zona é controlada. Uma próxima versão dará a cada divisão uma saída «precisa de aquecimento / precisa de arrefecimento».",
+        "description": "Adicione até {max} divisões, cada uma com o seu próprio sensor de temperatura ({count} adicionadas). Por agora as divisões são apenas guardadas: nada muda na forma como esta zona é controlada. Uma próxima versão dará a cada divisão uma saída «precisa de aquecimento / precisa de arrefecimento».{notice}",
         "data": {
           "room_manage": "Gerir divisão"
         },
@@ -290,16 +290,28 @@
           "room_manage": "Escolha uma divisão para editar ou adicione uma nova."
         }
       },
+      "rooms_add": {
+        "title": "Adicionar uma divisão",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
+        "data": {
+          "room_name": "Nome da divisão",
+          "room_sensor": "Sensor de temperatura"
+        },
+        "data_description": {
+          "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
+          "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão."
+        }
+      },
       "rooms_edit": {
-        "title": "Divisão",
-        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
+        "title": "Editar divisão",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
         "data": {
           "room_name": "Nome da divisão",
           "room_sensor": "Sensor de temperatura",
           "delete_room": "Eliminar esta divisão"
         },
         "data_description": {
-          "room_name": "Um nome curto, como «Escritório», com até 40 carateres e diferente das suas outras divisões.",
+          "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
           "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão.",
           "delete_room": "Ative e envie para eliminar esta divisão."
         }
@@ -585,14 +597,15 @@
       "thermostat_shared_zone": "Outra zona do Climate Advisor já usa este termóstato. Escolha outro termóstato.",
       "lockout_overlap": "O bloqueio de aquecimento tem de ficar pelo menos 2 °C (3,6 °F) acima do de arrefecimento; caso contrário, com ambos ativos, há temperaturas exteriores em que nem aquecer nem arrefecer é permitido.",
       "room_name_required": "Introduza um nome para a divisão.",
-      "room_name_invalid": "Use um nome com até 40 carateres, numa só linha.",
+      "room_name_invalid": "Use um nome com até {max_len} carateres, numa só linha, sem carateres invisíveis ou de controlo.",
       "room_name_duplicate": "Outra divisão desta zona já tem este nome.",
       "room_sensor_not_found": "Este sensor não existe. Escolha outro sensor.",
       "room_sensor_not_temperature": "Este sensor não mede temperatura. Escolha um sensor de temperatura.",
       "room_sensor_is_main": "Este é o sensor interior principal da zona, que a zona já usa. Escolha outro sensor.",
+      "room_sensor_is_outdoor": "Este é o sensor de temperatura exterior da zona. Escolha um sensor que esteja dentro da divisão.",
       "room_sensor_is_companion": "Este sensor pertence ao termóstato, que a zona já lê. Escolha outro sensor.",
       "room_sensor_duplicate": "Outra divisão já usa este sensor.",
-      "rooms_max_reached": "Esta zona tem o máximo de divisões permitido (10). Elimine uma divisão para adicionar outra."
+      "rooms_max_reached": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra."
     }
   },
   "issues": {
@@ -663,7 +676,8 @@
     "ai_limit_context": "{integration}: a janela de contexto ({setting}) é de {value} tokens; precisa de pelo menos {required}.",
     "ai_limit_combined": "{integration}: a janela de contexto ({setting}) é de {value} tokens. Contém a pergunta e a resposta, por isso precisa de pelo menos {required}.",
     "room_summary": "{name} — {sensor}",
-    "room_add_new": "+ Adicionar uma divisão"
+    "room_add_new": "+ Adicionar uma divisão",
+    "rooms_full_notice": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra."
   },
   "entity": {
     "binary_sensor": {

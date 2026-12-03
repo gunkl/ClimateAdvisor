@@ -28,6 +28,8 @@ MAX_ROOMS = 10
 ROOM_NAME_MAX_LENGTH = 40
 # The fields the options form writes; any other stored field on a room is kept as it is.
 ROOM_FIELDS = ("id", "name", "sensor")
+# Unicode categories a name may not contain: control, format (zero-width, bidi overrides), line/paragraph separators.
+FORBIDDEN_NAME_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp"})
 # Units a numeric reading may carry to count as a temperature when the sensor has no device class.
 TEMPERATURE_UNITS = frozenset(unit.value for unit in UnitOfTemperature)
 
@@ -44,20 +46,22 @@ def stored_rooms(config: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def normalize_room_name(raw: object) -> str:
-    """The name as stored: surrounding whitespace removed."""
-    return raw.strip() if isinstance(raw, str) else ""
+    """The name as stored: Unicode NFC, surrounding whitespace removed."""
+    return unicodedata.normalize("NFC", raw).strip() if isinstance(raw, str) else ""
 
 
 def room_name_error(name: str, rooms: Sequence[Mapping[str, Any]], editing_id: str | None) -> str | None:
     """The ``strings.json`` error for a normalized room name, or None when it is acceptable.
 
-    Required; at most ``ROOM_NAME_MAX_LENGTH`` characters on one line; unique within the zone, ignoring case.
+    Required; at most ``ROOM_NAME_MAX_LENGTH`` characters; no control, format (zero-width, bidi override) or
+    line/paragraph separator characters (so a name of only such characters is refused too); unique within the
+    zone after NFC normalisation, ignoring case.
     """
     if not name:
         return "room_name_required"
-    if len(name) > ROOM_NAME_MAX_LENGTH or any(unicodedata.category(ch) == "Cc" for ch in name):
+    if len(name) > ROOM_NAME_MAX_LENGTH or any(unicodedata.category(ch) in FORBIDDEN_NAME_CATEGORIES for ch in name):
         return "room_name_invalid"
-    folded = name.casefold()
+    folded = normalize_room_name(name).casefold()
     if any(normalize_room_name(r.get("name")).casefold() == folded for r in rooms if r.get("id") != editing_id):
         return "room_name_duplicate"
     return None
@@ -84,13 +88,14 @@ def room_sensor_error(
     exists: bool,
     is_temperature: bool,
     main_sensor: str | None,
+    outdoor_sensor: str | None,
     companions: Sequence[str],
 ) -> str | None:
     """The ``strings.json`` error for a room's sensor, or None when it is acceptable.
 
     The sensor must exist and read temperature. It must not be the zone's main indoor sensor or one of the
-    thermostat's own temperature sensors (both already feed the zone), and must not be another room's
-    sensor. The bedroom (sleep) sensor is allowed (owner decision Q7): listing it gives it a room output.
+    thermostat's own temperature sensors (both already feed the zone), the zone's outdoor sensor, or another
+    room's sensor. The bedroom (sleep) sensor is allowed (owner decision Q7): listing it gives it a room output.
     """
     if not exists:
         return "room_sensor_not_found"
@@ -98,6 +103,8 @@ def room_sensor_error(
         return "room_sensor_not_temperature"
     if main_sensor and sensor == main_sensor:
         return "room_sensor_is_main"
+    if outdoor_sensor and sensor == outdoor_sensor:
+        return "room_sensor_is_outdoor"
     if sensor in companions:
         return "room_sensor_is_companion"
     if any(r.get("sensor") == sensor for r in rooms if r.get("id") != editing_id):

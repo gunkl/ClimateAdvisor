@@ -50,6 +50,10 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
   are `<entry_id>_room_<id>_demand` (and `_delta`), so a renamed room or a swapped sensor keeps its history.
 - **Unknown fields are kept:** a field the form does not show (a later release's `drives`, `when`, own range or
   priority) is carried over when the room is saved again (`rooms.build_room`, as `scheduler.SCHEDULE_FIELDS` does).
+- **Invariant (later releases must keep it):** `rooms` is always a list, and every room's `id` is always a
+  string. This release's save path writes back only the entries `stored_rooms` returns, so a later release that
+  stored a room without a string id (or `rooms` as anything but a list) would have that data dropped when an
+  older release saves the zone's rooms.
 - **Reading:** always `rooms.stored_rooms(config)`: a missing key (an entry from before rooms) or a non-list value
   reads as `[]`; an entry that is not a dict with a string `id` is skipped. No config-entry version bump and no
   migration: older releases ignore the key.
@@ -62,30 +66,39 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 
 ## Configure → Rooms (PR 1, as built)
 
-Menu entry `rooms`, right after Temperature Sources. Two steps, the TOU scheduler's list and edit pattern:
+Menu entry `rooms`, right after Temperature Sources. The TOU scheduler's list and edit pattern:
 
-- `rooms` lists each room as "name — sensor" plus "+ Add a room". At 10 rooms "Add" is not offered and the form
-  shows `rooms_max_reached`.
-- `rooms_edit` adds or edits one room: **Room name** (`room_name`), **Temperature sensor** (`room_sensor`, a
-  `sensor` entity picker filtered to temperature), and **Delete this room** (`delete_room`, editing only; deleting
-  skips validation). A validation error keeps what was typed.
+- `rooms` lists each room as "name — sensor friendly name" (the entity id when the sensor has no state) plus
+  "+ Add a room". At 10 rooms "Add" is not offered and the step description says why (the `rooms_full_notice`
+  text in the `{notice}` placeholder; a notice, not an error).
+- `rooms_add` ("Add a room") and `rooms_edit` ("Edit room") share one form: **Room name** (`room_name`),
+  **Temperature sensor** (`room_sensor`, a `sensor` entity picker with no device-class filter: the server rules
+  below decide), and, editing only, **Delete this room** (`delete_room`; deleting skips validation). A validation
+  error keeps what was typed. If the room being edited no longer exists when the form is opened or submitted
+  (deleted from another settings dialog), the flow returns to the list; an edit never turns into an add.
+- Limits reach the text through placeholders (`{max}` rooms, `{max_len}` characters), never hard-coded numbers.
 
 Validation (`rooms.py`, pure; the flow passes in live facts):
 
 | Rule | Error |
 |---|---|
 | Name required after trimming | `room_name_required` |
-| Name at most 40 characters (`ROOM_NAME_MAX_LENGTH`), one line (no control characters) | `room_name_invalid` |
-| Name unique in the zone, ignoring case | `room_name_duplicate` |
+| Name at most 40 characters (`ROOM_NAME_MAX_LENGTH`); no Unicode `Cc`, `Cf`, `Zl` or `Zp` characters (control, zero-width, bidi overrides, line/paragraph separators), so a name made only of them is refused too | `room_name_invalid` |
+| Name unique in the zone after NFC normalisation, ignoring case (casefold); the name is stored NFC and trimmed | `room_name_duplicate` |
 | Sensor exists (a state, or an entity registry entry for a sensor that is offline now) | `room_sensor_not_found` |
 | Sensor reads temperature: device class `temperature` (state or registry), or a numeric state in °F, °C or K | `room_sensor_not_temperature` |
 | Not the zone's main indoor sensor (`indoor_temp_entity` while `indoor_temp_source` is `sensor` or `input_number`) | `room_sensor_is_main` |
+| Not the zone's outdoor sensor (`outdoor_temp_entity` while `outdoor_temp_source` is `sensor` or `input_number`) | `room_sensor_is_outdoor` |
 | Not one of the thermostat's own temperature sensors (`indoor_temp.discover_companion_temp_sensors`), whatever the companion setting | `room_sensor_is_companion` |
 | Not another room's sensor | `room_sensor_duplicate` |
 | At most 10 rooms (the list hides "Add"; the edit step refuses an add past the cap) | `rooms_max_reached` |
 
-The bedroom (sleep) sensor is allowed (Q7). A room saved earlier whose sensor later becomes the main sensor is kept;
-PR 3 decides what such a room shows.
+The bedroom (sleep) sensor is allowed (Q7).
+
+**Not re-validated later:** the rules run only when a room is saved. A later change elsewhere (the main indoor or
+outdoor source switched to a room's sensor, a thermostat that gains a companion sensor, a sensor that loses its
+temperature class) leaves the stored room as it is. PR 3 must tolerate such rooms (for example by keeping their
+output, or marking them unavailable with a reason), never fail setup on them.
 
 ## Entities (PR 3, planned)
 

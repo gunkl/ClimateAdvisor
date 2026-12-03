@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "房間",
-        "description": "最多可新增 {max} 個房間，每個房間使用自己的溫度感測器（已新增 {count} 個）。目前房間只會被儲存：此區域的控制方式不會有任何改變。後續版本將為每個房間提供「需要暖氣／需要冷氣」輸出。",
+        "description": "最多可新增 {max} 個房間，每個房間使用自己的溫度感測器（已新增 {count} 個）。目前房間只會被儲存：此區域的控制方式不會有任何改變。後續版本將為每個房間提供「需要暖氣／需要冷氣」輸出。{notice}",
         "data": {
           "room_manage": "管理房間"
         },
@@ -290,16 +290,28 @@
           "room_manage": "選擇要編輯的房間，或新增房間。"
         }
       },
+      "rooms_add": {
+        "title": "新增房間",
+        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。",
+        "data": {
+          "room_name": "房間名稱",
+          "room_sensor": "溫度感測器"
+        },
+        "data_description": {
+          "room_name": "簡短的名稱，例如「書房」，不超過 {max_len} 個字元，且不能與其他房間同名。",
+          "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。"
+        }
+      },
       "rooms_edit": {
-        "title": "房間",
-        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器和溫控器本身的感測器；可以使用臥室感測器。",
+        "title": "編輯房間",
+        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。",
         "data": {
           "room_name": "房間名稱",
           "room_sensor": "溫度感測器",
           "delete_room": "刪除此房間"
         },
         "data_description": {
-          "room_name": "簡短的名稱，例如「書房」，不超過 40 個字元，且不能與其他房間同名。",
+          "room_name": "簡短的名稱，例如「書房」，不超過 {max_len} 個字元，且不能與其他房間同名。",
           "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。",
           "delete_room": "開啟後傳送，即可刪除此房間。"
         }
@@ -585,14 +597,15 @@
       "thermostat_shared_zone": "另一個 Climate Advisor 區域已在使用此溫控器。請選擇其他溫控器。",
       "lockout_overlap": "暖氣鎖定溫度必須比冷氣鎖定溫度至少高 2 °C (3.6 °F)；否則兩者同時生效時，會有既不允許暖氣也不允許冷氣的室外溫度。",
       "room_name_required": "請輸入房間名稱。",
-      "room_name_invalid": "名稱不得超過 40 個字元，且只能佔一行。",
+      "room_name_invalid": "名稱不得超過 {max_len} 個字元，只能佔一行，且不能包含不可見字元或控制字元。",
       "room_name_duplicate": "此區域已有同名的房間。",
       "room_sensor_not_found": "此感測器不存在。請選擇其他感測器。",
       "room_sensor_not_temperature": "此感測器不測量溫度。請選擇溫度感測器。",
       "room_sensor_is_main": "這是此區域的主要室內感測器，區域已在使用。請選擇其他感測器。",
+      "room_sensor_is_outdoor": "這是此區域的室外溫度感測器。請選擇位於房間內的感測器。",
       "room_sensor_is_companion": "此感測器屬於溫控器，區域已在讀取。請選擇其他感測器。",
       "room_sensor_duplicate": "另一個房間已在使用此感測器。",
-      "rooms_max_reached": "此區域的房間數已達上限（10 個）。請先刪除一個房間再新增。"
+      "rooms_max_reached": "此區域的房間數已達上限（{max} 個）。請先刪除一個房間再新增。"
     }
   },
   "issues": {
@@ -663,7 +676,8 @@
     "ai_limit_context": "{integration}：上下文視窗（{setting}）為 {value} 個 token，至少需要 {required} 個。",
     "ai_limit_combined": "{integration}：上下文視窗（{setting}）為 {value} 個 token。問題與回答都要放在其中，因此至少需要 {required} 個。",
     "room_summary": "{name} — {sensor}",
-    "room_add_new": "+ 新增房間"
+    "room_add_new": "+ 新增房間",
+    "rooms_full_notice": "此區域的房間數已達上限（{max} 個）。請先刪除一個房間再新增。"
   },
   "entity": {
     "binary_sensor": {

@@ -1204,7 +1204,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     _setpoints_acknowledged: dict[str, Any] = {}
     # Issue #1336: the failed AI limit checks shown by async_step_ai_limits_warning.
     _ai_limits_text: str = ""
-    # Issue #1353: the room async_step_rooms_edit() edits (None: add a new one).
+    # Issue #1353: the room async_step_rooms_edit() edits (None: none picked).
     _editing_room_id: str | None = None
 
     def __init__(self) -> None:
@@ -1223,7 +1223,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         # Which schedule (by id) async_step_scheduler_edit() is editing, set by
         # async_step_scheduler() before navigating in; None means "add new" (Issue #786).
         self._editing_schedule_id: str | None = None
-        # Which room (by id) async_step_rooms_edit() is editing; None means "add new" (Issue #1353).
+        # Which room (by id) async_step_rooms_edit() is editing; None when adding (Issue #1353).
         self._editing_room_id: str | None = None
 
     def _apply_step_input(self, user_input: dict[str, Any], clearable_keys: tuple[str, ...]) -> None:
@@ -1650,28 +1650,49 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             return cast(str | None, data.get("indoor_temp_entity"))
         return None
 
+    def _zone_outdoor_sensor(self) -> str | None:
+        """The zone's outdoor temperature sensor: the picked entity while the outdoor source is a sensor or helper."""
+        data = self.config_entry.data
+        if data.get("outdoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
+            return cast(str | None, data.get("outdoor_temp_entity"))
+        return None
+
+    def _room_sensor_label(self, sensor: str) -> str:
+        """The sensor's friendly name for the room list, or its entity id when it has no state."""
+        state = self.hass.states.get(sensor) if sensor else None
+        return state.name if state is not None else sensor
+
     async def async_step_rooms(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         """List the zone's rooms; choose one to edit, or add a new one while under ``MAX_ROOMS``."""
         room_list = rooms.stored_rooms(self.config_entry.data)
 
         if user_input is not None:
             selection = user_input["room_manage"]
-            self._editing_room_id = None if selection == ROOMS_ADD else selection
+            if selection == ROOMS_ADD:
+                self._editing_room_id = None
+                return await self.async_step_rooms_add()
+            self._editing_room_id = selection
             return await self.async_step_rooms_edit()
 
         texts = await _async_texts(self.hass)
         options = [
             selector.SelectOptionDict(
                 value=r["id"],
-                label=_text(texts, "room_summary", name=str(r.get("name", "")), sensor=str(r.get("sensor", ""))),
+                label=_text(
+                    texts,
+                    "room_summary",
+                    name=str(r.get("name", "")),
+                    sensor=self._room_sensor_label(str(r.get("sensor", ""))),
+                ),
             )
             for r in room_list
         ]
-        errors: dict[str, str] = {}
+        notice = ""
         if len(room_list) < rooms.MAX_ROOMS:
             options.append(selector.SelectOptionDict(value=ROOMS_ADD, label=_text(texts, "room_add_new")))
         else:
-            errors["base"] = "rooms_max_reached"
+            # At the cap "Add" is not offered; the description says why (a notice, not an error).
+            notice = "\n\n" + _text(texts, "rooms_full_notice", max=str(rooms.MAX_ROOMS))
 
         return self.async_show_form(
             step_id="rooms",
@@ -1682,16 +1703,31 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     ),
                 }
             ),
-            errors=errors,
-            description_placeholders={"count": str(len(room_list)), "max": str(rooms.MAX_ROOMS)},
+            description_placeholders={"count": str(len(room_list)), "max": str(rooms.MAX_ROOMS), "notice": notice},
         )
 
+    async def async_step_rooms_add(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
+        """Add one room (a new uuid). Saving needs no reload: nothing reads the rooms yet (no repair is raised)."""
+        return await self._room_form("rooms_add", None, user_input)
+
     async def async_step_rooms_edit(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
-        """Add, edit or delete one room. Saving needs no reload: nothing reads the rooms yet (no repair is raised)."""
+        """Edit or delete one room (its id is kept). A room that no longer exists returns to the list."""
+        editing_id = self._editing_room_id
+        existing = next((r for r in rooms.stored_rooms(self.config_entry.data) if r["id"] == editing_id), None)
+        if existing is None:
+            # Deleted elsewhere (another open settings dialog) since it was picked: never turn the edit into an add.
+            _LOGGER.info("Room edit abandoned: the room no longer exists")
+            self._editing_room_id = None
+            return await self.async_step_rooms()
+        return await self._room_form("rooms_edit", existing, user_input)
+
+    async def _room_form(
+        self, step_id: str, existing: dict[str, Any] | None, user_input: dict[str, Any] | None
+    ) -> config_entries.ConfigFlowResult:
+        """The add/edit form of one room: validate, save without a reload, or show the form again with errors."""
         errors: dict[str, str] = {}
         room_list = rooms.stored_rooms(self.config_entry.data)
-        editing_id = self._editing_room_id
-        existing = next((r for r in room_list if r["id"] == editing_id), None) if editing_id else None
+        editing_id = existing["id"] if existing is not None else None
 
         if user_input is not None:
             if existing is not None and user_input.get("delete_room"):
@@ -1716,6 +1752,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 exists=exists,
                 is_temperature=is_temperature,
                 main_sensor=self._zone_main_indoor_sensor(),
+                outdoor_sensor=self._zone_outdoor_sensor(),
                 companions=discover_companion_temp_sensors(self.hass, self.config_entry.data.get("climate_entity")),
             )
             if sensor_error:
@@ -1744,17 +1781,20 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         )
         schema_dict: dict[Any, Any] = {
             vol.Required("room_name", default=defaults.get("room_name") or ""): selector.TextSelector(),
+            # Domain only: the server rules decide what reads temperature (a device class, or a numeric reading in a
+            # temperature unit), so a sensor with no device class can be picked too.
             vol.Required(
                 "room_sensor", description={"suggested_value": defaults.get("room_sensor")}
-            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class="temperature")),
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
         }
         if existing is not None:
             schema_dict[vol.Optional("delete_room", default=False)] = selector.BooleanSelector()
 
         return self.async_show_form(
-            step_id="rooms_edit",
+            step_id=step_id,
             data_schema=vol.Schema(schema_dict),
             errors=errors,
+            description_placeholders={"max": str(rooms.MAX_ROOMS), "max_len": str(rooms.ROOM_NAME_MAX_LENGTH)},
         )
 
     # ---- Sensors & Fan ----

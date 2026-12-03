@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "房间",
-        "description": "最多可添加 {max} 个房间，每个房间使用自己的温度传感器（已添加 {count} 个）。目前房间只会被保存：此区域的控制方式不会有任何变化。后续版本将为每个房间提供“需要制热 / 需要制冷”输出。",
+        "description": "最多可添加 {max} 个房间，每个房间使用自己的温度传感器（已添加 {count} 个）。目前房间只会被保存：此区域的控制方式不会有任何变化。后续版本将为每个房间提供“需要制热 / 需要制冷”输出。{notice}",
         "data": {
           "room_manage": "管理房间"
         },
@@ -290,16 +290,28 @@
           "room_manage": "选择要编辑的房间，或添加新房间。"
         }
       },
+      "rooms_add": {
+        "title": "添加房间",
+        "description": "为房间命名并选择其温度传感器。不能使用此区域的主室内传感器、室外传感器和恒温器自身的传感器；可以使用卧室传感器。",
+        "data": {
+          "room_name": "房间名称",
+          "room_sensor": "温度传感器"
+        },
+        "data_description": {
+          "room_name": "简短的名称，例如“书房”，不超过 {max_len} 个字符，且不能与其他房间重名。",
+          "room_sensor": "此房间的温度传感器。每个传感器只能属于一个房间。"
+        }
+      },
       "rooms_edit": {
-        "title": "房间",
-        "description": "为房间命名并选择其温度传感器。不能使用此区域的主室内传感器和恒温器自身的传感器；可以使用卧室传感器。",
+        "title": "编辑房间",
+        "description": "为房间命名并选择其温度传感器。不能使用此区域的主室内传感器、室外传感器和恒温器自身的传感器；可以使用卧室传感器。",
         "data": {
           "room_name": "房间名称",
           "room_sensor": "温度传感器",
           "delete_room": "删除此房间"
         },
         "data_description": {
-          "room_name": "简短的名称，例如“书房”，不超过 40 个字符，且不能与其他房间重名。",
+          "room_name": "简短的名称，例如“书房”，不超过 {max_len} 个字符，且不能与其他房间重名。",
           "room_sensor": "此房间的温度传感器。每个传感器只能属于一个房间。",
           "delete_room": "开启并提交即可删除此房间。"
         }
@@ -585,14 +597,15 @@
       "thermostat_shared_zone": "另一个 Climate Advisor 区域已在使用此恒温器。请选择其他恒温器。",
       "lockout_overlap": "制热锁定温度必须比制冷锁定温度至少高 2 °C (3.6 °F)；否则两者同时生效时，会有既不允许制热也不允许制冷的室外温度。",
       "room_name_required": "请输入房间名称。",
-      "room_name_invalid": "名称不得超过 40 个字符，且只能占一行。",
+      "room_name_invalid": "名称不得超过 {max_len} 个字符，只能占一行，且不能包含不可见字符或控制字符。",
       "room_name_duplicate": "此区域已有同名房间。",
       "room_sensor_not_found": "此传感器不存在。请选择其他传感器。",
       "room_sensor_not_temperature": "此传感器不测量温度。请选择温度传感器。",
       "room_sensor_is_main": "这是此区域的主室内传感器，区域已在使用。请选择其他传感器。",
+      "room_sensor_is_outdoor": "这是此区域的室外温度传感器。请选择位于房间内的传感器。",
       "room_sensor_is_companion": "此传感器属于恒温器，区域已在读取。请选择其他传感器。",
       "room_sensor_duplicate": "另一个房间已在使用此传感器。",
-      "rooms_max_reached": "此区域的房间数已达上限（10 个）。请先删除一个房间再添加。"
+      "rooms_max_reached": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。"
     }
   },
   "issues": {
@@ -663,7 +676,8 @@
     "ai_limit_context": "{integration}：上下文窗口（{setting}）为 {value} 词元；至少需要 {required}。",
     "ai_limit_combined": "{integration}：上下文窗口（{setting}）为 {value} 词元。它同时容纳问题和回答，因此至少需要 {required}。",
     "room_summary": "{name} — {sensor}",
-    "room_add_new": "+ 添加房间"
+    "room_add_new": "+ 添加房间",
+    "rooms_full_notice": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。"
   },
   "entity": {
     "binary_sensor": {

@@ -31,6 +31,7 @@ OFFICE = "sensor.office_temperature"
 STUDY = "sensor.study_temperature"
 NO_CLASS = "sensor.den_reading"  # a numeric reading in °F with no device class
 HUMIDITY = "sensor.office_humidity"
+OUTDOOR = "sensor.porch_temperature"
 _TEMP = {"unit_of_measurement": "°F", "device_class": "temperature"}
 
 
@@ -40,17 +41,28 @@ async def _house(make_house, **ca_config):
         profile="scripted",
         initial_indoor_f=72.0,
         sim_config={"companion_sensor": True},  # the thermostat's own finer temperature sensor, on its device
-        extra_states={MAIN: "72.0", BEDROOM: "68.5", OFFICE: "71.2", STUDY: "70.4", NO_CLASS: "69.0", HUMIDITY: "41"},
+        extra_states={
+            MAIN: "72.0",
+            BEDROOM: "68.5",
+            OFFICE: "71.2",
+            STUDY: "70.4",
+            NO_CLASS: "69.0",
+            HUMIDITY: "41",
+            OUTDOOR: "40.0",
+        },
         ca_config={
             "indoor_temp_source": "sensor",
             "indoor_temp_entity": MAIN,
             "sleep_indoor_temp_entity": BEDROOM,
+            "outdoor_temp_source": "sensor",
+            "outdoor_temp_entity": OUTDOOR,
             **ca_config,
         },
     )
     hass = house.hass
-    for entity_id in (MAIN, BEDROOM, OFFICE, STUDY):
+    for entity_id in (MAIN, BEDROOM, STUDY, OUTDOOR):
         hass.states.async_set(entity_id, hass.states.get(entity_id).state, _TEMP)
+    hass.states.async_set(OFFICE, "71.2", {**_TEMP, "friendly_name": "Office temperature"})
     hass.states.async_set(NO_CLASS, "69.0", {"unit_of_measurement": "°F"})
     hass.states.async_set(HUMIDITY, "41", {"unit_of_measurement": "%", "device_class": "humidity"})
     return house
@@ -85,8 +97,13 @@ def _choices(result) -> list[str]:
 async def _submit_room(house, result, manage: str, room: dict):
     options = house.hass.config_entries.options
     result = await options.async_configure(result["flow_id"], {"room_manage": manage})
-    _form(result, "rooms_edit")
+    _form(result, "rooms_add" if manage == "add_new" else "rooms_edit")
     return await options.async_configure(result["flow_id"], room)
+
+
+def _labels(result) -> list[str]:
+    field = next(k for k in result["data_schema"].schema if str(k) == "room_manage")
+    return [o["label"] for o in result["data_schema"].schema[field].config["options"]]
 
 
 def _reload_issue(house):
@@ -100,7 +117,7 @@ async def test_add_edit_delete_a_room_without_a_reload(make_house) -> None:
 
     result = await _open_rooms(house)
     assert _choices(result) == ["add_new"]
-    assert result["description_placeholders"] == {"count": "0", "max": str(MAX_ROOMS)}
+    assert result["description_placeholders"] == {"count": "0", "max": str(MAX_ROOMS), "notice": ""}
     result = await _submit_room(house, result, "add_new", {"room_name": "  Office ", "room_sensor": OFFICE})
     _form(result, "rooms")  # back at the list
     (room,) = house.ca_entry.data["rooms"]
@@ -108,6 +125,7 @@ async def test_add_edit_delete_a_room_without_a_reload(make_house) -> None:
     assert room["name"] == "Office" and room["sensor"] == OFFICE
     assert len(room["id"]) == 32 and int(room["id"], 16) >= 0
     assert _choices(result) == [room["id"], "add_new"]
+    assert _labels(result)[0] == "Office — Office temperature", "the sensor's friendly name, not its entity id"
 
     # A later release stored a field this form does not show; an edit keeps it and keeps the id.
     house.hass.config_entries.async_update_entry(
@@ -141,7 +159,9 @@ async def test_every_room_error_is_shown_and_the_bedroom_sensor_is_allowed(make_
     _form(result, "rooms")
 
     result = await options.async_configure(result["flow_id"], {"room_manage": "add_new"})
-    _form(result, "rooms_edit")
+    _form(result, "rooms_add")
+    picker = next(k for k in result["data_schema"].schema if str(k) == "room_sensor")
+    assert "device_class" not in result["data_schema"].schema[picker].config, "the server rules decide, not the picker"
     with pytest.raises(InvalidData):  # no sensor: Home Assistant's own schema refuses it
         await options.async_configure(result["flow_id"], {"room_name": "Den"})
     with pytest.raises(InvalidData):  # the picker offers sensors only
@@ -156,16 +176,20 @@ async def test_every_room_error_is_shown_and_the_bedroom_sensor_is_allowed(make_
         ({"room_name": "Den", "room_sensor": "sensor.does_not_exist"}, {"room_sensor": "room_sensor_not_found"}),
         ({"room_name": "Den", "room_sensor": HUMIDITY}, {"room_sensor": "room_sensor_not_temperature"}),
         ({"room_name": "Den", "room_sensor": MAIN}, {"room_sensor": "room_sensor_is_main"}),
+        ({"room_name": "Den", "room_sensor": OUTDOOR}, {"room_sensor": "room_sensor_is_outdoor"}),
+        ({"room_name": "Off\u200bice", "room_sensor": STUDY}, {"room_name": "room_name_invalid"}),
         ({"room_name": "Den", "room_sensor": companion}, {"room_sensor": "room_sensor_is_companion"}),
         ({"room_name": "Den", "room_sensor": OFFICE}, {"room_sensor": "room_sensor_duplicate"}),
     ):
         result = await options.async_configure(result["flow_id"], room)
-        _form(result, "rooms_edit")
+        _form(result, "rooms_add")
         assert result["errors"] == errors, room
+        assert result["description_placeholders"] == {"max": "10", "max_len": "40"}
     assert [r["name"] for r in house.ca_entry.data["rooms"]] == ["Office"], "a refused room is never saved"
 
     result = await options.async_configure(result["flow_id"], {"room_name": "Bedroom", "room_sensor": BEDROOM})
     _form(result, "rooms")
+    # A numeric °F reading with no device class, picked through the flow's own picker.
     result = await _submit_room(house, result, "add_new", {"room_name": "Den", "room_sensor": NO_CLASS})
     _form(result, "rooms")
     assert [(r["name"], r["sensor"]) for r in house.ca_entry.data["rooms"]] == [
@@ -187,8 +211,10 @@ async def test_the_eleventh_room_is_refused(make_house) -> None:
         _form(result, "rooms")
     assert len(house.ca_entry.data["rooms"]) == MAX_ROOMS
     assert "add_new" not in _choices(result)
-    assert result["errors"] == {"base": "rooms_max_reached"}
-    assert result["description_placeholders"] == {"count": "10", "max": "10"}
+    assert not result["errors"], "the cap is a notice in the description, not a red error"
+    placeholders = result["description_placeholders"]
+    assert placeholders["count"] == "10" and placeholders["max"] == "10"
+    assert placeholders["notice"].strip() == "This zone has the most rooms allowed (10). Delete a room to add another."
     with pytest.raises(InvalidData):
         await options.async_configure(result["flow_id"], {"room_manage": "add_new"})
     assert len(house.ca_entry.data["rooms"]) == MAX_ROOMS
@@ -214,10 +240,32 @@ async def test_a_registered_sensor_that_is_offline_now_can_be_added(make_house) 
     result = await _open_rooms(house)
     # A registry id (Home Assistant's selectors accept one) is not an entity id: not found.
     result = await _submit_room(house, result, "add_new", {"room_name": "Attic", "room_sensor": offline.id})
-    _form(result, "rooms_edit")
+    _form(result, "rooms_add")
     assert result["errors"] == {"room_sensor": "room_sensor_not_found"}
     result = await house.hass.config_entries.options.async_configure(
         result["flow_id"], {"room_name": "Attic", "room_sensor": offline.entity_id}
     )
     _form(result, "rooms")
     assert house.ca_entry.data["rooms"][0]["sensor"] == offline.entity_id
+
+
+async def test_editing_a_room_deleted_in_another_dialog_returns_to_the_list(make_house) -> None:
+    """Two settings dialogs: one deletes the room the other is editing; the edit returns to the list, adds nothing."""
+    house = await _house(make_house)
+    options = house.hass.config_entries.options
+    result = await _open_rooms(house)
+    result = await _submit_room(house, result, "add_new", {"room_name": "Office", "room_sensor": OFFICE})
+    room_id = house.ca_entry.data["rooms"][0]["id"]
+
+    editing = await _open_rooms(house)
+    editing = await options.async_configure(editing["flow_id"], {"room_manage": room_id})
+    _form(editing, "rooms_edit")
+    other = await _open_rooms(house)
+    other = await _submit_room(
+        house, other, room_id, {"room_name": "Office", "room_sensor": OFFICE, "delete_room": True}
+    )
+    assert house.ca_entry.data["rooms"] == []
+
+    editing = await options.async_configure(editing["flow_id"], {"room_name": "Study", "room_sensor": STUDY})
+    _form(editing, "rooms")
+    assert house.ca_entry.data["rooms"] == [], "the edit did not turn into an add"

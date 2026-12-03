@@ -203,6 +203,19 @@ Tier B only (`dev_tools/ha_test_integrations/ca_dev_thermostat_sim`, nothing tha
 | Attributes | `emitter_tau_min`, `emitter_f_per_h` on the climate entity. |
 | Tests | `tests_ha/test_dev_sim_hvac_profile.py` (`emitter_step`, the step function), `tests_ha/test_radiator_home_1775.py` (the scenarios a radiator home must satisfy; Phase-1 emitter scenarios slot into its `radiator_house` fixture). |
 
+## Radiator / Underfloor Plant in the Generated-Day Harness (Issue #1775, test infrastructure)
+
+The toy house (`tools/sim_harness/world.py`) can model a radiator or underfloor home. Opt-in: `HouseParams.emitter_tau_h` is the emitter's time constant in hours; `None` (the default, and what every drawn day uses) is the forced-air plant, byte for byte (`to_dict()` omits the key; `tests/test_sim_emitter_plant_1775.py` pins a day's trajectory by sha256).
+
+| Item | Behaviour |
+|---|---|
+| Model | While the thermostat calls for heat, `E' = a E + (1 - a) q_h u` with `a = exp(-dt/tau_e)` (`q_h` = `heat_gain_f_hr`, `u` = 1 while heating); `E` (F/hr) heats the air in place of the furnace term. These are `predictor_emitter`'s equations (docs/predictor-emitter-spec.md "Model"), the exact discretisation, so any step size is stable. Cooling stays direct. |
+| Effects | The room warms slowly after a start and keeps rising after the stop; the thermostat decides on its own reading, so the house overshoots as a radiator house does. `tau_e` 0 (or about 0) gives `a = 0`, `E = q_h u`: the forced-air plant to 1e-9. |
+| Overshoot | `overshoot_f` (the furnace coil/duct coast) is still applied at a stop; set it to 0 for a pure radiator plant, the emitter supplies the coast. |
+| CLI | `python tools/simulate.py --generate N --seeds ... --emitter-tau-h 1.0` and `--generate-day SEED --emitter-tau-h 1.0` (also `python -m tools.sim_harness.replay`); `build_plan` / `run_day` / `run_batch` take `emitter_tau_h`. The option is applied after every random draw, so the day is the same day with a different plant. |
+| Scenarios | A saved generated-day scenario or a `NightSpec.house` carries `emitter_tau_h` in its house dict; the key is read by `HouseParams(**house)`. No golden scenario uses it (goldens are locked); the Tier B counterpart is the dev thermostat sim's `emitter_tau_min` above. |
+| Tests | `tests/test_sim_emitter_plant_1775.py`. |
+
 ## Pre-conditions
 
 1. `install_ha_stubs()` must be called before any `custom_components.climate_advisor.*` import

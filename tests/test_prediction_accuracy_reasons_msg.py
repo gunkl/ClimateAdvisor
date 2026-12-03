@@ -56,8 +56,8 @@ def test_scored_reasons_english_unchanged():
     row = _row(pts)
     assert row["scored"] is True
     assert row["reasons"] == [
-        "v4 not better than v3",
-        "v4 not better than no-change",
+        "The Standard model is no better than v3",
+        "The Standard model is no better than “no change”",
         "|bias| 1.00 > 0.5",
         "coverage 0.67 < 0.8",
     ]

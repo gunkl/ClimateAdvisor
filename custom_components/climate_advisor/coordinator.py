@@ -501,8 +501,9 @@ from .promise_journal import (
 )
 from .record_text import msg_text, split_msg_fields
 from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolerates_deviation
-from .room_tracker import read_room_temps_f
-from .rooms import stored_rooms
+from .room_balance import LiveRoom
+from .room_tracker import RoomDemandTracker, read_room_temps_f
+from .rooms import main_indoor_entity, stored_rooms
 from .scheduler import (
     COST_TAG_HIGH,
     Schedule,
@@ -1634,6 +1635,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # client and skill registry serve every zone (install-wide AI settings, Issue #1336): attached from
         # hass.data[AI_SHARED_DATA_KEY] in async_restore_state(), which sets self.claude_client.
         self.claude_client: ClaudeAPIClient | None = None
+        # Issue #1353 (R3a PR 5): the zone's room tracker, set by the sensor platform while the zone is loaded; read by
+        # the Rooms panel's endpoint for each room's current state. None for a zone with no rooms or while unloaded.
+        self.room_tracker: RoomDemandTracker | None = None
         self.ai_skills: AISkillRegistry | None = None
         self._investigation_report_history: list[dict] = []
         self._ai_client_config: dict[str, Any] | None = None
@@ -8350,7 +8354,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _emitter_active(self) -> bool:
         """True when this zone's ``heating_system`` is radiators or underfloor (no option stored: forced air)."""
-        return emitter_shadow.is_emitter_system(getattr(self, "config", None))
+        return prediction_engines.is_emitter_system(getattr(self, "config", None))
 
     def _emitter_start_fit(self, reason: str) -> bool:
         """Start one background emitter fit unless one is running or the zone is not a radiators / underfloor zone.
@@ -9555,6 +9559,31 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         out["strips"] = strip_spans(tl, dt_util.now(), lang)
         return out
 
+    def room_balance_inputs(self) -> dict[str, Any]:
+        """Everything the Rooms panel's endpoint needs from this zone, read on the event loop (Issue #1353, PR 5).
+
+        The endpoint builds its payload in the executor from these (``room_balance.build_room_balance`` keywords, the
+        chart log's window readers and the clock), so no coordinator attribute is read off the loop. Read-only: nothing
+        here changes zone state, and nothing here (or in the panel) moves a register or damper.
+        """
+        tracker = self.room_tracker
+        zone_rooms = stored_rooms(self.config)
+        live: dict[str, LiveRoom] = {}
+        for room in zone_rooms:
+            reading = tracker.reading(str(room["id"])) if tracker is not None else None
+            if reading is not None:
+                live[str(room["id"])] = LiveRoom(state=reading.state, temp_f=reading.temp_f)
+        return {
+            "rooms": zone_rooms,
+            "main_entity": main_indoor_entity(self.config),
+            "live": live,
+            "unit": self.config.get("temp_unit", "fahrenheit"),
+            "zone_hvac_action": self._read_chart_hvac_action() or None,
+            "now": dt_util.now(),
+            "window_fn": self._chart_log.rows_between,
+            "raw_fn": self._chart_log.raw_entries,
+        }
+
     def timeline_operations_lines(self) -> list[str]:
         """The briefing's operations section (read from the timeline), or [] without one."""
         tl = self._surface_timeline()
@@ -10591,6 +10620,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return prediction_engines.shadow_id(self.config)
         except Exception:  # noqa: BLE001 - display only
             return "none"
+
+    def effective_engines(self) -> dict[str, str]:
+        """The engines in force, keyed by their setting name, for the read-only Settings view (Issue #1775): the stored
+        choice may be unavailable for this heating system or equal to the primary. Display only. Never raises."""
+        return {"primary_engine": self.primary_engine_id(), "shadow_engine": self.shadow_engine_id()}
 
     def engine_running(self, engine_id: str) -> bool:
         """True when ``engine_id`` is the primary or the shadow (at most two engines run, Issue #1230 O3).
@@ -19005,9 +19039,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
           - last_rejection: the most recent rejection event dict, or None
 
         ``for_display=True`` (the dashboard payload and the AI context, Issue #1775) adds ``ended`` per type (normal
-        stretch ends, see ``_is_stretch_end``), leaves them out of ``attempts`` and drops the ventilation-fan row
-        when no fan is configured. The default keeps the shape the ``thermal_learning_health`` sensor attribute has
-        always had (automations may read it).
+        stretch ends, see ``_is_stretch_end``), ``skips`` (per-code counts without the ends), ``skipped`` (their
+        sum) and ``last_skip`` (the newest event that is not an end, else None), leaves the ends out of ``attempts`` and
+        drops the ventilation-fan row when no fan is configured. The default keeps the shape the
+        ``thermal_learning_health`` sensor attribute has always had (automations may read it).
         """
         all_obs_types = [
             OBS_TYPE_PASSIVE_DECAY,
@@ -19082,9 +19117,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "last_rejection": last,
             }
             if for_display:
-                ended = sum(1 for ev in events if self._is_stretch_end(obs_type, ev))
+                # Issue #1775: the one place that decides which stored events are normal stretch ends. The dashboard and
+                # the AI context read ``skipped`` / ``skips`` / ``last_skip`` and never re-apply the rule.
+                skips: dict[str, int] = {}
+                last_skip = None
+                ended = 0
+                for ev in events:
+                    if self._is_stretch_end(obs_type, ev):
+                        ended += 1
+                        continue
+                    code = ev.get("reason_code", REJECT_ABANDONED)
+                    if code in rejection_counts:
+                        skips[code] = skips.get(code, 0) + 1
+                    last_skip = ev
                 health[obs_type]["ended"] = ended
                 health[obs_type]["attempts"] -= ended
+                health[obs_type]["skips"] = skips
+                health[obs_type]["skipped"] = sum(skips.values())
+                health[obs_type]["last_skip"] = last_skip
 
         # Issue #1512: the pooled cycle model's current fit per mode (the codes above count what it excluded)
         _cache = getattr(self.learning._state, "thermal_model_cache", None)

@@ -34,6 +34,7 @@ MENU_AI = "ha:options.step.init.menu_options.ai_settings"
 MENU_CORE = "ha:options.step.init.menu_options.core"
 MENU_SENSORS = "ha:options.step.init.menu_options.sensors"
 MENU_GITHUB = "ha:options.step.init.menu_options.github_settings"
+MENU_LEARNING = "ha:options.step.init.menu_options.advanced"
 FIELD_FAN = "ha:options.step.sensors.data.fan_entity"
 TAB_SETTINGS = "fe:dashboard.core.tab_settings"
 TAB_ANALYSIS = "fe:dashboard.core.tab_analysis"
@@ -41,6 +42,10 @@ TAB_DEBUG = "fe:dashboard.core.tab_debug"
 ACTIONS = "fe:dashboard.core.actions"
 SEND_BRIEFING = "fe:dashboard.core.menu_send_briefing"
 ENGINE = "fe:settings.primary_engine.label"
+HS_MENU = "ha:options.step.core.title"
+HS_FIELD = "ha:options.step.core.data.heating_system"
+HS_GROUP_FE = "fe:settings.group.equipment.title"  # the dashboard Settings page lists Heating system under Equipment
+HS_FIELD_FE = "fe:settings.heating_system.label"
 
 # message -> labels it names
 REFERENCES: dict[str, list[str]] = {
@@ -57,6 +62,7 @@ REFERENCES: dict[str, list[str]] = {
     "ha:options.error.whf_command_only_warning": [MENU_SENSORS],
     "ha:options.step.sensors.data_description.fan_state_entity": [FIELD_FAN],
     "fe:settings.fan_state_entity.description": ["fe:settings.fan_entity.label"],
+    "fe:settings.engine_in_use_same": [MENU_LEARNING],
     # Dashboard tabs, Settings groups and settings, buttons, chart controls
     "fe:dashboard.chart.cap.door_sensors": [TAB_SETTINGS, "fe:settings.group.sensors.title"],
     "fe:dashboard.chart.cap.humidity_indoor": [TAB_SETTINGS, "fe:settings.group.sensors.title"],
@@ -65,6 +71,7 @@ REFERENCES: dict[str, list[str]] = {
     "fe:dashboard.chart.cap.fan": [TAB_SETTINGS, "fe:settings.group.equipment.title"],
     "fe:dashboard.chart.cap.occupancy": [TAB_SETTINGS, "fe:settings.group.occupancy.title"],
     "fe:dashboard.core.report_ai_disabled": [TAB_SETTINGS, "fe:settings.group.ai.title"],
+    "fe:dashboard.chart.empty.v4_other_leads": ["fe:dashboard.chart.lead.label|head"],
     "fe:dashboard.chart.cap.v4_running": [TAB_SETTINGS, ENGINE],
     "fe:dashboard.chart.engines.settings_link": [TAB_SETTINGS, ENGINE],
     "fe:dashboard.chart.series.why_v4_off": [TAB_SETTINGS, ENGINE],
@@ -77,7 +84,6 @@ REFERENCES: dict[str, list[str]] = {
     "fe:dashboard.analysis.days.cost_set_rate": [TAB_SETTINGS],
     "fe:dashboard.chart.role.aria.other": [TAB_SETTINGS],
     "fe:dashboard.chart.role.word.other": [TAB_SETTINGS],
-    "fe:dashboard.chart.empty.v4_other_leads": ["fe:dashboard.chart.lead.label|head"],
     "fe:dashboard.analysis.days.tip.hvac_mode": ["fe:dashboard.analysis.days.row.hvac_runtime"],
     "fe:status.auto.override_stuck": [TAB_DEBUG],
     "fe:briefing.suggestions": [TAB_ANALYSIS],
@@ -90,6 +96,11 @@ REFERENCES: dict[str, list[str]] = {
     "fe:learning.suggestion.humid_overcool": [TAB_SETTINGS, "fe:settings.humid_overcool_enabled.label"],
     "fe:settings.energy_rate.description": [TAB_ANALYSIS],
     "fe:settings.heating_system.description": [TAB_DEBUG],  # Issue #1775
+    # The engine help says where the Radiator / underfloor model appears: Core Settings > Heating system
+    "fe:settings.primary_engine.description": [HS_GROUP_FE, HS_FIELD_FE],
+    "fe:settings.shadow_engine.description": [HS_GROUP_FE, HS_FIELD_FE],
+    "ha:options.step.advanced.data_description.primary_engine": [HS_MENU, HS_FIELD],
+    "ha:options.step.advanced.data_description.shadow_engine": [HS_MENU, HS_FIELD],
     "fe:dashboard.pa.tile.emitter_where": [TAB_DEBUG],  # Issue #1775 (phase 3)
     "ha:options.step.core.data_description.heating_system": [TAB_DEBUG],
     "fe:settings.briefing_notifications_enabled.description": [SEND_BRIEFING, ACTIONS],
@@ -140,7 +151,7 @@ REVIEWED: dict[str, str] = {
 
 _POINTS_SOMEWHERE = re.compile(
     r"Configure|Settings ?[→>,]|\bunder Settings\b|in Settings\b|\b[Tt]ab\b|AI settings|Core Settings|Sensors & Fan"
-    r"|Fan Entity|GitHub [Ii]ntegration|Response Length|\bunder \"|Actions"
+    r"|Fan Entity|GitHub [Ii]ntegration|Response Length|\bunder [\"“„«‘‹「]|Actions|\bunder Equipment\b"
 )
 
 

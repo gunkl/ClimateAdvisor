@@ -345,6 +345,8 @@ class TestInvestigatorContext:
                 "committed": 5,
                 "ended": 100,
                 "rejections": {REJECT_STRETCH_ENDED: 100},
+                "skips": {},
+                "skipped": 0,
             }
         }
         ctx = self._ctx(health)
@@ -358,6 +360,8 @@ class TestInvestigatorContext:
                 "committed": 1,
                 "ended": 2,
                 "rejections": {REJECT_STRETCH_ENDED: 2, "ols_bad_fit": 3},
+                "skips": {"ols_bad_fit": 3},
+                "skipped": 3,
             }
         }
         ctx = self._ctx(health)

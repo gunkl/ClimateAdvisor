@@ -483,8 +483,8 @@
           "cool_power_kw": "Koelvermogen"
         },
         "data_description": {
-          "primary_engine": "Welke voorspellingsengine Climate Advisor gebruikt: standaardmodel (v4) (standaard) of v3. Deze bepaalt de timing van voorverwarmen en voorkoelen, de plafondbeveiliging, het sluitmoment van ramen en de verlagingsdiepte, en is de hoofdlijn in de statusgrafiek en het plan voor de komende 24 uur. Zolang de gekozen engine nog leert, gebruiken die beslissingen hun standaardgedrag (nooit de andere engine) en toont de grafiek de schatting op basis van het schema. Het Radiator-/vloerverwarmingsmodel is beschikbaar voor woningen met radiatoren of vloerverwarming.",
-          "shadow_engine": "Optionele tweede engine die als vergelijkingslijn wordt getekend. Moet verschillen van de voorspellingsengine. Alleen deze twee engines draaien; elke andere staat uit. Het Radiator-/vloerverwarmingsmodel is beschikbaar voor woningen met radiatoren of vloerverwarming.",
+          "primary_engine": "Welke voorspellingsengine Climate Advisor gebruikt: standaardmodel (v4) (standaard) of v3. Deze bepaalt de timing van voorverwarmen en voorkoelen, de plafondbeveiliging, het sluitmoment van ramen en de verlagingsdiepte, en is de hoofdlijn in de statusgrafiek en het plan voor de komende 24 uur. Zolang de gekozen engine nog leert, gebruiken die beslissingen hun standaardgedrag (nooit de andere engine) en toont de grafiek de schatting op basis van het schema. Het Radiator-/vloerverwarmingsmodel verschijnt hier zodra Verwarmingssysteem (onder Kerninstellingen) op radiatoren of vloerverwarming staat.",
+          "shadow_engine": "Optionele tweede engine die als vergelijkingslijn wordt getekend. Moet verschillen van de voorspellingsengine. Alleen deze twee engines draaien; elke andere staat uit. Het Radiator-/vloerverwarmingsmodel verschijnt hier zodra Verwarmingssysteem (onder Kerninstellingen) op radiatoren of vloerverwarming staat.",
           "learning_enabled": "Indien ingeschakeld leert Climate Advisor van je handmatige aanpassingen en doet het na verloop van tijd verbetervoorstellen.",
           "adaptive_setback_enabled": "Gebruik de geleerde verwarmings-/koelsnelheid om de maximaal veilige verlagingsdiepte te berekenen. Vereist dat leren is ingeschakeld.",
           "weather_bias_enabled": "Pas een locatiespecifieke correctie toe op de verwachting voor morgen, gebaseerd op de waargenomen nauwkeurigheid van verwachtingen. Vereist dat leren is ingeschakeld.",
@@ -858,7 +858,7 @@
       "options": {
         "none": "Geen",
         "v3": "v3",
-        "v4": "Standaardmodel (luchtverwarming / warmtepomp) (v4)",
+        "v4": "Standaardmodel (v4)",
         "emitter": "Radiator-/vloerverwarmingsmodel"
       }
     },
@@ -916,7 +916,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist sinds Issue #796 — met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
         },
         "action": {
           "name": "Actie",
@@ -934,7 +934,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist sinds Issue #796 — met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
         }
       }
     },
@@ -944,7 +944,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist sinds Issue #796 — met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
         }
       }
     },
@@ -954,7 +954,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist sinds Issue #796 — met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
         }
       }
     },
@@ -964,7 +964,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist sinds Issue #796 — met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is. Controleer dit goed voordat je aanroept — deze service wist gegevens onherroepelijk."
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is. Controleer dit goed voordat je aanroept — deze service wist gegevens onherroepelijk."
         },
         "scope": {
           "name": "Bereik",

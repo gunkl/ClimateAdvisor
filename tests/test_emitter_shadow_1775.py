@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.climate_advisor import api, emitter_scores, emitter_shadow
+from custom_components.climate_advisor import api, emitter_scores, emitter_shadow, prediction_engines
 from custom_components.climate_advisor.const import (
     CONF_HEATING_SYSTEM,
     DEFAULT_HEATING_SYSTEM,
@@ -48,16 +48,16 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakePredictor:
 
 def test_an_entry_without_the_option_is_forced_air_and_runs_nothing() -> None:
     assert DEFAULT_HEATING_SYSTEM == "forced_air"
-    assert emitter_shadow.is_emitter_system({}) is False
-    assert emitter_shadow.is_emitter_system(None) is False
-    assert emitter_shadow.is_emitter_system({"climate_entity": "climate.x"}) is False
-    assert emitter_shadow.is_emitter_system({CONF_HEATING_SYSTEM: "forced_air"}) is False
-    assert emitter_shadow.is_emitter_system({CONF_HEATING_SYSTEM: "heat_pump_of_the_future"}) is False
+    assert prediction_engines.is_emitter_system({}) is False
+    assert prediction_engines.is_emitter_system(None) is False
+    assert prediction_engines.is_emitter_system({"climate_entity": "climate.x"}) is False
+    assert prediction_engines.is_emitter_system({CONF_HEATING_SYSTEM: "forced_air"}) is False
+    assert prediction_engines.is_emitter_system({CONF_HEATING_SYSTEM: "heat_pump_of_the_future"}) is False
 
 
 @pytest.mark.parametrize("value", ["radiators", "underfloor"])
 def test_radiators_and_underfloor_run_the_shadow(value: str) -> None:
-    assert emitter_shadow.is_emitter_system({CONF_HEATING_SYSTEM: value}) is True
+    assert prediction_engines.is_emitter_system({CONF_HEATING_SYSTEM: value}) is True
 
 
 def test_underfloor_may_be_slower_than_radiators() -> None:

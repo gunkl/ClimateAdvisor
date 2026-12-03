@@ -486,6 +486,37 @@ class TestSubmitGithubIssueView:
         assert response.status == 400
         assert response.json_data["error"] == "missing_title"
 
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"title": "t" * 257},
+            {"title": "t", "body": "b" * 65001},
+            {"title": "t", "labels": ["a"] * 6},
+            {"title": "t", "labels": ["x" * 51]},
+            {"title": "t", "labels": [{"name": "bug"}]},
+            {"title": "t", "labels": [""]},
+        ],
+    )
+    def test_oversized_or_malformed_issue_is_refused_before_github(self, body):
+        session = MagicMock()
+        response = self._post(self._coord(), session, body=body)
+        assert response.status == 400
+        assert response.json_data["error"] == "invalid_issue"
+        assert response.json_data["error_code"] == "invalid_issue"
+        session.post.assert_not_called()
+
+    def test_limits_are_inclusive_and_valid_labels_are_forwarded(self):
+        session = MagicMock()
+        resp = MagicMock(status=201)
+        resp.json = AsyncMock(return_value={"html_url": "https://github.com/o/r/issues/8", "number": 8})
+        session.post = MagicMock(return_value=_ctx(resp))
+        labels = ["l" * 50, "bug", "ui", "a", "b"]
+
+        response = self._post(self._coord(), session, body={"title": "t" * 256, "body": "b" * 65000, "labels": labels})
+
+        assert response.json_data["success"] is True
+        assert session.post.call_args.kwargs["json"]["labels"] == labels
+
     def test_created_issue_and_bad_labels_become_bug(self):
         session = MagicMock()
         resp = MagicMock(status=201)

@@ -483,8 +483,8 @@
           "cool_power_kw": "Kühlleistung"
         },
         "data_description": {
-          "primary_engine": "Welche Vorhersage-Engine Climate Advisor verwendet: das Standardmodell (v4) (Standard) oder v3. Sie bestimmt den Zeitpunkt für Vorheizen und Vorkühlen, den Deckenschutz, den Zeitpunkt zum Fensterschließen und die Absenktiefe, und sie ist die Hauptlinie im Status-Diagramm und im Plan „Nächste 24 Stunden“. Solange die gewählte Engine noch lernt, nutzen diese Entscheidungen ihr Standardverhalten (nie die andere Engine), und das Diagramm zeigt die Zeitplan-Schätzung. Das Heizkörper-/Fußbodenheizungsmodell steht für Häuser mit Heizkörpern oder Fußbodenheizung zur Verfügung.",
-          "shadow_engine": "Optionale zweite Engine, die als Vergleichslinie gezeichnet wird. Sie muss sich von der Vorhersage-Engine unterscheiden. Nur diese beiden Engines laufen; jede andere ist ausgeschaltet. Das Heizkörper-/Fußbodenheizungsmodell steht für Häuser mit Heizkörpern oder Fußbodenheizung zur Verfügung.",
+          "primary_engine": "Welche Vorhersage-Engine Climate Advisor verwendet: das Standardmodell (v4) (Standard) oder v3. Sie bestimmt den Zeitpunkt für Vorheizen und Vorkühlen, den Deckenschutz, den Zeitpunkt zum Fensterschließen und die Absenktiefe, und sie ist die Hauptlinie im Status-Diagramm und im Plan „Nächste 24 Stunden“. Solange die gewählte Engine noch lernt, nutzen diese Entscheidungen ihr Standardverhalten (nie die andere Engine), und das Diagramm zeigt die Zeitplan-Schätzung. Das Heizkörper-/Fußbodenheizungsmodell erscheint hier, sobald Heizsystem (unter Kerneinstellungen) auf Heizkörper oder Fußbodenheizung gesetzt ist.",
+          "shadow_engine": "Optionale zweite Engine, die als Vergleichslinie gezeichnet wird. Sie muss sich von der Vorhersage-Engine unterscheiden. Nur diese beiden Engines laufen; jede andere ist ausgeschaltet. Das Heizkörper-/Fußbodenheizungsmodell erscheint hier, sobald Heizsystem (unter Kerneinstellungen) auf Heizkörper oder Fußbodenheizung gesetzt ist.",
           "learning_enabled": "Wenn aktiviert, lernt Climate Advisor aus deinen manuellen Anpassungen und schlägt mit der Zeit Verbesserungen vor.",
           "adaptive_setback_enabled": "Die gelernte Heiz-/Kühlrate nutzen, um die maximal sichere Absenktiefe zu berechnen. Erfordert aktiviertes Lernen.",
           "weather_bias_enabled": "Eine ortsspezifische Korrektur auf die Vorhersage für morgen anwenden, basierend auf der beobachteten Genauigkeit der Vorhersagen. Erfordert aktiviertes Lernen.",
@@ -858,7 +858,7 @@
       "options": {
         "none": "Keine",
         "v3": "v3",
-        "v4": "Standardmodell (Warmluft / Wärmepumpe) (v4)",
+        "v4": "Standardmodell (v4)",
         "emitter": "Heizkörper-/Fußbodenheizungsmodell"
       }
     },
@@ -916,7 +916,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Seit Issue #796 erforderlich — bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
+          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Erforderlich: bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
         },
         "action": {
           "name": "Aktion",
@@ -934,7 +934,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Seit Issue #796 erforderlich — bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
+          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Erforderlich: bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
         }
       }
     },
@@ -944,7 +944,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Seit Issue #796 erforderlich — bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
+          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Erforderlich: bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
         }
       }
     },
@@ -954,7 +954,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Seit Issue #796 erforderlich — bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
+          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Erforderlich: bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
         }
       }
     },
@@ -964,7 +964,7 @@
       "fields": {
         "entry_id": {
           "name": "Zone",
-          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Seit Issue #796 erforderlich — bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist. Prüfe das vor dem Aufruf noch einmal — dieser Dienst löscht Daten unwiderruflich."
+          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Erforderlich: bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist. Prüfe das vor dem Aufruf noch einmal — dieser Dienst löscht Daten unwiderruflich."
         },
         "scope": {
           "name": "Umfang",

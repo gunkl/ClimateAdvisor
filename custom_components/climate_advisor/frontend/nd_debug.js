@@ -186,7 +186,13 @@
     var bias = function (x) { return x == null ? DASH : (Number(x) > 0 ? '+' : '') + err(x); };
     // A stored model graded "none" (too little history) is not a model yet: say so, with the fit's own reason when it gave one.
     var notFitted = !em.has_model || em.confidence === 'none';
-    rows.push([T('emitter.row.model'), !notFitted ? T('emitter.v.model', { when: tDay(em.fitted_at), confidence: em.confidence }) : (em.reason ? T('emitter.v.no_model_reason', { reason: em.reason }) : T('emitter.v.no_model'))]);
+    // Every word comes from the catalog: the confidence grade and the fit's reason (a code from the backend; an unknown or
+    // missing one shows no reason, never the backend's English text).
+    var why = em.reason_code && CAI18N.has('dashboard.debug.emitter.reason.' + em.reason_code) ? T('emitter.reason.' + em.reason_code) : '';
+    var grade = CAI18N.has('dashboard.debug.emitter.v.confidence.' + em.confidence) ? T('emitter.v.confidence.' + em.confidence) : em.confidence;
+    rows.push([T('emitter.row.model'), !notFitted
+      ? T(why ? 'emitter.v.model_reason' : 'emitter.v.model', { when: tDay(em.fitted_at), confidence: grade, reason: why })
+      : (why ? T('emitter.v.no_model_reason', { reason: why }) : T('emitter.v.no_model'))]);
     if (d) {
       rows.push([T('emitter.row.tau'), T('emitter.v.hours', { hours: ND.num(d.tau_e_h, 2) })]);
       rows.push([T('emitter.row.cost_cut'), T('emitter.v.cost_cut', { pct: ND.num(Number(d.cost_cut) * 100, 0) })]);

@@ -952,6 +952,7 @@ API_ENGINES = f"{API_BASE}/engines"
 API_PREDICTION_ACCURACY = f"{API_BASE}/prediction_accuracy"
 API_TIMELINE = f"{API_BASE}/timeline"  # Issue #1230 R3b: the operation timeline, read-only
 API_NIGHT_STRATEGY = f"{API_BASE}/night_strategy"  # Issue #1230 R6: tonight's bedroom strategy (advice), read-only
+API_ROOMS = f"{API_BASE}/rooms"  # Issue #1353 R3a PR 5: per-room register balance advice, read-only
 API_ZONES = f"{API_BASE}/zones"  # Issue #1454: the zone list; names no zone by design, never raises the Repairs card
 
 # Panel
@@ -1016,8 +1017,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "vacation_heat": {
         "label": "Vacation Heating Temperature",
         "description": (
-            "Temperature when heating and on vacation (Issue #1347)."
-            " When not set, vacation uses the away heat temperature minus 3°F."
+            "Temperature when heating and on vacation. When not set, vacation uses the away heat temperature minus 3°F."
         ),
         "category": "setpoints",
         "display_transform": "temp_abs",
@@ -1025,8 +1025,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "vacation_cool": {
         "label": "Vacation Cooling Temperature",
         "description": (
-            "Temperature when cooling and on vacation (Issue #1347)."
-            " When not set, vacation uses the away cool temperature plus 3°F."
+            "Temperature when cooling and on vacation. When not set, vacation uses the away cool temperature plus 3°F."
         ),
         "category": "setpoints",
         "display_transform": "temp_abs",
@@ -1034,7 +1033,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "cool_lockout_outdoor_temp": {
         "label": "No cooling below outdoor",
         "description": (
-            "Climate Advisor does not cool while the outdoor temperature is below this (Issue #1699). It allows"
+            "Climate Advisor does not cool while the outdoor temperature is below this. It allows"
             " cooling again once it is two Celsius degrees warmer. If the house gets hotter than the ceiling by more"
             " than the day's overshoot tolerance, cooling runs anyway. Leave empty for no lockout."
         ),
@@ -1044,7 +1043,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "heat_lockout_outdoor_temp": {
         "label": "No heating above outdoor",
         "description": (
-            "Climate Advisor does not heat while the outdoor temperature is above this (Issue #1699). It allows"
+            "Climate Advisor does not heat while the outdoor temperature is above this. It allows"
             " heating again once it is two Celsius degrees colder. If the house gets colder than the floor by more"
             " than the day's overshoot tolerance, heating runs anyway. Must be at least two Celsius degrees above the"
             " cooling lockout. Leave empty for no lockout."
@@ -1448,8 +1447,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             " learned from your house) or v3 (the established model). It times pre-heat and pre-cool, the ceiling"
             " guard, the window-close time and setback depth, and it is the main line on the Status chart and the"
             " Next 24 hours plan. While it is still learning, those decisions use their default behaviour (never the"
-            " other engine) and the chart shows the schedule estimate. The Radiator / underfloor model is available"
-            " for radiator and underfloor homes."
+            " other engine) and the chart shows the schedule estimate. The Radiator / underfloor model appears here"
+            " once Heating system (under Equipment) is set to radiators or underfloor."
         ),
         "category": "advanced",
         "default": DEFAULT_PRIMARY_ENGINE,
@@ -1459,7 +1458,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "An optional second engine drawn as a comparison line next to the main prediction. It must differ from"
             " the prediction engine. Only the prediction engine and the comparison engine run; any other engine is"
-            " switched off. The Radiator / underfloor model is available for radiator and underfloor homes."
+            " switched off. The Radiator / underfloor model appears here once Heating system (under Equipment) is set"
+            " to radiators or underfloor."
         ),
         "category": "advanced",
         "default": DEFAULT_SHADOW_ENGINE,
@@ -2536,3 +2536,17 @@ ROOM_STALE_MINUTES: float = REMOTE_OFFSET_FRESHNESS_MINUTES
 # this many minutes, so a short sensor dropout (a battery blip, a radio gap) does not wipe the hysteresis and the
 # minimum hold. Exactly this long is still remembered; longer and the room starts fresh. Minutes, no temperature unit.
 ROOM_DROPOUT_GRACE_MINUTES = 15
+
+# Register balance advice (Issue #1353, R3a PR 5; room_balance.py). Display only: it never moves a register.
+# The window the advice looks back over.
+ROOM_BALANCE_WINDOW_DAYS = 7
+# A season (heating or cooling) needs at least this many observed hours in the window before a room gets advice.
+ROOM_BALANCE_MIN_HOURS = 6.0
+# A room whose mean offset from the main sensor, while the system runs, is this far or farther from it gets a hint:
+# 1.5 F internally; 0.8 C is the same limit as shown in a Celsius zone (the number the balancing guide quotes).
+ROOM_BALANCE_LIMIT_F = 1.5
+ROOM_BALANCE_LIMIT_C = 0.8
+# Two consecutive chart rows further apart than this are a gap (a restart, an outage): that stretch is not counted.
+ROOM_BALANCE_MAX_GAP_MINUTES = 60
+# Width of one point of a room's sparkline.
+ROOM_BALANCE_TREND_STEP_MINUTES = 180

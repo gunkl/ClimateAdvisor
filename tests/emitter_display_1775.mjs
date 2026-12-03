@@ -100,12 +100,12 @@ await check('a radiators zone shows the shadow model group with the diagnostics 
   assert.match(text, /Heating days scored\W+9 of the 14 needed/, text);
 });
 
-await check('scores show the emitter, v4 and no change side by side; a missing number is a dash, never 0', async () => {
+await check('scores show the emitter, Standard model (v4) and no change side by side; a missing number is a dash, never 0', async () => {
   const text = await debugText(ENGINES({ emitter: EMITTER() }));
-  assert.match(text, /Average miss 1 h ahead\W+Radiator \/ underfloor model 0\.20 °C · v4 0\.30 °C · no change 0\.50 °C \(n=120\)/, text);
+  assert.match(text, /Average miss 1 h ahead\W+Radiator \/ underfloor model 0\.20 °C · Standard model \(v4\) 0\.30 °C · no change 0\.50 °C \(n=120\)/, text);
   assert.match(text, /Average miss 4 h ahead\W+Collecting: nothing scored yet/, text);
-  assert.match(text, /Average miss 12 h ahead\W+Radiator \/ underfloor model 0\.90 °C · v4 — · no change 1\.40 °C \(n=80\)/, text);
-  assert.match(text, /Bias in the 2 h after heat starts\W+Radiator \/ underfloor model -0\.15 °C · v4 -0\.40 °C \(n=20\)/, text);
+  assert.match(text, /Average miss 12 h ahead\W+Radiator \/ underfloor model 0\.90 °C · Standard model \(v4\) — · no change 1\.40 °C \(n=80\)/, text);
+  assert.match(text, /Bias in the 2 h after heat starts\W+Radiator \/ underfloor model -0\.15 °C · Standard model \(v4\) -0\.40 °C \(n=20\)/, text);
   assert.match(text, /Bias in the 2 h after heat stops\W+Collecting/, text);
 });
 

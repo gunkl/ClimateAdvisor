@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.123] — 2026-12-03
+## [0.9.125] — 2026-12-03
 
 ### Changed
 - #1775 (internal; nothing changes in how the house is controlled): a real-Home-Assistant test suite for radiator (hot-water) homes. The dev thermostat simulator gains a radiator emitter (`emitter_tau_min`, off by default: the heat reaches the room slowly after the call starts and keeps arriving after it stops) and a heat-only mode (`heat_only`), and a new suite models the reporter's home (a heat-only thermostat, degrees C with 0.5 / 0.1 steps, a companion sensor, heating runs of hours) and checks what the #1775 changes do on it: the learned model is not held at low confidence for cooling that cannot happen, long cycles and the 2-minute door rule are learned correctly, the finer companion sensor is proven, kept across a reload and held through a dropout, observe-only follows the thermostat, the slow first hour of a call for heat raises no alarm, and the heating-system option: radiators and underfloor run the shadow model beside the current one without changing any command, forced air runs and stores nothing, and the model survives a restart. Also a lint fix: a long import line in `ai_skills_investigator.py` is wrapped (ruff I001).

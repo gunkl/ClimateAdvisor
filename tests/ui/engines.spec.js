@@ -31,7 +31,7 @@ test.describe('Prediction engines on the Status chart', () => {
     await open(page);
     const row = page.locator('#chart-main-model');
     await expect(row).toBeAttached();
-    await expect(row).toContainText('Main prediction: v4');
+    await expect(row).toContainText('Main prediction: Standard model (v4)');
     await expect(row).toContainText('Comparison: v3');
     await expect(row.locator('a[href="new_dashboard.html#settings"]')).toHaveText(/Prediction engine/);
     await expect(page.locator('#chart-v4-note')).toBeHidden();
@@ -57,9 +57,9 @@ test.describe('Prediction engines on the Status chart', () => {
   });
 
   test('while v4 is fitting the page says it is fitting from your history', async ({ page }) => {
-    await page.route('**/api/climate_advisor/chart_data**', withEngines(engines({ fallback: true, fitting: true, primary_state: 'learning', text: 'Learning: v4 is fitting from your history' })));
+    await page.route('**/api/climate_advisor/chart_data**', withEngines(engines({ fallback: true, fitting: true, primary_state: 'learning', text: 'Learning: Standard model (v4) is fitting from your history' })));
     await open(page);
-    await expect(page.locator('#chart-v4-note')).toHaveText('Learning: v4 is fitting from your history');
+    await expect(page.locator('#chart-v4-note')).toHaveText('Learning: Standard model (v4) is fitting from your history');
     await expect(page.locator('#chart-v4-note')).toHaveAttribute('data-engine-state', 'fitting');
   });
 });

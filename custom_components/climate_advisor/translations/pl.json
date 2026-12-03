@@ -451,7 +451,7 @@
           "cool_power_kw": "Moc chłodzenia"
         },
         "data_description": {
-          "primary_engine": "Którego silnika prognoz używa Climate Advisor: v4 (domyślny) lub v3. Wyznacza czas podgrzewania wstępnego i wstępnego chłodzenia, zabezpieczenie przed przekroczeniem pułapu, moment zamknięcia okien i głębokość obniżenia oraz jest główną linią na wykresie Status i w planie na najbliższe 24 godziny. Dopóki wybrany silnik się uczy, te decyzje działają według zachowania domyślnego (nigdy według drugiego silnika), a wykres pokazuje oszacowanie z harmonogramu.",
+          "primary_engine": "Którego silnika prognoz używa Climate Advisor: model standardowy (v4) (domyślny) lub v3. Wyznacza czas podgrzewania wstępnego i wstępnego chłodzenia, zabezpieczenie przed przekroczeniem pułapu, moment zamknięcia okien i głębokość obniżenia oraz jest główną linią na wykresie Status i w planie na najbliższe 24 godziny. Dopóki wybrany silnik się uczy, te decyzje działają według zachowania domyślnego (nigdy według drugiego silnika), a wykres pokazuje oszacowanie z harmonogramu.",
           "shadow_engine": "Opcjonalny drugi silnik rysowany jako linia porównawcza. Musi różnić się od silnika prognoz. Działają tylko te dwa silniki; każdy inny jest wyłączony.",
           "learning_enabled": "Po włączeniu Climate Advisor uczy się na podstawie Twoich ręcznych zmian i z czasem sugeruje ulepszenia.",
           "adaptive_preheat_enabled": "Użyj wyuczonego tempa ogrzewania do obliczenia czasu startu podgrzewania wstępnego. Wymaga włączonego uczenia się.",
@@ -809,7 +809,7 @@
       "options": {
         "none": "Brak",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Model standardowy (nawiew ciepłego powietrza / pompa ciepła) (v4)"
       }
     },
     "weekday": {

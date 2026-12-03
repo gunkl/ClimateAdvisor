@@ -296,7 +296,7 @@ def night(show_numbers=True) -> dict:
     d = _night(show_numbers)
     d["source_model"] = "v4"
     d["source_note"] = (
-        "From v4. Tonight's bedroom plan is always built on v4's learned rates, whichever prediction model the Status chart shows."
+        "From Standard model (v4). Tonight's bedroom plan is always built on Standard model (v4)'s learned rates, whichever prediction model the Status chart shows."
     )
     d["headline"] = "Keep the windows closed tonight; CA keeps the heat for the bedroom at 66°F."
     d["tradeoffs"] = (

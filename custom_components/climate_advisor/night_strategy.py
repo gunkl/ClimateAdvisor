@@ -985,7 +985,7 @@ FIGURE_KEYS = (
 SOURCE_MODEL = "v4"
 #: English source of the note (tests pin it equal to the ``night.source_note`` catalog entry).
 SOURCE_NOTE = (
-    "From v4. Tonight's bedroom plan is always built on v4's learned rates, "
+    "From Standard model (v4). Tonight's bedroom plan is always built on Standard model (v4)'s learned rates, "
     "whichever prediction model the Status chart shows."
 )
 SOURCE_NOTE_MSG = i18n.Msg("night.source_note")

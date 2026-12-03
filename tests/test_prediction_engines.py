@@ -219,7 +219,7 @@ def test_engine_state_primary_learning_then_ready_and_text() -> None:
     assert s["fallback"] and s["primary_state"] == "learning"
     assert s["text"] == "Prediction: learning — showing the schedule estimate"
     src._v4_fit_running = True
-    assert pe.engine_state(src, {})["text"] == "Learning: v4 is fitting from your history"
+    assert pe.engine_state(src, {})["text"] == "Learning: Standard model (v4) is fitting from your history"
     src._v4_store.v4_model = {"confidence": "low"}
     s = pe.engine_state(src, {})
     assert not s["fallback"] and s["text"] == "" and s["primary_state"] == "ready"

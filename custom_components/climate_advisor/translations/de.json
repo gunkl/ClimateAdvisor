@@ -451,7 +451,7 @@
           "cool_power_kw": "Kühlleistung"
         },
         "data_description": {
-          "primary_engine": "Welche Vorhersage-Engine Climate Advisor verwendet: v4 (Standard) oder v3. Sie bestimmt den Zeitpunkt für Vorheizen und Vorkühlen, den Deckenschutz, den Zeitpunkt zum Fensterschließen und die Absenktiefe, und sie ist die Hauptlinie im Status-Diagramm und im Plan „Nächste 24 Stunden“. Solange die gewählte Engine noch lernt, nutzen diese Entscheidungen ihr Standardverhalten (nie die andere Engine), und das Diagramm zeigt die Zeitplan-Schätzung.",
+          "primary_engine": "Welche Vorhersage-Engine Climate Advisor verwendet: das Standardmodell (v4) (Standard) oder v3. Sie bestimmt den Zeitpunkt für Vorheizen und Vorkühlen, den Deckenschutz, den Zeitpunkt zum Fensterschließen und die Absenktiefe, und sie ist die Hauptlinie im Status-Diagramm und im Plan „Nächste 24 Stunden“. Solange die gewählte Engine noch lernt, nutzen diese Entscheidungen ihr Standardverhalten (nie die andere Engine), und das Diagramm zeigt die Zeitplan-Schätzung.",
           "shadow_engine": "Optionale zweite Engine, die als Vergleichslinie gezeichnet wird. Sie muss sich von der Vorhersage-Engine unterscheiden. Nur diese beiden Engines laufen; jede andere ist ausgeschaltet.",
           "learning_enabled": "Wenn aktiviert, lernt Climate Advisor aus deinen manuellen Anpassungen und schlägt mit der Zeit Verbesserungen vor.",
           "adaptive_preheat_enabled": "Die gelernte Heizrate nutzen, um den Start des Vorheizens zu berechnen. Erfordert aktiviertes Lernen.",
@@ -809,7 +809,7 @@
       "options": {
         "none": "Keine",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Standardmodell (Warmluft / Wärmepumpe) (v4)"
       }
     },
     "weekday": {

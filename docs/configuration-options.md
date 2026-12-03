@@ -154,8 +154,8 @@ Learning only ever gives advice: suggestions never change your settings on their
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | v4 | v4, v3 |
-| **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, v4 |
+| **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | Standard model (v4) | Standard model (v4), v3 |
+| **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, Standard model (v4) |
 | **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time. The three adaptive settings below need it. | On | On, Off |
 | **Adaptive Pre-heat Timing** `adaptive_preheat_enabled` | Times morning pre-heating from how fast your house actually warms, instead of a fixed time. | On | On, Off |
 | **Adaptive Bedtime Setback** `adaptive_setback_enabled` | Sets how far the temperature may drop (or rise) overnight from how fast your house recovers, so it is back on target by morning. | On | On, Off |

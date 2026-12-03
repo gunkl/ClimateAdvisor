@@ -39,7 +39,7 @@
   const EN = {
     "lead.hours": "{n, number} h",
     "lead.days": "{n, plural, one {# day} other {# days}}",
-    "cap.v4_running": "v4 is switched off (Settings → Prediction engine)",
+    "cap.v4_running": "Standard model (v4) is switched off (Settings → Prediction engine)",
     "cap.outdoor_sensor": "No outdoor sensor configured (Settings → Sensors)",
     "cap.fan": "No fan configured (Settings → Equipment)",
     "cap.door_sensors": "No door or window sensors configured (Settings → Sensors)",
@@ -62,9 +62,10 @@
     "series.schedule_label": "Schedule estimate (learning)",
     "series.schedule_role": "shown while the main prediction engine is still learning",
     "series.schedule_note": "Not needed: the main engine has a usable fit",
-    "series.why_v4_off": "v4 is switched off (Settings, Prediction engine)",
+    "series.why_v4_off": "Standard model (v4) is switched off (Settings, Prediction engine)",
     "series.why_v4_no_data": "v4 has no data for this zone yet (it is still learning this house)",
     "series.engine_name": "{engine} {name}",
+    "series.engine_v4": "Standard model (v4)",
     "series.v4_hist_role": "past v4 predictions only (from its backtest); v4 does not forecast {name} yet",
     "series.no_plan": "No plan {name}",
     "series.no_plan_note": "v4 has no no-plan line for {name} yet",
@@ -89,7 +90,7 @@
     "empty.plan_outside": "The plan covers Now and the next days: not in this view",
     "empty.no_plan": "No plan yet",
     "empty.no_steps": "No plan steps to show",
-    "empty.v4_other_leads": "No v4 predictions made {lead} earlier in this view: choose {others} under \"Past v4 lines\"",
+    "empty.v4_other_leads": "No v4 predictions made {lead} earlier in this view: choose {others} under \"Past Standard model (v4) lines\"",
     "empty.no_band": "No target band recorded or scheduled in the loaded time",
     "empty.no_target": "No target recorded or scheduled in the loaded time",
     "empty.no_readings": "No readings from {name} in the loaded time",
@@ -104,7 +105,7 @@
     "lead.none_span": "No past v4 predictions in this view; v4 has them from {first} to {last}",
     "lead.none_view": "No past v4 predictions in this view",
     "lead.none_yet": "v4 has no past predictions to show yet",
-    "lead.label": "Past v4 lines: predicted",
+    "lead.label": "Past Standard model (v4) lines: predicted",
     "role.word.primary": "main prediction",
     "role.word.shadow": "comparison",
     "role.word.other": "not selected in Settings",
@@ -118,9 +119,9 @@
     "role.aria_line": "{head}: {engine}",
     "aria.what_schedule": "schedule estimate while the main engine is still learning",
     "aria.what_v3": "v3 prediction",
-    "aria.what_hist": "v4 past predictions only",
-    "aria.what_base": "v4 forecast if Climate Advisor did nothing",
-    "aria.what_plan": "v4 forecast with plan",
+    "aria.what_hist": "Standard model (v4) past predictions only",
+    "aria.what_base": "Standard model (v4) forecast if Climate Advisor did nothing",
+    "aria.what_plan": "Standard model (v4) forecast with plan",
     "aria.pred_role": "{label}, {what} ({role})",
     "aria.pred": "{label}, {what}",
     "aria.why": "{label}: {why}",
@@ -343,6 +344,8 @@
     }
     return _fmtEn(EN[id] || id, p);
   }
+  // The occupant-facing name of an engine id: v4 is shown as "Standard model (v4)" (the id itself never changes).
+  function _engLabel(id) { return id === 'v4' ? _t('series.engine_v4') : id; }
   // A nested message as a wire param; a temperature; a list.
   function _m(id, p) { return { $t: 'msg', key: _CAT + id, params: p || {} }; }
   function _tp(f) { return { $t: 'temp', f: f, unit: _unitSym() === '°C' ? 'celsius' : 'fahrenheit', d: 0 }; }
@@ -855,7 +858,7 @@
       const label = _iso(_bk(m, 'name'));
       const past = (byLead[_chartLead] || []).map(p => ({ x: _parseTs(p.ts), y: p.temp }));
       const fut = futRaw.map(p => ({ x: _parseTs(p.ts), y: p.temp }));
-      S.push(_mkSeries({ id: 'v4:' + m.id, group: 'predicted', sub: 'plan', short: _t('series.engine_name', { engine: 'v4', name: label }), label, color: 'plan', dash,
+      S.push(_mkSeries({ id: 'v4:' + m.id, group: 'predicted', sub: 'plan', short: _t('series.engine_name', { engine: _engLabel('v4'), name: label }), label, color: 'plan', dash,
         width: 2.5, sensor: m.id, missVs: 'ind:' + m.id, kind: 'pred', disabledReason: v4Lock, note: why, histOnly, pastElsewhere, roughAfter,
         role: histOnly ? _t('series.v4_hist_role', { name: label }) : '' }, v4Ready ? [...past, ...fut] : []));
       if (histOnly) return;   // Issue #1430: no no-plan line (a forecast) for a sensor v4 has only past predictions for
@@ -871,7 +874,7 @@
       const caName = _t('series.climate_advisor_reading');
       const past = (((v4.past || {})._ca || {})[_chartLead] || []).map(p => ({ x: _parseTs(p.ts), y: p.temp }));
       const fut = ((v4.future || {})._ca || []).map(p => ({ x: _parseTs(p.ts), y: p.temp }));
-      S.push(_mkSeries({ id: 'v4:_ca', group: 'predicted', sub: 'plan', short: _t('series.engine_name', { engine: 'v4', name: caName }), label: caName, color: 'plan', dash: [],
+      S.push(_mkSeries({ id: 'v4:_ca', group: 'predicted', sub: 'plan', short: _t('series.engine_name', { engine: _engLabel('v4'), name: caName }), label: caName, color: 'plan', dash: [],
         width: 2.5, sensor: '_ca', missVs: 'ind:_ca', kind: 'pred', disabledReason: v4Lock, note: why, breaks: caBreaks, roughAfter },
         v4Ready ? [...past, ...fut] : []));
       const base = ((v4.baseline || {})._ca || []).map(p => ({ x: _parseTs(p.ts), y: p.temp }));
@@ -1190,11 +1193,11 @@
     const sched = S.find(s => s.id === 'schedule');
     const plan = S.filter(s => s.sub === 'plan');
     const base = S.filter(s => s.sub === 'base');
-    const shadowW = eng.shadow && eng.shadow !== 'none' ? _m('engines.shadow', { engine: eng.shadow }) : _m('engines.none_shadow');
+    const shadowW = eng.shadow && eng.shadow !== 'none' ? _m('engines.shadow', { engine: _engLabel(eng.shadow) }) : _m('engines.none_shadow');
     const settingsLink = '<a href="new_dashboard.html#settings">' + escapeHtml(_t('engines.settings_link')) + '</a>';
     const scoresLink = '<a href="prediction_accuracy.html">' + escapeHtml(_t('engines.scores_link')) + '</a>';
     let predHtml = '<div class="key-row" id="chart-main-model"><span class="key-sub">' + escapeHtml(_t('engines.label')) + '</span><span>' +
-      _tH('engines.line', { primary: eng.primary, comparison: shadowW }, { link: settingsLink }) +
+      _tH('engines.line', { primary: _engLabel(eng.primary), comparison: shadowW }, { link: settingsLink }) +
       (eng.text ? ' ' + escapeHtml(_bk(eng, 'text')) + '.' : '') + ' ' + _tH('engines.scores', {}, { link: scoresLink }) + '</span></div>';
     const ready = !!(v4 && v4.ready);
     // Issue #1430: the prediction rows are grouped by ROLE, in the order Settings gives: the main engine's block first
@@ -1236,8 +1239,8 @@
       if (!inner) return;
       const h = ROLE_HEAD[role];
       predHtml += '<div class="key-role"' + h[0] + ' data-engine="' + escapeHtml(engine) +
-        '" data-role="' + role + '" role="group" aria-label="' + escapeHtml(_t('role.aria_line', { head: _t('role.aria.' + role), engine: engine })) + '"><span class="key-role-label">' +
-        escapeHtml(_t('role.line', { head: _t('role.head.' + role), engine: engine })) + '</span>' + inner + '</div>';
+        '" data-role="' + role + '" role="group" aria-label="' + escapeHtml(_t('role.aria_line', { head: _t('role.aria.' + role), engine: _engLabel(engine) })) + '"><span class="key-role-label">' +
+        escapeHtml(_t('role.line', { head: _t('role.head.' + role), engine: _engLabel(engine) })) + '</span>' + inner + '</div>';
     });
     const outS = S.filter(s => s.group === 'outdoor');
     const outHtml = outS.filter(s => !s.noChip).map(chipFor).join('') +
@@ -1406,7 +1409,7 @@
     const color = _cssVar('--c-' + s.color);
     return {
       caId: s.id,
-      label: s.id.startsWith('v4:') || s.id === 'v3' ? _t('series.engine_name', { engine: s.id.slice(0, 2), name: s.label }) : s.id.startsWith('base:') ? _t('series.no_plan', { name: s.label }) : s.label,
+      label: s.id.startsWith('v4:') || s.id === 'v3' ? _t('series.engine_name', { engine: _engLabel(s.id.slice(0, 2)), name: s.label }) : s.id.startsWith('base:') ? _t('series.no_plan', { name: s.label }) : s.label,
       type: 'line', data: s.data,
       borderColor: color, backgroundColor: 'transparent',
       borderWidth: s.width, borderDash: s.dash, borderCapStyle: s.dash.length && s.dash[0] <= 2 ? 'round' : 'butt',

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.127] — 2026-12-03
+
+### Changed
+- #1775: the default prediction engine (v4) is now shown as "Standard model (v4)", and as "Standard model (forced air / heat pump) (v4)" in the engine pickers, so it reads as a pair with the "Radiator / underfloor model". Only the displayed name changed: the engine, your settings, entity ids and stored data are untouched, and "v4" stays in brackets so you can still recognise it. Chart legends, the Prediction accuracy page, the Debug tab, the Night plan note, the Settings and Configure engine pickers, and every translation are updated.
+
 ## [0.9.117] — 2026-12-02
 
 ### Added

@@ -451,7 +451,7 @@
           "cool_power_kw": "Soğutma gücü"
         },
         "data_description": {
-          "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: v4 (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir.",
+          "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: Standart model (v4) (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir.",
           "shadow_engine": "Karşılaştırma çizgisi olarak çizilen isteğe bağlı ikinci motor. Tahmin motorundan farklı olmalıdır. Yalnızca bu iki motor çalışır; diğerleri kapatılır.",
           "learning_enabled": "Etkinleştirildiğinde Climate Advisor manuel ayarlarınızdan öğrenir ve zamanla iyileştirmeler önerir.",
           "adaptive_preheat_enabled": "Ön ısıtma başlangıç saatini hesaplamak için öğrenilen ısıtma hızını kullanın. Öğrenmenin etkin olmasını gerektirir.",
@@ -809,7 +809,7 @@
       "options": {
         "none": "Yok",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Standart model (havalı ısıtma / ısı pompası) (v4)"
       }
     },
     "weekday": {

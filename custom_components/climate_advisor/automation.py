@@ -356,6 +356,7 @@ from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, vacation_edges
 from .setpoint_verify_decision import (
     ModeAlignmentOutcome,
     SetpointVerifyOutcome,
+    aligned_via_setpoint,
     decide_mode_alignment,
     decide_setpoint_verify,
 )
@@ -878,6 +879,16 @@ class ThermostatCapabilities:
     supports_heat_cool: bool  # a band mode (heat_cool or auto) is offered
     supports_dual_setpoint: bool  # band mode AND target_temp_low/high accepted
     raw_supported_features: int
+
+    @property
+    def heat_only_schedule_auto(self) -> bool:
+        """Heat, no cool, ``auto`` offered, no dual setpoint: ``auto`` is the thermostat's schedule mode (Issue #1756).
+
+        The heat-only ``auto`` shape ``ZoneCapability.mode_allowed`` keeps allowed on equipment alone.
+        """
+        return (
+            self.supports_heat and not self.supports_cool and "auto" in self.modes and not self.supports_dual_setpoint
+        )
 
 
 def parse_thermostat_capabilities(hvac_modes: Any, supported_features: Any) -> ThermostatCapabilities:
@@ -1864,6 +1875,8 @@ class AutomationEngineCallbacks:
 class AutomationEngine:
     """Manages HVAC automations based on daily classification."""
 
+    # Issue #1756: class-level default so an engine built via object.__new__ (tests) still resolves
+    _auto_holds_setpoint: bool = False
     # Issue #1230 R1b: class-level default so an engine built via object.__new__ (tests) still resolves; the
     # coordinator assigns its shared holder in __init__.
     indoor_companion: CompanionSensors | None = None
@@ -2320,6 +2333,9 @@ class AutomationEngine:
         self._temp_command_time: datetime | None = None  # last system-initiated temp setpoint command timestamp
         # single setpoint validation: commanded temp (internal Fahrenheit)
         self._pending_setpoint_single: float | None = None
+        # Issue #1756: a read-back saw the thermostat hold the commanded heat setpoint while reporting "auto".
+        # In memory only (one boost after a restart is fine); cleared by a later read in auto that does not hold.
+        self._auto_holds_setpoint: bool = False
         self._pending_setpoint_mode: str | None = None  # single setpoint validation: commanded mode ("cool"|"heat")
         # Issue #1194 (a): the COMFORT target behind ``_pending_setpoint_single`` (which is the COMMANDED value,
         # i.e. target + remote-sensor offset). Re-asserting writers pass this back through the single setpoint
@@ -6683,6 +6699,7 @@ class AutomationEngine:
             whf_owns_hvac=bool(self._whf_owns_hvac()),
             dry_run=bool(self.dry_run),
             command_in_progress=bool(self._hvac_command_pending or self._temp_command_pending),
+            **self._setpoint_alignment_inputs(state, requested),
         )
         rec = self._hvac_write_record
         now = dt_util.now()
@@ -6695,11 +6712,21 @@ class AutomationEngine:
                 # describes a fault, so the open episode must not linger on Status for hours.
                 self._close_mode_episode_quietly("manual control began")
             return outcome
-        if outcome is ModeAlignmentOutcome.ALIGNED:
+        if outcome in (ModeAlignmentOutcome.ALIGNED, ModeAlignmentOutcome.ALIGNED_VIA_SETPOINT):
             self._update_write_record(apply_skip_reason=None)
+            self._auto_holds_setpoint = outcome is ModeAlignmentOutcome.ALIGNED_VIA_SETPOINT
+            if self._auto_holds_setpoint:
+                _LOGGER.debug(
+                    "HVAC mode aligned via setpoint: requested %s, thermostat reports 'auto' and holds the setpoint "
+                    "(entity=%s)",
+                    requested,
+                    self.climate_entity,
+                )
             self._recover_mode_episode(requested)
             return outcome
         # MISALIGNED
+        if announce and live == "auto":
+            self._auto_holds_setpoint = False  # Issue #1756: a read in auto that does not hold -> boost allowed again
         since = rec.mismatch_since or now
         self._update_write_record(apply_skip_reason=None, mismatch_since=since)
         if not announce:
@@ -6737,6 +6764,32 @@ class AutomationEngine:
                     },
                 )
         return outcome
+
+    def _setpoint_alignment_inputs(self, state: Any, requested: str | None) -> dict[str, Any]:
+        """The Issue #1756 facts ``decide_mode_alignment`` needs to judge a heat-only ``auto`` by the setpoint.
+
+        The commanded setpoint counts only when the last setpoint write was for the requested mode.
+        """
+        commanded = self._pending_setpoint_single if self._pending_setpoint_mode == requested else None
+        return {
+            "heat_only_schedule_auto": self._get_thermostat_capabilities().heat_only_schedule_auto,
+            "reported_setpoint_f": read_state_temp_f(state, "temperature", self._temp_unit)
+            if state is not None
+            else None,
+            "commanded_setpoint_f": commanded,
+        }
+
+    def live_mode_aligned_via_setpoint(self, requested: str | None = None) -> bool:
+        """True when the thermostat reports ``auto`` but holds the heat setpoint Climate Advisor sent (Issue #1756).
+
+        The one answer for the read-back, ``reconcile_mode_episode`` and the Status / diagnostics mirrors.
+        """
+        requested = requested or self._last_commanded_hvac_mode
+        state = self.hass.states.get(self.climate_entity)
+        live = getattr(state, "state", None) if state is not None else None
+        return aligned_via_setpoint(
+            requested_mode=requested, live_state=live, **self._setpoint_alignment_inputs(state, requested)
+        )
 
     def _recover_mode_episode(self, requested: str | None) -> None:
         """Close an open mode-not-applied episode because the thermostat IS in the requested mode.
@@ -6796,6 +6849,9 @@ class AutomationEngine:
         live = getattr(state, "state", None) if state is not None else None
         requested = self._last_commanded_hvac_mode
         if isinstance(live, str) and requested and live == requested:
+            self._recover_mode_episode(requested)
+        elif self.live_mode_aligned_via_setpoint(requested):
+            self._auto_holds_setpoint = True  # Issue #1756: the same "holds the setpoint in auto" as the read-back
             self._recover_mode_episode(requested)
 
     def _rearm_timer(self, slot: str, delay: float, fn: Any) -> None:
@@ -7011,6 +7067,7 @@ class AutomationEngine:
             live_state=live,
             advertised_modes=self._get_thermostat_capabilities().modes,
             recent_switch_to_mode=self._mode_switch_marker_recent(mode),
+            auto_holds_setpoint=self._auto_holds_setpoint,
         ):
             return True
         if self.dry_run is True:

@@ -1,0 +1,72 @@
+{
+  "name": "issue_1756_netatmo_like_auto_holding_setpoint_is_aligned",
+  "description": "Issue #1756: a Netatmo-like heat-only valve (offers auto/heat/off; set_hvac_mode(heat) is a 30 C boost; set_temperature is a manual setpoint that reads back as state 'auto' holding that setpoint) is in its schedule mode on a cold morning with indoor below the comfort floor. Climate Advisor writes the floor setpoint; the thermostat reports 'auto' and holds exactly that setpoint, so the read-back must count the heat request as applied (aligned via setpoint) and remember it, so the next write skips the explicit heat switch (the boost).",
+  "source": "Issue #1756 (lboue, Netatmo Smart Thermostat): a false 'HVAC mode not applied' episode that never closed, a boost sent every cycle, and the 'house isn't warming' alert held back while it was open.",
+  "issue": 1756,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md #10):",
+    "(a) Scenario effectiveness: without the fix the read-back sees 'auto' != 'heat' and never remembers that the setpoint is held, so engine_state._auto_holds_setpoint stays false; with it the flag is true.",
+    "(b) Docs<->production alignment: docs/sim-harness-spec.md documents the opt-in netatmo_like quirk; the read-back contract is the #1049 section of docs/09-DEBUGGING-GUIDE.md.",
+    "(c) Occupant experience: the heating keeps its real setpoint instead of a 30 C boost every cycle, and Status no longer shows a false 'thermostat not obeying' warning that hides a real cold-house alert.",
+    "classification hvac_mode='heat' and windows_recommended=false match DayClassification._compute_recommendations() for day_type 'cold'."
+  ],
+  "config": {
+    "comfort_heat": 70,
+    "comfort_cool": 75,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "fan_mode": "disabled",
+    "initial_thermostat_mode": "auto",
+    "thermostat_hvac_modes": ["off", "heat", "auto"],
+    "thermostat_supported_features": 1,
+    "thermostat_quirk": "netatmo_like"
+  },
+  "events": [
+    {
+      "time": "2026-01-12T07:00:00",
+      "type": "temp_update",
+      "indoor_f": 64.0,
+      "outdoor_f": 30.0,
+      "note": "Thermostat is in its schedule mode (auto), indoor 64F is 6F below comfort_heat (70F)."
+    },
+    {
+      "time": "2026-01-12T07:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "note": "Cold day: the comfort band arms with the floor edge active, so CA writes the heat setpoint."
+    },
+    {
+      "time": "2026-01-12T07:05:00",
+      "type": "temp_update",
+      "indoor_f": 64.0,
+      "outdoor_f": 30.0,
+      "note": "Advance the clock past the 130 s read-back re-check."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-12T07:05:00",
+      "expect": "field_equals",
+      "field": "engine_state._thermostat_hvac_mode",
+      "value": "auto",
+      "track": "logic",
+      "reason": "The valve reports its schedule mode holding CA's setpoint (a manual setpoint), not the boost."
+    },
+    {
+      "at": "2026-01-12T07:05:00",
+      "expect": "field_equals",
+      "field": "engine_state._auto_holds_setpoint",
+      "value": true,
+      "track": "logic",
+      "reason": "The read-back judged the heat request by the setpoint: the thermostat reports auto and holds the setpoint CA sent, so it is applied and remembered (no further boost)."
+    }
+  ],
+  "verdict": {
+    "type": "negative",
+    "summary": "Reproduces issue #1756: CA treats a Netatmo-like valve that holds its setpoint in auto as ignoring the mode.",
+    "observed_behavior": "On HEAD the read-back requires state == 'heat', opens a false hvac_mode_not_applied episode and re-sends the boost every cycle.",
+    "expected_behavior": "The read-back counts auto holding the commanded setpoint as applied and the explicit heat switch is skipped from then on."
+  }
+}

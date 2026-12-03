@@ -215,7 +215,7 @@ def reference_build_chart_v4(
     if isinstance(model, Mapping) and model.get("has_model"):
         model_out = {"confidence": model.get("confidence", "none"), "fitted_at": model.get("fitted_at")}
     out = {
-        "ready": False, "reason": "no_model", "scores": pa.backtest_scores(backtest), "model": model_out,
+        "ready": False, "reason": "no_model", "model": model_out,
         "leads": list(pa.CHART_LEADS), "sensors": [], "future": {}, "future_at": None, "hourly_until": None,
         "baseline": {}, "past": {}, "past_span": None, "breaks": {},
         "corrected_outdoor": {"past": [], "future": []},

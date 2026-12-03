@@ -222,6 +222,7 @@ def _end_of_day_coord(log, day="2026-04-05", runtime=45.0):
     coord._indoor_temp_history = []
     coord._hourly_forecast_temps = []
     coord._rejection_log = log
+    coord._structural_watchdog_warned = False
     coord._emit_event = MagicMock()
     coord._executor_job = AsyncMock()
     coord._refresh_hourly_forecast = AsyncMock()
@@ -269,6 +270,51 @@ class TestEndOfDayWarning:
         msg = next(r.getMessage() for r in caplog.records if "Thermal learning watchdog" in r.getMessage())
         assert "none recorded" in msg
         assert coord._emit_event.call_args_list[0].args[1]["cycle_exclusions"] == {}
+
+    STRUCTURAL = {
+        OBS_TYPE_HVAC_HEAT: [
+            _cycle_ev("cycle_too_short", "2026-04-05T07:00:00+00:00"),
+            _cycle_ev("cycle_signal_below_resolution", "2026-04-05T08:00:00+00:00"),
+        ]
+    }
+
+    def _watchdog(self, coord, caplog):
+        from custom_components.climate_advisor.learning import DailyRecord
+
+        caplog.clear()
+        coord._today_record = DailyRecord(
+            date="2026-04-05",
+            day_type="cold",
+            trend_direction="stable",
+            hvac_runtime_minutes=45.0,
+            thermal_session_count=0,
+        )
+        with caplog.at_level(logging.INFO):
+            asyncio.run(coord._async_end_of_day(MagicMock()))
+        return [r for r in caplog.records if "Thermal learning watchdog" in r.getMessage()]
+
+    def test_structural_only_warns_once_then_info_and_says_not_a_fault(self, caplog):
+        """Issue #1532: only too-short / below-resolution cycles: WARNING the first day, INFO after, never 'fault'."""
+        coord = _end_of_day_coord(self.STRUCTURAL)
+        first = self._watchdog(coord, caplog)
+        assert [r.levelno for r in first] == [logging.WARNING]
+        assert "not a fault" in first[0].getMessage() and "cycle_too_short x1" in first[0].getMessage()
+        second = self._watchdog(coord, caplog)
+        assert [r.levelno for r in second] == [logging.INFO]
+        assert "not a fault" in second[0].getMessage()
+        # the event still goes out every night
+        assert coord._emit_event.call_count == 2
+
+    def test_one_fault_like_reason_keeps_the_warning_every_night(self, caplog):
+        coord = _end_of_day_coord(self.LOG)  # includes cycle_setpoint_change
+        assert [r.levelno for r in self._watchdog(coord, caplog)] == [logging.WARNING]
+        assert [r.levelno for r in self._watchdog(coord, caplog)] == [logging.WARNING]
+
+    def test_nothing_recorded_is_not_called_structural(self, caplog):
+        coord = _end_of_day_coord({})
+        got = self._watchdog(coord, caplog)
+        assert [r.levelno for r in got] == [logging.WARNING]
+        assert "not a fault" not in got[0].getMessage()
 
     def test_the_activity_row_lists_the_reasons(self):
         _label, settings = asc.EVENT_RENDERERS["thermal_learning_no_observations"](

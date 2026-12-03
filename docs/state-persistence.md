@@ -7,6 +7,7 @@
 | Question | Short answer | → Full answer |
 |---|---|---|
 | Where do the prediction-engine-v4 shadow files live, are they in the learning file, and what happens on rollback? | Three entry-scoped files (`climate_advisor_v4_archive_<id>.json`, `..._v4_model_<id>.json`, `..._v4_backtest_<id>.json`), all in `ENTRY_SCOPED_FILES` and deleted with the zone; the model is NOT in `LearningState`, and learning load ignores unknown keys, so a rollback cannot reset learning. | [v4 Shadow Spec](v4-shadow-spec.md#rollback-safety) |
+| Where do the radiator / underfloor (emitter) shadow files live? | Two entry-scoped files written only for a zone whose `heating_system` is radiators or underfloor (`climate_advisor_emitter_archive_<id>.json`, `..._emitter_model_<id>.json`), both in `ENTRY_SCOPED_FILES` and deleted with the zone; not in `LearningState`, so a rollback ignores them. | [Emitter shadow files](#emitter-shadow-files) |
 | How are the large stores laid out on disk, and can an older release read them (Issue #1730)? | One element per line, plain JSON, written by `store_json.py` (orjson; stdlib `lossless=True` for NaN-bearing stores). Older releases read it unchanged; no migration. | [Large store layout](#large-store-layout-issue-1730) |
 | What file does operational state persist to, and where is the path defined? | `climate_advisor_state.json` in the HA config root; path assembled from `STATE_FILE` constant in `const.py`. | [Scope](#scope) |
 | How does state survive HA restarts without corruption from a mid-write crash? | Atomic write: serialize to a uniquely-named `.tmp` file in the same directory, then `os.replace()` to rename it over the target. The original is never modified until the new file is complete. | [Atomic Write Pattern](#atomic-write-pattern) |
@@ -30,6 +31,7 @@
 - `LearningState` — lives in `learning.py`; persists to `climate_advisor_learning.json` via `LearningEngine`
 - The chart log (`climate_advisor_chart_log_<entry_id>.json`, [chart-log-spec.md](chart-log-spec.md)) and the forecast archive (`climate_advisor_forecast_archive_<entry_id>.json`, Issue #1230 R0, [forecast-archive-spec.md](forecast-archive-spec.md)) - separate entry-scoped files with their own persistence contracts. Both are deleted with the zone's other files when the config entry is deleted ([Zone removal cleanup](#zone-removal-cleanup))
 - The prediction-engine-v4 shadow files (Issue #1230 R1): `climate_advisor_v4_archive_<entry_id>.json` (first-write-wins 1/4/12/24 h and 2/3/5-day predictions, `v4_archive.py`, hourly-throttled save plus a flush at unload with one retry), `climate_advisor_v4_model_<entry_id>.json` (the fitted model, hidden-node state, last fit and, since R6, the nightly night-strategy `night_validation` record, the `unusable_fit` record and, since Issue #1722, `fit_attempt_at`, the wall-clock start of the last fit or night replay that keeps a restart from refitting at once; `V4ModelStore`) and the read-only `climate_advisor_v4_backtest_<entry_id>.json` published by `tools/predict_backtest.py`. The model is deliberately NOT in `LearningState`: a rollback to a release without those fields would make `LearningState(**data)` reject the learning file and reset it. Current releases also ignore unknown learning-file keys on load (logged once at INFO; WARNING when no known field is present). All three are listed in `ENTRY_SCOPED_FILES` and deleted with the zone
+- The radiator / underfloor (emitter) shadow files (Issue #1775, phase 2): `climate_advisor_emitter_archive_<entry_id>.json` and `climate_advisor_emitter_model_<entry_id>.json`; see [Emitter shadow files](#emitter-shadow-files). Created only for a zone whose `heating_system` is radiators or underfloor.
 - The schema of the state dict — the coordinator (`coordinator.py`) is responsible for what keys are written and read
 - Nothing else — file permissions (`0o600` via `os.chmod` after `os.replace()`, guarded by `hasattr(os, "chmod")` for cross-platform safety) ARE set by this module; see Invariants
 - Migration logic — version mismatches are handled by discarding and starting fresh; no field-level upgrade path exists in `state.py`
@@ -74,7 +76,7 @@ card offering to "fix" a zone that no longer exists. Before 0.9.1 every one of t
   run the final save. A reload or settings save (unload + setup) never deletes anything.
 - **Files:** `storage_paths.remove_entry_scoped_files(config_dir, entry_id)`, run in the executor, deletes the
   entry-scoped name of each base in `const.ENTRY_SCOPED_FILES` (`STATE_FILE`, `CHART_LOG_FILE`,
-  `LEARNING_DB_FILE`, `FORECAST_ARCHIVE_FILE`, `V4_ARCHIVE_FILE`, `V4_MODEL_FILE`, `V4_BACKTEST_FILE`, `INVESTIGATION_REPORTS_FILE`). Never another zone's file, never a legacy unscoped file (it may still
+  `LEARNING_DB_FILE`, `FORECAST_ARCHIVE_FILE`, `V4_ARCHIVE_FILE`, `V4_MODEL_FILE`, `V4_BACKTEST_FILE`, `EMITTER_ARCHIVE_FILE`, `EMITTER_MODEL_FILE`, `INVESTIGATION_REPORTS_FILE`). Never another zone's file, never a legacy unscoped file (it may still
   belong to an entry that has not migrated), and nothing for a falsy `entry_id` (that would resolve to the shared
   unscoped names). Leftover `.tmp` files are not removed: their `mkstemp` names cannot be tied to one zone. A missing
   file is skipped; an `OSError` on one file is logged at WARNING and the rest are still deleted; one INFO line lists
@@ -112,6 +114,17 @@ One whole-file `json.loads`/`json.dumps` of a 3-9 MB document is a single C call
 - **NaN rule.** orjson writes NaN/Infinity as `null` (and non-ASCII as UTF-8). A store passes `lossless=True` (stdlib encoding, `NaN` tokens, still one element per line) when its readers would not all accept `null` where a NaN could be stored.
 - **Stores.** orjson: v4 archive (`depth=3`, one slot per line), cycle store (one cycle per line), forecast archive (one snapshot per line), chart log (one row per line). stdlib `lossless=True`: the learning state (`climate_advisor_learning.json`) and the worker pipe (`process_offload`, `depth=3`; a job sees the same floats in a worker as in a thread). The small v4 model file and the state file keep plain `json`.
 - **CycleStore decode (Issue #1730).** `cycle_store._decode` has a fast path that builds a cycle's samples directly from the columns; values past `_FAST_LIMIT` and version 1 files take the original `_compact` path. The stored format is unchanged and the decoded cycles are identical.
+
+### Emitter shadow files
+
+Issue #1775 (phase 2), shadow only; the model is in [predictor-emitter-spec.md](predictor-emitter-spec.md). Written only when the zone's `heating_system` option is `radiators` or `underfloor` (a forced-air zone, and any entry from before the option, never loads, writes or creates them). Both are in `ENTRY_SCOPED_FILES`, so they are deleted with the zone. Neither is part of `LearningState` or the state file: a rollback to a release that does not know them just ignores them.
+
+- `climate_advisor_emitter_archive_<entry_id>.json` (`EmitterArchive` in `emitter_archive.py`, a `V4Archive` with its own file): what the emitter model said 1/4/12/24 h ahead for the reading Climate Advisor uses (`"_ca"`), first write wins, same retention and hourly-throttled save plus a flush at unload.
+- `climate_advisor_emitter_model_<entry_id>.json` (`EmitterModelStore`): `{"v": 1, "model", "mass_f", "emitter_f", "state_at", "last_fit", "last_fit_error", "fit_attempt_at", "scores"}`. Every key is read with `.get`; `v` is written and never checked, so a later release may add keys. A missing, corrupt or odd file loads as "no model" and the next nightly fit (or the first one after startup) rebuilds it. `scores` is `emitter_scores.compute_scores`: per lead (1, 4, 12 h) the emitter's, v4's and "no change" mean absolute error and the two models' bias on the same points, the 1 h bias in the 2 hours after a heating run starts and stops, and the heating days seen against the 14 the promotion criteria ask for.
+
+Switching `heating_system` back to forced air leaves both files on disk, unloaded and untouched, until the zone is removed or the option is switched back to radiators / underfloor, which loads the old archive and model again.
+
+Both are blocking `load` / `save` (executor only), atomic (tempfile + `os.replace`), `0o600` on non-Windows, and neither raises. The fit runs in a worker process (`process_offload` job `emitter_fit`) under the same domain-wide fit lock as v4's.
 
 ### Version Guard
 

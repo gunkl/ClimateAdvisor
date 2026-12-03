@@ -76,7 +76,7 @@ def test_unknown_job_raises_value_error(mode: str) -> None:
 def test_run_job_unknown_and_allowlisted_resolution() -> None:
     with pytest.raises(ValueError):
         po.run_job("nope", {})
-    assert set(po.JOBS) == {"v4_fit", "v4_display_fit", "v4_night_replay", "cycle_refit"}
+    assert set(po.JOBS) == {"v4_fit", "v4_display_fit", "v4_night_replay", "cycle_refit", "emitter_fit"}
     assert po.default_mode in ("process", "thread")
 
 

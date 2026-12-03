@@ -202,7 +202,7 @@ def test_the_servers_v4_ready_is_has_data_not_an_accuracy_verdict():
     poor = {"gate_summary": {"passed": 0, "scored": 10, "total": 10}}  # v4 beat v3 on none of the rows
     out = _block({"has_model": True, "confidence": "low", "fitted_at": "2026-11-05T03:15:00+00:00"}, poor)
     assert out["ready"] is True and out["reason"] == "ok"
-    assert out["scores"] == {"v4_best_rows": 0, "scored_rows": 10, "rows": 10}  # information only
+    assert "scores" not in out  # Issue #1495
     none = _block(None, None)
     assert none["ready"] is False and none["reason"] == "no_model"  # nothing to draw is the only "not ready"
 

@@ -256,6 +256,31 @@ async def test_every_settings_section_opens_and_saves_its_shown_values(make_hous
 
 
 @pytest.mark.house
+async def test_heating_system_is_a_core_setting_that_defaults_to_forced_air_and_saves(
+    make_house, no_ai_limit_reader
+) -> None:
+    """Issue #1775: a pre-option entry shows forced air; radiators is saved (the zone then offers a reload)."""
+    house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
+    hass, entry_id = house.hass, house.ca_entry.entry_id
+    options = hass.config_entries.options
+    assert "heating_system" not in house.ca_entry.data, "an entry from before the option stores nothing"
+
+    result = await _open(hass, entry_id, "core")
+    shown = _shown_values(result)
+    assert shown["heating_system"] == "forced_air"
+    field = next(k for k in result["data_schema"].schema if str(k) == "heating_system")
+    assert set(result["data_schema"].schema[field].config["options"]) == {"forced_air", "radiators", "underfloor"}
+    with pytest.raises(vol.Invalid):
+        result["data_schema"]({**shown, "heating_system": "steam"})
+
+    result = await options.async_configure(result["flow_id"], {**shown, "heating_system": "radiators"})
+    assert result["type"] is FlowResultType.MENU, result
+    assert house.ca_entry.data["heating_system"] == "radiators"
+    reopened = _shown_values(await _open(hass, entry_id, "core"))
+    assert reopened["heating_system"] == "radiators", "the form shows the saved choice"
+
+
+@pytest.mark.house
 async def test_settings_errors_are_shown_then_fixed(make_house, no_ai_limit_reader) -> None:
     house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
     hass, entry_id = house.hass, house.ca_entry.entry_id

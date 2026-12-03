@@ -3,10 +3,30 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.127] — 2026-12-03
+## [0.9.121] — 2026-12-03
 
 ### Fixed
 - #1533 (developer tooling only; nothing changes for users): Reconfigure on the dev thermostat simulator no longer drops the occupancy schedules saved in its options. Fields you clear on the form stay cleared, and settings the form does not show are left alone.
+
+## [0.9.120] — 2026-12-03
+
+### Changed
+- #1495 (internal; nothing you will see changes): the Status chart's data no longer carries the `v4.scores` row counts copied from the last deploy-time backtest. No page or report showed them, and they only changed when a new version was deployed.
+
+## [0.9.119] — 2026-12-03
+
+### Fixed
+- #1532: homes whose heating or cooling runs can never be learned from (a whole-degree thermostat with short runs, for example) no longer get the same nightly warning. When every skipped cycle that day was too short or below the sensor's resolution, Climate Advisor now warns once per run, says plainly that this is not a fault, and logs it at a quieter level on later nights.
+
+## [0.9.118] — 2026-12-03
+
+### Fixed
+- #1774: if you are not a Home Assistant administrator and pick an AI report (Investigate) on the Analysis tab, the greyed-out Run report button now says why: "Only a Home Assistant administrator can run AI reports." (shown next to the button and as its tooltip, in all 17 languages). If AI is switched off, only the existing AI-off notice shows; Activity record shows none. Display only: who may run reports is unchanged.
+
+## [0.9.117] — 2026-12-02
+
+### Added
+- #1775 (phases 1 and 2, shadow only): choose your heating system. A new setting, Heating system (in the dashboard's Settings panel under Equipment, and in the integration's Configure dialog under Core), lets you say whether your home is heated by forced air (the default, and what every existing home keeps), radiators or underfloor heating. For radiators and underfloor, Climate Advisor starts learning a model of your system in the background (every night, beside the existing prediction model) and keeps a running score of how well it predicts your house, including right after heating starts and stops. The Debug tab shows it as "Radiator / underfloor model (shadow)" next to the current model: the fitted time constant, how much better it fits than a model with no lag, how long the room keeps warming after heat stops, and its average miss 1, 4 and 12 hours ahead against the current model and "no change". Nothing changes in control yet (it is also not offered as a choice of prediction model yet): nothing uses this model to decide anything, and it is never chosen for you. Forced-air homes run nothing new and store nothing new. Two new files per radiators or underfloor zone (the model and its score archive) are removed with the zone; an older release simply ignores them and the new setting.
 
 ## [0.9.116] — 2026-12-02
 

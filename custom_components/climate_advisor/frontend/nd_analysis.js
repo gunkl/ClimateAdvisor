@@ -9,7 +9,7 @@
   // in the viewer's language; numbers are passed as numbers so ICU formats them. Names that are Latin text (engine ids,
   // models, error text from the backend) are isolated with U+2068..U+2069 in RTL text, as the Python renderer does.
   function T(key, params) { return CAI18N.t('dashboard.analysis.' + key, params); }
-  function engLabel(id) { return id === 'v4' ? CAI18N.t('dashboard.debug.engine_v4_name') : id; }
+  function engLabel(id) { return id === 'v4' ? CAI18N.t('dashboard.debug.engine_v4_name') : id === 'emitter' ? CAI18N.t('dashboard.debug.engine_emitter_name') : id; }
   var iso = CAI18N.iso;
   // locale number with fixed decimals, no grouping (the old toFixed output in English); null/NaN -> the dash
   function nf(v, d) {
@@ -117,7 +117,14 @@
   // The primary engine's live 4 h miss over the last 24 h (prediction_accuracy, already in the user's unit), or null
   function primaryMiss() {
     var a = D.acc, s = a && a.stats; if (!s) return null;
-    var eng = a.primary_engine || 'v4', mae = s[eng + '_mae'], bias = s[eng + '_bias'];
+    var eng = a.primary_engine || 'v4';
+    if (eng === 'emitter') {
+      // Issue #1775: the prediction-accuracy stats score v4 and v3 only; the radiator / underfloor model keeps its own 4 h score
+      // (engines.emitter.scores, already in the user's unit), none until it has been scored.
+      var r = D.engines && D.engines.emitter && D.engines.emitter.scores && D.engines.emitter.scores.leads && D.engines.emitter.scores.leads['4h'];
+      return r && r.n && r.emitter_mae != null ? { engine: eng, mae: r.emitter_mae, bias: r.emitter_bias || 0 } : null;
+    }
+    var mae = s[eng + '_mae'], bias = s[eng + '_bias'];
     return mae == null ? null : { engine: eng, mae: mae, bias: bias || 0 };
   }
   function promiseLastHit(ps) {

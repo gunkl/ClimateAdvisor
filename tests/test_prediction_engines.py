@@ -63,8 +63,8 @@ def v5():
 
 
 # ---------------------------------------------------------------------------------------------- registry
-def test_v3_and_v4_are_registered_with_the_contract() -> None:
-    assert list(pe.ENGINES) == ["v3", "v4"]
+def test_v3_v4_and_emitter_are_registered_with_the_contract() -> None:
+    assert list(pe.ENGINES) == ["v3", "v4", "emitter"]  # emitter: Issue #1775 phase 3 (selectable per heating_system)
     for engine in pe.ENGINES.values():
         assert isinstance(engine, pe.PredictionEngine)
         assert engine.label and engine.state_file and engine.archive_file

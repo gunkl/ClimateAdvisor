@@ -218,7 +218,7 @@
           "climate_entity": "Le thermostat que Climate Advisor surveillera et contrôlera.",
           "notify_service": "Le service de notification Home Assistant pour les alertes et les bilans quotidiens (p. ex. notify.mobile_app_yourphone).",
           "temp_unit": "Utilisée pour toutes les températures affichées et saisies dans Climate Advisor. Après modification, un rechargement est nécessaire et Climate Advisor vous le proposera.",
-          "heating_system": "Ce qui chauffe cette zone. Choisissez-le vous-même : Climate Advisor ne le devine jamais. L’air pulsé (air chaud soufflé par des conduits et des bouches : générateur d’air chaud ou pompe à chaleur) est le réglage par défaut et ne change rien. Pour des radiateurs ou un chauffage au sol, Climate Advisor commence à apprendre, en arrière-plan, un modèle de la lenteur avec laquelle votre chaleur atteint la pièce, et montre la qualité de ses prévisions dans l’onglet Débogage. Rien ne change encore dans la régulation de la maison.",
+          "heating_system": "Ce qui chauffe cette zone. Choisissez-le vous-même : Climate Advisor ne le devine jamais. L’air pulsé (air chaud soufflé par des conduits et des bouches : générateur d’air chaud ou pompe à chaleur) est le réglage par défaut et ne change rien. Pour des radiateurs ou un chauffage au sol, Climate Advisor commence à apprendre, en arrière-plan, un modèle de la lenteur avec laquelle votre chaleur atteint la pièce, et montre la qualité de ses prévisions dans l’onglet Débogage. Vous pouvez ensuite le choisir comme moteur de prévision ; tant que vous ne le faites pas, rien ne change dans la régulation de la maison.",
           "zone_name": "Le nom affiché pour cette zone dans le tableau de bord et la liste des appareils. Renommer ne modifie pas les identifiants d’entité."
         }
       },
@@ -483,8 +483,8 @@
           "cool_power_kw": "Puissance de climatisation"
         },
         "data_description": {
-          "primary_engine": "Moteur de prévision utilisé par Climate Advisor : le modèle standard (v4) (par défaut) ou v3. Il détermine le moment du préchauffage et du prérefroidissement, la protection du plafond, l’heure de fermeture des fenêtres et la profondeur de réduction ; c’est la courbe principale du graphique d’état et du plan des prochaines 24 heures. Tant que le moteur choisi apprend encore, ces décisions suivent leur comportement par défaut (jamais l’autre moteur) et le graphique affiche l’estimation du planning.",
-          "shadow_engine": "Second moteur facultatif, tracé comme courbe de comparaison. Il doit être différent du moteur de prévision. Seuls ces deux moteurs fonctionnent ; tout autre est désactivé.",
+          "primary_engine": "Moteur de prévision utilisé par Climate Advisor : le modèle standard (v4) (par défaut) ou v3. Il détermine le moment du préchauffage et du prérefroidissement, la protection du plafond, l’heure de fermeture des fenêtres et la profondeur de réduction ; c’est la courbe principale du graphique d’état et du plan des prochaines 24 heures. Tant que le moteur choisi apprend encore, ces décisions suivent leur comportement par défaut (jamais l’autre moteur) et le graphique affiche l’estimation du planning. « Modèle radiateurs / chauffage au sol » est disponible pour les logements avec radiateurs ou chauffage au sol.",
+          "shadow_engine": "Second moteur facultatif, tracé comme courbe de comparaison. Il doit être différent du moteur de prévision. Seuls ces deux moteurs fonctionnent ; tout autre est désactivé. « Modèle radiateurs / chauffage au sol » est disponible pour les logements avec radiateurs ou chauffage au sol.",
           "learning_enabled": "Si activé, Climate Advisor apprend de vos réglages manuels et propose des améliorations au fil du temps.",
           "adaptive_setback_enabled": "Utilise la vitesse de chauffe/refroidissement apprise pour calculer la profondeur maximale de réduction sans risque. Nécessite que l’apprentissage soit activé.",
           "weather_bias_enabled": "Applique aux prévisions de demain une correction propre à votre lieu, fondée sur la précision observée des prévisions. Nécessite que l’apprentissage soit activé.",
@@ -858,7 +858,8 @@
       "options": {
         "none": "Aucun",
         "v3": "v3",
-        "v4": "Modèle standard (air pulsé / pompe à chaleur) (v4)"
+        "v4": "Modèle standard (air pulsé / pompe à chaleur) (v4)",
+        "emitter": "Modèle radiateurs / chauffage au sol"
       }
     },
     "weekday": {

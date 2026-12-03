@@ -81,7 +81,7 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("coordinator.py", "_async_send_briefing", "dt_util.now() - _fetched_at"): _OUT_OF_SCOPE
     + " (_classification_fetched_at reuse window for the briefing; worst case one extra forecast fetch)",
     ("forecast_archive.py", "_maybe_prune", "now - self._last_prune"): _LOG_THROTTLE,
-    ("prediction_engines.py", "control_path", "now - stamp"): _ISO,
+    ("prediction_engines.py", "_fresh_control_paths", "now - stamp"): _ISO,
     # swing.py is loaded standalone by tools/ and cannot import time_utils: its own stdlib helper (Issue #1607) keeps
     # the raw subtraction only for two naive (stub) clocks; aware values are compared in UTC.
     ("self_measure.py", "_tick", "now - self._last_eval"): _MONOTONIC + " (loop.time(), the loop-lag probe)",

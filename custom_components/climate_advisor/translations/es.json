@@ -218,7 +218,7 @@
           "climate_entity": "El termostato que Climate Advisor supervisará y controlará.",
           "notify_service": "El servicio de notificaciones de Home Assistant para alertas y resúmenes diarios (p. ej., notify.mobile_app_yourphone).",
           "temp_unit": "Se usa para todas las temperaturas que se muestran e introducen en Climate Advisor. Tras cambiarla es necesario recargar y Climate Advisor te lo indicará.",
-          "heating_system": "Lo que calienta esta zona. Elígelo tú: Climate Advisor nunca lo adivina. El aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor) es el valor predeterminado y no cambia nada. Con radiadores o suelo radiante, Climate Advisor empieza a aprender en segundo plano un modelo de lo lento que llega el calor a la habitación y muestra lo bien que predice en la pestaña Depuración. Por ahora no cambia nada en el control de la casa.",
+          "heating_system": "Lo que calienta esta zona. Elígelo tú: Climate Advisor nunca lo adivina. El aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor) es el valor predeterminado y no cambia nada. Con radiadores o suelo radiante, Climate Advisor empieza a aprender en segundo plano un modelo de lo lento que llega el calor a la habitación y muestra lo bien que predice en la pestaña Depuración. Después puedes elegirlo como motor de predicción; hasta entonces no cambia nada en el control de la casa.",
           "zone_name": "El nombre que se muestra para esta zona en el panel y en la lista de dispositivos. Cambiar el nombre no modifica los ID de entidad."
         }
       },
@@ -483,8 +483,8 @@
           "cool_power_kw": "Potencia de refrigeración"
         },
         "data_description": {
-          "primary_engine": "Qué motor de predicción usa Climate Advisor: el modelo estándar (v4) (por defecto) o v3. Determina cuándo precalentar y preenfriar, la protección del techo, la hora de cierre de ventanas y la profundidad de la reducción, y es la línea principal del gráfico de estado y del plan de las próximas 24 horas. Mientras el motor elegido sigue aprendiendo, esas decisiones usan su comportamiento por defecto (nunca el otro motor) y el gráfico muestra la estimación del horario.",
-          "shadow_engine": "Segundo motor opcional dibujado como línea de comparación. Debe ser distinto del motor de predicción. Solo funcionan estos dos motores; cualquier otro se desactiva.",
+          "primary_engine": "Qué motor de predicción usa Climate Advisor: el modelo estándar (v4) (por defecto) o v3. Determina cuándo precalentar y preenfriar, la protección del techo, la hora de cierre de ventanas y la profundidad de la reducción, y es la línea principal del gráfico de estado y del plan de las próximas 24 horas. Mientras el motor elegido sigue aprendiendo, esas decisiones usan su comportamiento por defecto (nunca el otro motor) y el gráfico muestra la estimación del horario. «Modelo de radiadores / suelo radiante» está disponible para viviendas con radiadores o suelo radiante.",
+          "shadow_engine": "Segundo motor opcional dibujado como línea de comparación. Debe ser distinto del motor de predicción. Solo funcionan estos dos motores; cualquier otro se desactiva. «Modelo de radiadores / suelo radiante» está disponible para viviendas con radiadores o suelo radiante.",
           "learning_enabled": "Si está activado, Climate Advisor aprende de tus ajustes manuales y sugiere mejoras con el tiempo.",
           "adaptive_setback_enabled": "Usa la velocidad de calentamiento/enfriamiento aprendida para calcular la profundidad máxima segura de reducción. Requiere que el aprendizaje esté activado.",
           "weather_bias_enabled": "Aplica a la previsión de mañana una corrección específica de tu ubicación, basada en la precisión observada de las previsiones. Requiere que el aprendizaje esté activado.",
@@ -858,7 +858,8 @@
       "options": {
         "none": "Ninguno",
         "v3": "v3",
-        "v4": "Modelo estándar (aire forzado / bomba de calor) (v4)"
+        "v4": "Modelo estándar (aire forzado / bomba de calor) (v4)",
+        "emitter": "Modelo de radiadores / suelo radiante"
       }
     },
     "weekday": {

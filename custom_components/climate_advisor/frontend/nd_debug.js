@@ -176,9 +176,10 @@
     return rows;
   }
 
-  // ---------- Radiator / underfloor model in shadow (Issue #1775, phase 2) ----------
-  // em = engines.emitter (coordinator.emitter_model_summary(); absent for a forced-air zone). Shadow only: nothing reads
-  // this model to decide anything. Errors arrive in the user's unit (em.unit); every word comes from the catalog.
+  // ---------- Radiator / underfloor model (Issue #1775, phases 2-3) ----------
+  // em = engines.emitter (coordinator.emitter_model_summary(); absent for a forced-air zone). Shadow unless em.primary
+  // (chosen in Settings, phase 3): then it is the model in charge and the group is named for it, without "(shadow)".
+  // Until then nothing reads this model to decide anything. Errors arrive in the user's unit (em.unit); every word comes from the catalog.
   function emitterRows(em) {
     var u = em.unit || ND.sym(ND.unit), d = em.diagnostics || null, sc = em.scores || null, rows = [];
     var err = function (x) { return x == null ? DASH : CAI18N.fmt.number(Number(x), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }) + ' ' + u; };
@@ -353,7 +354,7 @@
       if (TITLE_KEY[g[0]] === 'group.performance' && A && 'performance' in A) rows = rowsOf(perfRows(A.performance));
       groups.push({ title: T(TITLE_KEY[g[0]]), rows: rows });
       // Issue #1775: the radiator / underfloor model beside v4 (a radiators / underfloor zone only; shadow, decides nothing)
-      if (TITLE_KEY[g[0]] === 'group.engines' && E && E.emitter) groups.push({ title: T('group.emitter'), rows: rowsOf(emitterRows(E.emitter)) });
+      if (TITLE_KEY[g[0]] === 'group.engines' && E && E.emitter) groups.push({ title: E.emitter.primary ? T('engine_emitter_name') : T('group.emitter'), rows: rowsOf(emitterRows(E.emitter)) });
     });
     if (A && A.classification) { groups.splice(8, 0, { title: T('group.classification'), rows: classificationRows(A.classification) }); }
     if (A && A.thermal_pipeline) {
@@ -451,7 +452,7 @@
       var tile = function (l, v) { return '<div class="tile"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div></div>'; };
       var f = function (x) { return x == null ? '—' : CAI18N.fmt.number(Number(x), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }) + ' ' + u; };
       host.innerHTML = head + '<div class="note" style="margin:8px 0">' + esc(g.scored != null ? T('bt_scored', { passed: g.passed, scored: g.scored, days: g.window_days || 30, total: g.total }) : T('bt_not_scored')) +
-        ' ' + esc(T('bt_main', { engine: iso((d.primary_engine || 'v4') === 'v4' ? T('engine_v4_name') : (d.primary_engine || 'v4')) })) +
+        ' ' + esc(T('bt_main', { engine: iso((d.primary_engine || 'v4') === 'v4' ? T('engine_v4_name') : d.primary_engine === 'emitter' ? T('engine_emitter_name') : (d.primary_engine || 'v4')) })) +
         ' ' + esc(T('bt_model', { confidence: iso(m.confidence || 'n/a'), span: m.span_days != null ? 'yes' : 'no', days: m.span_days, fitted: m.fitted_at ? 'yes' : 'no', at: m.fitted_at ? ND.fmtDateTime(m.fitted_at) : '' })) + '</div>' +
         '<div class="tiles">' + tile(T('bt_points'), s.n != null ? String(s.n) : '—') + (d.primary_engine !== 'v3' ? tile(T('bt_v4_miss'), f(s.v4_mae)) + tile(T('bt_v3_miss'), f(s.v3_mae)) : tile(T('bt_v3_miss'), f(s.v3_mae)) + tile(T('bt_v4_miss'), f(s.v4_mae))) + tile(T('bt_flat_miss'), f(s.flat_mae)) + (d.primary_engine !== 'v3' ? tile(T('bt_v4_bias'), f(s.v4_bias)) + tile(T('bt_v3_bias'), f(s.v3_bias)) : tile(T('bt_v3_bias'), f(s.v3_bias)) + tile(T('bt_v4_bias'), f(s.v4_bias))) + '</div>';
     } catch (e) { host.innerHTML = head + '<div class="empty" style="margin-top:8px">' + esc(T('bt_unavailable', { error: e.message })) + '</div>'; }

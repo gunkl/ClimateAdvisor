@@ -66,6 +66,7 @@
     "series.why_v4_no_data": "v4 has no data for this zone yet (it is still learning this house)",
     "series.engine_name": "{engine} {name}",
     "series.engine_v4": "Standard model (v4)",
+    "series.engine_emitter": "Radiator / underfloor model",
     "series.v4_hist_role": "past v4 predictions only (from its backtest); v4 does not forecast {name} yet",
     "series.no_plan": "No plan {name}",
     "series.no_plan_note": "v4 has no no-plan line for {name} yet",
@@ -345,7 +346,8 @@
     return _fmtEn(EN[id] || id, p);
   }
   // The occupant-facing name of an engine id: v4 is shown as "Standard model (v4)" (the id itself never changes).
-  function _engLabel(id) { return id === 'v4' ? _t('series.engine_v4') : id; }
+  // The radiator / underfloor model (id "emitter", Issue #1775 phase 3) has its own name the same way.
+  function _engLabel(id) { return id === 'v4' ? _t('series.engine_v4') : id === 'emitter' ? _t('series.engine_emitter') : id; }
   // A nested message as a wire param; a temperature; a list.
   function _m(id, p) { return { $t: 'msg', key: _CAT + id, params: p || {} }; }
   function _tp(f) { return { $t: 'temp', f: f, unit: _unitSym() === '°C' ? 'celsius' : 'fahrenheit', d: 0 }; }
@@ -573,10 +575,12 @@
   }
   function _shown(engine) { const e = _engines(); return e.primary === engine || e.shadow === engine; }
   function _v4HasData() { return !!(_lastChartData && _lastChartData.v4 && _lastChartData.v4.ready === true); }
+  function _emitterHasData() { return !!(_lastChartData && _lastChartData.emitter && _lastChartData.emitter.ready === true); }
   function _defaultOn(id) {
     if (id === 'v3') return _shown('v3');
     if (id === 'schedule') return !!_engines().fallback && _engines().primary !== 'v3';
     if (id.startsWith('v4:') || id === 'out:corrected') return _shown('v4') && _v4HasData();
+    if (id.startsWith('emitter:')) return _shown('emitter') && _emitterHasData();
     if (id.startsWith('base:')) return false;
     if (HUM_FEELS_IDS.includes(id)) return false;   // Issue #1414: humidity and feels-like lines start off
     if (id === 'ind:_ca') return true;
@@ -589,9 +593,9 @@
   // keeps the viewer's choices: "the main line off" stays off whichever engine is the main one. Stored keys are
   // 'role:<role>:<line>' with <line> = '_ca' for the CA-reading line (v3's only line), the sensor id for a v4 sensor
   // line, or 'out:corrected'. A v4 sensor line with no choice of its own follows its role's '_ca' choice.
-  function _engineOf(id) { return id === 'v3' ? 'v3' : (id.startsWith('v4:') || id === 'out:corrected') ? 'v4' : null; }
+  function _engineOf(id) { return id === 'v3' ? 'v3' : (id.startsWith('v4:') || id === 'out:corrected') ? 'v4' : id.startsWith('emitter:') ? 'emitter' : null; }
   function _roleOf(engine, e) { return e.primary === engine ? 'primary' : e.shadow === engine ? 'shadow' : 'other'; }
-  function _roleLine(id) { return id === 'v3' ? '_ca' : id === 'out:corrected' ? id : id.slice(3); }
+  function _roleLine(id) { return id === 'v3' ? '_ca' : id === 'out:corrected' ? id : id.startsWith('emitter:') ? id.slice(8) : id.slice(3); }
   function _prefId(id, e) {
     const engine = _engineOf(id);
     return engine ? 'role:' + _roleOf(engine, e || _engines()) + ':' + _roleLine(id) : id;
@@ -882,6 +886,20 @@
         width: 2, sensor: '_ca', kind: 'pred', disabledReason: v4Lock, note: why, breaks: caBreaks, roughAfter }, v4Ready ? base : []));
     }
 
+    // The radiator / underfloor model's line for the reading Climate Advisor uses (Issue #1775, phase 3): drawn while it is
+    // the primary or comparison engine, from its own ``emitter`` block (the v4 block's shape, one line: _ca). Its own dash
+    // so it reads apart from v4's when both are shown.
+    const em = cd.emitter || {};
+    const emReady = em.ready === true;
+    if ((em.sensors || []).includes('_ca')) {
+      const caName = _t('series.climate_advisor_reading');
+      const past = (((em.past || {})._ca || {})[_chartLead] || []).map(p => ({ x: _parseTs(p.ts), y: p.temp }));
+      const fut = ((em.future || {})._ca || []).map(p => ({ x: _parseTs(p.ts), y: p.temp }));
+      S.push(_mkSeries({ id: 'emitter:_ca', group: 'predicted', sub: 'eplan', short: _t('series.engine_name', { engine: _engLabel('emitter'), name: caName }), label: caName, color: 'plan', dash: [9, 3, 2, 3],
+        width: 2.5, sensor: '_ca', missVs: 'ind:_ca', kind: 'pred', breaks: caBreaks, roughAfter: em.hourly_until ? _parseTs(em.hourly_until) : null },
+        emReady ? [...past, ...fut] : []));
+    }
+
     // Outdoor chart: the sensor, the weather service, and v4's corrected forecast.
     const outPts = (cd.actual_outdoor || []).map(p => ({ x: _parseTs(p.time), y: p.temp }));
     // Issue #1459: a home with no outdoor sensor never has this line: no chip (noChip), never drawn (locked)
@@ -1157,7 +1175,7 @@
     const eng = _engines();
     // Issue #1430: a prediction chip's accessible name says what the line is and which role its engine has.
     const predAria = s => {
-      const engine = s.id === 'schedule' ? null : s.id === 'v3' ? 'v3' : 'v4';
+      const engine = s.id === 'schedule' ? null : s.id === 'v3' ? 'v3' : s.id.startsWith('emitter:') ? 'emitter' : 'v4';
       const what = _t(s.id === 'schedule' ? 'aria.what_schedule'
         : s.id === 'v3' ? 'aria.what_v3'
         : s.histOnly ? 'aria.what_hist'
@@ -1229,8 +1247,14 @@
         '><span class="key-sub">' + escapeHtml(text) + '</span></div>';
     }
     engineRows.v4 = v4Rows;
+    // The radiator / underfloor model (Issue #1775, phase 3): its one line, and the look-ahead row when v4 shows none.
+    const emitterS = S.filter(s => s.sub === 'eplan');
+    if (emitterS.length) {
+      engineRows.emitter = row(_t('row.forecast_plan'), emitterS.map(chipFor).join('')) +
+        (plan.length ? '' : _leadRowHtml(cd.emitter || null, !!(cd.emitter && cd.emitter.ready), ''));
+    }
     const ROLE_HEAD = { primary: [' id="chart-role-main"'], shadow: [' id="chart-role-comparison"'], other: [''] };
-    const order = [eng.primary, eng.shadow].concat(['v3', 'v4']).filter((x, i, a) => x in engineRows && a.indexOf(x) === i);
+    const order = [eng.primary, eng.shadow].concat(['v3', 'v4', 'emitter']).filter((x, i, a) => x in engineRows && a.indexOf(x) === i);
     order.forEach(engine => {
       const role = _roleOf(engine, eng);
       // the schedule estimate is the main line while the main engine is still learning: it sits in the Main block
@@ -1409,7 +1433,7 @@
     const color = _cssVar('--c-' + s.color);
     return {
       caId: s.id,
-      label: s.id.startsWith('v4:') || s.id === 'v3' ? _t('series.engine_name', { engine: _engLabel(s.id.slice(0, 2)), name: s.label }) : s.id.startsWith('base:') ? _t('series.no_plan', { name: s.label }) : s.label,
+      label: s.id.startsWith('v4:') || s.id === 'v3' ? _t('series.engine_name', { engine: _engLabel(s.id.slice(0, 2)), name: s.label }) : s.id.startsWith('emitter:') ? _t('series.engine_name', { engine: _engLabel('emitter'), name: s.label }) : s.id.startsWith('base:') ? _t('series.no_plan', { name: s.label }) : s.label,
       type: 'line', data: s.data,
       borderColor: color, backgroundColor: 'transparent',
       borderWidth: s.width, borderDash: s.dash, borderCapStyle: s.dash.length && s.dash[0] <= 2 ? 'round' : 'butt',

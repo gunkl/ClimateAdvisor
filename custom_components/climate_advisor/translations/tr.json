@@ -218,7 +218,7 @@
           "climate_entity": "Climate Advisor'ın izleyeceği ve kontrol edeceği termostat.",
           "notify_service": "Uyarılar ve günlük özetler için Home Assistant notify hizmeti (ör. notify.mobile_app_yourphone).",
           "temp_unit": "Climate Advisor'da gösterilen ve girilen tüm sıcaklıklarda kullanılır. Değiştirdikten sonra yeniden yükleme gerekir ve Climate Advisor sizi uyarır.",
-          "heating_system": "Bu bölgeyi neyin ısıttığı. Kendiniz seçin: Climate Advisor bunu asla tahmin etmez. Havalı ısıtma (kanallar ve menfezler üzerinden üflenen sıcak hava: sıcak hava jeneratörü veya ısı pompası) varsayılandır ve hiçbir şeyi değiştirmez. Radyatörler veya yerden ısıtma için Climate Advisor, ısının odaya ne kadar yavaş ulaştığına dair bir modeli arka planda öğrenmeye başlar ve Debug sekmesinde ne kadar iyi tahmin ettiğini gösterir. Evin denetiminde şimdilik hiçbir şey değişmez.",
+          "heating_system": "Bu bölgeyi neyin ısıttığı. Kendiniz seçin: Climate Advisor bunu asla tahmin etmez. Havalı ısıtma (kanallar ve menfezler üzerinden üflenen sıcak hava: sıcak hava jeneratörü veya ısı pompası) varsayılandır ve hiçbir şeyi değiştirmez. Radyatörler veya yerden ısıtma için Climate Advisor, ısının odaya ne kadar yavaş ulaştığına dair bir modeli arka planda öğrenmeye başlar ve Debug sekmesinde ne kadar iyi tahmin ettiğini gösterir. Ardından tahmin motoru olarak seçebilirsiniz; seçene kadar evin denetiminde hiçbir şey değişmez.",
           "zone_name": "Bu bölgenin panoda ve cihaz listesinde gösterilen adı. Yeniden adlandırma varlık kimliklerini değiştirmez."
         }
       },
@@ -483,8 +483,8 @@
           "cool_power_kw": "Soğutma gücü"
         },
         "data_description": {
-          "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: Standart model (v4) (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir.",
-          "shadow_engine": "Karşılaştırma çizgisi olarak çizilen isteğe bağlı ikinci motor. Tahmin motorundan farklı olmalıdır. Yalnızca bu iki motor çalışır; diğerleri kapatılır.",
+          "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: Standart model (v4) (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir. Radyatör / yerden ısıtma modeli, radyatörlü veya yerden ısıtmalı evlerde kullanılabilir.",
+          "shadow_engine": "Karşılaştırma çizgisi olarak çizilen isteğe bağlı ikinci motor. Tahmin motorundan farklı olmalıdır. Yalnızca bu iki motor çalışır; diğerleri kapatılır. Radyatör / yerden ısıtma modeli, radyatörlü veya yerden ısıtmalı evlerde kullanılabilir.",
           "learning_enabled": "Etkinleştirildiğinde Climate Advisor manuel ayarlarınızdan öğrenir ve zamanla iyileştirmeler önerir.",
           "adaptive_setback_enabled": "Azami güvenli sıcaklık düşürme derinliğini hesaplamak için öğrenilen ısıtma/soğutma hızını kullanın. Öğrenmenin etkin olmasını gerektirir.",
           "weather_bias_enabled": "Gözlenen tahmin doğruluğuna göre yarının tahminine konuma özgü bir düzeltme uygulayın. Öğrenmenin etkin olmasını gerektirir.",
@@ -858,7 +858,8 @@
       "options": {
         "none": "Yok",
         "v3": "v3",
-        "v4": "Standart model (havalı ısıtma / ısı pompası) (v4)"
+        "v4": "Standart model (havalı ısıtma / ısı pompası) (v4)",
+        "emitter": "Radyatör / yerden ısıtma modeli"
       }
     },
     "weekday": {

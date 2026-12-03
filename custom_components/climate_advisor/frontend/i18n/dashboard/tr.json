@@ -944,5 +944,9 @@
   "dashboard.chart.ds.band_advisory": "Hedef aralık ({family, select, cool {soğutma} other {ısıtma}} sınırı yalnızca öneri: {reason, select, equipment {donanım yok} outdoor_lockout {dış kilit} season {İzin verilen ısıtma ve soğutma ayarı} other {kullanılamıyor}})",
   "dashboard.pa.engine.v4_name": "Standart model (v4)",
   "dashboard.debug.engine_v4_name": "Standart model (v4)",
-  "dashboard.chart.series.engine_v4": "Standart model (v4)"
+  "dashboard.chart.series.engine_v4": "Standart model (v4)",
+  "dashboard.chart.series.engine_emitter": "Radyatör / yerden ısıtma modeli",
+  "dashboard.pa.engine.emitter_name": "Radyatör / yerden ısıtma modeli",
+  "dashboard.debug.engine_emitter_name": "Radyatör / yerden ısıtma modeli",
+  "dashboard.pa.tile.emitter_where": "Debug sekmesinde puanlanır, burada çizilmez"
 }

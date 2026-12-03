@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "算出方法",
   "dashboard.rooms.how": "差は、部屋の温度からメインセンサーの温度を引いたもので、暖房中または冷房中のみ平均しています。メインセンサーとの差が{limit}以上の部屋には、期間内に暖房または冷房が{needed}たまった時点でヒントが表示されます。",
   "dashboard.rooms.caption": "このゾーンの部屋：温度、快適性の要求、メインセンサーとの差、吹き出し口のアドバイス",
+  "dashboard.rooms.caption_valve": "このゾーンの部屋：温度、快適性の要求、メインセンサーとの差、バルブのアドバイス",
   "dashboard.rooms.col.room": "部屋",
   "dashboard.rooms.col.now": "現在",
   "dashboard.rooms.col.demand": "快適性",

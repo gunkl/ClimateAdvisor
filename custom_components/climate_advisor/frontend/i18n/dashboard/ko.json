@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "계산 방법",
   "dashboard.rooms.how": "편차는 방 온도에서 메인 센서 온도를 뺀 값이며, 시스템이 난방 또는 냉방 중일 때만 평균을 냅니다. 메인 센서와 {limit} 이상 차이 나는 방은 해당 기간에 난방 또는 냉방이 {needed} 쌓이면 안내가 표시됩니다.",
   "dashboard.rooms.caption": "이 구역의 방: 온도, 쾌적 요구, 메인 센서와의 편차, 급기구 조언",
+  "dashboard.rooms.caption_valve": "이 구역의 방: 온도, 쾌적 요구, 메인 센서와의 편차, 밸브 조언",
   "dashboard.rooms.col.room": "방",
   "dashboard.rooms.col.now": "현재",
   "dashboard.rooms.col.demand": "쾌적",

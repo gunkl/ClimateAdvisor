@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "Como é calculado",
   "dashboard.rooms.how": "O desvio é a temperatura da divisão menos a do sensor principal, com média apenas enquanto o sistema aquecia ou arrefecia. Uma divisão a {limit} ou mais do sensor principal recebe uma sugestão, quando tem {needed} de aquecimento ou arrefecimento no período.",
   "dashboard.rooms.caption": "Divisões desta zona: temperatura, necessidade de conforto, desvio face ao sensor principal e conselho para a grelha",
+  "dashboard.rooms.caption_valve": "Divisões desta zona: temperatura, necessidade de conforto, desvio face ao sensor principal e conselho para a válvula",
   "dashboard.rooms.col.room": "Divisão",
   "dashboard.rooms.col.now": "Agora",
   "dashboard.rooms.col.demand": "Conforto",

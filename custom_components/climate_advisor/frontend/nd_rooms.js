@@ -71,12 +71,12 @@
     var rows = rooms.map(function (r) {
       return '<tr data-room="' + esc(r.id) + '"><th scope="row">' + esc(r.name) + '</th>'
         + '<td>' + bdi(temp(r.temperature, p)) + '</td><td>' + demandCell(r) + '</td>'
-        + '<td>' + adviceCell(r, p) + '</td>'
+        + '<td class="advice-cell">' + adviceCell(r, p) + '</td>'
         + '<td>' + seasonCell(r.heating, p) + '</td><td>' + seasonCell(r.cooling, p) + '</td>'
         + '<td class="trend-cell">' + sparkline(r, p) + '</td></tr>';
     }).join('');
     return (anyData ? '' : '<div class="note" role="status">' + esc(T('empty_all', { needed: dur(p.min_hours) })) + '</div>')
-      + '<div class="scroll-x"><table class="rooms-table"><caption class="sr-only">' + esc(T('caption')) + '</caption>'
+      + '<div class="scroll-x"><table class="rooms-table"><caption class="sr-only">' + esc(T(valveZone(p) ? 'caption_valve' : 'caption')) + '</caption>'
       + '<thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
   function render(p) {

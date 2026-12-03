@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "計算方式",
   "dashboard.rooms.how": "偏差是房間溫度減去主感測器溫度，僅在系統暖氣或冷氣運轉期間取平均。與主感測器相差 {limit} 或更多的房間，在此期間累計有 {needed} 的暖氣或冷氣後會得到提示。",
   "dashboard.rooms.caption": "此區域的房間：溫度、舒適需求、與主感測器的偏差以及出風口建議",
+  "dashboard.rooms.caption_valve": "此區域的房間：溫度、舒適需求、與主感測器的偏差以及閥門建議",
   "dashboard.rooms.col.room": "房間",
   "dashboard.rooms.col.now": "現在",
   "dashboard.rooms.col.demand": "舒適",

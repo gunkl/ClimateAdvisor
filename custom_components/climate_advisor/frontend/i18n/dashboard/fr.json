@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "Comment c'est calculé",
   "dashboard.rooms.how": "L'écart est la température de la pièce moins celle du capteur principal, moyennée uniquement pendant que le système chauffait ou refroidissait. Une pièce à {limit} ou plus du capteur principal reçoit un conseil, dès qu'elle a {needed} de chauffage ou de refroidissement sur la période.",
   "dashboard.rooms.caption": "Pièces de cette zone : température, besoin de confort, écart avec le capteur principal et conseil pour la bouche",
+  "dashboard.rooms.caption_valve": "Pièces de cette zone : température, besoin de confort, écart avec le capteur principal et conseil pour la vanne",
   "dashboard.rooms.col.room": "Pièce",
   "dashboard.rooms.col.now": "Maintenant",
   "dashboard.rooms.col.demand": "Confort",

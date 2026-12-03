@@ -208,6 +208,12 @@ await check('the valve wording is translated (no English left in German)', async
   assert.match(plain(html), /ventil/i, plain(html));
 });
 
+await check('the table caption names valve advice for radiators / underfloor and register advice otherwise', async () => {
+  const b = await boot();
+  assert.match(b.rooms.html(payload([room({})], { heating_system: 'radiators' })), /<caption class="sr-only">[^<]*valve advice</);
+  assert.match(b.rooms.html(payload([room({})], { heating_system: 'forced_air' })), /<caption class="sr-only">[^<]*register advice</);
+});
+
 await check('the offset columns say what they are, and Advice comes right after Comfort', async () => {
   const b = await boot();
   const html = b.rooms.html(payload([room({})]));

@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "Come viene calcolato",
   "dashboard.rooms.how": "Lo scostamento è la temperatura della stanza meno quella del sensore principale, mediata solo mentre il sistema riscaldava o raffrescava. Una stanza a {limit} o più dal sensore principale riceve un suggerimento, quando ha {needed} di riscaldamento o raffrescamento nel periodo.",
   "dashboard.rooms.caption": "Stanze di questa zona: temperatura, richiesta di comfort, scostamento dal sensore principale e consiglio per la bocchetta",
+  "dashboard.rooms.caption_valve": "Stanze di questa zona: temperatura, richiesta di comfort, scostamento dal sensore principale e consiglio per la valvola",
   "dashboard.rooms.col.room": "Stanza",
   "dashboard.rooms.col.now": "Ora",
   "dashboard.rooms.col.demand": "Comfort",

@@ -90,6 +90,15 @@ def test_cjk_text_has_no_ascii_space_after_the_full_stop_and_no_mixed_parenthese
 
 
 @pytest.mark.parametrize("lang", LANGS)
+def test_the_rooms_caption_has_a_valve_variant_in_every_language(lang: str) -> None:
+    dash = json.loads((FRONTEND / "i18n" / "dashboard" / f"{lang}.json").read_text(encoding="utf-8"))
+    assert (
+        dash["dashboard.rooms.caption_valve"].strip()
+        and dash["dashboard.rooms.caption_valve"] != dash["dashboard.rooms.caption"]
+    )
+
+
+@pytest.mark.parametrize("lang", LANGS)
 def test_the_standard_model_has_one_name_in_the_dropdown_the_dashboard_and_ha(lang: str) -> None:
     dash = json.loads((FRONTEND / "i18n" / "dashboard" / f"{lang}.json").read_text(encoding="utf-8"))
     settings = json.loads((FRONTEND / "i18n" / "settings" / f"{lang}.json").read_text(encoding="utf-8"))
@@ -108,14 +117,14 @@ def test_the_engine_help_says_where_the_radiator_model_appears(lang: str) -> Non
     settings = json.loads((FRONTEND / "i18n" / "settings" / f"{lang}.json").read_text(encoding="utf-8"))
     core = ha["options"]["step"]["core"]["title"]
     label = ha["options"]["step"]["core"]["data"]["heating_system"]
-    texts = [
-        ha["options"]["step"]["advanced"]["data_description"]["primary_engine"],
-        ha["options"]["step"]["advanced"]["data_description"]["shadow_engine"],
-        settings["settings.primary_engine.description"],
-        settings["settings.shadow_engine.description"],
-    ]
-    for text in texts:
+    dd = ha["options"]["step"]["advanced"]["data_description"]
+    for text in (dd["primary_engine"], dd["shadow_engine"]):  # the options flow: Core Settings
         assert core in text and label in text, (lang, text[-160:])
+    group = settings["settings.group.equipment.title"]  # the dashboard Settings page: the Equipment group
+    for key in ("settings.primary_engine.description", "settings.shadow_engine.description"):
+        assert group in settings[key] and core not in settings[key], (lang, settings[key][-160:])
+    texts = [dd["primary_engine"], dd["shadow_engine"], *(settings[k] for k in (
+        "settings.primary_engine.description", "settings.shadow_engine.description"))]  # fmt: skip
     if lang == "en":
         assert all("is available for radiator" not in t for t in texts)
 

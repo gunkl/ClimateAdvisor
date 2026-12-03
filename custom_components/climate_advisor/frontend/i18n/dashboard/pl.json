@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "Jak to jest obliczane",
   "dashboard.rooms.how": "Odchylenie to temperatura pomieszczenia minus temperatura czujnika głównego, uśredniona tylko z czasu, gdy system grzał lub chłodził. Pomieszczenie odbiegające od czujnika głównego o {limit} lub więcej dostaje wskazówkę, gdy w okresie ma {needed} grzania lub chłodzenia.",
   "dashboard.rooms.caption": "Pomieszczenia w tej strefie: temperatura, zapotrzebowanie na komfort, odchylenie od czujnika głównego i porada dla kratki",
+  "dashboard.rooms.caption_valve": "Pomieszczenia w tej strefie: temperatura, zapotrzebowanie na komfort, odchylenie od czujnika głównego i porada dla zaworu",
   "dashboard.rooms.col.room": "Pomieszczenie",
   "dashboard.rooms.col.now": "Teraz",
   "dashboard.rooms.col.demand": "Komfort",

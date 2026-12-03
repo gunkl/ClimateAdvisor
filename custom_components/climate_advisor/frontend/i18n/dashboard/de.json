@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "So wird es berechnet",
   "dashboard.rooms.how": "Die Abweichung ist die Raumtemperatur minus die des Hauptsensors, gemittelt nur über die Zeit, in der geheizt oder gekühlt wurde. Ein Raum, der {limit} oder mehr vom Hauptsensor abweicht, bekommt einen Hinweis, sobald er im Zeitraum {needed} Heiz- oder Kühlzeit hat.",
   "dashboard.rooms.caption": "Räume dieser Zone: Temperatur, Komfortbedarf, Abweichung vom Hauptsensor und Hinweis zum Auslass",
+  "dashboard.rooms.caption_valve": "Räume dieser Zone: Temperatur, Komfortbedarf, Abweichung vom Hauptsensor und Hinweis zum Ventil",
   "dashboard.rooms.col.room": "Raum",
   "dashboard.rooms.col.now": "Jetzt",
   "dashboard.rooms.col.demand": "Komfort",

@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "How this is worked out",
   "dashboard.rooms.how": "The offset is the room's temperature minus the main sensor's, averaged only while the system was heating or cooling. A room that is {limit} or more away from the main sensor gets a hint, once it has {needed} of heating or cooling in the window.",
   "dashboard.rooms.caption": "Rooms in this zone: temperature, comfort demand, offset from the main sensor and register advice",
+  "dashboard.rooms.caption_valve": "Rooms in this zone: temperature, comfort demand, offset from the main sensor and valve advice",
   "dashboard.rooms.col.room": "Room",
   "dashboard.rooms.col.now": "Now",
   "dashboard.rooms.col.demand": "Comfort",

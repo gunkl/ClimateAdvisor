@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "Nasıl hesaplanır",
   "dashboard.rooms.how": "Fark, odanın sıcaklığından ana sensörün sıcaklığının çıkarılmasıdır ve yalnızca sistem ısıtırken veya soğutırken ortalaması alınır. Ana sensörden {limit} veya daha fazla ayrışan bir odaya, dönemde {needed} ısıtma ya da soğutma biriktirdiğinde ipucu verilir.",
   "dashboard.rooms.caption": "Bu bölgedeki odalar: sıcaklık, konfor ihtiyacı, ana sensörden fark ve menfez önerisi",
+  "dashboard.rooms.caption_valve": "Bu bölgedeki odalar: sıcaklık, konfor ihtiyacı, ana sensörden fark ve vana önerisi",
   "dashboard.rooms.col.room": "Oda",
   "dashboard.rooms.col.now": "Şimdi",
   "dashboard.rooms.col.demand": "Konfor",

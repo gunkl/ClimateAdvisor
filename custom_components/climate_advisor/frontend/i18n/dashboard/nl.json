@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "Hoe dit wordt berekend",
   "dashboard.rooms.how": "De afwijking is de temperatuur van de kamer min die van de hoofdsensor, alleen gemiddeld over de tijd dat het systeem verwarmde of koelde. Een kamer die {limit} of meer van de hoofdsensor afwijkt, krijgt een tip zodra er {needed} verwarmen of koelen in de periode zit.",
   "dashboard.rooms.caption": "Kamers in deze zone: temperatuur, comfortvraag, afwijking van de hoofdsensor en advies voor het rooster",
+  "dashboard.rooms.caption_valve": "Kamers in deze zone: temperatuur, comfortvraag, afwijking van de hoofdsensor en advies voor de kraan",
   "dashboard.rooms.col.room": "Kamer",
   "dashboard.rooms.col.now": "Nu",
   "dashboard.rooms.col.demand": "Comfort",

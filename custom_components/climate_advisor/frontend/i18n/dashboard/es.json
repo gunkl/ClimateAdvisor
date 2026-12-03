@@ -966,6 +966,7 @@
   "dashboard.rooms.how_summary": "Cómo se calcula",
   "dashboard.rooms.how": "La diferencia es la temperatura de la habitación menos la del sensor principal, promediada solo mientras el sistema calentaba o enfriaba. Una habitación a {limit} o más del sensor principal recibe una sugerencia, cuando acumula {needed} de calefacción o refrigeración en el periodo.",
   "dashboard.rooms.caption": "Habitaciones de esta zona: temperatura, demanda de confort, diferencia con el sensor principal y consejo para la rejilla",
+  "dashboard.rooms.caption_valve": "Habitaciones de esta zona: temperatura, demanda de confort, diferencia con el sensor principal y consejo para la válvula",
   "dashboard.rooms.col.room": "Habitación",
   "dashboard.rooms.col.now": "Ahora",
   "dashboard.rooms.col.demand": "Confort",

@@ -13,7 +13,7 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 | PR | Scope | State |
 |---|---|---|
 | 1 | Storage, Configure → Rooms (list/add/edit/delete, validation, 17 languages), docs row | **shipped in 0.9.126** |
-| 2 | Pure decision module `room_demand.py` (strict typed) plus decision-table unit tests (°F and °C, hysteresis, dwell, stale) | planned |
+| 2 | Pure decision module `room_demand.py` (strict typed) plus decision-table unit tests (°F and °C, hysteresis, dwell, stale) | **shipped in 0.9.127** |
 | 3 | Coordinator wiring (listeners, latch, chart_log) and the two entity types, real-HA tests (create, remove, translate, unavailable, observe-only), a simulation scenario showing no chatter | planned |
 | 4 | README entity table and example automations; quality-scale notes; a "Balancing manual registers" guide (see below) | planned |
 | 5 | Rooms panel in the Climate Advisor dashboard: per-room performance and register/airflow advice, display only (see below) | planned |
@@ -99,6 +99,33 @@ The bedroom (sleep) sensor is allowed (Q7).
 outdoor source switched to a room's sensor, a thermostat that gains a companion sensor, a sensor that loses its
 temperature class) leaves the stored room as it is. PR 3 must tolerate such rooms (for example by keeping their
 output, or marking them unavailable with a reason), never fail setup on them.
+
+## Decision rules (PR 2, as built: `room_demand.py`)
+
+Pure, strict-typed, no Home Assistant imports, no I/O; time is passed in. Internal °F throughout: a °C sensor is
+converted with `temperature.to_fahrenheit` by the caller, and the margins are °F deltas (0.5 °F is about 0.28 °C,
+displayed as 0.3 °C; no Celsius maths happens in the decision, so °C and °F rooms at the same real temperature
+always agree). Constants live in `const.py` (`ROOM_ENTER_MARGIN_F`, `ROOM_RELEASE_MARGIN_F`,
+`ROOM_MIN_HOLD_MINUTES`, `ROOM_STALE_MINUTES`).
+
+`decide_room_demand(temp_f, band, latch_state, latch_since, last_updated, available, now)` returns a frozen
+`RoomDemand(state, delta_f, latch_state, latch_since)`. `band` is the `active_thresholds_for()` dict (`heat` =
+low edge, `cool` = high edge); it is read, never recomputed.
+
+| Rule | Behaviour |
+|---|---|
+| Enter | `heat_needed` when temp < low − 0.5 °F; `cool_needed` when temp > high + 0.5 °F (exactly 0.5 past is not enough) |
+| Release | a latched state returns to `satisfied` once temp is at or past 0.5 °F back inside the edge (heat: ≥ low + 0.5; cool: ≤ high − 0.5) |
+| Flip | `heat_needed` → `cool_needed` (or back) directly when the room crosses the whole band and passes the far entry margin |
+| Minimum hold | after any state is entered (satisfied included) no change for 10 min; a change is allowed at exactly 10 min; a direct flip obeys it too; no latch time means no hold |
+| Unavailable | sensor unavailable, non-numeric (None, text, bool, NaN, infinity), no usable band, never updated, or last updated 120 min or more ago (119 min is still fresh) → `unavailable`, `delta_f` None, latch reset (the next reading starts fresh, no hold) |
+| Delta | `delta_f` = signed distance outside the band now: negative below low, positive above high, 0.0 inside; unrounded; always against the band in force, not the latch |
+| Band change mid-latch | the latch is re-evaluated against the new band (an away/vacation context switch); the minimum hold still applies |
+
+Helpers for PR 3: `offset_from_main(room_f, main_f)` (room − main, None if either is not a number),
+`state_translation_key(state)` (the state name for the three real states, None for `unavailable`),
+`band_edges(band)` and `band_delta_f(temp, low, high)`. The coordinator owns the latch and feeds it back on the
+next call. Nothing reads this module yet: no entity, listener, option or user-visible string changed in 0.9.127.
 
 ## Entities (PR 3, planned)
 

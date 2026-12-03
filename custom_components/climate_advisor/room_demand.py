@@ -1,0 +1,164 @@
+"""Per-room demand decision: does a room need heat, need cooling, or is it satisfied (Issue #1353, R3a PR 2).
+
+Occupant view: each room sensor of a zone will say "heat needed", "cool needed" or "satisfied", measured against
+the zone's comfort band in force right now, so a person (or their own automation) can open or close a register.
+Climate Advisor only publishes this; it never moves a damper. Spec: ``docs/rooms-spec.md``.
+
+Pure, strict-typed and deterministic: no Home Assistant imports, no I/O, time is passed in. The coordinator
+(PR 3) owns the latch (the previous state and when it was entered) and feeds it back in on the next call.
+
+Units: everything here is internal degrees Fahrenheit, like the rest of the integration. A Celsius sensor is
+converted to F by the caller (``temperature.to_fahrenheit``) before it gets here, and the margins below are F
+deltas: 0.5 F is about 0.28 C, which the design rounds to 0.3 C for display only. No Celsius maths happens here,
+so a C room and an F room with the same real temperature always get the same answer.
+
+Rules (the band edges are the ones the Heat / Cool Threshold sensors show, ``automation.active_thresholds_for``):
+
+* enter ``heat_needed`` when the room is more than ``ROOM_ENTER_MARGIN_F`` below the heat edge; enter
+  ``cool_needed`` when it is more than that above the cool edge;
+* a latched state is released to ``satisfied`` only once the room is ``ROOM_RELEASE_MARGIN_F`` back inside the
+  edge (at or past it); a room that crosses the whole band flips directly to the other state;
+* after a state is entered it is held for ``ROOM_MIN_HOLD_MINUTES`` before any change (a direct flip too);
+* a sensor that is unavailable, non-numeric, or not updated for ``ROOM_STALE_MINUTES`` is ``unavailable`` and the
+  latch is reset (the next reading starts fresh, with no dwell).
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from .const import (
+    ROOM_ENTER_MARGIN_F,
+    ROOM_MIN_HOLD_MINUTES,
+    ROOM_RELEASE_MARGIN_F,
+    ROOM_STALE_MINUTES,
+)
+
+STATE_HEAT_NEEDED = "heat_needed"
+STATE_COOL_NEEDED = "cool_needed"
+STATE_SATISFIED = "satisfied"
+STATE_UNAVAILABLE = "unavailable"
+
+# The states a latch can hold (``unavailable`` is never latched: it resets the latch).
+LATCHABLE_STATES = frozenset({STATE_HEAT_NEEDED, STATE_COOL_NEEDED, STATE_SATISFIED})
+
+
+@dataclass(frozen=True)
+class RoomDemand:
+    """One decision: the state, the signed distance outside the band, and the latch to feed back next time."""
+
+    state: str
+    # F outside the band: negative below the heat edge, positive above the cool edge, 0.0 inside; unrounded
+    # (consumers round for display). None when the state is unavailable.
+    delta_f: float | None
+    # The latch to store for the next call: the held state and when it was entered (both None after a reset).
+    latch_state: str | None
+    latch_since: datetime | None
+
+
+def numeric_temperature_f(value: object) -> float | None:
+    """A finite float from a reading, or None for anything else (None, text, bool, NaN, infinity)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
+def band_edges(band: Mapping[str, Any] | None) -> tuple[float, float] | None:
+    """``(low, high)`` in F from an ``active_thresholds_for()`` result (keys ``heat`` and ``cool``), or None."""
+    if not band:
+        return None
+    low = numeric_temperature_f(band.get("heat"))
+    high = numeric_temperature_f(band.get("cool"))
+    if low is None or high is None:
+        return None
+    return low, high
+
+
+def band_delta_f(temp_f: float, low: float, high: float) -> float:
+    """Signed distance outside the band: negative below ``low``, positive above ``high``, 0.0 inside. Unrounded."""
+    if temp_f < low:
+        return temp_f - low
+    if temp_f > high:
+        return temp_f - high
+    return 0.0
+
+
+def _wanted_state(temp_f: float, low: float, high: float, latched: str | None) -> str:
+    """The state the hysteresis rules want, ignoring the minimum hold."""
+    if latched == STATE_HEAT_NEEDED:
+        if temp_f > high + ROOM_ENTER_MARGIN_F:
+            return STATE_COOL_NEEDED
+        return STATE_HEAT_NEEDED if temp_f < low + ROOM_RELEASE_MARGIN_F else STATE_SATISFIED
+    if latched == STATE_COOL_NEEDED:
+        if temp_f < low - ROOM_ENTER_MARGIN_F:
+            return STATE_HEAT_NEEDED
+        return STATE_COOL_NEEDED if temp_f > high - ROOM_RELEASE_MARGIN_F else STATE_SATISFIED
+    if temp_f < low - ROOM_ENTER_MARGIN_F:
+        return STATE_HEAT_NEEDED
+    if temp_f > high + ROOM_ENTER_MARGIN_F:
+        return STATE_COOL_NEEDED
+    return STATE_SATISFIED
+
+
+def _is_stale(last_updated: datetime | None, now: datetime) -> bool:
+    """True when the sensor never reported, or its last update is ``ROOM_STALE_MINUTES`` or more old."""
+    if last_updated is None:
+        return True
+    return now - last_updated >= timedelta(minutes=ROOM_STALE_MINUTES)
+
+
+def decide_room_demand(
+    *,
+    temp_f: object,
+    band: Mapping[str, Any] | None,
+    latch_state: str | None,
+    latch_since: datetime | None,
+    last_updated: datetime | None,
+    available: bool,
+    now: datetime,
+) -> RoomDemand:
+    """Decide one room's demand state.
+
+    ``temp_f`` is the room reading in F (anything non-numeric makes the room unavailable); ``band`` is the
+    ``active_thresholds_for()`` dict for the zone; ``latch_state`` / ``latch_since`` are the previous result's
+    latch (None, None at start); ``last_updated`` and ``available`` describe the room sensor.
+    """
+    temp = numeric_temperature_f(temp_f)
+    edges = band_edges(band)
+    if not available or temp is None or edges is None or _is_stale(last_updated, now):
+        return RoomDemand(STATE_UNAVAILABLE, None, None, None)
+    low, high = edges
+    delta = band_delta_f(temp, low, high)
+    latched = latch_state if latch_state in LATCHABLE_STATES else None
+    wanted = _wanted_state(temp, low, high, latched)
+    if latched is None:
+        return RoomDemand(wanted, delta, wanted, now)
+    if wanted == latched:
+        return RoomDemand(latched, delta, latched, latch_since)
+    # A change is wanted: hold the current state until it has been in force for the minimum hold. A latch with
+    # no entry time has nothing to measure from, so it may change at once.
+    if latch_since is not None and now - latch_since < timedelta(minutes=ROOM_MIN_HOLD_MINUTES):
+        return RoomDemand(latched, delta, latched, latch_since)
+    return RoomDemand(wanted, delta, wanted, now)
+
+
+def offset_from_main(room_f: object, main_f: object) -> float | None:
+    """Room minus main-sensor temperature in F (positive = room warmer), or None if either is not a number."""
+    room = numeric_temperature_f(room_f)
+    main = numeric_temperature_f(main_f)
+    if room is None or main is None:
+        return None
+    return room - main
+
+
+def state_translation_key(state: str) -> str | None:
+    """The ``strings.json`` state key for an ENUM sensor state, or None for ``unavailable`` / anything unknown.
+
+    The three real states use their own name as the key; an unavailable entity shows HA's own "Unavailable".
+    """
+    return state if state in LATCHABLE_STATES else None

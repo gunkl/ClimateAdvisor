@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.127] — 2026-12-03
+
+### Changed
+- #1353 (room sensors, part 2; internal, nothing visible changes yet): the rule that will decide whether a room "needs heat", "needs cooling" or is satisfied is added as a self-contained, fully unit-tested piece. A room counts as needing heat only once it is more than 0.5 °F (0.3 °C) below the zone's current comfort band and is released only once it is 0.5 °F back inside; a state is held at least 10 minutes; a room sensor that is unavailable or has not updated for 120 minutes is treated as unavailable. Nothing uses it yet, so how your house is controlled and what you see are unchanged; the room outputs themselves arrive in a following release.
+
 ## [0.9.126] — 2026-12-03
 
 ### Added

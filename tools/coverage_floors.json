@@ -104,6 +104,7 @@
     "record_text.py": 100.0,
     "remote_offset.py": 98.4,
     "repairs.py": 100.0,
+    "room_demand.py": 100.0,
     "rooms.py": 100.0,
     "scheduler.py": 98.8,
     "self_measure.py": 97.3,

@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.126"
+VERSION = "0.9.127"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -2515,3 +2515,14 @@ for _key, _default in _METADATA_DEFAULTS.items():
 for _key in _METADATA_NO_DEFAULT:
     CONFIG_METADATA[_key]["no_default"] = True
 del _key, _default
+
+# Per-room demand decision (Issue #1353, R3a PR 2; room_demand.py). All margins are internal degrees F deltas:
+# 0.5 F is about 0.28 C, shown as 0.3 C; no Celsius maths happens in the decision.
+# A room enters heat_needed/cool_needed only when this far past the band edge in force.
+ROOM_ENTER_MARGIN_F = 0.5
+# A latched room is released to satisfied only once it is this far back inside the edge.
+ROOM_RELEASE_MARGIN_F = 0.5
+# Minimum time a state is held after it is entered, before any change (a direct heat<->cool flip included).
+ROOM_MIN_HOLD_MINUTES = 10
+# A room sensor not updated for this long is treated as unavailable.
+ROOM_STALE_MINUTES = 120

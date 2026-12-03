@@ -8683,7 +8683,7 @@ class AutomationEngine:
                 # Issue #1080: handle_occupancy_away/vacation arm the TOU-expanded band, so the
                 # read-only readers (status, incidents, override matching) must resolve it too.
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
-                stopped_early=self.stop_early_active(dt_util.now()),
+                stopped_early=self.stop_early_active(dt_util.now()) is True,
             )
             held = self._hold_pre_cool_band(band)
             return held if isinstance(held, ComfortBand) else band

@@ -380,7 +380,8 @@ def read_briefing(session: Any) -> Shown | None:
     """The quoted edge of the real briefing's HVAC Mode row (``coordinator._build_briefing_text``), when it applies.
 
     The briefing is a morning snapshot built for the awake window, so it is compared only while the
-    engine is itself awake (not in the sleep window) and the day has a heat or cool family.
+    engine is itself awake (not in the sleep window, and not stopped early ahead of bedtime by the Radiator /
+    underfloor model: Issue #1775 phase 4b arms the sleep band then) and the day has a heat or cool family.
     """
     from custom_components.climate_advisor.automation import _in_sleep_window  # noqa: PLC0415
     from custom_components.climate_advisor.temperature import to_fahrenheit  # noqa: PLC0415
@@ -390,6 +391,9 @@ def read_briefing(session: Any) -> Shown | None:
     cfg = coord.config
     now = _dt_util().now()
     if c is None or c.hvac_mode not in ("heat", "cool") or _in_sleep_window(now, cfg):
+        return None
+    engine = getattr(coord, "automation_engine", None)
+    if engine is not None and engine.stop_early_active(now) is True:
         return None
     # The coordinator's own briefing builder (the one the morning send and the drift regeneration use),
     # not a re-assembled generate_briefing() call: the reader must see what the occupant is sent.

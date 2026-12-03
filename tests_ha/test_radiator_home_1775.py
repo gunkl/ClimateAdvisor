@@ -381,3 +381,105 @@ async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_h
     assert not ir.async_get(house.hass).issues, list(ir.async_get(house.hass).issues)
     assert house.notifications == []
     assert hits == set(), hits
+
+
+# ---- (f) the heating_system option and the emitter shadow (#1775 phases 1-2) ----
+_PLAN_COMMANDS = {
+    ("set_temperature", "heat", 21.11)
+}  # what the plan sends on this afternoon, whatever the heating system
+
+
+def _seed_history(house, monkeypatch) -> None:
+    """Two weeks of radiator history in the chart log; the real fits then run through the coordinator."""
+
+    async def _no_replay(reason: str) -> None:
+        return None
+
+    coord = house.coordinator
+    primary = coord.config["climate_entity"]
+    coord._chart_log._entries.extend(radiator_chart_rows(dt_util.now(), primary))
+    monkeypatch.setattr(coord, "_read_chart_indoor_sensors", lambda: {primary: 68.0})
+    monkeypatch.setattr(coord, "_v4_run_night_replay", _no_replay)
+    monkeypatch.setattr(process_offload, "default_mode", "thread")
+
+
+async def _emitter_fit(coord) -> None:
+    assert coord._emitter_start_fit("nightly") is True
+    await coord._emitter_fit_task
+
+
+def _plan_commands(house) -> set[tuple]:
+    return {
+        (c.service, c.data.get("hvac_mode"), round(c.data["temperature"], 2) if "temperature" in c.data else None)
+        for c in _ca_commands(house)
+    }
+
+
+def _emitter_files(house) -> list[str]:
+    return sorted(p.name for p in house.config_dir.glob("climate_advisor_emitter_*"))
+
+
+@pytest.mark.parametrize("system", ["radiators", "underfloor"])
+async def test_emitter_shadow_runs_beside_v4_and_changes_no_control(radiator_house, monkeypatch, system) -> None:
+    """heating_system radiators / underfloor: the option is stored, the emitter shadow fits and reports (its time
+    constant is the radiators' ~1 h) next to v4, it keeps score on later cycles, and the thermostat gets exactly the
+    commands a forced-air home gets."""
+    house = await radiator_house(ca_config={"heating_system": system})
+    coord = house.coordinator
+    assert house.ca_entry.data["heating_system"] == system and coord.config["heating_system"] == system
+    assert coord._emitter_active() is True
+    assert coord.emitter_model_summary()["confidence"] == "none"  # nothing learned yet: the shadow starts empty
+
+    _seed_history(house, monkeypatch)
+    await _emitter_fit(coord)
+    assert coord._v4_start_fit("nightly") is True
+    await coord._v4_fit_task
+    emitter, v4 = coord.emitter_model_summary(), coord.v4_model_summary()
+    assert v4["has_model"] and emitter["has_model"], (v4.get("confidence"), emitter)
+    assert emitter["heating_system"] == system and emitter["label"].endswith("(shadow)")
+    assert emitter["confidence"] != "none" and emitter["last_fit"]["ok"] is True
+    assert 0.4 <= emitter["diagnostics"]["tau_e_h"] <= 2.0, emitter[
+        "diagnostics"
+    ]  # the plant's 1 h, found from history
+
+    await house.advance(hours=2)  # the 30-minute cycles now archive the shadow's forecasts beside v4's
+    assert sum(coord.emitter_model_summary()["archive_slots"].values()) > 0
+    assert _plan_commands(house) == _PLAN_COMMANDS, _plan_commands(house)  # no control change
+    assert _emitter_files(house), "the shadow writes its own files for an emitter zone"
+
+
+async def test_forced_air_default_runs_and_stores_no_shadow(radiator_house, monkeypatch) -> None:
+    """heating_system forced_air (the default, and every entry from before the option): the shadow is off. No fit
+    starts, nothing is reported, no files are written; control is the same plan."""
+    house = await radiator_house()
+    coord = house.coordinator
+    assert "heating_system" not in house.ca_entry.data  # an entry from before the option
+    assert coord._emitter_active() is False and coord.emitter_model_summary() is None
+    _seed_history(house, monkeypatch)
+    assert coord._emitter_start_fit("nightly") is False
+    await house.advance(hours=2)
+    assert coord.emitter_model_summary() is None and _emitter_files(house) == []
+    assert _plan_commands(house) == _PLAN_COMMANDS, _plan_commands(house)
+
+    # choosing radiators later (the settings save reloads the zone) switches the shadow on
+    await house.reload_zone(heating_system="radiators")
+    assert house.coordinator._emitter_active() is True and house.coordinator.emitter_model_summary() is not None
+
+
+async def test_the_emitter_shadow_survives_a_restart(radiator_house, monkeypatch) -> None:
+    """The fitted model and its score archive are persisted: after a restart the shadow reports the same model
+    without a refit, and its archive is still there."""
+    house = await radiator_house(ca_config={"heating_system": "radiators"})
+    coord = house.coordinator
+    _seed_history(house, monkeypatch)
+    await _emitter_fit(coord)
+    await house.advance(hours=2)
+    before = coord.emitter_model_summary()
+    assert before["has_model"] and sum(before["archive_slots"].values()) > 0
+
+    await house.restart()
+    after = house.coordinator.emitter_model_summary()
+    assert after["has_model"] and after["fitted_at"] == before["fitted_at"], after
+    assert after["diagnostics"]["tau_e_h"] == before["diagnostics"]["tau_e_h"]
+    assert sum(after["archive_slots"].values()) >= sum(before["archive_slots"].values())
+    assert house.coordinator._emitter_fit_running is False  # no refit was needed to get the model back

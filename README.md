@@ -254,7 +254,7 @@ automation:
           message: "The office has been below the comfort range for 30 minutes. Open its register a bit."
 ```
 
-Radiators or underfloor heating: let a smart radiator valve (TRV) follow the comfort range in force, instead of a fixed schedule. The zone's Heat Threshold sensor is the bottom edge of that range; the `heating_system` attribute makes the automation do nothing in a zone that is not a radiator or underfloor zone. For plain valve switches and floor-loop actuators see [Smart radiator valves and floor-loop actuators](docs/room-radiator-valves.md):
+Radiators or underfloor heating: let a smart radiator valve (TRV) follow the comfort range in force, instead of a fixed schedule. The zone's Heat Threshold sensor is the bottom edge of that range; the `heating_system` attribute makes the automation do nothing in a zone that is not a radiator or underfloor zone (while the room sensor is unavailable its attributes are gone, so the valve stops following the range; in an all-radiator home you can drop that check). Some TRVs only take 0.5° steps; round to the half if yours does. For plain valve switches and floor-loop actuators see [Smart radiator valves and floor-loop actuators](docs/room-radiator-valves.md):
 
 ```yaml
 automation:
@@ -262,6 +262,8 @@ automation:
     triggers:
       - trigger: state
         entity_id: sensor.living_room_heat_threshold
+      - trigger: homeassistant
+        event: start
     conditions:
       - condition: template
         value_template: >-
@@ -272,7 +274,7 @@ automation:
         target:
           entity_id: climate.office_trv
         data:
-          temperature: "{{ states('sensor.living_room_heat_threshold') | float }}"
+          temperature: "{{ states('sensor.living_room_heat_threshold') | float | round(1) }}"
 ```
 
 Fetch the forecast again when the weather service comes back after an outage. To find a zone's `entry_id`, pick the zone in the action editor and switch to YAML mode:

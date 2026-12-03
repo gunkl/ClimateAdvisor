@@ -78,7 +78,7 @@ async def test_trv_follows_the_comfort_range_edge_on_a_radiator_zone_only(hass, 
 
 @pytest.mark.parametrize(
     ("system", "open_after", "close_after"),
-    [("radiators", 10, 20), ("underfloor", 20, 45)],
+    [("radiators", 10, 20), ("underfloor", 20, 20)],
 )
 async def test_valve_switch_opens_and_closes_after_the_holds(hass, freezer, system, open_after, close_after):
     on = async_mock_service(hass, "switch", "turn_on")

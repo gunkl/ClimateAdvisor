@@ -52,8 +52,10 @@ automation:
         target:
           entity_id: climate.office_trv
         data:
-          temperature: "{{ states('sensor.living_room_heat_threshold') | float }}"
+          temperature: "{{ states('sensor.living_room_heat_threshold') | float | round(1) }}"
 ```
+
+While the room sensor is unavailable its attributes are gone, so the `heating_system` condition fails and the valve stops following the range until the sensor is back. In a home where every zone is radiators you can drop that condition. Some TRVs only take 0.5° steps; if yours does, round to the half instead (`| float * 2 | round(0) / 2`).
 
 The Heat Threshold sensor shows the same unit as the rest of your Home Assistant. If the valve reads warmer than the
 room because it sits next to the radiator, use the valve's own temperature offset setting rather than changing the
@@ -91,8 +93,7 @@ automation:
           - "satisfied"
           - "cool_needed"
         for:
-          minutes: >-
-            {{ 45 if is_state_attr('sensor.living_room_office_comfort_demand', 'heating_system', 'underfloor') else 20 }}
+          minutes: 20
     conditions:
       - condition: template
         value_template: >-
@@ -103,12 +104,18 @@ automation:
           entity_id: switch.office_radiator_valve
 ```
 
-The waits are there because a radiator or a floor keeps giving heat for a while after its valve closes, and takes a
-while to start giving heat after it opens. The room reading follows the valve with a delay, so acting on it at once
-makes the valve hunt, open and shut, without the room ever settling. A floor is slower than a radiator, so it gets
-longer waits (here 20 and 45 minutes against 10 and 20). Adjust them to your house: raise a wait if the room swings
-past the range, lower it if the room takes too long to react. For the reasoning behind these lags see the emitter
-model in [predictor-emitter-spec.md](predictor-emitter-spec.md).
+The waits only stop the valve from moving too often. The demand sensor already has its own margin past the edge and a
+10-minute minimum hold, so these are an extra guard for a valve you do not want clicking all day. A radiator or a
+floor keeps giving heat for a while after its valve closes, so a long wait before closing keeps hot water going into
+a room that is already warm and makes it overshoot. If the room goes past the range, shorten the close wait. A floor
+that keeps giving heat is a reason not to hold its valve open long after "satisfied", which is why the close wait is
+the same 20 minutes for both; underfloor keeps a longer open wait (20 minutes against 10) because a floor is slow to
+warm. For an underfloor loop with a thermostat or a settable target, the TRV approach above is the gentler option:
+give it the target and let it modulate. For the lags involved see the emitter model in
+[predictor-emitter-spec.md](predictor-emitter-spec.md).
+
+If the demand sensor becomes unavailable while the valve is open (the room sensor went silent), the valve stays open;
+the zone thermostat still limits the heat.
 
 ## Keep one valve open while the boiler runs
 
@@ -127,12 +134,11 @@ for the same reason.
 
 ## Follow the comfort range in force, not a fixed schedule
 
-The comfort range moves through the day. With the Radiator / underfloor model selected, Climate Advisor is also due
-to learn to turn the zone down a little before bedtime, so the radiators and the floor have cooled to the sleeping
-temperature by the time you go to bed (this is planned and not part of the current version; see
-[predictor-emitter-spec.md](predictor-emitter-spec.md)). Either way, a room automation that follows the room's
-comfort demand or the Heat Threshold sensor keeps up with those changes by itself. One with a fixed schedule ("valve
-off at 22:00") will not, and will fight the zone.
+The comfort range moves through the day. With the Radiator / underfloor model selected, Climate Advisor may also lower
+the heating target up to 90 minutes before bedtime when the radiators or the floor will keep the room warm until
+then. A room automation that follows the room's comfort demand or the Heat Threshold sensor keeps up with those
+changes by itself. One with a fixed schedule ("valve off at 22:00") will not, and will fight the zone, so follow the
+comfort range in force.
 
 See also [Balancing manual registers](balancing-manual-registers.md) for hand-set registers and the room offset
 sensors.

@@ -944,5 +944,9 @@
   "dashboard.chart.ds.band_advisory": "목표 범위({family, select, cool {냉방} other {난방}} 쪽은 참고용: {reason, select, equipment {장비 없음} outdoor_lockout {외기 온도 잠금} season {허용된 냉난방 설정} other {사용 불가}})",
   "dashboard.pa.engine.v4_name": "표준 모델 (v4)",
   "dashboard.debug.engine_v4_name": "표준 모델 (v4)",
-  "dashboard.chart.series.engine_v4": "표준 모델 (v4)"
+  "dashboard.chart.series.engine_v4": "표준 모델 (v4)",
+  "dashboard.chart.series.engine_emitter": "라디에이터 / 바닥 난방 모델",
+  "dashboard.pa.engine.emitter_name": "라디에이터 / 바닥 난방 모델",
+  "dashboard.debug.engine_emitter_name": "라디에이터 / 바닥 난방 모델",
+  "dashboard.pa.tile.emitter_where": "점수는 디버그 탭에 있으며 여기에는 그래프로 표시되지 않습니다"
 }

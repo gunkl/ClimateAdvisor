@@ -477,9 +477,10 @@ def test_a_slow_sensor_inflates_tau_e_on_a_forced_air_house() -> None:
 def test_no_integration_module_imports_the_emitter_model() -> None:
     root = Path(pe.__file__).parent
     for f in root.glob("*.py"):
-        # emitter_shadow.py (Issue #1775 phase 2) is the one shadow-only caller; the coordinator reaches the model only
-        # through it (test_emitter_shadow_1775.py), and no decision module may import it.
-        if f.name in ("predictor_emitter.py", "emitter_shadow.py"):
+        # emitter_shadow.py (Issue #1775 phase 2) is the pure caller the coordinator reaches the model through
+        # (test_emitter_shadow_1775.py); prediction_engines.py (phase 3) registers it as an engine and reads its control
+        # rates through the engine interface. No decision module may import it.
+        if f.name in ("predictor_emitter.py", "emitter_shadow.py", "prediction_engines.py"):
             continue
         assert "predictor_emitter" not in f.read_text(encoding="utf-8"), f.name
 

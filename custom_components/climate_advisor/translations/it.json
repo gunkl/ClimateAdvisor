@@ -218,7 +218,7 @@
           "climate_entity": "Il termostato che Climate Advisor monitorerà e controllerà.",
           "notify_service": "Il servizio di notifica di Home Assistant per avvisi e riepiloghi giornalieri (ad es. notify.mobile_app_yourphone).",
           "temp_unit": "Usata per tutte le temperature mostrate e inserite in Climate Advisor. Dopo la modifica è necessario un ricaricamento e Climate Advisor te lo chiederà.",
-          "heating_system": "Ciò che riscalda questa zona. Sceglierlo manualmente: Climate Advisor non lo indovina mai. L’aria forzata (aria calda soffiata da canali e bocchette: generatore di aria calda o pompa di calore) è l’impostazione predefinita e non cambia nulla. Per termosifoni o riscaldamento a pavimento, Climate Advisor inizia a imparare in background un modello di quanto lentamente il calore raggiunge la stanza e mostra quanto bene prevede nella scheda Debug. Per ora non cambia nulla nel controllo della casa.",
+          "heating_system": "Ciò che riscalda questa zona. Sceglierlo manualmente: Climate Advisor non lo indovina mai. L’aria forzata (aria calda soffiata da canali e bocchette: generatore di aria calda o pompa di calore) è l’impostazione predefinita e non cambia nulla. Per termosifoni o riscaldamento a pavimento, Climate Advisor inizia a imparare in background un modello di quanto lentamente il calore raggiunge la stanza e mostra quanto bene prevede nella scheda Debug. Puoi poi sceglierlo come motore di previsione; finché non lo fai, non cambia nulla nel controllo della casa.",
           "zone_name": "Il nome mostrato per questa zona nella dashboard e nell’elenco dei dispositivi. Rinominare non cambia gli ID delle entità."
         }
       },
@@ -483,8 +483,8 @@
           "cool_power_kw": "Potenza di raffreddamento"
         },
         "data_description": {
-          "primary_engine": "Quale motore di previsione usa Climate Advisor: il modello standard (v4) (predefinito) o v3. Determina i tempi di preriscaldamento e preraffreddamento, la protezione del tetto di temperatura, l’ora di chiusura delle finestre e la profondità della riduzione, ed è la linea principale del grafico di stato e del piano delle prossime 24 ore. Finché il motore scelto sta ancora imparando, queste decisioni usano il comportamento predefinito (mai l’altro motore) e il grafico mostra la stima del programma.",
-          "shadow_engine": "Secondo motore facoltativo disegnato come linea di confronto. Deve essere diverso dal motore di previsione. Funzionano solo questi due motori; ogni altro viene disattivato.",
+          "primary_engine": "Quale motore di previsione usa Climate Advisor: il modello standard (v4) (predefinito) o v3. Determina i tempi di preriscaldamento e preraffreddamento, la protezione del tetto di temperatura, l’ora di chiusura delle finestre e la profondità della riduzione, ed è la linea principale del grafico di stato e del piano delle prossime 24 ore. Finché il motore scelto sta ancora imparando, queste decisioni usano il comportamento predefinito (mai l’altro motore) e il grafico mostra la stima del programma. «Modello termosifoni / riscaldamento a pavimento» è disponibile per le case con termosifoni o riscaldamento a pavimento.",
+          "shadow_engine": "Secondo motore facoltativo disegnato come linea di confronto. Deve essere diverso dal motore di previsione. Funzionano solo questi due motori; ogni altro viene disattivato. «Modello termosifoni / riscaldamento a pavimento» è disponibile per le case con termosifoni o riscaldamento a pavimento.",
           "learning_enabled": "Se attivo, Climate Advisor impara dalle tue regolazioni manuali e nel tempo suggerisce miglioramenti.",
           "adaptive_setback_enabled": "Usa la velocità di riscaldamento/raffreddamento appresa per calcolare la profondità massima sicura della riduzione. Richiede che l’apprendimento sia attivo.",
           "weather_bias_enabled": "Applica alle previsioni di domani una correzione specifica per la tua località, basata sull’accuratezza osservata delle previsioni. Richiede che l’apprendimento sia attivo.",
@@ -858,7 +858,8 @@
       "options": {
         "none": "Nessuno",
         "v3": "v3",
-        "v4": "Modello standard (aria forzata / pompa di calore) (v4)"
+        "v4": "Modello standard (aria forzata / pompa di calore) (v4)",
+        "emitter": "Modello termosifoni / riscaldamento a pavimento"
       }
     },
     "weekday": {

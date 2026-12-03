@@ -90,6 +90,7 @@ REFERENCES: dict[str, list[str]] = {
     "fe:learning.suggestion.humid_overcool": [TAB_SETTINGS, "fe:settings.humid_overcool_enabled.label"],
     "fe:settings.energy_rate.description": [TAB_ANALYSIS],
     "fe:settings.heating_system.description": [TAB_DEBUG],  # Issue #1775
+    "fe:dashboard.pa.tile.emitter_where": [TAB_DEBUG],  # Issue #1775 (phase 3)
     "ha:options.step.core.data_description.heating_system": [TAB_DEBUG],
     "fe:settings.briefing_notifications_enabled.description": [SEND_BRIEFING, ACTIONS],
     "ha:options.step.notifications.data_description.briefing_notifications_enabled": [SEND_BRIEFING, ACTIONS],

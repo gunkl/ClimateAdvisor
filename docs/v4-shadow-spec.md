@@ -2,6 +2,8 @@
 
 # Prediction Engine v4 Shadow - Territory Spec (Tier 3)
 
+See also: since 0.9.130 the Radiator / underfloor model (`emitter`, [Predictor Emitter Spec](predictor-emitter-spec.md#selection-shipped-09130-phase-3)) can be chosen as the primary or comparison engine on radiator and underfloor zones; it reuses v4's gating, control-rate arithmetic and bedroom-loop rule, and v4's shadow wiring is unchanged.
+
 ## Anchors
 
 | Question | Short answer | → Full answer |

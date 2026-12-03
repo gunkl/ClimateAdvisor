@@ -944,5 +944,9 @@
   "dashboard.chart.ds.band_advisory": "النطاق المستهدف (حد {family, select, cool {التبريد} other {التدفئة}} إرشادي فقط: {reason, select, equipment {لا معدات} outdoor_lockout {قفل خارجي} season {إعداد التدفئة والتبريد المسموح بهما} other {غير متاح}})",
   "dashboard.pa.engine.v4_name": "النموذج القياسي (v4)",
   "dashboard.debug.engine_v4_name": "النموذج القياسي (v4)",
-  "dashboard.chart.series.engine_v4": "النموذج القياسي (v4)"
+  "dashboard.chart.series.engine_v4": "النموذج القياسي (v4)",
+  "dashboard.chart.series.engine_emitter": "نموذج المشعّات / التدفئة تحت الأرضية",
+  "dashboard.pa.engine.emitter_name": "نموذج المشعّات / التدفئة تحت الأرضية",
+  "dashboard.debug.engine_emitter_name": "نموذج المشعّات / التدفئة تحت الأرضية",
+  "dashboard.pa.tile.emitter_where": "تُعرض نتائجه في تبويب التصحيح ولا تُرسم هنا"
 }

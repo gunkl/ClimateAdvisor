@@ -944,5 +944,9 @@
   "dashboard.chart.ds.band_advisory": "目標範囲（{family, select, cool {冷房} other {暖房}}側は参考：{reason, select, equipment {設備なし} outdoor_lockout {外気温ロックアウト} season {「許可する冷暖房」設定} other {利用不可}}）",
   "dashboard.pa.engine.v4_name": "標準モデル（v4）",
   "dashboard.debug.engine_v4_name": "標準モデル（v4）",
-  "dashboard.chart.series.engine_v4": "標準モデル（v4）"
+  "dashboard.chart.series.engine_v4": "標準モデル（v4）",
+  "dashboard.chart.series.engine_emitter": "ラジエーター／床暖房モデル",
+  "dashboard.pa.engine.emitter_name": "ラジエーター／床暖房モデル",
+  "dashboard.debug.engine_emitter_name": "ラジエーター／床暖房モデル",
+  "dashboard.pa.tile.emitter_where": "評価はデバッグタブにあり、ここではグラフ化されません"
 }

@@ -45,7 +45,7 @@ _SHADOW_MODULES = {
     "prediction_accuracy.py",
     "predictor_v4.py",
     "night_replay.py",
-    "predictor_emitter.py",  # Issue #1775 phase 0: pure, unregistered, builds on v4's types
+    "predictor_emitter.py",  # Issue #1775: pure; builds on v4's types (registered as an engine in phase 3)
     # Issue #1775 phase 2: the radiator / underfloor model in shadow. Scores it against v4's archive and reuses v4's
     # fit / archive helpers; nothing in a decision path imports them (only the coordinator's shadow methods call them).
     "emitter_shadow.py",
@@ -71,6 +71,13 @@ _COORDINATOR_WIRING = {
     "_emitter_run_fit",
     "_emitter_shadow_cycle_impl",
     "_emitter_refresh_scores",
+    # Issue #1775 phase 3: the radiator / underfloor model as a selectable engine. The same inputs v4's cycles read
+    # (``_v4_cycle_kwargs`` / ``_v4_live_row``), its own filter state, its pre-decision cycle (the control feed calls it
+    # through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
+    "_emitter_filter_state",
+    "_emitter_sleep_window",  # v4's own rule for adding the bedroom loop (``_v4_sleep_node``)
+    "_emitter_control_cycle",
+    "emitter_chart_series",
     "_async_update_data_impl",
     "get_debug_state",
     # Issue #1230 R2: the Status chart DISPLAYS v4 (when v4 has data or the occupant selected it). Display only:
@@ -404,6 +411,11 @@ _SELECTION_COORDINATOR_METHODS = {
     "_refresh_control_prediction",
     "control_house_stepper",  # Issue #1517: hands the primary's own house model to the lead-time decisions
     "_v3_curve_wanted",
+    # Issue #1775 phase 3: display only - the emitter's forecast runs a week while it is shown (primary / comparison)
+    # and its debug group drops "(shadow)" while it is the primary; no decision reads either.
+    "_emitter_shadow_cycle_impl",
+    "emitter_model_summary",
+    "emitter_chart_series",
 }
 # The control feed: the only coordinator methods that decide which engine's numbers the decisions read.
 # Issue #1517: control_house_stepper joins the feed. It hands the primary's house model (an engine-neutral HouseStepper)

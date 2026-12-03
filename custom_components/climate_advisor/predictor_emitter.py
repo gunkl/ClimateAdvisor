@@ -1,9 +1,10 @@
-"""Emitter-based heating predictor for Climate Advisor (Issue #1775, phase 0).
+"""Emitter-based heating predictor for Climate Advisor (Issue #1775).
 
-A pure, headless module (no ``hass`` import, no numpy/scipy), like ``predictor_v4``. NOT registered with the
-prediction engines and not called from any decision path in this phase: it exists so the model can be fitted and
-scored offline (``tools/predict_backtest.py --engine emitter``) before anything can choose it. Spec:
-``docs/predictor-emitter-spec.md``.
+A pure, headless module (no ``hass`` import, no numpy/scipy), like ``predictor_v4``. Phase 0 built it for offline
+fitting and scoring (``tools/predict_backtest.py --engine emitter``), phase 2 ran it in shadow, and since phase 3
+(0.9.130) ``prediction_engines.EmitterEngine`` registers it as the "Radiator / underfloor model" engine: a user whose
+``heating_system`` is radiators or underfloor can choose it as the primary or comparison prediction engine. This module
+itself imports nothing from the integration. Spec: ``docs/predictor-emitter-spec.md``.
 
 Why a separate model: the v4 house treats the heater as a heat source acting on the room air at once. Hot-water
 radiators, underfloor heating and storage / oil-filled heaters release heat through a body that warms up and cools
@@ -75,6 +76,7 @@ from .predictor_v4 import (
     THERMOSTAT_DEFAULT_OFF_F,
     THERMOSTAT_DEFAULT_ON_F,
     V4_STEP_MINUTES,
+    SleepLoop,
     V4Input,
     V4Openness,
     V4Sample,
@@ -91,9 +93,11 @@ from .predictor_v4 import (
     _run_duty,
     _solve,
     _ThermostatStats,
+    in_sleep_window,
     learn_forecast_correction,
     learn_openness,
     learn_thermostat_detail,
+    rates_from_house,
     run_state_at,
 )
 from .predictor_v4 import V4ForecastCorrection as EmitterForecast
@@ -202,6 +206,73 @@ def rollout(
         tuple(house), tau_e, h0, m0, e0, out, win, fan, hours, heat_u, cool_u, thermostat, heat_sp, cool_sp, init_run
     )
     return EmitterRoll(primary=hs, heat_duty=uh, cool_duty=uc, emitter_end=e_end, mass_end=m_end)
+
+
+def _rollout_with_sleep_loop(
+    house: Sequence[float],
+    tau_e: float,
+    *,
+    thermostat: V4Thermostat | None,
+    h0: float,
+    m0: float,
+    e0: float,
+    out: Sequence[float],
+    win: Sequence[float],
+    fan: Sequence[float],
+    hours: Sequence[float],
+    heat_sp: Sequence[float | None],
+    cool_sp: Sequence[float | None],
+    init_run: tuple[int, float] | None,
+    loop: SleepLoop,
+    in_window: Sequence[bool],
+) -> EmitterRoll:
+    """:func:`rollout` one 15-minute step at a time so ``loop`` can move the setpoints between steps (Issue #1775).
+
+    The emitter counterpart of ``predictor_v4._rollout_with_sleep_loop`` (Issue #1553): the run in progress is carried
+    from step to step the same way (a full-duty step continues the run, a partial step is the run landing on its stop
+    point), and the emitter state ``E`` is carried with the room and the hidden mass. This model has no sleep-sensor
+    node, so the loop's ``target_f`` (the sleep sensor's reading in v4) is the room reading itself: the emulated loop
+    moves the setpoints from the reading the model does have. With the setpoints unchanged this reproduces the single
+    rollout exactly.
+    """
+    h, m, e = h0, m0, e0
+    run_mode, run_min = init_run if init_run else (0, 0.0)
+    prim: list[float] = []
+    uh_all: list[float] = []
+    uc_all: list[float] = []
+    for k in range(len(out)):
+        hsp, csp = loop.setpoints(
+            in_window=in_window[k], target_f=h, heat_sp=heat_sp[k], cool_sp=cool_sp[k], running=run_mode
+        )
+        roll = rollout(
+            house,
+            tau_e,
+            h0=h,
+            m0=m,
+            e0=e,
+            out=[out[k]],
+            win=[win[k]],
+            fan=[fan[k]],
+            hours=[hours[k]],
+            thermostat=thermostat,
+            heat_sp=[hsp],
+            cool_sp=[csp],
+            init_run=(run_mode, run_min) if run_mode else None,
+        )
+        uh, uc = roll.heat_duty[0], roll.cool_duty[0]
+        if uh >= 1.0 - 1e-9:
+            run_min = (run_min if run_mode == 1 else 0.0) + V4_STEP_MINUTES
+            run_mode = 1
+        elif uc >= 1.0 - 1e-9:
+            run_min = (run_min if run_mode == -1 else 0.0) + V4_STEP_MINUTES
+            run_mode = -1
+        else:
+            run_mode, run_min = 0, 0.0
+        h, m, e = roll.primary[0], roll.mass_end, roll.emitter_end
+        prim.append(h)
+        uh_all.append(uh)
+        uc_all.append(uc)
+    return EmitterRoll(primary=prim, heat_duty=uh_all, cool_duty=uc_all, emitter_end=e, mass_end=m)
 
 
 def _roll_replay(
@@ -952,6 +1023,9 @@ def predict(
     hvac_action_now: str | None = None,
     run_elapsed_min: float | None = None,
     openness_prior: bool = True,
+    ca_sleep_time: str | None = None,
+    ca_wake_time: str | None = None,
+    sleep_loop: SleepLoop | None = None,
 ) -> list[tuple[datetime, float]] | None:
     """Predict the primary reading at each ``inputs[k].ts`` (consecutive 15-minute grid points after ``now``).
 
@@ -959,6 +1033,12 @@ def predict(
     :func:`step_emitter`); ``None`` starts the mass at the reading and the emitter at what a run in progress implies
     (``q_h`` if heating now, else 0). ``None`` result when confidence is "none", the reading is missing or there are
     no inputs. Same forecast correction, openness prior and in-progress-run handling as ``predictor_v4.predict``.
+
+    ``sleep_loop`` (with ``ca_sleep_time`` / ``ca_wake_time``, display only) emulates the live remote-sensor
+    outer loop (#1194) inside the sleep window exactly as ``predictor_v4.predict`` does (Issue #1553): the thermostat
+    still regulates the room, its setpoints are the band edges moved by the loop step by step. This model has no sleep
+    node, so the loop reads the room's own predicted reading (see ``_rollout_with_sleep_loop``). Without it, or with no
+    step in the window, the result is exactly the single rollout, unchanged.
     """
     if model.confidence == "none" or not inputs:
         return None
@@ -998,22 +1078,58 @@ def predict(
     init_run: tuple[int, float] | None = None
     if act in (_ACTIVE_HEAT, _ACTIVE_COOL):
         init_run = (1 if heating_now else -1, float(run_elapsed_min) if run_elapsed_min is not None else 0.0)
-    roll = rollout(
-        house,
-        model.house["tau_e"],
-        h0=h0,
-        m0=m0,
-        e0=e0,
-        out=out,
-        win=win,
-        fan=fan,
-        hours=hours,
-        thermostat=model.thermostat,
-        heat_sp=[i.heat_sp_f for i in inputs],
-        cool_sp=[i.cool_sp_f for i in inputs],
-        init_run=init_run,
+    heat_sp = [i.heat_sp_f for i in inputs]
+    cool_sp = [i.cool_sp_f for i in inputs]
+    in_window = (
+        [in_sleep_window(i.ts.astimezone(tz), ca_sleep_time, ca_wake_time) for i in inputs]
+        if sleep_loop is not None
+        else []
     )
+    if sleep_loop is not None and any(in_window):
+        roll = _rollout_with_sleep_loop(
+            house,
+            model.house["tau_e"],
+            thermostat=model.thermostat,
+            h0=h0,
+            m0=m0,
+            e0=e0,
+            out=out,
+            win=win,
+            fan=fan,
+            hours=hours,
+            heat_sp=heat_sp,
+            cool_sp=cool_sp,
+            init_run=init_run,
+            loop=sleep_loop,
+            in_window=in_window,
+        )
+    else:
+        roll = rollout(
+            house,
+            model.house["tau_e"],
+            h0=h0,
+            m0=m0,
+            e0=e0,
+            out=out,
+            win=win,
+            fan=fan,
+            hours=hours,
+            thermostat=model.thermostat,
+            heat_sp=heat_sp,
+            cool_sp=cool_sp,
+            init_run=init_run,
+        )
     return [(inp.ts, roll.primary[k]) for k, inp in enumerate(inputs)]
+
+
+def control_rates(model: EmitterModel) -> dict[str, Any]:
+    """The thermal-model scalars the rate decisions read (``predictor_v4.control_rates`` keys), from a fitted model.
+
+    Phase 3 is selection and parity: the emitter's decisions read v4's scalars computed from the emitter model's own
+    fitted house (the nine v4 parameters; ``tau_e`` is not used), by the same arithmetic. Emitter-aware control (a
+    lag-aware pre-heat lead) is phase 4 and a cycle-model ``MODEL_VERSION`` bump. ``{}`` while confidence is "none".
+    """
+    return rates_from_house(model.house, model.confidence, model.fit)
 
 
 # ------------------------------------------------------------------------------ serialisation

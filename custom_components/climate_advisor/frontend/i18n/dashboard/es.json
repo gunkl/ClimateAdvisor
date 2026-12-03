@@ -944,5 +944,9 @@
   "dashboard.chart.ds.band_advisory": "Rango objetivo (borde de {family, select, cool {refrigeración} other {calefacción}} orientativo: {reason, select, equipment {sin equipo} outdoor_lockout {bloqueo exterior} season {ajuste Calefacción y refrigeración permitidas} other {no disponible}})",
   "dashboard.pa.engine.v4_name": "Modelo estándar (v4)",
   "dashboard.debug.engine_v4_name": "Modelo estándar (v4)",
-  "dashboard.chart.series.engine_v4": "Modelo estándar (v4)"
+  "dashboard.chart.series.engine_v4": "Modelo estándar (v4)",
+  "dashboard.chart.series.engine_emitter": "Modelo de radiadores / suelo radiante",
+  "dashboard.pa.engine.emitter_name": "Modelo de radiadores / suelo radiante",
+  "dashboard.debug.engine_emitter_name": "Modelo de radiadores / suelo radiante",
+  "dashboard.pa.tile.emitter_where": "Se evalúa en la pestaña Depuración; no se dibuja aquí"
 }

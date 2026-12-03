@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.130] — 2026-12-03
+
+### Added
+- #1775 (phase 3): radiator and underfloor homes can now choose the **Radiator / underfloor model** as the prediction engine (or as the comparison engine) in the zone's Configure dialog (the Settings tab shows which engine is in use). It is offered only when the heating system is set to radiators or underfloor, and it is never picked for you. Chosen, it times pre-heating, the ceiling guard, the window-close time and setback depth, and draws the chart line and Next 24 hours plan, exactly as the standard model does; while it is still learning your home, Climate Advisor uses its default plan and the chart shows the schedule estimate. If you later switch the heating system back to forced air, the zone uses the standard model and your choice comes back when you switch to radiators again. For the bedroom sensor at night its forecast follows the standard model's rule, which for this one-room model means no separate bedroom adjustment. Nothing else in how the house is controlled changes. An older version of Climate Advisor does not know the new choice and falls back to the standard model.
+
 ## [0.9.129] — 2026-12-03
 
 ### Added

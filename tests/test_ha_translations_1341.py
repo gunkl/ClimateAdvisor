@@ -166,7 +166,8 @@ class TestSelectors:
         assert set(_options("temp_unit")) == set(config_flow.TEMP_UNIT_OPTIONS)
 
     def test_every_registered_prediction_engine_has_an_option_entry(self):
-        engines = {i for i, _ in prediction_engines.options(False)}
+        # every REGISTERED engine, offered or not: the radiator / underfloor model only shows with its heating system
+        engines = {i for i, _ in prediction_engines.options(False, {"heating_system": "radiators"})}
         assert engines | {"none"} == set(_options("prediction_engine"))
 
     def test_engine_dropdown_puts_none_first_as_a_plain_translated_value(self):

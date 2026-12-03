@@ -218,7 +218,7 @@
           "climate_entity": "O termóstato que o Climate Advisor vai monitorizar e controlar.",
           "notify_service": "O serviço notify do Home Assistant para alertas e resumos diários (por exemplo, notify.mobile_app_yourphone).",
           "temp_unit": "Usada em todas as temperaturas mostradas e introduzidas no Climate Advisor. Depois de a alterar é necessário recarregar, e o Climate Advisor avisa-o.",
-          "heating_system": "O que aquece esta zona. Escolha-o você mesmo: o Climate Advisor nunca o adivinha. Ar forçado (ar quente soprado por condutas e grelhas: gerador de ar quente ou bomba de calor) é o valor predefinido e não altera nada. Com radiadores ou piso radiante, o Climate Advisor começa a aprender, em segundo plano, um modelo de quão lentamente o calor chega à divisão e mostra quão bem prevê no separador Depuração. Por agora nada muda no controlo da casa.",
+          "heating_system": "O que aquece esta zona. Escolha-o você mesmo: o Climate Advisor nunca o adivinha. Ar forçado (ar quente soprado por condutas e grelhas: gerador de ar quente ou bomba de calor) é o valor predefinido e não altera nada. Com radiadores ou piso radiante, o Climate Advisor começa a aprender, em segundo plano, um modelo de quão lentamente o calor chega à divisão e mostra quão bem prevê no separador Depuração. Depois pode escolhê-lo como motor de previsão; até o fazer, nada muda no controlo da casa.",
           "zone_name": "O nome mostrado para esta zona no painel e na lista de dispositivos. Mudar o nome não altera os IDs das entidades."
         }
       },
@@ -483,8 +483,8 @@
           "cool_power_kw": "Potência de arrefecimento"
         },
         "data_description": {
-          "primary_engine": "Que motor de previsão o Climate Advisor usa: o modelo padrão (v4) (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário.",
-          "shadow_engine": "Segundo motor opcional, desenhado como linha de comparação. Tem de ser diferente do motor de previsão. Só estes dois motores funcionam; qualquer outro fica desligado.",
+          "primary_engine": "Que motor de previsão o Climate Advisor usa: o modelo padrão (v4) (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário. O Modelo de radiadores / piso radiante está disponível para casas com radiadores ou piso radiante.",
+          "shadow_engine": "Segundo motor opcional, desenhado como linha de comparação. Tem de ser diferente do motor de previsão. Só estes dois motores funcionam; qualquer outro fica desligado. O Modelo de radiadores / piso radiante está disponível para casas com radiadores ou piso radiante.",
           "learning_enabled": "Quando ativado, o Climate Advisor aprende com os seus ajustes manuais e sugere melhorias ao longo do tempo.",
           "adaptive_setback_enabled": "Usar a taxa de aquecimento/arrefecimento aprendida para calcular a profundidade máxima segura da redução. Requer a aprendizagem ativada.",
           "weather_bias_enabled": "Aplicar à previsão de amanhã uma correção específica da localização, com base na precisão observada das previsões. Requer a aprendizagem ativada.",
@@ -858,7 +858,8 @@
       "options": {
         "none": "Nenhum",
         "v3": "v3",
-        "v4": "Modelo padrão (ar forçado / bomba de calor) (v4)"
+        "v4": "Modelo padrão (ar forçado / bomba de calor) (v4)",
+        "emitter": "Modelo de radiadores / piso radiante"
       }
     },
     "weekday": {

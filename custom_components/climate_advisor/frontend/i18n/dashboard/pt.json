@@ -944,5 +944,9 @@
   "dashboard.chart.ds.band_advisory": "Intervalo alvo (limite de {family, select, cool {arrefecimento} other {aquecimento}} indicativo: {reason, select, equipment {sem equipamento} outdoor_lockout {bloqueio exterior} season {definição Aquecimento e arrefecimento permitidos} other {indisponível}})",
   "dashboard.pa.engine.v4_name": "Modelo padrão (v4)",
   "dashboard.debug.engine_v4_name": "Modelo padrão (v4)",
-  "dashboard.chart.series.engine_v4": "Modelo padrão (v4)"
+  "dashboard.chart.series.engine_v4": "Modelo padrão (v4)",
+  "dashboard.chart.series.engine_emitter": "Modelo de radiadores / piso radiante",
+  "dashboard.pa.engine.emitter_name": "Modelo de radiadores / piso radiante",
+  "dashboard.debug.engine_emitter_name": "Modelo de radiadores / piso radiante",
+  "dashboard.pa.tile.emitter_where": "Avaliado no separador Depuração, não representado aqui"
 }

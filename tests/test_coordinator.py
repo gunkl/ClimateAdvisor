@@ -1954,6 +1954,8 @@ class TestBriefingRegeneration:
         coord._indoor_temp_history = []
         coord._hourly_forecast_temps = []
         coord._emit_event = MagicMock()
+        coord._structural_watchdog_warned = False
+        coord._cycle_exclusions_for_day = lambda _day: {"cycle_setpoint_change": 1}  # a fault-like reason
 
         coord._async_end_of_day = types.MethodType(ClimateAdvisorCoordinator._async_end_of_day, coord)
 

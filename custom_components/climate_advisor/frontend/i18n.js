@@ -578,6 +578,7 @@
   }
 
   // ---------- public API ----------
+  var ENGINE_NAME_KEYS = { v4: 'dashboard.debug.engine_v4_name', emitter: 'dashboard.debug.engine_emitter_name' };
   var CAI18N = {
     lang: 'en',
     locale: null,
@@ -597,6 +598,11 @@
     th: function (key, params) { return thRender(key, params, CAI18N.lang); },
     apply: apply,
     has: hasKey,
+    // Issue #1775: the occupant-facing name of a prediction engine id, the one place the id -> catalog key map lives
+    // (v4 reads "Standard model (v4)", the radiator / underfloor model its own name). Any other id is shown as sent.
+    engineName: function (id) {
+      return Object.prototype.hasOwnProperty.call(ENGINE_NAME_KEYS, id) ? renderKey(ENGINE_NAME_KEYS[id], {}, CAI18N.lang) : id;
+    },
     // Issue #1665: a backend code shown inside translated text, as its catalog word. `<prefix><code>` when the
     // language or English has that key; else `fallback` (default: the code as sent, so an unknown code never crashes
     // and is never blank). A missing code (null / '') gives the fallback, or ''.

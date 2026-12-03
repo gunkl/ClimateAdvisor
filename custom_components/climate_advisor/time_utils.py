@@ -62,3 +62,18 @@ def seconds_since(start: datetime, *, now: datetime | None = None) -> float:
     if current.tzinfo is None or start.tzinfo is None:
         return (current - start).total_seconds()  # both naive: as before; a mix raises TypeError as before
     return (dt_util.as_utc(current) - dt_util.as_utc(start)).total_seconds()
+
+
+def restored_attempt_age(raw: object, *, now: datetime, within_s: float) -> float | None:
+    """Seconds since a stored fit-attempt stamp when it is younger than ``within_s``, else ``None`` (Issue #1722).
+
+    The one rule both model fits (v4 and the radiator / underfloor model) use after a restart to seed their retry
+    throttle: a stamp that is not a string, is unparseable, is naive next to an aware ``now`` (``TypeError``), is in the
+    future, or is older than the window is ignored."""
+    if not isinstance(raw, str):
+        return None
+    try:
+        age_s = seconds_since(datetime.fromisoformat(raw), now=now)
+    except TypeError, ValueError:
+        return None
+    return age_s if 0 <= age_s < within_s else None

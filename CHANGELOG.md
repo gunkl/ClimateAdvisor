@@ -8,6 +8,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Changed
 - #1775 (phase 4b): homes using the **Radiator / underfloor model** now turn the heating down a little before bedtime, because the radiators keep the room warm for a while after the boiler stops. The bedtime setback starts as many minutes early as the room keeps warming (at most 90), so the house is as warm at bedtime as before and uses less heat; it never starts early when the room is more than one swing under the comfort band or would drop under it before bedtime, and not while an override, an open door or window, away mode or a time-of-use bank is in charge. The plan in **Next 24 hours** also counts the radiators' warm-up and the warmth they keep giving after a stop. Forced-air homes and homes on the other prediction models are unchanged.
 
+## [0.9.141] — 2026-12-03
+
+### Internal
+- The standard model (v4) and the radiator / underfloor model now share one engine base, the dashboard has one engine-name helper, and `prediction_engines.py` is strictly typed (no change in behaviour).
+
 ## [0.9.140] — 2026-12-03
 
 ### Changed

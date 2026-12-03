@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.140] — 2026-12-03
+
+### Changed
+- #1775 (phase 4a): homes using the **Radiator / underfloor model** now start time-of-use pre-heating earlier, to allow for the radiators warming up. Cooling and homes on the other prediction models are unchanged. Underfloor homes also start the model's search for how slowly the floor releases heat in the hours range (a floor learns the same answer as before, a little faster).
+
 ## [0.9.139] — 2026-12-03
 
 ### Changed

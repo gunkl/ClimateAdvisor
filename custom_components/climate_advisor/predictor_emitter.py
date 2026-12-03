@@ -112,7 +112,8 @@ EMITTER_KEYS = (*HOUSE_KEYS, "tau_e")
 #: (phase 4 adds per-emitter-type priors).
 TAU_E_BOUNDS: tuple[float, float] = (0.05, 3.0)
 TAU_E_BOUNDS_SLOW: tuple[float, float] = (0.05, 8.0)
-TAU_E_STARTS = (0.5, 2.0)  # the two LM starts (hours)
+TAU_E_STARTS: tuple[float, float] = (0.5, 2.0)  # the two LM starts (hours): the radiator prior
+TAU_E_STARTS_SLOW: tuple[float, float] = (2.0, 5.0)  # underfloor / storage prior (inside ``TAU_E_BOUNDS_SLOW``)
 _TAU_ZERO_REF_ITERATIONS = 40  # the tau_e = 0 reference fit starts from the emitter optimum: it converges quickly
 
 # stop-offset grid of the heating calibration (F): wide on both sides, because the emulated run lands on the stop
@@ -451,6 +452,71 @@ def step_emitter(model: EmitterModel, *, emitter_f: float | None, sample: V4Samp
     return float(alpha * e + (1.0 - alpha) * model.house["q_h"] * _heat_u(sample))
 
 
+#: The coast search stops after this many 15-minute steps (6 h): a floor slower than that is not going to peak inside
+#: any lead the decisions look at (their longest is 4 h).
+COAST_MAX_STEPS = 24
+
+
+def step_heat(
+    house: Sequence[float],
+    tau_e: float,
+    h: float,
+    m: float,
+    e: float,
+    u: float,
+    *,
+    out: float,
+    win: float,
+    fan: float,
+    hour: float,
+) -> tuple[float, float, float]:
+    """One 15-minute step of the room, the hidden mass and the emitter state with the heating at duty ``u``:
+    ``(h_next, m_next, e_next)``. ``house`` is v4's nine ``HOUSE_KEYS`` values.
+
+    The same arithmetic as one step of the fit's rollout (``_roll`` with a recorded duty; the tests pin it to 1e-12),
+    so a consumer that steps the model sees what the fit and the forecast see. ``hour`` is the local clock hour
+    (fractional) at the END of the step, as ``rollout``'s ``hours``. Heating only: cooling acts on the air at once and
+    a consumer adds it as ``v4`` does."""
+    a_o, a_w, a_f, c_hm, c_mh, s_h, ph, q_h, _q_c = house
+    ang = hour - ph
+    sol = math.sin((ang - 8.0) * 0.3141592653589793) if 8.0 <= ang < 18.0 else 0.0
+    base = (a_o + a_w * win + a_f * fan) * (out - h) + c_hm * (m - h) + s_h * sol
+    alpha = emitter_alpha(tau_e)
+    beta = beta_mean(tau_e)
+    target = q_h * u
+    e_mean = beta * e + (1.0 - beta) * target
+    e_next = alpha * e + (1.0 - alpha) * target
+    dh = base + e_mean  # no cooling in this step: the rollout's ``- q_c * 0.0`` is exact
+    return h + dh * _DT_H, m + c_mh * (h - m) * _DT_H, e_next
+
+
+def coast(
+    house: Sequence[float],
+    tau_e: float,
+    h: float,
+    m: float,
+    e: float,
+    *,
+    out: float,
+    win: float,
+    fan: float,
+    hour: float,
+) -> tuple[float, float]:
+    """What the room does after the heating stops with the emitter at ``e``: ``(minutes, peak)``, the minutes (whole
+    15-minute steps) it keeps rising and the temperature of that first peak. ``(0.0, h)`` when it does not rise.
+
+    ``hour`` is the local hour at the stop; the outdoor temperature, windows and fan are held at the given values."""
+    peak = h
+    steps = 0
+    for k in range(1, COAST_MAX_STEPS + 1):
+        nh, m, e = step_heat(house, tau_e, peak, m, e, 0.0, out=out, win=win, fan=fan, hour=(hour + 0.25 * k) % 24.0)
+        if nh <= peak + 1e-9:
+            break
+        peak = nh
+        steps = k
+    return steps * _HOURS_PER_STEP_MIN, peak
+
+
 def step_mass(model: EmitterModel, *, mass_f: float | None, reading: float | None) -> float:
     """The hidden-mass filter step (v4's ``step_mass`` for an emitter model)."""
     if reading is None:
@@ -748,8 +814,9 @@ def _default_model(
     info: Mapping[str, Any],
     openness: V4Openness | None,
     tau_bounds: tuple[float, float],
+    tau_starts: tuple[float, float] = TAU_E_STARTS,
 ) -> EmitterModel:
-    house = {**HOUSE_START, "tau_e": min(tau_bounds[1], max(tau_bounds[0], TAU_E_STARTS[0]))}
+    house = {**HOUSE_START, "tau_e": min(tau_bounds[1], max(tau_bounds[0], tau_starts[0]))}
     return EmitterModel(
         schema_version=EMITTER_SCHEMA_VERSION,
         fitted_at=fitted_at,
@@ -774,14 +841,15 @@ def fit(
     max_iterations: int = 100,
     max_anchors: int = 160,
     tau_bounds: tuple[float, float] = TAU_E_BOUNDS,
+    tau_starts: tuple[float, float] = TAU_E_STARTS,
 ) -> EmitterModel:
     """Fit the emitter model by bounded Levenberg-Marquardt on multi-step rollout residuals.
 
     Same residuals, anchors, weights and gates as ``predictor_v4.fit`` for the primary node. ``tau_e`` is fitted
-    from two starts (0.5 h and 2 h; the lower cost wins), then a reference fit with ``tau_e`` held at 0 (v4's house
-    in this model's arithmetic) starts from the optimum so ``fit["cost_tau0"]`` shows what the emitter state buys
-    (see :func:`emitter_diagnostics`). Deterministic. Never raises on thin or degenerate data: it returns a model with
-    ``confidence == "none"``.
+    from two starts (``tau_starts``, the emitter type's prior: 0.5 h and 2 h for radiators; the lower cost wins),
+    then a reference fit with ``tau_e`` held at 0 (v4's house in this model's arithmetic) starts from the optimum so
+    ``fit["cost_tau0"]`` shows what the emitter state buys (see :func:`emitter_diagnostics`). Deterministic. Never
+    raises on thin or degenerate data: it returns a model with ``confidence == "none"``.
     """
     fitted_at = now.isoformat()
     thermostat, tstats = learn_thermostat_detail(samples, primary=primary)
@@ -807,8 +875,9 @@ def fit(
         "starts_accepted": {"heat": tstats.heat_accepted, "cool": tstats.cool_accepted},
         "thermostat_calibration": {},
         "tau_bounds": list(tau_bounds),
+        "tau_starts": list(tau_starts),
     }
-    base = _default_model(primary, fitted_at, thermostat, forecast, info, openness, tau_bounds)
+    base = _default_model(primary, fitted_at, thermostat, forecast, info, openness, tau_bounds, tau_starts)
     if len(samples) < 16:
         return _with_reason(base, "too few samples")
     horizon_steps = max(4, int(horizon_h * 60 / V4_STEP_MINUTES))
@@ -832,6 +901,7 @@ def fit(
             sample_days=sample_days,
             primary=primary,
             tau_bounds=tau_bounds,
+            tau_starts=tau_starts,
             max_iterations=max_iterations,
         )
     except (ArithmeticError, ValueError, TypeError, IndexError, OverflowError) as exc:  # pragma: no cover
@@ -852,6 +922,7 @@ def _fit_problem(
     sample_days: float,
     primary: str,
     tau_bounds: tuple[float, float],
+    tau_starts: tuple[float, float],
     max_iterations: int,
 ) -> EmitterModel:
     heat_seen = prob.heat_steps >= GATE_MIN_MODE_STEPS
@@ -868,7 +939,7 @@ def _fit_problem(
 
     best: _LmResult | None = None
     restarts = 0
-    for tau0 in TAU_E_STARTS:
+    for tau0 in tau_starts:
         # the first start is cold; the second keeps the house the first found and only moves tau_e to the other basin
         # (a cold second search would double the cost for the same answer)
         start = {
@@ -1126,8 +1197,9 @@ def control_rates(model: EmitterModel) -> dict[str, Any]:
     """The thermal-model scalars the rate decisions read (``predictor_v4.control_rates`` keys), from a fitted model.
 
     Phase 3 is selection and parity: the emitter's decisions read v4's scalars computed from the emitter model's own
-    fitted house (the nine v4 parameters; ``tau_e`` is not used), by the same arithmetic. Emitter-aware control (a
-    lag-aware pre-heat lead) is phase 4 and a cycle-model ``MODEL_VERSION`` bump. ``{}`` while confidence is "none".
+    fitted house (the nine v4 parameters; ``tau_e`` is not used), by the same arithmetic. The lag-aware pre-heat lead
+    (phase 4a) does not read these scalars: it steps the model through ``HouseStepper.step_heat`` (``step_heat`` here).
+    ``{}`` while confidence is "none".
     """
     return rates_from_house(model.house, model.confidence, model.fit)
 

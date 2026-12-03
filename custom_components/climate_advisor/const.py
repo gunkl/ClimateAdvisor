@@ -2524,5 +2524,6 @@ ROOM_ENTER_MARGIN_F = 0.5
 ROOM_RELEASE_MARGIN_F = 0.5
 # Minimum time a state is held after it is entered, before any change (a direct heat<->cool flip included).
 ROOM_MIN_HOLD_MINUTES = 10
-# A room sensor not updated for this long is treated as unavailable.
-ROOM_STALE_MINUTES = 120
+# A room sensor not reported for more than this long is treated as unavailable (the same 120 min as the remote
+# offset sensors; exactly this long is still fresh).
+ROOM_STALE_MINUTES: float = REMOTE_OFFSET_FRESHNESS_MINUTES

@@ -88,7 +88,6 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("self_measure.py", "evaluate", "now - calm_since"): _MONOTONIC + " (loop.time(), the overloaded state)",
     ("self_measure.py", "evaluate", "now - since"): _MONOTONIC + " (loop.time(), the overloaded state)",
     ("swing.py", "_coast_age_s", "now - off_dt"): "the naive-only branch of swing's stdlib UTC helper (#1607)",
-    ("temperature.py", "is_sensor_stale", "now - last_seen"): _UTC_OR_HA_STATE,
     ("thermal_lead_time.py", "_warn_out_of_reach", "now - last"): _MONOTONIC,
     ("v4_archive.py", "_maybe_prune", "now_ts - self._last_prune"): _MONOTONIC,
     ("v4_shadow.py", "run_state_from_rows", "now - first_ts"): _ISO + " (chart-log rows)",

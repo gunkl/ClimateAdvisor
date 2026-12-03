@@ -19,8 +19,15 @@ Rules (the band edges are the ones the Heat / Cool Threshold sensors show, ``aut
 * a latched state is released to ``satisfied`` only once the room is ``ROOM_RELEASE_MARGIN_F`` back inside the
   edge (at or past it); a room that crosses the whole band flips directly to the other state;
 * after a state is entered it is held for ``ROOM_MIN_HOLD_MINUTES`` before any change (a direct flip too);
-* a sensor that is unavailable, non-numeric, or not updated for ``ROOM_STALE_MINUTES`` is ``unavailable`` and the
-  latch is reset (the next reading starts fresh, with no dwell).
+* a sensor that is unavailable, non-numeric, or not reported for more than ``ROOM_STALE_MINUTES`` is
+  ``unavailable`` and the latch is reset (the next reading starts fresh, with no dwell). Exactly
+  ``ROOM_STALE_MINUTES`` is still fresh.
+
+``last_seen`` is when the sensor last reported. The caller (PR 3) passes HA's ``state.last_reported`` falling back
+to ``state.last_updated``, as ``temperature.is_sensor_stale`` does: HA does not move ``last_updated`` when the value
+is unchanged, so a steady room would otherwise go unavailable overnight. A missing or incomparable ``last_seen``
+(not a datetime, naive against aware) counts as fresh, like ``is_sensor_stale``; ``available`` carries a sensor that
+is really gone.
 """
 
 from __future__ import annotations
@@ -37,6 +44,7 @@ from .const import (
     ROOM_RELEASE_MARGIN_F,
     ROOM_STALE_MINUTES,
 )
+from .temperature import is_timestamp_stale
 
 STATE_HEAT_NEEDED = "heat_needed"
 STATE_COOL_NEEDED = "cool_needed"
@@ -105,11 +113,19 @@ def _wanted_state(temp_f: float, low: float, high: float, latched: str | None) -
     return STATE_SATISFIED
 
 
-def _is_stale(last_updated: datetime | None, now: datetime) -> bool:
-    """True when the sensor never reported, or its last update is ``ROOM_STALE_MINUTES`` or more old."""
-    if last_updated is None:
-        return True
-    return now - last_updated >= timedelta(minutes=ROOM_STALE_MINUTES)
+def _hold_active(latch_since: datetime | None, now: datetime) -> bool:
+    """True while a state entered at ``latch_since`` is still inside the minimum hold.
+
+    Not held (the hold counts as expired) when there is no entry time, when it is in the future (the clock moved
+    back), or when it cannot be compared with ``now`` (naive against aware): never freeze a room on bad time.
+    """
+    if latch_since is None:
+        return False
+    try:
+        age = now - latch_since
+    except TypeError:
+        return False
+    return timedelta(0) <= age < timedelta(minutes=ROOM_MIN_HOLD_MINUTES)
 
 
 def decide_room_demand(
@@ -118,7 +134,7 @@ def decide_room_demand(
     band: Mapping[str, Any] | None,
     latch_state: str | None,
     latch_since: datetime | None,
-    last_updated: datetime | None,
+    last_seen: datetime | None,
     available: bool,
     now: datetime,
 ) -> RoomDemand:
@@ -126,11 +142,11 @@ def decide_room_demand(
 
     ``temp_f`` is the room reading in F (anything non-numeric makes the room unavailable); ``band`` is the
     ``active_thresholds_for()`` dict for the zone; ``latch_state`` / ``latch_since`` are the previous result's
-    latch (None, None at start); ``last_updated`` and ``available`` describe the room sensor.
+    latch (None, None at start); ``last_seen`` and ``available`` describe the room sensor.
     """
     temp = numeric_temperature_f(temp_f)
     edges = band_edges(band)
-    if not available or temp is None or edges is None or _is_stale(last_updated, now):
+    if not available or temp is None or edges is None or is_timestamp_stale(last_seen, ROOM_STALE_MINUTES / 60, now):
         return RoomDemand(STATE_UNAVAILABLE, None, None, None)
     low, high = edges
     delta = band_delta_f(temp, low, high)
@@ -141,8 +157,8 @@ def decide_room_demand(
     if wanted == latched:
         return RoomDemand(latched, delta, latched, latch_since)
     # A change is wanted: hold the current state until it has been in force for the minimum hold. A latch with
-    # no entry time has nothing to measure from, so it may change at once.
-    if latch_since is not None and now - latch_since < timedelta(minutes=ROOM_MIN_HOLD_MINUTES):
+    # no usable entry time has nothing to measure from, so it may change at once.
+    if _hold_active(latch_since, now):
         return RoomDemand(latched, delta, latched, latch_since)
     return RoomDemand(wanted, delta, wanted, now)
 

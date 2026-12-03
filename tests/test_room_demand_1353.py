@@ -21,13 +21,13 @@ H, C, S = rd.STATE_HEAT_NEEDED, rd.STATE_COOL_NEEDED, rd.STATE_SATISFIED
 LONG_AGO = NOW - timedelta(hours=1)  # a latch well past the minimum hold
 
 
-def decide(temp, *, latch=None, since=None, band=BAND, updated=NOW, available=True, now=NOW):
+def decide(temp, *, latch=None, since=None, band=BAND, last_seen=NOW, available=True, now=NOW):
     return rd.decide_room_demand(
         temp_f=temp,
         band=band,
         latch_state=latch,
         latch_since=since,
-        last_updated=updated,
+        last_seen=last_seen,
         available=available,
         now=now,
     )
@@ -121,7 +121,7 @@ def test_no_chatter_around_edge():
     t = NOW
     for temp in (68.2, 67.6, 67.4, 67.9, 68.3, 68.49, 68.6, 68.1, 67.7, 67.45):
         t += timedelta(minutes=15)
-        r = decide(temp, latch=state, since=since, now=t, updated=t)
+        r = decide(temp, latch=state, since=since, now=t, last_seen=t)
         state, since = r.latch_state, r.latch_since
         seen.append(state)
     assert seen == [S, S, H, H, H, H, S, S, S, H]
@@ -171,28 +171,71 @@ def test_unknown_latch_state_treated_as_fresh():
     assert (r.state, r.latch_since) == (H, NOW)
 
 
-def test_clock_going_backwards_holds():
-    assert decide(70.0, latch=H, since=NOW + timedelta(minutes=1)).state == H
+def test_clock_going_backwards_does_not_freeze():
+    assert decide(70.0, latch=H, since=NOW + timedelta(minutes=1)).state == S
+
+
+def test_naive_latch_since_against_aware_now_does_not_raise():
+    r = decide(70.0, latch=H, since=datetime(2026, 12, 3, 11, 59))
+    assert (r.state, r.latch_since) == (S, NOW)
+
+
+def test_repeated_calls_keep_original_entry_time():
+    t0 = NOW
+    r = decide(60.0, now=t0, last_seen=t0)
+    assert (r.state, r.latch_since) == (H, t0)
+    # Recovered reading, polled every minute: the held state keeps the ORIGINAL entry time
+    state, since = r.latch_state, r.latch_since
+    for minute in range(1, 10):
+        t = t0 + timedelta(minutes=minute)
+        r = decide(70.0, latch=state, since=since, now=t, last_seen=t)
+        assert (r.state, r.latch_since) == (H, t0), minute
+        state, since = r.latch_state, r.latch_since
+    t = t0 + timedelta(minutes=10)
+    r = decide(70.0, latch=state, since=since, now=t, last_seen=t)
+    assert (r.state, r.latch_since) == (S, t)
+
+
+def test_repeated_calls_five_minute_steps_release_at_ten_not_fifteen():
+    t0 = NOW
+    r = decide(60.0, now=t0, last_seen=t0)
+    seen = []
+    for minute in (5, 10):
+        t = t0 + timedelta(minutes=minute)
+        r = decide(70.0, latch=r.latch_state, since=r.latch_since, now=t, last_seen=t)
+        seen.append(r.state)
+    assert seen == [H, S]
 
 
 # ---- stale / unavailable / non-numeric ----
-@pytest.mark.parametrize(("age", "state"), [(119, H), (120, rd.STATE_UNAVAILABLE), (121, rd.STATE_UNAVAILABLE)])
+@pytest.mark.parametrize(("age", "state"), [(119, H), (120, H), (121, rd.STATE_UNAVAILABLE)])
 def test_stale_boundary(age, state):
-    r = decide(60.0, updated=NOW - timedelta(minutes=age))
+    r = decide(60.0, last_seen=NOW - timedelta(minutes=age))
     assert r.state == state
 
 
 def test_stale_resets_latch_and_delta():
-    r = decide(60.0, latch=H, since=LONG_AGO, updated=NOW - timedelta(minutes=130))
+    r = decide(60.0, latch=H, since=LONG_AGO, last_seen=NOW - timedelta(minutes=130))
     assert r == rd.RoomDemand(rd.STATE_UNAVAILABLE, None, None, None)
 
 
-def test_never_updated_is_unavailable():
-    assert decide(60.0, updated=None).state == rd.STATE_UNAVAILABLE
+def test_missing_last_seen_is_fresh_like_is_sensor_stale():
+    assert decide(60.0, last_seen=None).state == H
+
+
+def test_naive_last_seen_against_aware_now_is_fresh():
+    assert decide(60.0, last_seen=datetime(2026, 12, 3, 1, 0)).state == H
+
+
+def test_stale_rule_is_the_shared_helper():
+    from custom_components.climate_advisor.temperature import is_timestamp_stale
+
+    assert is_timestamp_stale(NOW - timedelta(minutes=120), 2.0, NOW) is False
+    assert is_timestamp_stale(NOW - timedelta(minutes=121), 2.0, NOW) is True
 
 
 def test_future_update_time_is_fresh():
-    assert decide(60.0, updated=NOW + timedelta(minutes=5)).state == H
+    assert decide(60.0, last_seen=NOW + timedelta(minutes=5)).state == H
 
 
 def test_unavailable_flag():
@@ -271,3 +314,11 @@ def test_module_has_no_homeassistant_import():
     import inspect
 
     assert "homeassistant" not in inspect.getsource(rd)
+
+
+def test_unchanged_state_keeps_original_entry_time_across_polls():
+    r = decide(60.0, now=NOW, last_seen=NOW)
+    for minute in (1, 5, 6, 11, 16):
+        t = NOW + timedelta(minutes=minute)
+        r = decide(60.0, latch=r.latch_state, since=r.latch_since, now=t, last_seen=t)
+        assert (r.state, r.latch_since) == (H, NOW), minute

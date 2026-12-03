@@ -102,30 +102,37 @@ output, or marking them unavailable with a reason), never fail setup on them.
 
 ## Decision rules (PR 2, as built: `room_demand.py`)
 
-Pure, strict-typed, no Home Assistant imports, no I/O; time is passed in. Internal °F throughout: a °C sensor is
-converted with `temperature.to_fahrenheit` by the caller, and the margins are °F deltas (0.5 °F is about 0.28 °C,
-displayed as 0.3 °C; no Celsius maths happens in the decision, so °C and °F rooms at the same real temperature
-always agree). Constants live in `const.py` (`ROOM_ENTER_MARGIN_F`, `ROOM_RELEASE_MARGIN_F`,
-`ROOM_MIN_HOLD_MINUTES`, `ROOM_STALE_MINUTES`).
+Pure, strict-typed, no Home Assistant imports, no I/O; time is passed in. Internal °F throughout. PR 3 reads a
+room sensor with `temperature.read_sensor_state_f(state, unit)` (it parses HA state strings, rejects unavailable and
+non-finite values, and converts °C/K to °F); `room_demand.numeric_temperature_f` accepts only real numbers and
+rejects numeric strings, so it is not a substitute. The margins are °F deltas (0.5 °F is about 0.28 °C, displayed as
+0.3 °C; no Celsius maths happens in the decision, so °C and °F rooms at the same real temperature always agree).
+Constants live in `const.py` (`ROOM_ENTER_MARGIN_F`, `ROOM_RELEASE_MARGIN_F`, `ROOM_MIN_HOLD_MINUTES`,
+`ROOM_STALE_MINUTES`, the last aliasing `REMOTE_OFFSET_FRESHNESS_MINUTES`).
 
-`decide_room_demand(temp_f, band, latch_state, latch_since, last_updated, available, now)` returns a frozen
-`RoomDemand(state, delta_f, latch_state, latch_since)`. `band` is the `active_thresholds_for()` dict (`heat` =
+`decide_room_demand(*, temp_f, band, latch_state, latch_since, last_seen, available, now)` (keyword-only) returns a
+frozen `RoomDemand(state, delta_f, latch_state, latch_since)`. `band` is the `active_thresholds_for()` dict (`heat` =
 low edge, `cool` = high edge); it is read, never recomputed.
+
+**`last_seen` (PR 3 must pass it right).** It is when the sensor last reported: HA's `state.last_reported` falling
+back to `state.last_updated`, exactly as `temperature.is_sensor_stale` does. HA does not move `last_updated` when the
+value is unchanged, so passing `last_updated` alone would turn a steady room (a bedroom overnight) unavailable. The
+staleness comparison is the shared pure `temperature.is_timestamp_stale` (also used by `is_sensor_stale`).
 
 | Rule | Behaviour |
 |---|---|
 | Enter | `heat_needed` when temp < low − 0.5 °F; `cool_needed` when temp > high + 0.5 °F (exactly 0.5 past is not enough) |
 | Release | a latched state returns to `satisfied` once temp is at or past 0.5 °F back inside the edge (heat: ≥ low + 0.5; cool: ≤ high − 0.5) |
 | Flip | `heat_needed` → `cool_needed` (or back) directly when the room crosses the whole band and passes the far entry margin |
-| Minimum hold | after any state is entered (satisfied included) no change for 10 min; a change is allowed at exactly 10 min; a direct flip obeys it too; no latch time means no hold |
-| Unavailable | sensor unavailable, non-numeric (None, text, bool, NaN, infinity), no usable band, never updated, or last updated 120 min or more ago (119 min is still fresh) → `unavailable`, `delta_f` None, latch reset (the next reading starts fresh, no hold) |
+| Minimum hold | after any state is entered (satisfied included) no change for 10 min; a change is allowed at exactly 10 min; a direct flip obeys it too; no latch time means no hold; an entry time in the future (clock moved back) or not comparable with `now` counts as an expired hold, never a freeze; the original entry time is kept while the state is held |
+| Unavailable | sensor unavailable, non-numeric (None, text, bool, NaN, infinity), no usable band, or last seen more than 120 min ago (exactly 120 min is still fresh) → `unavailable`, `delta_f` None, latch reset (the next reading starts fresh, no hold). A missing or incomparable `last_seen` (not a datetime, naive against aware) counts as fresh, like `is_sensor_stale` |
 | Delta | `delta_f` = signed distance outside the band now: negative below low, positive above high, 0.0 inside; unrounded; always against the band in force, not the latch |
 | Band change mid-latch | the latch is re-evaluated against the new band (an away/vacation context switch); the minimum hold still applies |
 
 Helpers for PR 3: `offset_from_main(room_f, main_f)` (room − main, None if either is not a number),
 `state_translation_key(state)` (the state name for the three real states, None for `unavailable`),
 `band_edges(band)` and `band_delta_f(temp, low, high)`. The coordinator owns the latch and feeds it back on the
-next call. Nothing reads this module yet: no entity, listener, option or user-visible string changed in 0.9.127.
+next call. PR 3 notes: show the delta with `temperature.convert_delta` / `display_delta` (never `to_fahrenheit`, which would add 32); a single unavailable blip resets the latch, so PR 3's no-chatter simulation must include a blip. Nothing reads this module yet: no entity, listener, option or user-visible string changed in 0.9.127.
 
 ## Entities (PR 3, planned)
 

@@ -63,6 +63,21 @@ function makeChartFixture() {
   };
 }
 
+// GET /api/climate_advisor/rooms (Issue #1353 PR 5): the Rooms panel, display unit, advice codes (see room_balance.py).
+function makeRoomsFixture() {
+  const trend = (base, amp) => Array.from({length: 56}, (_, i) => (i === 20 || i === 21) ? null : parseFloat((base + amp * Math.sin(i / 4)).toFixed(1)));
+  return {
+    unit: 'fahrenheit', window_days: 7, min_hours: 6, limit: 1.5, zone_hvac_action: 'heating',
+    trend_start: new Date(Date.now() - 7 * 86400000).toISOString(), trend_step_minutes: 180,
+    rooms: [
+      { id: 'r1', name: 'Office', state: 'heat_needed', temperature: 66.4, heating: { hours: 18.5, offset: -2.3, advice: 'open_more' }, cooling: { hours: 2.0, offset: 1.0, advice: 'learning' }, trend: trend(67, 2) },
+      { id: 'r2', name: 'Den', state: 'satisfied', temperature: 71.2, heating: { hours: 18.5, offset: 1.9, advice: 'close_a_bit' }, cooling: null, trend: trend(70, 1.5) },
+      { id: 'r3', name: 'Bedroom', state: 'satisfied', temperature: 69.8, heating: { hours: 18.5, offset: 0.2, advice: 'balanced' }, cooling: { hours: 9.0, offset: 0.4, advice: 'balanced' }, trend: trend(69, 1) },
+      { id: 'r4', name: 'Guest room', state: 'unavailable', temperature: null, heating: null, cooling: null, trend: [] },
+    ],
+  };
+}
+
 // The operation timeline (R3) as GET /api/climate_advisor/timeline returns it: steps relative to now, display unit.
 function makeTimelineFixture() {
   const now = Date.now();
@@ -229,6 +244,12 @@ try { localStorage.setItem('hassTokens', JSON.stringify({access_token:'mock-toke
   if (pathname === '/api/climate_advisor/timeline') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(makeTimelineFixture()));
+    return;
+  }
+
+  if (pathname === '/api/climate_advisor/rooms') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(makeRoomsFixture()));
     return;
   }
 

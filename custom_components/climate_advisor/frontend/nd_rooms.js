@@ -1,0 +1,103 @@
+/* Issue #1353 (R3a PR 5): the Rooms panel on the Analysis tab - how each room of the zone compares with the main sensor
+   and which register to adjust. Reads only GET rooms (display only: Climate Advisor never moves a register or damper).
+   The section stays hidden for a zone with no rooms. Every sentence is a catalog message (dashboard.rooms.*). */
+(function () {
+  'use strict';
+  var $ = ND.$, esc = ND.esc, I = window.CAI18N;
+  function T(key, params) { return I.t('dashboard.rooms.' + key, params); }
+  var seq = 0, shown = false;
+  function sym(p) { return ND.sym(p && p.unit); }
+  // a temperature or a difference in the zone's unit as the API sent it (already converted); differences carry a sign
+  function temp(v, p) { return v == null ? '—' : ND.num(v, 1) + sym(p); }
+  function signed(v, p) { return v == null ? '—' : (v > 0 ? '+' : '') + ND.num(v, 1) + sym(p); }
+  function dur(hours) { return I.fmt.duration(Math.round(hours * 3600)); }
+  function bdi(text) { return '<bdi>' + esc(text) + '</bdi>'; }
+
+  function adviceText(block, p) {
+    if (block.advice === 'learning') return T('advice.learning', { hours: dur(block.hours), needed: dur(p.min_hours) });
+    return T('advice.' + block.advice);
+  }
+  function seasonCell(block, p) {
+    if (!block) return '<span class="empty">—</span>';
+    return esc(T('cell', { offset: signed(block.offset, p), duration: dur(block.hours) }));
+  }
+  function adviceCell(room, p) {
+    var lines = ['heating', 'cooling'].filter(function (s) { return room[s]; }).map(function (s) {
+      var block = room[s], act = block.advice === 'open_more' || block.advice === 'close_a_bit';
+      var text = esc(T('advice_line', { season: T('season.' + s), advice: adviceText(block, p) }));
+      return '<li' + (act ? ' class="act"' : '') + '>' + (act ? '<strong>' + text + '</strong>' : text) + '</li>';
+    });
+    if (!lines.length) return '<span class="empty">' + esc(T('advice.none')) + '</span>';
+    return '<ul class="rooms-advice">' + lines.join('') + '</ul>';
+  }
+  function demandCell(room) {
+    var known = ['heat_needed', 'cool_needed', 'satisfied'].indexOf(room.state) >= 0;
+    var cls = room.state === 'heat_needed' ? 'st-heat' : room.state === 'cool_needed' ? 'st-cool' : room.state === 'satisfied' ? 'st-ok' : 'st-na';
+    return '<span class="' + cls + '">' + esc(T('demand.' + (known ? room.state : 'unavailable'))) + '</span>';
+  }
+  // the room's temperature series as a small line; gaps (null) break it. Time runs left to right in every language.
+  function sparkline(room, p) {
+    var vals = room.trend || [], W = 120, H = 28, pts = vals.filter(function (v) { return v != null; });
+    if (!pts.length) return '<span class="empty">' + esc(T('trend_none')) + '</span>';
+    var lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts), span = hi - lo || 1, n = vals.length;
+    var segs = [], cur = [];
+    vals.forEach(function (v, i) {
+      if (v == null) { if (cur.length) segs.push(cur); cur = []; return; }
+      var x = n > 1 ? 1 + i * (W - 2) / (n - 1) : W / 2, y = H - 2 - (v - lo) / span * (H - 4);
+      cur.push(x.toFixed(1) + ',' + y.toFixed(1));
+    });
+    if (cur.length) segs.push(cur);
+    var label = T('trend_label', { room: room.name, days: p.window_days, low: temp(lo, p), high: temp(hi, p) });
+    var body = segs.map(function (s) {
+      if (s.length === 1) { var xy = s[0].split(','); return '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="1.5" fill="currentColor"/>'; }
+      return '<polyline fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" points="' + s.join(' ') + '"/>';
+    }).join('');
+    return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(label) + '" style="direction:ltr">' + body + '</svg>';
+  }
+
+  // The panel's HTML for one payload (also what the node tests read).
+  function html(p) {
+    var rooms = p.rooms || [];
+    var anyData = rooms.some(function (r) { return r.heating || r.cooling; });
+    var head = ['room', 'now', 'demand'].map(function (c) { return '<th scope="col">' + esc(T('col.' + c)) + '</th>'; }).join('')
+      + '<th scope="col">' + esc(T('season.heating')) + '</th><th scope="col">' + esc(T('season.cooling')) + '</th>'
+      + '<th scope="col">' + esc(T('col.advice')) + '</th><th scope="col">' + esc(T('col.trend')) + '</th>';
+    var rows = rooms.map(function (r) {
+      return '<tr data-room="' + esc(r.id) + '"><th scope="row">' + esc(r.name) + '</th>'
+        + '<td>' + bdi(temp(r.temperature, p)) + '</td><td>' + demandCell(r) + '</td>'
+        + '<td>' + seasonCell(r.heating, p) + '</td><td>' + seasonCell(r.cooling, p) + '</td>'
+        + '<td>' + adviceCell(r, p) + '</td><td>' + sparkline(r, p) + '</td></tr>';
+    }).join('');
+    return (anyData ? '' : '<div class="note" role="status">' + esc(T('empty_all', { needed: dur(p.min_hours) })) + '</div>')
+      + '<div class="scroll-x"><table class="rooms-table"><caption class="sr-only">' + esc(T('caption')) + '</caption>'
+      + '<thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function render(p) {
+    var section = $('analysis-rooms');
+    var has = !!(p && p.rooms && p.rooms.length);
+    section.hidden = !has;
+    shown = has;
+    if (!has) return;
+    $('an-rooms-sub').textContent = T('sub', { days: p.window_days });
+    $('an-rooms-how').textContent = T('how', { limit: temp(p.limit, p), needed: dur(p.min_hours) });
+    $('an-rooms').innerHTML = html(p);
+  }
+  async function load() {
+    if (ND.active !== 'analysis') return;
+    var mine = ++seq;
+    try {
+      var p = await ND.api('rooms');
+      if (mine === seq) render(p);
+    } catch (e) {
+      if (mine !== seq) return;
+      if (e.status === 404 || e.status === 503 || e.starting || !shown) { if (!shown) $('analysis-rooms').hidden = true; return; }
+      $('an-rooms').innerHTML = '<div class="err">' + esc(T('load_failed', { error: e.message })) + '</div>';
+    }
+  }
+
+  ND.rooms = { load: load, html: html, render: render, sparkline: sparkline };
+  ND.on('zone', function () { shown = false; $('analysis-rooms').hidden = true; load(); });
+  ND.on('refresh', load);
+  ND.on('state-changed', load);
+  ND.on('poll', load);
+})();

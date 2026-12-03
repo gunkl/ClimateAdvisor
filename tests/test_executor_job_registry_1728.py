@@ -305,6 +305,13 @@ REGISTRY: dict[str, dict[str, Any]] = {
         "bisection (ChartStateLog sorted view) and each row's time is parsed once",
         calls=("dt_util.now", "prediction_accuracy.build_prediction_accuracy", "prediction_accuracy.load_backtest"),
     ),
+    "api.py:ClimateAdvisorRoomsView.get._build": short_cpu(
+        18,
+        f"10 rooms x 1,000 rows in the 7-day window, and the full-scan fallback over a {_MAX_LOG} (both 18 ms)",
+        "Rooms panel advice (Issue #1353): one pass over the chart log's last week; the window is found by bisection "
+        "(ChartStateLog.rows_between), else every row's ts is parsed once",
+        calls=("room_balance.build_room_balance", "room_balance.window_rows"),
+    ),
     # ---- coordinator.py: persistence ---------------------------------------------------------------------------
     "coordinator.py:self._chart_log.load": io("chart log JSON read", cpu_ms=45, at=_MAX_LOG),
     "coordinator.py:self._chart_log.save": io("chart log atomic JSON write", cpu_ms=20, at=_MAX_LOG),

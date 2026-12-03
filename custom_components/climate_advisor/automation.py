@@ -12,12 +12,12 @@ import contextvars
 import logging
 import math
 from collections import deque
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dt_time
 from enum import Enum
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
@@ -190,11 +190,11 @@ from .status_text import CodedText
 
 if TYPE_CHECKING:
     from .classification_fsm import ClassificationDecision
-    from .door_window_fsm import DoorWindowFsmEventKind
+    from .door_window_fsm import DoorWindowFsmEventKind, DoorWindowFsmInputs
     from .economizer_fsm import EconomizerFsmInputs, EconomizerTransition
     from .fan_fsm import FanFsmEventKind, FanFsmInputs, FanTransition
-    from .nat_vent_fsm import NatVentTransition
-    from .override_grace_fsm import OverrideGraceFsmEventKind
+    from .nat_vent_fsm import NatVentFsmInputs, NatVentTransition
+    from .override_grace_fsm import OverrideGraceFsmEventKind, OverrideGraceFsmInputs
 
 from . import zone_capability as zc
 from .classification_fsm import (
@@ -1250,10 +1250,15 @@ def resolve_pre_cool_modifier_for_night(
         return _tomorrow_frame
     if decided is not None and decided.waking_date == waking:
         _today_low = getattr(classification, "today_low", None)
-        if all(isinstance(v, (int, float)) for v in (_today_high, _today_low, decided.prev_high, decided.prev_low)):
-            _trend = _warming_trend_modifier(
-                ((_today_high - decided.prev_high) + (_today_low - decided.prev_low)) / 2.0
-            )
+        _prev_high = decided.prev_high
+        _prev_low = decided.prev_low
+        if (
+            isinstance(_today_high, (int, float))
+            and isinstance(_today_low, (int, float))
+            and isinstance(_prev_high, (int, float))
+            and isinstance(_prev_low, (int, float))
+        ):
+            _trend = _warming_trend_modifier(((_today_high - _prev_high) + (_today_low - _prev_low)) / 2.0)
             if _trend is not None:
                 return _trend
     return _today_hot
@@ -1747,6 +1752,8 @@ def compute_bedtime_setback(
 
     hvac_mode = c.hvac_mode
 
+    comfort: float  # config values are untyped (dict); the annotation types the arithmetic below
+    floor: float
     if hvac_mode == "heat":
         comfort = config.get("comfort_heat", DEFAULT_COMFORT_HEAT)
         floor = config.get("setback_heat", DEFAULT_SETBACK_HEAT)
@@ -1768,7 +1775,8 @@ def compute_bedtime_setback(
         if _explicit is not None:
             return float(_explicit)  # Issue #1366: unclamped, the raw value select_comfort_band() arms
     else:
-        return config.get("comfort_heat", DEFAULT_COMFORT_HEAT)
+        _fallback: float = config.get("comfort_heat", DEFAULT_COMFORT_HEAT)
+        return _fallback
 
     if not config.get("learning_enabled", True) or not config.get(CONF_ADAPTIVE_SETBACK, True):
         _LOGGER.debug(
@@ -2063,7 +2071,8 @@ class AutomationEngine:
         via ``object.__new__`` (no ``config``) — falls back to Fahrenheit.
         """
         cfg = getattr(self, "config", None) or {}
-        return cfg.get("temp_unit", "fahrenheit")
+        _unit: str = cfg.get("temp_unit", "fahrenheit")
+        return _unit
 
     def _t(self, value_f: float, decimals: int = 1) -> str:
         """Format an internal-°F absolute temperature in the user's unit (Issue #1048)."""
@@ -2077,9 +2086,16 @@ class AutomationEngine:
         """Format an internal-°F delta in the user's unit (scale only, Issue #1048)."""
         return format_temp_delta(delta_f, self._temp_unit, decimals)
 
-    def _tp(self, value_f: float, decimals: int = 1) -> i18n.Temp:
-        """The message parameter for an internal-°F absolute temperature (Issue #1341; ``_t``'s typed twin)."""
-        return i18n.Temp(value_f, self._temp_unit, decimals)
+    def _tp(self, value_f: float | None, decimals: int = 1) -> i18n.Temp:
+        """The message parameter for an internal-°F absolute temperature (Issue #1341; ``_t``'s typed twin).
+
+        ``value_f`` is typed Optional because the callers hold sensor readings (``outdoor``, ``indoor``,
+        ``vent_floor``) that are ``float | None`` in the type system. Every caller sits behind a decision that
+        requires both readings, so None is not expected here. If one did arrive it would be passed through
+        unchanged (as before typing): the parameter renders as BAD_PARAM text in production and raises
+        ``I18nError`` in strict/test mode.
+        """
+        return i18n.Temp(cast(float, value_f), self._temp_unit, decimals)
 
     def _tdp(self, delta_f: float, decimals: int = 1) -> i18n.TempDelta:
         """The message parameter for an internal-°F delta (Issue #1341; ``_td``'s typed twin)."""
@@ -2185,7 +2201,7 @@ class AutomationEngine:
         # "WHF override", "thermostat override") without re-narrating a full sentence.
         self._last_grace_trigger: str | None = None
         self._grace_end_time: str | None = None
-        self._grace_duration_seconds: int = 0
+        self._grace_duration_seconds: int | None = 0  # None after a restart's clean slate (restore_state)
         # Issue #530: whether the CURRENTLY active grace exists to protect a real override
         # (see _GRACE_TRIGGERS_PROTECTING_OVERRIDE) — set fresh by _start_grace_period() on
         # every start, read by coordinator._check_orphaned_grace().
@@ -3331,10 +3347,9 @@ class AutomationEngine:
             delay_seconds=REVISIT_DELAY_SECONDS,
             now=dt_util.now(),
         )
-        if revisit is None:
-            return
-
         revisit_cb = self._revisit_callback
+        if revisit is None or revisit_cb is None:  # decide_revisit() is None exactly when there is no callback
+            return
 
         @callback
         def _revisit_fired(_now: Any) -> None:
@@ -3592,7 +3607,9 @@ class AutomationEngine:
             return
         self.clear_fan_override(reason=reason, announce=announce_fan)
 
-    def _replace_thermostat_override(self, *, reason: str, fsm_kind=None, clear_fan: bool = False) -> bool:
+    def _replace_thermostat_override(
+        self, *, reason: str, fsm_kind: OverrideGraceFsmEventKind | None = None, clear_fan: bool = False
+    ) -> bool:
         """A NEW manual override replaces the old thermostat override -- the one place this happens.
 
         Owner principle (2026-10-31, Issue #1133): the latest manual change creates the latest override; there is
@@ -3772,12 +3789,12 @@ class AutomationEngine:
             on_since = _dt_cls.fromisoformat(self._fan_on_since)
             if on_since.tzinfo is None:
                 on_since = on_since.replace(tzinfo=UTC)
-            now = dt_util.now()
+            now: object = dt_util.now()  # a stubbed clock may return a non-datetime (guarded below)
             if not isinstance(now, _dt_cls):
                 return 0.0
             if now.tzinfo is None:
                 now = now.replace(tzinfo=UTC)
-            delta = (now - on_since).total_seconds() / 60.0
+            delta: float = (now - on_since).total_seconds() / 60.0
             return max(0.0, delta)
         except Exception:
             return 0.0
@@ -4461,7 +4478,7 @@ class AutomationEngine:
             dt_util.as_local(recorded_at).strftime("%H:%M:%S") if isinstance(recorded_at, datetime) else recorded_at,
             _pending_dropped,
         )
-        if _pending_dropped:
+        if _pending is not None and _pending_dropped:
             self._log_fan_manual_origin_pending_discarded(reason, _pending[0], True)
         return True
 
@@ -4731,7 +4748,7 @@ class AutomationEngine:
         ):
             # The retry is keyed on the hold's OWN deadline (it outlives the fan-off grace when a thermostat override
             # replaced it), not on whichever grace is running.
-            _retry_s = WHF_SEALED_CYCLE_RETRY_S
+            _retry_s: float = WHF_SEALED_CYCLE_RETRY_S
             try:
                 _hold_end = self._fan_off_hold_until
                 if _hold_end is not None:
@@ -4781,7 +4798,9 @@ class AutomationEngine:
                 self._fan_min_cycle_cancel = None
                 self.hass.async_create_task(self._fan_cycle_off())
 
-            self._fan_min_cycle_cancel = _call_later(self, delay, _turn_off)
+            self._fan_min_cycle_cancel = _call_later(
+                self, cast(float, delay), _turn_off
+            )  # set for WITH_OFF_TIMER (decide_fan_cycle_on)
             return
 
         # outcome is RETRY_LATER — fan already running for another reason
@@ -4790,7 +4809,9 @@ class AutomationEngine:
             self._fan_min_cycle_cancel = None
             self.hass.async_create_task(self._fan_cycle_on())
 
-        self._fan_min_cycle_cancel = _call_later(self, delay, _retry)
+        self._fan_min_cycle_cancel = _call_later(
+            self, cast(float, delay), _retry
+        )  # set for RETRY_LATER (decide_fan_cycle_on)
 
     async def _fan_cycle_off(self) -> None:
         """Fan 'off' phase: deactivate fan, schedule next on after wait period.
@@ -4845,7 +4866,9 @@ class AutomationEngine:
             self._fan_min_cycle_cancel = None
             self.hass.async_create_task(self._fan_cycle_on())
 
-        self._fan_min_cycle_cancel = _call_later(self, wait_sec, _turn_on)
+        self._fan_min_cycle_cancel = _call_later(
+            self, cast(float, wait_sec), _turn_on
+        )  # decide_fan_cycle_off always returns it
 
     def handle_manual_override(
         self,
@@ -5467,7 +5490,7 @@ class AutomationEngine:
             self._dispatched_whf_owns_hvac = False
 
     @contextlib.asynccontextmanager
-    async def _decision_pass(self, method_name: str):
+    async def _decision_pass(self, method_name: str) -> AsyncIterator[None]:
         """Acquire ``self._decision_lock`` with wait/hold instrumentation (Issue #396).
 
         Logs when a method starts waiting on the lock and how long it waited once
@@ -6447,6 +6470,7 @@ class AutomationEngine:
         # ceiling) quotes that band (``armed_band``) -- it is fresh by construction for this write.
         _cls = getattr(self, "_current_classification", None)
         _held_pre_cool = self._pre_cool_band_in_force_now()
+        band: ComfortBand | None
         if armed_band is not None:
             band = armed_band
         elif _held_pre_cool is not None:
@@ -6523,6 +6547,8 @@ class AutomationEngine:
                     entry["to_mode"],
                     entry["reason"],
                 )
+                return
+            if self._emit_event_callback is None:  # narrows the type; the guard above already returned for None
                 return
             _mode_set_code = entry["reason"] if entry["reason"] in _MODE_SET_REASON_LABELS else "other"
             self._emit_event_callback(
@@ -8850,7 +8876,7 @@ class AutomationEngine:
             return None
         _resolved_mode = (
             c.hvac_mode
-            if target_override is not None
+            if _band is None  # exactly when target_override is not None (``_band`` is set above otherwise)
             else self._resolve_comfort_family_via_fsm(
                 self._band_day_mode(_band),
                 floor=_resolved_floor,
@@ -11293,7 +11319,7 @@ class AutomationEngine:
         _was_nat_vent_floor = self._natural_vent_active
         if _was_nat_vent_floor:
             _event_type = "nat_vent_comfort_floor_exit"
-            _event_payload: dict[str, Any] = {
+            _event_payload = {
                 "indoor_temp": indoor,
                 "comfort_heat": vent_floor_ftc,
                 "fan_mode_change": _fan_transition_text(self.config, activating=False),
@@ -12952,7 +12978,9 @@ class AutomationEngine:
         shows an active grace period that still has time remaining.
         """
         source = self._last_resume_source or "manual"
-        duration = int(self._grace_duration_seconds)
+        duration = int(
+            cast(int, self._grace_duration_seconds)
+        )  # nothing in production calls this; after restore_state the value is None
         should_notify = False  # Don't notify on re-scheduled expiry after restart
 
         @callback
@@ -13959,7 +13987,11 @@ class AutomationEngine:
 
         # Get sleep heat floor from current sleep band so we preserve it
         _sleep_band = select_comfort_band(
-            c,
+            # KNOWN LATENT CRASH (to be fixed separately): ``c`` can be None here in the restart window. The engine's
+            # ``_current_classification`` is not restored on restart and ``apply_classification`` is skipped for 300 s
+            # by startup coalescing, while the coordinator can fire the pre-cool trigger from its restored
+            # classification. select_comfort_band() then fails on None. The cast only satisfies the type checker.
+            cast(DayClassification, c),
             self.config,
             occupancy_mode=self._occupancy_mode,
             in_sleep_window=True,
@@ -15003,7 +15035,9 @@ class AutomationEngine:
             # nothing (else the orphaned-grace watchdog reaps it with a "Stuck grace" ERROR). A pending or confirmed
             # change keeps its grace (the watchdog's own predicate decides).
             self._end_fan_override_for_rule2_stop(result)
-            if not self._fan_override_active:
+            # bool(): the call above clears the flag; mypy would keep the ``if ... and self._fan_override_active``
+            # narrowing and call this branch unreachable.
+            if not bool(self._fan_override_active):
                 self._end_grace_left_protecting_nothing("whf_safety_stop")
         # Sealed: the restore + reclassify waits for the fan to read physically off (Issue #1176); the caller
         # asks ``_complete_whf_safety_release`` right after this, and the verify below asks again.
@@ -15235,7 +15269,8 @@ class AutomationEngine:
             _LOGGER.debug(
                 "WHF safety stop: fan override left to expire with its grace (shared grace) role=%s", self.role
             )
-            if had_grace and not self._grace_active:
+            # bool(): the guard above narrowed the flag to True for mypy, but the call can clear it.
+            if had_grace and not bool(self._grace_active):
                 self._refresh_cards_after_ending("grace")
             return
         had_fan_override = bool(self._fan_override_active)
@@ -16146,7 +16181,7 @@ class AutomationEngine:
         soft_start_enabled: bool = True,
         override_cleared: bool = False,
         humid_guard: bool = True,
-    ):
+    ) -> NatVentFsmInputs:
         """Build the FSM's input snapshot from current engine state (Issue #594
         Phase R, Step 2). Issue #757 Phase 6 Step 5: this was previously also shared
         with ``coordinator._evaluate_nat_vent_fsm()``'s shadow-diagnostic
@@ -16604,13 +16639,14 @@ class AutomationEngine:
                 veto.k_passive,
             )
             if self._emit_event_callback:
+                # FLOOR_IMMINENT vetoes always carry these four numbers (decide_nat_vent_start_veto()).
                 self._emit_event_callback(
                     "nat_vent_floor_imminent_skip",
                     {
-                        "time_to_floor_hr": round(veto.time_to_floor_hr, 2),
-                        "indoor_temp": round(veto.indoor, 1),
-                        "comfort_heat": round(veto.comfort_heat, 1),
-                        "k_passive": round(veto.k_passive, 4),
+                        "time_to_floor_hr": round(cast(float, veto.time_to_floor_hr), 2),
+                        "indoor_temp": round(cast(float, veto.indoor), 1),
+                        "comfort_heat": round(cast(float, veto.comfort_heat), 1),
+                        "k_passive": round(cast(float, veto.k_passive), 4),
                         "fan_device": _fan_device_label(self.config),
                     },
                 )
@@ -16846,7 +16882,7 @@ class AutomationEngine:
         now: datetime,
         nat_vent_will_start: bool = False,
         hvac_already_off: bool | None = None,
-    ):
+    ) -> DoorWindowFsmInputs:
         """Build the door/window FSM's input snapshot from current engine state
         (Issue #594 Phase R, Step 2).
 
@@ -17177,7 +17213,7 @@ class AutomationEngine:
             return True
         return bool(self._last_grace_trigger == "fan_manual_override" and self._fan_override_is_hvac_fan)
 
-    def _build_override_grace_fsm_inputs(self, *, confirm_source: str | None = None):
+    def _build_override_grace_fsm_inputs(self, *, confirm_source: str | None = None) -> OverrideGraceFsmInputs:
         """Build the override/grace FSM's input snapshot from current engine state
         (Issue #664).
 
@@ -17789,8 +17825,9 @@ class AutomationEngine:
         the comfort-stall detector (``comfort_stall_decision.stall_margins``) as the extra
         distance past the edge before an against-grain stall is declared.
         It is NOT the arming margin: that is the fixed ``COMFORT_MIN_ARMING_MARGIN_F``."""
+        # No day type (no classification yet) falls back to the mild tier, as does an unknown one.
         conf_key, default, lo, hi = self._COMFORT_DEADBAND_CONF_BY_DAY_TYPE.get(
-            day_type, self._COMFORT_DEADBAND_CONF_BY_DAY_TYPE[DAY_TYPE_MILD]
+            day_type if day_type is not None else DAY_TYPE_MILD, self._COMFORT_DEADBAND_CONF_BY_DAY_TYPE[DAY_TYPE_MILD]
         )
         raw = float(self.config.get(conf_key, default))
         return max(lo, min(hi, raw))
@@ -18000,7 +18037,8 @@ class AutomationEngine:
                 entry = raw.get(side)
                 if not isinstance(entry, dict):
                     continue
-                ts, reason = entry.get("ts"), entry.get("reason")
+                ts = entry.get("ts")
+                reason: Any = entry.get("reason")  # restored JSON: any value; the lookup below is as it always was
                 if not isinstance(ts, str) or side not in _DELIBERATE_COMMAND_SIDES.get(reason, frozenset()):
                     continue
                 try:
@@ -18200,6 +18238,7 @@ class AutomationEngine:
         if (
             _announce
             and getattr(self, "_emit_event_callback", None)
+            and self._emit_event_callback is not None  # narrows the type; implied by the line above
             and not self._recent_duplicate(
                 "comfort_switch_held", (str(decision.hold_candidate_family), str(current)), window_seconds=600
             )
@@ -18743,10 +18782,14 @@ class AutomationEngine:
             )
             return
 
-        # STANDING_BY or ESCALATE — both logged a breach-predicted INFO line first.
-        _breach_ts = outcome_obj.breach_ts
-        _hours_to_breach = outcome_obj.hours_to_breach
-        _lead_min = outcome_obj.lead_min
+        # STANDING_BY or ESCALATE — both logged a breach-predicted INFO line first. Every earlier outcome returned
+        # above; these two always carry the readings and the breach numbers the others leave None.
+        _ceiling_cg = cast(float, _ceiling_cg)
+        _indoor_cg = cast(float, _indoor_cg)
+        _outdoor = cast(float, _outdoor)
+        _breach_ts = cast(datetime, outcome_obj.breach_ts)
+        _hours_to_breach = cast(float, outcome_obj.hours_to_breach)
+        _lead_min = cast(float, outcome_obj.lead_min)
         _LOGGER.info(
             "ODE ceiling guard: breach predicted at %s (%.1fh away), outdoor=%.1f, indoor=%.1f, nat_vent=%s",
             _breach_ts.strftime("%H:%M"),
@@ -19064,7 +19107,8 @@ class AutomationEngine:
                 _LOGGER.warning("Occupancy away handler skipped — no day classification available")
             return
 
-        c = self._current_classification
+        # The occupancy FSM answered NO_CLASSIFICATION (returned above) when none exists, so one is set here.
+        c = cast(DayClassification, self._current_classification)
         _occ_mode_const = OCCUPANCY_AWAY if mode == "away" else OCCUPANCY_VACATION
         _tou_av = self._active_tou_av_window()
         _tou_expansion = _tou_av.expansion_f
@@ -19243,7 +19287,8 @@ class AutomationEngine:
         if not decision.restore and decision.notify is HomeNotifyOutcome.NONE:
             return  # mirrors legacy's `if not c: return`
 
-        c = self._current_classification
+        # decide_home_dispatch() returns restore=False / notify NONE (returned above) when there is no classification.
+        c = cast(DayClassification, self._current_classification)
         # Issue #1208: the family the restore writes (band-derived), for every log/event/notification below.
         family = self._comfort_restore_family(c)
         if decision.restore_deferred_reason is not None:
@@ -19420,15 +19465,17 @@ class AutomationEngine:
         recent_fan_command = bool(
             self._is_recent_fan_command_callback and self._is_recent_fan_command_callback(threshold_seconds=30.0)
         )
-        physical_state_available = bool(self._get_fan_physical_state_callback)
+        _physical_cb = self._get_fan_physical_state_callback
+        physical_state_available = bool(_physical_cb)
         physical_on: bool | None = None
         if (
             self._fan_active
             and fan_mode in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH)
             and not recent_fan_command
             and physical_state_available
+            and _physical_cb is not None  # implied by physical_state_available; narrows the type
         ):
-            physical_on = self._get_fan_physical_state_callback()
+            physical_on = _physical_cb()
             if physical_on is None:
                 # Issue #1050: lockstep with _reconcile_fan_physical_drift()'s command read-back.
                 physical_on = self._whf_command_readback_on(fan_mode)
@@ -20332,10 +20379,13 @@ class AutomationEngine:
             )
             # Issue #1194 (a): re-assert the comfort TARGET (the single path re-applies the offset);
             # ``expected_temp`` is the commanded value and would be offset twice.
+            # decide_setpoint_verify() returns REASSERT only when both expected values are set.
             await self._set_temperature(
-                self._pending_setpoint_target if self._pending_setpoint_target is not None else expected_temp,
+                self._pending_setpoint_target
+                if self._pending_setpoint_target is not None
+                else cast(float, expected_temp),
                 reason="post-fan-verify/repair",
-                mode=expected_mode,
+                mode=cast(str, expected_mode),
             )
 
         @callback
@@ -20538,14 +20588,14 @@ class AutomationEngine:
                 ts = datetime.fromisoformat(ts_iso)
             except ValueError, TypeError:
                 return False
-            now = dt_util.now()
+            now: object = dt_util.now()  # a stubbed clock may return a non-datetime (guarded below)
             if not isinstance(now, datetime):
                 return False
             if ts.tzinfo is None:
                 ts = ts.replace(tzinfo=UTC)
             if now.tzinfo is None:
                 now = now.replace(tzinfo=UTC)
-            return (now - ts) < window
+            return bool((now - ts) < window)
 
         if restrict == HVAC_FAN_RESTRICT_HEAT:
             if hvac_mode == "cool":
@@ -20751,18 +20801,19 @@ class AutomationEngine:
         if _rl_transition.rate_limit_outcome is FanToggleRateLimitOutcome.DEFER_DUPLICATE:
             _LOGGER.debug(
                 "Fan toggle already deferred until %s — skipping duplicate report (%s)",
-                dt_util.as_local(_rl_transition.rate_limit_applies_at).strftime("%H:%M:%S"),
+                dt_util.as_local(cast(datetime, _rl_transition.rate_limit_applies_at)).strftime("%H:%M:%S"),
                 reason,
             )
         elif _rl_transition.rate_limit_outcome is FanToggleRateLimitOutcome.DEFER_NEW:
-            _elapsed = seconds_since(self._fan_toggle_command_time, now=dt_util.now())
+            # DEFER_NEW needs a real last-toggle timestamp (decide_fan_toggle_rate_limit() returns ALLOW otherwise).
+            _elapsed = seconds_since(cast(datetime, self._fan_toggle_command_time), now=dt_util.now())
             _LOGGER.info(
                 "Fan toggle deferred: rate limit (%.0fs since last change, min %ds) — %s (%s) — applies at %s",
                 _elapsed,
                 FAN_MIN_TOGGLE_INTERVAL_S,
                 "activate",
                 reason,
-                dt_util.as_local(_rl_transition.rate_limit_applies_at).strftime("%H:%M:%S"),
+                dt_util.as_local(cast(datetime, _rl_transition.rate_limit_applies_at)).strftime("%H:%M:%S"),
             )
         if _rl_transition.rate_limit_outcome is not FanToggleRateLimitOutcome.ALLOW:
             return (
@@ -20857,7 +20908,7 @@ class AutomationEngine:
                     # way to stop -- the deactivate below would send nothing and the blower would run on unseen.
                     _off_value_on = resolve_fan_mode_command(_fan_modes_on, "off", profile=_fan_profile_on)
                     if _on_value is not None and _off_value_on is None:
-                        _cause = (self.climate_entity, tuple(_fan_modes_on), fan_mode, "no_off")
+                        _cause: tuple[Any, ...] = (self.climate_entity, tuple(_fan_modes_on), fan_mode, "no_off")
                         _log_no_off = _LOGGER.debug if self._hvac_fan_no_on_logged_cause == _cause else _LOGGER.warning
                         self._hvac_fan_no_on_logged_cause = _cause
                         _log_no_off(
@@ -21200,11 +21251,15 @@ class AutomationEngine:
             self._indoor_blind_alerted = False
             self._indoor_blind_alert_pushed = False
             force_push = True
-        since = _resolve_candidate_since(
-            candidate="blind",
-            previous_candidate="blind" if self._indoor_blind_since is not None else None,
-            previous_since=self._indoor_blind_since,
-            now=now,
+        # Never None here: the candidate is "blind", and it only equals the previous candidate when a ``since`` exists.
+        since = cast(
+            datetime,
+            _resolve_candidate_since(
+                candidate="blind",
+                previous_candidate="blind" if self._indoor_blind_since is not None else None,
+                previous_since=self._indoor_blind_since,
+                now=now,
+            ),
         )
         self._indoor_blind_since = since
         self._indoor_blind_last_seen = now
@@ -21467,7 +21522,8 @@ class AutomationEngine:
         # Issue #988: FAN_MODE_HVAC has no separate physical-state callback (there's no
         # second entity to poll) — its "ground truth is available" condition is simply
         # "the climate entity resolves", checked inline below rather than via this callback.
-        physical_state_available = bool(self._get_fan_physical_state_callback) or fan_mode == FAN_MODE_HVAC
+        _physical_cb = self._get_fan_physical_state_callback
+        physical_state_available = bool(_physical_cb) or fan_mode == FAN_MODE_HVAC
         # Mirrors the original code's laziness: only actually read live physical state
         # once every cheaper guard (fan active, applicable archetype, no recent CA
         # command echo) has already passed — avoids an unnecessary state read otherwise.
@@ -21489,8 +21545,8 @@ class AutomationEngine:
                     if _cs_drift is not None
                     else None
                 )
-            elif physical_state_available:
-                physical_on = self._get_fan_physical_state_callback()
+            elif physical_state_available and _physical_cb is not None:  # (not HVAC here: the callback is set)
+                physical_on = _physical_cb()
                 if physical_on is None:
                     # Issue #1050 (#1048 change 21): no feedback ground truth (the default) -- read
                     # back CA's own on-command from the command entity. False only when that entity
@@ -21974,18 +22030,19 @@ class AutomationEngine:
         if _rl_transition.rate_limit_outcome is FanToggleRateLimitOutcome.DEFER_DUPLICATE:
             _LOGGER.debug(
                 "Fan toggle already deferred until %s — skipping duplicate report (%s)",
-                dt_util.as_local(_rl_transition.rate_limit_applies_at).strftime("%H:%M:%S"),
+                dt_util.as_local(cast(datetime, _rl_transition.rate_limit_applies_at)).strftime("%H:%M:%S"),
                 reason,
             )
         elif _rl_transition.rate_limit_outcome is FanToggleRateLimitOutcome.DEFER_NEW:
-            _elapsed = seconds_since(self._fan_toggle_command_time, now=dt_util.now())
+            # DEFER_NEW needs a real last-toggle timestamp (decide_fan_toggle_rate_limit() returns ALLOW otherwise).
+            _elapsed = seconds_since(cast(datetime, self._fan_toggle_command_time), now=dt_util.now())
             _LOGGER.info(
                 "Fan toggle deferred: rate limit (%.0fs since last change, min %ds) — %s (%s) — applies at %s",
                 _elapsed,
                 FAN_MIN_TOGGLE_INTERVAL_S,
                 "deactivate",
                 reason,
-                dt_util.as_local(_rl_transition.rate_limit_applies_at).strftime("%H:%M:%S"),
+                dt_util.as_local(cast(datetime, _rl_transition.rate_limit_applies_at)).strftime("%H:%M:%S"),
             )
         if _rl_transition.rate_limit_outcome is not FanToggleRateLimitOutcome.ALLOW:
             return (
@@ -22402,7 +22459,7 @@ class AutomationEngine:
                 return True  # the FSM did decide to engage; the fan start was not applied
             _LOGGER.info(
                 "Economizer phase=cool-down: indoor=%s, outdoor=%s — band holds comfort_cool=%s, fan assists",
-                format_temp(indoor_temp, unit),
+                format_temp(cast(float, indoor_temp), unit),  # cool-down is only chosen with a known indoor reading
                 format_temp(outdoor_temp, unit),
                 format_temp(comfort_cool, unit),
             )
@@ -22594,7 +22651,7 @@ class AutomationEngine:
         The coordinator's learned profile when it attached its provider; otherwise the name guess for the live
         ``fan_modes`` list. Every fan_mode read and write in this engine passes it to ``fan_mode_resolver``.
         """
-        provider = getattr(self, "_fan_profile_provider", None)
+        provider: Callable[[], FanProfile] | None = getattr(self, "_fan_profile_provider", None)
         if provider is not None:
             return provider()
         hass = getattr(self, "hass", None)

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.2] — 2026-12-03
+
+### Internal
+- Quality scale (#1645, internal; no behavior change): `automation.py`, the control core, now passes strict type checking and joins the strict-typing list. Type annotations and type narrowing only; nothing changes in how your house is controlled or what you see.
+
 ## [1.0.1] — 2026-12-03
 
 ### Changed

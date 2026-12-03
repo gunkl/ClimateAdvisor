@@ -18,6 +18,8 @@ from custom_components.climate_advisor.chart_log import ChartStateLog
 from custom_components.climate_advisor.const import (
     CHART_LOG_FILE,
     CYCLE_FILE,
+    EMITTER_ARCHIVE_FILE,
+    EMITTER_MODEL_FILE,
     ENTRY_SCOPED_FILES,
     FORECAST_ARCHIVE_FILE,
     INVESTIGATION_REPORTS_FILE,
@@ -46,6 +48,8 @@ _ALL_BASES = (
     V4_BACKTEST_FILE,
     V4_MODEL_FILE,
     CYCLE_FILE,  # Issue #1512: the recorded heat/cool cycles
+    EMITTER_ARCHIVE_FILE,  # Issue #1775: radiator / underfloor model in shadow
+    EMITTER_MODEL_FILE,
 )
 
 

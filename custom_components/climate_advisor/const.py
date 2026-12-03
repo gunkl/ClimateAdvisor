@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "0.9.126"
+VERSION = "0.9.119"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -307,6 +307,17 @@ HVAC_SEASON_HEAT_ONLY = "heat_only"
 HVAC_SEASON_COOL_ONLY = "cool_only"
 HVAC_SEASON_OPTIONS = (HVAC_SEASON_AUTO, HVAC_SEASON_HEAT_ONLY, HVAC_SEASON_COOL_ONLY)
 DEFAULT_HVAC_SEASON = HVAC_SEASON_AUTO
+
+# Issue #1775 (phases 1-2): the heating system the user CHOOSES (never detected or suggested). Radiators and underfloor
+# make Climate Advisor learn the radiator / underfloor model in the background, in shadow. Read with
+# ``config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)``: an entry from before the option behaves as forced air.
+CONF_HEATING_SYSTEM = "heating_system"
+HEATING_SYSTEM_FORCED_AIR = "forced_air"
+HEATING_SYSTEM_RADIATORS = "radiators"
+HEATING_SYSTEM_UNDERFLOOR = "underfloor"
+HEATING_SYSTEM_OPTIONS = (HEATING_SYSTEM_FORCED_AIR, HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
+DEFAULT_HEATING_SYSTEM = HEATING_SYSTEM_FORCED_AIR
+EMITTER_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
 
 # Fan control configuration
 CONF_FAN_ENTITY = "fan_entity"
@@ -657,6 +668,22 @@ V4_MODEL_FILE = "climate_advisor_v4_model.json"  # the fitted v4 model + hidden-
 # Issue #1483: 48/72/120 h (2, 3, 5 days) score the week-long display line; only a prediction that reached that far
 # writes them (the forecast must go that far), so a short forecast leaves those columns empty.
 V4_ARCHIVE_LEADS: tuple[str, ...] = ("1h", "4h", "12h", "24h", "48h", "72h", "120h")
+# Issue #1775 (phase 2): the radiator / underfloor model in shadow (zones whose heating_system is radiators or
+# underfloor only; nothing is stored for forced air). Same formats as v4's: the archive holds what the model said
+# 1/4/12/24 h ahead for the reading Climate Advisor uses (first write wins); the model file holds the fitted
+# model, its two filter states and the running scores.
+EMITTER_ARCHIVE_FILE = "climate_advisor_emitter_archive.json"
+EMITTER_ARCHIVE_LEADS: tuple[str, ...] = ("1h", "4h", "12h", "24h")
+EMITTER_MODEL_FILE = "climate_advisor_emitter_model.json"
+# The running scores cover the whole retained archive (V4_ARCHIVE_MAX_DAYS), 188 ms at full size.
+EMITTER_SCORE_WINDOW_DAYS = 400
+EMITTER_SCORE_MIN_HEATING_DAYS = (
+    14  # the promotion criteria's "at least 14 heating days" (docs/predictor-emitter-spec.md)
+)
+EMITTER_SCORE_LEADS: tuple[str, ...] = ("1h", "4h", "12h")
+EMITTER_POST_EVENT_HOURS = 2.0  # the bias window after a heating start / stop
+# The nightly / first / retry emitter fit: the same ceiling as a v4 fit (21-24 s on x86; the emitter fit is lighter).
+WORKER_TIMEOUT_EMITTER_FIT_S = 900
 # Issue #1492: v3's own first-write-wins archive (same format as v4's) at 1/4/12/24 h, so the live scorecard can compare
 # v3 at every look-ahead. The 4 h chart-log ``pred_indoor`` (``_pred_archive``) stays, read first at 4 h.
 # Live evidence 2026-11-09: v3's curve had 95 points from a 48-entry hourly forecast (~47 h), so 24 h is reached while
@@ -719,6 +746,8 @@ ENTRY_SCOPED_FILES: tuple[str, ...] = (
     V3_ARCHIVE_FILE,
     V4_BACKTEST_FILE,
     V4_MODEL_FILE,
+    EMITTER_ARCHIVE_FILE,
+    EMITTER_MODEL_FILE,
     INVESTIGATION_REPORTS_FILE,
     CYCLE_FILE,
 )
@@ -1023,6 +1052,18 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "setpoints",
         "display_transform": "temp_abs",
+    },
+    "heating_system": {
+        "label": "Heating system",
+        "description": (
+            "What heats this zone. Choose it yourself; Climate Advisor never guesses. Forced air (warm air blown"
+            " through ducts and vents: furnace or heat pump) is the default and changes nothing. For radiators or"
+            " underfloor heating, Climate Advisor starts learning a model of how slowly your heat reaches the"
+            " room, in the background, and shows how well it predicts on the Debug tab. Nothing changes in how the"
+            " house is controlled yet."
+        ),
+        "category": "core",
+        "default": DEFAULT_HEATING_SYSTEM,
     },
     "hvac_season": {
         "label": "Heating and cooling allowed",

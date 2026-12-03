@@ -89,6 +89,8 @@ REFERENCES: dict[str, list[str]] = {
     # Issue #1695: "Turn on Humid Overcool" names the setting and the tab it is on
     "fe:learning.suggestion.humid_overcool": [TAB_SETTINGS, "fe:settings.humid_overcool_enabled.label"],
     "fe:settings.energy_rate.description": [TAB_ANALYSIS],
+    "fe:settings.heating_system.description": [TAB_DEBUG],  # Issue #1775
+    "ha:options.step.core.data_description.heating_system": [TAB_DEBUG],
     "fe:settings.briefing_notifications_enabled.description": [SEND_BRIEFING, ACTIONS],
     "ha:options.step.notifications.data_description.briefing_notifications_enabled": [SEND_BRIEFING, ACTIONS],
 }

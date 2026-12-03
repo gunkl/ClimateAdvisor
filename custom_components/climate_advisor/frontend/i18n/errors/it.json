@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback deve essere «correct» o «incorrect»",
   "errors.github_api": "GitHub ha restituito un errore (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts deve essere un numero finito di millisecondi.",
+  "errors.invalid_issue": "La segnalazione è troppo grande: il titolo può avere fino a 256 caratteri, il testo fino a 65000 e possono esserci al massimo 5 etichette di non più di 50 caratteri ciascuna.",
   "errors.invalid_json": "Il corpo della richiesta non è un JSON valido.",
   "errors.invalid_json_body": "Corpo JSON non valido",
   "errors.invalid_type": "Questo tipo di rapporto non è supportato.",

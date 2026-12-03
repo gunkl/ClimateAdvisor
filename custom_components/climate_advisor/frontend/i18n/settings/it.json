@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "Quanto ti costa un chilowattora, nella tua valuta. Facoltativo: insieme alla potenza di riscaldamento e raffreddamento qui sotto permette alla scheda Analisi di stimare il costo di ogni giorno. Se vuoto, non viene mostrato alcun costo.",
   "settings.energy_rate.label": "Tariffa dell’energia",
   "settings.engine_in_use": "In uso: {engine}. La tua scelta salvata ({stored}) vale di nuovo quando il sistema di riscaldamento è termosifoni o riscaldamento a pavimento.",
+  "settings.engine_in_use_same": "In uso: {engine}. Il motore di confronto salvato ({stored}) è lo stesso del motore di previsione, quindi non viene tracciata alcuna linea di confronto. Scegline un altro in Configura → Apprendimento e comportamento.",
   "settings.enum.fan_mode.both": "Ventola per tutta la casa e ventola della climatizzazione",
   "settings.enum.fan_mode.disabled": "Disattivato (nessun controllo della ventola)",
   "settings.enum.fan_mode.hvac_fan": "Ventola della climatizzazione",

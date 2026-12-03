@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback は 'correct' または 'incorrect' にしてください",
   "errors.github_api": "GitHub がエラーを返しました（HTTP {status}）。",
   "errors.invalid_before_ts": "before_ts はミリ秒単位の有限の数値でなければなりません。",
+  "errors.invalid_issue": "Issue が大きすぎます。タイトルは256文字まで、本文は65000文字まで、ラベルは最大5個で各50文字までです。",
   "errors.invalid_json": "リクエスト本文が有効な JSON ではありません。",
   "errors.invalid_json_body": "JSON 本文が無効です",
   "errors.invalid_type": "このレポートの種類には対応していません。",

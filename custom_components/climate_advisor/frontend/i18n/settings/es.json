@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "Lo que te cuesta un kilovatio hora, en tu moneda. Opcional: junto con la potencia de calefacción y refrigeración de abajo permite que la pestaña Análisis estime el coste de cada día. Si se deja vacío, no se muestra coste.",
   "settings.energy_rate.label": "Tarifa de la energía",
   "settings.engine_in_use": "En uso: {engine}. Tu elección guardada ({stored}) vuelve a aplicarse cuando el sistema de calefacción sea radiadores o suelo radiante.",
+  "settings.engine_in_use_same": "En uso: {engine}. Tu motor de comparación guardado ({stored}) es el mismo que el motor de predicción, así que no se dibuja ninguna línea de comparación. Elige otro en Configurar → Aprendizaje y comportamiento.",
   "settings.enum.fan_mode.both": "Ventilador de toda la casa y ventilador de la climatización",
   "settings.enum.fan_mode.disabled": "Desactivado (sin control del ventilador)",
   "settings.enum.fan_mode.hvac_fan": "Ventilador de la climatización",

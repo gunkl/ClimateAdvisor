@@ -31,7 +31,6 @@ from typing import Any
 from . import predictor_emitter, v4_shadow
 from .const import (
     DEFAULT_HEATING_SYSTEM,
-    EMITTER_HEATING_SYSTEMS,
     HEATING_SYSTEM_UNDERFLOOR,
 )
 from .predictor_v4 import CA_NODE, SleepLoop, V4Input, V4Sample, samples_from_chart_log
@@ -43,13 +42,6 @@ SHADOW_LABEL = f"{predictor_emitter.EMITTER_ENGINE_LABEL} (shadow)"
 
 #: The fit's look-ahead (hours): the longest lead the promotion criteria score (1, 4 and 12 h).
 FIT_HORIZON_H = 12
-
-
-def is_emitter_system(config: Mapping[str, Any] | None) -> bool:
-    """True when the zone's ``heating_system`` is radiators or underfloor. An entry from before the option, a missing
-    or an unknown value reads as forced air (the default), so nothing runs for it."""
-    value = (config or {}).get("heating_system", DEFAULT_HEATING_SYSTEM)
-    return value in EMITTER_HEATING_SYSTEMS
 
 
 def tau_bounds(heating_system: str | None) -> tuple[float, float]:

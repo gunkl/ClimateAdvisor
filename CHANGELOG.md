@@ -3,11 +3,37 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [0.9.140] — 2026-12-03
+## [0.9.139] — 2026-12-03
 
 ### Changed
 - Clearer wording across the dashboard. Sentences that said "v4" now say "the Standard model" (or are engine-neutral, such as the "Past prediction lines" row in the chart key, which also shows for the Radiator / underfloor model). The engine pickers read "Standard model (v4)" everywhere, and the help for the prediction engine now says where the Radiator / underfloor model appears (once Heating system is set to radiators or underfloor). The Debug tab says why the Radiator / underfloor model is not fitted yet in plain words, calls it "trial, not in use", and shows its confidence as low or good. The radiator model's chart line is announced as such by screen readers, and the Prediction accuracy page names the comparison engine properly. Issue numbers no longer appear in settings descriptions, service fields or dashboard messages. Japanese and Chinese text lost a stray space after the full stop.
 - Radiator and underfloor homes get valve advice on the Rooms card: for the heating season it says to turn the room's radiator or floor-loop valve up or down a little instead of opening or closing a register (your Heating system setting decides; forced-air homes are unchanged). The offset columns are now labelled "Offset while heating" and "Offset while cooling", Advice sits right after Comfort, the trend graph is hidden on narrow phone screens so the advice stays in view, and a zero offset no longer shows a minus sign.
+
+## [0.9.138] — 2026-12-03
+
+### Fixed
+- #1353: a room's "offset from main sensor" and the Rooms panel now agree when the main indoor sensor reports in a different temperature unit than the zone. Both read the main sensor the way the rest of Climate Advisor does (in the zone's unit); before, the room entity converted it by the sensor's own unit and the panel did not. Room sensors are still read in their own unit.
+- #1775: the Analysis tab's "Prediction error, 4 h" tile for a radiator / underfloor home now says it covers every heating day scored so far (it said "last 24 h" and pointed at the wrong Debug section) and no longer goes blank when the 24-hour accuracy figures are unavailable. Its bias is shown as a size and a direction ("0.4° cool"), never "-0.0°".
+- #1775: Settings: when the saved comparison engine is the same as the saved prediction engine, the "In use" note now says so (it claimed the choice would apply again with a different heating system). The engine in use is now worked out once, by the integration, for the Settings tab. The Analysis tab's "last skipped" reason for learning outcomes is now the last real skip, even when the newest event was a normal end.
+
+### Changed
+- Internal: one shared rule each for the zone's main indoor entity, the radiator / underfloor check and the learning "ended" events (no change in behaviour beyond the fixes above).
+
+## [0.9.137] — 2026-12-03
+
+### Fixed
+- #1505: when the standard model (v4) never saw an open window or the fan running, it no longer guesses how much heat they lose. Before, its starting guesses reached the timeline and the natural-ventilation decisions as if they were measured, because the "no data" marker was read in the wrong form. Those rates now stay empty until real window or fan data has been seen, as they already did for the radiator / underfloor model.
+
+## [0.9.136] — 2026-12-03
+
+### Added
+- #1775: the simulator can now model radiator and underfloor homes. A new option makes the simulated house heat through a slow emitter, so the room warms slowly after heating starts and keeps warming after it stops. Off by default; the existing simulated homes and scenarios are unchanged.
+
+## [0.9.135] — 2026-12-03
+
+### Fixed
+- Room names (from the Rooms option) are now hidden in the diagnostics download: each room appears as `room_1`, `room_2`, ... and keeps its id and sensor, so the file is still useful to attach to a public issue. The same applies to the `dump_diagnostics` service.
+- The "report an issue" form on the dashboard now refuses, with a clear error, a title over 256 characters, a body over 65000 characters, or more than 5 labels (each up to 50 characters); GitHub would have rejected these anyway. Normal reports are unchanged. The error message is translated into all 17 languages.
 
 ## [0.9.134] — 2026-12-03
 

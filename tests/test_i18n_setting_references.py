@@ -34,6 +34,7 @@ MENU_AI = "ha:options.step.init.menu_options.ai_settings"
 MENU_CORE = "ha:options.step.init.menu_options.core"
 MENU_SENSORS = "ha:options.step.init.menu_options.sensors"
 MENU_GITHUB = "ha:options.step.init.menu_options.github_settings"
+MENU_LEARNING = "ha:options.step.init.menu_options.advanced"
 FIELD_FAN = "ha:options.step.sensors.data.fan_entity"
 TAB_SETTINGS = "fe:dashboard.core.tab_settings"
 TAB_ANALYSIS = "fe:dashboard.core.tab_analysis"
@@ -61,6 +62,7 @@ REFERENCES: dict[str, list[str]] = {
     "ha:options.error.whf_command_only_warning": [MENU_SENSORS],
     "ha:options.step.sensors.data_description.fan_state_entity": [FIELD_FAN],
     "fe:settings.fan_state_entity.description": ["fe:settings.fan_entity.label"],
+    "fe:settings.engine_in_use_same": [MENU_LEARNING],
     # Dashboard tabs, Settings groups and settings, buttons, chart controls
     "fe:dashboard.chart.cap.door_sensors": [TAB_SETTINGS, "fe:settings.group.sensors.title"],
     "fe:dashboard.chart.cap.humidity_indoor": [TAB_SETTINGS, "fe:settings.group.sensors.title"],

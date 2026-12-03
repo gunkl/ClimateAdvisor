@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "aún no hay datos suficientes",
   "dashboard.analysis.kpi.pred_note": "{engine}, últimas 24 h · se desvía {bias}° {dir, select, warm {hacia el calor} other {hacia el frío}}",
   "dashboard.analysis.kpi.pred_tip": "Cuánto se alejó la predicción principal a 4 horas de lo ocurrido, en las últimas 24 horas (Depuración > Prueba retrospectiva para más detalle)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, todos los días de calefacción puntuados hasta ahora · se desvía {bias}° {dir, select, warm {hacia el calor} other {hacia el frío}}",
+  "dashboard.analysis.kpi.pred_tip_all": "Cuánto se alejó la predicción principal a 4 horas de lo ocurrido, en todos los días de calefacción puntuados hasta ahora (Depuración > Modelo de radiadores / suelo radiante para más detalle)",
   "dashboard.analysis.kpi.promises": "Compromisos incumplidos",
   "dashboard.analysis.kpi.promises_none": "ninguno en los últimos 30 días",
   "dashboard.analysis.kpi.promises_note": "últimos 30 días",

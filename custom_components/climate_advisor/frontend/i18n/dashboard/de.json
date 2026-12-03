@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "noch nicht genug Daten",
   "dashboard.analysis.kpi.pred_note": "{engine}, letzte 24 Std. · liegt {bias}° {dir, select, warm {zu warm} other {zu kühl}}",
   "dashboard.analysis.kpi.pred_tip": "Wie weit die Hauptvorhersage 4 Stunden im Voraus von dem abwich, was tatsächlich geschah, über die letzten 24 Stunden (mehr unter Debug > Backtest)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, alle bisher bewerteten Heiztage · liegt {bias}° {dir, select, warm {zu warm} other {zu kühl}}",
+  "dashboard.analysis.kpi.pred_tip_all": "Wie weit die Hauptvorhersage 4 Stunden im Voraus von dem abwich, was tatsächlich geschah, über alle bisher bewerteten Heiztage (mehr unter Debug > Heizkörper-/Fußbodenheizungsmodell)",
   "dashboard.analysis.kpi.promises": "Verpasste Zusagen",
   "dashboard.analysis.kpi.promises_none": "keine in den letzten 30 Tagen",
   "dashboard.analysis.kpi.promises_note": "letzte 30 Tage",

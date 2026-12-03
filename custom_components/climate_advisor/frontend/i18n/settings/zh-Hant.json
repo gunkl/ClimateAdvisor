@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "每度電（kWh）的費用，以您使用的貨幣計。選填：搭配下方的暖氣與冷氣功率，「分析」分頁即可估算每日費用。留空則不顯示費用。",
   "settings.energy_rate.label": "電價",
   "settings.engine_in_use": "目前使用：{engine}。當供暖方式為暖氣片或地暖時，您儲存的選擇（{stored}）會再次生效。",
+  "settings.engine_in_use_same": "目前使用：{engine}。您儲存的比較引擎（{stored}）與預測引擎相同，因此不繪製比較線。請在設定 → 學習與行為中選擇其他引擎。",
   "settings.enum.fan_mode.both": "全屋換氣扇與空調風扇",
   "settings.enum.fan_mode.disabled": "停用（不控制風扇）",
   "settings.enum.fan_mode.hvac_fan": "空調風扇",

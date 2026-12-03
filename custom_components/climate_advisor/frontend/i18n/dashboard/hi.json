@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "अभी पर्याप्त डेटा नहीं",
   "dashboard.analysis.kpi.pred_note": "{engine}, पिछले 24 घं. · {bias}° {dir, select, warm {गर्म} other {ठंडा}} की ओर",
   "dashboard.analysis.kpi.pred_tip": "मुख्य अनुमान 4 घंटे पहले जो था, वह पिछले 24 घंटों में असल में हुए से कितना दूर रहा (अधिक के लिए डीबग > बैकटेस्ट)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, अब तक आँके गए सभी हीटिंग दिन · {bias}° {dir, select, warm {गर्म} other {ठंडा}} की ओर",
+  "dashboard.analysis.kpi.pred_tip_all": "मुख्य अनुमान 4 घंटे पहले जो था, वह असल में हुए से कितना दूर रहा, अब तक आँके गए सभी हीटिंग दिन में (अधिक के लिए डीबग > रेडिएटर / अंडरफ़्लोर मॉडल)",
   "dashboard.analysis.kpi.promises": "चूके हुए वादे",
   "dashboard.analysis.kpi.promises_none": "पिछले 30 दिनों में कोई नहीं",
   "dashboard.analysis.kpi.promises_note": "पिछले 30 दिन",

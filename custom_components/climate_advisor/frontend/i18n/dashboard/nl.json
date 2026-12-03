@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "nog niet genoeg gegevens",
   "dashboard.analysis.kpi.pred_note": "{engine}, laatste 24 u · loopt {bias}° {dir, select, warm {te warm} other {te koel}}",
   "dashboard.analysis.kpi.pred_tip": "Hoe ver de hoofdvoorspelling 4 uur vooruit afweek van wat er gebeurde, over de laatste 24 uur (meer onder Debug > Backtest)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, alle tot nu toe beoordeelde stookdagen · loopt {bias}° {dir, select, warm {te warm} other {te koel}}",
+  "dashboard.analysis.kpi.pred_tip_all": "Hoe ver de hoofdvoorspelling 4 uur vooruit afweek van wat er gebeurde, over alle tot nu toe beoordeelde stookdagen (meer onder Debug > Radiator-/vloerverwarmingsmodel)",
   "dashboard.analysis.kpi.promises": "Gemiste beloften",
   "dashboard.analysis.kpi.promises_none": "geen in de laatste 30 dagen",
   "dashboard.analysis.kpi.promises_note": "laatste 30 dagen",

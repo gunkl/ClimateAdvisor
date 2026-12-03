@@ -61,8 +61,9 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
   up, so a save writes the entry and raises the usual `reload_needed` repair (the room outputs appear, change or go
   with the reload; the options flow never reloads by itself). In 0.9.126 and 0.9.127 nothing read the list, so a save
   raised no repair; the `reload_needed=False` option of `_commit_section` went away with PR 3.
-- **Diagnostics:** the zone's `config` block shows the rooms (names and sensor ids) unredacted once the zone has
-  reloaded, the same as TOU schedule names and every other entity id in that block.
+- **Diagnostics:** the zone's `config` block shows the rooms with ids and sensor ids but each name replaced by `room_N`
+  (0.9.135, `diagnostics._config_for_diagnostics`): a room name is free text that can be personal ("Emma's room") and the
+  file is often attached to public issues. The chart log and the room tracker use the room id and carry no name.
 
 ## Configure → Rooms (PR 1, as built)
 
@@ -170,6 +171,8 @@ observe-only: the room outputs keep publishing, Q10). Q4: away and vacation keep
 attribute), else the zone's `temp_unit`. `last_seen` is `state.last_reported`, falling back to `state.last_updated`
 (`temperature.state_last_seen`, the one helper `is_sensor_stale` uses too). No plausibility window is applied (a reading of 0 degrees is a reading); the decision
 rule's own unavailable rules decide.
+
+**Reading the main sensor.** The zone's main indoor entity is `rooms.main_indoor_entity` (the configured sensor or helper, else the thermostat). The live `offset_from_main` reads it with `temperature.read_sensor_state_f` in the zone's unit, exactly as the indoor resolver and chart_log's `indoor_sensors` do, so the room entity and the Rooms panel agree even when the sensor's own unit differs (room sensors keep their own-unit rule).
 
 **When a room is decided (`RoomDemandTracker`, one per loaded zone, built in `sensor.async_setup_entry` and released with
 the entry).** On a state change of the room sensor; on a repeated report of the same state

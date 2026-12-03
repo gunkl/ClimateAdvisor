@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback 必須為 'correct' 或 'incorrect'",
   "errors.github_api": "GitHub 傳回錯誤（HTTP {status}）。",
   "errors.invalid_before_ts": "before_ts 必須是以毫秒為單位的有限數字。",
+  "errors.invalid_issue": "問題內容過大：標題最多 256 個字元，內文最多 65000 個字元，標籤最多 5 個，每個最多 50 個字元。",
   "errors.invalid_json": "請求內容不是有效的 JSON。",
   "errors.invalid_json_body": "JSON 內容無效",
   "errors.invalid_type": "不支援此報告類型。",

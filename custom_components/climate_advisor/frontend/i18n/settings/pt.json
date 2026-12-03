@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "Quanto lhe custa um quilowatt-hora, na sua moeda. Opcional: com a potência de aquecimento e de arrefecimento abaixo, permite ao separador Análise estimar o custo de cada dia. Se ficar em branco, não é apresentado nenhum custo.",
   "settings.energy_rate.label": "Preço da energia",
   "settings.engine_in_use": "Em uso: {engine}. A sua escolha guardada ({stored}) volta a aplicar-se quando o sistema de aquecimento for radiadores ou piso radiante.",
+  "settings.engine_in_use_same": "Em uso: {engine}. O motor de comparação guardado ({stored}) é o mesmo que o motor de previsão, por isso não é desenhada nenhuma linha de comparação. Escolha outro em Configurar → Aprendizagem e comportamento.",
   "settings.enum.fan_mode.both": "Ventoinha de toda a casa e ventoinha do AVAC",
   "settings.enum.fan_mode.disabled": "Desativado (sem controlo da ventoinha)",
   "settings.enum.fan_mode.hvac_fan": "Ventoinha do AVAC",

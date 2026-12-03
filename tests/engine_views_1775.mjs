@@ -95,9 +95,10 @@ await check('a v4 primary still shows v4\'s own number', async () => {
 });
 
 // ---------------------------------------------------------------------------------------------- Settings tab
-const row = (key, value) => ({ key, value, label: key, description: '' });
-async function settingsText(values) {
-  const settings = Object.entries(values).map(([k, v]) => row(k, v));
+// `effective` is what the server sends on the two engine rows (prediction_engines.primary_id / shadow_id)
+const row = (key, value, effective) => (effective === undefined ? { key, value, label: key, description: '' } : { key, value, effective, label: key, description: '' });
+async function settingsText(values, effective = {}) {
+  const settings = Object.entries(values).map(([k, v]) => row(k, v, effective[k]));
   const b = await boot('nd_settings.js', { config: { settings }, settings_extra: { changed: {}, schedules: [] }, ai_status: {} }, 'celsius');
   b.mods.settings.refresh();
   await tick();
@@ -105,25 +106,61 @@ async function settingsText(values) {
 }
 
 await check('a radiators home shows the saved emitter choice as it is, with no note', async () => {
-  const text = await settingsText({ heating_system: 'radiators', primary_engine: 'emitter', shadow_engine: 'v4' });
+  const text = await settingsText({ heating_system: 'radiators', primary_engine: 'emitter', shadow_engine: 'v4' }, { primary_engine: 'emitter', shadow_engine: 'v4' });
   assert.match(text, /Radiator \/ underfloor model/, text);
   assert.doesNotMatch(text, /In use:/, text);
 });
 
 await check('forced air with a stored emitter choice shows the engine in force and why', async () => {
-  const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'emitter', shadow_engine: 'v4' });
+  const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'emitter', shadow_engine: 'v4' }, { primary_engine: 'v4', shadow_engine: 'none' });
   assert.match(text, /In use: Standard model \(v4\)\. Your saved choice \(Radiator \/ underfloor model\) applies again/, text);
-  assert.match(text, /In use: None\. Your saved choice \(Standard model \(v4\)\)/, 'the comparison that would equal the primary reads as none');
+  assert.match(text, /In use: None\. Your saved choice \(Standard model \(v4\)\) applies again/, 'the comparison that would equal the primary reads as none');
+  assert.doesNotMatch(text, /same as the prediction engine/, text);
 });
 
 await check('forced air with a stored emitter comparison engine reads as none', async () => {
-  const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'v4', shadow_engine: 'emitter' });
+  const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'v4', shadow_engine: 'emitter' }, { primary_engine: 'v4', shadow_engine: 'none' });
   assert.match(text, /In use: None\. Your saved choice \(Radiator \/ underfloor model\)/, text);
 });
 
 await check('ordinary settings (v4 + v3 on forced air) are shown as stored, with no note', async () => {
-  const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'v4', shadow_engine: 'v3' });
+  const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'v4', shadow_engine: 'v3' }, { primary_engine: 'v4', shadow_engine: 'v3' });
   assert.doesNotMatch(text, /In use:/, text);
+});
+
+await check('a saved comparison equal to the saved prediction engine says so, never "applies again" (M1)', async () => {
+  for (const [hs, eng] of [['forced_air', 'v3'], ['forced_air', 'v4'], ['radiators', 'emitter'], ['radiators', 'v4']]) {
+    const text = await settingsText({ heating_system: hs, primary_engine: eng, shadow_engine: eng }, { primary_engine: eng, shadow_engine: 'none' });
+    assert.match(text, /Your saved comparison engine \(.+\) is the same as the prediction engine, so no comparison line is drawn\./, text);
+    assert.doesNotMatch(text, /applies again/, text);
+  }
+});
+
+await check('the settings view shows the server\'s effective engine and never re-derives it (an engine id it does not know)', async () => {
+  const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'v9', shadow_engine: 'none' }, { primary_engine: 'v4', shadow_engine: 'none' });
+  assert.match(text, /Standard model \(v4\)/, text);
+  assert.doesNotMatch(text, /applies again|In use:/, 'an unknown stored id is shown with no false promise');
+});
+
+await check('a payload without the effective field shows the stored values with no note', async () => {
+  const text = await settingsText({ heating_system: 'forced_air', primary_engine: 'emitter', shadow_engine: 'v4' });
+  assert.doesNotMatch(text, /In use:/, text);
+});
+
+await check('the emitter tile covers every scored heating day and does not depend on prediction_accuracy (I1)', async () => {
+  const text = await kpis(null, { emitter: { scores: SCORES }, v4: { prediction_engines: { primary: 'emitter' } } });
+  assert.match(text, /0\.4°/, text);
+  assert.match(text, /every heating day scored so far/, text);
+  assert.doesNotMatch(text, /last 24 h/, text);
+  const v4 = await kpis({ primary_engine: 'v4', stats: { v4_mae: 0.9, v4_bias: 0.3 } }, { emitter: { scores: SCORES } });
+  assert.match(v4, /last 24 h/, v4);
+});
+
+await check('the tile bias is a size and a direction, never a sign or a negative zero (I1)', async () => {
+  const cool = await kpis({ primary_engine: 'v4', stats: { v4_mae: 0.9, v4_bias: -0.4 } }, {});
+  assert.match(cool, /runs 0\.4° cool/, cool);
+  const zero = await kpis({ primary_engine: 'v4', stats: { v4_mae: 0.9, v4_bias: -0.0 } }, {});
+  assert.doesNotMatch(zero, /-0\.0/, zero);
 });
 
 console.log('engine_views_1775: ' + n + ' checks passed');

@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "1kWh당 전기 요금을 사용하는 통화로 입력하세요. 선택 사항이며, 아래 난방/냉방 소비 전력과 함께 분석 탭에서 일일 비용을 추정합니다. 비워 두면 비용이 표시되지 않습니다.",
   "settings.energy_rate.label": "에너지 요금",
   "settings.engine_in_use": "사용 중: {engine}. 난방 방식이 라디에이터 또는 바닥 난방이면 저장된 선택({stored})이 다시 적용됩니다.",
+  "settings.engine_in_use_same": "사용 중: {engine}. 저장된 비교 엔진({stored})이 예측 엔진과 같아서 비교선이 그려지지 않습니다. 구성 → 학습 및 동작에서 다른 엔진을 선택하세요.",
   "settings.enum.fan_mode.both": "집 전체 환기 송풍기와 냉난방 송풍기",
   "settings.enum.fan_mode.disabled": "사용 안 함 (송풍기 제어 없음)",
   "settings.enum.fan_mode.hvac_fan": "냉난방 송풍기",

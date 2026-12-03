@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "لا بيانات كافية بعد",
   "dashboard.analysis.kpi.pred_note": "{engine}، آخر 24 س · يميل {bias}° نحو {dir, select, warm {الدفء} other {البرودة}}",
   "dashboard.analysis.kpi.pred_tip": "مدى بُعد التنبؤ الرئيسي قبل 4 ساعات عمّا حدث فعلًا، خلال آخر 24 ساعة (للمزيد: التصحيح > الاختبار الرجعي)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}، كل يوم تدفئة جرى تقييمه حتى الآن · يميل {bias}° نحو {dir, select, warm {الدفء} other {البرودة}}",
+  "dashboard.analysis.kpi.pred_tip_all": "مدى بُعد التنبؤ الرئيسي قبل 4 ساعات عمّا حدث فعلًا، خلال كل يوم تدفئة جرى تقييمه حتى الآن (للمزيد: التصحيح > نموذج المشعّات / التدفئة تحت الأرضية)",
   "dashboard.analysis.kpi.promises": "الوعود الفائتة",
   "dashboard.analysis.kpi.promises_none": "لا شيء في آخر 30 يومًا",
   "dashboard.analysis.kpi.promises_note": "آخر 30 يومًا",

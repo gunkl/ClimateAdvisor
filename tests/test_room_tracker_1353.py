@@ -241,7 +241,9 @@ def _tracker(monkeypatch, states: dict, *, band=BAND, rooms=(ROOM,), unit="fahre
         "async_track_state_report_event",
         lambda _hass, ids, action: subscriptions.append(("report", list(ids), action)) or (lambda: None),
     )
-    states.setdefault("sensor.hall", _state(main_f))
+    # the main sensor reports in the zone's unit (it is read in the zone's unit, like the resolver reads it)
+    main_state = _state(round((main_f - 32.0) * 5.0 / 9.0, 4), unit="°C") if unit == "celsius" else _state(main_f)
+    states.setdefault("sensor.hall", main_state)
     coordinator = SimpleNamespace(
         config={
             "temp_unit": unit,
@@ -446,11 +448,14 @@ class TestTracker:
         assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(2.0)
         boom.assert_not_called()
 
-    def test_the_main_sensor_is_read_in_its_own_unit_like_a_room_sensor(self, monkeypatch):
-        states = {ROOM["sensor"]: _state(20.0, unit="°C"), "sensor.hall": _state(20.0, unit="°C")}
+    def test_the_main_sensor_is_read_in_the_zone_unit_like_the_resolver_not_like_a_room_sensor(self, monkeypatch):
+        """DRY review B (F5): the room sensor keeps its own unit; the main sensor is read as the resolver reads it, so
+        the live offset and the Rooms panel (chart_log indoor_sensors) agree even when the two units differ."""
+        states = {ROOM["sensor"]: _state(20.0, unit="°C"), "sensor.hall": _state(68.0, unit="°C")}
         tracker = _tracker(monkeypatch, states, unit="fahrenheit")
         tracker.async_start()
-        assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(0.0), "both 20 C: no offset, not 20 F vs 68 F"
+        # room: 20 C = 68 F (own unit); main: 68 read in the zone's unit (F) = 68 F
+        assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(0.0)
 
     def test_a_silent_main_sensor_gives_no_offset_but_a_silent_input_number_does_not(self, monkeypatch):
         old = NOW - timedelta(hours=13)

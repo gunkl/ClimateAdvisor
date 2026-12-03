@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "1 kWh あたりの電気料金を、お使いの通貨で入力します。任意項目です。下の暖房・冷房の消費電力と合わせて、分析タブで 1 日の費用を推定できます。空欄の場合、費用は表示されません。",
   "settings.energy_rate.label": "電気料金",
   "settings.engine_in_use": "使用中：{engine}。暖房方式がラジエーターまたは床暖房になると、保存済みの選択（{stored}）が再び適用されます。",
+  "settings.engine_in_use_same": "使用中：{engine}。保存済みの比較エンジン（{stored}）が予測エンジンと同じため、比較ラインは描画されません。設定 → 学習と動作 で別のものを選んでください。",
   "settings.enum.fan_mode.both": "全館換気ファンと送風ファン",
   "settings.enum.fan_mode.disabled": "無効(ファン制御なし)",
   "settings.enum.fan_mode.hvac_fan": "送風ファン",

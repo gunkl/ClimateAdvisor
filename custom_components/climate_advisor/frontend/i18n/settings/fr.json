@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "Ce que vous coûte un kilowattheure, dans votre devise. Facultatif : avec les puissances de chauffage et de climatisation ci-dessous, l’onglet Analyse peut estimer le coût de chaque jour. Si vide, aucun coût n’est affiché.",
   "settings.energy_rate.label": "Tarif de l’énergie",
   "settings.engine_in_use": "Utilisé : {engine}. Votre choix enregistré ({stored}) s’appliquera de nouveau lorsque le système de chauffage sera radiateurs ou chauffage au sol.",
+  "settings.engine_in_use_same": "Utilisé : {engine}. Votre moteur de comparaison enregistré ({stored}) est le même que le moteur de prévision, donc aucune ligne de comparaison n’est tracée. Choisissez-en un autre dans Configurer → Apprentissage et comportement.",
   "settings.enum.fan_mode.both": "Ventilateur de toute la maison et ventilateur du chauffage/climatisation",
   "settings.enum.fan_mode.disabled": "Désactivé (aucun contrôle du ventilateur)",
   "settings.enum.fan_mode.hvac_fan": "Ventilateur du chauffage/climatisation",

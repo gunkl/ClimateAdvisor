@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "ainda sem dados suficientes",
   "dashboard.analysis.kpi.pred_note": "{engine}, últimas 24 h · {bias}° {dir, select, warm {acima} other {abaixo}} do real",
   "dashboard.analysis.kpi.pred_tip": "Quanto a previsão principal a 4 horas se afastou do que aconteceu, nas últimas 24 horas (mais em Debug > Backtest)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, todos os dias de aquecimento avaliados até agora · {bias}° {dir, select, warm {acima} other {abaixo}} do real",
+  "dashboard.analysis.kpi.pred_tip_all": "Quanto a previsão principal a 4 horas se afastou do que aconteceu, em todos os dias de aquecimento avaliados até agora (mais em Debug > Modelo de radiadores / piso radiante)",
   "dashboard.analysis.kpi.promises": "Compromissos falhados",
   "dashboard.analysis.kpi.promises_none": "nenhum nos últimos 30 dias",
   "dashboard.analysis.kpi.promises_note": "últimos 30 dias",

@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "每千瓦时的电费，使用您自己的货币。可选：配合下面的供暖和制冷功率，分析选项卡可估算每天的费用。留空则不显示费用。",
   "settings.energy_rate.label": "能源费率",
   "settings.engine_in_use": "当前使用：{engine}。当供暖方式为暖气片或地暖时，您保存的选择（{stored}）会再次生效。",
+  "settings.engine_in_use_same": "当前使用：{engine}。您保存的对比引擎（{stored}）与预测引擎相同，因此不绘制对比线。请在配置 → 学习与行为中选择其他引擎。",
   "settings.enum.fan_mode.both": "全屋换气扇和风机",
   "settings.enum.fan_mode.disabled": "已禁用（无风扇控制）",
   "settings.enum.fan_mode.hvac_fan": "风机",

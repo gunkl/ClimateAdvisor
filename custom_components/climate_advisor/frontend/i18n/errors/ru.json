@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback должен быть 'correct' или 'incorrect'",
   "errors.github_api": "GitHub вернул ошибку (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts должно быть конечным числом миллисекунд.",
+  "errors.invalid_issue": "Запрос слишком большой: заголовок может содержать до 256 символов, текст до 65000, а меток может быть не более 5, каждая не длиннее 50 символов.",
   "errors.invalid_json": "Тело запроса не является корректным JSON.",
   "errors.invalid_json_body": "Некорректное тело JSON",
   "errors.invalid_type": "Тип отчёта не поддерживается.",

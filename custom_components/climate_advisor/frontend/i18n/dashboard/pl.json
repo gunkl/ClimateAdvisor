@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "jeszcze za mało danych",
   "dashboard.analysis.kpi.pred_note": "{engine}, ostatnie 24 godz. · zawyża/zaniża: {bias}° {dir, select, warm {w stronę ciepła} other {w stronę chłodu}}",
   "dashboard.analysis.kpi.pred_tip": "O ile główna prognoza na 4 godziny w przód odbiegała od rzeczywistości w ostatnich 24 godzinach (Debug > Backtest — więcej)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, wszystkie dotąd ocenione dni grzewcze · zawyża/zaniża: {bias}° {dir, select, warm {w stronę ciepła} other {w stronę chłodu}}",
+  "dashboard.analysis.kpi.pred_tip_all": "O ile główna prognoza na 4 godziny w przód odbiegała od rzeczywistości, dla: wszystkie dotąd ocenione dni grzewcze (Debug > Model grzejników / ogrzewania podłogowego — więcej)",
   "dashboard.analysis.kpi.promises": "Niedotrzymane obietnice",
   "dashboard.analysis.kpi.promises_none": "brak w ostatnich 30 dniach",
   "dashboard.analysis.kpi.promises_note": "ostatnie 30 dni",

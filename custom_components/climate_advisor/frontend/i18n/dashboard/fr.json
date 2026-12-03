@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "pas encore assez de données",
   "dashboard.analysis.kpi.pred_note": "{engine}, dernières 24 h · tend à {bias}° {dir, select, warm {trop chaud} other {trop froid}}",
   "dashboard.analysis.kpi.pred_tip": "L’écart entre la prévision principale à 4 heures et ce qui s’est passé, sur les dernières 24 heures (Débogage > Test rétrospectif pour plus de détails)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, tous les jours de chauffage évalués jusqu’ici · tend à {bias}° {dir, select, warm {trop chaud} other {trop froid}}",
+  "dashboard.analysis.kpi.pred_tip_all": "L’écart entre la prévision principale à 4 heures et ce qui s’est passé, sur tous les jours de chauffage évalués jusqu’ici (Débogage > Modèle radiateurs / chauffage au sol pour plus de détails)",
   "dashboard.analysis.kpi.promises": "Garanties non tenues",
   "dashboard.analysis.kpi.promises_none": "aucune ces 30 derniers jours",
   "dashboard.analysis.kpi.promises_note": "30 derniers jours",

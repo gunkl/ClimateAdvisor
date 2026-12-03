@@ -23,6 +23,8 @@ from typing import Any
 
 from homeassistant.const import UnitOfTemperature
 
+from .const import TEMP_SOURCE_INPUT_NUMBER, TEMP_SOURCE_SENSOR
+
 CONF_ROOMS = "rooms"
 MAX_ROOMS = 10
 ROOM_NAME_MAX_LENGTH = 40
@@ -43,6 +45,15 @@ def stored_rooms(config: Mapping[str, Any]) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         return []
     return [dict(room) for room in raw if isinstance(room, dict) and isinstance(room.get("id"), str)]
+
+
+def main_indoor_entity(config: Mapping[str, Any]) -> str:
+    """The entity that is the zone's main indoor temperature: the configured indoor sensor (or ``input_number``) when
+    that is the source, else the thermostat (its ``current_temperature``). Empty when neither is set. The one copy the
+    live room offset, the balance panel, the overlap log and the options form all use. Never the sleep-window swap."""
+    if config.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
+        return str(config.get("indoor_temp_entity") or "")
+    return str(config.get("climate_entity") or "")
 
 
 def normalize_room_name(raw: object) -> str:

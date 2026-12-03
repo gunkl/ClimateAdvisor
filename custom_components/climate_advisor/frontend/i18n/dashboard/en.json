@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "not enough data yet",
   "dashboard.analysis.kpi.pred_note": "{engine}, last 24 h · runs {bias}° {dir, select, warm {warm} other {cool}}",
   "dashboard.analysis.kpi.pred_tip": "How far the main prediction 4 hours ahead was from what happened, over the last 24 hours (Debug > Backtest for more)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, every heating day scored so far · runs {bias}° {dir, select, warm {warm} other {cool}}",
+  "dashboard.analysis.kpi.pred_tip_all": "How far the main prediction 4 hours ahead was from what happened, over every heating day scored so far (Debug > Radiator / underfloor model for more)",
   "dashboard.analysis.kpi.promises": "Promises missed",
   "dashboard.analysis.kpi.promises_none": "none in the last 30 days",
   "dashboard.analysis.kpi.promises_note": "last 30 days",

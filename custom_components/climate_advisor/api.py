@@ -16,7 +16,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from . import ai_limits, cooldown, i18n, log_capture, prediction_accuracy, room_balance, status_text, zone_registry
+from . import (
+    ai_limits,
+    cooldown,
+    i18n,
+    log_capture,
+    prediction_accuracy,
+    room_balance,
+    status_text,
+    zone_registry,
+)
 from .ai_skills_context import OUTDOOR_SENSOR_REASON_LABELS, build_event_timeline_table, build_event_timeline_wire
 from .ai_skills_investigator import report_cut_short
 from .const import (
@@ -1069,6 +1078,7 @@ class ClimateAdvisorConfigView(HomeAssistantView):
         with log_capture.zone_scope(coordinator.zone_label):
             config = coordinator.config
             settings = []
+            effective_engines = coordinator.effective_engines()
 
             for key, meta in CONFIG_METADATA.items():
                 value = config.get(key)
@@ -1125,6 +1135,10 @@ class ClimateAdvisorConfigView(HomeAssistantView):
                 }
                 if value_msg is not None:
                     entry["value_msg"] = value_msg.to_wire()
+                # Issue #1775: the engine actually in force (the stored choice may be unavailable for this heating
+                # system, or equal to the primary); the settings view shows this, never its own copy of the rule.
+                if key in effective_engines:
+                    entry["effective"] = effective_engines[key]
                 # Explicit units (Issue #1341): `unit` stays temperature-only (the symbol, as documented); the
                 # static time unit ("min"/"s") rides in its own `time_unit` field. Labels carry no unit (Issue #1663:
                 # they are the options-flow labels), so both dashboards show `time_unit` after the value.
@@ -1884,7 +1898,8 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
         if not coordinator:
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
         with log_capture.zone_scope(coordinator.zone_label):
-            inputs = coordinator.room_balance_inputs()  # read on the loop; the executor gets plain values only
+            # the live readings are taken on the loop; the executor gets those values and the chart log's two readers
+            inputs = coordinator.room_balance_inputs()
             window_fn = inputs.pop("window_fn")
             raw_fn = inputs.pop("raw_fn")
 

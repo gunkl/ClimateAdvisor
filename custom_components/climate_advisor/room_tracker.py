@@ -76,6 +76,7 @@ from .room_demand import (
     latch_for_decision,
     offset_from_main,
 )
+from .rooms import main_indoor_entity
 from .temperature import (
     CELSIUS,
     FAHRENHEIT,
@@ -413,7 +414,8 @@ class RoomDemandTracker:
         The resolver (``_get_indoor_temp_with_provenance``) keeps companion and recalibration state, so it must not run
         on every room event. This reads the same entity it would call primary: the configured indoor sensor (or
         ``input_number``) when that is the source, else the thermostat's ``current_temperature``. The sensor is read
-        exactly like a room sensor (its own unit, else the zone's), and a silent sensor (``INDOOR_SENSOR_STALE_HOURS``;
+        exactly like the resolver reads it (the zone's unit, ``read_sensor_state_f``), the same reading the Rooms
+        balance panel gets from chart_log's ``indoor_sensors``, and a silent sensor (``INDOOR_SENSOR_STALE_HOURS``;
         not an ``input_number``) reads nothing, so the offset is None. Not the sleep-window swap, and not the finer
         companion sensor a thermostat may have (a display difference of a fraction of a degree).
         """
@@ -421,9 +423,9 @@ class RoomDemandTracker:
         unit = config.get(CONF_TEMP_UNIT, FAHRENHEIT)
         source = config.get("indoor_temp_source")
         if source in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-            entity_id = str(config.get("indoor_temp_entity") or "")
+            entity_id = main_indoor_entity(config)
             state = self._hass.states.get(entity_id)
-            value_f, _reason = read_room_temp_f(state, unit)
+            value_f, _reason = read_sensor_state_f(state, unit)
             if (
                 value_f is not None
                 and stale_check_applies(entity_id, source)
@@ -431,7 +433,7 @@ class RoomDemandTracker:
             ):
                 return None
             return value_f
-        thermostat = self._hass.states.get(str(config.get("climate_entity") or ""))
+        thermostat = self._hass.states.get(main_indoor_entity(config))
         return read_attribute_temp_f(thermostat, "current_temperature", unit)[0]
 
     # --- Logging ---------------------------------------------------------------------------------------------
@@ -447,7 +449,7 @@ class RoomDemandTracker:
         config = coordinator.config
         roles: dict[str, str] = {}
         if config.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-            roles[str(config.get("indoor_temp_entity"))] = "main indoor sensor"
+            roles[main_indoor_entity(config)] = "main indoor sensor"
         if config.get("outdoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
             roles[str(config.get("outdoor_temp_entity"))] = "outdoor sensor"
         for companion in coordinator._companion_temp_sensors():

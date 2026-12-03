@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "Wat een kilowattuur je kost, in je eigen valuta. Optioneel: samen met het verwarmings- en koelvermogen hieronder kan het tabblad Analyse hiermee de kosten van elke dag schatten. Blijft het leeg, dan worden geen kosten getoond.",
   "settings.energy_rate.label": "Energietarief",
   "settings.engine_in_use": "In gebruik: {engine}. Je opgeslagen keuze ({stored}) geldt weer als het verwarmingssysteem radiatoren of vloerverwarming is.",
+  "settings.engine_in_use_same": "In gebruik: {engine}. Je opgeslagen vergelijkingsengine ({stored}) is dezelfde als de voorspellingsengine, dus er wordt geen vergelijkingslijn getekend. Kies een andere onder Configureren → Leren en gedrag.",
   "settings.enum.fan_mode.both": "Huisventilator en HVAC-ventilator",
   "settings.enum.fan_mode.disabled": "Uitgeschakeld (geen ventilatorbediening)",
   "settings.enum.fan_mode.hvac_fan": "HVAC-ventilator",

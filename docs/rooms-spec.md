@@ -172,6 +172,8 @@ attribute), else the zone's `temp_unit`. `last_seen` is `state.last_reported`, f
 (`temperature.state_last_seen`, the one helper `is_sensor_stale` uses too). No plausibility window is applied (a reading of 0 degrees is a reading); the decision
 rule's own unavailable rules decide.
 
+**Reading the main sensor.** The zone's main indoor entity is `rooms.main_indoor_entity` (the configured sensor or helper, else the thermostat). The live `offset_from_main` reads it with `temperature.read_sensor_state_f` in the zone's unit, exactly as the indoor resolver and chart_log's `indoor_sensors` do, so the room entity and the Rooms panel agree even when the sensor's own unit differs (room sensors keep their own-unit rule).
+
 **When a room is decided (`RoomDemandTracker`, one per loaded zone, built in `sensor.async_setup_entry` and released with
 the entry).** On a state change of the room sensor; on a repeated report of the same state
 (`async_track_state_report_event`: a steady sensor that was silent returns the moment it speaks); on every coordinator

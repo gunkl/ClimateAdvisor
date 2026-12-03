@@ -26,7 +26,7 @@
   // Reason codes (learning_health rejections) and observation types: the English is in the catalog; an unknown code shows itself.
   var REASON_CODES = ["stretch_ended", "indoor_unavailable", "insufficient_samples", "window_elapsed_too_few_samples", "insufficient_decay", "ols_bad_fit", "poor_fit", "state_changed", "outlier", "abandoned", "cycle_too_short", "cycle_signal_below_resolution", "cycle_excluded_window_fan", "cycle_setpoint_change", "cycle_gap_restart", "cycle_thermostat_unavailable", "cycle_no_off_edge", "cycle_sensor_swap", "hvac_run_too_short", "hvac_signal_below_resolution", "no_k_passive", "new_session_started", "fan_activated", "hvac_mode_switch", "hvac_unreported", "ols_bounds"];
   var OBS_KEYS = ["passive_decay", "vent_window_decay", "vent_fan_decay", "solar_gain", "hvac_heat", "hvac_cool", "fan_only_decay", "ventilated_decay"];
-  var STRETCH_KEYS = ["passive_decay", "vent_window_decay", "vent_fan_decay"];  // Issue #1775: their ends are not rejections
+  var STRETCH_KEYS = ["passive_decay", "vent_window_decay", "vent_fan_decay"];  // Issue #1775: these three show an "ended" count (which events are ends is decided by the server)
   function reasonText(code) { return REASON_CODES.indexOf(code) >= 0 ? T('reason.' + code) : code; }
   // SECTIONS keep the English label (the downloaded Markdown / GitHub issue text stays English, like the ## headers the
   // parser needs); the screen shows T('section.' + key).
@@ -106,26 +106,29 @@
         n: ps && ps.total_hits ? (lastHit ? T('kpi.promises_note_last', { when: ND.fmtDateTime(lastHit) }) : T('kpi.promises_note')) : T('kpi.promises_none'),
         t: T('kpi.promises_tip') },
       { l: T('kpi.pred_error'), v: pe ? nf(pe.mae, 1) + '°' : '—',
-        n: pe ? T('kpi.pred_note', { engine: iso(engLabel(pe.engine)), bias: (pe.bias > 0 ? '+' : '') + nf(pe.bias, 1), dir: pe.bias > 0 ? 'warm' : 'cool' }) : T('kpi.pred_none'),
-        t: T('kpi.pred_tip') }
+        // the bias is shown as a size plus a direction word ("0.4° cool"), never with a sign or a negative zero
+        n: pe ? T(pe.span === 'all' ? 'kpi.pred_note_all' : 'kpi.pred_note', { engine: iso(engLabel(pe.engine)), bias: nf(Math.abs(pe.bias), 1), dir: pe.bias > 0 ? 'warm' : 'cool' }) : T('kpi.pred_none'),
+        t: T(pe && pe.span === 'all' ? 'kpi.pred_tip_all' : 'kpi.pred_tip') }
     ];
     host.innerHTML = tiles.map(function (t) {
       return '<div class="tile"' + (t.t ? ' title="' + esc(t.t) + '"' : '') + '><div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="n">' + esc(t.n) + '</div></div>';
     }).join('');
   }
 
-  // The primary engine's live 4 h miss over the last 24 h (prediction_accuracy, already in the user's unit), or null
+  // The primary engine's live 4 h miss (prediction_accuracy over the last 24 h for v4 / v3, already in the user's unit), or null.
+  // span 'all': the radiator / underfloor model's score covers every heating day scored so far, not the last 24 h.
   function primaryMiss() {
-    var a = D.acc, s = a && a.stats; if (!s) return null;
-    var eng = a.primary_engine || 'v4';
+    var a = D.acc, s = a && a.stats;
+    var eng = (a && a.primary_engine) || (D.engines && D.engines.v4 && D.engines.v4.prediction_engines && D.engines.v4.prediction_engines.primary) || 'v4';
     if (eng === 'emitter') {
       // Issue #1775: the prediction-accuracy stats score v4 and v3 only; the radiator / underfloor model keeps its own 4 h score
-      // (engines.emitter.scores, already in the user's unit), none until it has been scored.
+      // (engines.emitter.scores, already in the user's unit), none until it has been scored. It does not depend on that call.
       var r = D.engines && D.engines.emitter && D.engines.emitter.scores && D.engines.emitter.scores.leads && D.engines.emitter.scores.leads['4h'];
-      return r && r.n && r.emitter_mae != null ? { engine: eng, mae: r.emitter_mae, bias: r.emitter_bias || 0 } : null;
+      return r && r.n && r.emitter_mae != null ? { engine: eng, mae: r.emitter_mae, bias: r.emitter_bias || 0, span: 'all' } : null;
     }
+    if (!s) return null;
     var mae = s[eng + '_mae'], bias = s[eng + '_bias'];
-    return mae == null ? null : { engine: eng, mae: mae, bias: bias || 0 };
+    return mae == null ? null : { engine: eng, mae: mae, bias: bias || 0, span: '24h' };
   }
   function promiseLastHit(ps) {
     var t = ((ps && ps.promises) || []).map(function (p) { return p.last_hit; }).filter(Boolean).sort();
@@ -324,12 +327,11 @@
       var tot = 0, lines = [];
       OBS_KEYS.forEach(function (k) {
         var h = health[k]; if (!h || !h.attempts && !h.ended) return;
-        var rej = Object.keys(h.rejections || {}).reduce(function (a, c) { return a + h.rejections[c]; }, 0), ended = h.ended || 0;
-        rej -= ended; if (rej < 0) rej = 0; tot += rej;
-        // Issue #1775: a passive/ventilation stretch that ended after its fit ran is "ended", never "skipped"; the last
-        // reason shown is the last genuine skip (an end is not one)
-        var lr = h.last_rejection, lastIsEnd = lr && (lr.reason_code === 'stretch_ended' || (lr.reason_code === 'abandoned' && !('reason' in lr) && STRETCH_KEYS.indexOf(k) >= 0));
-        var last = lr && lr.reason_code && !lastIsEnd ? reasonText(lr.reason_code) : '';
+        // Issue #1775: the server decides which events are normal stretch ends (coordinator._is_stretch_end) and sends the
+        // skipped total and the last real skip (an end is never one); this only displays them
+        var ended = h.ended || 0, rej = h.skipped || 0;
+        tot += rej;
+        var last = h.last_skip && h.last_skip.reason_code ? reasonText(h.last_skip.reason_code) : '';
         var txt = STRETCH_KEYS.indexOf(k) >= 0
           ? T('model.ended_line', { n: ended, has_skipped: rej ? 'yes' : 'no', skipped: rej, has_last: last && rej ? 'yes' : 'no', last: last })
           : T('model.obs_line', { kept: h.committed, skipped: rej, has_last: last ? 'yes' : 'no', last: last });

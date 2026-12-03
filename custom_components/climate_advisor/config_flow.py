@@ -1637,11 +1637,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         return True, rooms.is_temperature_sensor(device_class, unit, state.state if state is not None else None)
 
     def _zone_main_indoor_sensor(self) -> str | None:
-        """The zone's main indoor sensor: the picked entity while the indoor source is a sensor or helper."""
-        data = self.config_entry.data
-        if data.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-            return cast(str | None, data.get("indoor_temp_entity"))
-        return None
+        """The zone's main indoor entity (the picked sensor or helper, else the thermostat)."""
+        return rooms.main_indoor_entity(self.config_entry.data) or None
 
     def _zone_outdoor_sensor(self) -> str | None:
         """The zone's outdoor temperature sensor: the picked entity while the outdoor source is a sensor or helper."""

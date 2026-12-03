@@ -1137,12 +1137,14 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
         type_health = health.get(obs_type, {})
         committed = type_health.get("committed", 0)
         rejections_by_code: dict = type_health.get("rejections", {})
-        # Issue #1775: a passive/ventilation stretch that ended normally (its chart-log fit ran) is not a rejection
+        # Issue #1775: the coordinator already left the normal stretch ends out of ``skips`` / ``skipped``
         ended = int(type_health.get("ended", 0) or 0)
-        total_rejected = max(sum(rejections_by_code.values()) - ended, 0)
+        # (a health dict without them, the sensor shape, has no ends to leave out: every rejection counts)
+        skips: dict = type_health.get("skips", rejections_by_code)
+        total_rejected = int(type_health["skipped"] if "skipped" in type_health else sum(skips.values()))
 
         # Split rejections into operational interruptions vs quality failures
-        operational_count = max(sum(rejections_by_code.get(rc, 0) for rc in _OPERATIONAL_CODES) - ended, 0)
+        operational_count = sum(skips.get(rc, 0) for rc in _OPERATIONAL_CODES)
         quality_failures: dict[str, int] = {
             rc: cnt for rc, cnt in rejections_by_code.items() if rc in _QUALITY_FAILURE_CODES and cnt > 0
         }

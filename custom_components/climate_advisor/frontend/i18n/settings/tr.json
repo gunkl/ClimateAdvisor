@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "Bir kilovatsaatin size maliyeti, kendi para biriminizde. İsteğe bağlı: aşağıdaki ısıtma ve soğutma gücüyle birlikte Analiz sekmesinin her günün maliyetini tahmin etmesini sağlar. Boş bırakılırsa maliyet gösterilmez.",
   "settings.energy_rate.label": "Enerji tarifesi",
   "settings.engine_in_use": "Kullanımda: {engine}. Isıtma sistemi radyatör veya yerden ısıtma olduğunda kayıtlı seçiminiz ({stored}) yeniden geçerli olur.",
+  "settings.engine_in_use_same": "Kullanımda: {engine}. Kayıtlı karşılaştırma motorunuz ({stored}) tahmin motoruyla aynı olduğundan karşılaştırma çizgisi çizilmez. Yapılandır → Öğrenme ve davranış altında farklı bir motor seçin.",
   "settings.enum.fan_mode.both": "Tüm ev fanı ve HVAC fanı",
   "settings.enum.fan_mode.disabled": "Devre dışı (fan kontrolü yok)",
   "settings.enum.fan_mode.hvac_fan": "HVAC fanı",

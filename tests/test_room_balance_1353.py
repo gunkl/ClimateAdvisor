@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from custom_components.climate_advisor import room_balance as rb
+from custom_components.climate_advisor import rooms as rooms_mod
 from custom_components.climate_advisor.const import (
     ROOM_BALANCE_LIMIT_C,
     ROOM_BALANCE_LIMIT_F,
@@ -334,24 +335,26 @@ def test_trend_in_celsius_and_a_row_at_the_window_edge():
 # ------------------------------------------------------------------------------------------ small readers
 def test_main_entity_is_the_configured_sensor_or_the_thermostat():
     assert (
-        rb.main_entity_id({"indoor_temp_source": "sensor", "indoor_temp_entity": "sensor.hall", "climate_entity": MAIN})
+        rooms_mod.main_indoor_entity(
+            {"indoor_temp_source": "sensor", "indoor_temp_entity": "sensor.hall", "climate_entity": MAIN}
+        )
         == "sensor.hall"
     )
     assert (
-        rb.main_entity_id(
+        rooms_mod.main_indoor_entity(
             {"indoor_temp_source": "input_number", "indoor_temp_entity": "input_number.t", "climate_entity": MAIN}
         )
         == "input_number.t"
     )
     assert (
-        rb.main_entity_id(
+        rooms_mod.main_indoor_entity(
             {"indoor_temp_source": "climate_fallback", "indoor_temp_entity": "sensor.hall", "climate_entity": MAIN}
         )
         == MAIN
     )
-    assert rb.main_entity_id({"climate_entity": MAIN}) == MAIN
-    assert rb.main_entity_id({"indoor_temp_source": "sensor"}) == ""
-    assert rb.main_entity_id({}) == ""
+    assert rooms_mod.main_indoor_entity({"climate_entity": MAIN}) == MAIN
+    assert rooms_mod.main_indoor_entity({"indoor_temp_source": "sensor"}) == ""
+    assert rooms_mod.main_indoor_entity({}) == ""
 
 
 def test_window_rows_prefers_the_bisected_window_and_falls_back_to_every_row():

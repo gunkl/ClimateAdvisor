@@ -80,6 +80,7 @@
   "settings.energy_rate.description": "Ile kosztuje Cię kilowatogodzina, w Twojej walucie. Opcjonalne: wraz z mocą grzania i chłodzenia poniżej pozwala karcie Analiza oszacować koszt każdego dnia. Gdy puste, koszt nie jest pokazywany.",
   "settings.energy_rate.label": "Cena energii",
   "settings.engine_in_use": "W użyciu: {engine}. Zapisany wybór ({stored}) znów zadziała, gdy system ogrzewania to grzejniki lub ogrzewanie podłogowe.",
+  "settings.engine_in_use_same": "W użyciu: {engine}. Zapisany silnik porównawczy ({stored}) jest taki sam jak silnik prognoz, więc linia porównawcza nie jest rysowana. Wybierz inny w: Konfiguruj → Uczenie się i zachowanie.",
   "settings.enum.fan_mode.both": "Wentylator całego domu i wentylator HVAC",
   "settings.enum.fan_mode.disabled": "Wyłączone (bez sterowania wentylatorem)",
   "settings.enum.fan_mode.hvac_fan": "Wentylator HVAC",

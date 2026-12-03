@@ -103,6 +103,8 @@
   "dashboard.analysis.kpi.pred_none": "dati ancora insufficienti",
   "dashboard.analysis.kpi.pred_note": "{engine}, ultime 24 h · tende {bias}° {dir, select, warm {al caldo} other {al freddo}}",
   "dashboard.analysis.kpi.pred_tip": "Di quanto la previsione principale a 4 ore si è discostata da ciò che è successo, nelle ultime 24 ore (Debug > Test retrospettivo per i dettagli)",
+  "dashboard.analysis.kpi.pred_note_all": "{engine}, tutti i giorni di riscaldamento valutati finora · tende {bias}° {dir, select, warm {al caldo} other {al freddo}}",
+  "dashboard.analysis.kpi.pred_tip_all": "Di quanto la previsione principale a 4 ore si è discostata da ciò che è successo, su tutti i giorni di riscaldamento valutati finora (Debug > Modello termosifoni / riscaldamento a pavimento per i dettagli)",
   "dashboard.analysis.kpi.promises": "Impegni non rispettati",
   "dashboard.analysis.kpi.promises_none": "nessuno negli ultimi 30 giorni",
   "dashboard.analysis.kpi.promises_note": "ultimi 30 giorni",

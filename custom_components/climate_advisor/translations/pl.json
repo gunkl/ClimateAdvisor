@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Pomieszczenia",
-        "description": "Dodaj do {max} pomieszczeń, każde z własnym czujnikiem temperatury (dodano: {count}). Na razie pomieszczenia są tylko zapisywane: nic się nie zmienia w sterowaniu tą strefą. Kolejna wersja da każdemu pomieszczeniu wyjście „potrzebne grzanie / potrzebne chłodzenie”.{notice}",
+        "description": "Dodaj do {max} pomieszczeń, każde z własnym czujnikiem temperatury (dodano: {count}). Każde pomieszczenie dostaje czujnik „zapotrzebowanie na komfort” (potrzebne ogrzewanie / potrzebne chłodzenie / w normie) i czujnik „odchylenie komfortu” (domyślnie wyłączony). Po zapisaniu przeładuj Climate Advisor, aby zastosować zmiany. Pomieszczenia nigdy nie zmieniają sposobu sterowania tą strefą.{notice}",
         "data": {
           "room_manage": "Zarządzaj pomieszczeniem"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Próg chłodzenia"
+      },
+      "room_comfort_demand": {
+        "name": "{room} zapotrzebowanie na komfort",
+        "state": {
+          "heat_needed": "potrzebne ogrzewanie",
+          "cool_needed": "potrzebne chłodzenie",
+          "satisfied": "w normie"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} odchylenie komfortu"
       }
     },
     "switch": {

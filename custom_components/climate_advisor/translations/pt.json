@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "Divisões",
-        "description": "Adicione até {max} divisões, cada uma com o seu próprio sensor de temperatura ({count} adicionadas). Por agora as divisões são apenas guardadas: nada muda na forma como esta zona é controlada. Uma próxima versão dará a cada divisão uma saída «precisa de aquecimento / precisa de arrefecimento».{notice}",
+        "description": "Adicione até {max} divisões, cada uma com o seu próprio sensor de temperatura ({count} adicionadas). Cada divisão recebe um sensor de «necessidade de conforto» (precisa de aquecimento / precisa de arrefecimento / satisfeito) e um sensor de «desvio de conforto» (desativado por predefinição). Recarregue o Climate Advisor depois de guardar para aplicar as alterações. As divisões nunca alteram a forma como esta zona é controlada.{notice}",
         "data": {
           "room_manage": "Gerir divisão"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "Limite de arrefecimento"
+      },
+      "room_comfort_demand": {
+        "name": "{room} necessidade de conforto",
+        "state": {
+          "heat_needed": "Precisa de aquecimento",
+          "cool_needed": "Precisa de arrefecimento",
+          "satisfied": "Satisfeito"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} desvio de conforto"
       }
     },
     "switch": {

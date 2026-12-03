@@ -71,7 +71,17 @@ from .const import (
 )
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
-from .temperature import FAHRENHEIT, convert_delta, display_delta, display_temp
+from .room_demand import STATE_COOL_NEEDED, STATE_HEAT_NEEDED, STATE_SATISFIED
+from .room_tracker import (
+    KIND_DELTA,
+    KIND_DEMAND,
+    RoomDemandTracker,
+    RoomReading,
+    remove_stale_room_entities,
+    room_unique_id,
+)
+from .rooms import stored_rooms
+from .temperature import CELSIUS, FAHRENHEIT, convert_delta, display_delta, display_temp
 from .zone_registry import ClimateAdvisorConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,7 +102,7 @@ async def async_setup_entry(
     """Set up Climate Advisor sensors from a config entry."""
     coordinator: ClimateAdvisorCoordinator = entry.runtime_data
 
-    entities = [
+    entities: list[SensorEntity] = [
         ClimateAdvisorDayTypeSensor(coordinator, entry),
         ClimateAdvisorTrendSensor(coordinator, entry),
         ClimateAdvisorNextActionSensor(coordinator, entry),
@@ -116,8 +126,19 @@ async def async_setup_entry(
         ClimateAdvisorCoolThresholdSensor(coordinator, entry),
     ]
 
+    # Issue #1353 (R3a PR 3): two sensors per room of the zone, fed by one tracker that lives as long as the entry.
+    # A room deleted by any route leaves no entity behind (also removed when the options flow deletes it).
+    zone_rooms = stored_rooms(coordinator.config)
+    remove_stale_room_entities(hass, entry.entry_id, [str(room["id"]) for room in zone_rooms])
+    if zone_rooms:
+        tracker = RoomDemandTracker(hass, coordinator, zone_rooms, lambda: active_thresholds_for(coordinator))
+        entry.async_on_unload(tracker.async_start())
+        for room in zone_rooms:
+            entities.append(ClimateAdvisorRoomDemandSensor(coordinator, entry, tracker, room))
+            entities.append(ClimateAdvisorRoomDeltaSensor(coordinator, entry, tracker, room))
+
     async_add_entities(entities)
-    _LOGGER.debug("Registered %d Climate Advisor sensor entities", len(entities))
+    _LOGGER.debug("Registered %d Climate Advisor sensor entities (rooms=%d)", len(entities), len(zone_rooms))
 
 
 class ClimateAdvisorBaseSensor(ClimateAdvisorEntity, SensorEntity):
@@ -814,3 +835,148 @@ class ClimateAdvisorForecastLowSensor(_ForecastTempSensor):
     def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         """Initialize the forecast low temperature sensor."""
         super().__init__(coordinator, entry, ATTR_FORECAST_LOW)
+
+
+class _ClimateAdvisorRoomSensor(ClimateAdvisorEntity, SensorEntity):
+    """Base of a room's two outputs (Issue #1353): follows one room of the zone through the shared tracker.
+
+    Unique id ``<entry_id>_room_<room id>_<demand|delta>``; the name is the room's own name in the translated
+    "{room} comfort demand" / "{room} comfort delta" (``translation_placeholders``). The room's result comes from the
+    tracker, which decides on a sensor change and on every coordinator update; this entity writes its state only
+    when what it would show changed (value, attributes or availability), never on a refresh that changed nothing.
+    Unavailable (Home Assistant's own state) while the room's sensor reads nothing usable, or the zone's last
+    coordinator update failed.
+    """
+
+    # Narrows CoordinatorEntity's generic coordinator to the zone's concrete coordinator (type-only, no runtime effect).
+    coordinator: ClimateAdvisorCoordinator
+
+    _kind: str
+    _room_translation_key: str
+
+    def __init__(
+        self,
+        coordinator: ClimateAdvisorCoordinator,
+        entry: ConfigEntry,
+        tracker: RoomDemandTracker,
+        room: dict[str, Any],
+    ) -> None:
+        """Initialize the room's entity (the room's stored id keeps the unique id when it is renamed)."""
+        self._room_id = str(room["id"])
+        super().__init__(coordinator, entry, f"room_{self._room_id}_{self._kind}")
+        self._attr_unique_id = room_unique_id(entry.entry_id, self._room_id, self._kind)
+        self._attr_translation_key = self._room_translation_key
+        self._attr_translation_placeholders = {"room": str(room.get("name") or self._room_id)}
+        self._tracker = tracker
+        self._source = str(room.get("sensor") or "")
+        self._written: tuple[Any, ...] | None = None
+
+    @property
+    def _reading(self) -> RoomReading | None:
+        return self._tracker.reading(self._room_id)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """No attributes by default (the demand sensor shows the numbers behind its state)."""
+        return None
+
+    @property
+    def _unit(self) -> str:
+        """The zone's display unit (``temp_unit``): the room's numbers are shown in it."""
+        return str(self.coordinator.config.get("temp_unit", FAHRENHEIT))
+
+    @property
+    def available(self) -> bool:
+        """Unavailable while the zone's last update failed or the room's sensor reads nothing usable."""
+        reading = self._reading
+        return super().available and reading is not None and reading.available
+
+    def _snapshot(self) -> tuple[Any, ...]:
+        return (self.available, self.native_value, self.extra_state_attributes)
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the tracker: a changed result is written at once, not at the next cycle."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._tracker.async_add_listener(self._room_id, self._async_room_changed))
+        self._written = self._snapshot()
+
+    @callback
+    def _async_room_changed(self) -> None:
+        self._write_if_changed()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """A coordinator update re-reads the band in force, then writes only if something shown changed."""
+        self._tracker.refresh(self._room_id)
+        self._write_if_changed()
+
+    def _write_if_changed(self) -> None:
+        snapshot = self._snapshot()
+        if snapshot != self._written:
+            self._written = snapshot
+            self.async_write_ha_state()
+
+
+class ClimateAdvisorRoomDemandSensor(_ClimateAdvisorRoomSensor):
+    """A room's comfort demand: ``heat_needed`` / ``cool_needed`` / ``satisfied`` against the zone's band (#1353).
+
+    "Needed" = the room is outside the comfort band in force now (the same edges as the Heat / Cool Threshold sensors),
+    by more than the entry margin and with the hysteresis and minimum hold of ``room_demand.py``. Observe-only keeps
+    publishing: ``automation_enabled`` says whether Climate Advisor is controlling. It never moves a damper.
+    """
+
+    _kind = KIND_DEMAND
+    _room_translation_key = "room_comfort_demand"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [STATE_HEAT_NEEDED, STATE_COOL_NEEDED, STATE_SATISFIED]
+
+    @property
+    def native_value(self) -> str | None:
+        """The demand state, None while unavailable."""
+        reading = self._reading
+        return reading.state if reading is not None and reading.available else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The numbers behind the state in the zone's display unit (delta and offset are scale-only)."""
+        reading = self._reading
+        if reading is None:
+            return {}
+        unit = self._unit
+        return {
+            "source_entity": self._source,
+            "temperature": display_temp(reading.temp_f, unit),
+            "target_low": display_temp(reading.target_low_f, unit),
+            "target_high": display_temp(reading.target_high_f, unit),
+            "delta": display_delta(reading.delta_f, unit),
+            "offset_from_main": display_delta(reading.offset_f, unit),
+            "band_context": reading.band_context,
+            "zone_hvac_action": reading.zone_hvac_action,
+            "automation_enabled": reading.automation_enabled,
+        }
+
+
+class ClimateAdvisorRoomDeltaSensor(_ClimateAdvisorRoomSensor):
+    """How far outside the comfort band a room is, signed, in the zone's display unit; 0 inside the band (#1353).
+
+    Negative below the band's low edge, positive above its high edge. Disabled by default (the demand sensor carries
+    the same number as its ``delta`` attribute). It has NO temperature device class on purpose: Home Assistant would
+    convert a temperature-class value between units with the +32 / -32 offset, which is wrong for a difference, so the
+    unit is set explicitly and the delta is converted by scale only (``display_delta``).
+    """
+
+    _kind = KIND_DELTA
+    _room_translation_key = "room_comfort_delta"
+    _attr_entity_registry_enabled_default = False
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_unit_of_measurement(self) -> str:
+        """Degrees C when the zone displays Celsius, else degrees F."""
+        return UnitOfTemperature.CELSIUS if self._unit == CELSIUS else UnitOfTemperature.FAHRENHEIT
+
+    @property
+    def native_value(self) -> float | None:
+        """The signed delta, None while unavailable."""
+        reading = self._reading
+        return display_delta(reading.delta_f, self._unit) if reading is not None and reading.available else None

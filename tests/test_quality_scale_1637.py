@@ -159,6 +159,8 @@ def test_icons_json_covers_every_entity_and_service():
     """icon-translations: every entity and service has its icon in icons.json; none is hard-coded."""
     icons = json.loads((_PKG / "icons.json").read_text(encoding="utf-8"))
     sensor_keys = {s._attr_translation_key for s in _entities(sensor_platform)}
+    # The per-room outputs (#1353) exist only when the zone lists rooms, so this room-less setup does not build them.
+    sensor_keys |= {"room_comfort_demand", "room_comfort_delta"}
     assert set(icons["entity"]["sensor"]) == sensor_keys
     assert set(icons["entity"]["switch"]) == {"automation_enabled"}
     assert set(icons["entity"]["binary_sensor"]) == {"windows_recommended"}  # Issue #1749

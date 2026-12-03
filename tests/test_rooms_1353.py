@@ -197,7 +197,7 @@ def _drive(flow, steps):
 
 
 class TestRoomsSteps:
-    def test_add_then_edit_keeps_id_and_unknown_fields_without_a_repair(self):
+    def test_add_then_edit_keeps_id_and_unknown_fields_and_raises_the_reload_repair(self):
         flow, captured, companions = _flow(dict(FULL_CONFIG))
         with companions, patch(f"{_CF}.ir.async_create_issue") as create_issue:
             result = _drive(
@@ -222,7 +222,10 @@ class TestRoomsSteps:
         assert captured["data"]["rooms"] == [
             {"id": added["id"], "name": "Study", "sensor": "sensor.study", "drives": "heat"}
         ]
-        create_issue.assert_not_called()
+        # Issue #1353 (PR 3): the zone reads the rooms now, so each save raises the "reload needed" repair (the
+        # outputs appear on the reload); the flow itself never reloads.
+        assert create_issue.call_count == 2
+        assert {c.kwargs["translation_key"] for c in create_issue.call_args_list} == {"reload_needed"}
         flow.hass.config_entries.async_reload.assert_not_called()
 
     def test_delete(self):

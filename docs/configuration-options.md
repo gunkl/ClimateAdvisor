@@ -70,7 +70,7 @@ All setpoints accept 40–95°F (4–35°C), in steps of 1°F (0.5°C). If a com
 
 ## Rooms
 
-Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids' room"). For now the rooms are only saved: nothing changes in how the zone is controlled, and saving a room needs no reload. A following release gives each room its own "heat needed / cool needed" output for your register or damper automations. Climate Advisor never controls dampers itself. Design: [rooms-spec.md](rooms-spec.md).
+Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids' room"). Each room gets two sensors on the zone's device (since 0.9.129): `<room> comfort demand` (`heat needed` / `cool needed` / `satisfied`, `unavailable` when the sensor is missing, unavailable or silent for 120 minutes; attributes include the room temperature, the band, the delta and whether the zone is observe-only) and `<room> comfort delta` (the signed distance outside the band in your unit; disabled by default). Saving rooms raises the reload repair, because the sensors are created when the zone loads; deleting a room removes its sensors. Nothing changes in how the zone is controlled or learned, and Climate Advisor never controls dampers itself. Design: [rooms-spec.md](rooms-spec.md).
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|

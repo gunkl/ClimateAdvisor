@@ -282,7 +282,7 @@
       },
       "rooms": {
         "title": "房间",
-        "description": "最多可添加 {max} 个房间，每个房间使用自己的温度传感器（已添加 {count} 个）。目前房间只会被保存：此区域的控制方式不会有任何变化。后续版本将为每个房间提供“需要制热 / 需要制冷”输出。{notice}",
+        "description": "最多可添加 {max} 个房间，每个房间使用自己的温度传感器（已添加 {count} 个）。每个房间会得到一个“舒适需求”传感器（需要制热 / 需要制冷 / 已满足）和一个“舒适偏差”传感器（默认停用）。保存后请重新加载 Climate Advisor 以应用更改。房间不会改变此区域的控制方式。{notice}",
         "data": {
           "room_manage": "管理房间"
         },
@@ -794,6 +794,17 @@
       },
       "cool_threshold": {
         "name": "制冷阈值"
+      },
+      "room_comfort_demand": {
+        "name": "{room} 舒适需求",
+        "state": {
+          "heat_needed": "需要制热",
+          "cool_needed": "需要制冷",
+          "satisfied": "已满足"
+        }
+      },
+      "room_comfort_delta": {
+        "name": "{room} 舒适偏差"
       }
     },
     "switch": {

@@ -33,7 +33,12 @@
       "forecast_low": { "default": "mdi:thermometer-chevron-down" },
       "effective_target_temp": { "default": "mdi:thermostat" },
       "heat_threshold": { "default": "mdi:thermometer-low" },
-      "cool_threshold": { "default": "mdi:thermometer-high" }
+      "cool_threshold": { "default": "mdi:thermometer-high" },
+      "room_comfort_demand": {
+        "default": "mdi:thermometer-check",
+        "state": { "heat_needed": "mdi:fire", "cool_needed": "mdi:snowflake" }
+      },
+      "room_comfort_delta": { "default": "mdi:thermometer-lines" }
     },
     "switch": {
       "automation_enabled": {

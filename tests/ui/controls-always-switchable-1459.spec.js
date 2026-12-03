@@ -196,7 +196,7 @@ for (const url of ['/new_dashboard.html']) {
       for (const id of ['v4:_ca', 'base:_ca', 'out:corrected']) {
         await expect(chip(page, id)).toBeDisabled();
         await expect(chip(page, id)).toHaveAttribute('aria-pressed', 'false');
-        await expect(chip(page, id)).toHaveAttribute('title', 'v4 is switched off (Settings → Prediction engine)');
+        await expect(chip(page, id)).toHaveAttribute('title', 'Standard model (v4) is switched off (Settings → Prediction engine)');
       }
       // the look-ahead buttons too (a v4 payload that still carries lines, e.g. switched off since the fetch)
       await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -205,7 +205,7 @@ for (const url of ['/new_dashboard.html']) {
       await ready(page);
       await expect(page.locator('#chart-lead-row [data-lead]')).toHaveCount(7);   // 1, 4, 12, 24 h and 2, 3, 5 days (Issue #1483)
       await expect(page.locator('#chart-lead-row [data-lead]:disabled')).toHaveCount(7);
-      await expect(page.locator('#chart-lead-row #chart-lead-help')).toHaveText('v4 is switched off (Settings → Prediction engine)');
+      await expect(page.locator('#chart-lead-row #chart-lead-help')).toHaveText('Standard model (v4) is switched off (Settings → Prediction engine)');
       await expect(chip(page, 'v4:sensor.living')).toBeDisabled();
       expect((await ds(page, 'v4:sensor.living')).visible).toBe(false);
     });

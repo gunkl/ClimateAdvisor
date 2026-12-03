@@ -98,7 +98,7 @@ test.describe('v4 up to a week ahead (Issue #1483)', () => {
       return c.scales.x.getPixelForValue(Date.now() + off);   // canvas pixels, from the canvas's own left edge
     }, off);
     await page.mouse.move(box.x + await xAt(10 * H), box.y + box.height / 2);
-    await expect(page.locator('#chart-hover-panel')).toContainText('v4 Climate Advisor reading');
+    await expect(page.locator('#chart-hover-panel')).toContainText('Standard model (v4) Climate Advisor reading');
     await expect(page.locator('#chart-hover-panel .plan-qual', { hasText: 'rough' })).toHaveCount(0);
     await page.mouse.move(box.x + await xAt(70 * H), box.y + box.height / 2);
     await expect(page.locator('#chart-hover-panel .plan-qual', { hasText: 'rough' }).first()).toBeVisible();

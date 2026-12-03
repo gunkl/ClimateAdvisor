@@ -54,7 +54,7 @@ test.describe('v4 _ca line on the Status chart (Issue #1400)', () => {
     });
     expect(ds).not.toBeNull();
     expect(ds.hidden).toBe(false);
-    expect(ds.label).toBe('v4 Climate Advisor reading');
+    expect(ds.label).toBe('Standard model (v4) Climate Advisor reading');
     expect(ds.n).toBe(96); // 48 archived (4 h ahead) + 48 future points
   });
 
@@ -104,7 +104,7 @@ test.describe('Prediction accuracy page with an empty v4 archive (Issue #1400)',
     await expect(tiles).toContainText(fixture.stats.v3_mae.toFixed(2));
     await expect(tiles).toContainText('“No change” guess');
     await expect(tiles).toContainText(fixture.stats.flat_mae.toFixed(2));
-    await expect(tiles).toContainText('no v4 predictions scored here yet');
+    await expect(tiles).toContainText('no Standard model (v4) predictions scored here yet');
     await expect(page.locator('#empty-state')).toHaveCount(0);
     const names = await page.locator('#grp-sensor button').allTextContents();
     expect(names.filter((n) => n === 'Climate Advisor reading').length).toBe(1);

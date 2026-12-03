@@ -16,6 +16,7 @@
   "errors.feedback_value": "feedback 'correct' veya 'incorrect' olmalıdır",
   "errors.github_api": "GitHub bir hata döndürdü (HTTP {status}).",
   "errors.invalid_before_ts": "before_ts, milisaniye cinsinden sonlu bir sayı olmalıdır.",
+  "errors.invalid_issue": "Kayıt çok büyük: başlık en fazla 256, metin en fazla 65000 karakter olabilir; en fazla 5 etiket eklenebilir ve her biri en çok 50 karakter uzunluğunda olabilir.",
   "errors.invalid_json": "İstek gövdesi geçerli bir JSON değil.",
   "errors.invalid_json_body": "Geçersiz JSON gövdesi",
   "errors.invalid_type": "Rapor türü desteklenmiyor.",

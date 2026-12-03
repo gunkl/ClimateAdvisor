@@ -463,3 +463,43 @@ class TestZoneCapabilitySection:
         coordinator = MagicMock()
         coordinator.zone_capability_snapshot.return_value = ["not", "a", "dict"]
         assert _zone_capability(coordinator) is None
+
+
+class TestRoomNamesHidden:
+    """Issue #1353: a room's free-text name never reaches the diagnostics download; ids and sensors stay."""
+
+    ROOMS = [
+        {"id": "a" * 32, "name": "Emma's room", "sensor": "sensor.emma_temp", "extra": 1},
+        {"id": "b" * 32, "name": "Office", "sensor": "sensor.office_temp"},
+    ]
+
+    def _payload(self, config):
+        entry = _make_entry("entry_a", "House")
+        coord = _make_coordinator(config)
+        return asyncio.run(async_get_diagnostics_payload(_make_hass({"entry_a": coord}, [entry]), entry)), coord
+
+    def test_names_become_room_n_and_ids_and_sensors_stay(self):
+        payload, _ = self._payload({"rooms": [dict(r) for r in self.ROOMS], "temp_unit": "fahrenheit"})
+
+        assert payload["config"]["rooms"] == [
+            {"id": "a" * 32, "name": "room_1", "sensor": "sensor.emma_temp", "extra": 1},
+            {"id": "b" * 32, "name": "room_2", "sensor": "sensor.office_temp"},
+        ]
+        assert "Emma" not in str(payload) and "Office" not in str(payload)
+        assert payload["config"]["temp_unit"] == "fahrenheit"
+
+    def test_the_live_config_is_not_changed(self):
+        _, coord = self._payload({"rooms": [dict(r) for r in self.ROOMS]})
+        assert coord.config["rooms"][0]["name"] == "Emma's room"
+
+    def test_other_name_keys_are_left_alone(self):
+        payload, _ = self._payload({"rooms": [dict(self.ROOMS[0])], "schedules": [{"name": "Weekday"}]})
+        assert payload["config"]["schedules"] == [{"name": "Weekday"}]
+
+    def test_no_rooms_and_malformed_rooms_do_not_raise(self):
+        assert "rooms" not in self._payload({})[0]["config"]
+        assert self._payload({"rooms": "oops"})[0]["config"]["rooms"] == "oops"
+        assert self._payload({"rooms": ["x", {"id": "c", "name": "N"}]})[0]["config"]["rooms"] == [
+            "x",
+            {"id": "c", "name": "room_2"},
+        ]

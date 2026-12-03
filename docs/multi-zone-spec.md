@@ -2152,7 +2152,7 @@ literal string `"**REDACTED**"` wherever it appears in the payload (including
 nested dicts), rather than dropping the key, which is a stronger guarantee
 than the old handler's plain omission (a value that's present-but-redacted
 can't be mistaken for "this config has no notify service configured" the way
-a silently-missing key could). `handle_dump_diagnostics` (`__init__.py:554-570`,
+a silently-missing key could). **(Issue #1353, 0.9.135)** the `config` block is built by `_config_for_diagnostics()`, which replaces each room's free-text `name` with `room_N` (stable stored order) before the redaction call, keeping `id`, `sensor` and any other room field; `name` is not in `TO_REDACT` because `async_redact_data` matches a key at every depth. Everything else that mentions a room (chart log `room_temps`, the room tracker) is keyed by room id and carries no name. `handle_dump_diagnostics` (`__init__.py:554-570`,
 was `:479-497` pre-Phase-B — now nested inside PR4's `has_service()` guard
 block, see [Gap 5](#gap-5--service-handler-misdirection-most-severe))
 was changed to call this same shared helper, so the log-only service call

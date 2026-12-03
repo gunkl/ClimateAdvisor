@@ -348,7 +348,16 @@
   }
   // The occupant-facing name of an engine id: v4 is shown as "Standard model (v4)" (the id itself never changes).
   // The radiator / underfloor model (id "emitter", Issue #1775 phase 3) has its own name the same way.
-  function _engLabel(id) { return id === 'v4' ? _t('series.engine_v4') : id === 'emitter' ? _t('series.engine_emitter') : id; }
+  // The names come from CAI18N.engineName once the catalogs are in; until then (and in English, which _t renders from
+  // its own EN table) the same text is read from that table.
+  function _engLabel(id) {
+    if (id !== 'v4' && id !== 'emitter') return id;
+    _hookReady();
+    if (_lang() !== 'en' && _catReady) {
+      try { return window.CAI18N.engineName(id); } catch (_e) { /* fall back to the English text */ }
+    }
+    return _fmtEn(EN['series.engine_' + id], {});
+  }
   // A nested message as a wire param; a temperature; a list.
   function _m(id, p) { return { $t: 'msg', key: _CAT + id, params: p || {} }; }
   function _tp(f) { return { $t: 'temp', f: f, unit: _unitSym() === '°C' ? 'celsius' : 'fahrenheit', d: 0 }; }
@@ -378,7 +387,7 @@
     if (_lang() === 'en' || !window.CAI18N) return String(v);
     return window.CAI18N.fmt.number(v, { maximumFractionDigits: 6, useGrouping: false });
   }
-  
+
 
   function _copyText(text) {
     const fallback = () => {

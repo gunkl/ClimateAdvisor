@@ -575,7 +575,7 @@ from .thermostat_profile import (
 from .thermostat_recal import STARTED as RECAL_STARTED
 from .thermostat_recal import TIMED_OUT as RECAL_TIMED_OUT
 from .thermostat_recal import RecalStep, ThermostatRecal
-from .time_utils import instant_after, seconds_since
+from .time_utils import instant_after, restored_attempt_age, seconds_since
 from .timeline_surfaces import (
     CardLive,
     WindowsRecommendation,
@@ -8190,13 +8190,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         first/retry fit and night replay wait out the rest of the interval. A future-dated, naive or unparseable
         stamp is ignored. The 03:15 nightly fit never reads ``_v4_last_fit_attempt``: it is unaffected."""
         raw = getattr(getattr(self, "_v4_store", None), "fit_attempt_at", None)
-        if not isinstance(raw, str):
-            return
-        try:
-            age_s = seconds_since(datetime.fromisoformat(raw), now=dt_util.now())  # naive stamp: TypeError, ignored
-        except TypeError, ValueError:
-            return
-        if 0 <= age_s < V4_FIT_RETRY_MIN_INTERVAL_S:
+        age_s = restored_attempt_age(raw, now=dt_util.now(), within_s=V4_FIT_RETRY_MIN_INTERVAL_S)
+        if age_s is not None:
             self._v4_last_fit_attempt = _monotonic() - age_s
             _LOGGER.info("v4 fit retry throttled after restart: last attempt %d min ago", int(age_s // 60))
 
@@ -8399,13 +8394,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _emitter_restore_attempt_throttle(self) -> None:
         """Seed the 6 h fit-retry throttle from the stored attempt stamp after a restart (as v4's): no refit at once."""
         raw = getattr(getattr(self, "_emitter_store", None), "fit_attempt_at", None)
-        if not isinstance(raw, str):
-            return
-        try:
-            age_s = seconds_since(datetime.fromisoformat(raw), now=dt_util.now())  # naive stamp: TypeError, ignored
-        except TypeError, ValueError:
-            return
-        if 0 <= age_s < V4_FIT_RETRY_MIN_INTERVAL_S:
+        age_s = restored_attempt_age(raw, now=dt_util.now(), within_s=V4_FIT_RETRY_MIN_INTERVAL_S)
+        if age_s is not None:
             self._emitter_last_fit_attempt = _monotonic() - age_s
 
     async def _emitter_run_fit(self, reason: str) -> None:
@@ -8537,7 +8527,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._current_classification is not None:
             inputs = v4_shadow.with_armed_band(
                 inputs,
-                band_at=band_resolver_for(self._current_classification, self.config),
+                band_at=band_resolver_for(self._current_classification, self.config, self._stop_early_bedtime),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
@@ -8602,7 +8592,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _emitter_filter_state(self, now: datetime, store: Any) -> tuple[float | None, float | None, int]:
         """``(mass_f, emitter_f, steps)`` to start from: the stored filter states and the 15-minute steps to
-        advance them to ``now``, or ``(None, None, 1)`` to re-seed from the reading after a long gap (as v4's mass)."""
+        advance them to ``now``, or ``(None, None, 1)`` to re-seed from the reading after a long gap (as v4's mass).
+
+        Deliberately not shared with v4's inline mass-gap block in ``_v4_cycle_kwargs``: that one subtracts the two
+        datetimes raw (wall-clock across a DST change), this one uses ``seconds_since`` (the exact elapsed time), so
+        folding them together would change one engine's stepping around a clock change."""
         at = dt_util.parse_datetime(store.state_at) if store.state_at else None
         step_s = v4_shadow.step_minutes() * 60
         gap = seconds_since(at, now=now) if at is not None else None
@@ -9155,7 +9149,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_sensor_label="bedroom sensor" if sleep_entity else None,
             sleep_gap_f=self._sleep_gap_f(reading.primary_value, sleep_entity),
             primary_sensor_label="thermostat",
-            band_at=band_resolver_for(c, self.config),
+            band_at=band_resolver_for(c, self.config, self._stop_early_bedtime),
             occupancy_mode=self._occupancy_mode,
             day_modes=day_modes,
             day_type=c.day_type,
@@ -9991,7 +9985,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._current_classification is not None:
             inputs = cycle["inputs"] = v4_shadow.with_armed_band(
                 inputs,
-                band_at=band_resolver_for(self._current_classification, self.config),
+                band_at=band_resolver_for(self._current_classification, self.config, self._stop_early_bedtime),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
             )
@@ -12315,6 +12309,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         arrives). Only the bank is touched: no classification re-apply, so the comfort setpoint is not written first
         (the 76-then-68 flicker of the cycle path). Cheap no-op unless a window has just opened: the cached
         resolution says banking has not started yet and the window start has passed."""
+        await self._async_stop_heating_early_check()
         resolution = getattr(self, "_tou_phase_resolution", None)
         if resolution is None or resolution.schedule_id is None:
             return
@@ -12333,6 +12328,34 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._resolve_tou_schedule_state()
         await self._apply_tou_schedule()
         self._push_tou_bank_card_status()
+
+    def _stop_early_bedtime(self) -> datetime | None:
+        """The bedtime an early stop (phase 4b) is armed until, or None when none is in force."""
+        engine = getattr(self, "automation_engine", None)
+        try:
+            if engine is not None and engine.stop_early_active(dt_util.now()) is True:
+                until = getattr(engine, "_stop_early_until", None)
+                return until if isinstance(until, datetime) else None
+        except Exception:  # noqa: BLE001 - a plan read must never fail on this
+            return None
+        return None
+
+    async def _async_stop_heating_early_check(self) -> None:
+        """Start the bedtime setback ahead of bedtime on the same 5-minute check (Issue #1775, phase 4b).
+
+        A radiator / underfloor home keeps warming after the heating stops, so the engine arms the sleep band that many
+        minutes before ``sleep_time`` (``AutomationEngine.maybe_stop_heating_early``). No other timer: this is a cheap
+        no-op everywhere but the last 90 minutes before bedtime on a zone whose primary is the emitter model; the
+        bedtime trigger itself is unchanged and finds the band already armed."""
+        try:
+            engine = getattr(self, "automation_engine", None)  # getattr: tests build coordinators via __new__
+            if engine is None or getattr(self, "_current_classification", None) is None:
+                return
+            if self._suppress_during_startup_coalescing("stop-early check"):
+                return
+            await decide(self, engine.maybe_stop_heating_early, dt_util.now(), self._outdoor_forecast_at)
+        except Exception:  # noqa: BLE001 - an early stop is an optimisation: bedtime applies the setback regardless
+            _LOGGER.debug("stop-early check failed", exc_info=True)
 
     def _tou_precondition_window_tuple(self) -> tuple[datetime, datetime, float, str] | None:
         """Build the ``tou_precondition_window`` tuple ``_compute_target_band_schedule()``

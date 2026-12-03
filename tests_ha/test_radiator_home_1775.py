@@ -16,15 +16,20 @@ a few simulated hours (the fit scenario seeds the chart log instead of simulatin
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import cycle_model, process_offload
-from custom_components.climate_advisor.const import COMPANION_HOLD_OFF_SECONDS, COMPANION_PROOF_MIN_ATTR_VALUES
+from custom_components.climate_advisor.const import (
+    COMPANION_HOLD_OFF_SECONDS,
+    COMPANION_PROOF_MIN_ATTR_VALUES,
+    THERMAL_SWING_DEFAULT_F,
+)
 from custom_components.climate_advisor.invariant_watchdog import PROMISES, PromiseConfig
+from custom_components.climate_advisor.thermal_lead_time import emitter_stop_early_minutes
 from tests_ha.house.radiator_plant import radiator_chart_rows
 from tests_ha.house.sim_profile import CLIMATE_ENTITY, COMPANION_ENTITY, SimProfile, sim_entity
 
@@ -631,3 +636,125 @@ async def test_a_forced_air_zone_gets_the_lead_it_always_got(radiator_house, mon
     await house.advance_to(datetime(2026, 1, 15, 15, 30, tzinfo=UTC))
     assert coord._current_classification is not None and coord._current_classification.hvac_mode == "heat"
     assert _bank_lead_minutes(coord) == pytest.approx(_OLD_FORCED_AIR_LEAD_MIN, abs=0.5)
+
+
+# ---- (i) the bedtime setback starts a coast early on a radiator home (#1775 phase 4b) ----
+_BEDTIME = datetime(2026, 1, 15, 17, 30, tzinfo=UTC)  # the house clock is UTC; the plan's evening starts at 14:00
+_BEDTIME_CONFIG = {"sleep_time": "17:30", "wake_time": "06:30", "sleep_heat": 64.0}
+
+
+def _first_setback_at(house) -> datetime | None:
+    """When Climate Advisor first told the thermostat the lowered (sleep) heating setpoint, or None."""
+    low = [
+        c.at
+        for c in _ca_commands(house)
+        if c.service == "set_temperature" and c.data.get("temperature") is not None and c.data["temperature"] < 20.0
+    ]
+    return min(low) if low else None
+
+
+async def _run_to(house, until: datetime) -> None:
+    while dt_util.utcnow() < until:
+        await house.advance(minutes=5)
+
+
+async def test_the_emitter_primary_lowers_the_heating_setpoint_before_bedtime(radiator_house, monkeypatch) -> None:
+    """Bedtime 17:30, the room held at 70 F by a radiator home on the Radiator / underfloor model: the radiators keep
+    the room warm after the boiler stops, so the sleep setpoint (64 F = 17.8 C) is sent a coast early, about the
+    minutes its own stepper says the room keeps rising, and never more than 90 minutes early; before that the
+    thermostat holds the comfort setpoint."""
+    house = await radiator_house(
+        ca_config={"heating_system": "radiators", "primary_engine": "emitter", **_BEDTIME_CONFIG}
+    )
+    coord = house.coordinator
+    _seed_history(house, monkeypatch)
+    await _emitter_fit(coord)
+    await house.advance(hours=1)
+    assert coord.prediction_engines_payload()["control"]["ready"] is True
+    stepper = coord.control_house_stepper()
+    assert stepper is not None and stepper.step_heat is not None
+    assert _first_setback_at(house) is None  # the comfort setpoint until the setback
+    reads: list[tuple[datetime, float]] = []  # (check time, the room's reading) at every five-minute check
+    real_check = coord.automation_engine.maybe_stop_heating_early
+
+    async def _watch(now, outdoor_at=None):
+        indoor = coord.automation_engine._get_indoor_temp_f()
+        if indoor is not None and not coord.automation_engine.stop_early_active(now):
+            reads.append((now, float(indoor)))
+        return await real_check(now, outdoor_at)
+
+    monkeypatch.setattr(coord.automation_engine, "maybe_stop_heating_early", _watch)
+    await _run_to(house, _BEDTIME + timedelta(minutes=10))
+    stopped = _first_setback_at(house)
+    assert stopped is not None, _plan_commands(house)
+    early_min = (_BEDTIME - stopped).total_seconds() / 60.0
+    assert 10.0 <= early_min <= 90.0, early_min  # a coast early, bounded
+    # the stop comes at the first five-minute check where the model's coast, from the room's reading THEN, reaches the
+    # drop: so at the stopping check the coast covers the minutes left, and at the check before it, five minutes
+    # earlier, it did not (a stop that armed as soon as the drop is under 90 minutes away fails the second)
+    swing = float(coord.control_thermal_model(coord._thermal_model).get("swing_heat_f") or THERMAL_SWING_DEFAULT_F)
+
+    def _coast_at(read: tuple[datetime, float]) -> float:
+        when, indoor = read
+        return emitter_stop_early_minutes(
+            stepper,
+            indoor=indoor,
+            comfort_floor=70.0,
+            tolerance_f=swing,
+            outdoor_at=coord._outdoor_forecast_at,
+            now=when,
+            minutes_to_drop=(_BEDTIME - when).total_seconds() / 60.0,
+        )
+
+    at_stop = next(r for r in reads if r[0] >= stopped - timedelta(seconds=90))
+    before = [r for r in reads if r[0] < at_stop[0]][-1]
+    assert _coast_at(at_stop) >= (_BEDTIME - at_stop[0]).total_seconds() / 60.0 - 0.01, (at_stop, _coast_at(at_stop))
+    assert _coast_at(before) < (_BEDTIME - before[0]).total_seconds() / 60.0, (before, _coast_at(before))
+    # from then on the sleep setpoint stands: no comfort setpoint written back before bedtime
+    after = [
+        c.data["temperature"]
+        for c in _ca_commands(house)
+        if c.service == "set_temperature" and stopped <= c.at < _BEDTIME and c.data.get("temperature") is not None
+    ]
+    assert after and all(t < 20.0 for t in after), after
+    assert coord.automation_engine.stop_early_active(dt_util.now() - timedelta(minutes=10)) is False  # over at bedtime
+
+
+async def test_a_setpoint_the_occupant_just_set_is_not_overwritten_by_the_early_stop(
+    radiator_house, monkeypatch
+) -> None:
+    """The occupant turns the heating up to 72 F (22.2 C) a few minutes before the early stop is due: the five-minute
+    check must not send the sleep setpoint over it (the confirm timer would read that as the automation's own value
+    and drop the change); the occupant's setpoint stands until bedtime."""
+    house = await radiator_house(
+        ca_config={"heating_system": "radiators", "primary_engine": "emitter", **_BEDTIME_CONFIG}
+    )
+    coord = house.coordinator
+    _seed_history(house, monkeypatch)
+    await _emitter_fit(coord)
+    await house.advance(hours=1)
+    await _run_to(house, _BEDTIME - timedelta(minutes=68))
+    assert _first_setback_at(house) is None
+    await house.hass.services.async_call(
+        "climate", "set_temperature", {"entity_id": CLIMATE_ENTITY, "temperature": 22.2}, blocking=True
+    )
+    # the early stop is due inside the next ten minutes (the confirmation) and again every five; the occupant's own
+    # change then holds as a protected override for a while: no sleep setpoint is sent over it in that time
+    await _run_to(house, _BEDTIME - timedelta(minutes=68) + timedelta(minutes=35))
+    assert _first_setback_at(house) is None, _plan_commands(house)  # no sleep setpoint over the occupant's change
+    state = house.hass.states.get(CLIMATE_ENTITY)
+    assert float(state.attributes["temperature"]) == pytest.approx(22.0, abs=0.3)
+
+
+async def test_a_forced_air_zone_lowers_the_heating_setpoint_at_bedtime_not_before(radiator_house, monkeypatch) -> None:
+    """The control: the same evening on a forced-air zone (v4 primary, no emitter fields) is set back at 17:30."""
+    house = await radiator_house(ca_config=dict(_BEDTIME_CONFIG))
+    coord = house.coordinator
+    await _nightly_fit(house, monkeypatch)
+    await house.advance(hours=1)
+    stepper = coord.control_house_stepper()
+    assert stepper is not None and stepper.step_heat is None
+    await _run_to(house, _BEDTIME + timedelta(minutes=10))
+    stopped = _first_setback_at(house)
+    assert stopped is not None, _plan_commands(house)
+    assert _BEDTIME <= stopped <= _BEDTIME + timedelta(minutes=2), stopped

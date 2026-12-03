@@ -71,6 +71,7 @@ jobs:
           node tests/learning_display_1775.mjs
           node tests/emitter_display_1775.mjs
           node tests/engine_views_1775.mjs
+          node tests/engine_name_f6.mjs
           node tests/rooms_panel_1353.mjs
 
   # The unit tier in round-robin slices (CA_UNIT_SHARD, tests/conftest.py): one serial job took 8-14 min.

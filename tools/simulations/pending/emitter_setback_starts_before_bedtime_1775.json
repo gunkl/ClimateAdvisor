@@ -1,0 +1,199 @@
+{
+  "name": "emitter_setback_starts_before_bedtime_1775",
+  "issue": 1775,
+  "source": "synthetic: Issue #1775 phase 4b (radiator / underfloor model as primary, the bedtime setback starts early), pending owner review",
+  "description": "A radiator home on the Radiator / underfloor model (a fitted 1 h emitter lag, heating_system radiators) holds 68 F on a cold evening with bedtime at 22:30 and a 64 F sleep setpoint. The radiators keep the room warm after the boiler stops, so the setback starts about 25 minutes early (the minutes the room keeps rising after a stop; at most 90): the thermostat is told 64 F at the 22:04:59 five-minute check, not at 22:30, the 22:15 half-hour-style cycle keeps the sleep band instead of putting 68 F back, and the 22:30 bedtime finds it already armed (it writes the same 64 F). Nothing is lowered earlier than that: the 20:00 to 22:00 cycles write 68 F. Phase 4b (Issue #1775). Its forced-air control is emitter_setback_forced_air_control_1775.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "emitter",
+    "heating_system": "radiators"
+  },
+  "events": [
+    {
+      "time": "2026-01-13T20:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T20:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T20:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T20:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T20:30:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T21:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T21:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T21:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T21:30:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T22:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T22:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T22:15:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T22:15:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T22:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T22:30:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T23:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T23:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T22:03:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T19:59:00",
+      "values": [
+        68.0,
+        68.0,
+        68.0,
+        68.0,
+        68.0
+      ],
+      "reason": "Until 22:00 the thermostat is only told the 68 F comfort setpoint (the 20:00 setup and each cycle to 22:00); nothing is lowered earlier."
+    },
+    {
+      "at": "2026-01-13T22:10:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T22:03:00",
+      "values": [
+        64.0
+      ],
+      "reason": "The setback starts at the 22:04:59 five-minute check, 25 minutes before bedtime: the room keeps warming from the radiators after the heating stops."
+    },
+    {
+      "at": "2026-01-13T22:20:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T22:10:00",
+      "values": [
+        64.0
+      ],
+      "reason": "The 22:15 cycle keeps the sleep band: it does not put the 68 F comfort setpoint back before bedtime."
+    },
+    {
+      "at": "2026-01-13T22:31:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T22:20:00",
+      "values": [
+        64.0,
+        64.0
+      ],
+      "reason": "Bedtime at 22:30 finds the sleep band already armed and writes the same 64 F (the bedtime handler and the 22:30 cycle)."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A radiator home's bedtime setback starts a coast before bedtime, and the room is held at the sleep band from then on",
+    "observed_behavior": "68 F written by every cycle up to 22:00; 64 F at 22:04:59 (25 minutes before bedtime); the 22:15 cycle and the 22:30 bedtime write 64 F.",
+    "expected_behavior": "Radiators and a floor keep warming the room after the heating stops, so the heating setpoint is lowered that many minutes before bedtime (at most 90, and never when the room would fall under the comfort band before bedtime): the room is as warm at bedtime as it would have been and less heat is used. Pending: promotion to a locked golden needs the owner's review (new-behaviour scenario, Issue #1775)."
+  },
+  "emitter_model": {
+    "confidence": "ok",
+    "house": {
+      "a_o": 0.05,
+      "q_h": 5,
+      "c_hm": 0.3,
+      "s": 0.7,
+      "tau_e": 1.0
+    }
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.1,
+    "k_active_cool": -1.0,
+    "k_active_heat": 1.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true
+}

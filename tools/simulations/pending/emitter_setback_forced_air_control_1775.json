@@ -1,0 +1,180 @@
+{
+  "name": "emitter_setback_forced_air_control_1775",
+  "issue": 1775,
+  "source": "synthetic: Issue #1775 phase 4b control (v4 primary: the bedtime setback is not moved), pending owner review",
+  "description": "The forced-air control of emitter_setback_starts_before_bedtime_1775: the same evening, house and bedtime, but v4 is the primary engine (no emitter model): the heating setpoint is 68 F until the 22:30 bedtime and 64 F from then, exactly as before phase 4b. Nothing is lowered early.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v4"
+  },
+  "events": [
+    {
+      "time": "2026-01-13T20:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T20:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T20:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T20:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T20:30:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T21:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T21:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T21:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T21:30:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T22:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T22:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T22:15:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T22:15:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T22:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T22:30:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T23:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T23:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T22:29:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T19:59:00",
+      "values": [
+        68.0,
+        68.0,
+        68.0,
+        68.0,
+        68.0,
+        68.0
+      ],
+      "reason": "The thermostat is told 68 F by every cycle, including 22:00 and 22:15, until bedtime."
+    },
+    {
+      "at": "2026-01-13T22:31:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T22:29:00",
+      "values": [
+        64.0,
+        64.0
+      ],
+      "reason": "Bedtime at 22:30 writes the 64 F sleep setpoint (bedtime handler and the 22:30 cycle), not earlier."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A forced-air home's bedtime setback is not moved",
+    "observed_behavior": "68 F until 22:30; 64 F at 22:30.",
+    "expected_behavior": "v4 and v3 have no emitter lag, so the setback starts at the scheduled bedtime, as it always did."
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.1,
+    "k_active_cool": -1.0,
+    "k_active_heat": 1.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "v4_model": {
+    "confidence": "ok",
+    "house": {
+      "a_o": 0.05,
+      "q_h": 5,
+      "c_hm": 0.3,
+      "s": 0.7
+    }
+  }
+}

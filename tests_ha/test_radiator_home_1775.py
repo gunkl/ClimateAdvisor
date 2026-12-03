@@ -348,33 +348,46 @@ async def test_observe_only_predicted_indoor_follows_the_thermostat(radiator_hou
 
 # ---- (e) the warm-up lag raises no false alarm ----
 async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_house) -> None:
-    """Automation on, the room just under the setpoint, radiators cold: for the first 90 minutes of the call the room
-    barely rises (it can even sag). Nothing may read that as a fault: no incident, no override, no stuck / failed
-    command / not-following issue, no stall, no recalibration episode, no Repairs issue, no notification, no household
-    promise broken."""
+    """Automation on, the room 3-4 F under the setpoint, radiators cold: ONE call for heat runs well over an hour
+    (the boiler is on throughout) while the room rises slowly at first, because the radiators warm up with a 1 h time
+    constant. Nothing may read that slow start as a fault: no incident, no override, no stuck / failed command /
+    not-following issue, no stall, no recalibration episode, no Repairs issue, no notification, no household promise
+    broken."""
+    heat_rate = 10.0
     house = await radiator_house(
-        precision="half", initial_indoor_f=69.4, outdoor_f=55.0, high_f=55.0, low_f=55.0,
+        precision="half", heat_rate=heat_rate, initial_indoor_f=66.0, outdoor_f=45.0, high_f=45.0, low_f=45.0,
         sim_config={"deadband_heat_f": 0.5, "off_offset_heat_f": -0.2},
     )  # fmt: skip
     coord, sim = house.coordinator, sim_entity(house)
     hits: set[str] = set()
-    at_start = at_30 = None
-    started = None
+    started: int | None = None
+    at_start = at_30 = emitter_15 = None
     for i in range(3 * 60):  # 3 h, a promise sweep every 15 min
         await house.advance(minutes=1)
         if _hvac_action(house) == "heating" and started is None:
             started, at_start = i, sim._current_temp
+        if started is not None and i - started <= 60:
+            assert _hvac_action(house) == "heating", (i - started, sim._current_temp)  # one call, first hour
+        if started is not None and i - started == 15:
+            emitter_15 = sim._emitter_f_per_h
         if started is not None and i - started == 30:
             at_30 = sim._current_temp
         if i % 15 == 14:
             window = coord._promise_journal.window(dt_util.now())
             hits.update(f"P{spec.code}" for spec in PROMISES for _ in spec.check(window, PromiseConfig()))
     assert started is not None and started < 20, "the call for heat never started"
-    assert at_start is not None and at_30 is not None
-    assert at_30 < at_start + 0.6, (at_start, at_30)  # the premise: a furnace would have added ~4 F in the half hour
+    assert at_start is not None and at_30 is not None and emitter_15 is not None
+    # the premise is the emitter lag itself: 15 min in, the radiators deliver only ~22 % of the boiler's output
+    # (1 - exp(-15/60)); with no lag (tau 0) they would deliver all of it at once
+    assert 0.5 < emitter_15 < 0.4 * heat_rate, emitter_15
+    assert at_30 < at_start + 1.0, (at_start, at_30)  # the room barely moved in the first half hour
     assert sim._emitter_f_per_h > 2.0  # the radiators did warm up: this was the lag, not a dead boiler
     kinds = [(e.get("type"), e.get("incident_class")) for e in coord._event_log]
-    assert not [k for k in kinds if k[0] in ("incident_detected",) or "override" in str(k[0])], kinds
+    # a cold room is reported as "comfort_undertemp" (that is true: the room is under the comfort band); no
+    # heating / equipment incident and no override may appear
+    assert not [
+        k for k in kinds if (k[0] == "incident_detected" and k[1] != "comfort_undertemp") or "override" in str(k[0])
+    ], kinds
     assert coord._compute_hvac_control_issues() == []
     assert not coord._recal.active and coord._recal.count == 0
     assert coord._stall_last_push is None
@@ -384,9 +397,7 @@ async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_h
 
 
 # ---- (f) the heating_system option and the emitter shadow (#1775 phases 1-2) ----
-_PLAN_COMMANDS = {
-    ("set_temperature", "heat", 21.11)
-}  # what the plan sends on this afternoon, whatever the heating system
+_PLAN_COMMANDS = [("set_temperature", "heat", 21.11)] * 5  # what the plan sends in this window, whatever the system
 
 
 def _seed_history(house, monkeypatch) -> None:
@@ -408,11 +419,11 @@ async def _emitter_fit(coord) -> None:
     await coord._emitter_fit_task
 
 
-def _plan_commands(house) -> set[tuple]:
-    return {
+def _plan_commands(house) -> list[tuple]:
+    return [
         (c.service, c.data.get("hvac_mode"), round(c.data["temperature"], 2) if "temperature" in c.data else None)
         for c in _ca_commands(house)
-    }
+    ]
 
 
 def _emitter_files(house) -> list[str]:
@@ -438,9 +449,10 @@ async def test_emitter_shadow_runs_beside_v4_and_changes_no_control(radiator_hou
     assert v4["has_model"] and emitter["has_model"], (v4.get("confidence"), emitter)
     assert emitter["heating_system"] == system and emitter["label"].endswith("(shadow)")
     assert emitter["confidence"] != "none" and emitter["last_fit"]["ok"] is True
-    assert 0.4 <= emitter["diagnostics"]["tau_e_h"] <= 2.0, emitter[
-        "diagnostics"
-    ]  # the plant's 1 h, found from history
+    # found from history, not left at a start point (0.5 h / 2.0 h): the fit moved and cut its cost (~1.45 h found
+    # for a plant whose emitter is 1 h, because the room's own lag is folded in)
+    assert 0.7 <= emitter["diagnostics"]["tau_e_h"] <= 1.8, emitter["diagnostics"]
+    assert emitter["diagnostics"]["cost_cut"] > 0.5, emitter["diagnostics"]
 
     await house.advance(hours=2)  # the 30-minute cycles now archive the shadow's forecasts beside v4's
     assert sum(coord.emitter_model_summary()["archive_slots"].values()) > 0

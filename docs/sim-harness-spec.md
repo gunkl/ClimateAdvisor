@@ -200,7 +200,7 @@ Tier B only (`dev_tools/ha_test_integrations/ca_dev_thermostat_sim`, nothing tha
 | Default | `0` = off. The tick takes the old path unchanged, so every existing real-HA suite is identical (checked by running all of `tests_ha`). |
 | Effects | With `tau_e` 60 min the room barely rises in the first minutes (a run of `t` min delivers `rate x (t - tau (1 - exp(-t/tau)))/60` F) and keeps rising after the stop (the held `E` decays with `tau_e`). The thermostat still decides on its own reading, so the home overshoots as a radiator house does. |
 | Attributes | `emitter_tau_min`, `emitter_f_per_h` on the climate entity. |
-| Tests | `dev_tools/ha_test_integrations/ca_dev_thermostat_sim/test_sim_math.py` (the step function), `tests_ha/test_radiator_home_1775.py` (the scenarios a radiator home must satisfy; Phase-1 emitter scenarios slot into its `radiator_house` fixture). |
+| Tests | `tests_ha/test_hvac_profile.py` (`emitter_step`, the step function), `tests_ha/test_radiator_home_1775.py` (the scenarios a radiator home must satisfy; Phase-1 emitter scenarios slot into its `radiator_house` fixture). |
 
 ## Pre-conditions
 

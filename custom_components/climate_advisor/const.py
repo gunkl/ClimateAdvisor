@@ -952,6 +952,7 @@ API_ENGINES = f"{API_BASE}/engines"
 API_PREDICTION_ACCURACY = f"{API_BASE}/prediction_accuracy"
 API_TIMELINE = f"{API_BASE}/timeline"  # Issue #1230 R3b: the operation timeline, read-only
 API_NIGHT_STRATEGY = f"{API_BASE}/night_strategy"  # Issue #1230 R6: tonight's bedroom strategy (advice), read-only
+API_ROOMS = f"{API_BASE}/rooms"  # Issue #1353 R3a PR 5: per-room register balance advice, read-only
 API_ZONES = f"{API_BASE}/zones"  # Issue #1454: the zone list; names no zone by design, never raises the Repairs card
 
 # Panel
@@ -2536,3 +2537,17 @@ ROOM_STALE_MINUTES: float = REMOTE_OFFSET_FRESHNESS_MINUTES
 # this many minutes, so a short sensor dropout (a battery blip, a radio gap) does not wipe the hysteresis and the
 # minimum hold. Exactly this long is still remembered; longer and the room starts fresh. Minutes, no temperature unit.
 ROOM_DROPOUT_GRACE_MINUTES = 15
+
+# Register balance advice (Issue #1353, R3a PR 5; room_balance.py). Display only: Climate Advisor never moves a register.
+# The window the advice looks back over.
+ROOM_BALANCE_WINDOW_DAYS = 7
+# A season (heating or cooling) needs at least this many observed hours in the window before a room gets advice.
+ROOM_BALANCE_MIN_HOURS = 6.0
+# A room whose mean offset from the main sensor, while the system runs, is this far or farther from it gets a hint:
+# 1.5 F internally; 0.8 C is the same limit as shown in a Celsius zone (the number the balancing guide quotes).
+ROOM_BALANCE_LIMIT_F = 1.5
+ROOM_BALANCE_LIMIT_C = 0.8
+# Two consecutive chart rows further apart than this are a gap (a restart, an outage): that stretch is not counted.
+ROOM_BALANCE_MAX_GAP_MINUTES = 60
+# Width of one point of a room's sparkline.
+ROOM_BALANCE_TREND_STEP_MINUTES = 180

@@ -133,6 +133,9 @@ async def async_setup_entry(
     if zone_rooms:
         tracker = RoomDemandTracker(hass, coordinator, zone_rooms, lambda: active_thresholds_for(coordinator))
         entry.async_on_unload(tracker.async_start())
+        # The Rooms panel's endpoint reads each room's live state from the tracker (read only; Issue #1353 PR 5).
+        coordinator.room_tracker = tracker
+        entry.async_on_unload(lambda: setattr(coordinator, "room_tracker", None))
         for room in zone_rooms:
             entities.append(ClimateAdvisorRoomDemandSensor(coordinator, entry, tracker, room))
             entities.append(ClimateAdvisorRoomDeltaSensor(coordinator, entry, tracker, room))

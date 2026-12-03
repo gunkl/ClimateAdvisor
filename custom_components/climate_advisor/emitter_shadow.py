@@ -59,6 +59,14 @@ def tau_bounds(heating_system: str | None) -> tuple[float, float]:
     return predictor_emitter.TAU_E_BOUNDS
 
 
+def tau_starts(heating_system: str | None) -> tuple[float, float]:
+    """The two ``tau_e`` start values of the fit (the emitter type's prior, Issue #1775 phase 4a): radiators
+    (0.5 h, 2 h), underfloor (2 h, 5 h), so a slow floor starts in the hours range it lives in, inside its bounds."""
+    if heating_system == HEATING_SYSTEM_UNDERFLOOR:
+        return predictor_emitter.TAU_E_STARTS_SLOW
+    return predictor_emitter.TAU_E_STARTS
+
+
 # ---------------------------------------------------------------------------
 # Fit
 # ---------------------------------------------------------------------------
@@ -153,7 +161,13 @@ def run_fit(
         in_sleep=in_sleep,
     )
     model = predictor_emitter.fit(
-        samples, primary=CA_NODE, tz=tz, now=now, horizon_h=FIT_HORIZON_H, tau_bounds=tau_bounds(heating_system)
+        samples,
+        primary=CA_NODE,
+        tz=tz,
+        now=now,
+        horizon_h=FIT_HORIZON_H,
+        tau_bounds=tau_bounds(heating_system),
+        tau_starts=tau_starts(heating_system),
     )
     out = predictor_emitter.to_dict(model)
     diag = predictor_emitter.emitter_diagnostics(model)

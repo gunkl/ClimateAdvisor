@@ -619,11 +619,38 @@ class HouseStepper:
 
     ``step(t, mass, outdoor, windows, fan, local_hour) -> (t_next, mass_next)`` with the equipment off;
     ``heat_gain`` / ``cool_gain`` (F/h on the room) are what one hour of full heating / cooling adds in that step
-    (the step is linear in duty). Engine-neutral, so the decision-path timeline never names an engine."""
+    (the step is linear in duty). Engine-neutral, so the decision-path timeline never names an engine.
+
+    Emitter-aware fields (Issue #1775, phase 4a), all ``None`` unless the primary is the radiator / underfloor model
+    with a usable fit whose time constant is more than a few minutes (v4, v3 and a forced-air-like emitter fit leave
+    them ``None``, so every consumer's forced-air path is exactly what it was):
+
+    * ``step_heat(t, mass, e, u, outdoor, windows, fan, local_hour) -> (t_next, mass_next, e_next)``: one step with the
+      heating at duty ``u`` (0..1) and the emitter holding ``e`` F/h of heat; ``e`` is the state a duty-1 run builds
+      toward ``heat_gain``.
+    * ``coast(t, mass, e, outdoor, windows, fan, local_hour) -> (minutes, peak)``: after a stop from ``e``, how long
+      the room keeps rising (whole 15-minute steps) and the temperature of that first peak.
+    * ``e_start``: the emitter state a lead starts from (a cold emitter, 0.0: a pre-heat starts from a house whose
+      heating has been off).
+
+    Consumers branch on ``step_heat is not None`` and fall back to ``step`` + ``heat_gain`` otherwise."""
 
     step: Callable[[float, float, float, float, float, float], tuple[float, float]]
     heat_gain: float
     cool_gain: float
+    step_heat: Callable[[float, float, float, float, float, float, float, float], tuple[float, float, float]] | None = (
+        None
+    )
+    coast: Callable[[float, float, float, float, float, float, float], tuple[float, float]] | None = None
+    e_start: float | None = None
+
+    def coast_minutes(
+        self, t: float, mass: float, e: float, outdoor: float, win: float, fan: float, hour: float
+    ) -> float | None:
+        """Minutes the room keeps rising after a stop from emitter state ``e`` (first peak); ``None`` if no emitter."""
+        if self.coast is None:
+            return None
+        return self.coast(t, mass, e, outdoor, win, fan, hour)[0]
 
 
 def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepper | None:
@@ -631,7 +658,12 @@ def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepp
     underfloor model: the same nine house parameters, equipment off), else None.
 
     Issue #1505: the operation timeline simulates window plans with the primary's own model, so its window times tell
-    the same story as the engine's nat-vent close (a single-node rate taken out of v4 ignores the house's mass)."""
+    the same story as the engine's nat-vent close (a single-node rate taken out of v4 ignores the house's mass).
+
+    Issue #1775 (phase 4a): for the radiator / underfloor model the stepper also carries the emitter-aware fields
+    (``HouseStepper``) while its fitted time constant is above ``predictor_emitter.TAU_NEGLIGIBLE_H``; the pre-heat
+    lead reads them (``thermal_lead_time``), the operation timeline does not and keeps stepping the room with the
+    heating at its instant rate (documented in ``docs/predictor-emitter-spec.md``)."""
     try:
         engine = _control_engine(config)
         if engine.id not in (ENGINE_V4, ENGINE_EMITTER) or not control_ready(source, config):
@@ -647,7 +679,31 @@ def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepp
         def _step(t: float, mass: float, outdoor: float, win: float, fan: float, hour: float) -> tuple[float, float]:
             return predictor_v4.free_step(house, t, mass, out=outdoor, win=win, fan=fan, hour=hour)
 
-        return HouseStepper(step=_step, heat_gain=max(house[7], 0.0), cool_gain=max(house[8], 0.0))
+        heat_gain, cool_gain = max(house[7], 0.0), max(house[8], 0.0)
+        if engine.id == ENGINE_EMITTER and model.house["tau_e"] > predictor_emitter.TAU_NEGLIGIBLE_H:
+            tau_e = float(model.house["tau_e"])
+
+            def _step_heat(
+                t: float, mass: float, e: float, u: float, outdoor: float, win: float, fan: float, hour: float
+            ) -> tuple[float, float, float]:
+                return predictor_emitter.step_heat(
+                    house, tau_e, t, mass, e, u, out=outdoor, win=win, fan=fan, hour=hour
+                )
+
+            def _coast(
+                t: float, mass: float, e: float, outdoor: float, win: float, fan: float, hour: float
+            ) -> tuple[float, float]:
+                return predictor_emitter.coast(house, tau_e, t, mass, e, out=outdoor, win=win, fan=fan, hour=hour)
+
+            return HouseStepper(
+                step=_step,
+                heat_gain=heat_gain,
+                cool_gain=cool_gain,
+                step_heat=_step_heat,
+                coast=_coast,
+                e_start=0.0,
+            )
+        return HouseStepper(step=_step, heat_gain=heat_gain, cool_gain=cool_gain)
     except Exception:  # noqa: BLE001 - the timeline falls back to the rate simulation
         _LOGGER.debug("control_stepper failed", exc_info=True)
         return None

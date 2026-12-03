@@ -93,6 +93,8 @@ def leak_aware_minutes(
 
 # Issue #1517: the house-model lead steps in the same 15-minute grid the operation timeline simulates with.
 STEPPER_STEP_MINUTES = 15
+# Bisection steps for the duty of the last (partial) step of an emitter run: 2^-10 of a step is under a second.
+_EMITTER_BISECT_ITERATIONS = 10
 # How many times the "start time depends on the lead, the lead on the start time" loop is repeated.
 _STEPPER_START_PASSES = 3
 _STEPPER_FIRST_GUESS_MIN = 120.0
@@ -124,7 +126,8 @@ def stepper_lead_minutes(
     the operation timeline simulates it. The last step is interpolated. The result is times ``safety_multiplier``
     (the leak path's 1.15) clamped to ``[min_minutes, max_minutes]``; a target not reached within ``max_minutes``
     returns ``max_minutes``. ``start_ts`` should carry the home's local time zone (the hour of day comes from it).
-    Never raises.
+    A heating lead on a radiator / underfloor primary (the stepper carries ``step_heat`` and ``coast``, Issue #1775
+    phase 4a) steps the emitter state too: see ``_emitter_lead_minutes``. Never raises.
     """
     try:
         gain = float(stepper.cool_gain if cooling else stepper.heat_gain)
@@ -133,6 +136,14 @@ def stepper_lead_minutes(
         move = (start_temp - target_temp) if cooling else (target_temp - start_temp)
         if move <= 0:
             return min_minutes
+        if (
+            not cooling
+            and getattr(stepper, "step_heat", None) is not None
+            and getattr(stepper, "coast", None) is not None
+        ):
+            return _emitter_lead_minutes(
+                stepper, start_temp, target_temp, outdoor_at, start_ts, min_minutes, max_minutes, safety_multiplier
+            )
         dt_h = STEPPER_STEP_MINUTES / 60.0
         signed = -gain * dt_h if cooling else gain * dt_h
         t = float(start_temp)
@@ -158,6 +169,76 @@ def stepper_lead_minutes(
         return max_minutes
     except Exception:  # noqa: BLE001 - a broken model must never break the decision: the caller falls back
         return None
+
+
+def emitter_run_and_coast_minutes(
+    stepper: Any,
+    start_temp: float,
+    target_temp: float,
+    outdoor_at: Callable[[datetime], float | None],
+    start_ts: datetime,
+    max_minutes: float,
+) -> tuple[float, float] | None:
+    """``(run, coast)`` minutes of a heating run on a radiator / underfloor primary (Issue #1775, phase 4a): the
+    heating runs ``run`` minutes from a cold emitter (``stepper.e_start``), stops, and the room then keeps rising
+    ``coast`` minutes to a peak that reaches ``target_temp``. The house starts settled at ``start_temp``.
+
+    The emitter state is stepped, so the first part of the run is the warm-up lag; "reached" is the room's PEAK after
+    the stop (``stepper.coast``), so the run is shorter than the time the room itself takes to reach the target. The
+    last step is a partial run: its duty is found so the peak lands on the target. ``(inf, 0.0)`` when the target is
+    not reached within ``max_minutes`` of run; ``None`` when there is no outdoor temperature to step with."""
+    step_heat = stepper.step_heat
+    coast = stepper.coast
+    t = float(start_temp)
+    mass = t
+    e = float(stepper.e_start or 0.0)
+    ts = start_ts
+    out: float | None = None
+    for i in range(int(math.ceil(max_minutes / STEPPER_STEP_MINUTES))):
+        ts = ts + timedelta(minutes=STEPPER_STEP_MINUTES)
+        here = outdoor_at(ts)
+        out = float(here) if here is not None else out
+        if out is None:
+            return None
+        local = dt_util.as_local(ts)  # the sun term follows the home's clock, not the forecast's UTC
+        hour = local.hour + local.minute / 60.0
+        t1, m1, e1 = step_heat(t, mass, e, 1.0, out, 0.0, 0.0, hour)
+        if coast(t1, m1, e1, out, 0.0, 0.0, hour)[1] >= target_temp:
+            # bisect the duty of this step so the peak after the stop lands on the target (the peak rises with duty)
+            lo, hi = 0.0, 1.0
+            for _ in range(_EMITTER_BISECT_ITERATIONS):
+                mid = 0.5 * (lo + hi)
+                tm, mm, em = step_heat(t, mass, e, mid, out, 0.0, 0.0, hour)
+                if coast(tm, mm, em, out, 0.0, 0.0, hour)[1] >= target_temp:
+                    hi = mid
+                else:
+                    lo = mid
+            th, mh, eh = step_heat(t, mass, e, hi, out, 0.0, 0.0, hour)
+            return (i + hi) * STEPPER_STEP_MINUTES, coast(th, mh, eh, out, 0.0, 0.0, hour)[0]
+        t, mass, e = t1, m1, e1
+    return math.inf, 0.0
+
+
+def _emitter_lead_minutes(
+    stepper: Any,
+    start_temp: float,
+    target_temp: float,
+    outdoor_at: Callable[[datetime], float | None],
+    start_ts: datetime,
+    min_minutes: float,
+    max_minutes: float,
+    safety_multiplier: float,
+) -> float | None:
+    """The pre-heat lead for a radiator / underfloor primary (Issue #1775, phase 4a): ``stepper_lead_minutes`` with
+    the emitter state stepped. The lead is the run plus the minutes the room then keeps rising to the target
+    (``emitter_run_and_coast_minutes``): it starts earlier than the instant-heat lead (the warm-up lag) while the
+    heating itself runs less long (it stops once the coast will carry the room to the target). Same safety margin and
+    clamps as the instant lead; a target not reached returns ``max_minutes``."""
+    got = emitter_run_and_coast_minutes(stepper, start_temp, target_temp, outdoor_at, start_ts, max_minutes)
+    if got is None:
+        return None
+    run, coast_min = got
+    return max(min_minutes, min(max_minutes, (run + coast_min) * safety_multiplier))
 
 
 def stepper_lead_minutes_before(

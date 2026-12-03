@@ -553,7 +553,7 @@ def unusable_fit_record(
 ) -> dict[str, Any]:
     """The diagnostic record of an unusable refit kept beside the model in use (``V4ModelStore.unusable_fit``);
     ``count`` = unusable refits in a row (``previous_record``'s count + 1)."""
-    fit = new.get("fit") if isinstance(new.get("fit"), Mapping) else {}
+    fit: Any = new.get("fit") if isinstance(new.get("fit"), Mapping) else {}
     prev_n = previous_record.get("count") if isinstance(previous_record, Mapping) else None
     return {
         "count": (prev_n if isinstance(prev_n, int) and prev_n > 0 else 0) + 1,
@@ -614,7 +614,7 @@ def describe_unusable_fit_msg(rec: Mapping[str, Any] | None) -> Any:
 
     if not isinstance(rec, Mapping):
         return None
-    n = rec.get("count") if isinstance(rec.get("count"), int) else 1
+    n: Any = rec.get("count") if isinstance(rec.get("count"), int) else 1
     return i18n.Msg(
         "timeline.v4.unusable_fit",
         n=max(1, n),
@@ -727,7 +727,7 @@ def describe_grade_msgs(summary: Mapping[str, Any] | None) -> tuple[Any, Any]:
         need_starts, need_days = int(pv.GATE_MIN_ACCEPTED_STARTS), float(pv.GATE_MIN_DAYS_OK)
     except Exception:  # noqa: BLE001 - the words only; the engine's own gates are the source of truth
         need_starts, need_days = 5, 10.0
-    modes = summary.get("modes") if isinstance(summary.get("modes"), Mapping) else {}
+    modes: Any = summary.get("modes") if isinstance(summary.get("modes"), Mapping) else {}
     # Issue #1775: a mode the equipment cannot provide (stored with the model; None = an older model, both served)
     raw_served = summary.get("served_modes")
     served_set = {m for m in raw_served if m in ("heat", "cool")} if isinstance(raw_served, list) else set()
@@ -1364,7 +1364,9 @@ def _parse_row_ts(raw: Any) -> datetime | None:
     return dt
 
 
-def _plan_setpoints_fallback(lo: float | None, hi: float | None, last: tuple[float | None, float | None]):
+def _plan_setpoints_fallback(
+    lo: float | None, hi: float | None, last: tuple[float | None, float | None]
+) -> tuple[float | None, float | None]:
     """Used only when the engine module lacks ``plan_setpoints`` (a fake in tests): same rule."""
     return (lo if lo is not None else last[0], hi if hi is not None else last[1])
 

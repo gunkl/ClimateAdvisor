@@ -14,7 +14,7 @@ const engines = (primary, shadow) => ({
   primary, shadow, fallback: false, fitting: false, primary_state: 'ready', text: '',
   engines: [
     { id: 'v3', label: 'v3', running: true, primary: primary === 'v3', shadow: shadow === 'v3', usable: true, confidence: 'high' },
-    { id: 'v4', label: 'v4', running: true, primary: primary === 'v4', shadow: shadow === 'v4', usable: true, confidence: 'medium' },
+    { id: 'v4', label: 'Standard model (v4)', running: true, primary: primary === 'v4', shadow: shadow === 'v4', usable: true, confidence: 'medium' },
   ],
 });
 

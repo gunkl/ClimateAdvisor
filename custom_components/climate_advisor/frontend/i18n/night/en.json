@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: close the bedroom windows; CA keeps the bedroom at {floor} or above.",
   "night.sentence_windows_close_predicted": "{t}: close the bedroom windows (about when the bedroom reaches {target}); CA keeps it at {floor}+.",
   "night.sentence_windows_open": "{t}: open the bedroom windows; the outdoor air is cooler than the bedroom.",
-  "night.source_note": "From Standard model (v4). Tonight's bedroom plan is always built on Standard model (v4)'s learned rates, whichever prediction model the Status chart shows.",
+  "night.source_note": "From the Standard model (v4). Tonight's bedroom plan is always built on the Standard model (v4)'s learned rates, whichever prediction model the Status chart shows.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {# fewer thing(s) for you to do} other {# fewer thing(s) for you to do}}",
   "night.tradeoff_actions_more": "{n, plural, one {# more thing(s) for you to do} other {# more thing(s) for you to do}}",

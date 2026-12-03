@@ -7,7 +7,7 @@ const engines = (over) => Object.assign({
   primary: 'v4', shadow: 'none', fallback: false, fitting: false, primary_state: 'ready', text: '',
   engines: [
     { id: 'v3', label: 'v3', running: true, primary: false, shadow: false, usable: true, confidence: 'high' },
-    { id: 'v4', label: 'v4', running: true, primary: true, shadow: false, usable: true, confidence: 'medium' },
+    { id: 'v4', label: 'Standard model (v4)', running: true, primary: true, shadow: false, usable: true, confidence: 'medium' },
   ],
 }, over);
 

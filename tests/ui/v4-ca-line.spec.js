@@ -10,7 +10,7 @@ const engines = {
   primary: 'v4', shadow: 'none', fallback: false, fitting: false, primary_state: 'ready', text: '',
   engines: [
     { id: 'v3', label: 'v3', running: true, primary: false, shadow: false, usable: true, confidence: 'high' },
-    { id: 'v4', label: 'v4', running: true, primary: true, shadow: false, usable: true, confidence: 'ok' },
+    { id: 'v4', label: 'Standard model (v4)', running: true, primary: true, shadow: false, usable: true, confidence: 'ok' },
   ],
 };
 
@@ -123,7 +123,7 @@ test.describe('CA-reading swap breaks with v4 switched off (Issue #1400 follow-u
         primary: 'v3',
         engines: [
           { id: 'v3', label: 'v3', running: true, primary: true, shadow: false, usable: true, confidence: 'high' },
-          { id: 'v4', label: 'v4', running: false, primary: false, shadow: false, usable: false, confidence: 'none' },
+          { id: 'v4', label: 'Standard model (v4)', running: false, primary: false, shadow: false, usable: false, confidence: 'none' },
         ],
       });
       body.v4 = { ready: false, reason: 'not_running', leads: [], sensors: [] }; // no v4.breaks at all

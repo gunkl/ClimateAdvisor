@@ -9,7 +9,7 @@ const engines = {
   primary: 'v4', shadow: 'none', fallback: false, fitting: false, primary_state: 'ready', text: '',
   engines: [
     { id: 'v3', label: 'v3', running: true, primary: false, shadow: false, usable: true, confidence: 'high' },
-    { id: 'v4', label: 'v4', running: true, primary: true, shadow: false, usable: true, confidence: 'ok' },
+    { id: 'v4', label: 'Standard model (v4)', running: true, primary: true, shadow: false, usable: true, confidence: 'ok' },
   ],
 };
 const LEADS = ['1h', '4h', '12h', '24h', '48h', '72h', '120h'];

@@ -171,7 +171,7 @@ def live_night(show_numbers: bool = True) -> dict:
     d = _live_night(show_numbers)
     d["source_model"] = "v4"
     d["source_note"] = (
-        "From Standard model (v4). Tonight's bedroom plan is always built on Standard model (v4)'s learned rates, whichever prediction model the Status chart shows."
+        "From the Standard model (v4). Tonight's bedroom plan is always built on the Standard model (v4)'s learned rates, whichever prediction model the Status chart shows."
     )
     d["headline"] = "Keep the windows closed tonight; CA keeps the heat for the bedroom at 66°F."
     d["tradeoffs"] = (

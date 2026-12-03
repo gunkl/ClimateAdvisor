@@ -95,7 +95,7 @@ test.describe('New dashboard: Status tab', () => {
   test('the night card says its figures are from v4', async ({ page }) => {
     await open(page);
     await expect(page.locator('#night-source')).toHaveText('from Standard model (v4)');
-    await expect(page.locator('#night-source-note')).toContainText('always built on Standard model (v4)');
+    await expect(page.locator('#night-source-note')).toContainText('always built on the Standard model (v4)');
   });
 
   test('v4 off (503 v4_off): the card says v4 is switched off and where to turn it on', async ({ page }) => {

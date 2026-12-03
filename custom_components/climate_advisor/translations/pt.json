@@ -428,14 +428,9 @@
           "primary_engine": "Motor de previsão",
           "shadow_engine": "Motor de comparação",
           "learning_enabled": "Ativar aprendizagem e sugestões",
-          "adaptive_preheat_enabled": "Tempo de pré-aquecimento adaptativo",
           "adaptive_setback_enabled": "Redução noturna adaptativa",
           "weather_bias_enabled": "Correção do desvio da previsão meteorológica",
-          "min_preheat_minutes": "Tempo mínimo de pré-aquecimento",
-          "max_preheat_minutes": "Tempo máximo de pré-aquecimento",
-          "default_preheat_minutes": "Tempo de pré-aquecimento predefinido",
           "default_tou_lead_minutes": "Antecedência do pré-condicionamento por tarifa",
-          "preheat_safety_margin": "Margem de segurança do pré-aquecimento",
           "max_setback_depth_f": "Profundidade máxima da redução",
           "comfort_mode_switch_min_interval_s": "Intervalo de alternância aquecimento/arrefecimento",
           "aggressive_savings": "Preferir poupança ao conforto",
@@ -451,17 +446,12 @@
           "cool_power_kw": "Potência de arrefecimento"
         },
         "data_description": {
-          "primary_engine": "Que motor de previsão o Climate Advisor usa: v4 (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário.",
+          "primary_engine": "Que motor de previsão o Climate Advisor usa: o modelo padrão (v4) (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário.",
           "shadow_engine": "Segundo motor opcional, desenhado como linha de comparação. Tem de ser diferente do motor de previsão. Só estes dois motores funcionam; qualquer outro fica desligado.",
           "learning_enabled": "Quando ativado, o Climate Advisor aprende com os seus ajustes manuais e sugere melhorias ao longo do tempo.",
-          "adaptive_preheat_enabled": "Usar a taxa de aquecimento aprendida para calcular a hora de início do pré-aquecimento. Requer a aprendizagem ativada.",
           "adaptive_setback_enabled": "Usar a taxa de aquecimento/arrefecimento aprendida para calcular a profundidade máxima segura da redução. Requer a aprendizagem ativada.",
           "weather_bias_enabled": "Aplicar à previsão de amanhã uma correção específica da localização, com base na precisão observada das previsões. Requer a aprendizagem ativada.",
-          "min_preheat_minutes": "A janela de pré-aquecimento mais curta que o sistema agenda.",
-          "max_preheat_minutes": "A janela de pré-aquecimento mais longa que o sistema agenda.",
-          "default_preheat_minutes": "Duração do pré-aquecimento usada até haver observações suficientes.",
           "default_tou_lead_minutes": "Com que antecedência de um período de custo elevado começa o pré-condicionamento por tarifa, usada até haver ciclos de aquecimento/arrefecimento suficientes para calcular a taxa real da sua casa.",
-          "preheat_safety_margin": "Multiplicador aplicado ao tempo de pré-aquecimento calculado pelo modelo, como margem (por exemplo, 1,2 = 20% extra).",
           "max_setback_depth_f": "A maior redução noturna que o motor adaptativo pode calcular.",
           "comfort_mode_switch_min_interval_s": "Espera mínima entre alternâncias habituais de aquecimento/arrefecimento, para evitar vaivéns rápidos. Uma ultrapassagem real (temperatura interior efetivamente além do limite de conforto) ignora esta espera e muda de imediato.",
           "aggressive_savings": "Quando ativado, o Climate Advisor privilegia a poupança de energia em vez do conforto — por exemplo, tolerando maiores oscilações de temperatura antes de aquecer ou arrefecer.",
@@ -537,8 +527,6 @@
       "invalid_notify_service": "Tem de estar no formato domínio.serviço (por exemplo, notify.mobile_app_phone)",
       "schedule_days_required": "Selecione pelo menos um dia",
       "schedule_start_end_equal": "A hora de início e a de fim têm de ser diferentes",
-      "preheat_min_exceeds_max": "O tempo mínimo de pré-aquecimento não pode exceder o máximo",
-      "preheat_default_exceeds_max": "O tempo de pré-aquecimento predefinido não pode exceder o máximo",
       "shadow_same_as_primary": "O motor de comparação tem de ser diferente do motor de previsão. Escolha outro motor ou Nenhum.",
       "unknown_engine": "Esse motor de previsão não está disponível.",
       "github_repo_invalid": "O repositório tem de estar no formato owner/repo (por exemplo, myuser/MyRepo).",
@@ -809,7 +797,7 @@
       "options": {
         "none": "Nenhum",
         "v3": "v3",
-        "v4": "v4"
+        "v4": "Modelo padrão (ar forçado / bomba de calor) (v4)"
       }
     },
     "weekday": {

@@ -58,10 +58,10 @@ def test_seconds_default_shown_in_minutes_like_the_config_view():
 
 
 def test_booleans_and_literal_defaults():
-    out = _call({"learning_enabled": False, "aggressive_savings": False, "min_preheat_minutes": 45})
+    out = _call({"learning_enabled": False, "aggressive_savings": False, "default_tou_lead_minutes": 60})
     assert "learning_enabled" in out["changed"] and out["changed"]["learning_enabled"]["default"] is True
     assert "aggressive_savings" not in out["changed"]
-    assert out["changed"]["min_preheat_minutes"]["default"] == 30
+    assert out["changed"]["default_tou_lead_minutes"]["default"] == 45
 
 
 def test_secrets_never_leave():

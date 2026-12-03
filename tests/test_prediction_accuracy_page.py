@@ -96,14 +96,14 @@ def test_zoom_and_hover_wiring():
 
 def test_heat_strip_tiles_scorecard_and_seasons():
     assert "heat_runs" in PAGE and "Heat ran" in PAGE + CAT_TEXT
-    for t in ("v4 average miss", "v3 average miss", "v4 runs warm or cold"):
+    for t in ("Standard model (v4) average miss", "v3 average miss", "Standard model (v4) runs warm or cold"):
         assert t in PAGE + CAT_TEXT
     assert "S.data.stats" in PAGE
     # DP-8 is information, never a gate: no ready / pass / fail language, the table only compares
     both = PAGE + CAT_TEXT
     assert 'id="gate-table"' in PAGE and "How each model has scored" in both
     assert "Ready to show v4" not in both and "Pass'" not in both and "'Fail'" not in both
-    assert "v4 beats v3" in both and "v4 beats no change" in both
+    assert "Standard model (v4) beats v3" in both and "Standard model (v4) beats no change" in both
     assert "Settings, Prediction engine" in both  # which engine Status shows is the occupant's choice
     assert 'id="seasons-note"' in PAGE and "Seasons are scored apart" in both
     assert "must pass on its own" not in both
@@ -283,7 +283,7 @@ def test_explanation_and_no_v4_wording():
 def test_sensor_buttons_without_data_are_labelled_or_disabled():
     av = _func("sensorAvail")
     assert "has_v4 === false" in av and "has_readings === false" in av
-    assert "T('sensor.tag_no_v4')" in av and CAT["dashboard.pa.sensor.tag_no_v4"] == "no v4 data yet"
+    assert "T('sensor.tag_no_v4')" in av and CAT["dashboard.pa.sensor.tag_no_v4"] == "no Standard model (v4) data yet"
     assert "#1422" in CAT["dashboard.pa.sensor.why_no_v4"]
     assert "aria-disabled" in _func("renderControls")
 

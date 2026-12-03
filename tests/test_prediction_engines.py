@@ -151,14 +151,9 @@ def test_the_options_form_validates_shadow_against_primary() -> None:
 def _advanced_input() -> dict:
     return {
         "learning_enabled": True,
-        "adaptive_preheat_enabled": True,
         "adaptive_setback_enabled": True,
         "weather_bias_enabled": True,
-        "min_preheat_minutes": 30,
-        "max_preheat_minutes": 240,
-        "default_preheat_minutes": 120,
         "default_tou_lead_minutes": 45,
-        "preheat_safety_margin": 1.3,
         "max_setback_depth_f": 4,
         "aggressive_savings": False,
         "comfort_mode_switch_min_interval_s": 600,
@@ -219,7 +214,7 @@ def test_engine_state_primary_learning_then_ready_and_text() -> None:
     assert s["fallback"] and s["primary_state"] == "learning"
     assert s["text"] == "Prediction: learning — showing the schedule estimate"
     src._v4_fit_running = True
-    assert pe.engine_state(src, {})["text"] == "Learning: v4 is fitting from your history"
+    assert pe.engine_state(src, {})["text"] == "Learning: Standard model (v4) is fitting from your history"
     src._v4_store.v4_model = {"confidence": "low"}
     s = pe.engine_state(src, {})
     assert not s["fallback"] and s["text"] == "" and s["primary_state"] == "ready"

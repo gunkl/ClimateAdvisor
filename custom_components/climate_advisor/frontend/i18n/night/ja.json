@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}：寝室の窓を閉めてください。CAが寝室を{floor}以上に保ちます。",
   "night.sentence_windows_close_predicted": "{t}：寝室の窓を閉めてください（寝室が{target}に達する頃）。CAが{floor}以上に保ちます。",
   "night.sentence_windows_open": "{t}：寝室の窓を開けてください。外気のほうが寝室より涼しくなっています。",
-  "night.source_note": "v4に基づきます。今夜の寝室のプランは、ステータスのグラフにどの予測モデルが表示されていても、常にv4の学習済みの値で作成されます。",
+  "night.source_note": "標準モデル（v4）に基づきます。今夜の寝室のプランは、ステータスのグラフにどの予測モデルが表示されていても、常に標準モデル（v4）の学習済みの値で作成されます。",
   "night.tradeoff": "{label}：{parts}",
   "night.tradeoff_actions_fewer": "{n, plural, other {お客様の操作が#回減ります}}",
   "night.tradeoff_actions_more": "{n, plural, other {お客様の操作が#回増えます}}",

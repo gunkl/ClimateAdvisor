@@ -302,7 +302,7 @@ class TestV4Block:
         assert eng["text"] == "Prediction: learning \u2014 showing the schedule estimate"
         coord._v4_fit_running = True
         eng = _chart(coord)["prediction_engines"]
-        assert eng["fitting"] is True and eng["text"] == "Learning: v4 is fitting from your history"
+        assert eng["fitting"] is True and eng["text"] == "Learning: Standard model (v4) is fitting from your history"
 
     def test_an_unknown_or_duplicate_selection_reads_as_the_defaults(self, tmp_path):
         coord = _coord(tmp_path, model=_model(), archive=_archive_with(tmp_path), last_future=_future())

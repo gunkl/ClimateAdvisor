@@ -154,17 +154,12 @@ Learning only ever gives advice: suggestions never change your settings on their
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | v4 | v4, v3 |
-| **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, v4 |
-| **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time. The three adaptive settings below need it. | On | On, Off |
-| **Adaptive Pre-heat Timing** `adaptive_preheat_enabled` | Times morning pre-heating from how fast your house actually warms, instead of a fixed time. | On | On, Off |
+| **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | Standard model (v4) | Standard model (v4), v3 |
+| **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, Standard model (v4) |
+| **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time. The two adaptive settings below need it. | On | On, Off |
 | **Adaptive Bedtime Setback** `adaptive_setback_enabled` | Sets how far the temperature may drop (or rise) overnight from how fast your house recovers, so it is back on target by morning. | On | On, Off |
 | **Weather Forecast Bias Correction** `weather_bias_enabled` | Corrects tomorrow's forecast for your location, from how far off past forecasts were. | On | On, Off |
-| **Minimum Pre-heat Time** `min_preheat_minutes` | The shortest pre-heat Climate Advisor will ever plan. Must not exceed the maximum. | 30 minutes | 5–60 minutes, in steps of 5 |
-| **Maximum Pre-heat Time** `max_preheat_minutes` | The longest pre-heat Climate Advisor will ever plan. Lower it if the heat comes on too early. | 240 minutes | 30–240 minutes, in steps of 15 |
-| **Default Pre-heat Time** `default_preheat_minutes` | The pre-heat time used until enough has been learned about your house. Must not exceed the maximum. | 120 minutes | 10–120 minutes, in steps of 5 |
 | **TOU Pre-conditioning Lead Time** `default_tou_lead_minutes` | How long before a high-cost period pre-conditioning starts, until your house's real heating and cooling rate is known. | 45 minutes | 30–240 minutes, in steps of 5 |
-| **Pre-heat Safety Margin** `preheat_safety_margin` | Extra time added to the learned pre-heat time, as a multiplier (1.3 = 30% extra). Raise it if the house is still cool at wake-up. | 1.3 | 1.0–2.0, in steps of 0.05 |
 | **Maximum Setback Depth** `max_setback_depth_f` | The largest overnight setback the adaptive setback may choose: how many degrees below (or above) comfort. A *difference*. | 8°F (about 4.4°C) | 1–10°F (0.5–5.6°C) |
 | **Heat/Cool Switch Interval** `comfort_mode_switch_min_interval_s` | The shortest wait between routine switches from heating to cooling or back. A real breach (the room actually past a comfort edge) switches at once. | 600 seconds (10 minutes) | 60–1800 seconds, in steps of 30 |
 | **Prefer savings over comfort** `aggressive_savings` | Favors saving energy: wider temperature swings are allowed before heating or cooling runs. | Off | On, Off |

@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: chiudi le finestre della camera da letto; CA mantiene la camera a {floor} o più.",
   "night.sentence_windows_close_predicted": "{t}: chiudi le finestre della camera da letto (circa quando la camera raggiunge {target}); CA la mantiene a {floor} o più.",
   "night.sentence_windows_open": "{t}: apri le finestre della camera da letto; l’aria esterna è più fresca della camera.",
-  "night.source_note": "Da v4. Il piano di stanotte per la camera da letto si basa sempre sui valori appresi di v4, qualunque modello di previsione mostri il grafico Stato.",
+  "night.source_note": "Dal modello standard (v4). Il piano di stanotte per la camera da letto si basa sempre sui valori appresi del modello standard (v4), qualunque modello di previsione mostri il grafico Stato.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {# azione in meno per te} many {# di azioni in meno per te} other {# azioni in meno per te}}",
   "night.tradeoff_actions_more": "{n, plural, one {# azione in più per te} many {# di azioni in più per te} other {# azioni in più per te}}",

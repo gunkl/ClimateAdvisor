@@ -10,7 +10,7 @@ const engines = {
   primary: 'v4', shadow: 'none', fallback: false, fitting: false, primary_state: 'ready', text: '',
   engines: [
     { id: 'v3', label: 'v3', running: true, primary: false, shadow: false, usable: true, confidence: 'high' },
-    { id: 'v4', label: 'v4', running: true, primary: true, shadow: false, usable: true, confidence: 'ok' },
+    { id: 'v4', label: 'Standard model (v4)', running: true, primary: true, shadow: false, usable: true, confidence: 'ok' },
   ],
 };
 
@@ -54,7 +54,7 @@ test.describe('v4 _ca line on the Status chart (Issue #1400)', () => {
     });
     expect(ds).not.toBeNull();
     expect(ds.hidden).toBe(false);
-    expect(ds.label).toBe('v4 Climate Advisor reading');
+    expect(ds.label).toBe('Standard model (v4) Climate Advisor reading');
     expect(ds.n).toBe(96); // 48 archived (4 h ahead) + 48 future points
   });
 
@@ -104,7 +104,7 @@ test.describe('Prediction accuracy page with an empty v4 archive (Issue #1400)',
     await expect(tiles).toContainText(fixture.stats.v3_mae.toFixed(2));
     await expect(tiles).toContainText('“No change” guess');
     await expect(tiles).toContainText(fixture.stats.flat_mae.toFixed(2));
-    await expect(tiles).toContainText('no v4 predictions scored here yet');
+    await expect(tiles).toContainText('no Standard model (v4) predictions scored here yet');
     await expect(page.locator('#empty-state')).toHaveCount(0);
     const names = await page.locator('#grp-sensor button').allTextContents();
     expect(names.filter((n) => n === 'Climate Advisor reading').length).toBe(1);
@@ -123,7 +123,7 @@ test.describe('CA-reading swap breaks with v4 switched off (Issue #1400 follow-u
         primary: 'v3',
         engines: [
           { id: 'v3', label: 'v3', running: true, primary: true, shadow: false, usable: true, confidence: 'high' },
-          { id: 'v4', label: 'v4', running: false, primary: false, shadow: false, usable: false, confidence: 'none' },
+          { id: 'v4', label: 'Standard model (v4)', running: false, primary: false, shadow: false, usable: false, confidence: 'none' },
         ],
       });
       body.v4 = { ready: false, reason: 'not_running', leads: [], sensors: [] }; // no v4.breaks at all

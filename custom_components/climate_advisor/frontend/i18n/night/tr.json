@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}: Yatak odası pencerelerini kapatın; CA yatak odasını {floor} veya üzerinde tutar.",
   "night.sentence_windows_close_predicted": "{t}: Yatak odası pencerelerini kapatın (yaklaşık yatak odası {target} değerine ulaştığında); CA onu en az {floor} değerinde tutar.",
   "night.sentence_windows_open": "{t}: Yatak odası pencerelerini açın; dış hava yatak odasından daha serin.",
-  "night.source_note": "v4'ten. Bu geceki yatak odası planı, Durum grafiğinde hangi tahmin modeli gösterilirse gösterilsin her zaman v4'ün öğrenilmiş hızlarına dayanır.",
+  "night.source_note": "Standart model (v4)'ten. Bu geceki yatak odası planı, Durum grafiğinde hangi tahmin modeli gösterilirse gösterilsin her zaman Standart model (v4)'ün öğrenilmiş hızlarına dayanır.",
   "night.tradeoff": "{label}: {parts}",
   "night.tradeoff_actions_fewer": "{n, plural, one {sizin için # işlem daha az} other {sizin için # işlem daha az}}",
   "night.tradeoff_actions_more": "{n, plural, one {sizin için # işlem daha fazla} other {sizin için # işlem daha fazla}}",

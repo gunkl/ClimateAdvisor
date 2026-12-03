@@ -25,7 +25,7 @@
   "night.sentence_windows_close": "{t}：請關上臥室窗戶；CA 會讓臥室維持在 {floor} 以上。",
   "night.sentence_windows_close_predicted": "{t}：請關上臥室窗戶（大約在臥室達到 {target} 時）；CA 會讓臥室維持在 {floor} 以上。",
   "night.sentence_windows_open": "{t}：請打開臥室窗戶；戶外空氣比臥室涼。",
-  "night.source_note": "來自 v4。不論「狀態」圖表顯示哪個預測模型，今晚的臥室計畫一律根據 v4 學到的升降溫速率擬定。",
+  "night.source_note": "來自標準模型（v4）。不論「狀態」圖表顯示哪個預測模型，今晚的臥室計畫一律根據標準模型（v4）學到的升降溫速率擬定。",
   "night.tradeoff": "{label}：{parts}",
   "night.tradeoff_actions_fewer": "{n, plural, other {您少做 # 件事}}",
   "night.tradeoff_actions_more": "{n, plural, other {您多做 # 件事}}",

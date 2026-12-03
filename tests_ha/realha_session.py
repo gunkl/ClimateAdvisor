@@ -75,6 +75,7 @@ from tools.sim_harness.scenario_model import (
     daily_schedule_fires_at,
     merged_scenario_config,
     parse_event_time,
+    pin_scenario_emitter_model,
     pin_scenario_thermal_model,
     pin_scenario_v4_model,
     pre_cool_timer_fired_at,
@@ -480,6 +481,9 @@ class RealHASession:
         # Issue #1230 R6b: the zone's fitted v4 model
         if isinstance(self.scenario.get("v4_model"), dict):
             pin_scenario_v4_model(self.coordinator, self.scenario["v4_model"])
+        # Issue #1775: the radiator / underfloor model, for a zone whose primary engine is the emitter model
+        if isinstance(self.scenario.get("emitter_model"), dict):
+            pin_scenario_emitter_model(self.coordinator, self.scenario["emitter_model"])
 
     # ------------------------------------------------------------- Session API
     def now(self) -> datetime:

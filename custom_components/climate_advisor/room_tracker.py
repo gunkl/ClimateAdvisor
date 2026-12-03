@@ -11,7 +11,11 @@ re-decides a room
 * when the room's sensor changes state (``async_track_state_change_event``) or reports the same value again
   (``async_track_state_report_event``: a steady sensor that was silent comes back the moment it speaks), and
 * when a minimum hold ends (a one-shot timer per room, armed only while a state is being held), so a steady
-  room is released ten minutes after it is allowed to be, not at the next cycle, and
+  room is released ten minutes after it is allowed to be, not at the next cycle,
+* when a room's sensor reaches ``ROOM_STALE_MINUTES`` of silence (a one-shot timer per room armed at
+  ``last seen + ROOM_STALE_MINUTES`` and re-armed on every report), so a silent sensor shows unavailable at 120
+  minutes, not at some later cycle,
+* when the thermostat's state changes (its ``hvac_action`` is shown on every room as ``zone_hvac_action``), and
 * whenever the zone's coordinator updates (each cycle and every refresh request, which is what a change of the
   occupancy mode, the classification or the schedule band causes): the room entities call ``refresh`` from their
   coordinator update, so the band in force is re-read at once, and a sensor that went silent is noticed.
@@ -22,7 +26,10 @@ test), so nothing is written to the state machine for a refresh that changed not
 The latch (the held state and when it was entered) lives in memory only. After a restart or a reload the first
 reading starts a room fresh, with no minimum hold: the room shows the plain answer for the band in force. Persisting
 it would add a stored format for ten minutes of hysteresis; the unit tests pin that the rule itself behaves the same
-from a cold start.
+from a cold start. While running, the latch survives a short dropout: a room whose sensor is unavailable or silent for
+up to ``ROOM_DROPOUT_GRACE_MINUTES`` keeps its last held state and entry time (the entity shows unavailable meanwhile)
+and decides with them when the sensor returns; the hold clock keeps running through the gap. A longer outage starts
+the room fresh (pure helpers ``room_demand.latch_for_decision`` / ``latch_after``).
 
 A room is never re-validated here: its sensor may later have become the zone's main sensor, the outdoor sensor or a
 thermostat companion, or lost its temperature class (the options form only checks when a room is saved). Such a room
@@ -53,6 +60,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_TEMP_UNIT,
+    INDOOR_SENSOR_STALE_HOURS,
     ROOM_MIN_HOLD_MINUTES,
     ROOM_STALE_MINUTES,
     TEMP_SOURCE_INPUT_NUMBER,
@@ -60,11 +68,23 @@ from .const import (
 )
 from .room_demand import (
     STATE_UNAVAILABLE,
+    RoomLatch,
     band_edges,
     decide_room_demand,
+    latch_after,
+    latch_for_decision,
     offset_from_main,
 )
-from .temperature import CELSIUS, FAHRENHEIT, is_timestamp_stale, read_sensor_state_f
+from .temperature import (
+    CELSIUS,
+    FAHRENHEIT,
+    is_sensor_stale,
+    is_timestamp_stale,
+    read_attribute_temp_f,
+    read_sensor_state_f,
+    stale_check_applies,
+    state_last_seen,
+)
 
 if TYPE_CHECKING:
     from .coordinator import ClimateAdvisorCoordinator
@@ -127,12 +147,6 @@ def read_room_temp_f(state: Any, default_unit: str) -> tuple[float | None, str |
     return read_sensor_state_f(state, unit)
 
 
-def state_last_seen(state: Any) -> datetime | None:
-    """When the sensor last reported: ``last_reported``, else ``last_updated`` (as ``temperature.is_sensor_stale``)."""
-    seen = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
-    return seen if isinstance(seen, datetime) else None
-
-
 def read_room_temps_f(
     hass: HomeAssistant, rooms: Sequence[Mapping[str, Any]], default_unit: str, now: datetime
 ) -> dict[str, float | None]:
@@ -186,11 +200,14 @@ class RoomDemandTracker:
         self._coordinator = coordinator
         self._rooms: dict[str, Mapping[str, Any]] = {str(room["id"]): room for room in rooms}
         self._band = band
-        self._latch: dict[str, tuple[str | None, datetime | None]] = {}
+        self._latch: dict[str, RoomLatch] = {}
         self._readings: dict[str, RoomReading] = {}
         self._listeners: dict[str, list[Callable[[], None]]] = {}
         self._warned: set[tuple[str, str]] = set()
         self._hold_timers: dict[str, Callable[[], None]] = {}
+        # room id -> (the sensor timestamp the timer was armed for, cancel): re-armed only when the timestamp moves.
+        self._stale_timers: dict[str, tuple[datetime, Callable[[], None]]] = {}
+        self._last_seen: dict[str, datetime | None] = {}
 
     # --- Lifecycle -------------------------------------------------------------------------------------------
     @callback
@@ -206,6 +223,11 @@ class RoomDemandTracker:
             if sensors
             else []
         )
+        # The thermostat's hvac_action is shown on every room (zone_hvac_action) and drives nothing else here: follow
+        # its state changes only (a repeated report changes nothing shown).
+        climate = str(self._coordinator.config.get("climate_entity") or "")
+        if climate:
+            unsubs.append(async_track_state_change_event(self._hass, [climate], self._async_sensor_changed))
         for room_id in self._rooms:
             self.refresh(room_id)
 
@@ -216,16 +238,20 @@ class RoomDemandTracker:
             for cancel in self._hold_timers.values():
                 cancel()
             self._hold_timers.clear()
+            for _seen, cancel_stale in self._stale_timers.values():
+                cancel_stale()
+            self._stale_timers.clear()
             self._listeners.clear()
 
         return _stop
 
     @callback
     def _async_sensor_changed(self, event: Event[Any]) -> None:
-        """A change or a repeated report of a room sensor's state."""
+        """A change or a repeated report of a room sensor's state, or a change of the thermostat's state."""
         entity_id = event.data["entity_id"]
+        thermostat = entity_id == self._coordinator.config.get("climate_entity")
         for room_id, room in self._rooms.items():
-            if self._sensor_of(room) == entity_id:
+            if thermostat or self._sensor_of(room) == entity_id:
                 self.refresh(room_id)
 
     # --- Reading ---------------------------------------------------------------------------------------------
@@ -259,8 +285,10 @@ class RoomDemandTracker:
                 room_id, "evaluate", "Room evaluation failed: room=%s (shown as unavailable)", exc_info=True
             )
             self._latch.pop(room_id, None)
+            self._last_seen[room_id] = None
             new = RoomReading(STATE_UNAVAILABLE, None, None, None, None, None, None, None, False)
         self._arm_hold_timer(room_id)
+        self._arm_stale_timer(room_id)
         if new != self._readings.get(room_id):
             self._readings[room_id] = new
             for listener in list(self._listeners.get(room_id, ())):
@@ -272,7 +300,7 @@ class RoomDemandTracker:
         cancel = self._hold_timers.pop(room_id, None)
         if cancel is not None:
             cancel()
-        since = self._latch.get(room_id, (None, None))[1]
+        since = self._latch.get(room_id, RoomLatch()).since
         if since is None:
             return
         remaining = timedelta(minutes=ROOM_MIN_HOLD_MINUTES) - (dt_util.utcnow() - since)
@@ -286,6 +314,39 @@ class RoomDemandTracker:
 
         self._hold_timers[room_id] = async_call_later(self._hass, remaining.total_seconds() + 1.0, _hold_ended)
 
+    def _arm_stale_timer(self, room_id: str) -> None:
+        """Re-decide the room the moment its sensor has been silent for ``ROOM_STALE_MINUTES``.
+
+        One one-shot per room at ``last seen + ROOM_STALE_MINUTES`` (one second after, as the rule is "more than"),
+        kept while the sensor's last-seen time is unchanged and re-armed when it moves, so a silent sensor shows
+        unavailable at 120 minutes and not at the next coordinator cycle that happens to follow.
+        """
+        seen = self._last_seen.get(room_id)
+        armed = self._stale_timers.get(room_id)
+        if armed is not None and armed[0] == seen:
+            return
+        if armed is not None:
+            armed[1]()
+            del self._stale_timers[room_id]
+        if seen is None:
+            return
+        try:
+            remaining = timedelta(minutes=ROOM_STALE_MINUTES) - (dt_util.utcnow() - seen)
+        except TypeError:  # naive against aware: the rule treats such a time as fresh forever, so no timer
+            return
+        if remaining < timedelta(0):
+            return  # already stale: the room is unavailable now, a report re-arms
+
+        @callback
+        def _went_silent(_now: datetime) -> None:
+            self._stale_timers.pop(room_id, None)
+            self.refresh(room_id)
+
+        self._stale_timers[room_id] = (
+            seen,
+            async_call_later(self._hass, remaining.total_seconds() + 1.0, _went_silent),
+        )
+
     # --- Evaluation ------------------------------------------------------------------------------------------
     @staticmethod
     def _sensor_of(room: Mapping[str, Any]) -> str:
@@ -297,17 +358,21 @@ class RoomDemandTracker:
         state = self._hass.states.get(self._sensor_of(room))
         temp_f, _reason = read_room_temp_f(state, unit)
         band = self._band()
-        latch_state, latch_since = self._latch.get(room_id, (None, None))
+        now = dt_util.utcnow()
+        held = self._latch.get(room_id, RoomLatch())
+        latch_state, latch_since = latch_for_decision(held, now)
+        last_seen = state_last_seen(state)
+        self._last_seen[room_id] = last_seen
         decision = decide_room_demand(
             temp_f=temp_f,
             band=band,
             latch_state=latch_state,
             latch_since=latch_since,
-            last_seen=state_last_seen(state),
+            last_seen=last_seen,
             available=temp_f is not None,
-            now=dt_util.utcnow(),
+            now=now,
         )
-        self._latch[room_id] = (decision.latch_state, decision.latch_since)
+        self._latch[room_id] = latch_after(held, decision, now)
         edges = band_edges(band)
         context = band.get("context") if band else None
         return RoomReading(
@@ -323,12 +388,31 @@ class RoomDemandTracker:
         )
 
     def _main_temp_f(self) -> float | None:
-        """The zone's always-primary indoor reading (never the sleep-window swap), None when it cannot be read."""
-        try:
-            return self._coordinator._get_indoor_temp_with_provenance().primary_value
-        except Exception:  # noqa: BLE001 - the offset attribute must not take the room's decision down with it
-            self._warn_once("zone", "main", "Main indoor reading failed for room offsets: scope=%s", exc_info=True)
-            return None
+        """The zone's main indoor reading in F for the offset, read without the indoor resolver's side effects.
+
+        The resolver (``_get_indoor_temp_with_provenance``) keeps companion and recalibration state, so it must not run
+        on every room event. This reads the same entity it would call primary: the configured indoor sensor (or
+        ``input_number``) when that is the source, else the thermostat's ``current_temperature``. The sensor is read
+        exactly like a room sensor (its own unit, else the zone's), and a silent sensor (``INDOOR_SENSOR_STALE_HOURS``;
+        not an ``input_number``) reads nothing, so the offset is None. Not the sleep-window swap, and not the finer
+        companion sensor a thermostat may have (a display difference of a fraction of a degree).
+        """
+        config = self._coordinator.config
+        unit = config.get(CONF_TEMP_UNIT, FAHRENHEIT)
+        source = config.get("indoor_temp_source")
+        if source in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
+            entity_id = str(config.get("indoor_temp_entity") or "")
+            state = self._hass.states.get(entity_id)
+            value_f, _reason = read_room_temp_f(state, unit)
+            if (
+                value_f is not None
+                and stale_check_applies(entity_id, source)
+                and is_sensor_stale(state, INDOOR_SENSOR_STALE_HOURS, dt_util.utcnow())
+            ):
+                return None
+            return value_f
+        thermostat = self._hass.states.get(str(config.get("climate_entity") or ""))
+        return read_attribute_temp_f(thermostat, "current_temperature", unit)[0]
 
     # --- Logging ---------------------------------------------------------------------------------------------
     def _warn_once(self, room_id: str, kind: str, message: str, *, exc_info: bool = False) -> None:

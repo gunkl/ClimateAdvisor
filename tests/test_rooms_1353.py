@@ -4,8 +4,9 @@ Occupant view: in Configure → Rooms the owner lists up to 10 rooms, each a nam
 A room can not use the zone's main indoor sensor or the thermostat's own sensor (the zone already reads
 those), a sensor that is not a temperature, a sensor another room uses, or a name another room has. Editing
 a room keeps its id (its future outputs are keyed by it) and any field a later release stored on it. Saving
-needs no reload, so no "reload needed" repair appears. The real flow is driven through Home Assistant in
-``tests_ha/test_rooms_options_1353.py``; this file covers the pure rules and the step handlers directly.
+raises the usual "reload needed" repair (since 0.9.129; new rooms appear after the reload). The real flow is driven
+through Home Assistant in ``tests_ha/test_rooms_options_1353.py``; this file covers the pure rules and the step
+handlers directly.
 """
 
 from __future__ import annotations

@@ -798,9 +798,9 @@
       "room_comfort_demand": {
         "name": "{room} zapotrzebowanie na komfort",
         "state": {
-          "heat_needed": "potrzebne ogrzewanie",
-          "cool_needed": "potrzebne chłodzenie",
-          "satisfied": "w normie"
+          "heat_needed": "Potrzebne ogrzewanie",
+          "cool_needed": "Potrzebne chłodzenie",
+          "satisfied": "W normie"
         }
       },
       "room_comfort_delta": {

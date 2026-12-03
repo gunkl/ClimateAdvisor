@@ -1,13 +1,13 @@
 """Issue #1353 (R3a PR 3): each room of a zone gets a "comfort demand" sensor and a "comfort delta" sensor.
 
-Occupant story: the owner lists "Office" and "Bedroom" in Configure -> Rooms. After the zone reloads, each room shows
-"heat needed", "cool needed" or "satisfied" against the comfort band the zone holds right now (the same edges as the
-Heat / Cool Threshold sensors), and a second, disabled-by-default sensor with how many degrees outside the band the
-room is. They read the room's own sensor, not the thermostat's. A room right at the edge does not flicker: it needs
-half a degree past the edge to change, half a degree back to release, and holds each state at least ten minutes. A
-sensor that goes silent or unavailable makes the room's outputs unavailable. Observe-only keeps publishing. Deleting a
-room removes its two entities. A zone whose room later turns out to share a sensor with the main indoor sensor keeps
-running.
+Occupant story: the owner lists "Office" and "Bedroom" in Configure -> Rooms. After the reload that saving asks for,
+each room shows "heat needed", "cool needed" or "satisfied" against the comfort band the zone holds right now (the
+same edges as the Heat / Cool Threshold sensors), and a second, disabled-by-default sensor with how many degrees
+outside the band the room is. They read the room's own sensor, not the thermostat's. A room right at the edge does not
+flicker: it needs half a degree past the edge to change, half a degree back to release, and holds each state at least
+ten minutes. A sensor that goes silent or unavailable makes the room's outputs unavailable, and a short dropout (15
+minutes or less) does not make a room forget its state. Observe-only keeps publishing. Deleting a room removes its two
+entities at once. A zone whose room later turns out to share a sensor with the main indoor sensor keeps running.
 
 Real Home Assistant: the entity and device registries, the translation loader, the options flow, the issue registry,
 the state machine and the frozen clock (``house.advance``); the real coordinator and sensor platform.
@@ -206,7 +206,7 @@ async def test_demand_follows_the_room_sensor_against_the_band_with_hysteresis_a
     assert mid  # (the other room stayed in the middle of the band all along)
 
 
-async def test_a_room_at_the_edge_does_not_chatter_and_one_blip_changes_nothing_shown(make_house) -> None:
+async def test_a_room_at_the_edge_does_not_chatter_in_the_entry_or_the_release_zone(make_house) -> None:
     house = await _house(make_house)
     low, _high = _band(house)
     await house.advance(minutes=11)
@@ -220,7 +220,8 @@ async def test_a_room_at_the_edge_does_not_chatter_and_one_blip_changes_nothing_
 
     house.hass.bus.async_listen("state_changed", lambda e: _record(e) if e.data["entity_id"] == entity_id else None)
 
-    # Noise of +-0.3 degrees around the low edge for three hours, a reading every 3 minutes.
+    # Entry side: noise of +-0.35 degrees around the low edge for three hours, a reading every 3 minutes. Inside the
+    # 0.5 margin the room is never "heat needed".
     wobble = (-0.3, 0.3, -0.2, 0.25, -0.35, 0.2)
     for i in range(60):
         await _set_room(house, OFFICE, low + wobble[i % len(wobble)])
@@ -232,6 +233,19 @@ async def test_a_room_at_the_edge_does_not_chatter_and_one_blip_changes_nothing_
         await _set_room(house, OFFICE, low - 1.0 + wobble[i % len(wobble)] / 2)
         await house.advance(minutes=3)
     assert changes == ["heat_needed"]
+
+    # Release side: now latched, the room warms into the release zone (back inside the band, but not 0.5 inside). Noise
+    # between the edge and 0.45 inside it, for three hours, must not release the room.
+    zone = (0.1, 0.45, 0.2, 0.4, 0.15, 0.35)
+    for i in range(60):
+        await _set_room(house, OFFICE, low + zone[i % len(zone)])
+        await house.advance(minutes=3)
+    assert changes == ["heat_needed"], "in the release zone a latched room is not released, however long it stays"
+    assert _demand(house).attributes["delta"] == 0.0, "inside the band (so delta 0) and still heat needed"
+
+    # Only a clear 0.5 back inside releases it, once.
+    await _set_room(house, OFFICE, low + 0.7)
+    assert changes == ["heat_needed", "satisfied"]
 
 
 async def test_unavailable_stale_and_non_numeric_sensors_make_the_room_unavailable_and_it_recovers(make_house) -> None:
@@ -277,7 +291,7 @@ async def test_unavailable_stale_and_non_numeric_sensors_make_the_room_unavailab
     assert _demand(house).state == "satisfied"
 
 
-async def test_delta_sensor_enabled_shows_the_signed_distance_and_never_a_temperature_class(make_house) -> None:
+async def test_delta_sensor_enabled_shows_the_signed_distance_as_a_temperature_delta(make_house) -> None:
     house = await _house(make_house)
     registry = er.async_get(house.hass)
     delta_id = _entity_id(house, OFFICE_ID, "delta")
@@ -288,7 +302,7 @@ async def test_delta_sensor_enabled_shows_the_signed_distance_and_never_a_temper
     state = house.hass.states.get(delta_id)
     assert state.state == "0.0"
     assert state.attributes["unit_of_measurement"] == "°F"
-    assert "device_class" not in state.attributes, "a temperature class would let HA convert the delta with an offset"
+    assert state.attributes["device_class"] == "temperature_delta", "scale-only conversion for a difference"
     assert state.attributes["state_class"] == "measurement"
     await house.advance(minutes=11)
     await _set_room(house, OFFICE, low - 2.3)
@@ -326,6 +340,27 @@ async def test_a_celsius_install_shows_the_delta_in_celsius_not_fahrenheit(make_
     await house.advance(minutes=11)
     await _set_room(house, OFFICE, round(high + 0.4, 2))
     assert _demand(house).state == "cool_needed"
+
+
+async def test_changing_the_delta_sensors_unit_scales_and_never_adds_the_offset(make_house) -> None:
+    """The reason for temperature_delta: a unit change in the entity settings converts by scale (2 F is 1.1 C)."""
+    house = await _house(make_house)
+    registry = er.async_get(house.hass)
+    delta_id = _entity_id(house, OFFICE_ID, "delta")
+    registry.async_update_entity(delta_id, disabled_by=None)
+    await house.reload_zone()
+    low, _high = _band(house)
+    await house.advance(minutes=11)
+    await _set_room(house, OFFICE, low - 2.0)
+    assert float(house.hass.states.get(delta_id).state) == pytest.approx(-2.0, abs=0.05)
+
+    registry.async_update_entity_options(delta_id, "sensor", {"unit_of_measurement": "°C"})
+    await house.reload_zone()
+    state = house.hass.states.get(delta_id)
+    assert state.attributes["unit_of_measurement"] == "°C"
+    assert float(state.state) == pytest.approx(-2.0 / 1.8, abs=0.06), (
+        "a temperature class would say about -16.7 (-2 F - 32)"
+    )
 
 
 async def test_observe_only_keeps_publishing_and_says_so(make_house) -> None:
@@ -471,9 +506,54 @@ async def test_the_catalog_files_are_the_ones_the_code_names() -> None:
     assert "{room}" in sensor["room_comfort_delta"]["name"]
 
 
-async def test_one_unavailable_blip_shows_unavailable_once_and_the_room_restarts_fresh(make_house) -> None:
+async def test_a_five_minute_blip_in_the_release_zone_keeps_the_state(make_house) -> None:
+    """A room latched heat_needed that is in the release zone (0.3 F inside the edge) comes back heat_needed."""
     house = await _house(make_house)
     low, _high = _band(house)
+    entity_id = _entity_id(house, OFFICE_ID, "demand")
+    await house.advance(minutes=11)
+    await _set_room(house, OFFICE, low - 1.0)
+    assert _demand(house).state == "heat_needed"
+    await house.advance(minutes=11)
+    await _set_room(house, OFFICE, low + 0.3)  # release zone: inside the band, not 0.5 inside
+    assert _demand(house).state == "heat_needed"
+
+    seen: list[str] = []
+    house.hass.bus.async_listen(
+        "state_changed",
+        lambda e: (
+            seen.append(e.data["new_state"].state)
+            if e.data["entity_id"] == entity_id and e.data["old_state"].state != e.data["new_state"].state
+            else None
+        ),
+    )
+    await _set_room(house, OFFICE, "unavailable")
+    assert house.hass.states.get(entity_id).state == STATE_UNAVAILABLE, "the dropout itself is still shown"
+    await house.advance(minutes=5)
+    await _set_room(house, OFFICE, low + 0.3)
+    assert seen == [STATE_UNAVAILABLE, "heat_needed"], "a fresh start would have said satisfied"
+
+
+async def test_a_twenty_minute_outage_resets_the_room(make_house) -> None:
+    house = await _house(make_house)
+    low, _high = _band(house)
+    await house.advance(minutes=11)
+    await _set_room(house, OFFICE, low - 1.0)
+    await house.advance(minutes=11)
+    await _set_room(house, OFFICE, low + 0.3)
+    assert _demand(house).state == "heat_needed"
+
+    await _set_room(house, OFFICE, "unavailable")
+    await house.advance(minutes=20)
+    await house.coordinator.async_refresh()  # a cycle during the outage: still unavailable, the grace is over
+    await house._drain()
+    assert _demand(house).state == STATE_UNAVAILABLE
+    await _set_room(house, OFFICE, low + 0.3)
+    assert _demand(house).state == "satisfied", "after more than 15 minutes the room starts fresh: no latch"
+
+
+async def test_a_steady_room_with_one_blip_is_unavailable_once_then_the_same_state(make_house) -> None:
+    house = await _house(make_house)
     entity_id = _entity_id(house, OFFICE_ID, "demand")
     await house.advance(minutes=11)
     seen: list[str] = []
@@ -485,24 +565,31 @@ async def test_one_unavailable_blip_shows_unavailable_once_and_the_room_restarts
             else None
         ),
     )
-
-    # A steady room in the middle of the band: one blip shows unavailable, then the same state, once each.
     await _set_room(house, OFFICE, "unavailable")
     await _set_room(house, OFFICE, 72.0)
     assert seen == [STATE_UNAVAILABLE, "satisfied"]
 
-    # A cold room: the blip does not stop it being heat needed, and it keeps that state through the noise after.
-    await house.advance(minutes=11)
-    seen.clear()
-    await _set_room(house, OFFICE, low - 1.0)
-    await _set_room(house, OFFICE, "unavailable")
-    await _set_room(house, OFFICE, low - 1.0)
-    assert seen == ["heat_needed", STATE_UNAVAILABLE, "heat_needed"]
-    seen.clear()
-    for i in range(10):
-        await _set_room(house, OFFICE, low - 1.0 + (0.2 if i % 2 else -0.2))
-        await house.advance(minutes=3)
-    assert "satisfied" not in seen
+
+async def test_a_silent_sensor_goes_unavailable_at_two_hours_not_at_the_next_cycle(make_house) -> None:
+    house = await _house(make_house)
+    entity_id = _entity_id(house, OFFICE_ID, "demand")
+    house.hass.states.async_set(OFFICE, "72.0", _TEMP_F)  # a report now
+    await house._drain()
+    await house.advance(minutes=119)
+    assert house.hass.states.get(entity_id).state == "satisfied"
+    await house.advance(minutes=2)  # 121 minutes after the report: the one-shot timer fired, no cycle needed
+    assert house.hass.states.get(entity_id).state == STATE_UNAVAILABLE
+
+
+async def test_the_zone_hvac_action_on_a_room_follows_the_thermostat_at_once(make_house) -> None:
+    house = await _house(make_house)
+    climate_id = house.ca_entry.data["climate_entity"]
+    state = house.hass.states.get(climate_id)
+    before = _demand(house).attributes["zone_hvac_action"]
+    new_action = "cooling" if before != "cooling" else "heating"
+    house.hass.states.async_set(climate_id, state.state, {**state.attributes, "hvac_action": new_action})
+    await house._drain()
+    assert _demand(house).attributes["zone_hvac_action"] == new_action
 
 
 async def test_a_refresh_that_changes_nothing_writes_no_state(make_house) -> None:

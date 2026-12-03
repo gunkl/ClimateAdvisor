@@ -960,14 +960,18 @@ class ClimateAdvisorRoomDeltaSensor(_ClimateAdvisorRoomSensor):
     """How far outside the comfort band a room is, signed, in the zone's display unit; 0 inside the band (#1353).
 
     Negative below the band's low edge, positive above its high edge. Disabled by default (the demand sensor carries
-    the same number as its ``delta`` attribute). It has NO temperature device class on purpose: Home Assistant would
-    convert a temperature-class value between units with the +32 / -32 offset, which is wrong for a difference, so the
-    unit is set explicitly and the delta is converted by scale only (``display_delta``).
+    the same number as its ``delta`` attribute). Its device class is ``temperature_delta`` (a difference of
+    temperatures), NOT ``temperature``: Home Assistant converts a temperature-class value between units with the
+    +32 / -32 offset, which is wrong for a difference, while ``temperature_delta`` converts by scale only, so a
+    unit change (entity settings, or statistics) never turns a 2 degree gap into 35.6. The unit is set explicitly and
+    the native value is the delta in the zone's display unit (``display_delta``, scale only). The class exists in
+    every Home Assistant this integration supports (it is in 2025.11 and later; hacs.json asks for 2026.3).
     """
 
     _kind = KIND_DELTA
     _room_translation_key = "room_comfort_delta"
     _attr_entity_registry_enabled_default = False
+    _attr_device_class = SensorDeviceClass.TEMPERATURE_DELTA
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     @property

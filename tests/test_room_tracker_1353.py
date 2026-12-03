@@ -23,23 +23,30 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 if "homeassistant" not in sys.modules:
-    from conftest import _install_ha_stubs
+    from tools.sim_harness.ha_stubs import install_ha_stubs
 
-    _install_ha_stubs()
+    install_ha_stubs()
 
 import pytest  # noqa: E402
 
 from custom_components.climate_advisor import room_tracker  # noqa: E402
 from custom_components.climate_advisor import sensor as sensor_platform  # noqa: E402
 from custom_components.climate_advisor.chart_log import ChartStateLog  # noqa: E402
-from custom_components.climate_advisor.const import ROOM_MIN_HOLD_MINUTES, ROOM_STALE_MINUTES  # noqa: E402
+from custom_components.climate_advisor.const import (  # noqa: E402
+    ROOM_DROPOUT_GRACE_MINUTES,
+    ROOM_MIN_HOLD_MINUTES,
+    ROOM_STALE_MINUTES,
+)
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.room_demand import (  # noqa: E402
     STATE_COOL_NEEDED,
     STATE_HEAT_NEEDED,
     STATE_SATISFIED,
     STATE_UNAVAILABLE,
+    RoomLatch,
     decide_room_demand,
+    latch_after,
+    latch_for_decision,
 )
 from custom_components.climate_advisor.room_tracker import (  # noqa: E402
     RoomDemandTracker,
@@ -48,8 +55,8 @@ from custom_components.climate_advisor.room_tracker import (  # noqa: E402
     read_room_temps_f,
     room_id_of_unique_id,
     room_unique_id,
-    state_last_seen,
 )
+from custom_components.climate_advisor.temperature import state_last_seen  # noqa: E402
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
 BAND = {"heat": 70.0, "cool": 75.0, "context": "comfort", "provisional": False}
@@ -212,7 +219,13 @@ def _tracker(monkeypatch, states: dict, *, band=BAND, rooms=(ROOM,), unit="fahre
     cancelled: list = []
     monkeypatch.setattr(room_tracker, "dt_util", SimpleNamespace(utcnow=clock.utcnow))
 
+    stale_timers: list = []
+    stale_cancelled: list = []
+
     def _later(_hass, delay, action):
+        if action.__name__ == "_went_silent":
+            stale_timers.append((delay, action))
+            return lambda: stale_cancelled.append(action)
         timers.append((delay, action))
         return lambda: cancelled.append(action)
 
@@ -228,16 +241,22 @@ def _tracker(monkeypatch, states: dict, *, band=BAND, rooms=(ROOM,), unit="fahre
         "async_track_state_report_event",
         lambda _hass, ids, action: subscriptions.append(("report", list(ids), action)) or (lambda: None),
     )
+    states.setdefault("sensor.hall", _state(main_f))
     coordinator = SimpleNamespace(
-        config={"temp_unit": unit, "indoor_temp_source": "sensor", "indoor_temp_entity": "sensor.hall"},
+        config={
+            "temp_unit": unit,
+            "indoor_temp_source": "sensor",
+            "indoor_temp_entity": "sensor.hall",
+            "climate_entity": "climate.house",
+        },
         automation_enabled=True,
-        _get_indoor_temp_with_provenance=lambda: SimpleNamespace(primary_value=main_f),
         _read_chart_hvac_action=lambda: hvac,
         _companion_temp_sensors=lambda: ("sensor.companion",),
     )
     hass = SimpleNamespace(states=_States(states))
     tracker = RoomDemandTracker(hass, coordinator, list(rooms), lambda: band)
     tracker.clock, tracker.timers, tracker.cancelled, tracker.subscriptions = clock, timers, cancelled, subscriptions  # type: ignore[attr-defined]
+    tracker.stale_timers, tracker.stale_cancelled = stale_timers, stale_cancelled  # type: ignore[attr-defined]
     tracker.coordinator, tracker.hass = coordinator, hass  # type: ignore[attr-defined]
     return tracker
 
@@ -266,13 +285,21 @@ class TestTracker:
         assert kinds == {
             ("change", ("sensor.den", ROOM["sensor"])),
             ("report", ("sensor.den", ROOM["sensor"])),
+            ("change", ("climate.house",)),  # the thermostat: its hvac_action is shown on every room
         }
 
-    def test_a_room_with_no_sensor_subscribes_to_nothing_and_shows_unavailable(self, monkeypatch):
+    def test_a_room_with_no_sensor_follows_only_the_thermostat_and_shows_unavailable(self, monkeypatch):
         tracker = _tracker(monkeypatch, {}, rooms=[{"id": "c" * 32, "name": "X"}])
         tracker.async_start()
-        assert tracker.subscriptions == []
+        assert [(kind, ids) for kind, ids, _ in tracker.subscriptions] == [("change", ["climate.house"])]
         assert tracker.reading("c" * 32).state == STATE_UNAVAILABLE
+
+    def test_a_zone_without_a_thermostat_entity_follows_only_the_room_sensors(self, monkeypatch):
+        tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)})
+        del tracker.coordinator.config["climate_entity"]
+        tracker.async_start()
+        assert {kind for kind, _ids, _ in tracker.subscriptions} == {"change", "report"}
+        assert all("climate.house" not in ids for _kind, ids, _ in tracker.subscriptions)
 
     def test_listeners_hear_only_a_changed_result_and_can_unsubscribe(self, monkeypatch):
         states = {ROOM["sensor"]: _state(72.0)}
@@ -337,19 +364,46 @@ class TestTracker:
         heard: list = []
         tracker.async_add_listener(ROOM["id"], lambda: heard.append(1))
         stop()
-        assert len(tracker.cancelled) == 1
+        assert len(tracker.cancelled) == 1 and len(tracker.stale_cancelled) == 1
         tracker._listeners.clear()
         assert heard == []
 
-    def test_unavailable_resets_the_latch_and_comes_back_fresh(self, monkeypatch):
+    def test_a_short_dropout_keeps_the_latch_and_the_dwell_clock_keeps_running(self, monkeypatch):
+        states = {ROOM["sensor"]: _state(69.0)}
+        tracker = _tracker(monkeypatch, states)
+        tracker.async_start()  # heat_needed, entered at NOW
+        tracker.clock.advance(minutes=3)
+        states[ROOM["sensor"]] = _state("unavailable")
+        reading = tracker.refresh(ROOM["id"])
+        assert reading.state == STATE_UNAVAILABLE and reading.temp_f is None and not reading.available
+        tracker.clock.advance(minutes=5)
+        states[ROOM["sensor"]] = _state(70.2, seen=tracker.clock.now)  # release zone: inside, not 0.5 inside
+        assert tracker.refresh(ROOM["id"]).state == STATE_HEAT_NEEDED, "the remembered latch decides, not a fresh start"
+        states[ROOM["sensor"]] = _state(71.0, seen=tracker.clock.now)  # released ...
+        assert tracker.refresh(ROOM["id"]).state == STATE_HEAT_NEEDED, "... but 8 of the 10 hold minutes have run"
+        tracker.clock.advance(minutes=2)  # the gap did not pause the clock: 10 minutes since entry
+        states[ROOM["sensor"]] = _state(71.0, seen=tracker.clock.now)
+        assert tracker.refresh(ROOM["id"]).state == STATE_SATISFIED
+
+    def test_a_long_outage_starts_the_room_fresh(self, monkeypatch):
         states = {ROOM["sensor"]: _state(69.0)}
         tracker = _tracker(monkeypatch, states)
         tracker.async_start()
         states[ROOM["sensor"]] = _state("unavailable")
-        reading = tracker.refresh(ROOM["id"])
-        assert reading.state == STATE_UNAVAILABLE and reading.temp_f is None and not reading.available
-        states[ROOM["sensor"]] = _state(72.0)
-        assert tracker.refresh(ROOM["id"]).state == STATE_SATISFIED, "no hold carried over a blip"
+        tracker.refresh(ROOM["id"])
+        tracker.clock.advance(minutes=ROOM_DROPOUT_GRACE_MINUTES + 1)
+        states[ROOM["sensor"]] = _state(70.2, seen=tracker.clock.now)
+        assert tracker.refresh(ROOM["id"]).state == STATE_SATISFIED, "no latch survives a 16-minute outage"
+
+    def test_the_latch_is_dropped_once_an_ongoing_outage_outlasts_the_grace(self, monkeypatch):
+        states = {ROOM["sensor"]: _state(69.0)}
+        tracker = _tracker(monkeypatch, states)
+        tracker.async_start()
+        states[ROOM["sensor"]] = _state("unavailable")
+        tracker.refresh(ROOM["id"])
+        tracker.clock.advance(minutes=ROOM_DROPOUT_GRACE_MINUTES + 1)
+        tracker.refresh(ROOM["id"])
+        assert tracker._latch[ROOM["id"]] == RoomLatch()
 
     def test_a_sensor_silent_too_long_is_unavailable(self, monkeypatch):
         states = {ROOM["sensor"]: _state(72.0, seen=NOW - timedelta(minutes=ROOM_STALE_MINUTES + 1))}
@@ -383,14 +437,91 @@ class TestTracker:
         assert len([r for r in caplog.records if "Room evaluation failed" in r.getMessage()]) == 1
         assert "Office" not in caplog.text
 
-    def test_a_failing_main_reading_only_drops_the_offset(self, monkeypatch, caplog):
-        tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)})
-        tracker.coordinator._get_indoor_temp_with_provenance = lambda: (_ for _ in ()).throw(RuntimeError("x"))
+    def test_the_offset_never_runs_the_indoor_resolver(self, monkeypatch):
+        tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)}, main_f=70.0)
+        boom = MagicMock(side_effect=AssertionError("the full resolver has side effects: not on a room event"))
+        tracker.coordinator._get_indoor_temp_with_provenance = boom
         tracker.async_start()
-        reading = tracker.reading(ROOM["id"])
-        assert reading.state == STATE_SATISFIED and reading.offset_f is None
         tracker.refresh(ROOM["id"])
-        assert len([r for r in caplog.records if "Main indoor reading failed" in r.getMessage()]) == 1
+        assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(2.0)
+        boom.assert_not_called()
+
+    def test_the_main_sensor_is_read_in_its_own_unit_like_a_room_sensor(self, monkeypatch):
+        states = {ROOM["sensor"]: _state(20.0, unit="°C"), "sensor.hall": _state(20.0, unit="°C")}
+        tracker = _tracker(monkeypatch, states, unit="fahrenheit")
+        tracker.async_start()
+        assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(0.0), "both 20 C: no offset, not 20 F vs 68 F"
+
+    def test_a_silent_main_sensor_gives_no_offset_but_a_silent_input_number_does_not(self, monkeypatch):
+        old = NOW - timedelta(hours=13)
+        states = {ROOM["sensor"]: _state(72.0), "sensor.hall": _state(70.0, seen=old)}
+        tracker = _tracker(monkeypatch, states)
+        tracker.async_start()
+        assert tracker.reading(ROOM["id"]).offset_f is None
+        states["input_number.hall"] = _state(70.0, seen=old)
+        tracker.coordinator.config.update(indoor_temp_source="input_number", indoor_temp_entity="input_number.hall")
+        assert tracker.refresh(ROOM["id"]).offset_f == pytest.approx(2.0)
+
+    def test_the_thermostats_reading_is_the_main_one_without_a_dedicated_sensor(self, monkeypatch):
+        states = {
+            ROOM["sensor"]: _state(72.0),
+            "climate.house": SimpleNamespace(state="heat", attributes={"current_temperature": 69.0}),
+        }
+        tracker = _tracker(monkeypatch, states)
+        tracker.coordinator.config["indoor_temp_source"] = "climate_fallback"
+        tracker.async_start()
+        assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(3.0)
+        del states["climate.house"]
+        assert tracker.refresh(ROOM["id"]).offset_f is None
+
+    def test_a_thermostat_state_change_refreshes_every_room_with_the_new_hvac_action(self, monkeypatch):
+        rooms = [ROOM, {"id": "b" * 32, "name": "Den", "sensor": "sensor.den"}]
+        tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0), "sensor.den": _state(72.0)}, rooms=rooms)
+        tracker.async_start()
+        assert tracker.reading(ROOM["id"]).zone_hvac_action == "heating"
+        tracker.coordinator._read_chart_hvac_action = lambda: "idle"
+        thermostat_event = SimpleNamespace(data={"entity_id": "climate.house"})
+        tracker._async_sensor_changed(thermostat_event)
+        assert tracker.reading(ROOM["id"]).zone_hvac_action == "idle"
+        assert tracker.reading("b" * 32).zone_hvac_action == "idle"
+
+    def test_a_silent_sensor_goes_unavailable_at_the_stale_limit_not_at_the_next_cycle(self, monkeypatch):
+        states = {ROOM["sensor"]: _state(72.0)}
+        tracker = _tracker(monkeypatch, states)
+        tracker.async_start()
+        ((delay, fire),) = tracker.stale_timers
+        assert delay == pytest.approx(ROOM_STALE_MINUTES * 60 + 1)
+        tracker.refresh(ROOM["id"])  # same last-seen time: the timer is kept, not re-armed
+        assert len(tracker.stale_timers) == 1 and tracker.stale_cancelled == []
+        tracker.clock.advance(minutes=ROOM_STALE_MINUTES, seconds=1)
+        fire(tracker.clock.now)
+        assert tracker.reading(ROOM["id"]).state == STATE_UNAVAILABLE
+        assert len(tracker.stale_timers) == 1, "already stale: nothing to re-arm"
+
+    def test_a_report_moves_the_stale_timer(self, monkeypatch):
+        states = {ROOM["sensor"]: _state(72.0)}
+        tracker = _tracker(monkeypatch, states)
+        tracker.async_start()
+        tracker.clock.advance(minutes=60)
+        states[ROOM["sensor"]] = _state(72.0, seen=tracker.clock.now)
+        tracker.refresh(ROOM["id"])
+        assert len(tracker.stale_timers) == 2 and len(tracker.stale_cancelled) == 1
+        assert tracker.stale_timers[-1][0] == pytest.approx(ROOM_STALE_MINUTES * 60 + 1)
+
+    def test_no_stale_timer_for_a_room_that_reads_no_timestamp(self, monkeypatch):
+        states = {ROOM["sensor"]: SimpleNamespace(state="72", attributes={}, last_reported=None, last_updated=None)}
+        tracker = _tracker(monkeypatch, states)
+        tracker.async_start()
+        assert tracker.stale_timers == []
+        naive = SimpleNamespace(
+            state="72",
+            attributes={},
+            last_reported=datetime(2026, 12, 3, 12, 0),
+            last_updated=datetime(2026, 12, 3, 12, 0),
+        )
+        states[ROOM["sensor"]] = naive
+        tracker.refresh(ROOM["id"])
+        assert tracker.stale_timers == [], "a time that cannot be compared is treated as fresh: no timer"
 
     def test_a_missing_band_makes_the_room_unavailable(self, monkeypatch):
         tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)}, band=None)
@@ -501,7 +632,7 @@ class TestEntities:
         )
         assert entity.native_value is None and entity.extra_state_attributes == {} and entity.available is False
 
-    def test_delta_in_fahrenheit_and_celsius_with_the_right_unit_and_no_device_class(self, monkeypatch):
+    def test_delta_in_fahrenheit_and_celsius_with_the_right_unit_and_the_delta_device_class(self, monkeypatch):
         f_entity, _ = _entity(
             sensor_platform.ClimateAdvisorRoomDeltaSensor, monkeypatch, {ROOM["sensor"]: _state(77.5)}
         )
@@ -515,7 +646,8 @@ class TestEntities:
         assert c_entity.native_unit_of_measurement == "°C"
         assert c_entity.native_value == pytest.approx(1.4, abs=0.05), "2.5 F is 1.4 C: scale only, no 32 offset"
         for entity in (f_entity, c_entity):
-            assert getattr(entity, "_attr_device_class", None) is None
+            assert entity._attr_device_class == "temperature_delta", "scale-only conversion, never the +32 offset"
+            assert entity._attr_state_class == "measurement"
             assert entity._attr_entity_registry_enabled_default is False
         inside, _ = _entity(sensor_platform.ClimateAdvisorRoomDeltaSensor, monkeypatch, {ROOM["sensor"]: _state(72.0)})
         assert inside.native_value == 0.0
@@ -689,22 +821,25 @@ def _naive_state(temp: float, low: float, high: float) -> str:
     return STATE_SATISFIED
 
 
-def _simulate(*, seed: int, blip_every_minutes: int | None, minutes: int = 7 * 24 * 60):
+def _simulate(*, seed: int, blip_every_minutes: int | None, blip_minutes: int = 5, minutes: int = 7 * 24 * 60):
     """A week of a room hovering around the heat edge: a slow drift plus sensor noise, read every 5 minutes.
 
     Returns (real state changes, naive state changes) counted over the readings the sensor actually delivered; a
-    blip (one unavailable reading) is counted as a change of the real output, as the entity would show it.
+    blip (``blip_minutes`` of unavailable readings, every ``blip_every_minutes``) is counted as a change of the real
+    output, as the entity would show it.
     """
     rng = random.Random(seed)
     low, high = 70.0, 75.0
-    latch_state, latch_since = None, None
+    held = RoomLatch()
     real: list[str] = []
     naive: list[str] = []
     for step in range(minutes // 5):
         now = NOW + timedelta(minutes=5 * step)
         drift = 0.9 * math.sin(step / 40.0)  # a slow swing across the edge, both ways
         temp = low + drift + rng.uniform(-0.25, 0.25)
-        blip = blip_every_minutes is not None and (step * 5) % blip_every_minutes == 0 and step > 0
+        start = (step * 5) % blip_every_minutes if blip_every_minutes is not None else None
+        blip = step > 0 and start is not None and start < blip_minutes
+        latch_state, latch_since = latch_for_decision(held, now)
         decision = decide_room_demand(
             temp_f=None if blip else temp,
             band={"heat": low, "cool": high},
@@ -714,7 +849,7 @@ def _simulate(*, seed: int, blip_every_minutes: int | None, minutes: int = 7 * 2
             available=not blip,
             now=now,
         )
-        latch_state, latch_since = decision.latch_state, decision.latch_since
+        held = latch_after(held, decision, now)
         if not real or real[-1] != decision.state:
             real.append(decision.state)
         if not blip and (not naive or naive[-1] != _naive_state(temp, low, high)):
@@ -751,14 +886,22 @@ class TestNoChatterSimulation:
         assert changes, "precondition: the noise moves the state"
         assert all(b - a >= ROOM_MIN_HOLD_MINUTES for a, b in zip(changes, changes[1:], strict=False))
 
-    def test_a_single_unavailable_blip_costs_a_bounded_handful_of_changes_and_never_a_storm(self):
-        """A blip shows as unavailable and the room restarts fresh: a bounded handful of extra changes per blip."""
+    def test_a_dropout_of_up_to_the_grace_costs_only_its_own_unavailable_pair(self):
+        """The latch survives a dropout of 15 minutes or less: a blip costs its unavailable pair and next to nothing."""
         quiet, _ = _simulate(seed=2, blip_every_minutes=None)
-        with_blips, _ = _simulate(seed=2, blip_every_minutes=24 * 60)  # one blip a day
-        blips = 6
-        # Each blip is an unavailable reading (two visible changes) after which the room restarts fresh, so a room in
-        # the release zone can return as the other state and later flip back: a bounded handful, never a storm.
-        assert with_blips - quiet <= 4 * blips, (quiet, with_blips)
+        blips = 6  # one a day for a week
+        five, _ = _simulate(seed=2, blip_every_minutes=24 * 60, blip_minutes=5)
+        assert five - quiet == 2 * blips, "a 5-minute blip: the unavailable/available pair and not one change more"
+        for minutes in (10, ROOM_DROPOUT_GRACE_MINUTES):
+            changes, _ = _simulate(seed=2, blip_every_minutes=24 * 60, blip_minutes=minutes)
+            # Measured: 14 (two extra over the six pairs: the dwell clock runs through the gap, so a release that came
+            # due during it shows when the sensor returns). Without the grace it is 15-20 with a different shape.
+            assert changes - quiet <= 2 * blips + 2, (minutes, quiet, changes)
+
+    def test_a_longer_outage_resets_and_is_still_bounded(self):
+        quiet, _ = _simulate(seed=2, blip_every_minutes=None)
+        changes, _ = _simulate(seed=2, blip_every_minutes=24 * 60, blip_minutes=20)
+        assert 2 * 6 <= changes - quiet <= 4 * 6, (quiet, changes)
 
     def test_one_blip_in_a_steady_room_is_exactly_unavailable_then_the_same_state(self):
         latch_state = latch_since = None

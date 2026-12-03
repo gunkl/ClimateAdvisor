@@ -160,6 +160,16 @@ def stale_check_applies(entity_id: str | None, configured_source: str | None = N
     return not (isinstance(entity_id, str) and entity_id.startswith("input_number."))
 
 
+def state_last_seen(state: Any) -> datetime | None:
+    """When a sensor state was last seen: ``last_reported`` (moves on every report, even an unchanged value; absent on
+    older HA), else ``last_updated``. None when neither is a real ``datetime`` (stub environments, no state).
+
+    The one place this rule lives: ``is_sensor_stale`` and the per-room demand rule (``room_tracker``) both use it.
+    """
+    seen = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
+    return seen if isinstance(seen, datetime) else None
+
+
 def is_sensor_stale(state: Any, stale_hours: float, now: datetime) -> bool:
     """True when a sensor state has not been reported for more than ``stale_hours`` (Issues #1032/#1033).
 
@@ -168,8 +178,7 @@ def is_sensor_stale(state: Any, stale_hours: float, now: datetime) -> bool:
     treated as fresh) when neither is a real ``datetime`` or ``now`` is not comparable with it
     (stub environments), so a missing timestamp can never mark a healthy sensor failed.
     """
-    last_seen = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
-    return is_timestamp_stale(last_seen, stale_hours, now)
+    return is_timestamp_stale(state_last_seen(state), stale_hours, now)
 
 
 def is_timestamp_stale(last_seen: Any, stale_hours: float, now: datetime) -> bool:

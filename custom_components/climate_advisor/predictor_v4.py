@@ -3685,7 +3685,8 @@ def rates_from_house(
     # Issue #1505: the window and fan leak v4 fitted together with the envelope, mass, sun and equipment, in v3's
     # keys and sign (the total rate toward outdoor with windows open, without / with the fan running). A term with no
     # data behind it (``fit["frozen"]``) is not exported: its start value is not a measurement.
-    frozen = set((fit or {}).get("frozen") or ())
+    # v4 writes node-prefixed names ("h/a_w"), the emitter model bare ones ("a_w"): read both for the house node.
+    frozen = {str(s).removeprefix("h/") for s in (fit or {}).get("frozen") or ()}
     if "a_w" not in frozen:
         out["k_vent_window"] = -(a_o + max(float(house_params["a_w"]), 0.0))
         out["confidence_k_vent"] = grade

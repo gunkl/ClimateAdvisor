@@ -369,6 +369,7 @@ from .temperature import (
     from_fahrenheit,
     next_fallback_episode,
     read_state_temp_f,
+    state_last_seen,
     to_fahrenheit,
 )
 from .thermostat_profile import FanProfile, live_fan_profile
@@ -7716,12 +7717,12 @@ class AutomationEngine:
         if reading.remote_context is None or reading.value is None or not reading.source_entity:
             return None
         state = self.hass.states.get(reading.source_entity)
-        reported = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
+        reported = state_last_seen(state)
         return RemoteContext(
             key=f"{reading.remote_context}:{reading.source_entity}",
             value_f=reading.value,
             fresh=remote_reading_fresh(state, reading.source_entity, dt_util.utcnow()),
-            reported_at=reported if isinstance(reported, datetime) else None,
+            reported_at=reported,
         )
 
     def _remote_swing_f(self, mode: str) -> float:

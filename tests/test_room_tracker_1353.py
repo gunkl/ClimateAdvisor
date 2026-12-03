@@ -474,6 +474,34 @@ class TestTracker:
         del states["climate.house"]
         assert tracker.refresh(ROOM["id"]).offset_f is None
 
+    def test_a_failing_main_read_blanks_only_the_offset_and_logs_once_at_debug(self, monkeypatch, caplog):
+        caplog.set_level("DEBUG")
+        tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)}, main_f=70.0)
+        tracker.async_start()
+        assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(2.0)
+        tracker._main_temp_f = MagicMock(side_effect=RuntimeError("main broke"))
+        for _ in range(3):
+            reading = tracker.refresh(ROOM["id"])
+            assert reading.offset_f is None
+            assert reading.state == STATE_SATISFIED, "the room itself stays available"
+        failures = [r for r in caplog.records if "Main indoor reading for the room offset failed" in r.getMessage()]
+        assert len(failures) == 1 and failures[0].levelname == "DEBUG"
+        assert "Room evaluation failed" not in caplog.text
+
+    @pytest.mark.parametrize("main_f", [39.9, 110.1, -459.67, 900.0])
+    def test_an_implausible_main_reading_gives_no_offset(self, monkeypatch, main_f):
+        tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)}, main_f=main_f)
+        tracker.async_start()
+        reading = tracker.reading(ROOM["id"])
+        assert reading.offset_f is None
+        assert reading.state == STATE_SATISFIED
+
+    @pytest.mark.parametrize("main_f", [40.0, 110.0])
+    def test_the_plausible_range_edges_still_give_an_offset(self, monkeypatch, main_f):
+        tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)}, main_f=main_f)
+        tracker.async_start()
+        assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(72.0 - main_f)
+
     def test_a_thermostat_state_change_refreshes_every_room_with_the_new_hvac_action(self, monkeypatch):
         rooms = [ROOM, {"id": "b" * 32, "name": "Den", "sensor": "sensor.den"}]
         tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0), "sensor.den": _state(72.0)}, rooms=rooms)

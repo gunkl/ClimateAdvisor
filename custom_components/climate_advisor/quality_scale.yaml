@@ -113,28 +113,40 @@ rules:
   docs-use-cases: done
   dynamic-devices:
     status: exempt
-    comment: One device per zone, created at setup.
+    comment: >-
+      One device per zone, created at setup. Rooms (#1353) are entities on that device, not devices: a room added or
+      deleted under Configure -> Rooms changes entities only, after the reload the repair asks for.
   entity-category:
     status: done
     comment: Diagnostic sensors categorized; the rest are primary (#1651).
   entity-device-class:
     status: done
-    comment: ENUM for fixed value sets, TIMESTAMP for times (#1648).
+    comment: >-
+      ENUM for fixed value sets, TIMESTAMP for times (#1648); a room's comfort demand is ENUM and its comfort delta is
+      TEMPERATURE_DELTA, so a unit change converts by scale only, never with the 32-degree offset (#1353).
   entity-disabled-by-default:
     status: done
-    comment: Trend disabled on new installs (#1651).
-  entity-translations: done
+    comment: >-
+      Trend disabled on new installs (#1651); each room's comfort delta sensor is disabled by default because the
+      room's demand sensor carries the same number as its delta attribute (#1353).
+  entity-translations:
+    status: done
+    comment: >-
+      Names and states in strings.json and all 17 languages, room entities included: the room's own name enters the
+      translated name through a placeholder (#1353).
   exception-translations: done
   icon-translations:
     status: done
-    comment: icons.json for every entity, state and service (#1655).
+    comment: icons.json for every entity, state and service, the room demand (by state) and delta sensors included (#1655, #1353).
   reconfiguration-flow:
     status: done
     comment: Thermostat, weather and notify service, data kept (#1646).
   repair-issues: done
   stale-devices:
     status: exempt
-    comment: One device per entry, removed with it.
+    comment: >-
+      One device per entry, removed with it. A deleted room's entities are removed from the entity registry when it is
+      deleted and again whenever the sensor platform loads (#1353).
 
   # Platinum
   async-dependency:

@@ -66,6 +66,7 @@ from .const import (
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
 )
+from .indoor_temp import MAX_PLAUSIBLE_INDOOR_F, MIN_PLAUSIBLE_INDOOR_F
 from .room_demand import (
     STATE_UNAVAILABLE,
     RoomLatch,
@@ -382,10 +383,29 @@ class RoomDemandTracker:
             target_low_f=edges[0] if edges else None,
             target_high_f=edges[1] if edges else None,
             band_context=context if isinstance(context, str) else None,
-            offset_f=offset_from_main(temp_f, self._main_temp_f()),
+            offset_f=offset_from_main(temp_f, self._safe_main_temp_f(room_id)),
             zone_hvac_action=coordinator._read_chart_hvac_action() or None,
             automation_enabled=bool(coordinator.automation_enabled),
         )
+
+    def _safe_main_temp_f(self, room_id: str) -> float | None:
+        """The main reading for the offset, or None when it cannot be read or is implausible; never raises.
+
+        The offset is a side fact of the room: a failing or glitching main sensor blanks ``offset_from_main`` only (the
+        failure logged once at debug) and never makes the room unavailable. A reading outside the plausible indoor
+        range (the one the indoor resolver applies, ``indoor_temp.MIN/MAX_PLAUSIBLE_INDOOR_F``) is treated as no
+        reading, so a thermostat glitch cannot produce a huge offset.
+        """
+        try:
+            main_f = self._main_temp_f()
+        except Exception:  # noqa: BLE001 - the offset must never take the room down with it
+            if (room_id, "main_offset") not in self._warned:
+                self._warned.add((room_id, "main_offset"))
+                _LOGGER.debug("Main indoor reading for the room offset failed: room=%s", room_id, exc_info=True)
+            return None
+        if main_f is not None and not MIN_PLAUSIBLE_INDOOR_F <= main_f <= MAX_PLAUSIBLE_INDOOR_F:
+            return None
+        return main_f
 
     def _main_temp_f(self) -> float | None:
         """The zone's main indoor reading in F for the offset, read without the indoor resolver's side effects.

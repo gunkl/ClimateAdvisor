@@ -151,14 +151,9 @@ def test_the_options_form_validates_shadow_against_primary() -> None:
 def _advanced_input() -> dict:
     return {
         "learning_enabled": True,
-        "adaptive_preheat_enabled": True,
         "adaptive_setback_enabled": True,
         "weather_bias_enabled": True,
-        "min_preheat_minutes": 30,
-        "max_preheat_minutes": 240,
-        "default_preheat_minutes": 120,
         "default_tou_lead_minutes": 45,
-        "preheat_safety_margin": 1.3,
         "max_setback_depth_f": 4,
         "aggressive_savings": False,
         "comfort_mode_switch_min_interval_s": 600,

@@ -223,7 +223,7 @@ widening since Issue #1080: they all resolve the band through `automation.resolv
 | Caller | `min`/`max` | `safety_multiplier` | `fallback_minutes` |
 |---|---|---|---|
 | `scheduler.py::resolve_tou_phase()` | 30 / 240 | 1.3 | configurable, default 45 (`default_tou_lead_minutes` config key, Issue #797; falls back to `_TOU_LEAD_MIN_FALLBACK`=45.0 if the key is absent from an older config entry) |
-| ~~`automation.py::_schedule_pre_condition()` (adaptive pre-heat)~~ removed in Issue #1371 (a stub nothing read; its options-page settings are #1377) | config `CONF_MIN_PREHEAT_MINUTES`/`CONF_MAX_PREHEAT_MINUTES` | config `CONF_PREHEAT_SAFETY_MARGIN` | clamped `default_preheat_minutes` |
+| ~~`automation.py::_schedule_pre_condition()` (adaptive pre-heat)~~ removed in Issue #1371 (a stub nothing read; its five options-page settings were removed in #1377) | n/a | n/a | n/a |
 | `ode_ceiling_guard.py` (ceiling-guard escalation) | `_LEAD_MIN_FLOOR`/`_LEAD_MIN_CEIL` (30/240) | `_LEAD_MIN_LOOKAHEAD_MULTIPLIER` (1.3) | `_CEILING_PRECOOL_FALLBACK_MIN` (120) |
 | `scheduler.py::resolve_tou_away_vacation_phase()` | 30 / 240 | 1.3 | as `resolve_tou_phase()` |
 | `nat_vent_plan.py::compute_nat_vent_plan()` (pre-cool start, display) | 30 / 240 | 1.3 | `const.CEILING_PRECOOL_FALLBACK_MIN` (120) |

@@ -98,7 +98,7 @@ Set a **Sleep Indoor Temp Sensor** to keep the bedroom, not the hallway, on targ
 
 ### Rooms
 
-Under **Configure → Rooms** you can list up to 10 extra temperature sensors per zone, one for each room. Every room gets a **comfort demand** sensor (`heat_needed`, `cool_needed` or `satisfied`, against the comfort band in force now) and a **comfort delta** sensor, so you can see which rooms are off and trim registers by hand or run your own automations. Climate Advisor only reports; it never moves a register or damper, and room readings do not affect how the house is controlled. See [rooms-spec](docs/rooms-spec.md) for the details and [Balancing manual registers](docs/balancing-manual-registers.md) for a guide to evening out heating and cooling with them.
+Under **Configure → Rooms** you can list up to 10 extra temperature sensors per zone, one for each room. After you reload the zone when Home Assistant asks (the "reload needed" notice), every room gets a **comfort demand** sensor (`heat_needed`, `cool_needed` or `satisfied`, against the comfort band in force now) and a **comfort delta** sensor, so you can see which rooms are off and trim registers by hand or run your own automations. Climate Advisor only reports; it never moves a register or damper, and room readings do not affect how the house is controlled. See [rooms-spec](docs/rooms-spec.md) for the details and [Balancing manual registers](docs/balancing-manual-registers.md) for a guide to evening out heating and cooling with them.
 
 ## Installation
 
@@ -240,7 +240,7 @@ Each zone creates **21 sensors**, **1 binary sensor** (Windows recommended) and 
 | Occupancy Mode | Home, away, vacation or guest |
 | Last Action Time, Last Action Reason | The last thermostat change and why |
 | Fan Status | Fan state, such as active, manual override or inactive |
-| **`<Room> comfort demand`**, **`<Room> comfort delta`** (one pair per room you add under Configure → Rooms) | Whether the room needs heat, needs cooling or is satisfied, and how far outside the comfort band it is (0 inside). The demand sensor's attributes include the room's temperature, the band, `offset_from_main` (room minus the main indoor sensor) and the thermostat's `hvac_action`. Comfort delta is disabled by default, because the demand sensor carries the same number as `delta`. These are extra to the sensor count above |
+| `<Room> comfort demand`, `<Room> comfort delta` (one pair per room you add under Configure → Rooms) | Whether the room needs heat, needs cooling or is satisfied, and how far outside the comfort band it is (0 inside). The demand sensor's attributes include the room's temperature, the band, `offset_from_main` (room minus the main indoor sensor) and `zone_hvac_action` (what the thermostat is doing). Comfort delta is disabled by default, because the demand sensor carries the same number as `delta`. These are extra to the sensor count above |
 | Contact Sensors | Door/window summary, with per-sensor detail |
 | Indoor Temperature, Outdoor Temperature, Forecast High, Forecast Low | Current readings and today's forecast |
 | AI Status | AI feature state and request counts, the same in every zone |
@@ -317,7 +317,7 @@ automation:
           message: "Good time to open the windows."
 ```
 
-**Remind yourself to open a register** when a room has needed heat for half an hour (the demand sensor's state is `heat_needed`, `cool_needed` or `satisfied`; use the real id from your Entities list):
+**Remind yourself to open a register** when a room has needed heat for half an hour. Use your room's real entity id (Settings → Entities, search "comfort demand"); the sensor's values are `heat_needed`, `cool_needed` and `satisfied`:
 
 ```yaml
 automation:

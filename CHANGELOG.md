@@ -6,7 +6,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ## [0.9.131] — 2026-12-03
 
 ### Added
-- #1353 (room sensors, part 4): a new guide, [Balancing manual registers](docs/balancing-manual-registers.md), shows how to use the room sensors to even out heating and cooling when your vents are opened and closed by hand. It gives copy-and-paste Home Assistant configuration for a per-room offset sensor that only counts while the system is heating (or cooling), a 7-day average of it, a dashboard card that ranks the rooms with "open the register more / close it a bit / balanced" hints, and an optional weekly notification. Climate Advisor still never moves a register. The README gains a short Rooms section and an example reminder automation.
+- #1353 (room sensors, part 4): a new guide, [Balancing manual registers](docs/balancing-manual-registers.md), shows how to use the room sensors to even out heating and cooling when vents are set by hand: a heating-only offset sensor per room, a 7-day average, a dashboard card with open/close hints and an optional weekly notification. Climate Advisor still never moves a register. The README gains a short Rooms section and an example reminder automation.
 
 ### Fixed
 - A room's "offset from main sensor" now stays empty when the main indoor reading is outside 40 to 110 °F (the same range Climate Advisor trusts for the indoor temperature), so a thermostat glitch no longer shows a huge offset. A failure reading the main sensor blanks only that offset, never the room's own state.

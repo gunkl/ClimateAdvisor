@@ -137,7 +137,9 @@ rules:
   exception-translations: done
   icon-translations:
     status: done
-    comment: icons.json for every entity, state and service, the room demand (by state) and delta sensors included (#1655, #1353).
+    comment: >-
+      icons.json for every entity, state and service, the room demand (by state) and delta sensors included
+      (#1655, #1353).
   reconfiguration-flow:
     status: done
     comment: Thermostat, weather and notify service, data kept (#1646).

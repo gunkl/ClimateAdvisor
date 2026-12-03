@@ -1,34 +1,37 @@
 # Balancing manual registers with the room sensors
 
 If your vents or registers are opened and closed by hand, some rooms end up colder than the rest of the house in
-winter and warmer in summer. Climate Advisor's room sensors can show you which ones, and by how much, so you adjust a
-register once instead of guessing.
+winter and warmer in summer. Climate Advisor's room sensors can show you which ones, and by how much, so you know
+which register to adjust.
 
 **Climate Advisor never moves a register, vent or damper.** Everything here is advice you read and act on yourself.
 The pieces below are standard Home Assistant helpers, templates and cards; none of them change how Climate Advisor
 controls the house.
 
 You need at least one room added under **Configure → Rooms** (see [rooms-spec.md](rooms-spec.md) for what a room is
-and how it is checked). Rooms are listed per zone, so do this once per zone.
+and how it is checked). The room sensors appear after you reload the zone when Home Assistant asks you to (the
+"reload needed" repair notice). Each zone has its own room list; repeat this for each zone.
 
 ## What the room sensors tell you
 
 Each room gets a **comfort demand** sensor and a **comfort delta** sensor (the delta sensor is disabled by default).
 
-- **Comfort demand** says `heat needed`, `cool needed` or `satisfied`: whether the room is outside the comfort band
-  Climate Advisor holds the zone to right now. This is about comfort in that moment, with some hysteresis so it does
-  not flip back and forth.
-- **Comfort delta** is how far outside the band the room is (0 inside it). The same number is the `delta` attribute of
-  the demand sensor, so you can leave the delta sensor disabled.
-- **`offset_from_main`** (an attribute of the demand sensor) is the room's temperature minus the zone's main indoor
-  sensor, in your zone's unit. A room that reads 2 °F below the main sensor shows `-2.0`. It is `None` when either
-  reading is missing.
-- **`zone_hvac_action`** (another attribute) is what the thermostat reports it is doing: `heating`, `cooling`, `idle`
-  and so on.
+Comfort demand shows "Heat needed", "Cool needed" or "Satisfied" in the interface (the underlying values, which
+automations and templates see, are `heat_needed`, `cool_needed` and `satisfied`). It says whether the room is outside
+the comfort band Climate Advisor holds the zone to right now, with some hysteresis so it does not flip back and forth.
 
-Demand tells you whether a room is uncomfortable *now*. Balancing needs something different: how a room compares with
-the rest of the house *while the system is running*, averaged over days. That is what `offset_from_main` and
-`zone_hvac_action` are for, and the rest of this guide builds on them.
+Comfort delta is how far outside the band the room is (0 inside it). The demand sensor carries the same number as its
+`delta` attribute, so you can leave the delta sensor disabled.
+
+The demand sensor's `offset_from_main` attribute is the room's temperature minus the zone's main indoor sensor, in your
+zone's unit. A room that reads 2 °F below the main sensor shows `-2.0`. It is empty when either reading is missing,
+when the main reading looks implausible (outside 40 to 110 °F) or when the main sensor has been silent for 12 hours.
+
+Its `zone_hvac_action` attribute is what the thermostat reports it is doing: `heating`, `cooling`, `idle` and so on.
+
+Demand says whether a room is uncomfortable right now. For balancing you want how a room compares with the main
+sensor while the system runs, averaged over several days; the steps below build that from `offset_from_main` and
+`zone_hvac_action`.
 
 Entity ids follow the zone and room names: a room "Office" in a zone "Living Room" gives
 `sensor.living_room_office_comfort_demand`. Check the real id under **Settings → Devices & services → Entities**
@@ -36,7 +39,7 @@ Entity ids follow the zone and room names: a room "Office" in a zone "Living Roo
 
 ## How to read the offset
 
-During heating, the room under the thermostat's main sensor is the reference. If the main sensor is in the hallway
+During heating, the zone's main indoor sensor (your configured indoor sensor, or the thermostat's own reading) is the reference. If the main sensor is in the hallway
 and the office averages 2 °F cooler than the hallway while the furnace runs, the office is not getting enough
 warm air.
 
@@ -53,9 +56,9 @@ bit).
 A few habits that keep this from backfiring:
 
 - Change one or two registers at a time, then wait a week before judging the result.
-- Don't close a register fully. A mostly-closed duct raises the pressure the blower works against.
-- If every room reads below the main sensor, the main sensor's room is the warm one. Look at the spread between rooms,
-  not at one number.
+- Don't close registers all the way; too many closed ones raise duct pressure and strain the blower.
+- If every room reads below the main sensor, the main sensor's room is probably the warm one. Compare rooms with each
+  other, not with the main sensor alone.
 - The offset only means something with enough data. The examples below wait for 6 hours of heating (or cooling) in the
   last 7 days before they give any advice.
 
@@ -63,7 +66,9 @@ A few habits that keep this from backfiring:
 
 `offset_from_main` is always there, including when the heating is off, and a room's offset with the furnace idle says
 nothing about register balance. This template sensor passes the offset through only while the thermostat is heating,
-and is **unavailable** otherwise, so the statistics in the next step only see samples taken during heating.
+and is `unknown` otherwise, so the statistics in the next step only see samples taken during heating. (It must not use
+an `availability` template: a statistics sensor goes unavailable whenever its source is unavailable, which would blank
+the 7-day mean every time the furnace stops.)
 
 Add it to `configuration.yaml` (or to your `template:` file if you already have one). Replace the entity id with your
 room's demand sensor, and `°F` with `°C` if your zone uses Celsius. Make one copy per room.
@@ -73,12 +78,13 @@ template:
   - sensor:
       - name: "Office heating offset"
         unique_id: office_heating_offset
+        device_class: temperature_delta
         unit_of_measurement: "°F"
         state_class: measurement
-        state: "{{ state_attr('sensor.living_room_office_comfort_demand', 'offset_from_main') | float(none) }}"
-        availability: >-
-          {{ state_attr('sensor.living_room_office_comfort_demand', 'zone_hvac_action') == 'heating'
-             and is_number(state_attr('sensor.living_room_office_comfort_demand', 'offset_from_main')) }}
+        state: >-
+          {% set offset = state_attr('sensor.living_room_office_comfort_demand', 'offset_from_main') %}
+          {{ offset if is_state_attr('sensor.living_room_office_comfort_demand', 'zone_hvac_action', 'heating')
+             and is_number(offset) else none }}
 ```
 
 For cooling, add a second sensor per room that only counts while the thermostat is cooling:
@@ -88,24 +94,25 @@ template:
   - sensor:
       - name: "Office cooling offset"
         unique_id: office_cooling_offset
+        device_class: temperature_delta
         unit_of_measurement: "°F"
         state_class: measurement
-        state: "{{ state_attr('sensor.living_room_office_comfort_demand', 'offset_from_main') | float(none) }}"
-        availability: >-
-          {{ state_attr('sensor.living_room_office_comfort_demand', 'zone_hvac_action') == 'cooling'
-             and is_number(state_attr('sensor.living_room_office_comfort_demand', 'offset_from_main')) }}
+        state: >-
+          {% set offset = state_attr('sensor.living_room_office_comfort_demand', 'offset_from_main') %}
+          {{ offset if is_state_attr('sensor.living_room_office_comfort_demand', 'zone_hvac_action', 'cooling')
+             and is_number(offset) else none }}
 ```
 
 These assume your thermostat reports `hvac_action` (most do). If the attribute is missing, the sensors stay
-unavailable and you will see no data at all; check the thermostat's attributes under Developer tools → States.
+`unknown` and you will see no data at all; check the thermostat's attributes under Developer tools → States.
 
-The sensors do not set a device class on purpose: a temperature class would make Home Assistant convert a
-*difference* between units with the 32-degree offset.
+The device class is `temperature_delta` on purpose: it is a difference between two temperatures, so Home Assistant
+converts it between °F and °C by scale only. A plain `temperature` class would add the 32-degree offset.
 
 ## Step 2: a 7-day average
 
-A `statistics` sensor averages the offset over the last 7 days. It ignores the times the offset sensor is
-unavailable, which is exactly the heating-only filter from step 1. Add one per offset sensor:
+A `statistics` sensor averages the offset over the last 7 days. It skips the times the offset sensor is
+`unknown`, which is exactly the heating-only filter from step 1. Add one per offset sensor:
 
 ```yaml
 sensor:
@@ -160,7 +167,7 @@ put these into the same two lists. The cooling version swaps `'heating'` for `'c
 
 A Markdown card runs the template below on the server. It waits until the zone has 6 hours of heating in the last
 7 days, then lists the rooms from "needs the most heat" to "gets the most", with a hint. Edit the room list at the top
-(a name and its 7-day mean sensor for each room), and set `limit` to 0.8 if your zone uses °C.
+(a name and its 7-day mean sensor for each room), and set `limit` to 0.8 if your zone uses °C. The unit shown comes from the sensors.
 
 ```yaml
 type: markdown
@@ -179,11 +186,11 @@ content: |-
   {% set ns = namespace(rows=[]) %}
   {% for name, entity in rooms %}
   {% if is_number(states(entity)) %}
-  {% set ns.rows = ns.rows + [(states(entity) | float, name)] %}
+  {% set ns.rows = ns.rows + [(states(entity) | float, name, state_attr(entity, 'unit_of_measurement') or '')] %}
   {% endif %}
   {% endfor %}
-  {% for offset, name in ns.rows | sort -%}
-  - **{{ name }}**, {{ '%+.1f' | format(offset) }} °F from the main sensor: {% if offset <= -limit %}open the register more{% elif offset >= limit %}close the register a bit{% else %}balanced{% endif %}
+  {% for offset, name, unit in ns.rows | sort -%}
+  - **{{ name }}**, {{ '%+.1f' | format(offset) }} {{ unit }} from the main sensor: {% if offset <= -limit %}open the register more{% elif offset >= limit %}close the register a bit{% else %}balanced{% endif %}
   {% endfor %}
   {% endif %}
 
@@ -211,11 +218,11 @@ content: |-
   {% set ns = namespace(rows=[]) %}
   {% for name, entity in rooms %}
   {% if is_number(states(entity)) %}
-  {% set ns.rows = ns.rows + [(states(entity) | float, name)] %}
+  {% set ns.rows = ns.rows + [(states(entity) | float, name, state_attr(entity, 'unit_of_measurement') or '')] %}
   {% endif %}
   {% endfor %}
-  {% for offset, name in ns.rows | sort(reverse=true) -%}
-  - **{{ name }}**, {{ '%+.1f' | format(offset) }} °F from the main sensor: {% if offset >= limit %}open the register more{% elif offset <= -limit %}close the register a bit{% else %}balanced{% endif %}
+  {% for offset, name, unit in ns.rows | sort(reverse=true) -%}
+  - **{{ name }}**, {{ '%+.1f' | format(offset) }} {{ unit }} from the main sensor: {% if offset >= limit %}open the register more{% elif offset <= -limit %}close the register a bit{% else %}balanced{% endif %}
   {% endfor %}
   {% endif %}
 
@@ -246,7 +253,7 @@ automation:
             - name: Bedroom
               entity: sensor.bedroom_heating_offset_7d_mean
           lines: >-
-            {% set ns = namespace(lines=[]) %}
+            {%- set ns = namespace(lines=[]) %}
             {% for room in rooms %}
             {% if is_number(states(room.entity)) %}
             {% set offset = states(room.entity) | float %}
@@ -257,7 +264,7 @@ automation:
             {% endif %}
             {% endif %}
             {% endfor %}
-            {{ ns.lines | join('\n') }}
+            {{ ns.lines | join('\n') | trim }}
       - if:
           - condition: template
             value_template: "{{ states('sensor.living_room_heating_hours_7d') | float(0) >= 6 and lines | trim != '' }}"
@@ -273,12 +280,17 @@ the cooling card does.
 
 ## Troubleshooting
 
-- **The offset sensor is always unavailable.** Check the thermostat's `hvac_action` attribute (Developer tools →
-  States). The template only counts `heating` or `cooling`. Also check that the demand sensor's `offset_from_main` is
-  a number: it is empty while the main sensor or the room sensor is unavailable.
-- **The 7-day mean says `unknown`.** It has no samples yet, either because the system has not run since you set it up
-  or the window has no heating in it.
-- **Every room shows the same sign.** The main sensor's room is probably the odd one out. Compare rooms with each
-  other, not with the main sensor alone.
-- **The numbers look in the wrong unit.** The offset is shown in your zone's unit. Use the same unit on the template
-  sensors and set `limit` accordingly (1.5 for °F, 0.8 for °C).
+### The offset sensor is always unknown
+
+Check the thermostat's `hvac_action` attribute (Developer tools → States); the template only counts `heating` or
+`cooling`. Also check that the demand sensor's `offset_from_main` is a number: it is empty while the main sensor or the
+room sensor is unavailable.
+
+### The 7-day mean says unknown
+
+It has no samples yet, because the system has not run since you set it up or the window has no heating in it.
+
+### The numbers look like the wrong unit
+
+The offset is in your zone's unit. Set the template sensors' `unit_of_measurement` to match, and `limit` to 1.5 for °F
+or 0.8 for °C.

@@ -496,6 +496,14 @@ class TestTracker:
         assert reading.offset_f is None
         assert reading.state == STATE_SATISFIED
 
+    @pytest.mark.parametrize(("main_c", "expected"), [(4.0, None), (5.0, 41.0 - 41.0), (44.0, None)])
+    def test_the_plausibility_guard_applies_in_a_celsius_zone(self, monkeypatch, main_c, expected):
+        states = {ROOM["sensor"]: _state(5.0, unit="°C"), "sensor.hall": _state(main_c, unit="°C")}
+        tracker = _tracker(monkeypatch, states, unit="celsius")
+        tracker.async_start()
+        offset = tracker.reading(ROOM["id"]).offset_f
+        assert offset is None if expected is None else offset == pytest.approx(expected)
+
     @pytest.mark.parametrize("main_f", [40.0, 110.0])
     def test_the_plausible_range_edges_still_give_an_offset(self, monkeypatch, main_f):
         tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)}, main_f=main_f)

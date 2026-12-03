@@ -209,6 +209,7 @@
           "climate_entity": "サーモスタット",
           "notify_service": "通知サービス",
           "temp_unit": "温度の単位",
+          "heating_system": "暖房方式",
           "zone_name": "ゾーン名"
         },
         "data_description": {
@@ -216,6 +217,7 @@
           "climate_entity": "Climate Advisor が監視・制御するサーモスタットです。",
           "notify_service": "アラートと毎日のブリーフィングに使う Home Assistant の通知サービスです(例: notify.mobile_app_yourphone)。",
           "temp_unit": "Climate Advisor で表示・入力するすべての温度に使われます。変更後はリロードが必要で、Climate Advisor が案内します。",
+          "heating_system": "このゾーンを暖めるものです。ご自身で選択してください。Climate Advisorが推測することはありません。温風暖房（ダクトと吹出口から温風を送る方式：温風ヒーターまたはヒートポンプ）が既定で、何も変わりません。ラジエーターや床暖房の場合、Climate Advisorは熱が部屋に届くまでの遅さのモデルをバックグラウンドで学習し始め、予測の精度をデバッグタブに表示します。家の制御は今のところ何も変わりません。",
           "zone_name": "ダッシュボードとデバイス一覧でこのゾーンに表示される名前です。名前を変更してもエンティティ ID は変わりません。"
         }
       },
@@ -847,6 +849,13 @@
         "auto": "暖房と冷房（必要に応じて）",
         "heat_only": "暖房のみ",
         "cool_only": "冷房のみ"
+      }
+    },
+    "heating_system": {
+      "options": {
+        "forced_air": "温風暖房（ダクトと吹出口から温風を送る方式：温風ヒーターまたはヒートポンプ）",
+        "radiators": "ラジエーター（ボイラー給湯式の温水ラジエーター、または蓄熱式）",
+        "underfloor": "床暖房"
       }
     }
   },

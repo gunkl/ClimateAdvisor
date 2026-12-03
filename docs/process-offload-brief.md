@@ -9,7 +9,7 @@ Issue #1722. Credit: Jeffrey Sica (@jeefy) reported the freeze, diagnosed the GI
 | Question | Short answer | → Full answer |
 |---|---|---|
 | Why does Climate Advisor start worker processes? | Pure-Python CPU work in an executor thread holds the GIL and stalls the Home Assistant event loop. The v4 fit took 21-24 s on x86 and froze a Raspberry Pi 4 for up to 90 s. A child process has its own GIL. | [Purpose](#purpose) |
-| Which jobs run in a worker? | Four, on the fixed allowlist `process_offload.JOBS`: `v4_fit`, `v4_display_fit`, `v4_night_replay`, `cycle_refit`. Nothing else can be named. | [Job allowlist](#job-allowlist) |
+| Which jobs run in a worker? | Five, on the fixed allowlist `process_offload.JOBS`: `v4_fit`, `v4_display_fit`, `v4_night_replay`, `cycle_refit`, `emitter_fit` (Issue #1775, the radiator / underfloor shadow fit). Nothing else can be named. | [Job allowlist](#job-allowlist) |
 | How does the coordinator run one? | `coordinator._process_job(job, payload_fn, timeout_s)`: the payload is built in the executor, `process_offload.async_run_job` runs the worker, the caller applies the result. | [Interfaces](#interfaces) |
 | What goes over the pipe? | stdin: `{"job", "payload", "log_level"}`. stdout: `{"ok": true, "result"}` or `{"ok": false, "error"}`. JSON both ways; stderr carries log lines. | [Wire format](#wire-format) |
 | What does the worker know about Home Assistant? | Only a stub of `homeassistant.util.dt` (`now`, `utcnow`, `as_utc`), installed by `process_offload._install_ha_stub()`. A guard test fails if a job module imports any other `homeassistant` module. | [Bootstrap](#bootstrap) |
@@ -73,7 +73,7 @@ async def _process_job(self, job: str, payload_fn: Callable[[], dict], timeout_s
 
 | Symbol | Caller(s) | Purpose |
 |---|---|---|
-| `coordinator._process_job()` | `_v4_run_fit`, `_v4_run_display_fit`, `_v4_run_night_replay`, `_cycle_refit` | Builds the payload in the executor, runs the worker, returns the result. Call it inside `log_capture.zone_scope` so relayed log lines carry the zone. |
+| `coordinator._process_job()` | `_v4_run_fit`, `_v4_run_display_fit`, `_v4_run_night_replay`, `_cycle_refit`, `_emitter_run_fit` | Builds the payload in the executor, runs the worker, returns the result. Call it inside `log_capture.zone_scope` so relayed log lines carry the zone. |
 | `process_offload.async_run_job()` | `_process_job` | Spawn, pipe, wait with a timeout, relay logs, decode. |
 | `process_offload.run_job()` | the child, `_thread_run` | Resolve the job from `JOBS` and call it. Looks the function up by attribute at call time, so monkeypatches work in thread mode. |
 | `coordinator._v4_cancel_fit()` | unload, HA stop | Cancels the fit task and the night-replay task (its handle is kept); cancelling kills the worker. |
@@ -89,6 +89,7 @@ async def _process_job(self, job: str, payload_fn: Callable[[], dict], timeout_s
 | `v4_display_fit` | `v4_shadow.run_display_fit_job` | `v4_shadow.display_fit_job_payload` | `WORKER_TIMEOUT_V4_DISPLAY_FIT_S` (600 s) | `_v4_run_display_fit` |
 | `v4_night_replay` | `night_replay.run_nightly_job` | `night_replay.nightly_job_payload` | `WORKER_TIMEOUT_V4_NIGHT_REPLAY_S` (1800 s) | `_v4_run_night_replay` |
 | `cycle_refit` | `cycle_model.refit_job` | `cycle_model.refit_job_payload` | `WORKER_TIMEOUT_CYCLE_REFIT_S` (600 s) | `_cycle_refit` |
+| `emitter_fit` | `emitter_shadow.run_fit_job` | `emitter_shadow.fit_job_payload` | `WORKER_TIMEOUT_EMITTER_FIT_S` (900 s) | `_emitter_run_fit` |
 
 `_cycle_judge` (judges one just-closed cycle, typically about 28 ms, 420 ms worst case at 3 cycles x 400 samples) stays in the executor: a worker would cost more to start than the work takes. It is the one allowlisted entry in the offload guard.
 
@@ -157,7 +158,7 @@ If the process cannot be spawned (`OSError`), `async_run_job` logs one WARNING (
 3. The only `homeassistant` module the child can import is the `homeassistant.util.dt` stub (guarded).
 4. Every result is applied by the coordinator, after the job returns and after the `_shut_down` check.
 5. A failed, killed or timed-out worker never replaces a model or rates: the caller's existing failure handling keeps the previous ones.
-6. At most one worker per job kind runs at a time, across all zones: the v4 jobs hold the domain-wide v4 fit lock; the cycle refit holds the domain-wide cycle-refit worker lock (`coordinator._cycle_refit_worker_lock`, key `_CYCLE_FIT_LOCK_KEY` in `hass.data`), taken inside the zone's cycle lock and held only while the worker runs.
+6. At most one worker per job kind runs at a time, across all zones: the v4 jobs and the emitter fit hold the domain-wide v4 fit lock; the cycle refit holds the domain-wide cycle-refit worker lock (`coordinator._cycle_refit_worker_lock`, key `_CYCLE_FIT_LOCK_KEY` in `hass.data`), taken inside the zone's cycle lock and held only while the worker runs.
 6a. No worker starts once Home Assistant is stopping (`_ha_stopping`): `_v4_start_fit`, `_v4_start_night_replay`, `_cycle_spawn_refit` and the refit step of `_cycle_process` check it.
 7. A worker never outlives its task: cancel and timeout kill and reap it.
 8. Payload building (row windowing, forecast-archive reads, JSON encoding) and result decoding run in the executor, never on the event loop.

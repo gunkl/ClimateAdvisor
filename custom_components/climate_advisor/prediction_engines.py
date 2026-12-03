@@ -630,8 +630,9 @@ class HouseStepper:
       toward ``heat_gain``.
     * ``coast(t, mass, e, outdoor, windows, fan, local_hour) -> (minutes, peak)``: after a stop from ``e``, how long
       the room keeps rising (whole 15-minute steps) and the temperature of that first peak.
-    * ``e_start``: the emitter state a lead starts from (a cold emitter, 0.0: a pre-heat starts from a house whose
-      heating has been off).
+    * ``e_start``: the COLD floor of the emitter state a lead starts from (0.0). The lead starts from the warm state
+      that holds the room at its start reading (``thermal_lead_time.emitter_hold_state``, between this floor and
+      ``heat_gain``), because every real caller starts from a house held at a heating setpoint.
 
     Consumers branch on ``step_heat is not None`` and fall back to ``step`` + ``heat_gain`` otherwise."""
 

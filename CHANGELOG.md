@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [0.9.126] — 2026-12-03
+
+### Removed
+- #1377: removed five pre-heat settings from Advanced options that had no effect: Adaptive Pre-heat Timing, Minimum Pre-heat Time, Maximum Pre-heat Time, Default Pre-heat Time and Pre-heat Safety Margin. Nothing read them, so removing them changes no behaviour. Values already saved in your configuration are left in place and ignored, so downgrading still works.
+
 ## [0.9.117] — 2026-12-02
 
 ### Added

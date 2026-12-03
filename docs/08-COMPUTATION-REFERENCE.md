@@ -276,8 +276,8 @@ The pre-heat start time is computed from the thermal model heating rate and the 
 
 | Condition | Pre-heat Start |
 |---|---|
-| No model data (`heating_rate_f_per_hour` is `None`) | Fall back to `DEFAULT_PREHEAT_MINUTES = 120` before wakeup |
-| Model available | `minutes = (temp_delta / heating_rate_f_per_hour) × 60 × 1.3` (1.3× safety margin); clamped to `[MIN_PREHEAT_MINUTES=30, MAX_PREHEAT_MINUTES=240]` |
+| No model data (`heating_rate_f_per_hour` is `None`) | Fall back to 120 minutes before wakeup |
+| Model available | `minutes = (temp_delta / heating_rate_f_per_hour) × 60 × 1.3` (1.3× safety margin); clamped to `[30, 240]` minutes |
 
 The temperature delta is `comfort_heat − bedtime_setpoint`. The safety margin of 1.3× ensures the house reaches comfort even on colder-than-average mornings. (There is no live adaptive pre-heat consumer of this formula any more; the lead-time consumers that exist are the TOU bank, the ODE ceiling guard and the nat-vent plan, all on the shared leak-aware function below.)
 
@@ -3416,9 +3416,6 @@ Complete list of all constants from `const.py` that affect runtime behavior.
 | `DEFAULT_FAN_MODE` | `disabled` | — | Fan control default (no fan control) |
 | `DEFAULT_SETBACK_DEPTH_F` | `4` | °F | Bedtime heat setback depth fallback when thermal model confidence is `"none"` |
 | `DEFAULT_SETBACK_DEPTH_COOL_F` | `3` | °F | Bedtime cool setback depth fallback when thermal model confidence is `"none"` |
-| `DEFAULT_PREHEAT_MINUTES` | `120` | minutes | Pre-heat lead time fallback when no thermal model data |
-| `MIN_PREHEAT_MINUTES` | `30` | minutes | Minimum clamped pre-heat lead time |
-| `MAX_PREHEAT_MINUTES` | `240` | minutes | Maximum clamped pre-heat lead time |
 | cycle model constants (`THERMAL_CYCLE_*` in `const.py`) | see §5e-vi | — | Issues #1512/#1516: the pooled cycle model's gates, prior and evidence displacement (`THERMAL_EVIDENCE_*`), listed in the §5e-vi tables; the per-run `THERMAL_HVAC_RUN_MIN_MINUTES` is retired |
 | `THERMAL_OBS_KIND_CAPS` | passive 80, vent_window 40, vent_fan 30, solar 20, heat 10, cool 10, other 10 | observations | Issue #1523: each kind's share of `THERMAL_OBS_CAP` (200); only a kind's own newer observations push its oldest out, nothing leaves with time. (`THERMAL_RATE_HALF_LIFE_DAYS`, 21 days, retired by #1523: the ageing weight halves per `THERMAL_EVIDENCE_HALF_N` newer observations instead) |
 | `THERMAL_LEGACY_OBS_WEIGHT` | `0.25` | — | Added Issue #1512: weight multiplier of legacy observations (no `method` key) in the ageing median |

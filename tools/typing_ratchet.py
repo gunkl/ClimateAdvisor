@@ -11,11 +11,14 @@ Home Assistant's general settings plus its strict set). This script runs mypy on
 * with ``--base REF`` (CI passes the PR's base branch): fails when a module listed at ``REF`` was taken off the list,
   and when a module that is new since ``REF`` does not pass (new modules are strict from day one).
 
-Modules not listed may have errors; the typing work is incremental, module by module.
+With ``--require-all`` (CI passes it) the incremental escape is closed: the whole package is strict, so the run also
+fails for every module that is not listed in ``.strict-typing`` or has a mypy error (listed or not), and for any mypy
+error reported outside the package. Each failing module is named. A new module that is not strict fails there at once.
+Without the flag, modules not listed may have errors (the old module-by-module mode, kept for ``--update`` work).
 
 mypy has to see the real Home Assistant package, so run it in the real-HA environment::
 
-    uv run --locked --only-group test-ha python tools/typing_ratchet.py [--base origin/main] [--update]
+    uv run --locked --only-group test-ha python tools/typing_ratchet.py [--base origin/main] [--require-all] [--update]
 
 ``--mypy-output FILE`` reads a saved mypy report instead of running mypy (tests). ``--summary FILE`` appends a
 Markdown summary (CI passes ``$GITHUB_STEP_SUMMARY``). Exit 0 clean, 1 ratchet failure, 2 mypy did not run.
@@ -38,8 +41,8 @@ UPDATE_HINT = "python tools/typing_ratchet.py --update"
 
 _HEADER = """\
 # Modules of custom_components/climate_advisor that pass strict mypy (Issue #1645, Platinum strict-typing).
-# Checked by tools/typing_ratchet.py in CI: a listed module must stay clean, and a module that becomes clean must
-# be added, so this list only grows. New modules must pass from day one. Update with:
+# Checked by tools/typing_ratchet.py --require-all in CI: the whole package is strict, so every module must be listed
+# and clean. A new module must be added here and pass from day one. Update with:
 #   uv run --locked --only-group test-ha python tools/typing_ratchet.py --update
 """
 
@@ -99,8 +102,13 @@ def evaluate(
     listed: list[str],
     base_listed: list[str] | None = None,
     base_modules: set[str] | None = None,
+    require_all: bool = False,
 ) -> Result:
-    """Apply the ratchet rules; ``base_*`` are the list and the package's modules at ``--base`` (None: no base)."""
+    """Apply the ratchet rules; ``base_*`` are the list and the package's modules at ``--base`` (None: no base).
+
+    ``require_all``: the whole package must be strict. Every module must be listed and clean, and no mypy error may be
+    reported for a file outside the package.
+    """
     result = Result(listed=set(listed))
     result.clean = {m for m in modules if not mypy_errors.get(m)}
     for dup in sorted({m for m in listed if listed.count(m) > 1}):
@@ -115,6 +123,17 @@ def evaluate(
             result.errors.append(f"{mod}: listed as strict but has {count} mypy error(s):\n    {shown}{more}")
     for mod in sorted(result.clean - result.listed):
         result.errors.append(f"{mod}: passes strict mypy but is not in {LIST_FILE}; add it (`{UPDATE_HINT}`)")
+    if require_all:
+        for mod in sorted(modules - result.listed):
+            if mod in mypy_errors:
+                shown = "\n    ".join(mypy_errors[mod][:10])
+                result.errors.append(
+                    f"{mod}: not in {LIST_FILE} and has {len(mypy_errors[mod])} mypy error(s); the whole package "
+                    f"must pass strict mypy:\n    {shown}"
+                )
+        for mod in sorted(set(mypy_errors) - modules):
+            shown = "\n    ".join(mypy_errors[mod][:10])
+            result.errors.append(f"{mod}: mypy error(s) outside the package:\n    {shown}")
     if base_listed is not None:
         for mod in sorted(set(base_listed) - result.listed):
             if mod in modules:
@@ -178,6 +197,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--base", help="git ref to compare with (the PR's base branch)")
     parser.add_argument("--update", action="store_true", help=f"add newly clean modules to {LIST_FILE}, drop gone ones")
+    parser.add_argument(
+        "--require-all",
+        action="store_true",
+        help="fail unless every module of the package is listed and passes strict mypy (CI)",
+    )
     parser.add_argument("--mypy-output", type=Path, help="read this saved mypy report instead of running mypy")
     parser.add_argument("--summary", type=Path, help="append a Markdown summary to this file")
     parser.add_argument("--root", type=Path, default=REPO, help=argparse.SUPPRESS)
@@ -219,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         base_listed, base_modules = state
 
-    result = evaluate(modules, mypy_errors, listed, base_listed, base_modules)
+    result = evaluate(modules, mypy_errors, listed, base_listed, base_modules, args.require_all)
     if args.summary:
         with args.summary.open("a", encoding="utf-8") as fh:
             fh.write(summary_markdown(result, modules, mypy_errors))

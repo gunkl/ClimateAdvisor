@@ -63,10 +63,10 @@ def test_stdlib_reader_agrees_with_a_real_yaml_parser():
     assert badges.read_quality_scale(QUALITY_FILE) == _statuses_via_yaml()
 
 
-def test_committed_file_reaches_gold():
+def test_committed_file_reaches_platinum():
     badge = badges.quality_badge(badges.QUALITY_LABEL, badges.read_quality_scale(QUALITY_FILE))
-    assert badge["message"].startswith("Gold · ")
-    assert badge["color"] == badges.TIER_COLORS["Gold"]
+    assert badge["message"].startswith("Platinum · ")
+    assert badge["color"] == badges.TIER_COLORS["Platinum"]
 
 
 def _rules(**overrides: str) -> dict[str, str]:

@@ -3,6 +3,20 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.0] — 2026-12-03
+
+Released as a GitHub pre-release. Climate Advisor 1.0 rolls up everything since the last stable release (0.9.105), that is 0.9.106 to 0.9.143 below; read those entries for the details. Fixes after this release will be numbered 1.0.1, 1.0.2 and so on. No code change in this entry beyond the version number.
+
+### Highlights
+- **Radiator / underfloor homes** (#1775): a Heating system setting, a model that learns how radiators and underfloor heating warm the room, and a Radiator / underfloor model you can choose as the prediction engine (0.9.114 to 0.9.117, 0.9.125, 0.9.130, with the earlier pre-heat in 0.9.140 and the earlier bedtime setback in 0.9.142). Heat-only thermostats are graded on what they can do (0.9.110), observe-only follows the thermostat (0.9.111), more heating runs are learned from (0.9.108, 0.9.115) and the learning display is corrected (0.9.109).
+- **Rooms** (#1353): up to 10 room sensors per zone, with comfort demand and delta sensors (0.9.126 to 0.9.129), the Balancing manual registers guide (0.9.131) a Rooms card on the Analysis tab (0.9.134), and examples for smart radiator valves and floor-loop actuators with a `heating_system` attribute on the room sensors (0.9.143).
+- **Smaller fixes:** a heat-only thermostat that reports `auto` (#1756, 0.9.122), a quieter nightly warning (#1532, 0.9.119), a notice for non-administrators on the AI report button (#1774, 0.9.118), five unused pre-heat settings removed (#1377, 0.9.123), "Standard model (v4)" naming (0.9.124), the standard model no longer guessing window and fan losses it has never seen (#1505, 0.9.137).
+- **Internal:** more modules under strict type checking (#1637), a rewritten README (0.9.133), a review pass for security (0.9.135), wording (0.9.139) and shared code (0.9.138, 0.9.141), and a simulator that can model radiator and underfloor homes (0.9.136).
+
+### Upgrade notes
+- Needs Home Assistant 2026.3 or newer, as before.
+- Going back to a version before 0.9.130 reads a saved Radiator / underfloor choice as the standard model. Before 0.9.126 the saved rooms are ignored and there are no room sensors; before 0.9.117 the Heating system setting is ignored. See the release notes.
+
 ## [0.9.143] — 2026-12-03
 
 ### Added

@@ -10,6 +10,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 - The debug status page no longer breaks if a promise check has no label.
 - Resetting the learned thermal model while Climate Advisor is saving no longer interrupts that update.
 
+## [1.0.4] — 2026-12-03
+
+### Changed
+- #1645, #1637: Climate Advisor now passes strict type checking across the whole integration, the last Platinum item on Home Assistant's quality scale (self-assessed). CI now fails on any typing error, and a new module that is not strictly typed fails the unit tests at once. No change in behavior.
+
 ## [1.0.3] — 2026-12-03
 
 ### Internal

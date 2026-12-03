@@ -162,5 +162,7 @@ rules:
       No library to inject a web session into. Every HTTP call Climate Advisor makes itself uses Home Assistant's
       shared aiohttp session (api.py, ai_skills_context.py, config_flow.py), and AI requests go through HA's AI Task (#1650).
   strict-typing:
-    status: todo
-    comment: Partial. mypy ratchet in CI, .strict-typing lists the strict modules (#1645, incremental).
+    status: done
+    comment: >-
+      The whole package passes strict mypy and every module is listed in .strict-typing. CI (job typing,
+      tools/typing_ratchet.py --require-all) fails on any mypy error and on any module not listed (#1645).

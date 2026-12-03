@@ -413,18 +413,21 @@ them into `$COVERAGE_FILE` at the end. Simpler: download the `coverage-*` artifa
 
 **Strict typing (Platinum `strict-typing`, Issue #1645).** `[tool.mypy]` in `pyproject.toml` holds Home Assistant
 core's general mypy settings plus the strict set it applies to the modules in its own `.strict-typing`; the package
-ships `py.typed`. Our `.strict-typing` (repo root) lists the modules that pass. Job `typing` runs
-`uv run --locked --only-group test-ha python tools/typing_ratchet.py --base origin/<base branch>`, in the real-HA
-environment because mypy has to see the real Home Assistant (in `test` it is a stub). It fails when:
+ships `py.typed`. Our `.strict-typing` (repo root) lists every module of the package, and there is no incremental
+escape: the whole package is strict, new modules and existing ones alike. Job `typing` (a required part of
+`validate-and-test`) runs
+`uv run --locked --only-group test-ha python tools/typing_ratchet.py --require-all --base origin/<base branch>`, in
+the real-HA environment because mypy has to see the real Home Assistant (in `test` it is a stub). It fails when:
 
-- a listed module has a mypy error;
-- a module passes but is not listed (`--update` adds it, so the list only grows);
+- any module of the package has a mypy error (listed or not), or mypy reports an error outside the package;
+- a module is not listed (add it; `--update` adds the clean ones);
 - a listed module no longer exists (`--update` drops it);
-- a module listed on the base branch was taken off the list;
-- a module that is new since the base branch has an error (new modules are strict from day one).
+- a module listed on the base branch was taken off the list.
 
-Modules not yet listed may have errors; the job summary lists them by error count. When you touch one, try to make
-it clean and run `--update`.
+`tests/test_typing_ratchet_1645.py` also checks, in the normal unit job and without mypy, that every `.py` file of
+the package is listed in `.strict-typing` and that the list names nothing that does not exist, so a new module that is
+not added fails the unit tests at once. Write new code fully annotated (no bare `Any` returns, no untyped defs) and run
+the ratchet locally before pushing.
 
 ## Common Workflows
 

@@ -240,7 +240,7 @@ class _HouseModelEngine(ABC):
         """``{sensor: [(ts, temp_f)]}`` from a cached forecast (``future``), with the ``_ca`` line derived."""
 
     def loader(self) -> Callable[[dict[str, Any]], Any]:
-        """The model's ``from_dict`` (None for a model that cannot be read back)."""
+        """The model's ``from_dict`` (the loader returns None for a model that cannot be read back)."""
         loader: Callable[[dict[str, Any]], Any] = self._predictor().from_dict
         return loader
 

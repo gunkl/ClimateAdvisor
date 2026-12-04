@@ -7,6 +7,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Changed
 - #1728 (tests only): the nightly loop-responsiveness test no longer fails on a single pause of a busy CI runner. When the only problem is ticks lost in one long pause (with normal lateness otherwise), it measures once more; a job that really blocks the event loop fails both times, and two new tests prove it. No change in behavior.
+- Tests only: `tests/test_dry_review_b.py` read a main sensor stamped with a fixed test date against the real clock, so it began failing 12 hours after that date (the sensor counted as stale). It now passes the test's own clock.
 
 ## [1.0.5] — 2026-12-03
 

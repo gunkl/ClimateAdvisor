@@ -31,7 +31,7 @@ from custom_components.climate_advisor.const import (
 )
 from custom_components.climate_advisor.indoor_temp import read_indoor_sensors_f
 from tests.test_learning_display_1775 import _health_coord
-from tests.test_room_tracker_1353 import ROOM, _state, _tracker
+from tests.test_room_tracker_1353 import NOW, ROOM, _state, _tracker
 
 ROOT = Path(__file__).resolve().parent.parent
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="Node is not installed")
@@ -191,6 +191,7 @@ def test_the_live_offset_reads_the_main_sensor_like_the_resolver(monkeypatch):
         unit="fahrenheit",
         climate_entity="climate.house",
         indoor_temp_entity="sensor.hall",
+        now=NOW,  # the states are stamped NOW; the real clock would make them stale after 12 h
     )
     assert chart["sensor.hall"] == pytest.approx(70.0)
     assert live_offset == pytest.approx(72.0 - chart["sensor.hall"])

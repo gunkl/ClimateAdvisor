@@ -3,7 +3,7 @@
 Climate Advisor runs your thermostat from the weather forecast, your daily schedule, occupancy and your door and window sensors. It learns how your house heats and cools, and tells you when opening or closing the windows would help.
 
 <!-- PRERELEASE-NOTE:start (delete this block, up to PRERELEASE-NOTE:end, when 1.0 is released as stable) -->
-> **Climate Advisor 1.0 is a pre-release.** The Marketplace offers stable releases by default, so you have to ask for it. With the Marketplace (Home Assistant 2026.11 and newer), open the Climate Advisor device under **Settings → Devices & services → Marketplace**, enable its **Pre-release** entity and turn the switch on; the update then appears under **Settings → Updates**. With HACS or a manual install, download it from the [Releases page](https://github.com/gunkl/ClimateAdvisor/releases), which lists pre-releases. Make a Home Assistant backup first. What is new and what to check before upgrading: the [1.0.0 release notes](https://github.com/gunkl/ClimateAdvisor/releases/tag/v1.0.0).
+> **Getting 1.0:** with the Marketplace (Home Assistant 2026.11 and newer), open the Climate Advisor device under **Settings → Devices & services → Marketplace**, enable its **Pre-release** entity and turn it on; the update appears under **Settings → Updates**. With HACS or a manual install, download it from the [Releases page](https://github.com/gunkl/ClimateAdvisor/releases). Back up Home Assistant first. See the [release notes](https://github.com/gunkl/ClimateAdvisor/releases/tag/v1.0.5) before upgrading.
 <!-- PRERELEASE-NOTE:end -->
 
 [![Latest Release](https://img.shields.io/github/v/release/gunkl/ClimateAdvisor?include_prereleases&label=released&style=flat-square)](https://github.com/gunkl/ClimateAdvisor/releases)

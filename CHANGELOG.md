@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.7] — 2026-12-04
+
+### Changed
+- README: the note at the top now just says how to get 1.0 (Marketplace pre-release switch, or the Releases page for HACS and manual installs) and links the v1.0.5 release notes instead of the removed v1.0.0 page. No change in behavior.
+
 ## [1.0.6] — 2026-12-04
 
 ### Changed

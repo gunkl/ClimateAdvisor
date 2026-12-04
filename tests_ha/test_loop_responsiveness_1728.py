@@ -171,6 +171,27 @@ def _assert_responsive(label: str, idle: Lag, busy: Lag) -> None:
     assert _tick_loss(idle, busy) <= _MAX_TICK_LOSS, f"{label}: the loop lost ticks: {busy} vs idle {idle}"
 
 
+def _isolated_stall(idle: Lag, busy: Lag) -> bool:
+    """Tick loss over the limit while p99 stays within budget: the ticks were lost in one or two long pauses, not
+    spread over the job. GIL starvation (#1722) is spread over every tick, so it always raises p99 or recurs."""
+    return busy.p99_ms <= _allowed_p99_ms(idle) and _tick_loss(idle, busy) > _MAX_TICK_LOSS
+
+
+async def _assert_responsive_job(label: str, job) -> None:
+    """Measure ``job``; assert the loop stayed responsive. Re-measure ONCE when the only failure is an isolated stall.
+
+    A busy CI runner can pause the test process once (the nightly 2026-12-04 run: one 1.1 s stall, p99 3.8 ms, 22 %
+    of ticks lost over a 5 s job, never seen locally in 18 loaded runs, where the worst stall was 17 ms). A real block
+    of the loop by the job (a synchronous call on the event loop) happens every run, so the second measurement still
+    fails; only a one-off pause of the runner passes on the retry. A p99 failure is never retried.
+    """
+    idle, busy = await _measure(job)
+    if _isolated_stall(idle, busy):
+        _report(f"{label} (isolated stall, measuring again)", idle, busy)
+        idle, busy = await _measure(job)
+    _assert_responsive(label, idle, busy)
+
+
 def _assert_starved(label: str, idle: Lag, busy: Lag) -> None:
     """The control: the same job in a real pool thread must starve the loop (else the probe could not see #1722).
 
@@ -313,9 +334,8 @@ async def test_v4_fit_keeps_the_loop_responsive_in_a_worker(make_house, monkeypa
     coord = house.coordinator
     monkeypatch.setattr(coord, "_v4_run_night_replay", _noop_replay)
     _process_mode(monkeypatch)
-    idle, busy = await _measure(lambda: _v4_fit_only(coord))
+    await _assert_responsive_job("v4 fit / process", lambda: _v4_fit_only(coord))
     assert coord._v4_store.v4_model, "the fit stored no model"
-    _assert_responsive("v4 fit / process", idle, busy)
 
 
 async def test_control_v4_fit_in_a_thread_starves_the_loop(make_house, monkeypatch, real_executor) -> None:
@@ -332,9 +352,8 @@ async def test_night_replay_keeps_the_loop_responsive_in_a_worker(make_house, mo
     house = await _fitted_house(make_house, monkeypatch)
     coord = house.coordinator
     _process_mode(monkeypatch)
-    idle, busy = await _measure(lambda: coord._v4_run_night_replay("test"))
+    await _assert_responsive_job("night replay / process", lambda: coord._v4_run_night_replay("test"))
     assert coord._v4_store.night_validation, "the replay stored no record"
-    _assert_responsive("night replay / process", idle, busy)
 
 
 async def test_control_night_replay_in_a_thread_starves_the_loop(make_house, monkeypatch, real_executor) -> None:
@@ -350,9 +369,8 @@ async def test_cycle_refit_keeps_the_loop_responsive_in_a_worker(make_house, mon
     house, now_ts = await _cycle_house(make_house)
     coord = house.coordinator
     _process_mode(monkeypatch)
-    idle, busy = await _measure(lambda: coord._cycle_refit("heat", now_ts))
+    await _assert_responsive_job("cycle refit / process", lambda: coord._cycle_refit("heat", now_ts))
     assert "cycle_fit_heat" in coord.learning._state.thermal_model_cache, "the refit stored no fit"
-    _assert_responsive("cycle refit / process", idle, busy)
 
 
 async def test_control_cycle_refit_in_a_thread_starves_the_loop(make_house, monkeypatch, real_executor) -> None:
@@ -362,3 +380,26 @@ async def test_control_cycle_refit_in_a_thread_starves_the_loop(make_house, monk
     real_executor()
     idle, busy = await _measure(lambda: coord._cycle_refit("heat", now_ts))
     _assert_starved("cycle refit / thread (control)", idle, busy)
+
+
+# ---- the retry cannot hide a real block (Issue #1728) ----------------------------------------------------------------
+async def _job_blocking_the_loop(blocks: list[int], *, times: int) -> None:
+    """A job that blocks the event loop with one synchronous 1.2 s call (only on its first ``times`` runs)."""
+    await asyncio.sleep(0.3)
+    if blocks[0] < times:
+        blocks[0] += 1
+        time.sleep(1.2)  # noqa: ASYNC251 - deliberate: synchronous work on the loop, what the probe must catch
+    await asyncio.sleep(0.5)
+
+
+async def test_a_job_that_blocks_the_loop_every_run_still_fails_after_the_retry() -> None:
+    blocks = [0]
+    with pytest.raises(AssertionError, match="lost ticks"):
+        await _assert_responsive_job("blocking job", lambda: _job_blocking_the_loop(blocks, times=99))
+    assert blocks[0] == 2, "an isolated stall is measured exactly twice"
+
+
+async def test_a_one_off_pause_passes_on_the_retry() -> None:
+    blocks = [0]
+    await _assert_responsive_job("one-off pause", lambda: _job_blocking_the_loop(blocks, times=1))
+    assert blocks[0] == 1

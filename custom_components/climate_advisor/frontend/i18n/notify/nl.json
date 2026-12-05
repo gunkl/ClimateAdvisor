@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 Welkom thuis! De comforttemperatuur wordt hervat zodra {hold, select, manual_override {je handmatige thermostaatwijziging is verlopen} override_confirm_pending {je openstaande thermostaatwijziging is afgehandeld} paused_by_door {de open deur of het open raam is gesloten} open_sensor {de open deur of het open raam is gesloten} other {de pauze voorbij is}}.",
   "notify.welcome_home_restoring": "🏠 Welkom thuis! De comforttemperatuur wordt hersteld. Over ongeveer 20–30 minuten voelt het weer normaal.",
   "notify.welcome_home_ventilation": "🏠 Welkom thuis! De comforttemperatuur wordt hervat zodra de ventilatie stopt.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "Climate Advisor heeft het verwarmen/koelen uitgezet omdat de huisventilator ernaast draaide. De ventilator en het verwarmen/koelen draaien nooit samen; de meest recente wijziging wint.",
   "notify.whf_observe_rule2": "De huisventilator en het verwarmen/koelen draaien tegelijk en de automatisering staat uit, dus Climate Advisor zet geen van beide uit. Zet er zelf een uit.",
   "notify.whf_observe_sealed": "De huisventilator draait terwijl alle deuren en ramen dicht zijn en de automatisering staat uit, dus Climate Advisor zet hem niet uit. Zet de ventilator uit of open een raam.",

@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "رطوبة {role}",
   "status.humidity_subject.outdoor": "الرطوبة الخارجية",
   "status.indoor_source.reason_ambiguous": "يوجد مستشعران مرشحان",
+  "status.indoor_source.reason_away_thermostat_only": "خارج المنزل أو في إجازة: المنظّم الحراري فقط",
   "status.indoor_source.reason_entity_missing": "لم يتم العثور على المستشعر الأدق — يُستخدم الثرموستات",
   "status.indoor_source.reason_finer_again": "المستشعر الأدق متاح مرة أخرى",
   "status.indoor_source.reason_finer_dropped": "لم يعد المستشعر الأدق مستخدمًا — يُستخدم الثرموستات",

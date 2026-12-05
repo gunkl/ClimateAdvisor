@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 歡迎回家！等{hold, select, manual_override {您對溫控器的手動變更結束} override_confirm_pending {您待確認的溫控器變更處理完畢} paused_by_door {開著的門窗關上} open_sensor {開著的門窗關上} other {目前的保持狀態解除}}後，就會恢復舒適溫度。",
   "notify.welcome_home_restoring": "🏠 歡迎回家！正在恢復舒適溫度，大約 20–30 分鐘後就會感覺正常。",
   "notify.welcome_home_ventilation": "🏠 歡迎回家！通風結束後，就會恢復舒適溫度。",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "由於全屋換氣扇正在運轉，Climate Advisor 已關閉同時開著的暖氣/冷氣。風扇和暖氣/冷氣絕不會同時運轉，以最近一次的變更為準。",
   "notify.whf_observe_rule2": "全屋換氣扇和暖氣/冷氣正同時運轉，而自動化已關閉，所以 Climate Advisor 不會關閉任何一方。請關閉其中一個。",
   "notify.whf_observe_sealed": "所有門窗都關著，全屋換氣扇卻在運轉，而自動化已關閉，所以 Climate Advisor 不會關閉它。請關閉風扇，或打開一扇窗戶。",

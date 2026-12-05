@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "{role} nemi",
   "status.humidity_subject.outdoor": "dış ortam nemi",
   "status.indoor_source.reason_ambiguous": "iki aday sensör var",
+  "status.indoor_source.reason_away_thermostat_only": "dışarıda veya tatilde: yalnızca termostat",
   "status.indoor_source.reason_entity_missing": "daha hassas sensör bulunamadı — termostat kullanılıyor",
   "status.indoor_source.reason_finer_again": "daha hassas sensör yeniden kullanılabilir",
   "status.indoor_source.reason_finer_dropped": "daha hassas sensör artık kullanılmıyor — termostat kullanılıyor",

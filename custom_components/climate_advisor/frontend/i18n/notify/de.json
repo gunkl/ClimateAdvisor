@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 Willkommen zuhause! Die Komforttemperatur kehrt zurück, {hold, select, manual_override {sobald deine manuelle Thermostat-Änderung endet} override_confirm_pending {sobald deine ausstehende Thermostat-Änderung geklärt ist} paused_by_door {sobald die offene Tür bzw. das offene Fenster geschlossen ist} open_sensor {sobald die offene Tür bzw. das offene Fenster geschlossen ist} other {sobald die Sperre endet}}.",
   "notify.welcome_home_restoring": "🏠 Willkommen zuhause! Die Komforttemperatur wird wiederhergestellt. In etwa 20–30 Minuten sollte es sich normal anfühlen.",
   "notify.welcome_home_ventilation": "🏠 Willkommen zuhause! Die Komforttemperatur kehrt zurück, sobald die Lüftung endet.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "Climate Advisor hat Heizen/Kühlen ausgeschaltet, weil gleichzeitig der Hausventilator lief. Ventilator und Heizen/Kühlen laufen nie zusammen, und die jüngste Änderung gilt.",
   "notify.whf_observe_rule2": "Hausventilator und Heizen/Kühlen laufen gleichzeitig, und die Automatik ist ausgeschaltet, deshalb schaltet Climate Advisor keines von beiden aus. Schalte eines davon aus.",
   "notify.whf_observe_sealed": "Der Hausventilator läuft bei geschlossenen Türen und Fenstern, und die Automatik ist ausgeschaltet, deshalb schaltet Climate Advisor ihn nicht aus. Schalte den Ventilator aus oder öffne ein Fenster.",

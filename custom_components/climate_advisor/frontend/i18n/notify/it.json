@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 Bentornato a casa! La temperatura di comfort riprenderà {hold, select, manual_override {quando la modifica manuale del termostato sarà terminata} override_confirm_pending {quando la modifica in sospeso del termostato sarà risolta} paused_by_door {quando la porta o finestra aperta sarà chiusa} open_sensor {quando la porta o finestra aperta sarà chiusa} other {quando il blocco sarà terminato}}.",
   "notify.welcome_home_restoring": "🏠 Bentornato a casa! Ripristino della temperatura di comfort. Dovrebbe tornare normale in circa 20–30 minuti.",
   "notify.welcome_home_ventilation": "🏠 Bentornato a casa! La temperatura di comfort riprenderà al termine della ventilazione.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "Climate Advisor ha spento il riscaldamento/raffrescamento perché la ventola per tutta la casa era in funzione insieme. Ventola e riscaldamento/raffrescamento non funzionano mai insieme e prevale la modifica più recente.",
   "notify.whf_observe_rule2": "La ventola per tutta la casa e il riscaldamento/raffrescamento sono in funzione insieme e l’automazione è disattivata, quindi Climate Advisor non spegnerà nessuno dei due. Spegnerne uno.",
   "notify.whf_observe_sealed": "La ventola per tutta la casa è in funzione con tutte le porte e finestre chiuse e l’automazione è disattivata, quindi Climate Advisor non la spegnerà. Spegnere la ventola o aprire una finestra.",

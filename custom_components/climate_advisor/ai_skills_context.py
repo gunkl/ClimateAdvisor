@@ -2905,6 +2905,25 @@ def _render_indoor_source_changed(p: dict, unit: str) -> tuple[Cell, Cell]:
 
 
 @_msg_renderer
+def _render_occupancy_mode_changed(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1826: the occupancy mode moved (either direction); which toggle did it, and what every toggle read."""
+    old, new = p.get("old_occupancy"), p.get("new_occupancy")
+    label = _m(
+        "occupancy_mode_changed",
+        old=occupancy_w(str(old)) if old else _m("unknown_paren"),
+        new=occupancy_w(str(new)) if new else _m("unknown_paren"),
+    )
+    parts: list[Cell] = []
+    trigger = p.get("trigger_entity")
+    if isinstance(trigger, str) and trigger:
+        parts.append(_m("fact_trigger", trigger=trigger))
+    toggles = p.get("toggle_states")
+    if isinstance(toggles, dict) and toggles:
+        parts.append(_m("fact_occupancy_toggles", toggles=", ".join(f"{k}={v}" for k, v in toggles.items())))
+    return label, _join(parts)
+
+
+@_msg_renderer
 def _render_thermostat_recalibration_started(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1676: the thermostat jumped several degrees high when the heating stopped (a furnace high-limit trip) and
     reads falsely until it recalibrates; the room is read from another sensor meanwhile when one is configured."""
@@ -4284,6 +4303,7 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "indoor_sensor_unavailable": _render_indoor_sensor_unavailable,
     "indoor_sensor_recovered": _render_indoor_sensor_recovered,
     "indoor_source_changed": _render_indoor_source_changed,
+    "occupancy_mode_changed": _render_occupancy_mode_changed,
     "thermostat_recalibration_started": _render_thermostat_recalibration_started,
     "thermostat_recalibration_ended": _render_thermostat_recalibration_ended,
     "humidity_source_changed": _render_humidity_source_changed,
@@ -4414,6 +4434,7 @@ _NO_DEDUP: frozenset[str] = frozenset(
         "indoor_sensor_unavailable",
         "indoor_sensor_recovered",
         "indoor_source_changed",
+        "occupancy_mode_changed",
         "thermostat_recalibration_started",
         "thermostat_recalibration_ended",
         "humidity_source_changed",
@@ -5026,6 +5047,36 @@ async def build_activity_timeline_context(hass: Any, coordinator: Any, **kwargs:
     return f"=== ACTIVITY TIMELINE (last {hours:g}h) ===\n{table}\n"
 
 
+def _call_real_number(obj: Any, name: str) -> float | None:
+    """``obj.<name>()`` when it is a callable returning a real number, else None (never raises)."""
+    fn = getattr(obj, name, None)
+    if not callable(fn):
+        return None
+    try:
+        value = fn()
+    except Exception:  # noqa: BLE001 - a cross-check must fall back, never fail
+        return None
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _call_real_band(obj: Any, name: str) -> tuple[float, float] | None:
+    """``obj.<name>()`` when it is a callable returning ``(float, float)``, else None (never raises)."""
+    fn = getattr(obj, name, None)
+    if not callable(fn):
+        return None
+    try:
+        value = fn()
+    except Exception:  # noqa: BLE001 - a cross-check must fall back, never fail
+        return None
+    if (
+        isinstance(value, tuple)
+        and len(value) == 2
+        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
+    ):
+        return float(value[0]), float(value[1])
+    return None
+
+
 async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build a STATE CROSS-VALIDATION section (moved from ai_skills_activity.py, Issue #563).
 
@@ -5039,6 +5090,13 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
     cooling) only while the thermostat mode holds that direction (heat/heat_cool/auto below,
     cool/heat_cool/auto above). Off, the opposite mode or an unknown mode keep only the
     ``COMFORT_DEVIATION_FLOOR_F`` (0.5 F) tolerance, so a cold room with the thermostat Off is flagged.
+
+    Issue #1826: the SAME rule means the same inputs. The reading is the room's as Climate Advisor resolves it
+    (``coordinator._get_indoor_temp()``: the bedroom sensor at night with someone home, the thermostat on an away or
+    vacation night), the band is the one in force now (``_resolve_active_comfort_band()``: setback, sleep or comfort)
+    and the verdict is the coordinator's own gate (``_is_tolerated_comfort_deviation``), so it cannot drift from the
+    incident scan. A coordinator without those readers (headless, tests) keeps the thermostat attribute and the options'
+    comfort edges.
     """
     data: dict[str, Any] = coordinator.data or {}
     options: dict[str, Any] = coordinator.config or {}
@@ -5085,6 +5143,15 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
     try:
         ch = float(options.get("comfort_heat", "unknown"))
         cc = float(options.get("comfort_cool", "unknown"))
+        # Issue #1826: judge what the incident scan judges -- the room's reading as Climate Advisor resolves it (not
+        # always the thermostat's attribute) against the band in force now (setback, sleep or comfort), not the static
+        # daytime edges. A coordinator without those readers (headless, tests) keeps the thermostat and the options.
+        _judged_f = _call_real_number(coordinator, "_get_indoor_temp")
+        if _judged_f is not None:
+            current_temp_f = _judged_f
+        _active_band = _call_real_band(coordinator, "_resolve_active_comfort_band")
+        if _active_band is not None:
+            ch, cc = _active_band
         if current_temp_f is None:
             raise ValueError("no indoor reading")
         ct = current_temp_f
@@ -5113,6 +5180,12 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
             _flag = _gap > COMFORT_DEVIATION_FLOOR_F and not within_thermostat_hysteresis(
                 ct, ch, cc, _swing_heat_f, _swing_cool_f, hvac_mode
             )
+            # Issue #1826: the coordinator's own gate (swing, remote loop, wake step, nat-vent, unserved edge) when it
+            # has one, so this verdict cannot drift from the incident scan's.
+            _gate = getattr(coordinator, "_is_tolerated_comfort_deviation", None)
+            _tolerated = _gate(ct, ch, cc) if callable(_gate) else None
+            if isinstance(_tolerated, bool):
+                _flag = _gap > COMFORT_DEVIATION_FLOOR_F and not _tolerated
             # Issue #1544: same as the incident scan -- an edge the zone does not serve is advisory, never a failure.
             _unserved = _zone_unserved_reason(coordinator, "heat" if _below else "cool", judging=True)
             if _unserved is not None:

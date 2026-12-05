@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "humidité ({role})",
   "status.humidity_subject.outdoor": "humidité extérieure",
   "status.indoor_source.reason_ambiguous": "deux capteurs candidats",
+  "status.indoor_source.reason_away_thermostat_only": "absent ou en vacances : thermostat seul",
   "status.indoor_source.reason_entity_missing": "capteur plus précis introuvable — utilisation du thermostat",
   "status.indoor_source.reason_finer_again": "capteur plus précis de nouveau disponible",
   "status.indoor_source.reason_finer_dropped": "capteur plus précis abandonné — utilisation du thermostat",

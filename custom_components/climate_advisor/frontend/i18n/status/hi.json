@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "{role} की आर्द्रता",
   "status.humidity_subject.outdoor": "बाहर की आर्द्रता",
   "status.indoor_source.reason_ambiguous": "दो संभावित सेंसर हैं",
+  "status.indoor_source.reason_away_thermostat_only": "बाहर या छुट्टी: केवल थर्मोस्टैट",
   "status.indoor_source.reason_entity_missing": "सटीक सेंसर नहीं मिला — थर्मोस्टैट का उपयोग",
   "status.indoor_source.reason_finer_again": "सटीक सेंसर फिर उपलब्ध है",
   "status.indoor_source.reason_finer_dropped": "सटीक सेंसर अब उपयोग में नहीं — थर्मोस्टैट का उपयोग",

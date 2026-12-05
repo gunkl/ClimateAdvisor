@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "{role}の湿度",
   "status.humidity_subject.outdoor": "屋外の湿度",
   "status.indoor_source.reason_ambiguous": "候補のセンサーが2つあります",
+  "status.indoor_source.reason_away_thermostat_only": "不在またはバケーション中：サーモスタットのみ",
   "status.indoor_source.reason_entity_missing": "高精度センサーが見つかりません — サーモスタットを使用",
   "status.indoor_source.reason_finer_again": "高精度センサーが再び利用可能",
   "status.indoor_source.reason_finer_dropped": "高精度センサーは使用しません — サーモスタットを使用",

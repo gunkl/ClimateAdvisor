@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "luchtvochtigheid: {role}",
   "status.humidity_subject.outdoor": "luchtvochtigheid buiten",
   "status.indoor_source.reason_ambiguous": "twee mogelijke sensoren",
+  "status.indoor_source.reason_away_thermostat_only": "afwezig of vakantie: alleen thermostaat",
   "status.indoor_source.reason_entity_missing": "nauwkeurigere sensor niet gevonden — thermostaat wordt gebruikt",
   "status.indoor_source.reason_finer_again": "nauwkeurigere sensor weer beschikbaar",
   "status.indoor_source.reason_finer_dropped": "nauwkeurigere sensor niet meer in gebruik — thermostaat wordt gebruikt",

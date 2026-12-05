@@ -4128,12 +4128,30 @@ branch of `_get_indoor_temp()`.
 
 An optional `sleep_indoor_temp_entity` config field lets the user point at a
 second, bedroom-area sensor. While the sleep schedule window is active
-(`_in_sleep_window(dt_util.now(), config)`), `indoor_temp.py`'s
+(`_in_sleep_window(dt_util.now(), config)`) and somebody is home (below), `indoor_temp.py`'s
 `resolve_indoor_temp_with_provenance()` tries that sensor first for the
 *comfort-facing* reading — the value every comfort/display/control consumer
 (chart, compliance tracking, automation setpoint decisions) receives via
 `_get_indoor_temp()`/`_get_indoor_temp_f()`. Outside the window, or when the
 field is unset, behavior is unchanged from Bug B above.
+
+**Not while nobody is home (Issue #1826).** The sleep window is a clock rule, but the bedroom sensor stands in for the
+room only while somebody sleeps there: `automation.sleep_sensor_counts(in_sleep_window, occupancy_mode)` is the window
+AND occupancy `home`/`guest`. On `away`/`vacation` (the setback band, which `select_comfort_band()` already ranks above
+sleep) the room's reading is the thermostat's, so the setback is judged against the thermostat and the Status card,
+chart, briefing and `sleep_indoor_sensor_active` all show it (one reading, no second "judging" reading). The one
+builder of the resolver's arguments is `automation.indoor_resolver_kwargs()`, used by the engine
+(`_indoor_resolver_kwargs`) and the coordinator (`_get_indoor_temp_with_provenance`); the same predicate gates the
+bedroom-sensor listener and its health episode, the plan's `_sleep_loop_edges` ignores away/vacation segments, and the
+AI cross-validation judges the same reading against the same active band through the coordinator's own tolerance gate.
+The thermostat-recalibration fallback (#1676) is unchanged: a thermostat reading falsely high is still a reason to read
+the sleep sensor, away or not. The remote-sensor loop (#1194) keeps its context by the clock (`_get_indoor_reading`):
+its gate (`DEFER_OCCUPANCY`) already closes it on away/vacation and keeps a stranded offset to clear on return, so
+returning home mid-window reads the bedroom again before the loop's one fresh step. A switch caused by occupancy is an
+`indoor_source_changed` row with reason `away or vacation: thermostat only` (and `sleep window started` on return);
+`_apply_confirmed_occupancy_change` refreshes the source at once. Comfort incidents carry `indoor_primary_f` (the
+thermostat's own reading) beside `indoor_f`. Tests: `tests/test_away_indoor_source_1826.py`,
+`tests_ha/test_vacation_indoor_source_1826.py`, golden `tools/simulations/pending/issue_1826_*`.
 
 **Fallback, not failure.** If the sleep sensor's state is missing, non-numeric,
 non-finite, outside the same `[MIN_PLAUSIBLE_INDOOR_F, MAX_PLAUSIBLE_INDOOR_F]` band
@@ -4160,7 +4178,7 @@ friendly name>" (<old id>, <role>, <value>°F): <reason>`. Roles: `thermostat`, 
 `dedicated indoor sensor`, `sleep sensor`. Friendly name is the HA state's `friendly_name`, falling back to the id; a
 reading that cannot be read now shows `no reading`. Reasons: `finer sensor proven` / `finer sensor available again`,
 `finer sensor unavailable|stopped updating|reading out of range|not found — using the thermostat`, `more than 1.0 °F
-apart`, `two candidate sensors`, `setting off`, `sleep window started`, `sleep window ended`, `sleep sensor not usable
+apart`, `two candidate sensors`, `setting off`, `sleep window started`, `sleep window ended`, `away or vacation: thermostat only`, `sleep sensor not usable
 (<reason>)`, `sleep sensor reporting again`, `indoor sensor setting changed`. Rules: nothing while
 `_startup_coalesce_active`; the first announcement after it (nothing announced yet) is a `... room temperature using
 "<name>" (<id>, <role>, <value>°F)` line with no event; a moment with no usable reading changes nothing (the outage is

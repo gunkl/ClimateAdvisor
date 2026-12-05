@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 おかえりなさい！{hold, select, manual_override {手動でのサーモスタット変更} override_confirm_pending {保留中のサーモスタット変更} paused_by_door {開いているドア/窓} open_sensor {開いているドア/窓} other {保留状態}}が解除され次第、快適温度に戻ります。",
   "notify.welcome_home_restoring": "🏠 おかえりなさい！快適温度に戻しています。20～30分ほどで通常の温度になります。",
   "notify.welcome_home_ventilation": "🏠 おかえりなさい！換気が終わり次第、快適温度に戻ります。",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "全館換気ファンが並行して作動していたため、Climate Advisorは暖房/冷房をオフにしました。ファンと暖房/冷房は同時に動かさず、最後の操作が優先されます。",
   "notify.whf_observe_rule2": "全館換気ファンと暖房/冷房が同時に作動していて、自動化がオフになっているため、Climate Advisorはどちらもオフにしません。どちらか一方をオフにしてください。",
   "notify.whf_observe_sealed": "すべてのドアと窓が閉まった状態で全館換気ファンが作動していて、自動化がオフになっているため、Climate Advisorはファンをオフにしません。ファンをオフにするか、窓を開けてください。",

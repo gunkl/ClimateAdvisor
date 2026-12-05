@@ -175,6 +175,10 @@ UNMAPPED_PRODUCTION_EVENTS: frozenset[str] = frozenset(
         # (thermostat, its finer sensor, dedicated or sleep sensor). It never commands HVAC; the decision events that
         # follow still map, so registering it unmapped cannot hide a real failure.
         "indoor_source_changed",
+        # Issue #1826: occupancy_mode_changed only records which toggle moved the occupancy mode (and every toggle's
+        # state then), in both directions. The decisions it leads to (occupancy_setback, the restore, the welcome) emit
+        # their own mapped events; it never commands HVAC.
+        "occupancy_mode_changed",
         # Issue #1455: humidity_source_changed only announces which source a chart humidity line (room, bedroom,
         # outdoor) now reads. It commands nothing. Since Issue #1690 the decision dew point reads the same source, but
         # any decision it changes emits its own deciding event, so registering this announcement unmapped still cannot

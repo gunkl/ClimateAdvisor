@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 欢迎回家！{hold, select, manual_override {您手动更改的恒温器设置} override_confirm_pending {待确认的恒温器更改} paused_by_door {打开的门/窗} open_sensor {打开的门/窗} other {当前的保持状态}}解除后，将恢复舒适温度。",
   "notify.welcome_home_restoring": "🏠 欢迎回家！正在恢复舒适温度，大约20–30分钟后即可恢复正常。",
   "notify.welcome_home_ventilation": "🏠 欢迎回家！换气结束后将恢复舒适温度。",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "由于全屋换气扇正在与其同时运行，Climate Advisor关闭了供暖/制冷。风扇与供暖/制冷从不同时运行，以最近的操作为准。",
   "notify.whf_observe_rule2": "全屋换气扇与供暖/制冷正在同时运行，且自动化已关闭，因此Climate Advisor不会关闭其中任何一个。请关闭其中一个。",
   "notify.whf_observe_sealed": "所有门窗都已关闭，而全屋换气扇正在运行，且自动化已关闭，因此Climate Advisor不会关闭它。请关闭风扇，或打开一扇窗。",

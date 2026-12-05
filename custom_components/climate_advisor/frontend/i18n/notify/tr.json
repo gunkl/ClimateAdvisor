@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 Hoş geldiniz! Konfor sıcaklığı, {hold, select, manual_override {manuel termostat değişikliğiniz sona erdiğinde} override_confirm_pending {bekleyen termostat değişikliği sonuçlandığında} paused_by_door {açık kapı/pencere kapandığında} open_sensor {açık kapı/pencere kapandığında} other {bekleme sona erdiğinde}} yeniden devreye girecek.",
   "notify.welcome_home_restoring": "🏠 Hoş geldiniz! Konfor sıcaklığı geri getiriliyor. Yaklaşık 20–30 dakika içinde normale dönmeli.",
   "notify.welcome_home_ventilation": "🏠 Hoş geldiniz! Konfor sıcaklığı, havalandırma bittiğinde yeniden devreye girecek.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "Tüm ev fanı yanında çalıştığı için Climate Advisor ısıtmayı/soğutmayı kapattı. Fan ile ısıtma/soğutma asla birlikte çalıştırılmaz; en son yapılan değişiklik geçerlidir.",
   "notify.whf_observe_rule2": "Tüm ev fanı ile ısıtma/soğutma aynı anda çalışıyor ve otomasyon kapalı; bu nedenle Climate Advisor hiçbirini kapatmayacak. Birini kapatın.",
   "notify.whf_observe_sealed": "Tüm kapı ve pencereler kapalıyken tüm ev fanı çalışıyor ve otomasyon kapalı; bu nedenle Climate Advisor fanı kapatmayacak. Fanı kapatın veya bir pencere açın.",

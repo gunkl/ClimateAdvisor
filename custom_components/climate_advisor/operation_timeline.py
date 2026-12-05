@@ -1378,9 +1378,12 @@ def _sleep_loop_edges(snap: TimelineSnapshot, seg: Segment) -> tuple[float, floa
     setpoint until the bedroom is inside it. The plan simulates the thermostat's room, so it holds that room the
     bedroom gap away from the band: a colder bedroom raises the heat edge, a warmer one lowers the cool edge, never
     beyond the live loop's limit (the cap, or the opposite band edge: ``remote_offset.max_magnitude_f``). Outside the
-    sleep window, without a sleep sensor or without both readings, the band itself.
+    sleep window, without a sleep sensor or without both readings, the band itself. Also the band itself on an away or
+    vacation night: the bedroom sensor is not the room's reading then (Issue #1826, ``automation.sleep_sensor_counts``).
     """
     gap = snap.sleep_gap_f
+    if seg.occupancy in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+        return seg.floor, seg.ceiling
     if not seg.asleep or snap.sleep_sensor_label is None or gap is None or not math.isfinite(gap):
         return seg.floor, seg.ceiling
     cap = cap_f(snap.unit)

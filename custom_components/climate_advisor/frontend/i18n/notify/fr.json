@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 Bienvenue à la maison ! La température de confort reviendra {hold, select, manual_override {dès que votre modification manuelle du thermostat aura pris fin} override_confirm_pending {dès que votre modification du thermostat en attente sera réglée} paused_by_door {dès que la porte ou fenêtre ouverte sera refermée} open_sensor {dès que la porte ou fenêtre ouverte sera refermée} other {dès que la mise en attente aura pris fin}}.",
   "notify.welcome_home_restoring": "🏠 Bienvenue à la maison ! Retour à la température de confort. Cela devrait être agréable d’ici 20 à 30 minutes.",
   "notify.welcome_home_ventilation": "🏠 Bienvenue à la maison ! La température de confort reviendra dès que la ventilation sera terminée.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "Climate Advisor a éteint le chauffage/la climatisation car le ventilateur de toute la maison fonctionnait en même temps. Le ventilateur et le chauffage/la climatisation ne fonctionnent jamais ensemble, et le changement le plus récent l’emporte.",
   "notify.whf_observe_rule2": "Le ventilateur de toute la maison et le chauffage/la climatisation fonctionnent en même temps, et l’automatisation est désactivée : Climate Advisor n’éteindra aucun des deux. Éteignez-en un.",
   "notify.whf_observe_sealed": "Le ventilateur de toute la maison fonctionne alors que toutes les portes et fenêtres sont fermées, et l’automatisation est désactivée : Climate Advisor ne l’éteindra pas. Éteignez le ventilateur ou ouvrez une fenêtre.",

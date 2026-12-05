@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "влажность: {role}",
   "status.humidity_subject.outdoor": "влажность на улице",
   "status.indoor_source.reason_ambiguous": "два возможных датчика",
+  "status.indoor_source.reason_away_thermostat_only": "не дома или отпуск: только термостат",
   "status.indoor_source.reason_entity_missing": "более точный датчик не найден — используется термостат",
   "status.indoor_source.reason_finer_again": "более точный датчик снова доступен",
   "status.indoor_source.reason_finer_dropped": "более точный датчик больше не используется — используется термостат",

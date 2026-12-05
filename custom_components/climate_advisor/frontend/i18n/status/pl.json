@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "wilgotność: {role}",
   "status.humidity_subject.outdoor": "wilgotność na zewnątrz",
   "status.indoor_source.reason_ambiguous": "dwa możliwe czujniki",
+  "status.indoor_source.reason_away_thermostat_only": "poza domem lub wakacje: tylko termostat",
   "status.indoor_source.reason_entity_missing": "nie znaleziono dokładniejszego czujnika — używany jest termostat",
   "status.indoor_source.reason_finer_again": "dokładniejszy czujnik znów dostępny",
   "status.indoor_source.reason_finer_dropped": "dokładniejszy czujnik nie jest już używany — używany jest termostat",

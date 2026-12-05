@@ -105,7 +105,7 @@
   "activity.fact_now_rh": "現在 {rh}%",
   "activity.fact_now_temp": "現在 {temp}",
   "activity.fact_occupancy": "在宅状況: {occupancy}",
-  "activity.fact_occupancy_toggles": "トグル：{toggles}",
+  "activity.fact_occupancy_toggles": "トグル: {toggles}",
   "activity.fact_out_min": "{minutes} 分間停止",
   "activity.fact_outdoor": "外気温 {outdoor}",
   "activity.fact_outdoor_lt_indoor": "外気温 {outdoor} < 室温 {indoor}",

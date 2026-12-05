@@ -5176,6 +5176,10 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
                 "so the swing does not apply"
             )
             _cmp, _side, _edge_name = ("<", "below", "comfort_heat") if _below else (">", "above", "comfort_cool")
+            if (
+                _active_band is not None
+            ):  # Issue #1826: name the edge of the band actually judged, not the daytime option
+                _edge_name = "active band floor" if _below else "active band ceiling"
             # Same composition as the incident scan: beyond the 0.5 F floor AND not inside the swing.
             _flag = _gap > COMFORT_DEVIATION_FLOOR_F and not within_thermostat_hysteresis(
                 ct, ch, cc, _swing_heat_f, _swing_cool_f, hvac_mode
@@ -5183,9 +5187,19 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
             # Issue #1826: the coordinator's own gate (swing, remote loop, wake step, nat-vent, unserved edge) when it
             # has one, so this verdict cannot drift from the incident scan's.
             _gate = getattr(coordinator, "_is_tolerated_comfort_deviation", None)
-            _tolerated = _gate(ct, ch, cc) if callable(_gate) else None
+            try:
+                _tolerated = _gate(ct, ch, cc) if callable(_gate) else None
+            except Exception:  # noqa: BLE001 - a cross-check must fall back, never fail
+                _tolerated = None
             if isinstance(_tolerated, bool):
                 _flag = _gap > COMFORT_DEVIATION_FLOOR_F and not _tolerated
+                # The text describes the gate's own answer (it may be the swing, the remote loop, a wake step...).
+                _tol_s = (
+                    f"{'tolerated' if _tolerated else 'not tolerated'} by the comfort tolerance gate "
+                    f"(floor {format_temp_delta(COMFORT_DEVIATION_FLOOR_F, _temp_unit, 1)}; "
+                    f"thermostat {_direction} swing {format_temp_delta(_swing_tol, _temp_unit, _swing_dec)}, "
+                    f"{_swing_src}; hvac_mode={hvac_mode})"
+                )
             # Issue #1544: same as the incident scan -- an edge the zone does not serve is advisory, never a failure.
             _unserved = _zone_unserved_reason(coordinator, "heat" if _below else "cool", judging=True)
             if _unserved is not None:

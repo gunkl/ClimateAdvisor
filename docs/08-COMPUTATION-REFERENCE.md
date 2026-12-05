@@ -4138,7 +4138,7 @@ field is unset, behavior is unchanged from Bug B above.
 **Not while nobody is home (Issue #1826).** The sleep window is a clock rule, but the bedroom sensor stands in for the
 room only while somebody sleeps there: `automation.sleep_sensor_counts(in_sleep_window, occupancy_mode)` is the window
 AND occupancy `home`/`guest`. On `away`/`vacation` (the setback band, which `select_comfort_band()` already ranks above
-sleep) the room's reading is the thermostat's, so the setback is judged against the thermostat and the Status card,
+sleep) the room's reading is the primary indoor sensor's (thermostat, finer or dedicated sensor), so the setback is judged against the thermostat and the Status card,
 chart, briefing and `sleep_indoor_sensor_active` all show it (one reading, no second "judging" reading). The one
 builder of the resolver's arguments is `automation.indoor_resolver_kwargs()`, used by the engine
 (`_indoor_resolver_kwargs`) and the coordinator (`_get_indoor_temp_with_provenance`); the same predicate gates the
@@ -4149,8 +4149,8 @@ the sleep sensor, away or not. The remote-sensor loop (#1194) keeps its context 
 its gate (`DEFER_OCCUPANCY`) already closes it on away/vacation and keeps a stranded offset to clear on return, so
 returning home mid-window reads the bedroom again before the loop's one fresh step. A switch caused by occupancy is an
 `indoor_source_changed` row with reason `away or vacation: thermostat only` (and `sleep window started` on return);
-`_apply_confirmed_occupancy_change` refreshes the source at once. Comfort incidents carry `indoor_primary_f` (the
-thermostat's own reading) beside `indoor_f`. Tests: `tests/test_away_indoor_source_1826.py`,
+`_apply_confirmed_occupancy_change` refreshes the source at once. Comfort incidents carry `indoor_primary_f` (the primary source's reading:
+thermostat, finer sensor or dedicated sensor) beside `indoor_f`. Tests: `tests/test_away_indoor_source_1826.py`,
 `tests_ha/test_vacation_indoor_source_1826.py`, golden `tools/simulations/pending/issue_1826_*`.
 
 **Fallback, not failure.** If the sleep sensor's state is missing, non-numeric,

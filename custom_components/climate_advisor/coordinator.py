@@ -4481,7 +4481,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._emit_occupancy_mode_changed(old_mode, new_mode, trigger_entity)  # Issue #1826 (observability)
         # Issue #1826: the bedroom sensor stops (or starts) counting with the occupancy: switch the room's reading
         # and announce it now, so the next decision (the remote loop's step on a return home) reads the right sensor.
-        self._refresh_indoor_sensor_health()
+        try:
+            self._refresh_indoor_sensor_health()
+        except Exception:  # noqa: BLE001 - must never skip the occupancy handler, chart row or save
+            _LOGGER.debug("indoor sensor health refresh after occupancy change failed", exc_info=True)
         # Issue #1230 R3a: an occupancy change regenerates the timeline (shadow; never raises).
         self._timeline_shadow_run("occupancy")
 
@@ -7145,8 +7148,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return i18n.Msg(
                     "status.indoor_source.reason_sleep_unusable", why=_sleep_reason_word(reading.sleep_reason)
                 )
-            if _in_sleep_window(dt_util.now(), self.config) and should_defer_to_occupancy_setback(
-                self._promise_occupancy() or ""
+            if _in_sleep_window(dt_util.now(), self.config) and not sleep_sensor_counts(
+                True, self._promise_occupancy()
             ):
                 return i18n.Msg("status.indoor_source.reason_away_thermostat_only")  # Issue #1826
             return i18n.Msg("status.indoor_source.reason_sleep_ended")
@@ -7913,7 +7916,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
                 occupancy_mode=self._promise_occupancy(),
                 companion=getattr(self, "_companion", None),
-                recal=getattr(self, "_recal", None),
+                recal=self._recal_for_resolver(),
             )
         )
 
@@ -9383,6 +9386,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1544: the night plan runs only the families the zone serves (the timeline snapshot's own answer).
         model_thermal = snap.thermal_model or {}
         sleep_entity = self.config.get("sleep_indoor_temp_entity")
+        # Issue #1826: the bedroom sensor does not count on away/vacation nights, so the night plan targets the primary.
+        if not sleep_sensor_counts(True, snap.occupancy_mode):
+            sleep_entity = None
         inp = v4_shadow.night_inputs(
             model_dict=model_dict,
             start=start,
@@ -20509,8 +20515,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ``indoor_source_name`` (the sensor's friendly name, as the Activity table's source-change rows already show
         it), ``indoor_source_role`` (``sleep_sensor`` / ``finer_sensor`` / ``thermostat`` / ``dedicated_sensor``) and,
         while the remote-sensor loop holds an offset, ``comfort_target_f`` (the target; ``last_commanded_setpoint_f``
-        is the raised value the thermostat was told). ``indoor_primary_f`` (Issue #1826) is the thermostat's own
-        reading (the primary source, never the bedroom sensor), so a report can show what the thermostat itself said.
+        is the raised value the thermostat was told). ``indoor_primary_f`` (Issue #1826) is the primary source's
+        reading (the thermostat, its finer companion sensor or the dedicated sensor; never the bedroom sensor), so a
+        report can show what the primary source itself said.
         """
         ctx: dict[str, Any] = {}
         try:

@@ -367,3 +367,56 @@ def test_a_bare_engine_without_an_occupancy_mode_still_resolves() -> None:
     ae.indoor_companion = None
     ae.indoor_recal = None
     assert ae._indoor_resolver_kwargs()["in_sleep_window"] in (True, False)
+
+
+class TestReviewFollowUps:
+    @pytest.mark.parametrize(
+        ("occupancy", "expected"), [("home", "sensor.bedroom"), ("vacation", None), ("away", None)]
+    )
+    def test_the_night_plan_targets_the_bedroom_only_when_it_counts(self, occupancy, expected, monkeypatch) -> None:
+        from custom_components.climate_advisor import coordinator as coord_mod
+
+        seen: dict = {}
+
+        def _stop(**kw):
+            seen.update(kw)
+            raise RuntimeError("stop")
+
+        monkeypatch.setattr(coord_mod.v4_shadow, "night_inputs", _stop)
+        co = object.__new__(ClimateAdvisorCoordinator)
+        co.config = {"sleep_indoor_temp_entity": "sensor.bedroom"}
+        co._v4_last_future = {"corrected": [1]}
+        co._chart_log = MagicMock()
+        co._chart_log.last_entry.return_value = {}
+        co._v4_store = MagicMock()
+        co._timeline_latch = MagicMock()
+        co._timeline_latch.timeline = None
+        snap = MagicMock()
+        snap.occupancy_mode = occupancy
+        snap.band_at = lambda *_a: MagicMock(floor=60.0, ceiling=82.0)
+        snap.indoor_primary = None
+        snap.thermal_model = {}
+        now = datetime(2026, 1, 5, 22, 0, tzinfo=UTC)
+        with pytest.raises(RuntimeError, match="stop"):
+            co._timeline_night_plan(
+                snap, now, now + timedelta(hours=8), MagicMock(), MagicMock(), {"primary": "_ca"}, None
+            )
+        assert seen["target_sensor"] == expected
+
+    def test_a_failing_health_refresh_cannot_skip_the_occupancy_change(self) -> None:
+        n = Night("hvac_fan", "heat", bedroom_f=57.4, config=_SETBACK)
+        n.co._refresh_indoor_sensor_health = MagicMock(side_effect=RuntimeError("boom"))
+        n.co._compute_occupancy_mode = MagicMock(return_value="vacation")
+        with n.sch.installed():
+            asyncio.run(n.co._apply_confirmed_occupancy_change("input_boolean.vacation"))
+        assert n.co._occupancy_mode == "vacation"
+
+    def test_the_cross_validation_text_follows_the_gate_and_the_active_band(self) -> None:
+        low = _vacation_night(thermostat_f=57.0)
+        low.co._is_tolerated_comfort_deviation = MagicMock(return_value=False)
+        with low.sch.installed():
+            text = asyncio.run(build_state_cross_validation_context(low.fh, low.co))
+        assert "active band floor" in text and "not tolerated by the comfort tolerance gate" in text
+        low.co._is_tolerated_comfort_deviation = MagicMock(side_effect=RuntimeError("x"))
+        with low.sch.installed():
+            assert "STATE CROSS-VALIDATION" in asyncio.run(build_state_cross_validation_context(low.fh, low.co))

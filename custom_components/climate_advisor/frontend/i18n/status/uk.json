@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "вологість: {role}",
   "status.humidity_subject.outdoor": "вологість надворі",
   "status.indoor_source.reason_ambiguous": "два можливі датчики",
+  "status.indoor_source.reason_away_thermostat_only": "не вдома або відпустка: лише термостат",
   "status.indoor_source.reason_entity_missing": "точніший датчик не знайдено — використовується термостат",
   "status.indoor_source.reason_finer_again": "точніший датчик знову доступний",
   "status.indoor_source.reason_finer_dropped": "точніший датчик більше не використовується — використовується термостат",

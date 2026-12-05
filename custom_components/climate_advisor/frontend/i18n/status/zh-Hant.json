@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "{role}的濕度",
   "status.humidity_subject.outdoor": "戶外濕度",
   "status.indoor_source.reason_ambiguous": "有兩個候選感測器",
+  "status.indoor_source.reason_away_thermostat_only": "離家或度假：僅使用溫控器",
   "status.indoor_source.reason_entity_missing": "找不到高精度感測器，改用溫控器",
   "status.indoor_source.reason_finer_again": "高精度感測器已恢復可用",
   "status.indoor_source.reason_finer_dropped": "已不再使用高精度感測器，改用溫控器",

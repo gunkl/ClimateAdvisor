@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 ¡Bienvenido a casa! La temperatura de confort volverá {hold, select, manual_override {cuando termine tu cambio manual del termostato} override_confirm_pending {cuando se resuelva tu cambio pendiente del termostato} paused_by_door {cuando se cierre la puerta o ventana abierta} open_sensor {cuando se cierre la puerta o ventana abierta} other {cuando termine la retención}}.",
   "notify.welcome_home_restoring": "🏠 ¡Bienvenido a casa! Recuperando la temperatura de confort. Debería sentirse normal en unos 20–30 minutos.",
   "notify.welcome_home_ventilation": "🏠 ¡Bienvenido a casa! La temperatura de confort volverá cuando termine la ventilación.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "Climate Advisor apagó la calefacción/refrigeración porque el ventilador de toda la casa funcionaba a la vez. El ventilador y la calefacción/refrigeración nunca funcionan juntos, y gana el cambio más reciente.",
   "notify.whf_observe_rule2": "El ventilador de toda la casa y la calefacción/refrigeración funcionan a la vez, y la automatización está desactivada, así que Climate Advisor no apagará ninguno. Apaga uno de ellos.",
   "notify.whf_observe_sealed": "El ventilador de toda la casa funciona con todas las puertas y ventanas cerradas, y la automatización está desactivada, así que Climate Advisor no lo apagará. Apaga el ventilador o abre una ventana.",

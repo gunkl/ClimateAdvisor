@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "{role}湿度",
   "status.humidity_subject.outdoor": "室外湿度",
   "status.indoor_source.reason_ambiguous": "有两个候选传感器",
+  "status.indoor_source.reason_away_thermostat_only": "离家或度假：仅使用温控器",
   "status.indoor_source.reason_entity_missing": "未找到高精度传感器 — 改用恒温器",
   "status.indoor_source.reason_finer_again": "高精度传感器已恢复可用",
   "status.indoor_source.reason_finer_dropped": "不再使用高精度传感器 — 改用恒温器",

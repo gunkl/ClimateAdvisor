@@ -1,0 +1,103 @@
+{
+  "name": "issue_1826_vacation_sleep_window_no_bedroom_undertemp",
+  "description": "Issue #1826: on a vacation night the bedroom (sleep-window) sensor must not stand in for the room. The vacation band (60/82) is judged against the thermostat's own reading, so a bedroom that reads ~2 F colder (57.4 F) raises no comfort_undertemp incident while the thermostat reads 59 F (inside the 1.5 F swing of the 60 F floor).",
+  "source": "production report 2026-12-04 (vacation night, bedroom sensor 57.4 F vs thermostat 59 F, false comfort_undertemp incidents)",
+  "issue": 1826,
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "setback_heat": 63,
+    "setback_cool": 79,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "07:00",
+    "sleep_indoor_temp_entity": "sensor.bedroom_temp",
+    "initial_thermostat_mode": "heat",
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ]
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-12-04T20:00:00",
+      "type": "temp_update",
+      "indoor_f": 70.0,
+      "outdoor_f": 40.0,
+      "note": "Evening at home, comfortable (70 F), so no startup scan flags anything."
+    },
+    {
+      "time": "2026-12-04T20:01:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 36.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 36.0,
+      "note": "Cold day: heat. Needed so the active band resolves through select_comfort_band()."
+    },
+    {
+      "time": "2026-12-04T20:30:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat is in heat and idle."
+    },
+    {
+      "time": "2026-12-04T21:00:00",
+      "type": "occupancy_vacation",
+      "note": "The vacation toggle goes on: the vacation band (60/82) takes precedence over the sleep band."
+    },
+    {
+      "time": "2026-12-05T01:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 57.4,
+      "note": "Deep in the sleep window (22:30-07:00) the bedroom sensor reads 57.4 F, about 2 F colder than the thermostat's room."
+    },
+    {
+      "time": "2026-12-05T01:00:10",
+      "type": "temp_update",
+      "indoor_f": 59.0,
+      "outdoor_f": 38.0,
+      "note": "The thermostat's own reading: 59 F, inside its 1.5 F swing of the 60 F vacation floor."
+    },
+    {
+      "time": "2026-12-05T01:01:00",
+      "type": "coordinator_refresh",
+      "note": "First refresh cycle: advances self.data (the scan reads the live reading, but the harness refresh order mirrors the #481 scenario)."
+    },
+    {
+      "time": "2026-12-05T01:02:00",
+      "type": "coordinator_refresh",
+      "note": "Second refresh cycle: _detect_and_emit_incidents() judges the room against the vacation band."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-12-05T01:02:00",
+      "expect": "no_comfort_undertemp_incident",
+      "reason": "THE FIX: on vacation the room's reading is the thermostat's 59 F, not the bedroom's 57.4 F. 59 F is within the thermostat's 1.5 F swing of the 60 F vacation floor, so nothing is wrong. Before the fix the bedroom's 57.4 F (below 60 - 1.5) fired a false comfort_undertemp incident."
+    }
+  ],
+  "notes": [
+    "Issue #1826. Tier A: the real coordinator + engine (use_coordinator=true). The sleep-window sensor switch used the clock alone; it now also requires the occupancy not to be away/vacation (automation.sleep_sensor_counts), one predicate shared by the resolver, the bedroom-sensor listener and the plan.",
+    "Awaiting user review before promotion to golden/ per the Golden Simulation Test Policy."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A vacation night does not judge the thermostat's room by the bedroom sensor",
+    "observed_behavior": "vacation toggle on, bedroom sensor 57.4 F, thermostat 59 F, scan runs: no comfort_undertemp incident",
+    "expected_behavior": "the vacation band is judged against the thermostat's reading; the bedroom sensor counts only while someone is home"
+  }
+}

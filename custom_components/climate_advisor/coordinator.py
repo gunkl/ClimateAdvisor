@@ -84,11 +84,13 @@ from .automation import (
     hold_after_msg,
     hold_sentence_msg,
     hvac_outcome_label,
+    indoor_resolver_kwargs,
     pre_cool_sleep_window_config,
     pre_cool_waking_date,
     resolve_active_band,
     resolve_pre_cool_modifier,
     resolve_pre_cool_modifier_for_night,
+    sleep_sensor_counts,
     tou_bank_band,
 )
 from .briefing import BriefingHumidity, BriefingText, generate_briefing
@@ -1894,6 +1896,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1676: the thermostat's recalibration after a heating shutdown, shared with the engine the same way.
         self._recal = ThermostatRecal()
         self.automation_engine.indoor_recal = self._recal
+        # Issue #1826: the welcome-home text names the zone when two or more zones exist.
+        self.automation_engine.welcome_zone_name = self._welcome_zone_name
         # Issue #1690 / #1689: the decision dew point's state (all event-loop writes; the readers are pure): the
         # reconnect memory shared with the outdoor temperature path, the 15-minute samples, and the humid latches.
         self._reconnect_watch = ReconnectWatch()
@@ -4383,6 +4387,54 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._zone_scoped_sync(_occupancy_toggle_confirm_expired),
         )
 
+    def _welcome_zone_name(self) -> str | None:
+        """This zone's name for the welcome-home notification, or None with fewer than two zones (Issue #1826).
+
+        A house with several Climate Advisor zones gets one welcome per zone with identical text; naming the zone
+        says which one spoke. A single zone keeps the text exactly as before. Never raises.
+        """
+        try:
+            from .zone_registry import list_zones, resolve_zone_display_name  # noqa: PLC0415
+
+            if len(list_zones(self.hass)) < 2:
+                return None
+            name = resolve_zone_display_name(self.hass, getattr(self, "_entry_id", None))
+        except Exception:  # noqa: BLE001 - a notification's wording must never fail the occupancy change
+            return None
+        return name if isinstance(name, str) and name else None
+
+    def _occupancy_toggle_snapshot(self) -> dict[str, str]:
+        """``{toggle entity id: its state now}`` for the configured home / vacation / guest toggles (never raises)."""
+        snapshot: dict[str, str] = {}
+        for conf_key in _OCCUPANCY_TOGGLE_KEYS:
+            entity_id = self.config.get(conf_key)
+            if not entity_id:
+                continue
+            state = self.hass.states.get(entity_id)
+            snapshot[str(entity_id)] = str(state.state) if state is not None else "missing"
+        return snapshot
+
+    def _emit_occupancy_mode_changed(self, old_mode: str, new_mode: str, trigger_entity: str) -> None:
+        """One ``occupancy_mode_changed`` Activity row per confirmed occupancy change, in BOTH directions (Issue #1826).
+
+        Why: a "Welcome home" that arrives while the occupant is away left only a chart row and INFO logs, so nobody
+        could tell which toggle moved the mode. Carries the entity whose change was confirmed and the state of every
+        configured toggle at that moment. Observational: nothing reads it back, and it never raises into the change.
+        """
+        try:
+            self._emit_event(
+                "occupancy_mode_changed",
+                {
+                    "zone": self._indoor_zone_title(),
+                    "old_occupancy": old_mode,
+                    "new_occupancy": new_mode,
+                    "trigger_entity": trigger_entity,
+                    "toggle_states": self._occupancy_toggle_snapshot(),
+                },
+            )
+        except Exception:  # noqa: BLE001 - an observability row must never abort the occupancy change
+            _LOGGER.debug("occupancy_mode_changed event failed", exc_info=True)
+
     async def _apply_confirmed_occupancy_change(self, trigger_entity: str) -> None:
         """Move the occupancy mode if the toggles still differ from it after the confirmation window (Issue #1739)."""
         new_mode = self._compute_occupancy_mode()
@@ -4425,50 +4477,62 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #85: sync occupancy mode to engine immediately so guards
         # take effect even before the delayed away timer fires
         self.automation_engine.set_occupancy_mode(new_mode)
+        self._emit_occupancy_mode_changed(old_mode, new_mode, trigger_entity)  # Issue #1826 (observability)
+        # Issue #1826: the bedroom sensor stops (or starts) counting with the occupancy: switch the room's reading
+        # and announce it now, so the next decision (the remote loop's step on a return home) reads the right sensor.
+        try:
+            self._refresh_indoor_sensor_health()
+        except Exception:  # noqa: BLE001 - must never skip the occupancy handler, chart row or save
+            _LOGGER.debug("indoor sensor health refresh after occupancy change failed", exc_info=True)
         # Issue #1230 R3a: an occupancy change regenerates the timeline (shadow; never raises).
         self._timeline_shadow_run("occupancy")
 
         # Issue #1405: a Home/Guest bank's end timer never fires into another occupancy.
         self._cancel_tou_home_end_timer()
 
-        # Call appropriate automation handler
-        if new_mode == OCCUPANCY_VACATION:
-            self._cancel_occupancy_away_timer()
-            await self._run_occupancy_handler(OCCUPANCY_VACATION)
-        elif new_mode == OCCUPANCY_AWAY:
-            delay_seconds = OCCUPANCY_SETBACK_MINUTES * 60
-            _LOGGER.info(
-                "Starting %d-minute occupancy away timer before applying setback",
-                OCCUPANCY_SETBACK_MINUTES,
-            )
-            self._cancel_occupancy_away_timer()
+        # Issue #1826: the welcome-home log line names the toggle whose confirmed change this is
+        self.automation_engine.occupancy_trigger_entity = trigger_entity
+        try:
+            # Call appropriate automation handler
+            if new_mode == OCCUPANCY_VACATION:
+                self._cancel_occupancy_away_timer()
+                await self._run_occupancy_handler(OCCUPANCY_VACATION)
+            elif new_mode == OCCUPANCY_AWAY:
+                delay_seconds = OCCUPANCY_SETBACK_MINUTES * 60
+                _LOGGER.info(
+                    "Starting %d-minute occupancy away timer before applying setback",
+                    OCCUPANCY_SETBACK_MINUTES,
+                )
+                self._cancel_occupancy_away_timer()
 
-            async def _apply_away_setback() -> None:
-                await self._run_occupancy_handler(OCCUPANCY_AWAY)
-                self._append_occupancy_chart_row("occupancy_setback")  # Issue #1425: the band changes here
+                async def _apply_away_setback() -> None:
+                    await self._run_occupancy_handler(OCCUPANCY_AWAY)
+                    self._append_occupancy_chart_row("occupancy_setback")  # Issue #1425: the band changes here
 
-            @callback
-            def _occupancy_away_timer_expired(_now: Any) -> None:
-                self._occupancy_away_timer_cancel = None
-                self.automation_engine.set_away_setback_pending(False)  # Issue #1433: the setback is due now
-                _LOGGER.info("Occupancy away timer expired — applying setback")
-                self.hass.async_create_task(_apply_away_setback())
+                @callback
+                def _occupancy_away_timer_expired(_now: Any) -> None:
+                    self._occupancy_away_timer_cancel = None
+                    self.automation_engine.set_away_setback_pending(False)  # Issue #1433: the setback is due now
+                    _LOGGER.info("Occupancy away timer expired — applying setback")
+                    self.hass.async_create_task(_apply_away_setback())
 
-            self._occupancy_away_timer_cancel = _call_later(
-                self,
-                delay_seconds,
-                self._zone_scoped_sync(_occupancy_away_timer_expired),
-            )
-            # Issue #1433: until the timer expires no other path (the 30-minute cycle, bedtime, pre-cool, a
-            # time-of-use start) sends the setback; the thermostat stays on the home band the chart draws (#1425).
-            self.automation_engine.set_away_setback_pending(True)
-        elif new_mode in present_modes:
-            self._cancel_occupancy_away_timer()
-            # Issue #899: occupancy left away/vacation — cancel any pending TOU T_start
-            # guard timer rather than leaving it to fire later against a mode it no longer
-            # applies to.
-            self._cancel_tou_av_stop_timer()
-            await self._run_occupancy_handler(new_mode)
+                self._occupancy_away_timer_cancel = _call_later(
+                    self,
+                    delay_seconds,
+                    self._zone_scoped_sync(_occupancy_away_timer_expired),
+                )
+                # Issue #1433: until the timer expires no other path (the 30-minute cycle, bedtime, pre-cool, a
+                # time-of-use start) sends the setback; the thermostat stays on the home band the chart draws (#1425).
+                self.automation_engine.set_away_setback_pending(True)
+            elif new_mode in present_modes:
+                self._cancel_occupancy_away_timer()
+                # Issue #899: occupancy left away/vacation — cancel any pending TOU T_start
+                # guard timer rather than leaving it to fire later against a mode it no longer
+                # applies to.
+                self._cancel_tou_av_stop_timer()
+                await self._run_occupancy_handler(new_mode)
+        finally:
+            self.automation_engine.occupancy_trigger_entity = None
 
         # Issue #1425: a chart row at the change itself, so the Away strip and the band start and end when you left
         # and came home, not at the next 30-minute poll.
@@ -6992,7 +7056,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._note_indoor_companion(reading)
         self._note_indoor_source(reading)
         sleep_entity = self.config.get("sleep_indoor_temp_entity")
-        if sleep_entity and _in_sleep_window(dt_util.now(), self.config):
+        if sleep_entity and sleep_sensor_counts(
+            _in_sleep_window(dt_util.now(), self.config), self._promise_occupancy()
+        ):
             self._note_indoor_sensor_state("sleep", reading.sleep_reason, sleep_entity, reading.value)
         else:
             if getattr(self, "_indoor_sleep_fallback_announced", None) is not None:
@@ -7081,6 +7147,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return i18n.Msg(
                     "status.indoor_source.reason_sleep_unusable", why=_sleep_reason_word(reading.sleep_reason)
                 )
+            if _in_sleep_window(dt_util.now(), self.config) and not sleep_sensor_counts(
+                True, self._promise_occupancy()
+            ):
+                return i18n.Msg("status.indoor_source.reason_away_thermostat_only")  # Issue #1826
             return i18n.Msg("status.indoor_source.reason_sleep_ended")
         if using == reading.companion_entity:
             if using in self._indoor_source_companions_seen:
@@ -7834,16 +7904,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         uses (status field, thermal-learning's always-primary sampling) — never
         re-derive "was the sleep sensor used" separately from this result.
         """
+        # Issue #1826: ONE builder of the resolver's arguments, shared with the engine, so the two cannot disagree on
+        # whether the bedroom sensor counts (it does not on away/vacation nights).
         return resolve_indoor_temp_with_provenance(
-            hass=self.hass,
-            source=self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK),
-            unit=self.config.get("temp_unit", "fahrenheit"),
-            indoor_temp_entity=self.config.get("indoor_temp_entity"),
-            climate_entity=self.config["climate_entity"],
-            in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
-            sleep_indoor_temp_entity=self.config.get("sleep_indoor_temp_entity"),
-            companion=self._companion_for_resolver(),
-            recal=self._recal_for_resolver(),
+            **indoor_resolver_kwargs(
+                hass=self.hass,
+                config=self.config,
+                climate_entity=self.config["climate_entity"],
+                unit=self.config.get("temp_unit", "fahrenheit"),
+                in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
+                occupancy_mode=self._promise_occupancy(),
+                companion=getattr(self, "_companion", None),
+                recal=self._recal_for_resolver(),
+            )
         )
 
     async def _get_forecast_data(self) -> list:
@@ -9312,6 +9385,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1544: the night plan runs only the families the zone serves (the timeline snapshot's own answer).
         model_thermal = snap.thermal_model or {}
         sleep_entity = self.config.get("sleep_indoor_temp_entity")
+        # Issue #1826: the bedroom sensor does not count on away/vacation nights, so the night plan targets the primary.
+        if not sleep_sensor_counts(True, snap.occupancy_mode):
+            sleep_entity = None
         inp = v4_shadow.night_inputs(
             model_dict=model_dict,
             start=start,
@@ -14024,14 +14100,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ``async_setup()``) — a plain async listener, same shape as
         ``_async_thermostat_changed()``, which ``async_track_state_change_event``
         awaits directly (no ``@callback`` needed; that's only required for a
-        synchronous listener). Gated on ``_in_sleep_window()`` so a bedroom-sensor
-        tick outside the sleep window — when it isn't the authoritative source and
+        synchronous listener). Gated on ``sleep_sensor_counts()`` (the sleep window AND somebody home,
+        Issue #1826) so a bedroom-sensor tick outside it — when it isn't the authoritative source and
         ``_get_indoor_temp()`` would resolve to the primary/hallway sensor anyway —
         doesn't trigger a pointless re-check; the hallway listener
         (``_async_thermostat_changed``) already covers that case.
         """
         self._refresh_indoor_sensor_health()  # Issue #1033: before the window gate so exit/recovery are seen
-        if not _in_sleep_window(dt_util.now(), self.config):
+        if not sleep_sensor_counts(_in_sleep_window(dt_util.now(), self.config), self._promise_occupancy()):
             return
         await self._async_run_temp_reactive_checks()
         # Issue #1194 (a): every remote-sensor update is also a check of the outer loop's offset.
@@ -20438,11 +20514,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ``indoor_source_name`` (the sensor's friendly name, as the Activity table's source-change rows already show
         it), ``indoor_source_role`` (``sleep_sensor`` / ``finer_sensor`` / ``thermostat`` / ``dedicated_sensor``) and,
         while the remote-sensor loop holds an offset, ``comfort_target_f`` (the target; ``last_commanded_setpoint_f``
-        is the raised value the thermostat was told).
+        is the raised value the thermostat was told). ``indoor_primary_f`` (Issue #1826) is the primary source's
+        reading (the thermostat, its finer companion sensor or the dedicated sensor; never the bedroom sensor), so a
+        report can show what the primary source itself said.
         """
         ctx: dict[str, Any] = {}
         try:
             reading = self._get_indoor_temp_with_provenance()
+            primary = getattr(reading, "primary_value", None)
+            if isinstance(primary, (int, float)) and not isinstance(primary, bool):
+                ctx["indoor_primary_f"] = round(float(primary), 2)  # Issue #1826: the thermostat's own reading
             entity = getattr(reading, "source_entity", None)
             if isinstance(entity, str) and entity:
                 role = self._indoor_source_role(entity, reading)

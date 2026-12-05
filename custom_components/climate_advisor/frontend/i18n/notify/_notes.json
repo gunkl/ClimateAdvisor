@@ -13,6 +13,7 @@
   "notify.stall_diag": "{mode} and {action} are raw thermostat state codes: leave them unchanged.",
   "notify.stall_message": "{direction} picks below/heating (heat) or above/cooling (cool). {diag} is a nested message.",
   "notify.welcome_home_hold": "{hold} selects what the restore waits for; keep the phrase grammatical after 'once'.",
+  "notify.welcome_home_zone": "{welcome} is a whole translated welcome sentence; {zone} is the zone's name (only sent with two or more zones). Keep the parentheses.",
   "notify.whf_reason_backstop_stop_fan": "Activity Record text. {mode} and {action} are raw thermostat state codes.",
   "notify.whf_reason_backstop_suppress_hvac": "Activity Record text. {mode} and {action} are raw thermostat state codes.",
   "notify.whf_stale_sensors": "{names} is a list of sensor names or a count phrase; {count} drives has/have and it/them.",

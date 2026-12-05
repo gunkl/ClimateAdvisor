@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 Witaj w domu! Temperatura komfortu zostanie przywrócona po {hold, select, manual_override {wygaśnięciu ręcznej zmiany termostatu} override_confirm_pending {rozstrzygnięciu oczekującej zmiany termostatu} paused_by_door {zamknięciu otwartych drzwi lub okna} open_sensor {zamknięciu otwartych drzwi lub okna} other {zakończeniu wstrzymania}}.",
   "notify.welcome_home_restoring": "🏠 Witaj w domu! Przywracanie temperatury komfortu. Powinna wrócić do normy w ciągu około 20–30 minut.",
   "notify.welcome_home_ventilation": "🏠 Witaj w domu! Temperatura komfortu zostanie przywrócona po zakończeniu wentylacji.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "Climate Advisor wyłączył ogrzewanie/chłodzenie, ponieważ obok działał wentylator całego domu. Wentylator i ogrzewanie/chłodzenie nigdy nie działają razem, a obowiązuje ostatnia zmiana.",
   "notify.whf_observe_rule2": "Wentylator całego domu i ogrzewanie/chłodzenie działają jednocześnie, a automatyka jest wyłączona, więc Climate Advisor nie wyłączy żadnego z nich. Wyłącz jedno z nich.",
   "notify.whf_observe_sealed": "Wentylator całego domu działa przy zamkniętych wszystkich drzwiach i oknach, a automatyka jest wyłączona, więc Climate Advisor go nie wyłączy. Wyłącz wentylator lub otwórz okno.",

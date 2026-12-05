@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 Welcome home! Comfort temperature will resume once {hold, select, manual_override {your manual thermostat change} override_confirm_pending {your pending thermostat change} paused_by_door {the open door/window} open_sensor {the open door/window} other {the hold}} clears.",
   "notify.welcome_home_restoring": "🏠 Welcome home! Restoring comfort temperature. Should feel normal in about 20–30 minutes.",
   "notify.welcome_home_ventilation": "🏠 Welcome home! Comfort temperature will resume once ventilation ends.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "Climate Advisor turned off the heating/cooling because the whole-house fan was running beside it. The fan and the heating/cooling are never run together, and the most recent change wins.",
   "notify.whf_observe_rule2": "The whole-house fan and the heating/cooling are running at the same time, and automation is switched off, so Climate Advisor will not turn either off. Turn one of them off.",
   "notify.whf_observe_sealed": "The whole-house fan is running while every door and window is closed, and automation is switched off, so Climate Advisor will not turn it off. Turn the fan off, or open a window.",

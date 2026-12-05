@@ -77,6 +77,7 @@
   "status.humidity_subject.other": "humidade ({role})",
   "status.humidity_subject.outdoor": "humidade exterior",
   "status.indoor_source.reason_ambiguous": "dois sensores candidatos",
+  "status.indoor_source.reason_away_thermostat_only": "ausente ou de férias: apenas o termostato",
   "status.indoor_source.reason_entity_missing": "sensor mais preciso não encontrado — a usar o termóstato",
   "status.indoor_source.reason_finer_again": "sensor mais preciso novamente disponível",
   "status.indoor_source.reason_finer_dropped": "sensor mais preciso deixou de ser usado — a usar o termóstato",

@@ -1627,6 +1627,60 @@ def should_defer_to_occupancy_setback(occupancy_mode: str) -> bool:
     return occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
 
 
+def sleep_sensor_counts(in_sleep_window: bool, occupancy_mode: str | None) -> bool:
+    """Whether the bedroom (sleep-window) sensor is the room's reading right now (Issue #1826).
+
+    ``in_sleep_window`` is the clock's verdict (``_in_sleep_window(now, config)``, resolved by the caller) AND somebody
+    sleeps there: on away/vacation nights the band is the setback (``select_comfort_band`` gives away/vacation
+    precedence over sleep) and the thermostat is judged against it, so the bedroom sensor (often ~2 F cooler than the
+    thermostat's room) must not stand in for the room. Home and guest keep the bedroom sensor at night. The ONE
+    predicate behind the resolver's ``in_sleep_window``, the bedroom-sensor listener and its health episode. The
+    thermostat-recalibration fallback (#1676) is separate and unaffected.
+    """
+    return in_sleep_window and not should_defer_to_occupancy_setback(str(occupancy_mode or ""))
+
+
+def indoor_resolver_kwargs(
+    *,
+    hass: Any,
+    config: dict,
+    climate_entity: str,
+    unit: str,
+    in_sleep_window: bool,
+    occupancy_mode: str | None,
+    companion: CompanionSensors | None,
+    recal: ThermostatRecal | None,
+) -> dict[str, Any]:
+    """The ONE set of arguments the indoor-temperature resolver is called with (Issues #1194, #1826).
+
+    Shared by the engine (``AutomationEngine._indoor_resolver_kwargs``) and the coordinator
+    (``_get_indoor_temp_with_provenance``) so the two can never read different sensors: whether the bedroom sensor
+    counts (``sleep_sensor_counts``: not on away/vacation nights; ``in_sleep_window`` is the caller's clock verdict),
+    the companion sensor's Off setting (#1230) and the recalibration guard's off setting (#1676) are decided here and
+    nowhere else.
+    """
+    return {
+        "hass": hass,
+        "source": config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK),
+        "unit": unit,
+        "indoor_temp_entity": config.get("indoor_temp_entity"),
+        "climate_entity": climate_entity,
+        "in_sleep_window": sleep_sensor_counts(in_sleep_window, occupancy_mode),
+        "sleep_indoor_temp_entity": config.get("sleep_indoor_temp_entity"),
+        # Issue #1230 R1b: the shared candidates + 'finer' latch (None headless / when off).
+        "companion": (
+            None
+            if config.get(CONF_THERMOSTAT_COMPANION_SENSOR, DEFAULT_THERMOSTAT_COMPANION_SENSOR) == COMPANION_SENSOR_OFF
+            else companion
+        ),
+        # Issue #1676: while the thermostat recalibrates after a heating shutdown, the room is read from another
+        # configured sensor (None headless / when the occupant turned the guard off).
+        "recal": (
+            recal if config.get(CONF_THERMOSTAT_RECAL_GUARD, DEFAULT_THERMOSTAT_RECAL_GUARD) is not False else None
+        ),
+    }
+
+
 def close_windows_advice_deferred(occupancy_mode: str | None) -> bool:
     """Whether a "close the windows" push waits because nobody is home (Issue #1225 item 2, shared by #1692).
 
@@ -1906,6 +1960,11 @@ class AutomationEngine:
     indoor_companion: CompanionSensors | None = None
     # Issue #1676: the coordinator's thermostat-recalibration state (same sharing as ``indoor_companion``).
     indoor_recal: ThermostatRecal | None = None
+    # Issue #1826: the toggle whose confirmed change is being applied (set by the coordinator around the occupancy
+    # handler, for the "Notification sent" log line) and the zone's name for the welcome-home text (a provider that
+    # returns None with fewer than two zones). Class-level defaults for engines built via object.__new__ and tools.
+    occupancy_trigger_entity: str | None = None
+    welcome_zone_name: Callable[[], str | None] | None = None
 
     # Issue #1474: today's DailyRecord. The coordinator owns it and replaces it (new day, restore, end of day), so the
     # engine reads it live through its inputs (Issue #1443: the coordinator never writes an engine private); a held
@@ -3009,8 +3068,12 @@ class AutomationEngine:
         *,
         email: bool = True,
         observe_only_ok: bool = False,
+        log_trigger: str | None = None,
     ) -> None:
         """Send a notification via configured channels, filtered by per-event preferences.
+
+        ``log_trigger`` (Issue #1826) is the entity whose change caused the notification; it is added to the
+        "Notification sent" log line only (never to the text), so a surprising notification can be traced.
 
         ``message`` and ``title`` are a plain ``str`` (sent as is) or an ``i18n.Msg`` rendered here, at send time, in
         ``hass.config.language`` (Issue #1341); logs always carry the English rendering.
@@ -3042,7 +3105,13 @@ class AutomationEngine:
         if self.config.get(push_key, True):
             try:
                 await self.hass.services.async_call("notify", service_name, {"message": message, "title": title})
-                _LOGGER.info("Notification sent: %s — %s role=%s", title, message, self.role)
+                _LOGGER.info(
+                    "Notification sent: %s — %s role=%s%s",
+                    title,
+                    message,
+                    self.role,
+                    f" type={notification_type} trigger={log_trigger}" if log_trigger else "",
+                )
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning(
                     "Notification failed (push): type=%s title=%s error=%s role=%s",
@@ -19418,7 +19487,16 @@ class AutomationEngine:
                 _msg = i18n.Msg("notify.welcome_home_ventilation")
             else:
                 _msg = i18n.Msg("notify.welcome_home_restoring")
-            await self._notify(_msg, "Climate Advisor", notification_type="occupancy_home")
+            # Issue #1826: with two or more zones the text names the zone (one zone: the text is unchanged).
+            _zone = self.welcome_zone_name() if self.welcome_zone_name is not None else None
+            if _zone:
+                _msg = i18n.Msg("notify.welcome_home_zone", welcome=_msg, zone=_zone)
+            await self._notify(
+                _msg,
+                "Climate Advisor",
+                notification_type="occupancy_home",
+                log_trigger=self.occupancy_trigger_entity,
+            )
 
     def _build_fan_fsm_inputs(
         self,
@@ -22576,34 +22654,28 @@ class AutomationEngine:
         Shared by ``_get_indoor_temp_f()`` (value only) and ``_get_indoor_reading()`` (value + provenance) so
         the remote-sensor outer loop can never be reading a different sensor than the decisions are.
         """
-        return {
-            "hass": self.hass,
-            "source": self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK),
-            "unit": self._temp_unit,
-            "indoor_temp_entity": self.config.get("indoor_temp_entity"),
-            "climate_entity": self.climate_entity,
-            "in_sleep_window": _in_sleep_window(dt_util.now(), self.config),
-            "sleep_indoor_temp_entity": self.config.get("sleep_indoor_temp_entity"),
-            # Issue #1230 R1b: the coordinator's shared candidates + 'finer' latch (None headless / when off), so the
-            # engine and the coordinator resolve the same value.
-            "companion": (
-                None
-                if self.config.get(CONF_THERMOSTAT_COMPANION_SENSOR, DEFAULT_THERMOSTAT_COMPANION_SENSOR)
-                == COMPANION_SENSOR_OFF
-                else self.indoor_companion
-            ),
-            # Issue #1676: while the thermostat recalibrates after a heating shutdown, the room is read from another
-            # configured sensor; the same shared state the coordinator resolves with (None headless / when off).
-            "recal": (
-                self.indoor_recal
-                if self.config.get(CONF_THERMOSTAT_RECAL_GUARD, DEFAULT_THERMOSTAT_RECAL_GUARD) is not False
-                else None
-            ),
-        }
+        return indoor_resolver_kwargs(
+            hass=self.hass,
+            config=self.config,
+            climate_entity=self.climate_entity,
+            unit=self._temp_unit,
+            in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
+            occupancy_mode=getattr(self, "_occupancy_mode", None),
+            companion=self.indoor_companion,
+            recal=self.indoor_recal,
+        )
 
     def _get_indoor_reading(self) -> IndoorTempReading:
-        """The comfort-facing indoor reading WITH provenance (remote value vs ``primary_value``), Issue #1194."""
-        return resolve_indoor_temp_with_provenance(**self._indoor_resolver_kwargs())
+        """The remote-sensor loop's reading WITH provenance (remote value vs ``primary_value``), Issue #1194.
+
+        Only ``_remote_context`` reads it. Issue #1826: it decides on the sleep window by the clock alone, as before.
+        The loop's gate already owns the away/vacation answer (``DEFER_OCCUPANCY``: closed, the offset kept as unknown
+        so a stranded one is cleared on return), so its context must not flicker with the occupancy: on an away night
+        the bedroom sensor stops being the room's READING (``_indoor_resolver_kwargs``), not the loop's remote sensor.
+        """
+        kwargs = self._indoor_resolver_kwargs()
+        kwargs["in_sleep_window"] = _in_sleep_window(dt_util.now(), self.config)
+        return resolve_indoor_temp_with_provenance(**kwargs)
 
     def _recent_duplicate(
         self,

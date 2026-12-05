@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.8] — 2026-12-05
+
+### Fixed
+- #1826: while you are Away or on Vacation, the bedroom sensor no longer stands in for the room at night. The setback used to be judged against the bedroom reading (often about 2°F colder than the thermostat), which logged false "comfort undertemp" incidents, a false "output stall" and false comfort-violation minutes, and made the Status card, chart and briefing show the bedroom's temperature for an empty house. Now Away and Vacation read the primary indoor sensor (not the bedroom sensor); Home and Guest still use the bedroom sensor at night. When you come home during the sleep window the bedroom sensor is read again at once, and the Activity log shows the switch ("away or vacation: thermostat only"). A thermostat that reads falsely high after the furnace shuts off still falls back to the bedroom sensor, as before. Comfort incidents now also record the primary sensor's reading (`indoor_primary_f`).
+
+### Changed
+- The Activity log has a new "Occupancy changed" row each time the occupancy mode moves (arriving or leaving): old and new mode, the toggle whose change was confirmed and the state of every home / vacation / guest toggle at that moment, so a surprising "Welcome home" can be traced. The "Notification sent" log line for the welcome names the trigger too.
+- With two or more Climate Advisor zones the "Welcome home" notification now names the zone in parentheses; with one zone the text is unchanged. When a welcome is sent is unchanged.
+
 ## [1.0.7] — 2026-12-04
 
 ### Changed

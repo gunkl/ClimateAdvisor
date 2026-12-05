@@ -77,6 +77,7 @@
   "notify.welcome_home_hold": "🏠 Bem-vindo a casa! A temperatura de conforto será retomada {hold, select, manual_override {quando terminar a sua alteração manual do termóstato} override_confirm_pending {quando for resolvida a sua alteração pendente do termóstato} paused_by_door {quando a porta/janela aberta for fechada} open_sensor {quando a porta/janela aberta for fechada} other {quando terminar a retenção}}.",
   "notify.welcome_home_restoring": "🏠 Bem-vindo a casa! A repor a temperatura de conforto. Deverá sentir-se normal dentro de cerca de 20–30 minutos.",
   "notify.welcome_home_ventilation": "🏠 Bem-vindo a casa! A temperatura de conforto será retomada quando a ventilação terminar.",
+  "notify.welcome_home_zone": "{welcome} ({zone})",
   "notify.whf_hvac_off": "O Climate Advisor desligou o aquecimento/arrefecimento porque a ventoinha de toda a casa estava a funcionar em simultâneo. A ventoinha e o aquecimento/arrefecimento nunca funcionam juntos, e prevalece a alteração mais recente.",
   "notify.whf_observe_rule2": "A ventoinha de toda a casa e o aquecimento/arrefecimento estão a funcionar em simultâneo e a automatização está desligada, por isso o Climate Advisor não vai desligar nenhum. Desligue um deles.",
   "notify.whf_observe_sealed": "A ventoinha de toda a casa está a funcionar com todas as portas e janelas fechadas e a automatização está desligada, por isso o Climate Advisor não a vai desligar. Desligue a ventoinha ou abra uma janela.",

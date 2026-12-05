@@ -90,7 +90,6 @@ from .automation import (
     resolve_active_band,
     resolve_pre_cool_modifier,
     resolve_pre_cool_modifier_for_night,
-    should_defer_to_occupancy_setback,
     sleep_sensor_counts,
     tou_bank_band,
 )

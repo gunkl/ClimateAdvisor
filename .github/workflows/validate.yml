@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
 
       - name: Install test dependencies
         run: uv sync --locked --only-group test
@@ -58,7 +58,7 @@ jobs:
       # The fixture's expected text embeds one ICU/CLDR release (tests/fixtures/i18n_conformance.json header), so Node
       # is pinned: 22.12.0 ships ICU 76.1. tests/i18n_conformance.mjs fails with a clear message if the ICU differs.
       - name: Set up Node.js (pinned for the i18n ICU data)
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.12.0
 
@@ -98,7 +98,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
 
       - name: Run unit tests (slice ${{ matrix.shard }} of 8)
         run: |
@@ -136,7 +136,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
 
       - name: Run changed unit test files in isolation
         run: python3 scripts/test_changed_isolated.py --base "origin/${{ github.base_ref || github.ref_name }}" --strict
@@ -160,7 +160,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
 
       - name: Install test dependencies (coverage)
         run: uv sync --locked --only-group test
@@ -198,7 +198,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
 
       - name: Strict typing ratchet (mypy)
         run: >
@@ -280,7 +280,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up uv (uv reads the Python version from .python-version)
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
 
       - name: Run real-HA lifecycle tests (slice ${{ matrix.shard }} of 4)
         run: |  # uv run --locked --only-group test-ha (own venv)

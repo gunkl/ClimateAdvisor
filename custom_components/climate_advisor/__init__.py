@@ -95,6 +95,7 @@ from .const import (
     FAN_MODE_WHOLE_HOUSE,
     ISSUE_AI_SETTINGS_UNIFIED,
     ISSUE_BUILTIN_CLAUDE_REMOVED,
+    ISSUE_THERMAL_LEARNING_PAUSED,
     ISSUE_THERMOSTAT_RECALIBRATION,
     PANEL_FRONTEND_PATH,
     PANEL_URL,
@@ -892,6 +893,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         f"weather_entity_not_found_{entry.entry_id}",
         f"reload_needed_{entry.entry_id}",
         f"{ISSUE_THERMOSTAT_RECALIBRATION}_{entry.entry_id}",  # Issue #1676
+        f"{ISSUE_THERMAL_LEARNING_PAUSED}_{entry.entry_id}",  # Issue #1545
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650

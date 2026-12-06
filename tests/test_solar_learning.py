@@ -216,6 +216,7 @@ class TestSolarPhaseFitLogging:
             class _FakeCoord:
                 _chart_log = chart_log_stub
                 learning = MagicMock()
+                _chart_entries_for_learning = coord_mod.ClimateAdvisorCoordinator._chart_entries_for_learning
 
             fc = _FakeCoord()
 
@@ -265,6 +266,7 @@ class TestSolarPhaseFitLogging:
             class _FakeCoord:
                 _chart_log = chart_log_stub
                 learning = MagicMock()
+                _chart_entries_for_learning = coord_mod.ClimateAdvisorCoordinator._chart_entries_for_learning
 
             fc = _FakeCoord()
 

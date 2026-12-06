@@ -485,7 +485,7 @@
         "data_description": {
           "primary_engine": "Moteur de prévision utilisé par Climate Advisor : le modèle standard (v4) (par défaut) ou v3. Il détermine le moment du préchauffage et du prérefroidissement, la protection du plafond, l’heure de fermeture des fenêtres et la profondeur de réduction ; c’est la courbe principale du graphique d’état et du plan des prochaines 24 heures. Tant que le moteur choisi apprend encore, ces décisions suivent leur comportement par défaut (jamais l’autre moteur) et le graphique affiche l’estimation du planning. « Modèle radiateurs / chauffage au sol » apparaît ici dès que Système de chauffage (dans Réglages principaux) est réglé sur radiateurs ou chauffage au sol.",
           "shadow_engine": "Second moteur facultatif, tracé comme courbe de comparaison. Il doit être différent du moteur de prévision. Seuls ces deux moteurs fonctionnent ; tout autre est désactivé. « Modèle radiateurs / chauffage au sol » apparaît ici dès que Système de chauffage (dans Réglages principaux) est réglé sur radiateurs ou chauffage au sol.",
-          "learning_enabled": "Si activé, Climate Advisor apprend de vos réglages manuels et propose des améliorations au fil du temps.",
+          "learning_enabled": "Lorsqu’il est activé, Climate Advisor apprend comment votre maison chauffe et refroidit (tous les modèles thermiques : v3, v4, le modèle des cycles de chauffage et de refroidissement et le modèle des radiateurs) et la précision des prévisions. Lorsqu’il est désactivé, tout cela s’arrête : les modèles conservent leurs valeurs et continuent de prévoir, et l’abaissement adaptatif de nuit et la correction du biais des prévisions ne sont pas appliqués. Pour mettre en pause uniquement l’apprentissage thermique pendant un moment, utilisez l’interrupteur Apprentissage thermique.",
           "adaptive_setback_enabled": "Utilise la vitesse de chauffe/refroidissement apprise pour calculer la profondeur maximale de réduction sans risque. Nécessite que l’apprentissage soit activé.",
           "weather_bias_enabled": "Applique aux prévisions de demain une correction propre à votre lieu, fondée sur la précision observée des prévisions. Nécessite que l’apprentissage soit activé.",
           "default_tou_lead_minutes": "Combien de temps avant une période à tarif élevé programmée la préparation commence ; utilisé tant que les cycles de chauffe/refroidissement observés sont insuffisants pour calculer la vitesse réelle de votre maison.",
@@ -640,6 +640,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostat trop élevé après l’arrêt du chauffage",
       "description": "À {time}, le chauffage de {zone} s’est arrêté avant que la pièce atteigne la consigne, et {thermostat} a sauté à une valeur trop élevée de plusieurs degrés. Cela signifie généralement que la chaudière a surchauffé et que sa sécurité de surchauffe l’a coupée ; le thermostat se recalibre ensuite pendant 10 à 40 minutes. Climate Advisor exclut les fausses valeurs de ce qu’il apprend, mais cette zone n’a pas d’autre capteur de température pour lire la pièce entre-temps : ajoutez un capteur de nuit ou un capteur intérieur dédié dans Sources de température.\n\nSi cela arrive souvent, faites vérifier la chaudière : un filtre encrassé ou des bouches obstruées en sont des causes fréquentes. Ignorez cet avis pour ne plus le voir."
+    },
+    "thermal_learning_paused": {
+      "title": "L’apprentissage thermique est en pause depuis plus d’une semaine",
+      "description": "L’apprentissage thermique de {zone} est désactivé depuis le {date}. Tant qu’il l’est, les modèles thermiques de Climate Advisor conservent ce qu’ils ont appris et continuent de prévoir, mais n’apprennent plus rien de nouveau : ils ne suivent donc pas les changements de la maison. Si l’autre source de chaleur n’est plus utilisée, réactivez l’interrupteur Apprentissage thermique. Ignorez cette notification si la pause est voulue."
     },
     "builtin_claude_removed": {
       "title": "Claude intégré a été supprimé",
@@ -810,6 +814,9 @@
     "switch": {
       "automation_enabled": {
         "name": "Automatisation"
+      },
+      "thermal_learning": {
+        "name": "Apprentissage thermique"
       }
     }
   },

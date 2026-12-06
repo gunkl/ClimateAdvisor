@@ -485,7 +485,7 @@
         "data_description": {
           "primary_engine": "Which prediction engine Climate Advisor uses: Standard model (v4) (default) or v3. It times pre-heat and pre-cool, the ceiling guard, the window-close time and setback depth, and it is the main line on the Status chart and the Next 24 hours plan. While the chosen engine is still learning, those decisions use their default behaviour (never the other engine) and the chart shows the schedule estimate. The Radiator / underfloor model appears here once Heating system (under Core Settings) is set to radiators or underfloor.",
           "shadow_engine": "Optional second engine drawn as a comparison line. It must differ from the prediction engine. Only these two engines run; any other is switched off. The Radiator / underfloor model appears here once Heating system (under Core Settings) is set to radiators or underfloor.",
-          "learning_enabled": "When enabled, Climate Advisor learns from your manual adjustments and suggests improvements over time.",
+          "learning_enabled": "When on, Climate Advisor learns how your house heats and cools (every thermal model: v3, v4, the heating and cooling cycle model and the radiator model) and how accurate the forecast is. When off, all of that stops: the models keep the values they have and keep predicting, and adaptive bedtime setback and forecast bias correction are not applied. To pause only the thermal learning for a while, use the Thermal learning switch.",
           "adaptive_setback_enabled": "Use learned heating/cooling rate to compute maximum safe setback depth. Requires learning to be enabled.",
           "weather_bias_enabled": "Apply a location-specific correction to tomorrow's forecast based on observed forecast accuracy. Requires learning to be enabled.",
           "default_tou_lead_minutes": "How long before a scheduled high-cost period TOU pre-conditioning starts, used until enough heat/cool cycles are observed to compute your home's actual rate.",
@@ -640,6 +640,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostat reading too high after the heating stopped",
       "description": "At {time} the heating in {zone} stopped before the room reached the setpoint, and {thermostat} jumped to a reading several degrees too high. This usually means the furnace overheated and its high-limit safety switched it off; the thermostat then recalibrates for 10 to 40 minutes. Climate Advisor keeps the false readings out of what it learns, but this zone has no other temperature sensor to read the room from meanwhile: add a sleep sensor or a dedicated indoor sensor in Temperature Sources.\n\nIf this happens often, have the furnace checked: a dirty filter or blocked vents are common causes. Ignore this notice to stop seeing it."
+    },
+    "thermal_learning_paused": {
+      "title": "Thermal learning has been paused for over a week",
+      "description": "Thermal learning in {zone} has been off since {date}. While it is off, Climate Advisor's thermal models keep what they have learned and keep predicting, but they learn nothing new, so they do not follow changes in the house. If the other heat source is no longer in use, turn the Thermal learning switch back on. Ignore this notice if the pause is intended."
     },
     "builtin_claude_removed": {
       "title": "Built-in Claude was removed",
@@ -810,6 +814,9 @@
     "switch": {
       "automation_enabled": {
         "name": "Automation"
+      },
+      "thermal_learning": {
+        "name": "Thermal learning"
       }
     }
   },

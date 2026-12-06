@@ -325,6 +325,7 @@ class ChartStateLog:
         outdoor_humidity: float | None = None,
         outdoor_feelslike: float | None = None,
         recal_false: list[str] | None = None,
+        learn_excl: list[str] | None = None,
     ) -> None:
         """Append one entry. ts defaults to now (via dt_util).
 
@@ -385,6 +386,10 @@ class ChartStateLog:
         recal_false: Issue #1676, the entities reading falsely on this row because the thermostat is recalibrating after
             a heating shutdown (the climate entity and the sensors on its device). Their readings are still logged as
             received; the v4 fit skips them on this row (``predictor_v4``). Written only when given and non-empty.
+        learn_excl: Issue #1545, the reasons thermal learning was excluded when this row was written (``paused``,
+            ``learning_off``, ``recal``; ``learning_exclusion``). The fits that re-read the log skip the row and break
+            their run at it. Written only when given and non-empty; readers tolerate its absence and reasons they do
+            not know.
         nat_vent_target: the real thermostatic target the nat-vent fan was cycling
             around this cycle (Phase 3a), computed via
             ``nat_vent_cycling.compute_nat_vent_target()`` — only meaningful (non-None)
@@ -443,6 +448,8 @@ class ChartStateLog:
                 entry[key] = val
         if recal_false:
             entry["recal_false"] = list(recal_false)
+        if learn_excl:
+            entry["learn_excl"] = list(learn_excl)
 
         self._entries.append(entry)
         self._maybe_prune()

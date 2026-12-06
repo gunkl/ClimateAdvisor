@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "İç sıcaklığın nereden okunduğu: termostatın yerleşik sensörü, özel bir sensör veya input_number yardımcısı.",
   "settings.indoor_temp_source.label": "İç sıcaklık kaynağı",
   "settings.integrations.unavailable": "Entegrasyon durumu şu anda kullanılamıyor.",
-  "settings.learning_enabled.description": "Açıkken Climate Advisor örüntüleri (manuel değişiklikler, pencere uyumu, çalışma süresi) izler ve zamanla uyarlanabilir öneriler üretir.",
+  "settings.learning_enabled.description": "Açıkken Climate Advisor, evinizin nasıl ısındığını ve soğuduğunu (tüm ısıl modeller: v3, v4, ısıtma ve soğutma döngüsü modeli ile radyatör modeli) ve tahminin ne kadar doğru olduğunu öğrenir. Kapalıyken bunların hepsi durur: modeller sahip oldukları değerleri korur ve tahmin etmeye devam eder; uyarlanabilir yatma vakti düşürmesi ile tahmin sapması düzeltmesi uygulanmaz. Yalnızca ısıl öğrenmeyi bir süreliğine duraklatmak için Isıl öğrenme anahtarını kullanın.",
   "settings.learning_enabled.label": "Öğrenme ve önerileri etkinleştir",
   "settings.load_failed": "Ayarlar yüklenemedi: {error}",
   "settings.manual_grace_notify.description": "Manuel bekleme süresi dolup normal davranış sürdüğünde anlık bildirim gönderir.",

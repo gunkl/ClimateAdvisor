@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "Where indoor temperature is read from: the thermostat's built-in sensor, a dedicated sensor, or an input_number helper.",
   "settings.indoor_temp_source.label": "Indoor Temperature Source",
   "settings.integrations.unavailable": "Integration status is not available right now.",
-  "settings.learning_enabled.description": "When enabled, Climate Advisor tracks patterns (manual overrides, window compliance, runtime) and generates adaptive suggestions over time.",
+  "settings.learning_enabled.description": "When on, Climate Advisor learns how your house heats and cools (every thermal model: v3, v4, the heating and cooling cycle model and the radiator model) and how accurate the forecast is. When off, all of that stops: the models keep the values they have and keep predicting, and adaptive bedtime setback and forecast bias correction are not applied. To pause only the thermal learning for a while, use the Thermal learning switch.",
   "settings.learning_enabled.label": "Enable Learning & Suggestions",
   "settings.load_failed": "Failed to load settings: {error}",
   "settings.manual_grace_notify.description": "Push notification when manual grace expires and normal behavior resumes.",

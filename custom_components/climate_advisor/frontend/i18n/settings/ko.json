@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "실내 온도를 읽는 위치입니다. 온도 조절기 내장 센서, 전용 센서, 또는 input_number 도우미 중에서 고릅니다.",
   "settings.indoor_temp_source.label": "실내 온도 소스",
   "settings.integrations.unavailable": "통합 상태를 지금은 확인할 수 없습니다.",
-  "settings.learning_enabled.description": "켜면 Climate Advisor가 패턴(수동 변경, 창문 준수, 가동 시간)을 추적하고 시간이 지나면서 맞춤 제안을 생성합니다.",
+  "settings.learning_enabled.description": "켜져 있으면 Climate Advisor는 집이 데워지고 식는 방식(모든 열 모델: v3, v4, 난방·냉방 사이클 모델, 라디에이터 모델)과 예보의 정확도를 학습합니다. 꺼져 있으면 이 모든 것이 중지됩니다. 모델은 현재 값을 유지하며 예측은 계속하고, 적응형 취침 온도 낮춤과 예보 편향 보정은 적용되지 않습니다. 열 학습만 잠시 중지하려면 열 학습 스위치를 사용하세요.",
   "settings.learning_enabled.label": "학습 및 제안 사용",
   "settings.load_failed": "설정을 불러오지 못했습니다: {error}",
   "settings.manual_grace_notify.description": "수동 변경 후 일시 정지 시간이 끝나 일반 동작으로 돌아가면 푸시 알림을 보냅니다.",

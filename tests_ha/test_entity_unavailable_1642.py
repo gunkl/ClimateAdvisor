@@ -99,7 +99,8 @@ async def test_failed_update_makes_sensors_unavailable_but_not_the_switch_and_th
     hass, entry_id = house.hass, house.ca_entry.entry_id
     entries = er.async_entries_for_config_entry(er.async_get(hass), entry_id)
     sensors = [e.entity_id for e in entries if e.domain == "sensor" and e.disabled_by is None]
-    (switch,) = [e.entity_id for e in entries if e.domain == "switch"]
+    switches = [e.entity_id for e in entries if e.domain == "switch"]  # Automation (+ Thermal learning, #1545)
+    assert len(switches) == 2
 
     original = coord._async_update_data_impl
 
@@ -112,7 +113,8 @@ async def test_failed_update_makes_sensors_unavailable_but_not_the_switch_and_th
         await hass.async_block_till_done()
         assert coord.last_update_success is False, "precondition: the update failed"
         assert [s for s in sensors if hass.states.get(s).state != "unavailable"] == []
-        assert hass.states.get(switch).state in ("on", "off"), "the Automation switch went unavailable"
+        for switch in switches:
+            assert hass.states.get(switch).state in ("on", "off"), "a switch went unavailable"
     finally:
         coord._async_update_data_impl = original
 

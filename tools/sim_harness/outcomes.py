@@ -307,6 +307,11 @@ UNMAPPED_PRODUCTION_EVENTS: frozenset[str] = frozenset(
         # indoor_source_changed (also unmapped) and asserted through engine state and the #1676 tests.
         "thermostat_recalibration_started",
         "thermostat_recalibration_ended",
+        # Issue #1545: the Thermal learning switch's pause / resume / tail-end rows record a learning state, never an
+        # HVAC decision; the harness has no such switch.
+        "thermal_learning_paused",
+        "thermal_learning_resumed",
+        "thermal_learning_pause_ended",
     }
 )
 

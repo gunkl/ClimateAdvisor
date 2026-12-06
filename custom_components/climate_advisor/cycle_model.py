@@ -183,7 +183,8 @@ FLAG_FAN = _k("CYCLE_FLAG_FAN", 4)
 FLAG_NAT_VENT = _k("CYCLE_FLAG_NAT_VENT", 8)
 FLAG_GAP_BEFORE = _k("CYCLE_FLAG_GAP_BEFORE", 16)
 FLAG_UNAVAILABLE = _k("CYCLE_FLAG_UNAVAILABLE", 32)
-_EXCLUDE_FLAGS = FLAG_WINDOWS | FLAG_FAN | FLAG_NAT_VENT
+FLAG_EXCLUDED = _k("CYCLE_FLAG_EXCLUDED", 64)  # Issue #1545: recorded while thermal learning was paused / off
+_EXCLUDE_FLAGS = FLAG_WINDOWS | FLAG_FAN | FLAG_NAT_VENT | FLAG_EXCLUDED
 
 _TYPICAL = {
     "heat": {
@@ -202,6 +203,7 @@ _TYPICAL = {
 REASON_TOO_SHORT = "cycle_too_short"
 REASON_SIGNAL = "cycle_signal_below_resolution"
 REASON_WINDOW_FAN = "cycle_excluded_window_fan"
+REASON_EXCLUDED_LEARNING = "cycle_excluded_learning"  # Issue #1545
 REASON_SETPOINT = "cycle_setpoint_change"
 REASON_GAP_RESTART = "cycle_gap_restart"
 REASON_UNAVAILABLE = "cycle_thermostat_unavailable"
@@ -616,6 +618,8 @@ def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[
     door_cut = w["door_cut"]
     # a cut by the door rule that leaves too little is the door's doing: the exclusion code, not "too short"
     short = REASON_WINDOW_FAN if door_cut is not None else REASON_TOO_SHORT
+    if any(_flags(s) & FLAG_EXCLUDED for s in samples):
+        return None, REASON_EXCLUDED_LEARNING  # Issue #1545: recorded while thermal learning was paused / off
     if any(_flags(s) & _EXCLUDE_FLAGS for s in samples):
         return None, REASON_WINDOW_FAN
     samples = clean_series(samples, res)

@@ -173,6 +173,21 @@
       statusLine += '<div class="n" id="status-thermostat-recal">' + esc(recal.name
         ? t('thermostat_recal_reading', { name: recal.name }) : t('thermostat_recal_no_alt')) + '</div>';
     }
+    // Issue #1545: thermal learning is excluded (the Thermal learning switch is off or in its after-heat tail, or the
+    // Enable Learning option is off); the models keep what they know and learn nothing new. One line per cause.
+    var tl = d.thermal_learning || null;
+    if (tl && tl.excluded) {
+      var tlWhen = function (iso) { var dt = new Date(iso); return isNaN(dt) ? '' : CAI18N.fmt.dateTime(dt); };
+      var tlReasons = tl.reasons || [];
+      if (tlReasons.indexOf('learning_off') >= 0) {
+        statusLine += '<div class="n" id="status-thermal-learning-off">' + esc(t('thermal_learning_off')) + '</div>';
+      }
+      if (tlReasons.indexOf('paused') >= 0) {
+        statusLine += '<div class="n" id="status-thermal-learning">' + (tl.tail_until
+          ? esc(t('thermal_learning_tail', { time: tlWhen(tl.tail_until) }))
+          : esc(t('thermal_learning_paused', { since: tl.paused_since ? tlWhen(tl.paused_since) : '' }))) + '</div>';
+      }
+    }
     var cards = [];
     var metas = ((cd || {}).indoor_sensors || []).filter(function (m) { return latestReading(cd, m.id); });
     if (!metas.length) {

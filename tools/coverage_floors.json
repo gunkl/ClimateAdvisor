@@ -69,6 +69,7 @@
     "indoor_temp.py": 96.9,
     "invariant_watchdog.py": 97.3,
     "learning.py": 99.0,
+    "learning_exclusion.py": 100.0,
     "lifecycle_dispatcher.py": 100.0,
     "lifecycle_events.py": 100.0,
     "log_capture.py": 100.0,

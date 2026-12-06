@@ -485,7 +485,7 @@
         "data_description": {
           "primary_engine": "Climate Advisor'ın hangi tahmin motorunu kullandığı: Standart model (v4) (varsayılan) veya v3. Ön ısıtma ve ön soğutma zamanlamasını, tavan korumasını, pencere kapatma saatini ve sıcaklık düşürme derinliğini belirler; Durum grafiğindeki ve Sonraki 24 saat planındaki ana çizgidir. Seçilen motor hâlâ öğrenirken bu kararlar varsayılan davranışlarını kullanır (asla diğer motoru değil) ve grafik zamanlama tahminini gösterir. Radyatör / yerden ısıtma modeli, Isıtma sistemi (Temel ayarlar altında) radyatör veya yerden ısıtma olarak ayarlandığında burada görünür.",
           "shadow_engine": "Karşılaştırma çizgisi olarak çizilen isteğe bağlı ikinci motor. Tahmin motorundan farklı olmalıdır. Yalnızca bu iki motor çalışır; diğerleri kapatılır. Radyatör / yerden ısıtma modeli, Isıtma sistemi (Temel ayarlar altında) radyatör veya yerden ısıtma olarak ayarlandığında burada görünür.",
-          "learning_enabled": "Etkinleştirildiğinde Climate Advisor manuel ayarlarınızdan öğrenir ve zamanla iyileştirmeler önerir.",
+          "learning_enabled": "Açıkken Climate Advisor, evinizin nasıl ısındığını ve soğuduğunu (tüm ısıl modeller: v3, v4, ısıtma ve soğutma döngüsü modeli ile radyatör modeli) ve tahminin ne kadar doğru olduğunu öğrenir. Kapalıyken bunların hepsi durur: modeller sahip oldukları değerleri korur ve tahmin etmeye devam eder; uyarlanabilir yatma vakti düşürmesi ile tahmin sapması düzeltmesi uygulanmaz. Yalnızca ısıl öğrenmeyi bir süreliğine duraklatmak için Isıl öğrenme anahtarını kullanın.",
           "adaptive_setback_enabled": "Azami güvenli sıcaklık düşürme derinliğini hesaplamak için öğrenilen ısıtma/soğutma hızını kullanın. Öğrenmenin etkin olmasını gerektirir.",
           "weather_bias_enabled": "Gözlenen tahmin doğruluğuna göre yarının tahminine konuma özgü bir düzeltme uygulayın. Öğrenmenin etkin olmasını gerektirir.",
           "default_tou_lead_minutes": "Evinizin gerçek hızını hesaplamaya yetecek kadar ısıtma/soğutma döngüsü gözlenene kadar kullanılan, planlanmış yüksek maliyetli bir dönemden ne kadar önce tarifeye göre ön hazırlığın başlayacağı.",
@@ -640,6 +640,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Isıtma durduktan sonra termostat değeri çok yüksek",
       "description": "{time} saatinde {zone} bölgesindeki ısıtma oda ayar noktasına ulaşmadan durdu ve {thermostat} birkaç derece yüksek bir değere sıçradı. Bu genellikle kombinin aşırı ısındığı ve aşırı ısınma emniyetinin onu kapattığı anlamına gelir; ardından termostat 10 ila 40 dakika kendini yeniden kalibre eder. Climate Advisor yanlış değerleri öğrendiklerinin dışında tutar, ancak bu bölgede bu arada odayı okuyacak başka bir sıcaklık sensörü yok: Sıcaklık kaynakları bölümünden bir uyku sensörü veya ayrı bir iç mekân sensörü ekleyin.\n\nBu sık oluyorsa kombiyi kontrol ettirin: kirli filtre veya kapanmış menfezler yaygın nedenlerdir. Artık görmemek için bu bildirimi yok sayın."
+    },
+    "thermal_learning_paused": {
+      "title": "Isıl öğrenme bir haftadan uzun süredir duraklatılmış durumda",
+      "description": "{zone} bölgesinde ısıl öğrenme {date} tarihinden beri kapalı. Kapalıyken Climate Advisor’ın ısıl modelleri öğrendiklerini korur ve tahmin etmeye devam eder, ancak yeni bir şey öğrenmez; bu yüzden evdeki değişiklikleri izlemez. Diğer ısı kaynağı artık kullanılmıyorsa Isıl öğrenme anahtarını yeniden açın. Duraklatma bilerek yapıldıysa bu bildirimi yok sayın."
     },
     "builtin_claude_removed": {
       "title": "Yerleşik Claude kaldırıldı",
@@ -810,6 +814,9 @@
     "switch": {
       "automation_enabled": {
         "name": "Otomasyon"
+      },
+      "thermal_learning": {
+        "name": "Isıl öğrenme"
       }
     }
   },

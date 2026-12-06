@@ -164,7 +164,7 @@ One thermostat per zone. Registers, dampers and radiator valves are never contro
 
 ## Entities
 
-Each zone creates 21 sensors, 1 binary sensor and 1 switch on a device named after the zone, plus two sensors per room you add. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
+Each zone creates 21 sensors, 1 binary sensor and 2 switches on a device named after the zone, plus two sensors per room you add. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
 
 | Entity | What it shows |
 |---|---|
@@ -185,6 +185,7 @@ Each zone creates 21 sensors, 1 binary sensor and 1 switch on a device named aft
 | AI Status | AI state and request counts |
 | `<Room> comfort demand`, `<Room> comfort delta` | Per room: needs heat, needs cooling or satisfied, and how far outside the comfort range it is |
 | Automation (switch) | Off means observe-only: no commands are sent |
+| Thermal learning (switch) | Off pauses all thermal learning for the zone (control is unchanged); after you turn it back on, learning waits one more hour. See [Configuration Options](docs/configuration-options.md) |
 
 ## Services
 

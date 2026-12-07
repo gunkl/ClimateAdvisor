@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "केवल हीटिंग वाला थर्मोस्टैट",
   "activity.reason_cf_hysteresis_gap": "हिस्टेरिसिस अंतराल में — मौजूदा वर्ग बनाए रखा जा रहा है",
   "activity.reason_cf_lockout": "आराम वर्ग बदलने पर रोक",
+  "activity.reason_cf_margin_against_drift": "ऐसी सीमा के पास जिसके विपरीत बाहरी तापमान का रुझान है — मौजूदा वर्ग बनाए रखा जा रहा है",
+  "activity.reason_cf_margin_against_grain": "ऐसी सीमा के पास जिसके विपरीत दिन का रुख है — मौजूदा वर्ग बनाए रखा जा रहा है",
   "activity.reason_cf_missing_input": "अंदर का तापमान या आराम सीमा उपलब्ध नहीं",
   "activity.reason_cf_nat_vent_owns": "HVAC प्राकृतिक वेंटिलेशन/पूरे घर के पंखे के पास है — आराम वर्ग पीछे हटता है",
   "activity.reason_cf_no_support": "थर्मोस्टैट न हीटिंग और न कूलिंग को सपोर्ट करता है",

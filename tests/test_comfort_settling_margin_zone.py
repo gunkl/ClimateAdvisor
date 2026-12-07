@@ -76,7 +76,9 @@ def _leaf(**kw):
 
 class TestLeafZones:
     def test_margin_zone_hold_reports_zone_and_zero_depth(self):
-        d = _leaf(indoor=69.0)
+        # Issue #1541: on a native-cooling day the heat margin no longer arms at all (nothing to hold); the guard's
+        # margin zone is exercised on a day with no native family.
+        d = _leaf(indoor=69.0, native_family=None)
         assert d.outcome is ComfortFamilyOutcome.HOLD and d.held
         assert d.hold_zone == "margin" and d.hold_depth_f == 0.0 and d.breach is False
         assert d.target_family == "cooling" and d.hold_candidate_family == "heating"
@@ -94,8 +96,15 @@ class TestLeafZones:
         assert d.outcome is ComfortFamilyOutcome.SWITCH
 
     def test_cool_mirror_margin_zone(self):
-        d = _leaf(current_family="heating", indoor=73.0, native_family="heating")
+        d = _leaf(current_family="heating", indoor=73.0, native_family=None)
         assert d.held and d.hold_zone == "margin" and d.hold_candidate_family == "cooling"
+
+    def test_against_grain_margin_never_arms_so_nothing_is_held(self):
+        """Issue #1541: native cooling + heat margin (and the mirror) keeps the family without a settling hold."""
+        d = _leaf(indoor=69.0)  # native cooling, in cooling, heat margin
+        assert d.outcome is ComfortFamilyOutcome.HOLD and not d.held and d.target_family == "cooling"
+        d = _leaf(current_family="heating", indoor=73.0, native_family="heating")
+        assert d.outcome is ComfortFamilyOutcome.HOLD and not d.held and d.target_family == "heating"
 
     def test_hysteresis_gap_is_unchanged(self):
         d = _leaf(indoor=71.0)
@@ -113,21 +122,24 @@ class TestLeafZones:
 
 class TestReviewerReproductions:
     def test_hot_day_ac_ran_16_min_ago_reading_69_then_67_stays_in_cool(self):
-        engine, clock = _scene(day="hot", mode="cool", indoor=69.0, ran="cool", ran_min=16.0)
+        # Issue #1541: the guard's margin zone is only reachable on a day with no native family now (a hot day's
+        # heat margin never arms), so this reproduction runs on a mild day.
+        engine, clock = _scene(day="mild", mode="cool", indoor=69.0, ran="cool", ran_min=16.0)
         assert _mode(engine) == "cool", "69 is inside the heat margin: previously armed heat"
         assert engine._last_comfort_hold["zone"] == "margin"
         clock.advance(minutes=5)
-        _apply(engine, clock, "hot", 67.0)
+        _apply(engine, clock, "mild", 67.0)
         assert _mode(engine) == "cool"
         assert engine._last_comfort_hold["zone"] == "breach"
         assert _mode_writes(engine).count("heat") == 0
 
     def test_cold_day_furnace_ran_then_73_then_75_stays_in_heat(self):
-        engine, clock = _scene(day="cold", mode="heat", indoor=73.0, ran="heat", ran_min=16.0)
+        # Issue #1541: mild day (a cold day's cool margin never arms any more, so there is nothing to hold there).
+        engine, clock = _scene(day="mild", mode="heat", indoor=73.0, ran="heat", ran_min=16.0)
         assert _mode(engine) == "heat"
         assert engine._last_comfort_hold["zone"] == "margin"
         clock.advance(minutes=5)
-        _apply(engine, clock, "cold", 75.0)
+        _apply(engine, clock, "mild", 75.0)
         assert _mode(engine) == "heat"
         assert _mode_writes(engine).count("cool") == 0
 
@@ -435,8 +447,11 @@ class TestDocumentedSideEffects:
             assert engine2._hvac_fan_restriction_block_reason() is None
 
     def test_heat_override_on_a_cold_day_near_the_ceiling_is_no_longer_adopted(self):
-        """Adoption compares to the SELECTOR family (cool at 73.5, inside the cool margin), not to the cold day's
-        classification mode "heat"; the occupant's heat override stays an override."""
+        """Adoption compares to the SELECTOR family, not to the cold day's classification mode "heat".
+
+        Issue #1541: near the ceiling (inside the cool margin) a cold day no longer arms cool -- the selector keeps
+        heat, so the occupant's heat override MATCHES the decision and is adopted. Only a real ceiling breach makes the
+        selector pick cool, and then the heat override stays an override (the pre-#1541 outcome at 73.5)."""
         engine = _make_engine(indoor=73.5, mode="heat")
         clock = _Clock()
         c = _classification("cold")  # classification.hvac_mode == "heat"
@@ -446,10 +461,11 @@ class TestDocumentedSideEffects:
         engine._manual_override_source = "normal"
         engine._test_state.attributes["temperature"] = 68.0
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            assert engine._override_matches_current_decision(c) is False
-            # control: with the house mid-band the selector keeps heat and the matching override is adopted
+            assert engine._override_matches_current_decision(c) is True, "cool margin on a cold day keeps heat"
             _set_indoor(engine, 70.0)
-            assert engine._override_matches_current_decision(c) is True
+            assert engine._override_matches_current_decision(c) is True, "mid-band: the selector keeps heat"
+            _set_indoor(engine, 90.0)  # a real ceiling breach: the selector arms cool
+            assert engine._override_matches_current_decision(c) is False
 
 
 # ---------------------------------------------------------------------------

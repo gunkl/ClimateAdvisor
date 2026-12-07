@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "термостат только для отопления",
   "activity.reason_cf_hysteresis_gap": "в промежутке гистерезиса — остаётся текущий режим",
   "activity.reason_cf_lockout": "блокировка переключения режима комфорта",
+  "activity.reason_cf_margin_against_drift": "у границы, против которой работает уличная температура — остаётся текущий режим",
+  "activity.reason_cf_margin_against_grain": "у границы, против которой работает характер дня — остаётся текущий режим",
   "activity.reason_cf_missing_input": "нет температуры в помещении или диапазона комфорта",
   "activity.reason_cf_nat_vent_owns": "естественная вентиляция/WHF управляет HVAC — режим комфорта уступает",
   "activity.reason_cf_no_support": "термостат не поддерживает ни отопление, ни охлаждение",

@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "heat-only thermostat",
   "activity.reason_cf_hysteresis_gap": "in hysteresis gap — keeping current family",
   "activity.reason_cf_lockout": "comfort-family switch lockout",
+  "activity.reason_cf_margin_against_drift": "near the edge the outdoor drift works against — keeping current family",
+  "activity.reason_cf_margin_against_grain": "near the edge the day works against — keeping current family",
   "activity.reason_cf_missing_input": "missing indoor temperature or comfort band",
   "activity.reason_cf_nat_vent_owns": "nat-vent/WHF owns HVAC — comfort family defers",
   "activity.reason_cf_no_support": "thermostat supports neither heat nor cool",

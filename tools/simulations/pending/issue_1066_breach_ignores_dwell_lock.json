@@ -10,7 +10,8 @@
     "(a) Scenario effectiveness: on origin/main the family switch required breach + deadband + 90 s sustain, and cool-to-heat at 70F (no breach) was impossible, so the 08:05 locked_out(heating) assertion could never be met; the 08:06 breach switch landing without waiting for the sustain window (event at 08:06 with breach=true) would also fail. If the new FSM did not let breaches bypass the lock, the 08:06 switch would be locked_out instead and the breach assertion would fail; if the lock were removed, the 08:05 and 08:10 locked_out assertions would fail.",
     "(b) Docs vs production: docs/08-COMPUTATION-REFERENCE.md section 6f 'A non-breach switch within comfort_mode_switch_min_interval_s ... is held; a breach switch always proceeds and restarts the clock. The clock moves only on a genuine transition.'",
     "(c) Occupant outcome if this test fails to catch a regression: either the house stays below its floor for up to ten minutes after a recent mode switch, or the HVAC short-cycles between heat and cool at the band boundaries.",
-    "Classification fields: day_type=mild, hvac_mode=off, windows_recommended=true with 10:00/17:00 window times match classifier.py for DAY_TYPE_MILD."
+    "Classification fields: day_type=mild, hvac_mode=off, windows_recommended=true with 10:00/17:00 window times match classifier.py for DAY_TYPE_MILD.",
+    "Issue #1541: on a mild day a margin reading arms only the side outdoor drift supports, so outdoor sits above indoor at each non-breach cool step (08:00, 08:10, 08:17) and below indoor at the non-breach heat step (08:05). The swings are artificial; they keep this scenario about the dwell lock, not drift."
   ],
   "config": {
     "comfort_heat": 68,
@@ -40,7 +41,7 @@
       "time": "2026-10-11T08:00:00",
       "type": "temp_update",
       "indoor_f": 72.5,
-      "outdoor_f": 58.0,
+      "outdoor_f": 76.0,
       "note": "72.5F reaches ceiling-m: non-breach switch to cool (the transition that starts the 600 s dwell clock)."
     },
     {
@@ -57,7 +58,7 @@
       "time": "2026-10-11T08:05:00",
       "type": "temp_update",
       "indoor_f": 70.0,
-      "outdoor_f": 58.0,
+      "outdoor_f": 62.0,
       "note": "70F reaches floor+m only 300 s after the switch: a NON-breach flip back to heat is held by the dwell lock (comfort_family_switch_locked_out)."
     },
     {
@@ -91,7 +92,7 @@
       "time": "2026-10-11T08:10:00",
       "type": "temp_update",
       "indoor_f": 73.0,
-      "outdoor_f": 60.0,
+      "outdoor_f": 76.0,
       "note": "73F wants cool, but this is a non-breach flip 240 s after the 08:06 breach transition (which restarted the clock): held again."
     },
     {
@@ -108,7 +109,7 @@
       "time": "2026-10-11T08:17:00",
       "type": "temp_update",
       "indoor_f": 72.0,
-      "outdoor_f": 60.0,
+      "outdoor_f": 76.0,
       "note": "72F: 660 s after the 08:06 transition the lock has expired, so the non-breach flip to cool is finally applied."
     },
     {

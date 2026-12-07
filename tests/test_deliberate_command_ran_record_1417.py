@@ -36,7 +36,10 @@ def _mode_writes(engine) -> list[str]:
 
 
 def _wake_at(engine, box, indoor: float, at: datetime = _WAKE) -> None:
-    """Wake-up on a hot day with the house at ``indoor`` (inside the 70 F floor's 2 F heat margin)."""
+    """Wake-up on a hot day with the house at ``indoor``.
+
+    Issue #1541: the tests use a reading just UNDER the 70 F floor (a breach inside the hot-day tolerance); a reading
+    inside the floor's 2 F heat margin no longer arms heat on a hot day at all, with or without a pre-cool record."""
     box[0] = at
     state = engine.hass.states.get.return_value
     state.attributes = {**state.attributes, "current_temperature": indoor}
@@ -64,14 +67,14 @@ class TestPreCool:
         engine, c, box, _target = _pre_cooled_engine(monkeypatch)
         box[0] = datetime(2026, 7, 2, 6, 0, tzinfo=UTC)
         asyncio.run(engine.apply_classification(c))
-        _wake_at(engine, box, 70.5)
+        _wake_at(engine, box, 69.0)
         assert "heat" not in _mode_writes(engine), "the furnace must not be armed on a hot morning after a pre-cool"
-        assert engine._last_comfort_hold is not None and engine._last_comfort_hold["zone"] == "margin"
+        assert engine._last_comfort_hold is not None and engine._last_comfort_hold["zone"] == "breach"
 
     def test_control_record_older_than_the_window_releases(self, monkeypatch):
         """02:30 pre-cool, no re-send, wake at 06:30 (240 min > the 120 min window): heat is armed as before."""
         engine, _c, box, _target = _pre_cooled_engine(monkeypatch)
-        _wake_at(engine, box, 70.5)
+        _wake_at(engine, box, 69.0)
         assert "heat" in _mode_writes(engine)
         assert engine._last_comfort_hold is None
 

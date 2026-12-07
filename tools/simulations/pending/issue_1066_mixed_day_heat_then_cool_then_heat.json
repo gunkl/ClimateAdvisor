@@ -10,7 +10,8 @@
     "(a) Scenario effectiveness: on origin/main a mild day is natively cooling; heat needed a floor breach beyond the mild deadband, a recency check and a 90 s sustain, and the revert to cool needed a recovery margin plus sustain. The 19:00 heat arm at 70F (no breach: 70 > 68) cannot occur on the old design, and the 06:30 switch would not complete at the first reading, so the comfort_family_switch assertions and the final comfort_family=heating would fail.",
     "(b) Docs vs production: docs/08-COMPUTATION-REFERENCE.md section 6f 'Mixed day, floor 68 F, ceiling 74 F, m = 2 F' table (06:30, 10:30, 14:00, 18:00 rows).",
     "(c) Occupant outcome if this test fails to catch a regression: the evening cools below the floor with the AC still armed, or the morning sun overheats the house while the furnace is armed, for the length of a multi-step confirmation sequence.",
-    "Classification fields: day_type=mild, hvac_mode=off, windows_recommended=true with the classifier's 10:00/17:00 window times (classifier.py DAY_TYPE_MILD)."
+    "Classification fields: day_type=mild, hvac_mode=off, windows_recommended=true with the classifier's 10:00/17:00 window times (classifier.py DAY_TYPE_MILD).",
+    "Issue #1541: on a mild day a margin reading arms cool only when outdoor is above indoor (the drift warms the house), so the late-morning and afternoon outdoor readings sit above indoor; the evening readings stay below indoor so heat re-arms at 70F."
   ],
   "config": {
     "comfort_heat": 68,
@@ -91,7 +92,7 @@
       "time": "2026-10-11T10:30:00",
       "type": "temp_update",
       "indoor_f": 72.0,
-      "outdoor_f": 63.0,
+      "outdoor_f": 74.0,
       "note": "72F = ceiling-m (inclusive): flip to cool/74 now, before the ceiling is reached."
     },
     {
@@ -108,7 +109,7 @@
       "time": "2026-10-11T12:00:00",
       "type": "temp_update",
       "indoor_f": 73.0,
-      "outdoor_f": 66.0,
+      "outdoor_f": 76.0,
       "note": "73F in the cool zone: stays cool."
     },
     {
@@ -125,7 +126,7 @@
       "time": "2026-10-11T14:00:00",
       "type": "temp_update",
       "indoor_f": 75.0,
-      "outdoor_f": 69.0,
+      "outdoor_f": 78.0,
       "note": "75F is above the 74F ceiling (breach): cool is armed and stays armed."
     },
     {
@@ -142,7 +143,7 @@
       "time": "2026-10-11T15:30:00",
       "type": "temp_update",
       "indoor_f": 74.0,
-      "outdoor_f": 68.0,
+      "outdoor_f": 76.0,
       "note": "74F at the ceiling: stays cool."
     },
     {

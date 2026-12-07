@@ -35,6 +35,10 @@ from tests.test_comfort_settling_guard import (
 
 # (side, day, bank target, indoor at the bank's end: inside the OTHER side's 2 F arming margin)
 _SIDES = [("cool", "hot", 66.0, 68.5), ("heat", "cold", 76.0, 73.5)]
+# Issue #1541: a margin reading no longer arms the AGAINST-grain side on a hot / cold day, so the bank-end reading is
+# applied on a mild day (no native family; outdoor unknown = the plain margin rule), where the settling guard's
+# margin zone is still reachable. The bank itself is written on the hot / cold day as before.
+_END_DAY = "mild"
 
 
 def _home_bank(engine, clock: _Clock, day: str, target: float) -> None:
@@ -60,7 +64,7 @@ class TestHomeBankCountsAsRan:
         _home_bank(engine, clock, day, target)
         assert engine.comfort_mode_changes == [], "a same-mode bank is not a mode change (dwell/report unchanged)"
         clock.advance(minutes=45)
-        _apply(engine, clock, day, indoor)
+        _apply(engine, clock, _END_DAY, indoor)
         other = "heat" if side == "cool" else "cool"
         assert other not in _mode_writes(engine), f"the {other} side must not be armed right after a {side} bank"
         assert _mode(engine) == side
@@ -73,7 +77,7 @@ class TestHomeBankCountsAsRan:
         engine = _make_engine(indoor=indoor, mode=side)
         clock = _Clock()
         clock.advance(minutes=45)
-        _apply(engine, clock, day, indoor)
+        _apply(engine, clock, _END_DAY, indoor)
         assert _mode(engine) == ("heat" if side == "cool" else "cool")
         assert engine._last_comfort_hold is None
 
@@ -84,7 +88,7 @@ class TestHomeBankCountsAsRan:
         _home_bank(engine, clock, day, target)
         window = float(engine.config.get("comfort_family_recency_window_min", 120.0))
         clock.advance(minutes=window + 1)
-        _apply(engine, clock, day, indoor)
+        _apply(engine, clock, _END_DAY, indoor)
         assert _mode(engine) == ("heat" if side == "cool" else "cool"), "past the window the bank no longer holds"
         assert engine._last_comfort_hold is None
 

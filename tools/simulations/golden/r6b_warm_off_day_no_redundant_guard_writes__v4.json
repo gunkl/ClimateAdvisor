@@ -547,11 +547,9 @@
       "expect": "hvac_mode_writes",
       "since": "2026-05-20T00:00:00",
       "values": [
-        "cool",
-        "heat",
         "cool"
       ],
-      "reason": "EXACT mode changes over the whole warm off day: 06:01 cool (night band), 06:30 heat (wake, cold morning), 12:30 cool (band arms the ceiling). Nothing else -- the guard re-sends no 'cool' at 14:30/16:30/18:30/20:30/22:30. Before the fix v4 sent 8 mode writes (v3: 1 in the afternoon), 0.9.3 with a v3 curve that predicted a breach sent 23."
+      "reason": "EXACT mode changes over the whole warm off day: 06:01 cool (night band). The 06:30 wake reading sits only in the heat margin on a warm day, so it no longer switches to heat, and no switch back to cool is needed at 12:30 (#1541, owner-approved golden change 2026-12-07; before: cool, heat, cool). Nothing else -- the guard re-sends no 'cool' at 14:30/16:30/18:30/20:30/22:30. Before the fix v4 sent 8 mode writes (v3: 1 in the afternoon), 0.9.3 with a v3 curve that predicted a breach sent 23."
     },
     {
       "at": "2026-05-20T23:59:00",

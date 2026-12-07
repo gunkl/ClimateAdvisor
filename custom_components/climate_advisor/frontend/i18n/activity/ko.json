@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "난방 전용 온도 조절기",
   "activity.reason_cf_hysteresis_gap": "히스테리시스 간격 내 — 현재 운전 방식 유지",
   "activity.reason_cf_lockout": "쾌적 운전 방식 전환 잠금",
+  "activity.reason_cf_margin_against_drift": "외기 흐름과 반대되는 경계 근처 — 현재 운전 방식 유지",
+  "activity.reason_cf_margin_against_grain": "그날의 흐름과 반대되는 경계 근처 — 현재 운전 방식 유지",
   "activity.reason_cf_missing_input": "실내 온도 또는 쾌적 온도 범위 없음",
   "activity.reason_cf_nat_vent_owns": "자연 환기/WHF가 냉난방 담당 — 쾌적 운전 방식은 양보",
   "activity.reason_cf_no_support": "온도 조절기가 난방도 냉방도 지원하지 않음",

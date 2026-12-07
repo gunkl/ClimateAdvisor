@@ -132,6 +132,7 @@ from .const import (
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
     OCCUPANCY_VACATION,
+    OUTDOOR_SENSOR_STALE_HOURS,
     OVERCOOL_IN_FLIGHT_RETRY_S,
     OVERCOOL_STEP_F,
     OVERCOOL_TRIGGER_DP_F,
@@ -2524,6 +2525,8 @@ class AutomationEngine:
         # Natural ventilation mode (Issue #73)
         self._natural_vent_active: bool = False
         self._last_outdoor_temp: float | None = None
+        # Issue #1541: when the last real outdoor reading arrived (the cached value is never cleared); None = unknown.
+        self._last_outdoor_temp_at: datetime | None = None
         # Reentrancy guard for reconcile_fan_on_startup() (Issue #561): that method is
         # called from 4 independent sites (startup coalesce, 30-min untracked-fan backstop,
         # thermostat state-change, post-grace-expiry) with no coordination between them.
@@ -3261,6 +3264,8 @@ class AutomationEngine:
         immediately instead of at the next 30-minute cycle.
         """
         self._last_outdoor_temp = temp
+        if temp is not None:
+            self._last_outdoor_temp_at = dt_util.now()
         cool_thr, heat_thr = self._zone_lockout_thresholds_f()
         self._cool_lockout_engaged = zc.step_cool_lockout(
             bool(getattr(self, "_cool_lockout_engaged", False)), temp, cool_thr
@@ -5942,7 +5947,7 @@ class AutomationEngine:
                 # Issue #1393: the time-of-use bank owns the setpoint this cycle -- _apply_tou_schedule() writes the
                 # bank target once, right after this pass. Keep the cached intended band (the reactive comfort check
                 # reads it) but do not write the edge the bank target would immediately contradict.
-                self._last_comfort_band = _held
+                self._note_applied_comfort_band(_held)
                 _LOGGER.info(
                     "apply_classification: time-of-use bank owns the setpoint this cycle -- comfort band edge not "
                     "written (the bank target is written once by the TOU step); day_type=%s",
@@ -6046,6 +6051,16 @@ class AutomationEngine:
             and not self._manual_change_protected()
         )
 
+    def _note_applied_comfort_band(self, band: ComfortBand) -> None:
+        """Issue #1541: remember the band a write just applied, for the reactive comfort check to judge against.
+
+        The ONE place ``_last_comfort_band`` is set from a write: ``_apply_comfort_band()`` (bedtime, wake, the
+        30-minute cycle, away / vacation, TOU, pre-cool) and every comfort RESTORE through
+        ``_set_temperature_for_mode()`` (occupancy home, door / window close, nat-vent exit, economizer, grace
+        expiry). Before, a restore left the previous band (e.g. away 62/80) in place until the next 30-minute cycle.
+        """
+        self._last_comfort_band = band
+
     async def _apply_comfort_band(
         self, band: ComfortBand, *, reason: str, mode_reason: str = "selector"
     ) -> HvacCommandResult | None:
@@ -6094,7 +6109,7 @@ class AutomationEngine:
         independent of this choke-point. This guard exists for the case nat-vent/WHF does
         *not* own HVAC yet the window is still open.
         """
-        self._last_comfort_band = band
+        self._note_applied_comfort_band(band)
         if (
             decide_open_sensor_hold(
                 natural_vent_active=self._natural_vent_active,
@@ -8930,6 +8945,9 @@ class AutomationEngine:
             _band = self._resolved_comfort_band(c)
             _resolved_floor = _band.floor
             _resolved_ceiling = _band.ceiling
+            self._note_applied_comfort_band(
+                _band
+            )  # Issue #1541: a restore refreshes the band the reactive check judges by
         # Issue #1208: the day mode comes from the resolved band's active edge, NOT from the label. On a warm or
         # mild day ``c.hvac_mode`` is "off" while the band is armed, and keying on the label made every restore
         # (arrival home, door close, nat-vent exit, economizer off, dashboard resume) a silent no-op on those days.
@@ -18212,8 +18230,30 @@ class AutomationEngine:
                 self.config.get(CONF_COMFORT_FAMILY_RECENCY_WINDOW_MIN, DEFAULT_COMFORT_FAMILY_RECENCY_WINDOW_MIN)
             ),
             settling_from_family=settling_from,
+            # Issue #1541: the CURRENT outdoor reading (not the forecast) for the mild-day passive-drift rule.
+            outdoor=self._fresh_outdoor_for_selector(now),
         )
         return inputs, current_state
+
+    def _fresh_outdoor_for_selector(self, now: datetime) -> float | None:
+        """Issue #1541: the cached outdoor reading for the mild-day drift rule, or None when it is stale.
+
+        ``_last_outdoor_temp`` is never cleared (the coordinator ignores a missing reading), so the reading's age is
+        checked here against ``OUTDOOR_SENSOR_STALE_HOURS`` (the dedicated-outdoor-sensor staleness rule). A stale or
+        unknown value gives None, which keeps the plain margin rule. A value with no recorded arrival time (set
+        directly) is taken as current. The #1699 lockouts keep reading ``_last_outdoor_temp`` unchanged.
+        """
+        value: float | None = getattr(self, "_last_outdoor_temp", None)
+        if value is None:
+            return None
+        at = getattr(self, "_last_outdoor_temp_at", None)
+        if at is None:
+            return value
+        try:
+            age_h = seconds_since(at, now=now) / 3600.0
+        except TypeError:  # naive vs aware mix: unusable timestamp, treat as unknown
+            return None
+        return value if age_h <= OUTDOOR_SENSOR_STALE_HOURS else None
 
     def _comfort_family_would_switch(
         self,

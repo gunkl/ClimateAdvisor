@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "thermostaat alleen voor verwarmen",
   "activity.reason_cf_hysteresis_gap": "in de hysteresekloof — huidige comfortmodus blijft",
   "activity.reason_cf_lockout": "vergrendeling voor wisseling van comfortmodus",
+  "activity.reason_cf_margin_against_drift": "bij een grens waar de buitentemperatuur tegenin gaat — huidige comfortmodus blijft",
+  "activity.reason_cf_margin_against_grain": "bij een grens waar de dag tegenin gaat — huidige comfortmodus blijft",
   "activity.reason_cf_missing_input": "binnentemperatuur of comfortbereik ontbreekt",
   "activity.reason_cf_nat_vent_owns": "natuurlijke ventilatie/huisventilator stuurt de HVAC aan — comfortmodus houdt zich afzijdig",
   "activity.reason_cf_no_support": "thermostaat ondersteunt noch verwarmen noch koelen",

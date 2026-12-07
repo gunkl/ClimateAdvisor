@@ -308,6 +308,11 @@ class TestTouBankNotUndoneBySelector:
         _set_indoor(engine, 69.0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
             _run(engine.comfort_family_temperature_check(69.0, predicted_indoor=None))
+        # Issue #1541: 69 is inside the heat margin but against the hot day's grain: the selector resumes and keeps cool
+        assert _mode(engine) == "cool"
+        _set_indoor(engine, 62.0)  # a real floor breach (deeper than the hot-day tolerance): heat at once
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
+            _run(engine.comfort_family_temperature_check(62.0, predicted_indoor=None))
         assert _mode(engine) == "heat"
 
     def test_mirror_bank_ends_and_the_selector_resumes_to_cool(self):
@@ -318,6 +323,11 @@ class TestTouBankNotUndoneBySelector:
         _set_indoor(engine, 73.0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
             _run(engine.comfort_family_temperature_check(73.0, predicted_indoor=None))
+        # Issue #1541: 73 is inside the cool margin but against the cold day's grain: the selector keeps heat
+        assert _mode(engine) == "heat"
+        _set_indoor(engine, 80.0)  # a real ceiling breach (deeper than the cold-day tolerance): cool at once
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
+            _run(engine.comfort_family_temperature_check(80.0, predicted_indoor=None))
         assert _mode(engine) == "cool"
 
     def test_breach_during_banking_is_deliberately_deferred(self):
@@ -540,9 +550,17 @@ class TestOdeGuardSkipsWhileSelectorGuardsFloor:
             _run(engine.apply_classification(_classification("warm", "off"), predicted_indoor=self._curve()))
         return events, _mode(engine)
 
-    def test_margin_zone_70_skips_the_cool_write(self):
-        events, mode = self._fire(self._engine(70.0))
+    def test_floor_breach_67_skips_the_cool_write(self):
+        # Issue #1541: was the margin reading 70; on this warm day the heat margin no longer arms heat, so the
+        # selector guards the floor only on a real breach.
+        events, mode = self._fire(self._engine(67.0))
         assert "ceiling_guard_fired" not in events and mode == "heat"
+
+    def test_margin_zone_70_on_a_warm_day_no_longer_arms_heat(self):
+        """Issue #1541: 70 F is inside the heat margin of 68/74 but against the warm day's grain: the selector keeps
+        the default (cool) instead of arming heat; the band arms cool at the ceiling itself, nothing for the guard."""
+        events, mode = self._fire(self._engine(70.0))
+        assert "ceiling_guard_fired" not in events and mode == "cool"
 
     def test_hysteresis_gap_with_heat_armed_skips_the_cool_write(self):
         """71 F on 68/74 (m=2): the gap. Thermostat already in heat -> keep heat, no cool write."""
@@ -693,14 +711,15 @@ class TestStickyTouPreconditionWindow:
         coord, engine, c, clock = self._setup(bank_mode="cool", indoor=71.0)
         self._drive(coord, engine, clock, c, [("P", 70.5)])
         engine.set_tou_precondition_window(None)  # what the pre-fix coordinator did on a NONE cycle
-        _set_indoor(engine, 69.6)
+        # Issue #1541: a real floor breach (66), not the heat margin (69.6), which no longer arms heat on a hot day.
+        _set_indoor(engine, 66.0)
         # Issue #1073 (S3): the TOU bank write now arms the 600 s mode-change lock, which would
         # also stop this non-breach flip; advance past it so the control still isolates the window.
         # Issue #1416: the bank write is also a "cool ran" record for the settling guard, which would hold cool in
         # the heat margin; advance past comfort_family_recency_window_min (120) as well, for the same reason.
         clock.advance(minutes=121)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(69.6, predicted_indoor=None))
+            _run(engine.comfort_family_temperature_check(66.0, predicted_indoor=None))
         assert "heat" in _mode_writes(engine)
 
     def test_heat_bank_survives_a_none_gap_with_indoor_near_the_ceiling(self):

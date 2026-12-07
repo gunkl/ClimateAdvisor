@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "yalnızca ısıtan termostat",
   "activity.reason_cf_hysteresis_gap": "histerezis aralığında — mevcut aile korunuyor",
   "activity.reason_cf_lockout": "konfor ailesi geçiş kilidi",
+  "activity.reason_cf_margin_against_drift": "dış sıcaklık eğilimine ters bir sınıra yakın — mevcut aile korunuyor",
+  "activity.reason_cf_margin_against_grain": "günün gidişatına ters bir sınıra yakın — mevcut aile korunuyor",
   "activity.reason_cf_missing_input": "iç sıcaklık veya konfor aralığı eksik",
   "activity.reason_cf_nat_vent_owns": "HVAC'ı doğal havalandırma/tüm ev fanı yönetiyor — konfor ailesi geri çekiliyor",
   "activity.reason_cf_no_support": "termostat ne ısıtmayı ne soğutmayı destekliyor",

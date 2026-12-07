@@ -599,7 +599,7 @@ indoor or band missing?"}
 (day-type default only if mode unknown)"]
 ```
 
-`m` = `comfort_deadband_{day_type}_f`, at least 2 F, at most one third of the band width; if under 1 F the band is too narrow and only breaches switch. Pause, manual override, occupancy redirect and TOU pre-conditioning run before this and keep their priority. Details: [08 §6f](08-COMPUTATION-REFERENCE.md#6f-comfort-family-nearest-edge-arming-issue-1066--supersedes-827843858867-settling-guard-issue-1073).
+`m` = `comfort_deadband_{day_type}_f`, at least 2 F, at most one third of the band width; if under 1 F the band is too narrow and only breaches switch. Since Issue #1541 a margin reading never arms the against-grain side (native-family days) or the side outdoor drift works against (mild days); breaches still switch. Pause, manual override, occupancy redirect and TOU pre-conditioning run before this and keep their priority. Details: [08 §6f](08-COMPUTATION-REFERENCE.md#6f-comfort-family-nearest-edge-arming-issue-1066--supersedes-827843858867-settling-guard-issue-1073).
 
 
 On every 30-minute coordinator update, `apply_classification()` runs two sequential guards before executing the `warm` or `mild` classification's default HVAC-off action. The guards run in order; the second guard only evaluates if the first does not fire.

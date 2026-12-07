@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "termostato solo riscaldamento",
   "activity.reason_cf_hysteresis_gap": "nella zona di isteresi — si mantiene la famiglia attuale",
   "activity.reason_cf_lockout": "blocco del cambio di famiglia di comfort",
+  "activity.reason_cf_margin_against_drift": "vicino a un limite contrario alla deriva esterna — si mantiene la famiglia attuale",
+  "activity.reason_cf_margin_against_grain": "vicino a un limite contrario all’andamento del giorno — si mantiene la famiglia attuale",
   "activity.reason_cf_missing_input": "temperatura interna o intervallo di comfort mancanti",
   "activity.reason_cf_nat_vent_owns": "la ventilazione naturale/WHF gestisce la climatizzazione — la famiglia di comfort cede",
   "activity.reason_cf_no_support": "il termostato non supporta né riscaldamento né raffrescamento",

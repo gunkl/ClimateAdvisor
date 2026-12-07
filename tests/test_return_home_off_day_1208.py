@@ -389,6 +389,31 @@ def test_nat_vent_comfort_floor_exit_arms_the_floor_on_every_day_type(day):
         for call in engine.hass.services.async_call.call_args_list
         if call.args[:2] == ("climate", "set_temperature") and call.args[2].get("hvac_mode") == "heat"
     ]
+    if day == "warm":
+        # Issue #1541 (owner decision): a reading AT the floor (inside its margin) is against a warm day's grain, so
+        # cool stays armed right after the cooling stretch; heat arms only when a reading drops below the floor.
+        assert not heat_writes, f"{day}: heat must not arm from a floor-margin reading on a warm day"
+        cool_writes = [
+            call
+            for call in engine.hass.services.async_call.call_args_list
+            if call.args[:2] == ("climate", "set_temperature") and call.args[2].get("hvac_mode") == "cool"
+        ]
+        assert cool_writes, f"{day}: cool stays armed after the exit"
+        assert engine._grace_active is True
+        # the cool write is what the thermostat now reports; a reading below the floor switches to heat at once
+        state = engine.hass.states.get.return_value
+        state.state = "cool"
+        state.attributes["current_temperature"] = 68.0
+        mark = len(engine.hass.services.async_call.call_args_list)
+        with patch(_PATCH_CALL_LATER), patch(_DT_NOW_PATH, return_value=_FIXED_NOW):
+            asyncio.run(engine.comfort_family_temperature_check(68.0, predicted_indoor=None))
+        later = [
+            c.args[2].get("hvac_mode")
+            for c in engine.hass.services.async_call.call_args_list[mark:]
+            if c.args[0] == "climate" and c.args[2].get("hvac_mode")
+        ]
+        assert "heat" in later, f"{day}: a below-floor reading must arm heat at once: {later}"
+        return
     assert heat_writes, f"{day}: the comfort floor was not armed after the exit"
     assert engine._grace_active is True
 
@@ -416,5 +441,24 @@ def test_whole_house_fan_comfort_floor_exit_writes_one_mode_on_off_days(day):
         asyncio.run(engine.check_natural_vent_conditions())
     assert engine._natural_vent_active is False, "precondition: the comfort-floor exit ran"
     modes = [w[1].get("hvac_mode") for w in _writes(engine)]
+    if day == "warm":
+        # Issue #1541 (owner decision): the floor-margin reading no longer arms heat on a warm day; cool stays armed
+        # with at most ONE mode switch (the pre-fan cool, written once); a below-floor reading then switches to heat.
+        assert "heat" not in modes, f"{day}: {modes}"
+        switches = [w for w in _writes(engine) if w[0] == "set_hvac_mode"]
+        assert len(switches) <= 1, f"{day}: one mode switch, not a repeated cool: {_writes(engine)}"
+        state = engine.hass.states.get.return_value
+        state.state = "cool"
+        state.attributes["current_temperature"] = 68.0
+        mark = len(engine.hass.services.async_call.call_args_list)
+        with patch(_PATCH_CALL_LATER), patch(_DT_NOW_PATH, return_value=_FIXED_NOW):
+            asyncio.run(engine.comfort_family_temperature_check(68.0, predicted_indoor=None))
+        later = [
+            c.args[2].get("hvac_mode")
+            for c in engine.hass.services.async_call.call_args_list[mark:]
+            if c.args[0] == "climate" and c.args[2].get("hvac_mode")
+        ]
+        assert later.count("heat") >= 1 and "cool" not in later, f"{day}: below-floor reading arms heat: {later}"
+        return
     assert "cool" not in modes, f"{day}: blind pre-fan cool replayed before the selector's heat: {modes}"
     assert "heat" in modes

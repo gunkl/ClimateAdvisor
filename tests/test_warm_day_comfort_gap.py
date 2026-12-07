@@ -175,8 +175,11 @@ class TestWarmDayBandArmingReplacesComfortGap:
         assert data.get("hvac_mode") == "heat"
 
     def test_indoor_at_comfort_floor_arms_floor_heat(self):
-        """Indoor = comfort_heat (70F) is inside the heat arming margin: heat is armed (Issue #1066)."""
-        engine = _make_engine(comfort_heat=70.0, indoor_temp=70.0, current_mode="off")
+        """Indoor below comfort_heat (69F on a 70F floor) is a real floor breach: heat is armed (Issue #1066).
+
+        Issue #1541: this used to use 70F (inside the heat arming margin). On a warm day a margin reading no longer
+        arms the against-grain side, so the heat arm needs a breach; the margin case is the next test."""
+        engine = _make_engine(comfort_heat=70.0, indoor_temp=69.0, current_mode="off")
         c = _make_warm_off_classification()
         asyncio.run(engine.apply_classification(c))
 
@@ -186,6 +189,17 @@ class TestWarmDayBandArmingReplacesComfortGap:
         temp_calls = [call for call in calls if call.args[1] == "set_temperature"]
         assert len(temp_calls) == 1
         assert temp_calls[0].args[2].get("hvac_mode") == "heat"
+
+    def test_indoor_at_comfort_floor_keeps_cool_on_a_warm_day(self):
+        """Issue #1541: indoor = comfort_heat (70F) is inside the heat margin but against the warm day's grain, so the
+        day's default edge (the ceiling, cool) is armed instead of heat."""
+        engine = _make_engine(comfort_heat=70.0, indoor_temp=70.0, current_mode="off")
+        c = _make_warm_off_classification()
+        asyncio.run(engine.apply_classification(c))
+
+        calls = engine.hass.services.async_call.call_args_list
+        hvac_calls = [call for call in calls if call.args[1] == "set_hvac_mode"]
+        assert [c.args[2]["hvac_mode"] for c in hvac_calls] == ["cool"]
 
     def test_indoor_mid_band_arms_default_ceiling(self):
         """Indoor (73F, mid-band of 70/76) with the thermostat off: the day's default edge (ceiling)

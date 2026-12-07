@@ -298,14 +298,54 @@ async def test_a_live_reading_that_turns_the_air_against_the_house_reaches_the_s
     house.set_indoor(75.0)
     await house.advance_to(datetime(2026, 10, 3, 6, 40, tzinfo=UTC))
     assert house.sensor(_KEY).state == "on"
-    house.set_indoor(71.0)  # the house is at its heat floor: cooler air no longer helps (direction rule fails)
+    # Issue #1541: under the 70 F heat floor (a real breach, the house "has cooled to the floor"). It was 71 F, inside
+    # the floor's heat margin; that no longer arms heat on a hot day, so the thermostat kept cooling and the direction
+    # rule did not veto ("too_cool" needs the thermostat holding heat). Under the floor outside air that is not
+    # warmer than the house no longer helps: reason "warming_outside".
+    house.set_indoor(68.0)  # the house is under its heat floor: cooler air no longer helps (direction rule fails)
     await house.advance_to(datetime(2026, 10, 3, 6, 44, tzinfo=UTC))  # one tick (06:42) later, before the 06:47 cycle
     assert dt_util.now().minute == 44
     st = house.sensor(_KEY)
-    assert st.state == "off" and st.attributes["reason"] == "too_cool"
+    assert st.state == "off" and st.attributes["reason"] == "warming_outside"
     house.set_indoor(75.0)
     await house.advance_to(datetime(2026, 10, 3, 6, 54, tzinfo=UTC))
     assert house.sensor(_KEY).state == "on"  # and back, at a tick again
+
+
+async def test_heat_armed_by_a_breach_keeps_the_too_cool_veto_at_the_floor_margin(
+    make_house,
+) -> None:
+    """Heat armed by a breach, house back at the floor margin: the 'too_cool' veto still reaches the sensor (#1541)."""
+
+    rec = _DAYS["2026-10-03"]
+    hourly = {h["h"]: h for h in rec["hourly"]}
+    house = await make_house(
+        fan="whf",
+        contacts=["window"],
+        startup="settled",
+        start=datetime(2026, 10, 3, 5, 47, tzinfo=UTC),  # cycles at :17 and :47, ticks every 5 minutes from :52
+        profile="scripted",
+        initial_indoor_f=float(hourly[5]["indoor"]),
+        outdoor_f=float(hourly[5]["outdoor"]),
+        high_f=float(rec["forecast_high_f"]),
+        low_f=float(rec["forecast_low_f"]),
+        initial_hvac_mode="off",
+        ca_config={"sleep_time": "20:30", "wake_time": "06:30", "sensor_debounce_seconds": 60},
+    )
+    house.set_indoor(75.0)
+    await house.advance_to(datetime(2026, 10, 3, 6, 40, tzinfo=UTC))
+    assert house.sensor(_KEY).state == "on"
+    # Issue #1541: heat is armed by a real breach (68 F, under the 70 F floor); the house then recovers to 71 F,
+    # inside the floor's heat margin. The thermostat holds heat (the margin keeps the current family), so cooler
+    # outdoor air no longer helps: the live "too_cool" veto still reaches the sensor at a tick.
+    house.set_indoor(68.0)
+    await house.advance_to(datetime(2026, 10, 3, 6, 44, tzinfo=UTC))
+    assert house.thermostat.mode == "heat", "precondition: the breach armed heat"
+    house.set_indoor(71.0)
+    await house.advance_to(datetime(2026, 10, 3, 6, 48, tzinfo=UTC))  # past the 06:47 tick
+    st = house.sensor(_KEY)
+    assert house.thermostat.mode == "heat"
+    assert st.state == "off" and st.attributes["reason"] == "too_cool"
 
 
 # --- agreement with the timeline across representative days -----------------------------------------------------------

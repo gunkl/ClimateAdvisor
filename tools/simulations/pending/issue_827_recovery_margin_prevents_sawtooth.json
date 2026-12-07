@@ -11,7 +11,8 @@
     "(a) Scenario effectiveness: on origin/main a mild day is natively cooling and heat is the against-grain direction, which required a floor breach beyond the deadband plus a 90 s sustain; indoor never goes below 68F here, so none of the heat switches asserted (or the cool/heat boundary flips at 72F/70F) would occur there. If the hysteresis memory were removed (re-deriving the edge from the day type inside the gap), the 71F readings would flip the mode and the 09:15 comfort_family=heating and 09:10 switch assertions would diverge. If the dwell lock were removed, the 08:44 reading would produce a heating switch instead of a comfort_family_switch_locked_out event.",
     "(b) Docs vs production: docs/08-COMPUTATION-REFERENCE.md section 6f rule rows 'indoor <= floor + m -> heating', 'indoor >= ceiling - m -> cooling', 'strictly between -> the thermostat's actual current mode', and 'Reactive evaluation, dwell lock, decision memory'.",
     "(c) Occupant outcome if this test fails to catch a regression: the HVAC would chatter between heating and cooling while the house sits comfortably mid-band, wasting energy and wearing out equipment.",
-    "Classification fields: day_type=mild with hvac_mode=off and windows_recommended=true match classifier.py's derivation for DAY_TYPE_MILD."
+    "Classification fields: day_type=mild with hvac_mode=off and windows_recommended=true match classifier.py's derivation for DAY_TYPE_MILD.",
+    "Issue #1541: on a mild day a margin reading arms only the side outdoor drift supports, so outdoor sits above indoor at the 08:40 cool boundary and below indoor from 08:44 on. The swing is artificial; it keeps this scenario about hysteresis and the dwell lock, not drift."
   ],
   "config": {
     "comfort_heat": 68,
@@ -70,14 +71,14 @@
       "time": "2026-09-01T08:40:00",
       "type": "temp_update",
       "indoor_f": 72.0,
-      "outdoor_f": 60.0,
+      "outdoor_f": 74.0,
       "note": "72F reaches ceiling-m (74-2, inclusive) -> cooling. Non-breach switch; no earlier transition so the dwell lock is not holding."
     },
     {
       "time": "2026-09-01T08:44:00",
       "type": "temp_update",
       "indoor_f": 70.0,
-      "outdoor_f": 60.0,
+      "outdoor_f": 62.0,
       "note": "70F reaches floor+m -> selector wants heat, but this is a non-breach switch 4 minutes (240 s < 600 s) after the last transition: held by the dwell lock."
     },
     {
@@ -94,14 +95,14 @@
       "time": "2026-09-01T08:45:00",
       "type": "temp_update",
       "indoor_f": 71.0,
-      "outdoor_f": 61.0,
+      "outdoor_f": 62.0,
       "note": "71F back in the gap: keep cool (hysteresis memory)."
     },
     {
       "time": "2026-09-01T08:50:00",
       "type": "temp_update",
       "indoor_f": 72.0,
-      "outdoor_f": 61.0,
+      "outdoor_f": 62.0,
       "note": "72F -> cooling, already cool."
     },
     {

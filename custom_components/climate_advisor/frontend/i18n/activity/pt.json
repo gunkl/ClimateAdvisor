@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "termóstato só de aquecimento",
   "activity.reason_cf_hysteresis_gap": "na folga de histerese — modo de conforto atual mantido",
   "activity.reason_cf_lockout": "bloqueio de alternância do modo de conforto",
+  "activity.reason_cf_margin_against_drift": "perto de um limite contrário à deriva externa — modo de conforto atual mantido",
+  "activity.reason_cf_margin_against_grain": "perto de um limite contrário ao dia — modo de conforto atual mantido",
   "activity.reason_cf_missing_input": "falta a temperatura interior ou o intervalo de conforto",
   "activity.reason_cf_nat_vent_owns": "a ventilação natural/ventoinha de toda a casa controla o AVAC — o modo de conforto cede",
   "activity.reason_cf_no_support": "o termóstato não suporta aquecimento nem arrefecimento",

@@ -559,7 +559,15 @@ class TestOccupantWholeHouseFanPress:
     """
 
     def _pressed(self, direction: str) -> Night:
-        n = _night("whole_house_fan", direction, config={"door_window_sensors": []})
+        # Issue #1541: the cool direction is a hot night (outdoor 80 F, as PAUSE_OUTDOOR_F): at the default 45 F the
+        # coordinator classifies a "cool" day (native heating), where a reading at the cool margin (the bedroom at the
+        # 72 F ceiling) no longer arms cool, so the restore after the fan would (correctly) come back in heat.
+        n = _night(
+            "whole_house_fan",
+            direction,
+            config={"door_window_sensors": []},
+            outdoor_f=PAUSE_OUTDOOR_F[direction],
+        )
         n.offset_at_cap()
         n.fan_reports("on")
         n.wait(70)  # a loop tick sees the gate closed (a gate shorter than one tick changes nothing)

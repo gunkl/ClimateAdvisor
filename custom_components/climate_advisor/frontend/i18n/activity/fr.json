@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "thermostat chauffage seul",
   "activity.reason_cf_hysteresis_gap": "dans l’écart d’hystérésis — famille actuelle conservée",
   "activity.reason_cf_lockout": "verrouillage du changement de famille de confort",
+  "activity.reason_cf_margin_against_drift": "près d’une limite contraire à la dérive extérieure — famille actuelle conservée",
+  "activity.reason_cf_margin_against_grain": "près d’une limite contraire à la journée — famille actuelle conservée",
   "activity.reason_cf_missing_input": "température intérieure ou plage de confort manquante",
   "activity.reason_cf_nat_vent_owns": "la ventilation naturelle/WHF pilote le chauffage/climatisation — la famille de confort s’efface",
   "activity.reason_cf_no_support": "le thermostat ne gère ni le chauffage ni le refroidissement",

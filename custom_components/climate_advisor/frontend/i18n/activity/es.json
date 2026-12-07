@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "termostato solo de calefacción",
   "activity.reason_cf_hysteresis_gap": "en la zona de histéresis — se mantiene la familia actual",
   "activity.reason_cf_lockout": "bloqueo del cambio de familia de confort",
+  "activity.reason_cf_margin_against_drift": "cerca de un límite contrario a la deriva exterior — se mantiene la familia actual",
+  "activity.reason_cf_margin_against_grain": "cerca de un límite contrario al día — se mantiene la familia actual",
   "activity.reason_cf_missing_input": "falta la temperatura interior o el rango de confort",
   "activity.reason_cf_nat_vent_owns": "la ventilación natural/WHF controla la climatización — la familia de confort cede",
   "activity.reason_cf_no_support": "el termostato no admite ni calefacción ni refrigeración",

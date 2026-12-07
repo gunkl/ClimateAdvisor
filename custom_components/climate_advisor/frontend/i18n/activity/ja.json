@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "暖房専用のサーモスタット",
   "activity.reason_cf_hysteresis_gap": "ヒステリシスの間隔内 — 現在の系統を維持",
   "activity.reason_cf_lockout": "快適動作の系統切り替えのロックアウト中",
+  "activity.reason_cf_margin_against_drift": "外気の流れに逆らう側の境界付近 — 現在の系統を維持",
+  "activity.reason_cf_margin_against_grain": "その日の傾向に逆らう側の境界付近 — 現在の系統を維持",
   "activity.reason_cf_missing_input": "室温または快適温度範囲がありません",
   "activity.reason_cf_nat_vent_owns": "自然換気/WHF が空調を制御中 — 快適動作の系統は譲ります",
   "activity.reason_cf_no_support": "サーモスタットが暖房にも冷房にも対応していません",

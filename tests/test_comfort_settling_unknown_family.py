@@ -333,7 +333,8 @@ class TestOdeCeilingGuardGateWithUnknownFamily:
 
     @pytest.mark.parametrize("ran", [None, "heat"])
     def test_nothing_or_the_furnace_ran_the_write_is_still_skipped(self, ran):
-        events, mode, _ = self._fire(70.0, ran)
+        # Issue #1541: a floor BREACH (67), not the heat margin (70): on this warm day the margin no longer arms heat
+        events, mode, _ = self._fire(67.0, ran)
         assert "ceiling_guard_fired" not in events and mode == "heat"
 
 

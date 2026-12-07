@@ -10,7 +10,8 @@
     "Three-exercise protocol (CLAUDE.md section 10):",
     "(a) Scenario effectiveness: if the selector read the daytime comfort_heat (68F) instead of the resolved band.floor (60F), the 64F reading would be a breach and arm heat at 68F, so the first switch to heating would carry breach=true / floor_f=68 at 22:50; the 23:10 assertion (event comfort_family_switch with breach=false, floor_f=60) would fail because no genuine switch happens at 23:10. If nearest-edge arming were deleted entirely (origin/main), a warm day is natively cooling and heat is against-grain, needing a breach beyond the 2F deadband plus recency and a 90 s sustain: 61F (above the sleep floor) would not switch to heating at all, so the comfort_family_switch event, comfort_family=heating and last_hvac_mode=heat assertions all fail.",
     "(b) Docs<->production alignment: docs/08 section 6f ('evaluated against the resolved band [floor, ceiling] ... sleep/away/vacation-aware'; heat at or below floor + m).",
-    "(c) Occupant outcome if this test fails to catch a regression: either the furnace runs overnight at 68F against a 60F sleep setback (energy waste, a warmer bedroom than chosen) or the sleep floor is not defended and the house drifts below it."
+    "(c) Occupant outcome if this test fails to catch a regression: either the furnace runs overnight at 68F against a 60F sleep setback (energy waste, a warmer bedroom than chosen) or the sleep floor is not defended and the house drifts below it.",
+    "Issue #1541: day type changed from warm to mild. On a warm day the heat side never arms from its margin (only a breach switches), which would hide the 61F non-breach arm this scenario checks. Mild margin is also 2F (comfort_deadband_mild_f). Outdoor at 22:35 is above indoor so the cool margin arms (mild-day drift rule); the later readings have outdoor below indoor so the heat margin arms."
   ],
   "config": {
     "comfort_heat": 68,
@@ -28,16 +29,18 @@
       "time": "2026-08-31T22:35:00",
       "type": "temp_update",
       "indoor_f": 70.0,
-      "outdoor_f": 55.0,
+      "outdoor_f": 75.0,
       "note": "In the sleep window (22:35 is after sleep_time 22:30). Indoor 70F, inside the sleep band [60F, 72F] and at ceiling - m (72 - 2 = 70F): cooling zone."
     },
     {
       "time": "2026-08-31T22:35:00",
       "type": "classification",
-      "day_type": "warm",
+      "day_type": "mild",
       "hvac_mode": "off",
       "windows_recommended": true,
-      "note": "Warm-day classification (classifier derives hvac_mode=off, windows recommended). Sleep window: select_comfort_band() arms floor=sleep_heat(60), ceiling=sleep_cool(72). Indoor 70F is in the cooling zone, so cool is armed at the sleep ceiling (72)."
+      "note": "Mild-day classification (classifier derives hvac_mode=off, windows recommended). Sleep window: select_comfort_band() arms floor=sleep_heat(60), ceiling=sleep_cool(72). Indoor 70F is in the cooling zone, so cool is armed at the sleep ceiling (72).",
+      "window_open_time": "10:00",
+      "window_close_time": "17:00"
     },
     {
       "time": "2026-08-31T22:50:00",
@@ -49,10 +52,12 @@
     {
       "time": "2026-08-31T22:50:00",
       "type": "classification",
-      "day_type": "warm",
+      "day_type": "mild",
       "hvac_mode": "off",
       "windows_recommended": true,
-      "note": "Re-evaluation at 64F: no heat at 68 (or anywhere); the sleep-window cool ceiling (72) stays armed."
+      "note": "Re-evaluation at 64F: no heat at 68 (or anywhere); the sleep-window cool ceiling (72) stays armed.",
+      "window_open_time": "10:00",
+      "window_close_time": "17:00"
     },
     {
       "time": "2026-08-31T23:10:00",
@@ -64,10 +69,12 @@
     {
       "time": "2026-08-31T23:10:00",
       "type": "classification",
-      "day_type": "warm",
+      "day_type": "mild",
       "hvac_mode": "off",
       "windows_recommended": true,
-      "note": "Re-evaluation at 61F: heat armed at 60F (sleep floor)."
+      "note": "Re-evaluation at 61F: heat armed at 60F (sleep floor).",
+      "window_open_time": "10:00",
+      "window_close_time": "17:00"
     }
   ],
   "assertions": [

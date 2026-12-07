@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "僅支援暖氣的溫控器",
   "activity.reason_cf_hysteresis_gap": "位於遲滯區間 — 維持目前的調溫方向",
   "activity.reason_cf_lockout": "調溫方向切換鎖定中",
+  "activity.reason_cf_margin_against_drift": "靠近與室外溫度走向相反的一側邊界 — 維持目前的調溫方向",
+  "activity.reason_cf_margin_against_grain": "靠近與當日走勢相反的一側邊界 — 維持目前的調溫方向",
   "activity.reason_cf_missing_input": "缺少室內溫度或舒適溫度範圍",
   "activity.reason_cf_nat_vent_owns": "自然通風/全屋換氣扇 控制空調系統 — 調溫方向暫不介入",
   "activity.reason_cf_no_support": "溫控器不支援暖氣也不支援冷氣",

@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "termostat tylko do ogrzewania",
   "activity.reason_cf_hysteresis_gap": "w przedziale histerezy — pozostawiono bieżący tryb",
   "activity.reason_cf_lockout": "blokada przełączania trybu komfortu",
+  "activity.reason_cf_margin_against_drift": "przy granicy przeciwnej do dryfu temperatury zewnętrznej — pozostawiono bieżący tryb",
+  "activity.reason_cf_margin_against_grain": "przy granicy przeciwnej do charakteru dnia — pozostawiono bieżący tryb",
   "activity.reason_cf_missing_input": "brak temperatury w domu lub zakresu komfortu",
   "activity.reason_cf_nat_vent_owns": "wentylacja naturalna/WHF steruje HVAC — tryb komfortu ustępuje",
   "activity.reason_cf_no_support": "termostat nie obsługuje ani ogrzewania, ani chłodzenia",

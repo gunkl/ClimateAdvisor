@@ -523,15 +523,13 @@ from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
     DEFAULT_SCHEDULE_TIMES,
-    EVENT_SLEEP,
-    EVENT_WAKE,
-    EVENTS_RAN_KEY,
+    HELD_KEY,
     RELEASED_BY,
     apply_schedule_time,
-    events_ran,
+    held_to_state,
     holds_until,
     normalize_schedule_time,
-    restart_holds,
+    restore_held,
     schedule_time,
     time_for_next_event,
 )
@@ -1501,9 +1499,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._unsub_wake_timer: Any | None = None
         self._unsub_bed_timer: Any | None = None
         self._pending_schedule_times: dict[str, str] = {}
-        # Issue #890: the local date each of today's wake-up / bedtime last ran, kept in the state file so a restart
-        # keeps a held change held instead of repeating or skipping an event.
-        self._schedule_events_ran: dict[str, str] = {}
+        self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
+        self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
         self._resolved_sensors: list[str] = []
         # Restart-cause diagnostics (Issue #403): set True when a homeassistant.restart/stop
@@ -2235,9 +2232,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         in_use = normalize_schedule_time(schedule_time(self.config, key, DEFAULT_SCHEDULE_TIMES[key]))
         if new == in_use:
             held.pop(key, None)
+            self._held_schedule_at.pop(key, None)
             _LOGGER.info("%s changed %s -> %s: the held change is dropped, planning is unchanged", label, before, new)
         elif holds_until(key, new, self.config, dt_util.now(), _in_sleep_window):
             held[key] = new
+            self._held_schedule_at[key] = dt_util.now().isoformat()
             _LOGGER.info(
                 "%s changed %s -> %s: held until the next %s, planning keeps %s until then (today's %s already "
                 "happened)",
@@ -2250,41 +2249,44 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         else:
             held.pop(key, None)
+            self._held_schedule_at.pop(key, None)
             self._commit_schedule_time(key, new, label, before)
+        self._spawn(self._async_save_state())  # a waiting change is saved with the state, so a restart keeps it
         self.async_update_listeners()  # the time entity
         return True
 
     def _restore_held_schedule_time(self) -> None:
-        """At setup: keep a change held that was held before a restart (``schedule_times.restart_holds``)."""
-        ran = getattr(self, "_schedule_events_ran", None)
-        if not ran:
+        """At setup: put back a change that was waiting for the next bedtime / wake-up before a restart (Issue #890).
+
+        Only a change saved as waiting is restored (``schedule_times.restore_held``); nothing is inferred, so a
+        restart with no time edited behaves exactly as without this feature.
+        """
+        raw, self._restored_held_schedule_times = self._restored_held_schedule_times, None
+        if not raw:
             return
         try:
-            held = restart_holds(ran, self.config, dt_util.now(), _in_sleep_window)
-        except Exception:  # noqa: BLE001 - a restart must never fail on this: fall back to applying the saved time
+            keep, applied = restore_held(raw, self.config, dt_util.now())
+        except Exception:  # noqa: BLE001 - a restart must never fail on this: the saved time simply applies
             _LOGGER.debug("Restoring a held schedule time failed", exc_info=True)
             return
-        if held is None:
-            return
-        key, saved, stand_in = held
-        self._pending_schedule_times[key] = saved
-        self.config[key] = stand_in
-        _LOGGER.info(
-            "%s %s was set after today's %s already ran: held until the next %s, the zone stays %s",
-            "Wake-up time" if key == CONF_WAKE_TIME else "Bedtime",
-            saved,
-            "wake-up" if key == CONF_WAKE_TIME else "bedtime",
-            "bedtime" if key == CONF_WAKE_TIME else "wake-up",
-            "awake" if key == CONF_WAKE_TIME else "asleep",
-        )
-
-    def _record_schedule_event(self, event: str) -> None:
-        """Remember today's wake-up or bedtime ran (local date) and save it, so a restart does not repeat it."""
-        ran = getattr(self, "_schedule_events_ran", None)
-        if ran is None:
-            ran = self._schedule_events_ran = {}
-        ran[event] = dt_util.now().date().isoformat()
-        self._spawn(self._async_save_state())
+        for key, rec in keep.items():
+            self._pending_schedule_times[key] = normalize_schedule_time(self.config.get(key)) or rec["saved"]
+            self._held_schedule_at[key] = rec["held_at"]
+            self.config[key] = rec["in_use"]
+            _LOGGER.info(
+                "%s %s is still waiting for the next %s after the restart; planning keeps %s until then",
+                "Wake-up time" if key == CONF_WAKE_TIME else "Bedtime",
+                self._pending_schedule_times[key],
+                "bedtime" if key == CONF_WAKE_TIME else "wake-up",
+                rec["in_use"],
+            )
+        for key, saved in applied.items():
+            _LOGGER.info(
+                "%s %s was waiting for the next %s, which came while Home Assistant was down: applied now",
+                "Wake-up time" if key == CONF_WAKE_TIME else "Bedtime",
+                saved,
+                "bedtime" if key == CONF_WAKE_TIME else "wake-up",
+            )
 
     def _commit_schedule_time(self, key: str, new: str, label: str, before: str) -> None:
         """Plan from ``new`` from now on: the live config, the re-armed timer and the plans that read it."""
@@ -2347,16 +2349,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return
         for key in [k for k in held if RELEASED_BY[k] == event]:
             new = held.pop(key)
+            self._held_schedule_at.pop(key, None)
             label = "Wake-up time" if key == CONF_WAKE_TIME else "Bedtime"
             self._commit_schedule_time(key, new, label, normalize_schedule_time(schedule_time(self.config, key)) or "")
+        self._spawn(self._async_save_state())
 
     async def async_setup(self) -> None:
         """Set up scheduled events and state listeners."""
 
         # Parse schedule times
         briefing_time = _parse_time(self.config.get("briefing_time", "06:00"))
-        wake_time = _parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30"))
-        sleep_time = _parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30"))
 
         # Schedule: daily briefing
         self._unsub_listeners.append(
@@ -2369,8 +2371,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         )
 
-        # Issue #890: a wake-up time / bedtime change that was held before this restart (today's event already ran
-        # and the saved time would flip the zone) stays held; it releases at the next event as it would have.
+        # Issue #890: a wake-up time / bedtime change that was waiting before this restart stays waiting.
         self._restore_held_schedule_time()
         wake_time = _parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30"))
         sleep_time = _parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30"))
@@ -3247,7 +3248,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self.async_load_investigation_reports()
 
         # Issue #890: read with .get so a state file from before this key (or a downgrade round trip) loads as before.
-        self._schedule_events_ran = events_ran((state or {}).get(EVENTS_RAN_KEY))
+        self._restored_held_schedule_times = (state or {}).get(HELD_KEY)
 
         if not state:
             _LOGGER.debug("No persisted state found — starting fresh")
@@ -3730,8 +3731,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 else None
             ),
             "companion_proven": self._companion_proven_to_dict(),  # Issue #1775
-            # Issue #890: additive; older versions ignore it, a state file without it reads as "nothing ran".
-            EVENTS_RAN_KEY: dict(getattr(self, "_schedule_events_ran", None) or {}),
+            # Issue #890: additive; older versions ignore it, a state file without it reads as "nothing waiting".
+            HELD_KEY: held_to_state(
+                getattr(self, "config", None) or {},
+                getattr(self, "_pending_schedule_times", None) or {},
+                getattr(self, "_held_schedule_at", None) or {},
+            ),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
             "vent_k_relearn_1505": getattr(self, "_vent_k_relearn_1505", False),
@@ -12288,14 +12293,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     async def _async_morning_wakeup(self, now: datetime) -> None:
         """Handle morning wake-up."""
         self._release_held_schedule_times(CONF_WAKE_TIME)  # Issue #890: a bedtime held since today's bedtime
-        self._record_schedule_event(EVENT_WAKE)
         _indoor_temp = self._get_indoor_temp()
         await decide(self, self.automation_engine.handle_morning_wakeup, indoor_temp=_indoor_temp)
 
     async def _async_bedtime(self, now: datetime) -> None:
         """Handle bedtime setback."""
         self._release_held_schedule_times(CONF_SLEEP_TIME)  # Issue #890: a wake-up time held since this morning
-        self._record_schedule_event(EVENT_SLEEP)
         await decide(self, self.automation_engine.handle_bedtime)
 
     def _resolve_tou_schedule_state(self) -> None:

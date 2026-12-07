@@ -2317,6 +2317,22 @@ class TestOptionsFlowMenu:
 
         mock_create.assert_called_once()
 
+    def test_schedule_save_with_unchanged_times_and_a_new_briefing_time_raises_the_reload_card(self):
+        """Issue #890: wake-up and bedtime resubmitted unchanged do not hide a briefing-time change."""
+        from unittest.mock import patch
+
+        flow, _ = _make_options_flow(
+            {**FULL_CONFIG, "wake_time": "06:30:00", "sleep_time": "22:30:00", "briefing_time": "06:00:00"}
+        )
+        with patch("custom_components.climate_advisor.config_flow.ir.async_create_issue") as mock_create:
+            asyncio.run(
+                flow.async_step_schedule(
+                    {"wake_time": "06:30:00", "sleep_time": "22:30:00", "briefing_time": "05:30:00"}
+                )
+            )
+
+        mock_create.assert_called_once()
+
 
 # ---------------------------------------------------------------------------
 # Options flow — notifications step (Issue #50)

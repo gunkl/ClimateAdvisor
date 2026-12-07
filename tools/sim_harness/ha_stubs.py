@@ -133,6 +133,7 @@ _HA_MODULES = [
     "homeassistant.components.sensor",
     "homeassistant.components.binary_sensor",
     "homeassistant.components.switch",
+    "homeassistant.components.time",  # Issue #890
     "homeassistant.components.weather",
     "homeassistant.components.climate",
     "homeassistant.data_entry_flow",
@@ -347,6 +348,10 @@ class _MockSensorEntity:
 
 class _MockSwitchEntity:
     """Minimal stand-in for homeassistant.components.switch.SwitchEntity (Issue #1341: switch.py is importable)."""
+
+
+class _MockTimeEntity:
+    """Minimal stand-in for homeassistant.components.time.TimeEntity (Issue #890: time.py is importable)."""
 
 
 class _MockBinarySensorEntity:
@@ -641,6 +646,7 @@ class ConfigEntry:
         self.version = version
         self.options = dict(options or {})
         self._on_unload: list[Any] = []
+        self._update_listeners: list[Any] = []  # Issue #890
         # Issue #1639: production lists a zone only while its entry is LOADED and keeps its coordinator on
         # ``runtime_data``; the harness's setup/unload helpers (build_coordinator.py) move ``state`` and drop
         # ``runtime_data`` the way HA's ConfigEntry.async_setup/async_unload do.
@@ -653,6 +659,14 @@ class ConfigEntry:
         async_shutdown HA makes on every unload could not be represented (missing).
         """
         self._on_unload.append(func)
+
+    def add_update_listener(self, listener: Any) -> Any:
+        """Real ConfigEntry.add_update_listener: remember the listener, return its remover (Issue #890).
+
+        The harness never saves an entry, so the listener is kept for tests that want to call it.
+        """
+        self._update_listeners.append(listener)
+        return lambda: self._update_listeners.remove(listener)
 
     async def async_process_on_unload(self, hass: Any) -> None:
         """Real ConfigEntry._async_process_on_unload: run callbacks LIFO, await coroutines."""
@@ -796,6 +810,7 @@ def install_ha_stubs() -> None:
     sensor.SensorEntity = _MockSensorEntity
     sys.modules["homeassistant.components.switch"].SwitchEntity = _MockSwitchEntity
     sys.modules["homeassistant.components.binary_sensor"].BinarySensorEntity = _MockBinarySensorEntity
+    sys.modules["homeassistant.components.time"].TimeEntity = _MockTimeEntity  # Issue #890
     sensor.SensorStateClass = _SensorStateClass
     sensor.SensorDeviceClass = _SensorDeviceClass
 

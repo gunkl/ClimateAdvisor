@@ -818,6 +818,14 @@
       "thermal_learning": {
         "name": "التعلّم الحراري"
       }
+    },
+    "time": {
+      "wake_time": {
+        "name": "وقت الاستيقاظ"
+      },
+      "sleep_time": {
+        "name": "وقت النوم"
+      }
     }
   },
   "selector": {

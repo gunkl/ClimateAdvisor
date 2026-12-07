@@ -83,6 +83,7 @@ from .const import (
 )
 from .hvac_action import hvac_action_word, is_hvac_compressor_active
 from .promise_journal import JOURNAL_MAX_AGE, NAT_VENT_END_KINDS, Command, Episode, Mark, PromiseInput, Reading, RunKey
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
 from .thermostat_profile import fan_command_starts_blower
 
 _LOGGER = logging.getLogger(__name__)
@@ -313,8 +314,8 @@ class PromiseConfig:
             comfort_cool=_num(config, "comfort_cool", DEFAULT_COMFORT_COOL),
             sleep_heat=_num(config, CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT),
             sleep_cool=_num(config, CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL),
-            sleep_minute=_parse_minute(config.get("sleep_time")),
-            wake_minute=_parse_minute(config.get("wake_time")),
+            sleep_minute=_parse_minute(schedule_time(config, CONF_SLEEP_TIME)),
+            wake_minute=_parse_minute(schedule_time(config, CONF_WAKE_TIME)),
             aggressive_savings=bool(config.get("aggressive_savings", False)),
             tolerances_f=tuple(_num(config, k, d) for k, d in tol_keys),
             recency_window_min=window,

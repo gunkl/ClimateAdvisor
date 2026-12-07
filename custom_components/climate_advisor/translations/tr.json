@@ -818,6 +818,14 @@
       "thermal_learning": {
         "name": "Isıl öğrenme"
       }
+    },
+    "time": {
+      "wake_time": {
+        "name": "Uyanma saati"
+      },
+      "sleep_time": {
+        "name": "Yatma saati"
+      }
     }
   },
   "selector": {

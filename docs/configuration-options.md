@@ -120,9 +120,36 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Wake-up Time** `wake_time` | When the household gets up. Climate Advisor starts heating or cooling early so the house is at comfort temperature by then. | 06:30 | A time of day |
-| **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. | 22:30 | A time of day |
+| **Wake-up Time** `wake_time` | When the household gets up. Climate Advisor starts heating or cooling early so the house is at comfort temperature by then. Also a `Wake-up time` entity that automations can set (see below); set tomorrow's by 2 hours before bedtime. | 06:30 | A time of day |
+| **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. Also a `Bedtime` entity that automations can set (see below); set tonight's by 2 hours before the bedtime it replaces. | 22:30 | A time of day |
 | **Daily Briefing Time** `briefing_time` | When the daily briefing (today's forecast, the plan and what to do with windows) is built and sent. | 06:00 | A time of day |
+
+### Wake-up time and Bedtime as entities (Issue #890)
+
+Each zone's device has a **Wake-up time** and a **Bedtime** entity (type `time`, in the device's Configuration section). They show the two Settings values and can be set from an automation, a dashboard or a voice assistant, for a Workday sensor, a school calendar or shift work. They are not new settings: the entity and the Settings page are the same two values, so a change in either shows in the other, it is kept across restarts, and it does not restart Climate Advisor. Times are your local clock time.
+
+- **What follows a change.** Climate Advisor plans from the new time from its next planning step: the wake-up and bedtime timers move (the old time stops firing and the new one fires once), the early turn-down before bedtime, the pre-heat before wake-up, the overnight pre-cool, the briefing and the chart's sleep band all use it.
+- **Set tomorrow's times by 2 hours before bedtime** (20:30 for the default 22:30; earlier is always fine). The reason is the earliest step that reads them: on a radiator or underfloor home the early turn-down can start up to 90 minutes before bedtime, and the bedtime temperature is sized from the night's length (bedtime to wake-up). The overnight pre-cool starts 4 hours before wake-up, never before bedtime; it is re-planned when you change a time before it starts. The daily briefing (06:00 by default) describes today's times, so set those the evening before.
+- **A late change is allowed at any time** and never causes an error, a repeated or a skipped bedtime or wake-up. What a step has already decided stays decided (an early turn-down that has started, a pre-cool that has started); the log names it. A change that would put the house back to sleep or wake it right now (a wake-up time moved to a time later than now while you are up, a bedtime moved to a time that already passed today) waits: the entity shows it at once, and it applies after the next bedtime or wake-up. A wake-up time moved to a time already passed today applies from tomorrow.
+
+Example: use the Workday integration (`binary_sensor.workday_sensor` with an offset of 1 day, so it says whether tomorrow is a workday) to wake at 06:30 before a workday and 08:30 otherwise. A calendar entity works the same way: use its state (`on` while an event is running) as the condition.
+
+```yaml
+automation:
+  - alias: Set tomorrow's wake-up time
+    triggers:
+      - trigger: time
+        at: "18:00:00"
+    actions:
+      - action: time.set_value
+        target:
+          entity_id: time.living_room_wake_up_time
+        data:
+          time: >-
+            {{ '06:30:00' if is_state('binary_sensor.workday_sensor', 'on') else '08:30:00' }}
+```
+
+Set it in the early evening (here 18:00, well before a 22:30 bedtime). The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor.
 
 ## TOU Scheduler
 

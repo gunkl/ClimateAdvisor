@@ -49,6 +49,10 @@
         "default": "mdi:school",
         "state": { "off": "mdi:school-outline" }
       }
+    },
+    "time": {
+      "wake_time": { "default": "mdi:alarm" },
+      "sleep_time": { "default": "mdi:bed-clock" }
     }
   },
   "services": {

@@ -40,12 +40,13 @@ async def test_zone_is_a_service_device_with_categorized_entities(make_house) ->
 
     entries = er.async_entries_for_config_entry(er.async_get(hass), entry_id)
     by_key = {e.unique_id.removeprefix(f"{entry_id}_"): e for e in entries}
-    assert len(by_key) == 24, sorted(
-        by_key
-    )  # 21 sensors, 2 switches (+ Thermal learning, #1545), Windows recommended (#1749)
+    # 21 sensors, 2 switches (+ Thermal learning, #1545), Windows recommended (#1749), 2 times (#890)
+    assert len(by_key) == 26, sorted(by_key)
     for key, ent in by_key.items():
         assert ent.device_id == device.id, key
         expected_category = EntityCategory.DIAGNOSTIC if key in _DIAGNOSTIC else None
+        if key in ("wake_time", "sleep_time"):
+            expected_category = EntityCategory.CONFIG  # Issue #890: settings the occupant can change
         assert ent.entity_category == expected_category, key
         if key in _DISABLED_BY_DEFAULT:
             assert ent.disabled_by is er.RegistryEntryDisabler.INTEGRATION, key

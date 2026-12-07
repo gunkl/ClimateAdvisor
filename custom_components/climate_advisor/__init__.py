@@ -107,6 +107,7 @@ from .const import (
 )
 from .coordinator import ClimateAdvisorCoordinator
 from .dashboard_api import DASHBOARD_VIEWS
+from .schedule_times import SCHEDULE_TIME_KEYS
 from .services import _resolve_zone_coordinator as _resolve_zone_coordinator  # re-exported for callers and tests
 from .services import async_setup_services
 from .storage_paths import remove_entry_scoped_files
@@ -114,7 +115,7 @@ from .zone_registry import ClimateAdvisorConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["sensor", "binary_sensor", "switch"]
+PLATFORMS = ["sensor", "binary_sensor", "switch", "time"]
 
 # Set up from the UI only; no YAML configuration (needed now that the integration has async_setup, #1637).
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -783,6 +784,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
     # unloaded, reloading or failed zone is never answered from a stale coordinator.
     entry.runtime_data = coordinator
 
+    # Issue #890: Settings saves the wake-up time and bedtime to the entry without a reload; this applies a saved
+    # change to the running zone (timers re-armed, plans follow) and to the time entities. It never reloads the entry.
+    entry.async_on_unload(entry.add_update_listener(_async_apply_schedule_times))
+
     # Issue #813 correction: this used to unconditionally raise
     # zone_resolution_ambiguous here just because a 2nd zone was loaded, with
     # a comment claiming it was "the persistent half of the same signal" as
@@ -879,6 +884,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
 
     _LOGGER.info("Climate Advisor v%s loaded successfully", VERSION)
     return True
+
+
+async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisorConfigEntry) -> None:
+    """Apply a saved wake-up time / bedtime to the running zone (Issue #890); no reload, ever."""
+    coordinator = entry.runtime_data
+    for key in SCHEDULE_TIME_KEYS:
+        value = entry.data.get(key)
+        if value:
+            coordinator.apply_schedule_time(key, value)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

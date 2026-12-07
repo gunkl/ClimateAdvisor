@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.13] — 2026-12-07
+
+### Added
+- #890: each zone has a **Wake-up time** and a **Bedtime** entity, the same two values as in Settings, that an automation, a dashboard or a voice assistant can set. Use them for a Workday sensor, a school calendar or shift work. A change is kept across restarts and takes effect without restarting Climate Advisor, and a change made in Settings shows in the entities. The wake-up and bedtime timers move to the new time, and the early turn-down, pre-heat, overnight pre-cool, briefing and chart sleep band follow it. Set tomorrow's times at least 2 hours before bedtime; a later change still works but a step that has already started keeps what it decided. An example automation is in `docs/configuration-options.md`.
+
 ## [1.0.11] — 2026-12-07
 
 ### Changed

@@ -98,9 +98,15 @@ def test_holds_until_uses_the_defaults_for_a_zone_that_has_not_chosen():
 
 
 def test_no_runtime_module_reads_the_two_times_directly():
-    """Every runtime read goes through ``schedule_time`` so a live change is seen everywhere (Issue #890)."""
+    """Every runtime read goes through ``schedule_time`` so a live change is seen everywhere (Issue #890).
+
+    Catches ``.get("wake_time")``, ``config["wake_time"]`` and a loop over the two key names.
+    """
     allowed = {"config_flow.py", "schedule_times.py"}  # Settings forms read the stored value itself
-    direct = re.compile(r"""\.get\(\s*["'](?:wake_time|sleep_time)["']""")
+    direct = re.compile(
+        r"""\.get\(\s*["'](?:wake|sleep)_time["']|\[\s*["'](?:wake|sleep)_time["']\s*\]"""
+        r"""|\bin\s*[\(\[]\s*["'](?:wake|sleep)_time["']"""
+    )
     offenders = [
         f"{path.name}:{n}"
         for path in sorted(_PKG.glob("*.py"))
@@ -108,7 +114,7 @@ def test_no_runtime_module_reads_the_two_times_directly():
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
         if direct.search(line) and not line.lstrip().startswith("#")
     ]
-    # v4_archive stores a copy of the two times inside its own record, it is not a read of the zone's setting.
+    # v4_archive stores a copy of the two times inside its own record: it is not a read of the zone's setting.
     assert [o for o in offenders if not o.startswith("v4_archive.py")] == []
 
 
@@ -253,22 +259,55 @@ def test_the_new_time_fires_exactly_once_and_the_old_one_never_again():
     assert len(coord._unsub_listeners) == 2  # the unload sweep cancels each timer once
 
 
+def _real_engine(coord, *, until: datetime):
+    from custom_components.climate_advisor.automation import AutomationEngine
+
+    engine = object.__new__(AutomationEngine)
+    engine.config = coord.config  # the coordinator and its engine share one config dict
+    engine._stop_early_until = until
+    coord.automation_engine = engine
+    return engine
+
+
 def test_an_early_turn_down_armed_for_the_old_bedtime_is_re_evaluated_when_bedtime_moves_later(caplog):
     coord = _coordinator(now=_at(21, 30))
-    coord.automation_engine.stop_early_active.return_value = True
+    engine = _real_engine(coord, until=_at(22, 30))
     with caplog.at_level(logging.INFO):
         coord.apply_schedule_time(CONF_SLEEP_TIME, time(23, 0))
-    coord.automation_engine.cancel_stop_early.assert_called_once()
+    assert engine._stop_early_until is None
     assert any("early turn-down had started and is re-evaluated" in r.message for r in caplog.records)
 
 
 def test_an_early_turn_down_stays_when_bedtime_moves_earlier(caplog):
     coord = _coordinator(now=_at(21, 30))
-    coord.automation_engine.stop_early_active.return_value = True
+    engine = _real_engine(coord, until=_at(22, 30))
     with caplog.at_level(logging.INFO):
         coord.apply_schedule_time(CONF_SLEEP_TIME, time(21, 45))
-    coord.automation_engine.cancel_stop_early.assert_not_called()
+    assert engine._stop_early_until == _at(22, 30)
     assert any("early turn-down had already started and stays" in r.message for r in caplog.records)
+
+
+def test_a_bedtime_moved_past_midnight_counts_as_later():
+    """23:30 -> 00:30 with the early turn-down armed for 23:30: the string 00:30 < 23:30 used to read "earlier"."""
+    coord = _coordinator(now=_at(23, 5), **{CONF_SLEEP_TIME: "23:30:00", CONF_WAKE_TIME: "06:30:00"})
+    engine = _real_engine(coord, until=_at(23, 30))
+    coord.apply_schedule_time(CONF_SLEEP_TIME, time(0, 30))
+    assert engine._stop_early_until is None  # the turn-down ends at the real bedtime, not at 23:30
+
+
+def test_the_early_turn_down_is_judged_against_the_bedtime_in_use_not_a_held_one():
+    coord = _coordinator(now=_at(21, 30))
+    engine = _real_engine(coord, until=_at(22, 30))
+    coord._pending_schedule_times = {CONF_SLEEP_TIME: "23:59:00"}  # held earlier: must not matter
+    coord.apply_schedule_time(CONF_SLEEP_TIME, time(21, 45))
+    assert engine._stop_early_until == _at(22, 30)
+
+
+def test_no_early_turn_down_means_nothing_to_reconcile():
+    coord = _coordinator(now=_at(21, 30))
+    engine = _real_engine(coord, until=_at(22, 30))
+    engine._stop_early_until = None
+    assert engine.reconcile_stop_early(_at(21, 30)) is None
 
 
 def test_a_pending_pre_cool_is_re_planned_and_a_started_one_is_kept(caplog):
@@ -276,7 +315,7 @@ def test_a_pending_pre_cool_is_re_planned_and_a_started_one_is_kept(caplog):
     coord._pre_cool_trigger_scheduled = True
     coord._pre_cool_trigger_dt = _at(20) + timedelta(hours=6)
     coord._cancel_pre_cool_trigger = MagicMock()
-    coord._maybe_schedule_pre_cool = MagicMock()
+    coord._maybe_schedule_pre_cool = MagicMock(side_effect=lambda: setattr(coord, "_pre_cool_trigger_scheduled", True))
     with caplog.at_level(logging.INFO):
         coord.apply_schedule_time(CONF_WAKE_TIME, time(8, 0))
     coord._cancel_pre_cool_trigger.assert_called_once()
@@ -414,10 +453,49 @@ def test_the_entry_update_listener_applies_both_times_and_never_reloads():
     assert coord.config[CONF_WAKE_TIME] == "07:00:00"
 
 
-def test_the_engine_forgets_an_early_turn_down_on_request():
-    from custom_components.climate_advisor.automation import AutomationEngine
+def test_a_pre_cool_whose_new_time_has_passed_is_dropped_not_left_showing_the_old_plan(caplog):
+    coord = _coordinator(now=_at(20))
+    coord._pre_cool_trigger_scheduled = True
+    coord._pre_cool_trigger_dt = _at(20) + timedelta(hours=6)
+    coord._pre_cool_status = "scheduled at 02:30"
+    coord._pre_cool_target = 74.0
+    coord._cancel_pre_cool_trigger = MagicMock()
+    coord._maybe_schedule_pre_cool = MagicMock()  # the new trigger time has passed: it schedules nothing
+    with caplog.at_level(logging.INFO):
+        coord.apply_schedule_time(CONF_WAKE_TIME, time(8, 0))
+    assert coord._pre_cool_status is None and coord._pre_cool_target is None
+    assert "re-planned" not in caplog.text
+    assert "no overnight pre-cool is planned for the new time" in caplog.text
 
-    engine = object.__new__(AutomationEngine)
-    engine._stop_early_until = _at(22)
-    engine.cancel_stop_early()
-    assert engine._stop_early_until is None
+
+# ---------------------------------------------------------------- a held value shown consistently
+
+
+def test_saved_schedule_time_prefers_the_held_value():
+    from custom_components.climate_advisor.schedule_times import saved_schedule_time
+
+    assert saved_schedule_time(_CFG, {CONF_WAKE_TIME: "11:00:00"}, CONF_WAKE_TIME) == "11:00:00"
+    assert saved_schedule_time(_CFG, None, CONF_WAKE_TIME) == "06:30:00"
+    assert saved_schedule_time({}, {}, CONF_WAKE_TIME, "x") == "x"
+
+
+def test_the_briefing_quotes_the_time_the_event_will_use():
+    from custom_components.climate_advisor.schedule_times import time_for_next_event
+
+    # Up since 06:30, a wake-up held to 11:00: bedtime (22:30) releases it before tomorrow's wake-up, so it is quoted.
+    held = {CONF_WAKE_TIME: "11:00:00"}
+    assert time_for_next_event(CONF_WAKE_TIME, _CFG, held, _at(8), "06:30") == "11:00:00"
+    # Asleep at 03:00, a wake-up held to 02:00: today's 06:30 wake-up still comes first, then the held value.
+    assert time_for_next_event(CONF_WAKE_TIME, _CFG, {CONF_WAKE_TIME: "02:00:00"}, _at(3), "06:30") == "06:30:00"
+    # Afternoon, a bedtime held to 13:00: tonight's bedtime (22:30) comes before the wake-up that releases it.
+    assert time_for_next_event(CONF_SLEEP_TIME, _CFG, {CONF_SLEEP_TIME: "13:00:00"}, _at(14), "22:30") == "22:30:00"
+    # Nothing held, or unset: the value in use (the caller's default when unset).
+    assert time_for_next_event(CONF_WAKE_TIME, _CFG, {}, _at(8), "06:30") == "06:30:00"
+    assert time_for_next_event(CONF_WAKE_TIME, {}, None, _at(8), "06:30") == "06:30"
+
+
+def test_the_coordinator_hands_the_briefing_the_next_events_time():
+    coord = _coordinator(now=_at(8))
+    coord.apply_schedule_time(CONF_WAKE_TIME, time(11, 0))  # held
+    assert coord._schedule_time_for_next_event(CONF_WAKE_TIME, "06:30") == "11:00:00"
+    assert coord._schedule_time_for_next_event(CONF_SLEEP_TIME, "22:30") == "22:30:00"

@@ -528,6 +528,7 @@ from .schedule_times import (
     holds_until,
     normalize_schedule_time,
     schedule_time,
+    time_for_next_event,
 )
 from .scheduler import (
     COST_TAG_HIGH,
@@ -2256,11 +2257,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         decided: list[str] = []
         try:
             engine = getattr(self, "automation_engine", None)
-            if key == CONF_SLEEP_TIME and engine is not None and engine.stop_early_active(dt_util.now()) is True:
-                if new > before:  # bedtime moved later: the early turn-down was armed for the old one
-                    engine.cancel_stop_early()
+            if key == CONF_SLEEP_TIME and engine is not None:
+                outcome = engine.reconcile_stop_early(dt_util.now())
+                if outcome == "restarted":
                     decided.append("the early turn-down had started and is re-evaluated against the new bedtime")
-                else:
+                elif outcome == "kept":
                     decided.append("the early turn-down had already started and stays")
             decided.extend(self._replan_pre_cool_for_new_times())
         except Exception:  # noqa: BLE001 - a plan read must never fail a time change
@@ -2284,8 +2285,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._cancel_pre_cool_trigger()
         self._pre_cool_trigger_scheduled = False
         self._pre_cool_trigger_dt = None
+        self._pre_cool_target = None
+        self._pre_cool_status = None
         self._maybe_schedule_pre_cool()
-        return ["the overnight pre-cool was re-planned"]
+        if self._pre_cool_trigger_scheduled:
+            return ["the overnight pre-cool was re-planned"]
+        return [
+            "no overnight pre-cool is planned for the new time (it has passed or is not needed); the old one is dropped"
+        ]
+
+    def _schedule_time_for_next_event(self, key: str, default: str) -> Any:
+        """The wake-up time or bedtime that ``key``'s next event will use (a held change included once released)."""
+        return time_for_next_event(
+            key, self.config, getattr(self, "_pending_schedule_times", None), dt_util.now(), default
+        )
 
     def _release_held_schedule_times(self, event: str) -> None:
         """A wake-up (``event`` = CONF_WAKE_TIME) or bedtime (CONF_SLEEP_TIME) just happened: apply what it held."""
@@ -11852,8 +11865,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if suggestions is None:
             # Issue #1341: the learner's messages, so the briefing renders them in the viewer's language.
             suggestions = self.learning.generate_suggestion_msgs()
-        wake_time = _parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30"))
-        sleep_time = _parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30"))
+        # Issue #890: the briefing quotes the time each event will actually use (a held change counts once released).
+        wake_time = _parse_time(self._schedule_time_for_next_event(CONF_WAKE_TIME, "06:30"))
+        sleep_time = _parse_time(self._schedule_time_for_next_event(CONF_SLEEP_TIME, "22:30"))
 
         thermal_model = {}
         if self.config.get("learning_enabled", True):

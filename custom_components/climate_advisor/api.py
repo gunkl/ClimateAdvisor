@@ -98,7 +98,7 @@ from .engine_inputs import decide, decide_sync
 from .humidity_facts import humid_overcool_enabled
 from .learning import SUGGESTION_KEYS
 from .remote_offset import remote_offset_view_for
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, SCHEDULE_TIME_KEYS, saved_schedule_time, schedule_time
 from .status_text import code_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 
@@ -1097,8 +1097,13 @@ class ClimateAdvisorConfigView(HomeAssistantView):
             settings = []
             effective_engines = coordinator.effective_engines()
 
+            held_times = getattr(coordinator, "_pending_schedule_times", None)  # Issue #890: show the saved setting
             for key, meta in CONFIG_METADATA.items():
-                value = config.get(key)
+                value = (
+                    saved_schedule_time(config, held_times if isinstance(held_times, dict) else None, key)
+                    if key in SCHEDULE_TIME_KEYS
+                    else config.get(key)
+                )
                 # Fall back to the metadata default so the UI shows the effective value,
                 # not "not set", when a key was added after the config entry was created.
                 if value is None:

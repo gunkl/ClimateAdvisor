@@ -19,7 +19,7 @@ Three rules live here, so every module follows them the same way:
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, MutableMapping
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Any
 
 CONF_WAKE_TIME = "wake_time"
@@ -79,3 +79,36 @@ def apply_schedule_time(config: MutableMapping[str, Any], key: str, value: str) 
     previous = config.get(key)
     config[key] = value
     return None if previous is None else str(previous)
+
+
+def saved_schedule_time(
+    config: Mapping[str, Any], held: Mapping[str, str] | None, key: str, default: Any = None
+) -> Any:
+    """The time the occupant has set: a change held for the next wake-up or bedtime first, else the one in use."""
+    return (held or {}).get(key) or config.get(key, default)
+
+
+def _next_at(raw: Any, now: datetime) -> datetime | None:
+    """The next local clock occurrence of ``raw`` ("HH:MM[:SS]") after ``now``, or None when it is unset or bad."""
+    parsed = parse_schedule_time(raw)
+    if parsed is None:
+        return None
+    at = now.replace(hour=parsed.hour, minute=parsed.minute, second=0, microsecond=0)
+    return at if at > now else at + timedelta(days=1)
+
+
+def time_for_next_event(
+    key: str, config: Mapping[str, Any], held: Mapping[str, str] | None, now: datetime, default: Any = None
+) -> Any:
+    """The time ``key``'s own next event will use: a held change counts once the event that releases it has come.
+
+    A held wake-up time is released at the next bedtime, a held bedtime at the next wake-up; when the releasing
+    event comes before the next event of ``key`` itself, that event uses the held value, else the one in use.
+    """
+    in_use = config.get(key, default)
+    new = (held or {}).get(key)
+    if not new:
+        return in_use
+    release = _next_at(config.get(RELEASED_BY[key], DEFAULT_SCHEDULE_TIMES[RELEASED_BY[key]]), now)
+    own = _next_at(in_use if in_use is not None else DEFAULT_SCHEDULE_TIMES[key], now)
+    return new if release is not None and own is not None and release < own else in_use

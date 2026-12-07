@@ -335,9 +335,9 @@ async def test_heat_armed_by_a_breach_keeps_the_too_cool_veto_at_the_floor_margi
     house.set_indoor(75.0)
     await house.advance_to(datetime(2026, 10, 3, 6, 40, tzinfo=UTC))
     assert house.sensor(_KEY).state == "on"
-    # Issue #1541: heat is armed by a real breach (68 F, under the 70 F floor); the house then recovers to 71 F, inside the
-    # floor's heat margin. The thermostat holds heat (the margin keeps the current family), so cooler outdoor air no longer
-    # helps: the live "too_cool" veto still reaches the sensor at a tick.
+    # Issue #1541: heat is armed by a real breach (68 F, under the 70 F floor); the house then recovers to 71 F,
+    # inside the floor's heat margin. The thermostat holds heat (the margin keeps the current family), so cooler
+    # outdoor air no longer helps: the live "too_cool" veto still reaches the sensor at a tick.
     house.set_indoor(68.0)
     await house.advance_to(datetime(2026, 10, 3, 6, 44, tzinfo=UTC))
     assert house.thermostat.mode == "heat", "precondition: the breach armed heat"

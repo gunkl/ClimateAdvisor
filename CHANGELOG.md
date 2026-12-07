@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.12] — 2026-12-07
+
+### Fixed
+- #1541: on a cold night the thermostat no longer switches from heating to cooling at bedtime just because the room is near the bedtime ceiling. A reading near an edge of the comfort range used to arm that edge, and the bedtime range puts the cooling threshold right at the daytime heating floor, so a normal house at about 70 °F flipped to cooling. Now, on a cold or cool day a reading near the upper edge keeps heating, and on a hot or warm day a reading near the lower edge keeps cooling (for example at wake-up); on a mild day the thermostat follows which way the weather is pulling the house (it does not arm cooling while it is cooler outside than inside, or heating while it is warmer outside). A real breach of either edge still switches at once, and a house with no outdoor reading behaves as before.
+- #1541: when a comfort range is restored (you come home, a door or window closes, natural ventilation ends, the economizer stops, a manual hold ends), the thermostat now judges the next temperature reading against the restored range right away. Before, it kept judging against the previous range (for example the Away range) until the next 30-minute cycle.
+
 ## [1.0.11] — 2026-12-07
 
 ### Changed

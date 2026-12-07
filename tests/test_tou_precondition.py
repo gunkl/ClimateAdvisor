@@ -127,7 +127,9 @@ class TestApplyComfortBandEdgeOnlyIntervention:
         exactly one set_temperature call whose value is the band edge itself -- no interpolation,
         no coast-specific code path.
         """
-        banked_engine = _make_engine(indoor_temp=68.0, comfort_heat=68.0, comfort_cool=76.0)
+        # Issue #1541: 67 (a real floor breach), not 68 (the heat margin): on this hot day a margin reading no longer
+        # arms the against-grain side, so the banked house must be under the floor to guard it with heat.
+        banked_engine = _make_engine(indoor_temp=67.0, comfort_heat=68.0, comfort_cool=76.0)
         unbanked_engine = _make_engine(indoor_temp=76.0, comfort_heat=68.0, comfort_cool=76.0)
         classification = _make_cool_day_classification()
 

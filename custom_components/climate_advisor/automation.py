@@ -6046,6 +6046,16 @@ class AutomationEngine:
             and not self._manual_change_protected()
         )
 
+    def _note_applied_comfort_band(self, band: ComfortBand) -> None:
+        """Issue #1541: remember the band a write just applied, for the reactive comfort check to judge against.
+
+        The ONE place ``_last_comfort_band`` is set from a write: ``_apply_comfort_band()`` (bedtime, wake, the
+        30-minute cycle, away / vacation, TOU, pre-cool) and every comfort RESTORE through
+        ``_set_temperature_for_mode()`` (occupancy home, door / window close, nat-vent exit, economizer, grace
+        expiry). Before, a restore left the previous band (e.g. away 62/80) in place until the next 30-minute cycle.
+        """
+        self._last_comfort_band = band
+
     async def _apply_comfort_band(
         self, band: ComfortBand, *, reason: str, mode_reason: str = "selector"
     ) -> HvacCommandResult | None:
@@ -6094,7 +6104,7 @@ class AutomationEngine:
         independent of this choke-point. This guard exists for the case nat-vent/WHF does
         *not* own HVAC yet the window is still open.
         """
-        self._last_comfort_band = band
+        self._note_applied_comfort_band(band)
         if (
             decide_open_sensor_hold(
                 natural_vent_active=self._natural_vent_active,
@@ -8930,6 +8940,9 @@ class AutomationEngine:
             _band = self._resolved_comfort_band(c)
             _resolved_floor = _band.floor
             _resolved_ceiling = _band.ceiling
+            self._note_applied_comfort_band(
+                _band
+            )  # Issue #1541: a restore refreshes the band the reactive check judges by
         # Issue #1208: the day mode comes from the resolved band's active edge, NOT from the label. On a warm or
         # mild day ``c.hvac_mode`` is "off" while the band is armed, and keying on the label made every restore
         # (arrival home, door close, nat-vent exit, economizer off, dashboard resume) a silent no-op on those days.
@@ -18212,6 +18225,8 @@ class AutomationEngine:
                 self.config.get(CONF_COMFORT_FAMILY_RECENCY_WINDOW_MIN, DEFAULT_COMFORT_FAMILY_RECENCY_WINDOW_MIN)
             ),
             settling_from_family=settling_from,
+            # Issue #1541: the CURRENT outdoor reading (not the forecast) for the mild-day passive-drift rule.
+            outdoor=getattr(self, "_last_outdoor_temp", None),
         )
         return inputs, current_state
 

@@ -543,6 +543,15 @@ NOV12_INDOOR = [
 ]
 
 
+# Issue #1541: a house that really is over the sleep ceiling (22.8 C = 73.0 F, 1.4 F over the 71.6 F ceiling: a breach,
+# but inside the cold-day tolerance so the cool lockout still applies), the only way left to have cool armed on a cold
+# night (a margin reading no longer arms it).
+NOV12_HOT_INDOOR = [
+    (datetime(2026, 11, 11, 21, 0), C(22.8)),
+    (datetime(2026, 11, 12, 6, 0), C(22.8)),
+]
+
+
 def _mode_writes(result, mode: str) -> list:
     return [a for a in result.action_log if a.get("domain") == "climate" and a.get("data", {}).get("hvac_mode") == mode]
 
@@ -559,9 +568,16 @@ def nov12_locked():
 
 
 class TestNov12Replay:
-    def test_control_arms_cool_on_the_cold_night(self, nov12_control):
-        """Main today (no lockout): the margin arming switches the thermostat to cool. Proves the replay bites."""
-        assert _mode_writes(nov12_control, "cool")
+    def test_control_keeps_heat_on_the_cold_night(self, nov12_control):
+        """Issue #1541 (was: the margin arming switched the thermostat to cool at 70.7 F, the replay's bug): with no
+        lockout the cold night near the sleep ceiling now keeps heat and never writes cool."""
+        assert _mode_writes(nov12_control, "cool") == []
+        assert _mode_writes(nov12_control, "heat")
+
+    def test_control_arms_cool_when_the_house_really_is_over_the_ceiling(self):
+        """The breach still switches at once (no lockout): proves the replay bites."""
+        r = run_production_scenario(_night(lambda t: C(7.0), indoor_points=NOV12_HOT_INDOOR), use_coordinator=True)
+        assert _mode_writes(r, "cool")
 
     def test_cool_lockout_never_writes_cool_and_keeps_heat_armed(self, nov12_locked):
         assert nov12_locked.callback_errors == []
@@ -589,7 +605,7 @@ def test_lock_engaging_while_cool_is_armed_switches_to_heat_at_once():
 
     sc = _night(
         outdoor,
-        indoor_points=NOV12_INDOOR,
+        indoor_points=NOV12_HOT_INDOOR,  # Issue #1541: cool must really be armed (a ceiling breach) before the lock
         config={"cool_lockout_outdoor_temp": C(16.0)},
         end=datetime(2026, 11, 12, 1, 0),
     )

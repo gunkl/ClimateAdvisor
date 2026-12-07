@@ -15,7 +15,22 @@ the band; it is NOT a user setting):
 - ``indoor > ceiling`` -> cooling (breach);
 - otherwise ``indoor <= floor + m`` -> heating, ``indoor >= ceiling - m`` -> cooling,
   strictly between -> keep the current family (hysteresis memory), or
-  ``default_family`` when the current family is unknown.
+  ``default_family`` when the current family is unknown;
+- EXCEPT (Issue #1541) a margin zone never arms the side the house is drifting away from, or the side
+  against the day's grain: see "Margin arming never goes against the grain" below. Breaches are unchanged.
+
+Margin arming never goes against the grain (Issue #1541): the sleep band (e.g. 64-72) puts the cool-arming
+threshold (ceiling - m) at the day's comfort floor, so on a cold night a normal house at bedtime sat inside the
+cool margin and flipped heat -> cool. A margin reading (inside the band, not a breach) arms a side only when
+that is plausible:
+
+- the day has a native family (``native_family``: cold/cool -> heating, hot/warm -> cooling): the margin of the
+  AGAINST-grain edge does not arm; the current family (or ``default_family``) is kept. The native side still arms
+  from its margin;
+- a mild day (no native family) uses passive drift with ``outdoor``: outdoor below indoor (the house is drifting
+  cooler) does not arm cooling from its margin, outdoor above indoor does not arm heating; outdoor unknown keeps
+  the plain margin rule;
+- a real breach of either edge switches at once, exactly as before (R1/R2 are untouched).
 
 Settling guard (Issue #1073, ``docs/comfort-edge-selection-spec.md`` R1/R2): an
 appliance overshoots (a compressor stops about half a degree past its setpoint, a
@@ -154,6 +169,10 @@ class ComfortFamilyInputs:
     # by the shell (the window itself is applied here, via ``opposite_ran_min_ago``). Ignored when
     # ``current_family`` is known. None = neither family has a known run.
     settling_from_family: str | None = None
+    # Issue #1541: the current outdoor reading (internal F), or None when unknown. Only used on a day with no native
+    # family, to tell which way the house is passively drifting. The shell passes the CURRENT reading (not the
+    # forecast): drift is what the weather is doing to the house now, and it is the value the outdoor lockouts use.
+    outdoor: float | None = None
 
 
 def _native_family(day_type: str | None) -> str | None:
@@ -181,6 +200,22 @@ def effective_margin(margin_f: float, floor: float, ceiling: float) -> float | N
     if m < COMFORT_MIN_USABLE_MARGIN_F:
         return None
     return m
+
+
+def _margin_arm_suppressed(inputs: ComfortFamilyInputs, target: str, indoor: float) -> bool:
+    """Issue #1541: True when a MARGIN reading (inside the band) must not arm ``target``.
+
+    Native-family day: the against-grain side never arms from its margin. Mild day: passive drift decides
+    (outdoor below indoor suppresses cooling, outdoor above indoor suppresses heating); unknown outdoor suppresses
+    nothing. Only the margin branches call this: a breach always switches.
+    """
+    if inputs.native_family is not None:
+        return target != inputs.native_family
+    if inputs.outdoor is None:
+        return False
+    if target == _FAMILY_COOLING:
+        return inputs.outdoor < indoor
+    return inputs.outdoor > indoor
 
 
 def _settling_hold(
@@ -332,7 +367,7 @@ def decide_comfort_family(inputs: ComfortFamilyInputs) -> ComfortFamilyDecision:
         target = inputs.current_family or inputs.default_family
         return _decision(inputs, target, _reason("reason_cf_band_too_narrow"), margin=m)
 
-    if indoor <= heat_limit:
+    if indoor <= heat_limit and not _margin_arm_suppressed(inputs, _FAMILY_HEATING, indoor):
         held = _settling_hold(inputs, _FAMILY_HEATING, floor - indoor, m)
         if held is not None:
             return held
@@ -344,7 +379,7 @@ def decide_comfort_family(inputs: ComfortFamilyInputs) -> ComfortFamilyDecision:
             heat_limit=heat_limit,
             cool_limit=cool_limit,
         )
-    if indoor >= cool_limit:
+    if indoor >= cool_limit and not _margin_arm_suppressed(inputs, _FAMILY_COOLING, indoor):
         held = _settling_hold(inputs, _FAMILY_COOLING, indoor - ceiling, m)
         if held is not None:
             return held

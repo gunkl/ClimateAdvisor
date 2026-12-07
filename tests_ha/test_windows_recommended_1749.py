@@ -298,11 +298,15 @@ async def test_a_live_reading_that_turns_the_air_against_the_house_reaches_the_s
     house.set_indoor(75.0)
     await house.advance_to(datetime(2026, 10, 3, 6, 40, tzinfo=UTC))
     assert house.sensor(_KEY).state == "on"
-    house.set_indoor(71.0)  # the house is at its heat floor: cooler air no longer helps (direction rule fails)
+    # Issue #1541: under the 70 F heat floor (a real breach, the house "has cooled to the floor"). It was 71 F, inside
+    # the floor's heat margin; that no longer arms heat on a hot day, so the thermostat kept cooling and the direction
+    # rule did not veto ("too_cool" needs the thermostat holding heat). Under the floor outside air that is not
+    # warmer than the house no longer helps: reason "warming_outside".
+    house.set_indoor(68.0)  # the house is under its heat floor: cooler air no longer helps (direction rule fails)
     await house.advance_to(datetime(2026, 10, 3, 6, 44, tzinfo=UTC))  # one tick (06:42) later, before the 06:47 cycle
     assert dt_util.now().minute == 44
     st = house.sensor(_KEY)
-    assert st.state == "off" and st.attributes["reason"] == "too_cool"
+    assert st.state == "off" and st.attributes["reason"] == "warming_outside"
     house.set_indoor(75.0)
     await house.advance_to(datetime(2026, 10, 3, 6, 54, tzinfo=UTC))
     assert house.sensor(_KEY).state == "on"  # and back, at a tick again

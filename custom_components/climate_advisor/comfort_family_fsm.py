@@ -99,6 +99,8 @@ class ComfortFamilyFsmInputs:
     recency_window_min: float = 0.0
     # Issue #1149: the family the guard treats as being left while the live state is None (see leaf).
     settling_from_family: str | None = None
+    # Issue #1541: current outdoor reading (internal F) for the mild-day passive-drift rule; None = unknown.
+    outdoor: float | None = None
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,7 @@ def _leaf_inputs(inputs: ComfortFamilyFsmInputs, current_state: ComfortFamilySta
         opposite_ran_min_ago=inputs.opposite_ran_min_ago,
         recency_window_min=inputs.recency_window_min,
         settling_from_family=inputs.settling_from_family,
+        outdoor=inputs.outdoor,
     )
 
 

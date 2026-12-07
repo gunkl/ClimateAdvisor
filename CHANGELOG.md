@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.0] — 2026-12-06 (pre-release)
+
+### Added
+- #1545: a "Thermal learning" switch on each zone's device (on by default) lets you stop the thermal models from learning while another heat source warms the house, for example a heat pump or a fireplace. While it is off, none of the zone's models learn (the standard model v4, the older v3 model, the heating and cooling cycle model and the radiator model): their fits are skipped, and the chart-log rows written meanwhile are marked so that no later refit learns from that period either. The models keep every value they have and keep predicting; monitoring, the chart log, predictions, prediction scoring, comfort and suggestions keep running. When you turn the switch back on, learning resumes one hour later, because the other source's heat lingers in the house. The state survives a restart. The Status card and the diagnostics say whether learning is paused and why, the Activity log shows when it paused and resumed, the AI Investigator is told, and Home Assistant shows a Repairs notice if the switch stays off for more than 7 days. You can switch it from an automation, for example off while the heat pump runs (an example is in `docs/configuration-options.md`).
+
+### Changed
+- #1545: the "Enable Learning & Suggestions" setting now also stops the standard model (v4) and the radiator model. Before, switching it off stopped only the older v3 learning, and the v4 model kept refitting every night. Now switching it off stops all thermal learning (the refits are skipped and the rows written meanwhile are marked), the stored models keep predicting, and adaptive bedtime setback and forecast bias correction stay off as before. Its description in Settings says exactly this.
+- #1545: the thermostat-recalibration guard (#1676) now uses the same mask. Its rows keep what #1676 kept on purpose (the sensors other than the thermostat stay in the fit), and it fixes a gap: the thermostat's own reading from before the recalibration could be carried across the masked span for up to two hours as if it were current; it is no longer held. A row marked because learning is paused or off breaks the standard model's fit run outright. Rows written before this version keep the earlier handling: older recalibration history is read as before and ages out of the learning window on its own.
+- #1545: while learning is excluded the swing off edge is still timestamped (the short-restart guard works for the first start after learning resumes); a pause is no longer recorded as a thermostat outage in the heating and cooling cycle log (the cycle it cuts is simply not learned from); the pause writes a marked chart row at once, so a pause between two 30-minute polls leaves no unmarked steps; the Status tab shows the pause; the end of the after-heat tail is not announced after a restart that skipped it or while the Enable Learning setting still excludes learning.
+
 ## [1.0.8] — 2026-12-05
 
 ### Fixed

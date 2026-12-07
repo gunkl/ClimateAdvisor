@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "Skąd odczytywana jest temperatura wewnętrzna: z wbudowanego czujnika termostatu, z osobnego czujnika lub z pomocnika input_number.",
   "settings.indoor_temp_source.label": "Źródło temperatury wewnętrznej",
   "settings.integrations.unavailable": "Status integracji jest teraz niedostępny.",
-  "settings.learning_enabled.description": "Gdy włączone, Climate Advisor śledzi wzorce (ręczne zmiany, przestrzeganie otwierania okien, czas pracy) i z czasem tworzy adaptacyjne sugestie.",
+  "settings.learning_enabled.description": "Gdy włączone, Climate Advisor uczy się, jak nagrzewa się i stygnie dom (wszystkie modele termiczne: v3, Model standardowy (v4), model cykli ogrzewania i chłodzenia oraz model grzejników) oraz jak dokładna jest prognoza. Gdy wyłączone, wszystko to zostaje wstrzymane: modele zachowują swoje wartości i nadal prognozują, a adaptacyjne nocne obniżenie temperatury i korekta błędu prognozy nie są stosowane. Aby wstrzymać tylko uczenie termiczne na jakiś czas, użyj przełącznika Uczenie termiczne.",
   "settings.learning_enabled.label": "Włącz uczenie się i sugestie",
   "settings.load_failed": "Nie udało się wczytać ustawień: {error}",
   "settings.manual_grace_notify.description": "Powiadomienie push, gdy minie okres karencji po ręcznej zmianie i wraca normalne działanie.",

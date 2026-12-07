@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.8"
+VERSION = "1.1.0"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -829,6 +829,7 @@ CONF_THERMOSTAT_RECAL_GUARD = "thermostat_recalibration_guard"
 DEFAULT_THERMOSTAT_RECAL_GUARD = True
 # Per-zone Repairs notice (``<this>_<entry_id>``, ignorable); the "no other sensor" wording is its own translation key.
 ISSUE_THERMOSTAT_RECALIBRATION = "thermostat_recalibration"
+ISSUE_THERMAL_LEARNING_PAUSED = "thermal_learning_paused"  # Issue #1545: the 7-day reminder (id + _<entry_id>)
 ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE = "thermostat_recalibration_no_alternate"
 
 # Issue #1194 (a): remote-sensor outer loop. While the comfort-facing indoor reading comes from a REMOTE
@@ -1467,8 +1468,11 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "learning_enabled": {
         "label": "Enable Learning & Suggestions",
         "description": (
-            "When enabled, Climate Advisor tracks patterns"
-            " (manual overrides, window compliance, runtime) and generates adaptive suggestions over time."
+            "When on, Climate Advisor learns how your house heats and cools (every thermal model: v3, "
+            "Standard model (v4), the heating and cooling cycle model and the radiator model) and how accurate the "
+            "forecast is. When off, all of that stops: the models keep the values they have and keep "
+            "predicting, and adaptive bedtime setback and forecast bias correction are not applied. To "
+            "pause only the thermal learning for a while, use the Thermal learning switch."
         ),
         "category": "advanced",
     },
@@ -1872,6 +1876,9 @@ REJECT_STRETCH_ENDED = "stretch_ended"
 REJECT_CYCLE_TOO_SHORT = "cycle_too_short"  # run shorter than THERMAL_CYCLE_MIN_RUN_MIN
 REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION = "cycle_signal_below_resolution"  # reading moved < 3 resolution steps
 REJECT_CYCLE_EXCLUDED_WINDOW_FAN = "cycle_excluded_window_fan"  # window open / fan / nat-vent during the cycle
+REJECT_CYCLE_EXCLUDED_LEARNING = (
+    "cycle_excluded_learning"  # Issue #1545: thermal learning was paused / off for the cycle
+)
 REJECT_CYCLE_SETPOINT_CHANGE = "cycle_setpoint_change"  # setpoint changed: the run portion was too short to qualify
 REJECT_CYCLE_GAP_RESTART = "cycle_gap_restart"  # Home Assistant restarted mid-cycle (only the pre-gap part is usable)
 REJECT_CYCLE_THERMOSTAT_UNAVAILABLE = "cycle_thermostat_unavailable"  # thermostat unavailable/unknown mid-cycle
@@ -1924,6 +1931,7 @@ CYCLE_FLAG_FAN = 4
 CYCLE_FLAG_NAT_VENT = 8
 CYCLE_FLAG_GAP_BEFORE = 16
 CYCLE_FLAG_UNAVAILABLE = 32
+CYCLE_FLAG_EXCLUDED = 64  # Issue #1545: recorded while thermal learning was excluded (paused / learning off)
 
 # Issue #1512/#1516: constants of the pooled cycle model (cycle_model.py), ported from the validated poc2
 # (est4.py / est5.py / pooled.py / shrink.py).

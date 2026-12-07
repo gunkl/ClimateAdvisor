@@ -535,7 +535,7 @@ Dual heat-and-cool systems get nearest-edge switching between the two (see Comfo
 
 ## Observe-Only Mode (Disable Automation)
 
-Climate Advisor exposes a `switch.climate_advisor_automation` entity that controls whether real actions are executed.
+Climate Advisor exposes a `switch.climate_advisor_automation` entity that controls whether real actions are executed. A second per-zone switch, `Thermal learning` (unique id `<entry_id>_thermal_learning`, Issue #1545), pauses thermal learning only; it never changes what is sent to the thermostat.
 
 **When ON (default)**: Normal operation — all thermostat changes and notifications are executed.
 

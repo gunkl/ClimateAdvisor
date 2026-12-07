@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "Waar de binnentemperatuur vandaan komt: de ingebouwde sensor van de thermostaat, een aparte sensor of een input_number-helper.",
   "settings.indoor_temp_source.label": "Bron binnentemperatuur",
   "settings.integrations.unavailable": "De integratiestatus is nu niet beschikbaar.",
-  "settings.learning_enabled.description": "Indien ingeschakeld volgt Climate Advisor patronen (handmatige ingrepen, raamgedrag, looptijd) en genereert na verloop van tijd adaptieve suggesties.",
+  "settings.learning_enabled.description": "Als dit aan staat, leert Climate Advisor hoe je huis opwarmt en afkoelt (alle thermische modellen: v3, Standaardmodel (v4), het model van de verwarmings- en koelcycli en het radiatormodel) en hoe nauwkeurig de voorspelling is. Als dit uit staat, stopt dat alles: de modellen houden hun waarden en blijven voorspellen, en de adaptieve nachtverlaging en de correctie van de voorspellingsafwijking worden niet toegepast. Gebruik de schakelaar Thermisch leren om alleen het thermisch leren een tijd te pauzeren.",
   "settings.learning_enabled.label": "Leren en suggesties inschakelen",
   "settings.load_failed": "Instellingen laden mislukt: {error}",
   "settings.manual_grace_notify.description": "Pushmelding wanneer de respijtperiode na een handmatige wijziging afloopt en het normale gedrag hervat wordt.",

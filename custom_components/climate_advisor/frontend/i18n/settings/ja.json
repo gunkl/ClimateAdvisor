@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "室温の取得元です。サーモスタット内蔵のセンサー、専用センサー、または input_number ヘルパーから選びます。",
   "settings.indoor_temp_source.label": "室温の取得元",
   "settings.integrations.unavailable": "連携の状態は現在取得できません。",
-  "settings.learning_enabled.description": "オンにすると、Climate Advisor はパターン(手動変更、窓の開閉の遵守、運転時間)を記録し、時間をかけて適応的な提案を生成します。",
+  "settings.learning_enabled.description": "オンの場合、Climate Advisorは家の暖まり方・冷え方（すべての熱モデル：v3、標準モデル（v4）、暖房・冷房サイクルモデル、ラジエーターモデル）と予報の精度を学習します。オフにすると、これらの学習はすべて止まります。モデルは現在の値を保持して予測を続け、適応型の就寝時設定温度低下と予報バイアス補正は適用されません。熱学習だけを一時的に止めるには、「熱学習」スイッチを使用してください。",
   "settings.learning_enabled.label": "学習と提案を有効にする",
   "settings.load_failed": "設定を読み込めませんでした: {error}",
   "settings.manual_grace_notify.description": "手動変更後の一時停止が終了して通常の動作に戻ったときにプッシュ通知を送ります。",

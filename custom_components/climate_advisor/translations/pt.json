@@ -485,7 +485,7 @@
         "data_description": {
           "primary_engine": "Que motor de previsão o Climate Advisor usa: o modelo padrão (v4) (predefinido) ou v3. Determina o momento do pré-aquecimento e pré-arrefecimento, a proteção de limite máximo, a hora de fecho das janelas e a profundidade da redução, e é a linha principal no gráfico de Estado e no plano das próximas 24 horas. Enquanto o motor escolhido ainda está a aprender, essas decisões usam o comportamento predefinido (nunca o outro motor) e o gráfico mostra a estimativa do horário. O Modelo de radiadores / piso radiante aparece aqui quando Sistema de aquecimento (em Definições principais) está definido como radiadores ou piso radiante.",
           "shadow_engine": "Segundo motor opcional, desenhado como linha de comparação. Tem de ser diferente do motor de previsão. Só estes dois motores funcionam; qualquer outro fica desligado. O Modelo de radiadores / piso radiante aparece aqui quando Sistema de aquecimento (em Definições principais) está definido como radiadores ou piso radiante.",
-          "learning_enabled": "Quando ativado, o Climate Advisor aprende com os seus ajustes manuais e sugere melhorias ao longo do tempo.",
+          "learning_enabled": "Quando ativada, o Climate Advisor aprende como a sua casa aquece e arrefece (todos os modelos térmicos: v3, Modelo padrão (v4), o modelo de ciclos de aquecimento e arrefecimento e o modelo de radiadores) e a precisão da previsão. Quando desativada, tudo isso para: os modelos mantêm os seus valores e continuam a prever, e a redução adaptativa noturna e a correção do desvio da previsão não são aplicadas. Para pausar apenas a aprendizagem térmica durante algum tempo, use o interruptor Aprendizagem térmica.",
           "adaptive_setback_enabled": "Usar a taxa de aquecimento/arrefecimento aprendida para calcular a profundidade máxima segura da redução. Requer a aprendizagem ativada.",
           "weather_bias_enabled": "Aplicar à previsão de amanhã uma correção específica da localização, com base na precisão observada das previsões. Requer a aprendizagem ativada.",
           "default_tou_lead_minutes": "Com que antecedência de um período de custo elevado começa o pré-condicionamento por tarifa, usada até haver ciclos de aquecimento/arrefecimento suficientes para calcular a taxa real da sua casa.",
@@ -640,6 +640,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Leitura do termostato demasiado alta após o aquecimento parar",
       "description": "Às {time} o aquecimento em {zone} parou antes de a divisão atingir o ponto de ajuste, e {thermostat} saltou para uma leitura vários graus demasiado alta. Normalmente isto significa que a caldeira sobreaqueceu e a segurança de sobreaquecimento a desligou; depois o termostato recalibra durante 10 a 40 minutos. O Climate Advisor deixa as leituras falsas fora do que aprende, mas esta zona não tem outro sensor de temperatura para ler a divisão entretanto: adicione um sensor de sono ou um sensor interior dedicado em Fontes de temperatura.\n\nSe acontecer com frequência, mande verificar a caldeira: um filtro sujo ou grelhas tapadas são causas comuns. Ignore este aviso para deixar de o ver."
+    },
+    "thermal_learning_paused": {
+      "title": "A aprendizagem térmica está em pausa há mais de uma semana",
+      "description": "A aprendizagem térmica de {zone} está desligada desde {date}. Enquanto estiver desligada, os modelos térmicos do Climate Advisor mantêm o que aprenderam e continuam a prever, mas não aprendem nada de novo, pelo que não acompanham as alterações da casa. Se a outra fonte de calor já não estiver a ser usada, volte a ligar o interruptor Aprendizagem térmica. Ignore este aviso se a pausa for intencional."
     },
     "builtin_claude_removed": {
       "title": "O Claude integrado foi removido",
@@ -810,6 +814,9 @@
     "switch": {
       "automation_enabled": {
         "name": "Automatização"
+      },
+      "thermal_learning": {
+        "name": "Aprendizagem térmica"
       }
     }
   },

@@ -1112,6 +1112,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
         "cycle_too_short",
         "cycle_signal_below_resolution",
         "cycle_excluded_window_fan",
+        "cycle_excluded_learning",
         "cycle_setpoint_change",
         "cycle_gap_restart",
         "cycle_thermostat_unavailable",
@@ -1506,6 +1507,25 @@ async def build_event_log_context(hass: Any, coordinator: Any, **kwargs: Any) ->
     )
 
 
+def _thermal_learning_line(coordinator: Any) -> str:
+    """Issue #1545: whether thermal learning is excluded and why (the resolver's reasons, one source), for the AI.
+
+    The reasons are ``paused`` (the Thermal learning switch is off, or within the hour after it was turned back on, the
+    other heat source's heat still lingers), ``learning_off`` (the Enable Learning option is off) and ``recal`` (the
+    thermostat is recalibrating). While excluded the thermal models keep their learned values and keep predicting."""
+    try:
+        status = coordinator.thermal_learning_status()
+        reasons = ", ".join(status.get("reasons") or []) or "none"
+        parts = [f"  thermal_learning: {'excluded' if status.get('excluded') else 'learning'} (reasons: {reasons})"]
+        if status.get("paused_since"):
+            parts.append(f", switch off since {status['paused_since']}")
+        if status.get("tail_until"):
+            parts.append(f", after-heat tail until {status['tail_until']}")
+        return "".join(parts)
+    except Exception:  # noqa: BLE001 - the investigator context must never fail on one line
+        return "  thermal_learning: unavailable"
+
+
 async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build CONFIGURATION section (sensitive keys stripped)."""
     try:
@@ -1542,6 +1562,7 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f"  ai_enabled:      {cfg.get('ai_enabled', 'unknown')}",
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",
             f"  learning_enabled:{cfg.get('learning_enabled', 'unknown')}",
+            _thermal_learning_line(coordinator),
             "",
         ]
         return "\n".join(lines)
@@ -2954,6 +2975,26 @@ def _render_thermostat_recalibration_ended(p: dict, unit: str) -> tuple[Cell, Ce
 
 
 @_msg_renderer
+def _render_thermal_learning_paused(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: the zone's Thermal learning switch was turned off; the thermal models stop learning."""
+    return _m("thermal_learning_paused"), _join([])
+
+
+@_msg_renderer
+def _render_thermal_learning_resumed(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: the switch was turned back on; learning resumes after the one-hour after-heat tail."""
+    tail_s = p.get("tail_s")
+    minutes = round(tail_s / 60) if isinstance(tail_s, (int, float)) and not isinstance(tail_s, bool) else 60
+    return _m("thermal_learning_resumed", minutes=minutes), _join([])
+
+
+@_msg_renderer
+def _render_thermal_learning_pause_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: the after-heat tail is over; the thermal models learn again."""
+    return _m("thermal_learning_pause_ended"), _join([])
+
+
+@_msg_renderer
 def _render_humid_windows_close_notice(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1692: humid outdoor air with the windows open; the occupant was asked to close them (advice only)."""
     dp = p.get("outdoor_dew_point")  # Issue #1691's field names (internal °F)
@@ -4306,6 +4347,9 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "occupancy_mode_changed": _render_occupancy_mode_changed,
     "thermostat_recalibration_started": _render_thermostat_recalibration_started,
     "thermostat_recalibration_ended": _render_thermostat_recalibration_ended,
+    "thermal_learning_paused": _render_thermal_learning_paused,
+    "thermal_learning_resumed": _render_thermal_learning_resumed,
+    "thermal_learning_pause_ended": _render_thermal_learning_pause_ended,
     "humidity_source_changed": _render_humidity_source_changed,
     "humid_windows_close_notice": _render_humid_windows_close_notice,
     "forecast_model_changed": _render_forecast_model_changed,
@@ -4437,6 +4481,9 @@ _NO_DEDUP: frozenset[str] = frozenset(
         "occupancy_mode_changed",
         "thermostat_recalibration_started",
         "thermostat_recalibration_ended",
+        "thermal_learning_paused",
+        "thermal_learning_resumed",
+        "thermal_learning_pause_ended",
         "humidity_source_changed",
         "forecast_model_changed",
         "entity_unavailable",

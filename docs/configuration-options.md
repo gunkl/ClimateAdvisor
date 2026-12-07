@@ -167,7 +167,7 @@ Learning only ever gives advice: suggestions never change your settings on their
 |---|---|---|---|
 | **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | Standard model (v4) | Standard model (v4), v3; Radiator / underfloor model when the heating system is radiators or underfloor |
 | **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, Standard model (v4); Radiator / underfloor model when the heating system is radiators or underfloor |
-| **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time. The two adaptive settings below need it. | On | On, Off |
+| **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time, and learns how your house heats and cools (every thermal model: v3, the standard model v4, the heating and cooling cycle model and the radiator model). Off stops all of that: the models keep the values they have and keep predicting, and no refit runs (since 1.1.0 this includes the standard model v4 and the radiator model, which used to keep refitting every night). The two adaptive settings below need it. To pause only the thermal learning for a while, use the Thermal learning switch below. | On | On, Off |
 | **Adaptive Bedtime Setback** `adaptive_setback_enabled` | Sets how far the temperature may drop (or rise) overnight from how fast your house recovers, so it is back on target by morning. | On | On, Off |
 | **Weather Forecast Bias Correction** `weather_bias_enabled` | Corrects tomorrow's forecast for your location, from how far off past forecasts were. | On | On, Off |
 | **TOU Pre-conditioning Lead Time** `default_tou_lead_minutes` | How long before a high-cost period pre-conditioning starts, until your house's real heating and cooling rate is known. | 45 minutes | 30–240 minutes, in steps of 5 |
@@ -184,6 +184,41 @@ Learning only ever gives advice: suggestions never change your settings on their
 | **Energy Rate** `energy_rate` | What one kilowatt-hour costs you, in your currency. With the two power settings it lets the dashboard estimate each day's cost. Leave all three blank to show no cost. | Blank | 0.0001–10 per kWh |
 | **Heating Power** `heat_power_kw` | The average electrical power your heating draws while it runs (nameplate or a smart plug). For the cost estimate only. | Blank | 0.1–50 kW |
 | **Cooling Power** `cool_power_kw` | The average electrical power your cooling draws while it runs. For the cost estimate only. | Blank | 0.1–50 kW |
+
+### Thermal learning switch (Issue #1545)
+
+Each zone's device has a **Thermal learning** switch (on by default; it is an entity, not an option, so there is no new setting). Turn it off while another heat source warms the house (a heat pump, a wood stove, a fireplace) so its heat is not learned as your furnace's.
+
+- **While it is off** nothing thermal is learned: no observation, swing or coast sample, no heating or cooling cycle is trusted for the cycle model, and no refit runs (the standard model v4's nightly, retry and display refits and its night replay, the radiator model, the cycle refits and the v3 fits). The chart rows written meanwhile are marked `learn_excl`, so a later refit skips them. The stored models keep predicting and Climate Advisor keeps heating and cooling as before.
+- **After you turn it back on** learning stays excluded for one more hour (the other source's heat still lingers in the house). The pause and that hour survive a Home Assistant restart.
+- **Off for more than 7 days** raises a Repairs notice (not fixable; it clears when you turn the switch on).
+- The Status tab, the diagnostics and the AI Investigator context show whether learning is paused and why. The Activity list records the pause, the resume and the end of the hour.
+
+The `Enable Learning & Suggestions` setting above is the long-term master switch; the Thermal learning switch is the temporary one. Either one excludes learning.
+
+Automation example (pause while the stove's temperature sensor reads hot):
+
+```yaml
+automation:
+  - alias: Pause thermal learning while the stove burns
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.stove_pipe_temperature
+        above: 150
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.living_room_thermal_learning
+  - alias: Resume thermal learning when the stove is cold
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.stove_pipe_temperature
+        below: 80
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.living_room_thermal_learning
+```
 
 ## Day-Type Thresholds
 

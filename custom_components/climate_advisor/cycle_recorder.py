@@ -29,14 +29,15 @@ change during a run ENDS the run at that moment and keeps the run portion; only 
   coast so far kept, the post-change coast left out.
 
 ``cut`` is ``None`` for a natural close (next on edge, or the window after off), else ``"mode_switch"``,
-``"setpoint_change"``, ``"restart"`` or ``"unavailable"``.
+``"setpoint_change"``, ``"restart"``, ``"unavailable"`` or ``"learning_excluded"`` (Issue #1545).
 
 Closed cycle dict (the contract ``cycle_model.fit_cycles`` / ``cycle_store`` read)::
 
     {"id": "heat-1768000000", "mode": "heat", "t_on": 1768000000.0, "t_off": 1768000600.0 | None, "cut": None | str,
      "res": 0.1 | None,                      # most common non-zero reading step in this cycle
      "samples": [[t_epoch_s, T_f, flags]],   # flags: bit0 running, bit1 windows, bit2 fan, bit3 nat_vent,
-                                             #        bit4 gap_before, bit5 unavailable (the gap was "unavailable")
+                                             #        bit4 gap_before, bit5 unavailable (the gap was "unavailable"),
+                                             #        bit6 excluded (thermal learning paused / off, Issue #1545)
      "outdoor": [[t_epoch_s, T_out_f]], "setpoint_f": 70.0 | None, "entity": "sensor.x" | None}
 
 ``running`` (bit0) is set while the equipment is on: the on-edge sample and every reading before the off edge. The
@@ -52,6 +53,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from .const import (
+    CYCLE_FLAG_EXCLUDED,
     CYCLE_FLAG_FAN,
     CYCLE_FLAG_GAP_BEFORE,
     CYCLE_FLAG_NAT_VENT,
@@ -70,6 +72,7 @@ CUT_MODE_SWITCH = "mode_switch"
 CUT_SETPOINT_CHANGE = "setpoint_change"
 CUT_RESTART = "restart"
 CUT_UNAVAILABLE = "unavailable"
+CUT_LEARNING_EXCLUDED = "learning_excluded"  # Issue #1545: thermal learning paused / turned off (not a device fault)
 
 
 def _num(v: Any) -> float | None:
@@ -256,6 +259,7 @@ class CycleRecorder:
             or s[2] & CYCLE_FLAG_GAP_BEFORE
             or (t_off is not None and s[0] == t_off)
             or (s[0] <= limit and (s[2] ^ samples[i - 1][2]) & CYCLE_FLAG_WINDOWS)
+            or (s[2] ^ samples[i - 1][2]) & CYCLE_FLAG_EXCLUDED  # Issue #1545: the excluded stretch keeps its edges
         ]
         c["samples"] = keep
         c["thinned"] = c.get("thinned", 0) + (n - len(keep))
@@ -365,8 +369,11 @@ class CycleRecorder:
                 pts.append([round(ts, 3), o])
         return closed
 
-    def flags(self, ts: float | None, windows: bool, fan: bool, nat_vent: bool) -> list[dict[str, Any]]:
-        """The window / fan / nat-vent state now. A change is stamped on the open cycles at ``ts``."""
+    def flags(
+        self, ts: float | None, windows: bool, fan: bool, nat_vent: bool, excluded: bool = False
+    ) -> list[dict[str, Any]]:
+        """The window / fan / nat-vent state now (and ``excluded``: thermal learning is paused or off, Issue #1545).
+        A change is stamped on the open cycles at ``ts``."""
         ts = _num(ts)
         if ts is None:
             return []
@@ -375,6 +382,7 @@ class CycleRecorder:
             (CYCLE_FLAG_WINDOWS if windows else 0)
             | (CYCLE_FLAG_FAN if fan else 0)
             | (CYCLE_FLAG_NAT_VENT if nat_vent else 0)
+            | (CYCLE_FLAG_EXCLUDED if excluded else 0)
         )
         if bits != self._bits:
             self._bits = bits
@@ -391,7 +399,8 @@ class CycleRecorder:
         ts = _num(ts)
         if ts is None:
             return []
-        reason = CUT_RESTART if reason == CUT_RESTART else CUT_UNAVAILABLE
+        if reason not in (CUT_RESTART, CUT_LEARNING_EXCLUDED):
+            reason = CUT_UNAVAILABLE
         closed = self._expire(ts)
         for mode in list(self._open):
             c = self._open[mode]
@@ -399,6 +408,12 @@ class CycleRecorder:
                 closed.append(self._close_at_setpoint(mode, keep_running=False))  # run kept up to the change
             else:
                 closed.append(self._close(mode, reason))
+        if reason == CUT_LEARNING_EXCLUDED:
+            # Issue #1545: a learning cut says nothing about the device: only a cut cycle makes a gap, and it is not
+            # "unavailable" (the next samples carry the excluded flag instead)
+            if closed:
+                self._gap_bits = CYCLE_FLAG_GAP_BEFORE
+            return closed
         self._gap_bits = CYCLE_FLAG_GAP_BEFORE | (CYCLE_FLAG_UNAVAILABLE if reason == CUT_UNAVAILABLE else 0)
         return closed
 

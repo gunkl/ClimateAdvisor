@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "Da dove si legge la temperatura interna: il sensore integrato del termostato, un sensore dedicato o un helper input_number.",
   "settings.indoor_temp_source.label": "Sorgente della temperatura interna",
   "settings.integrations.unavailable": "Lo stato delle integrazioni non è disponibile al momento.",
-  "settings.learning_enabled.description": "Se attivo, Climate Advisor registra le abitudini (modifiche manuali, rispetto delle finestre, tempo di funzionamento) e col tempo genera suggerimenti adattivi.",
+  "settings.learning_enabled.description": "Se attivo, Climate Advisor impara come la casa si riscalda e si raffredda (tutti i modelli termici: v3, Modello standard (v4), il modello dei cicli di riscaldamento e raffrescamento e il modello dei radiatori) e quanto è accurata la previsione. Se disattivato, tutto questo si ferma: i modelli conservano i valori che hanno e continuano a prevedere, e la riduzione adattiva notturna e la correzione dello scostamento delle previsioni non vengono applicate. Per mettere in pausa solo l’apprendimento termico per un po’, usare l’interruttore Apprendimento termico.",
   "settings.learning_enabled.label": "Attiva apprendimento e suggerimenti",
   "settings.load_failed": "Impossibile caricare le impostazioni: {error}",
   "settings.manual_grace_notify.description": "Notifica push quando termina la pausa dopo una modifica manuale e riprende il comportamento normale.",

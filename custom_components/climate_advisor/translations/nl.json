@@ -485,7 +485,7 @@
         "data_description": {
           "primary_engine": "Welke voorspellingsengine Climate Advisor gebruikt: standaardmodel (v4) (standaard) of v3. Deze bepaalt de timing van voorverwarmen en voorkoelen, de plafondbeveiliging, het sluitmoment van ramen en de verlagingsdiepte, en is de hoofdlijn in de statusgrafiek en het plan voor de komende 24 uur. Zolang de gekozen engine nog leert, gebruiken die beslissingen hun standaardgedrag (nooit de andere engine) en toont de grafiek de schatting op basis van het schema. Het Radiator-/vloerverwarmingsmodel verschijnt hier zodra Verwarmingssysteem (onder Kerninstellingen) op radiatoren of vloerverwarming staat.",
           "shadow_engine": "Optionele tweede engine die als vergelijkingslijn wordt getekend. Moet verschillen van de voorspellingsengine. Alleen deze twee engines draaien; elke andere staat uit. Het Radiator-/vloerverwarmingsmodel verschijnt hier zodra Verwarmingssysteem (onder Kerninstellingen) op radiatoren of vloerverwarming staat.",
-          "learning_enabled": "Indien ingeschakeld leert Climate Advisor van je handmatige aanpassingen en doet het na verloop van tijd verbetervoorstellen.",
+          "learning_enabled": "Als dit aan staat, leert Climate Advisor hoe je huis opwarmt en afkoelt (alle thermische modellen: v3, Standaardmodel (v4), het model van de verwarmings- en koelcycli en het radiatormodel) en hoe nauwkeurig de voorspelling is. Als dit uit staat, stopt dat alles: de modellen houden hun waarden en blijven voorspellen, en de adaptieve nachtverlaging en de correctie van de voorspellingsafwijking worden niet toegepast. Gebruik de schakelaar Thermisch leren om alleen het thermisch leren een tijd te pauzeren.",
           "adaptive_setback_enabled": "Gebruik de geleerde verwarmings-/koelsnelheid om de maximaal veilige verlagingsdiepte te berekenen. Vereist dat leren is ingeschakeld.",
           "weather_bias_enabled": "Pas een locatiespecifieke correctie toe op de verwachting voor morgen, gebaseerd op de waargenomen nauwkeurigheid van verwachtingen. Vereist dat leren is ingeschakeld.",
           "default_tou_lead_minutes": "Hoe lang vóór een geplande periode met hoge kosten de TOU-voorconditionering begint. Wordt gebruikt totdat genoeg verwarmings-/koelcycli zijn waargenomen om de werkelijke snelheid van je huis te berekenen.",
@@ -640,6 +640,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostaat te hoog na het stoppen van de verwarming",
       "description": "Om {time} stopte de verwarming in {zone} voordat de kamer het setpoint bereikte, en {thermostat} sprong naar een waarde die enkele graden te hoog is. Meestal betekent dit dat de ketel oververhit raakte en de oververhittingsbeveiliging hem uitschakelde; daarna kalibreert de thermostaat zich 10 tot 40 minuten opnieuw. Climate Advisor houdt de valse metingen buiten wat het leert, maar deze zone heeft geen andere temperatuursensor om de kamer intussen te lezen: voeg een slaapsensor of eigen binnensensor toe bij Temperatuurbronnen.\n\nAls dit vaak gebeurt, laat de ketel nakijken: een vuil filter of afgedekte roosters zijn veelvoorkomende oorzaken. Negeer deze melding om hem niet meer te zien."
+    },
+    "thermal_learning_paused": {
+      "title": "Thermisch leren staat al meer dan een week gepauzeerd",
+      "description": "Thermisch leren in {zone} staat uit sinds {date}. Zolang het uit staat, houden de thermische modellen van Climate Advisor wat ze geleerd hebben en blijven ze voorspellen, maar ze leren niets nieuws en volgen veranderingen in het huis dus niet. Als de andere warmtebron niet meer wordt gebruikt, zet je de schakelaar Thermisch leren weer aan. Negeer deze melding als de pauze bedoeld is."
     },
     "builtin_claude_removed": {
       "title": "Ingebouwde Claude is verwijderd",
@@ -810,6 +814,9 @@
     "switch": {
       "automation_enabled": {
         "name": "Automatisering"
+      },
+      "thermal_learning": {
+        "name": "Thermisch leren"
       }
     }
   },

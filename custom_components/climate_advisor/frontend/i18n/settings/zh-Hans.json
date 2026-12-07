@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "室内温度的读取来源：恒温器内置传感器、专用传感器或 input_number 辅助实体。",
   "settings.indoor_temp_source.label": "室内温度来源",
   "settings.integrations.unavailable": "集成状态目前不可用。",
-  "settings.learning_enabled.description": "启用后，Climate Advisor 会跟踪规律（手动更改、窗户配合情况、运行时间），并随时间生成自适应建议。",
+  "settings.learning_enabled.description": "开启时，Climate Advisor 会学习您的房屋如何升温和降温（所有热模型：v3、标准模型（v4）、供暖和制冷周期模型以及散热器模型）以及预报的准确程度。关闭时，这些学习全部停止：模型保留现有数值并继续预测，自适应就寝降温和预报偏差修正不会应用。如果只想暂时暂停热学习，请使用“热学习”开关。",
   "settings.learning_enabled.label": "启用学习与建议",
   "settings.load_failed": "加载设置失败：{error}",
   "settings.manual_grace_notify.description": "手动更改暂停期结束、恢复正常行为时发送推送通知。",

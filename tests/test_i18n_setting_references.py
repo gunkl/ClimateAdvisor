@@ -81,6 +81,7 @@ REFERENCES: dict[str, list[str]] = {
     "fe:dashboard.pa.nov4.not_running": [TAB_SETTINGS, ENGINE],
     "fe:dashboard.pa.tile.v3_why_off": [TAB_SETTINGS, ENGINE],
     "fe:dashboard.status.night_v4_off": [TAB_SETTINGS, ENGINE],
+    "fe:dashboard.status.thermal_learning_off": [TAB_SETTINGS],
     "fe:dashboard.analysis.days.cost_set_rate": [TAB_SETTINGS],
     "fe:dashboard.chart.role.aria.other": [TAB_SETTINGS],
     "fe:dashboard.chart.role.word.other": [TAB_SETTINGS],

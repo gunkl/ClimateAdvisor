@@ -22,7 +22,7 @@ def _switch():
     entry.runtime_data = coord
     added: list = []
     asyncio.run(switch_platform.async_setup_entry(MagicMock(), entry, added.extend))
-    assert len(added) == 1
+    assert len(added) == 2  # the Automation switch, then the Thermal learning switch (Issue #1545)
     switch = added[0]
     switch.async_write_ha_state = MagicMock()
     return coord, switch

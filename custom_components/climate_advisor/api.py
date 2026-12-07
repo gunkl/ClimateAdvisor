@@ -453,6 +453,17 @@ def _current_hold_payload(coordinator: Any) -> dict | None:
     return out if isinstance(out, dict) else None
 
 
+def _thermal_learning_payload(coordinator: Any) -> dict | None:
+    """``coordinator.thermal_learning_status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
+    fn = getattr(coordinator, "thermal_learning_status", None)
+    try:
+        out = fn() if callable(fn) else None
+    except Exception:  # noqa: BLE001 - a display field never breaks the status body
+        _LOGGER.debug("thermal_learning payload unavailable", exc_info=True)
+        return None
+    return out if isinstance(out, dict) else None
+
+
 class ClimateAdvisorStatusView(HomeAssistantView):
     """Return current system status."""
 
@@ -658,6 +669,9 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "sleep_indoor_sensor_active": data.get("sleep_indoor_sensor_active", False),
                 # Issue #1676: {since, entity, name} while the thermostat recalibrates after a heating stop, else None.
                 "thermostat_recalibration": data.get("thermostat_recalibration"),
+                # Issue #1545: {switch_on, excluded, reasons, paused_since, tail_until}: the Status tab's learning
+                # lines. Read live from the coordinator (the resolver), not from a stale data snapshot.
+                "thermal_learning": _thermal_learning_payload(coordinator),
                 "outdoor_temp": outdoor_temp_display,
                 "unit": unit,
                 # Issue #1341: the prose in the backend language, ``automation_status_msg`` ({key, params}) for the

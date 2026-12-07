@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "D’où vient la température intérieure : le capteur intégré du thermostat, un capteur dédié ou un assistant input_number.",
   "settings.indoor_temp_source.label": "Source de la température intérieure",
   "settings.integrations.unavailable": "L’état des intégrations n’est pas disponible pour le moment.",
-  "settings.learning_enabled.description": "Activé, Climate Advisor suit les habitudes (modifications manuelles, respect des fenêtres, durée de fonctionnement) et propose au fil du temps des suggestions adaptées.",
+  "settings.learning_enabled.description": "Lorsqu’il est activé, Climate Advisor apprend comment votre maison chauffe et refroidit (tous les modèles thermiques : v3, Modèle standard (v4), le modèle des cycles de chauffage et de refroidissement et le modèle des radiateurs) et la précision des prévisions. Lorsqu’il est désactivé, tout cela s’arrête : les modèles conservent leurs valeurs et continuent de prévoir, et l’abaissement adaptatif de nuit et la correction du biais des prévisions ne sont pas appliqués. Pour mettre en pause uniquement l’apprentissage thermique pendant un moment, utilisez l’interrupteur Apprentissage thermique.",
   "settings.learning_enabled.label": "Activer l’apprentissage et les suggestions",
   "settings.load_failed": "Échec du chargement des paramètres : {error}",
   "settings.manual_grace_notify.description": "Notification push à la fin du délai après modification manuelle, quand le fonctionnement normal reprend.",

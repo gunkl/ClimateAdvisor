@@ -5,6 +5,7 @@ REJECT_LABELS = {
     "cycle_too_short": "cycle too short to measure",
     "cycle_signal_below_resolution": "room moved fewer than three sensor steps",
     "cycle_excluded_window_fan": "a window was open or the fan ran during the cycle",
+    "cycle_excluded_learning": "thermal learning was paused during the cycle (Issue #1545)",
     "cycle_setpoint_change": "the setpoint changed and the run before the change was too short to measure",
     "cycle_gap_restart": "a restart cut the cycle",
     "cycle_thermostat_unavailable": "the thermostat was unavailable during the cycle",

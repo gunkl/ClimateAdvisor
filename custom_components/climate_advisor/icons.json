@@ -44,6 +44,10 @@
       "automation_enabled": {
         "default": "mdi:robot",
         "state": { "off": "mdi:robot-off" }
+      },
+      "thermal_learning": {
+        "default": "mdi:school",
+        "state": { "off": "mdi:school-outline" }
       }
     }
   },

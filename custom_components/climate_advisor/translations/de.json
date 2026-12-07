@@ -485,7 +485,7 @@
         "data_description": {
           "primary_engine": "Welche Vorhersage-Engine Climate Advisor verwendet: das Standardmodell (v4) (Standard) oder v3. Sie bestimmt den Zeitpunkt für Vorheizen und Vorkühlen, den Deckenschutz, den Zeitpunkt zum Fensterschließen und die Absenktiefe, und sie ist die Hauptlinie im Status-Diagramm und im Plan „Nächste 24 Stunden“. Solange die gewählte Engine noch lernt, nutzen diese Entscheidungen ihr Standardverhalten (nie die andere Engine), und das Diagramm zeigt die Zeitplan-Schätzung. Das Heizkörper-/Fußbodenheizungsmodell erscheint hier, sobald Heizsystem (unter Kerneinstellungen) auf Heizkörper oder Fußbodenheizung gesetzt ist.",
           "shadow_engine": "Optionale zweite Engine, die als Vergleichslinie gezeichnet wird. Sie muss sich von der Vorhersage-Engine unterscheiden. Nur diese beiden Engines laufen; jede andere ist ausgeschaltet. Das Heizkörper-/Fußbodenheizungsmodell erscheint hier, sobald Heizsystem (unter Kerneinstellungen) auf Heizkörper oder Fußbodenheizung gesetzt ist.",
-          "learning_enabled": "Wenn aktiviert, lernt Climate Advisor aus deinen manuellen Anpassungen und schlägt mit der Zeit Verbesserungen vor.",
+          "learning_enabled": "Wenn aktiviert, lernt Climate Advisor, wie sich dein Haus aufheizt und abkühlt (alle thermischen Modelle: v3, Standardmodell (v4), das Modell der Heiz- und Kühlzyklen und das Heizkörpermodell), und wie genau die Vorhersage ist. Wenn deaktiviert, hört all das auf: Die Modelle behalten ihre Werte und sagen weiter voraus, die adaptive Nachtabsenkung und die Korrektur der Vorhersageabweichung werden nicht angewendet. Um nur das thermische Lernen für eine Weile zu pausieren, nutze den Schalter Thermisches Lernen.",
           "adaptive_setback_enabled": "Die gelernte Heiz-/Kühlrate nutzen, um die maximal sichere Absenktiefe zu berechnen. Erfordert aktiviertes Lernen.",
           "weather_bias_enabled": "Eine ortsspezifische Korrektur auf die Vorhersage für morgen anwenden, basierend auf der beobachteten Genauigkeit der Vorhersagen. Erfordert aktiviertes Lernen.",
           "default_tou_lead_minutes": "Wie lange vor einer geplanten Hochpreisphase die TOU-Vorkonditionierung beginnt. Wird verwendet, bis genug Heiz-/Kühlzyklen beobachtet wurden, um die tatsächliche Rate deines Hauses zu berechnen.",
@@ -640,6 +640,10 @@
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostat zeigt nach dem Heizstopp zu viel an",
       "description": "Um {time} hat die Heizung in {zone} gestoppt, bevor der Raum den Sollwert erreicht hat, und {thermostat} ist auf einen Wert gesprungen, der mehrere Grad zu hoch ist. Meist bedeutet das, dass die Heizung überhitzt ist und ihr Überhitzungsschutz sie abgeschaltet hat; danach kalibriert sich das Thermostat 10 bis 40 Minuten lang neu. Climate Advisor lässt die falschen Werte bei dem weg, was es lernt, aber diese Zone hat keinen anderen Temperatursensor, um den Raum in der Zwischenzeit zu lesen: Füge unter Temperaturquellen einen Schlafsensor oder einen eigenen Innensensor hinzu.\n\nWenn das oft passiert, lass die Heizung prüfen: ein verschmutzter Filter oder verdeckte Lüftungsgitter sind häufige Ursachen. Ignoriere diesen Hinweis, um ihn nicht mehr zu sehen."
+    },
+    "thermal_learning_paused": {
+      "title": "Thermisches Lernen ist seit über einer Woche pausiert",
+      "description": "Das thermische Lernen in {zone} ist seit {date} ausgeschaltet. Solange es aus ist, behalten die thermischen Modelle von Climate Advisor, was sie gelernt haben, und sagen weiter voraus, lernen aber nichts Neues und folgen deshalb Veränderungen im Haus nicht. Wenn die andere Wärmequelle nicht mehr genutzt wird, schalte den Schalter Thermisches Lernen wieder ein. Ignoriere diesen Hinweis, wenn die Pause gewollt ist."
     },
     "builtin_claude_removed": {
       "title": "Integriertes Claude wurde entfernt",
@@ -810,6 +814,9 @@
     "switch": {
       "automation_enabled": {
         "name": "Automatik"
+      },
+      "thermal_learning": {
+        "name": "Thermisches Lernen"
       }
     }
   },

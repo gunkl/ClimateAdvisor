@@ -88,8 +88,9 @@ def _entities(platform):
 def test_unique_ids_are_unchanged():
     sensors = _entities(sensor_platform)
     assert {s._attr_unique_id for s in sensors} == {f"zone1_{k}" for k in _SENSOR_KEYS}
-    (switch,) = _entities(switch_platform)
+    switch, learning = _entities(switch_platform)
     assert switch._attr_unique_id == "zone1_automation_enabled"
+    assert learning._attr_unique_id == "zone1_thermal_learning"  # Issue #1545
     (windows,) = _entities(binary_sensor_platform)  # Issue #1749
     assert windows._attr_unique_id == "zone1_windows_recommended"
 
@@ -121,7 +122,7 @@ def test_diagnostic_and_disabled_entities():
     disabled = {k for k, s in sensors.items() if getattr(s, "_attr_entity_registry_enabled_default", True) is False}
     assert disabled == _DISABLED_BY_DEFAULT
     # The main control stays a primary entity, enabled, with no category.
-    (switch,) = _entities(switch_platform)
+    switch = _entities(switch_platform)[0]  # the main control (the learning switches follow it)
     assert getattr(switch, "_attr_entity_category", None) is None
     assert getattr(switch, "_attr_entity_registry_enabled_default", True) is True
     # Windows recommended (#1749) is a primary entity too: not diagnostic, enabled by default.
@@ -162,7 +163,7 @@ def test_icons_json_covers_every_entity_and_service():
     # The per-room outputs (#1353) exist only when the zone lists rooms, so this room-less setup does not build them.
     sensor_keys |= {"room_comfort_demand", "room_comfort_delta"}
     assert set(icons["entity"]["sensor"]) == sensor_keys
-    assert set(icons["entity"]["switch"]) == {"automation_enabled"}
+    assert set(icons["entity"]["switch"]) == {"automation_enabled", "thermal_learning"}  # Issue #1545
     assert set(icons["entity"]["binary_sensor"]) == {"windows_recommended"}  # Issue #1749
     for platform in ("sensor", "switch", "binary_sensor"):
         for key, spec in icons["entity"][platform].items():

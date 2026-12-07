@@ -213,6 +213,7 @@ _CUT_REASON = {
     "restart": REASON_GAP_RESTART,
     "unavailable": REASON_UNAVAILABLE,
     "setpoint_change": REASON_SETPOINT,
+    "learning_excluded": REASON_EXCLUDED_LEARNING,  # Issue #1545
     "door_open": REASON_WINDOW_FAN,  # Issue #1775: a door cut that left too little is the door's doing
 }
 

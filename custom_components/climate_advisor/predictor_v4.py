@@ -2917,7 +2917,7 @@ def samples_from_chart_log(
     while g <= last:
         while ri < len(rows) and rows[ri][0] <= g:
             ep, e = rows[ri]
-            if _row_learn_excluded(e):
+            if _row_hard_excluded(e):
                 state.clear()
                 sensor_state.clear()
                 mask_pending = True
@@ -2929,7 +2929,7 @@ def samples_from_chart_log(
                     sp_row = _num(e.get("setpoint"))
                     if sp_row is not None:
                         last_active_sp["heat" if hv.lower() == _ACTIVE_HEAT else "cool"] = (ep, sp_row)
-            if mask_pending and _row_learn_excluded(e):
+            if mask_pending and _row_hard_excluded(e):
                 ri += 1  # a marked row contributes only its action to the duty timeline above, never a reading
                 continue
             false_ids = _recal_false_ids(e)
@@ -2961,10 +2961,17 @@ def samples_from_chart_log(
                 pv = _row_primary_value(e, primary, primary_aliases, in_sleep, tz)
                 if pv is not None:
                     sensor_state[primary] = (ep, pv)
+            if false_ids and _row_recal_marked(e):
+                # Issue #1545 (carry-forward fix): the recalibrating thermostat's own nodes are not held across this row
+                # at their pre-recal value; the other sensors of the row stay (Issue #1676 kept them on purpose)
+                for sid in false_ids:
+                    sensor_state.pop(sid, None)
+                if e.get("band_sensor") is None or e.get("band_sensor") in false_ids:
+                    state.pop("indoor", None)
             ri += 1
         row_ep = epochs[ri - 1] if ri else None
         if mask_pending:
-            if ri and not _row_learn_excluded(rows[ri - 1][1]):
+            if ri and not _row_hard_excluded(rows[ri - 1][1]):
                 mask_pending = False  # the marked stretch is over; this step is still dropped, the next may emit
             g += _STEP_S
             continue
@@ -3052,6 +3059,20 @@ def _row_learn_excluded(row: Mapping[str, Any]) -> bool:
     package; a test holds the two equal); an unknown reason counts, a non-list or empty value does not."""
     raw = row.get("learn_excl")
     return isinstance(raw, list) and any(isinstance(r, str) and r for r in raw)
+
+
+def _row_hard_excluded(row: Mapping[str, Any]) -> bool:
+    """True when a row's ``learn_excl`` holds a reason other than ``recal`` (``paused``, ``learning_off`` or one a newer
+    version wrote): the whole row is unusable and the fit run breaks there. A row marked only ``recal`` is not: the
+    thermostat's readings are withheld per node (``recal_false``) and the other sensors stay (Issue #1676)."""
+    raw = row.get("learn_excl")
+    return isinstance(raw, list) and any(isinstance(r, str) and r and r != "recal" for r in raw)
+
+
+def _row_recal_marked(row: Mapping[str, Any]) -> bool:
+    """True when a row's ``learn_excl`` carries ``recal`` (written since #1545; legacy rows: ``recal_false`` only)."""
+    raw = row.get("learn_excl")
+    return isinstance(raw, list) and "recal" in raw
 
 
 def _recal_false_ids(row: Mapping[str, Any]) -> frozenset[str]:

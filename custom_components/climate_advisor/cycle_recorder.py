@@ -29,7 +29,7 @@ change during a run ENDS the run at that moment and keeps the run portion; only 
   coast so far kept, the post-change coast left out.
 
 ``cut`` is ``None`` for a natural close (next on edge, or the window after off), else ``"mode_switch"``,
-``"setpoint_change"``, ``"restart"`` or ``"unavailable"``.
+``"setpoint_change"``, ``"restart"``, ``"unavailable"`` or ``"learning_excluded"`` (Issue #1545).
 
 Closed cycle dict (the contract ``cycle_model.fit_cycles`` / ``cycle_store`` read)::
 
@@ -72,6 +72,7 @@ CUT_MODE_SWITCH = "mode_switch"
 CUT_SETPOINT_CHANGE = "setpoint_change"
 CUT_RESTART = "restart"
 CUT_UNAVAILABLE = "unavailable"
+CUT_LEARNING_EXCLUDED = "learning_excluded"  # Issue #1545: thermal learning paused / turned off (not a device fault)
 
 
 def _num(v: Any) -> float | None:
@@ -398,7 +399,8 @@ class CycleRecorder:
         ts = _num(ts)
         if ts is None:
             return []
-        reason = CUT_RESTART if reason == CUT_RESTART else CUT_UNAVAILABLE
+        if reason not in (CUT_RESTART, CUT_LEARNING_EXCLUDED):
+            reason = CUT_UNAVAILABLE
         closed = self._expire(ts)
         for mode in list(self._open):
             c = self._open[mode]
@@ -406,6 +408,12 @@ class CycleRecorder:
                 closed.append(self._close_at_setpoint(mode, keep_running=False))  # run kept up to the change
             else:
                 closed.append(self._close(mode, reason))
+        if reason == CUT_LEARNING_EXCLUDED:
+            # Issue #1545: a learning cut says nothing about the device: only a cut cycle makes a gap, and it is not
+            # "unavailable" (the next samples carry the excluded flag instead)
+            if closed:
+                self._gap_bits = CYCLE_FLAG_GAP_BEFORE
+            return closed
         self._gap_bits = CYCLE_FLAG_GAP_BEFORE | (CYCLE_FLAG_UNAVAILABLE if reason == CUT_UNAVAILABLE else 0)
         return closed
 

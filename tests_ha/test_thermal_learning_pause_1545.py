@@ -9,10 +9,13 @@ hour. The choice survives a Home Assistant restart. Real Home Assistant, the rea
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
+from custom_components.climate_advisor.api import ClimateAdvisorStatusView
 from custom_components.climate_advisor.learning_exclusion import PAUSE_TAIL_S
 
 pytestmark = pytest.mark.house
@@ -114,3 +117,33 @@ async def test_the_switch_on_one_zone_does_not_pause_another_instance_state(make
     house.coordinator._append_occupancy_chart_row("occupancy_change")
     assert "learn_excl" not in house.coordinator._chart_log.raw_entries()[-1]
     assert house.coordinator._learning_indoor_f() is not None
+
+
+async def _status(house) -> dict:
+    request = SimpleNamespace(
+        app={"hass": house.hass}, query={}, method="GET", path="/api/climate_advisor/status", remote="t"
+    )
+    return json.loads((await ClimateAdvisorStatusView().get(request)).text)
+
+
+async def test_the_status_endpoint_shows_the_pause_and_the_tail(make_house):
+    """The Status tab reads ``thermal_learning`` from this payload: it must carry the live state."""
+    house = await _house(make_house)
+    assert (await _status(house))["thermal_learning"]["excluded"] is False
+    await _turn(house, False)
+    tl = (await _status(house))["thermal_learning"]
+    assert tl["switch_on"] is False and tl["reasons"] == ["paused"] and tl["paused_since"]
+    await _turn(house, True)
+    tl = (await _status(house))["thermal_learning"]
+    assert tl["switch_on"] is True and tl["reasons"] == ["paused"] and tl["tail_until"]
+
+
+async def test_a_pause_between_polls_marks_the_row_written_at_the_moment_it_starts(make_house):
+    house = await _house(make_house)
+    co = house.coordinator
+    await house.advance(minutes=7)  # between two 30-minute polls
+    before = len(co._chart_log.raw_entries())
+    await _turn(house, False)
+    rows = co._chart_log.raw_entries()[before:]
+    assert rows and rows[0].get("learn_excl") == ["paused"]
+    assert all("learn_excl" in r for r in rows)

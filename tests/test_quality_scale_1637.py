@@ -163,7 +163,7 @@ def test_icons_json_covers_every_entity_and_service():
     # The per-room outputs (#1353) exist only when the zone lists rooms, so this room-less setup does not build them.
     sensor_keys |= {"room_comfort_demand", "room_comfort_delta"}
     assert set(icons["entity"]["sensor"]) == sensor_keys
-    assert set(icons["entity"]["switch"]) == {"automation_enabled"}
+    assert set(icons["entity"]["switch"]) == {"automation_enabled", "thermal_learning"}  # Issue #1545
     assert set(icons["entity"]["binary_sensor"]) == {"windows_recommended"}  # Issue #1749
     for platform in ("sensor", "switch", "binary_sensor"):
         for key, spec in icons["entity"][platform].items():

@@ -252,6 +252,7 @@ def test_learning_inputs_read_nothing_while_excluded():
 
 def test_switch_off_pauses_closes_windows_announces_and_saves():
     env = Env()
+    env.coord._append_occupancy_chart_row = MagicMock()  # type: ignore[method-assign]
     env.run(env.coord.async_set_thermal_learning(False))
     assert env.coord.thermal_learning_enabled is False
     assert env.kinds() == ["thermal_learning_paused"]
@@ -260,7 +261,9 @@ def test_switch_off_pauses_closes_windows_announces_and_saves():
         and env.coord._swing_candidates == {}
         and env.coord._pending_observations == {}
     )
-    env.coord._cycle_gap.assert_called_once_with("unavailable")
+    # a distinct cut reason: the recorder must not claim the thermostat went unavailable
+    env.coord._cycle_gap.assert_called_once_with("learning_excluded")
+    env.coord._append_occupancy_chart_row.assert_called_once_with(None)  # a marked row at the moment of the pause
     env.coord._spawn.assert_called_once_with("save-coro")
     env.run(env.coord.async_set_thermal_learning(False))  # a repeat does nothing
     assert env.kinds() == ["thermal_learning_paused"]
@@ -611,11 +614,53 @@ def test_legacy_recal_false_rows_keep_their_per_sensor_handling():
 
 
 def test_unmarked_rows_and_unknown_reasons_are_read_as_documented():
-    rows = [_clean_row(m) for m in range(0, 60, 5)]
-    assert len(_samples(rows)) > 0  # old rows without the field load and make samples
-    rows[4]["learn_excl"] = ["heat_source:fireplace"]  # a reason a later version writes: still a mask
-    marked = _samples(rows)
-    assert _at(20) not in [s.ts for s in marked] and _at(15) in [s.ts for s in marked]
+    rows = [_clean_row(m) for m in range(0, 90, 5)]
+    clean = [s.ts for s in _samples(rows)]
+    assert _at(30) in clean and _at(45) in clean  # old rows without the field load and make samples (real grid points)
+    rows[6]["learn_excl"] = ["heat_source:fireplace"]  # a reason a later version writes: still a hard mask
+    marked = [s.ts for s in _samples(rows)]
+    assert _at(30) not in marked and _at(45) not in marked  # the marked step and the one after it
+    assert _at(15) in marked and _at(60) in marked
+
+
+def _recal_rows(*, new_style: bool):
+    """Clean rows, then rows 20..40 min while the thermostat (sensor.x) reads falsely high and sensor.y stays good."""
+    rows = []
+    for m in range(0, 20, 5):
+        rows.append(_clean_row(m, indoor_sensors={"sensor.x": 68.0, "sensor.y": 69.0}))
+    for m in range(20, 45, 5):
+        extra = {"recal_false": ["sensor.x"], "learn_excl": ["recal"]} if new_style else {"recal_false": ["sensor.x"]}
+        rows.append(_clean_row(m, 75.0, indoor_sensors={"sensor.x": 75.0, "sensor.y": 69.5}, **extra))
+    for m in range(45, 90, 5):
+        rows.append(_clean_row(m, indoor_sensors={"sensor.x": 68.5, "sensor.y": 69.0}))
+    return rows
+
+
+def test_a_recal_only_row_keeps_the_good_sensors_and_does_not_hold_the_thermostat_node():
+    """Issue #1676 kept the non-thermostat sensors during a recalibration: a ``recal``-only mask must not hard-break the
+    row. The thermostat's node must not be carried across the masked span at its pre-recal value either."""
+    samples = _samples(_recal_rows(new_style=True))
+    inside = [s for s in samples if _at(25) <= s.ts <= _at(40)]
+    assert inside, "a recal row is not a hard break: the span still makes samples"
+    for s in inside:
+        assert s.readings.get("sensor.y") == 69.5  # the good sensor is kept
+        assert s.readings.get("sensor.x") is None  # not the 68 F held from before the recal, nor the false 75 F
+        assert s.readings.get("_ca") is None  # the comfort reading was the thermostat's own
+
+
+def test_legacy_recal_rows_still_hold_the_pre_recal_value():
+    """Unchanged legacy path (owner decision pending): rows with ``recal_false`` only keep #1676's held reading."""
+    inside = [s for s in _samples(_recal_rows(new_style=False)) if _at(25) <= s.ts <= _at(40)]
+    assert inside and all(s.readings.get("sensor.x") == 68.0 for s in inside)
+
+
+def test_a_paused_reason_next_to_recal_is_still_a_hard_break():
+    rows = _recal_rows(new_style=True)
+    for r in rows:
+        if "learn_excl" in r:
+            r["learn_excl"] = ["paused", "recal"]
+    samples = _samples(rows)
+    assert not [s for s in samples if _at(20) <= s.ts <= _at(45)]
 
 
 # --------------------------------------------------------------------------------------------- v3 chart-log fits
@@ -809,3 +854,274 @@ def test_an_unparseable_stored_timestamp_reads_as_absent():
     assert pause.enabled is False
     assert pause.off_since is None  # unparseable
     assert pause.tail_until is None  # naive (no zone): not trusted
+
+
+# ------------------------------------------------------------------------------------------ review fixes (#1545)
+
+
+def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
+    """A pause starting between two 30-minute polls must not leave the steps up to the next poll unmarked."""
+    from custom_components.climate_advisor.chart_log import ChartStateLog
+
+    env = Env()
+    c = env.coord
+    c._chart_log = ChartStateLog(tmp_path)
+    appended = []
+    real = c._chart_log.append
+    c._chart_log.append = lambda **kw: (appended.append(kw), real(**kw))[1]  # type: ignore[method-assign]
+    c._resolve_target_band_schedule = MagicMock()  # type: ignore[method-assign]
+    c._weather_attrs_and_down = lambda: ({}, False)  # type: ignore[method-assign]
+    c._compute_fan_status = lambda: "disabled"  # type: ignore[method-assign]
+    c.automation_engine = None
+    c._target_band_lower_upper_now = lambda: (68.0, 74.0)  # type: ignore[method-assign]
+    c._occupancy_mode = "home"
+    c._get_indoor_temp = lambda: 70.0  # type: ignore[method-assign]
+    c._get_outdoor_temp = lambda *a, **k: 40.0  # type: ignore[method-assign]
+    c._any_sensor_open = lambda: False  # type: ignore[method-assign]
+    c._current_classification = None
+    c._read_chart_hvac_action = lambda fs: "idle"  # type: ignore[method-assign]
+    c._fan_is_running = lambda fs: False  # type: ignore[method-assign]
+    c._fan_physically_running = lambda fs: False  # type: ignore[method-assign]
+    c._read_chart_setpoint = lambda: 68.0  # type: ignore[method-assign]
+    c._read_chart_comfort_target = lambda: None  # type: ignore[method-assign]
+    c._nat_vent_target_now = lambda: None  # type: ignore[method-assign]
+    c._read_chart_indoor_sensors = lambda: None  # type: ignore[method-assign]
+    c._read_chart_room_temps = lambda: None  # type: ignore[method-assign]
+    c._read_chart_context = lambda **kw: {}  # type: ignore[method-assign]
+    env.run(c.async_set_thermal_learning(False))
+    assert appended and appended[-1]["learn_excl"] == ["paused"]  # written right after the switch went off
+    assert appended[-1]["event"] is None
+    # control: turning it back on writes no row (the tail keeps the next ones marked on their own)
+    appended.clear()
+    env.run(c.async_set_thermal_learning(True))
+    assert appended == []
+
+
+def test_a_learning_cut_is_not_an_unavailable_gap():
+    rec = CycleRecorder()
+    # nothing open: no stray gap bits on the next cycle's first sample
+    assert rec.gap(100.0, "learning_excluded") == []
+    assert rec._gap_bits == 0
+    rec.on_edge(100.0, "heat", 68.0, 40.0, 70.0)
+    closed = rec.gap(200.0, "learning_excluded")
+    assert [c["cut"] for c in closed] == ["learning_excluded"]
+    assert rec._gap_bits == cm.FLAG_GAP_BEFORE and not rec._gap_bits & cm.FLAG_UNAVAILABLE
+    # the model reports it as the learning exclusion, not a thermostat outage; unknown cuts elsewhere are free strings
+    assert cm._CUT_REASON["learning_excluded"] == cm.REASON_EXCLUDED_LEARNING
+    # the old causes are unchanged
+    rec2 = CycleRecorder()
+    rec2.on_edge(100.0, "heat", 68.0, 40.0, 70.0)
+    assert rec2.gap(200.0, "unavailable")[0]["cut"] == "unavailable"
+    assert rec2._gap_bits & cm.FLAG_UNAVAILABLE
+
+
+def test_the_swing_off_edge_is_stamped_even_while_learning_is_excluded():
+    """#1676's short-restart guard needs the last real off time, also when the off edge fell inside the exclusion."""
+    env = _swing_env(paused=True)
+    env.run(env.coord._track_swing_edges(_thermostat("heating"), _thermostat("idle")))
+    assert env.coord._swing_last_off_ts == {"heat": T0}
+    env.coord._swing_last_off_ts = None
+    env.run(env.coord._track_swing_edges(_thermostat("idle"), _thermostat("heating")))  # an on edge stamps nothing
+    assert not env.coord._swing_last_off_ts
+    # control: with learning on the off edge is stamped as before
+    free = _swing_env()
+    free.run(free.coord._track_swing_edges(_thermostat("heating"), _thermostat("idle")))
+    assert free.coord._swing_last_off_ts == {"heat": T0}
+
+
+def test_the_first_start_after_resume_knows_how_long_ago_the_last_stop_was():
+    env = _swing_env(paused=True)
+    env.run(env.coord._track_swing_edges(_thermostat("heating"), _thermostat("idle")))
+    env.coord._thermal_learning.turn_on(T0)
+    env.now = _at(61)  # the after-heat tail is over
+    env.run(env.coord._track_swing_edges(_thermostat("idle"), _thermostat("heating")))
+    assert env.coord._swing_candidates["heat"]["seconds_since_previous_off"] == 61 * 60
+
+
+# a gate test fails if the gate is removed: the periodic solar-phase fit and the first-start backfills
+
+
+def _solar_env(**kw):
+    env = Env(**kw)
+    c = env.coord
+    c._solar_phase_backfill = True
+    c._last_solar_phase_fit_date = None
+    c._run_solar_phase_chart_log_fit = MagicMock()  # type: ignore[method-assign]
+    c._run_ac_duty_solar_phase_fit = MagicMock()  # type: ignore[method-assign]
+    return env
+
+
+@pytest.mark.parametrize("kw", [dict(paused=True), dict(learning=False)])
+def test_the_daily_solar_phase_fit_waits_while_blocked(kw):
+    env = _solar_env(**kw)
+    with env.patches()[0]:
+        env.coord._maybe_run_periodic_solar_phase_fit()
+    env.coord._run_solar_phase_chart_log_fit.assert_not_called()
+    env.coord._run_ac_duty_solar_phase_fit.assert_not_called()
+    assert env.coord._last_solar_phase_fit_date is None  # not stamped: it runs when learning resumes
+
+
+def test_the_daily_solar_phase_fit_runs_when_learning_is_on_and_while_only_recalibrating():
+    for kw in ({}, dict(recal=True)):
+        env = _solar_env(**kw)
+        with env.patches()[0]:
+            env.coord._maybe_run_periodic_solar_phase_fit()
+        env.coord._run_solar_phase_chart_log_fit.assert_called_once_with(backfill=False)
+        env.coord._run_ac_duty_solar_phase_fit.assert_called_once()
+
+
+_BACKFILL_FLAGS = (
+    "_passive_k_backfilled",
+    "_vent_window_k_backfilled",
+    "_vent_fan_k_backfilled",
+    "_passive_k_backfill_v2",
+    "_vent_window_k_backfill_v2",
+    "_vent_fan_k_backfill_v2",
+    "_vent_k_relearn_1505",
+    "_solar_phase_backfill",
+    "_solar_phase_ac_backfill",
+)
+
+
+def _backfill_env(**kw):
+    env = Env(**kw)
+    c = env.coord
+    for f in _BACKFILL_FLAGS:
+        setattr(c, f, False)
+    for name in (
+        "_run_passive_chart_log_fit",
+        "_run_vent_window_chart_log_fit",
+        "_run_vent_fan_chart_log_fit",
+        "_run_solar_phase_chart_log_fit",
+        "_run_ac_duty_solar_phase_fit",
+    ):
+        setattr(c, name, MagicMock())
+    c.learning = MagicMock()
+    c.learning.get_thermal_model.return_value = {}
+    c.learning.reset_vent_rates.return_value = 0
+    return env
+
+
+@pytest.mark.parametrize("kw", [dict(paused=True), dict(learning=False)])
+def test_the_first_start_backfills_wait_while_blocked_and_their_flags_stay_unset(kw):
+    env = _backfill_env(**kw)
+    with env.patches()[0]:
+        env.coord._run_first_start_chart_backfills()
+    c = env.coord
+    for name in ("_run_passive_chart_log_fit", "_run_vent_window_chart_log_fit", "_run_vent_fan_chart_log_fit"):
+        getattr(c, name).assert_not_called()
+    c._run_solar_phase_chart_log_fit.assert_not_called()
+    c._run_ac_duty_solar_phase_fit.assert_not_called()
+    assert not any(getattr(c, f) for f in _BACKFILL_FLAGS)
+
+
+def test_the_first_start_backfills_run_when_learning_is_on():
+    env = _backfill_env()
+    with env.patches()[0]:
+        env.coord._run_first_start_chart_backfills()
+    c = env.coord
+    assert c._run_passive_chart_log_fit.called and c._run_vent_window_chart_log_fit.called
+    assert c._run_vent_fan_chart_log_fit.called and c._run_solar_phase_chart_log_fit.called
+    assert c._passive_k_backfilled and c._vent_k_relearn_1505 and c._solar_phase_backfill
+
+
+def test_the_stale_repairs_notice_is_removed_whenever_the_switch_is_on():
+    """A notice left by an earlier run (nothing in memory says it was raised) is deleted on the next tick."""
+    env = Env()
+    assert env.coord._thermal_learning_reminded is False
+    with patch(f"{COORD}.ir", env.ir):
+        env.coord._tick_thermal_learning(_at(5))
+    env.ir.async_delete_issue.assert_called_with(env.coord.hass, "climate_advisor", "thermal_learning_paused_01ABC")
+    # control: a switch that is off (and not yet a week) deletes nothing
+    off = Env(paused=True)
+    with patch(f"{COORD}.ir", off.ir):
+        off.coord._tick_thermal_learning(_at(5))
+    off.ir.async_delete_issue.assert_not_called()
+
+
+def test_the_end_of_the_tail_is_not_announced_when_it_ran_out_while_home_assistant_was_down():
+    env = Env(paused=True)
+    env.run(env.coord.async_set_thermal_learning(True))
+    env.emitted.clear()
+    env.coord._tick_thermal_learning(_at(60 + 300))  # the first tick after a restart, 5 h after the tail ended
+    env.coord._thermal_learning.tail_until = _at(60)
+    env.coord._tick_thermal_learning(_at(60 + 300))
+    assert env.kinds() == []  # nothing: the Activity row would carry the wrong time
+    assert env.coord._thermal_learning.tail_until is None  # but the tail is closed and saved
+    on_time = Env(paused=True)
+    on_time.run(on_time.coord.async_set_thermal_learning(True))
+    on_time.emitted.clear()
+    on_time.coord._tick_thermal_learning(_at(63))
+    assert on_time.kinds() == ["thermal_learning_pause_ended"]
+
+
+def test_the_end_of_the_tail_does_not_claim_a_resume_while_learning_is_still_off():
+    env = Env(paused=True, learning=False)
+    env.run(env.coord.async_set_thermal_learning(True))
+    env.emitted.clear()
+    env.coord._tick_thermal_learning(_at(61))
+    assert env.kinds() == []  # the Enable Learning option still excludes: "resumed" would be false
+    assert env.coord.learning_exclusion(_at(61)) == {"learning_off"}
+
+
+class _FakeStatusCoord:
+    def __init__(self, status):
+        self._status = status
+
+    def thermal_learning_status(self):
+        return self._status
+
+
+def test_status_payload_helper_reads_the_live_coordinator_and_never_raises():
+    from custom_components.climate_advisor.api import _thermal_learning_payload
+
+    live = {"switch_on": False, "excluded": True, "reasons": ["paused"], "paused_since": "x", "tail_until": None}
+    assert _thermal_learning_payload(_FakeStatusCoord(live)) == live
+    assert _thermal_learning_payload(object()) is None
+    boom = MagicMock()
+    boom.thermal_learning_status.side_effect = RuntimeError("x")
+    assert _thermal_learning_payload(boom) is None
+    assert _thermal_learning_payload(_FakeStatusCoord("not a dict")) is None
+
+
+def test_the_status_endpoint_carries_the_live_thermal_learning_state():
+    from tests.test_api_status_zones import _get_status
+    from tools.sim_harness.build_coordinator import build_headless_multi_zone
+
+    zones, fake_hass, _scheduler = build_headless_multi_zone(zone_count=1)
+    coord = zones["zone_0"]["coordinator"]
+    body = _get_status(fake_hass)
+    assert body["thermal_learning"]["switch_on"] is True and body["thermal_learning"]["reasons"] == []
+    coord._thermal_learning.turn_off(dt_util_now())
+    body = _get_status(fake_hass)
+    assert body["thermal_learning"]["switch_on"] is False
+    assert body["thermal_learning"]["excluded"] is True and body["thermal_learning"]["reasons"] == ["paused"]
+    assert body["thermal_learning"]["paused_since"]
+
+
+def dt_util_now():
+    from homeassistant.util import dt as dt_util
+
+    return dt_util.now()
+
+
+def test_the_status_tab_reads_the_payload_key_the_endpoint_writes():
+    from pathlib import Path
+
+    fe = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "frontend"
+    js = (fe / "nd_status.js").read_text(encoding="utf-8")
+    api = (fe.parent / "api.py").read_text(encoding="utf-8")
+    assert "d.thermal_learning" in js and '"thermal_learning": _thermal_learning_payload(coordinator)' in api
+    for token in ("tl.excluded", "tl.reasons", "tl.tail_until", "tl.paused_since", "status-thermal-learning"):
+        assert token in js
+
+
+def test_the_switch_has_an_icon():
+    import json
+    from pathlib import Path
+
+    icons = json.loads(
+        (Path(__file__).resolve().parent.parent / "custom_components/climate_advisor/icons.json").read_text()
+    )
+    spec = icons["entity"]["switch"]["thermal_learning"]
+    assert spec["default"].startswith("mdi:") and spec["state"]["off"].startswith("mdi:")

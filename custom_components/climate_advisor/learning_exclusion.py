@@ -46,6 +46,10 @@ PAUSE_TAIL_S = 3600
 #: Seconds the switch may stay off before Home Assistant is asked to remind the occupant (a Repairs notice).
 PAUSE_REMINDER_AFTER_S = 7 * 24 * 3600
 
+#: An after-heat tail that ended longer ago than this (two 5-minute ticks) was missed (Home Assistant was down):
+#: its end is not announced, the Activity row would carry the wrong time.
+THERMAL_TAIL_ANNOUNCE_WINDOW_S = 600
+
 #: The key under which the pause is stored in the coordinator's state file (additive; an older file lacks it).
 STATE_KEY = "thermal_learning"
 
@@ -179,10 +183,12 @@ def reasons_from_row(row: Mapping[str, Any]) -> frozenset[str]:
 
 
 def row_is_excluded(row: Mapping[str, Any]) -> bool:
-    """True when a stored row is marked by ``learn_excl`` (the rows a fit must skip and break its run at).
+    """True when a stored row is marked by ``learn_excl`` with any reason (the v3 chart-log fits skip it).
 
     Only the new field counts here: the legacy ``recal_false`` rows keep their per-sensor handling in the v4 sample
-    builder (the other sensors of that row are still good).
+    builder (the other sensors of that row are still good). The v4 builder itself breaks its sample run only at a row
+    whose reasons are not just ``recal`` (``predictor_v4._row_hard_excluded``): a ``recal`` row withholds the
+    thermostat's own readings and keeps the other sensors (Issue #1676).
     """
     raw = row.get("learn_excl")
     return isinstance(raw, list) and any(isinstance(r, str) and r for r in raw)

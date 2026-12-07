@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "De onde é lida a temperatura interior: o sensor integrado do termóstato, um sensor dedicado ou um auxiliar input_number.",
   "settings.indoor_temp_source.label": "Fonte da temperatura interior",
   "settings.integrations.unavailable": "O estado da integração não está disponível neste momento.",
-  "settings.learning_enabled.description": "Quando ativada, o Climate Advisor aprende como a sua casa aquece e arrefece (todos os modelos térmicos: v3, v4, o modelo de ciclos de aquecimento e arrefecimento e o modelo de radiadores) e a precisão da previsão. Quando desativada, tudo isso para: os modelos mantêm os seus valores e continuam a prever, e a redução adaptativa noturna e a correção do desvio da previsão não são aplicadas. Para pausar apenas a aprendizagem térmica durante algum tempo, use o interruptor Aprendizagem térmica.",
+  "settings.learning_enabled.description": "Quando ativada, o Climate Advisor aprende como a sua casa aquece e arrefece (todos os modelos térmicos: v3, Modelo padrão (v4), o modelo de ciclos de aquecimento e arrefecimento e o modelo de radiadores) e a precisão da previsão. Quando desativada, tudo isso para: os modelos mantêm os seus valores e continuam a prever, e a redução adaptativa noturna e a correção do desvio da previsão não são aplicadas. Para pausar apenas a aprendizagem térmica durante algum tempo, use o interruptor Aprendizagem térmica.",
   "settings.learning_enabled.label": "Ativar aprendizagem e sugestões",
   "settings.load_failed": "Falha ao carregar as definições: {error}",
   "settings.manual_grace_notify.description": "Notificação push quando o período de tolerância após alteração manual termina e o comportamento normal é retomado.",

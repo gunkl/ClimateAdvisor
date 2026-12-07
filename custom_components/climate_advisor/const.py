@@ -1469,7 +1469,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "label": "Enable Learning & Suggestions",
         "description": (
             "When on, Climate Advisor learns how your house heats and cools (every thermal model: v3, "
-            "v4, the heating and cooling cycle model and the radiator model) and how accurate the "
+            "Standard model (v4), the heating and cooling cycle model and the radiator model) and how accurate the "
             "forecast is. When off, all of that stops: the models keep the values they have and keep "
             "predicting, and adaptive bedtime setback and forecast bias correction are not applied. To "
             "pause only the thermal learning for a while, use the Thermal learning switch."

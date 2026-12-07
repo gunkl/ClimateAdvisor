@@ -51,6 +51,7 @@ ENGLISH_NAMES = {
     ("sensor", "cool_threshold"): "Cool Threshold",
     ("switch", "automation_enabled"): "Automation",
     ("binary_sensor", "windows_recommended"): "Windows recommended",  # Issue #1749
+    ("switch", "thermal_learning"): "Thermal learning",  # Issue #1545 (new entity, no hard-coded before)
 }
 
 # The option labels config_flow.py built in Python before they moved to ``selector`` (the before).
@@ -110,7 +111,7 @@ def _sensor_entities() -> list:
 class TestEntityNames:
     def test_every_entity_is_named_by_translation_key_not_attr_name(self):
         entities = _sensor_entities()
-        assert len(entities) == 23  # 21 sensors + the automation switch + Windows recommended (#1749)
+        assert len(entities) == 24  # 21 sensors + 2 switches (automation, thermal learning #1545) + Windows recommended
         for ent in entities:
             assert not hasattr(ent, "_attr_name"), type(ent).__name__
             assert ent._attr_has_entity_name is True

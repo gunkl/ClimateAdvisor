@@ -174,7 +174,7 @@
   "settings.indoor_temp_source.description": "Woher die Innentemperatur gelesen wird: vom eingebauten Sensor des Thermostats, einem eigenen Sensor oder einem input_number-Helfer.",
   "settings.indoor_temp_source.label": "Quelle der Innentemperatur",
   "settings.integrations.unavailable": "Der Integrationsstatus ist gerade nicht verfügbar.",
-  "settings.learning_enabled.description": "Wenn aktiviert, lernt Climate Advisor, wie sich dein Haus aufheizt und abkühlt (alle thermischen Modelle: v3, v4, das Modell der Heiz- und Kühlzyklen und das Heizkörpermodell), und wie genau die Vorhersage ist. Wenn deaktiviert, hört all das auf: Die Modelle behalten ihre Werte und sagen weiter voraus, die adaptive Nachtabsenkung und die Korrektur der Vorhersageabweichung werden nicht angewendet. Um nur das thermische Lernen für eine Weile zu pausieren, nutze den Schalter Thermisches Lernen.",
+  "settings.learning_enabled.description": "Wenn aktiviert, lernt Climate Advisor, wie sich dein Haus aufheizt und abkühlt (alle thermischen Modelle: v3, Standardmodell (v4), das Modell der Heiz- und Kühlzyklen und das Heizkörpermodell), und wie genau die Vorhersage ist. Wenn deaktiviert, hört all das auf: Die Modelle behalten ihre Werte und sagen weiter voraus, die adaptive Nachtabsenkung und die Korrektur der Vorhersageabweichung werden nicht angewendet. Um nur das thermische Lernen für eine Weile zu pausieren, nutze den Schalter Thermisches Lernen.",
   "settings.learning_enabled.label": "Lernen & Vorschläge aktivieren",
   "settings.load_failed": "Einstellungen konnten nicht geladen werden: {error}",
   "settings.manual_grace_notify.description": "Push-Benachrichtigung, wenn die Schonfrist nach manueller Änderung abläuft und das normale Verhalten wieder einsetzt.",

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.10] — 2026-12-07
+
+### Changed
+- README: removed the pre-release install note; the release badge shows the latest stable release.
+
 ## [1.0.9] — 2026-12-06 (pre-release)
 
 ### Added

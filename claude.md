@@ -878,6 +878,16 @@ gh release create --draft vX.Y.Z --title "vX.Y.Z — [summary]" --notes "..."
 Draft releases can be reviewed before publishing. Do NOT publish until the release PR is merged.
 After merge: `gh release edit vX.Y.Z --draft=false`
 
+#### Writing release notes, the README and replies to users: what changed, nothing obvious (owner rule, 2026-12-07)
+Applies to GitHub release notes and titles, the README, user-facing CHANGELOG text and replies on issues.
+- **Say what the release delivers and what the user must act on.** Act-on items are a changed behaviour, a removed setting, new entities, and what is lost by going back to an older version. Leave out everything else.
+- **Don't state the obvious.** A newer version includes the older ones. Never write "replaces vX", "includes everything in vX" or "already on vX? here's what's new". When a release replaces another, write it as if the replaced one never existed.
+- **No how-to.** Leave out how to install, update, turn on pre-releases or use the Marketplace or HACS, and how a feature works. Link the doc instead.
+- **No negatives.** Leave out what a change doesn't do or doesn't affect.
+- **No jargon.** Use plain occupant terms. Not "refit", "mask", "gate", "shadow", "golden", "typing", "rolls up", "theme" or "highlights", and no internal function or model names. Model names users see in the UI, such as "Standard model (v4)", are fine.
+- **Release titles** are the version plus what the release delivers, in a few words. Example: `v1.0.9 — Climate Advisor 1.0: radiator and underfloor heating, room-by-room advice, thermal learning switch`.
+- **Pre-release or stable is the owner's choice** on the release page. Don't write it into the notes or the README.
+
 #### Common mistakes to avoid
 - **Never open a PR without a version bump** — release notes fall out of sync
 - **Never deploy from individual fix worktrees** — see Multi-branch deploy rule above

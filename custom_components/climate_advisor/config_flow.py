@@ -142,6 +142,7 @@ from .const import (
     github_repo_valid,
 )
 from .indoor_temp import discover_companion_temp_sensors
+from .schedule_times import SCHEDULE_TIME_KEYS
 from .scheduler import (
     ALL_DAYS,
     APPLIES_TO_BOTH,
@@ -1271,7 +1272,17 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         for key in self._removed:
             data.pop(key, None)
 
+        # Issue #890: the wake-up time and bedtime apply live (the entry's update listener), so a save that changes
+        # only those two needs no reload; any other change in the same save still does.
+        changed = {k for k in {*self.config_entry.data, *data} if self.config_entry.data.get(k) != data.get(k)}
+        live_only = bool(changed) and changed <= set(SCHEDULE_TIME_KEYS)
+
         self.hass.config_entries.async_update_entry(self.config_entry, data=data)
+        if live_only:
+            _LOGGER.info("Options section saved (wake-up time / bedtime only) — applied without a reload")
+            self._updates = {}
+            self._removed = set()
+            return
         # Issue #812: entry-scoped issue_id + data={"entry_id": ...} so a
         # multi-zone install's Repairs "Fix" targets THIS zone specifically,
         # not always the first config entry — see repairs.py's

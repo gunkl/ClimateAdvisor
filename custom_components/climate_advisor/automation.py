@@ -354,6 +354,7 @@ from .remote_offset import (
     startup_wait_s,
     step_f,
 )
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
 from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, vacation_edges
 from .setpoint_verify_decision import (
     ModeAlignmentOutcome,
@@ -1180,7 +1181,9 @@ def pre_cool_waking_date(at: datetime, config: dict) -> date:
     """
     local = dt_util.as_local(at)
     try:
-        _h, _m = (int(x) for x in str(pre_cool_sleep_window_config(config)["wake_time"]).split(":")[:2])
+        _h, _m = (
+            int(x) for x in str(schedule_time(pre_cool_sleep_window_config(config), CONF_WAKE_TIME)).split(":")[:2]
+        )
         wake = dt_time(_h, _m)
     except ValueError, TypeError:
         wake = dt_time(6, 30)
@@ -1573,8 +1576,8 @@ def pre_cool_sleep_window_config(config: dict) -> dict:
     """
     return {
         **config,
-        "sleep_time": config.get("sleep_time") or "22:30",
-        "wake_time": config.get("wake_time") or "06:30",
+        "sleep_time": schedule_time(config, CONF_SLEEP_TIME) or "22:30",
+        "wake_time": schedule_time(config, CONF_WAKE_TIME) or "06:30",
     }
 
 
@@ -1591,8 +1594,8 @@ def _in_sleep_window(now: datetime, config: dict) -> bool:
     """
     from datetime import time as dt_time  # noqa: PLC0415
 
-    sleep_time = config.get("sleep_time")
-    wake_time = config.get("wake_time")
+    sleep_time = schedule_time(config, CONF_SLEEP_TIME)
+    wake_time = schedule_time(config, CONF_WAKE_TIME)
     if not sleep_time or not wake_time:
         return False
     try:
@@ -1847,8 +1850,8 @@ def compute_bedtime_setback(
         depth = default_depth
     else:
         # Parse wake and sleep times to compute overnight duration
-        wake_str = config.get("wake_time", "06:30")
-        sleep_str = config.get("sleep_time", "22:30")
+        wake_str = schedule_time(config, CONF_WAKE_TIME, "06:30")
+        sleep_str = schedule_time(config, CONF_SLEEP_TIME, "22:30")
         wake_parts = wake_str.split(":")
         sleep_parts = sleep_str.split(":")
         wake_minutes = int(wake_parts[0]) * 60 + int(wake_parts[1])
@@ -6518,7 +6521,7 @@ class AutomationEngine:
         if band is None or since is None:
             return None
         try:
-            _wp = str(self.config.get("wake_time")).split(":")
+            _wp = str(schedule_time(self.config, CONF_WAKE_TIME)).split(":")
             wake = since.replace(hour=int(_wp[0]), minute=int(_wp[1]), second=0, microsecond=0)
             if wake <= since:
                 wake += timedelta(days=1)
@@ -8388,7 +8391,7 @@ class AutomationEngine:
         None outside that window, with no classification, or when the wake time is unset. A pure read.
         """
         c = self._current_classification
-        wake = self.config.get("wake_time")
+        wake = schedule_time(self.config, CONF_WAKE_TIME)
         if c is None or not wake:
             return None
         now = now or dt_util.now()
@@ -13487,8 +13490,8 @@ class AutomationEngine:
         if _in_sleep_window(now, self.config):
             _LOGGER.info(
                 "Grace expired: in bedtime window (%s–%s) — applying bedtime setback",
-                self.config.get("sleep_time"),
-                self.config.get("wake_time"),
+                schedule_time(self.config, CONF_SLEEP_TIME),
+                schedule_time(self.config, CONF_WAKE_TIME),
             )
             await self.handle_bedtime()
             return
@@ -13589,9 +13592,26 @@ class AutomationEngine:
         until = getattr(self, "_stop_early_until", None)  # getattr: tests build engines via __new__
         return until is not None and now < until
 
+    def reconcile_stop_early(self, now: datetime) -> str | None:
+        """After the bedtime changed: None (no early turn-down), "restarted" or "kept" (Issue #890).
+
+        An early turn-down is armed until the bedtime it was started for. When the next bedtime is now LATER than that
+        (compared as moments, so 23:30 -> 00:30 counts, #1376), the sleep band would end before the real bedtime and the
+        heat would run: the turn-down is forgotten and the next 5-minute check decides again. A bedtime that moved
+        earlier leaves it in place (the sleep window starts at the new bedtime anyway).
+        """
+        if not self.stop_early_active(now):
+            return None
+        new_bed = self._next_bedtime(now)
+        until = self._stop_early_until
+        if new_bed is not None and until is not None and new_bed > until:
+            self._stop_early_until = None
+            return "restarted"
+        return "kept"
+
     def _next_bedtime(self, now: datetime) -> datetime | None:
         """The next ``sleep_time`` after ``now`` (local), or None when it is unset or malformed."""
-        raw = self.config.get("sleep_time")
+        raw = schedule_time(self.config, CONF_SLEEP_TIME)
         if not raw:
             return None
         try:
@@ -13706,7 +13726,9 @@ class AutomationEngine:
         # step — that delayed the sleep band up to 30 minutes. When sleep_time/wake_time are unset
         # _in_sleep_window() cannot answer (returns False), so keep the prior behavior there.
         if self._temp_command_time is not None and seconds_since(self._temp_command_time, now=dt_util.now()) < 30:
-            _sleep_cfg_known = bool(self.config.get("sleep_time") and self.config.get("wake_time"))
+            _sleep_cfg_known = bool(
+                schedule_time(self.config, CONF_SLEEP_TIME) and schedule_time(self.config, CONF_WAKE_TIME)
+            )
             if not _sleep_cfg_known or _in_sleep_window(self._temp_command_time, self.config):
                 _LOGGER.info(
                     "handle_bedtime: skipping — setpoint write within last 30s "

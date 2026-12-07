@@ -71,6 +71,7 @@ from .fan_status import is_ca_fan_running
 from .hvac_action import is_hvac_action_active
 from .record_text import record_en
 from .remote_offset import remote_offset_lines, remote_offset_view_for
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
 from .setpoint_combinations import vacation_edges
 from .swing import swing_tolerance, thermostat_holds_direction, within_thermostat_hysteresis
 from .temperature import (
@@ -1556,8 +1557,8 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             # Issue #1347: the vacation band the engine arms (optional setpoints, else away -/+ 3 °F).
             f"  vacation_band:   [{_vac_heat:g}, {_vac_cool:g}]"
             f" ({'configured' if _vac_configured else 'away -/+ 3°F'})",
-            f"  wake_time:       {cfg.get('wake_time', 'unknown')}",
-            f"  sleep_time:      {cfg.get('sleep_time', 'unknown')}",
+            f"  wake_time:       {schedule_time(cfg, CONF_WAKE_TIME, 'unknown')}",
+            f"  sleep_time:      {schedule_time(cfg, CONF_SLEEP_TIME, 'unknown')}",
             f"  briefing_time:   {cfg.get('briefing_time', 'unknown')}",
             f"  ai_enabled:      {cfg.get('ai_enabled', 'unknown')}",
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",

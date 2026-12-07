@@ -818,6 +818,14 @@
       "thermal_learning": {
         "name": "Теплове навчання"
       }
+    },
+    "time": {
+      "wake_time": {
+        "name": "Час пробудження"
+      },
+      "sleep_time": {
+        "name": "Час сну"
+      }
     }
   },
   "selector": {

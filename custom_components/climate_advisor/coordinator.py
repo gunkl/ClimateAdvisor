@@ -519,6 +519,20 @@ from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolera
 from .room_balance import LiveRoom
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import main_indoor_entity, stored_rooms
+from .schedule_times import (
+    CONF_SLEEP_TIME,
+    CONF_WAKE_TIME,
+    DEFAULT_SCHEDULE_TIMES,
+    HELD_KEY,
+    RELEASED_BY,
+    apply_schedule_time,
+    held_to_state,
+    holds_until,
+    normalize_schedule_time,
+    restore_held,
+    schedule_time,
+    time_for_next_event,
+)
 from .scheduler import (
     COST_TAG_HIGH,
     Schedule,
@@ -1481,6 +1495,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # harness, which has no real ConfigEntry).
         self._entry_id: str = entry_id
         self._unsub_listeners: list[Any] = []
+        # Issue #890: the wake-up / bedtime timers (re-armed when a time changes) and a change held for the next event.
+        self._unsub_wake_timer: Any | None = None
+        self._unsub_bed_timer: Any | None = None
+        self._pending_schedule_times: dict[str, str] = {}
+        self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
+        self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
         self._resolved_sensors: list[str] = []
         # Restart-cause diagnostics (Issue #403): set True when a homeassistant.restart/stop
@@ -2128,13 +2148,217 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return  # switched off again before the reconcile finished
         await self.async_request_refresh()
 
+    def _arm_wake_timer(self, wake_time: time) -> None:
+        """(Re)arm the daily wake-up timer for ``wake_time``; a timer armed before is cancelled first (Issue #890)."""
+        self._unarm_timer("_unsub_wake_timer")
+        self._unsub_wake_timer = async_track_time_change(
+            self.hass,
+            self._zone_scoped(self._async_morning_wakeup),
+            hour=wake_time.hour,
+            minute=wake_time.minute,
+            second=0,
+        )
+        self._unsub_listeners.append(self._unsub_wake_timer)
+
+    def _arm_bed_timer(self, sleep_time: time) -> None:
+        """(Re)arm the daily bedtime timer for ``sleep_time``; a timer armed before is cancelled first (Issue #890)."""
+        self._unarm_timer("_unsub_bed_timer")
+        self._unsub_bed_timer = async_track_time_change(
+            self.hass,
+            self._zone_scoped(self._async_bedtime),
+            hour=sleep_time.hour,
+            minute=sleep_time.minute,
+            second=0,
+        )
+        self._unsub_listeners.append(self._unsub_bed_timer)
+
+    def _unarm_timer(self, attr: str) -> None:
+        """Cancel the timer held in ``attr`` and forget it, so the unload sweep never cancels it twice."""
+        unsub = getattr(self, attr, None)
+        if unsub is None:
+            return
+        unsub()
+        if unsub in self._unsub_listeners:
+            self._unsub_listeners.remove(unsub)
+        setattr(self, attr, None)
+
+    # ---- Wake-up time and bedtime as live settings (Issue #890) ----
+
+    def schedule_time_setting(self, key: str) -> str:
+        """The wake-up time or bedtime the occupant has set (``"HH:MM:SS"``): what the time entity shows.
+
+        A change held for the next wake-up or bedtime (``apply_schedule_time``) is included, so the entity and
+        Settings show what was set even while the zone still plans from the previous time.
+        """
+        held: str | None = getattr(self, "_pending_schedule_times", {}).get(key)
+        if held:
+            return held
+        return (
+            normalize_schedule_time(schedule_time(self.config, key, DEFAULT_SCHEDULE_TIMES[key]))
+            or (DEFAULT_SCHEDULE_TIMES[key])
+        )
+
+    async def async_set_schedule_time(self, key: str, value: time) -> None:
+        """Set the wake-up time or bedtime for good (the time entity's setter, Issue #890).
+
+        Written to this zone's config entry exactly as Settings writes it, then applied to the running zone; it
+        never reloads the integration.
+        """
+        new = normalize_schedule_time(value)
+        assert new is not None  # narrowing: a ``time`` always normalizes
+        entry = self.hass.config_entries.async_get_entry(self._entry_id) if self._entry_id else None
+        if entry is not None and entry.data.get(key) != new:
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, key: new})
+        self.apply_schedule_time(key, new)
+
+    def apply_schedule_time(self, key: str, raw: Any) -> bool:
+        """Make a changed wake-up time or bedtime take effect (Issue #890); False when nothing changed.
+
+        Occupant view: planning follows the new time from its next step. A change that would flip the household
+        between awake and asleep right now is held until the matching wake-up or bedtime has happened (see
+        ``schedule_times.holds_until``), so nothing is repeated or skipped; every other change applies at once: the
+        wake-up / bedtime timer is re-armed, an early turn-down is re-evaluated, a planned overnight pre-cool is
+        re-planned. Logs one INFO line naming the change and what was already decided. Never raises.
+        """
+        new = normalize_schedule_time(raw)
+        if new is None:
+            _LOGGER.warning("Schedule time change ignored: %s is not a time (%r)", key, raw)
+            return False
+        if new == self.schedule_time_setting(key):
+            return False
+        label = "Wake-up time" if key == CONF_WAKE_TIME else "Bedtime"
+        before = self.schedule_time_setting(key)
+        held = self._pending_schedule_times
+        in_use = normalize_schedule_time(schedule_time(self.config, key, DEFAULT_SCHEDULE_TIMES[key]))
+        if new == in_use:
+            held.pop(key, None)
+            self._held_schedule_at.pop(key, None)
+            _LOGGER.info("%s changed %s -> %s: the held change is dropped, planning is unchanged", label, before, new)
+        elif holds_until(key, new, self.config, dt_util.now(), _in_sleep_window):
+            held[key] = new
+            self._held_schedule_at[key] = dt_util.now().isoformat()
+            _LOGGER.info(
+                "%s changed %s -> %s: held until the next %s, planning keeps %s until then (today's %s already "
+                "happened)",
+                label,
+                before,
+                new,
+                "bedtime" if key == CONF_WAKE_TIME else "wake-up",
+                in_use,
+                "wake-up" if key == CONF_WAKE_TIME else "bedtime",
+            )
+        else:
+            held.pop(key, None)
+            self._held_schedule_at.pop(key, None)
+            self._commit_schedule_time(key, new, label, before)
+        self._spawn(self._async_save_state())  # a waiting change is saved with the state, so a restart keeps it
+        self.async_update_listeners()  # the time entity
+        return True
+
+    def _restore_held_schedule_time(self) -> None:
+        """At setup: put back a change that was waiting for the next bedtime / wake-up before a restart (Issue #890).
+
+        Only a change saved as waiting is restored (``schedule_times.restore_held``); nothing is inferred, so a
+        restart with no time edited behaves exactly as without this feature.
+        """
+        raw, self._restored_held_schedule_times = self._restored_held_schedule_times, None
+        if not raw:
+            return
+        try:
+            keep, applied = restore_held(raw, self.config, dt_util.now())
+        except Exception:  # noqa: BLE001 - a restart must never fail on this: the saved time simply applies
+            _LOGGER.debug("Restoring a held schedule time failed", exc_info=True)
+            return
+        for key, rec in keep.items():
+            self._pending_schedule_times[key] = normalize_schedule_time(self.config.get(key)) or rec["saved"]
+            self._held_schedule_at[key] = rec["held_at"]
+            self.config[key] = rec["in_use"]
+            _LOGGER.info(
+                "%s %s is still waiting for the next %s after the restart; planning keeps %s until then",
+                "Wake-up time" if key == CONF_WAKE_TIME else "Bedtime",
+                self._pending_schedule_times[key],
+                "bedtime" if key == CONF_WAKE_TIME else "wake-up",
+                rec["in_use"],
+            )
+        for key, saved in applied.items():
+            _LOGGER.info(
+                "%s %s was waiting for the next %s, which came while Home Assistant was down: applied now",
+                "Wake-up time" if key == CONF_WAKE_TIME else "Bedtime",
+                saved,
+                "bedtime" if key == CONF_WAKE_TIME else "wake-up",
+            )
+
+    def _commit_schedule_time(self, key: str, new: str, label: str, before: str) -> None:
+        """Plan from ``new`` from now on: the live config, the re-armed timer and the plans that read it."""
+        apply_schedule_time(self.config, key, new)
+        parsed = _parse_time(new)
+        if key == CONF_WAKE_TIME:
+            self._arm_wake_timer(parsed)
+        else:
+            self._arm_bed_timer(parsed)
+        decided: list[str] = []
+        try:
+            engine = getattr(self, "automation_engine", None)
+            if key == CONF_SLEEP_TIME and engine is not None:
+                outcome = engine.reconcile_stop_early(dt_util.now())
+                if outcome == "restarted":
+                    decided.append("the early turn-down had started and is re-evaluated against the new bedtime")
+                elif outcome == "kept":
+                    decided.append("the early turn-down had already started and stays")
+            decided.extend(self._replan_pre_cool_for_new_times())
+        except Exception:  # noqa: BLE001 - a plan read must never fail a time change
+            _LOGGER.debug("Re-planning after a schedule time change failed", exc_info=True)
+        _LOGGER.info(
+            "%s changed %s -> %s: applied now, timer re-armed%s",
+            label,
+            before,
+            new,
+            f"; {'; '.join(decided)}" if decided else "; nothing planned for tonight was affected",
+        )
+        self._spawn(self.async_request_refresh())
+
+    def _replan_pre_cool_for_new_times(self) -> list[str]:
+        """Re-plan a pending overnight pre-cool after a wake-up time or bedtime change; what was already decided."""
+        if not getattr(self, "_pre_cool_trigger_scheduled", False):
+            return []
+        trigger = getattr(self, "_pre_cool_trigger_dt", None)
+        if trigger is None or trigger <= dt_util.now():
+            return ["tonight's pre-cool has already started and is kept"]
+        self._cancel_pre_cool_trigger()
+        self._pre_cool_trigger_scheduled = False
+        self._pre_cool_trigger_dt = None
+        self._pre_cool_target = None
+        self._pre_cool_status = None
+        self._maybe_schedule_pre_cool()
+        if self._pre_cool_trigger_scheduled:
+            return ["the overnight pre-cool was re-planned"]
+        return [
+            "no overnight pre-cool is planned for the new time (it has passed or is not needed); the old one is dropped"
+        ]
+
+    def _schedule_time_for_next_event(self, key: str, default: str) -> Any:
+        """The wake-up time or bedtime that ``key``'s next event will use (a held change included once released)."""
+        return time_for_next_event(
+            key, self.config, getattr(self, "_pending_schedule_times", None), dt_util.now(), default
+        )
+
+    def _release_held_schedule_times(self, event: str) -> None:
+        """A wake-up (``event`` = CONF_WAKE_TIME) or bedtime (CONF_SLEEP_TIME) just happened: apply what it held."""
+        held = getattr(self, "_pending_schedule_times", None)
+        if not held:
+            return
+        for key in [k for k in held if RELEASED_BY[k] == event]:
+            new = held.pop(key)
+            self._held_schedule_at.pop(key, None)
+            label = "Wake-up time" if key == CONF_WAKE_TIME else "Bedtime"
+            self._commit_schedule_time(key, new, label, normalize_schedule_time(schedule_time(self.config, key)) or "")
+        self._spawn(self._async_save_state())
+
     async def async_setup(self) -> None:
         """Set up scheduled events and state listeners."""
 
         # Parse schedule times
         briefing_time = _parse_time(self.config.get("briefing_time", "06:00"))
-        wake_time = _parse_time(self.config.get("wake_time", "06:30"))
-        sleep_time = _parse_time(self.config.get("sleep_time", "22:30"))
 
         # Schedule: daily briefing
         self._unsub_listeners.append(
@@ -2147,27 +2371,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         )
 
-        # Schedule: morning wake-up
-        self._unsub_listeners.append(
-            async_track_time_change(
-                self.hass,
-                self._zone_scoped(self._async_morning_wakeup),
-                hour=wake_time.hour,
-                minute=wake_time.minute,
-                second=0,
-            )
-        )
+        # Issue #890: a wake-up time / bedtime change that was waiting before this restart stays waiting.
+        self._restore_held_schedule_time()
+        wake_time = _parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30"))
+        sleep_time = _parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30"))
 
-        # Schedule: bedtime
-        self._unsub_listeners.append(
-            async_track_time_change(
-                self.hass,
-                self._zone_scoped(self._async_bedtime),
-                hour=sleep_time.hour,
-                minute=sleep_time.minute,
-                second=0,
-            )
-        )
+        # Schedule: morning wake-up and bedtime (Issue #890: re-armed when either time changes while running)
+        self._arm_wake_timer(wake_time)
+        self._arm_bed_timer(sleep_time)
 
         # Schedule: midnight — finalize daily record and reset
         self._unsub_listeners.append(
@@ -3036,6 +3247,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self.claude_client:
             await self.async_load_investigation_reports()
 
+        # Issue #890: read with .get so a state file from before this key (or a downgrade round trip) loads as before.
+        self._restored_held_schedule_times = (state or {}).get(HELD_KEY)
+
         if not state:
             _LOGGER.debug("No persisted state found — starting fresh")
             # Issue #1357: a restart with no state file is still a restart; classify and record it.
@@ -3517,6 +3731,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 else None
             ),
             "companion_proven": self._companion_proven_to_dict(),  # Issue #1775
+            # Issue #890: additive; older versions ignore it, a state file without it reads as "nothing waiting".
+            HELD_KEY: held_to_state(
+                getattr(self, "config", None) or {},
+                getattr(self, "_pending_schedule_times", None) or {},
+                getattr(self, "_held_schedule_at", None) or {},
+            ),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
             "vent_k_relearn_1505": getattr(self, "_vent_k_relearn_1505", False),
@@ -8386,7 +8606,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         cfg = dict(self.config)
         # Issue #1722: the sleep rule travels to the worker as data ([sleep, wake]; the worker applies the same
         # hass-free rule), under the same condition the in-process predicate was built.
-        sleep_window = [cfg.get("sleep_time"), cfg.get("wake_time")] if cfg.get("sleep_indoor_temp_entity") else None
+        sleep_window = (
+            [schedule_time(cfg, CONF_SLEEP_TIME), schedule_time(cfg, CONF_WAKE_TIME)]
+            if cfg.get("sleep_indoor_temp_entity")
+            else None
+        )
         # Issue #1432: the separate sleep sensor (None: none configured, or it is the primary): the per-room model
         # needs it modelled before it is used, so sleep hours are never forecast from the thermostat's room.
         sleep = cfg.get("sleep_indoor_temp_entity") or None
@@ -8415,8 +8639,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             now = dt_util.now()
             node = self._v4_node_inputs()
-            sleep_t = _parse_time(self.config.get("sleep_time", "22:30"))
-            wake_t = _parse_time(self.config.get("wake_time", "06:30"))
+            sleep_t = _parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30"))
+            wake_t = _parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30"))
             async with self._v4_fit_lock():
                 record = await self._process_job(
                     "v4_night_replay",
@@ -9471,8 +9695,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             can_cool=service.cool,
             released_now=tuple(f for f in ("heat", "cool") if service.released(f)),
             unit=self.config.get("temp_unit", "fahrenheit"),
-            wake_time=_parse_time(self.config.get("wake_time", "06:30")),
-            sleep_time=_parse_time(self.config.get("sleep_time", "22:30")),
+            wake_time=_parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30")),
+            sleep_time=_parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30")),
             fan_mode=self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
             comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
@@ -10142,8 +10366,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
         return (
             sleep_node,
-            self.config.get("sleep_time") if sleep_node else None,
-            self.config.get("wake_time") if sleep_node else None,
+            schedule_time(self.config, CONF_SLEEP_TIME) if sleep_node else None,
+            schedule_time(self.config, CONF_WAKE_TIME) if sleep_node else None,
         )
 
     def _v4_cycle_kwargs(
@@ -11697,8 +11921,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if suggestions is None:
             # Issue #1341: the learner's messages, so the briefing renders them in the viewer's language.
             suggestions = self.learning.generate_suggestion_msgs()
-        wake_time = _parse_time(self.config.get("wake_time", "06:30"))
-        sleep_time = _parse_time(self.config.get("sleep_time", "22:30"))
+        # Issue #890: the briefing quotes the time each event will actually use (a held change counts once released).
+        wake_time = _parse_time(self._schedule_time_for_next_event(CONF_WAKE_TIME, "06:30"))
+        sleep_time = _parse_time(self._schedule_time_for_next_event(CONF_SLEEP_TIME, "22:30"))
 
         thermal_model = {}
         if self.config.get("learning_enabled", True):
@@ -12067,11 +12292,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     async def _async_morning_wakeup(self, now: datetime) -> None:
         """Handle morning wake-up."""
+        self._release_held_schedule_times(CONF_WAKE_TIME)  # Issue #890: a bedtime held since today's bedtime
         _indoor_temp = self._get_indoor_temp()
         await decide(self, self.automation_engine.handle_morning_wakeup, indoor_temp=_indoor_temp)
 
     async def _async_bedtime(self, now: datetime) -> None:
         """Handle bedtime setback."""
+        self._release_held_schedule_times(CONF_SLEEP_TIME)  # Issue #890: a wake-up time held since this morning
         await decide(self, self.automation_engine.handle_bedtime)
 
     def _resolve_tou_schedule_state(self) -> None:
@@ -21919,8 +22146,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Build list of upcoming scheduled events as (datetime, description).
         # Using full datetimes (not time objects) so cross-midnight events like
         # pre-cool (e.g. 2:30 AM tomorrow) compare correctly against now.
-        wake_time = self.config.get("wake_time", "06:30:00")
-        sleep_time = self.config.get("sleep_time", "22:30:00")
+        wake_time = schedule_time(self.config, CONF_WAKE_TIME, "06:30:00")
+        sleep_time = schedule_time(self.config, CONF_SLEEP_TIME, "22:30:00")
         briefing_time = self.config.get("briefing_time", "06:00:00")
 
         def _parse_time(t: str) -> time:
@@ -22308,8 +22535,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 end if historical else max(end, now.timestamp()) + ahead_s,
                 tz=now.tzinfo or _aware_tz(datetime.now().astimezone()),
                 sleep_sensor=self.config.get("sleep_indoor_temp_entity"),
-                sleep_time=self.config.get("sleep_time"),
-                wake_time=self.config.get("wake_time"),
+                sleep_time=schedule_time(self.config, CONF_SLEEP_TIME),
+                wake_time=schedule_time(self.config, CONF_WAKE_TIME),
             )
         except Exception:  # noqa: BLE001 - display only: an unbroken line beats no line
             _LOGGER.debug("chart: sensor swap times failed", exc_info=True)
@@ -23910,7 +24137,7 @@ def _compute_pre_cool_trigger_time_pure(
         )
 
     # Fallback: wake_time - offset
-    wake_str = config.get("wake_time", "06:30")
+    wake_str = schedule_time(config, CONF_WAKE_TIME, "06:30")
     wake_h, wake_m = int(wake_str.split(":")[0]), int(wake_str.split(":")[1])
     wake_dt = dt_util.as_local(datetime.combine(today, time(wake_h, wake_m)).replace(tzinfo=None))
     # If wake_time already passed, schedule for tomorrow night
@@ -23922,7 +24149,7 @@ def _compute_pre_cool_trigger_time_pure(
         # Issue #1371: never earlier than bedtime (a short night, e.g. 02:00 -> 05:00, would put wake - 4 h
         # before the occupant is asleep). Bedtime is the last sleep_time before this wake time.
         try:
-            _sp = str(config.get("sleep_time", "22:30")).split(":")
+            _sp = str(schedule_time(config, CONF_SLEEP_TIME, "22:30")).split(":")
             sleep_dt = dt_util.as_local(
                 datetime.combine(wake_at.date(), time(int(_sp[0]), int(_sp[1]))).replace(tzinfo=None)
             )
@@ -24065,8 +24292,8 @@ def _compute_target_band_schedule(
     # Issue #1076: the away/vacation setback edges are the raw config values, exactly what the engine's
     # select_comfort_band() commands -- no trend setback_modifier (see docstring).
 
-    wake_time = _parse_time(config.get("wake_time", "06:30"))
-    sleep_time_cfg = _parse_time(config.get("sleep_time", "22:30"))
+    wake_time = _parse_time(schedule_time(config, CONF_WAKE_TIME, "06:30"))
+    sleep_time_cfg = _parse_time(schedule_time(config, CONF_SLEEP_TIME, "22:30"))
     wake_h = wake_time.hour + wake_time.minute / 60.0
     sleep_h = sleep_time_cfg.hour + sleep_time_cfg.minute / 60.0
     wake_ramp_h = 2.0
@@ -24562,7 +24789,7 @@ def _build_predicted_indoor_future(
             if _wct is not None:
                 _ode_pc_trigger_h = _wct.hour + _wct.minute / 60.0 + PRE_COOL_POST_NAT_VENT_DELAY_MINUTES / 60.0
             else:
-                _wake_str = config.get("wake_time", "06:30")
+                _wake_str = schedule_time(config, CONF_WAKE_TIME, "06:30")
                 _wake_h_raw = int(_wake_str.split(":")[0]) + int(_wake_str.split(":")[1]) / 60.0
                 _ode_pc_trigger_h = _wake_h_raw - PRE_COOL_WAKE_OFFSET_HOURS
             _ode_pc_target = compute_pre_cool_target(config, _ode_pc_modifier)

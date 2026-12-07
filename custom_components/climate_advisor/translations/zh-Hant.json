@@ -818,6 +818,14 @@
       "thermal_learning": {
         "name": "熱學習"
       }
+    },
+    "time": {
+      "wake_time": {
+        "name": "起床時間"
+      },
+      "sleep_time": {
+        "name": "就寢時間"
+      }
     }
   },
   "selector": {

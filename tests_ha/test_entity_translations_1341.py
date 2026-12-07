@@ -36,6 +36,8 @@ ENGLISH_BEFORE = {
     "automation_status": ("sensor.house_status", "House Status"),
     "thermal_learning": ("switch.house_thermal_learning", "House Thermal learning"),  # Issue #1545
     "windows_recommended": ("binary_sensor.house_windows_recommended", "House Windows recommended"),
+    "wake_time": ("time.house_wake_up_time", "House Wake-up time"),  # Issue #890
+    "sleep_time": ("time.house_bedtime", "House Bedtime"),  # Issue #890
     "compliance_score": ("sensor.house_comfort_score", "House Comfort Score"),
     "contact_status": ("sensor.house_contact_sensors", "House Contact Sensors"),
     "cool_threshold": ("sensor.house_cool_threshold", "House Cool Threshold"),
@@ -94,7 +96,7 @@ async def test_english_install_keeps_its_entity_ids_and_friendly_names(make_hous
     assert {k: v[:2] for k, v in found.items()} == {**ENGLISH_BEFORE, "trend_direction": ("sensor.house_trend", None)}
     # 21 sensors + the two switches (Automation, Thermal learning #1545) + the Windows recommended binary sensor
     # (#1749), every one named by its translation key (no hard-coded name).
-    assert len(found) == 24
+    assert len(found) == 26  # + the Wake-up time and Bedtime entities (#890)
     reg = er.async_get(house.hass)
     for entry in er.async_entries_for_config_entry(reg, house.ca_entry.entry_id):
         assert entry.translation_key == entry.unique_id.removeprefix(f"{house.ca_entry.entry_id}_")

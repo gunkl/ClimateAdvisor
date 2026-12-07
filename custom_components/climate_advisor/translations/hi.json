@@ -818,6 +818,14 @@
       "thermal_learning": {
         "name": "थर्मल लर्निंग"
       }
+    },
+    "time": {
+      "wake_time": {
+        "name": "जागने का समय"
+      },
+      "sleep_time": {
+        "name": "सोने का समय"
+      }
     }
   },
   "selector": {

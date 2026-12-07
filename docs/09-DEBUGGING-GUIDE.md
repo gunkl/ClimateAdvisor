@@ -40,7 +40,7 @@ Climate Advisor exposes several sensor entities in Home Assistant. These persist
 > carries. The key is the unique-id suffix: `automation_status` (Status), `trend_direction` (Trend), `next_human_action`
 > (Your Next Action), `compliance_score` (Comfort Score), `contact_status` (Contact Sensors), `effective_target_temp`
 > (Target Temperature), `indoor_temp`, `outdoor_temp`, and otherwise the entity's name in snake case (`day_type`,
-> `fan_status`, `ai_status`, `occupancy_mode`, `last_action_reason`, ...); the switch is `automation_enabled`.
+> `fan_status`, `ai_status`, `occupancy_mode`, `last_action_reason`, ...); the switches are `automation_enabled` and `thermal_learning`, and the two time entities are `wake_time` and `sleep_time` (Issue #890: the zone's Wake-up time and Bedtime; the INFO log lines "Wake-up time changed" / "Bedtime changed" say whether a change applied now or was held, and what was already decided).
 
 
 | Sensor | Entity ID | State | Key Attributes | Debugging Value |

@@ -59,6 +59,7 @@ from .nat_vent_plan import (
     resolve_window_pair,
     resolve_with_fallback,
 )
+from .schedule_times import CONF_SLEEP_TIME, schedule_time
 from .temperature import FAHRENHEIT, format_temp, free_cooling_direction_ok, from_fahrenheit
 from .timeline_surfaces import TimelineWindows, operations_msgs, timeline_windows
 
@@ -980,7 +981,7 @@ def _tldr_msg(
             hot_events=hot_events,
             now=now,
         )
-    sleep_time = config["sleep_time"]
+    sleep_time = schedule_time(config, CONF_SLEEP_TIME)
     occupancy_mode = facts.occupancy_mode
 
     # --- Day Type row ---

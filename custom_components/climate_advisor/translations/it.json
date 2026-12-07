@@ -818,6 +818,14 @@
       "thermal_learning": {
         "name": "Apprendimento termico"
       }
+    },
+    "time": {
+      "wake_time": {
+        "name": "Ora della sveglia"
+      },
+      "sleep_time": {
+        "name": "Ora di andare a letto"
+      }
     }
   },
   "selector": {

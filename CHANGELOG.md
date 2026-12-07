@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.1.0] — 2026-12-06 (pre-release)
+## [1.0.9] — 2026-12-06 (pre-release)
 
 ### Added
 - #1545: a "Thermal learning" switch on each zone's device (on by default) lets you stop the thermal models from learning while another heat source warms the house, for example a heat pump or a fireplace. While it is off, none of the zone's models learn (the standard model v4, the older v3 model, the heating and cooling cycle model and the radiator model): their fits are skipped, and the chart-log rows written meanwhile are marked so that no later refit learns from that period either. The models keep every value they have and keep predicting; monitoring, the chart log, predictions, prediction scoring, comfort and suggestions keep running. When you turn the switch back on, learning resumes one hour later, because the other source's heat lingers in the house. The state survives a restart. The Status card and the diagnostics say whether learning is paused and why, the Activity log shows when it paused and resumed, the AI Investigator is told, and Home Assistant shows a Repairs notice if the switch stays off for more than 7 days. You can switch it from an automation, for example off while the heat pump runs (an example is in `docs/configuration-options.md`).

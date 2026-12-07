@@ -2288,6 +2288,35 @@ class TestOptionsFlowMenu:
         assert kwargs["translation_key"] == "reload_needed"
         assert kwargs["data"] == {"entry_id": flow.config_entry.entry_id}
 
+    def test_schedule_save_changing_only_wake_and_bedtime_raises_no_reload_card(self):
+        """Issue #890: the wake-up time and bedtime apply live, so changing only those needs no reload."""
+        from unittest.mock import patch
+
+        flow, captured = _make_options_flow({**FULL_CONFIG, "briefing_time": "06:00:00"})
+        with patch("custom_components.climate_advisor.config_flow.ir.async_create_issue") as mock_create:
+            asyncio.run(
+                flow.async_step_schedule(
+                    {"wake_time": "07:15:00", "sleep_time": "23:00:00", "briefing_time": "06:00:00"}
+                )
+            )
+
+        mock_create.assert_not_called()
+        assert captured["data"]["wake_time"] == "07:15:00" and captured["data"]["sleep_time"] == "23:00:00"
+
+    def test_schedule_save_changing_the_briefing_time_still_raises_the_reload_card(self):
+        """Issue #890: any other Schedule field still needs a reload, even when the save also moves the wake-up."""
+        from unittest.mock import patch
+
+        flow, _ = _make_options_flow({**FULL_CONFIG, "briefing_time": "06:00:00"})
+        with patch("custom_components.climate_advisor.config_flow.ir.async_create_issue") as mock_create:
+            asyncio.run(
+                flow.async_step_schedule(
+                    {"wake_time": "07:15:00", "sleep_time": "23:00:00", "briefing_time": "05:30:00"}
+                )
+            )
+
+        mock_create.assert_called_once()
+
 
 # ---------------------------------------------------------------------------
 # Options flow — notifications step (Issue #50)

@@ -152,3 +152,89 @@ async def test_times_are_local_wall_clock(make_house):
     engine.handle_bedtime.assert_not_awaited()
     await house.advance(minutes=20)  # 08:05 local
     assert engine.handle_bedtime.await_count == 1
+
+
+# ---- A restart keeps a held change held (the reviewer's repro) ----
+
+_MORNING = datetime(2026, 1, 15, 6, 0, tzinfo=UTC)  # before today's wake-up, so the real wake-up and bedtime run
+
+
+async def _house_through(make_house, hours: float, **kwargs):
+    house = await make_house(
+        start=_MORNING,
+        initial_indoor_f=68.0,
+        outdoor_f=35.0,
+        high_f=45.0,
+        low_f=28.0,
+        initial_hvac_mode="heat",
+        startup="settled",
+        ca_config=dict(_CONFIG),
+        **kwargs,
+    )
+    await house.advance(hours=hours)
+    return house
+
+
+def _ran(house) -> dict:
+    return dict(house.coordinator._schedule_events_ran)
+
+
+async def test_a_wake_change_held_before_a_restart_stays_held_after_it(make_house):
+    house = await _house_through(make_house, 8)  # 14:05, today's wake-up (06:30) has run
+    assert _ran(house)["wake"] == "2026-01-15"
+    await _set(house, "wake_time", "15:00:00")  # 15:00 is still ahead: held, the zone stays awake
+    assert house.coordinator.config["wake_time"] == "06:30:00"
+
+    await house.restart()
+    engine = _spy(house)
+
+    assert house.coordinator._pending_schedule_times == {"wake_time": "15:00:00"}  # still held, not applied at once
+    assert house.state(_entity_id(house, "wake_time")).state == "15:00:00"  # shown as set
+    assert house.ca_entry.data["wake_time"] == "15:00:00"
+    await house.advance(hours=1, minutes=5)  # 15:10: no second wake-up at the new time
+    engine.handle_morning_wakeup.assert_not_awaited()
+    await house.advance(hours=8)  # 23:10: tonight's bedtime came once and released the change
+    assert engine.handle_bedtime.await_count == 1
+    assert house.coordinator.config["wake_time"] == "15:00:00"
+    await house.advance(hours=16)  # 15:10 next day: the new time applies from the next day
+    assert engine.handle_morning_wakeup.await_count == 1
+
+
+async def test_a_bedtime_change_held_before_a_restart_stays_held_after_it(make_house):
+    house = await _house_through(make_house, 17)  # 23:05, tonight's bedtime (22:30) has run
+    assert _ran(house)["sleep"] == "2026-01-15"
+    await _set(house, "sleep_time", "23:50:00")  # still ahead: held, the zone stays asleep
+    assert house.coordinator.config["sleep_time"] == "22:30:00"
+
+    await house.restart()
+    engine = _spy(house)
+
+    assert house.coordinator._pending_schedule_times == {"sleep_time": "23:50:00"}
+    await house.advance(hours=1)  # 00:10: no second bedtime at the new time
+    engine.handle_bedtime.assert_not_awaited()
+    await house.advance(hours=7)  # 07:10: tomorrow's wake-up came once and released the change
+    assert engine.handle_morning_wakeup.await_count == 1
+    assert house.coordinator.config["sleep_time"] == "23:50:00"
+    await house.advance(hours=16)  # 23:10 next day: not yet
+    engine.handle_bedtime.assert_not_awaited()
+    await house.advance(hours=1)  # 00:10: the new bedtime fired once
+    assert engine.handle_bedtime.await_count == 1
+
+
+async def test_a_state_file_without_the_record_behaves_as_before(make_house):
+    house = await _house_through(make_house, 8)
+    await _set(house, "wake_time", "15:00:00")
+    house.coordinator._schedule_events_ran = {}  # an older state file: the key is missing
+    await house.coordinator._async_save_state()
+    import json
+
+    path = house.coordinator._state_persistence._path
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state.pop("schedule_events_ran")
+    path.write_text(json.dumps(state), encoding="utf-8")
+
+    await house.restart()
+
+    assert house.coordinator._pending_schedule_times == {}  # nothing known to hold: the saved time applies at once
+    assert house.coordinator.config["wake_time"] == "15:00:00"
+    assert house.coordinator._schedule_events_ran == {}

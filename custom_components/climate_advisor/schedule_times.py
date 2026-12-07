@@ -11,6 +11,8 @@ Three rules live here, so every module follows them the same way:
   its automation engine, so a live change written with ``apply_schedule_time`` is seen by every reader at once.
 * Times are stored exactly as Settings stores them, ``"HH:MM:SS"`` local wall-clock (``normalize_schedule_time``);
   seconds are always zero because every timer and window works in whole minutes.
+* Which day's wake-up and bedtime have already run is remembered (``events_ran``), so a restart keeps a held
+  change held (``restart_holds``) instead of applying it at once and repeating or skipping an event.
 * A change that would flip the zone between "awake" and "asleep" right now (a wake-up time moved to a still-future
   time while the household is up, a bedtime moved to an already-passed time) is *held* until the matching event
   happens (``holds_until``), so no wake-up or bedtime is repeated or skipped; every other change applies at once.
@@ -19,7 +21,7 @@ Three rules live here, so every module follows them the same way:
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, MutableMapping
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 CONF_WAKE_TIME = "wake_time"
@@ -112,3 +114,80 @@ def time_for_next_event(
     release = _next_at(config.get(RELEASED_BY[key], DEFAULT_SCHEDULE_TIMES[RELEASED_BY[key]]), now)
     own = _next_at(in_use if in_use is not None else DEFAULT_SCHEDULE_TIMES[key], now)
     return new if release is not None and own is not None and release < own else in_use
+
+
+# The per-zone state file key (additive: older versions ignore it) recording the local date each event last ran.
+EVENT_WAKE = "wake"
+EVENT_SLEEP = "sleep"
+EVENTS_RAN_KEY = "schedule_events_ran"
+
+# A bedtime that ran yesterday evening still describes "asleep" only in the small hours; later than this a missed
+# wake-up (Home Assistant was down at the time) must not be read as "still asleep".
+_SMALL_HOURS_END = time(12, 0)
+
+
+def events_ran(raw: Any) -> dict[str, str]:
+    """The stored ``schedule_events_ran`` as ``{"wake": date, "sleep": date}``; anything unusable is dropped."""
+    if not isinstance(raw, Mapping):
+        return {}
+    return {k: str(raw[k]) for k in (EVENT_WAKE, EVENT_SLEEP) if isinstance(raw.get(k), str) and raw[k]}
+
+
+def _ran_on(ran: Mapping[str, str], event: str) -> date | None:
+    try:
+        return date.fromisoformat(ran[event])
+    except KeyError, ValueError:
+        return None
+
+
+def _awake_since_events(ran: Mapping[str, str], config: Mapping[str, Any], now: datetime) -> bool | None:
+    """Whether today's wake-up / bedtime having run puts the zone awake (True) or asleep (False); None: unknown."""
+    wake_d, sleep_d = _ran_on(ran, EVENT_WAKE), _ran_on(ran, EVENT_SLEEP)
+    today = now.date()
+    wake_t = parse_schedule_time(config.get(CONF_WAKE_TIME) or DEFAULT_SCHEDULE_TIMES[CONF_WAKE_TIME])
+    sleep_t = parse_schedule_time(config.get(CONF_SLEEP_TIME) or DEFAULT_SCHEDULE_TIMES[CONF_SLEEP_TIME])
+    if wake_t is None or sleep_t is None:
+        return None
+    if wake_d == today:
+        # Both ran today: the later one in the day is the latest (a bedtime after midnight comes before the wake-up).
+        return not (sleep_d == today and sleep_t > wake_t)
+    if sleep_d == today:
+        return False
+    # Bedtime before midnight ran yesterday evening: still asleep in the small hours, when no wake-up ran yet today.
+    if sleep_d == today - timedelta(days=1) and sleep_t > wake_t and now.time() < _SMALL_HOURS_END:
+        return False
+    return None
+
+
+def restart_holds(
+    ran: Mapping[str, str], config: Mapping[str, Any], now: datetime, in_window: Callable[[datetime, dict], bool]
+) -> tuple[str, str, str] | None:
+    """After a restart: ``(key, saved time, time to plan from meanwhile)`` for the change to keep held, else None.
+
+    Today's wake-up (or bedtime) ran, and the saved times would now put the zone back in the opposite state: the
+    change was held before the restart. Holding the same change keeps the zone in its state; it releases at the
+    next event exactly as it would have without the restart. Without a record (an older state file) nothing is held.
+    """
+    awake = _awake_since_events(ran, config, now)
+    if awake is None:
+        return None
+    cfg = {k: config.get(k) or DEFAULT_SCHEDULE_TIMES[k] for k in SCHEDULE_TIME_KEYS}
+    if in_window(now, cfg) != awake:  # the saved times already agree with what happened
+        return None
+    wake_t, sleep_t = parse_schedule_time(cfg[CONF_WAKE_TIME]), parse_schedule_time(cfg[CONF_SLEEP_TIME])
+    assert wake_t is not None and sleep_t is not None  # narrowing: checked by _awake_since_events
+    here = now.time().replace(second=0, microsecond=0)
+    # Awake but the saved times say asleep: a wake-up time moved later (still ahead), else a bedtime moved earlier
+    # (already passed). Asleep but the saved times say awake: a bedtime moved later, else a wake-up moved earlier.
+    if awake:
+        order = [CONF_WAKE_TIME] if wake_t > here else []
+        order += [CONF_SLEEP_TIME] if sleep_t <= here else []
+    else:
+        order = [CONF_SLEEP_TIME] if sleep_t > here else []
+        order += [CONF_WAKE_TIME] if wake_t <= here else []
+    stand_in = f"{(now - timedelta(minutes=1)).hour:02d}:{(now - timedelta(minutes=1)).minute:02d}:00"
+    for key in order:
+        # The time in use until the held one releases: just passed, so the zone stays in the state it is in.
+        if in_window(now, {**cfg, key: stand_in}) != awake:
+            return key, cfg[key], stand_in
+    return None

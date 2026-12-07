@@ -27,9 +27,11 @@ from custom_components.climate_advisor.schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
     apply_schedule_time,
+    events_ran,
     holds_until,
     normalize_schedule_time,
     parse_schedule_time,
+    restart_holds,
     schedule_time,
 )
 
@@ -92,6 +94,91 @@ def test_holds_until_only_for_a_change_that_flips_awake_and_asleep(key, new, now
 def test_holds_until_uses_the_defaults_for_a_zone_that_has_not_chosen():
     assert holds_until(CONF_WAKE_TIME, "11:00:00", {}, _at(8), _in_sleep_window) is True
     assert holds_until(CONF_WAKE_TIME, "07:00:00", {}, _at(20), _in_sleep_window) is False
+
+
+# ---------------------------------------------------------------- a restart keeps a held change held
+
+_TODAY, _YESTERDAY = "2026-12-07", "2026-12-06"
+
+
+def test_events_ran_reads_only_what_is_usable():
+    assert events_ran({"wake": _TODAY, "sleep": _YESTERDAY}) == {"wake": _TODAY, "sleep": _YESTERDAY}
+    assert events_ran({"wake": _TODAY, "extra": "x"}) == {"wake": _TODAY}
+    assert events_ran(None) == {} and events_ran("junk") == {} and events_ran({"wake": 5}) == {}
+
+
+@pytest.mark.parametrize(
+    ("ran", "cfg", "now", "held"),
+    [
+        # wake-up ran today, saved wake-up is still ahead: held (the reviewer's repro)
+        ({"wake": _TODAY}, {"wake_time": "15:00:00", "sleep_time": "22:30:00"}, _at(14), "wake_time"),
+        # bedtime ran today, saved bedtime is still ahead: held (the mirror)
+        (
+            {"wake": _TODAY, "sleep": _TODAY},
+            {"wake_time": "06:30:00", "sleep_time": "23:50:00"},
+            _at(23, 5),
+            "sleep_time",
+        ),
+        # the saved times agree with what happened: nothing held
+        ({"wake": _TODAY}, {"wake_time": "06:30:00", "sleep_time": "22:30:00"}, _at(14), None),
+        ({"wake": _TODAY, "sleep": _TODAY}, {"wake_time": "06:30:00", "sleep_time": "22:30:00"}, _at(23), None),
+        # a wake-up moved earlier than now while awake: applies at once (no flip), nothing held
+        ({"wake": _TODAY}, {"wake_time": "07:00:00", "sleep_time": "22:30:00"}, _at(14), None),
+        # an older state file (no record) or a record from long ago: behaves as before
+        ({}, {"wake_time": "15:00:00", "sleep_time": "22:30:00"}, _at(14), None),
+        ({"wake": "2026-11-01"}, {"wake_time": "15:00:00", "sleep_time": "22:30:00"}, _at(14), None),
+        # a wake-up that never ran today (Home Assistant was down): never read as "still asleep"
+        ({"wake": _YESTERDAY, "sleep": _YESTERDAY}, {"wake_time": "06:30:00", "sleep_time": "22:30:00"}, _at(14), None),
+        # asleep since yesterday evening, in the small hours, saved times agree: nothing held
+        (
+            {"wake": _YESTERDAY, "sleep": _YESTERDAY},
+            {"wake_time": "06:30:00", "sleep_time": "23:50:00"},
+            _at(0, 30),
+            None,
+        ),
+        # a bedtime after midnight (rule #1376): today's 01:00 bedtime ran, wake-up not yet; bedtime moved later: held
+        (
+            {"wake": _YESTERDAY, "sleep": _TODAY},
+            {"wake_time": "06:30:00", "sleep_time": "03:00:00"},
+            _at(2),
+            "sleep_time",
+        ),
+        # ... and with the bedtime unchanged at 01:00 the zone is asleep both ways: nothing held
+        ({"wake": _YESTERDAY, "sleep": _TODAY}, {"wake_time": "06:30:00", "sleep_time": "01:00:00"}, _at(2), None),
+        # ... a bedtime of 01:00 that has not come yet at 00:30 (last night's ran yesterday): awake, nothing held
+        (
+            {"wake": _YESTERDAY, "sleep": _YESTERDAY},
+            {"wake_time": "06:30:00", "sleep_time": "01:00:00"},
+            _at(0, 30),
+            None,
+        ),
+    ],
+)
+def test_restart_holds_keeps_only_a_change_that_would_flip_the_zone(ran, cfg, now, held):
+    got = restart_holds(ran, cfg, now, _in_sleep_window)
+    assert (got[0] if got else None) == held
+    if got:
+        # the time planned from meanwhile keeps the zone in the state it is in
+        key, saved, stand_in = got
+        assert saved == cfg[key] and stand_in == f"{(now - timedelta(minutes=1)).strftime('%H:%M')}:00"
+        awake = key == "wake_time"
+        assert _in_sleep_window(now, {**cfg, key: stand_in}) is (not awake)
+
+
+def test_restart_holds_reads_local_wall_clock_in_los_angeles():
+    from zoneinfo import ZoneInfo
+
+    la = ZoneInfo("America/Los_Angeles")
+    now = datetime(2026, 12, 7, 14, 0, tzinfo=la)  # 22:00 UTC: the UTC date is the same, the wall clock is not
+    cfg = {"wake_time": "15:00:00", "sleep_time": "22:30:00"}
+    assert restart_holds({"wake": "2026-12-07"}, cfg, now, _in_sleep_window) is not None
+    late = datetime(2026, 12, 7, 19, 0, tzinfo=la)  # 03:00 UTC next day, still Dec 7 locally
+    assert (
+        restart_holds(
+            {"wake": "2026-12-07"}, {"wake_time": "06:30:00", "sleep_time": "22:30:00"}, late, _in_sleep_window
+        )
+        is None
+    )
 
 
 # ---------------------------------------------------------------- DRY guard

@@ -54,8 +54,8 @@
     "issue": 249
   },
   "cool_all_day_heat_all_day": {
-    "sha256": "4fceca54339a8aae9b8f9debae252a92d17be05a382afc204b6e3ecaa2ee1d91",
-    "signed": "2026-11-13",
+    "sha256": "5535b9c3569ad1d8327ea8f1148994617f6ea06eead92b56017d72a1ddbd49f5",
+    "signed": "2026-12-07",
     "issue": 136
   },
   "hot_all_day_no_nat_vent_window": {
@@ -574,13 +574,13 @@
     "issue": 1230
   },
   "r6b_warm_off_day_no_redundant_guard_writes__v4": {
-    "sha256": "aa1e72f13d064430b76fd7ca4f3b911eb3b0ee5847a04df439ff186181971bd4",
-    "signed": "2026-11-06",
+    "sha256": "f117d4d42fc1dc797aa1190b485aa1de98cd1bae09ac669e66d8305da5f747ad",
+    "signed": "2026-12-07",
     "issue": 1230
   },
   "r6b_warm_off_day_no_redundant_guard_writes__v3": {
-    "sha256": "98bec65386e84479d8b4dd6cb6cf49c954f5466a2cc52f12446564258c76d0a0",
-    "signed": "2026-11-06",
+    "sha256": "daf43dcdef0e85700e41d4159629a4c33c140e27956e96ce3dfa716e74ba1471",
+    "signed": "2026-12-07",
     "issue": 1230
   },
   "r6b_natvent_window_close_follows_primary__v4": {

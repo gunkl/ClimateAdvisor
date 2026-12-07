@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "仅制热恒温器",
   "activity.reason_cf_hysteresis_gap": "处于回差区间 — 保持当前运行方式",
   "activity.reason_cf_lockout": "舒适运行方式切换锁定中",
+  "activity.reason_cf_margin_against_drift": "靠近与室外温度走向相反的一侧边界 — 保持当前运行方式",
+  "activity.reason_cf_margin_against_grain": "靠近与当日走势相反的一侧边界 — 保持当前运行方式",
   "activity.reason_cf_missing_input": "缺少室内温度或舒适范围",
   "activity.reason_cf_nat_vent_owns": "自然通风/WHF 掌控暖通空调 — 舒适运行方式让行",
   "activity.reason_cf_no_support": "恒温器既不支持制热也不支持制冷",

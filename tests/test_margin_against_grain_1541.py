@@ -26,6 +26,7 @@ from custom_components.climate_advisor.comfort_family_decision import (
     ComfortFamilyOutcome,
     decide_comfort_family,
 )
+from custom_components.climate_advisor.const import OUTDOOR_SENSOR_STALE_HOURS
 from tests.test_comfort_settling_guard import (
     _AUTOMATION,
     _apply,
@@ -144,6 +145,63 @@ class TestEngineThreadsOutdoor:
         engine = _make_engine(indoor=73.0, mode="heat")
         _apply(engine, _Clock(), "mild", 73.0)
         assert _mode(engine) == "cool"
+
+    def test_mild_day_outdoor_above_indoor_keeps_cool_in_the_heat_margin(self):
+        engine = _make_engine(indoor=69.0, mode="cool")  # band 68-74: 69 is inside the heat margin (up to 70)
+        engine._last_outdoor_temp = 85.0
+        _apply(engine, _Clock(), "mild", 69.0)
+        assert _mode(engine) == "cool", "the house is drifting warmer: no margin heating"
+
+    def test_mild_day_outdoor_below_indoor_arms_heat_in_the_heat_margin(self):
+        engine = _make_engine(indoor=69.0, mode="cool")
+        engine._last_outdoor_temp = 50.0
+        _apply(engine, _Clock(), "mild", 69.0)
+        assert _mode(engine) == "heat"
+
+    def test_mild_day_outdoor_unknown_arms_heat_in_the_heat_margin(self):
+        engine = _make_engine(indoor=69.0, mode="cool")
+        _apply(engine, _Clock(), "mild", 69.0)
+        assert _mode(engine) == "heat"
+
+
+class TestStaleOutdoorIsIgnored:
+    """The cached outdoor reading is never cleared, so its age is checked (OUTDOOR_SENSOR_STALE_HOURS)."""
+
+    def _engine(self, age_h: float):
+        engine = _make_engine(indoor=73.0, mode="heat")  # cool margin of 68-74
+        clock = _Clock()
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
+            engine.update_outdoor_temp(50.0)  # the real writer stamps the arrival time
+        clock.advance(hours=age_h)
+        return engine, clock
+
+    def test_fresh_reading_suppresses_margin_cooling(self):
+        engine, clock = self._engine(1.0)
+        _apply(engine, clock, "mild", 73.0)
+        assert _mode(engine) == "heat"
+
+    def test_stale_reading_keeps_the_plain_margin_rule(self):
+        engine, clock = self._engine(OUTDOOR_SENSOR_STALE_HOURS + 1.0)
+        _apply(engine, clock, "mild", 73.0)
+        assert _mode(engine) == "cool", "a stale outdoor value must not steer the selector"
+
+    def test_lockouts_still_read_the_cached_value(self):
+        engine, _clock = self._engine(OUTDOOR_SENSOR_STALE_HOURS + 1.0)
+        assert engine._last_outdoor_temp == 50.0
+
+
+class TestSuppressedMarginReason:
+    def test_native_day_names_the_grain(self):
+        d = _decide(70.5, current=H, native=H)
+        assert d.reason.msg.key == "activity.reason_cf_margin_against_grain"
+
+    def test_mild_day_names_the_drift(self):
+        d = _decide(70.5, current=H, native=None, outdoor=55.0)
+        assert d.reason.msg.key == "activity.reason_cf_margin_against_drift"
+
+    def test_a_true_gap_keeps_the_hysteresis_reason(self):
+        d = _decide(68.0, current=H, native=H)
+        assert d.reason.msg.key == "activity.reason_cf_hysteresis_gap"
 
 
 # ---------------------------------------------------------------------------

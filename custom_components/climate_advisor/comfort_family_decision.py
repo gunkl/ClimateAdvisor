@@ -393,10 +393,16 @@ def decide_comfort_family(inputs: ComfortFamilyInputs) -> ComfortFamilyDecision:
         )
 
     target = inputs.current_family or inputs.default_family
+    # Issue #1541: say WHY the margin did not arm (the day's grain, or outdoor drift), not "in hysteresis gap".
+    gap_reason = "reason_cf_hysteresis_gap"
+    if indoor <= heat_limit or indoor >= cool_limit:
+        gap_reason = (
+            "reason_cf_margin_against_grain" if inputs.native_family is not None else "reason_cf_margin_against_drift"
+        )
     return _decision(
         inputs,
         target,
-        _reason("reason_cf_hysteresis_gap"),
+        _reason(gap_reason),
         margin=m,
         heat_limit=heat_limit,
         cool_limit=cool_limit,

@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "Thermostat nur zum Heizen",
   "activity.reason_cf_hysteresis_gap": "in der Hysterese-Lücke — aktueller Komfortmodus bleibt",
   "activity.reason_cf_lockout": "Sperre für Wechsel des Komfortmodus",
+  "activity.reason_cf_margin_against_drift": "nahe einer Grenze, gegen die der Außentemperatur-Trend arbeitet — aktueller Komfortmodus bleibt",
+  "activity.reason_cf_margin_against_grain": "nahe einer Grenze, gegen die der Tag arbeitet — aktueller Komfortmodus bleibt",
   "activity.reason_cf_missing_input": "Innentemperatur oder Komfortbereich fehlt",
   "activity.reason_cf_nat_vent_owns": "natürliche Lüftung/Hausventilator steuert die HVAC — Komfortmodus hält sich zurück",
   "activity.reason_cf_no_support": "Thermostat unterstützt weder Heizen noch Kühlen",

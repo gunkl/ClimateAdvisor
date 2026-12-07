@@ -360,6 +360,8 @@
   "activity.reason_cf_heat_only": "ثرموستات للتدفئة فقط",
   "activity.reason_cf_hysteresis_gap": "ضمن فجوة التباطؤ — الإبقاء على العائلة الحالية",
   "activity.reason_cf_lockout": "قفل تبديل عائلة الراحة",
+  "activity.reason_cf_margin_against_drift": "بالقرب من حد يعاكسه اتجاه الحرارة الخارجية — الإبقاء على العائلة الحالية",
+  "activity.reason_cf_margin_against_grain": "بالقرب من حد يعاكسه طابع اليوم — الإبقاء على العائلة الحالية",
   "activity.reason_cf_missing_input": "الحرارة الداخلية أو نطاق الراحة غير متوفرين",
   "activity.reason_cf_nat_vent_owns": "التهوية الطبيعية/مروحة المنزل بالكامل تتحكم في HVAC — عائلة الراحة تتنحى",
   "activity.reason_cf_no_support": "الثرموستات لا يدعم التدفئة ولا التبريد",

@@ -75,6 +75,15 @@ from .const import (
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
 from .room_demand import STATE_COOL_NEEDED, STATE_HEAT_NEEDED, STATE_SATISFIED
+from .room_steering import PRIORITY_OPTIONS, uses_room_steering
+from .room_steering_live import (
+    KEY_COMFORT_TARGET,
+    KEY_PRIORITY,
+    RoomSteeringPublisher,
+    SteeringSnapshot,
+    publisher_for,
+    remove_stale_steering_entities,
+)
 from .room_tracker import (
     KIND_DELTA,
     KIND_DEMAND,
@@ -142,6 +151,14 @@ async def async_setup_entry(
         for room in zone_rooms:
             entities.append(ClimateAdvisorRoomDemandSensor(coordinator, entry, tracker, room))
             entities.append(ClimateAdvisorRoomDeltaSensor(coordinator, entry, tracker, room))
+
+    # Issue #1353 step 4: a zone whose rooms steer gets the steering priority and the normal comfort target.
+    steering = uses_room_steering(zone_rooms)
+    remove_stale_steering_entities(hass, entry.entry_id, keep=steering)
+    if steering:
+        publisher = publisher_for(hass, coordinator, lambda: active_thresholds_for(coordinator), entry.async_on_unload)
+        entities.append(ClimateAdvisorSteeringPrioritySensor(coordinator, entry, publisher))
+        entities.append(ClimateAdvisorSteeringComfortTargetSensor(coordinator, entry, publisher))
 
     async_add_entities(entities)
     _LOGGER.debug("Registered %d Climate Advisor sensor entities (rooms=%d)", len(entities), len(zone_rooms))
@@ -1001,3 +1018,98 @@ class ClimateAdvisorRoomDeltaSensor(_ClimateAdvisorRoomSensor):
         """The signed delta, None while unavailable."""
         reading = self._reading
         return display_delta(reading.delta_f, self._unit) if reading is not None and reading.available else None
+
+
+class _ClimateAdvisorSteeringSensor(ClimateAdvisorEntity, SensorEntity):
+    """Base of the zone's room-steering sensors (Issue #1353 step 4): reads the zone's ``RoomSteeringPublisher``."""
+
+    coordinator: ClimateAdvisorCoordinator
+
+    def __init__(
+        self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry, publisher: RoomSteeringPublisher, key: str
+    ) -> None:
+        super().__init__(coordinator, entry, key)
+        self._publisher = publisher
+        self._written: tuple[Any, ...] | None = None
+
+    @property
+    def _snap(self) -> SteeringSnapshot | None:
+        return self._publisher.snapshot()
+
+    def _shown(self) -> tuple[Any, ...]:
+        return (self.available, self.native_value, self.extra_state_attributes)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._publisher.async_add_listener(self._write_if_changed))
+        self._written = self._shown()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        # The publisher re-reads once per zone update (its own listener) and tells us; only availability is ours.
+        self._write_if_changed()
+
+    @callback
+    def _write_if_changed(self) -> None:
+        shown = self._shown()
+        if shown != self._written:
+            self._written = shown
+            self.async_write_ha_state()
+
+
+class ClimateAdvisorSteeringPrioritySensor(_ClimateAdvisorSteeringSensor):
+    """Which steering group the thermostat is being steered for: ``none`` / ``heating`` / ``cooling``."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(PRIORITY_OPTIONS)
+
+    def __init__(
+        self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry, publisher: RoomSteeringPublisher
+    ) -> None:
+        super().__init__(coordinator, entry, publisher, KEY_PRIORITY)
+
+    @property
+    def native_value(self) -> str:
+        snap = self._snap
+        return snap.priority if snap is not None else PRIORITY_OPTIONS[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The rooms of the group steering now (empty when none is)."""
+        snap = self._snap
+        if snap is None or not snap.active:
+            return {"rooms": []}
+        group = snap.heating if snap.mode == "heat" else snap.cooling
+        return {"rooms": list(group.used_ids)}
+
+
+class ClimateAdvisorSteeringComfortTargetSensor(_ClimateAdvisorSteeringSensor):
+    """The normal comfort target: what the thermostat would hold without the steering offset (°F, HA converts)."""
+
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry, publisher: RoomSteeringPublisher
+    ) -> None:
+        super().__init__(coordinator, entry, publisher, KEY_COMFORT_TARGET)
+
+    @property
+    def native_value(self) -> float | None:
+        snap = self._snap
+        return None if snap is None or snap.comfort_target_f is None else round(snap.comfort_target_f, 1)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The heat and cool edges in force, in the zone's display unit (attributes are never converted by Home
+        Assistant), and the mode the target belongs to."""
+        snap = self._snap
+        if snap is None:
+            return {}
+        unit = str(self.coordinator.config.get("temp_unit", FAHRENHEIT))
+        return {
+            "mode": snap.mode,
+            "target_heat": display_temp(snap.target_heat_f, unit),
+            "target_cool": display_temp(snap.target_cool_f, unit),
+        }

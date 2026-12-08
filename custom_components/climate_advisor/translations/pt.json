@@ -306,11 +306,21 @@
         "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
         "data": {
           "room_name": "Nome da divisão",
-          "room_sensor": "Sensor de temperatura"
+          "room_sensor": "Sensor de temperatura",
+          "room_drives": "Orienta o termóstato",
+          "room_when": "Quando orienta",
+          "room_schedule_start": "Início do horário",
+          "room_schedule_end": "Fim do horário",
+          "room_occupancy": "Sensor de presença"
         },
         "data_description": {
           "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
-          "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão."
+          "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão.",
+          "room_drives": "Apenas conselhos, ou deixe esta divisão orientar o aquecimento, o arrefecimento ou ambos. O sensor principal da zona continua a decidir quando aquecer ou arrefecer.",
+          "room_when": "Sempre, segundo um horário, durante o período de sono ou enquanto o sensor de presença indicar que a divisão está em uso. Vazio significa sempre. Uma divisão que orienta o aquecimento e o arrefecimento durante o sono é o sensor do quarto.",
+          "room_schedule_start": "Para «Segundo um horário»: quando começa a orientar.",
+          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite.",
+          "room_occupancy": "Para «Enquanto em uso»: o sensor de presença ou interruptor da divisão."
         }
       },
       "rooms_edit": {
@@ -319,12 +329,22 @@
         "data": {
           "room_name": "Nome da divisão",
           "room_sensor": "Sensor de temperatura",
-          "delete_room": "Eliminar esta divisão"
+          "delete_room": "Eliminar esta divisão",
+          "room_drives": "Orienta o termóstato",
+          "room_when": "Quando orienta",
+          "room_schedule_start": "Início do horário",
+          "room_schedule_end": "Fim do horário",
+          "room_occupancy": "Sensor de presença"
         },
         "data_description": {
           "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
           "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão.",
-          "delete_room": "Ative e envie para eliminar esta divisão."
+          "delete_room": "Ative e envie para eliminar esta divisão.",
+          "room_drives": "Apenas conselhos, ou deixe esta divisão orientar o aquecimento, o arrefecimento ou ambos. O sensor principal da zona continua a decidir quando aquecer ou arrefecer.",
+          "room_when": "Sempre, segundo um horário, durante o período de sono ou enquanto o sensor de presença indicar que a divisão está em uso. Vazio significa sempre. Uma divisão que orienta o aquecimento e o arrefecimento durante o sono é o sensor do quarto.",
+          "room_schedule_start": "Para «Segundo um horário»: quando começa a orientar.",
+          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite.",
+          "room_occupancy": "Para «Enquanto em uso»: o sensor de presença ou interruptor da divisão."
         }
       },
       "sensors": {
@@ -611,7 +631,10 @@
       "room_sensor_is_companion": "Este sensor pertence ao termóstato, que a zona já lê. Escolha outro sensor.",
       "room_sensor_duplicate": "Outra divisão já usa este sensor.",
       "rooms_max_reached": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra.",
-      "second_source_same_as_main": "O segundo termóstato tem de ser diferente do termóstato principal."
+      "second_source_same_as_main": "O segundo termóstato tem de ser diferente do termóstato principal.",
+      "room_schedule_invalid": "Escolha uma hora de início e uma de fim diferentes.",
+      "room_occupancy_required": "Escolha o sensor de presença da divisão.",
+      "room_sleep_duplicate": "Outra divisão já orienta o aquecimento e o arrefecimento durante o sono. Só uma divisão pode ser o sensor do quarto."
     }
   },
   "issues": {
@@ -719,6 +742,15 @@
             "name": "Previsto para hoje"
           }
         }
+      },
+      "steering_heat_demand": {
+        "name": "Procura do grupo de aquecimento"
+      },
+      "steering_cool_demand": {
+        "name": "Procura do grupo de arrefecimento"
+      },
+      "steering_active": {
+        "name": "Orientação por divisões ativa"
       }
     },
     "sensor": {
@@ -827,6 +859,17 @@
       },
       "room_comfort_delta": {
         "name": "{room} desvio de conforto"
+      },
+      "steering_priority": {
+        "name": "Prioridade de orientação",
+        "state": {
+          "none": "Nenhuma",
+          "heating": "Grupo de aquecimento",
+          "cooling": "Grupo de arrefecimento"
+        }
+      },
+      "steering_comfort_target": {
+        "name": "Objetivo de conforto normal"
       }
     },
     "switch": {
@@ -962,6 +1005,22 @@
         "main": "Termóstato principal",
         "second": "Segundo termóstato",
         "both": "Ambos"
+      }
+    },
+    "room_drives": {
+      "options": {
+        "none": "Apenas conselhos",
+        "heat": "Aquecimento",
+        "cool": "Arrefecimento",
+        "both": "Aquecimento e arrefecimento"
+      }
+    },
+    "room_when": {
+      "options": {
+        "always": "Sempre",
+        "schedule": "Segundo um horário",
+        "sleep": "Durante o sono",
+        "occupancy": "Enquanto em uso"
       }
     }
   },

@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "尚未观测到制热或制冷。累计 {needed} 的制热或制冷后会显示建议。",
   "dashboard.rooms.load_failed": "无法加载房间：{error}",
   "dashboard.rooms.trend_label": "{room}：最近 {days} 天的温度，从 {low} 到 {high}",
-  "dashboard.rooms.trend_none": "无读数"
+  "dashboard.rooms.trend_none": "无读数",
+  "dashboard.rooms.top_title": "先从这些开始",
+  "dashboard.rooms.top_item": "{room}，{season}：{advice}；偏差 {offset}",
+  "dashboard.rooms.pattern.grows_on_long_runs": "长时间运行时差距变大：房间可能离空气处理机组很远，或非常近。",
+  "dashboard.rooms.pattern.steady": "短时和长时运行的差距相同：请检查出风口，或查看是否有东西挡住了它。"
 }

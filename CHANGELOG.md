@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.17] — 2026-12-08
+
+### Added
+- Feat #1353: rooms can steer the thermostat. In Configure → Rooms, set a room to steer heating, cooling or both: always, on a schedule, during sleep or while its occupancy sensor says it is in use. A zone with steering rooms gets five new entities for damper automations: Heating group demand, Cooling group demand, Steering priority, Normal comfort target and Room steering active. If you use a bedroom sensor (Sleep Indoor Temp Sensor), it now appears in the Rooms list as a room that steers during sleep, with its own comfort demand and comfort delta sensors; changing it in either place changes both. The Rooms card on the Analysis tab lists the one or two register changes to make first, and why a room is off. Going back to an older version drops the steering settings, and the five entities, and automations that use them, stop working. See [Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353).
+
 ## [1.0.16] — 2026-12-08
 
 ### Added

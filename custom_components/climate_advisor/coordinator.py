@@ -536,6 +536,7 @@ from .promise_journal import (
 from .record_text import msg_text, split_msg_fields
 from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolerates_deviation
 from .room_balance import LiveRoom
+from .room_steering import uses_room_steering
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import main_indoor_entity, stored_rooms
 from .schedule_times import (
@@ -2988,7 +2989,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self._zone_scoped(self._on_sleep_indoor_temp_changed),
                 )
             )
-        if _sleep_indoor_entity or _main_steers:
+        # Issue #1353 step 4: rooms that steer use the same loop (and the same 1-minute floor).
+        if _sleep_indoor_entity or _main_steers or uses_room_steering(stored_rooms(self.config)):
             # Issue #1194 (a): the remote-sensor outer loop's 1-minute floor. The listener above fires only when the
             # bedroom sensor reports, which can be 100+ minutes apart; the startup wait, step-down and the
             # stale-reading fallback must not wait for the next report. The loop itself is a cheap no-op whenever

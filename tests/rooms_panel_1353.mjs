@@ -228,4 +228,25 @@ await check('a zero offset never shows a minus sign or a plus sign', async () =>
   assert.doesNotMatch(text, /[-+]0\.0/, text);
 });
 
+await check('#1353 step 4: the changes to make first are listed above the table, with why when the runs tell', async () => {
+  const b = await boot();
+  const html = b.rooms.html(payload([room({ heating: block(12, -3.2, 'open_more') })], {
+    suggestions: [
+      { room_id: 'r1', room: 'Office <b>', season: 'heating', advice: 'open_more', offset: -3.2, pattern: 'grows_on_long_runs' },
+      { room_id: 'r2', room: 'Den', season: 'cooling', advice: 'close_a_bit', offset: -2.0, pattern: 'steady' },
+    ],
+  }));
+  const text = plain(html);
+  assert.ok(html.indexOf('rooms-top') < html.indexOf('<table'), 'the list comes first');
+  assert.match(text, /Start with these/, text);
+  assert.match(text, /Office &lt;b&gt;, Heating: Open the register more \(more airflow\); offset -3\.2°F/, text);
+  assert.match(text, /The gap grows on long runs/, text);
+  assert.match(text, /Den, Cooling: Close the register a bit/, text);
+  assert.match(text, /check the register, or look for something blocking it/, text);
+  const none = b.rooms.html(payload([room({ heating: block(12, 0.2, 'balanced') })], { suggestions: [] }));
+  assert.doesNotMatch(none, /rooms-top/);
+  const noWhy = b.rooms.html(payload([room({})], { suggestions: [{ room: 'Hall', season: 'heating', advice: 'open_more', offset: -2, pattern: null }] }));
+  assert.doesNotMatch(noWhy, /class="why"/);
+});
+
 console.log('rooms_panel_1353: ' + n + ' checks passed');

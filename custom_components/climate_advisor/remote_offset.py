@@ -35,6 +35,7 @@ from . import i18n
 from .const import (
     COMFORT_SWING_TOLERANCE_MAX_F,
     REMOTE_CONTEXT_MAIN,
+    REMOTE_CONTEXT_ROOMS,
     REMOTE_CONTEXT_SLEEP,
     REMOTE_CORRECTION_TOLERANCE_MAX_S,
     REMOTE_OFFSET_CAP_C,
@@ -405,6 +406,7 @@ GATE_REASON_KEYS: dict[str, str] = {
 _CONTEXT_LABEL_KEYS: dict[str, str] = {
     REMOTE_CONTEXT_SLEEP: "status.remote_offset.label_bedroom",
     REMOTE_CONTEXT_MAIN: "status.remote_offset.label_main",  # Issue #1838: a remote main sensor steers all day
+    REMOTE_CONTEXT_ROOMS: "status.remote_offset.label_rooms",  # Issue #1353 step 4: the rooms' group steers
 }
 # The band the context starts on (the WAITING text): the sleep window's is written by the bedtime routine.
 _CONTEXT_BAND_KEYS: dict[str, str] = {REMOTE_CONTEXT_SLEEP: "status.remote_offset.band_bedtime"}

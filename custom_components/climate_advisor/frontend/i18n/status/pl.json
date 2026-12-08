@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "Sypialnia",
   "status.remote_offset.label_main": "Pokój",
   "status.remote_offset.label_remote": "Czujnik zdalny",
+  "status.remote_offset.label_rooms": "Pokoje",
   "status.remote_offset.main": "{label}: cel {target} - termostat ustawiony na {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "dostosowywanie",
   "status.remote_offset.note_awaiting_startup": "oczekiwanie na start termostatu",

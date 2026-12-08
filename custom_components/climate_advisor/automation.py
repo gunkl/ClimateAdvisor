@@ -23,7 +23,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from . import i18n
+from . import i18n, room_steering
 from .classifier import DayClassification
 from .code_words import band_w, day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
 from .const import (
@@ -145,6 +145,8 @@ from .const import (
     OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F,
     OWN_WRITE_ECHO_WINDOW_S,
     PEAK_DECLINE_MARGIN_F,
+    REMOTE_CONTEXT_ROOMS,
+    REMOTE_CONTEXT_SLEEP,
     REMOTE_OFFSET_EXIT_GRACE_S,
     REMOTE_OFFSET_LATENCY_EWMA_ALPHA,
     REMOTE_SENSOR_STEP_SAMPLES,
@@ -291,8 +293,11 @@ from .humidity_facts import (
 from .hvac_action import is_hvac_compressor_active
 from .incident_payload import build_incident_payload, is_climate_validation_error
 from .indoor_temp import (
+    MAX_PLAUSIBLE_INDOOR_F,
+    MIN_PLAUSIBLE_INDOOR_F,
     CompanionSensors,
     IndoorTempReading,
+    SteeringSensor,
     main_sensor_remote,
     remote_reading_fresh,
     resolve_indoor_temp_f,
@@ -364,6 +369,8 @@ from .remote_offset import (
     startup_wait_s,
     step_f,
 )
+from .room_tracker import read_room_temp_f
+from .rooms import stored_rooms
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
 from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, vacation_edges
 from .setpoint_verify_decision import (
@@ -8311,8 +8318,10 @@ class AutomationEngine:
         The offset machinery is inert, and costs nothing per write, on installs without one. A future remote-sensor
         context adds its own configured-entity test here.
         """
-        return bool(self.config.get("sleep_indoor_temp_entity")) or main_sensor_remote(
-            self.config, self._steering_source_key(self._steering_thermostat())
+        return (
+            bool(self.config.get("sleep_indoor_temp_entity"))
+            or main_sensor_remote(self.config, self._steering_source_key(self._steering_thermostat()))
+            or bool(self._steering_room_list())  # Issue #1353 step 4: rooms that steer
         )
 
     def _remote_offset_gate(self) -> RemoteOffsetGate:
@@ -8384,6 +8393,12 @@ class AutomationEngine:
         """
         main_remote = main_sensor_remote(self.config, self._steering_source_key(self._steering_thermostat()))
         steer = steering_sensor(self._get_indoor_reading(), main_remote=main_remote)
+        if steer is None or steer.context != REMOTE_CONTEXT_SLEEP:
+            # Issue #1353 step 4: the rooms' group for the loop's mode steers (combined with a remote main sensor);
+            # in the sleep window a bedroom sensor that reads keeps steering exactly as before.
+            rooms_ctx = self._room_steering_context(steer)
+            if rooms_ctx is not None:
+                return rooms_ctx
         if steer is None:
             return None
         state = self.hass.states.get(steer.entity_id)
@@ -8393,6 +8408,121 @@ class AutomationEngine:
             value_f=steer.value_f,
             fresh=remote_reading_fresh(state, steer.entity_id, dt_util.utcnow()),
             reported_at=reported,
+        )
+
+    # ------------------------------------------------------------------
+    # Issue #1353 step 4: room steering (``room_steering``) -- the rooms' group as a steering context
+    # ------------------------------------------------------------------
+    # The rooms never make a comfort decision: the main sensor arms heat or cool and picks the band as before. The rooms
+    # only supply the value the step-1 loop steers on, through ``_remote_context``, so the loop's steps, caps, gate
+    # (every stand-down, the fire hold included), the source router (#1546) and the Status line stay the step-1 ones.
+
+    def _steering_room_list(self) -> list[Mapping[str, Any]]:
+        """The zone's steering rooms (every room with a ``drives``, the bedroom room excepted)."""
+        return room_steering.steering_rooms(stored_rooms(self.config))
+
+    def _room_read_f(self, room: Mapping[str, Any], now_utc: datetime) -> float | None:
+        """A steering room's reading in F, or None when it is unreadable, implausible or not fresh (the loop's own
+        freshness rule, ``remote_reading_fresh``)."""
+        sensor = str(room.get("sensor") or "")
+        if not sensor:
+            return None
+        state = self.hass.states.get(sensor)
+        value_f, _reason = read_room_temp_f(state, self._temp_unit)
+        if value_f is None or not MIN_PLAUSIBLE_INDOOR_F <= value_f <= MAX_PLAUSIBLE_INDOOR_F:
+            return None
+        return value_f if remote_reading_fresh(state, sensor, now_utc) else None
+
+    def _room_is_active(self, room: Mapping[str, Any], now_local: datetime) -> bool:
+        """Whether the room's ``when`` lets it steer now (its schedule, the sleep window or its occupancy entity)."""
+        occupancy = room.get(room_steering.CONF_OCCUPANCY_ENTITY)
+        occupancy_state: str | None = None
+        if isinstance(occupancy, str) and occupancy:
+            live = self.hass.states.get(occupancy)
+            occupancy_state = getattr(live, "state", None) if live is not None else None
+        return room_steering.room_when_active(
+            room,
+            now=now_local.time(),
+            in_sleep_window=_in_sleep_window(now_local, self.config),
+            occupancy_state=occupancy_state,
+        )
+
+    def room_group_reading(self, mode: str) -> room_steering.GroupReading:
+        """The ``mode`` steering group now: its active rooms and the average of those that read."""
+        now_local, now_utc = dt_util.now(), dt_util.utcnow()
+        return room_steering.group_reading(
+            self._steering_room_list(),
+            mode,
+            is_active=lambda room: self._room_is_active(room, now_local),
+            read_f=lambda room: self._room_read_f(room, now_utc),
+        )
+
+    def _room_steering_context(self, main: SteeringSensor | None) -> RemoteContext | None:
+        """The rooms' steering context for the loop's mode, or None (no steering room active and reading now).
+
+        The group of the loop's current heat/cool mode steers; with a remote main sensor (``main``, step 1) the coldest
+        of the two steers heating and the warmest cooling. Fresh by construction (only fresh rooms are averaged).
+        """
+        mode = getattr(self, "_remote_target_mode", None)
+        if mode not in ("heat", "cool") or not self._steering_room_list():
+            return None
+        group = self.room_group_reading(mode)
+        if group.average_f is None:
+            return None
+        now_utc = dt_util.utcnow()
+        main_f: float | None = None
+        if main is not None and remote_reading_fresh(self.hass.states.get(main.entity_id), main.entity_id, now_utc):
+            main_f = main.value_f
+        reported: datetime | None = None
+        for room in self._steering_room_list():
+            if str(room.get("id")) in group.used_ids:
+                seen = state_last_seen(self.hass.states.get(str(room.get("sensor") or "")))
+                if isinstance(seen, datetime) and (reported is None or seen > reported):
+                    reported = seen
+        return RemoteContext(
+            key=f"{REMOTE_CONTEXT_ROOMS}:{mode}",
+            value_f=room_steering.combine_with_main(mode, group.average_f, main_f),
+            fresh=True,
+            reported_at=reported,
+        )
+
+    def room_steering_view(self) -> room_steering.RoomSteeringView:
+        """Room steering now, for the zone's steering entities: a pure read of the loop's stored state."""
+        heating = self.room_group_reading("heat")
+        cooling = self.room_group_reading("cool")
+        st = self.remote_offset_state()
+        in_rooms = st is not None and st.context == REMOTE_CONTEXT_ROOMS
+        # The thermostat the loop commands must be heating or cooling now (off or fan only is not steering).
+        live = self.hass.states.get(self._steering_thermostat())
+        live_mode = getattr(live, "state", None) if live is not None else None
+        active = (
+            st is not None
+            and in_rooms
+            and self.dry_run is not True
+            and live_mode in ("heat", "cool")
+            and st.state
+            in (
+                RemoteLoopState.ACTIVE,
+                RemoteLoopState.HOLDING,
+                RemoteLoopState.CLAMPED,
+                RemoteLoopState.FROZEN,
+                RemoteLoopState.WAITING,
+            )
+        )
+        mode = getattr(self, "_remote_target_mode", None)
+        mode = mode if mode in ("heat", "cool") else None
+        target = getattr(self, "_remote_target_f", None)
+        offset = float(st.offset_f or 0.0) if active and st is not None else 0.0
+        return room_steering.RoomSteeringView(
+            heating=heating,
+            cooling=cooling,
+            priority=room_steering.GROUP_OF_MODE[mode] if active and mode is not None else room_steering.GROUP_NONE,
+            active=bool(active),
+            mode=mode,
+            loop_state=str(st.state) if in_rooms and st is not None else None,
+            gate_reason=st.gate_reason if in_rooms and st is not None else None,
+            comfort_target_f=float(target) if mode is not None and isinstance(target, (int, float)) else None,
+            offset_f=offset,
         )
 
     def _steering_thermostat(self) -> str:

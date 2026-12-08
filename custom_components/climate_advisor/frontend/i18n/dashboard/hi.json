@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "अब तक हीटिंग या कूलिंग नहीं देखी गई। {needed} हीटिंग या कूलिंग के बाद सलाह दिखेगी।",
   "dashboard.rooms.load_failed": "कमरे लोड नहीं हो सके: {error}",
   "dashboard.rooms.trend_label": "{room}: पिछले {days} दिनों का तापमान, {low} से {high}",
-  "dashboard.rooms.trend_none": "कोई रीडिंग नहीं"
+  "dashboard.rooms.trend_none": "कोई रीडिंग नहीं",
+  "dashboard.rooms.top_title": "इनसे शुरू करें",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice}; अंतर {offset}",
+  "dashboard.rooms.pattern.grows_on_long_runs": "लंबे चक्रों में अंतर बढ़ता है: कमरा शायद एयर हैंडलर से दूर है, या बहुत पास।",
+  "dashboard.rooms.pattern.steady": "छोटे और लंबे चक्रों में अंतर एक जैसा है: रजिस्टर जाँचें, या देखें कि कुछ उसे रोक तो नहीं रहा।"
 }

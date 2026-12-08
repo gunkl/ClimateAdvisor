@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "寝室",
   "status.remote_offset.label_main": "部屋",
   "status.remote_offset.label_remote": "リモートセンサー",
+  "status.remote_offset.label_rooms": "各部屋",
   "status.remote_offset.main": "{label}の目標 {target} - サーモスタットは{commanded}に設定（{amount}、{note}）",
   "status.remote_offset.note_adjusting": "調整中",
   "status.remote_offset.note_awaiting_startup": "サーモスタットの起動待ち",

@@ -60,6 +60,21 @@
     return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(label) + '" style="direction:ltr">' + body + '</svg>';
   }
 
+  // Issue #1353 step 4: the one or two register changes to make first (the payload ranks them), with why the room is off
+  // when the short and long runs tell (a gap that grows on long runs, or one that stays the same).
+  // Literal keys, so the catalog checker sees them used.
+  var PATTERN_KEYS = { grows_on_long_runs: 'pattern.grows_on_long_runs', steady: 'pattern.steady' };
+  function suggestions(p) {
+    var list = (p.suggestions || []).map(function (s) {
+      var line = esc(T('top_item', { room: s.room, season: T('season.' + s.season), advice: adviceText(s, p, s.season), offset: signed(s.offset, p) }));
+      var whyKey = PATTERN_KEYS[s.pattern];
+      var why = whyKey ? '<div class="why">' + esc(T(whyKey)) + '</div>' : '';
+      return '<li>' + line + why + '</li>';
+    });
+    if (!list.length) return '';
+    return '<div class="rooms-top"><strong>' + esc(T('top_title')) + '</strong><ol>' + list.join('') + '</ol></div>';
+  }
+
   // The panel's HTML for one payload (also what the node tests read).
   function html(p) {
     var rooms = p.rooms || [];
@@ -76,6 +91,7 @@
         + '<td class="trend-cell">' + sparkline(r, p) + '</td></tr>';
     }).join('');
     return (anyData ? '' : '<div class="note" role="status">' + esc(T('empty_all', { needed: dur(p.min_hours) })) + '</div>')
+      + suggestions(p)
       + '<div class="scroll-x"><table class="rooms-table"><caption class="sr-only">' + esc(T(valveZone(p) ? 'caption_valve' : 'caption')) + '</caption>'
       + '<thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
@@ -103,7 +119,7 @@
     }
   }
 
-  ND.rooms = { load: load, html: html, render: render, sparkline: sparkline };
+  ND.rooms = { load: load, html: html, render: render, sparkline: sparkline, suggestions: suggestions };
   ND.on('zone', function () { shown = false; $('analysis-rooms').hidden = true; load(); });
   ND.on('refresh', load);
   ND.on('state-changed', load);

@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from . import zone_registry
 from .const import CONFIG_METADATA, DOMAIN, REDACTED_CONFIG_KEYS, VERSION
 from .diagnostic_snapshot import async_build_diagnostic_snapshot, recent_hvac_events
+from .room_steering import CONF_OCCUPANCY_ENTITY
 from .rooms import CONF_ROOMS
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,9 +55,19 @@ def _config_for_diagnostics(config: Any) -> dict[str, Any]:
     out = dict(config)
     rooms = out.get(CONF_ROOMS)
     if isinstance(rooms, list):
-        out[CONF_ROOMS] = [
-            {**room, "name": f"room_{index}"} if isinstance(room, dict) else room for index, room in enumerate(rooms, 1)
-        ]
+        out[CONF_ROOMS] = [_room_for_diagnostics(room, index) for index, room in enumerate(rooms, 1)]
+    return out
+
+
+def _room_for_diagnostics(room: Any, index: int) -> Any:
+    """One room with its name replaced by ``room_N`` and its occupancy entity (Issue #1353 step 4: an entity id
+    named after a person, ``binary_sensor.emma_bedroom_occupancy``) by ``occupancy_N``. The steering fields
+    (``drives``, ``when``, the schedule times) are kept: they hold nothing personal."""
+    if not isinstance(room, dict):
+        return room
+    out = {**room, "name": f"room_{index}"}
+    if out.get(CONF_OCCUPANCY_ENTITY):
+        out[CONF_OCCUPANCY_ENTITY] = f"occupancy_{index}"
     return out
 
 

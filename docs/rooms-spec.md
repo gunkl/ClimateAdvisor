@@ -283,10 +283,53 @@ performance and a register/airflow recommendation to even out heating (and cooli
   `tests_ha/test_rooms_panel_1353.py` (real Home Assistant: the endpoint's payload and auth) and the Playwright spec
   `tests/ui/rooms-panel-1353.spec.js` (not in CI).
 
+## Steering, the bedroom room and balancing (step 4, as built in 1.0.17)
+
+Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-that-steer-the-thermostat-issue-1353).
+
+- **Storage (owner approved 2026-12-08).** Optional fields on a stored room: `drives` (`heat` / `cool` / `both`;
+  absent = advice only), `when` (`schedule` / `sleep` / `occupancy`; absent = always), `schedule_start` /
+  `schedule_end` (`HH:MM:SS`, local) and `occupancy_entity`. `rooms.build_room` already keeps unknown fields, so an
+  older release keeps them on a save. No schema version bump. Pure rules: `room_steering.py`.
+- **Steering value, not decisions.** The rooms only supply the value the step-1 remote-sensor loop (#1194 / #1838,
+  `decide_remote_offset`) steers on; the zone's main sensor keeps every comfort decision. The group of the loop's
+  current mode steers (heat: heating group average; cool: cooling group average) under the context key `rooms:heat` /
+  `rooms:cool`, so a mode change or a switch from the main sensor's context resets the offset. With a remote main
+  sensor the coldest (heat) / warmest (cool) of the group and the main sensor steers. In the sleep window a bedroom
+  sensor's sleep context wins. Every step-1 gate applies (occupant change, fireplace, away, override, door/window
+  pause, fan, open window, debounce) and the 1-minute loop timer runs while any steering room exists. Only fresh,
+  plausible readings count (`remote_reading_fresh`). Engine: `AutomationEngine._room_steering_context`,
+  `room_steering_view`.
+- **The bedroom room.** The zone's sleep sensor is the first room with `drives: both, when: sleep`; it is not a
+  steering room (`steering_rooms` leaves it out) and behaves exactly as the sleep sensor did. The Rooms form writes
+  the old key `sleep_indoor_temp_entity` whenever the bedroom room changes (`sleep_key_after_save`); at setup
+  `reconcile_sleep_room` makes the list agree with the old key, which wins (an older release or the Temperature
+  Sources step wrote it last) without ever discarding a room setting: a bedroom room whose sensor is no longer the
+  key goes back to advice only; an advice-only room with the key's sensor becomes the bedroom room (full list or
+  not); a room with the key's sensor and its own `drives` keeps its settings; with no such room a
+  bedroom room named after the sensor is added (the migration). A full list keeps the old key alone, and a rooms list
+  that does not read cleanly is never rewritten. Deleting the bedroom room clears the key only while the key still
+  names that room's sensor (a key set in Temperature Sources in the same session stays).
+- **Entities (`room_steering_live.py`).** Only for a zone with a steering room: Heating / Cooling group demand
+  (the per-room demand rule on the group average, latch in memory), Steering priority (`none` / `heating` /
+  `cooling`), Normal comfort target, Room steering active. One publisher per zone re-reads on coordinator updates,
+  each minute and on any room sensor, occupancy entity or thermostat change, and writes only on change. Defined
+  values after a restart and with inputs unavailable (off / `none`). The entities are removed from the registry when
+  no steering room is left.
+- **Balancing.** Each counted stretch belongs to a run (consecutive heating or cooling rows); a run of 15 minutes or
+  more is a long run. Each room gets per-season `regimes` (`short`, `long`: hours and mean offset) and a `pattern`:
+  `grows_on_long_runs` when the long-run offset is at least 1.5 times the short-run one on the same side, `steady`
+  otherwise, none until each regime has 1 hour. The payload lists `suggestions`: the rooms whose advice asks for a
+  change, one per room (the season the zone runs now when both seasons ask, else the one farthest past the limit),
+  farthest past the limit first, at most two, never "fully close". The season advice itself is unchanged.
+- **Tests:** `tests/test_room_steering_1353.py`, `tests/test_room_balance_regimes_1353.py`,
+  `tests/rooms_panel_1353.mjs` and `tests_ha/test_room_steering_1353.py` (real Home Assistant).
+
 ## Not in R3a
 
 - Room readings in control, learning, the sleep offset loop or recalibration.
-- Steering and the bedroom migration (R3c); balancing advice (R3b); per-room ranges, priority and scores (R5).
+- Per-room ranges, priority and scores (R5). (Steering, the bedroom migration and the balancing split shipped in
+  1.0.17, above.)
 
 ## Roadmap after R3a
 

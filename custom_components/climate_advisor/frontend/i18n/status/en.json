@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "Bedroom",
   "status.remote_offset.label_main": "Room",
   "status.remote_offset.label_remote": "Remote sensor",
+  "status.remote_offset.label_rooms": "Rooms",
   "status.remote_offset.main": "{label} {target} target - thermostat set {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "adjusting",
   "status.remote_offset.note_awaiting_startup": "waiting for the thermostat to start",

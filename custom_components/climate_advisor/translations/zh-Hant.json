@@ -306,11 +306,21 @@
         "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。",
         "data": {
           "room_name": "房間名稱",
-          "room_sensor": "溫度感測器"
+          "room_sensor": "溫度感測器",
+          "room_drives": "調節溫控器",
+          "room_when": "調節時段",
+          "room_schedule_start": "排程開始",
+          "room_schedule_end": "排程結束",
+          "room_occupancy": "佔用感測器"
         },
         "data_description": {
           "room_name": "簡短的名稱，例如「書房」，不超過 {max_len} 個字元，且不能與其他房間同名。",
-          "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。"
+          "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。",
+          "room_drives": "僅提供建議，或讓此房間調節暖氣、冷氣或兩者。何時開暖氣或冷氣仍由區域的主感測器決定。",
+          "room_when": "一律、依排程、在睡眠時段，或在佔用感測器顯示房間有人使用時。留空表示一律。睡眠期間同時調節暖氣和冷氣的房間就是臥室感測器。",
+          "room_schedule_start": "用於「依排程」：開始調節的時間。",
+          "room_schedule_end": "用於「依排程」：停止調節的時間，可以在午夜之後。",
+          "room_occupancy": "用於「使用期間」：房間的佔用感測器或開關。"
         }
       },
       "rooms_edit": {
@@ -319,12 +329,22 @@
         "data": {
           "room_name": "房間名稱",
           "room_sensor": "溫度感測器",
-          "delete_room": "刪除此房間"
+          "delete_room": "刪除此房間",
+          "room_drives": "調節溫控器",
+          "room_when": "調節時段",
+          "room_schedule_start": "排程開始",
+          "room_schedule_end": "排程結束",
+          "room_occupancy": "佔用感測器"
         },
         "data_description": {
           "room_name": "簡短的名稱，例如「書房」，不超過 {max_len} 個字元，且不能與其他房間同名。",
           "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。",
-          "delete_room": "開啟後傳送，即可刪除此房間。"
+          "delete_room": "開啟後傳送，即可刪除此房間。",
+          "room_drives": "僅提供建議，或讓此房間調節暖氣、冷氣或兩者。何時開暖氣或冷氣仍由區域的主感測器決定。",
+          "room_when": "一律、依排程、在睡眠時段，或在佔用感測器顯示房間有人使用時。留空表示一律。睡眠期間同時調節暖氣和冷氣的房間就是臥室感測器。",
+          "room_schedule_start": "用於「依排程」：開始調節的時間。",
+          "room_schedule_end": "用於「依排程」：停止調節的時間，可以在午夜之後。",
+          "room_occupancy": "用於「使用期間」：房間的佔用感測器或開關。"
         }
       },
       "sensors": {
@@ -611,7 +631,10 @@
       "room_sensor_is_companion": "此感測器屬於溫控器，區域已在讀取。請選擇其他感測器。",
       "room_sensor_duplicate": "另一個房間已在使用此感測器。",
       "rooms_max_reached": "此區域的房間數已達上限（{max} 個）。請先刪除一個房間再新增。",
-      "second_source_same_as_main": "第二個恆溫器必須與主恆溫器不同。"
+      "second_source_same_as_main": "第二個恆溫器必須與主恆溫器不同。",
+      "room_schedule_invalid": "請選擇不同的開始時間和結束時間。",
+      "room_occupancy_required": "請選擇房間的佔用感測器。",
+      "room_sleep_duplicate": "已有另一個房間在睡眠期間調節暖氣和冷氣。只有一個房間可以作為臥室感測器。"
     }
   },
   "issues": {
@@ -719,6 +742,15 @@
             "name": "今天已安排"
           }
         }
+      },
+      "steering_heat_demand": {
+        "name": "暖氣組需求"
+      },
+      "steering_cool_demand": {
+        "name": "冷氣組需求"
+      },
+      "steering_active": {
+        "name": "依房間調節中"
       }
     },
     "sensor": {
@@ -827,6 +859,17 @@
       },
       "room_comfort_delta": {
         "name": "{room} 舒適偏差"
+      },
+      "steering_priority": {
+        "name": "調節優先順序",
+        "state": {
+          "none": "無",
+          "heating": "暖氣組",
+          "cooling": "冷氣組"
+        }
+      },
+      "steering_comfort_target": {
+        "name": "一般舒適目標"
       }
     },
     "switch": {
@@ -962,6 +1005,22 @@
         "main": "主恆溫器",
         "second": "第二個恆溫器",
         "both": "兩者"
+      }
+    },
+    "room_drives": {
+      "options": {
+        "none": "僅建議",
+        "heat": "暖氣",
+        "cool": "冷氣",
+        "both": "暖氣和冷氣"
+      }
+    },
+    "room_when": {
+      "options": {
+        "always": "一律",
+        "schedule": "依排程",
+        "sleep": "睡眠期間",
+        "occupancy": "使用期間"
       }
     }
   },

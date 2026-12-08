@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "아직 난방이나 냉방이 관측되지 않았습니다. 난방 또는 냉방이 {needed} 쌓이면 조언이 표시됩니다.",
   "dashboard.rooms.load_failed": "방을 불러오지 못했습니다: {error}",
   "dashboard.rooms.trend_label": "{room}: 최근 {days}일 온도, {low}에서 {high}",
-  "dashboard.rooms.trend_none": "측정값 없음"
+  "dashboard.rooms.trend_none": "측정값 없음",
+  "dashboard.rooms.top_title": "먼저 이것부터",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice}; 차이 {offset}",
+  "dashboard.rooms.pattern.grows_on_long_runs": "긴 운전에서 차이가 커집니다. 방이 공조기에서 멀거나 아주 가까울 가능성이 큽니다.",
+  "dashboard.rooms.pattern.steady": "짧은 운전과 긴 운전에서 차이가 같습니다. 송풍구를 확인하거나 막고 있는 것이 없는지 찾아보세요."
 }

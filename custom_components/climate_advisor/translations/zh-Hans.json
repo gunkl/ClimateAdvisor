@@ -606,6 +606,7 @@
       "github_repo_invalid": "仓库必须为 owner/repo 格式（例如 myuser/MyRepo）。",
       "zone_name_too_long": "区域名称不得超过 50 个字符",
       "whf_entity_shared_zone": "此风扇已由另一个 Climate Advisor 区域控制。全屋换气扇只能属于一个区域。请选择其他风扇，或先将它从另一个区域中移除。",
+      "fireplace_signal_is_control_entity": "这已是 Climate Advisor 在此区域或其他区域使用的风扇、在家开关或温控器。Climate Advisor 会关闭壁炉信号，因此请为壁炉选择单独的开关、辅助元素或传感器。",
       "whf_no_sensors_warning": "未选择门窗传感器，因此 Climate Advisor 无法判断房子是否封闭，也不会因此停止全屋换气扇。再次提交可保留此设置，或添加传感器。",
       "whf_command_only_warning": "Climate Advisor 看不到风扇的真实状态，因此无法查看或停止并非由它启动的风扇。再次提交可保留此设置，或在“传感器与风扇”选项中添加风扇状态传感器。",
       "thresholds_must_be_ascending": "日类型阈值必须依次升高：凉爽 → 温和 → 温暖 → 炎热（凉爽 < 温和 < 温暖 < 炎热）。",

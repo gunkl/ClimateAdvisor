@@ -335,6 +335,11 @@ class SourceRouter:
         except TypeError:
             return False
 
+    def credited_mode(self, entity: str, shown: str | None) -> str | None:
+        """The mode ``entity`` was left in, for crediting a run it reports only as ``auto``: the user's hand mode,
+        else the last mode Climate Advisor sent it, else the mode it shows (``shown``)."""
+        return self.hand_mode(entity) or self.last_sent_mode(entity) or shown
+
     def last_sent_mode(self, entity: str) -> str | None:
         """The last mode Climate Advisor sent ``entity`` since start (None: none)."""
         sent = self._sent.get(entity)

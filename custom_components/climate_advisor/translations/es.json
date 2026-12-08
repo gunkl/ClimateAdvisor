@@ -606,6 +606,7 @@
       "github_repo_invalid": "El repositorio debe tener el formato propietario/repositorio (p. ej., miusuario/MiRepo).",
       "zone_name_too_long": "El nombre de la zona debe tener 50 caracteres o menos",
       "whf_entity_shared_zone": "Este ventilador ya está controlado por otra zona de Climate Advisor. Un ventilador de toda la casa solo puede pertenecer a una zona. Elige otro ventilador o quítalo primero de la otra zona.",
+      "fireplace_signal_is_control_entity": "Esto ya es un ventilador, un interruptor de presencia o un termostato que Climate Advisor usa en esta zona o en otra. Climate Advisor apaga la señal de la chimenea, así que elige un interruptor, ayudante o sensor aparte para la chimenea.",
       "whf_no_sensors_warning": "No hay ningún sensor de puerta o ventana seleccionado, así que Climate Advisor no puede saber cuándo la casa está cerrada y no detendrá el ventilador de toda la casa por ello. Envía de nuevo para conservarlo o añade sensores.",
       "whf_command_only_warning": "Climate Advisor no puede ver el estado real del ventilador, así que no puede ver ni detener un ventilador que no haya encendido él. Envía de nuevo para conservarlo o añade un sensor de estado del ventilador en las opciones de Sensores y ventilador.",
       "thresholds_must_be_ascending": "Los umbrales de tipo de día deben aumentar de Fresco a Templado, Cálido y Caluroso (Fresco < Templado < Cálido < Caluroso).",

@@ -293,12 +293,11 @@ from .humidity_facts import (
 from .hvac_action import is_hvac_compressor_active
 from .incident_payload import build_incident_payload, is_climate_validation_error
 from .indoor_temp import (
-    MAX_PLAUSIBLE_INDOOR_F,
-    MIN_PLAUSIBLE_INDOOR_F,
     CompanionSensors,
     IndoorTempReading,
     SteeringSensor,
     main_sensor_remote,
+    plausible_indoor_f,
     remote_reading_fresh,
     resolve_indoor_temp_f,
     resolve_indoor_temp_with_provenance,
@@ -2100,6 +2099,9 @@ class AutomationEngine:
     _fan_override_until: datetime | None = None
     # Issue #1205 (C-a): the cause of the last "Cannot activate HVAC fan" ERROR (logged once per cause).
     _hvac_fan_no_on_logged_cause: tuple[Any, ...] | None = None
+    # Issue #1546: the thermostat whose blower got Climate Advisor's HVAC-fan on (the off goes to it). Not stored: a
+    # restart rebuilds it from the live thermostats (``hvac_fan_session_thermostat``).
+    _hvac_fan_session_entity: str | None = None
 
     # Issue #1102: shut-down latch (see _refuse_if_shut_down). Class-level default for
     # engines built via object.__new__ in tests; __init__ sets the instance attribute.
@@ -2413,21 +2415,29 @@ class AutomationEngine:
             return False
 
     def zone_hvac_action(self) -> str | None:
-        """What the zone's equipment is doing (Issue #1546): with two thermostats, cooling if any source cools, else
-        heating if any heats, else the lead's own report. The guards that protect the house (the AC / whole-house-fan
-        mutex, the fan restrict, the stall check) read this, so a source that is not the lead is never invisible.
+        """What the zone's equipment is doing (Issue #1546): with two thermostats, cooling if any source in a
+        heating/cooling mode cools, else heating if one heats, else the lead's own report. A source that is off never
+        counts as running, whatever it reports (pump overrun): the ``zone_guard_state`` rule, so an off lead's lagging
+        "heating" reads as "off". The guards that protect the house (the AC / whole-house-fan mutex, the fan restrict,
+        the stall check) read this, so a source that is not the lead is never invisible.
         One thermostat: its own ``hvac_action`` (lower case), None when unreadable."""
         router = self.source_router
         entities = (self.climate_entity,) if router is None else (self.climate_entity, *router.sources)
         actions: list[str | None] = []
+        modes: list[Any] = []
         for entity in entities:
             state = self.hass.states.get(entity)
             attrs = getattr(state, "attributes", None) if state is not None else None
             raw = attrs.get("hvac_action") if isinstance(attrs, Mapping) else None
             actions.append(raw.lower() if isinstance(raw, str) else None)
+            modes.append(getattr(state, "state", None))
+        if router is None:
+            return actions[0]
         for wanted in ("cooling", "heating"):
-            if wanted in actions:
+            if any(a == wanted and m in WHF_ACTIVE_HVAC_MODES for a, m in zip(actions, modes, strict=True)):
                 return wanted
+        if modes[0] not in WHF_ACTIVE_HVAC_MODES and is_hvac_compressor_active(actions[0]):
+            return "off"  # the lead is off: a lagging run report is its overrun, not a run
         return actions[0]
 
     def zone_guard_state(self) -> Any:
@@ -2482,6 +2492,15 @@ class AutomationEngine:
         floor, ceiling = self._remote_band_edges()
         return float(floor if mode == "heat" else ceiling)
 
+    def _takeover_target_f(self, mode: str, state: Any) -> float | None:
+        """The comfort target a source taking over or rejoining ``mode`` is sent (internal F, before its own
+        adjustments): the carried target (``_carry_target_f``), else during the fire hold the hold's heating target
+        (never the source's own, higher setpoint), else None (nothing known: the mode alone)."""
+        target_f = self._carry_target_f(mode, state) if mode in ("heat", "cool") else None
+        if target_f is None and mode == "heat":
+            target_f = self._fireplace_hold_target_f()
+        return target_f
+
     async def reroute_heat_sources(self, *, why: str) -> bool:
         """Apply the selection to the current job (Issue #1546): a selector change, a source going unavailable or
         coming back, and the start of the zone (a restart or reload, also in the middle of a switch).
@@ -2528,9 +2547,7 @@ class AutomationEngine:
             return changed
         # The source(s) in use take the job over; the write turns the sources left off once and fans out (Both).
         reason = _R("reason_heat_source_route", source=self._source_name(plan.lead))
-        target_f = self._carry_target_f(plan.mode, donor_state) if plan.mode in ("heat", "cool") else None
-        if target_f is None and plan.mode == "heat":
-            target_f = self._fireplace_hold_target_f()  # the fire hold: never the new source's own (higher) setpoint
+        target_f = self._takeover_target_f(plan.mode, donor_state)
         if target_f is not None:
             # a TOU bank's target, like the bank's own writes: no sanity check and no humid overcool (Issue #786)
             await self._set_temperature(
@@ -2558,12 +2575,13 @@ class AutomationEngine:
             return
         for off in offs:
             await self._send_source_extra("set_hvac_mode", {"entity_id": off, "hvac_mode": MODE_OFF}, blocking=True)
-        target = (
-            getattr(self, "_remote_target_f", None) if getattr(self, "_remote_target_mode", None) == plan.mode else None
-        )
-        if rejoin and isinstance(target, (int, float)) and not isinstance(target, bool):
-            # Back on the job through the normal setpoint path: the comfort target, fitted to each source's limits,
-            # each source with its own adjustments (never the lead's offset); the copy sets the mode first.
+        if not rejoin:
+            return
+        # Back on the job through the normal setpoint path: the comfort target (the remembered one, else the band edge
+        # in force, else the fire hold's), fitted to each source's limits, each source with its own adjustments
+        # (never the lead's offset or displayed setpoint); the copy sets the mode first.
+        target = self._takeover_target_f(plan.mode, self.hass.states.get(plan.lead))
+        if target is not None:
             reason = _R("reason_heat_source_route", source=self._source_name(plan.lead))
             await self._set_temperature(
                 float(target),
@@ -2572,18 +2590,10 @@ class AutomationEngine:
                 skip_setpoint_sanity_check=self._tou_precondition_active(dt_util.now()),
             )
             return
-        lead_state = self.hass.states.get(plan.lead)
-        setpoint = (getattr(lead_state, "attributes", None) or {}).get("temperature") if lead_state else None
-        cap = self._fireplace_heat_cap_f() if plan.mode == "heat" else None
-        if cap is not None and isinstance(setpoint, (int, float)) and not isinstance(setpoint, bool):
-            setpoint = min(float(setpoint), from_fahrenheit(cap, self._temp_unit))  # the fire hold caps the copy
-        if rejoin and plan.mode != MODE_OFF and self._refuse_capability_blocked(plan.mode, "heat source rejoin"):
+        if plan.mode != MODE_OFF and self._refuse_capability_blocked(plan.mode, "heat source rejoin"):
             return  # a mode the zone may not use now (a lock-out, cooling while a fireplace burns), as on the lead
-        for entity in rejoin:  # no comfort target known yet (just after a start): the mode and the lead's setpoint
+        for entity in rejoin:  # no comfort target known: the mode alone
             await self._send_source_extra("set_hvac_mode", {"entity_id": entity, "hvac_mode": plan.mode}, blocking=True)
-            if isinstance(setpoint, (int, float)) and not isinstance(setpoint, bool):
-                data = {"entity_id": entity, "temperature": setpoint}
-                await self._send_source_extra("set_temperature", data, blocking=True)
 
     def _source_name(self, entity_id: str) -> str:
         """The thermostat's friendly name for a message (its entity id when it has none)."""
@@ -7603,9 +7613,13 @@ class AutomationEngine:
                     # suppresses the cloud-thermostat echo that arrives >30 s later
                     # (Issue #277 Fix A1).
                     self._fan_command_time = dt_util.now()
-                    _cs_off = self.hass.states.get(self.climate_entity)
+                    # Issue #1546: the blower's own thermostat (a running session's, else the forced-air one)
+                    _off_target = self.hvac_fan_session_thermostat() if self._fan_active else self.hvac_fan_thermostat()
+                    _cs_off = self.hass.states.get(_off_target)
                     _fan_modes_off = list(_cs_off.attributes.get("fan_modes") or []) if _cs_off else []
-                    _off_value = resolve_fan_mode_command(_fan_modes_off, "off", profile=self._fan_profile())
+                    _off_value = resolve_fan_mode_command(
+                        _fan_modes_off, "off", profile=self._fan_profile_for(_off_target)
+                    )
                     if _off_value is None:
                         _LOGGER.debug(
                             "No safe off/auto fan_mode found in entity's fan_modes=%s — skipping assert",
@@ -7613,12 +7627,7 @@ class AutomationEngine:
                         )
                     else:
                         try:
-                            await self._call_service_with_context(
-                                "climate",
-                                "set_fan_mode",
-                                {"entity_id": self.climate_entity, "fan_mode": _off_value},
-                                kind="climate",
-                            )
+                            await self._send_hvac_fan_mode(_off_target, _off_value)
                             _LOGGER.debug("Asserted fan_mode=%s alongside hvac_mode=off", _off_value)
                         except Exception:
                             _LOGGER.debug("Could not assert fan_mode=%s — non-critical", _off_value, exc_info=True)
@@ -8429,7 +8438,7 @@ class AutomationEngine:
             return None
         state = self.hass.states.get(sensor)
         value_f, _reason = read_room_temp_f(state, self._temp_unit)
-        if value_f is None or not MIN_PLAUSIBLE_INDOOR_F <= value_f <= MAX_PLAUSIBLE_INDOOR_F:
+        if value_f is None or not plausible_indoor_f(value_f):
             return None
         return value_f if remote_reading_fresh(state, sensor, now_utc) else None
 
@@ -8640,7 +8649,9 @@ class AutomationEngine:
     def _steer_source_value(self, entity: str, target_f: float, mode: str, skip: bool) -> float:
         """The setpoint (thermostat unit) for ``entity`` with its own command adjustments; records what it holds.
 
-        Called with ``entity``'s state loaded (``_steering_slot``)."""
+        Called with ``entity``'s state loaded (``_steering_slot``). The fire hold caps every copy here (Issue #1545), as
+        the single setpoint path caps the lead's write, so no caller has to remember it."""
+        target_f = self._fireplace_capped_heat_f(target_f, mode)
         adjustments = self._command_adjustments(target_f, mode, skip_setpoint_sanity_check=skip, thermostat=entity)
         offset_f = adjustments[0][1]
         value_f = target_f + offset_f + sum(v for _k, v in adjustments[1:])
@@ -8708,7 +8719,6 @@ class AutomationEngine:
             return HvacCommandResult.FAILED
         if self.dry_run:
             return HvacCommandResult.DRY_RUN
-        target = self._fireplace_capped_heat_f(target, mode)  # the fire hold caps this source too (Issue #1545)
         with self._steering_slot(thermostat):
             service_temp = self._steer_source_value(thermostat, target, mode, skip)
         with self._steering_slot(self._steering_home()):
@@ -12748,13 +12758,15 @@ class AutomationEngine:
         """Issue #1103: fan control was disabled while CA owned the thermostat blower -- hand it back once."""
         if _refuse_if_shut_down(self, "release orphaned HVAC fan"):
             return
-        cs = self.hass.states.get(self.climate_entity)
+        entity = self.hvac_fan_session_thermostat()  # Issue #1546: the blower Climate Advisor left on
+        cs = self.hass.states.get(entity)
         if cs is None:
             return
+        profile = self._fan_profile_for(entity)
         attr = str(cs.attributes.get("fan_mode", ""))
-        if not is_thermostat_fan_physically_active(attr, "", profile=self._fan_profile()):
+        if not is_thermostat_fan_physically_active(attr, "", profile=profile):
             return
-        target = resolve_fan_mode_command(cs.attributes.get("fan_modes"), "off", profile=self._fan_profile())
+        target = resolve_fan_mode_command(cs.attributes.get("fan_modes"), "off", profile=profile)
         if target is None:
             return
         if self.dry_run is True:
@@ -12778,13 +12790,7 @@ class AutomationEngine:
         )
         if self._emit_event_callback:
             self._emit_event_callback("fan_orphan_released", {"old_fan_mode": attr, "command_sent": target})
-        await self._call_service_with_context(
-            "climate",
-            "set_fan_mode",
-            {"entity_id": self.climate_entity, "fan_mode": target},
-            kind="climate",
-            blocking=True,
-        )
+        await self._send_hvac_fan_mode(entity, target, blocking=True)
 
     async def _reconcile_fan_on_startup_locked(
         self,
@@ -22152,7 +22158,9 @@ class AutomationEngine:
                             HVAC_FAN_RESTRICT_DP_RELEASE_F,
                             reason,
                         )
-                    hvac_state = self.hass.states.get(self.climate_entity)
+                    # Issue #1546: the blower uses the forced-air thermostat (owner rule), whichever source leads.
+                    _fan_target = self.hvac_fan_thermostat()
+                    hvac_state = self.hass.states.get(_fan_target)
                     hvac_mode = hvac_state.state if hvac_state else "unknown"
                     if hvac_mode == "off":
                         _LOGGER.debug(
@@ -22161,13 +22169,13 @@ class AutomationEngine:
                             "most thermostats support fan circulation independent of heating/cooling"
                         )
                     _fan_modes_on = list(hvac_state.attributes.get("fan_modes") or []) if hvac_state else []
-                    _fan_profile_on = self._fan_profile()
+                    _fan_profile_on = self._fan_profile_for(_fan_target)
                     _on_value = resolve_fan_mode_command(_fan_modes_on, "on", profile=_fan_profile_on)
                     # Issue #1566 (activate/deactivate mirror): never start a blower this thermostat gives CA no safe
                     # way to stop -- the deactivate below would send nothing and the blower would run on unseen.
                     _off_value_on = resolve_fan_mode_command(_fan_modes_on, "off", profile=_fan_profile_on)
                     if _on_value is not None and _off_value_on is None:
-                        _cause: tuple[Any, ...] = (self.climate_entity, tuple(_fan_modes_on), fan_mode, "no_off")
+                        _cause: tuple[Any, ...] = (_fan_target, tuple(_fan_modes_on), fan_mode, "no_off")
                         _log_no_off = _LOGGER.debug if self._hvac_fan_no_on_logged_cause == _cause else _LOGGER.warning
                         self._hvac_fan_no_on_logged_cause = _cause
                         _log_no_off(
@@ -22182,7 +22190,7 @@ class AutomationEngine:
                         # is an ERROR once and a DEBUG line after that. The cause is the thermostat, its offered
                         # fan_modes and the configured fan mode, so a different thermostat/config logs ERROR again;
                         # a successful command re-arms it.
-                        _cause = (self.climate_entity, tuple(_fan_modes_on), fan_mode)
+                        _cause = (_fan_target, tuple(_fan_modes_on), fan_mode)
                         _log_no_on = _LOGGER.debug if self._hvac_fan_no_on_logged_cause == _cause else _LOGGER.error
                         self._hvac_fan_no_on_logged_cause = _cause
                         _log_no_on(
@@ -22192,12 +22200,8 @@ class AutomationEngine:
                         )
                     else:
                         self._hvac_fan_no_on_logged_cause = None
-                        await self._call_service_with_context(
-                            "climate",
-                            "set_fan_mode",
-                            {"entity_id": self.climate_entity, "fan_mode": _on_value},
-                            kind="climate",
-                        )
+                        await self._send_hvac_fan_mode(_fan_target, _on_value)
+                        self._hvac_fan_session_entity = _fan_target  # the off goes to the blower that got the on
                         _activated_hvac = True
                         _command_issued = True
                         _LOGGER.info("Activated HVAC fan (fan_mode=%s) — %s role=%s", _on_value, reason, self.role)
@@ -22794,12 +22798,13 @@ class AutomationEngine:
                 # Same live read _compute_hvac_fan_status()'s _thermostat_fan_on() closure and
                 # _derive_thermostat_fan_running_for_reconcile() already use — reuse, not a
                 # fourth copy of this attribute read.
-                _cs_drift = self.hass.states.get(self.climate_entity)
+                _drift_entity = self.hvac_fan_session_thermostat()  # Issue #1546: the blower the session runs
+                _cs_drift = self.hass.states.get(_drift_entity)
                 physical_on = (
                     is_thermostat_fan_physically_active(
                         _cs_drift.attributes.get("fan_mode", ""),
                         str(_cs_drift.attributes.get("hvac_action", "")).lower(),
-                        profile=self._fan_profile(),
+                        profile=self._fan_profile_for(_drift_entity),
                     )
                     if _cs_drift is not None
                     else None
@@ -23419,9 +23424,12 @@ class AutomationEngine:
             # Issue #1144: a safety stop in FAN_MODE_BOTH is about the whole-house fan only; the HVAC
             # blower is not part of the sealed-house / mutex rules and is left alone.
             if fan_mode in (FAN_MODE_HVAC, FAN_MODE_BOTH) and not (safety and fan_mode == FAN_MODE_BOTH):
-                _cs_deact = self.hass.states.get(self.climate_entity)
+                _deact_target = self.hvac_fan_session_thermostat()  # Issue #1546: the blower that got the on
+                _cs_deact = self.hass.states.get(_deact_target)
                 _fan_modes_deact = list(_cs_deact.attributes.get("fan_modes") or []) if _cs_deact else []
-                _deact_value = resolve_fan_mode_command(_fan_modes_deact, "off", profile=self._fan_profile())
+                _deact_value = resolve_fan_mode_command(
+                    _fan_modes_deact, "off", profile=self._fan_profile_for(_deact_target)
+                )
                 if _deact_value is None:
                     # Issue #1566: activation is refused when no off value exists, so this is reached only if the
                     # profile changed during the session -- loud, because the blower may still be running.
@@ -23432,12 +23440,8 @@ class AutomationEngine:
                         reason,
                     )
                 else:
-                    await self._call_service_with_context(
-                        "climate",
-                        "set_fan_mode",
-                        {"entity_id": self.climate_entity, "fan_mode": _deact_value},
-                        kind="climate",
-                    )
+                    await self._send_hvac_fan_mode(_deact_target, _deact_value)
+                    self._hvac_fan_session_entity = None
                     _command_issued = True
                     self._fan_toggle_command_time = _toggle_stamp
                     _LOGGER.info("Deactivated HVAC fan (fan_mode=%s) — %s role=%s", _deact_value, reason, self.role)
@@ -24187,17 +24191,79 @@ class AutomationEngine:
         _LOGGER.info("Fireplace hold: heating target %s held at the Away floor %s", self._td(target_f), self._td(cap))
         return cap
 
-    def fireplace_forced_air_thermostat(self) -> str | None:
+    def forced_air_thermostat(self, prefer: str | None = None) -> str | None:
         """The thermostat whose blower is the forced-air system (Issue #1545 x #1546): the main one when the zone's
         heating system is forced air, else the second thermostat when its heating system is, else None. Owner ruling
-        2026-11-13: the fireplace circulation always uses the forced-air thermostat, whichever source is selected."""
+        2026-11-13: the blower always uses the forced-air thermostat, whichever source is selected.
+
+        ``prefer``: a thermostat to answer when it is itself a forced-air one (two forced-air thermostats: the HVAC fan
+        stays on the source in use, as before); otherwise the rule above.
+        """
         main = self.main_climate_entity
-        if self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR:
-            return main
         router = self.source_router
-        if router is not None and self.config.get(CONF_SECOND_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR:
-            return router.second
-        return None
+        main_fa = self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR
+        second = router.second if router is not None else None
+        second_fa = second is not None and self.config.get(CONF_SECOND_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR
+        if prefer is not None and ((prefer == main and main_fa) or (prefer == second and second_fa)):
+            return prefer
+        if main_fa:
+            return main
+        return second if second_fa else None
+
+    def fireplace_forced_air_thermostat(self) -> str | None:
+        """The forced-air thermostat the fireplace circulation uses (``forced_air_thermostat``)."""
+        return self.forced_air_thermostat()
+
+    def hvac_fan_thermostat(self) -> str:
+        """The thermostat an HVAC-fan start commands (Issue #1546 x #1545, owner rule: the blower always uses the
+        forced-air thermostat): the source in use when it is forced air, else the zone's forced-air thermostat, else
+        the source in use. A one-thermostat zone always answers its thermostat."""
+        lead = self.climate_entity
+        if self.source_router is None:
+            return lead
+        return self.forced_air_thermostat(prefer=lead) or lead
+
+    def hvac_fan_session_thermostat(self) -> str:
+        """The thermostat Climate Advisor's HVAC-fan session runs on: the one that received the on-command, so the
+        off, the read-back and the orphan release reach the same blower after the source in use changes.
+
+        After a restart (the session is restored, its thermostat is not stored) it is rebuilt from the live
+        thermostats: the start resolver's pick when its blower reads on, else the other source whose blower reads on,
+        else the pick. A one-thermostat zone always answers its thermostat.
+        """
+        pick = self.hvac_fan_thermostat()
+        router = self.source_router
+        if router is None:
+            return pick
+        pinned = getattr(self, "_hvac_fan_session_entity", None)
+        if pinned in router.sources:
+            return cast(str, pinned)
+        for entity in (pick, *(e for e in router.sources if e != pick)):
+            cs = self.hass.states.get(entity)
+            if cs is not None and is_thermostat_fan_physically_active(
+                str(cs.attributes.get("fan_mode", "")), "", profile=self._fan_profile_for(entity)
+            ):
+                return entity
+        return pick
+
+    def _fan_profile_for(self, entity: str) -> FanProfile:
+        """The fan profile for ``entity``: the learned one for the source in use, else the name guess for its live
+        ``fan_modes`` (Issue #1546: the other source's evidence is not loaded while it is not in use)."""
+        if entity == self.climate_entity:
+            return self._fan_profile()
+        return live_fan_profile(None, self.hass.states.get(entity))
+
+    async def _send_hvac_fan_mode(self, entity: str, value: str, *, blocking: bool = False) -> None:
+        """One HVAC-fan ``set_fan_mode`` write to ``entity``: through the router as before when it is the source in
+        use, else sent to that thermostat as planned (never moved to the lead)."""
+        await self._call_service_with_context(
+            "climate",
+            "set_fan_mode",
+            {"entity_id": entity, "fan_mode": value},
+            kind="climate",
+            blocking=blocking,
+            routed=entity != self.climate_entity,
+        )
 
     def _fireplace_blower_thermostat(self) -> str:
         """The thermostat the fireplace circulation commands (the forced-air one; the main thermostat when none)."""

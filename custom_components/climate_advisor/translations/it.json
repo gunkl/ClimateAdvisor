@@ -606,6 +606,7 @@
       "github_repo_invalid": "Il repository deve essere nel formato proprietario/repository (ad es. mionome/MioRepo).",
       "zone_name_too_long": "Il nome della zona deve avere al massimo 50 caratteri",
       "whf_entity_shared_zone": "Questa ventola è già controllata da un’altra zona di Climate Advisor. Una ventola per tutta la casa può appartenere a una sola zona. Scegliere un’altra ventola oppure rimuoverla prima dall’altra zona.",
+      "fireplace_signal_is_control_entity": "Questo è già un ventilatore, un interruttore di presenza o un termostato che Climate Advisor usa in questa zona o in un'altra. Climate Advisor spegne il segnale del camino, quindi scegli un interruttore, un aiutante o un sensore separato per il camino.",
       "whf_no_sensors_warning": "Non è selezionato nessun sensore di porte o finestre: Climate Advisor non può sapere quando la casa è chiusa e non fermerà per questo la ventola per tutta la casa. Invia di nuovo per mantenere la scelta oppure aggiungi dei sensori.",
       "whf_command_only_warning": "Climate Advisor non vede lo stato reale della ventola, quindi non può vedere né fermare una ventola che non ha avviato lui. Invia di nuovo per mantenere la scelta oppure aggiungi un sensore di stato della ventola nelle opzioni Sensori e ventola.",
       "thresholds_must_be_ascending": "Le soglie dei tipi di giornata devono aumentare da Fresco a Mite, Tiepido e Caldo (Fresco < Mite < Tiepido < Caldo).",

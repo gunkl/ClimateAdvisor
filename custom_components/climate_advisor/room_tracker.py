@@ -59,6 +59,7 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_SECOND_CLIMATE_ENTITY,
     CONF_TEMP_UNIT,
     INDOOR_SENSOR_STALE_HOURS,
     ROOM_MIN_HOLD_MINUTES,
@@ -66,7 +67,7 @@ from .const import (
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
 )
-from .indoor_temp import MAX_PLAUSIBLE_INDOOR_F, MIN_PLAUSIBLE_INDOOR_F
+from .indoor_temp import plausible_indoor_f
 from .room_demand import (
     STATE_UNAVAILABLE,
     RoomLatch,
@@ -77,6 +78,7 @@ from .room_demand import (
     offset_from_main,
 )
 from .rooms import main_indoor_entity
+from .source_router import second_source_of
 from .temperature import (
     CELSIUS,
     FAHRENHEIT,
@@ -226,10 +228,11 @@ class RoomDemandTracker:
             else []
         )
         # The thermostat's hvac_action is shown on every room (zone_hvac_action) and drives nothing else here: follow
-        # its state changes only (a repeated report changes nothing shown).
-        climate = str(self._coordinator.config.get("climate_entity") or "")
-        if climate:
-            unsubs.append(async_track_state_change_event(self._hass, [climate], self._async_sensor_changed))
+        # its state changes only (a repeated report changes nothing shown). Issue #1546: both thermostats of a zone
+        # with a second one, so the zone action shown follows whichever runs.
+        thermostats = self._thermostats()
+        if thermostats:
+            unsubs.append(async_track_state_change_event(self._hass, list(thermostats), self._async_sensor_changed))
         for room_id in self._rooms:
             self.refresh(room_id)
 
@@ -247,11 +250,18 @@ class RoomDemandTracker:
 
         return _stop
 
+    def _thermostats(self) -> tuple[str, ...]:
+        """The zone's thermostats: the main one, and the second one when one is saved (Issue #1546)."""
+        config = self._coordinator.config
+        main = str(config.get("climate_entity") or "")
+        second = second_source_of(config, main, CONF_SECOND_CLIMATE_ENTITY)
+        return tuple(e for e in (main, second) if e)
+
     @callback
     def _async_sensor_changed(self, event: Event[Any]) -> None:
         """A change or a repeated report of a room sensor's state, or a change of the thermostat's state."""
         entity_id = event.data["entity_id"]
-        thermostat = entity_id == self._coordinator.config.get("climate_entity")
+        thermostat = entity_id in self._thermostats()
         for room_id, room in self._rooms.items():
             if thermostat or self._sensor_of(room) == entity_id:
                 self.refresh(room_id)
@@ -404,7 +414,7 @@ class RoomDemandTracker:
                 self._warned.add((room_id, "main_offset"))
                 _LOGGER.debug("Main indoor reading for the room offset failed: room=%s", room_id, exc_info=True)
             return None
-        if main_f is not None and not MIN_PLAUSIBLE_INDOOR_F <= main_f <= MAX_PLAUSIBLE_INDOOR_F:
+        if main_f is not None and not plausible_indoor_f(main_f):
             return None
         return main_f
 

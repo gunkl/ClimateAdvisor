@@ -606,6 +606,7 @@
       "github_repo_invalid": "Repozytorium musi mieć format owner/repo (np. myuser/MyRepo).",
       "zone_name_too_long": "Nazwa strefy może mieć maksymalnie 50 znaków",
       "whf_entity_shared_zone": "Ten wentylator jest już sterowany przez inną strefę Climate Advisor. Wentylator całego domu może należeć tylko do jednej strefy. Wybierz inny wentylator lub najpierw usuń go z drugiej strefy.",
+      "fireplace_signal_is_control_entity": "To już jest wentylator, przełącznik obecności lub termostat, którego Climate Advisor używa w tej lub innej strefie. Climate Advisor wyłącza sygnał kominka, więc wybierz dla kominka osobny przełącznik, pomocnika lub czujnik.",
       "whf_no_sensors_warning": "Nie wybrano czujników drzwi ani okien, więc Climate Advisor nie wie, kiedy dom jest zamknięty, i nie zatrzyma z tego powodu wentylatora całego domu. Zatwierdź ponownie, aby to zachować, lub dodaj czujniki.",
       "whf_command_only_warning": "Climate Advisor nie widzi rzeczywistego stanu wentylatora, więc nie może zobaczyć ani zatrzymać wentylatora, którego sam nie uruchomił. Zatwierdź ponownie, aby to zachować, lub dodaj czujnik stanu wentylatora w opcjach Czujniki i wentylator.",
       "thresholds_must_be_ascending": "Progi typów dnia muszą rosnąć od Chłodnego przez Łagodny i Ciepły do Upalnego (Chłodny < Łagodny < Ciepły < Upalny).",

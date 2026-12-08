@@ -606,6 +606,7 @@
       "github_repo_invalid": "Depo owner/repo biçiminde olmalıdır (ör. myuser/MyRepo).",
       "zone_name_too_long": "Bölge adı en fazla 50 karakter olmalıdır",
       "whf_entity_shared_zone": "Bu fan zaten başka bir Climate Advisor bölgesi tarafından kontrol ediliyor. Bir tüm ev fanı yalnızca tek bir bölgeye ait olabilir. Başka bir fan seçin veya önce diğer bölgeden kaldırın.",
+      "fireplace_signal_is_control_entity": "Bu zaten Climate Advisor'ın bu bölgede ya da başka bir bölgede kullandığı bir fan, varlık anahtarı veya termostat. Climate Advisor şömine sinyalini kapatır; bu yüzden şömine için ayrı bir anahtar, yardımcı veya sensör seçin.",
       "whf_no_sensors_warning": "Hiçbir kapı veya pencere sensörü seçilmedi; bu nedenle Climate Advisor evin ne zaman kapalı olduğunu bilemez ve bunun için tüm ev fanını durdurmaz. Bunu korumak için yeniden gönderin veya sensör ekleyin.",
       "whf_command_only_warning": "Climate Advisor fanın gerçek durumunu göremez; bu nedenle kendi başlatmadığı bir fanı göremez ve durduramaz. Bunu korumak için yeniden gönderin veya Sensörler ve fan seçeneklerinden bir fan durum sensörü ekleyin.",
       "thresholds_must_be_ascending": "Gün tipi eşikleri Serin'den Ilıman'a, Ilık'a ve Çok sıcak'a doğru artmalıdır (Serin < Ilıman < Ilık < Çok sıcak).",

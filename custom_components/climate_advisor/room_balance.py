@@ -162,7 +162,7 @@ def offset_pattern(short: _Season | None, long: _Season | None) -> str | None:
     """``grows_on_long_runs`` / ``steady`` from the two regimes' means (internal F), or None when it cannot tell.
 
     Each regime needs ``ROOM_BALANCE_REGIME_MIN_HOURS``. "Grows" when the long-run offset is at least
-    ``ROOM_BALANCE_GROWTH_RATIO`` times the short-run one on the same side (jsnyder's data: about twice for the rooms
+    ``ROOM_BALANCE_GROWTH_RATIO`` times the short-run one on the same side (#1587's data: about twice for the rooms
     near or far from the air handler, the same for a room with a blocked register).
     """
     need = ROOM_BALANCE_REGIME_MIN_HOURS * 3600

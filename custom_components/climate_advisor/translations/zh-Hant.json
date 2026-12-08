@@ -606,6 +606,7 @@
       "github_repo_invalid": "存放庫必須為 owner/repo 格式（例如 myuser/MyRepo）。",
       "zone_name_too_long": "區域名稱不得超過 50 個字元",
       "whf_entity_shared_zone": "此風扇已由另一個 Climate Advisor 區域控制。一台全屋換氣扇只能屬於一個區域。請選擇其他風扇，或先將它從另一個區域移除。",
+      "fireplace_signal_is_control_entity": "這已是 Climate Advisor 在此區域或其他區域使用的風扇、在家開關或溫控器。Climate Advisor 會關閉壁爐訊號，因此請為壁爐選擇另一個開關、輔助元件或感測器。",
       "whf_no_sensors_warning": "未選擇任何門窗感測器，因此 Climate Advisor 無法判斷何時門窗緊閉，也不會因此停止全屋換氣扇。若要保留此設定，請再次傳送，或新增感測器。",
       "whf_command_only_warning": "Climate Advisor 無法得知風扇的實際狀態，因此無法察覺或停止不是由它啟動的風扇。若要保留此設定，請再次傳送，或在「感測器與風扇」選項中新增風扇狀態感測器。",
       "thresholds_must_be_ascending": "當日類型臨界值必須依涼爽、溫和、溫暖、炎熱的順序遞增（涼爽 < 溫和 < 溫暖 < 炎熱）。",

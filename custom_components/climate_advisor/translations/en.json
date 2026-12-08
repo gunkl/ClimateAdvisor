@@ -606,6 +606,7 @@
       "github_repo_invalid": "Repository must be in owner/repo format (e.g. myuser/MyRepo).",
       "zone_name_too_long": "Zone name must be 50 characters or fewer",
       "whf_entity_shared_zone": "This fan is already controlled by another Climate Advisor zone. A whole-house fan can belong to only one zone. Pick a different fan, or remove it from the other zone first.",
+      "fireplace_signal_is_control_entity": "This is already a fan, a presence toggle or a thermostat that Climate Advisor uses in this zone or another one. Climate Advisor turns the fireplace signal off, so pick a separate switch, helper or sensor for the fireplace.",
       "whf_no_sensors_warning": "No door or window sensors are selected, so Climate Advisor cannot tell when the house is sealed and will not stop the whole-house fan for it. Submit again to keep this, or add sensors.",
       "whf_command_only_warning": "Climate Advisor cannot see the fan's real state, so it cannot see or stop a fan it did not start. Submit again to keep this, or add a fan state sensor in Sensors & Fan options.",
       "thresholds_must_be_ascending": "Day-type thresholds must increase from Cool to Mild to Warm to Hot (Cool < Mild < Warm < Hot).",

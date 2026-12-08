@@ -238,7 +238,6 @@ from .const import (
     FAN_MODE_DISABLED,
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
-    HEATING_SYSTEM_FORCED_AIR,
     HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES,
     HUMIDITY_INDOOR_FRESHNESS_MINUTES,
     HUMIDITY_MEDIAN_WINDOW_MINUTES,
@@ -2248,7 +2247,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         state = self.hass.states.get(entity)
         if state is None or is_unavailable_state(state.state) or state.state == "off":
             return False
-        last = router.hand_mode(entity) or router.last_sent_mode(entity) or state.state
+        last = router.credited_mode(entity, state.state)
         return source_running(state.attributes.get("hvac_action"), auto_credit=last not in (None, "off"))
 
     def _source_entity_states(self) -> list[tuple[str, Any]]:
@@ -2374,13 +2373,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         action = str(state.attributes.get("hvac_action", "") or "").lower() if state is not None else ""
         if action in ("heating", "cooling"):
             return "heat" if action == "heating" else "cool"
-        last = router.hand_mode(entity) or router.last_sent_mode(entity) or (state.state if state else None)
+        last = router.credited_mode(entity, state.state if state else None)
         if last in srcl.MODES:
             return str(last)
         return router.job if router.job in srcl.MODES else None
 
-    def _source_observe(self, now: datetime) -> None:
-        """Record which source runs now (the 5-minute tick and every thermostat change). Never raises."""
+    def _source_observe(self, now: datetime, *, tick: bool = True) -> None:
+        """Record which source runs now (the 5-minute tick and every thermostat change). Never raises.
+
+        The stored runs are pruned when a run started or ended, and on the tick (``tick``), not on every thermostat
+        state change (security review N2: a chatty thermostat must not rebuild the run lists each time)."""
         try:
             router = self._source_router()
             src_store = self._source_store()
@@ -2394,7 +2396,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 srcl.SOURCE_MAIN: self._source_run_mode(router, router.main),
                 srcl.SOURCE_SECOND: self._source_run_mode(router, router.second),
             }
-            if src_store.runs.observe(now.timestamp(), running):
+            changed = src_store.runs.observe(now.timestamp(), running)
+            if changed:
                 src_store.dirty = True
                 _LOGGER.debug(
                     "Heat sources: running now main=%s second=%s (zone=%s)",
@@ -2402,7 +2405,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     running[srcl.SOURCE_SECOND],
                     self._zone_log_id(),
                 )
-            src_store.runs.prune(now.timestamp())
+            if changed or tick:
+                src_store.runs.prune(now.timestamp())
         except Exception:  # noqa: BLE001 - attribution must never break a listener or the tick
             _LOGGER.debug("Heat sources: run attribution failed", exc_info=True)
 
@@ -2840,7 +2844,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         else:
             await self._async_other_source_changed(event)
         await self._async_source_availability_changed(event)
-        self._source_observe(dt_util.now())  # Issue #1546 (part 2): a run starting or ending on either source
+        self._source_observe(dt_util.now(), tick=False)  # Issue #1546 (part 2): a run starting or ending on a source
 
     @_whf_safety_after_event(_whf_after_thermostat_event)
     async def _async_other_source_changed(self, event: Event) -> None:
@@ -7300,9 +7304,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _climate_entity_id = self._control_climate_entity()
         _cs = self.hass.states.get(_climate_entity_id) if _climate_entity_id else None
         _run_entity, _cs_run = self._running_source() if self._source_router() is not None else (None, _cs)
-        hvac_action = _cs_run.attributes.get("hvac_action", "") if _cs_run else ""
         if self._source_router() is not None:
             hvac_action = self.automation_engine.zone_hvac_action() or ""
+        else:
+            hvac_action = _cs_run.attributes.get("hvac_action", "") if _cs_run else ""
         hvac_mode = _cs.state if _cs else ""
         # Issue #968: CA never commands heat_cool (no write call site does), so this is
         # visibility only, not an error — CA's comfort-band/classification logic doesn't
@@ -7395,7 +7400,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # (heating/cooling/fan) while hvac_mode is "off".  This surfaces the contradiction
         # in the investigator event log so it is not invisible outside the AI narrative.
         # Suppress when Climate Advisor itself activated fan-only mode (natural ventilation).
-        if hvac_mode == "off" and is_hvac_action_active(hvac_action):
+        # Issue #1546: the zone action comes from whichever source runs, so it is judged against that source's mode
+        # (the most active source), not the lead's: a source run by hand while the lead is off is no contradiction.
+        _contradiction_mode = hvac_mode
+        if self._source_router() is not None:
+            _contradiction_mode = str(getattr(self.automation_engine.zone_guard_state(), "state", hvac_mode) or "")
+        if _contradiction_mode == "off" and is_hvac_action_active(hvac_action):
             # Suppress when CA's own fan activity explains the reading (Issue #458 —
             # is_ca_fan_running() is the single source of truth for this, consolidating
             # what was a separate ad hoc flag check here). _natural_vent_active is kept
@@ -7420,13 +7430,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # _is_expected_fan is True so the expected-fan case never records a signature —
             # otherwise a real contradiction right after an expected-fan window ends could be
             # wrongly suppressed as "already recorded."
-            _contradiction_sig = (hvac_mode, str(hvac_action).lower())
+            _contradiction_sig = (_contradiction_mode, str(hvac_action).lower())
             if not _is_expected_fan and not self.automation_engine._recent_duplicate(
                 "state_contradiction_warning", _contradiction_sig, window_seconds=1800
             ):
                 self._emit_event(
                     "state_contradiction_warning",
-                    {"hvac_mode": hvac_mode, "hvac_action": hvac_action},
+                    {"hvac_mode": _contradiction_mode, "hvac_action": hvac_action},
                 )
 
         self._self_heal_fan_ownership()
@@ -8366,8 +8376,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         the zone's second thermostat when that one is the forced-air system (Issue #1546)."""
         if self._fireplace_room_entity() is None:
             return False
-        if self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR:
-            return True
         return self.automation_engine.fireplace_forced_air_thermostat() is not None
 
     def _fireplace_masks_learning(self, now: datetime) -> bool:
@@ -8597,16 +8605,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             log_trigger=self._fireplace_entity(),
         )
 
-    def _fireplace_claim_shared(self, entity: str, what: str) -> bool:
+    def _fireplace_claim_shared(self, entity: str, what: str, *, claim: bool = True) -> bool:
         """Zones sharing one fireplace signal: the first zone acts on ``what`` (a turn-off, the signal-lost notice) and
-        the others stand aside for ``_FIREPLACE_TURN_OFF_DEDUPE_S``. True when this zone acts."""
+        the others stand aside for ``_FIREPLACE_TURN_OFF_DEDUPE_S``. True when this zone acts. ``claim`` False: only
+        check (the zone acts without taking the claim from the others)."""
         shared: dict[tuple[str, str], datetime] = self.hass.data.setdefault(_FIREPLACE_TURN_OFF_KEY, {})
         now = dt_util.now()
         done_at = shared.get((entity, what))
         if isinstance(done_at, datetime) and 0 <= seconds_since(done_at, now=now) < _FIREPLACE_TURN_OFF_DEDUPE_S:
             _LOGGER.info("Fireplace %s: zone=%s already handled by another zone", what, self._zone_log_id())
             return False
-        shared[(entity, what)] = now
+        if claim:
+            shared[(entity, what)] = now
         return True
 
     async def _fireplace_turn_off(self, why: str) -> bool:
@@ -8621,9 +8631,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return False
         if _refuse_if_shut_down(self, "turn the fireplace off", label=_coordinator_label):
             return False
-        if not self._fireplace_claim_shared(entity, why):
+        from .zone_registry import fireplace_signal_is_control_entity  # noqa: PLC0415
+
+        if fireplace_signal_is_control_entity(self.hass, entity, self.config, self._entry_id):
+            # an older entry can hold the overlap the Sensors step now refuses: never switch off a fan, an occupancy
+            # toggle or a thermostat as if it were the fireplace
+            _LOGGER.warning(
+                "Fireplace turn-off (%s) refused: zone=%s entity=%s is also a fan, occupancy toggle or thermostat of"
+                " a Climate Advisor zone; pick a separate fireplace signal",
+                why,
+                self._zone_log_id(),
+                entity,
+            )
             return False
         observing = self.automation_engine.dry_run is True
+        # Zones sharing one signal: only a zone that will send claims the turn-off (an observe-only zone that went
+        # first would otherwise stop a live zone from sending it); an observe-only zone stands aside once it is done.
+        if not self._fireplace_claim_shared(entity, why, claim=not observing):
+            return False
         _LOGGER.info(
             "Fireplace turn-off (%s): zone=%s entity=%s%s",
             why,

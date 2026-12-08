@@ -41,6 +41,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .const import CONF_FAN_ENTITY, CONF_FAN_MODE, DOMAIN, FAN_MODE_BOTH, FAN_MODE_WHOLE_HOUSE
+from .fireplace import signal_is_control_entity
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -251,6 +252,20 @@ def thermostat_owned_by_other_zone(hass: HomeAssistant, climate_entity: str | No
             if owned and str(owned).strip().lower() == wanted:
                 return True
     return False
+
+
+def fireplace_signal_is_control_entity(
+    hass: HomeAssistant, signal: str | None, zone: Mapping[str, Any], entry_id: str | None
+) -> bool:
+    """Whether a fireplace signal is one of the control entities of this zone (``zone``, its config being saved or in
+    use) or of any other zone: a fan, a fan remote or state sensor, an occupancy toggle or a thermostat. Climate
+    Advisor turns a fireplace signal off, so it must never be one of those (security review M2). ``entry_id``
+    excludes the zone's own stored entry (``zone`` stands for it). Reads only this integration's own config entries."""
+    zones: list[Mapping[str, Any]] = [zone]
+    for other in hass.config_entries.async_entries(DOMAIN):
+        if entry_id is None or other.entry_id != entry_id:
+            zones.append(other.data or {})
+    return signal_is_control_entity(signal, zones)
 
 
 ZONE_PARAM_HINT = "add ?zone=<entry_id> to the request (GET /api/climate_advisor/status lists each zone's entry_id)"

@@ -104,6 +104,56 @@ def test_the_settings_tab_shows_what_python_decided(tmp_path):
             assert "In use:" not in text, (config, text)
 
 
+# --- post-wave M4: which settings rows apply is decided once, in Python
+_ROW_LABELS = {
+    "main_sensor_location": "Main Sensor Location",
+    "second_main_sensor_location": "Extra Thermostat Sensor Location",
+    "second_heating_system": "Extra heating system",
+    "heat_source": "Heat source",
+}
+_ROW_BASE = {
+    "climate_entity": "climate.main",
+    "heating_system": "forced_air",
+    "main_sensor_location": "remote",
+    "second_main_sensor_location": "remote",
+    "second_heating_system": "radiators",
+    "heat_source": "both",
+}
+ROW_SCENARIOS = [
+    {"indoor_temp_source": "sensor", "indoor_temp_entity": "sensor.room"},
+    {"indoor_temp_source": "input_number", "indoor_temp_entity": "input_number.room"},
+    {"indoor_temp_source": "sensor"},  # no entity picked: the location is not in effect (main_sensor_remote)
+    {"indoor_temp_source": "climate_fallback", "indoor_temp_entity": "sensor.room"},
+    {"indoor_temp_source": "sensor", "indoor_temp_entity": "sensor.room", "second_climate_entity": "climate.split"},
+    {"indoor_temp_source": "climate_fallback", "second_climate_entity": "climate.split"},
+    {"indoor_temp_source": "sensor", "indoor_temp_entity": "sensor.room", "second_climate_entity": "climate.main"},
+]
+
+
+@pytest.mark.parametrize("extra", ROW_SCENARIOS)
+def test_the_settings_payload_marks_the_rows_that_do_not_apply(extra):
+    from custom_components.climate_advisor.indoor_temp import main_sensor_remote, settings_row_applies
+
+    config = {**_ROW_BASE, **extra}
+    by_key = _settings(config)
+    for key in _ROW_LABELS:
+        assert by_key[key].get("applies", True) is settings_row_applies(key, config), (key, config)
+    # the runtime reads a location setting exactly when the row applies (both are "remote" here)
+    assert main_sensor_remote(config, "main") is settings_row_applies("main_sensor_location", config)
+    assert main_sensor_remote(config, "second") is settings_row_applies("second_main_sensor_location", config)
+
+
+@needs_node
+def test_the_settings_tab_hides_exactly_the_rows_python_says_do_not_apply(tmp_path):
+    from custom_components.climate_advisor.indoor_temp import settings_row_applies
+
+    for extra in ROW_SCENARIOS:
+        config = {**_ROW_BASE, **extra}
+        text = _node(tmp_path, {"mode": "settings", "settings": list(_settings(config).values())})
+        for key, label in _ROW_LABELS.items():
+            assert (f"| {label}|" in text) is settings_row_applies(key, config), (key, config, text)
+
+
 # --- F3: skipped / last_skip
 def _passive_log():
     return {

@@ -66,13 +66,10 @@
     var p = CUR.primary_engine;
     return s.key === 'shadow_engine' && s.effective === 'none' && s.value !== 'none' && !!p && s.value === p.value;
   }
-  // Issue #1838: "Main Sensor Location" means something only when the main source is a dedicated sensor or helper;
-  // with the thermostat's built-in sensor the main sensor IS the thermostat, so the row is not shown (as in the options flow).
-  function applies(s) {
-    if (s.key !== 'main_sensor_location' && s.key !== 'second_main_sensor_location') return true;
-    var src = CUR.indoor_temp_source;
-    return !!src && (src.value === 'sensor' || src.value === 'input_number');
-  }
+  // Issues #1838 / #1546: a setting that means nothing for this zone (the main sensor location without a main sensor of
+  // its own, the extra thermostat's settings without one) is not shown. Python decides (`applies: false` in the
+  // settings payload, indoor_temp.settings_row_applies); this tab keeps no copy of the rule.
+  function applies(s) { return s.applies !== false; }
   function labelOf(s) { return W(s.label_msg, s.label || s.key); }
   function descOf(s) { return W(s.description_msg, s.description || ''); }
   function defaultText(key, s) {
@@ -90,9 +87,8 @@
     var q = ($('set-search').value || '').toLocaleLowerCase(CAI18N.lang), showDesc = $('set-desc').checked, onlyChanged = $('set-changed').checked;
     var by = {}, used = {}, groups = [], total = 0;
     C.forEach(function (s) { by[s.key] = s; });
-    // Issue #1546: the extra thermostat's heating system, sensor location and the heat source exist only with one.
-    var second = by.second_climate_entity;
-    if (!second || second.value == null || second.value === '') { delete by.second_heating_system; delete by.heat_source; delete by.second_main_sensor_location; }
+    // Rows that do not apply are dropped here, so they are not counted in the "other" group either.
+    Object.keys(by).forEach(function (k) { if (!applies(by[k])) delete by[k]; });
     CUR = by;
     function add(id, keys) {
       var rows = keys.filter(function (k) { return by[k]; }).map(function (k) { used[k] = 1; return by[k]; }).filter(function (s) {

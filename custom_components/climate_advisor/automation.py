@@ -7608,13 +7608,27 @@ class AutomationEngine:
                         _fan_cfg,
                         reason,
                     )
+                elif (
+                    _fan_cfg in (FAN_MODE_HVAC, FAN_MODE_BOTH)
+                    and self._fireplace_circulation_owns_blower()
+                    and (
+                        (self.hvac_fan_session_thermostat() if self._fan_active else self.climate_entity)
+                        == self._fireplace_blower_thermostat()
+                    )
+                ):
+                    # Issue #1545: the blower spreads the fire's heat; turning the job off must not stop it
+                    _LOGGER.info(
+                        "Fan auto-assert skipped with hvac_mode=off: the blower circulates the fireplace's heat — %s",
+                        reason,
+                    )
                 elif _fan_cfg in (FAN_MODE_HVAC, FAN_MODE_BOTH):
                     # Stamp _fan_command_time BEFORE the service call so the race guard
                     # suppresses the cloud-thermostat echo that arrives >30 s later
                     # (Issue #277 Fix A1).
                     self._fan_command_time = dt_util.now()
-                    # Issue #1546: the blower's own thermostat (a running session's, else the forced-air one)
-                    _off_target = self.hvac_fan_session_thermostat() if self._fan_active else self.hvac_fan_thermostat()
+                    # Issue #1546: a running session's blower (the thermostat that got the on); with no session, the
+                    # thermostat being turned off, as before: a blower on another thermostat is not Climate Advisor's
+                    _off_target = self.hvac_fan_session_thermostat() if self._fan_active else self.climate_entity
                     _cs_off = self.hass.states.get(_off_target)
                     _fan_modes_off = list(_cs_off.attributes.get("fan_modes") or []) if _cs_off else []
                     _off_value = resolve_fan_mode_command(

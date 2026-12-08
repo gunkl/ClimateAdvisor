@@ -1863,6 +1863,7 @@ def test_the_fan_read_back_follows_the_blower_the_session_runs():
     engine, hass, scheduler = _hvac_fan_engine()
     _run(scheduler, engine._activate_fan(reason="economizer"))
     hass.states.async_set(SECOND, "off", {**hass.states.get(SECOND).attributes, "fan_mode": "on"})
+    hass.states.async_set(MAIN, "off", {**hass.states.get(MAIN).attributes, "fan_mode": "auto"})  # the boiler's own
     engine._is_recent_fan_command_callback = lambda **_k: False
     for _tick in range(3):
         engine._reconcile_fan_physical_drift()
@@ -1886,14 +1887,70 @@ def test_one_thermostat_and_forced_air_lead_zones_keep_the_fan_on_the_thermostat
     assert engine.hvac_fan_thermostat() == MAIN  # no forced-air thermostat: the source in use, as before
 
 
-def test_the_orphan_release_and_the_off_assert_reach_the_forced_air_blower():
+def test_the_orphan_release_reaches_the_forced_air_blower_and_the_off_assert_the_thermostat_turned_off():
     engine, hass, scheduler = _hvac_fan_engine()
     hass.states.async_set(SECOND, "off", {**hass.states.get(SECOND).attributes, "fan_mode": "on"})
     _run(scheduler, engine._release_orphaned_hvac_fan())
     assert _fan_calls(hass) == [(SECOND, "auto")], "the blower left on is the split's, not the boiler's"
     n = len(hass.action_log)
     _run(scheduler, engine._set_hvac_mode("off", reason="t"))
-    assert _fan_calls(hass, n) == [(SECOND, "auto")]
+    assert _fan_calls(hass, n) == [(MAIN, "auto")]  # no fan session: the thermostat turned off, as before
+
+
+def test_turning_the_job_off_leaves_the_occupants_fan_on_the_other_thermostat_running():
+    engine, hass, scheduler = _hvac_fan_engine(main="heat")
+    hass.states.async_set(SECOND, "off", {**hass.states.get(SECOND).attributes, "fan_mode": "on"})  # by hand
+    n = len(hass.action_log)
+    _run(scheduler, engine._set_hvac_mode("off", reason="job off"))
+    assert (SECOND, "auto") not in _fan_calls(hass, n), "the occupant's fan on the split was turned off"
+
+
+def test_turning_the_job_off_leaves_the_fireplace_circulation_running():
+    engine, hass, scheduler = _hvac_fan_engine(main="heat")
+    engine._fireplace_circulating = True  # the split's blower spreads the fire's heat
+    hass.states.async_set(SECOND, "off", {**hass.states.get(SECOND).attributes, "fan_mode": "on"})
+    n = len(hass.action_log)
+    _run(scheduler, engine._set_hvac_mode("off", reason="door open"))
+    assert (SECOND, "auto") not in _fan_calls(hass, n), "the job's fan-off stopped the fireplace circulation"
+
+
+def test_turning_the_job_off_spares_the_circulating_blower_on_one_thermostat():
+    one, hass, scheduler, _e = build_headless_engine(
+        config={"fan_mode": "hvac_fan", "heating_system": "forced_air"},
+        climate_entity=MAIN,
+        climate_state="heat",
+        climate_attributes={"fan_modes": ["auto", "on"], "fan_mode": "on", "current_temperature": 72.0},
+        start_time=NOW,
+    )
+    one._fireplace_circulating = True
+    _run(scheduler, one._set_hvac_mode("off", reason="door open"))
+    assert _fan_calls(hass) == []
+
+
+def test_a_fan_start_while_the_boiler_heats_goes_to_the_split():
+    engine, hass, scheduler = _hvac_fan_engine(main="heat")
+    _run(scheduler, engine._set_temperature(68.0, reason="t", mode="heat"))
+    assert engine.climate_entity == MAIN
+    n = len(hass.action_log)
+    _run(scheduler, engine._activate_fan(reason="fan cycle"))
+    assert _fan_calls(hass, n) == [(SECOND, "on")]
+
+
+def test_the_fan_off_goes_to_the_remembered_thermostat_while_both_blowers_run():
+    engine, hass, scheduler = _hvac_fan_engine(main_system="forced_air", second_system="forced_air")
+    _run(scheduler, engine._set_temperature(75.0, reason="t", mode="cool"))  # the split leads
+    n = len(hass.action_log)
+    _run(scheduler, engine._activate_fan(reason="fan cycle"))
+    assert _fan_calls(hass, n) == [(SECOND, "on")]
+    _run(scheduler, engine._set_hvac_mode("off", reason="job off"))
+    assert engine.climate_entity == MAIN
+    for entity in (MAIN, SECOND):  # the occupant also runs the boiler's fan: the live state cannot tell them apart
+        hass.states.async_set(entity, "off", {**hass.states.get(entity).attributes, "fan_mode": "on"})
+    assert engine.hvac_fan_thermostat() == MAIN
+    _past_the_fan_rate_limit(scheduler)
+    n = len(hass.action_log)
+    _run(scheduler, engine._deactivate_fan(reason="fan cycle ends"))
+    assert _fan_calls(hass, n) == [(SECOND, "auto")], "the off must follow the thermostat that got the on"
 
 
 def test_after_a_restart_with_no_blower_running_the_fan_session_is_the_start_pick():

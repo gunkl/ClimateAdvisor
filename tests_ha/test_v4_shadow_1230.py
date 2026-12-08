@@ -20,7 +20,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.climate_advisor import v4_shadow
-from custom_components.climate_advisor.const import V4_FIT_HOUR, V4_FIT_MINUTE
+from custom_components.climate_advisor.const import V4_FIT_HOUR, V4_FIT_MINUTE, V4_FIT_STAGGER_S
 from tests_ha.test_unload_cleanup import _setup_zone
 
 
@@ -69,9 +69,12 @@ async def test_nightly_timer_fits_the_zone_and_unload_leaves_nothing(
     coordinator = entry.runtime_data
     assert coordinator._v4_store.v4_model is None
 
-    # The real 03:15 local timer fires the fit through HA's own scheduler.
+    # The real nightly timer fires the fit through HA's own scheduler: 03:15 local plus this zone's stable offset
+    # (fit_offset_s, from the entry id, which is new on every run). Firing at 03:15:01 only reached the timer when
+    # the wall clock happened to sit between 03:15 and the zone's fit time.
     now = dt_util.now()
-    fire = now.replace(hour=V4_FIT_HOUR, minute=V4_FIT_MINUTE, second=0, microsecond=0)
+    off = v4_shadow.fit_offset_s(entry.entry_id, V4_FIT_STAGGER_S)
+    fire = now.replace(hour=V4_FIT_HOUR, minute=V4_FIT_MINUTE, second=0, microsecond=0) + timedelta(seconds=off)
     if fire <= now:
         fire += timedelta(days=1)
     async_fire_time_changed(hass, fire + timedelta(seconds=1))

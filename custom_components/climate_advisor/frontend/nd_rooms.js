@@ -62,10 +62,13 @@
 
   // Issue #1353 step 4: the one or two register changes to make first (the payload ranks them), with why the room is off
   // when the short and long runs tell (a gap that grows on long runs, or one that stays the same).
+  // Literal keys, so the catalog checker sees them used.
+  var PATTERN_KEYS = { grows_on_long_runs: 'pattern.grows_on_long_runs', steady: 'pattern.steady' };
   function suggestions(p) {
     var list = (p.suggestions || []).map(function (s) {
       var line = esc(T('top_item', { room: s.room, season: T('season.' + s.season), advice: adviceText(s, p, s.season), offset: signed(s.offset, p) }));
-      var why = s.pattern === 'grows_on_long_runs' || s.pattern === 'steady' ? '<div class="why">' + esc(T('pattern.' + s.pattern)) + '</div>' : '';
+      var whyKey = PATTERN_KEYS[s.pattern];
+      var why = whyKey ? '<div class="why">' + esc(T(whyKey)) + '</div>' : '';
       return '<li>' + line + why + '</li>';
     });
     if (!list.length) return '';

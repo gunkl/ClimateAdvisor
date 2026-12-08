@@ -315,7 +315,10 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
   `cooling`), Normal comfort target, Room steering active. One publisher per zone re-reads on coordinator updates,
   each minute and on any room sensor, occupancy entity or thermostat change, and writes only on change. Defined
   values after a restart and with inputs unavailable (off / `none`). The entities are removed from the registry when
-  no steering room is left.
+  no steering room is left. With two thermostats (Issue #1546) the Normal comfort target reads the mode of the
+  thermostat the loop steers (the source in use), and the rooms' offset stays on that thermostat: a Heat source switch
+  hands the other one the plain target. Planning targets never include the offset; each thermostat's learning reads
+  the setpoint that thermostat held (offset included, as for one thermostat, #1620).
 - **Balancing.** Each counted stretch belongs to a run (consecutive heating or cooling rows); a run of 15 minutes or
   more is a long run. Each room gets per-season `regimes` (`short`, `long`: hours and mean offset) and a `pattern`:
   `grows_on_long_runs` when the long-run offset is at least 1.5 times the short-run one on the same side, `steady`

@@ -242,7 +242,8 @@ class RoomSteeringPublisher:
         band = self._band()
         heat_on, self._latch[MODE_HEAT] = demand_from(view.heating, band, self._latch[MODE_HEAT], now)
         cool_on, self._latch[MODE_COOL] = demand_from(view.cooling, band, self._latch[MODE_COOL], now)
-        climate = coordinator.config.get("climate_entity")
+        # The thermostat the loop steers: with a second thermostat, the source in use (Issue #1546), not the zone's own.
+        climate = coordinator.automation_engine._steering_thermostat()
         live = self._hass.states.get(climate) if isinstance(climate, str) and climate else None
         thermostat_mode = getattr(live, "state", None) if live is not None else None
         heat_edge = band.get("heat") if band else None

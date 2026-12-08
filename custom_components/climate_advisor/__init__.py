@@ -53,6 +53,7 @@ from .const import (
     CONF_FAN_MODE,
     CONF_GUEST_TOGGLE,
     CONF_GUEST_TOGGLE_INVERT,
+    CONF_HEAT_SOURCE,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
     CONF_MANUAL_GRACE_NOTIFY,
@@ -115,7 +116,7 @@ from .zone_registry import ClimateAdvisorConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["sensor", "binary_sensor", "switch", "time"]
+PLATFORMS = ["sensor", "binary_sensor", "switch", "time", "select"]
 
 # Set up from the UI only; no YAML configuration (needed now that the integration has async_setup, #1637).
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -893,6 +894,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
         value = entry.data.get(key)
         if value:
             coordinator.apply_schedule_time(key, value)
+    # Issue #1546: the heat source selector, saved in Settings or by the select entity, also applies live.
+    coordinator.apply_heat_source(entry.data.get(CONF_HEAT_SOURCE))
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

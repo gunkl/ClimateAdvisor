@@ -211,6 +211,9 @@
           "notify_service": "Bildirim hizmeti",
           "temp_unit": "Sıcaklık birimi",
           "heating_system": "Isıtma sistemi",
+          "second_climate_entity": "İkinci termostat",
+          "second_heating_system": "İkinci termostatın ısıtma sistemi",
+          "heat_source": "Isı kaynağı",
           "zone_name": "Bölge adı"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "Uyarılar ve günlük özetler için Home Assistant notify hizmeti (ör. notify.mobile_app_yourphone).",
           "temp_unit": "Climate Advisor'da gösterilen ve girilen tüm sıcaklıklarda kullanılır. Değiştirdikten sonra yeniden yükleme gerekir ve Climate Advisor sizi uyarır.",
           "heating_system": "Bu bölgeyi neyin ısıttığı. Kendiniz seçin: Climate Advisor bunu asla tahmin etmez. Havalı ısıtma (kanallar ve menfezler üzerinden üflenen sıcak hava: sıcak hava jeneratörü veya ısı pompası) varsayılandır ve hiçbir şeyi değiştirmez. Radyatörler veya yerden ısıtma için Climate Advisor, ısının odaya ne kadar yavaş ulaştığına dair bir modeli arka planda öğrenmeye başlar ve Debug sekmesinde ne kadar iyi tahmin ettiğini gösterir. Ardından tahmin motoru olarak seçebilirsiniz; seçene kadar evin denetiminde hiçbir şey değişmez.",
+          "second_climate_entity": "Aynı alanı ısıtan veya soğutan başka bir termostat, örneğin radyatörlü bir kazanın yanındaki ısı pompalı split klima. Climate Advisor bu durumda hangisinin çalışacağını seçmen için bir ısı kaynağı seçici ekler. Tek termostat varsa boş bırak.",
+          "second_heating_system": "İkinci termostatın neyle ısıttığı. Yukarıdaki ısıtma sistemi ana termostata aittir.",
+          "heat_source": "Hangi termostatın ısıtıp soğuttuğu: Ana, İkinci veya İkisi. Otomasyonların bunu Isı kaynağı varlığıyla da ayarlayabilir. Hemen uygulanır.",
           "zone_name": "Bu bölgenin panoda ve cihaz listesinde gösterilen adı. Yeniden adlandırma varlık kimliklerini değiştirmez."
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "Bu, bölgenin dış sıcaklık sensörüdür. Odanın içindeki bir sensörü seçin.",
       "room_sensor_is_companion": "Bu sensör, bölgenin zaten okuduğu termostata aittir. Başka bir sensör seçin.",
       "room_sensor_duplicate": "Başka bir oda bu sensörü zaten kullanıyor.",
-      "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin."
+      "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin.",
+      "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır."
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "Yatma saati"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Isı kaynağı",
+        "state": {
+          "main": "Ana",
+          "second": "İkinci",
+          "both": "İkisi"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "Havalı ısıtma (kanallar ve menfezler üzerinden üflenen sıcak hava: sıcak hava jeneratörü veya ısı pompası)",
         "radiators": "Radyatörler (kazanla beslenen sıcak su radyatörleri veya depolamalı ısıtıcılar)",
         "underfloor": "Yerden ısıtma"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Ana termostat",
+        "second": "İkinci termostat",
+        "both": "İkisi"
       }
     }
   },

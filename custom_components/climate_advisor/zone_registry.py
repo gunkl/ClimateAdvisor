@@ -235,9 +235,9 @@ def fan_entity_owned_by_other_zone(hass: HomeAssistant, fan_entity: str | None, 
 def thermostat_owned_by_other_zone(hass: HomeAssistant, climate_entity: str | None, entry_id: str | None) -> bool:
     """Whether another Climate Advisor zone already runs this thermostat (Issue #1646).
 
-    A zone's unique id is its thermostat, so two zones on one thermostat is a duplicate. Checks both the other
-    zones' unique ids and their stored ``climate_entity`` (an entry can lack a unique id). ``entry_id`` excludes
-    the zone being changed. Reads only this integration's own config entries (HA boundary).
+    A zone's unique id is its thermostat, so two zones on one thermostat is a duplicate. Checks the other zones'
+    unique ids, their stored ``climate_entity`` (an entry can lack a unique id) and their second thermostat (#1546).
+    ``entry_id`` excludes the zone being changed. Reads only this integration's own config entries (HA boundary).
     """
     if not climate_entity:
         return False
@@ -246,7 +246,8 @@ def thermostat_owned_by_other_zone(hass: HomeAssistant, climate_entity: str | No
         if entry_id is not None and other.entry_id == entry_id:
             continue
         other_data: Mapping[str, Any] = other.data or {}
-        for owned in (other.unique_id, other_data.get("climate_entity")):
+        # Issue #1546: a zone's second thermostat is owned by that zone too.
+        for owned in (other.unique_id, other_data.get("climate_entity"), other_data.get("second_climate_entity")):
             if owned and str(owned).strip().lower() == wanted:
                 return True
     return False

@@ -134,6 +134,7 @@ _HA_MODULES = [
     "homeassistant.components.binary_sensor",
     "homeassistant.components.switch",
     "homeassistant.components.time",  # Issue #890
+    "homeassistant.components.select",  # Issue #1546
     "homeassistant.components.weather",
     "homeassistant.components.climate",
     "homeassistant.data_entry_flow",
@@ -352,6 +353,10 @@ class _MockSwitchEntity:
 
 class _MockTimeEntity:
     """Minimal stand-in for homeassistant.components.time.TimeEntity (Issue #890: time.py is importable)."""
+
+
+class _MockSelectEntity:
+    """Minimal stand-in for homeassistant.components.select.SelectEntity (Issue #1546: select.py is importable)."""
 
 
 class _MockBinarySensorEntity:
@@ -811,6 +816,7 @@ def install_ha_stubs() -> None:
     sys.modules["homeassistant.components.switch"].SwitchEntity = _MockSwitchEntity
     sys.modules["homeassistant.components.binary_sensor"].BinarySensorEntity = _MockBinarySensorEntity
     sys.modules["homeassistant.components.time"].TimeEntity = _MockTimeEntity  # Issue #890
+    sys.modules["homeassistant.components.select"].SelectEntity = _MockSelectEntity  # Issue #1546
     sensor.SensorStateClass = _SensorStateClass
     sensor.SensorDeviceClass = _SensorDeviceClass
 

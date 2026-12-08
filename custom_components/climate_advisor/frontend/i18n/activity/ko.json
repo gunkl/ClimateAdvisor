@@ -460,6 +460,7 @@
   "activity.reason_why_indoor_le_comfort_floor": "실내 {indoor} ≤ 쾌적 하한 {floor}",
   "activity.reason_why_outdoor_ge_indoor": "실외 {outdoor} >= 실내 {indoor}",
   "activity.reason_zone_no_capable_mode": "이 구역에서는 지금 난방도 냉방도 사용할 수 없습니다 (이전 {mode})",
+  "activity.reason_heat_source_route": "열원: 이제 {source}이(가) 이 구역을 난방하고 냉방합니다",
   "activity.resumes_once_clears": "해소되면 재개",
   "activity.resumes_once_clears_mode": "해소되면 재개 ({mode})",
   "activity.sensor_open_recheck": "재확인: 문/창문 열림 확인됨",

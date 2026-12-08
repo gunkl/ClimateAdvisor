@@ -21,6 +21,9 @@ EXPECTED_KEYS = {
     "heat_lockout_outdoor_temp",  # Issue #1699
     "hvac_season",  # Issue #1699
     "heating_system",  # Issue #1775 (phase 1)
+    "second_climate_entity",  # Issue #1546
+    "second_heating_system",  # Issue #1546
+    "heat_source",  # Issue #1546
     "vacation_cool",  # Issue #1347
     "notify_service",
     "briefing_notifications_enabled",

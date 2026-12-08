@@ -99,5 +99,6 @@
   "notify.whf_stop_failed_detail_attempts": "끄기 명령 {attempts, plural, other {#회}} 후에도 송풍기가 계속 작동 중이었음",
   "notify.whf_stop_failed_detail_control_off": "제어 엔티티가 이미 꺼짐으로 표시됨(펌웨어가 리모컨 전원 상태를 반영하지 않을 수 있음)",
   "notify.whf_stopped_rule2": "난방/냉방이 나중에 켜졌으므로 Climate Advisor가 집 전체 환기 송풍기를 껐습니다. 송풍기와 난방/냉방은 동시에 작동하지 않으며, 가장 최근 조작이 우선합니다.",
-  "notify.whf_stopped_sealed": "모니터링 중인 모든 문과 창문이 닫혀 있어 Climate Advisor가 집 전체 환기 송풍기를 껐습니다. 창문이 열릴 때까지 송풍기를 다시 켜지 않습니다."
+  "notify.whf_stopped_sealed": "모니터링 중인 모든 문과 창문이 닫혀 있어 Climate Advisor가 집 전체 환기 송풍기를 껐습니다. 창문이 열릴 때까지 송풍기를 다시 켜지 않습니다.",
+  "notify.heat_source_takeover": "{source}을(를) 사용할 수 없어 돌아올 때까지 {other}이(가) 이 구역을 난방하고 냉방합니다."
 }

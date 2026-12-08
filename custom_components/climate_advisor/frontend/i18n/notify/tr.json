@@ -99,5 +99,6 @@
   "notify.whf_stop_failed_detail_attempts": "fan {attempts, plural, one {# kapatma komutundan} other {# kapatma komutundan}} sonra hâlâ çalışıyordu",
   "notify.whf_stop_failed_detail_control_off": "kontrol varlığı zaten kapalı görünüyor (bellenim uzaktan güç durumunu yansıtmayabilir)",
   "notify.whf_stopped_rule2": "Ardından ısıtma/soğutma açıldığı için Climate Advisor tüm ev fanını kapattı. Fan ile ısıtma/soğutma asla birlikte çalıştırılmaz; en son yapılan değişiklik geçerlidir.",
-  "notify.whf_stopped_sealed": "İzlenen tüm kapı ve pencereler kapalı olduğu için Climate Advisor tüm ev fanını kapattı. Bir pencere açılana kadar fanı yeniden başlatmayacak."
+  "notify.whf_stopped_sealed": "İzlenen tüm kapı ve pencereler kapalı olduğu için Climate Advisor tüm ev fanını kapattı. Bir pencere açılana kadar fanı yeniden başlatmayacak.",
+  "notify.heat_source_takeover": "{source} kullanılamıyor, bu yüzden o geri gelene kadar bu bölgeyi {other} ısıtıp soğutuyor."
 }

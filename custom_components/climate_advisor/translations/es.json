@@ -211,6 +211,9 @@
           "notify_service": "Servicio de notificaciones",
           "temp_unit": "Unidad de temperatura",
           "heating_system": "Sistema de calefacción",
+          "second_climate_entity": "Segundo termostato",
+          "second_heating_system": "Sistema de calefacción del segundo termostato",
+          "heat_source": "Fuente de calor",
           "zone_name": "Nombre de la zona"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "El servicio de notificaciones de Home Assistant para alertas y resúmenes diarios (p. ej., notify.mobile_app_yourphone).",
           "temp_unit": "Se usa para todas las temperaturas que se muestran e introducen en Climate Advisor. Tras cambiarla es necesario recargar y Climate Advisor te lo indicará.",
           "heating_system": "Lo que calienta esta zona. Elígelo tú: Climate Advisor nunca lo adivina. El aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor) es el valor predeterminado y no cambia nada. Con radiadores o suelo radiante, Climate Advisor empieza a aprender en segundo plano un modelo de lo lento que llega el calor a la habitación y muestra lo bien que predice en la pestaña Depuración. Después puedes elegirlo como motor de predicción; hasta entonces no cambia nada en el control de la casa.",
+          "second_climate_entity": "Otro termostato que calienta o enfría el mismo espacio, por ejemplo un split de bomba de calor junto a una caldera con radiadores. Climate Advisor añade entonces un selector de fuente de calor para elegir cuál funciona. Déjalo vacío si solo hay un termostato.",
+          "second_heating_system": "Con qué calienta el segundo termostato. El sistema de calefacción de arriba es el del termostato principal.",
+          "heat_source": "Qué termostato calienta y enfría: Principal, Segundo o Ambos. Tus automatizaciones también pueden cambiarlo con la entidad Fuente de calor. Se aplica al momento.",
           "zone_name": "El nombre que se muestra para esta zona en el panel y en la lista de dispositivos. Cambiar el nombre no modifica los ID de entidad."
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "Es el sensor de temperatura exterior de la zona. Elige un sensor que esté dentro de la habitación.",
       "room_sensor_is_companion": "Este sensor pertenece al termostato, que la zona ya lee. Elige otro sensor.",
       "room_sensor_duplicate": "Otra habitación ya usa este sensor.",
-      "rooms_max_reached": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra."
+      "rooms_max_reached": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra.",
+      "second_source_same_as_main": "El segundo termostato debe ser distinto del termostato principal."
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "Hora de dormir"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Fuente de calor",
+        "state": {
+          "main": "Principal",
+          "second": "Segundo",
+          "both": "Ambos"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "Aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor)",
         "radiators": "Radiadores (de agua caliente alimentados por caldera, o de acumulación)",
         "underfloor": "Suelo radiante (calefacción por el suelo)"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Termostato principal",
+        "second": "Segundo termostato",
+        "both": "Ambos"
       }
     }
   },

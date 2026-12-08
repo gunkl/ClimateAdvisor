@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.13"
+VERSION = "1.0.15"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -313,6 +313,13 @@ HEATING_SYSTEM_UNDERFLOOR = "underfloor"
 HEATING_SYSTEM_OPTIONS = (HEATING_SYSTEM_FORCED_AIR, HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
 DEFAULT_HEATING_SYSTEM = HEATING_SYSTEM_FORCED_AIR
 EMITTER_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
+
+# Issue #1546 (part 1): an optional second thermostat per zone and the heat source selector. The zone's
+# ``heating_system`` stays the MAIN source's heating system (no stored data moves). All three keys are additive and read
+# with ``config.get(KEY, DEFAULT)``: an entry from before them is a one-thermostat zone and behaves exactly as before.
+CONF_SECOND_CLIMATE_ENTITY = "second_climate_entity"
+CONF_SECOND_HEATING_SYSTEM = "second_heating_system"
+CONF_HEAT_SOURCE = "heat_source"  # the selector (Main / Second / Both), stored in the entry like wake_time (#890)
 
 # Fan control configuration
 CONF_FAN_ENTITY = "fan_entity"
@@ -1063,6 +1070,33 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "core",
         "default": DEFAULT_HEATING_SYSTEM,
+    },
+    "second_climate_entity": {
+        "label": "Extra thermostat",
+        "description": (
+            "Another thermostat that heats or cools the same space, for example a heat-pump split next to a"
+            " boiler with radiators. Climate Advisor then adds a Heat source selector to choose which one runs."
+            " Leave empty for one thermostat."
+        ),
+        "category": "core",
+        "no_default": True,
+    },
+    "second_heating_system": {
+        "label": "Extra heating system",
+        "description": (
+            "What the second thermostat heats with. The Heating system above belongs to the main thermostat."
+        ),
+        "category": "core",
+        "default": DEFAULT_HEATING_SYSTEM,
+    },
+    "heat_source": {
+        "label": "Heat source",
+        "description": (
+            "Which thermostat heats and cools: Main, Second or Both. Your automations can also set it with the"
+            " Heat source entity. Applies at once."
+        ),
+        "category": "core",
+        "default": "main",
     },
     "hvac_season": {
         "label": "Heating and cooling allowed",

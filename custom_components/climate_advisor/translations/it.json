@@ -211,6 +211,9 @@
           "notify_service": "Servizio di notifica",
           "temp_unit": "Unità di temperatura",
           "heating_system": "Sistema di riscaldamento",
+          "second_climate_entity": "Secondo termostato",
+          "second_heating_system": "Impianto di riscaldamento del secondo termostato",
+          "heat_source": "Fonte di calore",
           "zone_name": "Nome della zona"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "Il servizio di notifica di Home Assistant per avvisi e riepiloghi giornalieri (ad es. notify.mobile_app_yourphone).",
           "temp_unit": "Usata per tutte le temperature mostrate e inserite in Climate Advisor. Dopo la modifica è necessario un ricaricamento e Climate Advisor te lo chiederà.",
           "heating_system": "Ciò che riscalda questa zona. Sceglierlo manualmente: Climate Advisor non lo indovina mai. L’aria forzata (aria calda soffiata da canali e bocchette: generatore di aria calda o pompa di calore) è l’impostazione predefinita e non cambia nulla. Per termosifoni o riscaldamento a pavimento, Climate Advisor inizia a imparare in background un modello di quanto lentamente il calore raggiunge la stanza e mostra quanto bene prevede nella scheda Debug. Puoi poi sceglierlo come motore di previsione; finché non lo fai, non cambia nulla nel controllo della casa.",
+          "second_climate_entity": "Un altro termostato che riscalda o raffresca lo stesso spazio, per esempio uno split a pompa di calore accanto a una caldaia con radiatori. Climate Advisor aggiunge allora un selettore della fonte di calore per scegliere quale funziona. Lascia vuoto se hai un solo termostato.",
+          "second_heating_system": "Con che cosa riscalda il secondo termostato. L’impianto di riscaldamento qui sopra è quello del termostato principale.",
+          "heat_source": "Quale termostato riscalda e raffresca: Principale, Secondo o Entrambi. Le tue automazioni possono impostarla anche con l’entità Fonte di calore. Si applica subito.",
           "zone_name": "Il nome mostrato per questa zona nella dashboard e nell’elenco dei dispositivi. Rinominare non cambia gli ID delle entità."
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "È il sensore di temperatura esterna della zona. Scegli un sensore che si trova nella stanza.",
       "room_sensor_is_companion": "Questo sensore appartiene al termostato, che la zona legge già. Scegli un altro sensore.",
       "room_sensor_duplicate": "Un'altra stanza usa già questo sensore.",
-      "rooms_max_reached": "Questa zona ha il numero massimo di stanze ({max}). Elimina una stanza per aggiungerne un'altra."
+      "rooms_max_reached": "Questa zona ha il numero massimo di stanze ({max}). Elimina una stanza per aggiungerne un'altra.",
+      "second_source_same_as_main": "Il secondo termostato deve essere diverso dal termostato principale."
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "Ora di andare a letto"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Fonte di calore",
+        "state": {
+          "main": "Principale",
+          "second": "Secondo",
+          "both": "Entrambi"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "Aria forzata (aria calda soffiata da canali e bocchette: generatore di aria calda o pompa di calore)",
         "radiators": "Termosifoni (ad acqua calda alimentati da caldaia, o ad accumulo)",
         "underfloor": "Riscaldamento a pavimento"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Termostato principale",
+        "second": "Secondo termostato",
+        "both": "Entrambi"
       }
     }
   },

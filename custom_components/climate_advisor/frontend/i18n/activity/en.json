@@ -460,6 +460,7 @@
   "activity.reason_why_indoor_le_comfort_floor": "indoor {indoor} ≤ comfort floor {floor}",
   "activity.reason_why_outdoor_ge_indoor": "outdoor {outdoor} >= indoor {indoor}",
   "activity.reason_zone_no_capable_mode": "Neither heating nor cooling is available in this zone now (was {mode})",
+  "activity.reason_heat_source_route": "Heat source: {source} now heats and cools this zone",
   "activity.resumes_once_clears": "resumes once it clears",
   "activity.resumes_once_clears_mode": "resumes once it clears ({mode})",
   "activity.sensor_open_recheck": "Re-check: door/window confirmed open",

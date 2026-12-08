@@ -211,6 +211,9 @@
           "notify_service": "Usługa powiadomień",
           "temp_unit": "Jednostka temperatury",
           "heating_system": "System grzewczy",
+          "second_climate_entity": "Drugi termostat",
+          "second_heating_system": "System grzewczy drugiego termostatu",
+          "heat_source": "Źródło ciepła",
           "zone_name": "Nazwa strefy"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "Usługa powiadomień Home Assistant dla alertów i codziennych podsumowań (np. notify.mobile_app_yourphone).",
           "temp_unit": "Używana dla każdej temperatury wyświetlanej i wprowadzanej w Climate Advisor. Po zmianie wymagane jest ponowne wczytanie, o czym poinformuje Climate Advisor.",
           "heating_system": "Czym ogrzewana jest ta strefa. Wybierz go sam: Climate Advisor nigdy go nie zgaduje. Nawiew ciepłego powietrza (kanałami i kratkami: nagrzewnica lub pompa ciepła) to ustawienie domyślne i nic nie zmienia. Przy grzejnikach lub ogrzewaniu podłogowym Climate Advisor zaczyna w tle uczyć się modelu tego, jak wolno ciepło dociera do pomieszczenia, i pokazuje na karcie Debugowanie, jak dobrze przewiduje. Możesz go potem wybrać jako silnik prognoz; dopóki tego nie zrobisz, nic się nie zmienia w sterowaniu domem.",
+          "second_climate_entity": "Inny termostat, który ogrzewa lub chłodzi to samo pomieszczenie, na przykład klimatyzator split z pompą ciepła obok kotła z grzejnikami. Climate Advisor dodaje wtedy wybór źródła ciepła, którym wybierasz, który działa. Zostaw puste przy jednym termostacie.",
+          "second_heating_system": "Czym grzeje drugi termostat. System grzewczy powyżej należy do głównego termostatu.",
+          "heat_source": "Który termostat grzeje i chłodzi: Główny, Drugi lub Oba. Twoje automatyzacje mogą to też ustawiać encją Źródło ciepła. Działa od razu.",
           "zone_name": "Nazwa tej strefy na pulpicie i w liście urządzeń. Zmiana nazwy nie zmienia identyfikatorów encji."
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "To czujnik temperatury zewnętrznej strefy. Wybierz czujnik znajdujący się w pomieszczeniu.",
       "room_sensor_is_companion": "Ten czujnik należy do termostatu, który strefa już odczytuje. Wybierz inny czujnik.",
       "room_sensor_duplicate": "Inne pomieszczenie już używa tego czujnika.",
-      "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne."
+      "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne.",
+      "second_source_same_as_main": "Drugi termostat musi być innym termostatem niż główny."
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "Pora snu"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Źródło ciepła",
+        "state": {
+          "main": "Główny",
+          "second": "Drugi",
+          "both": "Oba"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "Nawiew ciepłego powietrza (kanałami i kratkami: nagrzewnica lub pompa ciepła)",
         "radiators": "Grzejniki (na gorącą wodę zasilane z kotła lub akumulacyjne)",
         "underfloor": "Ogrzewanie podłogowe"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Główny termostat",
+        "second": "Drugi termostat",
+        "both": "Oba"
       }
     }
   },

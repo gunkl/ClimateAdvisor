@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.15] — 2026-12-08
+
+### Added
+- #1546: a zone can have an extra thermostat, for example a heat-pump split next to a boiler with radiators. Add it in Settings, Core, with its heating system. The zone then gets a **Heat source** selector (Main, Second, Both), also in Settings, that your automations can set, for example by electricity price, when you leave, or by outdoor temperature. Heating and cooling run on the thermostat you select when it can do the job, otherwise on the other one; Both runs every thermostat that can. The thermostat not in use is turned off. A thermostat you change by hand gets the usual grace. If the thermostat in use stops responding, the other one takes over and you get a notification. While the extra thermostat runs, the main thermostat's learning skips that time, so you no longer switch learning off by hand. Zones with one thermostat work as before. Going back to an older version removes the selector, and automations that set it stop working. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
+
 ## [1.0.13] — 2026-12-07
 
 ### Added

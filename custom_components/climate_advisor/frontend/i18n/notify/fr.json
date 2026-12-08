@@ -99,5 +99,6 @@
   "notify.whf_stop_failed_detail_attempts": "le ventilateur fonctionnait encore après {attempts, plural, one {# commande d’arrêt} many {# commandes d’arrêt} other {# commandes d’arrêt}}",
   "notify.whf_stop_failed_detail_control_off": "l’entité de commande indique déjà éteint (le firmware peut ne pas refléter l’alimentation à distance)",
   "notify.whf_stopped_rule2": "Climate Advisor a éteint le ventilateur de toute la maison car le chauffage/la climatisation a été allumé après lui. Le ventilateur et le chauffage/la climatisation ne fonctionnent jamais ensemble, et le changement le plus récent l’emporte.",
-  "notify.whf_stopped_sealed": "Climate Advisor a éteint le ventilateur de toute la maison car toutes les portes et fenêtres surveillées sont fermées. Il ne le redémarrera pas tant qu’une fenêtre ne s’ouvre pas."
+  "notify.whf_stopped_sealed": "Climate Advisor a éteint le ventilateur de toute la maison car toutes les portes et fenêtres surveillées sont fermées. Il ne le redémarrera pas tant qu’une fenêtre ne s’ouvre pas.",
+  "notify.heat_source_takeover": "{source} n’est pas disponible, donc {other} chauffe et refroidit cette zone jusqu’à son retour."
 }

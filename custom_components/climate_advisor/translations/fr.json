@@ -211,6 +211,9 @@
           "notify_service": "Service de notification",
           "temp_unit": "Unité de température",
           "heating_system": "Système de chauffage",
+          "second_climate_entity": "Second thermostat",
+          "second_heating_system": "Système de chauffage du second thermostat",
+          "heat_source": "Source de chaleur",
           "zone_name": "Nom de la zone"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "Le service de notification Home Assistant pour les alertes et les bilans quotidiens (p. ex. notify.mobile_app_yourphone).",
           "temp_unit": "Utilisée pour toutes les températures affichées et saisies dans Climate Advisor. Après modification, un rechargement est nécessaire et Climate Advisor vous le proposera.",
           "heating_system": "Ce qui chauffe cette zone. Choisissez-le vous-même : Climate Advisor ne le devine jamais. L’air pulsé (air chaud soufflé par des conduits et des bouches : générateur d’air chaud ou pompe à chaleur) est le réglage par défaut et ne change rien. Pour des radiateurs ou un chauffage au sol, Climate Advisor commence à apprendre, en arrière-plan, un modèle de la lenteur avec laquelle votre chaleur atteint la pièce, et montre la qualité de ses prévisions dans l’onglet Débogage. Vous pouvez ensuite le choisir comme moteur de prévision ; tant que vous ne le faites pas, rien ne change dans la régulation de la maison.",
+          "second_climate_entity": "Un autre thermostat qui chauffe ou refroidit le même espace, par exemple un split de pompe à chaleur à côté d’une chaudière avec radiateurs. Climate Advisor ajoute alors un sélecteur de source de chaleur pour choisir lequel fonctionne. Laissez vide pour un seul thermostat.",
+          "second_heating_system": "Ce avec quoi le second thermostat chauffe. Le système de chauffage ci-dessus est celui du thermostat principal.",
+          "heat_source": "Quel thermostat chauffe et refroidit : Principal, Second ou Les deux. Vos automatisations peuvent aussi le régler avec l’entité Source de chaleur. S’applique tout de suite.",
           "zone_name": "Le nom affiché pour cette zone dans le tableau de bord et la liste des appareils. Renommer ne modifie pas les identifiants d’entité."
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "C'est le capteur de température extérieure de la zone. Choisissez un capteur situé dans la pièce.",
       "room_sensor_is_companion": "Ce capteur appartient au thermostat, que la zone lit déjà. Choisissez un autre capteur.",
       "room_sensor_duplicate": "Une autre pièce utilise déjà ce capteur.",
-      "rooms_max_reached": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre."
+      "rooms_max_reached": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre.",
+      "second_source_same_as_main": "Le second thermostat doit être différent du thermostat principal."
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "Heure du coucher"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Source de chaleur",
+        "state": {
+          "main": "Principal",
+          "second": "Second",
+          "both": "Les deux"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "Air pulsé (air chaud soufflé par des conduits et des bouches : générateur d’air chaud ou pompe à chaleur)",
         "radiators": "Radiateurs (à eau chaude alimentés par une chaudière, ou à accumulation)",
         "underfloor": "Chauffage au sol (plancher chauffant)"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Thermostat principal",
+        "second": "Second thermostat",
+        "both": "Les deux"
       }
     }
   },

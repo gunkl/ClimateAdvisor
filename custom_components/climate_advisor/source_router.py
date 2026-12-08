@@ -1,0 +1,308 @@
+"""The source router: which thermostat of a two-source zone carries each command (Issue #1546, part 1).
+
+Occupant view: a zone can have a second thermostat (for example a heat-pump split next to a pellet boiler on its own
+thermostat). The heat source selector (``select.<zone>_heat_source``: Main / Second / Both) says which one the user
+wants; the user's own automations set it. Climate Advisor still decides whether the zone needs heating or cooling,
+and this module decides which thermostat does the job:
+
+* heating goes to the selected source if it can heat, else to the other one; cooling the same with cool;
+* **Both** runs every source that can do the job;
+* every source not in use for the current job is turned off, **once** per job (``off_targets``): a source the user
+  then switches on by hand is left alone, and a manual change on a source gets the usual grace (``start_grace``);
+* a source that is unavailable is never chosen, so the other one takes over.
+
+What each source can do comes from the modes its thermostat reports (``hvac_modes``); a thermostat that reports none
+counts as able to do everything, the same "unknown is not nothing" rule as the zone capability (#1699).
+
+The engine keeps driving ONE thermostat, the *lead* (the first source in use, the selected one first). Every engine
+read and write of "the thermostat" follows the lead (``AutomationEngine.climate_entity``), and the engine's single
+climate sender fans each command out to the other sources (``extra_calls``). A zone with one thermostat has no router
+and behaves exactly as before.
+
+Restart and reload: nothing here is stored. The router rebuilds its job and lead from the thermostats' live states
+(``initialize``) and counts every source not in use as already handled, so a restart neither re-sends an off nor
+turns off a source the user had switched on by hand. A failover after the source in use went unavailable is handled
+by the next re-route (``AutomationEngine.reroute_heat_sources``).
+
+Pure: no Home Assistant state or service access, no clock (callers pass ``now``; elapsed time is real seconds via
+``time_utils.seconds_since``, Issue #1244), no logging.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from .time_utils import seconds_since
+
+HEAT_SOURCE_MAIN = "main"
+HEAT_SOURCE_SECOND = "second"
+HEAT_SOURCE_BOTH = "both"
+HEAT_SOURCE_OPTIONS: tuple[str, str, str] = (HEAT_SOURCE_MAIN, HEAT_SOURCE_SECOND, HEAT_SOURCE_BOTH)
+DEFAULT_HEAT_SOURCE = HEAT_SOURCE_MAIN
+
+MODE_OFF = "off"
+#: Climate services the router fans out to the other sources in use.
+FANNED_SERVICES: frozenset[str] = frozenset({"set_hvac_mode", "set_temperature", "set_fan_mode"})
+#: How long a mode write the router sent a source counts as its own when the change comes back (cloud lag).
+OWN_ECHO_WINDOW_S = 120.0
+#: How long the source in use must stay unavailable before the other one takes over (a short cloud blip is not a
+#: failure); a source coming back is routed to again at once.
+SOURCE_FAILOVER_CONFIRM_S = 120.0
+_UNAVAILABLE = frozenset({"unavailable", "unknown"})
+#: hvac_action values that say the equipment is not running (the mirror of hvac_action.HVAC_ACTION_REPORTS_NOT_RUNNING).
+_ACTION_NOT_RUNNING = frozenset({"idle", "off"})
+_ACTION_RUNNING = frozenset({"heating", "cooling"})
+
+
+def normalize_heat_source(value: object) -> str:
+    """The stored selector as one of ``HEAT_SOURCE_OPTIONS`` (anything else, or unset, is Main)."""
+    return value if isinstance(value, str) and value in HEAT_SOURCE_OPTIONS else DEFAULT_HEAT_SOURCE
+
+
+def second_source_of(config: Mapping[str, Any], main: str, key: str) -> str | None:
+    """The configured second thermostat (``config[key]``), or None when unset, malformed or the main one itself."""
+    raw = config.get(key)
+    if not isinstance(raw, str) or not raw or raw == main:
+        return None
+    return raw
+
+
+@dataclass(frozen=True)
+class SourceView:
+    """A snapshot of one thermostat: the facts the router decides on."""
+
+    entity_id: str
+    available: bool
+    mode: str | None
+    hvac_modes: frozenset[str]
+
+    @classmethod
+    def from_state(cls, entity_id: str, state: Any) -> SourceView:
+        """Build from a Home Assistant ``State`` (or None). Missing or ``unavailable``/``unknown`` is unavailable."""
+        raw_state = getattr(state, "state", None) if state is not None else None
+        available = isinstance(raw_state, str) and raw_state not in _UNAVAILABLE and bool(raw_state)
+        attrs = getattr(state, "attributes", None) or {}
+        modes = attrs.get("hvac_modes") if isinstance(attrs, Mapping) else None
+        parsed = frozenset(str(m) for m in modes) if isinstance(modes, (list, tuple)) else frozenset()
+        return cls(entity_id, available, raw_state if available else None, parsed)
+
+    def can_do(self, mode: str) -> bool:
+        """True when this thermostat reports ``mode`` (heat / cool / any other), or reports no modes at all."""
+        if mode == MODE_OFF:
+            return True
+        if not self.hvac_modes:
+            return True
+        return mode in self.hvac_modes
+
+    @property
+    def is_off(self) -> bool:
+        """True when the thermostat reports Off."""
+        return self.mode == MODE_OFF
+
+
+@dataclass(frozen=True)
+class SourcePlan:
+    """Which sources carry a job: ``active`` (selected first) and the ``lead`` the engine drives."""
+
+    mode: str
+    active: tuple[str, ...]
+    lead: str
+
+
+def order_for(selection: str, main: str, second: str) -> tuple[str, str]:
+    """The two sources, preferred first: Second puts the second one first; Main and Both put the main one first."""
+    return (second, main) if selection == HEAT_SOURCE_SECOND else (main, second)
+
+
+def plan_for(selection: str, views: Mapping[str, SourceView], main: str, second: str, mode: str) -> SourcePlan:
+    """Which sources run ``mode`` (the routing table of Issue #1546).
+
+    Off: none are active and the lead is the preferred available source. Otherwise the capable available sources
+    in preference order: all of them with Both, the first one otherwise. When no available source can do the job the
+    preferred available one is the lead anyway, exactly as a one-thermostat zone would command it (the engine's zone
+    capability normally prevents that, a zone can cool only if one of its sources can).
+    """
+    order = order_for(selection, main, second)
+    usable = [e for e in order if views.get(e) is not None and views[e].available]
+    preferred = usable[0] if usable else order[0]
+    if mode == MODE_OFF:
+        return SourcePlan(mode, (), preferred)
+    capable = [e for e in usable if views[e].can_do(mode)]
+    active = tuple(capable) if selection == HEAT_SOURCE_BOTH else tuple(capable[:1])
+    if not active:
+        return SourcePlan(mode, (preferred,), preferred)
+    return SourcePlan(mode, active, active[0])
+
+
+def job_from_live(selection: str, views: Mapping[str, SourceView], main: str, second: str) -> str:
+    """The job the thermostats show now (after a restart, nothing remembered): the mode of the preferred source that
+    is on, else of the other one, else Off."""
+    for entity in order_for(selection, main, second):
+        view = views.get(entity)
+        if view is not None and view.available and view.mode and view.mode != MODE_OFF:
+            return view.mode
+    return MODE_OFF
+
+
+def source_running(state_action: object, *, auto_credit: bool) -> bool:
+    """Whether a source is running for learning purposes (the second-source learning mask, Issue #1546).
+
+    Its own ``hvac_action`` decides: heating / cooling runs, idle / off does not. A thermostat that reports neither
+    (missing, or ``auto`` like some radiator thermostats, #1756) is credited by ``auto_credit``: the selector uses it
+    and the last command Climate Advisor sent it was not Off.
+    """
+    action = str(state_action).lower() if isinstance(state_action, str) else ""
+    if action in _ACTION_RUNNING:
+        return True
+    if action in _ACTION_NOT_RUNNING:
+        return False
+    return auto_credit
+
+
+@dataclass
+class SourceRouter:
+    """The routing state of one two-source zone (in memory only; see the module docstring for restart)."""
+
+    main: str
+    second: str
+    job: str | None = None
+    lead: str | None = None
+    active: tuple[str, ...] = ()
+    _epoch: tuple[str, str, tuple[str, ...]] | None = None
+    _handled: set[str] = field(default_factory=set)
+    _grace_until: dict[str, datetime] = field(default_factory=dict)
+    _sent: dict[str, tuple[str, datetime]] = field(default_factory=dict)
+    _wrote: dict[str, datetime] = field(default_factory=dict)
+
+    @property
+    def sources(self) -> tuple[str, str]:
+        """Both thermostats, main first."""
+        return (self.main, self.second)
+
+    @property
+    def initialized(self) -> bool:
+        """True once the job and lead are known (``initialize`` or a first command)."""
+        return self.lead is not None
+
+    def initialize(self, selection: str, views: Mapping[str, SourceView]) -> SourcePlan:
+        """Rebuild the job and lead from the live thermostats (start, restart, reload).
+
+        Every source not in use counts as handled, so nothing is sent at start and a source the user had switched on
+        by hand stays on until the job changes.
+        """
+        mode = job_from_live(selection, views, self.main, self.second)
+        plan = plan_for(selection, views, self.main, self.second, mode)
+        self.job = mode
+        self.lead = plan.lead
+        self.active = plan.active
+        self._epoch = (mode, selection, plan.active)
+        self._handled = {e for e in self.sources if e not in plan.active}
+        return plan
+
+    def plan(self, selection: str, views: Mapping[str, SourceView], mode: str | None = None) -> SourcePlan:
+        """The plan for ``mode`` (default: the current job), without changing anything."""
+        return plan_for(selection, views, self.main, self.second, mode or self.job or MODE_OFF)
+
+    def note_job(self, selection: str, views: Mapping[str, SourceView], mode: str) -> SourcePlan:
+        """A mode is about to be commanded: it becomes the job, and the lead follows it."""
+        plan = plan_for(selection, views, self.main, self.second, mode)
+        self.job = mode
+        self.lead = plan.lead
+        self._touch_epoch(selection, plan)
+        return plan
+
+    def refresh(self, selection: str, views: Mapping[str, SourceView]) -> SourcePlan:
+        """Re-plan the current job (a selection change, a source going unavailable or coming back)."""
+        plan = plan_for(selection, views, self.main, self.second, self.job or MODE_OFF)
+        self.lead = plan.lead
+        self._touch_epoch(selection, plan)
+        return plan
+
+    def _touch_epoch(self, selection: str, plan: SourcePlan) -> None:
+        """A new job family, selection or set of sources in use starts a new epoch: each source not in use may be
+        turned off once again."""
+        self.active = plan.active
+        epoch = (plan.mode, selection, plan.active)
+        if epoch != self._epoch:
+            self._epoch = epoch
+            self._handled = set()
+
+    def off_targets(self, plan: SourcePlan, views: Mapping[str, SourceView], now: datetime) -> list[str]:
+        """The sources to turn off now for ``plan``: not in use, not the lead (it gets the command itself), on,
+        available, not already turned off in this epoch and not in a manual-change grace. Each is marked handled."""
+        out: list[str] = []
+        for entity in self.sources:
+            if entity in plan.active or entity == plan.lead or entity in self._handled:
+                continue
+            view = views.get(entity)
+            if view is None or not view.available:
+                continue
+            if view.is_off:
+                self._handled.add(entity)
+                continue
+            if self.in_grace(entity, now):
+                continue
+            self._handled.add(entity)
+            out.append(entity)
+        return out
+
+    def start_grace(self, entity: str, now: datetime, seconds: float) -> None:
+        """A manual change on ``entity``: leave it alone for ``seconds`` (the zone's manual-change grace)."""
+        start = now.astimezone(UTC) if now.tzinfo is not None else now  # real seconds across a DST change
+        self._grace_until[entity] = start + timedelta(seconds=max(0.0, seconds))
+        self._handled.add(entity)
+
+    def in_grace(self, entity: str, now: datetime) -> bool:
+        """True while a manual change on ``entity`` is in its grace."""
+        until = self._grace_until.get(entity)
+        if until is None:
+            return False
+        try:
+            if now < until:
+                return True
+        except TypeError:  # naive / aware mix: a grace never holds a source forever
+            pass
+        self._grace_until.pop(entity, None)
+        return False
+
+    def note_sent(self, entity: str, mode: str, now: datetime) -> None:
+        """Remember the last mode Climate Advisor sent ``entity`` (own-echo check and the ``auto`` learning credit)."""
+        self._sent[entity] = (mode, now)
+        self._wrote[entity] = now
+
+    def note_write(self, entity: str, now: datetime) -> None:
+        """Remember that Climate Advisor wrote to ``entity`` (any climate service)."""
+        self._wrote[entity] = now
+
+    def wrote_recently(self, entity: str, now: datetime) -> bool:
+        """True when Climate Advisor wrote to ``entity`` less than ``OWN_ECHO_WINDOW_S`` ago (its echo is its own)."""
+        when = self._wrote.get(entity)
+        if when is None:
+            return False
+        try:
+            return seconds_since(when, now=now) < OWN_ECHO_WINDOW_S
+        except TypeError:
+            return False
+
+    def last_sent_mode(self, entity: str) -> str | None:
+        """The last mode Climate Advisor sent ``entity`` since start (None: none)."""
+        sent = self._sent.get(entity)
+        return sent[0] if sent else None
+
+    def is_own_echo(self, entity: str, mode: str | None, now: datetime) -> bool:
+        """True when ``entity`` now reporting ``mode`` is a mode write the router sent it moments ago."""
+        sent = self._sent.get(entity)
+        if sent is None or mode is None or sent[0] != mode:
+            return False
+        try:
+            return seconds_since(sent[1], now=now) < OWN_ECHO_WINDOW_S
+        except TypeError:
+            return False
+
+
+def views_of(entities: Iterable[str], get_state: Any) -> dict[str, SourceView]:
+    """``SourceView`` of each entity, read with ``get_state(entity_id)`` (``hass.states.get``)."""
+    return {e: SourceView.from_state(e, get_state(e)) for e in entities}

@@ -53,6 +53,12 @@
     "time": {
       "wake_time": { "default": "mdi:alarm" },
       "sleep_time": { "default": "mdi:bed-clock" }
+    },
+    "select": {
+      "heat_source": {
+        "default": "mdi:fire-circle",
+        "state": { "main": "mdi:numeric-1-circle-outline", "second": "mdi:numeric-2-circle-outline", "both": "mdi:set-all" }
+      }
     }
   },
   "services": {

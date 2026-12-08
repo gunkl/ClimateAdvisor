@@ -211,6 +211,9 @@
           "notify_service": "通知服务",
           "temp_unit": "温度单位",
           "heating_system": "供暖方式",
+          "second_climate_entity": "第二个恒温器",
+          "second_heating_system": "第二个恒温器的供暖系统",
+          "heat_source": "热源",
           "zone_name": "区域名称"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "用于警报和每日简报的 Home Assistant 通知服务（例如 notify.mobile_app_yourphone）。",
           "temp_unit": "用于 Climate Advisor 中显示和输入的所有温度。更改后需要重新加载，Climate Advisor 会提示您。",
           "heating_system": "这个区域靠什么供暖。请自行选择，Climate Advisor 从不猜测。强制送风（通过风管和出风口送出暖风：热风炉或热泵）为默认值，不会改变任何东西。选择暖气片或地暖后，Climate Advisor 会在后台开始学习热量到达房间有多慢的模型，并在调试标签页中显示它的预测效果。之后您可以选择它作为预测引擎；在您选择之前，房屋的控制方式不会有任何变化。",
+          "second_climate_entity": "为同一空间供暖或制冷的另一个恒温器，例如带散热器的锅炉旁边的热泵分体空调。设置后，Climate Advisor 会添加热源选择器，用来选择由哪个运行。只有一个恒温器时请留空。",
+          "second_heating_system": "第二个恒温器用什么供暖。上面的供暖系统属于主恒温器。",
+          "heat_source": "由哪个恒温器供暖和制冷：主、第二个或两者。你的自动化也可以通过热源实体设置它。立即生效。",
           "zone_name": "此区域在仪表板和设备列表中显示的名称。重命名不会更改实体 ID。"
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "这是此区域的室外温度传感器。请选择位于房间内的传感器。",
       "room_sensor_is_companion": "此传感器属于恒温器，区域已在读取。请选择其他传感器。",
       "room_sensor_duplicate": "另一个房间已在使用此传感器。",
-      "rooms_max_reached": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。"
+      "rooms_max_reached": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。",
+      "second_source_same_as_main": "第二个恒温器必须与主恒温器不同。"
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "就寝时间"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "热源",
+        "state": {
+          "main": "主",
+          "second": "第二个",
+          "both": "两者"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "强制送风（通过风管和出风口送出暖风：热风炉或热泵）",
         "radiators": "暖气片（锅炉供热水，或蓄热式）",
         "underfloor": "地暖"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "主恒温器",
+        "second": "第二个恒温器",
+        "both": "两者"
       }
     }
   },

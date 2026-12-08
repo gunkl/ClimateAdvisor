@@ -99,5 +99,6 @@
   "notify.whf_stop_failed_detail_attempts": "发送{attempts, plural, other {#次关闭命令}}后风扇仍在运行",
   "notify.whf_stop_failed_detail_control_off": "控制实体已显示为关闭（固件可能没有反映遥控器的电源状态）",
   "notify.whf_stopped_rule2": "由于供暖/制冷在其之后开启，Climate Advisor关闭了全屋换气扇。风扇与供暖/制冷从不同时运行，以最近的操作为准。",
-  "notify.whf_stopped_sealed": "由于所有受监测的门窗都已关闭，Climate Advisor关闭了全屋换气扇。在有窗户打开之前，它不会重新启动风扇。"
+  "notify.whf_stopped_sealed": "由于所有受监测的门窗都已关闭，Climate Advisor关闭了全屋换气扇。在有窗户打开之前，它不会重新启动风扇。",
+  "notify.heat_source_takeover": "{source}不可用，因此在它恢复之前由{other}为此区域供暖和制冷。"
 }

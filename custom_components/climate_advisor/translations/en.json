@@ -211,6 +211,9 @@
           "notify_service": "Notification Service",
           "temp_unit": "Temperature Unit",
           "heating_system": "Heating system",
+          "second_climate_entity": "Extra thermostat",
+          "second_heating_system": "Extra heating system",
+          "heat_source": "Heat source",
           "zone_name": "Zone Name"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "The Home Assistant notify service for alerts and daily briefings (e.g. notify.mobile_app_yourphone).",
           "temp_unit": "Used for every temperature shown and entered in Climate Advisor. After changing it a reload is needed, and Climate Advisor will prompt you.",
           "heating_system": "What heats this zone. Choose it yourself; Climate Advisor never guesses. Forced air (warm air blown through ducts and vents: furnace or heat pump) is the default and changes nothing. For radiators or underfloor heating, Climate Advisor starts learning a model of how slowly your heat reaches the room, in the background, and shows how well it predicts on the Debug tab. You can then choose it as the prediction engine; until you do, nothing changes in how the house is controlled.",
+          "second_climate_entity": "Another thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators. Climate Advisor then adds a Heat source selector to choose which one runs. Leave empty for one thermostat.",
+          "second_heating_system": "What the second thermostat heats with. The Heating system above belongs to the main thermostat.",
+          "heat_source": "Which thermostat heats and cools: Main, Second or Both. Your automations can also set it with the Heat source entity. Applies at once.",
           "zone_name": "The name shown for this zone in the dashboard and device list. Renaming does not change entity IDs."
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "This is the zone's outdoor temperature sensor. Pick a sensor inside the room.",
       "room_sensor_is_companion": "This sensor belongs to the thermostat, which the zone already reads. Pick another sensor.",
       "room_sensor_duplicate": "Another room already uses this sensor.",
-      "rooms_max_reached": "This zone has the most rooms allowed ({max}). Delete a room to add another."
+      "rooms_max_reached": "This zone has the most rooms allowed ({max}). Delete a room to add another.",
+      "second_source_same_as_main": "The second thermostat must be a different thermostat from the main one."
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "Bedtime"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Heat source",
+        "state": {
+          "main": "Main",
+          "second": "Second",
+          "both": "Both"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "Forced air (warm air blown through ducts and vents: furnace or heat pump)",
         "radiators": "Radiators (hot-water, boiler-fed, or storage heaters)",
         "underfloor": "Underfloor (in-floor) heating"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Main thermostat",
+        "second": "Second thermostat",
+        "both": "Both"
       }
     }
   },

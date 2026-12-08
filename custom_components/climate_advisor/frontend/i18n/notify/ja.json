@@ -99,5 +99,6 @@
   "notify.whf_stop_failed_detail_attempts": "{attempts, plural, other {オフコマンド#回}}の後もファンが作動したままでした",
   "notify.whf_stop_failed_detail_control_off": "制御エンティティはすでにオフと表示されています（ファームウェアがリモコンの電源状態を反映していない可能性があります）",
   "notify.whf_stopped_rule2": "暖房/冷房がファンの後にオンになったため、Climate Advisorは全館換気ファンをオフにしました。ファンと暖房/冷房は同時に動かさず、最後の操作が優先されます。",
-  "notify.whf_stopped_sealed": "監視対象のドアと窓がすべて閉まったため、Climate Advisorは全館換気ファンをオフにしました。窓が開くまで、ファンは再開しません。"
+  "notify.whf_stopped_sealed": "監視対象のドアと窓がすべて閉まったため、Climate Advisorは全館換気ファンをオフにしました。窓が開くまで、ファンは再開しません。",
+  "notify.heat_source_takeover": "{source}が使用できないため、復帰するまで{other}がこのゾーンの暖房と冷房をします。"
 }

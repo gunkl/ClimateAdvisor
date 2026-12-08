@@ -211,6 +211,9 @@
           "notify_service": "Benachrichtigungsdienst",
           "temp_unit": "Temperatureinheit",
           "heating_system": "Heizsystem",
+          "second_climate_entity": "Zweites Thermostat",
+          "second_heating_system": "Heizsystem des zweiten Thermostats",
+          "heat_source": "Wärmequelle",
           "zone_name": "Zonenname"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "Der Home-Assistant-Benachrichtigungsdienst für Hinweise und Tagesbriefings (z. B. notify.mobile_app_yourphone).",
           "temp_unit": "Gilt für alle Temperaturen, die in Climate Advisor angezeigt und eingegeben werden. Nach einer Änderung ist ein Neuladen nötig, und Climate Advisor fordert dich dazu auf.",
           "heating_system": "Womit diese Zone geheizt wird. Wähle es selbst aus: Climate Advisor errät es nie. Warmluft (über Kanäle und Auslässe geblasen: Lufterhitzer oder Wärmepumpe) ist die Voreinstellung und ändert nichts. Bei Heizkörpern oder Fußbodenheizung beginnt Climate Advisor im Hintergrund, ein Modell dafür zu lernen, wie langsam die Wärme im Raum ankommt, und zeigt im Debug-Tab, wie gut es vorhersagt. Du kannst es dann als Vorhersage-Engine wählen; bis dahin ändert sich an der Steuerung des Hauses nichts.",
+          "second_climate_entity": "Ein weiteres Thermostat, das denselben Raum heizt oder kühlt, zum Beispiel ein Split-Klimagerät neben einem Kessel mit Heizkörpern. Climate Advisor fügt dann eine Auswahl der Wärmequelle hinzu, mit der du festlegst, welches läuft. Leer lassen bei nur einem Thermostat.",
+          "second_heating_system": "Womit das zweite Thermostat heizt. Das Heizsystem oben gehört zum Hauptthermostat.",
+          "heat_source": "Welches Thermostat heizt und kühlt: Haupt, Zweites oder Beide. Deine Automationen können sie auch über die Entität Wärmequelle setzen. Gilt sofort.",
           "zone_name": "Der Name dieser Zone im Dashboard und in der Geräteliste. Eine Umbenennung ändert die Entitäts-IDs nicht."
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "Das ist der Außentemperatursensor der Zone. Wähle einen Sensor im Raum.",
       "room_sensor_is_companion": "Dieser Sensor gehört zum Thermostat, das die Zone bereits ausliest. Wähle einen anderen Sensor.",
       "room_sensor_duplicate": "Ein anderer Raum nutzt diesen Sensor bereits.",
-      "rooms_max_reached": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen."
+      "rooms_max_reached": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen.",
+      "second_source_same_as_main": "Das zweite Thermostat muss ein anderes Thermostat als das Hauptthermostat sein."
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "Schlafenszeit"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Wärmequelle",
+        "state": {
+          "main": "Haupt",
+          "second": "Zweites",
+          "both": "Beide"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "Warmluft (über Kanäle und Auslässe geblasen: Lufterhitzer oder Wärmepumpe)",
         "radiators": "Heizkörper (Warmwasser, vom Heizkessel gespeist, oder Speicherheizung)",
         "underfloor": "Fußbodenheizung"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Hauptthermostat",
+        "second": "Zweites Thermostat",
+        "both": "Beide"
       }
     }
   },

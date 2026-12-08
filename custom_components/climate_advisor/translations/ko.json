@@ -211,6 +211,9 @@
           "notify_service": "알림 서비스",
           "temp_unit": "온도 단위",
           "heating_system": "난방 방식",
+          "second_climate_entity": "두 번째 온도조절기",
+          "second_heating_system": "두 번째 온도조절기의 난방 방식",
+          "heat_source": "열원",
           "zone_name": "구역 이름"
         },
         "data_description": {
@@ -219,6 +222,9 @@
           "notify_service": "알림과 일일 브리핑에 사용하는 Home Assistant 알림 서비스입니다 (예: notify.mobile_app_yourphone).",
           "temp_unit": "Climate Advisor에서 표시하고 입력하는 모든 온도에 사용됩니다. 변경 후에는 다시 불러오기가 필요하며 Climate Advisor가 안내합니다.",
           "heating_system": "이 구역을 데우는 방식입니다. 직접 선택하세요. Climate Advisor는 절대 추측하지 않습니다. 온풍 난방(덕트와 송풍구로 따뜻한 공기를 보내는 방식: 온풍기 또는 히트 펌프)가 기본값이며 아무것도 바뀌지 않습니다. 라디에이터나 바닥 난방을 선택하면 Climate Advisor가 열이 방에 얼마나 느리게 도달하는지에 대한 모델을 백그라운드에서 학습하기 시작하고, 디버그 탭에 예측이 얼마나 정확한지 보여 줍니다. 그 후 예측 엔진으로 선택할 수 있으며, 선택하기 전까지는 집의 제어 방식이 바뀌지 않습니다.",
+          "second_climate_entity": "같은 공간을 난방하거나 냉방하는 다른 온도조절기입니다. 예를 들어 라디에이터가 달린 보일러 옆의 히트펌프 에어컨입니다. 설정하면 어느 쪽을 가동할지 고르는 열원 선택기가 추가됩니다. 온도조절기가 하나라면 비워 두세요.",
+          "second_heating_system": "두 번째 온도조절기가 무엇으로 난방하는지입니다. 위의 난방 방식은 기본 온도조절기의 것입니다.",
+          "heat_source": "어느 온도조절기가 난방과 냉방을 할지: 기본, 두 번째 또는 둘 다. 자동화에서 열원 엔터티로 설정할 수도 있습니다. 즉시 적용됩니다.",
           "zone_name": "대시보드와 기기 목록에 이 구역으로 표시되는 이름입니다. 이름을 바꿔도 엔터티 ID는 바뀌지 않습니다."
         }
       },
@@ -593,7 +599,8 @@
       "room_sensor_is_outdoor": "구역의 실외 온도 센서입니다. 방 안에 있는 센서를 선택하세요.",
       "room_sensor_is_companion": "구역에서 이미 읽고 있는 온도조절기의 센서입니다. 다른 센서를 선택하세요.",
       "room_sensor_duplicate": "다른 방에서 이미 이 센서를 사용하고 있습니다.",
-      "rooms_max_reached": "이 구역의 방 수가 최대({max}개)입니다. 다른 방을 추가하려면 방을 하나 삭제하세요."
+      "rooms_max_reached": "이 구역의 방 수가 최대({max}개)입니다. 다른 방을 추가하려면 방을 하나 삭제하세요.",
+      "second_source_same_as_main": "두 번째 온도조절기는 기본 온도조절기와 다른 온도조절기여야 합니다."
     }
   },
   "issues": {
@@ -826,6 +833,16 @@
       "sleep_time": {
         "name": "취침 시간"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "열원",
+        "state": {
+          "main": "기본",
+          "second": "두 번째",
+          "both": "둘 다"
+        }
+      }
     }
   },
   "selector": {
@@ -921,6 +938,13 @@
         "forced_air": "온풍 난방(덕트와 송풍구로 따뜻한 공기를 보내는 방식: 온풍기 또는 히트 펌프)",
         "radiators": "라디에이터(보일러 온수식 또는 축열식)",
         "underfloor": "바닥 난방"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "기본 온도조절기",
+        "second": "두 번째 온도조절기",
+        "both": "둘 다"
       }
     }
   },

@@ -99,5 +99,6 @@
   "notify.whf_stop_failed_detail_attempts": "a ventoinha ainda estava a funcionar após {attempts, plural, one {# comando de desligar} many {# comandos de desligar} other {# comandos de desligar}}",
   "notify.whf_stop_failed_detail_control_off": "a entidade de controlo já indica desligado (o firmware pode não refletir o estado de alimentação remoto)",
   "notify.whf_stopped_rule2": "O Climate Advisor desligou a ventoinha de toda a casa porque o aquecimento/arrefecimento foi ligado depois dela. A ventoinha e o aquecimento/arrefecimento nunca funcionam juntos, e prevalece a alteração mais recente.",
-  "notify.whf_stopped_sealed": "O Climate Advisor desligou a ventoinha de toda a casa porque todas as portas e janelas monitorizadas estão fechadas. Não a volta a ligar até uma janela abrir."
+  "notify.whf_stopped_sealed": "O Climate Advisor desligou a ventoinha de toda a casa porque todas as portas e janelas monitorizadas estão fechadas. Não a volta a ligar até uma janela abrir.",
+  "notify.heat_source_takeover": "{source} está indisponível, por isso {other} aquece e arrefece esta zona até voltar."
 }

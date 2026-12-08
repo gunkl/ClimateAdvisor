@@ -44,6 +44,9 @@ from .const import (
     CONF_FAN_REMOTE_ENTITY,
     CONF_FAN_STATE_ENTITY,
     CONF_FAN_STATE_FEEDBACK,
+    CONF_FIREPLACE_ENTITY,
+    CONF_FIREPLACE_OFF_WHEN_AWAY,
+    CONF_FIREPLACE_ROOM_SENSOR,
     CONF_GITHUB_REPO,
     CONF_GITHUB_TOKEN,
     CONF_GUEST_TOGGLE,
@@ -96,6 +99,7 @@ from .const import (
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MIN_RUNTIME_PER_HOUR,
     DEFAULT_FAN_MODE,
+    DEFAULT_FIREPLACE_OFF_WHEN_AWAY,
     DEFAULT_HEATING_SYSTEM,
     DEFAULT_HUMID_AIR_GUARD_CEILING_F,
     DEFAULT_HUMID_AIR_GUARD_ENABLED,
@@ -1818,7 +1822,13 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             ):
                 if key in user_input:
                     user_input[key] = int(user_input[key] * 60)
-            clearable = (CONF_FAN_ENTITY, CONF_FAN_STATE_ENTITY, CONF_FAN_REMOTE_ENTITY)
+            clearable = (
+                CONF_FAN_ENTITY,
+                CONF_FAN_STATE_ENTITY,
+                CONF_FAN_REMOTE_ENTITY,
+                CONF_FIREPLACE_ENTITY,  # Issue #1545
+                CONF_FIREPLACE_ROOM_SENSOR,
+            )
             merged = {**self.config_entry.data, **user_input}
             for key in clearable:
                 if key not in user_input:
@@ -1985,6 +1995,25 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
+                    # Issue #1545: the fireplace / wood stove "on" signal, its room's sensor, the turn-off on leaving.
+                    vol.Optional(
+                        CONF_FIREPLACE_ENTITY,
+                        description={"suggested_value": current.get(CONF_FIREPLACE_ENTITY)},
+                    ): _entity_selector(
+                        self.hass,
+                        ["switch", "input_boolean", "binary_sensor"],
+                        keep=current.get(CONF_FIREPLACE_ENTITY),
+                    ),
+                    vol.Optional(
+                        CONF_FIREPLACE_ROOM_SENSOR,
+                        description={"suggested_value": current.get(CONF_FIREPLACE_ROOM_SENSOR)},
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="sensor", device_class="temperature")
+                    ),
+                    vol.Optional(
+                        CONF_FIREPLACE_OFF_WHEN_AWAY,
+                        default=current.get(CONF_FIREPLACE_OFF_WHEN_AWAY, DEFAULT_FIREPLACE_OFF_WHEN_AWAY),
+                    ): selector.BooleanSelector(),
                 }
             ),
         )

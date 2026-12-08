@@ -335,7 +335,10 @@
           "fan_min_runtime_per_hour": "Minimale ventilatorlooptijd per uur",
           "nat_vent_soft_start_enabled": "Zachte start natuurlijke ventilatie",
           "humid_air_guard_enabled": "Bescherming tegen vochtige lucht",
-          "humid_air_guard_ceiling_f": "Dauwpuntgrens vochtige lucht"
+          "humid_air_guard_ceiling_f": "Dauwpuntgrens vochtige lucht",
+          "fireplace_entity": "Signaal haard aan",
+          "fireplace_room_sensor": "Sensor kamer met haard",
+          "fireplace_off_when_away": "Haard uitzetten bij afwezigheid"
         },
         "data_description": {
           "door_window_sensors": "Selecteer de binaire-sensorentiteiten die je wilt bewaken, ook binaire-sensorgroepen die meerdere sensoren bundelen.",
@@ -353,7 +356,10 @@
           "fan_min_runtime_per_hour": "Minuten ventilatorlooptijd per uur (0 = uitgeschakeld, 60 = altijd aan). De cyclus is niet aan de klok gekoppeld — hij verschuift vanzelf afhankelijk van wanneer HA is gestart.",
           "nat_vent_soft_start_enabled": "Indien ingeschakeld mag de huisventilator al starten als de buiten- en binnentemperatuur gelijk zijn (zonder te wachten tot het buiten meetbaar koeler is), zodra is bevestigd dat de buitentemperatuur van vandaag haar piek voorbij is en daalt — voor luchtbeweging en het doorspoelen van zolder en thermische massa, niet voor grootschalig koelen. Standaard aan; schakel uit als de ventilator pas mag draaien als het buiten meetbaar koeler is dan binnen. Op vochtige nachten voorkomt de bescherming tegen vochtige lucht dat hij start.",
           "humid_air_guard_enabled": "Indien ingeschakeld starten de huisventilator en natuurlijke ventilatie niet, zolang de buitenlucht te vochtig is: het dauwpunt ligt op of boven de grens, of de buitenlucht is vochtig en duidelijk vochtiger dan in huis. Een lopende sessie wordt niet gestopt. Zonder buitenvochtmeting verandert er niets. Standaard ingeschakeld.",
-          "humid_air_guard_ceiling_f": "Buitendauwpunt vanaf waar de bescherming tegen vochtige lucht de ventilator nooit start, hoe vochtig het in huis ook is. Lager blokkeert meer nachten. De bescherming laat net eronder los."
+          "humid_air_guard_ceiling_f": "Buitendauwpunt vanaf waar de bescherming tegen vochtige lucht de ventilator nooit start, hoe vochtig het in huis ook is. Lager blokkeert meer nachten. De bescherming laat net eronder los.",
+          "fireplace_entity": "Optioneel. Een schakelaar, hulpschakelaar of binaire sensor die aan is zolang je haard of houtkachel brandt. Zolang die aan is, houdt de verwarming de afwezigheidstemperatuur aan en wordt het huis niet gekoeld. Voor het verbruik van een stekker of een temperatuurregel maak je een binaire templatesensor en kies je die hier.",
+          "fireplace_room_sensor": "Optionele temperatuursensor in de kamer met de haard. Daarmee verspreidt de ventilator van de verwarming de warmte van het vuur zolang die kamer duidelijk warmer is dan de hoofdsensor, en lezen de warmtemeldingen die kamer.",
+          "fireplace_off_when_away": "Als iedereen weggaat, zet de haard uit en laat het je weten. Werkt als het signaal een schakelaar of hulpschakelaar is. Standaard aan."
         }
       },
       "occupancy": {

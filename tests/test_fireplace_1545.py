@@ -1,0 +1,685 @@
+"""Issue #1545: a fireplace or wood stove, driven by the user's "fireplace on" signal.
+
+Occupant story: the household lights the living-room fireplace on a cold evening. The furnace would heat against it
+(the hallway thermostat reads cool while the fire room roasts), the whole-house fan might run, and the thermal models
+would learn the fire's heat as the house's own. With a "fireplace on" signal (a switch, a helper toggle or a template
+binary sensor): heating holds at the Away temperature, nothing cools the house, no whole-house fan runs, the furnace
+blower spreads the fire's heat while the fire room is well above the main sensor (forced air with a room sensor),
+learning is masked for the fire and its after-heat tail, and the household is told when the room gets hot. A helper
+toggle left on is turned off after six hours, and the fireplace is turned off when everyone leaves. Climate Advisor
+never turns a fireplace on and never regulates it.
+
+Tier A where it matters: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler
+(``tools/sim_harness``). Each behaviour test fails with its gate reverted (see the report's revert proofs).
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock
+
+import pytest
+
+from tools.sim_harness.ha_stubs import install_ha_stubs
+
+install_ha_stubs()
+
+from custom_components.climate_advisor import fireplace as fp  # noqa: E402
+from custom_components.climate_advisor import learning_exclusion as lx  # noqa: E402
+from custom_components.climate_advisor import zone_capability as zc  # noqa: E402
+from custom_components.climate_advisor.ai_skills_context import (  # noqa: E402
+    _NO_DEDUP,
+    EVENT_RENDERERS,
+    _fireplace_line,
+)
+from tools.sim_harness._loop import run_coro  # noqa: E402
+from tools.sim_harness.build_coordinator import build_headless_coordinator, build_headless_multi_zone  # noqa: E402
+from tools.sim_harness.session import make_session  # noqa: E402
+
+T0 = datetime(2026, 11, 20, 17, 30, tzinfo=UTC)
+SIGNAL = "switch.fireplace"
+ROOM = "sensor.fireplace_room_temp"
+HELPER = "input_boolean.fireplace"
+
+
+def _at(minutes: float) -> datetime:
+    return T0 + timedelta(minutes=minutes)
+
+
+# ============================================================================================ the pure module
+
+
+def test_signal_domain_and_reading():
+    assert fp.signal_domain("switch.x") == "switch"
+    assert fp.signal_domain("input_boolean.x") == "input_boolean"
+    assert fp.signal_domain("binary_sensor.x") == "binary_sensor"
+    assert fp.signal_domain("sensor.x") is None and fp.signal_domain(None) is None and fp.signal_domain("bad") is None
+    assert fp.signal_reading("on") is True and fp.signal_reading("off") is False
+    for dark in ("unavailable", "unknown", None, "", "42"):
+        assert fp.signal_reading(dark) is None
+
+
+def test_signal_lifecycle_and_an_unreadable_signal_keeps_the_lockout():
+    s = fp.FireplaceSession()
+    assert s.note_signal(False, T0) is None and not s.active
+    assert s.note_signal(True, T0) == "started" and s.active and s.on_since == T0
+    assert s.note_signal(True, _at(1)) is None
+    assert s.note_signal(None, _at(2)) == "lost" and s.active  # the lockout stays on
+    assert s.note_signal(None, _at(3)) is None
+    assert not s.signal_lost_due(_at(6)) and s.signal_lost_due(_at(7))  # 5 minutes after it went dark
+    s.signal_lost_notified = True
+    assert not s.signal_lost_due(_at(30))  # once
+    assert s.note_signal(True, _at(31)) == "recovered" and s.active and not s.signal_lost_notified
+    assert s.note_signal(False, _at(40)) == "ended" and not s.active and s.off_at == _at(40)
+    # a signal that was never readable leaves the lockout off
+    never = fp.FireplaceSession()
+    assert never.note_signal(None, T0) == "lost" and not never.active
+
+
+def test_six_hour_rule_is_for_a_manual_helper_only_and_once_per_fire():
+    s = fp.FireplaceSession()
+    s.start(T0)
+    assert not s.auto_off_due("input_boolean", _at(359))
+    assert s.auto_off_due("input_boolean", _at(360))
+    assert not s.auto_off_due("switch", _at(400)) and not s.auto_off_due("binary_sensor", _at(400))
+    s.auto_off_sent = True
+    assert not s.auto_off_due("input_boolean", _at(500))
+    s.stop(_at(501))
+    s.start(_at(600))
+    assert not s.auto_off_sent and s.auto_off_due("input_boolean", _at(960))
+
+
+def test_learning_tail_with_and_without_a_room_sensor():
+    s = fp.FireplaceSession()
+    s.start(T0)
+    assert s.masks_learning(_at(1), room_f=None, main_f=None, has_room_sensor=False)
+    s.stop(_at(60))
+    # room sensor: until the room is within 1 F of the main sensor ...
+    assert s.masks_learning(_at(61), room_f=72.0, main_f=68.0, has_room_sensor=True)
+    assert s.masks_learning(_at(62), room_f=None, main_f=68.0, has_room_sensor=True)  # unreadable: keep masking
+    assert not s.masks_learning(_at(63), room_f=69.0, main_f=68.0, has_room_sensor=True) and s.off_at is None
+    # ... or the 6 h cap
+    s.start(_at(100))
+    s.stop(_at(160))
+    assert s.masks_learning(_at(160 + 359), room_f=75.0, main_f=68.0, has_room_sensor=True)
+    assert not s.masks_learning(_at(160 + 360), room_f=75.0, main_f=68.0, has_room_sensor=True)
+    # no room sensor: the fixed 4 h tail
+    s.start(_at(1000))
+    s.stop(_at(1060))
+    assert fp.TAIL_FIXED_S == 4 * 3600
+    assert s.masks_learning(_at(1060 + 239), room_f=None, main_f=None, has_room_sensor=False)
+    assert fp.tail_end_hint(s, has_room_sensor=False) == _at(1060 + 240)
+    assert fp.tail_end_hint(s, has_room_sensor=True) == _at(1060 + 360)
+    assert not s.masks_learning(_at(1060 + 240), room_f=None, main_f=None, has_room_sensor=False)
+    assert fp.tail_end_hint(s, has_room_sensor=False) is None
+
+
+def test_heat_notice_sequence_in_fahrenheit():
+    s = fp.FireplaceSession()
+    s.start(T0)
+    step = lambda t, f: s.step_alerts(f, 74.0, unit="fahrenheit", now=_at(t))  # noqa: E731
+    assert step(0, 73.9) == []
+    assert step(1, 74.0) == [fp.ALERT_CEILING]
+    assert step(2, 75.0) == []
+    assert step(3, 77.0) == [fp.ALERT_MARGIN]  # ceiling + 3 F
+    assert step(30, 79.0) == []  # rising, but within the hour
+    assert step(63, 79.0) == [fp.ALERT_RISING]
+    assert step(130, 79.2) == []  # not rising enough (0.5 F)
+    assert step(131, 79.6) == [fp.ALERT_RISING]
+    assert step(140, 72.9) == []  # 1 F below the ceiling: starts over
+    assert step(141, 74.1) == [fp.ALERT_CEILING]
+
+
+def test_a_jump_past_the_margin_is_one_notice_and_the_extreme_repeats_until_the_room_falls():
+    s = fp.FireplaceSession()
+    s.start(T0)
+    assert s.step_alerts(78.0, 74.0, unit="fahrenheit", now=T0) == [fp.ALERT_MARGIN]
+    assert s.step_alerts(85.2, 74.0, unit="fahrenheit", now=_at(5)) == [fp.ALERT_EXTREME]
+    assert s.step_alerts(85.5, 74.0, unit="fahrenheit", now=_at(20)) == []
+    assert s.step_alerts(85.6, 74.0, unit="fahrenheit", now=_at(35)) == [fp.ALERT_EXTREME]  # every 30 minutes
+    assert s.step_alerts(84.5, 74.0, unit="fahrenheit", now=_at(70)) == [fp.ALERT_RISING]  # fell 1.1 F: run ends
+    assert s.extreme_at is None
+    assert s.step_alerts(85.1, 74.0, unit="fahrenheit", now=_at(75)) == [fp.ALERT_EXTREME]  # a new run
+    # no ceiling known: only the extreme alert runs; nothing when the fire is out or the reading missing
+    t = fp.FireplaceSession()
+    t.start(T0)
+    assert t.step_alerts(80.0, None, unit="fahrenheit", now=T0) == []
+    assert t.step_alerts(None, 74.0, unit="fahrenheit", now=T0) == []
+    t.stop(_at(1))
+    assert t.step_alerts(90.0, 74.0, unit="fahrenheit", now=_at(2)) == []
+
+
+def test_celsius_thresholds():
+    assert fp.alert_margin_f("celsius") == pytest.approx(2.7) and fp.alert_margin_f("fahrenheit") == 3.0
+    assert fp.extreme_f("celsius") == pytest.approx(85.1) and fp.extreme_f("fahrenheit") == 85.0
+    c, f = fp.FireplaceSession(), fp.FireplaceSession()
+    c.start(T0)
+    f.start(T0)
+    c.step_alerts(74.0, 74.0, unit="celsius", now=T0)
+    f.step_alerts(74.0, 74.0, unit="fahrenheit", now=T0)
+    assert c.step_alerts(76.8, 74.0, unit="celsius", now=_at(1)) == [fp.ALERT_MARGIN]  # 1.5 C over
+    assert f.step_alerts(76.8, 74.0, unit="fahrenheit", now=_at(1)) == []  # under 3 F
+    assert f.step_alerts(85.01, 74.0, unit="fahrenheit", now=_at(2)) == [fp.ALERT_MARGIN, fp.ALERT_EXTREME]
+    assert fp.ALERT_EXTREME not in c.step_alerts(85.01, 74.0, unit="celsius", now=_at(2))  # under 29.5 C
+
+
+def test_circulation_hysteresis_and_dwell():
+    nxt = fp.circulation_next
+    assert nxt(False, None, now=T0, changed_at=None) is False
+    assert nxt(True, None, now=T0, changed_at=None) is True  # no reading (a restart, a dropout): stays as it is
+    assert nxt(False, 2.9, now=T0, changed_at=None) is False
+    assert nxt(False, 3.0, now=T0, changed_at=None) is True
+    assert nxt(True, 1.1, now=T0, changed_at=None) is True
+    assert nxt(True, 1.0, now=T0, changed_at=None) is False
+    assert nxt(True, 0.5, now=_at(9), changed_at=T0) is True  # the 10-minute dwell holds it
+    assert nxt(True, 0.5, now=_at(10), changed_at=T0) is False
+    assert nxt(False, 5.0, now=_at(5), changed_at=T0) is False
+
+
+def test_storage_round_trip_and_old_or_bad_data():
+    s = fp.FireplaceSession()
+    s.start(T0)
+    s.set_blower(True, _at(5))
+    s.step_alerts(77.5, 74.0, unit="fahrenheit", now=_at(6))
+    s.note_signal(None, _at(7))
+    s.signal_lost_notified = True
+    s.auto_off_sent = True
+    s.blower_declined = True
+    back = fp.FireplaceSession.from_state(json.loads(json.dumps(s.to_state())))
+    assert back == s
+    for raw in (None, "x", 5, [], {}, {"active": "yes", "on_since": "garbage", "alert_level": 9}):
+        old = fp.FireplaceSession.from_state(raw)
+        assert old.active in (False, True) and old.on_since is None and 0 <= old.alert_level <= 2
+    assert fp.FireplaceSession.from_state(None) == fp.FireplaceSession()
+    naive = fp.FireplaceSession.from_state({"active": True, "on_since": "2026-11-20T17:30:00"})
+    assert naive.active and naive.on_since is None  # a naive stamp is ignored
+
+
+# ===================================================================== zone capability and the learning mask
+
+
+def _cool(**kw: Any) -> zc.FamilyAvailability:
+    base: dict[str, Any] = {
+        "equipment": True,
+        "season": zc.SEASON_AUTO,
+        "outdoor_locked": False,
+        "indoor_f": 80.0,
+        "floor_f": 68.0,
+        "ceiling_f": 74.0,
+        "tolerance_f": 2.0,
+    }
+    base.update(kw)
+    return zc.resolve_family("cool", **base)
+
+
+def test_the_fireplace_locks_cooling_with_no_safety_release():
+    locked = _cool(fireplace_locked=True, released_before=True)
+    assert not locked.available and locked.reason == zc.REASON_FIREPLACE and locked.policy_locked
+    assert not locked.safety_released  # 6 F past the ceiling: still locked (no release)
+    assert _cool().available
+    assert not _cool(equipment=False, fireplace_locked=True).available  # no equipment wins
+    cap = zc.resolve_zone_capability(equipment_heat=True, equipment_cool=True, fireplace_cool_locked=True)
+    assert cap.heat.available and not cap.cool.available and cap.cool.reason == zc.REASON_FIREPLACE
+    svc = zc.service_from(cap)
+    assert svc.cool is True and svc.heat is True  # plans and briefings still count on it: a fire is temporary
+
+
+def test_the_learning_resolver_adds_the_fireplace_reason_without_blocking_fits():
+    assert lx.resolve(None, T0, learning_enabled=True, recal_active=False) == frozenset()
+    got = lx.resolve(None, T0, learning_enabled=True, recal_active=False, fireplace=True)
+    assert got == {lx.REASON_FIREPLACE}
+    assert not lx.blocks_fits(got)
+    assert lx.row_field(got) == ["fireplace"]
+
+
+# ================================================================================ Tier A: coordinator + engine
+
+
+def _config(**extra: Any) -> dict[str, Any]:
+    cfg: dict[str, Any] = {
+        "climate_entity": "climate.test_thermostat",
+        "comfort_heat": 68.0,
+        "comfort_cool": 74.0,
+        "setback_heat": 62.0,
+        "setback_cool": 80.0,
+        "sleep_heat": 66.0,
+        "sleep_cool": 72.0,
+        "sleep_time": "23:30",
+        "wake_time": "06:30",
+        "initial_thermostat_mode": "heat",
+        "fan_mode": "hvac_fan",
+        "fan_min_runtime_per_hour": 0,
+        "thermostat_hvac_modes": ["off", "heat", "cool"],
+        "thermostat_fan_modes": ["auto", "on"],
+        "fireplace_entity": SIGNAL,
+        "fireplace_room_sensor": ROOM,
+    }
+    cfg.update(extra)
+    return {k: v for k, v in cfg.items() if v is not None}
+
+
+class Fire:
+    """One zone's evening, driven event by event (times in minutes after 17:30)."""
+
+    def __init__(self, *, day: str = "heat", signal: str | None = SIGNAL, **cfg: Any) -> None:
+        config = _config(**cfg)
+        self.signal_entity = config.get("fireplace_entity")
+        scenario = {
+            "name": "fireplace_1545_unit",
+            "config": config,
+            "use_coordinator": True,
+            "skip_startup_coalesce": True,
+            "events": [{"time": self.iso(-2), "type": "temp_update", "indoor_f": 68.0}],
+        }
+        self.s = make_session(scenario, engine="fakehass", use_coordinator=True)
+        self.coord = self.s.coordinator
+        self.engine = self.s.engine
+        self.hass = self.s.fake_hass
+        self.hall(-1, 68.0)
+        if "fireplace_room_sensor" in config:
+            self.room(-1, 67.5)
+        if self.signal_entity:
+            self.set_signal(-1, "off")
+        cool = day == "cool"
+        self.feed(
+            0,
+            type="classification",
+            day_type="warm" if cool else "cold",
+            hvac_mode="cool" if cool else "heat",
+            windows_recommended=False,
+            today_high=88.0 if cool else 48.0,
+            today_low=66.0 if cool else 36.0,
+            tomorrow_high=88.0 if cool else 48.0,
+            tomorrow_low=66.0 if cool else 36.0,
+        )
+
+    @staticmethod
+    def iso(minutes: float) -> str:
+        return _at(minutes).replace(tzinfo=None).isoformat(timespec="seconds")
+
+    def feed(self, minutes: float, **event: Any) -> None:
+        self.s.advance_to(_at(minutes))
+        self.s.feed({"time": self.iso(minutes), **event})
+
+    def go(self, minutes: float) -> None:
+        self.s.advance_to(_at(minutes))
+
+    def hall(self, minutes: float, f: float) -> None:
+        self.feed(minutes, type="temp_update", indoor_f=f, outdoor_f=40.0)
+
+    def room(self, minutes: float, value: float, unit: str = "°F") -> None:
+        self.feed(minutes, type="remote_sensor_report", entity=ROOM, value_f=value, unit=unit)
+
+    def set_signal(self, minutes: float, state: str, entity: str | None = None) -> None:
+        self.feed(minutes, type="external_entity_state_change", entity=entity or self.signal_entity, state=state)
+
+    def calls(self, domain: str | None = None, service: str | None = None, since: float = -999) -> list[dict]:
+        return [
+            c
+            for c in self.hass.action_log
+            if (domain is None or c.get("domain") == domain)
+            and (service is None or c.get("service") == service)
+            and c.get("ts") is not None
+            and c["ts"] >= _at(since)
+        ]
+
+    def setpoints(self, since: float) -> list[float]:
+        return [float(c["data"]["temperature"]) for c in self.calls("climate", "set_temperature", since)]
+
+    def fan_modes(self, since: float = -999) -> list[str]:
+        return [c["data"]["fan_mode"] for c in self.calls("climate", "set_fan_mode", since)]
+
+    def notices(self, since: float = -999) -> list[str]:
+        return [
+            c["data"]["message"]
+            for c in self.calls("notify", None, since)
+            if c.get("service") != "send_email" and "fireplace" in c["data"].get("title", "").lower()
+        ]
+
+    def events(self, kind: str) -> list[dict]:
+        return [p for k, p, _ts in self.s.event_log if k == kind]
+
+    def thermostat_attrs(self) -> dict:
+        return dict(self.hass.states.get("climate.test_thermostat").attributes)
+
+    def close(self) -> None:
+        self.s.close()
+
+
+@pytest.fixture
+def fires():
+    made: list[Fire] = []
+
+    def make(**kw: Any) -> Fire:
+        f = Fire(**kw)
+        made.append(f)
+        return f
+
+    yield make
+    for f in made:
+        f.close()
+
+
+def test_fire_holds_heating_at_the_away_temperature_and_the_band_returns_when_it_ends(fires):
+    f = fires()
+    assert f.setpoints(0)[-1] == 68.0
+    f.set_signal(30, "on")
+    assert f.setpoints(30) == [62.0]
+    hold = f.coord.current_hold()
+    assert hold is not None and hold.fireplace and hold.band.floor == 62.0 and hold.bank is None
+    payload = f.coord.current_hold_payload()
+    assert payload["kind"] == "fireplace" and payload["heat"] == 62.0 and "fireplace" in payload["text"]
+    status = f.coord._compute_automation_status()
+    assert status.code == "fireplace_hold" and "62" in str(status)
+    assert f.events("fireplace_on")
+    f.set_signal(90, "off")
+    assert f.setpoints(90) == [68.0]
+    assert not f.coord.current_hold().fireplace and f.coord.current_hold_payload() is None
+    assert f.events("fireplace_off")
+
+
+def test_cooling_is_locked_while_the_fire_burns(fires):
+    f = fires(day="cool")
+    f.set_signal(30, "on")
+    cap = f.engine._zone_capability()
+    assert not cap.cool.available and cap.cool.reason == zc.REASON_FIREPLACE
+    assert f.engine._zone_bank_allowed("cool") is False
+    f.set_signal(60, "off")
+    assert f.engine._zone_capability().cool.available
+
+
+def test_climate_advisor_fan_starts_are_refused_and_its_own_fan_session_is_stopped(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    assert f.engine._fan_start_runtime_refusal() == "fireplace on"
+    f.engine._deactivate_fan = AsyncMock()
+    f.engine._exit_nat_vent = AsyncMock()
+    f.engine._fan_active, f.engine._natural_vent_active, f.engine._fan_override_active = True, False, False
+    assert run_coro(f.engine.stop_fan_for_fireplace()) is True
+    f.engine._deactivate_fan.assert_awaited_once()
+    f.engine._natural_vent_active = True
+    assert run_coro(f.engine.stop_fan_for_fireplace()) is True
+    f.engine._exit_nat_vent.assert_awaited_once()
+    f.engine._fan_override_active = True  # the occupant's own fan is theirs
+    assert run_coro(f.engine.stop_fan_for_fireplace()) is False
+
+
+def test_the_blower_spreads_the_fires_heat_with_hysteresis(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(35, 70.5)  # 2.5 F over the hall: not yet
+    assert f.fan_modes() == []
+    f.room(40, 71.2)  # 3.2 F: on
+    assert f.fan_modes() == ["on"] and f.coord._fireplace_session().blower_on
+    assert f.engine._fireplace_circulating is True
+    assert f.coord._compute_hvac_fan_status() == "running (fireplace)"
+    assert f.events("fireplace_circulation_started")[0]["gap_f"] == pytest.approx(3.2)
+    f.room(45, 68.8)  # 0.8 F but inside the 10-minute dwell
+    assert f.fan_modes() == ["on"]
+    f.room(51, 68.9)
+    assert f.fan_modes() == ["on", "auto"] and not f.coord._fireplace_session().blower_on
+    f.room(70, 72.0)
+    assert f.fan_modes() == ["on", "auto", "on"]
+    f.set_signal(80, "off")  # the fire ends: the blower goes back off with it
+    assert f.fan_modes() == ["on", "auto", "on", "auto"]
+    assert not f.engine._fireplace_circulating
+
+
+def test_whole_house_fan_zone_circulates_with_the_thermostat_blower_never_the_whole_house_fan(fires):
+    f = fires(fan_mode="whole_house_fan", fan_entity="fan.whf")
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    assert f.fan_modes() == ["on"]
+    assert not f.calls("fan", "turn_on", since=30)
+    assert not [c for c in f.calls("switch", since=30) if c["data"].get("entity_id") == "fan.whf"]
+
+
+@pytest.mark.parametrize(
+    "cfg",
+    [{"fireplace_room_sensor": None}, {"heating_system": "radiators"}],
+    ids=["no_room_sensor", "radiators"],
+)
+def test_no_circulation_without_a_room_sensor_or_forced_air(fires, cfg):
+    f = fires(**cfg)
+    f.set_signal(30, "on")
+    if "fireplace_room_sensor" not in cfg:
+        f.room(40, 75.0)
+    f.go(60)
+    assert f.fan_modes() == []
+    assert f.setpoints(30) == [62.0]  # the hold still applies
+
+
+def test_the_occupant_taking_the_blower_hands_it_over_until_the_fire_ends(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    assert f.fan_modes() == ["on"]
+    attrs = f.thermostat_attrs()
+    attrs["fan_mode"] = "auto"  # turned back to auto at the thermostat, 4 minutes later
+    f.s.advance_to(_at(44))
+    f.hass.states.async_set("climate.test_thermostat", f.hass.states.get("climate.test_thermostat").state, attrs)
+    f.room(45, 72.5)
+    assert f.coord._fireplace_session().blower_declined and f.events("fireplace_circulation_released")
+    f.room(80, 73.0)
+    assert f.fan_modes() == ["on"]  # left alone
+    f.set_signal(90, "off")
+    assert not f.coord._fireplace_session().blower_declined
+
+
+def test_learning_is_masked_for_the_fire_and_its_tail(fires):
+    f = fires()
+    assert "fireplace" not in f.coord.learning_exclusion()
+    f.set_signal(30, "on")
+    assert "fireplace" in f.coord.learning_exclusion()
+    assert f.coord._chart_learn_excl() == ["fireplace"]
+    f.room(60, 75.0)
+    f.set_signal(90, "off")
+    assert "fireplace" in f.coord.learning_exclusion()  # the room is still 7 F over the hall
+    f.room(150, 68.9)
+    assert "fireplace" not in f.coord.learning_exclusion()
+
+
+def test_without_a_room_sensor_the_tail_lasts_four_hours(fires):
+    f = fires(fireplace_room_sensor=None)
+    f.set_signal(30, "on")
+    f.set_signal(60, "off")
+    f.go(60 + 239)
+    assert "fireplace" in f.coord.learning_exclusion()
+    f.go(60 + 241)
+    assert "fireplace" not in f.coord.learning_exclusion()
+
+
+def test_heat_notices_read_the_fire_room(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(35, 74.2)
+    assert len(f.notices()) == 1 and "top of your comfort range" in f.notices()[0]
+    assert "in the fireplace room" in f.notices()[0]
+    f.room(40, 77.3)
+    assert len(f.notices()) == 2 and "above your comfort range" in f.notices()[1]
+    f.room(70, 78.5)
+    assert len(f.notices()) == 2  # within the hour
+    f.room(101, 78.6)
+    assert len(f.notices()) == 3 and "still rising" in f.notices()[2]
+    f.room(105, 85.4)
+    assert any("very hot" in n for n in f.notices(105))
+    f.room(140, 85.6)
+    assert sum("very hot" in n for n in f.notices()) == 2  # repeated after 30 minutes
+    f.room(150, 84.2)
+    f.room(185, 84.3)
+    assert sum("very hot" in n for n in f.notices()) == 2  # the room fell
+
+
+def test_heat_notices_read_the_main_sensor_without_a_room_sensor(fires):
+    f = fires(fireplace_room_sensor=None)
+    f.set_signal(30, "on")
+    f.hall(40, 74.5)
+    f.go(46)  # the main sensor is read by the 5-minute tick
+    assert len(f.notices()) == 1 and "in the house" in f.notices()[0]
+
+
+def test_celsius_zone_uses_the_celsius_thresholds(fires):
+    f = fires(temp_unit="celsius")
+    f.set_signal(30, "on")
+    f.room(35, 23.4, unit="°C")  # 74.1 F: at the ceiling
+    assert len(f.notices()) == 1
+    f.room(40, 24.9, unit="°C")  # 76.8 F: 1.5 C over (under 3 F)
+    assert len(f.notices()) == 2 and "above your comfort range" in f.notices()[1]
+
+
+def test_a_helper_left_on_is_turned_off_after_six_hours(fires):
+    f = fires(fireplace_entity=HELPER, fireplace_room_sensor=None)
+    f.set_signal(30, "on")
+    f.go(30 + 355)
+    assert not f.calls("input_boolean", "turn_off")
+    f.go(30 + 366)
+    off = f.calls("input_boolean", "turn_off")
+    assert len(off) == 1 and off[0]["data"]["entity_id"] == HELPER
+    assert any("6 hours" in n for n in f.notices())
+    assert f.events("fireplace_turned_off")[0]["why"] == "auto_off"
+    f.go(30 + 500)
+    assert len(f.calls("input_boolean", "turn_off")) == 1  # once
+
+
+def test_a_switch_signal_is_never_turned_off_by_the_six_hour_rule(fires):
+    f = fires(fireplace_room_sensor=None)
+    f.set_signal(30, "on")
+    f.go(30 + 400)
+    assert not f.calls("switch", "turn_off")
+
+
+def test_an_unavailable_signal_keeps_the_lockout_and_tells_the_household(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    f.set_signal(40, "unavailable")
+    assert f.engine._fireplace_lock is True and "fireplace" in f.coord.learning_exclusion()
+    assert f.coord.current_hold().fireplace
+    f.go(50)  # the 5-minute tick after the 5-minute grace
+    lost = [n for n in f.notices() if "can't read the fireplace signal" in n]
+    assert len(lost) == 1 and "still burning" in lost[0]
+    f.go(90)
+    assert len([n for n in f.notices() if "can't read" in n]) == 1
+    assert f.coord.fireplace_status()["signal_unavailable"] is True
+    f.set_signal(95, "off")
+    assert not f.engine._fireplace_lock
+
+
+def _leave(f: Fire, minutes: float) -> None:
+    f.feed(minutes, type="external_entity_state_change", entity="input_boolean.home", state="off")
+    f.go(minutes + 10)
+
+
+@pytest.mark.parametrize(
+    ("signal", "off_when_away", "expect_off"),
+    [(SIGNAL, None, True), (SIGNAL, False, False), ("binary_sensor.fireplace", None, False), (HELPER, None, True)],
+    ids=["switch_default_on", "option_off", "binary_sensor", "helper"],
+)
+def test_everyone_leaving_turns_the_fireplace_off(fires, signal, off_when_away, expect_off):
+    f = fires(fireplace_entity=signal, fireplace_off_when_away=off_when_away, home_toggle_entity="input_boolean.home")
+    f.feed(1, type="external_entity_state_change", entity="input_boolean.home", state="on")
+    f.go(10)
+    f.set_signal(30, "on")
+    _leave(f, 40)
+    domain = signal.split(".")[0]
+    sent = [c for c in f.calls(domain, "turn_off") if c["data"].get("entity_id") == signal]
+    assert bool(sent) is expect_off
+    assert any("Everyone left" in n for n in f.notices()) is expect_off
+
+
+def test_restart_mid_fire_rebuilds_the_hold_the_blower_and_the_mask_exactly(fires, tmp_path):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 77.5)  # blower on, margin notice sent
+    assert f.fan_modes() == ["on"] and len(f.notices()) == 1
+    before = f.coord._fireplace_session().to_state()
+    run_coro(f.coord._async_save_state())
+    saved = Path(f.hass.config.config_dir)
+    state_files = [p for p in saved.rglob("*.json") if "fireplace" in p.read_text(errors="ignore")]
+    assert state_files, "the fireplace session is saved with the zone's state"
+    cfg = dict(f.coord.config)
+    co, fh, _sch, _ev = build_headless_coordinator(
+        config=cfg, climate_state="heat", start_time=_at(41), config_dir=str(saved), skip_startup_coalesce=True
+    )
+    try:
+        session = co._fireplace_session()
+        kept = ("active", "on_since", "blower_on", "blower_changed_at", "alert_level", "alert_temp_f", "alert_at")
+        after = session.to_state()
+        assert {k: after[k] for k in kept} == {k: before[k] for k in kept}  # signal and room not loaded yet
+        assert co.automation_engine._fireplace_lock is True and co.automation_engine._fireplace_circulating is True
+        assert "fireplace" in co.learning_exclusion()
+        assert co.automation_engine.fireplace_hold_active()
+        assert co.automation_engine._fan_start_runtime_refusal() == "fireplace on"
+        with _sch.installed():
+            fh.states.async_set(SIGNAL, "on", {})
+            fh.states.async_set(ROOM, "77.6", {"unit_of_measurement": "\u00b0F"})
+            _sch.advance_to(_at(42))
+        assert session.active and session.blower_on and session.signal_lost_since is None
+        notices = [c for c in fh.action_log if c.get("domain") == "notify" and "fireplace" in str(c["data"]).lower()]
+        assert notices == []  # nothing is announced again after the restart
+    finally:
+        del co, fh
+
+
+def test_restored_state_from_before_the_feature_has_no_fireplace(tmp_path):
+    co, _fh, _sch, _ev = build_headless_coordinator(config=_config(fireplace_entity=None), skip_startup_coalesce=True)
+    assert co._fireplace_session() == fp.FireplaceSession()
+    assert co.fireplace_status() is None and not co.automation_engine._fireplace_lock
+    assert "fireplace" not in co.learning_exclusion()
+    assert _fireplace_line(co) == "  fireplace: none configured"
+
+
+def test_two_zones_keep_their_fireplaces_apart():
+    zones, hass, scheduler = build_headless_multi_zone(
+        configs=[
+            {"climate_entity": "climate.zone_a", "fireplace_entity": SIGNAL},
+            {"climate_entity": "climate.zone_b"},
+        ]
+    )
+    a, b = zones["zone_0"]["coordinator"], zones["zone_1"]["coordinator"]
+    for z in zones.values():  # the harness's ConfigEntry stub has no entry tasks: run them as plain tasks
+        z["entry"].async_create_task = lambda hass, coro, name=None: hass.async_create_task(coro)
+    with scheduler.installed():
+        hass.states.async_set(SIGNAL, "on", {})
+        scheduler.advance_to(scheduler.now() + timedelta(seconds=5))
+        assert a._fireplace_session().active and a.automation_engine._fireplace_lock
+        assert not b._fireplace_session().active and not b.automation_engine._fireplace_lock
+        assert "fireplace" in a.learning_exclusion() and "fireplace" not in b.learning_exclusion()
+        assert b.fireplace_status() is None
+
+
+def test_status_api_ai_and_activity_surfaces(fires):
+    f = fires()
+    assert "fireplace: off" in _fireplace_line(f.coord)
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    st = f.coord.fireplace_status()
+    assert st["on"] and st["hold"] and st["circulating"] and st["learning_masked"]
+    line = _fireplace_line(f.coord)
+    assert "heating held at the Away range" in line and "blower circulating" in line
+    from custom_components.climate_advisor import api
+
+    assert api._fireplace_payload(f.coord) == st
+    names = {
+        "fireplace_on",
+        "fireplace_off",
+        "fireplace_turned_off",
+        "fireplace_circulation_started",
+        "fireplace_circulation_stopped",
+        "fireplace_circulation_released",
+    }
+    assert names <= set(EVENT_RENDERERS) and names <= _NO_DEDUP
+    for name in names:
+        label, _detail = EVENT_RENDERERS[name]({"why": "away_off", "sent": True, "fan_stopped": True}, "fahrenheit")
+        assert str(label)
+    f.set_signal(60, "off")
+    assert f.coord.fireplace_status()["on"] is False
+
+
+def test_no_fireplace_configured_changes_nothing(fires):
+    f = fires(fireplace_entity=None, fireplace_room_sensor=None)
+    assert f.coord.fireplace_status() is None
+    f.feed(30, type="external_entity_state_change", entity=SIGNAL, state="on")
+    assert not f.engine._fireplace_lock and f.setpoints(30) == []

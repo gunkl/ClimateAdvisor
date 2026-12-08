@@ -605,6 +605,8 @@ fan_status values explained:
   running (thermostat)      — the thermostat's own schedule/circulation blower (hvac_action=fan, fan_mode
                              attr auto) that CA did not command and does not own; shown instead of
                              'running (untracked)' (see fan_observed_started/stopped events)
+  running (fireplace)       — CA runs the thermostat's blower to spread a burning fireplace's heat
+                             (fireplace circulation; never the whole-house fan)
   off (manual override)     — _fan_override_active=True AND _fan_active=False; user turned
                              the fan on at the thermostat (setting _fan_override_active=True),
                              then turned it off before the grace period expired. The override
@@ -1527,6 +1529,31 @@ def _thermal_learning_line(coordinator: Any) -> str:
         return "  thermal_learning: unavailable"
 
 
+def _fireplace_line(coordinator: Any) -> str:
+    """Issue #1545: the zone's fireplace for the AI: whether it burns, the hold (heating at the Away range, the same
+    hold Status quotes), Climate Advisor's blower circulation and the learning mask (the fire plus its tail)."""
+    try:
+        status = coordinator.fireplace_status()
+        if not isinstance(status, dict):
+            return "  fireplace: none configured"
+        parts = [f"  fireplace: {'on' if status.get('on') else 'off'} (signal {status.get('entity') or 'none'})"]
+        if status.get("hold"):
+            parts.append(", heating held at the Away range; no cooling, no whole-house fan")
+        elif status.get("on"):
+            parts.append(", nobody home: setback applies; no cooling, no fans")
+        if status.get("circulating"):
+            parts.append(", blower circulating the fire's heat")
+        if status.get("blower_left_to_occupant"):
+            parts.append(", blower left to the occupant")
+        if status.get("signal_unavailable"):
+            parts.append(", signal unavailable (lockout kept)")
+        if status.get("learning_masked"):
+            parts.append(", learning masked (fire or its tail)")
+        return "".join(parts)
+    except Exception:  # noqa: BLE001 - the investigator context must never fail on one line
+        return "  fireplace: unavailable"
+
+
 async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build CONFIGURATION section (sensitive keys stripped)."""
     try:
@@ -1564,6 +1591,7 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",
             f"  learning_enabled:{cfg.get('learning_enabled', 'unknown')}",
             _thermal_learning_line(coordinator),
+            _fireplace_line(coordinator),
             "",
         ]
         return "\n".join(lines)
@@ -2976,6 +3004,43 @@ def _render_thermostat_recalibration_ended(p: dict, unit: str) -> tuple[Cell, Ce
 
 
 @_msg_renderer
+def _render_fireplace_on(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: the fireplace signal turned on: heating held at the Away range, no cooling, no fans."""
+    return _m("fireplace_on_stopped_fan" if p.get("fan_stopped") else "fireplace_on"), _join([])
+
+
+@_msg_renderer
+def _render_fireplace_off(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: the fireplace signal turned off: the usual schedule returns."""
+    return _m("fireplace_off"), _join([])
+
+
+@_msg_renderer
+def _render_fireplace_turned_off(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: Climate Advisor turned the fireplace off (six hours on a helper, or everyone left)."""
+    why = "away" if p.get("why") == "away_off" else "auto"
+    return _m("fireplace_turned_off", why=why, sent="yes" if p.get("sent", True) else "no"), _join([])
+
+
+@_msg_renderer
+def _render_fireplace_circulation_started(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: the blower started to spread the fire's heat."""
+    return _m("fireplace_circulation_started"), _join([])
+
+
+@_msg_renderer
+def _render_fireplace_circulation_stopped(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: the fireplace circulation ended."""
+    return _m("fireplace_circulation_stopped"), _join([])
+
+
+@_msg_renderer
+def _render_fireplace_circulation_released(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1545: someone changed the blower during the fire; it is theirs until the fire ends."""
+    return _m("fireplace_circulation_released"), _join([])
+
+
+@_msg_renderer
 def _render_thermal_learning_paused(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1545: the zone's Thermal learning switch was turned off; the thermal models stop learning."""
     return _m("thermal_learning_paused"), _join([])
@@ -4349,6 +4414,12 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "thermostat_recalibration_started": _render_thermostat_recalibration_started,
     "thermostat_recalibration_ended": _render_thermostat_recalibration_ended,
     "thermal_learning_paused": _render_thermal_learning_paused,
+    "fireplace_on": _render_fireplace_on,
+    "fireplace_off": _render_fireplace_off,
+    "fireplace_turned_off": _render_fireplace_turned_off,
+    "fireplace_circulation_started": _render_fireplace_circulation_started,
+    "fireplace_circulation_stopped": _render_fireplace_circulation_stopped,
+    "fireplace_circulation_released": _render_fireplace_circulation_released,
     "thermal_learning_resumed": _render_thermal_learning_resumed,
     "thermal_learning_pause_ended": _render_thermal_learning_pause_ended,
     "humidity_source_changed": _render_humidity_source_changed,
@@ -4485,6 +4556,12 @@ _NO_DEDUP: frozenset[str] = frozenset(
         "thermal_learning_paused",
         "thermal_learning_resumed",
         "thermal_learning_pause_ended",
+        "fireplace_on",
+        "fireplace_off",
+        "fireplace_turned_off",
+        "fireplace_circulation_started",
+        "fireplace_circulation_stopped",
+        "fireplace_circulation_released",
         "humidity_source_changed",
         "forecast_model_changed",
         "entity_unavailable",

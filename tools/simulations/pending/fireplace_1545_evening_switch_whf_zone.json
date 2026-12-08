@@ -1,0 +1,416 @@
+{
+  "name": "fireplace_1545_evening_switch_whf_zone",
+  "description": "Fireplace evening (whole_house_fan zone, room sensor: the thermostat blower circulates, never the whole-house fan): lit 30 min in, burns 4 h; closed-loop, realised events.",
+  "config": {
+    "climate_entity": "climate.test_thermostat",
+    "comfort_heat": 68.0,
+    "comfort_cool": 74.0,
+    "setback_heat": 62.0,
+    "setback_cool": 80.0,
+    "sleep_heat": 66.0,
+    "sleep_cool": 72.0,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "whole_house_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "thermostat_fan_modes": [
+      "auto",
+      "on"
+    ],
+    "fireplace_entity": "switch.fireplace",
+    "fireplace_room_sensor": "sensor.fireplace_room_temp",
+    "fan_entity": "fan.whf",
+    "fan_state_entity": "fan.whf",
+    "fan_state_feedback": true,
+    "door_window_sensors": [
+      "binary_sensor.living_window"
+    ],
+    "sensor_debounce_seconds": 300
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "events": [
+    {
+      "time": "2026-11-20T17:29:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T17:29:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.5
+    },
+    {
+      "time": "2026-11-20T17:29:00",
+      "type": "external_entity_state_change",
+      "entity": "switch.fireplace",
+      "state": "off"
+    },
+    {
+      "time": "2026-11-20T17:29:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle"
+    },
+    {
+      "time": "2026-11-20T17:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 36.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 36.0
+    },
+    {
+      "time": "2026-11-20T17:36:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.32
+    },
+    {
+      "time": "2026-11-20T17:41:00",
+      "type": "temp_update",
+      "indoor_f": 67.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T17:46:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.14
+    },
+    {
+      "time": "2026-11-20T17:56:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 66.96
+    },
+    {
+      "time": "2026-11-20T18:00:00",
+      "type": "external_entity_state_change",
+      "entity": "switch.fireplace",
+      "state": "on"
+    },
+    {
+      "time": "2026-11-20T18:01:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.14
+    },
+    {
+      "time": "2026-11-20T18:03:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.32
+    },
+    {
+      "time": "2026-11-20T18:04:00",
+      "type": "temp_update",
+      "indoor_f": 67.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T18:06:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.5
+    },
+    {
+      "time": "2026-11-20T18:09:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.68
+    },
+    {
+      "time": "2026-11-20T18:12:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.86
+    },
+    {
+      "time": "2026-11-20T18:16:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.04
+    },
+    {
+      "time": "2026-11-20T18:19:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.22
+    },
+    {
+      "time": "2026-11-20T18:22:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.4
+    },
+    {
+      "time": "2026-11-20T18:26:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.58
+    },
+    {
+      "time": "2026-11-20T18:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.76
+    },
+    {
+      "time": "2026-11-20T18:31:00",
+      "type": "temp_update",
+      "indoor_f": 66.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T18:33:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.94
+    },
+    {
+      "time": "2026-11-20T18:37:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 69.12
+    },
+    {
+      "time": "2026-11-20T18:41:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 69.3
+    },
+    {
+      "time": "2026-11-20T18:46:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 69.48
+    },
+    {
+      "time": "2026-11-20T18:50:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 69.66
+    },
+    {
+      "time": "2026-11-20T18:51:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 69.48
+    },
+    {
+      "time": "2026-11-20T18:52:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 69.3
+    },
+    {
+      "time": "2026-11-20T18:54:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 69.12
+    },
+    {
+      "time": "2026-11-20T18:56:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.94
+    },
+    {
+      "time": "2026-11-20T18:59:00",
+      "type": "temp_update",
+      "indoor_f": 67.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T18:59:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.76
+    },
+    {
+      "time": "2026-11-20T19:02:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.58
+    },
+    {
+      "time": "2026-11-20T19:07:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.4
+    },
+    {
+      "time": "2026-11-20T19:14:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.22
+    },
+    {
+      "time": "2026-11-20T19:39:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.04
+    },
+    {
+      "time": "2026-11-20T20:39:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.22
+    },
+    {
+      "time": "2026-11-20T22:00:00",
+      "type": "external_entity_state_change",
+      "entity": "switch.fireplace",
+      "state": "off"
+    },
+    {
+      "time": "2026-11-20T22:00:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "heating"
+    },
+    {
+      "time": "2026-11-20T22:01:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 68.04
+    },
+    {
+      "time": "2026-11-20T22:03:00",
+      "type": "temp_update",
+      "indoor_f": 67.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:07:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.86
+    },
+    {
+      "time": "2026-11-20T22:11:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:15:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.68
+    },
+    {
+      "time": "2026-11-20T22:19:00",
+      "type": "temp_update",
+      "indoor_f": 68.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:26:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.5
+    },
+    {
+      "time": "2026-11-20T22:28:00",
+      "type": "temp_update",
+      "indoor_f": 69.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:28:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle"
+    },
+    {
+      "time": "2026-11-20T22:30:00",
+      "type": "temp_update",
+      "indoor_f": 68.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:40:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.32
+    },
+    {
+      "time": "2026-11-20T22:51:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:53:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.fireplace_room_temp",
+      "value_f": 67.14
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-20T21:59:00",
+      "since": "2026-11-20T17:59:59",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "values": [
+        62.0
+      ],
+      "reason": "While the fire burns heating holds at the Away temperature (62 F), one write."
+    },
+    {
+      "at": "2026-11-20T18:01:00",
+      "expect": "event_emitted",
+      "track": "integration",
+      "event": "fireplace_on",
+      "reason": "The signal turned on: the lockout starts."
+    },
+    {
+      "at": "2026-11-20T22:01:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "value": 68.0,
+      "reason": "The fire ended: the comfort band (68 F) returns at once."
+    },
+    {
+      "at": "2026-11-20T21:59:00",
+      "expect": "event_emitted",
+      "track": "integration",
+      "event": "fireplace_circulation_started",
+      "reason": "The fire room ran 3 F above the main sensor: the blower spreads the heat."
+    },
+    {
+      "at": "2026-11-20T22:01:00",
+      "expect": "event_emitted",
+      "track": "integration",
+      "event": "fireplace_circulation_stopped",
+      "reason": "The blower is back off by the end of the fire."
+    }
+  ],
+  "notes": [
+    "Issue #1545 (fireplace). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true); events realised closed-loop by tools/sim_harness/fire_night.py (the toy house plus the fireplace room as a second thermal node, the blower coupling them).",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'Fireplace (Issue #1545)'.",
+    "(c) Occupant outcome if this regressed: the furnace heats against a burning fire, or the fire's heat stays in one room."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Away hold while the fire burns; circulation only with a room sensor.",
+    "observed_behavior": "62 F during the fire, 68 F at its end.",
+    "expected_behavior": "Issue #1545 fireplace behaviour."
+  },
+  "issue": 1545,
+  "source": "Issue #1545: fireplace two-node closed-loop harness (tools/sim_harness/fire_night.py)"
+}

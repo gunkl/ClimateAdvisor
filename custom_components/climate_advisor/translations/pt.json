@@ -335,7 +335,10 @@
           "fan_min_runtime_per_hour": "Tempo mínimo de funcionamento da ventoinha por hora",
           "nat_vent_soft_start_enabled": "Arranque suave da ventilação natural",
           "humid_air_guard_enabled": "Proteção contra ar húmido",
-          "humid_air_guard_ceiling_f": "Limite do ponto de orvalho"
+          "humid_air_guard_ceiling_f": "Limite do ponto de orvalho",
+          "fireplace_entity": "Sinal de lareira acesa",
+          "fireplace_room_sensor": "Sensor da divisão da lareira",
+          "fireplace_off_when_away": "Desligar a lareira quando sair"
         },
         "data_description": {
           "door_window_sensors": "Selecione as entidades de sensor binário a monitorizar, incluindo grupos de sensores binários que reúnam vários sensores.",
@@ -353,7 +356,10 @@
           "fan_min_runtime_per_hour": "Minutos de funcionamento da ventoinha por hora (0 = desativado, 60 = sempre ligada). O ciclo não está alinhado com o relógio — desfasa-se naturalmente consoante o momento em que o HA iniciou.",
           "nat_vent_soft_start_enabled": "Quando ativado, a ventoinha de toda a casa pode arrancar com as temperaturas exterior e interior iguais (sem esperar que o exterior esteja claramente mais fresco) assim que a temperatura exterior de hoje estiver confirmada como já tendo passado o pico e a descer — para movimentar o ar e purgar o sótão/massa térmica, não para arrefecer em volume. Ativado por predefinição; desative se quiser que a ventoinha funcione só quando o exterior estiver claramente mais fresco do que o interior. Em noites húmidas, a proteção contra ar húmido impede o arranque.",
           "humid_air_guard_enabled": "Se ativado, a ventoinha de toda a casa e a ventilação natural não arrancam enquanto o ar exterior estiver demasiado húmido: o seu ponto de orvalho está no limite ou acima, ou o ar exterior é húmido e claramente mais húmido do que o da casa. Uma sessão em curso não é parada. Sem uma leitura de humidade exterior nada muda. Ativado por predefinição.",
-          "humid_air_guard_ceiling_f": "Ponto de orvalho exterior a partir do qual a proteção contra ar húmido nunca arranca a ventoinha, seja qual for a humidade da casa. Mais baixo bloqueia mais noites. A proteção liberta logo abaixo."
+          "humid_air_guard_ceiling_f": "Ponto de orvalho exterior a partir do qual a proteção contra ar húmido nunca arranca a ventoinha, seja qual for a humidade da casa. Mais baixo bloqueia mais noites. A proteção liberta logo abaixo.",
+          "fireplace_entity": "Opcional. Um interruptor, interruptor auxiliar ou sensor binário que está ligado enquanto a sua lareira ou salamandra arde. Enquanto está ligado, o aquecimento mantém a temperatura de ausência e a casa não é arrefecida. Para o consumo de uma tomada ou uma regra de temperatura, crie um sensor binário de modelo e escolha-o aqui.",
+          "fireplace_room_sensor": "Sensor de temperatura opcional na divisão da lareira. Com ele, a ventoinha do aquecimento espalha o calor do fogo enquanto essa divisão está bem mais quente do que o sensor principal, e os avisos de calor leem essa divisão.",
+          "fireplace_off_when_away": "Quando todos saem, desliga a lareira e avisa-o. Funciona se o sinal for um interruptor ou interruptor auxiliar. Ligado por predefinição."
         }
       },
       "occupancy": {

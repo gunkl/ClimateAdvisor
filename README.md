@@ -33,11 +33,11 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 - When the outside air can do the job, it runs a whole-house fan or the thermostat's fan instead of the AC.
 - It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks. After about two weeks it offers suggestions on the Analysis tab.
 - It works with a fireplace or wood stove: while the fire burns it holds heating at your Away range, keeps cooling and its own fans off, and spreads the fire's heat with the furnace blower.
-- A zone can have two thermostats, for example a boiler and a heat-pump split. You choose which one runs, and Climate Advisor turns the other one off.
+- A zone can have two thermostats, for example a boiler and a heat-pump split. You choose which one runs, or both.
 - It warns you when the thermostat, weather source or a sensor stops responding.
 - Turn its Automation switch off and it keeps planning and reporting without sending any commands (observe-only).
 
-Optional: away, vacation and guest modes, a bedroom sensor for the night, a main sensor away from the thermostat, rooms that steer the thermostat, time-of-use pre-conditioning, a daily energy cost estimate, and an AI Investigator that writes reports through the AI provider you already use in Home Assistant.
+Optional: away, vacation and guest modes, a bedroom sensor for the night, a main sensor away from the thermostat, per-room temperature sensors that can also steer the thermostat, time-of-use pre-conditioning, a daily energy cost estimate, and an AI Investigator that writes reports through the AI provider you already use in Home Assistant.
 
 ### Day types
 
@@ -69,13 +69,13 @@ The **Rooms** card on the dashboard's Analysis tab does this comparison for you:
 
 ### Two thermostats in one zone
 
-Add an extra thermostat to a zone, for example a heat-pump split next to a boiler with radiators. The zone then gets a **Heat source** entity (Main, Second or Both) that you or your automations set, for example by electricity price, when you leave, or by outdoor temperature. Climate Advisor heats and cools with the thermostat you pick, sends each job to a thermostat that can do it, and turns the other one off. Each thermostat learns how fast it heats and cools your house, so pre-heating and the turn-down before bedtime are timed for the one in use. If the thermostat in use stops responding, the other one takes over and you get a notification. The thermostat's fan runs on the forced-air one. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
+Add an extra thermostat to a zone, for example a heat-pump split next to a boiler with radiators. The zone then gets a **Heat source** entity (Main, Second or Both) that you or your automations set, for example by electricity price, when you leave, or by outdoor temperature. Climate Advisor heats and cools with the thermostat you pick, sends each job to a thermostat that can do it, and turns the other one off unless you pick Both. Each thermostat learns how fast it heats and cools your house, so pre-heating and the turn-down before bedtime are timed for the one in use. If the thermostat in use stops responding, the other one takes over and you get a notification. The thermostat's fan runs on the forced-air one. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
 
 ### Fireplace or wood stove
 
 Choose a "fireplace on" signal in the zone's settings: the fireplace's smart switch, a helper you toggle, or a sensor you build, for example from a smart plug's power. While the fire burns and someone is home:
 
-- Heating holds at your Away range so the fire does the warming. Climate Advisor never heats more because of the fire.
+- Heating holds at your Away range so the fire does the warming.
 - Cooling and Climate Advisor's fans wait until the fire is out. The whole-house fan stays off for the whole fire; whoever turns it on, Climate Advisor turns it off and tells you.
 - With a temperature sensor in the fireplace room and forced-air heating, the furnace blower runs to spread the fire's heat. You get a notice when the fireplace room gets too warm.
 - When everyone leaves, Climate Advisor turns the fireplace off (you can switch this off). A helper left on for 6 hours is turned off with a notice.
@@ -88,11 +88,11 @@ A whole-house fan needs at least one door or window sensor; without one, setup w
 
 ### Main sensor away from the thermostat
 
-If the zone's main indoor sensor is in another room, set **Main Sensor Location** (under Temperature Sources) to "Away from the thermostat". Climate Advisor then adjusts the thermostat through the day, for heating and cooling, until that sensor is in the comfort range. The Status page shows the adjustment. See [Main sensor location](docs/configuration-options.md#main-sensor-location-issue-1838).
+If the zone's main indoor sensor is not the thermostat's own (a separate sensor or an averaging helper), set **Main Sensor Location** to "Away from the thermostat". Climate Advisor then adjusts the thermostat through the day, for heating and cooling, until that sensor is in the comfort range. The Status page shows the adjustment. See [Main sensor location](docs/configuration-options.md#main-sensor-location-issue-1838).
 
 ### Bedroom sensor at night
 
-If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, not the hallway thermostat, on target while the sleep schedule is active. The bedroom also appears in the Rooms list as a room that steers during sleep; changing it in either place changes both. It raises the thermostat setpoint a little at a time (at most 4°F / 2°C past your sleep temperature) so the system runs for the bedroom, then steps back once the bedroom is on target. Cooling works the same way but has only been tested in simulation.
+If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, not the hallway thermostat, on target while the sleep schedule is active. It raises the thermostat setpoint a little at a time (at most 4°F / 2°C past your sleep temperature) so the system runs for the bedroom, then steps back once the bedroom is on target. Cooling works the same way but has only been tested in simulation. The bedroom also appears in the Rooms list as a room that steers during sleep; changing it in either place changes both.
 
 ## Requirements
 
@@ -165,12 +165,12 @@ Climate Advisor runs inside Home Assistant and gets weather from the weather ent
 
 ### Multiple zones
 
-Each thermostat is its own zone, with its own settings, learning and dashboard data. Run **Add integration → Climate Advisor** again for each thermostat. With more than one zone, the dashboard shows a zone selector. Only the AI settings are shared. See [multi-zone-spec](docs/multi-zone-spec.md).
+Each zone has its own settings, learning and dashboard data, and one thermostat or two. Run **Add integration → Climate Advisor** again for each zone. With more than one zone, the dashboard shows a zone selector. Only the AI settings are shared. See [multi-zone-spec](docs/multi-zone-spec.md).
 
 ### How data updates
 
 - Every 30 minutes each zone fetches the forecast, reclassifies the day and refreshes its plan and sensors.
-- Right away when one of the entities you picked changes: the thermostat, a door or window, a room sensor, occupancy or the fan.
+- Right away when one of the entities you picked changes: the thermostats, a door or window, a room sensor, occupancy, the fan or the fireplace signal.
 - At your briefing time, when the daily briefing is sent.
 
 If an update fails, the zone's sensors show as unavailable until the next good update. After a restart a zone does not wait for a slow (for example, cloud) thermostat; it starts on fallbacks and catches up when the thermostat appears.
@@ -181,7 +181,7 @@ Up to two thermostats per zone. Registers, dampers and radiator valves are never
 
 ## Entities
 
-Each zone creates 21 sensors, 1 binary sensor, 2 switches and 2 time entities on a device named after the zone, plus two sensors per room you add. A zone with rooms that steer adds 2 sensors and 3 binary sensors, and a zone with two thermostats adds the Heat source entity. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
+Each zone creates 21 sensors, 1 binary sensor, 2 switches and 2 time entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, and a zone with two thermostats adds the Heat source entity. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
 
 | Entity | What it shows |
 |---|---|
@@ -204,7 +204,7 @@ Each zone creates 21 sensors, 1 binary sensor, 2 switches and 2 time entities on
 | Automation (switch) | Off means observe-only: no commands are sent |
 | Wake-up time, Bedtime (time) | The zone's wake-up time and bedtime, the same values as in Settings. Automations, dashboards and voice assistants can set them. See [Wake-up time and Bedtime as entities](docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890) |
 | Heat source (select) | Zones with two thermostats: Main, Second or Both |
-| Heating group demand, Cooling group demand, Room steering active (binary sensors); Steering priority, Normal comfort target | Zones with rooms that steer: signals a damper or vent automation can follow. See [Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353) |
+| Heating group demand, Cooling group demand, Room steering active (binary sensors); Steering priority, Normal comfort target (sensors) | Zones with rooms that steer: signals a damper or vent automation can follow. See [Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353) |
 | Thermal learning (switch) | Off pauses all thermal learning for the zone (control is unchanged); after you turn it back on, learning waits one more hour. See [Configuration Options](docs/configuration-options.md) |
 
 ## Services
@@ -313,7 +313,7 @@ automation:
       - trigger: numeric_state
         entity_id: sensor.electricity_price
         above: 0.20
-        id: dear
+        id: expensive
     actions:
       - action: select.select_option
         target:

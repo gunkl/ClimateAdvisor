@@ -672,7 +672,12 @@ def test_thermostat_blower_press_and_fan_off_grace_do_not_gate_the_loop(fan_mode
     mark = len(n.sp_writes())
     n.set_bedroom(n.d["past_target"])  # a bedroom report is an immediate loop check: exactly one step down
     n.wait(5)
-    assert n.sp == n.one_step(), f"the warm bedroom must step the offset down even with the blower on: {n.sp_writes()}"
+    if direction == "heat":
+        # 74 F is past the 72 F sleep ceiling: CA switches to cool. The heat offset must not carry into the cool write
+        # (#1838 review): the plain cool ceiling (72), then one cool step (70) -- never 72 - 4 = 68.
+        assert n.writes_since(mark) == [72.0, 70.0], f"plain cool ceiling, then one cool step: {n.sp_writes()}"
+    else:
+        assert n.sp == n.one_step(), f"the warm bedroom must step the offset down with the blower on: {n.sp_writes()}"
     n.thermostat_reports(fan_mode="auto")
     n.wait(5)
     # hvac_fan: a grace (the blower press's / the fan-off hold) is still running, with no thermostat override behind it.
@@ -683,7 +688,10 @@ def test_thermostat_blower_press_and_fan_off_grace_do_not_gate_the_loop(fan_mode
     n.set_bedroom(n.d["off_target"])
     n.wait(400)
     assert n.sp == n.target + n.d["sign"] * 4.0, "a bare fan-off grace must not stop the loop raising again"
-    assert max(abs(w - n.target) for w in n.writes_since(mark)) <= 4.0 + 1e-6
+    # In heat the two cool writes above are the cool band (72) and its one step (70), not a heat offset (#1838 review):
+    # the never-past-the-cap bound applies to the heat writes after them.
+    heat_writes = n.writes_since(mark + 2) if direction == "heat" else n.writes_since(mark)
+    assert max(abs(w - n.target) for w in heat_writes) <= 4.0 + 1e-6
 
 
 def test_the_systems_own_blower_session_on_an_hvac_fan_home_is_not_a_gate():
@@ -694,9 +702,14 @@ def test_the_systems_own_blower_session_on_an_hvac_fan_home_is_not_a_gate():
     n.wait(5)
     assert n.ae._fan_active and not n.ae._natural_vent_active, "precondition: a plain blower session"
     assert n.mode == "heat" and n.ae._remote_offset_applied_f == pytest.approx(4.0)
+    mark = len(n.sp_writes())
     n.set_bedroom(n.d["past_target"])
     n.wait(5)
-    assert n.sp == n.one_step(), f"the loop must keep stepping during CA's own blower session: {n.sp_writes()}"
+    # 74 F is past the 72 F sleep ceiling: CA switches to cool. The heat offset must not carry into the cool write
+    # (#1838 review): the plain cool ceiling (72), then one cool step (70) -- never 72 - 4 = 68.
+    assert n.writes_since(mark) == [72.0, 70.0], (
+        f"the loop must keep stepping during CA's own blower session: {n.sp_writes()}"
+    )
 
 
 # ---------------------------------------------------------------------------------------------------------------------

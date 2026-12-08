@@ -1,0 +1,143 @@
+{
+  "description": "Cold evening, heating, a high-cost period from 21:15 (inside the sleep window, so the pre-heat bank aims at the 72 F sleep ceiling). The main sensor reads cold, so the loop holds a heat offset; the bank written while the day band (ceiling 75 F) is still armed carries it, clamped at the ceiling: the thermostat holds 75 F for a 72 F bank. The 5-minute bank check must read that as the bank held -- one bank write, not one every five minutes.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "21:10",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120,
+    "thermostat_action": "scripted",
+    "schedules": [
+      {
+        "id": "peak1",
+        "name": "Peak",
+        "days": [
+          "all"
+        ],
+        "start": "21:15",
+        "end": "23:00",
+        "cost_tag": "high"
+      }
+    ]
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-01-14T19:59:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0,
+      "note": "The thermostat's own sensor: at its heat setpoint."
+    },
+    {
+      "time": "2026-01-14T19:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "The main sensor: far below the comfort floor."
+    },
+    {
+      "time": "2026-01-14T19:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "Idle."
+    },
+    {
+      "time": "2026-01-14T20:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-01-14T20:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0
+    },
+    {
+      "time": "2026-01-14T21:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0
+    },
+    {
+      "time": "2026-01-14T21:09:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0,
+      "note": "End of scenario (before bedtime)."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-14T20:30:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "Precondition: the loop holds the +4 F cap on the 68 F floor.",
+      "value": 72.0
+    },
+    {
+      "at": "2026-01-14T20:35:00",
+      "expect": "event_emitted",
+      "track": "integration",
+      "reason": "The pre-heat bank opens.",
+      "event": "tou_precondition_applied"
+    },
+    {
+      "at": "2026-01-14T20:35:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The 72 F bank with the loop's offset, clamped at the 75 F day ceiling.",
+      "value": 75.0
+    },
+    {
+      "at": "2026-01-14T21:09:30",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "THE FIX: the bank is held (75 F = 72 F + the applied offset): no rewrite on any 5-minute check.",
+      "values": [],
+      "since": "2026-01-14T20:35:00"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with the bank check comparing the live setpoint to the bare bank target, the bank is rewritten on every 5-minute check while the offset is held and this scenario FAILS; with the fix it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: The thermostat rewritten every five minutes through the whole bank window (the #1395 churn back)."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "One bank write per window with the offset held.",
+    "observed_behavior": "see assertions",
+    "expected_behavior": "Healthy banks are never rewritten."
+  },
+  "name": "remote_main_1838_tou_bank_written_once_per_window_with_offset_held",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

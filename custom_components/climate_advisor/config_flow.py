@@ -1601,16 +1601,24 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         "indoor_temp_entity",
                         description={"suggested_value": current.get("indoor_temp_entity")},
                     ): selector.EntitySelector(selector.EntitySelectorConfig(domain=["sensor", "input_number"])),
-                    # Issue #1838: is that main sensor the thermostat's own, or a remote sensor elsewhere in the room?
-                    vol.Required(
-                        CONF_MAIN_SENSOR_LOCATION,
-                        default=current.get(CONF_MAIN_SENSOR_LOCATION, DEFAULT_MAIN_SENSOR_LOCATION),
-                    ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=MAIN_SENSOR_LOCATION_OPTIONS,
-                            translation_key=MAIN_SENSOR_LOCATION_SELECTOR,
-                            mode=selector.SelectSelectorMode.DROPDOWN,
-                        )
+                    # Issue #1838: is that main sensor the thermostat's own, or a remote sensor away from it? Shown only
+                    # when the main source is a dedicated sensor or helper (with the thermostat's built-in sensor the
+                    # main sensor IS the thermostat); a stored value is kept, and read only with such a source.
+                    **(
+                        {
+                            vol.Required(
+                                CONF_MAIN_SENSOR_LOCATION,
+                                default=current.get(CONF_MAIN_SENSOR_LOCATION, DEFAULT_MAIN_SENSOR_LOCATION),
+                            ): selector.SelectSelector(
+                                selector.SelectSelectorConfig(
+                                    options=MAIN_SENSOR_LOCATION_OPTIONS,
+                                    translation_key=MAIN_SENSOR_LOCATION_SELECTOR,
+                                    mode=selector.SelectSelectorMode.DROPDOWN,
+                                )
+                            )
+                        }
+                        if current.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER)
+                        else {}
                     ),
                     vol.Optional(
                         CONF_INDOOR_HUMIDITY_ENTITY,

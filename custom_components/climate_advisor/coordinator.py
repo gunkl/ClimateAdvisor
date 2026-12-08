@@ -10378,6 +10378,28 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             schedule_time(self.config, CONF_WAKE_TIME) if sleep_node else None,
         )
 
+    def _v4_main_node(self, model_dict: Mapping[str, Any]) -> dict[str, Any]:
+        """``ca_main_node`` / ``ca_main_rest_window`` for the v4 display forecast (Issue #1838), or ``{}``.
+
+        With "Main Sensor Location" set to remote, the live loop steers the thermostat on the main sensor all day, so
+        the forecast emulates it on that sensor's node -- when it is a node of the model other than its primary (a
+        primary node is the room the emulated thermostat already holds, and the stitched ``_ca`` model has no room
+        node). The rest window is the sleep window when a sleep sensor is configured (it steers there); without one the
+        main sensor steers through the night too. Pure read."""
+        if not main_sensor_remote(self.config):
+            return {}
+        entity = self.config.get("indoor_temp_entity")
+        primary = model_dict.get("primary")
+        if not entity or entity == primary or entity not in (model_dict.get("sensors") or []):
+            return {}
+        rest: tuple[str, str] | None = None
+        if self.config.get("sleep_indoor_temp_entity"):
+            sleep_time = schedule_time(self.config, CONF_SLEEP_TIME)
+            wake_time = schedule_time(self.config, CONF_WAKE_TIME)
+            if sleep_time and wake_time:
+                rest = (sleep_time, wake_time)
+        return {"ca_main_node": entity, "ca_main_rest_window": rest}
+
     def _v4_cycle_kwargs(
         self,
         now: datetime,
@@ -10473,6 +10495,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "ca_sleep_node": sleep_node,
             "ca_sleep_time": sleep_time,
             "ca_wake_time": wake_time,
+            **self._v4_main_node(model_dict),
             "mass_f": mass,
             "mass_steps": mass_steps,
             "sample_fields": sample_fields,
@@ -10559,7 +10582,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         inputs = cycle["inputs"] = self._v4_observe_inputs(inputs, hold)
         held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
-        sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if cycle.get("ca_sleep_node") else None
+        steered = cycle.get("ca_sleep_node") or cycle.get("ca_main_node")
+        sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if steered else None
         predictions, new_mass = await self._executor_job(
             functools.partial(v4_shadow.run_cycle, display=True, sleep_loop=sleep_loop, **cycle)
         )
@@ -12866,16 +12890,30 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return False
         unit = self.config.get("temp_unit", "fahrenheit")
         target = float(resolution.target)
+        # Issue #1838 review: while the remote-sensor loop (or humid overcool) holds an adjustment, the thermostat is
+        # set to target +/- that adjustment; "holds the bank" means holds what CA commanded for the bank target.
+        commanded = target
+        engine = getattr(self, "automation_engine", None)
+        getter = getattr(engine, "commanded_setpoint_for", None)
+        if callable(getter):
+            try:
+                value = getter(target, resolution.mode)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    commanded = float(value)
+            except Exception:  # noqa: BLE001 - a read helper must never break the bank check
+                commanded = target
+
+        def _at(value: float) -> bool:
+            return abs(value - target) < 0.6 or abs(value - commanded) < 0.6
+
         single = read_state_temp_f(cs, "temperature", unit)
         if single is not None:
-            return bool(cs.state == resolution.mode and abs(single - target) < 0.6)
+            return bool(cs.state == resolution.mode and _at(single))
         low = read_state_temp_f(cs, "target_temp_low", unit)
         high = read_state_temp_f(cs, "target_temp_high", unit)
         if low is not None or high is not None:
             edge = high if resolution.mode == "cool" else low
-            return bool(
-                edge is not None and cs.state in (resolution.mode, "heat_cool", "auto") and abs(edge - target) < 0.6
-            )
+            return bool(edge is not None and cs.state in (resolution.mode, "heat_cool", "auto") and _at(edge))
         return getattr(self, "_tou_bank_written", None) == (resolution.schedule_id, resolution.schedule_start)
 
     async def _async_tou_bank_tick(self, _now: Any) -> None:

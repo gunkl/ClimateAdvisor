@@ -668,16 +668,18 @@ def steering_sensor(reading: IndoorTempReading, *, main_remote: bool) -> Steerin
     """The steering sensor for ``reading``, or None when the thermostat's own sensor is the room's sensor (pure).
 
     Order: a remote context the resolver already names (the sleep-window bedroom sensor) steers; otherwise, when the
-    main sensor is remote (``main_sensor_remote``) and it supplied the reading (not a fallback, not the thermostat
-    recalibration stand-in), the main sensor steers (``REMOTE_CONTEXT_MAIN``). The sleep sensor therefore keeps
-    steering in the sleep window exactly as before, and the main sensor takes over outside it (and whenever the sleep
-    sensor cannot be read).
+    main sensor is remote (``main_sensor_remote``), the main sensor steers (``REMOTE_CONTEXT_MAIN``). The sleep sensor
+    therefore keeps steering in the sleep window exactly as before, and the main sensor takes over outside it (and
+    whenever the sleep sensor cannot be read). With no remote context named, the reading IS the main sensor's: a
+    ``sensor``/``input_number`` source never falls back to the thermostat (an unreadable sensor gives no value), and
+    the #1676 recalibration stand-in applies only to the ``climate_fallback`` source, which ``main_sensor_remote``
+    excludes -- so neither needs a check here.
     """
     if reading.value is None or not reading.source_entity:
         return None
     if reading.remote_context is not None:
         return SteeringSensor(reading.remote_context, reading.source_entity, reading.value)
-    if main_remote and reading.recal_entity is None:
+    if main_remote:
         return SteeringSensor(REMOTE_CONTEXT_MAIN, reading.source_entity, reading.value)
     return None
 

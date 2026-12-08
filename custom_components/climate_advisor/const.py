@@ -876,7 +876,7 @@ REMOTE_CONTEXT_MAIN: str = "main"
 # Issue #1838 (#1353 step 1): where the zone's main indoor sensor is, PER THERMOSTAT (heat/cool source). ``thermostat``
 # (default, also for entries saved before the option existed) = the main sensor is the thermostat's own sensor, so the
 # thermostat holding the comfort target brings the room there (the behaviour before 1.0.14). ``remote`` = the main
-# sensor sits elsewhere in the room, and the remote-sensor outer loop (#1194) steers the thermostat on it all day.
+# sensor sits away from the thermostat, and the remote-sensor outer loop (#1194) steers the thermostat on it all day.
 # One stored key per source (``MAIN_SENSOR_LOCATION_KEYS``): today only the main thermostat exists; a second source
 # (#1546) adds its own entry, e.g. ``{THERMOSTAT_SOURCE_SECOND: "second_main_sensor_location"}``.
 CONF_MAIN_SENSOR_LOCATION = "main_sensor_location"
@@ -1127,8 +1127,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "label": "Main Sensor Location",
         "description": (
             "Where your main indoor sensor is. 'At the thermostat' (default): it is the thermostat's own sensor, so"
-            " the thermostat brings the room to the comfort temperature by itself. 'Elsewhere in the room': a separate"
-            " sensor or averaging helper away from the thermostat; Climate Advisor then nudges the thermostat's"
+            " the thermostat brings the room to the comfort temperature by itself. 'Away from the thermostat': a"
+            " separate sensor or averaging helper elsewhere in the room; Climate Advisor then nudges the thermostat's"
             " setpoint in small steps all day until that sensor reaches the comfort range. Only applies when the"
             " indoor source is a dedicated sensor or helper."
         ),

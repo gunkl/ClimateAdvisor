@@ -63,6 +63,13 @@
     var p = CUR.primary_engine;
     return s.key === 'shadow_engine' && s.effective === 'none' && s.value !== 'none' && !!p && s.value === p.value;
   }
+  // Issue #1838: "Main Sensor Location" means something only when the main source is a dedicated sensor or helper;
+  // with the thermostat's built-in sensor the main sensor IS the thermostat, so the row is not shown (as in the options flow).
+  function applies(s) {
+    if (s.key !== 'main_sensor_location') return true;
+    var src = CUR.indoor_temp_source;
+    return !!src && (src.value === 'sensor' || src.value === 'input_number');
+  }
   function labelOf(s) { return W(s.label_msg, s.label || s.key); }
   function descOf(s) { return W(s.description_msg, s.description || ''); }
   function defaultText(key, s) {
@@ -83,6 +90,7 @@
     CUR = by;
     function add(id, keys) {
       var rows = keys.filter(function (k) { return by[k]; }).map(function (k) { used[k] = 1; return by[k]; }).filter(function (s) {
+        if (!applies(s)) return false;
         if (onlyChanged && !(X && X.changed && X.changed[s.key])) return false;
         return !q || (labelOf(s) + ' ' + fmt(s) + ' ' + descOf(s)).toLocaleLowerCase(CAI18N.lang).indexOf(q) >= 0;
       });

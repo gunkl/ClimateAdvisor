@@ -2,9 +2,9 @@
 
 Occupant outcome: a thermostat by the kitchen (warm) stops heating at its own 68 F while the main sensor, an averaging
 helper that includes the cold end of the room, stays below 68. With the per-thermostat setting "Main sensor location"
-set to "Elsewhere in the room", the #1194 remote-sensor loop steers the thermostat on the main sensor ALL DAY (heat and
-cool), with the same steps, caps and stand-downs; in the sleep window a bedroom sensor keeps steering as before. Left at
-the default ("At the thermostat") nothing changes.
+set to "Away from the thermostat", the #1194 remote-sensor loop steers the thermostat on the main sensor ALL DAY (heat
+and cool), with the same steps, caps and stand-downs; in the sleep window a bedroom sensor keeps steering as before.
+Left at the default ("At the thermostat") nothing changes.
 
 Three layers:
 * the pure pieces (``indoor_temp.main_sensor_remote``, ``indoor_temp.steering_sensor``);
@@ -109,10 +109,6 @@ class TestSteeringSensor:
 
     def test_the_thermostats_own_sensor_never_steers(self):
         assert steering_sensor(IndoorTempReading(65.0, ROOM, 65.0), main_remote=False) is None
-
-    def test_the_recalibration_stand_in_never_steers(self):
-        r = IndoorTempReading(66.0, "sensor.other", 72.0, recal_entity="sensor.other")
-        assert steering_sensor(r, main_remote=True) is None
 
     def test_the_status_label(self):
         assert context_label(REMOTE_CONTEXT_MAIN) == "Room"
@@ -268,6 +264,241 @@ class TestEngine:
         assert fresh.sp() == [68.0, 70.0], "then one step at a time"
 
 
+def _at_cap(z: Zone) -> None:
+    """The day's band, then the loop to the +4 F cap (68 -> 70 -> 72)."""
+    z.write(68.0)
+    z.check()
+    z.advance(301)
+    z.check()
+    assert z.sp() == [68.0, 70.0, 72.0], "precondition: the cap is on the thermostat"
+
+
+class TestReviewFixes:
+    """Review of d8dd04e6: each code fix, revert-proven (see the report)."""
+
+    # 1. A heating offset never carries into cooling with its sign flipped (and the reverse).
+    def test_a_write_in_the_other_mode_starts_from_the_plain_target(self):
+        z = Zone(config=REMOTE_CFG)
+        _at_cap(z)
+        z.run(z.engine._set_temperature(75.0, reason="band", mode="cool"))
+        assert z.sp()[-1] == 75.0, "the morning's +4 F heat offset must not become a 71 F cool setpoint"
+        assert z.engine._remote_offset_f == 0.0 and z.engine._remote_raise_at is None
+        assert z.engine._remote_offset_applied_f == 0.0
+
+    def test_a_write_in_the_same_mode_keeps_the_held_offset(self):
+        z = Zone(config=REMOTE_CFG)
+        _at_cap(z)
+        z.write(68.0)  # a band refresh in the same mode
+        assert z.sp()[-1] == 72.0, "the held offset rides every same-mode write"
+
+    # 2. The time-of-use bank check compares the live setpoint with what CA commanded for the bank target.
+    def test_commanded_setpoint_for_the_last_target_includes_the_applied_offset(self):
+        z = Zone(config=REMOTE_CFG)
+        _at_cap(z)
+        assert z.engine.commanded_setpoint_for(68.0, "heat") == pytest.approx(72.0)
+        assert z.engine.commanded_setpoint_for(66.0, "heat") == 66.0, "another target: the target itself"
+        assert z.engine.commanded_setpoint_for(68.0, "cool") == 68.0, "another mode: the target itself"
+
+    # 3. The steering thermostat is the single place the loop's reads and writes go through (#1546 groundwork).
+    def test_only_a_write_to_the_steering_thermostat_carries_the_offset(self):
+        z = Zone(config=REMOTE_CFG)
+        _at_cap(z)
+        with z.sched.installed():
+            mine = z.engine._command_adjustments(68.0, "heat", thermostat=ENTITY)
+            other = z.engine._command_adjustments(68.0, "heat", thermostat="climate.second")
+        assert mine == (("remote", pytest.approx(4.0)),)
+        assert other == (("remote", 0.0),), "a write to another device carries no remote offset"
+
+    def test_the_release_write_goes_through_the_steering_function(self):
+        z = Zone(config=REMOTE_CFG)
+        _at_cap(z)
+        seen: list[tuple[float, str, str]] = []
+        real = z.engine._send_steering_setpoint
+
+        async def spy(target, *, thermostat, mode, reason, skip_setpoint_sanity_check=False):
+            seen.append((target, thermostat, mode))
+            return await real(
+                target,
+                thermostat=thermostat,
+                mode=mode,
+                reason=reason,
+                skip_setpoint_sanity_check=skip_setpoint_sanity_check,
+            )
+
+        z.engine._send_steering_setpoint = spy
+        z.run(z.engine.release_command_adjustments())
+        assert seen == [(68.0, ENTITY, "heat")], "automation off: the plain target, through the one steering function"
+        assert z.sp()[-1] == 68.0
+
+    def test_the_loop_reads_the_steering_thermostats_live_state(self):
+        z = Zone(config=REMOTE_CFG)
+        z.write(68.0)
+        z.hass.states.set(
+            "climate.second",
+            FakeState(
+                state="heat", attributes={"current_temperature": 68.0, "temperature": 68.0, "hvac_action": "heating"}
+            ),
+        )
+        z.engine._steering_thermostat = lambda: "climate.second"
+        z.check()
+        assert z.engine._remote_last_reason == "equipment_running", "the run is read from the steering thermostat"
+        z.hass.states.set("climate.second", FakeState(state="cool", attributes={"temperature": 75.0}))
+        z.engine._remote_last_reason = None
+        z.check()
+        assert z.engine._remote_last_reason is None, "the mode guard reads the steering thermostat (cool: no decision)"
+
+    # 4. Off -> Heat brings the thermostat back at CA's target + offset: adopted, not an occupant override.
+    def test_an_off_heat_toggle_back_at_target_plus_offset_is_adopted(self):
+        z = Zone(config=REMOTE_CFG)
+        _at_cap(z)
+        e = z.engine
+        e._manual_override_active, e._manual_override_mode, e._manual_override_source = True, "heat", "mode"
+        with z.sched.installed():
+            assert e._override_matches_current_decision(e._current_classification) is True
+            assert e._remote_adopt_setpoint(72.0, 68.0, "heat") == 68.0
+            assert e._remote_adopt_setpoint(74.0, 68.0, "heat") == 74.0, "a value the occupant chose stays theirs"
+            assert e._remote_adopt_setpoint(72.0, 75.0, "cool") == 72.0, "only the mode the offset was commanded in"
+
+    def test_a_plain_write_forgets_the_commanded_offset(self):
+        z = Zone(config=REMOTE_CFG)
+        _at_cap(z)
+        z.run(z.engine._set_temperature(75.0, reason="band", mode="cool"))
+        assert z.engine._remote_offset_commanded is None
+        with z.sched.installed():
+            assert z.engine._remote_adopt_setpoint(72.0, 68.0, "heat") == 72.0
+
+
+# 7. Settings: the field only for a sensor / helper main source, and the AI context names the setting.
+class TestSettingsSurface:
+    @staticmethod
+    def _required_keys(entry_data: dict) -> list[str]:
+        import asyncio  # noqa: PLC0415
+        import importlib  # noqa: PLC0415
+        from types import SimpleNamespace  # noqa: PLC0415
+        from unittest.mock import AsyncMock, MagicMock, patch  # noqa: PLC0415
+
+        mod = importlib.import_module("custom_components.climate_advisor.config_flow")
+        flow = object.__new__(mod.ClimateAdvisorOptionsFlow)
+        flow._updates, flow._removed, flow._editing_schedule_id = {}, set(), None
+        flow.config_entry = SimpleNamespace(data=dict(entry_data), entry_id="entry1")
+        flow.hass = MagicMock()
+        flow.hass.config_entries.async_reload = AsyncMock()
+        seen: list[str] = []
+
+        def _spy(key, **kwargs):
+            seen.append(key)
+            return key
+
+        with patch.object(mod.vol, "Required", side_effect=_spy):
+            asyncio.run(flow.async_step_temperature_sources(None))
+        return seen
+
+    @pytest.mark.parametrize(
+        ("source", "shown"), [("sensor", True), ("input_number", True), ("climate_fallback", False)]
+    )
+    def test_the_field_is_shown_only_for_a_sensor_or_helper_main_source(self, source, shown):
+        base = {"climate_entity": "climate.t", "weather_entity": "weather.w", "outdoor_temp_source": "weather_service"}
+        keys = self._required_keys({**base, "indoor_temp_source": source, "indoor_temp_entity": ROOM})
+        assert (CONF_MAIN_SENSOR_LOCATION in keys) is shown
+
+    def test_the_web_settings_page_hides_the_row_for_the_thermostats_own_sensor(self):
+        js = (
+            Path(__file__).resolve().parent.parent / "custom_components/climate_advisor/frontend/nd_settings.js"
+        ).read_text()
+        assert "if (!applies(s)) return false;" in js and "s.key !== 'main_sensor_location'" in js
+
+    @pytest.mark.parametrize(
+        ("cfg", "want"),
+        [
+            (REMOTE_CFG, "main_sensor_location: remote (remote: the remote-sensor loop steers"),
+            ({"indoor_temp_source": "sensor", "indoor_temp_entity": ROOM}, "main_sensor_location: thermostat ("),
+            ({**REMOTE_CFG, "indoor_temp_source": "climate_fallback"}, "main_sensor_location: remote (not in effect"),
+        ],
+    )
+    def test_the_ai_configuration_section_names_the_setting(self, cfg, want):
+        import asyncio  # noqa: PLC0415
+        from types import SimpleNamespace  # noqa: PLC0415
+
+        from custom_components.climate_advisor.ai_skills_context import build_config_context  # noqa: PLC0415
+
+        coord = SimpleNamespace(config=cfg, thermal_learning_status=lambda: {"excluded": False, "reasons": []})
+        text = asyncio.run(build_config_context(None, coord))
+        assert "=== CONFIGURATION ===" in text and want in text, text
+
+
+# 5. The forecast models the loop all day for a remote main sensor (the plan already simulates the main sensor's room).
+class TestForecastModelsAllDaySteering:
+    @pytest.fixture(scope="class")
+    def home(self):
+        from tests.test_v4_control_node_1432 import _fit, _house_log  # noqa: PLC0415
+
+        rows = _house_log()
+        return rows, _fit(rows)
+
+    @staticmethod
+    def _run(md, kw, **extra):
+        from custom_components.climate_advisor import predictor_v4 as p4  # noqa: PLC0415
+        from tests.test_v4_display_nodes_1422 import END, TZ  # noqa: PLC0415
+
+        return p4.predict(
+            p4.from_dict(md), now=END, readings=kw["readings"], mass_f=None, inputs=kw["inputs"], tz=TZ, **extra
+        )
+
+    @staticmethod
+    def _emulator():
+        from custom_components.climate_advisor import v4_shadow  # noqa: PLC0415
+
+        return v4_shadow.RemoteLoopEmulator(swing_heat_f=1.0, swing_cool_f=1.0, unit="fahrenheit")
+
+    def test_a_remote_main_node_is_steered_by_day(self, home):
+        import dataclasses  # noqa: PLC0415
+
+        from tests.test_v4_display_nodes_1422 import BED, THERMO, _asleep, _cycle_kwargs  # noqa: PLC0415
+
+        rows, md = home
+        kw = _cycle_kwargs(md, rows)
+        kw = {**kw, "inputs": [dataclasses.replace(i, heat_sp_f=66.0) for i in kw["inputs"]]}
+        plain = self._run(md, kw)
+        steered = self._run(md, kw, sleep_loop=self._emulator(), ca_main_node=BED)
+        day = [t for t, _ in plain[BED] if not _asleep(t)]
+        assert day, "the forecast must reach the day"
+        low_plain = min(v for t, v in plain[BED] if not _asleep(t))
+        low_steered = min(v for t, v in steered[BED] if not _asleep(t))
+        assert low_steered > low_plain + 0.3, (low_plain, low_steered)
+        assert max(v for t, v in steered[THERMO] if not _asleep(t)) > max(v for t, v in plain[THERMO] if not _asleep(t))
+
+    def test_the_rest_window_and_no_loop_leave_the_forecast_plain(self, home):
+        import dataclasses  # noqa: PLC0415
+
+        from tests.test_v4_display_nodes_1422 import BED, _cycle_kwargs  # noqa: PLC0415
+
+        rows, md = home
+        kw = _cycle_kwargs(md, rows)
+        kw = {**kw, "inputs": [dataclasses.replace(i, heat_sp_f=66.0) for i in kw["inputs"]]}
+        plain = self._run(md, kw)
+        assert self._run(md, kw, ca_main_node=BED) == plain, "no emulator: nothing to steer with"
+        rested = self._run(
+            md, kw, sleep_loop=self._emulator(), ca_main_node=BED, ca_main_rest_window=("00:00", "23:59")
+        )
+        assert rested[BED][: 4 * 20] == plain[BED][: 4 * 20], "inside the rest window the main sensor does not steer"
+
+    def test_the_coordinator_names_the_main_node_only_when_it_steers(self):
+        from types import SimpleNamespace  # noqa: PLC0415
+
+        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: PLC0415
+
+        md = {"primary": "climate.t", "sensors": ["climate.t", ROOM, BEDROOM]}
+
+        def names(cfg):
+            return ClimateAdvisorCoordinator._v4_main_node(SimpleNamespace(config=cfg), md)
+
+        assert names({"indoor_temp_source": "sensor", "indoor_temp_entity": ROOM}) == {}
+        assert names(REMOTE_CFG) == {"ca_main_node": ROOM, "ca_main_rest_window": None}
+        sleep = names({**REMOTE_CFG, "sleep_indoor_temp_entity": BEDROOM, "sleep_time": "22:00", "wake_time": "06:30"})
+        assert sleep["ca_main_node"] == ROOM and sleep["ca_main_rest_window"] is not None
+        assert names({**REMOTE_CFG, "indoor_temp_entity": "sensor.not_a_node"}) == {}
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Tier A scenarios through the real coordinator
 # ---------------------------------------------------------------------------------------------------------------------
@@ -287,4 +518,63 @@ def test_remote_main_1838_pending_scenario_passes_production_engine(scenario_pat
 
 
 def test_remote_main_1838_scenarios_discovered() -> None:
-    assert len(SCENARIOS) >= 10, "the remote-main-sensor scenario set is missing"
+    assert len(SCENARIOS) >= 12, "the remote-main-sensor scenario set is missing"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The loop's OWN stand-down, not just the outcome (review of d8dd04e6)
+# ---------------------------------------------------------------------------------------------------------------------
+# A scenario's setpoint assertions can pass with a stand-down removed when another mechanism also protects the outcome
+# (an away band written plain, a pause that turns the heat off). These runs record what the loop itself saw at every
+# check -- (sim time, gate, gate reason, context key) -- and require, through each window, the stand-down that scenario
+# is about: removing that gate input fails it. ``ctx`` windows pin which sensor steers (the bedtime / wake handover).
+_D1, _D2 = "2026-11-02T", "2026-11-03T"
+STAND_DOWNS: dict[str, list[tuple[str, str, str, str]]] = {
+    "occupant_change_stands_down_value_kept": [(_D1 + "11:00:30", _D1 + "11:15:59", "closed", "occupant_change")],
+    "away_stands_down_then_home_plain_target_then_one_step": [(_D1 + "11:00:30", _D1 + "11:29:59", "closed", "away")],
+    "window_open_pauses_then_plain_target_then_one_step": [
+        (_D1 + "11:00:30", _D1 + "11:04:59", "freeze", "debounce"),
+        (_D1 + "11:05:30", _D1 + "11:19:59", "closed", "door_window_pause"),
+    ],
+    "whole_house_fan_stands_down_then_plain_target_then_one_step": [
+        (_D1 + "11:00:45", _D1 + "11:05:29", "closed", "fan"),  # the fan alone holds before the window's debounce
+        (_D1 + "11:05:30", _D1 + "11:30:59", "closed", "door_window_pause"),
+    ],
+    "natural_ventilation_stands_down_cool": [
+        (_D1 + "11:00:30", _D1 + "11:00:59", "freeze", "debounce"),
+        (_D1 + "11:01:30", _D1 + "11:29:59", "closed", "fan"),
+    ],
+    "sleep_sensor_handover_bedtime_and_wake": [
+        (_D1 + "22:00:30", _D2 + "06:29:59", "ctx", f"{REMOTE_CONTEXT_SLEEP}:{BEDROOM}"),
+        (_D2 + "06:30:30", _D2 + "06:49:00", "ctx", f"{REMOTE_CONTEXT_MAIN}:{ROOM}"),
+    ],
+}
+
+
+@pytest.mark.parametrize("slug", sorted(STAND_DOWNS))
+def test_remote_main_1838_the_loop_itself_stands_down(slug: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import json  # noqa: PLC0415
+
+    from custom_components.climate_advisor import automation  # noqa: PLC0415
+    from tools.sim_harness.run_production import run_production_scenario  # noqa: PLC0415
+
+    seen: list[tuple[str, str, str | None, str | None]] = []
+    real = automation.AutomationEngine._remote_offset_check_locked
+
+    async def probe(self, target, mode):
+        await real(self, target, mode)
+        gate, reason = self._remote_offset_gate_and_reason()
+        seen.append(
+            (automation.dt_util.now().strftime("%Y-%m-%dT%H:%M:%S"), gate.value, reason, self._remote_context_key)
+        )
+
+    monkeypatch.setattr(automation.AutomationEngine, "_remote_offset_check_locked", probe)
+    scenario = json.loads((PENDING / f"remote_main_1838_{slug}.json").read_text())
+    run_production_scenario(scenario, use_coordinator=True)
+    for start, end, kind, want in STAND_DOWNS[slug]:
+        rows = [r for r in seen if start <= r[0] <= end]
+        assert rows, f"{slug}: no loop check between {start} and {end}"
+        bad = [
+            r for r in rows if (r[3] if kind == "ctx" else (r[1], r[2])) != (want if kind == "ctx" else (kind, want))
+        ]
+        assert not bad, f"{slug}: expected {kind}/{want} from {start} to {end}, the loop saw {bad[:3]}"

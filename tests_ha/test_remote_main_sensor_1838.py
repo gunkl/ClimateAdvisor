@@ -2,7 +2,7 @@
 
 Occupant story: a cold afternoon. The thermostat sits in a warm spot and reads above its setpoint, so it never heats;
 the zone's main indoor sensor (an averaging helper at the cold end of the room) reads 64 F. With "Main Sensor Location"
-set to "Elsewhere in the room", Climate Advisor steers the thermostat on the main sensor by day, exactly as the
+set to "Away from the thermostat", Climate Advisor steers the thermostat on the main sensor by day, exactly as the
 bedroom sensor is steered at night (#1194). Checked against real Home Assistant, the real coordinator and its timers:
 
 * the loop steps by day on its 1-minute timer, to the +4 F cap and no further;

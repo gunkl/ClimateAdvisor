@@ -659,8 +659,11 @@ def test_thermostat_blower_press_and_fan_off_grace_do_not_gate_the_loop(fan_mode
     """hvac_fan: the occupant's blower press is a fan override; whole_house_fan: the blower is their own equipment.
 
     Neither turns heat/cool into an open window or against a fan (the blower does not fight the compressor), so the
-    loop keeps working: it steps the offset down when the room is warm, and after the blower is switched off (a
-    fan-off grace with no override behind it) it raises again. Never doubled.
+    loop keeps working with the blower on. Cool: the room past the target steps the offset down. Heat: the 74 F
+    reading is past the 72 F sleep ceiling, so CA switches to cool, written plain (72) and then one cool step (70),
+    never with the heat offset carried over (#1838 review); the heat step-down below the ceiling is
+    ``test_heat_offset_steps_down_with_the_blower_on_below_the_cool_ceiling``. After the blower is switched off (a
+    fan-off grace with no override behind it) the loop raises again. Never doubled.
     """
     n = _night(fan_mode, direction)
     n.offset_at_cap()
@@ -692,6 +695,22 @@ def test_thermostat_blower_press_and_fan_off_grace_do_not_gate_the_loop(fan_mode
     # the never-past-the-cap bound applies to the heat writes after them.
     heat_writes = n.writes_since(mark + 2) if direction == "heat" else n.writes_since(mark)
     assert max(abs(w - n.target) for w in heat_writes) <= 4.0 + 1e-6
+
+
+@pytest.mark.parametrize("fan_mode", FAN_MODES)
+def test_heat_offset_steps_down_with_the_blower_on_below_the_cool_ceiling(fan_mode):
+    """Heat, blower on: a bedroom past the sleep floor + swing but below the 72 F ceiling (68.5 F) steps the heat
+    offset down one step and stays in heat (no cool switch), as the warm-room case did before #1838's review."""
+    n = _night(fan_mode, "heat")
+    n.offset_at_cap()
+    n.thermostat_reports(fan_mode="on")
+    n.wait(5)
+    assert not n.ae._manual_change_protected() and not n.ae._whf_owns_hvac()
+    mark = len(n.sp_writes())
+    n.set_bedroom(68.5)  # past 66 + swing, below the 72 F sleep ceiling: an immediate loop check, one step down
+    n.wait(5)
+    assert n.mode == "heat", "no cool switch below the sleep ceiling"
+    assert n.writes_since(mark) == [n.one_step()], f"one heat step down with the blower on: {n.sp_writes()}"
 
 
 def test_the_systems_own_blower_session_on_an_hvac_fan_home_is_not_a_gate():

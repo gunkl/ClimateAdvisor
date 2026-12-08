@@ -685,6 +685,11 @@ def check_p1_settling_flip(inp: PromiseInput, cfg: PromiseConfig) -> list[Hit]:
 
 
 # ── P2 ac_whf_mutex (adapter over the existing snapshot check) ──────────────────
+def _p2_action(r: Reading) -> str | None:
+    """The equipment action P2 judges: the zone's (every thermostat, Issue #1546), else the thermostat's own."""
+    return r.zone_hvac_action if r.zone_hvac_action is not None else r.hvac_action
+
+
 def check_p2_ac_whf_mutex(inp: PromiseInput, cfg: PromiseConfig) -> list[Hit]:
     latest = inp.latest
     if latest is None:
@@ -696,7 +701,7 @@ def check_p2_ac_whf_mutex(inp: PromiseInput, cfg: PromiseConfig) -> list[Hit]:
     # Climate Advisor was commanding; P3 reports exactly that, and the flag comes from the same ground truth.
     if cfg.p2_excuse_observe_only and latest.automation_enabled is False:
         return []
-    v = check_ac_whf_mutex(hvac_action=latest.hvac_action, whf_physically_on=latest.fan_on, fan_mode=cfg.fan_mode)
+    v = check_ac_whf_mutex(hvac_action=_p2_action(latest), whf_physically_on=latest.fan_on, fan_mode=cfg.fan_mode)
     if v is None:
         return []
     if cfg.p2_min_overlap_s > 0:
@@ -706,7 +711,7 @@ def check_p2_ac_whf_mutex(inp: PromiseInput, cfg: PromiseConfig) -> list[Hit]:
             return []
         span = [older[-1]] + [r for r in inp.readings if bound < r.ts <= latest.ts]
         if not all(
-            check_ac_whf_mutex(hvac_action=r.hvac_action, whf_physically_on=r.fan_on, fan_mode=cfg.fan_mode)
+            check_ac_whf_mutex(hvac_action=_p2_action(r), whf_physically_on=r.fan_on, fan_mode=cfg.fan_mode)
             for r in span
         ):
             return []
@@ -726,7 +731,7 @@ def check_p2_ac_whf_mutex(inp: PromiseInput, cfg: PromiseConfig) -> list[Hit]:
             key="ac_whf_mutex",
             detail=v.detail,
             msg=v.detail_msg,
-            evidence=_ev(hvac_action=latest.hvac_action, fan_on=latest.fan_on),
+            evidence=_ev(hvac_action=_p2_action(latest), fan_on=latest.fan_on),
             kind=KIND_STATE,
         )
     ]

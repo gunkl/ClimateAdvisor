@@ -7818,11 +7818,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
 
     def _fireplace_circulation_possible(self) -> bool:
-        """Blower circulation needs a fireplace-room sensor and a forced-air zone (Issue #1545)."""
-        return (
-            self._fireplace_room_entity() is not None
-            and self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR
-        )
+        """Blower circulation needs a fireplace-room sensor and a forced-air thermostat (Issue #1545): the main one, or
+        the zone's second thermostat when that one is the forced-air system (Issue #1546)."""
+        if self._fireplace_room_entity() is None:
+            return False
+        if self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR:
+            return True
+        return self.automation_engine.fireplace_forced_air_thermostat() is not None
 
     def _fireplace_masks_learning(self, now: datetime) -> bool:
         """True while the fire burns or its learning tail runs (the room back within about 1 °F of the main sensor,
@@ -7895,9 +7897,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if not self._fireplace_session().blower_off_pending:
                 return
         # The thermostat too: a blower-off still owed is sent as soon as the thermostat loads (it is ignored otherwise).
+        # Issue #1546: the forced-air thermostat, which may be the zone's second one.
         climate = self.config.get("climate_entity")
         if climate:
             entities.append(str(climate))
+        blower = self.automation_engine.fireplace_forced_air_thermostat()
+        if isinstance(blower, str) and blower not in entities:
+            entities.append(blower)
         self._unsub_listeners.append(
             async_track_state_change_event(self.hass, entities, self._zone_scoped(self._async_fireplace_changed))
         )
@@ -8103,8 +8109,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Fireplace turn-off on leaving failed", exc_info=True)
 
     def _fireplace_blower_live_on(self) -> bool | None:
-        """Whether the thermostat's blower runs now, by its attributes (None: no thermostat state or unavailable)."""
-        cs = self.hass.states.get(self.config.get("climate_entity", ""))
+        """Whether the forced-air thermostat's blower runs now, by its attributes (None: no thermostat state or
+        unavailable). Issue #1546: the thermostat the circulation commands, whichever source is in use."""
+        cs = self.hass.states.get(self.automation_engine._fireplace_blower_thermostat())
         if cs is None or cs.state in ("unavailable", "unknown"):
             return None  # a thermostat dropping out is not the occupant changing the blower
         return is_thermostat_fan_physically_active(
@@ -8153,7 +8160,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         off = self.automation_engine.fireplace_blower_reads_off()
         if off is None:
             return False  # the thermostat is not loaded yet: the next step (tick, or the thermostat appearing) retries
-        if not off and not await self.automation_engine.command_fireplace_circulation(False, retry=True):
+        if not off and not await decide(self, self.automation_engine.command_fireplace_circulation, False, retry=True):
             return False
         session.blower_off_pending = False
         _LOGGER.info("Fireplace circulation: the pending blower-off is done (%s)", "already off" if off else "sent")
@@ -8163,7 +8170,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     async def _fireplace_set_blower(self, on: bool, now: datetime, *, gap: float | None = None) -> bool:
         session = self._fireplace_session()
-        sent = await self.automation_engine.command_fireplace_circulation(on)
+        sent = bool(await decide(self, self.automation_engine.command_fireplace_circulation, on))
         if on and not sent:
             self._fireplace_circ_refused_at = now
             return False
@@ -17691,7 +17698,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _promise_reading_now(self, now: datetime) -> _PromiseReading:
         """One ground-truth observation for the journal (all temperatures internal degF)."""
         unit = self.config.get("temp_unit", "fahrenheit")
-        cs = self._guard_climate_state()  # Issue #1546: the AC / fan mutex promise sees every source
+        cs = self.hass.states.get(self._control_climate_entity())
         mode = cs.state if cs is not None and cs.state not in ("unavailable", "unknown", "") else None
         attrs = cs.attributes if cs is not None else {}
         action = attrs.get("hvac_action") or None
@@ -17722,7 +17729,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             serves_heat=service.defends("heat"),
             serves_cool=service.defends("cool"),
             fireplace_hold=self._promise_fireplace_hold(),
+            zone_hvac_action=self._promise_zone_hvac_action(),
         )
+
+    def _promise_zone_hvac_action(self) -> str | None:
+        """Issue #1546: with a second thermostat, what the zone's equipment does, for the AC / whole-house-fan mutex
+        promise only (every other check reads the lead's mode, action and setpoint). None for one thermostat."""
+        if self._source_router() is None:
+            return None
+        return self.automation_engine.zone_hvac_action()
 
     def _promise_fireplace_hold(self) -> bool | None:
         """Issue #1545: whether the fireplace hold is on now, for the comfort-kept promise (None: no engine)."""

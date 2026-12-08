@@ -61,6 +61,7 @@ from .const import (
     CONF_FAN_MODE,
     CONF_HEAT_LOCKOUT_OUTDOOR_TEMP,
     CONF_HEAT_SOURCE,
+    CONF_HEATING_SYSTEM,
     CONF_HVAC_FAN_RESTRICT_MODE,
     CONF_HVAC_SEASON,
     CONF_MANUAL_GRACE_NOTIFY,
@@ -71,6 +72,7 @@ from .const import (
     CONF_NATURAL_VENT_DELTA,
     CONF_OVERRIDE_CONFIRM_PERIOD,
     CONF_SECOND_CLIMATE_ENTITY,
+    CONF_SECOND_HEATING_SYSTEM,
     CONF_SENSOR_DEBOUNCE,
     CONF_SLEEP_COOL,
     CONF_SLEEP_HEAT,
@@ -93,6 +95,7 @@ from .const import (
     DEFAULT_COMFORT_FAMILY_RECENCY_WINDOW_MIN,
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MIN_RUNTIME_PER_HOUR,
+    DEFAULT_HEATING_SYSTEM,
     DEFAULT_HVAC_FAN_RESTRICT_MODE,
     DEFAULT_HVAC_SEASON,
     DEFAULT_MANUAL_GRACE_SECONDS,
@@ -119,6 +122,7 @@ from .const import (
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
     GRACE_TRIGGERS_PROTECTING_OVERRIDE,
+    HEATING_SYSTEM_FORCED_AIR,
     HOT_DAY_PRE_COOL_MODIFIER,
     HVAC_FAN_RESTRICT_BOTH,
     HVAC_FAN_RESTRICT_COOL,
@@ -1008,6 +1012,14 @@ _OCCUPANCY_CHANGE: contextvars.ContextVar[Any] = contextvars.ContextVar("ca_occu
 # the engine. A context variable, so a concurrent coroutine never reads another call's snapshot.
 _DECISION_FACTS: contextvars.ContextVar[tuple[Any, EngineFacts] | None] = contextvars.ContextVar(
     "ca_decision_facts", default=None
+)
+
+# Issue #1546: the engine whose setpoint write in THIS task goes to the lead alone (a steering step, the nudge), and the
+# setpoint write the single path is sending now as (engine, (service_temp, target_f, mode, skip)), so each Both copy
+# gets its own adjustments. Context variables, so a concurrent coroutine writing while this one awaits never sees them.
+_STEER_LEAD_ONLY: contextvars.ContextVar[Any] = contextvars.ContextVar("ca_steer_lead_only", default=None)
+_STEER_WRITE: contextvars.ContextVar[tuple[Any, tuple[float, float, str, bool]] | None] = contextvars.ContextVar(
+    "ca_steer_write", default=None
 )
 
 
@@ -2355,11 +2367,7 @@ class AutomationEngine:
                 continue
             if router.in_grace(entity, now):
                 continue  # the user changed this source by hand: left alone until its grace ends (then revisited)
-            if (
-                service == "set_temperature"
-                and self.__dict__.get("_steer_lead_only")
-                and views[entity].mode == plan.mode
-            ):
+            if service == "set_temperature" and _STEER_LEAD_ONLY.get() is self and views[entity].mode == plan.mode:
                 continue  # a steering step for the lead: each other source is steered on its own offset
             if service == "set_fan_mode":
                 state = self.hass.states.get(entity)
@@ -2375,8 +2383,9 @@ class AutomationEngine:
     def _fanout_setpoint(self, entity: str, data: dict[str, Any], service: str) -> dict[str, Any]:
         """The copy of the lead's setpoint write for another source in use (Both), with that source's own command
         adjustments: its remote-sensor offset (its own step state) instead of the lead's (Issue #1546 with #1838).
-        Only for the write the single setpoint path is sending now (``_steer_write``); anything else is copied."""
-        steer = self.__dict__.get("_steer_write")
+        Only for the write the single setpoint path is sending now (``_STEER_WRITE``); anything else is copied."""
+        current = _STEER_WRITE.get()
+        steer = current[1] if current is not None and current[0] is self else None
         if service != "set_temperature" or steer is None or data.get("temperature") != steer[0]:
             return data
         _sent, target_f, mode, skip = steer
@@ -2416,9 +2425,10 @@ class AutomationEngine:
 
     def zone_guard_state(self) -> Any:
         """The thermostat state the house-protecting guards read (Issue #1546): with two thermostats the most active
-        source (one running its compressor, else one in a heating/cooling mode, else the lead), so a source changed by
-        hand while it is not in use still trips the whole-house fan / AC lock-out, the rule-2 backstop and the fan
-        restriction, exactly as the zone's one thermostat does. One thermostat: its own state."""
+        source (one in a heating/cooling mode running its compressor, else one in a heating/cooling mode, else the
+        lead), so a source changed by hand while it is not in use still trips the whole-house fan / AC lock-out, the
+        rule-2 backstop and the fan restriction, exactly as the zone's one thermostat does. A source that is off never
+        outranks one that is on, whatever it reports. One thermostat: its own state."""
         lead = self.hass.states.get(self.climate_entity)
         router = self.source_router
         if router is None:
@@ -2427,11 +2437,11 @@ class AutomationEngine:
         def rank(state: Any) -> int:
             if state is None:
                 return 0
+            if getattr(state, "state", None) not in WHF_ACTIVE_HVAC_MODES:
+                return 1  # a source that is off counts last, even with a lagging "heating" report (pump overrun)
             attrs = getattr(state, "attributes", None)
             action = attrs.get("hvac_action") if isinstance(attrs, Mapping) else None
-            if is_hvac_compressor_active(str(action).lower() if isinstance(action, str) else None):
-                return 3
-            return 2 if getattr(state, "state", None) in WHF_ACTIVE_HVAC_MODES else 1
+            return 3 if is_hvac_compressor_active(str(action).lower() if isinstance(action, str) else None) else 2
 
         states = [lead, *(self.hass.states.get(e) for e in router.sources if e != self.climate_entity)]
         return max(states, key=rank)  # a tie keeps the lead (first)
@@ -2512,8 +2522,13 @@ class AutomationEngine:
         # The source(s) in use take the job over; the write turns the sources left off once and fans out (Both).
         reason = _R("reason_heat_source_route", source=self._source_name(plan.lead))
         target_f = self._carry_target_f(plan.mode, donor_state) if plan.mode in ("heat", "cool") else None
+        if target_f is None and plan.mode == "heat":
+            target_f = self._fireplace_heat_cap_f()  # the fire hold: never the new source's own (higher) setpoint
         if target_f is not None:
-            await self._set_temperature(target_f, reason=reason, mode=plan.mode)
+            # a TOU bank's target, like the bank's own writes: no sanity check and no humid overcool (Issue #786)
+            await self._set_temperature(
+                target_f, reason=reason, mode=plan.mode, skip_setpoint_sanity_check=self._tou_precondition_active(now)
+            )
         else:
             await self._set_hvac_mode(plan.mode, reason=reason)
         return True
@@ -2543,10 +2558,20 @@ class AutomationEngine:
             # Back on the job through the normal setpoint path: the comfort target, fitted to each source's limits,
             # each source with its own adjustments (never the lead's offset); the copy sets the mode first.
             reason = _R("reason_heat_source_route", source=self._source_name(plan.lead))
-            await self._set_temperature(float(target), reason=reason, mode=plan.mode)
+            await self._set_temperature(
+                float(target),
+                reason=reason,
+                mode=plan.mode,
+                skip_setpoint_sanity_check=self._tou_precondition_active(dt_util.now()),
+            )
             return
         lead_state = self.hass.states.get(plan.lead)
         setpoint = (getattr(lead_state, "attributes", None) or {}).get("temperature") if lead_state else None
+        cap = self._fireplace_heat_cap_f() if plan.mode == "heat" else None
+        if cap is not None and isinstance(setpoint, (int, float)) and not isinstance(setpoint, bool):
+            setpoint = min(float(setpoint), from_fahrenheit(cap, self._temp_unit))  # the fire hold caps the copy
+        if rejoin and plan.mode != MODE_OFF and self._refuse_capability_blocked(plan.mode, "heat source rejoin"):
+            return  # a mode the zone may not use now (a lock-out, cooling while a fireplace burns), as on the lead
         for entity in rejoin:  # no comfort target known yet (just after a start): the mode and the lead's setpoint
             await self._send_source_extra("set_hvac_mode", {"entity_id": entity, "hvac_mode": plan.mode}, blocking=True)
             if isinstance(setpoint, (int, float)) and not isinstance(setpoint, bool):
@@ -7880,7 +7905,9 @@ class AutomationEngine:
         # bedtime, pre-cool, TOU, band apply, restores, retries, the outer loop itself) reaches the thermostat
         # through here, so none carries a copy. ``temperature`` stays the comfort TARGET for everything that
         # judges comfort (sanity check, retry, re-asserts); ``commanded`` is what the thermostat is told.
-        _target_f = temperature
+        # Issue #1545 x #1546: while the fire hold applies no heating target above the Away floor reaches any source
+        # (the band already holds it; a carried or rejoin target is held here too, and each Both copy follows it).
+        _target_f = temperature = self._fireplace_capped_heat_f(temperature, mode)
         # Issue #1546: the source(s) this write lands on, lead first; the lead's offset rides this write and a Both
         # copy gets its own (``_fanout_setpoint``). A moved lead starts from no offset (``_sync_steering_handover``).
         _steer_targets = self._steering_thermostats(mode) if mode in ("heat", "cool") else (self.climate_entity,)
@@ -7988,8 +8015,10 @@ class AutomationEngine:
             # Issue #1049: awaited via _call_climate (blocking, non-cancelling wait) so a
             # rejection is visible instead of swallowed by a non-blocking call.
             # Issue #1546: a Both copy of this write carries that source's own adjustments (``_fanout_setpoint``).
-            self.__dict__["_steer_write"] = (
-                (service_temp, _target_f, mode, skip_setpoint_sanity_check) if mode in ("heat", "cool") else None
+            _steer_token = _STEER_WRITE.set(
+                (self, (service_temp, _target_f, mode, skip_setpoint_sanity_check))
+                if mode in ("heat", "cool")
+                else None
             )
             try:
                 _call = await self._call_climate(
@@ -8003,7 +8032,7 @@ class AutomationEngine:
                     f"mode={mode} entity={self.climate_entity}",
                 )
             finally:
-                self.__dict__["_steer_write"] = None
+                _STEER_WRITE.reset(_steer_token)
             self._restamp_climate_command_times()
             if _call.outcome is ClimateCallOutcome.DRY_RUN:
                 return HvacCommandResult.DRY_RUN  # Issue #1108: nothing sent -- no verify/retry
@@ -8154,7 +8183,7 @@ class AutomationEngine:
                         self._restamp_climate_command_times()
                         # Issue #1546: the nudge is for the lead's dedupe only; the real target that follows reaches
                         # every source in use with its own adjustments.
-                        self.__dict__["_steer_lead_only"] = True
+                        _lead_token = _STEER_LEAD_ONLY.set(self)
                         try:
                             _nudge_call = await self._call_climate(
                                 "set_temperature",
@@ -8167,7 +8196,7 @@ class AutomationEngine:
                                 f"mode={_retry_mode} entity={self.climate_entity}",
                             )
                         finally:
-                            self.__dict__["_steer_lead_only"] = False
+                            _STEER_LEAD_ONLY.reset(_lead_token)
                         self._restamp_climate_command_times()
                         if _nudge_call.outcome is ClimateCallOutcome.DRY_RUN:
                             return  # Issue #1108: nothing sent -- no note, no real-target follow-up
@@ -8528,7 +8557,7 @@ class AutomationEngine:
             return await self._send_source_steering_setpoint(
                 target, thermostat=thermostat, mode=mode, reason=reason, skip=skip_setpoint_sanity_check
             )
-        self.__dict__["_steer_lead_only"] = len(targets) > 1
+        _lead_token = _STEER_LEAD_ONLY.set(self if len(targets) > 1 else None)
         try:
             return await self._set_temperature(
                 target,
@@ -8538,7 +8567,7 @@ class AutomationEngine:
                 skip_setpoint_sanity_check=skip_setpoint_sanity_check,
             )
         finally:
-            self.__dict__["_steer_lead_only"] = False
+            _STEER_LEAD_ONLY.reset(_lead_token)
 
     async def _send_source_steering_setpoint(
         self, target: float, *, thermostat: str, mode: str, reason: str | i18n.Msg, skip: bool
@@ -8549,6 +8578,7 @@ class AutomationEngine:
             return HvacCommandResult.FAILED
         if self.dry_run:
             return HvacCommandResult.DRY_RUN
+        target = self._fireplace_capped_heat_f(target, mode)  # the fire hold caps this source too (Issue #1545)
         with self._steering_slot(thermostat):
             service_temp = self._steer_source_value(thermostat, target, mode, skip)
         with self._steering_slot(self._steering_home()):
@@ -23925,16 +23955,10 @@ class AutomationEngine:
         """
         if not self.fireplace_hold_active():
             return band
-        try:
-            if c is not None:
-                away = resolve_active_band(c, self.config, occupancy_mode=OCCUPANCY_AWAY, now=dt_util.now())
-                floor, ceiling = away.floor, away.ceiling
-            else:
-                floor = float(self.config.get("setback_heat", DEFAULT_SETBACK_HEAT))
-                ceiling = float(self.config.get("setback_cool", DEFAULT_SETBACK_COOL))
-        except Exception:  # noqa: BLE001 - an unreadable Away band keeps the band as it was
-            _LOGGER.debug("fireplace hold band unavailable", exc_info=True)
+        edges = self._fireplace_away_edges(c)
+        if edges is None:
             return band
+        floor, ceiling = edges
         return ComfortBand(
             floor=min(floor, band.floor),
             ceiling=max(ceiling, band.ceiling),
@@ -23942,6 +23966,55 @@ class AutomationEngine:
             reason=_R("reason_fireplace_hold"),
             context=BAND_CONTEXT_AWAY,
         )
+
+    def _fireplace_away_edges(self, c: DayClassification | None) -> tuple[float, float] | None:
+        """The Away range (floor, ceiling) the fire hold uses (internal F); None when it cannot be read."""
+        try:
+            if c is not None:
+                away = resolve_active_band(c, self.config, occupancy_mode=OCCUPANCY_AWAY, now=dt_util.now())
+                return float(away.floor), float(away.ceiling)
+            return (
+                float(self.config.get("setback_heat", DEFAULT_SETBACK_HEAT)),
+                float(self.config.get("setback_cool", DEFAULT_SETBACK_COOL)),
+            )
+        except Exception:  # noqa: BLE001 - an unreadable Away band keeps the band as it was
+            _LOGGER.debug("fireplace hold band unavailable", exc_info=True)
+            return None
+
+    def _fireplace_heat_cap_f(self) -> float | None:
+        """The highest heating target Climate Advisor may send to ANY thermostat while the fire hold applies (internal
+        F): the Away floor (Issue #1545 x #1546, owner ruling 2026-11-13: the hold caps heating at Away on every source
+        in use, a Both copy, a rejoin and a failover carry-over included). None when no hold applies."""
+        if not self.fireplace_hold_active():
+            return None
+        edges = self._fireplace_away_edges(getattr(self, "_current_classification", None))
+        return None if edges is None else edges[0]
+
+    def _fireplace_capped_heat_f(self, target_f: float, mode: str | None) -> float:
+        """``target_f`` held at the fire hold's cap for a heating write (unchanged otherwise)."""
+        if mode != "heat":
+            return target_f
+        cap = self._fireplace_heat_cap_f()
+        if cap is None or target_f <= cap:
+            return target_f
+        _LOGGER.info("Fireplace hold: heating target %s held at the Away floor %s", self._td(target_f), self._td(cap))
+        return cap
+
+    def fireplace_forced_air_thermostat(self) -> str | None:
+        """The thermostat whose blower is the forced-air system (Issue #1545 x #1546): the main one when the zone's
+        heating system is forced air, else the second thermostat when its heating system is, else None. Owner ruling
+        2026-11-13: the fireplace circulation always uses the forced-air thermostat, whichever source is selected."""
+        main = self.main_climate_entity
+        if self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR:
+            return main
+        router = self.source_router
+        if router is not None and self.config.get(CONF_SECOND_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR:
+            return router.second
+        return None
+
+    def _fireplace_blower_thermostat(self) -> str:
+        """The thermostat the fireplace circulation commands (the forced-air one; the main thermostat when none)."""
+        return self.fireplace_forced_air_thermostat() or self.main_climate_entity
 
     def _fireplace_circulation_owns_blower(self) -> bool:
         """True while Climate Advisor's fireplace circulation runs the blower in a zone whose blower is its fan."""
@@ -23973,8 +24046,9 @@ class AutomationEngine:
         """Whether the thermostat's ``fan_mode`` already reads the value that leaves the blower idle (Issue #1545).
 
         None while the thermostat is missing or unavailable, or offers no such value (nothing to judge by yet).
+        Issue #1546: the forced-air thermostat's blower, whichever source is in use.
         """
-        cs = self.hass.states.get(self.climate_entity)
+        cs = self.hass.states.get(self._fireplace_blower_thermostat())
         if cs is None or cs.state in ("unavailable", "unknown"):
             return None
         modes = list(cs.attributes.get("fan_modes") or [])
@@ -23991,8 +24065,12 @@ class AutomationEngine:
         leaves the blower idle (Climate Advisor could not turn it back off), and in observe-only mode. The command's
         echo is Climate Advisor's own (the fan command stamp), never an occupant's blower press. ``retry``: a pending
         blower-off sent again on a later step; observe-only logs its "[DRY RUN]" line once, when the off first fails.
+
+        Issue #1546: sent to the forced-air thermostat alone (``fireplace_forced_air_thermostat``), whichever source is
+        selected: never moved to the lead nor copied to the other source.
         """
-        cs = self.hass.states.get(self.climate_entity)
+        target = self._fireplace_blower_thermostat()
+        cs = self.hass.states.get(target)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
         profile = self._fan_profile()
         value = resolve_fan_mode_command(modes, "on" if on else "off", profile=profile)
@@ -24011,7 +24089,7 @@ class AutomationEngine:
             return False
         self._fan_command_time = dt_util.now()
         await self._call_service_with_context(
-            "climate", "set_fan_mode", {"entity_id": self.climate_entity, "fan_mode": value}, kind="climate"
+            "climate", "set_fan_mode", {"entity_id": target, "fan_mode": value}, kind="climate", routed=True
         )
         _LOGGER.info("Fireplace circulation %s (fan_mode=%s) role=%s", "started" if on else "stopped", value, self.role)
         return True

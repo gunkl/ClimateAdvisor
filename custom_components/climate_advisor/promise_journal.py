@@ -100,6 +100,11 @@ class Reading:
     # Issue #1545: True while a fireplace burns and heating is held at the Away range (someone home). P7 does not judge
     # comfort then, as for Away (the fire warms the house; the hold is the occupant's choice). None = unknown.
     fireplace_hold: bool | None = None
+    # Issue #1546: with a second thermostat, what the zone's equipment does (cooling if any source cools, else heating
+    # if any heats, else the lead's report; ``AutomationEngine.zone_hvac_action``). Only the AC / whole-house-fan mutex
+    # (P2) reads it; every other check keeps the lead's ``hvac_action`` / mode / setpoint. None (one thermostat): P2
+    # reads ``hvac_action``.
+    zone_hvac_action: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -529,6 +534,7 @@ class PromiseJournal:
         if (
             last.hvac_mode != new.hvac_mode
             or last.hvac_action != new.hvac_action
+            or last.zone_hvac_action != new.zone_hvac_action
             or last.fan_on != new.fan_on
             or last.contacts_open != new.contacts_open
             or last.occupancy != new.occupancy

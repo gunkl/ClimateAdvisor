@@ -4758,10 +4758,22 @@ thermostat's built-in source the main sensor IS the thermostat.
   the release) starts the new lead from its own state in Both or from nothing (offset 0, held value unknown) and logs
   the offset dropped; a source no longer in use keeps no state; a heat/cool change clears every source's. With Both,
   `remote_offset_check` checks each running source on its own state (skipping one in a manual-change grace); a lead step
-  goes to the lead alone (`_steer_lead_only`), another source's step is a routed write of the target plus that
-  source's adjustments (`_send_source_steering_setpoint`); a band write's copy to another source carries that source's
-  own adjustments (`_fanout_setpoint`, for the write `_set_temperature_impl` is sending); the release on automation-off
-  plains every source that holds an offset. Status and the v4 forecast describe the lead (main node) only.
+  goes to the lead alone (`_STEER_LEAD_ONLY`, a context variable, so a concurrent write never sees it), another
+  source's step is a routed write of the target plus that source's adjustments (`_send_source_steering_setpoint`); a
+  band write's copy to another source carries that source's own adjustments (`_fanout_setpoint`, for the write
+  `_set_temperature_impl` is sending); the release on automation-off plains every source that holds an offset. A rejoin
+  or re-route during a time-of-use bank is a bank write (no sanity check, no humid overcool). Status and the v4
+  forecast describe the lead (main node) only.
+* **A fireplace with two thermostats (Issue #1545 x #1546, owner rulings 2026-11-13).** The fire hold caps heating at
+  the Away floor on every source in use: `_set_temperature_impl` holds any heating target above
+  `_fireplace_heat_cap_f()` (so a Both copy, a rejoin and a failover carry-over follow it), a steering write to another
+  source and the rejoin's copy of the lead's setpoint are held too, and the `fireplace` gate reason closes the offset
+  loop on every source. Cooling stays locked (a rejoin in a mode the zone may not use is refused, as on the lead) and
+  Climate Advisor's fans stay refused. The blower circulation always commands the forced-air thermostat
+  (`fireplace_forced_air_thermostat`: the main one when `heating_system` is forced air, else the second when
+  `second_heating_system` is), sent to it alone whichever source is selected; the blower read, the pending blower-off
+  and the coordinator's "circulation possible" use the same thermostat. The whole-house-fan `STOP_FIREPLACE` rule is
+  zone-wide and unchanged.
 * **A mode change starts from the plain target.** An offset belongs to the mode it was earned in: a heat offset is a
   raise, a cool offset a lowering. When a write's mode differs from the previous write's (`_set_temperature_impl`
   captures the previous mode before it stamps the new one), the offset and its step clocks are reset first, so the write

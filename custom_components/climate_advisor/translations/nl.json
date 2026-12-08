@@ -306,11 +306,21 @@
         "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel.",
         "data": {
           "room_name": "Kamernaam",
-          "room_sensor": "Temperatuursensor"
+          "room_sensor": "Temperatuursensor",
+          "room_drives": "Stuurt de thermostaat",
+          "room_when": "Wanneer het stuurt",
+          "room_schedule_start": "Begin van het schema",
+          "room_schedule_end": "Einde van het schema",
+          "room_occupancy": "Aanwezigheidssensor"
         },
         "data_description": {
           "room_name": "Een korte naam zoals 'Kantoor', maximaal {max_len} tekens, anders dan je andere kamers.",
-          "room_sensor": "De temperatuursensor in deze kamer. Elke sensor kan maar bij één kamer horen."
+          "room_sensor": "De temperatuursensor in deze kamer. Elke sensor kan maar bij één kamer horen.",
+          "room_drives": "Alleen advies, of laat deze kamer verwarmen, koelen of beide sturen. De hoofdsensor van de zone beslist nog steeds wanneer er verwarmd of gekoeld wordt.",
+          "room_when": "Altijd, volgens een schema, tijdens de slaapperiode of zolang de aanwezigheidssensor zegt dat de kamer in gebruik is. Leeg betekent altijd. Een kamer die tijdens het slapen verwarmen en koelen stuurt, is de slaapkamersensor.",
+          "room_schedule_start": "Voor \"Volgens een schema\": wanneer het sturen begint.",
+          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn.",
+          "room_occupancy": "Voor \"Zolang in gebruik\": de aanwezigheidssensor of schakelaar van de kamer."
         }
       },
       "rooms_edit": {
@@ -319,12 +329,22 @@
         "data": {
           "room_name": "Kamernaam",
           "room_sensor": "Temperatuursensor",
-          "delete_room": "Deze kamer verwijderen"
+          "delete_room": "Deze kamer verwijderen",
+          "room_drives": "Stuurt de thermostaat",
+          "room_when": "Wanneer het stuurt",
+          "room_schedule_start": "Begin van het schema",
+          "room_schedule_end": "Einde van het schema",
+          "room_occupancy": "Aanwezigheidssensor"
         },
         "data_description": {
           "room_name": "Een korte naam zoals 'Kantoor', maximaal {max_len} tekens, anders dan je andere kamers.",
           "room_sensor": "De temperatuursensor in deze kamer. Elke sensor kan maar bij één kamer horen.",
-          "delete_room": "Schakel in en verstuur om deze kamer te verwijderen."
+          "delete_room": "Schakel in en verstuur om deze kamer te verwijderen.",
+          "room_drives": "Alleen advies, of laat deze kamer verwarmen, koelen of beide sturen. De hoofdsensor van de zone beslist nog steeds wanneer er verwarmd of gekoeld wordt.",
+          "room_when": "Altijd, volgens een schema, tijdens de slaapperiode of zolang de aanwezigheidssensor zegt dat de kamer in gebruik is. Leeg betekent altijd. Een kamer die tijdens het slapen verwarmen en koelen stuurt, is de slaapkamersensor.",
+          "room_schedule_start": "Voor \"Volgens een schema\": wanneer het sturen begint.",
+          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn.",
+          "room_occupancy": "Voor \"Zolang in gebruik\": de aanwezigheidssensor of schakelaar van de kamer."
         }
       },
       "sensors": {
@@ -611,7 +631,10 @@
       "room_sensor_is_companion": "Deze sensor hoort bij de thermostaat, die de zone al uitleest. Kies een andere sensor.",
       "room_sensor_duplicate": "Een andere kamer gebruikt deze sensor al.",
       "rooms_max_reached": "Deze zone heeft het maximale aantal kamers ({max}). Verwijder een kamer om er een toe te voegen.",
-      "second_source_same_as_main": "De tweede thermostaat moet een andere thermostaat zijn dan de hoofdthermostaat."
+      "second_source_same_as_main": "De tweede thermostaat moet een andere thermostaat zijn dan de hoofdthermostaat.",
+      "room_schedule_invalid": "Kies een begin- en eindtijd die verschillen.",
+      "room_occupancy_required": "Kies de aanwezigheidssensor van de kamer.",
+      "room_sleep_duplicate": "Een andere kamer stuurt al verwarmen en koelen tijdens het slapen. Maar één kamer kan de slaapkamersensor zijn."
     }
   },
   "issues": {
@@ -719,6 +742,15 @@
             "name": "Vandaag gepland"
           }
         }
+      },
+      "steering_heat_demand": {
+        "name": "Vraag van de verwarmingsgroep"
+      },
+      "steering_cool_demand": {
+        "name": "Vraag van de koelgroep"
+      },
+      "steering_active": {
+        "name": "Sturing per kamer actief"
       }
     },
     "sensor": {
@@ -827,6 +859,17 @@
       },
       "room_comfort_delta": {
         "name": "{room} comfortafwijking"
+      },
+      "steering_priority": {
+        "name": "Stuurprioriteit",
+        "state": {
+          "none": "Geen",
+          "heating": "Verwarmingsgroep",
+          "cooling": "Koelgroep"
+        }
+      },
+      "steering_comfort_target": {
+        "name": "Normaal comfortdoel"
       }
     },
     "switch": {
@@ -962,6 +1005,22 @@
         "main": "Hoofdthermostaat",
         "second": "Tweede thermostaat",
         "both": "Beide"
+      }
+    },
+    "room_drives": {
+      "options": {
+        "none": "Alleen advies",
+        "heat": "Verwarmen",
+        "cool": "Koelen",
+        "both": "Verwarmen en koelen"
+      }
+    },
+    "room_when": {
+      "options": {
+        "always": "Altijd",
+        "schedule": "Volgens een schema",
+        "sleep": "Tijdens het slapen",
+        "occupancy": "Zolang in gebruik"
       }
     }
   },

@@ -157,6 +157,12 @@ _NOT_SETTINGS = {
     "room_name",
     "room_sensor",
     "delete_room",
+    # Issue #1353 step 4: a room's steering fields (inside "rooms"), not zone settings
+    "room_drives",
+    "room_when",
+    "room_schedule_start",
+    "room_schedule_end",
+    "room_occupancy",
 }
 _UNREGISTERED_NO_DEFAULT = {"github_repo", "github_token", "indoor_temp_entity", "outdoor_temp_entity"}
 

@@ -22,8 +22,21 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 
+from .automation import active_thresholds_for
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
+from .room_steering import uses_room_steering
+from .room_steering_live import (
+    KEY_ACTIVE,
+    KEY_COOL_DEMAND,
+    KEY_HEAT_DEMAND,
+    RoomSteeringPublisher,
+    SteeringSnapshot,
+    publisher_for,
+    remove_stale_steering_entities,
+)
+from .rooms import stored_rooms
+from .temperature import FAHRENHEIT, display_delta, display_temp
 from .timeline_surfaces import WindowsRecommendation
 from .zone_registry import ClimateAdvisorConfigEntry
 
@@ -38,7 +51,20 @@ async def async_setup_entry(
 ) -> None:
     """Set up Climate Advisor binary sensors from a config entry."""
     coordinator: ClimateAdvisorCoordinator = entry.runtime_data
-    async_add_entities([ClimateAdvisorWindowsRecommendedBinarySensor(coordinator, entry)])
+    entities: list[BinarySensorEntity] = [ClimateAdvisorWindowsRecommendedBinarySensor(coordinator, entry)]
+    # Issue #1353 step 4: a zone whose rooms steer gets its steering signals (demand per group, steering active).
+    steering = uses_room_steering(stored_rooms(coordinator.config))
+    remove_stale_steering_entities(hass, entry.entry_id, keep=steering)
+    if steering:
+        publisher = publisher_for(hass, coordinator, lambda: active_thresholds_for(coordinator), entry.async_on_unload)
+        entities.extend(
+            [
+                ClimateAdvisorSteeringDemandBinarySensor(coordinator, entry, publisher, KEY_HEAT_DEMAND),
+                ClimateAdvisorSteeringDemandBinarySensor(coordinator, entry, publisher, KEY_COOL_DEMAND),
+                ClimateAdvisorSteeringActiveBinarySensor(coordinator, entry, publisher),
+            ]
+        )
+    async_add_entities(entities)
 
 
 class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinarySensorEntity):
@@ -165,3 +191,102 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
         """The plan's next open or close step is due: re-read, write the flip and arm the next timer."""
         self._boundary_cancel = None
         self._refresh()
+
+
+class _ClimateAdvisorSteeringBinarySensor(ClimateAdvisorEntity, BinarySensorEntity):
+    """Base of the zone's room-steering signals (Issue #1353 step 4): reads the zone's ``RoomSteeringPublisher``.
+
+    Never "unavailable" for missing inputs (off then, with the reason in the attributes); only a failed zone update
+    makes it unavailable. Writes only when what it shows changed.
+    """
+
+    def __init__(
+        self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry, publisher: RoomSteeringPublisher, key: str
+    ) -> None:
+        super().__init__(coordinator, entry, key)
+        self._publisher = publisher
+        self._written: tuple[Any, ...] | None = None
+
+    @property
+    def _snap(self) -> SteeringSnapshot | None:
+        return self._publisher.snapshot()
+
+    @property
+    def _unit(self) -> str:
+        return str(cast(ClimateAdvisorCoordinator, self.coordinator).config.get("temp_unit", FAHRENHEIT))
+
+    def _shown(self) -> tuple[Any, ...]:
+        return (self.available, self.is_on, self.extra_state_attributes)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._publisher.async_add_listener(self._write_if_changed))
+        self._written = self._shown()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        # The publisher re-reads once per zone update (its own listener) and tells us; only availability is ours.
+        self._write_if_changed()
+
+    @callback
+    def _write_if_changed(self) -> None:
+        shown = self._shown()
+        if shown != self._written:
+            self._written = shown
+            self.async_write_ha_state()
+
+
+class ClimateAdvisorSteeringDemandBinarySensor(_ClimateAdvisorSteeringBinarySensor):
+    """``on`` while the heating (or cooling) group's average needs heat (or cooling) by the per-room rule."""
+
+    @property
+    def is_on(self) -> bool:
+        snap = self._snap
+        if snap is None:
+            return False
+        return snap.heat_demand if self._attr_translation_key == KEY_HEAT_DEMAND else snap.cool_demand
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The group's average, its active rooms and those that read, and the edge it is judged against."""
+        snap = self._snap
+        if snap is None:
+            return {}
+        heating = self._attr_translation_key == KEY_HEAT_DEMAND
+        group = snap.heating if heating else snap.cooling
+        unit = self._unit
+        return {
+            "temperature": display_temp(group.average_f, unit),
+            "target": display_temp(snap.target_heat_f if heating else snap.target_cool_f, unit),
+            "active_rooms": list(group.active_ids),
+            "reading_rooms": list(group.used_ids),
+            "priority": snap.priority,
+        }
+
+
+class ClimateAdvisorSteeringActiveBinarySensor(_ClimateAdvisorSteeringBinarySensor):
+    """``on`` while Climate Advisor is steering the thermostat on the rooms; off = the dampers' normal policy."""
+
+    def __init__(
+        self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry, publisher: RoomSteeringPublisher
+    ) -> None:
+        super().__init__(coordinator, entry, publisher, KEY_ACTIVE)
+
+    @property
+    def is_on(self) -> bool:
+        snap = self._snap
+        return bool(snap is not None and snap.active)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The group steering, the offset in force, the loop's state and why it stands down (if it does)."""
+        snap = self._snap
+        if snap is None:
+            return {}
+        return {
+            "priority": snap.priority,
+            "offset": display_delta(snap.offset_f, self._unit),
+            "loop_state": snap.loop_state,
+            "gate_reason": snap.gate_reason,
+            "automation_enabled": snap.automation_enabled,
+        }

@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "बेडरूम",
   "status.remote_offset.label_main": "कमरा",
   "status.remote_offset.label_remote": "रिमोट सेंसर",
+  "status.remote_offset.label_rooms": "कमरे",
   "status.remote_offset.main": "{label} लक्ष्य {target} - थर्मोस्टैट {commanded} पर सेट ({amount}, {note})",
   "status.remote_offset.note_adjusting": "समायोजित हो रहा है",
   "status.remote_offset.note_awaiting_startup": "थर्मोस्टैट के शुरू होने का इंतज़ार",

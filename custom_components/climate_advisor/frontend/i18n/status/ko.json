@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "침실",
   "status.remote_offset.label_main": "방",
   "status.remote_offset.label_remote": "원격 센서",
+  "status.remote_offset.label_rooms": "방들",
   "status.remote_offset.main": "{label} 목표 {target} - 온도 조절기 설정 {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "조정 중",
   "status.remote_offset.note_awaiting_startup": "온도 조절기 시작을 기다리는 중",

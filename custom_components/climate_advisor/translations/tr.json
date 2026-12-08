@@ -306,11 +306,21 @@
         "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir.",
         "data": {
           "room_name": "Oda adı",
-          "room_sensor": "Sıcaklık sensörü"
+          "room_sensor": "Sıcaklık sensörü",
+          "room_drives": "Termostatı yönlendirir",
+          "room_when": "Ne zaman yönlendirir",
+          "room_schedule_start": "Program başlangıcı",
+          "room_schedule_end": "Program bitişi",
+          "room_occupancy": "Doluluk sensörü"
         },
         "data_description": {
           "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
-          "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir."
+          "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir.",
+          "room_drives": "Yalnızca öneri ya da bu oda ısıtmayı, soğutmayı veya ikisini birden yönlendirsin. Ne zaman ısıtılacağına veya soğutulacağına yine bölgenin ana sensörü karar verir.",
+          "room_when": "Her zaman, bir programa göre, uyku saatlerinde ya da doluluk sensörü odanın kullanımda olduğunu söylediği sürece. Boş, her zaman demektir. Uykuda ısıtmayı ve soğutmayı yönlendiren oda yatak odası sensörüdür.",
+          "room_schedule_start": "\"Programa göre\" için: yönlendirmenin başladığı saat.",
+          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir.",
+          "room_occupancy": "\"Kullanımdayken\" için: odanın doluluk sensörü veya anahtarı."
         }
       },
       "rooms_edit": {
@@ -319,12 +329,22 @@
         "data": {
           "room_name": "Oda adı",
           "room_sensor": "Sıcaklık sensörü",
-          "delete_room": "Bu odayı sil"
+          "delete_room": "Bu odayı sil",
+          "room_drives": "Termostatı yönlendirir",
+          "room_when": "Ne zaman yönlendirir",
+          "room_schedule_start": "Program başlangıcı",
+          "room_schedule_end": "Program bitişi",
+          "room_occupancy": "Doluluk sensörü"
         },
         "data_description": {
           "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
           "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir.",
-          "delete_room": "Bu odayı silmek için açın ve gönderin."
+          "delete_room": "Bu odayı silmek için açın ve gönderin.",
+          "room_drives": "Yalnızca öneri ya da bu oda ısıtmayı, soğutmayı veya ikisini birden yönlendirsin. Ne zaman ısıtılacağına veya soğutulacağına yine bölgenin ana sensörü karar verir.",
+          "room_when": "Her zaman, bir programa göre, uyku saatlerinde ya da doluluk sensörü odanın kullanımda olduğunu söylediği sürece. Boş, her zaman demektir. Uykuda ısıtmayı ve soğutmayı yönlendiren oda yatak odası sensörüdür.",
+          "room_schedule_start": "\"Programa göre\" için: yönlendirmenin başladığı saat.",
+          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir.",
+          "room_occupancy": "\"Kullanımdayken\" için: odanın doluluk sensörü veya anahtarı."
         }
       },
       "sensors": {
@@ -611,7 +631,10 @@
       "room_sensor_is_companion": "Bu sensör, bölgenin zaten okuduğu termostata aittir. Başka bir sensör seçin.",
       "room_sensor_duplicate": "Başka bir oda bu sensörü zaten kullanıyor.",
       "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin.",
-      "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır."
+      "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır.",
+      "room_schedule_invalid": "Farklı bir başlangıç ve bitiş saati seçin.",
+      "room_occupancy_required": "Odanın doluluk sensörünü seçin.",
+      "room_sleep_duplicate": "Başka bir oda uykuda ısıtmayı ve soğutmayı zaten yönlendiriyor. Yalnızca bir oda yatak odası sensörü olabilir."
     }
   },
   "issues": {
@@ -719,6 +742,15 @@
             "name": "Bugün için planlandı"
           }
         }
+      },
+      "steering_heat_demand": {
+        "name": "Isıtma grubu talebi"
+      },
+      "steering_cool_demand": {
+        "name": "Soğutma grubu talebi"
+      },
+      "steering_active": {
+        "name": "Oda yönlendirmesi etkin"
       }
     },
     "sensor": {
@@ -827,6 +859,17 @@
       },
       "room_comfort_delta": {
         "name": "{room} konfor sapması"
+      },
+      "steering_priority": {
+        "name": "Yönlendirme önceliği",
+        "state": {
+          "none": "Yok",
+          "heating": "Isıtma grubu",
+          "cooling": "Soğutma grubu"
+        }
+      },
+      "steering_comfort_target": {
+        "name": "Normal konfor hedefi"
       }
     },
     "switch": {
@@ -962,6 +1005,22 @@
         "main": "Ana termostat",
         "second": "İkinci termostat",
         "both": "İkisi"
+      }
+    },
+    "room_drives": {
+      "options": {
+        "none": "Yalnızca öneri",
+        "heat": "Isıtma",
+        "cool": "Soğutma",
+        "both": "Isıtma ve soğutma"
+      }
+    },
+    "room_when": {
+      "options": {
+        "always": "Her zaman",
+        "schedule": "Programa göre",
+        "sleep": "Uykuda",
+        "occupancy": "Kullanımdayken"
       }
     }
   },

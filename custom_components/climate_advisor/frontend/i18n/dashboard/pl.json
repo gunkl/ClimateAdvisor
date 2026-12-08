@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "Nie zaobserwowano jeszcze grzania ani chłodzenia. Porada pojawi się po {needed} grzania lub chłodzenia.",
   "dashboard.rooms.load_failed": "Nie udało się wczytać pomieszczeń: {error}",
   "dashboard.rooms.trend_label": "{room}: temperatura z ostatnich {days} dni, od {low} do {high}",
-  "dashboard.rooms.trend_none": "Brak odczytów"
+  "dashboard.rooms.trend_none": "Brak odczytów",
+  "dashboard.rooms.top_title": "Zacznij od tych",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice}; odchylenie {offset}",
+  "dashboard.rooms.pattern.grows_on_long_runs": "Różnica rośnie przy długich cyklach: pokój jest prawdopodobnie daleko od centrali, albo bardzo blisko niej.",
+  "dashboard.rooms.pattern.steady": "Różnica jest taka sama przy krótkich i długich cyklach: sprawdź kratkę albo poszukaj czegoś, co ją blokuje."
 }

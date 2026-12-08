@@ -3,13 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.17] — 2026-12-08
+## [1.0.18] — 2026-12-08
 
 ### Added
 - #1546: in a zone with two thermostats, each thermostat now learns how fast it heats and cools your house. Pre-heating, the turn-down before bedtime, time-of-use pre-heating, the chart and the briefing use what was learned for the thermostat in use, and a new Heat source choice re-plans right away. With Both, Climate Advisor plans from the slower thermostat until it has seen the two run together for a while. The main thermostat keeps everything it learned so far. Going back to an older version keeps the main thermostat's learning and sets the extra thermostat's learning aside. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
 
 ### Fixed
 - #1546: when you switch the Heat source while a fire is burning, the thermostat taking over now heats to the fire's lower range (for example your bedtime temperature at night) instead of the Away temperature.
+
+## [1.0.17] — 2026-12-08
+
+### Added
+- Feat #1353: rooms can steer the thermostat. In Configure → Rooms, set a room to steer heating, cooling or both: always, on a schedule, during sleep or while its occupancy sensor says it is in use. A zone with steering rooms gets five new entities for damper automations: Heating group demand, Cooling group demand, Steering priority, Normal comfort target and Room steering active. If you use a bedroom sensor (Sleep Indoor Temp Sensor), it now appears in the Rooms list as a room that steers during sleep, with its own comfort demand and comfort delta sensors; changing it in either place changes both. The Rooms card on the Analysis tab lists the one or two register changes to make first, and why a room is off. Going back to an older version drops the steering settings, and the five entities, and automations that use them, stop working. See [Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353).
 
 ## [1.0.16] — 2026-12-08
 

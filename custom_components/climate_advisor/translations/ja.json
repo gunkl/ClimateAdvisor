@@ -306,11 +306,21 @@
         "description": "部屋に名前を付け、温度センサーを選びます。ゾーンのメイン室温センサー、外気温センサー、サーモスタット自体のセンサーは使用できません。寝室のセンサーは使用できます。",
         "data": {
           "room_name": "部屋の名前",
-          "room_sensor": "温度センサー"
+          "room_sensor": "温度センサー",
+          "room_drives": "サーモスタットを調整",
+          "room_when": "調整するタイミング",
+          "room_schedule_start": "スケジュール開始",
+          "room_schedule_end": "スケジュール終了",
+          "room_occupancy": "在室センサー"
         },
         "data_description": {
           "room_name": "「書斎」のような短い名前。{max_len}文字以内で、ほかの部屋と重ならない名前にしてください。",
-          "room_sensor": "この部屋の温度センサー。1つのセンサーは1つの部屋にしか使えません。"
+          "room_sensor": "この部屋の温度センサー。1つのセンサーは1つの部屋にしか使えません。",
+          "room_drives": "アドバイスのみ、またはこの部屋で暖房、冷房、または両方を調整します。暖房か冷房かは引き続きゾーンのメインセンサーが決めます。",
+          "room_when": "常に、スケジュールに沿って、睡眠時間帯、または在室センサーが使用中と示している間。空欄は常にを意味します。睡眠中に暖房と冷房の両方を調整する部屋が寝室センサーです。",
+          "room_schedule_start": "「スケジュールに沿って」の場合：調整を始める時刻。",
+          "room_schedule_end": "「スケジュールに沿って」の場合：調整を終える時刻。深夜0時を過ぎても構いません。",
+          "room_occupancy": "「使用中」の場合：部屋の在室センサーまたはトグル。"
         }
       },
       "rooms_edit": {
@@ -319,12 +329,22 @@
         "data": {
           "room_name": "部屋の名前",
           "room_sensor": "温度センサー",
-          "delete_room": "この部屋を削除"
+          "delete_room": "この部屋を削除",
+          "room_drives": "サーモスタットを調整",
+          "room_when": "調整するタイミング",
+          "room_schedule_start": "スケジュール開始",
+          "room_schedule_end": "スケジュール終了",
+          "room_occupancy": "在室センサー"
         },
         "data_description": {
           "room_name": "「書斎」のような短い名前。{max_len}文字以内で、ほかの部屋と重ならない名前にしてください。",
           "room_sensor": "この部屋の温度センサー。1つのセンサーは1つの部屋にしか使えません。",
-          "delete_room": "オンにして送信すると、この部屋を削除します。"
+          "delete_room": "オンにして送信すると、この部屋を削除します。",
+          "room_drives": "アドバイスのみ、またはこの部屋で暖房、冷房、または両方を調整します。暖房か冷房かは引き続きゾーンのメインセンサーが決めます。",
+          "room_when": "常に、スケジュールに沿って、睡眠時間帯、または在室センサーが使用中と示している間。空欄は常にを意味します。睡眠中に暖房と冷房の両方を調整する部屋が寝室センサーです。",
+          "room_schedule_start": "「スケジュールに沿って」の場合：調整を始める時刻。",
+          "room_schedule_end": "「スケジュールに沿って」の場合：調整を終える時刻。深夜0時を過ぎても構いません。",
+          "room_occupancy": "「使用中」の場合：部屋の在室センサーまたはトグル。"
         }
       },
       "sensors": {
@@ -611,7 +631,10 @@
       "room_sensor_is_companion": "このセンサーはサーモスタットのもので、すでにゾーンが読み取っています。別のセンサーを選んでください。",
       "room_sensor_duplicate": "このセンサーはすでに別の部屋で使用されています。",
       "rooms_max_reached": "このゾーンの部屋数は上限（{max}室）に達しています。追加するには部屋を削除してください。",
-      "second_source_same_as_main": "2台目のサーモスタットはメインとは別のサーモスタットにしてください。"
+      "second_source_same_as_main": "2台目のサーモスタットはメインとは別のサーモスタットにしてください。",
+      "room_schedule_invalid": "異なる開始時刻と終了時刻を選んでください。",
+      "room_occupancy_required": "部屋の在室センサーを選んでください。",
+      "room_sleep_duplicate": "睡眠中に暖房と冷房を調整する部屋がすでにあります。寝室センサーにできる部屋は1つだけです。"
     }
   },
   "issues": {
@@ -719,6 +742,15 @@
             "name": "今日の予定"
           }
         }
+      },
+      "steering_heat_demand": {
+        "name": "暖房グループの需要"
+      },
+      "steering_cool_demand": {
+        "name": "冷房グループの需要"
+      },
+      "steering_active": {
+        "name": "部屋による調整中"
       }
     },
     "sensor": {
@@ -827,6 +859,17 @@
       },
       "room_comfort_delta": {
         "name": "{room} 快適範囲からのずれ"
+      },
+      "steering_priority": {
+        "name": "調整の優先グループ",
+        "state": {
+          "none": "なし",
+          "heating": "暖房グループ",
+          "cooling": "冷房グループ"
+        }
+      },
+      "steering_comfort_target": {
+        "name": "通常の快適目標"
       }
     },
     "switch": {
@@ -962,6 +1005,22 @@
         "main": "メインのサーモスタット",
         "second": "2台目のサーモスタット",
         "both": "両方"
+      }
+    },
+    "room_drives": {
+      "options": {
+        "none": "アドバイスのみ",
+        "heat": "暖房",
+        "cool": "冷房",
+        "both": "暖房と冷房"
+      }
+    },
+    "room_when": {
+      "options": {
+        "always": "常に",
+        "schedule": "スケジュールに沿って",
+        "sleep": "睡眠中",
+        "occupancy": "使用中"
       }
     }
   },

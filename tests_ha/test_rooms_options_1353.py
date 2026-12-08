@@ -3,10 +3,11 @@
 Occupant view: the owner opens the zone's Configure menu, picks Rooms and adds "Office" with its temperature
 sensor. Later they rename it and point it at another sensor, and finally delete it. Each mistake is caught on the
 form with a message: no sensor, a sensor that is not a temperature (a humidity sensor), the zone's main indoor
-sensor, the thermostat's own temperature sensor, a sensor another room uses, a name another room has. The
-bedroom (sleep) sensor is allowed. At 10 rooms "Add a room" is gone and the form says why. Saving a room changes
-nothing in the running zone until it reloads: the save raises the "reload needed" repair (PR 3 of #1353 made the
-zone read the rooms) and does not reload by itself. A zone saved
+sensor, the thermostat's own temperature sensor, a sensor another room uses, a name another room has. A bedroom
+temperature sensor can be a room (the sleep-sensor handover is in ``test_room_steering_1353.py``). At 10 rooms
+"Add a room" is gone and the form says why. Saving a room changes nothing in the running zone until it reloads: the
+save raises the "reload needed" repair (PR 3 of #1353 made the zone read the rooms) and does not reload by itself.
+A zone saved
 before rooms existed, or one whose rooms carry a field from a later release, still loads.
 
 Real Home Assistant: the FlowManager, schema and selector validation, the entity and device registries (the
@@ -54,7 +55,9 @@ async def _house(make_house, **ca_config):
         ca_config={
             "indoor_temp_source": "sensor",
             "indoor_temp_entity": MAIN,
-            "sleep_indoor_temp_entity": BEDROOM,
+            # Issue #1353 step 4 (owner decision 2026-12-08): a saved sleep sensor now becomes the zone's bedroom room
+            # at setup (tests_ha/test_room_steering_1353.py); these form tests start from a zone without one, so the
+            # bedroom sensor is just a temperature sensor here.
             "outdoor_temp_source": "sensor",
             "outdoor_temp_entity": OUTDOOR,
             **ca_config,

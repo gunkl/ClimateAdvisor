@@ -54,3 +54,27 @@ async def test_the_diagnostics_download_has_no_room_name(make_house) -> None:
     ]
     # The stored zone still has the real names.
     assert [r["name"] for r in house.ca_entry.data["rooms"]] == ["Emma's room", "Zoltan Office"]
+
+
+async def test_the_diagnostics_download_has_no_occupancy_entity(make_house) -> None:
+    """#1353 step 4: a steering room's occupancy entity can be named after a person; the download replaces it."""
+    occupancy = "binary_sensor.emma_bedroom_occupancy"
+    rooms = [
+        {**ROOMS[0], "drives": "heat", "when": "occupancy", "occupancy_entity": occupancy},
+        {**ROOMS[1], "drives": "cool", "when": "schedule", "schedule_start": "16:00:00", "schedule_end": "22:00:00"},
+    ]
+    house = await make_house(
+        units="us",
+        profile="scripted",
+        initial_indoor_f=72.0,
+        extra_states={MAIN: "72.0", EMMA: "72.0", OFFICE: "72.0", occupancy: "on"},
+        ca_config={"indoor_temp_source": "sensor", "indoor_temp_entity": MAIN, "rooms": rooms},
+    )
+    await house.advance(minutes=5)
+    download = await async_get_config_entry_diagnostics(house.hass, house.ca_entry)
+    text = json.dumps(download, default=str)
+    assert occupancy not in text and "emma_bedroom" not in text
+    first, second = download["config"]["rooms"]
+    assert (first["occupancy_entity"], first["drives"], first["when"]) == ("occupancy_1", "heat", "occupancy")
+    assert "occupancy_entity" not in second and second["schedule_start"] == "16:00:00"
+    assert house.ca_entry.data["rooms"][0]["occupancy_entity"] == occupancy

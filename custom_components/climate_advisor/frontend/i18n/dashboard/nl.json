@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "Er is nog geen verwarmen of koelen waargenomen. Advies verschijnt na {needed} verwarmen of koelen.",
   "dashboard.rooms.load_failed": "De kamers konden niet worden geladen: {error}",
   "dashboard.rooms.trend_label": "{room}: temperatuur over de laatste {days} dagen, van {low} tot {high}",
-  "dashboard.rooms.trend_none": "Geen metingen"
+  "dashboard.rooms.trend_none": "Geen metingen",
+  "dashboard.rooms.top_title": "Begin hiermee",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice}; verschil {offset}",
+  "dashboard.rooms.pattern.grows_on_long_runs": "Het verschil groeit bij lange cycli: de kamer ligt waarschijnlijk ver van de luchtbehandelingskast, of er juist heel dichtbij.",
+  "dashboard.rooms.pattern.steady": "Het verschil is even groot bij korte en lange cycli: controleer het rooster, of zoek naar iets dat het blokkeert."
 }

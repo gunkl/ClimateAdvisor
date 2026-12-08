@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.17"
+VERSION = "1.0.18"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -891,6 +891,10 @@ REMOTE_CONTEXT_SLEEP: str = "sleep"
 # Issue #1838 (#1353 step 1): the steering context of a zone whose MAIN indoor sensor is a remote sensor (not the
 # thermostat's own). The remote-sensor outer loop then steers on the main sensor all day (``steering_sensor``).
 REMOTE_CONTEXT_MAIN: str = "main"
+# Issue #1353 step 4: the steering context of a zone whose rooms steer (``room_steering``): the heating group's average
+# while heating, the cooling group's while cooling (combined with a remote main sensor). The context key names the mode
+# (``rooms:heat`` / ``rooms:cool``), so a heat/cool change starts the loop again, as it always has.
+REMOTE_CONTEXT_ROOMS: str = "rooms"
 
 # Issue #1838 (#1353 step 1): where the zone's main indoor sensor is, PER THERMOSTAT (heat/cool source). ``thermostat``
 # (default, also for entries saved before the option existed) = the main sensor is the thermostat's own sensor, so the
@@ -2679,3 +2683,14 @@ ROOM_BALANCE_LIMIT_C = 0.8
 ROOM_BALANCE_MAX_GAP_MINUTES = 60
 # Width of one point of a room's sparkline.
 ROOM_BALANCE_TREND_STEP_MINUTES = 180
+# Issue #1353 step 4 (jsnyder, #1587): a heating or cooling run this long or longer is a LONG run. Long runs (cold days)
+# show about twice the offset of short ones for a room near or far from the air handler, so the advice keeps the
+# time-weighted mean over every run (stable across the weather) and uses the split only to say why a room is off:
+# a gap that grows on long runs points at distance / duct length, one that stays the same points at the register.
+ROOM_BALANCE_LONG_RUN_MINUTES = 15
+# The long-run offset counts as "grows" at this multiple of the short-run offset (same sign), once each regime has this
+# many observed hours.
+ROOM_BALANCE_GROWTH_RATIO = 1.5
+ROOM_BALANCE_REGIME_MIN_HOURS = 1.0
+# At most this many register suggestions at a time (change one or two, then give it a week).
+ROOM_BALANCE_MAX_SUGGESTIONS = 2

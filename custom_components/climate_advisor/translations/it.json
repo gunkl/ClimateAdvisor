@@ -306,11 +306,21 @@
         "description": "Dai un nome alla stanza e scegli il suo sensore di temperatura. Il sensore interno principale della zona, il suo sensore esterno e i sensori del termostato stesso non possono essere usati; il sensore della camera da letto sì.",
         "data": {
           "room_name": "Nome della stanza",
-          "room_sensor": "Sensore di temperatura"
+          "room_sensor": "Sensore di temperatura",
+          "room_drives": "Guida il termostato",
+          "room_when": "Quando guida",
+          "room_schedule_start": "Inizio della programmazione",
+          "room_schedule_end": "Fine della programmazione",
+          "room_occupancy": "Sensore di presenza"
         },
         "data_description": {
           "room_name": "Un nome breve come «Studio», al massimo {max_len} caratteri, diverso dalle altre stanze.",
-          "room_sensor": "Il sensore di temperatura di questa stanza. Ogni sensore può appartenere a una sola stanza."
+          "room_sensor": "Il sensore di temperatura di questa stanza. Ogni sensore può appartenere a una sola stanza.",
+          "room_drives": "Solo consigli, oppure lascia che questa stanza guidi il riscaldamento, il raffrescamento o entrambi. Il sensore principale della zona decide sempre quando riscaldare o raffrescare.",
+          "room_when": "Sempre, secondo una programmazione, durante il periodo di sonno o mentre il sensore di presenza indica che la stanza è in uso. Vuoto significa sempre. Una stanza che guida riscaldamento e raffrescamento durante il sonno è il sensore della camera da letto.",
+          "room_schedule_start": "Per «Secondo una programmazione»: quando inizia a guidare.",
+          "room_schedule_end": "Per «Secondo una programmazione»: quando smette di guidare. Può essere dopo mezzanotte.",
+          "room_occupancy": "Per «Mentre è in uso»: il sensore di presenza o l’interruttore della stanza."
         }
       },
       "rooms_edit": {
@@ -319,12 +329,22 @@
         "data": {
           "room_name": "Nome della stanza",
           "room_sensor": "Sensore di temperatura",
-          "delete_room": "Elimina questa stanza"
+          "delete_room": "Elimina questa stanza",
+          "room_drives": "Guida il termostato",
+          "room_when": "Quando guida",
+          "room_schedule_start": "Inizio della programmazione",
+          "room_schedule_end": "Fine della programmazione",
+          "room_occupancy": "Sensore di presenza"
         },
         "data_description": {
           "room_name": "Un nome breve come «Studio», al massimo {max_len} caratteri, diverso dalle altre stanze.",
           "room_sensor": "Il sensore di temperatura di questa stanza. Ogni sensore può appartenere a una sola stanza.",
-          "delete_room": "Attiva e invia per eliminare questa stanza."
+          "delete_room": "Attiva e invia per eliminare questa stanza.",
+          "room_drives": "Solo consigli, oppure lascia che questa stanza guidi il riscaldamento, il raffrescamento o entrambi. Il sensore principale della zona decide sempre quando riscaldare o raffrescare.",
+          "room_when": "Sempre, secondo una programmazione, durante il periodo di sonno o mentre il sensore di presenza indica che la stanza è in uso. Vuoto significa sempre. Una stanza che guida riscaldamento e raffrescamento durante il sonno è il sensore della camera da letto.",
+          "room_schedule_start": "Per «Secondo una programmazione»: quando inizia a guidare.",
+          "room_schedule_end": "Per «Secondo una programmazione»: quando smette di guidare. Può essere dopo mezzanotte.",
+          "room_occupancy": "Per «Mentre è in uso»: il sensore di presenza o l’interruttore della stanza."
         }
       },
       "sensors": {
@@ -611,7 +631,10 @@
       "room_sensor_is_companion": "Questo sensore appartiene al termostato, che la zona legge già. Scegli un altro sensore.",
       "room_sensor_duplicate": "Un'altra stanza usa già questo sensore.",
       "rooms_max_reached": "Questa zona ha il numero massimo di stanze ({max}). Elimina una stanza per aggiungerne un'altra.",
-      "second_source_same_as_main": "Il secondo termostato deve essere diverso dal termostato principale."
+      "second_source_same_as_main": "Il secondo termostato deve essere diverso dal termostato principale.",
+      "room_schedule_invalid": "Scegli un orario di inizio e uno di fine diversi.",
+      "room_occupancy_required": "Scegli il sensore di presenza della stanza.",
+      "room_sleep_duplicate": "Un’altra stanza guida già riscaldamento e raffrescamento durante il sonno. Solo una stanza può essere il sensore della camera da letto."
     }
   },
   "issues": {
@@ -719,6 +742,15 @@
             "name": "Previsto per oggi"
           }
         }
+      },
+      "steering_heat_demand": {
+        "name": "Richiesta del gruppo riscaldamento"
+      },
+      "steering_cool_demand": {
+        "name": "Richiesta del gruppo raffrescamento"
+      },
+      "steering_active": {
+        "name": "Guida per stanze attiva"
       }
     },
     "sensor": {
@@ -827,6 +859,17 @@
       },
       "room_comfort_delta": {
         "name": "{room} scostamento di comfort"
+      },
+      "steering_priority": {
+        "name": "Priorità di guida",
+        "state": {
+          "none": "Nessuna",
+          "heating": "Gruppo riscaldamento",
+          "cooling": "Gruppo raffrescamento"
+        }
+      },
+      "steering_comfort_target": {
+        "name": "Obiettivo di comfort normale"
       }
     },
     "switch": {
@@ -962,6 +1005,22 @@
         "main": "Termostato principale",
         "second": "Secondo termostato",
         "both": "Entrambi"
+      }
+    },
+    "room_drives": {
+      "options": {
+        "none": "Solo consigli",
+        "heat": "Riscaldamento",
+        "cool": "Raffrescamento",
+        "both": "Riscaldamento e raffrescamento"
+      }
+    },
+    "room_when": {
+      "options": {
+        "always": "Sempre",
+        "schedule": "Secondo una programmazione",
+        "sleep": "Durante il sonno",
+        "occupancy": "Mentre è in uso"
       }
     }
   },

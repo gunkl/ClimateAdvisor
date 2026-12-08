@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "Спальня",
   "status.remote_offset.label_main": "Кімната",
   "status.remote_offset.label_remote": "Віддалений датчик",
+  "status.remote_offset.label_rooms": "Кімнати",
   "status.remote_offset.main": "{label}: ціль {target} - термостат встановлено на {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "коригування",
   "status.remote_offset.note_awaiting_startup": "очікування запуску термостата",

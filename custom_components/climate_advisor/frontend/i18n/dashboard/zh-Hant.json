@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "尚未觀測到暖氣或冷氣。累計 {needed} 的暖氣或冷氣後會顯示建議。",
   "dashboard.rooms.load_failed": "無法載入房間：{error}",
   "dashboard.rooms.trend_label": "{room}：最近 {days} 天的溫度，從 {low} 到 {high}",
-  "dashboard.rooms.trend_none": "無讀數"
+  "dashboard.rooms.trend_none": "無讀數",
+  "dashboard.rooms.top_title": "先從這些開始",
+  "dashboard.rooms.top_item": "{room}，{season}：{advice}；偏差 {offset}",
+  "dashboard.rooms.pattern.grows_on_long_runs": "長時間運轉時差距變大：房間可能離空氣處理機組很遠，或非常近。",
+  "dashboard.rooms.pattern.steady": "短時和長時運轉的差距相同：請檢查出風口，或查看是否有東西擋住了它。"
 }

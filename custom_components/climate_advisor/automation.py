@@ -7456,19 +7456,22 @@ class AutomationEngine:
         # judges comfort (sanity check, retry, re-asserts); ``commanded`` is what the thermostat is told.
         _target_f = temperature
         if mode in ("heat", "cool"):
-            _previous_mode = self._remote_target_mode  # captured BEFORE it is overwritten (Issue #1838 review)
+            # Captured BEFORE it is overwritten (Issue #1838 review); read with a default like the stub-safe reads on
+            # this path (an engine built without ``__init__`` has no loop state yet).
+            _previous_mode = getattr(self, "_remote_target_mode", None)
             self._remote_target_f = _target_f
             self._remote_target_mode = mode
             if _previous_mode in ("heat", "cool") and _previous_mode != mode:
                 # A heating offset is a raise; carried into a cool write its sign would flip into a LOWERED cool
                 # setpoint (and the reverse). The offset and its step clocks belong to the mode they were earned in:
                 # a write in the other mode starts the loop again from the plain target.
-                if self._remote_offset_f or self._remote_raise_at is not None:
+                _held_f = getattr(self, "_remote_offset_f", 0.0)
+                if _held_f or getattr(self, "_remote_raise_at", None) is not None:
                     _LOGGER.info(
                         "Remote-sensor offset reset: the write changes mode %s -> %s (offset %s dropped)",
                         _previous_mode,
                         mode,
-                        self._td(self._remote_offset_f),
+                        self._td(_held_f),
                     )
                 self._reset_remote_offset()
         # Issue #1694: the signed adjustments (remote offset, humid overcool) summed through one clamp.
@@ -8071,17 +8074,17 @@ class AutomationEngine:
         check) compares the live setpoint with this, so a held offset is not read as a lost target and rewritten every
         few minutes.
         """
-        last = self._remote_target_f
+        last = getattr(self, "_remote_target_f", None)
         if (
             mode not in ("heat", "cool")
-            or self._remote_target_mode != mode
+            or getattr(self, "_remote_target_mode", None) != mode
             or not isinstance(last, (int, float))
             or isinstance(last, bool)
             or abs(float(last) - float(target_f)) > 0.05
         ):
             return float(target_f)
-        offset = float(self._remote_offset_applied_f or 0.0)
-        lowering = float(self._overcool_applied_f) if mode == "cool" else 0.0
+        offset = float(getattr(self, "_remote_offset_applied_f", None) or 0.0)
+        lowering = float(getattr(self, "_overcool_applied_f", 0.0) or 0.0) if mode == "cool" else 0.0
         return float(target_f) + (offset if mode == "heat" else -offset) - lowering
 
     def remote_comfort_target_f(self) -> float | None:

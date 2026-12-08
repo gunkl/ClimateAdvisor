@@ -4716,6 +4716,45 @@ instead of `primary_value`. A future remote-sensor context sets it in `indoor_te
 test to `AutomationEngine._remote_sensor_configured()`; nothing else changes. No separate toggle: on whenever the
 sleep sensor is configured, for that sensor's context. Installs without one run none of this.
 
+**A remote main sensor: the loop all day (Issue #1838, #1353 step 1).** Climate Advisor used to assume the zone's main
+indoor sensor is the thermostat's own, so the thermostat holding the comfort target brings the room there. A thermostat
+by the kitchen with the main sensor (an averaging helper) at the cold end of the room stops heating at its own 68 F while
+the main sensor stays below 68. The per-thermostat setting `main_sensor_location` (`thermostat`, the default and the
+reading of every entry saved before it existed, or `remote`; one stored key per heat/cool source,
+`const.MAIN_SENSOR_LOCATION_KEYS`, so a second source (#1546) adds its own) says which. It takes effect only when the
+indoor source is a dedicated sensor or helper with an entity picked (`indoor_temp.main_sensor_remote`); with the
+thermostat's built-in source the main sensor IS the thermostat.
+
+* **The sensor that steers vs the reading comfort is judged by.** `indoor_temp.steering_sensor(reading, main_remote=)`
+  names the steering sensor; `IndoorTempReading.value` stays the comfort reading for every comfort decision (unchanged:
+  with a remote main sensor it already was the main sensor). Order: a remote context the resolver names (the sleep-window
+  bedroom sensor, `sleep`) steers; otherwise, with `main_sensor_location: remote`, the main sensor steers
+  (`REMOTE_CONTEXT_MAIN` = `main`, context key `main:<entity>`), for heating and cooling, all day. Nothing else is new:
+  the same step, caps, swing, startup wait, freshness, gates (manual change / override, away / vacation, door / window,
+  natural ventilation, whole-house fan, observe-only silent), Status line ("Room 68°F target - thermostat set 72°F ..."),
+  chart series, AI and diagnostic fields. `AutomationEngine._remote_context()` reads only the steering sensor.
+* **One steering write.** Every write the loop makes (a step, the exit's plain target, the window-open re-sync) goes
+  through `AutomationEngine._send_steering_setpoint(target, thermostat=, mode=, reason=)`, which names the target
+  thermostat (`_steering_thermostat()`, today the zone's one thermostat; #1546 points it at the source in use) and then
+  uses the single setpoint path. A thermostat the zone does not command is refused and nothing is sent.
+* **Checks.** The main sensor's own state listener runs a check on every report (as the bedroom sensor's does), and the
+  1-minute floor is registered when either a sleep sensor or a remote main sensor is configured.
+* **Handover at bedtime and wake-up.** With a sleep sensor: at bedtime the context hands over `main:` -> `sleep:`; at
+  wake-up `sleep:` -> `main:` (or `main:` resumes whenever the bedroom sensor cannot be read). A handover is an exit
+  plus an entry (`_sync_remote_context`, #1194 c): the main offset is cleared before the bedtime band is composed, the
+  bedtime band is written plain (offset 0, stamped in the new context), and the bedroom sensor's first decision follows
+  it, at most one step per check; at wake-up the same in reverse (the morning band plain, then the main sensor steps).
+  So no offset is ever stacked on the next band (never doubled) and every step after the handover is decided on the
+  steering sensor of the new context (none carried over from a sensor that no longer steers). Without a sleep sensor the
+  context stays `main:` through the night: the held offset carries over to the bedtime and morning bands (it reflects
+  where the thermostat sits, not the band), is re-clamped for each new target (cap and opposite band edge), and the main
+  sensor keeps stepping it; a band change is never a step of its own.
+* **Restart mid-offset.** As for the bedroom sensor (edge-case table below): the thermostat may hold target + up to
+  4 F for the 300 s startup-coalescing window, the startup classification writes the plain target, and the loop climbs
+  again one step at a time after the startup wait. Nothing is persisted, so stored data is unchanged.
+* **Off = exactly before.** With `main_sensor_location` absent or `thermostat` the steering sensor is the bedroom sensor
+  in the sleep window or nothing, as before (the 181 golden scenarios are unchanged).
+
 **The single setpoint path.** `AutomationEngine._set_temperature_impl()` is the ONE place the offset is applied (since
 Issue #1694 as the first of the signed command adjustments, `_command_adjustments`, with humid overcool the second, all
 through one clamp, `remote_offset.combine_adjustments`; the offset's own caps are unchanged).
@@ -5048,6 +5087,7 @@ hallway, is cooled by outdoors, puts a register plume on its SENSOR while the fu
 | Remote-sensor outer loop simulation (Issue #1194 e): the harness bedroom node (coupling, lag, plume, sensor), byte-identical plans, the new harness hooks and assertions, the closed-loop night with and without the loop | `tests/test_remote_sim_1194e.py` |
 | Remote-sensor outer loop Tier A scenarios (Issue #1194 e): 17 pending scenarios through the real coordinator, each failing when its behaviour is removed | `tools/simulations/pending/remote_offset_1194e_*.json`, run by `tests/test_production_harness.py` |
 | Remote-sensor outer loop real-HA tier (Issue #1194 e): 1-minute timer, stale drop, late echo, restart | `tests_ha/test_remote_offset_sim_1194e.py` |
+| Remote main sensor (Issue #1838): the setting and its default, the steering sensor vs the comfort reading, the one steering write naming the thermostat, heat and cool all day, caps, every stand-down, setting off, bedtime / wake handover with and without a sleep sensor, restart mid-offset, two zones, the coordinator's listener and 1-minute floor | `tests/test_remote_main_sensor_1838.py`, `tools/simulations/pending/remote_main_1838_*.json` (run by `tests/test_remote_main_sensor_1838.py`), `tests_ha/test_remote_main_sensor_1838.py` (real HA) |
 
 ---
 

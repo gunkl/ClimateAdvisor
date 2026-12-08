@@ -261,6 +261,7 @@
           "outdoor_humidity_entity": "Czujnik wilgotności zewnętrznej",
           "indoor_temp_source": "Źródło temperatury wewnętrznej",
           "indoor_temp_entity": "Encja temperatury wewnętrznej",
+          "main_sensor_location": "Położenie czujnika głównego",
           "indoor_humidity_entity": "Czujnik wilgotności wewnętrznej",
           "sleep_indoor_temp_entity": "Czujnik temperatury wewnętrznej (sen)",
           "sleep_indoor_humidity_entity": "Czujnik wilgotności (sen)",
@@ -273,6 +274,7 @@
           "outdoor_humidity_entity": "Czujnik wilgotności na zewnątrz, pokazywany na wykresie Status razem z temperaturą odczuwalną na zewnątrz. Tylko do wykresu: żadna decyzja o ogrzewaniu ani chłodzeniu go nie używa. Zostaw puste, aby wykryć automatycznie.",
           "indoor_temp_source": "Skąd odczytywać temperaturę wewnątrz. „Encja klimatu” korzysta z wbudowanego czujnika termostatu; dedykowany czujnik lub pomocnik wejściowy pozwala użyć osobnej encji.",
           "indoor_temp_entity": "Wybierz czujnik lub pomocnik wejściowy, który podaje temperaturę wewnętrzną – źródło powyżej przełączy się automatycznie. Wyczyść to pole, aby wrócić do wbudowanego czujnika termostatu.",
+          "main_sensor_location": "Gdzie znajduje się główny czujnik wewnętrzny. „Przy termostacie” (domyślnie): to własny czujnik termostatu, więc termostat sam doprowadza pokój do temperatury komfortu. „Gdzie indziej w pokoju”: osobny czujnik lub pomocnik uśredniający z dala od termostatu; Climate Advisor przez cały dzień przesuwa wtedy nastawę termostatu małymi krokami, aż ten czujnik osiągnie zakres komfortu. Dotyczy tylko sytuacji, gdy źródłem wewnętrznym jest osobny czujnik lub pomocnik.",
           "indoor_humidity_entity": "Czujnik wilgotności w pomieszczeniu, które Climate Advisor odczytuje w ciągu dnia, pokazywany na wykresie Status razem z temperaturą odczuwalną w pomieszczeniu. Tylko do wykresu: żadna decyzja o ogrzewaniu ani chłodzeniu go nie używa. Zostaw puste, aby wykryć automatycznie.",
           "sleep_indoor_temp_entity": "Opcjonalny czujnik w sypialni używany do decyzji o komforcie i automatyzacji, gdy aktywny jest harmonogram snu (model termiczny zawsze używa czujnika głównego). Gdy jest niedostępny, używany jest czujnik główny. Zostaw puste, aby wyłączyć.",
           "sleep_indoor_humidity_entity": "Czujnik wilgotności w sypialni, pokazywany na wykresie Status, gdy aktywny jest harmonogram snu. Tylko do wykresu: żadna decyzja o ogrzewaniu ani chłodzeniu go nie używa. Zostaw puste, aby wykryć automatycznie.",
@@ -861,6 +863,12 @@
       "options": {
         "auto": "Auto (używaj dokładniejszego czujnika termostatu, gdy się sprawdzi)",
         "off": "Wył. (zawsze używaj odczytu samego termostatu)"
+      }
+    },
+    "main_sensor_location": {
+      "options": {
+        "thermostat": "Przy termostacie (własny czujnik)",
+        "remote": "Gdzie indziej w pokoju (czujnik zdalny)"
       }
     },
     "temp_unit": {

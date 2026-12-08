@@ -1,0 +1,112 @@
+{
+  "description": "The #1838 house with the setting left at 'At the thermostat' (the default): the thermostat holds the plain comfort floor however cold the main sensor reads, exactly as before 1.0.14.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "thermostat",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T09:59:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 40.0,
+      "note": "The thermostat's own sensor: satisfied, so it will not heat by itself."
+    },
+    {
+      "time": "2026-11-02T09:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 65.0,
+      "note": "The main sensor (away from the thermostat) is far below the comfort floor."
+    },
+    {
+      "time": "2026-11-02T09:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat is idle."
+    },
+    {
+      "time": "2026-11-02T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-11-02T10:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 65.0,
+      "note": "Main sensor still short."
+    },
+    {
+      "time": "2026-11-02T11:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 65.0,
+      "note": "Main sensor still short."
+    },
+    {
+      "time": "2026-11-02T11:10:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T11:09:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Setting off: the plain comfort floor only, no offset at any time.",
+      "values": [
+        68.0
+      ],
+      "since": "2026-11-02T09:00:00"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: the off path: this scenario passes with and without the change (it pins that 'At the thermostat' keeps today's behaviour); the heat scenario above is the revert proof.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: Installs that never chose the setting would see their thermostat move."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Default setting: no steering.",
+    "observed_behavior": "68 at 10:00, nothing else.",
+    "expected_behavior": "Unchanged behaviour by default."
+  },
+  "name": "remote_main_1838_setting_off_thermostat_holds_comfort_target",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

@@ -1,0 +1,229 @@
+{
+  "description": "The #1838 case. Daytime, cold day. The thermostat sits by the kitchen and reads 68 F, its setpoint, so it will not heat; the main sensor (an averaging helper at the cold end of the room) reads 65 F. With the main sensor marked remote, the loop raises the thermostat one 2 F step, holds while the furnace runs, raises once more to the +4 F cap when the thermostat stops on its own sensor with the room still short, never goes past the cap, and eases back as soon as the main sensor passes target + swing.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T09:59:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 40.0,
+      "note": "The thermostat's own sensor (by the kitchen): at its setpoint."
+    },
+    {
+      "time": "2026-11-02T09:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 65.0,
+      "note": "The main sensor (cold end of the room) reports 65 F."
+    },
+    {
+      "time": "2026-11-02T09:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat is idle: it is satisfied at its own reading."
+    },
+    {
+      "time": "2026-11-02T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-11-02T10:01:03",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "heating",
+      "note": "The furnace starts 3 s after the first step (68 -> 70)."
+    },
+    {
+      "time": "2026-11-02T10:10:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 66.0,
+      "note": "Room still short while the furnace runs: hold, no second step."
+    },
+    {
+      "time": "2026-11-02T10:20:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat stops at its own 70 F, the room still short."
+    },
+    {
+      "time": "2026-11-02T10:20:30",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 66.0,
+      "note": "Room 2 F short with the furnace off: the next step."
+    },
+    {
+      "time": "2026-11-02T10:21:05",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "heating",
+      "note": "The furnace starts again (70 -> 72)."
+    },
+    {
+      "time": "2026-11-02T10:28:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat stops at its own 72 F."
+    },
+    {
+      "time": "2026-11-02T10:29:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 66.2,
+      "note": "Still short, but the offset is at the +4 F cap: no 74 F."
+    },
+    {
+      "time": "2026-11-02T10:31:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "heating",
+      "note": "The thermostat's own cycle."
+    },
+    {
+      "time": "2026-11-02T10:35:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 69.6,
+      "note": "Main sensor passes target + swing (68 + 1.5 = 69.5): ease back."
+    },
+    {
+      "time": "2026-11-02T10:35:40",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 68.6,
+      "note": "In the band: the offset holds at one step."
+    },
+    {
+      "time": "2026-11-02T10:40:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat stops."
+    },
+    {
+      "time": "2026-11-02T11:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 68.4,
+      "note": "In the band: no more writes."
+    },
+    {
+      "time": "2026-11-02T11:10:00",
+      "type": "temp_update",
+      "indoor_f": 69.0,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T10:00:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The day's band is written plain first (the loop decides after its context's own band).",
+      "value": 68.0
+    },
+    {
+      "at": "2026-11-02T10:01:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "THE FIX: the main sensor is more than the swing below 68 F, so the thermostat is told 68 + one 2 F step and the furnace starts.",
+      "value": 70.0
+    },
+    {
+      "at": "2026-11-02T10:19:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "While the furnace runs, no second step even though the room is still short.",
+      "values": [
+        70.0
+      ],
+      "since": "2026-11-02T10:00:30"
+    },
+    {
+      "at": "2026-11-02T10:21:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The thermostat stopped on its own sensor with the main sensor still short: one more step, to the +4 F cap.",
+      "value": 72.0
+    },
+    {
+      "at": "2026-11-02T10:34:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Capped: never 74 F, though the room is still short at the cap.",
+      "values": [
+        70.0,
+        72.0
+      ],
+      "since": "2026-11-02T10:00:30"
+    },
+    {
+      "at": "2026-11-02T10:35:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The main sensor passed target + swing: one step back.",
+      "value": 70.0
+    },
+    {
+      "at": "2026-11-02T11:09:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "In band afterwards: no writes.",
+      "values": [],
+      "since": "2026-11-02T10:35:30"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with main_sensor_location ignored (steering_sensor never names the main sensor) the thermostat stays at the plain target and this scenario FAILS; with the change it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: A room 3 F below the comfort temperature all day while the thermostat by the kitchen is satisfied."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Warm-spot thermostat, cold room: stepped offset until the main sensor reaches the band, capped at +4 F.",
+    "observed_behavior": "68 at 10:00, 70 at 10:01, held while heating, 72 at 10:20, never 74, 70 at 10:35, then held in band.",
+    "expected_behavior": "The main sensor, not the thermostat's own, decides when the room is warm enough."
+  },
+  "name": "remote_main_1838_heat_day_thermostat_satisfied_room_short_steps_capped",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

@@ -1,0 +1,225 @@
+{
+  "description": "Remote main sensor and a bedroom sensor. By day the main sensor steers (offset at the +4 F cap). At bedtime the bedroom sensor takes over: the bedtime band is written PLAIN (no daytime offset stacked on it) and the bedroom's first decision follows it one step at a time. At wake-up the morning band is written PLAIN and the main sensor steers again, one step at a time.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120,
+    "sleep_indoor_temp_entity": "sensor.bedroom_temp"
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T20:59:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 40.0,
+      "note": "The thermostat's own sensor: at its setpoint."
+    },
+    {
+      "time": "2026-11-02T20:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Main sensor far below the floor."
+    },
+    {
+      "time": "2026-11-02T20:59:06",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 60.0,
+      "note": "Bedroom sensor."
+    },
+    {
+      "time": "2026-11-02T20:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "Idle."
+    },
+    {
+      "time": "2026-11-02T21:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-11-02T21:50:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Main sensor still cold."
+    },
+    {
+      "time": "2026-11-02T21:50:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 60.0,
+      "note": "Bedroom still cold."
+    },
+    {
+      "time": "2026-11-02T22:00:05",
+      "type": "bedtime",
+      "note": "Bedtime: the sleep band, the bedroom sensor steers."
+    },
+    {
+      "time": "2026-11-02T23:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 60.0,
+      "note": "Bedroom report (keeps it fresh)."
+    },
+    {
+      "time": "2026-11-03T01:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 60.0
+    },
+    {
+      "time": "2026-11-03T02:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 60.0
+    },
+    {
+      "time": "2026-11-03T04:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 60.0
+    },
+    {
+      "time": "2026-11-03T05:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 60.0
+    },
+    {
+      "time": "2026-11-03T06:20:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Main sensor report before wake."
+    },
+    {
+      "time": "2026-11-03T06:29:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 40.0
+    },
+    {
+      "time": "2026-11-03T06:30:05",
+      "type": "wakeup",
+      "note": "Wake: the morning band, the main sensor steers again."
+    },
+    {
+      "time": "2026-11-03T06:40:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Main sensor still cold."
+    },
+    {
+      "time": "2026-11-03T06:50:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T21:59:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "By day the main sensor steers: at the +4 F cap.",
+      "value": 72.0
+    },
+    {
+      "at": "2026-11-02T22:00:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "BEDTIME: the sleep band is written PLAIN, never 66 + the daytime 4 F (no doubling).",
+      "value": 66.0
+    },
+    {
+      "at": "2026-11-02T22:01:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The bedroom sensor's first decision follows the plain band: one step.",
+      "value": 68.0
+    },
+    {
+      "at": "2026-11-03T06:29:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "All night the bedroom sensor steers (+4 F cap on the sleep floor).",
+      "value": 70.0
+    },
+    {
+      "at": "2026-11-03T06:30:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "WAKE: the morning floor is written PLAIN, never 68 + the night's 4 F.",
+      "value": 68.0
+    },
+    {
+      "at": "2026-11-03T06:31:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The main sensor steers again: its first step after the morning band.",
+      "value": 70.0
+    },
+    {
+      "at": "2026-11-03T06:49:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Morning: plain, then one step at a time to the cap.",
+      "values": [
+        68.0,
+        70.0,
+        72.0
+      ],
+      "since": "2026-11-03T06:29:30"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with main_sensor_location ignored (steering_sensor never names the main sensor) the thermostat stays at the plain target and the daytime and morning steps vanish and this scenario FAILS; with the change it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: The bedroom would get the daytime offset stacked on the bedtime band, or the morning would start at +4 F."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Clean handover at bedtime and wake-up.",
+    "observed_behavior": "72 by day, 66 then 68 at bedtime, 70 at night, 68 then 70, 72 after wake.",
+    "expected_behavior": "No step stacked on the next band, none lost: each context starts from its own band."
+  },
+  "name": "remote_main_1838_sleep_sensor_handover_bedtime_and_wake",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

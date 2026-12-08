@@ -285,9 +285,11 @@ from .incident_payload import build_incident_payload, is_climate_validation_erro
 from .indoor_temp import (
     CompanionSensors,
     IndoorTempReading,
+    main_sensor_remote,
     remote_reading_fresh,
     resolve_indoor_temp_f,
     resolve_indoor_temp_with_provenance,
+    steering_sensor,
 )
 from .lifecycle_dispatcher import LifecycleDispatcher
 from .lifecycle_events import LifecycleEvent, LifecycleEventType
@@ -7779,12 +7781,13 @@ class AutomationEngine:
     # are later increments (#1194 d, e).
 
     def _remote_sensor_configured(self) -> bool:
-        """Whether any remote-sensor context is configured at all (today: the sleep-window bedroom sensor).
+        """Whether any remote-sensor context is configured at all: the sleep-window bedroom sensor, or a main indoor
+        sensor that is not the thermostat's own (Issue #1838, the per-thermostat main-sensor location).
 
         The offset machinery is inert, and costs nothing per write, on installs without one. A future remote-sensor
         context adds its own configured-entity test here.
         """
-        return bool(self.config.get("sleep_indoor_temp_entity"))
+        return bool(self.config.get("sleep_indoor_temp_entity")) or main_sensor_remote(self.config)
 
     def _remote_offset_gate(self) -> RemoteOffsetGate:
         """The ONE gate predicate of the outer loop (Issue #1194 b); the write path and the check both ask it.
@@ -7843,18 +7846,50 @@ class AutomationEngine:
         return gate, reason
 
     def _remote_context(self) -> RemoteContext | None:
-        """The remote sensor supplying the indoor reading right now, or None when the primary sensor does."""
-        reading = self._get_indoor_reading()
-        if reading.remote_context is None or reading.value is None or not reading.source_entity:
+        """The sensor that STEERS the thermostat right now, or None when the thermostat's own sensor is the room's.
+
+        Issue #1838 (#1353 step 1): the steering sensor (``indoor_temp.steering_sensor``) is kept separate from the
+        reading comfort is judged by (``IndoorTempReading.value``). The sleep-window bedroom sensor steers while it
+        supplies the reading (as before); otherwise a remote main sensor steers, all day (``REMOTE_CONTEXT_MAIN``).
+        """
+        steer = steering_sensor(self._get_indoor_reading(), main_remote=main_sensor_remote(self.config))
+        if steer is None:
             return None
-        state = self.hass.states.get(reading.source_entity)
+        state = self.hass.states.get(steer.entity_id)
         reported = state_last_seen(state)
         return RemoteContext(
-            key=f"{reading.remote_context}:{reading.source_entity}",
-            value_f=reading.value,
-            fresh=remote_reading_fresh(state, reading.source_entity, dt_util.utcnow()),
+            key=f"{steer.context}:{steer.entity_id}",
+            value_f=steer.value_f,
+            fresh=remote_reading_fresh(state, steer.entity_id, dt_util.utcnow()),
             reported_at=reported,
         )
+
+    def _steering_thermostat(self) -> str:
+        """The thermostat the steering loop commands (Issue #1838 groundwork for #1546).
+
+        Today a zone has one thermostat, so this is it. When a zone gains a second heat/cool source (#1546) this is
+        the one place that names the source in use, and ``_send_steering_setpoint`` follows it.
+        """
+        return self.climate_entity
+
+    async def _send_steering_setpoint(
+        self, target: float, *, thermostat: str, mode: str, reason: str | i18n.Msg
+    ) -> HvacCommandResult:
+        """The ONE function every steering setpoint change goes through (Issue #1838 groundwork for #1546).
+
+        ``thermostat`` names the target thermostat explicitly (``_steering_thermostat()``); the write itself is the
+        single setpoint path (``_set_temperature`` -> ``_set_temperature_impl``, which applies the offset), re-sending
+        the SAME comfort target with the loop's new offset, so it keeps a held pre-cool band. A thermostat this zone
+        does not command is refused (nothing is sent) rather than written to the wrong device.
+        """
+        if thermostat != self.climate_entity:
+            _LOGGER.warning(
+                "Steering setpoint refused: thermostat=%s is not this zone's thermostat (role=%s)",
+                thermostat,
+                self.role,
+            )
+            return HvacCommandResult.FAILED
+        return await self._set_temperature(target, reason=reason, mode=mode, keep_pre_cool_hold=True)
 
     def _remote_swing_f(self, mode: str) -> float:
         """The hysteresis at the remote sensor: the MEASURED swing for the mode, else the default (read-only).
@@ -8669,11 +8704,11 @@ class AutomationEngine:
                 return
         elif abs(desired - applied) <= 1e-6:
             return  # nothing to change on the thermostat: write only when the step changes
-        result = await self._set_temperature(
+        result = await self._send_steering_setpoint(
             target,
-            reason=_R("reason_remote_offset", delta=self._tdp(desired), note=str(note)),
+            thermostat=self._steering_thermostat(),
             mode=mode,
-            keep_pre_cool_hold=True,
+            reason=_R("reason_remote_offset", delta=self._tdp(desired), note=str(note)),
         )
         if result is HvacCommandResult.CAPABILITY_BLOCKED:
             return  # Issue #1699: the zone cannot use this family now; the selector re-arms the other side

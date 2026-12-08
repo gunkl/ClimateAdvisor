@@ -59,6 +59,7 @@ from .const import (
     CONF_HVAC_FAN_RESTRICT_MODE,
     CONF_HVAC_SEASON,
     CONF_INDOOR_HUMIDITY_ENTITY,
+    CONF_MAIN_SENSOR_LOCATION,
     CONF_MANUAL_GRACE_NOTIFY,
     CONF_MANUAL_GRACE_PERIOD,
     CONF_NAT_VENT_SOFT_START_ENABLED,
@@ -102,6 +103,7 @@ from .const import (
     DEFAULT_HUMID_OVERCOOL_ENABLED,
     DEFAULT_HVAC_FAN_RESTRICT_MODE,
     DEFAULT_HVAC_SEASON,
+    DEFAULT_MAIN_SENSOR_LOCATION,
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_NAT_VENT_SOFT_START_ENABLED,
     DEFAULT_OVERRIDE_CONFIRM_SECONDS,
@@ -132,6 +134,8 @@ from .const import (
     HVAC_FAN_RESTRICT_COOL,
     HVAC_FAN_RESTRICT_HEAT,
     HVAC_SEASON_OPTIONS,
+    MAIN_SENSOR_AT_THERMOSTAT,
+    MAIN_SENSOR_REMOTE,
     MAX_HUMID_AIR_GUARD_CEILING_F,
     MIN_HUMID_AIR_GUARD_CEILING_F,
     TEMP_SOURCE_CLIMATE_FALLBACK,
@@ -315,6 +319,9 @@ OUTDOOR_SOURCE_SELECTOR = "outdoor_temp_source"
 
 THERMOSTAT_COMPANION_OPTIONS = [COMPANION_SENSOR_AUTO, COMPANION_SENSOR_OFF]
 THERMOSTAT_COMPANION_SELECTOR = "thermostat_companion"
+# Issue #1838 (#1353 step 1): where the zone's main indoor sensor is, for the main thermostat.
+MAIN_SENSOR_LOCATION_OPTIONS = [MAIN_SENSOR_AT_THERMOSTAT, MAIN_SENSOR_REMOTE]
+MAIN_SENSOR_LOCATION_SELECTOR = "main_sensor_location"
 
 INDOOR_SOURCE_OPTIONS = [TEMP_SOURCE_CLIMATE_FALLBACK, TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER]
 INDOOR_SOURCE_SELECTOR = "indoor_temp_source"
@@ -1594,6 +1601,17 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         "indoor_temp_entity",
                         description={"suggested_value": current.get("indoor_temp_entity")},
                     ): selector.EntitySelector(selector.EntitySelectorConfig(domain=["sensor", "input_number"])),
+                    # Issue #1838: is that main sensor the thermostat's own, or a remote sensor elsewhere in the room?
+                    vol.Required(
+                        CONF_MAIN_SENSOR_LOCATION,
+                        default=current.get(CONF_MAIN_SENSOR_LOCATION, DEFAULT_MAIN_SENSOR_LOCATION),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=MAIN_SENSOR_LOCATION_OPTIONS,
+                            translation_key=MAIN_SENSOR_LOCATION_SELECTOR,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
                     vol.Optional(
                         CONF_INDOOR_HUMIDITY_ENTITY,
                         description={"suggested_value": current.get(CONF_INDOOR_HUMIDITY_ENTITY)},

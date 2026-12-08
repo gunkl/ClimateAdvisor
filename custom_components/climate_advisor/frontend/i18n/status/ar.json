@@ -242,6 +242,7 @@
   "status.remote_offset.gated_plain": "إزاحة {label} متوقفة",
   "status.remote_offset.held": "إزاحة {label} مثبّتة: {reason}",
   "status.remote_offset.label_bedroom": "غرفة النوم",
+  "status.remote_offset.label_main": "الغرفة",
   "status.remote_offset.label_remote": "المستشعر البعيد",
   "status.remote_offset.main": "{label} الهدف {target} - الثرموستات مضبوط على {commanded} ({amount}، {note})",
   "status.remote_offset.note_adjusting": "جارٍ الضبط",

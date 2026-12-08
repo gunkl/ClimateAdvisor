@@ -448,6 +448,7 @@ from .indoor_temp import (
     IndoorTempReading,
     discover_companion_sensors,
     discover_companion_temp_sensors,
+    main_sensor_remote,
     read_indoor_sensors_f,
     resolve_indoor_temp_with_provenance,
 )
@@ -2550,6 +2551,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if _indoor_temp_source in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER)
             else None
         )
+        _main_steers = main_sensor_remote(self.config)  # Issue #1838: the main sensor is not the thermostat's own
         if _indoor_temp_entity:
 
             @callback
@@ -2563,6 +2565,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 except Exception:  # noqa: BLE001
                     _LOGGER.warning("Coast tracking on indoor sensor change failed", exc_info=True)
                 self._cycle_reading()  # Issue #1512: every band-sensor change, with seconds
+                if _main_steers:
+                    # Issue #1838: a remote main sensor steers the thermostat all day; each of its reports is a check
+                    # of the outer loop, exactly as every bedroom-sensor report is (``_on_sleep_indoor_temp_changed``).
+                    self._spawn(self._async_remote_offset_tick(event))
                 ae = self.automation_engine
                 if ae._fan_active or ae._natural_vent_active:
                     self.hass.async_create_task(
@@ -2599,10 +2605,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self._zone_scoped(self._on_sleep_indoor_temp_changed),
                 )
             )
+        if _sleep_indoor_entity or _main_steers:
             # Issue #1194 (a): the remote-sensor outer loop's 1-minute floor. The listener above fires only when the
             # bedroom sensor reports, which can be 100+ minutes apart; the startup wait, step-down and the
             # stale-reading fallback must not wait for the next report. The loop itself is a cheap no-op whenever
-            # the remote sensor is not the indoor source or nothing would change.
+            # the remote sensor is not the indoor source or nothing would change. Issue #1838: also registered for a
+            # remote main sensor (the loop then steers all day).
             self._unsub_listeners.append(
                 async_track_time_interval(
                     self.hass,

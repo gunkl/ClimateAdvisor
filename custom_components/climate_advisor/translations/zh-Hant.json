@@ -261,6 +261,7 @@
           "outdoor_humidity_entity": "戶外濕度感測器",
           "indoor_temp_source": "室內溫度來源",
           "indoor_temp_entity": "室內溫度實體",
+          "main_sensor_location": "主感測器位置",
           "indoor_humidity_entity": "室內濕度感測器",
           "sleep_indoor_temp_entity": "睡眠時室內溫度感測器",
           "sleep_indoor_humidity_entity": "睡眠時濕度感測器",
@@ -273,6 +274,7 @@
           "outdoor_humidity_entity": "戶外濕度感測器，會與戶外體感冷熱一起顯示在「狀態」圖表上。僅用於圖表：任何暖氣或冷氣決策都不會使用它。留空則自動偵測。",
           "indoor_temp_source": "從何處讀取室內溫度。「溫控器實體」使用溫控器內建的感測器；專用感測器或輸入輔助項目則可讓您改用另一個實體。",
           "indoor_temp_entity": "請選擇回報室內溫度的感測器或輸入輔助項目，上方的來源會自動切換為相符的選項。清除此欄位即可改回溫控器內建的感測器。",
+          "main_sensor_location": "您的主室內感測器所在位置。「在溫控器上」（預設）：即溫控器內建的感測器，溫控器自己就能把房間調到舒適溫度。「房間其他位置」：遠離溫控器的獨立感測器或取平均值的輔助項目；Climate Advisor 會整天以小幅度調整溫控器的設定溫度，直到該感測器進入舒適範圍。僅在室內來源為專用感測器或輔助項目時適用。",
           "indoor_humidity_entity": "Climate Advisor 白天讀取溫度的那個房間裡的濕度感測器，會與該房間的體感溫度一起顯示在「狀態」圖表上。僅用於圖表：任何暖氣或冷氣決策都不會使用它。留空則自動偵測。",
           "sleep_indoor_temp_entity": "選填的臥室感測器，在睡眠排程期間用於舒適度與自動化決策（熱模型一律使用主要感測器）。若此感測器不可用，會改用主要感測器。留空則停用。",
           "sleep_indoor_humidity_entity": "臥室的濕度感測器，在睡眠排程期間顯示在「狀態」圖表上。僅用於圖表：任何暖氣或冷氣決策都不會使用它。留空則自動偵測。",
@@ -861,6 +863,12 @@
       "options": {
         "auto": "自動（確認無誤後使用溫控器的高精度感測器）",
         "off": "關閉（一律使用溫控器本身的讀數）"
+      }
+    },
+    "main_sensor_location": {
+      "options": {
+        "thermostat": "在溫控器上（內建感測器）",
+        "remote": "房間其他位置（遠端感測器）"
       }
     },
     "temp_unit": {

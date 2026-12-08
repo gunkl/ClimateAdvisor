@@ -101,6 +101,7 @@ class WhfSafetyAction(Enum):
     NONE = "none"
     STOP_SEALED = "stop_sealed"
     STOP_MUTEX_FAN = "stop_mutex_fan"
+    STOP_FIREPLACE = "stop_fireplace"  # Issue #1545: a fireplace burns, the whole-house fan is always off
     SUPPRESS_HVAC = "suppress_hvac"
     DEFER = "defer"
 
@@ -173,6 +174,8 @@ class WhfSafetyInputs:
                            heating/cooling, continuously (None: not overlapping)
     thermostat_mode_for_s -> Issue #1288: seconds since the thermostat's mode last changed (None when unknown)
     own_hvac_off_for_s  -> Issue #1288: seconds since Climate Advisor's own last HVAC-off command (None: none known)
+    fireplace_on        -> Issue #1545: the zone's fireplace burns (owner ruling 2026-11-13: the whole-house fan is
+                           always off while a fire burns, whoever started it; a safety rule with no setting)
     """
 
     fan_mode: str
@@ -190,6 +193,7 @@ class WhfSafetyInputs:
     overlap_for_s: float | None = None
     thermostat_mode_for_s: float | None = None
     own_hvac_off_for_s: float | None = None
+    fireplace_on: bool = False
 
 
 @dataclass(frozen=True)
@@ -266,7 +270,8 @@ def house_is_sealed(sensors: tuple[SensorReading, ...]) -> bool:
 def decide_whf_safety(inputs: WhfSafetyInputs) -> WhfSafetyDecision:
     """Decide whether the running whole-house fan must be stopped, HVAC suppressed, or nothing.
 
-    Precedence: not-a-WHF-install and fan-not-running exit first; then rule 1 (sealed house);
+    Precedence: not-a-WHF-install and fan-not-running exit first; then a burning fireplace (Issue #1545); then rule 1
+    (sealed house);
     then rule 2 (WHF vs HVAC, newest occupant action wins), then the rule-2 state backstop.
     """
     if inputs.fan_mode not in _WHF_FAN_MODES:
@@ -294,6 +299,22 @@ def decide_whf_safety(inputs: WhfSafetyInputs) -> WhfSafetyDecision:
     stale = sum(
         1 for s in inputs.sensors if s.unknown_for_s is not None and s.unknown_for_s > WHF_SENSOR_UNKNOWN_GRACE_S
     )
+
+    # ---- Issue #1545: a fireplace burns -------------------------------------------------------
+    # Owner ruling 2026-11-13: the whole-house fan pulls air (and smoke) down the chimney, so it is always off while a
+    # fire burns, whoever started it, every time. Ahead of rule 1 (both stop the fan; this one says why). The same
+    # 10 s settle as rule 1, so a power reading that lags the press is not judged mid-start.
+    if inputs.fireplace_on:
+        if inputs.fan_on_for_s is not None and inputs.fan_on_for_s < WHF_SETTLE_AFTER_ON_S:
+            return _decision(
+                WhfSafetyAction.DEFER,
+                i18n.Msg("notify.whf_reason_fireplace"),
+                retry_in_s=WHF_SETTLE_AFTER_ON_S - inputs.fan_on_for_s,
+                stale_sensor_count=stale,
+            )
+        return _decision(
+            WhfSafetyAction.STOP_FIREPLACE, i18n.Msg("notify.whf_reason_fireplace"), stale_sensor_count=stale
+        )
 
     # ---- Rule 1: a sealed house -------------------------------------------------------------
     if house_is_sealed(inputs.sensors):

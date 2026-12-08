@@ -11,10 +11,10 @@ asks :func:`resolve` for the set of reasons learning is excluded right now:
 * ``paused``: the switch is off, or it was turned back on less than ``PAUSE_TAIL_S`` ago (the other source's heat
   lingers in the house after it stops, so the hour after is not clean either);
 * ``learning_off``: the ``learning_enabled`` option is off (it now stops ALL thermal learning, v4 included);
-* ``recal``: the thermostat is recalibrating after a heating shutdown (Issue #1676, ``thermostat_recal``).
+* ``recal``: the thermostat is recalibrating after a heating shutdown (Issue #1676, ``thermostat_recal``);
+* ``fireplace``: the zone's fireplace burns, or its after-heat tail runs (Issue #1545 Release 2, ``fireplace.py``).
 
-Room for later reasons: ``heat_source:<id>`` (the fireplace, #1545 Release 2) and ``second_source`` (#1546). Readers of
-stored rows tolerate reasons they do not know.
+Room for later reasons: ``second_source`` (#1546). Readers of stored rows tolerate reasons they do not know.
 
 Every learning path consults the coordinator's single resolver, and every chart_log row written while the set is not
 empty carries it as ``learn_excl`` (additive; ``reasons_from_row`` reads it, and ``recal_false`` written before this
@@ -34,6 +34,7 @@ from .time_utils import seconds_since
 REASON_PAUSED = "paused"
 REASON_LEARNING_OFF = "learning_off"
 REASON_RECAL = "recal"
+REASON_FIREPLACE = "fireplace"
 
 #: Reasons that stop the model REFITS (v4 nightly / retry / display fits, the emitter fit, the night replay, the cycle
 #: refits, the v3 fits). ``recal`` is short and per sample: its rows are masked, nothing else stops.
@@ -143,8 +144,13 @@ def resolve(
     *,
     learning_enabled: bool,
     recal_active: bool,
+    fireplace: bool = False,
 ) -> frozenset[str]:
-    """The reasons thermal learning is excluded at ``now`` (empty = it may learn)."""
+    """The reasons thermal learning is excluded at ``now`` (empty = it may learn).
+
+    ``fireplace`` (Issue #1545): the fire burns or its tail runs. Its rows are masked and every learning input skips
+    them; it does not stop the refits (they read the masked log), like ``recal``.
+    """
     reasons: set[str] = set()
     if not learning_enabled:
         reasons.add(REASON_LEARNING_OFF)
@@ -152,6 +158,8 @@ def resolve(
         reasons.add(REASON_PAUSED)
     if recal_active:
         reasons.add(REASON_RECAL)
+    if fireplace:
+        reasons.add(REASON_FIREPLACE)
     return frozenset(reasons)
 
 

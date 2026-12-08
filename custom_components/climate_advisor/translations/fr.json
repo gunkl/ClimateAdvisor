@@ -337,7 +337,10 @@
           "fan_min_runtime_per_hour": "Durée minimale de fonctionnement du ventilateur par heure",
           "nat_vent_soft_start_enabled": "Démarrage progressif en ventilation naturelle",
           "humid_air_guard_enabled": "Protection contre l’air humide",
-          "humid_air_guard_ceiling_f": "Plafond de point de rosée"
+          "humid_air_guard_ceiling_f": "Plafond de point de rosée",
+          "fireplace_entity": "Signal de cheminée allumée",
+          "fireplace_room_sensor": "Capteur de la pièce de la cheminée",
+          "fireplace_off_when_away": "Éteindre la cheminée en cas d'absence"
         },
         "data_description": {
           "door_window_sensors": "Sélectionnez les entités de capteurs binaires à surveiller, y compris les groupes de capteurs binaires qui en réunissent plusieurs.",
@@ -355,7 +358,10 @@
           "fan_min_runtime_per_hour": "Minutes de fonctionnement du ventilateur par heure (0 = désactivé, 60 = toujours allumé). Le cycle n’est pas aligné sur l’horloge : il se décale naturellement selon le démarrage de HA.",
           "nat_vent_soft_start_enabled": "Si activé, le ventilateur de toute la maison peut démarrer lorsque les températures extérieure et intérieure sont égales (sans attendre que l’extérieur soit nettement plus frais), dès que la température extérieure du jour a passé son maximum et baisse : pour brasser l’air et évacuer la chaleur des combles et de l’inertie thermique, pas pour refroidir massivement. Activé par défaut ; désactivez-le si vous voulez que le ventilateur ne tourne que lorsque l’extérieur est nettement plus frais que l’intérieur. Les nuits humides, la protection contre l’air humide l’empêche de démarrer.",
           "humid_air_guard_enabled": "Activé, le ventilateur de toute la maison et la ventilation naturelle ne démarrent pas tant que l’air extérieur est trop humide : son point de rosée atteint ou dépasse le plafond, ou l’air extérieur est humide et nettement plus humide que celui de la maison. Une session en cours n’est pas arrêtée. Sans mesure d’humidité extérieure, rien ne change. Activé par défaut.",
-          "humid_air_guard_ceiling_f": "Point de rosée extérieur à partir duquel la protection contre l’air humide ne démarre jamais le ventilateur, quelle que soit l’humidité de la maison. Plus bas bloque plus de nuits. La protection se relâche juste en dessous."
+          "humid_air_guard_ceiling_f": "Point de rosée extérieur à partir duquel la protection contre l’air humide ne démarre jamais le ventilateur, quelle que soit l’humidité de la maison. Plus bas bloque plus de nuits. La protection se relâche juste en dessous.",
+          "fireplace_entity": "Facultatif. Un interrupteur, un interrupteur d'entrée ou un capteur binaire qui est allumé pendant que votre cheminée ou poêle à bois brûle. Tant qu'il est allumé, le chauffage reste à la température d'absence et la maison n'est pas rafraîchie. Pour la consommation d'une prise ou une règle de température, créez un capteur binaire modèle et choisissez-le ici.",
+          "fireplace_room_sensor": "Capteur de température facultatif dans la pièce de la cheminée. Avec lui, le ventilateur de la chaudière répartit la chaleur du feu tant que cette pièce est nettement plus chaude que le capteur principal, et les alertes de chaleur lisent cette pièce.",
+          "fireplace_off_when_away": "Quand tout le monde part, éteindre la cheminée et vous prévenir. Fonctionne si le signal est un interrupteur ou un interrupteur d'entrée. Activé par défaut."
         }
       },
       "occupancy": {

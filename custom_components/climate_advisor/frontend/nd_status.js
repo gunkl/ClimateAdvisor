@@ -87,7 +87,7 @@
   var FAN_SENTENCE = {
     disabled: 'fan_unmanaged', inactive: 'fan_off', active: 'fan_running', active_unconfirmed: 'fan_unconfirmed',
     running_manual_override: 'fan_running_manual', off_manual_override: 'fan_off_manual', running_untracked: 'fan_running_untracked',
-    running_thermostat: 'fan_running_thermostat', nat_vent_idle: 'fan_resting'
+    running_thermostat: 'fan_running_thermostat', running_fireplace: 'fan_running_fireplace', nat_vent_idle: 'fan_resting'
   };
   function fanSentence(name, d, field) {
     d = d || {};
@@ -187,6 +187,17 @@
           ? esc(t('thermal_learning_tail', { time: tlWhen(tl.tail_until) }))
           : esc(t('thermal_learning_paused', { since: tl.paused_since ? tlWhen(tl.paused_since) : '' }))) + '</div>';
       }
+    }
+    // Issue #1545: a fireplace burns: what Climate Advisor does about it (the hold itself is the status line above).
+    var fp = d.fireplace || null;
+    if (fp && fp.on) {
+      statusLine += '<div class="n" id="status-fireplace">' + esc(t(fp.circulating ? 'fireplace_on_circulating'
+        : 'fireplace_on', { whf: fp.whf ? 'yes' : 'no' })) + '</div>';
+      if (fp.signal_unavailable) {
+        statusLine += '<div class="n" id="status-fireplace-signal">' + esc(t('fireplace_signal_unavailable')) + '</div>';
+      }
+    } else if (fp && fp.learning_masked) {
+      statusLine += '<div class="n" id="status-fireplace-tail">' + esc(t('fireplace_tail')) + '</div>';
     }
     var cards = [];
     var metas = ((cd || {}).indoor_sensors || []).filter(function (m) { return latestReading(cd, m.id); });

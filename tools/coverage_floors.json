@@ -57,6 +57,7 @@
     "fan_thermostat_decision.py": 100.0,
     "fan_toggle_rate_limit.py": 100.0,
     "feels_like.py": 97.2,
+    "fireplace.py": 98.0,
     "fix_history.py": 100.0,
     "forecast_archive.py": 99.1,
     "humid_overcool.py": 100.0,

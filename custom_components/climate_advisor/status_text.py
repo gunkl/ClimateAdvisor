@@ -66,6 +66,7 @@ FAN_STATUS_CODES: dict[str, tuple[str, str]] = {
     "off (manual override)": ("off_manual_override", "status.fan_status.off_manual_override"),
     "running (untracked)": ("running_untracked", "status.fan_status.running_untracked"),
     "running (thermostat)": ("running_thermostat", "status.fan_status.running_thermostat"),
+    "running (fireplace)": ("running_fireplace", "status.fan_status.running_fireplace"),
     "nat-vent (session active, fan idle)": ("nat_vent_idle", "status.fan_status.nat_vent_idle"),
 }
 

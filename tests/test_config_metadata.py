@@ -56,6 +56,9 @@ EXPECTED_KEYS = {
     "fan_mode",
     "hvac_fan_restrict_mode",
     "fan_entity",
+    "fireplace_entity",  # Issue #1545
+    "fireplace_off_when_away",  # Issue #1545
+    "fireplace_room_sensor",  # Issue #1545
     "fan_state_entity",
     "fan_state_feedback",
     "fan_remote_entity",

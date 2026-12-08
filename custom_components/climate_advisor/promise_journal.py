@@ -97,6 +97,9 @@ class Reading:
     # zone does not serve (that breach is outside what the equipment or the lockout allows). None = unknown: judged.
     serves_heat: bool | None = None
     serves_cool: bool | None = None
+    # Issue #1545: True while a fireplace burns and heating is held at the Away range (someone home). P7 does not judge
+    # comfort then, as for Away (the fire warms the house; the hold is the occupant's choice). None = unknown.
+    fireplace_hold: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -531,6 +534,7 @@ class PromiseJournal:
             or last.occupancy != new.occupancy
             or last.serves_heat != new.serves_heat
             or last.serves_cool != new.serves_cool
+            or last.fireplace_hold != new.fireplace_hold
             or (last.indoor_f is None) != (new.indoor_f is None)
         ):
             return True

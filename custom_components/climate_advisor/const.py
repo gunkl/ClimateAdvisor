@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.14"
+VERSION = "1.0.15"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -313,6 +313,15 @@ HEATING_SYSTEM_UNDERFLOOR = "underfloor"
 HEATING_SYSTEM_OPTIONS = (HEATING_SYSTEM_FORCED_AIR, HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
 DEFAULT_HEATING_SYSTEM = HEATING_SYSTEM_FORCED_AIR
 EMITTER_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
+
+# Issue #1545: an optional fireplace / wood stove per zone, driven by the user's "fireplace on" signal (a switch, an
+# input_boolean or a binary_sensor; plug power or a temperature rule is the user's own template binary_sensor), an
+# optional fireplace-room temperature sensor (blower circulation, heat notices, the learning tail) and "turn the
+# fireplace off when everyone leaves" (a switch or input_boolean only). Options only; read with ``config.get``.
+CONF_FIREPLACE_ENTITY = "fireplace_entity"
+CONF_FIREPLACE_ROOM_SENSOR = "fireplace_room_sensor"
+CONF_FIREPLACE_OFF_WHEN_AWAY = "fireplace_off_when_away"
+DEFAULT_FIREPLACE_OFF_WHEN_AWAY = True
 
 # Fan control configuration
 CONF_FAN_ENTITY = "fan_entity"
@@ -1168,6 +1177,34 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             " schedule is active (the thermal model always uses the primary sensor). Falls back"
             " to the primary sensor if unavailable. Leave blank to disable."
         ),
+        "category": "sensors",
+    },
+    CONF_FIREPLACE_ENTITY: {
+        "label": "Fireplace On Signal",
+        "description": (
+            "Optional. A switch, helper toggle or binary sensor that is on while your fireplace or wood stove burns."
+            " While it is on, heating holds at the Away temperature and the house is not cooled. For plug power or a"
+            " temperature rule, make a template binary sensor and choose it here."
+        ),
+        "sensitive": False,
+        "category": "sensors",
+    },
+    CONF_FIREPLACE_ROOM_SENSOR: {
+        "label": "Fireplace Room Sensor",
+        "description": (
+            "Optional temperature sensor in the fireplace room. With it, the furnace blower spreads the fire's heat"
+            " while that room is well above the main sensor, and the heat notices read that room."
+        ),
+        "sensitive": False,
+        "category": "sensors",
+    },
+    CONF_FIREPLACE_OFF_WHEN_AWAY: {
+        "label": "Turn Fireplace Off When Away",
+        "description": (
+            "When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a"
+            " helper toggle. On by default."
+        ),
+        "sensitive": False,
         "category": "sensors",
     },
     CONF_INDOOR_HUMIDITY_ENTITY: {
@@ -2527,6 +2564,7 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "ai_investigator_enabled": DEFAULT_AI_INVESTIGATOR_ENABLED,
     "ai_investigator_requests_per_day": DEFAULT_AI_INVESTIGATOR_RPD,
     "hvac_season": DEFAULT_HVAC_SEASON,
+    CONF_FIREPLACE_OFF_WHEN_AWAY: DEFAULT_FIREPLACE_OFF_WHEN_AWAY,
 }
 _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
     {
@@ -2549,6 +2587,8 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         "vacation_toggle_entity",
         "guest_toggle_entity",
         "ai_task_entity",
+        CONF_FIREPLACE_ENTITY,
+        CONF_FIREPLACE_ROOM_SENSOR,
     }
 )
 for _key, _default in _METADATA_DEFAULTS.items():

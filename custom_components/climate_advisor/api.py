@@ -454,15 +454,25 @@ def _current_hold_payload(coordinator: Any) -> dict | None:
     return out if isinstance(out, dict) else None
 
 
-def _thermal_learning_payload(coordinator: Any) -> dict | None:
-    """``coordinator.thermal_learning_status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
-    fn = getattr(coordinator, "thermal_learning_status", None)
+def _live_status_payload(coordinator: Any, method: str) -> dict | None:
+    """``coordinator.<method>()`` read live, or None when unavailable (a dict only)."""
+    fn = getattr(coordinator, method, None)
     try:
         out = fn() if callable(fn) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the status body
-        _LOGGER.debug("thermal_learning payload unavailable", exc_info=True)
+        _LOGGER.debug("%s payload unavailable", method, exc_info=True)
         return None
     return out if isinstance(out, dict) else None
+
+
+def _thermal_learning_payload(coordinator: Any) -> dict | None:
+    """``coordinator.thermal_learning_status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
+    return _live_status_payload(coordinator, "thermal_learning_status")
+
+
+def _fireplace_payload(coordinator: Any) -> dict | None:
+    """``coordinator.fireplace_status()`` (Issue #1545), read live, or None (no fireplace, or unavailable)."""
+    return _live_status_payload(coordinator, "fireplace_status")
 
 
 class ClimateAdvisorStatusView(HomeAssistantView):
@@ -673,6 +683,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 # Issue #1545: {switch_on, excluded, reasons, paused_since, tail_until}: the Status tab's learning
                 # lines. Read live from the coordinator (the resolver), not from a stale data snapshot.
                 "thermal_learning": _thermal_learning_payload(coordinator),
+                # Issue #1545: {entity, on, since, hold, circulating, ...} when the zone has a fireplace, else None.
+                "fireplace": _fireplace_payload(coordinator),
                 "outdoor_temp": outdoor_temp_display,
                 "unit": unit,
                 # Issue #1341: the prose in the backend language, ``automation_status_msg`` ({key, params}) for the

@@ -2147,7 +2147,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Re-route the current job to the sources the selection and availability now pick; a refresh follows a
         change so the planner re-applies its setpoint to the new source. Never raises."""
         try:
-            changed = await self.automation_engine.reroute_heat_sources(why=why)
+            changed = await decide(self, self.automation_engine.reroute_heat_sources, why=why)
         except Exception:  # noqa: BLE001 - a re-route must never break a listener
             _LOGGER.warning("Heat sources: re-route failed (%s)", why, exc_info=True)
             return False
@@ -2231,7 +2231,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         async def _grace_over(_now: Any) -> None:
             self._source_grace_timers.pop(entity, None)
             try:
-                await self.automation_engine.revisit_heat_sources(why=f"grace on {entity} ended")
+                await decide(self, self.automation_engine.revisit_heat_sources, why=f"grace on {entity} ended")
             except Exception:  # noqa: BLE001 - a timer must never raise
                 _LOGGER.warning("Heat sources: revisit after the grace failed", exc_info=True)
 

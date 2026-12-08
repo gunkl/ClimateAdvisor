@@ -172,3 +172,40 @@ async def test_settings_and_the_entity_update_each_other(make_house):
     assert house.hass.states.get(_select_id(house)).state == "second"
     assert _mode(house, _SPLIT) == "heat"
     assert _mode(house, CLIMATE_ENTITY) == "off"
+
+
+async def _boiler_on_by_hand(house) -> None:
+    await house.hass.services.async_call(
+        "climate",
+        "set_hvac_mode",
+        {"entity_id": CLIMATE_ENTITY, "hvac_mode": "heat"},
+        blocking=True,
+        context=house._occupant_context(),
+    )
+    await house._drain()
+
+
+async def test_a_boiler_switched_on_by_hand_while_ha_is_down_is_left_on_after_the_restart(make_house):
+    house = await _house(make_house)
+    await _pick(house, "second")
+    assert _mode(house, CLIMATE_ENTITY) == "off"
+
+    mark = len(house.calls)
+    await house.restart(while_down=_boiler_on_by_hand)
+    assert house.coordinator.heat_source_setting() == "second"
+    assert _mode(house, CLIMATE_ENTITY) == "heat"
+    await house.advance(minutes=30)
+    ca_to_boiler = [c for c in _commands(house, CLIMATE_ENTITY, mark) if c.origin.startswith("ca:")]
+    assert ca_to_boiler == [], ca_to_boiler
+    assert _mode(house, _SPLIT) == "heat"
+
+
+async def test_a_manual_change_on_the_boiler_not_in_use_is_left_alone(make_house):
+    house = await _house(make_house)
+    await _pick(house, "second")
+    mark = len(house.calls)
+    await _boiler_on_by_hand(house)
+    await house.advance(minutes=20)
+    assert _mode(house, CLIMATE_ENTITY) == "heat"
+    ca_to_boiler = [c for c in _commands(house, CLIMATE_ENTITY, mark) if c.origin.startswith("ca:")]
+    assert ca_to_boiler == [], ca_to_boiler

@@ -185,13 +185,13 @@ def test_elapsed_times_are_real_seconds_across_a_dst_change_and_a_broken_clock_n
 
     paris = ZoneInfo("Europe/Paris")
     before = datetime(2026, 10, 25, 2, 59, tzinfo=paris)  # summer time; the clocks go back at 03:00
-    after = datetime(2026, 10, 25, 3, 1, tzinfo=paris)  # 2 minutes later on the wall, 62 real minutes later
+    after = datetime(2026, 10, 25, 3, 0, tzinfo=paris)  # 1 minute later on the wall, 61 real minutes later
     router = sr.SourceRouter(MAIN, SECOND)
     router.note_sent(MAIN, "off", before)
     assert not router.is_own_echo(MAIN, "off", after)
     assert not router.wrote_recently(MAIN, after)
     router.start_grace(SECOND, before, 30 * 60)
-    assert not router.in_grace(SECOND, after)  # a 30-minute grace: over, though the wall clock moved 2 minutes
+    assert not router.in_grace(SECOND, after)  # a 30-minute grace: over, though the wall clock moved 1 minute
     # A naive clock (only stubs) is never read as recent or as an endless grace.
     naive = datetime(2026, 12, 8, 10, 0)
     assert not router.is_own_echo(MAIN, "off", naive)

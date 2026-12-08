@@ -2105,6 +2105,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         router = getattr(getattr(self, "automation_engine", None), "source_router", None)
         return router if isinstance(router, SourceRouter) else None
 
+    def _guard_climate_state(self) -> Any:
+        """The thermostat state the house-protecting reads use: with a second thermostat the most active source
+        (``AutomationEngine.zone_guard_state``), else the controlled thermostat's state."""
+        if self._source_router() is not None:
+            return self.automation_engine.zone_guard_state()
+        return self.hass.states.get(self._control_climate_entity())
+
     def _control_climate_entity(self) -> str:
         """The thermostat Climate Advisor drives now: the engine's lead source with a second thermostat, else the
         main thermostat (``climate_entity``). Mode, setpoint, fan and hvac_action reads of "the thermostat" use it;
@@ -2147,7 +2154,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Re-route the current job to the sources the selection and availability now pick; a refresh follows a
         change so the planner re-applies its setpoint to the new source. Never raises."""
         try:
-            changed = await decide(self, self.automation_engine.reroute_heat_sources, why=why)
+            changed = bool(await decide(self, self.automation_engine.reroute_heat_sources, why=why))
         except Exception:  # noqa: BLE001 - a re-route must never break a listener
             _LOGGER.warning("Heat sources: re-route failed (%s)", why, exc_info=True)
             return False
@@ -2174,7 +2181,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return False
         if self._source_runs(router, router.second):
             return True
-        return bool(router.initialized and router.main not in router.active and self._source_runs(router, router.main))
+        if not (router.initialized and router.main not in router.active and self._source_runs(router, router.main)):
+            return False
+        # The main thermostat runs outside the current job (switched on by hand). It is in its own role, and learns
+        # as a one-thermostat zone does, when the selection would run that mode on it (e.g. Main selected and the job
+        # Off); it is masked only when the selection gives that mode to the other source.
+        engine = self.automation_engine
+        main_state = self.hass.states.get(router.main)
+        mode = str(getattr(main_state, "state", "") or "")
+        plan = router.plan(engine.heat_source_selection(), engine._source_views(router), mode)
+        return router.main not in plan.active
 
     def _source_runs(self, router: SourceRouter, entity: str) -> bool:
         """Whether ``entity`` heats or cools now (its hvac_action, else the mode it was last left in)."""
@@ -2254,6 +2270,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._async_other_source_changed(event)
         await self._async_source_availability_changed(event)
 
+    @_whf_safety_after_event(_whf_after_thermostat_event)
     async def _async_other_source_changed(self, event: Event) -> None:
         """The thermostat NOT in use changed: equipment facts, a session that ran on it ending, and a manual change.
 
@@ -2321,6 +2338,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if own:
             return
         grace_s = float(self.config.get(CONF_MANUAL_GRACE_PERIOD, DEFAULT_MANUAL_GRACE_SECONDS))
+        if mode_changed:
+            self.automation_engine.note_source_hand_mode(str(new_state.state))  # rule 2: their newer action
         router.start_grace(entity, now, grace_s, mode=str(new_state.state))
         self._arm_source_grace_end(entity, grace_s)
         _LOGGER.info(
@@ -3148,7 +3167,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         passes through here -- and resets the moment either reads off. Feeds the rule-2 state backstop.
         """
         fan_mode = self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
-        state = self.hass.states.get(self._control_climate_entity())
+        state = self._guard_climate_state()
         both = (
             fan_mode in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH)
             and state is not None
@@ -17111,7 +17130,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _promise_reading_now(self, now: datetime) -> _PromiseReading:
         """One ground-truth observation for the journal (all temperatures internal degF)."""
         unit = self.config.get("temp_unit", "fahrenheit")
-        cs = self.hass.states.get(self._control_climate_entity())
+        cs = self._guard_climate_state()  # Issue #1546: the AC / fan mutex promise sees every source
         mode = cs.state if cs is not None and cs.state not in ("unavailable", "unknown", "") else None
         attrs = cs.attributes if cs is not None else {}
         action = attrs.get("hvac_action") or None

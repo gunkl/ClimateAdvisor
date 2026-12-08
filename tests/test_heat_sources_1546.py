@@ -641,6 +641,18 @@ def test_a_boiler_switched_on_by_hand_while_second_is_selected_is_masked_out_of_
     assert "second_source" in coord.learning_exclusion()
 
 
+def test_main_switched_on_by_hand_with_main_selected_and_the_job_off_learns_from_its_own_run():
+    coord, hass, scheduler, _ = _coordinator(main="off", sec="off")
+    router = coord.automation_engine.source_router
+    with scheduler.installed():
+        asyncio.run(coord.automation_engine._set_hvac_mode("off", reason="t"))  # Climate Advisor's job: Off
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
+        scheduler.advance_by(1)
+    assert router.initialized and router.active == ()
+    assert coord._second_source_running() is False, "main's own run is masked out of its own learning"
+    assert "second_source" not in coord.learning_exclusion()
+
+
 def test_second_source_off_or_unavailable_is_never_running():
     coord, hass, scheduler, _ = _coordinator(selection="both", sec="off", sec_attrs={"hvac_action": "heating"})
     assert coord._second_source_running() is False
@@ -819,7 +831,7 @@ def test_revisit_after_the_grace_takes_the_both_source_back():
     _run(scheduler, engine.revisit_heat_sources(why="test"))
     calls = _calls(hass, n)
     assert ("set_hvac_mode", SECOND, "heat", None) in calls
-    assert ("set_temperature", SECOND, None, 69.0) in calls
+    assert ("set_temperature", SECOND, "heat", 69.0) in calls  # the normal setpoint path (limits, own adjustments)
     assert hass.states.get(SECOND).state == "heat"
 
 
@@ -1312,3 +1324,82 @@ def test_the_ai_configuration_names_the_second_thermostats_setting():
     assert "second_main_sensor_location: remote (remote:" in text
     coord = SimpleNamespace(config={}, thermal_learning_status=lambda: {"excluded": False, "reasons": []})
     assert "second_main_sensor_location" not in asyncio.run(build_config_context(None, coord))
+
+
+def test_release_in_both_puts_the_other_source_back_from_the_overcool_lowering():
+    from custom_components.climate_advisor.humid_overcool import PHASE_ACTIVE, OvercoolState
+
+    engine, hass, scheduler = _steer_engine(
+        selection="both", main_modes=SPLIT_MODES, main_loc="thermostat", second_loc="thermostat"
+    )
+    hass.states.async_set(MAIN, "cool", {"hvac_modes": SPLIT_MODES, "temperature": 75.0})
+    hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "temperature": 75.0})
+    engine._overcool = OvercoolState(phase=PHASE_ACTIVE, magnitude_f=1.5)
+    engine._overcool_gate_and_reason = lambda now: ("open", None)
+    _write(engine, scheduler, 75.0, "cool")
+    assert _sp(hass, MAIN) == [73.5] and _sp(hass, SECOND) == [73.5]
+    n = len(hass.action_log)
+    _run(scheduler, engine.release_command_adjustments())
+    assert _sp(hass, MAIN, n) == [75.0]
+    assert _sp(hass, SECOND, n) == [75.0], "the split was left at the humid-overcool lowering"
+
+
+def test_a_source_rejoining_both_after_its_grace_gets_its_own_value_not_the_leads_offset():
+    engine, hass, scheduler = _steer_engine(selection="both", main_loc="remote", second_loc="thermostat")
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN)[-1] == 70.0  # the boiler holds 68 + its own 2
+    hass.states.async_set(SECOND, "off", {"hvac_modes": SPLIT_MODES, "temperature": 68.0})
+    engine.source_router.start_grace(SECOND, NOW - timedelta(hours=1), 1800, mode="off")  # already over
+    n = len(hass.action_log)
+    _run(scheduler, engine.revisit_heat_sources(why="test"))
+    assert _sp(hass, SECOND, n) == [68.0], "the split must not get the boiler's offset"
+    assert hass.states.get(SECOND).state == "heat"
+
+
+def test_the_setpoint_nudge_goes_to_the_lead_only():
+    engine, hass, scheduler = _steer_engine(selection="both", main_loc="remote", second_loc="thermostat")
+    _write(engine, scheduler)
+    seen: list = []
+    real = engine._source_command_plan
+
+    def spy(service, data):
+        offs, fanout = real(service, data)
+        seen.append((dict(data), engine.__dict__.get("_steer_lead_only"), fanout))
+        return offs, fanout
+
+    engine._source_command_plan = spy
+    engine.__dict__["_steer_lead_only"] = True  # what the nudge sets around its call
+    _run(scheduler, engine._call_climate("set_temperature", {"entity_id": MAIN, "temperature": 67.0}, "nudge"))
+    assert seen and seen[-1][2] == [], "the nudge (with the lead's offset) was copied to the split"
+    src = (_PKG / "automation.py").read_text(encoding="utf-8")
+    nudge = src[src.index("# Issue #1546: the nudge is for the lead's dedupe only") :][:400]
+    assert 'self.__dict__["_steer_lead_only"] = True' in nudge
+
+
+def test_the_carry_over_after_a_restart_is_the_comfort_target_not_the_old_sources_offset_setpoint():
+    engine, hass, scheduler = _steer_engine()
+    engine._pending_setpoint_target = engine._pending_setpoint_mode = None
+    engine._remote_target_f = engine._remote_target_mode = None  # a restart: nothing remembered
+    hass.states.async_set(MAIN, "heat", {"hvac_modes": BOILER_MODES, "temperature": 70.0})  # 68 + its offset of 2
+    with scheduler.installed():
+        assert engine._carry_target_f("heat", hass.states.get(MAIN)) == 68.0
+
+
+def test_removing_a_zone_drops_its_grace_store():
+    from unittest.mock import patch
+
+    from custom_components.climate_advisor import async_remove_entry
+
+    removed = SimpleNamespace(entry_id="gone", data={})
+    hass = MagicMock()
+    hass.data = {"climate_advisor_source_grace": {"gone": {SECOND: NOW}, "kept": {SECOND: NOW}}}
+    hass.config_entries.async_entries.return_value = [removed]
+    hass.async_add_executor_job = AsyncMock()
+    with (
+        patch("custom_components.climate_advisor.ir.async_get", return_value=MagicMock()),
+        patch("custom_components.climate_advisor.ir.async_delete_issue"),
+        patch("custom_components.climate_advisor.preferred_ai_task_entity", return_value=None),
+    ):
+        asyncio.run(async_remove_entry(hass, removed))
+    assert hass.data["climate_advisor_source_grace"] == {"kept": {SECOND: NOW}}

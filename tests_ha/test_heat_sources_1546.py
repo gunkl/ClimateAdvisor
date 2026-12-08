@@ -399,3 +399,75 @@ async def test_the_splits_own_remote_setting_alone_starts_the_loop(make_house):
     mark = len(house.calls)
     await house.advance(seconds=75)
     assert _raises(house, _SPLIT, mark, plain) == [plain + 2.0], "the split's setting alone must run the loop"
+
+
+# ------------------------------------------------------------ the whole-house fan / AC lock-out sees every source
+async def _fan_house(make_house, *, press: bool = True, debounce_s: int = 30):
+    house = await make_house(
+        fan="whf",
+        contacts=["window"],
+        startup="settled",
+        initial_indoor_f=72.0,
+        outdoor_f=72.0,
+        high_f=74.0,
+        low_f=62.0,
+        before_ca_setup=_add_split,
+        ca_config={
+            "second_climate_entity": _SPLIT,
+            "fan_min_runtime_per_hour": 0,
+            "sensor_debounce_seconds": debounce_s,
+            "manual_grace_seconds": 1800,
+        },
+    )
+    await house.open("window")
+    await house.advance(minutes=2)
+    if not press:
+        return house
+    await house.coordinator.async_request_refresh()
+    await house.hass.async_block_till_done()
+    await house.advance(seconds=3)
+    await house.occupant_presses_fan(True)
+    for _ in range(30):
+        await house.advance(seconds=1)
+    assert house.fan.is_on, "precondition: the occupant's fan runs"
+    return house
+
+
+async def _split_by_hand(house, mode: str) -> None:
+    await house.hass.services.async_call(
+        "climate",
+        "set_hvac_mode",
+        {"entity_id": _SPLIT, "hvac_mode": mode},
+        blocking=True,
+        context=house._occupant_context(),
+    )
+    await house._drain()
+
+
+async def test_cooling_switched_on_by_hand_on_the_split_not_in_use_stops_the_whole_house_fan(make_house):
+    house = await _fan_house(make_house)
+    assert house.coordinator.automation_engine.climate_entity == CLIMATE_ENTITY  # Main leads; the split is not in use
+    mark = len(house.calls)
+    await _split_by_hand(house, "cool")
+    for _ in range(3):  # at once: the split's own change runs the lock-out (no wait for the 15 s tick)
+        await house.advance(seconds=1)
+    fan_offs = [
+        c for c in house.calls[mark:] if c.origin.startswith("ca:") and c.domain == "fan" and c.service == "turn_off"
+    ]
+    assert fan_offs, "the AC on the split and the whole-house fan ran together"
+    assert not house.fan.is_on
+    assert _mode(house, _SPLIT) == "cool", "the occupant's newer action (cooling) wins, as with one thermostat"
+
+
+async def test_a_fan_pressed_beside_the_split_cooling_by_hand_turns_the_split_off_too(make_house):
+    house = await _fan_house(make_house, press=False, debounce_s=3600)  # a window open, no door/window pause yet
+    await _split_by_hand(house, "cool")  # in its manual-change grace from here on
+    await house.advance(seconds=40)
+    await house.coordinator.async_request_refresh()
+    await house.hass.async_block_till_done()
+    await house.advance(seconds=3)
+    await house.occupant_presses_fan(True)  # the newer action: the fan wins, all heating/cooling goes off
+    for _ in range(30):
+        await house.advance(seconds=1)
+    assert house.fan.is_on, "the occupant's newer fan press must win"
+    assert _mode(house, _SPLIT) == "off", "the split's grace must not keep the AC running beside the fan"

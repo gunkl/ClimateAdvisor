@@ -914,6 +914,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650
+    # Issue #1546: the zone's manual-change grace deadlines (kept across a reload) go with it.
+    grace_stores = hass.data.get(f"{DOMAIN}_source_grace")
+    if isinstance(grace_stores, dict):
+        grace_stores.pop(entry.entry_id, None)
     try:
         await hass.async_add_executor_job(
             remove_entry_scoped_files, Path(hass.config.config_dir), entry.entry_id, ENTRY_SCOPED_FILES

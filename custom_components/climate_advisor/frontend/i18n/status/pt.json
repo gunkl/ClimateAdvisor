@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "janela ou porta acabada de abrir",
   "status.remote_offset.gate_door_window_pause": "em pausa por janela ou porta aberta",
   "status.remote_offset.gate_fan": "ventoinha a funcionar",
+  "status.remote_offset.gate_fireplace": "lareira acesa",
   "status.remote_offset.gate_occupant_change": "alterou o termóstato",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "alteração manual",

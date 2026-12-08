@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "窓またはドアが開いたばかり",
   "status.remote_offset.gate_door_window_pause": "窓またはドアが開いているため一時停止中",
   "status.remote_offset.gate_fan": "ファン運転中",
+  "status.remote_offset.gate_fireplace": "暖炉が燃焼中",
   "status.remote_offset.gate_occupant_change": "サーモスタットを変更しました",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "手動変更",

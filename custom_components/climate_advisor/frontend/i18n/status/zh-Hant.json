@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "門窗剛打開",
   "status.remote_offset.gate_door_window_pause": "因門窗開啟而暫停",
   "status.remote_offset.gate_fan": "風扇運轉中",
+  "status.remote_offset.gate_fireplace": "壁爐正在燃燒",
   "status.remote_offset.gate_occupant_change": "您調整了溫控器",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "手動變更",

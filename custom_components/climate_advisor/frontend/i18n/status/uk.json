@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "вікно або двері щойно відчинили",
   "status.remote_offset.gate_door_window_pause": "призупинено через відчинене вікно чи двері",
   "status.remote_offset.gate_fan": "вентилятор працює",
+  "status.remote_offset.gate_fireplace": "камін горить",
   "status.remote_offset.gate_occupant_change": "термостат змінено вручну",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "ручна зміна",

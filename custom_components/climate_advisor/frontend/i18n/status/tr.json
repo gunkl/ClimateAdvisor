@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "pencere veya kapı az önce açıldı",
   "status.remote_offset.gate_door_window_pause": "açık pencere veya kapı nedeniyle duraklatıldı",
   "status.remote_offset.gate_fan": "fan çalışıyor",
+  "status.remote_offset.gate_fireplace": "şömine yanıyor",
   "status.remote_offset.gate_occupant_change": "termostatı siz değiştirdiniz",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "manuel değişiklik",

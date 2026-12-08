@@ -7486,24 +7486,30 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH)
 
     def fireplace_status(self) -> dict[str, Any] | None:
-        """The Status / API / diagnostics / AI view of the fireplace, None when the zone has none configured."""
+        """The Status / API / diagnostics / AI view of the fireplace, None when the zone has none configured.
+
+        Temperatures (``held``, ``room``) are in the zone's display unit (``unit``), like the other status fields.
+        """
         entity = self._fireplace_entity()
         session = self._fireplace_session()
         if entity is None and not session.active and session.off_at is None:
             return None
+        unit = self.config.get("temp_unit", "fahrenheit")
+        held_f, room_f = self._fireplace_held_f(), self._fireplace_room_f()
         return {
             "entity": entity,
             "on": session.active,
             "since": session.on_since.isoformat() if session.on_since else None,
             "hold": self.automation_engine.fireplace_hold_active() is True,
-            "held_f": self._fireplace_held_f(),
+            "held": display_temp(held_f, unit) if held_f is not None else None,
+            "unit": unit,
             "whf": self._fireplace_zone_has_whf(),
             "circulating": session.blower_on,
             "blower_left_to_occupant": session.blower_declined,
             "learning_masked": session.active or session.off_at is not None,
             "tail_from": session.off_at.isoformat() if session.off_at else None,
             "signal_unavailable": session.signal_lost_since is not None,
-            "room_f": self._fireplace_room_f(),
+            "room": display_temp(room_f, unit) if room_f is not None else None,
         }
 
     def _subscribe_fireplace_listeners(self) -> None:

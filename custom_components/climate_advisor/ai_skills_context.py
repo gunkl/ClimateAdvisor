@@ -1543,9 +1543,9 @@ def _fireplace_line(coordinator: Any) -> str:
         parts = [f"  fireplace: {'on' if status.get('on') else 'off'} (signal {status.get('entity') or 'none'})"]
         no_fan = ", no whole-house fan" if status.get("whf") else ""
         if status.get("hold"):
-            held = status.get("held_f")
-            unit = getattr(coordinator, "config", {}).get("temp_unit", "fahrenheit")
-            at = f" ({format_temp(float(held), unit)})" if isinstance(held, (int, float)) else ""
+            held = status.get("held")  # display unit
+            sym = UNIT_SYMBOL.get(str(status.get("unit")), "")
+            at = f" ({float(held):g}{sym})" if isinstance(held, (int, float)) else ""
             parts.append(f", heating held at the Away range{at}; no cooling{no_fan}")
         elif status.get("on"):
             parts.append(f", nobody home: setback applies; no cooling{no_fan}")

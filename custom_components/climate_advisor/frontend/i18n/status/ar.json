@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "فُتحت نافذة أو باب للتو",
   "status.remote_offset.gate_door_window_pause": "متوقف مؤقتًا بسبب نافذة أو باب مفتوح",
   "status.remote_offset.gate_fan": "المروحة تعمل",
+  "status.remote_offset.gate_fireplace": "المدفأة مشتعلة",
   "status.remote_offset.gate_occupant_change": "غيّرتَ إعداد الثرموستات",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "تغيير يدوي",

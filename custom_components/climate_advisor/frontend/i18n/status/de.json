@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "Fenster oder Tür gerade geöffnet",
   "status.remote_offset.gate_door_window_pause": "pausiert wegen offenem Fenster oder offener Tür",
   "status.remote_offset.gate_fan": "Ventilator läuft",
+  "status.remote_offset.gate_fireplace": "Kamin brennt",
   "status.remote_offset.gate_occupant_change": "du hast das Thermostat geändert",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "manuelle Änderung",

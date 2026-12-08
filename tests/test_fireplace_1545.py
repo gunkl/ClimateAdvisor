@@ -979,3 +979,38 @@ def test_activity_and_ai_say_the_held_temperature_and_name_the_whole_house_fan_o
     assert f.events("fireplace_on")[0]["held_f"] == pytest.approx(62.0) and f.events("fireplace_on")[0]["whf"] is False
     line = _fireplace_line(f.coord)
     assert "62" in line and "whole-house" not in line
+
+
+# ================================================================== merge with #1838 (remote main sensor steering)
+
+
+def test_a_remote_main_sensor_never_lifts_the_fire_hold_above_the_away_temperature():
+    """Issue #1838 x #1545: the remote-sensor loop stands down while the fire hold is on (the hold is a ceiling)."""
+    from tests.test_remote_main_sensor_1838 import REMOTE_CFG, Zone
+
+    z = Zone(config={**REMOTE_CFG, "setback_heat": 62.0, "setback_cool": 80.0}, room_f=59.0)  # main sensor reads cold
+    z.engine.set_fireplace_state(lock=True, circulating=False)
+    assert z.engine.fireplace_hold_active()
+    gate, reason = z.engine._remote_offset_gate_and_reason()
+    assert reason == "fireplace" and gate.name == "CLOSED"
+    z.write(62.0)  # the fire hold: heating at the Away temperature
+    for _ in range(6):
+        z.check()
+        z.advance(900)
+    assert z.sp() and max(z.sp()) <= 62.0, z.sp()
+    assert not z.engine._remote_offset_applied_f  # no offset in force (None or 0)
+    z.engine.set_fireplace_state(lock=False, circulating=False)  # the control: no fire, the loop steers again
+    z.write(68.0)
+    z.check()
+    assert max(z.sp()) > 68.0
+
+
+def test_fireplace_status_reports_temperatures_in_the_display_unit(fires):
+    f = fires(temp_unit="celsius")
+    f.set_signal(30, "on")
+    f.room(40, 71.6)  # 22 C
+    st = f.coord.fireplace_status()
+    assert st["unit"] == "celsius" and st["room"] == pytest.approx(22.0, abs=0.1)
+    assert st["held"] == pytest.approx((62.0 - 32) / 1.8, abs=0.1)  # the Away floor, 16.7 C
+    assert "held_f" not in st and "room_f" not in st
+    assert "16.7°C" in _fireplace_line(f.coord)

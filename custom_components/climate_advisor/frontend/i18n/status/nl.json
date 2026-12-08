@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "raam of deur net geopend",
   "status.remote_offset.gate_door_window_pause": "gepauzeerd vanwege open raam of deur",
   "status.remote_offset.gate_fan": "ventilator draait",
+  "status.remote_offset.gate_fireplace": "haard brandt",
   "status.remote_offset.gate_occupant_change": "je hebt de thermostaat gewijzigd",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "handmatige wijziging",

@@ -7886,6 +7886,10 @@ class AutomationEngine:
         reason: str | None = None
         if self._manual_change_protected():
             reason = "occupant_change"
+        elif self.fireplace_hold_active():
+            # Issue #1545 x #1838: the fire hold is an occupant-driven stand-down. The fire is why the main sensor reads
+            # as it does, and the hold (the Away temperature) is a ceiling no offset may lift.
+            reason = "fireplace"
         else:
             scheduled = decide_scheduled_band_gate(
                 occupancy_mode=self._occupancy_mode,

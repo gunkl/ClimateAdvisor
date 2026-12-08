@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "창문이나 문이 방금 열림",
   "status.remote_offset.gate_door_window_pause": "열린 창문이나 문 때문에 일시 정지됨",
   "status.remote_offset.gate_fan": "팬 작동 중",
+  "status.remote_offset.gate_fireplace": "벽난로 켜짐",
   "status.remote_offset.gate_occupant_change": "온도 조절기를 직접 변경함",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "수동 변경",

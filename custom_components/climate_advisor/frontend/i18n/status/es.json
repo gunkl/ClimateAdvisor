@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "ventana o puerta recién abierta",
   "status.remote_offset.gate_door_window_pause": "en pausa por una ventana o puerta abierta",
   "status.remote_offset.gate_fan": "ventilador en marcha",
+  "status.remote_offset.gate_fireplace": "chimenea encendida",
   "status.remote_offset.gate_occupant_change": "cambiaste el termostato",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "cambio manual",

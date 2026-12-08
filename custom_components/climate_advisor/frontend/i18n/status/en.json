@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "window or door just opened",
   "status.remote_offset.gate_door_window_pause": "paused for an open window or door",
   "status.remote_offset.gate_fan": "fan running",
+  "status.remote_offset.gate_fireplace": "fireplace burning",
   "status.remote_offset.gate_occupant_change": "you changed the thermostat",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "manual override",

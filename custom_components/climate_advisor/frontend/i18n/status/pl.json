@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "okno lub drzwi właśnie otwarto",
   "status.remote_offset.gate_door_window_pause": "wstrzymano z powodu otwartego okna lub drzwi",
   "status.remote_offset.gate_fan": "wentylator działa",
+  "status.remote_offset.gate_fireplace": "kominek się pali",
   "status.remote_offset.gate_occupant_change": "termostat zmieniono ręcznie",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "ręczna zmiana",

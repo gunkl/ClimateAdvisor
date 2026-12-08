@@ -5002,7 +5002,7 @@ check comparing the thermostat with the band edge), which reads like a disagreem
   `REMOTE_OFFSET_EXIT_GRACE_S`) or the failed-write back-off (`backing_off`), #1194 c), `inactive` (primary sensor in
   use: no loop), `stale`
   (remote reading older than 120 min), `gated` (an owner: `occupant_change`, `override`, `away`,
-  `door_window_pause`, `fan`, `window_open`), `frozen` (door/window open inside its debounce, `debounce`), `waiting` (the
+  `door_window_pause`, `fan`, `window_open`, `fireplace` (#1545: the fire hold)), `frozen` (door/window open inside its debounce, `debounce`), `waiting` (the
   context just began and the loop holds its first decision until the context's own band is written,
   `_remote_awaiting_context_band`, `detail` `context_band`, #1194 c),
   `clamped` (last stored reason `at_cap`; `ClampLimit.CAP` = the +4 F / +2 C cap, `ClampLimit.BAND_EDGE` = the
@@ -5375,6 +5375,8 @@ One `FireplaceSession` per zone (`fireplace.py`, pure; the coordinator glue is `
 
 **Hold.** `AutomationEngine.fireplace_hold_active()` = lockout and occupancy not away/vacation. `_fireplace_band(band, c)` replaces the band at both the decision band (`_resolved_comfort_band`) and the single write choke point (`_apply_comfort_band`): floor = min(Away floor, band floor), ceiling = max(Away ceiling, band ceiling), active edge `floor`, context `away`, reason `reason_fireplace_hold`. The Away band is `resolve_active_band(c, config, occupancy_mode=away)` (`setback_heat` / `setback_cool` with no classification). Written through the normal thermostat command path. Time-of-use banks are not run while the fire burns (`_zone_bank_allowed` False). Away/vacation: the hold ends and the setback applies; the cooling and fan lockouts stay.
 
+**Remote-sensor loop (#1838 / #1194).** The fire hold closes the remote-offset gate (`_remote_offset_gate_and_reason` reason `fireplace`, checked right after the occupant's own change): no offset is added to the held setpoint, so a remote main sensor (or the bedroom sensor) never lifts the hold above the Away temperature. The fire is why the house reads as it does, and the hold is a ceiling.
+
 **Cooling.** The zone capability resolver gets `fireplace_cool_locked`: the cool family is unavailable with reason `fireplace`, policy-locked, **no safety release**. `service_from` keeps a fireplace-locked family *served* (plans, briefings and promises still count on it: a fire is temporary) and excused from judging.
 
 **Fans.** `_activate_fan` refuses every Climate Advisor fan start while the lockout is on (`_fan_start_runtime_refusal` = `fireplace on`). When the fire is lit, a Climate Advisor fan session (nat-vent, economizer, fan cycle) is ended (`stop_fan_for_fireplace`).
@@ -5393,7 +5395,7 @@ Thresholds from the two-node simulation (`tools/sim_harness/fire_night.py`: the 
 
 **Turning it off** (HA-BOUNDARY-EXCEPTIONS; zones that share one signal send one turn-off and one notice, `_FIREPLACE_TURN_OFF_KEY`, 10 min): an `input_boolean` signal on for `MANUAL_AUTO_OFF_S` (6 h) is turned off once per fire; when everyone leaves (the confirmed occupancy change to away/vacation) a `switch` / `input_boolean` that reads on is turned off when `fireplace_off_when_away` is on (default). Each is notified; observe-only sends nothing and says the fireplace is still on.
 
-**Surfaces.** `CurrentHold.fireplace`; `hold_sentence_msg` gives the one sentence (`status.hold.fireplace`) used by Status (`fireplace_hold`), Next Action, the briefing and the thresholds quote; `current_hold_payload` kind `fireplace`; the chart draws the current hour as the hold (`_chart_fireplace_band`); the fan status `running (fireplace)`; `/status` `fireplace` (`fireplace_status()`); the AI configuration context line; Activity events `fireplace_on` / `fireplace_off` / `fireplace_turned_off` / `fireplace_circulation_started` / `_stopped` / `_released`.
+**Surfaces.** `CurrentHold.fireplace`; `hold_sentence_msg` gives the one sentence (`status.hold.fireplace`) used by Status (`fireplace_hold`), Next Action, the briefing and the thresholds quote; `current_hold_payload` kind `fireplace`; the chart draws the current hour as the hold (`_chart_fireplace_band`); the fan status `running (fireplace)`; `/status` `fireplace` (`fireplace_status()`; `held` and `room` in the display unit named by `unit`); the AI configuration context line; Activity events `fireplace_on` / `fireplace_off` / `fireplace_turned_off` / `fireplace_circulation_started` / `_stopped` / `_released`.
 
 ## Next Action and Next Automation read the operation timeline (Issue #1230 R3b)
 

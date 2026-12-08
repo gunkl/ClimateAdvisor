@@ -238,6 +238,7 @@
   "status.remote_offset.gate_debounce": "खिड़की या दरवाज़ा अभी खुला है",
   "status.remote_offset.gate_door_window_pause": "खुली खिड़की या दरवाज़े के कारण रुका हुआ",
   "status.remote_offset.gate_fan": "पंखा चल रहा है",
+  "status.remote_offset.gate_fireplace": "फ़ायरप्लेस जल रहा है",
   "status.remote_offset.gate_occupant_change": "आपने थर्मोस्टैट बदला",
   "status.remote_offset.gate_other": "{reason}",
   "status.remote_offset.gate_override": "मैन्युअल बदलाव",

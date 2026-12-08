@@ -399,6 +399,7 @@ GATE_REASON_KEYS: dict[str, str] = {
     "fan": "status.remote_offset.gate_fan",
     "window_open": "status.remote_offset.gate_window_open",
     "debounce": "status.remote_offset.gate_debounce",
+    "fireplace": "status.remote_offset.gate_fireplace",  # Issue #1545: the fire hold
 }
 
 _CONTEXT_LABEL_KEYS: dict[str, str] = {

@@ -1,0 +1,178 @@
+{
+  "name": "fireplace_1545_evening_no_room_sensor",
+  "description": "Fireplace evening (no room sensor: the hold only, no circulation): lit 30 min in, burns 4 h; closed-loop, realised events.",
+  "config": {
+    "climate_entity": "climate.test_thermostat",
+    "comfort_heat": 68.0,
+    "comfort_cool": 74.0,
+    "setback_heat": 62.0,
+    "setback_cool": 80.0,
+    "sleep_heat": 66.0,
+    "sleep_cool": 72.0,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "thermostat_fan_modes": [
+      "auto",
+      "on"
+    ],
+    "fireplace_entity": "switch.fireplace"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "events": [
+    {
+      "time": "2026-11-20T17:29:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T17:29:00",
+      "type": "external_entity_state_change",
+      "entity": "switch.fireplace",
+      "state": "off"
+    },
+    {
+      "time": "2026-11-20T17:29:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle"
+    },
+    {
+      "time": "2026-11-20T17:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 36.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 36.0
+    },
+    {
+      "time": "2026-11-20T17:41:00",
+      "type": "temp_update",
+      "indoor_f": 67.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T18:00:00",
+      "type": "external_entity_state_change",
+      "entity": "switch.fireplace",
+      "state": "on"
+    },
+    {
+      "time": "2026-11-20T18:04:00",
+      "type": "temp_update",
+      "indoor_f": 67.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T18:31:00",
+      "type": "temp_update",
+      "indoor_f": 66.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T19:10:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T20:18:00",
+      "type": "temp_update",
+      "indoor_f": 65.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:00:00",
+      "type": "external_entity_state_change",
+      "entity": "switch.fireplace",
+      "state": "off"
+    },
+    {
+      "time": "2026-11-20T22:00:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "heating"
+    },
+    {
+      "time": "2026-11-20T22:04:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:10:00",
+      "type": "temp_update",
+      "indoor_f": 66.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:17:00",
+      "type": "temp_update",
+      "indoor_f": 67.0,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:24:00",
+      "type": "temp_update",
+      "indoor_f": 67.5,
+      "outdoor_f": 42.0
+    },
+    {
+      "time": "2026-11-20T22:30:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle"
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-20T21:59:00",
+      "since": "2026-11-20T17:59:59",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "values": [
+        62.0
+      ],
+      "reason": "While the fire burns heating holds at the Away temperature (62 F), one write."
+    },
+    {
+      "at": "2026-11-20T18:01:00",
+      "expect": "event_emitted",
+      "track": "integration",
+      "event": "fireplace_on",
+      "reason": "The signal turned on: the lockout starts."
+    },
+    {
+      "at": "2026-11-20T22:01:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "value": 68.0,
+      "reason": "The fire ended: the comfort band (68 F) returns at once."
+    }
+  ],
+  "notes": [
+    "Issue #1545 (fireplace). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true); events realised closed-loop by tools/sim_harness/fire_night.py (the toy house plus the fireplace room as a second thermal node, the blower coupling them).",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'Fireplace (Issue #1545)'.",
+    "(c) Occupant outcome if this regressed: the furnace heats against a burning fire, or the fire's heat stays in one room."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Away hold while the fire burns; circulation only with a room sensor.",
+    "observed_behavior": "62 F during the fire, 68 F at its end.",
+    "expected_behavior": "Issue #1545 fireplace behaviour."
+  },
+  "issue": 1545,
+  "source": "Issue #1545: fireplace two-node closed-loop harness (tools/sim_harness/fire_night.py)"
+}

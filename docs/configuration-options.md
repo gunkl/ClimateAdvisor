@@ -216,6 +216,60 @@ Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids'
 | **Nat-Vent Soft-Start** `nat_vent_soft_start_enabled` | Lets the whole-house fan start when outside is about as warm as inside, once today's outdoor peak has passed and it is cooling down. This moves air and purges a hot attic early. Turn off to run the fan only when outside is clearly cooler. On humid nights the Humid-Air Guard keeps it from starting. Configure only. | On | On, Off |
 | **Humid-Air Guard** `humid_air_guard_enabled` | Keeps humid outdoor air out (Issue #1691): while the outdoor dew point is at or above the ceiling below, or is 55 °F or more and at least 2 °F above the house's, the whole-house fan, the blower and the window-cooling economizer do not start their fan. A session already running is not stopped; a house with no fan is unaffected. Without an outdoor humidity reading (sensor or weather service) nothing changes. Configure only. | On | On, Off |
 | **Humid-Air Dew Point Ceiling** `humid_air_guard_ceiling_f` | The outdoor dew point at or above which the Humid-Air Guard always blocks, even when the house is wetter. Lower blocks more nights. The guard lets go 1 °F below it. Shown and entered in your temperature unit, stored in °F. Configure only. | 65 °F (18.3 °C) | 55–70 °F (12.8–21.1 °C) |
+| **Fireplace On Signal** `fireplace_entity` | Something in Home Assistant that is on while your fireplace or wood stove burns. See [Fireplace or wood stove](#fireplace-or-wood-stove-issue-1545). | Blank: no fireplace | A `switch`, `input_boolean` or `binary_sensor` |
+| **Fireplace Room Sensor** `fireplace_room_sensor` | A temperature sensor in the fireplace room. With it, the furnace blower spreads the fire's heat and the heat notices read that room; without it the blower is left alone. | Blank | A `sensor` with the temperature device class |
+| **Turn Fireplace Off When Away** `fireplace_off_when_away` | When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a helper toggle. | On | On, Off |
+
+
+### Fireplace or wood stove (Issue #1545)
+
+Tell Climate Advisor when your fireplace or wood stove burns, and it works with the fire instead of against it.
+
+**The signal.** Choose anything that is on while the fire burns:
+
+- the fireplace's own smart switch (`switch`);
+- a helper toggle you turn on and off yourself (`input_boolean`);
+- a `binary_sensor`, for example a template binary sensor built from what you can measure.
+
+For a fireplace on a smart plug, or a stove with a pipe thermometer, make a template binary sensor and choose it as the signal.
+
+In the Home Assistant UI: Settings > Devices & services > Helpers > Create helper > Template > Template a binary sensor. Name it (for example "Fireplace burning") and enter this state template, using your plug's power sensor:
+
+```
+{{ states('sensor.fireplace_plug_power') | float(0) > 50 }}
+```
+
+Or in `configuration.yaml`, which also lets you add `delay_off` so a short dip in power does not end the fire:
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Fireplace burning
+        state: "{{ states('sensor.fireplace_plug_power') | float(0) > 50 }}"
+        delay_off: "00:05:00"
+```
+
+A stove pipe thermometer works the same way (`sensor.stove_pipe_temperature` above `150`).
+
+**The room sensor.** The picker lists sensors with the temperature device class. If yours is missing, open the sensor's settings in Home Assistant and set "Show as" to Temperature.
+
+**While the signal is on:**
+
+- heating holds at your Away temperature, so the furnace lets the fire do the work (the hold ends when everyone leaves: the usual away settings apply);
+- the house is not cooled, and Climate Advisor starts no fan;
+- the whole-house fan stays off, for safety: Climate Advisor turns it off when the fire is lit and every time it is turned on during the fire, including by you, and tells you each time;
+- with a **Fireplace Room Sensor** and forced-air heating, the furnace blower runs while the fire room is 3 °F or more above the main sensor and stops when it is within 1 °F, to spread the fire's heat; if you change the blower yourself during the fire, Climate Advisor leaves it to you until the fire ends. Without a Fireplace Room Sensor the blower is not run for the fire;
+- thermal learning pauses for the fire and its after-heat (until the fire room is back within about 1 °F of the main sensor, or 4 hours without a room sensor);
+- you get a notice when the room reaches the top of your comfort range, again 3 °F (1.5 °C) above it, then at most hourly while it keeps rising, and an alert at 85 °F (29.5 °C), repeated every 30 minutes until the room cools. The notices read the fire room sensor when set, else the main sensor.
+
+**Turning the fireplace off.** Climate Advisor never turns a fireplace on and never adjusts it. It turns it off in two cases, and tells you each time:
+
+- a helper toggle (`input_boolean`) still on after 6 hours is turned off (turn it on again if the fire still burns);
+- when everyone leaves, a switch or helper toggle is turned off (**Turn Fireplace Off When Away**, on by default).
+
+If the signal stops reporting, Climate Advisor keeps treating the fire as burning and tells you after 5 minutes.
+
+Status, the Activity list, the chart and the AI Investigator show the fireplace hold in the same words.
 
 ## Occupancy
 

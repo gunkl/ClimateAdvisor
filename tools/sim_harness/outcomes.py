@@ -312,6 +312,15 @@ UNMAPPED_PRODUCTION_EVENTS: frozenset[str] = frozenset(
         "thermal_learning_paused",
         "thermal_learning_resumed",
         "thermal_learning_pause_ended",
+        # Issue #1545: the fireplace rows record the signal and Climate Advisor's blower circulation; the band write the
+        # fire hold causes is its own deciding event (classification_applied), and the blower is asserted through the
+        # thermostat's fan_mode, so these never shadow a decision under last-decision-wins.
+        "fireplace_on",
+        "fireplace_off",
+        "fireplace_turned_off",
+        "fireplace_circulation_started",
+        "fireplace_circulation_stopped",
+        "fireplace_circulation_released",
     }
 )
 

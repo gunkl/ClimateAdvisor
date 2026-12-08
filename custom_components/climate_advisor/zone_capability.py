@@ -35,6 +35,9 @@ FAMILIES: tuple[str, str] = (FAMILY_HEAT, FAMILY_COOL)
 REASON_EQUIPMENT = "equipment"
 REASON_OUTDOOR_LOCKOUT = "outdoor_lockout"
 REASON_SEASON = "season"
+# Issue #1545: a fireplace burns. Cooling is removed with no safety release (owner ruling 2026-11-13: never use the AC
+# to counter a fire); the band modes go with it, like any policy lock.
+REASON_FIREPLACE = "fireplace"
 
 SEASON_AUTO = "auto"
 SEASON_HEAT_ONLY = "heat_only"
@@ -223,8 +226,11 @@ def resolve_family(
     released_before: bool = False,
     relock_allowed: bool = True,
     safety_released: bool | None = None,
+    fireplace_locked: bool = False,
 ) -> FamilyAvailability:
     """Availability of one family. See the module docstring for the rules.
+
+    ``fireplace_locked`` (Issue #1545): the family is removed while a fireplace burns, with no safety release.
 
     The safety release is stateful: ``released_before`` is the family's previous release state and the answer is
     :func:`next_safety_release`. A caller that must not move that state (any path other than the comfort-edge
@@ -232,6 +238,8 @@ def resolve_family(
     """
     if not equipment:
         return FamilyAvailability(family, False, REASON_EQUIPMENT, since=since)
+    if fireplace_locked:
+        return FamilyAvailability(family, False, REASON_FIREPLACE, policy_locked=True, since=since)
     reason: str | None = None
     if season_locks(season, family):
         reason = REASON_SEASON
@@ -267,8 +275,11 @@ def resolve_zone_capability(
     cool_released_before: bool = False,
     relock_allowed: bool = True,
     use_recorded_release: bool = False,
+    fireplace_cool_locked: bool = False,
 ) -> ZoneCapability:
     """The zone's answer for heat and cool. Equipment only ever narrows; the policies never widen it.
+
+    ``fireplace_cool_locked`` (Issue #1545): a fireplace burns, so cooling is removed (no safety release).
 
     ``*_released_before`` is each family's recorded safety-release state. ``use_recorded_release`` answers with it as
     is (every reader except the selector); otherwise the release steps through :func:`next_safety_release`.
@@ -298,6 +309,7 @@ def resolve_zone_capability(
             released_before=cool_released_before,
             relock_allowed=relock_allowed,
             safety_released=cool_released_before if use_recorded_release else None,
+            fireplace_locked=fireplace_cool_locked,
             season=season,
             indoor_f=indoor_f,
             floor_f=floor_f,
@@ -405,9 +417,13 @@ FULL_SERVICE = ZoneService()
 
 def service_from(zone: ZoneCapability) -> ZoneService:
     """The resolver's answer for display: served = available and not policy-locked (``bank_allowed``, planning and
-    promises); defended = available now, safety release included (judging)."""
-    heat = zone.bank_allowed(FAMILY_HEAT)
-    cool = zone.bank_allowed(FAMILY_COOL)
+    promises); defended = available now, safety release included (judging).
+
+    Issue #1545: a fireplace lock lasts for one fire, so it changes no plan, briefing or promise (the family stays
+    served); it only excuses the family from judging while the fire burns (not defended).
+    """
+    heat = zone.bank_allowed(FAMILY_HEAT) or zone.heat.reason == REASON_FIREPLACE
+    cool = zone.bank_allowed(FAMILY_COOL) or zone.cool.reason == REASON_FIREPLACE
     return ZoneService(
         heat=heat,
         cool=cool,

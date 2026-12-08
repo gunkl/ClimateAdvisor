@@ -1427,7 +1427,8 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
         # thresholds quote it (the shared display resolver, coordinator.current_hold()). No bank: unchanged below.
         _hold_fn = getattr(coordinator, "current_hold", None)
         _current = _hold_fn(now) if callable(_hold_fn) else None
-        if isinstance(_current, CurrentHold) and _current.bank is not None:
+        if isinstance(_current, CurrentHold) and (_current.bank is not None or _current.fireplace):
+            # Issue #1545: the fireplace hold is what the thermostat is told too
             _b = _current.band
             return {"heat": _b.floor, "cool": _b.ceiling, "context": _b.context, "provisional": False}
         ae = coordinator.automation_engine
@@ -1498,6 +1499,9 @@ class CurrentHold:
     # (occupied and awake) the comfort-edge selector's last resolved family, which can differ from the day's mode
     # (e.g. heat 68 F at the floor right after a cool bank ends). None = use the day's mode.
     family: str | None = None
+    # Issue #1545: a fireplace burns and someone is home: ``band`` is the fire hold (the Away range, heating its
+    # active edge). Never together with a bank (banks are blocked while the fire burns).
+    fireplace: bool = False
 
 
 def tou_bank_band(schedule: ComfortBand, target: float, mode: str) -> ComfortBand:
@@ -1590,6 +1594,12 @@ def hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = 
     (home: '..., then back to the comfort band 68–76°F'). ``lowercase`` is the variant that starts mid-sentence (the
     Status card line), its own catalog message so each language lowercases correctly.
     """
+    if hold is not None and hold.bank is None and hold.fireplace:
+        # Issue #1545: the fireplace hold, the same sentence on every surface
+        return i18n.Msg(
+            "status.hold.fireplace_lc" if lowercase else "status.hold.fireplace",
+            heat=i18n.Temp(hold.band.floor, unit),
+        )
     if hold is None or hold.bank is None:
         return None
     return i18n.Msg(
@@ -2742,6 +2752,7 @@ class AutomationEngine:
         # Issue #1164: which fan the active override belongs to -- True = the thermostat's own fan (blower),
         # False = the whole-house fan, None = unknown/no override. Only meaningful while _fan_override_active.
         self._fan_override_is_hvac_fan: bool | None = None
+        self._whf_restore_for_fireplace = False  # Issue #1545: the pending gated release follows a fireplace stop
         self._fan_override_time: str | None = None
         # RF remote timer selection in hours, for observability only (Issue #486).
         # None when the active override wasn't started by a remote timer, or the
@@ -3039,6 +3050,12 @@ class AutomationEngine:
         # last safety-release state announced per family.
         self._cool_lockout_engaged: bool = False
         self._heat_lockout_engaged: bool = False
+        # Issue #1545: the zone's fireplace, mirrored from the coordinator's FireplaceSession (which owns and persists
+        # it): ``_fireplace_lock`` while the fire burns (no cooling, no CA fan start, heating held at the Away range
+        # while someone is home), ``_fireplace_circulating`` while Climate Advisor's blower circulation owns the
+        # thermostat's fan.
+        self._fireplace_lock: bool = False
+        self._fireplace_circulating: bool = False
         self._zone_policy_since: dict[str, datetime | None] = {zc.FAMILY_HEAT: None, zc.FAMILY_COOL: None}
         self._zone_policy_reported: dict[str, str | None] = {zc.FAMILY_HEAT: None, zc.FAMILY_COOL: None}
         self._zone_safety_released: dict[str, bool] = {zc.FAMILY_HEAT: False, zc.FAMILY_COOL: False}
@@ -6517,6 +6534,10 @@ class AutomationEngine:
         independent of this choke-point. This guard exists for the case nat-vent/WHF does
         *not* own HVAC yet the window is still open.
         """
+        # Issue #1545: while a fireplace burns and someone is home, every band write holds heating at the Away range
+        # (the one choke point all writers funnel through: the 30-minute cycle, bedtime, wake-up, restores).
+        if self.fireplace_hold_active() is True:
+            band = self._fireplace_band(band, getattr(self, "_current_classification", None))
         self._note_applied_comfort_band(band)
         if (
             decide_open_sensor_hold(
@@ -8293,6 +8314,10 @@ class AutomationEngine:
         reason: str | None = None
         if self._manual_change_protected():
             reason = "occupant_change"
+        elif self.fireplace_hold_active():
+            # Issue #1545 x #1838: the fire hold is an occupant-driven stand-down. The fire is why the main sensor reads
+            # as it does, and the hold (the Away temperature) is a ceiling no offset may lift.
+            reason = "fireplace"
         else:
             scheduled = decide_scheduled_band_gate(
                 occupancy_mode=self._occupancy_mode,
@@ -9582,7 +9607,10 @@ class AutomationEngine:
                 stopped_early=self.stop_early_active(dt_util.now()) is True,
             )
             held = self._hold_pre_cool_band(band)
-            return held if isinstance(held, ComfortBand) else band
+            band = held if isinstance(held, ComfortBand) else band
+            if self.fireplace_hold_active() is True:  # Issue #1545: consulted only while a fire burns, someone home
+                band = self._fireplace_band(band, c)
+            return band
         except Exception:  # noqa: BLE001 - a resolver fault must not strand a restore
             _LOGGER.warning(
                 "Resolved comfort band unavailable, restoring on the flat comfort band: zone=%s",
@@ -12434,6 +12462,12 @@ class AutomationEngine:
         # another chance on its own next trigger.
         if self._reconcile_fan_in_progress:
             _LOGGER.debug("reconcile_fan_on_startup: skipping — already in progress (trigger=%s)", trigger)
+            return
+        if self._fireplace_circulation_owns_blower():
+            # Issue #1545: the running blower is Climate Advisor's own fireplace circulation, not an untracked fan.
+            _LOGGER.debug(
+                "reconcile_fan_on_startup: skipping — the blower is the fireplace circulation (trigger=%s)", trigger
+            )
             return
         self._reconcile_fan_in_progress = True
         try:
@@ -15569,6 +15603,7 @@ class AutomationEngine:
                 occupant_hvac_on_at=self._occupant_hvac_on_at or snap.occupant_hvac_on_at,
                 whf_owns_hvac=self._whf_owns_hvac(),
                 stop_in_flight_for_s=self._whf_stop_in_flight(),
+                fireplace_on=getattr(self, "_fireplace_lock", False) is True,
                 **self._whf_rule2_state_inputs(climate_state, snap),
             )
         )
@@ -15616,11 +15651,15 @@ class AutomationEngine:
             await self._suppress_hvac_for_whf(reason=_R("reason_whf_suppress_newest_wins"))
             return None
 
-        # STOP_SEALED / STOP_MUTEX_FAN
+        # STOP_SEALED / STOP_MUTEX_FAN / STOP_FIREPLACE
         sealed = decision.action is WhfSafetyAction.STOP_SEALED
+        fireplace = decision.action is WhfSafetyAction.STOP_FIREPLACE
         if decision.backstop:
             self._announce_whf_rule2_backstop(decision, trigger=trigger, snap=snap, climate_state=climate_state)
-        reason_text = _R("reason_whf_stop_sealed" if sealed else "reason_whf_stop_hvac_on")
+        if fireplace:
+            reason_text = _R("reason_fireplace_fan_stop")
+        else:
+            reason_text = _R("reason_whf_stop_sealed" if sealed else "reason_whf_stop_hvac_on")
         now = dt_util.now()
         if self._whf_stop_hold_active(now):
             _LOGGER.debug("WHF safety stop: held after giving up, next attempt later (trigger=%s)", trigger)
@@ -15655,7 +15694,9 @@ class AutomationEngine:
             # neither restores nor releases; ``_complete_whf_safety_release`` does. A mutex stop must NOT restore:
             # the thermostat is already in the mode the occupant just chose, and a restore would overwrite it.
             restore_hvac=False,
-            release_suppression=not sealed,
+            # Issue #1545: a fireplace stop gives the thermostat back like a sealed-house stop (the gated release,
+            # once the fan reads off): the occupant's fan press had suppressed the fire hold's heating.
+            release_suppression=not (sealed or fireplace),
             emit_event=emit_event,
             safety=True,
         )
@@ -15666,12 +15707,13 @@ class AutomationEngine:
             and self._whf_last_command[0] == "off"
         ):
             self._whf_stop_attempts = attempt
-        if sealed and result in (FanCommandResult.EXECUTED, FanCommandResult.ALREADY_IN_STATE):
+        if (sealed or fireplace) and result in (FanCommandResult.EXECUTED, FanCommandResult.ALREADY_IN_STATE):
+            self._whf_restore_for_fireplace = fireplace
             # Nothing was commanded when the fan was already off, so there is no verify window to wait for.
             self._arm_whf_restore_pending(fan_already_off=result is FanCommandResult.ALREADY_IN_STATE)
         if result is FanCommandResult.EXECUTED:
-            self._after_whf_safety_stop(result, sealed=sealed, reason=reason_text, trigger=trigger)
-        elif sealed and result is FanCommandResult.ALREADY_IN_STATE:
+            self._after_whf_safety_stop(result, sealed=sealed, reason=reason_text, trigger=trigger, fireplace=fireplace)
+        elif (sealed or fireplace) and result is FanCommandResult.ALREADY_IN_STATE:
             # Issue #1264: the sealed decision says the fan must stop and it already reads off -- the occupant's
             # fan-on is over either way, so end its override and grace as an executed stop does (no stop is counted:
             # nothing was commanded). Left alone they ran on for the rest of the timer over a fan that was off.
@@ -15925,12 +15967,33 @@ class AutomationEngine:
         if self._emit_event_callback:
             self._emit_event_callback("whf_rule2_observe_notified", {"trigger": trigger})
 
-    def _after_whf_safety_stop(self, result: FanCommandResult, *, sealed: bool, reason: str, trigger: str) -> None:
-        """Bookkeeping after a safety stop command went out (owner decisions 4 and 5)."""
+    def _after_whf_safety_stop(
+        self, result: FanCommandResult, *, sealed: bool, reason: str, trigger: str, fireplace: bool = False
+    ) -> None:
+        """Bookkeeping after a safety stop command went out (owner decisions 4 and 5).
+
+        ``fireplace`` (Issue #1545, owner ruling 2026-11-13): the stop ends the occupant's override and its grace
+        (no manual grace is held for a whole-house fan while a fire burns), and every distinct stop is notified.
+        """
         now = dt_util.now()
         if self._natural_vent_active:
             self._end_nat_vent_session(result)
-        self._end_fan_override_and_grace(reason="whf_safety_stop", keep_grace=not sealed)
+        self._end_fan_override_and_grace(reason="whf_safety_stop", keep_grace=not (sealed or fireplace))
+        if fireplace:
+            last = self._whf_safety_last_stop_at
+            # a verify-retry of the same stop (the fan never read off since, within 10 minutes) is not a new stop
+            repeat = (
+                isinstance(last, datetime)
+                and not self._whf_safety_seen_off_since_stop
+                and seconds_since(last, now=now) < 600
+            )
+            self._whf_safety_last_stop_at = now
+            self._whf_safety_seen_off_since_stop = False
+            if not repeat:
+                self._notify_whf_safety(i18n.Msg("notify.title.whf_stopped"), i18n.Msg("notify.whf_stopped_fireplace"))
+            _LOGGER.warning("WHF safety: whole-house fan stopped because a fireplace burns (trigger=%s)", trigger)
+            self._schedule_whf_safety_timer("_whf_safety_verify_cancel", WHF_STOP_VERIFY_S, "stop_verify")
+            return
         if not sealed and self._fan_override_active:
             # Issue #1204 mirror of the rule-2 stand-down: the occupant's newer HVAC change won and the fan is off, so
             # its override is over. ``_end_fan_override_and_grace()`` leaves it armed when its grace protects it and
@@ -16048,14 +16111,17 @@ class AutomationEngine:
         # OPEN it still holds the door/window pause: release the fan's suppression but write no heat/cool mode;
         # the reclassify below pauses for the held-open window instead.
         held_open = self._any_monitored_sensor_holding_open()
+        for_fireplace = getattr(self, "_whf_restore_for_fireplace", False) is True
+        self._whf_restore_for_fireplace = False
         _LOGGER.info(
-            "WHF safety: fan confirmed off after the sealed-house stop — %s (trigger=%s)",
+            "WHF safety: fan confirmed off after the %s stop — %s (trigger=%s)",
+            "fireplace" if for_fireplace else "sealed-house",
             "a door/window is held open, not restoring HVAC" if held_open else "restoring HVAC",
             trigger,
         )
         if self._pre_fan_hvac_mode is not None:
             await self._deactivate_fan(
-                reason=_R("reason_whf_confirmed_off_sealed"),
+                reason=_R("reason_fireplace_fan_stop" if for_fireplace else "reason_whf_confirmed_off_sealed"),
                 restore_hvac=not held_open,
                 release_suppression=True,
                 emit_event=False,
@@ -17311,6 +17377,8 @@ class AutomationEngine:
         fan_mode = self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
         if fan_mode == FAN_MODE_DISABLED:
             return "fan disabled"
+        if getattr(self, "_fireplace_lock", False):
+            return "fireplace on"  # Issue #1545
         if self._fan_override_active:
             return "fan override active"
         if self._fan_off_hold_active():
@@ -21630,6 +21698,17 @@ class AutomationEngine:
         # whether or not this start goes out. After DISABLED only: with no fan configured no record can exist.
         self._clear_fan_deferral_record("deactivate", "activation_requested")
 
+        # Issue #1545: no Climate Advisor fan start while a fireplace burns (a whole-house fan would pull the fire's
+        # heat out, or smoke in; ventilation through the blower cools the house). Starts only: a stop is never refused.
+        if getattr(self, "_fireplace_lock", False):
+            _log = (
+                _LOGGER.debug
+                if self._recent_duplicate("fireplace_fan_start_refused", fan_mode, window_seconds=600)
+                else _LOGGER.info
+            )
+            _log("Fan activation refused: a fireplace is on reason=%s role=%s", reason, self.role)
+            return FanCommandResult.SUPPRESSED
+
         if self._fan_override_active:
             _LOGGER.info("Fan override active — skipping fan activation")
             return FanCommandResult.OVERRIDDEN
@@ -23755,6 +23834,7 @@ class AutomationEngine:
             cool_released_before=bool(recorded.get(zc.FAMILY_COOL)) and cool_reason is not None,
             relock_allowed=relock_allowed,
             use_recorded_release=not decide,
+            fireplace_cool_locked=bool(getattr(self, "_fireplace_lock", False)),
         )
         if decide:
             self._announce_zone_safety(zone)
@@ -23815,7 +23895,126 @@ class AutomationEngine:
         """
         if family not in (zc.FAMILY_HEAT, zc.FAMILY_COOL):
             return True
+        if getattr(self, "_fireplace_lock", False):
+            return False  # Issue #1545: no pre-heat or pre-cool bank while a fireplace burns (the hold owns heating)
         return self._zone_capability().bank_allowed(family)
+
+    # ---- Issue #1545: the fireplace -----------------------------------------------------------------------------
+
+    def set_fireplace_state(self, *, lock: bool, circulating: bool) -> None:
+        """The coordinator's fireplace session, mirrored here: the lockout and Climate Advisor's blower circulation."""
+        self._fireplace_lock = bool(lock)
+        self._fireplace_circulating = bool(circulating)
+
+    def fireplace_hold_active(self) -> bool:
+        """True while a fireplace burns and someone is home: heating is held at the Away range.
+
+        Away / Vacation: the hold ends (owner ruling 2026-11-13: it ends when everyone leaves); the setback applies as
+        usual, and the cooling and fan lockouts stay on while the fire burns.
+        """
+        return bool(getattr(self, "_fireplace_lock", False)) and self._occupancy_mode not in (
+            OCCUPANCY_AWAY,
+            OCCUPANCY_VACATION,
+        )
+
+    def _fireplace_band(self, band: ComfortBand, c: DayClassification | None) -> ComfortBand:
+        """The band in force while a fireplace burns: the Away range, heating its active edge (Issue #1545).
+
+        The floor is the Away floor, or the band's own floor when that is already lower (a fire never makes Climate
+        Advisor heat more). ``band`` unchanged when no hold applies.
+        """
+        if not self.fireplace_hold_active():
+            return band
+        try:
+            if c is not None:
+                away = resolve_active_band(c, self.config, occupancy_mode=OCCUPANCY_AWAY, now=dt_util.now())
+                floor, ceiling = away.floor, away.ceiling
+            else:
+                floor = float(self.config.get("setback_heat", DEFAULT_SETBACK_HEAT))
+                ceiling = float(self.config.get("setback_cool", DEFAULT_SETBACK_COOL))
+        except Exception:  # noqa: BLE001 - an unreadable Away band keeps the band as it was
+            _LOGGER.debug("fireplace hold band unavailable", exc_info=True)
+            return band
+        return ComfortBand(
+            floor=min(floor, band.floor),
+            ceiling=max(ceiling, band.ceiling),
+            active="floor",
+            reason=_R("reason_fireplace_hold"),
+            context=BAND_CONTEXT_AWAY,
+        )
+
+    def _fireplace_circulation_owns_blower(self) -> bool:
+        """True while Climate Advisor's fireplace circulation runs the blower in a zone whose blower is its fan."""
+        return bool(getattr(self, "_fireplace_circulating", False)) and self.config.get(
+            CONF_FAN_MODE, FAN_MODE_DISABLED
+        ) in (FAN_MODE_HVAC, FAN_MODE_BOTH)
+
+    async def stop_fan_for_fireplace(self) -> bool:
+        """A fireplace was lit: end Climate Advisor's own fan session (nat-vent, economizer, a fan cycle) and stop the
+        whole-house fan whoever started it. True when a fan was running.
+
+        Owner ruling 2026-11-13: the whole-house fan is always off while a fire burns, an occupant-started one
+        included, every time and with a notice; the WHF safety enforcer does that stop (``STOP_FIREPLACE``). The
+        occupant's own thermostat blower (an HVAC-fan override) is left alone.
+        """
+        # The enforcer reads the fan physically, so it also catches a WHF running without an override flag.
+        self.request_whf_safety_check("fireplace_on")
+        if self._fan_override_active:
+            return not self._fan_override_is_hvac_fan
+        if self._natural_vent_active:
+            await self._exit_nat_vent(reason=_R("reason_fireplace_fan_stop"))
+            return True
+        if self._fan_active:
+            await self._deactivate_fan(reason=_R("reason_fireplace_fan_stop"))
+            return True
+        return False
+
+    def fireplace_blower_reads_off(self) -> bool | None:
+        """Whether the thermostat's ``fan_mode`` already reads the value that leaves the blower idle (Issue #1545).
+
+        None while the thermostat is missing or unavailable, or offers no such value (nothing to judge by yet).
+        """
+        cs = self.hass.states.get(self.climate_entity)
+        if cs is None or cs.state in ("unavailable", "unknown"):
+            return None
+        modes = list(cs.attributes.get("fan_modes") or [])
+        off = resolve_fan_mode_command(modes, "off", profile=self._fan_profile())
+        if off is None:
+            return None
+        return str(cs.attributes.get("fan_mode") or "") == off
+
+    async def command_fireplace_circulation(self, on: bool, *, retry: bool = False) -> bool:
+        """Turn the thermostat's blower on (``fan_mode`` on) or back off for the fireplace circulation (Issue #1545).
+
+        A fan-only command on the forced-air thermostat, whatever the zone's fan mode: it recirculates indoor air and
+        never touches the whole-house fan. Refused (False) when the thermostat offers no on value, or no value that
+        leaves the blower idle (Climate Advisor could not turn it back off), and in observe-only mode. The command's
+        echo is Climate Advisor's own (the fan command stamp), never an occupant's blower press. ``retry``: a pending
+        blower-off sent again on a later step; observe-only logs its "[DRY RUN]" line once, when the off first fails.
+        """
+        cs = self.hass.states.get(self.climate_entity)
+        modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
+        profile = self._fan_profile()
+        value = resolve_fan_mode_command(modes, "on" if on else "off", profile=profile)
+        if value is None or (on and resolve_fan_mode_command(modes, "off", profile=profile) is None):
+            _LOGGER.info(
+                "Fireplace circulation not commanded: the thermostat offers no usable fan mode (fan_modes=%s, want=%s)",
+                modes,
+                "on" if on else "off",
+            )
+            return False
+        if self.dry_run:
+            if not retry:
+                _LOGGER.info(
+                    "[DRY RUN] Would set the blower to %s for the fireplace circulation role=%s", value, self.role
+                )
+            return False
+        self._fan_command_time = dt_util.now()
+        await self._call_service_with_context(
+            "climate", "set_fan_mode", {"entity_id": self.climate_entity, "fan_mode": value}, kind="climate"
+        )
+        _LOGGER.info("Fireplace circulation %s (fan_mode=%s) role=%s", "started" if on else "stopped", value, self.role)
+        return True
 
     def zone_service(self) -> zc.ZoneService:
         """What the plan, briefing, promises and judges may count on now (Issue #1544, phase 2).

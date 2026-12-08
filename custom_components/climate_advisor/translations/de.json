@@ -346,7 +346,10 @@
           "fan_min_runtime_per_hour": "Minimale Lüfterlaufzeit pro Stunde",
           "nat_vent_soft_start_enabled": "Sanfter Start der natürlichen Lüftung",
           "humid_air_guard_enabled": "Schutz vor feuchter Luft",
-          "humid_air_guard_ceiling_f": "Taupunkt-Obergrenze feuchte Luft"
+          "humid_air_guard_ceiling_f": "Taupunkt-Obergrenze feuchte Luft",
+          "fireplace_entity": "Kamin-An-Signal",
+          "fireplace_room_sensor": "Kaminzimmer-Sensor",
+          "fireplace_off_when_away": "Kamin bei Abwesenheit ausschalten"
         },
         "data_description": {
           "door_window_sensors": "Wähle beliebige Binärsensor-Entitäten zur Überwachung aus, auch Binärsensor-Gruppen, die mehrere Sensoren bündeln.",
@@ -364,7 +367,10 @@
           "fan_min_runtime_per_hour": "Lüfterlaufzeit in Minuten pro Stunde (0 = deaktiviert, 60 = immer an). Der Zyklus ist nicht an die Uhr gebunden — er verschiebt sich natürlich, je nachdem, wann HA gestartet wurde.",
           "nat_vent_soft_start_enabled": "Wenn aktiviert, darf der Hausventilator schon bei gleicher Außen- und Innentemperatur starten (ohne abzuwarten, bis es draußen messbar kühler ist), sobald bestätigt ist, dass die heutige Außentemperatur ihren Höhepunkt überschritten hat und sinkt — für Luftbewegung und das Ausspülen von Dachboden und Gebäudemasse, nicht zum Kühlen im großen Stil. Standardmäßig an; deaktiviere es, wenn der Lüfter erst laufen soll, wenn es draußen messbar kühler ist als drinnen. In feuchten Nächten verhindert der Schutz vor feuchter Luft den Start.",
           "humid_air_guard_enabled": "Wenn aktiviert, starten der Hausventilator und die natürliche Lüftung nicht, solange die Außenluft zu feucht ist: Ihr Taupunkt liegt bei oder über der Obergrenze, oder die Außenluft ist feucht und deutlich feuchter als im Haus. Eine laufende Sitzung wird nicht beendet. Ohne Außenfeuchtewert ändert sich nichts. Standardmäßig aktiviert.",
-          "humid_air_guard_ceiling_f": "Außentaupunkt, ab dem der Schutz vor feuchter Luft den Ventilator nie startet, unabhängig von der Feuchte im Haus. Niedriger sperrt mehr Nächte. Der Schutz endet knapp darunter."
+          "humid_air_guard_ceiling_f": "Außentaupunkt, ab dem der Schutz vor feuchter Luft den Ventilator nie startet, unabhängig von der Feuchte im Haus. Niedriger sperrt mehr Nächte. Der Schutz endet knapp darunter.",
+          "fireplace_entity": "Optional. Ein Schalter, Helfer-Schalter oder binärer Sensor, der an ist, solange Ihr Kamin oder Holzofen brennt. Solange er an ist, hält die Heizung die Abwesenheitstemperatur und das Haus wird nicht gekühlt. Für Steckdosenleistung oder eine Temperaturregel legen Sie einen binären Template-Sensor an und wählen ihn hier.",
+          "fireplace_room_sensor": "Optionaler Temperatursensor im Kaminzimmer. Damit verteilt das Gebläse der Heizung die Wärme des Feuers, solange dieser Raum deutlich wärmer ist als der Hauptsensor, und die Wärmehinweise lesen diesen Raum.",
+          "fireplace_off_when_away": "Wenn alle gehen, den Kamin ausschalten und Sie benachrichtigen. Funktioniert, wenn das Signal ein Schalter oder Helfer-Schalter ist. Standardmäßig an."
         }
       },
       "occupancy": {

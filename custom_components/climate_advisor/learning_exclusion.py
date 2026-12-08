@@ -14,9 +14,9 @@ asks :func:`resolve` for the set of reasons learning is excluded right now:
 * ``recal``: the thermostat is recalibrating after a heating shutdown (Issue #1676, ``thermostat_recal``);
 * ``second_source``: the zone's second thermostat heats or cools (Issue #1546, part 1): the main source's models do
   not learn from heat it did not make. Like ``recal`` it masks the samples and rows, it does not stop the refits.
+* ``fireplace``: the zone's fireplace burns, or its after-heat tail runs (Issue #1545 Release 2, ``fireplace.py``).
 
-Room for later reasons: ``heat_source:<id>`` (the fireplace, #1545 Release 2). Readers of stored rows tolerate reasons
-they do not know.
+Readers of stored rows tolerate reasons they do not know.
 
 Every learning path consults the coordinator's single resolver, and every chart_log row written while the set is not
 empty carries it as ``learn_excl`` (additive; ``reasons_from_row`` reads it, and ``recal_false`` written before this
@@ -37,6 +37,7 @@ REASON_PAUSED = "paused"
 REASON_LEARNING_OFF = "learning_off"
 REASON_RECAL = "recal"
 REASON_SECOND_SOURCE = "second_source"
+REASON_FIREPLACE = "fireplace"
 
 #: Reasons that stop the model REFITS (v4 nightly / retry / display fits, the emitter fit, the night replay, the cycle
 #: refits, the v3 fits). ``recal`` is short and per sample: its rows are masked, nothing else stops.
@@ -147,8 +148,13 @@ def resolve(
     learning_enabled: bool,
     recal_active: bool,
     second_source_running: bool = False,
+    fireplace: bool = False,
 ) -> frozenset[str]:
-    """The reasons thermal learning is excluded at ``now`` (empty = it may learn)."""
+    """The reasons thermal learning is excluded at ``now`` (empty = it may learn).
+
+    ``fireplace`` (Issue #1545): the fire burns or its tail runs. Its rows are masked and every learning input skips
+    them; it does not stop the refits (they read the masked log), like ``recal``.
+    """
     reasons: set[str] = set()
     if second_source_running:
         reasons.add(REASON_SECOND_SOURCE)
@@ -158,6 +164,8 @@ def resolve(
         reasons.add(REASON_PAUSED)
     if recal_active:
         reasons.add(REASON_RECAL)
+    if fireplace:
+        reasons.add(REASON_FIREPLACE)
     return frozenset(reasons)
 
 

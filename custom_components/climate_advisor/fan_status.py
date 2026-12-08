@@ -25,11 +25,14 @@ FAN_STATUS_ACTIVE_VALUES: frozenset[str] = frozenset(
         "running (manual override)",
         "running (untracked)",
         "running (thermostat)",
+        "running (fireplace)",
     }
 )
 
 # Observed (not CA-controlled) thermostat-schedule blower: one story via fan_observed_* events, not an anomaly.
 FAN_STATUS_THERMOSTAT = "running (thermostat)"
+# Climate Advisor's fireplace circulation (Issue #1545): the thermostat's blower on, moving the fire's heat.
+FAN_STATUS_FIREPLACE = "running (fireplace)"
 
 
 def is_ca_fan_running(fan_status: str) -> bool:

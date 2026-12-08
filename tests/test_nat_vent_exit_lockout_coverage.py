@@ -151,6 +151,11 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
         "separately covered by the Issue #641 rate-limit backstop (Part B, "
         "_fan_toggle_rate_limited())"
     ),
+    ("stop_fan_for_fireplace", 1): (
+        "exempted: Issue #1545 -- a fireplace was lit; every Climate Advisor fan start is refused while it burns "
+        "(_activate_fan's fireplace gate), so the reactivation gate cannot restart nat-vent on the next tick and "
+        "the paused-reactivation lockout has nothing to guard"
+    ),
 }
 
 

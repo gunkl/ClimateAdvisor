@@ -3,10 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.15] — 2026-12-08
+## [1.0.16] — 2026-12-08
 
 ### Added
 - #1546: a zone can have an extra thermostat, for example a heat-pump split next to a boiler with radiators. The zone then has a Heat source entity (Main, Second, Both) that your automations and dashboards can set, for example by electricity price, when you leave, or by outdoor temperature. Climate Advisor runs heating and cooling on the thermostat you pick and turns the other one off. A thermostat you change by hand is left alone for the manual override grace period, then Climate Advisor takes it back. If the thermostat in use stops responding, the other one takes over and you get a notification. A main sensor away from the thermostats steers the thermostat in use (with Both, each one), and the extra thermostat has its own Extra Thermostat Sensor Location setting. The main thermostat's learning skips the time the extra thermostat runs. Going back to an older version removes the Heat source entity, and automations that set it stop working.
+
+## [1.0.15] — 2026-12-08
+
+### Added
+- #1545: tell Climate Advisor when your fireplace or wood stove is burning, and it works with the fire. Pick a "fireplace on" signal in each zone's settings (a switch, a helper, or a sensor you build, for example from a smart plug's power), and optionally a temperature sensor in the fireplace room. While the fire burns and someone is home, heating holds at your Away range so the fire does the warming; cooling and Climate Advisor's fans wait until the fire is out. For safety the whole-house fan stays off while the fire burns: whenever it is turned on, Climate Advisor turns it off and tells you. With a fireplace-room sensor and forced-air heating, the furnace blower runs on its own to spread the fire's heat through the house, and goes back to normal when the fire is out. The thermal models skip the fire's heat, including the hours it lingers afterward. You get a notice when the fireplace room gets too warm. When everyone leaves, Climate Advisor turns the fireplace off for you (you can switch this off), and a manual helper left on for 6 hours is turned off with a notice. Status, the chart, the fan card, the Activity log and the AI Investigator all show the fire. See [Fireplace or wood stove](docs/configuration-options.md#fireplace-or-wood-stove-issue-1545).
 
 ## [1.0.14] — 2026-12-08
 

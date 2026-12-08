@@ -7426,7 +7426,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """True while the fire burns or its learning tail runs (the room back within about 1 °F of the main sensor,
         or ``TAIL_FIXED_S`` without a room sensor). Never raises."""
         session = getattr(self, "_fireplace", None)
-        if session is None or (not session.active and session.off_at is None):
+        if not isinstance(session, FireplaceSession) or (not session.active and session.off_at is None):
             return False
         has_room = self._fireplace_room_entity() is not None
         return session.masks_learning(
@@ -13120,12 +13120,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         unit = self.config.get("temp_unit", "fahrenheit")
         _lang = i18n.hass_language(getattr(self, "hass", None))
         _text_msg = hold_sentence_msg(hold, unit)
+        on_since = self._fireplace_session().on_since
         return {
             "kind": "fireplace",
             "mode": "heat",
             "heat": display_temp(hold.band.floor, unit),
             "cool": display_temp(hold.band.ceiling, unit),
-            "since": self._fireplace_session().on_since.isoformat() if self._fireplace_session().on_since else None,
+            "since": on_since.isoformat() if on_since else None,
             "text": i18n.render(_text_msg, _lang) if _text_msg is not None else None,
             "text_msg": _text_msg.to_wire() if _text_msg is not None else None,
         }

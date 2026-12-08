@@ -80,6 +80,16 @@ The standing allowed scope is in [claude.md, Home Assistant Boundary Rule](../cl
 - **Resolution plan**: None needed. Revisit if Home Assistant ships its own loop-lag metric.
 - **Status**: Active. Detail: `claude.md` (Thread-Safety, self-measurement) and `plans/1726-1727-1730-loop-budget.md` phase 4.
 
+### 6. Turning Off a Fireplace Signal (Issue #1545)
+
+- **Date**: 2026-11-13 (owner rulings on Issue #1545), re-scoped 2026-12-08
+- **What the occupant gets**: a fireplace left on is turned off when everyone leaves, and a manual "fireplace on" helper that was forgotten is turned off after 6 hours, with a notice each time.
+- **What**, and nothing more: `<domain>.turn_off` with `{"entity_id": <the zone's fireplace signal>}` (`coordinator._fireplace_turn_off`), where the domain is `switch` or `input_boolean` (`fireplace.CONTROLLABLE_DOMAINS`). Sent (1) once when the confirmed occupancy changes to away or vacation while the signal reads on, only if the zone's "turn the fireplace off when everyone leaves" setting is on (default on); (2) once per fire when an `input_boolean` signal has been on for 6 hours. Never `turn_on`, never any other service, never on a `binary_sensor` signal (a status Climate Advisor only reads), and nothing in observe-only (the notice says the fireplace is still on). Sent straight through `hass.services.async_call`, not the thermostat command journal.
+- **Why**: the occupant asked for it (the rulings); a signal is a switch the occupant chose for this purpose.
+- **Risk**: Low to medium. Turning off a smart plug or relay that powers a gas insert or an electric fireplace stops it; a wood fire keeps burning whatever the switch says, which is why the setting can be switched off and the notice always says what was done. Climate Advisor never starts a fire.
+- **Resolution plan**: None needed. Review whether the occupant still wants it at each quarterly review.
+- **Status**: Active. Detail: `docs/configuration-options.md` (Fireplace or wood stove) and `docs/08-COMPUTATION-REFERENCE.md` (Fireplace).
+
 ---
 
 ## Resolved Exceptions

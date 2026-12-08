@@ -683,3 +683,22 @@ def test_no_fireplace_configured_changes_nothing(fires):
     assert f.coord.fireplace_status() is None
     f.feed(30, type="external_entity_state_change", entity=SIGNAL, state="on")
     assert not f.engine._fireplace_lock and f.setpoints(30) == []
+
+
+def test_a_naive_clock_never_raises_and_errs_on_the_safe_side():
+    naive = T0.replace(tzinfo=None)
+    assert fp.circulation_next(False, 5.0, now=naive, changed_at=T0) is True  # the change is not held
+    s = fp.FireplaceSession()
+    s.start(T0)
+    s.note_signal(None, T0)
+    assert not s.signal_lost_due(naive)
+    assert not s.auto_off_due("input_boolean", naive)
+    s.alert_level, s.alert_temp_f, s.alert_at = 2, 77.0, T0
+    assert not s._rising_due(80.0, naive)
+    s.alert_temp_f = None
+    assert not s._rising_due(80.0, T0)
+    s.extreme_at, s.extreme_peak_f = T0, 86.0
+    assert s._step_extreme(86.0, "fahrenheit", naive) == []
+    assert not s.set_blower(False, T0) and s.set_blower(True, T0) and not s.set_blower(True, T0)
+    s.stop(T0)
+    assert s.masks_learning(naive, room_f=None, main_f=None, has_room_sensor=False)  # keeps masking

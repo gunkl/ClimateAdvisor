@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from .const import SOURCE_LEARNING_FILE
-from .source_learning import MODES, BothStats, SourceRuns
+from .source_learning import MODES, SOURCE_SECOND, BothStats, SourceRuns
 from .storage_paths import resolve_entry_scoped_path
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,12 +59,15 @@ class SourceLearningStore:
     def path(self) -> Path:
         return self._path
 
-    def adopt_second(self, entity: str) -> bool:
-        """Keep the models only while they were learned for ``entity``; True when they were dropped (another thermostat
-        is the second source now: its gains, after-heat and grades are not evidence about this one)."""
+    def adopt_second(self, entity: str, now_ts: float) -> bool:
+        """Keep the models only while they were learned for ``entity``; True when they were dropped. Another thermostat
+        is the second source now: its gains, after-heat, grades and runs are not evidence about this one, so it starts
+        afresh from ``now_ts`` (rows before it are not attributed to it)."""
         if self.second_entity == entity:
             return False
         dropped = self.second_entity is not None and any(self.models.values())
+        if self.second_entity is not None:
+            self.runs.restart(SOURCE_SECOND, now_ts)
         self.second_entity = entity
         self.models = dict.fromkeys(MODEL_KINDS)
         self.both = {m: BothStats() for m in MODES}
@@ -113,11 +116,23 @@ class SourceLearningStore:
             "fit_attempt_at": self.fit_attempt_at,
         }
 
+    def snapshot(self) -> dict[str, Any]:
+        """The stored form as an independent copy, taken on the event loop (``write`` then serializes it in the
+        executor while the loop keeps recording runs: ``to_dict`` copies every run, and the models are replaced, never
+        changed in place). Marks the store clean; a failed ``write`` marks it dirty again."""
+        data = self.to_dict()
+        self.dirty = False
+        return data
+
     def save(self) -> bool:
-        """Atomic write (tempfile + os.replace), 0o600 on non-Windows. True on success. Never raises."""
+        """``write(snapshot())`` in one go (tests and tools; the coordinator snapshots on the loop first)."""
+        return self.write(self.snapshot())
+
+    def write(self, data: dict[str, Any]) -> bool:
+        """Atomic write of ``data`` (tempfile + os.replace), 0o600 on non-Windows. True on success. Never raises."""
         tmp_path_str: str | None = None
         try:
-            serialized = json.dumps(self.to_dict(), separators=(",", ":"), allow_nan=False)
+            serialized = json.dumps(data, separators=(",", ":"), allow_nan=False)
             tmp_fd, tmp_path_str = tempfile.mkstemp(
                 dir=self._path.parent, prefix="climate_advisor_sources_", suffix=".tmp"
             )
@@ -127,11 +142,11 @@ class SourceLearningStore:
             tmp_path_str = None
             if sys.platform != "win32":
                 os.chmod(str(self._path), 0o600)
-            self.dirty = False
             return True
         except (OSError, TypeError, ValueError) as err:
             _LOGGER.error("source learning: failed to save the file: %s", err)
             if tmp_path_str is not None:
                 with contextlib.suppress(OSError):
                     os.unlink(tmp_path_str)
+            self.dirty = True
             return False

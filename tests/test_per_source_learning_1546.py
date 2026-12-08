@@ -18,6 +18,7 @@ import asyncio
 import json
 import sys
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 if "homeassistant" not in sys.modules:
@@ -332,7 +333,7 @@ def test_the_stepper_takes_the_planning_sources_gain_and_after_heat():
 def test_the_store_keeps_both_models_across_a_restart_and_drops_another_thermostats(tmp_path):
     assert SOURCE_LEARNING_FILE in ENTRY_SCOPED_FILES  # deleted with the zone
     store = SourceLearningStore(tmp_path, "abc")
-    assert store.adopt_second(SECOND) is False
+    assert store.adopt_second(SECOND, T0) is False
     store.models["v4"] = _model(12.0)
     store.runs.observe(T0, {"second": "heat"})
     store.both["heat"] = sl.BothStats(2, 3.0, 4.0)
@@ -343,8 +344,12 @@ def test_the_store_keeps_both_models_across_a_restart_and_drops_another_thermost
     back.load()
     assert back.second_entity == SECOND and back.models["v4"] == store.models["v4"]
     assert back.runs.runs["second"] == [[T0, T0, "heat"]] and back.both["heat"] == sl.BothStats(2, 3.0, 4.0)
-    assert back.adopt_second(SECOND) is False and back.models["v4"] is not None
-    assert back.adopt_second("climate.other") is True and back.models["v4"] is None  # never another thermostat's
+    assert back.adopt_second(SECOND, T0) is False and back.models["v4"] is not None
+    assert (
+        back.adopt_second("climate.other", T0 + H) is True and back.models["v4"] is None
+    )  # never another thermostat's
+    # another thermostat starts afresh: its predecessor's runs are not its own and nothing before now is attributed
+    assert back.runs.runs["second"] == [] and back.runs.since == T0 + H and back.dirty is True
     corrupt = tmp_path / "climate_advisor_sources_bad.json"
     corrupt.write_text("{nope", encoding="utf-8")
     broken = SourceLearningStore(tmp_path, "bad")
@@ -366,7 +371,7 @@ def _with_models(coord, *, main: dict | None, second: dict | None, kind: str = "
     coord.config.setdefault("primary_engine", "v4")
     coord._v4_store.v4_model = main
     store = coord._source_learning
-    store.adopt_second(SECOND)
+    store.adopt_second(SECOND, T0)
     store.models[kind] = second
 
 
@@ -413,10 +418,16 @@ def test_planning_follows_the_selected_source_and_a_switch_re_plans(monkeypatch)
     plan = coord._source_planning()
     assert plan["heat"] == sl.PlanningChoice("second") and plan["cool"] == sl.PlanningChoice("second")
     calls: list[str] = []
-    monkeypatch.setattr(coord.automation_engine, "reconcile_stop_early", lambda now: calls.append("stop") or "kept")
+    monkeypatch.setattr(
+        coord.automation_engine,
+        "reconcile_stop_early",
+        lambda now, **kw: calls.append(f"stop {kw}") or "kept",
+    )
     with scheduler.installed():
         coord.apply_heat_source("main")
-    assert calls == ["stop"]  # the early turn-down is re-evaluated for the new source, like a bedtime change
+    assert calls == [
+        "stop {'source_changed': True}"
+    ]  # the early turn-down is re-evaluated for the new source, like a bedtime change
     assert _heat_rate(coord) == main_rate
     # the chart follows the source in use: the split's gain on the main source's house
     with scheduler.installed():
@@ -436,11 +447,27 @@ def test_cooling_is_planned_from_the_split_even_with_the_boiler_selected():
 
 def test_a_source_that_has_not_learned_its_mode_plans_on_the_defaults():
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
-    _with_models(coord, main=_model(5.0), second=_model(12.0, modes={"heat": "unseen", "cool": "ok"}))
+    _with_models(coord, main=_model(5.0), second=_model(12.0, 9.0, modes={"heat": "unseen", "cool": "ok"}))
     model = coord.control_thermal_model({})
     assert model["heating_rate_f_per_hour"] is None and model["k_active_heat"] is None  # still learning: the defaults
     assert model["cooling_rate_f_per_hour"] is not None
-    assert coord.control_house_stepper() is None  # the formula with the defaults, never the boiler's gain
+    # per mode: the house model stays for cooling (the split's own gain); heating has none, so its lead time falls
+    # back to the formula on the starting values, never the boiler's gain
+    stepper = coord.control_house_stepper()
+    assert stepper is not None and stepper.heat_gain == 0.0 and stepper.cool_gain == 9.0
+    from custom_components.climate_advisor.thermal_lead_time import stepper_lead_minutes  # noqa: PLC0415
+
+    def lead(cooling: bool) -> float | None:
+        return stepper_lead_minutes(
+            stepper,
+            start_temp=70.0 if cooling else 64.0,
+            target_temp=67.0,
+            cooling=cooling,
+            outdoor_at=lambda _t: 50.0,
+            start_ts=NOW,
+        )
+
+    assert lead(False) is None and lead(True) is not None
     chart = coord._planning_model_dict(coord._v4_store.v4_model)
     assert chart["house"]["q_h"] == 5.0  # the chart keeps the main source's heating line until the split learns
 
@@ -590,7 +617,7 @@ def test_restart_keeps_both_models_and_the_run_history(tmp_path):
 
     coord, hass, scheduler, _ = build()
     store = coord._source_learning
-    store.adopt_second(SECOND)
+    store.adopt_second(SECOND, T0)
     store.models["v4"] = _model(12.0)
     store.runs.observe(T0, {"second": "heat"})
     with scheduler.installed():
@@ -623,7 +650,7 @@ def test_the_learning_cycle_starts_the_first_fit_and_saves(monkeypatch):
     started: list[str] = []
     monkeypatch.setattr(coord, "_source_start_fit", lambda reason: started.append(reason) or True)
     saved: list[bool] = []
-    monkeypatch.setattr(coord._source_learning, "save", lambda: saved.append(True) or True)
+    monkeypatch.setattr(coord._source_learning, "write", lambda data: saved.append(True) or True)
     coord._source_learning.dirty = True  # a run was recorded since the last save
     with scheduler.installed():
         asyncio.run(coord._source_learning_cycle())
@@ -684,3 +711,215 @@ def test_the_fireplace_listener_watches_a_forced_air_second_thermostat(monkeypat
         monkeypatch.setattr(coordinator_mod, "async_track_state_change_event", track)
         coord._subscribe_fireplace_listeners()
     assert SECOND not in subscribed[-1]
+
+
+# ---------------------------------------------------------------------------------------------- review round 1
+
+
+def test_a_source_change_ends_a_started_early_turn_down_the_new_source_cannot_carry():
+    # the boiler on radiators started the turn-down an hour before bedtime; the user switches to the forced-air split
+    coord, hass, scheduler, _ = _coordinator(selection="main", main_modes=SPLIT_MODES)
+    _with_models(coord, main=_model(5.0), second=_model(12.0))
+    engine = coord.automation_engine
+    with scheduler.installed():
+        engine._stop_early_until = scheduler.now() + timedelta(minutes=60)
+        assert engine.stop_early_active(scheduler.now())
+        coord.apply_heat_source("second")
+    assert engine._stop_early_until is None  # the split stores no heat: the day band holds the room until bedtime
+    # a bedtime change alone still keeps it (Issue #890 unchanged)
+    with scheduler.installed():
+        engine._stop_early_until = scheduler.now() + timedelta(minutes=60)
+        assert engine.reconcile_stop_early(scheduler.now()) == "kept"
+
+
+def test_the_early_turn_down_stays_when_the_new_source_still_carries_the_room(monkeypatch):
+    from custom_components.climate_advisor import automation as automation_mod  # noqa: PLC0415
+
+    coord, hass, scheduler, _ = _coordinator(selection="main", main_modes=SPLIT_MODES)
+    engine = coord.automation_engine
+    now = scheduler.now()
+    engine._stop_early_until = now + timedelta(minutes=60)
+    engine._current_classification = object()
+    monkeypatch.setattr(engine, "_control_stepper", lambda: SimpleNamespace(step_heat=lambda *a: a))
+    monkeypatch.setattr(engine, "_get_indoor_temp_f", lambda: 68.0)
+    monkeypatch.setattr(automation_mod, "select_comfort_band", lambda *a, **k: SimpleNamespace(floor=68.0))
+    coast: list[float] = [90.0]
+    monkeypatch.setattr(automation_mod, "emitter_stop_early_minutes", lambda *a, **k: coast[0])
+    assert engine.reconcile_stop_early(now, source_changed=True) == "kept"  # 90 min of after-heat for 60 min left
+    coast[0] = 30.0
+    assert engine.reconcile_stop_early(now, source_changed=True) == "restarted"  # too short: the day band returns
+    assert engine._stop_early_until is None
+
+
+def _display_setup(monkeypatch, *, emitter: bool):
+    coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
+    if emitter:
+        coord.config["heating_system"] = "radiators"
+    main = _model(5.0, tau_e=1.0) if emitter else _model(5.0)
+    _with_models(coord, main=main, second=_model(12.0))
+    if emitter:
+        coord._emitter_store.model = main
+    now = scheduler.now()
+    coord._current_classification = None
+    monkeypatch.setattr(coord._chart_log, "last_entry", lambda: {"ts": now.isoformat(), "outdoor": 40.0})
+    monkeypatch.setattr(
+        coord,
+        "_v4_cycle_kwargs",
+        lambda now_, row, model_dict, state, week=False: {
+            "model_dict": model_dict,
+            "inputs": [object()],
+            "readings": {},
+            "sample_fields": {},
+            "hvac_action_now": None,
+            "run_elapsed_min": None,
+            "ca_sleep_node": None,
+            "ca_main_node": None,
+            "ca_sleep_time": None,
+            "ca_wake_time": None,
+        },
+    )
+    recorded: list[Any] = []
+    archive = coord._emitter_archive if emitter else coord._v4_archive
+    monkeypatch.setattr(archive, "record", lambda at, predictions, node: recorded.append(predictions) or 1)
+    monkeypatch.setattr(archive, "save", lambda: True)
+    return coord, scheduler, recorded
+
+
+def test_the_main_v4_files_keep_the_main_model_while_the_chart_follows_the_split(monkeypatch):
+    coord, scheduler, recorded = _display_setup(monkeypatch, emitter=False)
+
+    def run_cycle(**kw):
+        q_h = kw["model_dict"]["house"]["q_h"]
+        return [q_h], q_h  # predictions and the mass state, marked with the model they came from
+
+    monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", run_cycle)
+    monkeypatch.setattr(coordinator_mod.v4_shadow, "chart_extras", lambda **kw: ([], {}))
+    monkeypatch.setattr(coord._v4_store, "save", lambda: True)
+    coord._v4_store.night_validation = {}
+    with scheduler.installed():
+        asyncio.run(coord._v4_shadow_cycle_impl())
+    assert coord._v4_store.v4_mass_f == 5.0 and recorded == [[5.0]]  # the main source's mass state and archive
+    assert coord._v4_last_future["predictions"] == [12.0]  # the chart / Next 24 hours: the split's forecast
+
+
+def test_the_main_radiator_files_keep_the_main_model_while_the_chart_follows_the_split(monkeypatch):
+    coord, scheduler, recorded = _display_setup(monkeypatch, emitter=True)
+
+    def run_cycle(**kw):
+        q_h = kw["model_dict"]["house"]["q_h"]
+        return [q_h], q_h, q_h  # predictions, mass and emitter filter states
+
+    monkeypatch.setattr(coordinator_mod.emitter_shadow, "run_cycle", run_cycle)
+    monkeypatch.setattr(coord, "_emitter_refresh_scores", lambda now: asyncio.sleep(0))
+    monkeypatch.setattr(coord._emitter_store, "save", lambda: True)
+    with scheduler.installed():
+        asyncio.run(coord._emitter_shadow_cycle_impl())
+    store = coord._emitter_store
+    assert store.mass_f == 5.0 and store.emitter_f == 5.0 and recorded == [[5.0]]
+    assert coord._emitter_last_future["predictions"] == [12.0]
+
+
+def test_the_operation_timeline_steps_the_source_in_use(monkeypatch):
+    from tests.test_debug_pane_words import _mild_day  # noqa: PLC0415
+
+    coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
+    _with_models(coord, main=_model(5.0), second=_model(12.0))
+    with scheduler.installed():
+        snap = coord._timeline_snapshot(_mild_day())
+    assert snap.house_stepper is not None and snap.house_stepper.heat_gain == 12.0
+
+
+def test_the_chart_row_setpoint_is_the_running_sources_and_the_display_hold_reads_one_thermostat():
+    coord, hass, scheduler, _ = _coordinator(selection="main", main_modes=SPLIT_MODES)
+    with scheduler.installed():
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 64.0, "hvac_action": "idle"})
+        hass.states.async_set(
+            SECOND, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 71.0, "hvac_action": "heating"}
+        )
+        scheduler.advance_by(1)
+    assert (
+        coord._chart_source_entity() == SECOND and coord._read_chart_setpoint() == 71.0
+    )  # the row's run is the split's
+    lead = coord._control_climate_entity()
+    assert lead == MAIN
+    coord._automation_enabled = False  # observe-only: the display holds the lead's own mode and setpoint
+    assert coord._observe_only_thermostat() == ("heat", 64.0)
+
+
+def test_rows_from_a_recording_gap_are_not_attributed_to_the_second_source():
+    runs = sl.SourceRuns()
+    runs.observe(T0, {"main": None, "second": None})
+    runs.observe(T0 + 300, {"main": None, "second": None})
+    assert runs.gaps == []
+    runs.observe(T0 + 6 * H, {"main": None, "second": "heat"})  # an older version ran, or the thermostat was removed
+    assert runs.gaps == [[T0 + 300, T0 + 6 * H]]
+    rows = [_row(H), _row(7 * H)]
+    view = sl.source_view(rows, runs, "second", tails={}, now_ts=T0 + 8 * H)
+    assert _masked(view, 0) and not _masked(view, 1)
+    back = sl.SourceRuns.from_dict(runs.to_dict())
+    assert back.gaps == runs.gaps
+    odd = sl.SourceRuns.from_dict({"gaps": [[1.0, 2.0], [3.0, 1.0], "x", [None, 4.0]]})
+    assert odd.gaps == [[1.0, 2.0]]
+
+
+def test_history_dropped_by_the_caps_moves_the_start_of_attribution(monkeypatch):
+    monkeypatch.setattr(sl, "RUNS_MAX_PER_SOURCE", 2)
+    monkeypatch.setattr(sl, "GAPS_MAX", 1)
+    runs = _runs(("main", 0, 60, "heat"), ("main", 120, 180, "heat"), ("main", 240, 300, "heat"), since=T0 - H)
+    runs.prune(T0 + H)
+    assert [r[0] for r in runs.runs["main"]] == [T0 + 120, T0 + 240] and runs.since == T0 + 120
+    runs.gaps = [[T0 + 400, T0 + 500], [T0 + 600, T0 + 700]]
+    runs.prune(T0 + H)
+    assert runs.gaps == [[T0 + 600, T0 + 700]] and runs.since == T0 + 600
+
+
+def test_both_running_counts_only_times_whose_rate_was_measured():
+    runs = _runs(("main", 0, 2 * H, "heat"), ("second", 0, 2 * H, "heat"), ("main", 4 * H, 6 * H, "heat"))
+    runs.runs["second"].append([T0 + 4 * H, T0 + 6 * H, "heat"])
+    rows = [_row(t * 600, indoor=66.0 + t * 0.1) for t in range(13)]  # readings only in the first time together
+    stats = sl.both_stats(rows, runs, "heat", k_passive=-0.03, now_ts=T0 + 8 * H)
+    assert stats.runs == 1 and stats.hours == pytest.approx(2.0)
+    assert sl.both_stats(rows, runs, "heat", k_passive=float("nan"), now_ts=T0 + 8 * H) == sl.BothStats()
+
+
+def test_the_second_sources_rates_roll_out_on_the_shared_house(monkeypatch):
+    coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
+    own = _model(12.0)
+    own["house"] = {**own["house"], "a_o": 0.2, "c_mh": 0.5}  # its own fit found other house terms
+    _with_models(coord, main=_model(5.0), second=own)
+    shared = sl.overlay_house(_model(5.0), {"heat": (own, 1.0), "cool": (own, 1.0)}, heat_tau_e=None)
+    assert coord._second_source_rates() == sl.model_rates(shared) != sl.model_rates(own)
+    assert coord.control_house_stepper().heat_gain == 12.0  # the stepper steps the same house with the same gain
+    monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda source, config: None)
+    assert coord._second_source_rates() == sl.model_rates(own)  # no main house model: its own fit's terms
+
+
+def test_the_second_sources_served_modes_survive_it_going_unavailable():
+    coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
+    model = _model(12.0)
+    model["fit"] = {**model.get("fit", {}), "served_modes": ["cool"]}
+    _with_models(coord, main=_model(5.0), second=model)
+    with scheduler.installed():
+        hass.states.async_set(SECOND, "cool", {"hvac_modes": ["off", "cool"]})
+        scheduler.advance_by(1)
+    assert coord._second_served_modes() == ["cool"]
+    with scheduler.installed():
+        hass.states.async_set(SECOND, "unavailable", {})
+        scheduler.advance_by(1)
+    assert coord._second_served_modes() == ["cool"]  # the modes it was fitted on, not "both"
+    coord._source_learning.models["v4"] = _model(12.0)
+    assert coord._second_served_modes() is None
+
+
+def test_a_save_writes_a_snapshot_taken_before_the_loop_records_more(tmp_path):
+    store = SourceLearningStore(tmp_path, "e1")
+    store.adopt_second(SECOND, T0)
+    store.runs.observe(T0, {"second": "heat"})
+    data = store.snapshot()
+    assert store.dirty is False
+    store.runs.observe(T0 + 300, {"second": None})  # the loop ends the run while the executor writes
+    assert data["runs"]["runs"]["second"] == [[T0, None, "heat"]]
+    assert store.write(data) is True
+    back = SourceLearningStore(tmp_path, "e1")
+    back.load()
+    assert back.runs.runs["second"] == [[T0, T0, "heat"]]  # what was snapshotted (closed at its last observation)

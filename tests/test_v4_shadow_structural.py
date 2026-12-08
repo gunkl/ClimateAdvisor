@@ -427,6 +427,9 @@ _SELECTION_COORDINATOR_METHODS = {
     # Issue #1546 (part 2): which source each mode is planned from compares the primary's rates for the main source
     # with the second source's own; called only by the control feed, the chart model and the planning log.
     "_source_planning",
+    # Issue #1546 (part 2): the second source's rates on the primary's house model (control_state), so the decision
+    # rates, the house stepper and the chart step one house.
+    "_second_source_rates",
     "_v3_curve_wanted",
     # Issue #1775 phase 3: display only - the emitter's forecast runs a week while it is shown (primary / comparison)
     # and its debug group drops "(shadow)" while it is the primary; no decision reads either.

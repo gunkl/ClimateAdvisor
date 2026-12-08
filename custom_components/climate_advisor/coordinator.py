@@ -2385,7 +2385,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             src_store = self._source_store()
             if router is None or src_store is None:
                 return
-            if src_store.second_entity != router.second and src_store.adopt_second(router.second):
+            if src_store.second_entity != router.second and src_store.adopt_second(router.second, now.timestamp()):
                 _LOGGER.info(
                     "Heat sources: the second thermostat is now %s; its own models learn afresh", router.second
                 )
@@ -2413,7 +2413,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if src_store is None or second is None:
                 return
             await self._executor_job(src_store.load)
-            if src_store.adopt_second(second):
+            if src_store.adopt_second(second, dt_util.now().timestamp()):
                 _LOGGER.info("Heat sources: the second thermostat is now %s; its own models learn afresh", second)
             age_s = restored_attempt_age(
                 src_store.fit_attempt_at, now=dt_util.now(), within_s=V4_FIT_RETRY_MIN_INTERVAL_S
@@ -2429,7 +2429,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             src_store = self._source_store()
             if src_store is not None:
                 self._source_observe(dt_util.now())
-                await self._executor_job(src_store.save)
+                await self._executor_job(src_store.write, src_store.snapshot())
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - shutdown must continue
@@ -2451,7 +2451,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             last_save = self._source_last_save
             if src_store.dirty or last_save is None or _monotonic() - last_save >= 1800.0:
                 self._source_last_save = _monotonic()
-                await self._executor_job(src_store.save)
+                await self._executor_job(src_store.write, src_store.snapshot())
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - never crash the cycle
@@ -2463,7 +2463,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if router is None:
             return None
         view = self.automation_engine._source_views(router).get(router.second)
-        if view is None or not view.hvac_modes:
+        if view is None or not view.hvac_modes or not view.available:
+            # unknown while the thermostat is unavailable: keep the modes the stored model was fitted on (as the main
+            # source's ``_v4_equipment_modes``), so a heat-only second source does not fall to "low" for a night
+            model = self._second_model()
+            fit = model.get("fit") if isinstance(model, dict) else None
+            stored = fit.get("served_modes") if isinstance(fit, dict) else None
+            if isinstance(stored, list) and len(stored) == 1 and stored[0] in srcl.MODES:
+                return [str(stored[0])]
             return None
         modes = [m for m in srcl.MODES if view.can_do(m)]
         return modes if len(modes) == 1 else None
@@ -2506,7 +2513,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 now = dt_util.now()
                 src_store.fit_attempt_at = now.isoformat()  # before any work: a restart does not refit at once
                 src_store.dirty = True
-                await self._executor_job(src_store.save)
+                await self._executor_job(src_store.write, src_store.snapshot())
                 node = self._v4_node_inputs()
                 runs = srcl.SourceRuns.from_dict(src_store.runs.to_dict())  # a copy: the executor never reads the store
                 common: dict[str, Any] = {
@@ -2558,7 +2565,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         srcl.both_stats_all,
                         self._chart_log.raw_entries(),
                         runs,
-                        k_passive=k_passive if isinstance(k_passive, (int, float)) else None,
+                        k_passive=(
+                            float(k_passive)
+                            if isinstance(k_passive, (int, float)) and math.isfinite(k_passive)
+                            else None
+                        ),
                         now_ts=now.timestamp(),
                     )
                 )
@@ -2582,7 +2593,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     seconds,
                     {m: src_store.both[m].to_dict() for m in srcl.MODES},
                 )
-                await self._executor_job(src_store.save)
+                await self._executor_job(src_store.write, src_store.snapshot())
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - a failed fit keeps the previous model; the main source is unaffected
@@ -2601,6 +2612,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._source_fit_running = False
             self._source_fit_task = None
 
+    def _second_source_rates(self) -> dict[str, Any] | None:
+        """The second source's rates for the decisions (None: no usable model).
+
+        One house for every planning reader: the primary's usable house model (``control_state``, what the stepper
+        and the chart step) with the second source's own heating / cooling gains swapped in, so the rates, the house
+        stepper and the chart agree. Only while the main source has no house model (a v3 primary, or still learning)
+        are the rates rolled out from the second source's own fit (its own house terms)."""
+        second = self._second_model()
+        if second is None or second.get("confidence", "none") == "none":
+            return None
+        main_dict = prediction_engines.control_state(self, self.config)
+        if isinstance(main_dict, Mapping) and isinstance(main_dict.get("house"), Mapping):
+            shared = srcl.overlay_house(dict(main_dict), {m: (second, 1.0) for m in srcl.MODES}, heat_tau_e=None)
+            rates = srcl.model_rates(shared)
+            if rates is not None:
+                return rates
+        return srcl.model_rates(second)
+
     def _source_planning(self) -> dict[str, srcl.PlanningChoice] | None:
         """Per mode, which source it is planned from now (None: one thermostat). Never raises."""
         try:
@@ -2613,7 +2642,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             selection = engine.heat_source_selection()
             labels = {router.main: srcl.SOURCE_MAIN, router.second: srcl.SOURCE_SECOND}
             second = self._second_model()
-            second_rates = srcl.model_rates(second)
+            second_rates = self._second_source_rates()
             main_rates = prediction_engines.control_model(self, self.config, dict(self._thermal_model or {}))
             out: dict[str, srcl.PlanningChoice] = {}
             for mode in srcl.MODES:
@@ -2641,7 +2670,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return model
         assert choices is not None  # narrowing: _planning_unchanged is True for None
         second = self._second_model()
-        second_rates = srcl.model_rates(second)
+        second_rates = self._second_source_rates()
         out: dict[str, Any] = dict(model or {})
         main_rates = dict(model or {})
         for mode, choice in choices.items():
@@ -2652,9 +2681,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 out = srcl.overlay_rates(out, mode, main_rates, choice.scale)
         return out
 
-    def _planning_gains(self, main_dict: Mapping[str, Any] | None) -> tuple[dict[str, float], float | None] | None:
-        """``({mode: house gain}, heat tau_e)`` for the house model of the planning sources, ``({}, None)`` when
-        nothing changes, None when a planning source has not learned its mode (the house stepper is then not used)."""
+    def _planning_gains(self, main_dict: Mapping[str, Any] | None) -> tuple[dict[str, float], float | None]:
+        """``({mode: house gain}, heat tau_e)`` for the house model of the planning sources; ``({}, None)`` when
+        nothing changes. Per mode: a planning source that has not learned that mode gives it no house-model gain (0),
+        so that mode's lead times fall back to the formula on the starting values, as its rates do, while the other
+        mode keeps the house model."""
         choices = self._source_planning()
         if self._planning_unchanged(choices) or not isinstance(main_dict, Mapping):
             return {}, None
@@ -2666,15 +2697,38 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         for mode, choice in choices.items():
             key = srcl.GAIN_KEYS[mode]
             if choice.source == srcl.SOURCE_SECOND:
-                if not srcl.mode_learned(second, mode):
-                    return None
-                assert second is not None  # narrowing: mode_learned is False for None
+                if not srcl.mode_learned(second, mode) or second is None:
+                    gains[mode] = 0.0  # not learned: this mode plans on the starting values
+                    if mode == "heat":
+                        tau = 0.0
+                    continue
                 gains[mode] = float(second["house"][key]) * choice.scale
                 if mode == "heat":
                     tau = srcl.model_tau_e(second) if self._second_model_kind() == "emitter" else 0.0
             elif choice.source == srcl.SOURCE_MAIN and choice.scale != 1.0 and isinstance(main_house, Mapping):
                 gains[mode] = float(main_house[key]) * choice.scale
         return gains, tau
+
+    async def _planning_display_run(
+        self, model_dict: dict[str, Any], predictions: Any, run: Any, kwargs: Mapping[str, Any]
+    ) -> Any:
+        """The forecast the chart and the "Next 24 hours" plan show (Issue #1546, part 2): ``predictions`` (the main
+        model's own run, which alone feeds the main source's archive, scores and filter state), or, while a mode is
+        planned from another source, ``run(**kwargs)`` again on the planning model (``_planning_model_dict``) from the
+        same start. Nothing of that second run is stored. Never raises: the main forecast then shows."""
+        if not predictions or self._source_router() is None:
+            return predictions
+        try:
+            planned = self._planning_model_dict(model_dict)
+            if planned is model_dict:
+                return predictions
+            out = await self._executor_job(functools.partial(run, **{**kwargs, "model_dict": planned}))
+            return out[0] if out and out[0] else predictions
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - display only: the main model's forecast shows
+            _LOGGER.debug("Heat sources: planning forecast failed", exc_info=True)
+            return predictions
 
     def _planning_model_dict(self, main_dict: dict[str, Any]) -> dict[str, Any]:
         """The model the chart's prediction runs: the shared house (``main_dict``) with each mode's gain from its
@@ -2725,11 +2779,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             engine = getattr(self, "automation_engine", None)
             if engine is not None:
-                outcome = engine.reconcile_stop_early(dt_util.now())
+                outcome = engine.reconcile_stop_early(dt_util.now(), source_changed=True)
                 if outcome == "restarted":
-                    decided.append("the early turn-down had started and is re-evaluated for the new source")
+                    decided.append("the early turn-down had started and ends: the new source cannot carry the room")
                 elif outcome == "kept":
-                    decided.append("the early turn-down had already started and stays")
+                    decided.append("the early turn-down had started and stays: the new source carries the room")
             decided.extend(self._replan_pre_cool_for_new_times())
             self._note_source_planning()
         except Exception:  # noqa: BLE001 - a plan read must never fail a selector change
@@ -2751,7 +2805,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return None
             unit = self.config.get("temp_unit", "fahrenheit")
             second = self._second_model()
-            rates = srcl.model_rates(second) or {}
+            rates = self._second_source_rates() or {}
             choices = self._source_planning() or {}
             return {
                 "second_model": self._second_model_kind(),
@@ -10475,27 +10529,34 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
         sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if sleep_time else None
         mass, emitter, steps = self._emitter_filter_state(now, store)
+        run_kwargs: dict[str, Any] = {
+            "model_dict": model_dict,
+            "now": now,
+            "tz": _aware_tz(now),
+            "reading": cycle["readings"].get("_ca"),
+            "mass_f": mass,
+            "emitter_f": emitter,
+            "steps": steps,
+            "sample_fields": cycle["sample_fields"],
+            "inputs": inputs,
+            "outdoor_now_f": row.get("outdoor"),
+            "forecast_now_f": row.get("pred_outdoor"),
+            "hvac_action_now": cycle["hvac_action_now"],
+            "run_elapsed_min": cycle["run_elapsed_min"],
+            "step_min": v4_shadow.step_minutes(),
+            "ca_sleep_time": sleep_time,
+            "ca_wake_time": wake_time,
+            "sleep_loop": sleep_loop,
+        }
         predictions, new_mass, new_emitter = await self._executor_job(
-            functools.partial(
-                emitter_shadow.run_cycle,
-                model_dict=self._planning_model_dict(model_dict) if self._source_router() is not None else model_dict,
-                now=now,
-                tz=_aware_tz(now),
-                reading=cycle["readings"].get("_ca"),
-                mass_f=mass,
-                emitter_f=emitter,
-                steps=steps,
-                sample_fields=cycle["sample_fields"],
-                inputs=inputs,
-                outdoor_now_f=row.get("outdoor"),
-                forecast_now_f=row.get("pred_outdoor"),
-                hvac_action_now=cycle["hvac_action_now"],
-                run_elapsed_min=cycle["run_elapsed_min"],
-                step_min=v4_shadow.step_minutes(),
-                ca_sleep_time=sleep_time,
-                ca_wake_time=wake_time,
-                sleep_loop=sleep_loop,
-            )
+            functools.partial(emitter_shadow.run_cycle, **run_kwargs)
+        )
+        # Issue #1546 (part 2): the filter states and the archive stay the main model's own; the planning source's
+        # forecast (the chart, the "Next 24 hours" plan) is a second run from the same start, shown only.
+        two = self._source_router() is not None
+        shown_loop = self._v4_live_sleep_loop(now, gated_steps=held) if sleep_time and two else None  # a fresh one
+        shown = await self._planning_display_run(
+            model_dict, predictions, emitter_shadow.run_cycle, {**run_kwargs, "sleep_loop": shown_loop}
         )
         if getattr(self, "_shut_down", False) is True or store.model is not model_dict:
             return  # unloaded, or a refit replaced the model meanwhile: these filter states belong to the old one
@@ -10503,7 +10564,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         store.dirty = True
         # What the Status chart and the "Next 24 hours" plan read while the model is the primary or comparison engine.
         self._emitter_last_future = (
-            {"at": now.isoformat(), "predictions": predictions, "hourly_until": self._v4_hourly_until(now)}
+            {"at": now.isoformat(), "predictions": shown, "hourly_until": self._v4_hourly_until(now)}
             if predictions and inputs
             else None
         )
@@ -11081,7 +11142,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             nat_vent_hysteresis_f=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
-            house_stepper=prediction_engines.control_stepper(self, self.config),
+            house_stepper=self.control_house_stepper(),  # Issue #1546 (part 2): the source in use's house model
             sleep_sensor_label="bedroom sensor" if sleep_entity else None,
             sleep_gap_f=self._sleep_gap_f(reading.primary_value, sleep_entity),
             primary_sensor_label="thermostat",
@@ -11267,10 +11328,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         A READ; display only."""
         if getattr(self, "_automation_enabled", True):
             return None
-        climate = self.hass.states.get(self._control_climate_entity())
+        entity = self._control_climate_entity()
+        climate = self.hass.states.get(entity)
         if climate is None:
             return None
-        return str(climate.state), self._read_chart_setpoint()
+        return str(climate.state), self._setpoint_of(entity)  # mode and setpoint of one thermostat (the lead)
 
     def _v4_observe_inputs(self, inputs: Sequence[Any], hold: Any) -> list[Any]:
         """Observe-only (automation off) adjustment of the display forecast's steps, after the armed band (Issue #1775):
@@ -11296,11 +11358,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         observed = self._observe_only_thermostat()
         if observed is not None:
             return v4_shadow.observe_hold(mode=observed[0], setpoint_f=observed[1])
-        climate = self.hass.states.get(self._control_climate_entity())
+        entity = self._control_climate_entity()
+        climate = self.hass.states.get(entity)
         return v4_shadow.override_hold(
             self.automation_engine,
             mode=climate.state if climate is not None else None,
-            setpoint_f=self._read_chart_setpoint(),
+            setpoint_f=self._setpoint_of(entity),  # mode and setpoint of one thermostat (the lead)
         )
 
     def _v4_loop_facts(self) -> dict[str, Any]:
@@ -11933,8 +11996,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return
         # Issue #1483: the display line runs up to a week, as far as the forecast goes (decisions stay on 24 h).
         cycle = self._v4_cycle_kwargs(now, row, model_dict, state, week=True)
-        if self._source_router() is not None:  # Issue #1546 (part 2): the chart follows the source in use
-            cycle["model_dict"] = self._planning_model_dict(model_dict)
         readings = cycle["readings"]
         inputs = cycle["inputs"]
         # Issue #1553: inside the sleep window the house regulates the bedroom through the remote-sensor outer loop
@@ -11962,6 +12023,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
         if getattr(self, "_shut_down", False) is True:
             return
+        # Issue #1546 (part 2): the chart and the "Next 24 hours" plan follow the source in use. The main source's
+        # files (mass state, archive, scores) keep the main model's own run above; the planning source's forecast is a
+        # second run from the same start, shown only.
+        two = self._source_router() is not None
+        shown_loop = self._v4_live_sleep_loop(now, gated_steps=held) if steered and two else None  # a fresh one
+        shown = await self._planning_display_run(
+            model_dict, predictions, v4_shadow.run_cycle, {**cycle, "display": True, "sleep_loop": shown_loop}
+        )
         state.v4_mass_f = new_mass
         state.v4_mass_at = now.isoformat()
         state.dirty = True
@@ -11994,7 +12063,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 corrected, baseline = [], {}
             self._v4_last_future = {
                 "at": now.isoformat(),
-                "predictions": predictions,
+                "predictions": shown,
                 "corrected": corrected,
                 "baseline": baseline,
                 # Issue #1483: the last REAL hourly forecast hour; past it the line runs on the daily highs and lows
@@ -23091,8 +23160,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         pull (SSH) showing 0 non-null ``setpoint`` values across the entire production
         history (15k+ entries, both heat and cool) for the real zone.
         """
+        return self._setpoint_of(self._chart_source_entity())  # #1546 (part 2): the source the row's ``hvac`` describes
+
+    def _setpoint_of(self, climate_id: str | None) -> float | None:
+        """``climate_id``'s live single setpoint in F while it is in heat or cool, else None."""
         unit = self.config.get("temp_unit", "fahrenheit")
-        climate_id = self._chart_source_entity()  # Issue #1546 (part 2): the source the row's ``hvac`` describes
         cs = self.hass.states.get(climate_id) if climate_id else None
         if cs is None or cs.state not in ("heat", "cool"):
             return None

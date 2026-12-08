@@ -15,8 +15,9 @@ What this module holds (pure: no Home Assistant, no clock, no logging; callers p
 * :func:`source_view`: the chart log as one source's learning sees it. A row where the OTHER source's heat is present
   (it runs, or a radiator / underfloor source is still giving off the heat it stored, ``after_heat_s``) is masked
   (``learn_excl`` gains ``other_source``), so neither source is credited with the other's heat, and the new source is
-  never credited with the remaining heat of the one it replaced. Rows from before the runs were recorded are masked for
-  the second source (nothing says whose heat they hold). Both running is masked for both sources.
+  never credited with the remaining heat of the one it replaced. Rows from before the runs were recorded, and from
+  a recording gap, are masked for the second source (nothing says whose heat they hold). Both running is masked for
+  both sources.
 * :func:`both_stats`: time with both sources running checks the combined effect: the measured combined rate.
 * :func:`choose_planning`: which source a mode is planned from (the source in use; with Both the slower one until
   ``BOTH_MIN_RUNS`` / ``BOTH_MIN_HOURS`` of both running are learned, then the measured combined rate).
@@ -49,6 +50,12 @@ REASON_OTHER_SOURCE = "other_source"
 RUNS_KEEP_S = 40 * 86400.0
 #: Hard cap per source (a thermostat cycling every few minutes for 40 days stays well under it).
 RUNS_MAX_PER_SOURCE = 6000
+#: Observations further apart than this leave a recording gap (the runs are observed every 5 minutes and at every
+#: thermostat change): Home Assistant down, an older Climate Advisor running, or the second thermostat removed for a
+#: while. Nothing says whose heat the rows of a gap hold, so the second source's view masks them.
+RECORDING_GAP_S = 20 * 60.0
+#: Cap on the recording gaps kept.
+GAPS_MAX = 1000
 
 #: After-heat (seconds of remaining heat credited to a radiator / underfloor source after it stops): three emitter time
 #: constants, i.e. until about 5 % of the heat it stored is left. The time constant is that source's own learned one
@@ -104,14 +111,16 @@ def row_epoch(row: Mapping[str, Any]) -> float | None:
 class SourceRuns:
     """When each source ran: ``runs[source] = [[start, end_or_None, mode], ...]`` (epoch seconds, mode heat/cool).
 
-    ``since`` is when recording started (rows before it are not attributed); ``seen`` the last observation. A run still
-    open when Home Assistant stopped is closed at ``seen`` on load (``close_open``): what happened while it was down is
-    unknown, so nothing is inferred.
+    ``since`` is when recording started (rows before it are not attributed; raised when old history is dropped);
+    ``seen`` the last observation; ``gaps`` the ``[start, end]`` periods between two observations more than
+    ``RECORDING_GAP_S`` apart (not attributed either). A run still open when Home Assistant stopped is closed at
+    ``seen`` on load (``close_open``): what happened while it was down is unknown, so nothing is inferred.
     """
 
     runs: dict[str, list[list[Any]]] = field(default_factory=lambda: {s: [] for s in SOURCES})
     since: float | None = None
     seen: float | None = None
+    gaps: list[list[float]] = field(default_factory=list)
 
     def observe(self, now_ts: float, running: Mapping[str, str | None]) -> bool:
         """Record ``running`` (source -> mode heat/cool, or None) at ``now_ts``. True when a run started or ended.
@@ -119,6 +128,8 @@ class SourceRuns:
         A clock that went backwards never makes a run end before it started."""
         if self.since is None:
             self.since = now_ts
+        if self.seen is not None and now_ts > self.seen + RECORDING_GAP_S:  # epoch seconds, not datetimes
+            self.gaps.append([self.seen, now_ts])  # not observed in between: whose heat it was is unknown
         changed = False
         for source in SOURCES:
             mode = running.get(source)
@@ -144,13 +155,28 @@ class SourceRuns:
                 runs[-1][1] = max(start, self.seen) if self.seen is not None else start
 
     def prune(self, now_ts: float) -> None:
-        """Drop runs that ended more than ``RUNS_KEEP_S`` ago, and the oldest past the cap."""
+        """Drop runs and gaps that ended more than ``RUNS_KEEP_S`` ago, and the oldest past the caps. History dropped by
+        a cap raises ``since`` to the oldest entry kept (the rows before it are no longer attributed)."""
         cutoff = now_ts - RUNS_KEEP_S
+        floor = cutoff
         for source, runs in self.runs.items():
             kept = [r for r in runs if r[1] is None or float(r[1]) >= cutoff]
-            self.runs[source] = kept[-RUNS_MAX_PER_SOURCE:]
-        if self.since is not None and self.since < cutoff:
-            self.since = cutoff
+            if len(kept) > RUNS_MAX_PER_SOURCE:
+                kept = kept[-RUNS_MAX_PER_SOURCE:]
+                floor = max(floor, float(kept[0][0]))
+            self.runs[source] = kept
+        gaps = [g for g in self.gaps if float(g[1]) >= cutoff]
+        if len(gaps) > GAPS_MAX:
+            gaps = gaps[-GAPS_MAX:]
+            floor = max(floor, float(gaps[0][0]))
+        self.gaps = gaps
+        if self.since is not None and self.since < floor:
+            self.since = floor
+
+    def restart(self, source: str, now_ts: float) -> None:
+        """Forget ``source``'s runs and attribute nothing before ``now_ts`` (another thermostat is that source now)."""
+        self.runs[source] = []
+        self.since = now_ts if self.since is None else max(self.since, now_ts)
 
     def running(self, source: str) -> str | None:
         """The mode ``source`` runs in now (an open run), else None."""
@@ -173,6 +199,7 @@ class SourceRuns:
             "runs": {s: [list(r) for r in self.runs.get(s, [])] for s in SOURCES},
             "since": self.since,
             "seen": self.seen,
+            "gaps": [list(g) for g in self.gaps],
         }
 
     @classmethod
@@ -197,6 +224,14 @@ class SourceRuns:
                         continue
                     out.runs[source].append([start, end, r[2]])
                 out.runs[source].sort(key=lambda r: float(r[0]))
+        gaps = raw.get("gaps")
+        if isinstance(gaps, list):
+            for g in gaps:
+                if isinstance(g, list) and len(g) == 2:
+                    a, b = _num(g[0]), _num(g[1])
+                    if a is not None and b is not None and b >= a:
+                        out.gaps.append([a, b])
+            out.gaps.sort()
         out.close_open()
         return out
 
@@ -254,11 +289,13 @@ def source_view(
 
     A row where the other source's heat is present gets ``learn_excl`` ``other_source`` (every fit masks it). For the
     second source its own reason (``second_source``) is dropped (its own heat is what it learns from), and rows from
-    before the runs were recorded are masked (nothing says whose heat they hold)."""
+    before the runs were recorded or inside a recording gap are masked (nothing says whose heat they hold)."""
     other = SOURCE_SECOND if source == SOURCE_MAIN else SOURCE_MAIN
     other_iv = _merged(runs.intervals(other, now_ts, tails.get(other, 0.0)))
     other_starts = [a for a, _b in other_iv]
     since = runs.since
+    gaps = _merged((float(a), float(b), "") for a, b in runs.gaps)
+    gap_starts = [a for a, _b in gaps]
     out: list[dict[str, Any]] = []
     for row in rows:
         ts = row_epoch(row)
@@ -269,7 +306,7 @@ def source_view(
         )
         if source == SOURCE_SECOND:
             reasons.discard(REASON_SECOND_SOURCE)
-            if since is None or ts is None or ts < since:
+            if since is None or ts is None or ts < since or _inside(ts, gaps, gap_starts):
                 reasons.add(REASON_OTHER_SOURCE)
         if ts is not None and _inside(ts, other_iv, other_starts):
             reasons.add(REASON_OTHER_SOURCE)
@@ -349,10 +386,13 @@ def both_stats(
 ) -> BothStats:
     """Measure the combined effect from the times both sources ran ``mode`` together (no after-heat).
 
-    Each such time of at least ``BOTH_MIN_RUN_S`` counts once; its rate is the room's change from its first to its last
-    clean reading, net of the leak toward the outdoor temperature (``dT/dt = k (T - T_out) + q``, ``k_passive``
-    negative). Rows another learning reason marks (paused, off, recalibration, fireplace) are left out. The combined
-    rate is the duration-weighted mean; None without ``k_passive`` (the shared house model has not learned its leak)."""
+    Each such time whose rate could be measured counts once toward ``runs`` and ``hours``: its clean readings span at
+    least ``BOTH_MIN_RUN_S``, and its rate is the room's change from the first to the last of them, net of the leak
+    toward the outdoor temperature (``dT/dt = k (T - T_out) + q``, ``k_passive`` negative). Rows another learning
+    reason marks (paused, off, recalibration, fireplace) are left out. The combined rate is the duration-weighted mean;
+    nothing counts without a finite ``k_passive`` (the shared house model has not learned its leak)."""
+    if k_passive is None or not math.isfinite(k_passive):
+        return BothStats()
     spans = _overlaps(runs.intervals(SOURCE_MAIN, now_ts), runs.intervals(SOURCE_SECOND, now_ts), mode)
     clean: list[tuple[float, float, float]] = []
     for row in rows:
@@ -372,15 +412,15 @@ def both_stats(
     for lo, hi in spans:
         if hi - lo < BOTH_MIN_RUN_S:
             continue
-        n_runs += 1
-        hours += (hi - lo) / 3600.0
         inside = clean[bisect_left(times, lo) : bisect_right(times, hi)]
-        if k_passive is None or len(inside) < 2 or inside[-1][0] - inside[0][0] < BOTH_MIN_RUN_S:
+        if len(inside) < 2 or inside[-1][0] - inside[0][0] < BOTH_MIN_RUN_S:
             continue
         dt_h = (inside[-1][0] - inside[0][0]) / 3600.0
         slope = (inside[-1][1] - inside[0][1]) / dt_h
         gap = sum(c[1] - c[2] for c in inside) / len(inside)
         q = slope - k_passive * gap
+        n_runs += 1
+        hours += (hi - lo) / 3600.0
         weighted += (q if mode == "heat" else -q) * dt_h
         weight += dt_h
     rate = weighted / weight if weight > 0 and weighted > 0 else None

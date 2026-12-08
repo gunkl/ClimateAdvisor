@@ -450,10 +450,14 @@ REGISTRY: dict[str, dict[str, Any]] = {
         cpu_ms=19,
         at="6,000 runs per source (RUNS_MAX_PER_SOURCE), 420 kB",
     ),
-    "coordinator.py:src_store.save": io(
-        "per-source learning file atomic JSON write",
+    "coordinator.py:src_store.write": io(
+        "per-source learning file atomic JSON write of a snapshot taken on the loop (SourceLearningStore.snapshot)",
         cpu_ms=15,
         at="6,000 runs per source (RUNS_MAX_PER_SOURCE), 420 kB",
+    ),
+    "coordinator.py:ClimateAdvisorCoordinator._planning_display_run(param run)": forwarder(
+        "the planning source's display forecast: run is v4_shadow.run_cycle or emitter_shadow.run_cycle (their own "
+        "entries), once more on the planning model"
     ),
     "coordinator.py:srcl.second_fit_payload": short_cpu(
         18,

@@ -5406,7 +5406,9 @@ Per mode, `source_learning.choose_planning(active, mode, rates, both)`:
 
 `q` per overlap = `(T_end - T_start) / h - k_passive * mean(T_in - T_out)` (`k_passive` negative, from the decisions' model), `rate_both` = the duration-weighted mean of `q` (heat) or `-q` (cool), None unless positive; rows another learning reason masks are skipped, and each overlap counts toward `runs` / `hours` even when its rate cannot be measured.
 
-The decisions read `overlay_rates(base, mode, source_rates, scale)`: the mode's rate keys from the planning source's `rates_from_house`, times `scale`; `None` (not learned) blanks them to the defaults. The house stepper takes `house[q_h|q_c] * scale` and, for heat, the source's `tau_e` (0 for a forced-air second source). After-heat: `after_heat_s = clamp(3 * tau_e, 1 h, 12 h)` for radiators / underfloor (prior `tau_e` 1 h / 3 h), 0 otherwise.
+The decisions read `overlay_rates(base, mode, source_rates, scale)`: the mode's rate keys from `rates_from_house` of the shared house (the primary's house terms with the planning source's `q_h` / `q_c`), times `scale`; `None` (not learned) blanks them to the defaults. The house stepper takes `house[q_h|q_c] * scale` and, for heat, the source's `tau_e` (0 for a forced-air second source); a mode its planning source has not learned gets gain 0 (`stepper_lead_minutes` returns None, the formula applies to that mode only).
+
+Early turn-down after a source change: kept while `emitter_stop_early_minutes(new stepper, indoor now, day floor, minutes_to_drop = minutes left) >= minutes left`, else ended. After-heat: `after_heat_s = clamp(3 * tau_e, 1 h, 12 h)` for radiators / underfloor (prior `tau_e` 1 h / 3 h), 0 otherwise.
 
 ## Fireplace (Issue #1545)
 

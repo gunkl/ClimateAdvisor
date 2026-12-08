@@ -14443,13 +14443,18 @@ class AutomationEngine:
         until = getattr(self, "_stop_early_until", None)  # getattr: tests build engines via __new__
         return until is not None and now < until
 
-    def reconcile_stop_early(self, now: datetime) -> str | None:
-        """After the bedtime changed: None (no early turn-down), "restarted" or "kept" (Issue #890).
+    def reconcile_stop_early(self, now: datetime, *, source_changed: bool = False) -> str | None:
+        """After the bedtime or the heat source changed: None (no early turn-down), "restarted" or "kept" (#890, #1546).
 
         An early turn-down is armed until the bedtime it was started for. When the next bedtime is now LATER than that
         (compared as moments, so 23:30 -> 00:30 counts, #1376), the sleep band would end before the real bedtime and the
         heat would run: the turn-down is forgotten and the next 5-minute check decides again. A bedtime that moved
         earlier leaves it in place (the sleep window starts at the new bedtime anyway).
+
+        ``source_changed`` (Issue #1546, part 2: the Heat source selector changed): the turn-down was started on the old
+        source's after-heat. It stays only while the source now planned from still carries the room to that bedtime
+        (``_stop_early_still_carries``); a forced-air source, or one whose after-heat is shorter than the time left,
+        ends it, so the day band holds the room until bedtime again.
         """
         if not self.stop_early_active(now):
             return None
@@ -14458,7 +14463,44 @@ class AutomationEngine:
         if new_bed is not None and until is not None and new_bed > until:
             self._stop_early_until = None
             return "restarted"
+        if source_changed and not self._stop_early_still_carries(now):
+            self._stop_early_until = None
+            return "restarted"
         return "kept"
+
+    def _stop_early_still_carries(self, now: datetime) -> bool:
+        """True when the house model planned from now (``_control_stepper``) says the heat still stored carries the
+        room to the bedtime the early turn-down was started for, judged as ``maybe_stop_heating_early`` judges a start
+        (``emitter_stop_early_minutes`` against the day band's floor, from the room now). Never raises."""
+        try:
+            until = self._stop_early_until
+            stepper = self._control_stepper()
+            c = self._current_classification
+            indoor = self._get_indoor_temp_f()
+            if until is None or c is None or indoor is None or getattr(stepper, "step_heat", None) is None:
+                return False
+            day_band = select_comfort_band(
+                c,
+                self.config,
+                occupancy_mode=self._occupancy_mode,
+                in_sleep_window=False,
+                aggressive_savings=bool(self.config.get("aggressive_savings", False)),
+            )
+            swing = self._control_model().get("swing_heat_f")
+            tolerance = float(swing) if isinstance(swing, (int, float)) and swing > 0 else THERMAL_SWING_DEFAULT_F
+            minutes_left = (until - now).total_seconds() / 60.0
+            early = emitter_stop_early_minutes(
+                stepper,
+                indoor=indoor,
+                comfort_floor=day_band.floor,
+                tolerance_f=tolerance,
+                outdoor_at=lambda _t: self._last_outdoor_temp,
+                now=now,
+                minutes_to_drop=minutes_left,
+            )
+            return early > 0.0 and minutes_left <= early
+        except Exception:  # noqa: BLE001 - unknown: the day band holds the room (never colder than planned)
+            return False
 
     def _next_bedtime(self, now: datetime) -> datetime | None:
         """The next ``sleep_time`` after ``now`` (local), or None when it is unset or malformed."""

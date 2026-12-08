@@ -682,6 +682,27 @@ def test_shutdown_flush_retries_once_then_warns_with_the_loss(
     assert any("2 slots" in r.getMessage() for r in caplog.records if r.levelno == logging.WARNING)
 
 
+def test_shutdown_flush_warns_when_v3s_archive_cannot_be_written_and_never_raises(
+    fake: FakePredictor, caplog: pytest.LogCaptureFixture
+) -> None:
+    coord, fake_hass, scheduler = _build()
+    coord._v3_archive.dirty = True
+    coord._v3_archive.save = lambda: False  # type: ignore[method-assign]
+    with scheduler.installed():
+        run_coro(coord._v4_flush_on_shutdown())
+    warns = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert any("v3 archive: could not be written at shutdown" in w for w in warns)
+
+    def broken() -> bool:
+        raise OSError("disk gone")
+
+    coord._v3_archive.save = broken  # type: ignore[method-assign]
+    caplog.clear()
+    with scheduler.installed():
+        run_coro(coord._v4_flush_on_shutdown())  # shutdown continues
+    assert any("v4: could not flush on shutdown" in r.getMessage() for r in caplog.records)
+
+
 # ---------------------------------------------------------------------------
 # Debug visibility
 # ---------------------------------------------------------------------------

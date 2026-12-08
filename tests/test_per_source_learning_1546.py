@@ -923,3 +923,459 @@ def test_a_save_writes_a_snapshot_taken_before_the_loop_records_more(tmp_path):
     back = SourceLearningStore(tmp_path, "e1")
     back.load()
     assert back.runs.runs["second"] == [[T0, T0, "heat"]]  # what was snapshotted (closed at its last observation)
+
+
+# ---------------------------------------------------------------------------------------------- fallbacks and errors
+# Every path below is a "never raises" promise of the per-source code: a failure or a missing piece falls back to the
+# main source's models (as one thermostat plans) and leaves the stored learning as it was.
+
+
+def _two(selection: str = "second"):
+    coord, hass, scheduler, _ = _coordinator(selection=selection, main_modes=SPLIT_MODES)
+    _with_models(coord, main=_model(5.0), second=_model(12.0))
+    return coord, hass, scheduler
+
+
+def test_models_learned_for_another_thermostat_or_no_store_plan_from_the_main_source():
+    coord, hass, scheduler = _two()
+    assert coord._second_source_rates() is not None
+    coord._source_learning.second_entity = "climate.old_split"  # learned for the thermostat that was replaced
+    assert coord._second_model() is None and coord._second_source_rates() is None
+    assert coord._planning_model_dict(coord._v4_store.v4_model)["house"]["q_h"] == 5.0  # the chart keeps the main gain
+    coord._source_learning = None  # no store: nothing per source
+    assert coord._source_store() is None
+    assert coord._source_planning() is None and coord.heat_source_learning_status() is None
+    assert coord._second_source_running() is False  # the split is off and no after-heat can be read
+    assert coord._source_start_fit("nightly") is False
+    assert coord._planning_model_dict(coord._v4_store.v4_model) is coord._v4_store.v4_model
+
+
+def test_the_second_sources_rates_use_its_own_fit_while_the_main_source_has_no_house(monkeypatch):
+    coord, hass, scheduler = _two()
+    shared = coord._second_source_rates()
+    monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda *a, **k: None)
+    own = coord._second_source_rates()
+    assert own == sl.model_rates(coord._second_model()) and own is not None
+    monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda *a, **k: {"house": {}})
+    monkeypatch.setattr(coordinator_mod.srcl, "overlay_house", lambda *a, **k: {"house": {}})
+    calls: list[Any] = []
+    real = sl.model_rates
+    monkeypatch.setattr(
+        coordinator_mod.srcl, "model_rates", lambda m: calls.append(m) or (None if m == {"house": {}} else real(m))
+    )
+    assert coord._second_source_rates() == own  # the shared house rolls out nothing: the split's own fit
+    assert calls[0] == {"house": {}} and shared is not None
+    coord._source_learning.models["v4"] = {**_model(12.0), "confidence": "none"}
+    assert coord._second_source_rates() is None  # an unusable fit plans nothing
+
+
+def test_the_first_observation_adopts_the_second_thermostat_and_a_failure_records_nothing(monkeypatch, caplog):
+    coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES, sec="heat")
+    store = coord._source_learning
+    store.second_entity = "climate.old_split"  # a model learned for the split that was replaced
+    store.models["v4"] = _model(9.0)
+    with caplog.at_level("INFO"):
+        coord._source_observe(NOW)
+    assert store.second_entity == SECOND and store.models["v4"] is None
+    assert any("its own models learn afresh" in r.getMessage() for r in caplog.records)
+    before = store.runs.to_dict()
+
+    def boom(*a, **k):
+        raise RuntimeError("bad record")
+
+    monkeypatch.setattr(store.runs, "observe", boom)
+    coord._source_observe(NOW + timedelta(minutes=5))  # does not raise
+    assert store.runs.to_dict() == before
+
+
+def test_loading_adopts_a_new_thermostat_restores_the_fit_throttle_and_survives_a_broken_store(monkeypatch, caplog):
+    coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
+    store = coord._source_learning
+
+    def load_old():
+        store.second_entity = "climate.old_split"
+        store.models["v4"] = _model(9.0)
+        store.fit_attempt_at = NOW.isoformat()
+
+    monkeypatch.setattr(store, "load", load_old)
+    coord._source_last_fit_attempt = None
+    with scheduler.installed(), caplog.at_level("INFO"):
+        asyncio.run(coord._source_load())
+    assert store.second_entity == SECOND and store.models["v4"] is None  # the old split's model is not this one's
+    assert any("its own models learn afresh" in r.getMessage() for r in caplog.records)
+    assert coord._source_last_fit_attempt is not None  # a restart does not refit at once
+
+    def broken():
+        raise OSError("disk gone")
+
+    monkeypatch.setattr(store, "load", broken)
+    caplog.clear()
+    with scheduler.installed(), caplog.at_level("WARNING"):
+        asyncio.run(coord._source_load())  # does not raise
+    assert any("could not load the per-source learning" in r.getMessage() for r in caplog.records)
+
+
+def test_the_restore_at_setup_loads_the_per_source_store(monkeypatch):
+    from tools.sim_harness._loop import run_coro  # noqa: PLC0415
+
+    coord, hass, scheduler = _two()
+    loads: list[bool] = []
+
+    async def load():
+        loads.append(True)
+
+    monkeypatch.setattr(coord, "_source_load", load)
+    with scheduler.installed():
+        run_coro(coord.async_restore_state())
+    assert loads == [True]
+
+
+def test_a_failed_save_at_shutdown_or_in_the_cycle_is_logged_and_a_cancel_passes_through(monkeypatch, caplog):
+    coord, hass, scheduler = _two()
+    store = coord._source_learning
+
+    def fail(data):
+        raise OSError("read-only")  # the real write catches its own errors; anything else must not escape either
+
+    monkeypatch.setattr(store, "write", fail)
+    with scheduler.installed(), caplog.at_level("DEBUG"):
+        asyncio.run(coord._source_flush_on_shutdown())
+        store.dirty = True  # a run was recorded since the last save
+        asyncio.run(coord._source_learning_cycle())
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("could not save the per-source learning on shutdown" in m for m in messages)
+    assert any("per-source learning cycle failed" in m for m in messages)
+
+    def cancel(data):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(store, "write", cancel)
+    for job in (coord._source_flush_on_shutdown, coord._source_learning_cycle):
+        store.dirty = True
+        with scheduler.installed(), pytest.raises(asyncio.CancelledError):
+            asyncio.run(job())
+
+
+def test_the_v4_shutdown_flush_also_writes_the_per_source_store(monkeypatch):
+    coord, hass, scheduler = _two()
+    written: list[dict] = []
+    monkeypatch.setattr(coord._source_learning, "write", lambda data: written.append(data) or True)
+    with scheduler.installed():
+        asyncio.run(coord._v4_flush_on_shutdown())
+    assert written and written[0]["second"]["climate_entity"] == SECOND
+
+
+def test_a_fit_does_not_start_while_shutting_down_without_the_predictor_or_when_spawning_fails(monkeypatch):
+    coord, hass, scheduler = _two()
+    monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: False)
+    assert coord._source_start_fit("nightly") is False
+    monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
+    coord._shut_down = True
+    assert coord._source_start_fit("nightly") is False
+    coord._shut_down = False
+    closed: list[Any] = []
+
+    def spawn(coro, background=False):
+        closed.append(coro)
+        raise RuntimeError("loop closed")
+
+    monkeypatch.setattr(coord, "_spawn", spawn)
+    with pytest.raises(RuntimeError):
+        coord._source_start_fit("nightly")
+    assert coord._source_fit_running is False  # the next fit can start
+    assert closed and closed[0].cr_frame is None  # the coroutine was closed, never left pending
+
+
+def test_the_nightly_timer_keeps_the_main_fit_when_the_second_sources_start_raises(monkeypatch, caplog):
+    from tools.sim_harness._loop import run_coro  # noqa: PLC0415
+
+    coord, hass, scheduler = _two()
+    started: list[str] = []
+    monkeypatch.setattr(coord, "_v4_start_fit", lambda reason: started.append(reason) or True)
+
+    def boom(reason):
+        raise RuntimeError("no loop")
+
+    monkeypatch.setattr(coord, "_source_start_fit", boom)
+    with scheduler.installed(), caplog.at_level("WARNING"):
+        run_coro(coord._v4_nightly_fit())
+    assert started == ["nightly"]
+    assert any("second source fit (nightly): could not start" in r.getMessage() for r in caplog.records)
+
+
+def test_a_fit_that_ends_after_shutdown_stores_nothing_and_a_cancel_passes_through(monkeypatch):
+    coord, hass, scheduler = _two()
+    monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
+
+    async def late(job, payload_fn, _timeout):
+        coord._shut_down = True  # the zone unloaded while the worker ran
+        return _model(20.0), 1.0, "fit"
+
+    monkeypatch.setattr(coord, "_process_job", late)
+    with scheduler.installed():
+        asyncio.run(coord._source_run_fit("nightly"))
+    assert coord._source_learning.models["v4"]["house"]["q_h"] == 12.0 and coord._source_fit_running is False
+    coord._shut_down = False
+
+    async def cancelled(job, payload_fn, _timeout):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(coord, "_process_job", cancelled)
+    with scheduler.installed(), pytest.raises(asyncio.CancelledError):
+        asyncio.run(coord._source_run_fit("nightly"))
+    assert coord._source_fit_running is False and coord._source_learning.models["v4"]["house"]["q_h"] == 12.0
+
+
+def test_the_served_modes_need_a_second_thermostat():
+    coord, hass, scheduler, _ = build_headless_coordinator(
+        config={"fan_mode": "disabled"}, climate_entity=MAIN, start_time=NOW, skip_startup_coalesce=True
+    )
+    assert coord._second_served_modes() is None
+
+
+def test_a_planning_failure_reads_the_main_sources_models(monkeypatch, caplog):
+    coord, hass, scheduler = _two()
+    main_only = pe.control_model(coord, coord.config, {})
+    assert coord.control_thermal_model({}) != main_only  # the split plans heating
+
+    def boom(router):
+        raise RuntimeError("bad view")
+
+    monkeypatch.setattr(coord.automation_engine, "_source_views", boom)
+    assert coord._source_planning() is None
+    assert coord.control_thermal_model({}) == main_only
+    assert coord._planning_model_dict(coord._v4_store.v4_model) is coord._v4_store.v4_model
+    stepper = coord.control_house_stepper()
+    assert stepper is not None and stepper.heat_gain == 5.0  # the main source's own house model
+    assert coord.heat_source_learning_status()["planning"] == {}
+
+
+def test_a_stepper_failure_falls_back_to_the_formula(monkeypatch):
+    coord, hass, scheduler = _two()
+    assert coord.control_house_stepper() is not None
+
+    def boom(main_dict):
+        raise RuntimeError("bad gains")
+
+    monkeypatch.setattr(coord, "_planning_gains", boom)
+    assert coord.control_house_stepper() is None  # no house model: the leak-aware formula applies
+
+
+def test_the_chart_model_overlay_failure_draws_the_main_model(monkeypatch):
+    coord, hass, scheduler = _two()
+    main = coord._v4_store.v4_model
+    assert coord._planning_model_dict(main)["house"]["q_h"] == 12.0
+    real = sl.overlay_house
+
+    def chart_only_failure(model, gains, *, heat_tau_e):
+        if heat_tau_e is not None:  # the chart's overlay carries the heat lag; the rates' overlay does not
+            raise RuntimeError("bad overlay")
+        return real(model, gains, heat_tau_e=heat_tau_e)
+
+    monkeypatch.setattr(coordinator_mod.srcl, "overlay_house", chart_only_failure)
+    assert coord._source_planning()["heat"].source == "second"  # planning itself still works
+    assert coord._planning_model_dict(main) is main
+
+
+def test_a_combined_rate_scales_the_main_sources_gain_on_the_chart(monkeypatch):
+    coord, hass, scheduler = _two(selection="both")
+    choice = sl.PlanningChoice("main", "combined", 1.5)
+    monkeypatch.setattr(coord, "_source_planning", lambda: {"heat": choice, "cool": sl.PlanningChoice("main")})
+    main = coord._v4_store.v4_model
+    chart = coord._planning_model_dict(main)
+    assert chart["house"]["q_h"] == pytest.approx(5.0 * 1.5) and chart["house"]["q_c"] == main["house"]["q_c"]
+
+
+def test_the_planning_forecast_shows_the_main_forecast_when_nothing_changes_or_the_run_fails(monkeypatch, caplog):
+    coord, hass, scheduler = _two(selection="main")
+    model = coord._v4_store.v4_model
+    calls: list[dict] = []
+
+    def run(**kw):
+        calls.append(kw)
+        return [kw["model_dict"]["house"]["q_h"]], None
+
+    with scheduler.installed():
+        assert asyncio.run(coord._planning_display_run(model, [5.0], run, {"model_dict": model})) == [5.0]
+    assert calls == []  # Main plans from the main model: no second run
+    with scheduler.installed():
+        coord.apply_heat_source("second")
+        assert asyncio.run(coord._planning_display_run(model, [5.0], run, {"model_dict": model})) == [12.0]
+        assert asyncio.run(coord._planning_display_run(model, [], run, {"model_dict": model})) == []
+        empty = asyncio.run(coord._planning_display_run(model, [5.0], lambda **kw: ([], None), {"model_dict": model}))
+    assert empty == [5.0]  # the planning run gave nothing: the main forecast shows
+
+    def boom(**kw):
+        raise RuntimeError("worker")
+
+    with scheduler.installed(), caplog.at_level("DEBUG"):
+        assert asyncio.run(coord._planning_display_run(model, [5.0], boom, {"model_dict": model})) == [5.0]
+    assert any("planning forecast failed" in r.getMessage() for r in caplog.records)
+
+    def cancel(**kw):
+        raise asyncio.CancelledError
+
+    with scheduler.installed(), pytest.raises(asyncio.CancelledError):
+        asyncio.run(coord._planning_display_run(model, [5.0], cancel, {"model_dict": model}))
+
+
+def test_a_switch_whose_re_plan_fails_still_switches_and_refreshes(monkeypatch, caplog):
+    coord, hass, scheduler = _two(selection="main")
+
+    def boom(now, **kw):
+        raise RuntimeError("plan read")
+
+    monkeypatch.setattr(coord.automation_engine, "reconcile_stop_early", boom)
+    refreshed: list[bool] = []
+    monkeypatch.setattr(coord, "async_request_refresh", lambda: refreshed.append(True) or asyncio.sleep(0))
+    with scheduler.installed(), caplog.at_level("INFO"):
+        coord.apply_heat_source("second")
+        scheduler.advance_by(1)
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("Heat source main -> second: planning follows the new source" in m for m in messages)
+    assert refreshed == [True] and coord.automation_engine.heat_source_selection() == "second"
+    assert _heat_rate(coord) is not None
+
+
+def test_the_debug_view_reports_an_error_instead_of_failing(monkeypatch):
+    coord, hass, scheduler = _two()
+    monkeypatch.setattr(coord, "_source_tails", lambda: 1 / 0)
+    assert coord.heat_source_learning_status() == {"error": True}
+
+
+def test_a_combined_rate_scales_the_main_sources_gain_in_the_lead_times(monkeypatch):
+    coord, hass, scheduler = _two(selection="both")
+    monkeypatch.setattr(
+        coord,
+        "_source_planning",
+        lambda: {"heat": sl.PlanningChoice("main", "combined", 1.5), "cool": sl.PlanningChoice("main")},
+    )
+    stepper = coord.control_house_stepper()
+    assert stepper.heat_gain == pytest.approx(7.5) and stepper.cool_gain == pytest.approx(7.0)
+
+
+def test_a_switch_with_no_turn_down_running_logs_only_the_new_source(monkeypatch, caplog):
+    coord, hass, scheduler = _two(selection="main")
+    monkeypatch.setattr(coord.automation_engine, "reconcile_stop_early", lambda now, **kw: None)
+    monkeypatch.setattr(coord, "_replan_pre_cool_for_new_times", lambda: [])
+    with scheduler.installed(), caplog.at_level("INFO"):
+        coord.apply_heat_source("second")
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Heat source main -> second")]
+    assert lines == ["Heat source main -> second: planning follows the new source"]
+
+
+def test_a_fit_with_its_store_gone_is_recorded_as_failed_and_frees_the_next_fit(caplog):
+    coord, hass, scheduler = _two()
+    coord._source_learning = None  # the zone lost its second thermostat while the fit was queued
+    coord._source_fit_running = True
+    with scheduler.installed(), caplog.at_level("WARNING"):
+        asyncio.run(coord._source_run_fit("nightly"))
+    assert coord._source_fit_running is False
+    assert any("second source fit (nightly) failed" in r.getMessage() for r in caplog.records)
+
+
+def test_a_coordinator_without_a_per_source_store_restores_cycles_and_flushes_without_it(monkeypatch):
+    from tools.sim_harness._loop import run_coro  # noqa: PLC0415
+
+    coord, hass, scheduler = _two()
+    store = coord._source_learning
+    coord._source_learning = None
+    touched: list[str] = []
+    monkeypatch.setattr(store, "write", lambda data: touched.append("write") or True)
+    monkeypatch.setattr(store, "load", lambda: touched.append("load"))
+    with scheduler.installed():
+        run_coro(coord.async_restore_state())
+        asyncio.run(coord._v4_flush_on_shutdown())
+    assert touched == []
+    one, hass1, scheduler1, _ = build_headless_coordinator(
+        config={"fan_mode": "disabled"}, climate_entity=MAIN, start_time=NOW, skip_startup_coalesce=True
+    )
+    monkeypatch.setattr(one._source_learning, "write", lambda data: touched.append("write") or True)
+    with scheduler1.installed():
+        asyncio.run(one._source_flush_on_shutdown())  # one thermostat: no per-source file is written
+    assert touched == []
+
+
+def test_a_split_that_has_not_learned_cooling_plans_cooling_on_the_formula_and_heating_on_its_gain():
+    coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
+    _with_models(coord, main=_model(5.0), second=_model(12.0, modes={"heat": "ok", "cool": "unseen"}))
+    stepper = coord.control_house_stepper()
+    assert stepper.heat_gain == 12.0  # learned: the split's own heating
+    assert stepper.cool_gain == 0.0  # not learned: cooling lead times use the starting values
+
+
+def test_a_v4_cycle_that_ends_after_shutdown_records_nothing_and_failed_chart_extras_still_show_the_forecast(
+    monkeypatch,
+):
+    coord, scheduler, recorded = _display_setup(monkeypatch, emitter=False)
+
+    def run_cycle(**kw):
+        q_h = kw["model_dict"]["house"]["q_h"]
+        return [q_h], q_h
+
+    def extras_fail(**kw):
+        raise RuntimeError("no corrected line")
+
+    monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", run_cycle)
+    monkeypatch.setattr(coordinator_mod.v4_shadow, "chart_extras", extras_fail)
+    monkeypatch.setattr(coord._v4_store, "save", lambda: True)
+    coord._v4_store.night_validation = {}
+    with scheduler.installed():
+        asyncio.run(coord._v4_shadow_cycle_impl())
+    future = coord._v4_last_future
+    assert future["predictions"] == [12.0] and future["corrected"] == [] and future["baseline"] == {}
+    assert recorded == [[5.0]]
+
+    def late_run(**kw):
+        coord._shut_down = True  # the zone unloaded while the worker ran
+        return run_cycle(**kw)
+
+    monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", late_run)
+    mass_before = coord._v4_store.v4_mass_f
+    with scheduler.installed():
+        asyncio.run(coord._v4_shadow_cycle_impl())
+    assert recorded == [[5.0]] and coord._v4_last_future is future  # nothing recorded or redrawn after shutdown
+    assert coord._v4_store.v4_mass_f == mass_before
+
+
+def test_the_radiator_decision_forecast_needs_a_usable_model_and_a_live_zone(monkeypatch):
+    coord, scheduler, _recorded = _display_setup(monkeypatch, emitter=True)
+    monkeypatch.setattr(coord, "_emitter_filter_state", lambda now, store: (66.0, 66.0, 0))
+    monkeypatch.setattr(
+        coord,
+        "_v4_cycle_kwargs",
+        lambda now_, row, model_dict, state, week=False: {
+            "tz": UTC,
+            "readings": {"_ca": 66.0},
+            "sample_fields": {},
+            "inputs": [object()],
+            "outdoor_now_f": 40.0,
+            "forecast_now_f": 40.0,
+            "hvac_action_now": None,
+            "run_elapsed_min": None,
+        },
+    )
+    outcome: list[Any] = [({"_ca": [66.0]}, 66.0, 66.0)]
+
+    def run_cycle(**kw):
+        result = outcome[0]
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+    monkeypatch.setattr(coordinator_mod.emitter_shadow, "run_cycle", run_cycle)
+    with scheduler.installed():
+        asyncio.run(coord._emitter_control_cycle())
+    assert coord._emitter_control_future["predictions"] == {"_ca": [66.0]}
+    outcome[0] = ({}, 66.0, 66.0)  # the model predicted nothing
+    with scheduler.installed():
+        asyncio.run(coord._emitter_control_cycle())
+    assert coord._emitter_control_future is None  # the decisions use the schedule estimate
+    outcome[0] = asyncio.CancelledError()
+    with scheduler.installed(), pytest.raises(asyncio.CancelledError):
+        asyncio.run(coord._emitter_control_cycle())
+    coord._emitter_store.model = {**coord._emitter_store.model, "confidence": "none"}
+    outcome[0] = ({"_ca": [66.0]}, 66.0, 66.0)
+    with scheduler.installed():
+        asyncio.run(coord._emitter_control_cycle())
+    assert coord._emitter_control_future is None  # still learning: no radiator forecast for the decisions

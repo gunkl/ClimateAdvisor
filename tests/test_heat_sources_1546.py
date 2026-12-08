@@ -1723,3 +1723,57 @@ def test_a_rejoin_during_a_tou_cool_bank_is_a_bank_write(path):
     assert _sp(hass, SECOND, n) == [66.0]
     assert "setpoint_mode_inconsistency" not in incidents, "a false SETPOINT INCONSISTENCY during the bank"
     assert skips and all(skips), "humid overcool must not ride a write during the bank"
+
+
+# ------------------------------------------------------------------------------- coordinator fallbacks (coverage)
+
+
+def test_a_reload_keeps_a_running_grace_and_arms_its_end_and_drops_an_expired_one():
+    from custom_components.climate_advisor.const import DOMAIN  # noqa: PLC0415
+
+    coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat")
+    router = coord.automation_engine.source_router
+    coord._entry_id = "zone1"
+    with scheduler.installed():
+        now = scheduler.now()
+        hass.data[f"{DOMAIN}_source_grace"] = {
+            "zone1": {MAIN: now + timedelta(minutes=10), "climate.gone": now - timedelta(minutes=1)}
+        }
+        coord._adopt_source_grace()
+        assert router.in_grace(MAIN, now)
+        assert MAIN in coord._source_grace_timers and "climate.gone" not in coord._source_grace_timers
+        assert "climate.gone" not in hass.data[f"{DOMAIN}_source_grace"]["zone1"]  # an ended grace is forgotten
+
+
+def test_the_other_sources_unavailable_report_or_an_odd_context_is_handled_safely(monkeypatch):
+    coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat")
+    engine = coord.automation_engine
+    router = engine.source_router
+    with scheduler.installed():
+        hass.states.async_set(MAIN, "unavailable", {})
+        scheduler.advance_by(1)
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 72.0})  # back: not by hand
+        scheduler.advance_by(1)
+        assert not router.in_grace(MAIN, scheduler.now())
+
+        def odd(*a, **k):
+            raise TypeError("context of another kind")
+
+        monkeypatch.setattr(engine, "command_context_matches", odd)
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 74.0})  # by hand
+        scheduler.advance_by(1)
+        assert router.in_grace(MAIN, scheduler.now())  # an unreadable context is not Climate Advisor's own
+
+
+def test_the_capability_snapshot_is_none_without_an_engine_or_when_it_fails(monkeypatch):
+    coord, hass, scheduler, _ = _coordinator(selection="second")
+    snap = coord.zone_capability_snapshot()
+    assert isinstance(snap, dict)
+
+    def boom():
+        raise RuntimeError("no states")
+
+    monkeypatch.setattr(coord.automation_engine, "zone_capability_snapshot", boom)
+    assert coord.zone_capability_snapshot() is None
+    monkeypatch.setattr(coord, "automation_engine", None)
+    assert coord.zone_capability_snapshot() is None

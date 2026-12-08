@@ -1077,3 +1077,86 @@ def test_fireplace_status_reports_temperatures_in_the_display_unit(fires):
     assert st["held"] == pytest.approx((62.0 - 32) / 1.8, abs=0.1)  # the Away floor, 16.7 C
     assert "held_f" not in st and "room_f" not in st
     assert "16.7°C" in _fireplace_line(f.coord)
+
+
+# ------------------------------------------------------------------------- removal, unreadable signal, display guards
+
+
+def test_removing_the_fireplace_mid_fire_ends_the_hold_and_turns_the_blower_off(fires):
+
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 71.2)
+    assert f.coord._fireplace_session().blower_on and f.fan_modes() == ["on"]
+    f.coord.config.pop("fireplace_entity")  # removed in the options while the fire burns
+    run_coro(f.coord._fireplace_step("options"))
+    session = f.coord._fireplace_session()
+    assert not session.active and not session.blower_on
+    assert f.fan_modes() == ["on", "auto"] and not f.engine._fireplace_lock
+
+
+def test_a_listener_refresh_without_a_fireplace_clears_a_left_over_session(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    assert f.engine._fireplace_lock
+    f.coord.config.pop("fireplace_entity")
+    f.coord.config.pop("fireplace_room_sensor")
+    f.coord._subscribe_fireplace_listeners()
+    assert not f.coord._fireplace_session().active and not f.engine._fireplace_lock
+
+
+def test_a_blower_left_on_after_the_fire_is_turned_off_at_the_next_step(fires):
+
+    f = fires()
+    f.go(30)
+    f.coord._fireplace_session().blower_on = True  # e.g. restored on, the fire already out
+    run_coro(f.coord._fireplace_step("tick"))
+    assert f.fan_modes() == ["auto"] and not f.coord._fireplace_session().blower_on
+
+
+def test_leaving_with_an_unreadable_signal_sends_no_turn_off_and_a_failure_is_only_logged(fires, caplog):
+
+    f = fires(home_toggle_entity="input_boolean.home")
+    f.set_signal(30, "on")
+    f.set_signal(35, "unavailable")  # the lockout stays; the switch cannot be read
+    run_coro(f.coord._fireplace_everyone_left())
+    assert f.calls("switch", "turn_off") == []
+
+    async def boom(why):
+        raise RuntimeError("service gone")
+
+    f.set_signal(40, "on")
+    f.coord._fireplace_turn_off = boom
+    with caplog.at_level("WARNING"):
+        run_coro(f.coord._fireplace_everyone_left())  # does not raise
+    assert any("Fireplace turn-off on leaving failed" in r.getMessage() for r in caplog.records)
+
+
+def test_the_chart_draws_the_schedule_band_without_a_classification_or_when_the_hold_cannot_be_read(fires, monkeypatch):
+    f = fires()
+    f.set_signal(30, "on")
+    now = _at(31)
+    band = [{"ts": now.replace(minute=0).isoformat(), "lower": 68.0, "upper": 74.0}]
+    drawn = f.coord._chart_fireplace_band(band, now)
+    assert drawn != band  # the fire hold is drawn for the hour in force
+    classification = f.coord._current_classification
+    f.coord._current_classification = None
+    assert f.coord._chart_fireplace_band(band, now) is band
+    f.coord._current_classification = classification
+
+    def boom(*a, **k):
+        raise RuntimeError("band")
+
+    monkeypatch.setattr(f.engine, "_resolved_comfort_band", boom)
+    assert f.coord._chart_fireplace_band(band, now) is band
+
+
+def test_status_says_the_fire_burns_in_an_empty_house_when_the_fireplace_stays_on(fires):
+    f = fires(fireplace_off_when_away=False, home_toggle_entity="input_boolean.home")
+    f.feed(1, type="external_entity_state_change", entity="input_boolean.home", state="on")
+    f.go(10)
+    f.set_signal(30, "on")
+    assert f.coord._compute_automation_status().code == "fireplace_hold"
+    _leave(f, 40)
+    assert f.coord._fireplace_session().active
+    assert f.coord._compute_automation_status().code == "fireplace_away"

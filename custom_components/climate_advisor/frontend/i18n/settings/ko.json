@@ -215,6 +215,8 @@
   "settings.second_climate_entity.label": "두 번째 온도조절기",
   "settings.second_heating_system.description": "두 번째 온도조절기가 무엇으로 난방하는지입니다. 위의 난방 방식은 기본 온도조절기의 것입니다.",
   "settings.second_heating_system.label": "두 번째 온도조절기의 난방 방식",
+  "settings.second_main_sensor_location.description": "두 번째 온도조절기의 주 센서 위치입니다. '온도 조절기에 있음'(기본값): 주 실내 센서가 두 번째 온도조절기 자체의 센서입니다. '온도 조절기에서 떨어진 곳': 두 번째 온도조절기가 작동하는 동안 Climate Advisor가 주 센서가 쾌적 범위에 들어올 때까지 설정 온도를 조금씩 조정합니다. 실내 온도 소스가 전용 센서나 도우미이고 두 번째 온도조절기가 저장된 경우에만 적용됩니다.",
+  "settings.second_main_sensor_location.label": "두 번째 온도조절기의 센서 위치",
   "settings.sensor_debounce_seconds.description": "문/창문 센서의 상태가 안정적으로 유지된 뒤 Climate Advisor가 동작하기까지의 시간입니다. 동작이란 HVAC 일시 중지/재개, 또는 자연 환기 송풍기 제어(집 전체 환기 송풍기 또는 HVAC 송풍기)의 시작/종료입니다. HVAC뿐 아니라 제어하는 모든 장치에 적용됩니다. 짧으면 반응이 빠르지만 문을 잠깐 드나들거나 센서가 불안정하게 튈 때 더 쉽게 반응하고, 길면 안정적이지만 실제 변화에 더 느리게 반응합니다.",
   "settings.sensor_debounce_seconds.label": "센서 디바운스 지연",
   "settings.sensor_polarity_inverted.description": "센서가 열려 있을 때 'off'를 보고한다면 사용하세요(일부 리드 스위치가 이렇게 동작합니다). 극성이 잘못되면 문이 닫혀 있을 때 HVAC가 일시 중지됩니다.",

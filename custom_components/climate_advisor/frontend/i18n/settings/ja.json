@@ -215,6 +215,8 @@
   "settings.second_climate_entity.label": "2台目のサーモスタット",
   "settings.second_heating_system.description": "2台目のサーモスタットが何で暖房するか。上の暖房方式はメインのサーモスタットのものです。",
   "settings.second_heating_system.label": "2台目のサーモスタットの暖房方式",
+  "settings.second_main_sensor_location.description": "2台目のサーモスタット用のメインセンサーの場所。「サーモスタット」(既定):メインの室内センサーは2台目のサーモスタット自身のセンサーです。「サーモスタットから離れた場所」:2台目のサーモスタットが動いている間、メインセンサーが快適範囲に入るまで Climate Advisor がその設定温度を少しずつ調整します。室内の温度ソースが専用センサーまたはヘルパーで、2台目のサーモスタットが保存されている場合にのみ適用されます。",
+  "settings.second_main_sensor_location.label": "2台目のサーモスタットのセンサーの場所",
   "settings.sensor_debounce_seconds.description": "ドア/窓センサーの状態が安定して続いてから Climate Advisor が動作するまでの時間です。動作とは、空調の一時停止/再開、または自然換気ファン制御(全館換気ファンまたは空調ファン)の開始/終了のことです。空調だけでなく、制御するすべての機器に適用されます。短くすると反応は速くなりますが、ドアの出入りや不安定なセンサーのばたつきに反応しやすくなります。長くすると安定しますが、本当の変化への反応は遅くなります。",
   "settings.sensor_debounce_seconds.label": "センサーのデバウンス遅延",
   "settings.sensor_polarity_inverted.description": "センサーが開いているときに「off」を報告する場合は有効にしてください(一部のリードスイッチはこの動作です)。極性が正しくないと、ドアが閉まっているときに空調が一時停止します。",

@@ -17,7 +17,7 @@
   var G = [
     ['comfort', ['comfort_heat', 'comfort_cool', 'sleep_heat', 'sleep_cool', 'setback_heat', 'setback_cool', 'wake_time', 'sleep_time', 'cool_lockout_outdoor_temp', 'heat_lockout_outdoor_temp', 'hvac_season']],
     ['equipment', ['climate_entity', 'weather_entity', 'temp_unit', 'heating_system', 'second_climate_entity', 'second_heating_system', 'heat_source', 'fan_mode', 'fan_entity', 'fan_remote_entity', 'fan_state_entity', 'fan_state_feedback', 'hvac_fan_restrict_mode', 'nat_vent_soft_start_enabled', 'humid_air_guard_enabled', 'humid_air_guard_ceiling_f', 'fan_min_runtime_per_hour']],
-    ['sensors', ['indoor_temp_source', 'main_sensor_location', 'outdoor_temp_source', 'thermostat_companion_sensor', 'thermostat_recalibration_guard', 'sleep_indoor_temp_entity', 'indoor_humidity_entity', 'sleep_indoor_humidity_entity', 'outdoor_humidity_entity', 'door_window_sensors', 'sensor_polarity_inverted']],
+    ['sensors', ['indoor_temp_source', 'main_sensor_location', 'second_main_sensor_location', 'outdoor_temp_source', 'thermostat_companion_sensor', 'thermostat_recalibration_guard', 'sleep_indoor_temp_entity', 'indoor_humidity_entity', 'sleep_indoor_humidity_entity', 'outdoor_humidity_entity', 'door_window_sensors', 'sensor_polarity_inverted']],
     ['occupancy', ['home_toggle_entity', 'home_toggle_invert', 'vacation_toggle_entity', 'vacation_toggle_invert', 'vacation_heat', 'vacation_cool', 'guest_toggle_entity', 'guest_toggle_invert']],
     ['timing', ['sensor_debounce_seconds', 'welcome_home_debounce_seconds', 'override_confirm_seconds', 'manual_grace_seconds', 'automation_grace_seconds', 'comfort_mode_switch_min_interval_s', 'comfort_family_recency_window_min']],
     ['notify', ['briefing_time', 'briefing_notifications_enabled', 'notify_service', 'push_briefing', 'email_briefing', 'push_door_window_pause', 'email_door_window_pause', 'push_occupancy_home', 'email_occupancy_home', 'push_entity_health', 'email_entity_health', 'manual_grace_notify', 'automation_grace_notify', 'email_grace_expired', 'email_grace_repause']],
@@ -40,6 +40,9 @@
   // anything else (an entity id) is shown as stored.
   function enumText(key, v) {
     var k = 'enum.' + key + '.' + v;
+    if (typeof v === 'string' && !CAI18N.has('settings.' + k) && /^second_/.test(key)) {
+      k = 'enum.' + key.replace(/^second_/, '') + '.' + v;  // Issue #1546: a second thermostat's setting, the main one's words
+    }
     return typeof v === 'string' && CAI18N.has('settings.' + k) ? T(k) : null;
   }
   function fmt(s) {
@@ -66,7 +69,7 @@
   // Issue #1838: "Main Sensor Location" means something only when the main source is a dedicated sensor or helper;
   // with the thermostat's built-in sensor the main sensor IS the thermostat, so the row is not shown (as in the options flow).
   function applies(s) {
-    if (s.key !== 'main_sensor_location') return true;
+    if (s.key !== 'main_sensor_location' && s.key !== 'second_main_sensor_location') return true;
     var src = CUR.indoor_temp_source;
     return !!src && (src.value === 'sensor' || src.value === 'input_number');
   }
@@ -87,9 +90,9 @@
     var q = ($('set-search').value || '').toLocaleLowerCase(CAI18N.lang), showDesc = $('set-desc').checked, onlyChanged = $('set-changed').checked;
     var by = {}, used = {}, groups = [], total = 0;
     C.forEach(function (s) { by[s.key] = s; });
-    // Issue #1546: the extra thermostat's heating system and the heat source exist only with an extra thermostat.
+    // Issue #1546: the extra thermostat's heating system, sensor location and the heat source exist only with one.
     var second = by.second_climate_entity;
-    if (!second || second.value == null || second.value === '') { delete by.second_heating_system; delete by.heat_source; }
+    if (!second || second.value == null || second.value === '') { delete by.second_heating_system; delete by.heat_source; delete by.second_main_sensor_location; }
     CUR = by;
     function add(id, keys) {
       var rows = keys.filter(function (k) { return by[k]; }).map(function (k) { used[k] = 1; return by[k]; }).filter(function (s) {

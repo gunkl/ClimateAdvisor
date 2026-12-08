@@ -215,6 +215,8 @@
   "settings.second_climate_entity.label": "第二個恆溫器",
   "settings.second_heating_system.description": "第二個恆溫器用什麼供暖。上方的供暖系統屬於主恆溫器。",
   "settings.second_heating_system.label": "第二個恆溫器的供暖系統",
+  "settings.second_main_sensor_location.description": "第二個恆溫器的主感測器位置。「在溫控器處」(預設):主室內感測器就是第二個恆溫器內建的感測器。「遠離溫控器」:第二個恆溫器運轉時,Climate Advisor 會小步調整其設定溫度,直到主感測器達到舒適範圍。僅在室內溫度來源為獨立感測器或輔助實體且已儲存第二個恆溫器時適用。",
+  "settings.second_main_sensor_location.label": "第二個恆溫器的感測器位置",
   "settings.sensor_debounce_seconds.description": "門窗感測器的狀態必須維持穩定多久，Climate Advisor 才會據此採取動作：暫停/恢復空調系統，或啟動/結束自然通風的風扇控制（全屋換氣扇或空調風扇）。適用於所有受控裝置，不只空調系統。數值短反應較快，但較容易受到短暫進出門或感測器不穩跳動的影響；數值長較穩定，但對真正的變化反應較慢。",
   "settings.sensor_debounce_seconds.label": "感測器狀態穩定延遲",
   "settings.sensor_polarity_inverted.description": "若您的感測器在開啟時回報 'off'（部分磁簧開關是如此），請啟用此選項。極性錯誤會導致門關著時空調系統反而暫停。",

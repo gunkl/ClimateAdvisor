@@ -1058,3 +1058,257 @@ def test_the_update_cycle_shows_the_watchdog_and_activity_stamps_the_split_cooli
     assert coord.automation_engine.climate_entity == MAIN
     assert watchdog.call_args.kwargs["hvac_action"] == "cooling"
     assert "cooling" in stamps
+
+
+# ----------------------------------------------------------- remote-sensor steering follows the source router (#1838)
+# The owner's rule: steering "should manage the active one, whichever it is", and with Both, both. Each source reads
+# its own "Main sensor location" setting; a handover never carries one source's offset onto the other.
+
+_ROOM = "sensor.room_avg"
+
+
+def _steer_engine(
+    *, selection: str | None = None, main_loc: str = "remote", second_loc: str = "remote", room=65.0, main_modes=None
+):
+    from tests.test_remote_offset_1194a import _classification
+    from tools.sim_harness.fake_hass import FakeState
+
+    cfg = {
+        **_CFG,
+        "second_climate_entity": SECOND,
+        "indoor_temp_source": "sensor",
+        "indoor_temp_entity": _ROOM,
+        "main_sensor_location": main_loc,
+        "second_main_sensor_location": second_loc,
+        "comfort_heat": 68.0,
+        "comfort_cool": 75.0,
+        "sleep_time": "22:00",
+        "wake_time": "06:30",
+    }
+    if selection:
+        cfg["heat_source"] = selection
+    engine, hass, scheduler, _events = build_headless_engine(
+        config=cfg,
+        climate_entity=MAIN,
+        climate_state="heat",
+        climate_attributes={"current_temperature": 68.0, "hvac_modes": main_modes or BOILER_MODES, "temperature": 68.0},
+        start_time=NOW,
+    )
+    hass.states.async_set(SECOND, "off", {"current_temperature": 68.0, "hvac_modes": SPLIT_MODES, "temperature": 70.0})
+    engine._current_classification = _classification("heat")
+    stamp = scheduler.now()
+    hass.states.set(
+        _ROOM,
+        FakeState(
+            state=str(room),
+            attributes={"unit_of_measurement": "°F"},
+            last_changed=stamp,
+            last_updated=stamp,
+            last_reported=stamp,
+        ),
+    )
+    return engine, hass, scheduler
+
+
+def _sp(hass, entity: str, start: int = 0) -> list[float]:
+    return [c[3] for c in _calls(hass, start) if c[0] == "set_temperature" and c[1] == entity]
+
+
+def _write(engine, scheduler, target: float = 68.0, mode: str = "heat"):
+    return _run(scheduler, engine._set_temperature(target, reason="band", mode=mode))
+
+
+def _check(engine, scheduler):
+    return _run(scheduler, engine.remote_offset_check())
+
+
+def test_steering_follows_main_selected():
+    engine, hass, scheduler = _steer_engine()
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN) == [68.0, 70.0] and _sp(hass, SECOND) == []
+    assert engine._steering_thermostat() == MAIN and engine._steering_thermostats() == (MAIN,)
+
+
+def test_steering_follows_second_selected():
+    engine, hass, scheduler = _steer_engine(selection="second")
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, SECOND) == [68.0, 70.0], "the step must go to the source in use"
+    assert _sp(hass, MAIN) == [], "the boiler (off) must get no setpoint"
+    assert engine._steering_thermostat() == SECOND
+
+
+def test_each_source_reads_its_own_main_sensor_location():
+    engine, hass, scheduler = _steer_engine(selection="second", main_loc="remote", second_loc="thermostat")
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, SECOND) == [68.0], "the split's own sensor is the main sensor: no steering"
+    engine, hass, scheduler = _steer_engine(main_loc="thermostat", second_loc="remote")
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN) == [68.0], "the boiler's own sensor is the main sensor: no steering"
+
+
+def test_a_handover_starts_the_new_source_from_the_plain_target():
+    engine, hass, scheduler = _steer_engine()
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN)[-1] == 70.0 and engine._remote_offset_f == pytest.approx(2.0)
+    engine.config["heat_source"] = "second"
+    n = len(hass.action_log)
+    _run(scheduler, engine.reroute_heat_sources(why="selector"))
+    assert _sp(hass, SECOND, n) == [68.0], "the boiler's +2 must not be carried onto the split"
+    assert engine._remote_offset_f == 0.0 and engine._steering_thermostat() == SECOND
+    _check(engine, scheduler)
+    assert _sp(hass, SECOND, n) == [68.0, 70.0], "the split is then steered from its own first step"
+    assert _sp(hass, MAIN, n) == []
+
+
+def test_both_steers_each_running_source_on_its_own_offset():
+    engine, hass, scheduler = _steer_engine(selection="both")
+    _write(engine, scheduler)
+    assert _sp(hass, MAIN) == [68.0] and _sp(hass, SECOND) == [68.0]
+    # The split is already heating: its step waits (equipment running); the boiler's does not.
+    hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 68.0, "hvac_action": "heating"})
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN) == [68.0, 70.0] and _sp(hass, SECOND) == [68.0]
+    hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 68.0, "hvac_action": "idle"})
+    _check(engine, scheduler)
+    assert _sp(hass, SECOND) == [68.0, 70.0], "the split gets its own first step"
+    assert _sp(hass, MAIN) == [68.0, 70.0], "the boiler's step clock is its own (startup wait)"
+    # A band write carries each source's own offset.
+    n = len(hass.action_log)
+    _write(engine, scheduler)
+    assert _sp(hass, MAIN, n) == [70.0] and _sp(hass, SECOND, n) == [70.0]
+    assert engine._steer_slots[SECOND]["_remote_offset_applied_f"] == pytest.approx(2.0)
+
+
+def test_both_with_only_the_split_remote_steers_only_the_split():
+    engine, hass, scheduler = _steer_engine(selection="both", main_loc="thermostat", second_loc="remote")
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN) == [68.0] and _sp(hass, SECOND) == [68.0, 70.0]
+    n = len(hass.action_log)
+    _write(engine, scheduler)
+    assert _sp(hass, MAIN, n) == [68.0] and _sp(hass, SECOND, n) == [70.0], "each source's own adjustment"
+
+
+def test_both_releases_every_sources_offset_when_automation_is_switched_off():
+    engine, hass, scheduler = _steer_engine(selection="both")
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN)[-1] == 70.0 and _sp(hass, SECOND)[-1] == 70.0
+    n = len(hass.action_log)
+    _run(scheduler, engine.release_command_adjustments())
+    assert _sp(hass, MAIN, n) == [68.0] and _sp(hass, SECOND, n) == [68.0]
+
+
+def test_both_a_source_in_its_grace_is_not_steered():
+    engine, hass, scheduler = _steer_engine(selection="both")
+    _write(engine, scheduler)
+    engine.source_router.start_grace(SECOND, scheduler.now(), 1800)
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN) == [68.0, 70.0] and _sp(hass, SECOND) == [68.0]
+
+
+def test_a_mode_change_drops_every_sources_offset():
+    engine, hass, scheduler = _steer_engine(selection="both", main_modes=SPLIT_MODES)  # both can heat and cool
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert engine._steer_slots[SECOND]["_remote_offset_f"] == pytest.approx(2.0)
+    n = len(hass.action_log)
+    _write(engine, scheduler, 75.0, "cool")
+    assert engine._remote_offset_f == 0.0
+    assert _sp(hass, SECOND, n) == [75.0], "the split's heating offset must not ride a cool write"
+
+
+def test_a_steering_write_to_a_source_not_in_use_is_refused():
+    engine, hass, scheduler = _steer_engine()  # Main: the split is not in use for heating
+    result = _run(scheduler, engine._send_steering_setpoint(68.0, thermostat=SECOND, mode="heat", reason="x"))
+    from custom_components.climate_advisor.automation import HvacCommandResult
+
+    assert result is HvacCommandResult.FAILED and _sp(hass, SECOND) == []
+
+
+def test_a_one_thermostat_zone_steers_exactly_as_before():
+    from custom_components.climate_advisor.const import THERMOSTAT_SOURCE_MAIN
+
+    engine, hass, scheduler = _steer_engine()
+    engine.__dict__.pop("_source_router")
+    engine.config["second_main_sensor_location"] = "thermostat"
+    assert engine._steering_thermostats() == (MAIN,) and engine._steering_source_key(SECOND) == THERMOSTAT_SOURCE_MAIN
+    _write(engine, scheduler)
+    _check(engine, scheduler)
+    assert _sp(hass, MAIN) == [68.0, 70.0] and "_steer_slots" not in engine.__dict__
+
+
+def test_the_second_thermostats_setting_counts_only_while_one_is_saved():
+    from custom_components.climate_advisor.indoor_temp import main_sensor_remote
+
+    cfg = {"indoor_temp_source": "sensor", "indoor_temp_entity": _ROOM, "second_main_sensor_location": "remote"}
+    assert main_sensor_remote(cfg, "second") is False
+    assert main_sensor_remote({**cfg, "second_climate_entity": SECOND}, "second") is True
+    assert main_sensor_remote({**cfg, "second_climate_entity": SECOND}) is False
+
+
+def test_the_coordinator_runs_the_loop_on_the_main_sensor_for_a_remote_second_thermostat():
+    src = (_PKG / "coordinator.py").read_text(encoding="utf-8")
+    assert "main_sensor_remote(self.config, THERMOSTAT_SOURCE_SECOND)" in src
+
+
+def test_the_second_sensor_location_is_shown_only_with_a_second_thermostat_and_a_sensor_source():
+    import importlib
+    from unittest.mock import patch
+
+    mod = importlib.import_module("custom_components.climate_advisor.config_flow")
+
+    def keys(data):
+        flow = object.__new__(mod.ClimateAdvisorOptionsFlow)
+        flow._updates, flow._removed, flow._editing_schedule_id = {}, set(), None
+        flow.config_entry = SimpleNamespace(data=dict(data), entry_id="entry1")
+        flow.hass = MagicMock()
+        seen: list[str] = []
+        with patch.object(mod.vol, "Required", side_effect=lambda key, **kw: (seen.append(key), key)[1]):
+            asyncio.run(flow.async_step_temperature_sources(None))
+        return seen
+
+    base = {
+        **_CORE,
+        "outdoor_temp_source": "weather_service",
+        "indoor_temp_source": "sensor",
+        "indoor_temp_entity": _ROOM,
+    }
+    assert "second_main_sensor_location" not in keys(base)
+    assert "second_main_sensor_location" in keys({**base, "second_climate_entity": SECOND})
+    fallback = {**base, "second_climate_entity": SECOND, "indoor_temp_source": "climate_fallback"}
+    assert "second_main_sensor_location" not in keys(fallback)
+
+
+def test_removing_the_second_thermostat_drops_its_sensor_location():
+    flow, captured = _options({**_CORE, "second_climate_entity": SECOND, "second_main_sensor_location": "remote"})
+    asyncio.run(flow.async_step_core(dict(_CORE)))
+    assert "second_main_sensor_location" not in captured["data"]
+
+
+def test_the_settings_page_hides_the_second_sensor_location_without_an_extra_thermostat_and_shares_the_words():
+    js = (_PKG / "frontend" / "nd_settings.js").read_text(encoding="utf-8")
+    guard = js[js.index("var second = by.second_climate_entity;") :][:260]
+    assert "delete by.second_main_sensor_location" in guard
+    assert "s.key !== 'second_main_sensor_location'" in js and "key.replace(/^second_/, '')" in js
+
+
+def test_the_ai_configuration_names_the_second_thermostats_setting():
+    from custom_components.climate_advisor.ai_skills_context import build_config_context
+
+    cfg = {
+        "indoor_temp_source": "sensor",
+        "indoor_temp_entity": _ROOM,
+        "second_climate_entity": SECOND,
+        "second_main_sensor_location": "remote",
+    }
+    coord = SimpleNamespace(config=cfg, thermal_learning_status=lambda: {"excluded": False, "reasons": []})
+    text = asyncio.run(build_config_context(None, coord))
+    assert "second_main_sensor_location: remote (remote:" in text
+    coord = SimpleNamespace(config={}, thermal_learning_status=lambda: {"excluded": False, "reasons": []})
+    assert "second_main_sensor_location" not in asyncio.run(build_config_context(None, coord))

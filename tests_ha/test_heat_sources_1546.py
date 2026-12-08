@@ -302,3 +302,100 @@ async def test_both_to_second_saved_while_down_turns_the_boiler_off_at_the_start
     await house.restart(while_down=_save_second_while_down)
     assert _mode(house, CLIMATE_ENTITY) == "off"
     assert _mode(house, _SPLIT) == "heat"
+
+
+# ------------------------------------------------- remote-sensor steering follows the source in use (#1838 + #1546)
+_ROOM = "sensor.house_room_average"
+_STEER = {
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": _ROOM,
+    "main_sensor_location": "remote",
+    "second_main_sensor_location": "remote",
+    "sleep_time": "20:30",
+    "wake_time": "06:30",
+    "manual_grace_seconds": 3600,
+    "override_confirm_seconds": 60,
+    "fan_min_runtime_per_hour": 0,
+}
+
+
+async def _split_and_cold_room(house) -> None:
+    await _add_split(house)
+    house.hass.states.async_set(_ROOM, "64.0", {"unit_of_measurement": "°F", "device_class": "temperature"})
+
+
+async def _steer_house(make_house, **ca: object):
+    house = await make_house(
+        start=_START,
+        initial_indoor_f=72.0,  # both thermostats read warm and sit idle; the room's main sensor reads 64 F
+        outdoor_f=30.0,
+        high_f=38.0,
+        low_f=24.0,
+        initial_hvac_mode="heat",
+        startup="settled",
+        before_ca_setup=_split_and_cold_room,
+        ca_config={"second_climate_entity": _SPLIT, **_STEER, **ca},
+    )
+    plain = house.coordinator.automation_engine._remote_target_f
+    assert plain is not None, "precondition: CA wrote the day's comfort floor"
+    return house, float(plain)
+
+
+def _setpoints(house, entity_id: str, since: int) -> list[float]:
+    return [
+        c.data["temperature"]
+        for c in _commands(house, entity_id, since)
+        if c.origin.startswith("ca:") and c.service == "set_temperature"
+    ]
+
+
+def _raises(house, entity_id: str, since: int, plain: float) -> list[float]:
+    """The offset values CA moved ``entity_id`` through (above the plain target, repeats collapsed)."""
+    steps: list[float] = []
+    for value in _setpoints(house, entity_id, since):
+        if value > plain and (not steps or steps[-1] != value):
+            steps.append(value)
+    return steps
+
+
+async def test_steering_follows_the_selected_source_and_starts_again_on_a_handover(make_house):
+    house, plain = await _steer_house(make_house, heat_source="second")
+    engine = house.coordinator.automation_engine
+    assert _mode(house, _SPLIT) == "heat" and _mode(house, CLIMATE_ENTITY) == "off"
+    mark = len(house.calls)
+    await house.advance(seconds=75)  # one timer tick
+    assert _raises(house, _SPLIT, mark, plain) == [plain + 2.0], "the split in use must be steered"
+    assert _setpoints(house, CLIMATE_ENTITY, mark) == [], "the boiler is off: nothing to steer"
+
+    mark = len(house.calls)
+    await _pick(house, "main")
+    boiler = _setpoints(house, CLIMATE_ENTITY, mark)
+    assert boiler and boiler[0] == plain, f"the split's offset was carried onto the boiler: {boiler}"
+    assert engine._steering_thermostat() == CLIMATE_ENTITY
+    await house.advance(seconds=75)
+    assert _setpoints(house, CLIMATE_ENTITY, mark)[-1] == plain + 2.0, "the boiler is steered from its own first step"
+    assert _mode(house, _SPLIT) == "off"
+    assert _setpoints(house, _SPLIT, mark) == []
+
+
+async def test_both_steers_both_running_sources(make_house):
+    house, plain = await _steer_house(make_house, heat_source="both")
+    assert _mode(house, _SPLIT) == "heat" and _mode(house, CLIMATE_ENTITY) == "heat"
+    mark = len(house.calls)
+    await house.advance(seconds=75)
+    assert _raises(house, CLIMATE_ENTITY, mark, plain) == [plain + 2.0]
+    assert _raises(house, _SPLIT, mark, plain) == [plain + 2.0]
+
+
+async def test_a_source_whose_own_sensor_is_the_main_sensor_is_not_steered(make_house):
+    house, plain = await _steer_house(make_house, heat_source="second", second_main_sensor_location="thermostat")
+    mark = len(house.calls)
+    await house.advance(minutes=15)
+    assert all(v == plain for v in _setpoints(house, _SPLIT, mark)), "the split's setting says: its own sensor"
+
+
+async def test_the_splits_own_remote_setting_alone_starts_the_loop(make_house):
+    house, plain = await _steer_house(make_house, heat_source="second", main_sensor_location="thermostat")
+    mark = len(house.calls)
+    await house.advance(seconds=75)
+    assert _raises(house, _SPLIT, mark, plain) == [plain + 2.0], "the split's setting alone must run the loop"

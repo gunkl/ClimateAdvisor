@@ -215,6 +215,8 @@
   "settings.second_climate_entity.label": "Zweites Thermostat",
   "settings.second_heating_system.description": "Womit das zweite Thermostat heizt. Das Heizsystem oben gehört zum Hauptthermostat.",
   "settings.second_heating_system.label": "Heizsystem des zweiten Thermostats",
+  "settings.second_main_sensor_location.description": "Ort des Hauptsensors für das zweite Thermostat. „Am Thermostat“ (Standard): Der Haupt-Innensensor ist der eigene Sensor des zweiten Thermostats. „Entfernt vom Thermostat“: Solange das zweite Thermostat läuft, verschiebt Climate Advisor dessen Sollwert in kleinen Schritten, bis der Hauptsensor den Komfortbereich erreicht. Gilt nur, wenn die Innenquelle ein eigener Sensor oder Helfer ist und ein zweites Thermostat gespeichert ist.",
+  "settings.second_main_sensor_location.label": "Sensorort des zweiten Thermostats",
   "settings.sensor_debounce_seconds.description": "Wie lange der Zustand eines Tür-/Fenstersensors stabil bleiben muss, bevor Climate Advisor reagiert – Heizung/Klima pausieren oder fortsetzen bzw. die Steuerung der natürlichen Lüftung (Hausventilator oder Gebläse) starten oder beenden. Gilt für jedes gesteuerte Gerät, nicht nur für die Heizung/Klimaanlage. Kurze Werte reagieren schneller, sind aber anfälliger für kurzes Durchgehen durch eine Tür oder einen flatternden Sensor; längere sind ruhiger, reagieren aber langsamer auf eine echte Änderung.",
   "settings.sensor_debounce_seconds.label": "Entprellverzögerung des Sensors",
   "settings.sensor_polarity_inverted.description": "Aktiviere dies, wenn deine Sensoren „aus“ melden, wenn offen ist (manche Reedkontakte arbeiten so). Falsche Polarität bedeutet, dass die Heizung/Klimaanlage bei geschlossenen Türen pausiert.",

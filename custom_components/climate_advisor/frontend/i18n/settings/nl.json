@@ -215,6 +215,8 @@
   "settings.second_climate_entity.label": "Tweede thermostaat",
   "settings.second_heating_system.description": "Waarmee de tweede thermostaat verwarmt. Het verwarmingssysteem hierboven hoort bij de hoofdthermostaat.",
   "settings.second_heating_system.label": "Verwarmingssysteem van de tweede thermostaat",
+  "settings.second_main_sensor_location.description": "Locatie hoofdsensor voor de tweede thermostaat. 'Bij de thermostaat' (standaard): de hoofdbinnensensor is de eigen sensor van de tweede thermostaat. 'Uit de buurt van de thermostaat': zolang de tweede thermostaat draait, past Climate Advisor het setpoint in kleine stappen aan tot de hoofdsensor het comfortbereik bereikt. Geldt alleen als de binnenbron een aparte sensor of helper is en er een tweede thermostaat is opgeslagen.",
+  "settings.second_main_sensor_location.label": "Sensorlocatie tweede thermostaat",
   "settings.sensor_debounce_seconds.description": "Hoe lang de status van een deur-/raamsensor stabiel moet blijven voordat Climate Advisor reageert – verwarming/koeling pauzeren of hervatten, of de bediening van natuurlijke ventilatie (huisventilator of HVAC-ventilator) starten of beëindigen. Geldt voor elk bestuurd apparaat, niet alleen voor verwarming/koeling. Korte waarden reageren sneller, maar zijn gevoeliger voor even door een deur lopen of een haperende sensor; langere waarden zijn stabieler, maar reageren trager op een echte verandering.",
   "settings.sensor_debounce_seconds.label": "Vertraging sensorontdendering",
   "settings.sensor_polarity_inverted.description": "Schakel dit in als je sensoren 'uit' melden als iets open is (sommige reedcontacten werken zo). Verkeerde polariteit betekent dat de verwarming/koeling pauzeert als deuren dicht zijn.",

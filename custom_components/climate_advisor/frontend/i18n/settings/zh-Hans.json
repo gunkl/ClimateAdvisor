@@ -215,6 +215,8 @@
   "settings.second_climate_entity.label": "第二个恒温器",
   "settings.second_heating_system.description": "第二个恒温器用什么供暖。上面的供暖系统属于主恒温器。",
   "settings.second_heating_system.label": "第二个恒温器的供暖系统",
+  "settings.second_main_sensor_location.description": "第二个恒温器的主传感器位置。“在温控器处”(默认):主室内传感器就是第二个恒温器自带的传感器。“远离温控器”:第二个恒温器运行时,Climate Advisor 会小步调整其设定温度,直到主传感器达到舒适范围。仅在室内温度来源为独立传感器或辅助实体且已保存第二个恒温器时适用。",
+  "settings.second_main_sensor_location.label": "第二个恒温器的传感器位置",
   "settings.sensor_debounce_seconds.description": "门窗传感器状态必须稳定保持多久，Climate Advisor 才会采取行动——暂停/恢复 HVAC，或启动/退出自然通风风扇控制（全屋换气扇或 HVAC 风机）。适用于所有受控设备，而不仅是 HVAC。较短的值反应更快，但更容易受门的短暂开合或传感器抖动影响；较长的值更稳定，但对真实变化的响应更慢。",
   "settings.sensor_debounce_seconds.label": "传感器防抖延迟",
   "settings.sensor_polarity_inverted.description": "如果您的传感器在打开时报告“off”（某些干簧开关就是这样），请启用。极性不正确会导致门关闭时 HVAC 暂停。",

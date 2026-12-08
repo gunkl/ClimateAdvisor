@@ -215,6 +215,8 @@
   "settings.second_climate_entity.label": "Extra thermostat",
   "settings.second_heating_system.description": "What the second thermostat heats with. The Heating system above belongs to the main thermostat.",
   "settings.second_heating_system.label": "Extra heating system",
+  "settings.second_main_sensor_location.description": "Main Sensor Location for the extra thermostat. 'At the thermostat' (default): the main indoor sensor is the extra thermostat's own sensor. 'Away from the thermostat': while the extra thermostat runs, Climate Advisor nudges its setpoint in small steps until the main sensor reaches the comfort range. Only applies when the indoor source is a dedicated sensor or helper and an extra thermostat is saved.",
+  "settings.second_main_sensor_location.label": "Extra Thermostat Sensor Location",
   "settings.sensor_debounce_seconds.description": "How long a door/window sensor's state must hold steady before Climate Advisor acts on it — pausing/resuming HVAC, or engaging/exiting natural-ventilation fan control (whole-house fan or HVAC fan). Applies to every controlled device, not just HVAC. Short values react faster but are more exposed to quick trips through a door or a flaky sensor bounce; longer values are steadier but slower to respond to a genuine change.",
   "settings.sensor_debounce_seconds.label": "Sensor Debounce Delay",
   "settings.sensor_polarity_inverted.description": "Enable if your sensors report 'off' when open (some reed switches work this way). Incorrect polarity means HVAC pauses when doors are closed.",

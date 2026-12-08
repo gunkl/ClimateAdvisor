@@ -56,10 +56,11 @@ from .const import (
     ATTR_OCCUPANCY_MODE,
     ATTR_TREND,
     COMFORT_DEVIATION_FLOOR_F,
-    CONF_MAIN_SENSOR_LOCATION,
+    CONF_SECOND_CLIMATE_ENTITY,
     DEFAULT_MAIN_SENSOR_LOCATION,
     FAN_MODE_BOTH,
     FAN_MODE_WHOLE_HOUSE,
+    MAIN_SENSOR_LOCATION_KEYS,
     MAIN_SENSOR_REMOTE,
     MAX_WEATHER_BIAS_APPLY_F,
     OBS_TYPE_HVAC_COOL,
@@ -68,6 +69,8 @@ from .const import (
     OBS_TYPE_SOLAR_GAIN,
     OBS_TYPE_VENT_FAN_DECAY,
     OBS_TYPE_VENT_WINDOW_DECAY,
+    THERMOSTAT_SOURCE_MAIN,
+    THERMOSTAT_SOURCE_SECOND,
 )
 from .coordinator import _REJECTION_LOG_CAP
 from .fan_status import is_ca_fan_running
@@ -1531,10 +1534,12 @@ def _thermal_learning_line(coordinator: Any) -> str:
         return "  thermal_learning: unavailable"
 
 
-def _main_sensor_line(cfg: Mapping[str, Any]) -> str:
-    """Issue #1838: where the zone's main indoor sensor is, and whether the remote-sensor loop steers on it all day."""
-    stored = cfg.get(CONF_MAIN_SENSOR_LOCATION, DEFAULT_MAIN_SENSOR_LOCATION)
-    steering = main_sensor_remote(cfg)
+def _main_sensor_line(cfg: Mapping[str, Any], source: str = THERMOSTAT_SOURCE_MAIN) -> str:
+    """Issue #1838: where the zone's main indoor sensor is, and whether the remote-sensor loop steers on it all day.
+    ``source`` picks the thermostat whose setting is read (Issue #1546: the second thermostat has its own)."""
+    key = MAIN_SENSOR_LOCATION_KEYS[source]
+    stored = cfg.get(key, DEFAULT_MAIN_SENSOR_LOCATION)
+    steering = main_sensor_remote(cfg, source)
     note = (
         "remote: the remote-sensor loop steers the thermostat's setpoint on it all day"
         if steering
@@ -1542,7 +1547,7 @@ def _main_sensor_line(cfg: Mapping[str, Any]) -> str:
         if stored == MAIN_SENSOR_REMOTE
         else "thermostat's own sensor: no daytime steering"
     )
-    return f"  main_sensor_location: {stored} ({note})"
+    return f"  {key}: {stored} ({note})"
 
 
 async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
@@ -1582,6 +1587,7 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",
             f"  learning_enabled:{cfg.get('learning_enabled', 'unknown')}",
             _main_sensor_line(cfg),
+            *([_main_sensor_line(cfg, THERMOSTAT_SOURCE_SECOND)] if cfg.get(CONF_SECOND_CLIMATE_ENTITY) else []),
             _thermal_learning_line(coordinator),
             "",
         ]

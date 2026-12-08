@@ -24,6 +24,7 @@ import pytest
 from custom_components.climate_advisor.automation import HvacCommandResult
 from custom_components.climate_advisor.const import (
     CONF_MAIN_SENSOR_LOCATION,
+    CONF_SECOND_MAIN_SENSOR_LOCATION,
     CONFIG_METADATA,
     DEFAULT_MAIN_SENSOR_LOCATION,
     MAIN_SENSOR_AT_THERMOSTAT,
@@ -32,6 +33,7 @@ from custom_components.climate_advisor.const import (
     REMOTE_CONTEXT_MAIN,
     REMOTE_CONTEXT_SLEEP,
     THERMOSTAT_SOURCE_MAIN,
+    THERMOSTAT_SOURCE_SECOND,
 )
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading, main_sensor_remote, steering_sensor
 from custom_components.climate_advisor.remote_offset import context_label
@@ -67,7 +69,10 @@ class TestSetting:
         assert meta["default"] == MAIN_SENSOR_AT_THERMOSTAT and meta["category"] == "sensors"
 
     def test_one_stored_key_per_thermostat_source(self):
-        assert MAIN_SENSOR_LOCATION_KEYS == {THERMOSTAT_SOURCE_MAIN: CONF_MAIN_SENSOR_LOCATION}
+        assert MAIN_SENSOR_LOCATION_KEYS == {
+            THERMOSTAT_SOURCE_MAIN: CONF_MAIN_SENSOR_LOCATION,
+            THERMOSTAT_SOURCE_SECOND: CONF_SECOND_MAIN_SENSOR_LOCATION,  # Issue #1546: the second thermostat's own
+        }
 
     @pytest.mark.parametrize(
         ("config", "expected"),

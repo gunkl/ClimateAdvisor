@@ -215,6 +215,8 @@
   "settings.second_climate_entity.label": "Drugi termostat",
   "settings.second_heating_system.description": "Czym grzeje drugi termostat. System grzewczy powyżej należy do głównego termostatu.",
   "settings.second_heating_system.label": "System grzewczy drugiego termostatu",
+  "settings.second_main_sensor_location.description": "Położenie czujnika głównego dla drugiego termostatu. „Przy termostacie” (domyślnie): główny czujnik wewnętrzny to czujnik drugiego termostatu. „Z dala od termostatu”: gdy drugi termostat pracuje, Climate Advisor zmienia jego nastawę małymi krokami, aż czujnik główny osiągnie zakres komfortu. Dotyczy tylko sytuacji, gdy źródłem temperatury wewnętrznej jest osobny czujnik lub pomocnik, a drugi termostat jest zapisany.",
+  "settings.second_main_sensor_location.label": "Położenie czujnika drugiego termostatu",
   "settings.sensor_debounce_seconds.description": "Jak długo stan czujnika drzwi/okna musi być stabilny, zanim Climate Advisor zareaguje — wstrzymując/wznawiając HVAC albo włączając/kończąc sterowanie wentylatorem w trybie wentylacji naturalnej (wentylator całego domu lub wentylator HVAC). Dotyczy każdego sterowanego urządzenia, nie tylko HVAC. Krótkie wartości reagują szybciej, ale są bardziej podatne na szybkie przejścia przez drzwi lub drgania wadliwego czujnika; dłuższe są stabilniejsze, ale wolniej reagują na prawdziwą zmianę.",
   "settings.sensor_debounce_seconds.label": "Opóźnienie eliminacji drgań czujnika",
   "settings.sensor_polarity_inverted.description": "Włącz, jeśli czujniki zgłaszają „off”, gdy są otwarte (tak działają niektóre kontaktrony). Nieprawidłowa polaryzacja oznacza wstrzymanie HVAC przy zamkniętych drzwiach.",

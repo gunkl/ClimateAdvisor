@@ -24,6 +24,7 @@ EXPECTED_KEYS = {
     "second_climate_entity",  # Issue #1546
     "second_heating_system",  # Issue #1546
     "heat_source",  # Issue #1546
+    "second_main_sensor_location",  # Issue #1546 with #1838
     "vacation_cool",  # Issue #1347
     "notify_service",
     "briefing_notifications_enabled",

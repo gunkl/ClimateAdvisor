@@ -73,6 +73,7 @@ from .const import (
     CONF_PUSH_OCCUPANCY_HOME,
     CONF_SECOND_CLIMATE_ENTITY,
     CONF_SECOND_HEATING_SYSTEM,
+    CONF_SECOND_MAIN_SENSOR_LOCATION,
     CONF_SENSOR_DEBOUNCE,
     CONF_SENSOR_POLARITY_INVERTED,
     CONF_SHADOW_ENGINE,
@@ -1370,7 +1371,10 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     # removed at the next setup), so adding one later starts from Main again.
                     section.pop(CONF_SECOND_HEATING_SYSTEM, None)
                     section.pop(CONF_HEAT_SOURCE, None)
-                    self._removed.update({CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE})
+                    section.pop(CONF_SECOND_MAIN_SENSOR_LOCATION, None)
+                    self._removed.update(
+                        {CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE, CONF_SECOND_MAIN_SENSOR_LOCATION}
+                    )
                 elif CONF_HEAT_SOURCE in section:
                     section[CONF_HEAT_SOURCE] = normalize_heat_source(section[CONF_HEAT_SOURCE])
                 await self._commit_section(section, clearable_keys=(CONF_SECOND_CLIMATE_ENTITY,))
@@ -1684,6 +1688,24 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             )
                         }
                         if current.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER)
+                        else {}
+                    ),
+                    # Issue #1546: the same setting for the second thermostat, on the same terms, once one is saved.
+                    **(
+                        {
+                            vol.Required(
+                                CONF_SECOND_MAIN_SENSOR_LOCATION,
+                                default=current.get(CONF_SECOND_MAIN_SENSOR_LOCATION, DEFAULT_MAIN_SENSOR_LOCATION),
+                            ): selector.SelectSelector(
+                                selector.SelectSelectorConfig(
+                                    options=MAIN_SENSOR_LOCATION_OPTIONS,
+                                    translation_key=MAIN_SENSOR_LOCATION_SELECTOR,
+                                    mode=selector.SelectSelectorMode.DROPDOWN,
+                                )
+                            )
+                        }
+                        if current.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER)
+                        and current.get(CONF_SECOND_CLIMATE_ENTITY)
                         else {}
                     ),
                     vol.Optional(

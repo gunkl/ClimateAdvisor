@@ -4733,8 +4733,9 @@ thermostat's built-in source the main sensor IS the thermostat.
   the same step, caps, swing, startup wait, freshness, gates (manual change / override, away / vacation, door / window,
   natural ventilation, whole-house fan, observe-only silent), Status line ("Room 68°F target - thermostat set 72°F ..."),
   chart series, AI and diagnostic fields. `AutomationEngine._remote_context()` reads only the steering sensor.
-* **One steering thermostat.** `AutomationEngine._steering_thermostat()` names the thermostat the loop steers (today
-  the zone's one thermostat; #1546 points it at the source in use). What is guaranteed:
+* **One steering thermostat.** `AutomationEngine._steering_thermostat()` names the thermostat the loop steers (the
+  zone's one thermostat; with a second thermostat, #1546, the source in use for the job: the selected one or the capable
+  fallback, see "Steering with two thermostats" below). What is guaranteed:
   * every write the loop itself makes (a step, the exit's plain target, the window-open re-sync) and the release write
     when automation is switched off go through `_send_steering_setpoint(target, thermostat=, mode=, reason=)`, which
     names that thermostat and then uses the single setpoint path; a thermostat the zone does not command is refused and
@@ -4745,6 +4746,21 @@ thermostat's built-in source the main sensor IS the thermostat.
   * the loop reads the thermostat's live mode (the "never switch the mode" guard), setpoint (`_remote_live_matches`) and
     `hvac_action` (the hold while running, `_live_hvac_action(entity)`) from `_steering_thermostat()`, and so does the
     release write. Humid overcool and the other readers still read the zone's thermostat.
+* **Steering with two thermostats (Issue #1546).** `_steering_thermostats(mode)` are the sources in use for the job,
+  lead first (`_planned_sources`); one thermostat: itself. Each source reads its own setting
+  (`MAIN_SENSOR_LOCATION_KEYS`: `main_sensor_location`, `second_main_sensor_location`; `_steering_source_key`; the
+  second's counts only while a second thermostat is saved), and the coordinator runs the loop on main-sensor reports
+  when either is remote. The loop state that belongs to one thermostat (`_REMOTE_SLOT_FIELDS`: offset, applied value,
+  context, step and exit clocks, startup latency, back-off) is kept per source: the plain attributes hold the lead's,
+  and `_steering_slot(entity)` swaps another source's in for a block (the comfort target and the sensor's learnt
+  reading step stay shared). A handover (`_sync_steering_handover`, run by every heat/cool write, the 1-minute check and
+  the release) starts the new lead from its own state in Both or from nothing (offset 0, held value unknown) and logs
+  the offset dropped; a source no longer in use keeps no state; a heat/cool change clears every source's. With Both,
+  `remote_offset_check` checks each running source on its own state (skipping one in a manual-change grace); a lead step
+  goes to the lead alone (`_steer_lead_only`), another source's step is a routed write of the target plus that
+  source's adjustments (`_send_source_steering_setpoint`); a band write's copy to another source carries that source's
+  own adjustments (`_fanout_setpoint`, for the write `_set_temperature_impl` is sending); the release on automation-off
+  plains every source that holds an offset. Status and the v4 forecast describe the lead (main node) only.
 * **A mode change starts from the plain target.** An offset belongs to the mode it was earned in: a heat offset is a
   raise, a cool offset a lowering. When a write's mode differs from the previous write's (`_set_temperature_impl`
   captures the previous mode before it stamps the new one), the offset and its step clocks are reset first, so the write

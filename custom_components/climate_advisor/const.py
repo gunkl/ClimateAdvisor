@@ -884,14 +884,19 @@ REMOTE_CONTEXT_MAIN: str = "main"
 # (default, also for entries saved before the option existed) = the main sensor is the thermostat's own sensor, so the
 # thermostat holding the comfort target brings the room there (the behaviour before 1.0.14). ``remote`` = the main
 # sensor sits away from the thermostat, and the remote-sensor outer loop (#1194) steers the thermostat on it all day.
-# One stored key per source (``MAIN_SENSOR_LOCATION_KEYS``): today only the main thermostat exists; a second source
-# (#1546) adds its own entry, e.g. ``{THERMOSTAT_SOURCE_SECOND: "second_main_sensor_location"}``.
+# One stored key per source (``MAIN_SENSOR_LOCATION_KEYS``): the main thermostat's, and the zone's second thermostat's
+# (#1546, ``second_main_sensor_location``, same values and default), read only while a second thermostat is saved.
 CONF_MAIN_SENSOR_LOCATION = "main_sensor_location"
+CONF_SECOND_MAIN_SENSOR_LOCATION = "second_main_sensor_location"
 MAIN_SENSOR_AT_THERMOSTAT = "thermostat"
 MAIN_SENSOR_REMOTE = "remote"
 DEFAULT_MAIN_SENSOR_LOCATION = MAIN_SENSOR_AT_THERMOSTAT
 THERMOSTAT_SOURCE_MAIN = "main"
-MAIN_SENSOR_LOCATION_KEYS: dict[str, str] = {THERMOSTAT_SOURCE_MAIN: CONF_MAIN_SENSOR_LOCATION}
+THERMOSTAT_SOURCE_SECOND = "second"
+MAIN_SENSOR_LOCATION_KEYS: dict[str, str] = {
+    THERMOSTAT_SOURCE_MAIN: CONF_MAIN_SENSOR_LOCATION,
+    THERMOSTAT_SOURCE_SECOND: CONF_SECOND_MAIN_SENSOR_LOCATION,
+}
 
 # Sensor attributes
 ATTR_DAY_TYPE = "day_type"
@@ -1165,6 +1170,17 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             " separate sensor or averaging helper elsewhere in the room; Climate Advisor then nudges the thermostat's"
             " setpoint in small steps all day until that sensor reaches the comfort range. Only applies when the"
             " indoor source is a dedicated sensor or helper."
+        ),
+        "category": "sensors",
+        "default": DEFAULT_MAIN_SENSOR_LOCATION,
+    },
+    CONF_SECOND_MAIN_SENSOR_LOCATION: {
+        "label": "Extra Thermostat Sensor Location",
+        "description": (
+            "Main Sensor Location for the extra thermostat. 'At the thermostat' (default): the main indoor sensor is"
+            " the extra thermostat's own sensor. 'Away from the thermostat': while the extra thermostat runs, Climate"
+            " Advisor nudges its setpoint in small steps until the main sensor reaches the comfort range. Only applies"
+            " when the indoor source is a dedicated sensor or helper and an extra thermostat is saved."
         ),
         "category": "sensors",
         "default": DEFAULT_MAIN_SENSOR_LOCATION,

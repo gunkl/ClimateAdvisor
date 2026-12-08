@@ -346,6 +346,7 @@ from .const import (
     THERMAL_VENT_POST_FAN_SETTLE_MINUTES,
     THERMAL_VENTILATED_MIN_DELTA_F,
     THERMOSTAT_NO_ACTION_NOTICE_S,
+    THERMOSTAT_SOURCE_SECOND,
     THRESHOLD_HOT,
     THRESHOLD_MILD,
     THRESHOLD_WARM,
@@ -2874,7 +2875,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if _indoor_temp_source in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER)
             else None
         )
-        _main_steers = main_sensor_remote(self.config)  # Issue #1838: the main sensor is not the thermostat's own
+        # Issue #1838: the main sensor is not the thermostat's own -- for the main thermostat, or for the second one
+        # (Issue #1546, its own setting).
+        _main_steers = main_sensor_remote(self.config) or main_sensor_remote(self.config, THERMOSTAT_SOURCE_SECOND)
         if _indoor_temp_entity:
 
             @callback

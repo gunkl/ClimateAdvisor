@@ -246,6 +246,7 @@
   "status.remote_offset.gated_plain": "{label} 보정 꺼짐",
   "status.remote_offset.held": "{label} 보정 유지: {reason}",
   "status.remote_offset.label_bedroom": "침실",
+  "status.remote_offset.label_main": "방",
   "status.remote_offset.label_remote": "원격 센서",
   "status.remote_offset.main": "{label} 목표 {target} - 온도 조절기 설정 {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "조정 중",

@@ -302,14 +302,21 @@ def _rollout_with_sleep_loop(
     loop: SleepLoop,
     target_j: int,
     in_window: Sequence[bool],
+    targets: Sequence[int | None] | None = None,
 ) -> V4Roll:
     """:func:`rollout` one 15-minute step at a time so ``loop`` can move the setpoints between steps (Issue #1553).
 
     The run in progress is carried from step to step exactly as ``night_strategy._simulate`` carries it (a full-duty
     step continues the run, a partial step is the run landing on its stop point). With the setpoints unchanged this
     reproduces the single rollout exactly (pinned by ``tests/test_v4_sleep_loop_1553.py``).
+
+    ``targets`` (Issue #1838: a remote main sensor steers all day) names, per step, the node the loop steers on (None:
+    the loop is not in play that step); it replaces ``target_j`` / ``in_window``. A step where the steered node changes
+    (the bedtime / wake handover between the main and the sleep sensor) starts the loop again from offset 0, as the
+    live context exit and entry do (``AutomationEngine._sync_remote_context``).
     """
     h, m, b = h0, m0, list(b0)
+    previous_j: int | None = None
     run_mode, run_min = init_run if init_run else (0, 0.0)
     prim: list[float] = []
     node_traj: list[list[float]] = [[] for _ in nodes]
@@ -317,8 +324,15 @@ def _rollout_with_sleep_loop(
     uc_all: list[float] = []
     sun_all: list[float] = []
     for k in range(len(out)):
+        if targets is None:
+            active, steer_f = bool(in_window[k]), b[target_j]
+        else:
+            j = targets[k]
+            handover = j is not None and previous_j is not None and j != previous_j
+            active, steer_f = j is not None and not handover, (b[j] if j is not None else math.nan)
+            previous_j = j
         hsp, csp = loop.setpoints(
-            in_window=in_window[k], target_f=b[target_j], heat_sp=heat_sp[k], cool_sp=cool_sp[k], running=run_mode
+            in_window=active, target_f=steer_f, heat_sp=heat_sp[k], cool_sp=cool_sp[k], running=run_mode
         )
         roll = rollout(
             house,
@@ -2427,6 +2441,8 @@ def predict(
     ca_wake_time: str | None = None,
     display_nodes: bool = False,
     sleep_loop: SleepLoop | None = None,
+    ca_main_node: str | None = None,
+    ca_main_rest_window: tuple[str, str] | None = None,
 ) -> dict[str, list[tuple[datetime, float]]] | None:
     """Predict every model sensor at each ``inputs[k].ts`` (consecutive 15-minute grid points after ``now``).
 
@@ -2514,7 +2530,45 @@ def predict(
         if loop_j is not None
         else []
     )
-    if loop_j is not None and any(in_window):
+    # Issue #1838: a remote main sensor that is a node of the model steers the loop all day, except inside
+    # ``ca_main_rest_window`` (the sleep window when a sleep sensor is configured: that sensor steers there).
+    main_j = (
+        node_ids.index(ca_main_node)
+        if sleep_loop is not None and ca_main_node and ca_main_node in node_ids and ca_main_node in model.nodes
+        else None
+    )
+    targets: list[int | None] | None = None
+    if main_j is not None:
+        rest = ca_main_rest_window or (None, None)
+        targets = []
+        for k, i in enumerate(inputs):
+            if loop_j is not None and in_window[k]:
+                targets.append(loop_j)
+            elif in_sleep_window(i.ts.astimezone(tz), rest[0], rest[1]):
+                targets.append(None)
+            else:
+                targets.append(main_j)
+    if targets is not None and any(t is not None for t in targets):
+        roll = _rollout_with_sleep_loop(
+            house,
+            node_params,
+            thermostat=model.thermostat,
+            h0=float(h0),
+            m0=float(m0),
+            b0=b0,
+            out=out,
+            win=win,
+            fan=fan,
+            hours=hours,
+            heat_sp=heat_sp,
+            cool_sp=cool_sp,
+            init_run=init_run,
+            loop=sleep_loop,  # type: ignore[arg-type]
+            target_j=main_j if main_j is not None else 0,
+            in_window=[],
+            targets=targets,
+        )
+    elif loop_j is not None and any(in_window):
         roll = _rollout_with_sleep_loop(
             house,
             node_params,

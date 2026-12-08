@@ -246,6 +246,7 @@
   "status.remote_offset.gated_plain": "{label}のオフセットはオフ",
   "status.remote_offset.held": "{label}のオフセットを保持中：{reason}",
   "status.remote_offset.label_bedroom": "寝室",
+  "status.remote_offset.label_main": "部屋",
   "status.remote_offset.label_remote": "リモートセンサー",
   "status.remote_offset.main": "{label}の目標 {target} - サーモスタットは{commanded}に設定（{amount}、{note}）",
   "status.remote_offset.note_adjusting": "調整中",

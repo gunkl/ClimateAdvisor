@@ -246,6 +246,7 @@
   "status.remote_offset.gated_plain": "Offset {label} uit",
   "status.remote_offset.held": "Offset {label} vastgehouden: {reason}",
   "status.remote_offset.label_bedroom": "Slaapkamer",
+  "status.remote_offset.label_main": "Kamer",
   "status.remote_offset.label_remote": "Externe sensor",
   "status.remote_offset.main": "{label}: doel {target} - thermostaat ingesteld op {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "bijstellen",

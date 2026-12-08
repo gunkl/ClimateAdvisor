@@ -246,6 +246,7 @@
   "status.remote_offset.gated_plain": "{label} : décalage désactivé",
   "status.remote_offset.held": "{label} : décalage maintenu ({reason})",
   "status.remote_offset.label_bedroom": "Chambre",
+  "status.remote_offset.label_main": "Pièce",
   "status.remote_offset.label_remote": "Capteur distant",
   "status.remote_offset.main": "{label} : cible {target} - thermostat réglé sur {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "ajustement",

@@ -1455,6 +1455,8 @@ def run_cycle(
     baseline: bool = False,
     display: bool = False,
     sleep_loop: RemoteLoopEmulator | None = None,
+    ca_main_node: str | None = None,
+    ca_main_rest_window: tuple[str, str] | None = None,
 ) -> tuple[dict[str, list[tuple[datetime, float]]] | None, float | None]:
     """Advance the hidden node ``mass_steps`` grid steps, then predict. Blocking CPU: run via the executor.
 
@@ -1469,7 +1471,9 @@ def run_cycle(
     ``display=True`` (the post-chart shadow cycle only, Issue #1422) adds the model's display-only node lines; the
     pre-decision control cycle never passes it, and every other line is identical either way.
     ``sleep_loop`` (Issue #1553, the display cycle only) emulates the remote-sensor outer loop in the sleep window; the
-    baseline never uses it (it has no setpoints to move).
+    baseline never uses it (it has no setpoints to move). ``ca_main_node`` (Issue #1838: the zone's main sensor is a
+    remote sensor and a node of the model) has the same loop steer on it all day, outside ``ca_main_rest_window`` (the
+    sleep window when a sleep sensor steers there).
     """
     p = _predictor()
     model = p.from_dict(dict(model_dict))
@@ -1496,6 +1500,8 @@ def run_cycle(
         extra["display_nodes"] = True
     if sleep_loop is not None and not baseline and ca_sleep_node:
         extra["sleep_loop"] = sleep_loop
+    if sleep_loop is not None and not baseline and ca_main_node:
+        extra.update(sleep_loop=sleep_loop, ca_main_node=ca_main_node, ca_main_rest_window=ca_main_rest_window)
     predictions = p.predict(
         model,
         now=now,

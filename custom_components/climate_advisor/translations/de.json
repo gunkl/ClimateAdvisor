@@ -261,6 +261,7 @@
           "outdoor_humidity_entity": "Außenluftfeuchtigkeitssensor",
           "indoor_temp_source": "Quelle der Innentemperatur",
           "indoor_temp_entity": "Entität für die Innentemperatur",
+          "main_sensor_location": "Ort des Hauptsensors",
           "indoor_humidity_entity": "Innenluftfeuchtigkeitssensor",
           "sleep_indoor_temp_entity": "Innentemperatursensor (Schlafzeit)",
           "sleep_indoor_humidity_entity": "Luftfeuchtigkeitssensor (Schlafzeit)",
@@ -273,6 +274,7 @@
           "outdoor_humidity_entity": "Der Außenluftfeuchtigkeitssensor, der im Status-Diagramm zusammen mit der gefühlten Außentemperatur angezeigt wird. Nur für das Diagramm: Keine Heiz- oder Kühlentscheidung nutzt ihn. Leer lassen für automatische Erkennung.",
           "indoor_temp_source": "Woher die Innentemperatur kommt. „Klima-Entität“ nutzt den eingebauten Sensor deines Thermostats; mit einem eigenen Sensor oder Eingabehelfer kannst du eine separate Entität verwenden.",
           "indoor_temp_entity": "Wähle den Sensor oder Eingabehelfer, der die Innentemperatur meldet – die Quelle oben stellt sich automatisch passend um. Leere dieses Feld, um zum eingebauten Sensor des Thermostats zurückzukehren.",
+          "main_sensor_location": "Wo dein Haupt-Innensensor sitzt. „Am Thermostat“ (Standard): Es ist der eigene Sensor des Thermostats, das den Raum also selbst auf die Komforttemperatur bringt. „Entfernt vom Thermostat“: ein separater Sensor oder ein Mittelwert-Helfer entfernt vom Thermostat; Climate Advisor verschiebt dann den ganzen Tag den Sollwert des Thermostats in kleinen Schritten, bis dieser Sensor den Komfortbereich erreicht. Gilt nur, wenn die Innenquelle ein eigener Sensor oder Helfer ist.",
           "indoor_humidity_entity": "Der Luftfeuchtigkeitssensor in dem Raum, den Climate Advisor tagsüber abliest. Er wird im Status-Diagramm zusammen mit der gefühlten Raumtemperatur angezeigt. Nur für das Diagramm: Keine Heiz- oder Kühlentscheidung nutzt ihn. Leer lassen für automatische Erkennung.",
           "sleep_indoor_temp_entity": "Optionaler Schlafzimmersensor für Komfort- und Automatisierungsentscheidungen, solange dein Schlafplan aktiv ist (das thermische Modell nutzt immer den Hauptsensor). Fällt auf den Hauptsensor zurück, wenn er nicht verfügbar ist. Leer lassen zum Deaktivieren.",
           "sleep_indoor_humidity_entity": "Der Luftfeuchtigkeitssensor im Schlafzimmer, der im Status-Diagramm angezeigt wird, solange dein Schlafplan aktiv ist. Nur für das Diagramm: Keine Heiz- oder Kühlentscheidung nutzt ihn. Leer lassen für automatische Erkennung.",
@@ -867,6 +869,12 @@
       "options": {
         "auto": "Auto (den feineren Sensor des Thermostats nutzen, sobald er sich bewährt hat)",
         "off": "Aus (immer den eigenen Messwert des Thermostats nutzen)"
+      }
+    },
+    "main_sensor_location": {
+      "options": {
+        "thermostat": "Am Thermostat",
+        "remote": "Entfernt vom Thermostat"
       }
     },
     "temp_unit": {

@@ -246,6 +246,7 @@
   "status.remote_offset.gated_plain": "{label}: ofset kapalı",
   "status.remote_offset.held": "{label}: ofset korunuyor — {reason}",
   "status.remote_offset.label_bedroom": "Yatak odası",
+  "status.remote_offset.label_main": "Oda",
   "status.remote_offset.label_remote": "Uzak sensör",
   "status.remote_offset.main": "{label}: hedef {target} - termostat {commanded} değerine ayarlı ({amount}, {note})",
   "status.remote_offset.note_adjusting": "ayarlanıyor",

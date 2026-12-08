@@ -1,0 +1,254 @@
+{
+  "description": "A shoulder-season day. Morning: heating, the main sensor cold, the heat offset climbs to the +4 F cap (72 F). Afternoon: the day turns hot and Climate Advisor switches to cooling at the 75 F ceiling; the morning's heat offset must NOT be carried into the cool write with its sign flipped: the cool band is written plain (75 F) and the loop steps it from there on the main sensor. Evening: back to heating; the afternoon's cool offset must not become a raise: the heat floor is written plain (68 F), then stepped.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120,
+    "thermostat_action": "scripted"
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-04-14T07:59:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 45.0,
+      "note": "The thermostat's own sensor: at its heat setpoint."
+    },
+    {
+      "time": "2026-04-14T07:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "The main sensor: far below the comfort floor."
+    },
+    {
+      "time": "2026-04-14T07:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "Idle."
+    },
+    {
+      "time": "2026-04-14T08:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-04-14T09:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Still cold (a report keeps the main sensor fresh)."
+    },
+    {
+      "time": "2026-04-14T11:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0
+    },
+    {
+      "time": "2026-04-14T12:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0
+    },
+    {
+      "time": "2026-04-14T12:59:59",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 80.0,
+      "note": "Midday sun: the main sensor is now well above the cool ceiling (the heat offset steps down one)."
+    },
+    {
+      "time": "2026-04-14T13:00:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false,
+      "today_high": 95.0,
+      "today_low": 74.0,
+      "tomorrow_high": 95.0,
+      "tomorrow_low": 74.0,
+      "note": "Hot day: cool."
+    },
+    {
+      "time": "2026-04-14T13:00:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "idle",
+      "note": "The thermostat follows to cool; idle at its own reading."
+    },
+    {
+      "time": "2026-04-14T14:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 80.0,
+      "note": "Still warm."
+    },
+    {
+      "time": "2026-04-14T16:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 80.0
+    },
+    {
+      "time": "2026-04-14T17:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 80.0
+    },
+    {
+      "time": "2026-04-14T17:59:59",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "The evening turns cold: the main sensor is far below the floor (the cool offset steps back one)."
+    },
+    {
+      "time": "2026-04-14T18:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-04-14T18:00:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat follows to heat; idle."
+    },
+    {
+      "time": "2026-04-14T18:10:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Still cold."
+    },
+    {
+      "time": "2026-04-14T18:30:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-04-14T12:59:58",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "Precondition: the morning's heat offset is at the +4 F cap.",
+      "value": 72.0
+    },
+    {
+      "at": "2026-04-14T12:59:59",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The warm report steps the heat offset down one (still +2 F when the day turns).",
+      "value": 70.0
+    },
+    {
+      "at": "2026-04-14T13:00:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "THE FIX: the switch to cooling writes the PLAIN ceiling, never 75 - 2 = 73 F.",
+      "value": 75.0
+    },
+    {
+      "at": "2026-04-14T13:30:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Cooling then steps from the plain ceiling on the main sensor, to the -4 F cap.",
+      "values": [
+        70.0,
+        75.0,
+        73.0,
+        71.0
+      ],
+      "since": "2026-04-14T12:59:58"
+    },
+    {
+      "at": "2026-04-14T17:59:58",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "Precondition: the afternoon's cool offset is at the -4 F cap.",
+      "value": 71.0
+    },
+    {
+      "at": "2026-04-14T17:59:59",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The cold report steps the cool offset back one (still -2 F when the evening turns).",
+      "value": 73.0
+    },
+    {
+      "at": "2026-04-14T18:00:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "THE FIX: back to heating writes the PLAIN floor, never 68 + 2 = 70 F.",
+      "value": 68.0
+    },
+    {
+      "at": "2026-04-14T18:29:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Heating then steps from the plain floor.",
+      "values": [
+        73.0,
+        68.0,
+        70.0,
+        72.0
+      ],
+      "since": "2026-04-14T17:59:58"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with the mode-change reset removed the cool write at 13:00 carries the morning's +2 F as 73 F and the evening heat write carries the afternoon's 2 F as 70 F, and this scenario FAILS; with the fix it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: A 4 F colder house the moment cooling starts (and a 4 F warmer one when heating comes back)."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Each mode starts the loop from its own plain band.",
+    "observed_behavior": "72 by morning, 70, 75 then steps to 71, 73, 68 then steps to 72.",
+    "expected_behavior": "An offset belongs to the mode it was earned in."
+  },
+  "name": "remote_main_1838_shoulder_day_heat_cool_heat_offset_never_crosses_modes",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

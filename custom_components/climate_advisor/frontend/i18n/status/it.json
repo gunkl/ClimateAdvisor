@@ -246,6 +246,7 @@
   "status.remote_offset.gated_plain": "{label}: scostamento disattivato",
   "status.remote_offset.held": "{label}: scostamento mantenuto ({reason})",
   "status.remote_offset.label_bedroom": "Camera da letto",
+  "status.remote_offset.label_main": "Stanza",
   "status.remote_offset.label_remote": "Sensore remoto",
   "status.remote_offset.main": "{label}: obiettivo {target} - termostato impostato a {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "in regolazione",

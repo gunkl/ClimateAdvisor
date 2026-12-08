@@ -51,7 +51,7 @@ from __future__ import annotations
 import logging
 import math
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any, NamedTuple
 
@@ -65,11 +65,16 @@ from .const import (
     COMPANION_PROOF_FINER_RATIO,
     COMPANION_PROOF_MIN_ATTR_VALUES,
     COMPANION_PROOF_MIN_COMP_VALUES,
+    DEFAULT_MAIN_SENSOR_LOCATION,
     INDOOR_SENSOR_STALE_HOURS,
+    MAIN_SENSOR_LOCATION_KEYS,
+    MAIN_SENSOR_REMOTE,
+    REMOTE_CONTEXT_MAIN,
     REMOTE_CONTEXT_SLEEP,
     REMOTE_OFFSET_FRESHNESS_MINUTES,
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
+    THERMOSTAT_SOURCE_MAIN,
     is_unavailable_state,
 )
 from .temperature import is_sensor_stale, read_attribute_temp_f, read_sensor_state_f, stale_check_applies
@@ -628,6 +633,55 @@ def _log_indoor_source(source: str | None, value_f: float | None) -> None:
     _LOGGER.debug(
         "Using sleep indoor sensor entity=%s value=%.1f°F", source, value_f if value_f is not None else float("nan")
     )
+
+
+def main_sensor_remote(config: Mapping[str, Any], source: str = THERMOSTAT_SOURCE_MAIN) -> bool:
+    """Whether the zone's main indoor sensor is a REMOTE sensor for thermostat ``source`` (Issue #1838, #1353 step 1).
+
+    The per-thermostat setting (``MAIN_SENSOR_LOCATION_KEYS[source]``, default: the thermostat's own sensor) only takes
+    effect when the main sensor really is a separate entity: the indoor source is a dedicated sensor or helper with an
+    entity picked. With the thermostat's built-in source the main sensor IS the thermostat, whatever the setting says.
+    Absent or unknown values (entries saved before the option existed) read as the thermostat's own sensor.
+    """
+    key = MAIN_SENSOR_LOCATION_KEYS.get(source)
+    if key is None or config.get(key, DEFAULT_MAIN_SENSOR_LOCATION) != MAIN_SENSOR_REMOTE:
+        return False
+    return config.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER) and bool(
+        config.get("indoor_temp_entity")
+    )
+
+
+class SteeringSensor(NamedTuple):
+    """The sensor the remote-sensor outer loop steers the thermostat on right now (Issue #1838, #1353 step 1).
+
+    Deliberately separate from the reading comfort is judged by (``IndoorTempReading.value``): today the two are the
+    same sensor (the bedroom sensor in the sleep window, or a remote main sensor), but the loop reads only this, so a
+    later context can steer on a sensor that is not the room's comfort reading without touching any comfort decision.
+    """
+
+    context: str  # REMOTE_CONTEXT_*: which steering context supplies it
+    entity_id: str
+    value_f: float
+
+
+def steering_sensor(reading: IndoorTempReading, *, main_remote: bool) -> SteeringSensor | None:
+    """The steering sensor for ``reading``, or None when the thermostat's own sensor is the room's sensor (pure).
+
+    Order: a remote context the resolver already names (the sleep-window bedroom sensor) steers; otherwise, when the
+    main sensor is remote (``main_sensor_remote``), the main sensor steers (``REMOTE_CONTEXT_MAIN``). The sleep sensor
+    therefore keeps steering in the sleep window exactly as before, and the main sensor takes over outside it (and
+    whenever the sleep sensor cannot be read). With no remote context named, the reading IS the main sensor's: a
+    ``sensor``/``input_number`` source never falls back to the thermostat (an unreadable sensor gives no value), and
+    the #1676 recalibration stand-in applies only to the ``climate_fallback`` source, which ``main_sensor_remote``
+    excludes -- so neither needs a check here.
+    """
+    if reading.value is None or not reading.source_entity:
+        return None
+    if reading.remote_context is not None:
+        return SteeringSensor(reading.remote_context, reading.source_entity, reading.value)
+    if main_remote:
+        return SteeringSensor(REMOTE_CONTEXT_MAIN, reading.source_entity, reading.value)
+    return None
 
 
 def remote_reading_fresh(state: Any, entity_id: str | None, now: datetime) -> bool:

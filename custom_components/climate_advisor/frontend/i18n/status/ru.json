@@ -246,6 +246,7 @@
   "status.remote_offset.gated_plain": "{label}: смещение отключено",
   "status.remote_offset.held": "{label}: смещение удерживается — {reason}",
   "status.remote_offset.label_bedroom": "Спальня",
+  "status.remote_offset.label_main": "Комната",
   "status.remote_offset.label_remote": "Выносной датчик",
   "status.remote_offset.main": "{label}: цель {target} - термостат установлен на {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "корректировка",

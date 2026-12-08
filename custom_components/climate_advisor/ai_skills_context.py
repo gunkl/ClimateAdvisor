@@ -21,7 +21,7 @@ import functools
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
@@ -56,8 +56,11 @@ from .const import (
     ATTR_OCCUPANCY_MODE,
     ATTR_TREND,
     COMFORT_DEVIATION_FLOOR_F,
+    CONF_MAIN_SENSOR_LOCATION,
+    DEFAULT_MAIN_SENSOR_LOCATION,
     FAN_MODE_BOTH,
     FAN_MODE_WHOLE_HOUSE,
+    MAIN_SENSOR_REMOTE,
     MAX_WEATHER_BIAS_APPLY_F,
     OBS_TYPE_HVAC_COOL,
     OBS_TYPE_HVAC_HEAT,
@@ -69,6 +72,7 @@ from .const import (
 from .coordinator import _REJECTION_LOG_CAP
 from .fan_status import is_ca_fan_running
 from .hvac_action import is_hvac_action_active
+from .indoor_temp import main_sensor_remote
 from .record_text import record_en
 from .remote_offset import remote_offset_lines, remote_offset_view_for
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
@@ -1558,6 +1562,20 @@ def _fireplace_line(coordinator: Any) -> str:
         return "  fireplace: unavailable"
 
 
+def _main_sensor_line(cfg: Mapping[str, Any]) -> str:
+    """Issue #1838: where the zone's main indoor sensor is, and whether the remote-sensor loop steers on it all day."""
+    stored = cfg.get(CONF_MAIN_SENSOR_LOCATION, DEFAULT_MAIN_SENSOR_LOCATION)
+    steering = main_sensor_remote(cfg)
+    note = (
+        "remote: the remote-sensor loop steers the thermostat's setpoint on it all day"
+        if steering
+        else "not in effect: the indoor source is not a dedicated sensor/helper"
+        if stored == MAIN_SENSOR_REMOTE
+        else "thermostat's own sensor: no daytime steering"
+    )
+    return f"  main_sensor_location: {stored} ({note})"
+
+
 async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build CONFIGURATION section (sensitive keys stripped)."""
     try:
@@ -1594,6 +1612,7 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f"  ai_enabled:      {cfg.get('ai_enabled', 'unknown')}",
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",
             f"  learning_enabled:{cfg.get('learning_enabled', 'unknown')}",
+            _main_sensor_line(cfg),
             _thermal_learning_line(coordinator),
             _fireplace_line(coordinator),
             "",

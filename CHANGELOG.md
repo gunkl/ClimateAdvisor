@@ -8,6 +8,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Added
 - #1545: tell Climate Advisor when your fireplace or wood stove is burning, and it works with the fire. Pick a "fireplace on" signal in each zone's settings (a switch, a helper, or a sensor you build, for example from a smart plug's power), and optionally a temperature sensor in the fireplace room. While the fire burns and someone is home, heating holds at your Away range so the fire does the warming; cooling and Climate Advisor's fans wait until the fire is out. For safety the whole-house fan stays off while the fire burns: whenever it is turned on, Climate Advisor turns it off and tells you. With a fireplace-room sensor and forced-air heating, the furnace blower runs on its own to spread the fire's heat through the house, and goes back to normal when the fire is out. The thermal models skip the fire's heat, including the hours it lingers afterward. You get a notice when the fireplace room gets too warm. When everyone leaves, Climate Advisor turns the fireplace off for you (you can switch this off), and a manual helper left on for 6 hours is turned off with a notice. Status, the chart, the fan card, the Activity log and the AI Investigator all show the fire. See [Fireplace or wood stove](docs/configuration-options.md#fireplace-or-wood-stove-issue-1545).
 
+## [1.0.14] — 2026-12-08
+
+### Added
+- #1838: a new **Main Sensor Location** setting (Temperature Sources) for a zone whose main indoor sensor is away from the thermostat. Choose "Away from the thermostat" and Climate Advisor adjusts the thermostat all day, for heating and cooling, until that sensor reaches the comfort range; a bedroom sensor still leads during the sleep window. The Status page shows the adjustment. Going back to an older version drops the setting, and the thermostat again holds the comfort temperature at its own sensor. Part of #1353. See [Main sensor location](docs/configuration-options.md#main-sensor-location-issue-1838).
+
 ## [1.0.13] — 2026-12-07
 
 ### Added

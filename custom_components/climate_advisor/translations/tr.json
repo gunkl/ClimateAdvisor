@@ -261,6 +261,7 @@
           "outdoor_humidity_entity": "Dış nem sensörü",
           "indoor_temp_source": "İç sıcaklık kaynağı",
           "indoor_temp_entity": "İç sıcaklık varlığı",
+          "main_sensor_location": "Ana sensör konumu",
           "indoor_humidity_entity": "İç nem sensörü",
           "sleep_indoor_temp_entity": "Uyku iç sıcaklık sensörü",
           "sleep_indoor_humidity_entity": "Uyku nem sensörü",
@@ -273,6 +274,7 @@
           "outdoor_humidity_entity": "Durum grafiğinde dışarıda hissedilen sıcaklıkla birlikte gösterilen dış nem sensörü. Yalnızca grafik içindir: hiçbir ısıtma veya soğutma kararı bunu kullanmaz. Otomatik algılama için boş bırakın.",
           "indoor_temp_source": "İç sıcaklığın nereden okunacağı. 'Climate varlığı' termostatınızın yerleşik sensörünü kullanır; özel bir sensör veya giriş yardımcısı ayrı bir varlığı kullanmanızı sağlar.",
           "indoor_temp_entity": "İç sıcaklığı bildiren sensörü veya giriş yardımcısını seçin; yukarıdaki kaynak otomatik olarak buna uyar. Termostatın yerleşik sensörüne dönmek için bu alanı temizleyin.",
+          "main_sensor_location": "Ana iç mekân sensörünüzün nerede olduğu. 'Termostatta' (varsayılan): termostatın kendi sensörüdür, bu yüzden termostat odayı konfor sıcaklığına kendisi getirir. 'Termostattan uzakta': termostattan uzakta ayrı bir sensör veya ortalama alan bir yardımcı; Climate Advisor bu durumda gün boyu termostatın ayar noktasını küçük adımlarla değiştirir, ta ki o sensör konfor aralığına ulaşana kadar. Yalnızca iç mekân kaynağı ayrı bir sensör veya yardımcı olduğunda geçerlidir.",
           "indoor_humidity_entity": "Climate Advisor'ın gündüz okuduğu odadaki nem sensörü; Durum grafiğinde odanın ne kadar sıcak hissettirdiğiyle birlikte gösterilir. Yalnızca grafik içindir: hiçbir ısıtma veya soğutma kararı bunu kullanmaz. Otomatik algılama için boş bırakın.",
           "sleep_indoor_temp_entity": "Uyku zamanlamanız etkinken konfor ve otomasyon kararlarında kullanılan isteğe bağlı yatak odası sensörü (termal model her zaman birincil sensörü kullanır). Kullanılamazsa birincil sensöre geri döner. Devre dışı bırakmak için boş bırakın.",
           "sleep_indoor_humidity_entity": "Uyku zamanlamanız etkinken Durum grafiğinde gösterilen yatak odasındaki nem sensörü. Yalnızca grafik içindir: hiçbir ısıtma veya soğutma kararı bunu kullanmaz. Otomatik algılama için boş bırakın.",
@@ -867,6 +869,12 @@
       "options": {
         "auto": "Otomatik (kanıtlandığında termostatın hassas sensörünü kullan)",
         "off": "Kapalı (her zaman termostatın kendi değerini kullan)"
+      }
+    },
+    "main_sensor_location": {
+      "options": {
+        "thermostat": "Termostatta",
+        "remote": "Termostattan uzakta"
       }
     },
     "temp_unit": {

@@ -8492,10 +8492,14 @@ class AutomationEngine:
         cooling = self.room_group_reading("cool")
         st = self.remote_offset_state()
         in_rooms = st is not None and st.context == REMOTE_CONTEXT_ROOMS
+        # The thermostat the loop commands must be heating or cooling now (off or fan only is not steering).
+        live = self.hass.states.get(self._steering_thermostat())
+        live_mode = getattr(live, "state", None) if live is not None else None
         active = (
             st is not None
             and in_rooms
             and self.dry_run is not True
+            and live_mode in ("heat", "cool")
             and st.state
             in (
                 RemoteLoopState.ACTIVE,

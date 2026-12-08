@@ -283,7 +283,7 @@ performance and a register/airflow recommendation to even out heating (and cooli
   `tests_ha/test_rooms_panel_1353.py` (real Home Assistant: the endpoint's payload and auth) and the Playwright spec
   `tests/ui/rooms-panel-1353.spec.js` (not in CI).
 
-## Steering, the bedroom room and balancing (step 4, as built in 1.0.18)
+## Steering, the bedroom room and balancing (step 4, as built in 1.0.17)
 
 Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-that-steer-the-thermostat-issue-1353).
 
@@ -304,8 +304,11 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
   steering room (`steering_rooms` leaves it out) and behaves exactly as the sleep sensor did. The Rooms form writes
   the old key `sleep_indoor_temp_entity` whenever the bedroom room changes (`sleep_key_after_save`); at setup
   `reconcile_sleep_room` makes the list agree with the old key, which wins (an older release or the Temperature
-  Sources step wrote it last). That is also the migration: an entry with a sleep sensor gets a bedroom room named
-  after the sensor. A full list keeps the old key alone.
+  Sources step wrote it last) without ever discarding a room setting: a bedroom room whose sensor is no longer the
+  key goes back to advice only; a room that already has the key's sensor keeps its own settings; with no such room a
+  bedroom room named after the sensor is added (the migration). A full list keeps the old key alone, and a rooms list
+  that does not read cleanly is never rewritten. Deleting the bedroom room clears the key only while the key still
+  names that room's sensor (a key set in Temperature Sources in the same session stays).
 - **Entities (`room_steering_live.py`).** Only for a zone with a steering room: Heating / Cooling group demand
   (the per-room demand rule on the group average, latch in memory), Steering priority (`none` / `heating` /
   `cooling`), Normal comfort target, Room steering active. One publisher per zone re-reads on coordinator updates,
@@ -316,7 +319,8 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
   more is a long run. Each room gets per-season `regimes` (`short`, `long`: hours and mean offset) and a `pattern`:
   `grows_on_long_runs` when the long-run offset is at least 1.5 times the short-run one on the same side, `steady`
   otherwise, none until each regime has 1 hour. The payload lists `suggestions`: the rooms whose advice asks for a
-  change, farthest past the limit first, at most two, never "fully close". The season advice itself is unchanged.
+  change, one per room (the season the zone runs now when both seasons ask, else the one farthest past the limit),
+  farthest past the limit first, at most two, never "fully close". The season advice itself is unchanged.
 - **Tests:** `tests/test_room_steering_1353.py`, `tests/test_room_balance_regimes_1353.py`,
   `tests/rooms_panel_1353.mjs` and `tests_ha/test_room_steering_1353.py` (real Home Assistant).
 
@@ -324,7 +328,7 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
 
 - Room readings in control, learning, the sleep offset loop or recalibration.
 - Per-room ranges, priority and scores (R5). (Steering, the bedroom migration and the balancing split shipped in
-  1.0.18, above.)
+  1.0.17, above.)
 
 ## Roadmap after R3a
 

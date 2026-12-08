@@ -1003,7 +1003,7 @@
   "dashboard.rooms.trend_label": "{room}：直近{days}日間の温度（{low}〜{high}）",
   "dashboard.rooms.trend_none": "測定値なし",
   "dashboard.rooms.top_title": "まずはこちらから",
-  "dashboard.rooms.top_item": "{room}、{season}：{advice}（差 {offset}）",
+  "dashboard.rooms.top_item": "{room}、{season}：{advice}；差 {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "長時間の運転でずれが大きくなります。部屋が空調機から遠い、または非常に近い可能性があります。",
   "dashboard.rooms.pattern.steady": "短い運転でも長い運転でもずれは同じです。吹出口を確認するか、ふさいでいる物がないか探してください。"
 }

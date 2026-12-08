@@ -695,10 +695,17 @@ def _reconcile_bedroom_room(hass: HomeAssistant, entry: ConfigEntry) -> None:
     Temperature Sources step or by an older release (``room_steering.reconcile_sleep_room``). No version bump: the
     rooms list is additive and older releases ignore the fields. Never raises into setup.
     """
+    raw = entry.data.get(rooms.CONF_ROOMS, [])
+    stored = rooms.stored_rooms(entry.data)
+    if not isinstance(raw, list) or len(stored) != len(raw):
+        # A list that does not read cleanly is never rewritten (that would drop what we cannot read); the old key
+        # alone keeps the bedroom sensor working.
+        _LOGGER.warning("Rooms list does not read cleanly; the bedroom room check is skipped and nothing is written")
+        return
     try:
         sleep_entity = entry.data.get("sleep_indoor_temp_entity")
         updated = room_steering.reconcile_sleep_room(
-            rooms.stored_rooms(entry.data),
+            stored,
             sleep_entity,
             new_id=lambda: uuid.uuid4().hex,
             name=_bedroom_room_name(hass, sleep_entity),

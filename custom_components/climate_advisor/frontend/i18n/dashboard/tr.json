@@ -1003,7 +1003,7 @@
   "dashboard.rooms.trend_label": "{room}: son {days} günün sıcaklığı, {low} ile {high} arası",
   "dashboard.rooms.trend_none": "Okuma yok",
   "dashboard.rooms.top_title": "Bunlarla başlayın",
-  "dashboard.rooms.top_item": "{room}, {season}: {advice} (fark {offset})",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice}; fark {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "Fark uzun çalışmalarda büyüyor: oda muhtemelen klima santraline uzak ya da çok yakın.",
   "dashboard.rooms.pattern.steady": "Fark kısa ve uzun çalışmalarda aynı: menfezi kontrol edin veya onu kapatan bir şey olup olmadığına bakın."
 }

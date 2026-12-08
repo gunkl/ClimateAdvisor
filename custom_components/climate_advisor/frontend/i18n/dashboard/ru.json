@@ -1003,7 +1003,7 @@
   "dashboard.rooms.trend_label": "{room}: температура за последние {days} дн., от {low} до {high}",
   "dashboard.rooms.trend_none": "Нет показаний",
   "dashboard.rooms.top_title": "Начните с этих",
-  "dashboard.rooms.top_item": "{room}, {season}: {advice} (разница {offset})",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice}; разница {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "Разница растёт на долгих циклах: комната, вероятно, далеко от вентиляционной установки или очень близко к ней.",
   "dashboard.rooms.pattern.steady": "Разница одинакова на коротких и долгих циклах: проверьте решётку или поищите, что её закрывает."
 }

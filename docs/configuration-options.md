@@ -211,7 +211,7 @@ A room set to steer makes Climate Advisor adjust the thermostat for that room, t
 - **At night** a bedroom sensor that reads keeps the sleep window, exactly as before, and the rooms wait.
 - A room sensor that stops reporting is left out; with no room left, the thermostat goes back to the plain comfort temperature.
 
-**The bedroom sensor is a room.** The zone's Sleep Indoor Temp Sensor is shown in the Rooms list as a room that steers heating and cooling during sleep. Editing that room, or setting another room that way, changes the Sleep Indoor Temp Sensor too, and the other way round. Only one room can be the bedroom sensor.
+**The bedroom sensor is a room.** The zone's Sleep Indoor Temp Sensor is shown in the Rooms list as a room that steers heating and cooling during sleep (a room that already has that sensor keeps its own settings). Editing that room, or setting another room that way, changes the Sleep Indoor Temp Sensor too, and the other way round. Only one room can be the bedroom sensor.
 
 **Entities for your dampers.** A zone with at least one steering room (not counting the bedroom room) gets five entities, after the reload Home Assistant asks for:
 
@@ -227,7 +227,7 @@ After a restart or with the room sensors unavailable these read off and `none`, 
 
 ```yaml
 automation:
-  - alias: Downstairs dampers follow room steering
+  - alias: Upstairs damper follows room steering
     trigger:
       - platform: state
         entity_id:

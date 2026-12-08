@@ -19,8 +19,8 @@ minutes of hysteresis is not worth a stored format, as for the per-room demand);
 unavailable). Nothing here decides control: the engine's ``room_steering_view`` is a pure read of the step-1 loop.
 
 One ``RoomSteeringPublisher`` per loaded zone that uses room steering, shared by the sensor and binary-sensor
-platforms, re-read on every coordinator update, on a 1-minute timer (the loop's own check interval) and whenever a
-room sensor, an occupancy entity or the thermostat changes. Entities are told only when the snapshot changed.
+platforms, re-read once on every coordinator update, on a 1-minute timer (the loop's own check interval) and whenever
+a room sensor, an occupancy entity or either thermostat changes. Entities are told only when the snapshot changed.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import REMOTE_OFFSET_CHECK_INTERVAL_S
+from .const import CONF_SECOND_CLIMATE_ENTITY, REMOTE_OFFSET_CHECK_INTERVAL_S
 from .engine_inputs import decide_sync
 from .room_demand import STATE_COOL_NEEDED, STATE_HEAT_NEEDED, RoomLatch, decide_room_demand, latch_after
 from .room_demand import latch_for_decision as _latch_for_decision
@@ -172,10 +172,15 @@ class RoomSteeringPublisher:
                 value = room.get(key)
                 if isinstance(value, str) and value:
                     watched.add(value)
-        climate = config.get("climate_entity")
-        if isinstance(climate, str) and climate:
-            watched.add(climate)
-        unsubs = [async_track_time_interval(self._hass, self._tick, timedelta(seconds=REMOTE_OFFSET_CHECK_INTERVAL_S))]
+        for key in ("climate_entity", CONF_SECOND_CLIMATE_ENTITY):  # either thermostat can be the one steered
+            climate = config.get(key)
+            if isinstance(climate, str) and climate:
+                watched.add(climate)
+        unsubs = [
+            async_track_time_interval(self._hass, self._tick, timedelta(seconds=REMOTE_OFFSET_CHECK_INTERVAL_S)),
+            # One re-read per zone update, shared by the five entities.
+            self._coordinator.async_add_listener(self._updated),
+        ]
         if watched:
             unsubs.append(async_track_state_change_event(self._hass, sorted(watched), self._changed))
         self.refresh()
@@ -187,6 +192,10 @@ class RoomSteeringPublisher:
             self._listeners.clear()
 
         return _stop
+
+    @callback
+    def _updated(self) -> None:
+        self.refresh()
 
     @callback
     def _tick(self, _now: datetime) -> None:

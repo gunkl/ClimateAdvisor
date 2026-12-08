@@ -389,6 +389,30 @@ async def test_the_rooms_form_writes_the_old_key_with_the_bedroom_room(make_hous
     }
 
 
+async def test_clearing_when_it_steers_means_always_and_drops_the_schedule(make_house) -> None:
+    """Home Assistant leaves a cleared optional field out: "When it steers" empty is always, and the times go."""
+    rooms = [
+        _room(
+            "a", "Living", DOWN_A, drives="heat", when="schedule", schedule_start="16:00:00", schedule_end="22:00:00"
+        ),
+        _room("b", "Kitchen", DOWN_B, drives="heat", when="occupancy", occupancy_entity=OCC),
+    ]
+    house, _engine, _plain = await _winter_house(make_house, rooms, seed={OCC: "off"})
+    options = house.hass.config_entries.options
+    result = await options.async_init(house.ca_entry.entry_id)
+    result = await options.async_configure(result["flow_id"], {"next_step_id": "rooms"})
+    for room_id, name, sensor in (("a" * 32, "Living", DOWN_A), ("b" * 32, "Kitchen", DOWN_B)):
+        result = await options.async_configure(result["flow_id"], {"room_manage": room_id})
+        result = await options.async_configure(
+            result["flow_id"], {"room_name": name, "room_sensor": sensor, "room_drives": "heat"}
+        )
+        assert result["step_id"] == "rooms", result.get("errors")
+    assert house.ca_entry.data["rooms"] == [
+        {"id": "a" * 32, "name": "Living", "sensor": DOWN_A, "drives": "heat"},
+        {"id": "b" * 32, "name": "Kitchen", "sensor": DOWN_B, "drives": "heat"},
+    ]
+
+
 async def test_a_sleep_sensor_changed_in_an_older_version_wins_at_setup(make_house) -> None:
     rooms = [_room("e", "Bedroom", BEDROOM, drives="both", when="sleep"), _room("a", "Living", DOWN_A)]
     house, _engine, _plain = await _winter_house(
@@ -396,7 +420,44 @@ async def test_a_sleep_sensor_changed_in_an_older_version_wins_at_setup(make_hou
     )
     by_sensor = {r["sensor"]: r for r in house.ca_entry.data["rooms"]}
     assert "drives" not in by_sensor[BEDROOM], "the old bedroom room goes back to advice only"
-    assert by_sensor[DOWN_A]["drives"] == "both" and by_sensor[DOWN_A]["when"] == "sleep"
+    assert by_sensor[DOWN_A] == _room("a", "Living", DOWN_A), "a room with the new sleep sensor keeps its settings"
+    assert house.ca_entry.data["sleep_indoor_temp_entity"] == DOWN_A
+
+
+async def test_a_steering_room_with_the_sleep_sensor_keeps_its_settings_at_setup(make_house) -> None:
+    rooms = [_room("a", "Living", DOWN_A, drives="heat", when="schedule", schedule_start="16:00", schedule_end="22:00")]
+    house, _engine, _plain = await _winter_house(make_house, rooms, sleep_indoor_temp_entity=DOWN_A)
+    assert house.ca_entry.data["rooms"] == rooms
+
+
+async def test_a_rooms_list_that_does_not_read_cleanly_is_never_rewritten(make_house, caplog) -> None:
+    bad = [_room("a", "Living", DOWN_A), "not a room", {"name": "no id", "sensor": DOWN_B}]
+    house, _engine, _plain = await _winter_house(
+        make_house, bad, seed={BEDROOM: "66.0"}, sleep_indoor_temp_entity=BEDROOM
+    )
+    assert house.ca_entry.data["rooms"] == bad, "nothing written"
+    assert house.ca_entry.data["sleep_indoor_temp_entity"] == BEDROOM
+    assert "Rooms list does not read cleanly" in caplog.text
+
+
+async def test_deleting_the_old_bedroom_room_keeps_a_sleep_sensor_set_in_the_same_session(make_house) -> None:
+    house, _engine, _plain = await _winter_house(
+        make_house, [], seed={BEDROOM: "66.0", UP: "74.0"}, sleep_indoor_temp_entity=BEDROOM
+    )
+    (bed,) = house.ca_entry.data["rooms"]
+    options = house.hass.config_entries.options
+    result = await options.async_init(house.ca_entry.entry_id)
+    result = await options.async_configure(result["flow_id"], {"next_step_id": "temperature_sources"})
+    result = await options.async_configure(result["flow_id"], {"sleep_indoor_temp_entity": UP})
+    assert house.ca_entry.data["sleep_indoor_temp_entity"] == UP
+    result = await options.async_configure(result["flow_id"], {"next_step_id": "rooms"})
+    result = await options.async_configure(result["flow_id"], {"room_manage": bed["id"]})
+    result = await options.async_configure(
+        result["flow_id"], {"room_name": bed["name"], "room_sensor": BEDROOM, "delete_room": True}
+    )
+    assert result["step_id"] == "rooms"
+    assert house.ca_entry.data["sleep_indoor_temp_entity"] == UP, "the key set in this session stays"
+    assert house.ca_entry.data["rooms"] == []
 
 
 # ------------------------------------------------------------------------------------------------- two zones
@@ -569,7 +630,7 @@ async def test_the_bedroom_room_is_named_after_the_sensor_and_a_bad_list_never_s
     assert ca_init._bedroom_room_name(hass, plain.entity_id) == "Bedroom"
     assert ca_init._bedroom_room_name(hass, None) == "Bedroom"
 
-    entry = MockConfigEntry(domain=CA_DOMAIN, data={"sleep_indoor_temp_entity": BEDROOM, "rooms": "not a list"})
+    entry = MockConfigEntry(domain=CA_DOMAIN, data={"sleep_indoor_temp_entity": BEDROOM, "rooms": []})
     entry.add_to_hass(hass)
 
     def _boom(*_args, **_kwargs):
@@ -578,4 +639,77 @@ async def test_the_bedroom_room_is_named_after_the_sensor_and_a_bad_list_never_s
     monkeypatch.setattr(room_steering, "reconcile_sleep_room", _boom)
     ca_init._reconcile_bedroom_room(hass, entry)
     assert "Bedroom room check failed" in caplog.text
-    assert entry.data["rooms"] == "not a list", "nothing written"
+    assert entry.data["rooms"] == [], "nothing written"
+
+
+async def test_the_comfort_target_attributes_are_in_the_zone_unit(make_house) -> None:
+    house, _engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
+    (target,) = [
+        e
+        for e in house.hass.data["entity_components"]["sensor"].entities
+        if type(e).__name__ == "ClimateAdvisorSteeringComfortTargetSensor"
+    ]
+    snap = house.coordinator.__dict__["room_steering_publisher"].snapshot()
+    assert target.extra_state_attributes["target_heat"] == pytest.approx(snap.target_heat_f, abs=0.05)
+    config = house.coordinator.config
+    try:
+        house.coordinator.config = {**config, "temp_unit": "celsius"}
+        attrs = target.extra_state_attributes
+        assert attrs["target_heat"] == pytest.approx((snap.target_heat_f - 32) * 5 / 9, abs=0.05)
+        assert attrs["target_cool"] == pytest.approx((snap.target_cool_f - 32) * 5 / 9, abs=0.05)
+    finally:
+        house.coordinator.config = config
+
+
+# ------------------------------------------------------------------------------------- only fresh, plausible readings
+async def test_a_silent_room_sensor_stops_steering_after_the_freshness_window(make_house) -> None:
+    from custom_components.climate_advisor.const import REMOTE_OFFSET_FRESHNESS_MINUTES
+
+    house, engine, _plain = await _winter_house(make_house, [_room("a", "Living", DOWN_A, drives="heat")])
+    await house.advance(minutes=12)
+    assert engine.room_steering_view().heating.used_ids == ("a" * 32,)
+    await house.advance(minutes=REMOTE_OFFSET_FRESHNESS_MINUTES)  # no report since the seed
+    view = engine.room_steering_view()
+    assert view.heating.active_ids == ("a" * 32,) and view.heating.used_ids == (), "a silent sensor does not steer"
+    assert view.heating.average_f is None and not view.active
+
+
+async def test_an_implausible_room_reading_is_ignored(make_house) -> None:
+    house, engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
+    _set(house, DOWN_A, "-40.0")
+    await house.advance(seconds=75)
+    heating = engine.room_steering_view().heating
+    assert heating.used_ids == ("b" * 32,) and heating.average_f == pytest.approx(65.0), "-40 F is a broken sensor"
+
+
+async def test_steering_is_not_active_while_the_thermostat_is_off(make_house) -> None:
+    house, engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
+    await house.advance(minutes=12)
+    assert engine.room_steering_view().active
+    # Read the view against a thermostat that is off, without Climate Advisor reacting to the change first.
+    house.hass.states.async_set("climate.off_twin", "off", {})
+    engine._steering_thermostat = lambda: "climate.off_twin"
+    try:
+        view = engine.room_steering_view()
+    finally:
+        del engine._steering_thermostat
+    assert not view.active and view.priority == "none" and view.offset_f == 0.0
+    assert engine.room_steering_view().active, "heating again: steering"
+
+
+async def test_one_zone_update_reads_the_rooms_once_for_all_five_entities(make_house) -> None:
+    house, engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
+    calls = 0
+    original = engine.room_steering_view
+
+    def _counting():
+        nonlocal calls
+        calls += 1
+        return original()
+
+    engine.room_steering_view = _counting
+    try:
+        house.coordinator.async_update_listeners()
+        assert calls == 1
+    finally:
+        engine.room_steering_view = original

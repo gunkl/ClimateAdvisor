@@ -151,14 +151,14 @@ def test_reconcile_adds_the_bedroom_room_for_an_old_sleep_sensor() -> None:
     ]
 
 
-def test_reconcile_turns_the_room_with_that_sensor_into_the_bedroom_room() -> None:
+def test_reconcile_keeps_the_own_settings_of_a_room_that_has_the_sleep_sensor() -> None:
+    """The key moved to a sensor a room already uses: that room keeps what the person set; the old bedroom room
+    goes back to advice only."""
     den = _room("den", "sensor.bed", drives="heat", when="schedule", schedule_start="1:00", schedule_end="2:00")
     other_bed = _room("old", "sensor.old", drives="both", when="sleep")
     out = _reconcile([other_bed, den], "sensor.bed")
-    assert out == [
-        {"id": "old", "name": "Old", "sensor": "sensor.old"},
-        {"id": "den", "name": "Den", "sensor": "sensor.bed", "drives": "both", "when": "sleep"},
-    ]
+    assert out == [{"id": "old", "name": "Old", "sensor": "sensor.old"}, den]
+    assert _reconcile([den], "sensor.bed") is None, "nothing to write: the room keeps its settings"
 
 
 def test_reconcile_writes_nothing_when_the_rooms_already_agree() -> None:
@@ -174,6 +174,8 @@ def test_reconcile_with_no_sleep_sensor_returns_the_bedroom_room_to_advice_only(
 def test_reconcile_with_a_full_list_keeps_the_old_key_alone() -> None:
     full = [_room(f"r{i}", f"sensor.r{i}") for i in range(2)]
     assert _reconcile(full, "sensor.bed", max_rooms=2) is None
+    with_bed_advice = [full[0], _room("bed", "sensor.bed")]
+    assert _reconcile(with_bed_advice, "sensor.bed", max_rooms=2) is None, "an advice-only room is not converted"
     other_bed = _room("old", "sensor.old", drives="both", when="sleep")
     out = _reconcile([other_bed, full[0]], "sensor.bed", max_rooms=2)
     assert out == [{"id": "old", "name": "Old", "sensor": "sensor.old"}, full[0]]
@@ -182,7 +184,11 @@ def test_reconcile_with_a_full_list_keeps_the_old_key_alone() -> None:
 def test_the_old_key_is_written_only_when_the_bedroom_room_changed() -> None:
     living = _room("liv", "sensor.liv")
     assert rs.sleep_key_after_save([living], [living, BED]) == (True, "sensor.bed")
-    assert rs.sleep_key_after_save([BED], [living]) == (True, None)
+    assert rs.sleep_key_after_save([BED], [living], "sensor.bed") == (True, None)
+    assert rs.sleep_key_after_save([BED], [living], "sensor.new") == (False, None), (
+        "a key set elsewhere in the same session is never cleared by deleting the old bedroom room"
+    )
+    assert rs.sleep_key_after_save([BED], [living]) == (False, None)
     assert rs.sleep_key_after_save([BED], [BED, living]) == (False, "sensor.bed")
 
 

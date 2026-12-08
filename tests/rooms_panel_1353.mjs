@@ -239,7 +239,7 @@ await check('#1353 step 4: the changes to make first are listed above the table,
   const text = plain(html);
   assert.ok(html.indexOf('rooms-top') < html.indexOf('<table'), 'the list comes first');
   assert.match(text, /Start with these/, text);
-  assert.match(text, /Office &lt;b&gt;, Heating: Open the register more \(more airflow\) \(offset -3\.2°F\)/, text);
+  assert.match(text, /Office &lt;b&gt;, Heating: Open the register more \(more airflow\); offset -3\.2°F/, text);
   assert.match(text, /The gap grows on long runs/, text);
   assert.match(text, /Den, Cooling: Close the register a bit/, text);
   assert.match(text, /check the register, or look for something blocking it/, text);

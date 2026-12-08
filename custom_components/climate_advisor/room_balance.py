@@ -175,24 +175,30 @@ def offset_pattern(short: _Season | None, long: _Season | None) -> str | None:
     return PATTERN_STEADY
 
 
-def rank_suggestions(rooms: Sequence[Mapping[str, Any]], limit: float) -> list[dict[str, Any]]:
-    """The register changes to make first: rooms whose season advice asks for a change, the farthest past the limit
-    first (ties: the room's order, then heating before cooling), at most ``ROOM_BALANCE_MAX_SUGGESTIONS``.
+def rank_suggestions(
+    rooms: Sequence[Mapping[str, Any]], limit: float, current_season: str | None = None
+) -> list[dict[str, Any]]:
+    """The register changes to make first: one per room, the farthest past the limit first (ties: the room's order),
+    at most ``ROOM_BALANCE_MAX_SUGGESTIONS``.
 
-    ``rooms`` are the payload's rooms (offsets in the display unit, ``limit`` in it too).
+    A room whose heating and cooling advice both ask for a change (spring or fall, often opposite advice) is listed
+    once: for ``current_season`` (the season the zone is running now) when that one asks for a change, else for the
+    season farthest past the limit (ties: heating). ``rooms`` are the payload's rooms (offsets in the display unit,
+    ``limit`` in it too).
     """
-    found: list[tuple[float, int, int, dict[str, Any]]] = []
+    found: list[tuple[float, int, dict[str, Any]]] = []
     for index, room in enumerate(rooms):
+        candidates: list[tuple[bool, float, int, dict[str, Any]]] = []
         for season_index, season in enumerate(SEASONS):
             block = room.get(season)
             if not isinstance(block, Mapping) or block.get("advice") not in ACTION_ADVICE:
                 continue
-            offset = float(block.get("offset") or 0.0)
+            excess = abs(float(block.get("offset") or 0.0)) - limit
             regimes = _mapping(_mapping(room.get("regimes")).get(season))
-            found.append(
+            candidates.append(
                 (
-                    -(abs(offset) - limit),
-                    index,
+                    season != current_season,
+                    -excess,
                     season_index,
                     {
                         "room_id": room.get("id"),
@@ -204,8 +210,11 @@ def rank_suggestions(rooms: Sequence[Mapping[str, Any]], limit: float) -> list[d
                     },
                 )
             )
-    found.sort(key=lambda item: item[:3])
-    return [item[3] for item in found[:ROOM_BALANCE_MAX_SUGGESTIONS]]
+        if candidates:
+            best = min(candidates, key=lambda item: item[:3])
+            found.append((best[1], index, best[3]))
+    found.sort(key=lambda item: item[:2])
+    return [item[2] for item in found[:ROOM_BALANCE_MAX_SUGGESTIONS]]
 
 
 def _trend(
@@ -358,5 +367,9 @@ def build_room_balance(
         "zone_hvac_action": zone_hvac_action,
         "rooms": out_rooms,
         "long_run_minutes": ROOM_BALANCE_LONG_RUN_MINUTES,
-        "suggestions": rank_suggestions(out_rooms, limit_for_unit(unit)),
+        "suggestions": rank_suggestions(
+            out_rooms,
+            limit_for_unit(unit),
+            zone_hvac_action if zone_hvac_action in SEASONS else None,
+        ),
     }

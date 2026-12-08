@@ -1003,7 +1003,7 @@
   "dashboard.rooms.trend_label": "{room}: الحرارة خلال آخر {days} أيام، من {low} إلى {high}",
   "dashboard.rooms.trend_none": "لا توجد قراءات",
   "dashboard.rooms.top_title": "ابدأ بهذه",
-  "dashboard.rooms.top_item": "{room}، {season}: {advice} (الفارق {offset})",
+  "dashboard.rooms.top_item": "{room}، {season}: {advice}؛ الفارق {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "يزداد الفرق في دورات التشغيل الطويلة: الغرفة على الأرجح بعيدة عن وحدة مناولة الهواء، أو قريبة جدًا منها.",
   "dashboard.rooms.pattern.steady": "الفرق نفسه في الدورات القصيرة والطويلة: افحص فتحة التهوية أو ابحث عن شيء يسدّها."
 }

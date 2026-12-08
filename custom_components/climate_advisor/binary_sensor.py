@@ -225,7 +225,7 @@ class _ClimateAdvisorSteeringBinarySensor(ClimateAdvisorEntity, BinarySensorEnti
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        self._publisher.refresh()
+        # The publisher re-reads once per zone update (its own listener) and tells us; only availability is ours.
         self._write_if_changed()
 
     @callback

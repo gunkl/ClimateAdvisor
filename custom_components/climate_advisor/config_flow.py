@@ -1848,16 +1848,27 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
 
     @staticmethod
     def _room_steering_answers(existing: dict[str, Any] | None, user_input: dict[str, Any]) -> dict[str, Any]:
-        """The steering answers of a Rooms form (Issue #1353 step 4); a field not sent keeps the room's own."""
+        """The steering answers of a Rooms form (Issue #1353 step 4).
+
+        A form that shows the steering fields (``room_drives`` sent) owns them all: Home Assistant leaves a cleared
+        optional field out, so a missing ``room_when`` means always and a missing time or occupancy entity means none.
+        A submit without ``room_drives`` (an older form) keeps the room's stored answers.
+        """
         stored = existing or {}
+        if "room_drives" not in user_input:
+            return {
+                "drives": room_steering.room_drives(stored) or room_steering.DRIVES_NONE,
+                "when": room_steering.room_when(stored),
+                "schedule_start": stored.get(room_steering.CONF_SCHEDULE_START),
+                "schedule_end": stored.get(room_steering.CONF_SCHEDULE_END),
+                "occupancy_entity": stored.get(room_steering.CONF_OCCUPANCY_ENTITY),
+            }
         return {
-            "drives": str(
-                user_input.get("room_drives", room_steering.room_drives(stored) or room_steering.DRIVES_NONE)
-            ),
-            "when": str(user_input.get("room_when") or room_steering.room_when(stored)),
-            "schedule_start": user_input.get("room_schedule_start", stored.get(room_steering.CONF_SCHEDULE_START)),
-            "schedule_end": user_input.get("room_schedule_end", stored.get(room_steering.CONF_SCHEDULE_END)),
-            "occupancy_entity": user_input.get("room_occupancy", stored.get(room_steering.CONF_OCCUPANCY_ENTITY)),
+            "drives": str(user_input.get("room_drives") or room_steering.DRIVES_NONE),
+            "when": str(user_input.get("room_when") or room_steering.WHEN_ALWAYS),
+            "schedule_start": user_input.get("room_schedule_start") or None,
+            "schedule_end": user_input.get("room_schedule_end") or None,
+            "occupancy_entity": user_input.get("room_occupancy") or None,
         }
 
     async def _commit_rooms(self, before: list[dict[str, Any]], after: list[dict[str, Any]]) -> None:
@@ -1866,7 +1877,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         The bedroom room ("drives both, during sleep") is the zone's sleep sensor. Writing the old key with it keeps
         the bedroom sensor for an older release that reads only that key (owner decision 2026-12-08).
         """
-        write, sleep_sensor = room_steering.sleep_key_after_save(before, after)
+        session = {**self.config_entry.data, **self._updates}
+        current_key = None if "sleep_indoor_temp_entity" in self._removed else session.get("sleep_indoor_temp_entity")
+        write, sleep_sensor = room_steering.sleep_key_after_save(before, after, current_key)
         if not write:
             await self._commit_section({rooms.CONF_ROOMS: after})
         elif sleep_sensor is not None:

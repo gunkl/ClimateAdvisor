@@ -1046,7 +1046,7 @@ class _ClimateAdvisorSteeringSensor(ClimateAdvisorEntity, SensorEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        self._publisher.refresh()
+        # The publisher re-reads once per zone update (its own listener) and tells us; only availability is ours.
         self._write_if_changed()
 
     @callback
@@ -1102,8 +1102,14 @@ class ClimateAdvisorSteeringComfortTargetSensor(_ClimateAdvisorSteeringSensor):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """The heat and cool edges in force (°F), and the mode the target belongs to."""
+        """The heat and cool edges in force, in the zone's display unit (attributes are never converted by Home
+        Assistant), and the mode the target belongs to."""
         snap = self._snap
         if snap is None:
             return {}
-        return {"mode": snap.mode, "target_heat": snap.target_heat_f, "target_cool": snap.target_cool_f}
+        unit = str(self.coordinator.config.get("temp_unit", FAHRENHEIT))
+        return {
+            "mode": snap.mode,
+            "target_heat": display_temp(snap.target_heat_f, unit),
+            "target_cool": display_temp(snap.target_cool_f, unit),
+        }

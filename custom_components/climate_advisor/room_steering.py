@@ -21,7 +21,7 @@ is shown as one Rooms entry, "drives both, during sleep" (``is_sleep_room``). Th
 the bedroom sensor, with today's behaviour (during the sleep window it is the room's comfort reading and the loop
 steers on it). The old key is still written whenever the bedroom room changes (``sleep_key_after_save``), so an older
 release keeps the bedroom sensor; at setup the Rooms list is made to agree with the old key
-(``reconcile_sleep_room``), which is also the migration for an entry saved before 1.0.18.
+(``reconcile_sleep_room``), which is also the migration for an entry saved before 1.0.17.
 
 Storage (one-way, owner approved 2026-12-08): optional fields on a stored room: ``drives`` (``heat`` / ``cool`` /
 ``both``), ``when`` (``always`` / ``schedule`` / ``sleep`` / ``occupancy``), ``schedule_start`` / ``schedule_end``
@@ -235,11 +235,6 @@ def _advice_only(room: Mapping[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in room.items() if k not in STEERING_FIELDS}
 
 
-def _as_sleep_room(room: Mapping[str, Any]) -> dict[str, Any]:
-    """The room set to "drives both, during sleep" (other steering fields dropped)."""
-    return {**_advice_only(room), CONF_DRIVES: DRIVES_BOTH, CONF_WHEN: WHEN_SLEEP}
-
-
 def unique_room_name(base: str, rooms: Iterable[Mapping[str, Any]], max_length: int) -> str:
     """``base`` (cut to ``max_length``), or ``base 2``, ``base 3`` ... when the name is taken (ignoring case)."""
     taken = {str(r.get("name") or "").casefold() for r in rooms}
@@ -267,30 +262,20 @@ def reconcile_sleep_room(
     """The Rooms list made to agree with the old sleep-sensor key, or None when it already does (nothing to write).
 
     The old key wins: it is what an older release, or the Temperature Sources step, wrote last; the Rooms form always
-    writes both together (``sleep_key_after_save``), so after a Rooms save they already agree.
+    writes both together (``sleep_key_after_save``), so after a Rooms save they already agree. It never discards a
+    room setting the person chose:
 
-    * No sleep sensor: a bedroom room left in the list goes back to advice only (its sensor stays a room).
-    * A sleep sensor: any other bedroom room goes back to advice only; the room with that sensor becomes the bedroom
-      room ("drives both, during sleep"); with no such room one is added (named ``name``, made unique), unless the
-      list is full, in which case the old key alone keeps the bedroom sensor working as before.
+    * a bedroom room ("drives both, during sleep") whose sensor is no longer the key goes back to advice only (its
+      sensor stays a room): the key moved away from it;
+    * a room that already has the key's sensor keeps its own settings, whatever they are (the night is the bedroom
+      sensor's through the key either way);
+    * with no room for the key's sensor, a bedroom room is added (named ``name``, made unique), unless the list is
+      full, in which case the old key alone keeps the bedroom sensor working.
     """
     sensor = sleep_entity if isinstance(sleep_entity, str) and sleep_entity else None
     current = [dict(room) for room in rooms]
-    if sleep_room_sensor(current) == sensor:
-        return None
-    out: list[dict[str, Any]] = []
-    matched = False
-    for room in current:
-        if sensor is not None and room.get("sensor") == sensor and not matched:
-            matched = True
-            out.append(_as_sleep_room(room))
-        elif is_sleep_room(room):
-            out.append(_advice_only(room))
-        else:
-            out.append(room)
-    if sensor is not None and not matched:
-        if len(out) >= max_rooms:
-            return out if out != current else None
+    out = [_advice_only(room) if is_sleep_room(room) and room.get("sensor") != sensor else room for room in current]
+    if sensor is not None and not any(room.get("sensor") == sensor for room in out) and len(out) < max_rooms:
         out.append(
             {
                 "id": new_id(),
@@ -300,20 +285,26 @@ def reconcile_sleep_room(
                 CONF_WHEN: WHEN_SLEEP,
             }
         )
-    return out
+    return out if out != current else None
 
 
 def sleep_key_after_save(
-    before: Sequence[Mapping[str, Any]], after: Sequence[Mapping[str, Any]]
+    before: Sequence[Mapping[str, Any]], after: Sequence[Mapping[str, Any]], current_key: object = None
 ) -> tuple[bool, str | None]:
     """``(write, value)`` for the old sleep-sensor key after the Rooms list changed from ``before`` to ``after``.
 
     ``write`` is False when the bedroom room did not change (the key is left exactly as stored, also when the list is
-    full and holds no bedroom room). Otherwise ``value`` is the new bedroom sensor, or None to clear the key.
+    full and holds no bedroom room). Otherwise ``value`` is the new bedroom sensor, or None to clear the key. The key
+    is cleared only when it still names the bedroom room that went away (``current_key``): a key set elsewhere in the
+    same settings session (Temperature Sources) is never cleared by removing an older bedroom room.
     """
     old = sleep_room_sensor(before)
     new = sleep_room_sensor(after)
-    return (old != new, new)
+    if old == new:
+        return (False, new)
+    if new is None and current_key != old:
+        return (False, None)
+    return (True, new)
 
 
 def steering_form_error(

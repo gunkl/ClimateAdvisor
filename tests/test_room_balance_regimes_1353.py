@@ -100,7 +100,7 @@ def test_the_suggestions_are_the_two_rooms_farthest_past_the_limit() -> None:
         return out
 
     rooms = [
-        room("a", ("open_more", -2.0), ("close_a_bit", -2.0)),  # a tie: heating first
+        room("a", ("open_more", -2.0), ("close_a_bit", -2.0)),  # both seasons, a tie: once, heating
         room("b", ("balanced", 0.2)),
         room("c", ("close_a_bit", 4.0), pattern="steady"),
         room("d", ("learning", None)),
@@ -113,6 +113,26 @@ def test_the_suggestions_are_the_two_rooms_farthest_past_the_limit() -> None:
         {"room_id": "a", "room": "A", "season": "heating", "advice": "open_more", "offset": -2.0, "pattern": None},
     ]
     assert rb.rank_suggestions([room("b", ("balanced", 0.2))], 1.5) == []
+
+
+def test_a_room_is_suggested_once_for_the_season_the_zone_runs_now() -> None:
+    """Spring or fall: a room can be cold while heating and cold while cooling (opposite advice). One line per room:
+    the season running now, else the season farthest past the limit."""
+    spring = {
+        "id": "s",
+        "name": "Sun room",
+        "heating": {"advice": "open_more", "offset": -2.0},
+        "cooling": {"advice": "close_a_bit", "offset": -3.0},
+    }
+    other = {"id": "o", "name": "Office", "heating": {"advice": "open_more", "offset": -1.8}}
+    pick = {(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring, other], 1.5, "heating")}
+    assert pick == {("s", "heating"), ("o", "heating")}
+    assert [(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring], 1.5, "cooling")] == [("s", "cooling")]
+    assert [(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring], 1.5)] == [("s", "cooling")], (
+        "idle: the season farthest past the limit"
+    )
+    only_heating = rb.rank_suggestions([other], 1.5, "cooling")
+    assert [(s["room_id"], s["season"]) for s in only_heating] == [("o", "heating")]
 
 
 def test_the_payload_lists_the_suggestions_and_never_fully_close() -> None:

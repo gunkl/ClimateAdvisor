@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.16] — 2026-12-08
+## [1.0.15] — 2026-12-08
 
 ### Added
 - #1545: tell Climate Advisor when your fireplace or wood stove is burning, and it works with the fire. Pick a "fireplace on" signal in each zone's settings (a switch, a helper, or a sensor you build, for example from a smart plug's power), and optionally a temperature sensor in the fireplace room. While the fire burns and someone is home, heating holds at your Away range so the fire does the warming; cooling and Climate Advisor's fans wait until the fire is out. For safety the whole-house fan stays off while the fire burns: whenever it is turned on, Climate Advisor turns it off and tells you. With a fireplace-room sensor and forced-air heating, the furnace blower runs on its own to spread the fire's heat through the house, and goes back to normal when the fire is out. The thermal models skip the fire's heat, including the hours it lingers afterward. You get a notice when the fireplace room gets too warm. When everyone leaves, Climate Advisor turns the fireplace off for you (you can switch this off), and a manual helper left on for 6 hours is turned off with a notice. Status, the chart, the fan card, the Activity log and the AI Investigator all show the fire. See [Fireplace or wood stove](docs/configuration-options.md#fireplace-or-wood-stove-issue-1545).

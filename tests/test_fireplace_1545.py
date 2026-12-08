@@ -1160,3 +1160,51 @@ def test_status_says_the_fire_burns_in_an_empty_house_when_the_fireplace_stays_o
     _leave(f, 40)
     assert f.coord._fireplace_session().active
     assert f.coord._compute_automation_status().code == "fireplace_away"
+
+
+# ------------------------------------------------------------------------------- security review (wave 3) M1 and M2
+
+
+def _turn_offs(hass, entity: str) -> list[dict]:
+    return [c for c in hass.action_log if c.get("service") == "turn_off" and c["data"].get("entity_id") == entity]
+
+
+def test_an_observe_only_zone_sharing_the_signal_never_stops_the_live_zone_turning_it_off():
+    zones, hass, scheduler = build_headless_multi_zone(
+        configs=[
+            {"climate_entity": "climate.zone_a", "fireplace_entity": SIGNAL},
+            {"climate_entity": "climate.zone_b", "fireplace_entity": SIGNAL},
+        ]
+    )
+    observing, live = zones["zone_0"]["coordinator"], zones["zone_1"]["coordinator"]
+    observing.automation_engine.dry_run = True
+    with scheduler.installed():
+        hass.states.async_set(SIGNAL, "on", {})
+        assert run_coro(observing._fireplace_turn_off("away_off")) is False  # observe-only: nothing sent
+        assert run_coro(live._fireplace_turn_off("away_off")) is True, "the observe-only zone took the turn-off"
+        assert len(_turn_offs(hass, SIGNAL)) == 1
+        assert run_coro(observing._fireplace_turn_off("away_off")) is False  # stands aside once the live zone sent it
+
+
+@pytest.mark.parametrize(
+    ("signal", "own", "other"),
+    [
+        ("input_boolean.home", {"home_toggle_entity": "input_boolean.home"}, {}),
+        ("switch.whf", {"fan_mode": "whole_house_fan", "fan_entity": "switch.whf"}, {}),
+        ("switch.attic_fan", {}, {"fan_mode": "whole_house_fan", "fan_entity": "switch.attic_fan"}),
+    ],
+    ids=["own_home_toggle", "own_whole_house_fan", "other_zones_whole_house_fan"],
+)
+def test_a_fireplace_signal_that_is_a_control_entity_is_never_turned_off(signal, own, other):
+    zones, hass, scheduler = build_headless_multi_zone(
+        configs=[
+            {"climate_entity": "climate.zone_a", "fireplace_entity": signal, **own},
+            {"climate_entity": "climate.zone_b", **other},
+        ]
+    )
+    coord = zones["zone_0"]["coordinator"]
+    with scheduler.installed():
+        hass.states.async_set(signal, "on", {})
+        before = len(_turn_offs(hass, signal))  # (a fan as the signal: the fire's own whole-house-fan stop may run)
+        assert run_coro(coord._fireplace_turn_off("auto_off")) is False
+    assert len(_turn_offs(hass, signal)) == before

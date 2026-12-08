@@ -420,7 +420,9 @@ class TestSettingsSurface:
         js = (
             Path(__file__).resolve().parent.parent / "custom_components/climate_advisor/frontend/nd_settings.js"
         ).read_text()
-        assert "if (!applies(s)) return false;" in js and "s.key !== 'main_sensor_location'" in js
+        # post-wave M4: the row's rule lives in Python (``applies`` in the payload); the page reads only that flag
+        assert "if (!applies(s)) return false;" in js and "s.applies !== false" in js
+        assert "s.key !== 'main_sensor_location'" not in js
 
     @pytest.mark.parametrize(
         ("cfg", "want"),

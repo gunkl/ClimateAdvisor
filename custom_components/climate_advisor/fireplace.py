@@ -23,11 +23,20 @@ Thresholds (chosen in simulation, ``tools/sim_harness/fire_night.py``; all inter
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from .const import (
+    CONF_FAN_ENTITY,
+    CONF_FAN_REMOTE_ENTITY,
+    CONF_FAN_STATE_ENTITY,
+    CONF_GUEST_TOGGLE,
+    CONF_HOME_TOGGLE,
+    CONF_SECOND_CLIMATE_ENTITY,
+    CONF_VACATION_TOGGLE,
+)
 from .time_utils import seconds_since
 
 STATE_KEY = "fireplace"
@@ -97,6 +106,34 @@ def signal_domain(entity_id: str | None) -> str | None:
         return None
     domain = entity_id.split(".", 1)[0]
     return domain if domain in SIGNAL_DOMAINS else None
+
+
+#: A zone's own control entities (its fans, occupancy toggles and thermostats). A fireplace signal may never be one of
+#: them, in any zone: the fireplace turn-off would then switch off a fan, the occupancy or a thermostat (security M2).
+CONTROL_ENTITY_KEYS: tuple[str, ...] = (
+    CONF_FAN_ENTITY,
+    CONF_FAN_REMOTE_ENTITY,
+    CONF_FAN_STATE_ENTITY,
+    CONF_HOME_TOGGLE,
+    CONF_VACATION_TOGGLE,
+    CONF_GUEST_TOGGLE,
+    "climate_entity",
+    CONF_SECOND_CLIMATE_ENTITY,
+)
+
+
+def signal_is_control_entity(entity_id: str | None, zones: Iterable[Mapping[str, Any]]) -> bool:
+    """True when ``entity_id`` is one of the control entities (``CONTROL_ENTITY_KEYS``) of any of ``zones`` (each a
+    zone's config); False for no signal."""
+    if not isinstance(entity_id, str) or not entity_id.strip():
+        return False
+    wanted = entity_id.strip().lower()
+    for zone in zones:
+        for key in CONTROL_ENTITY_KEYS:
+            value = zone.get(key)
+            if isinstance(value, str) and value.strip().lower() == wanted:
+                return True
+    return False
 
 
 def signal_reading(state: str | None) -> bool | None:

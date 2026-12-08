@@ -526,6 +526,17 @@ class TestTracker:
         assert tracker.reading(ROOM["id"]).zone_hvac_action == "idle"
         assert tracker.reading("b" * 32).zone_hvac_action == "idle"
 
+    def test_the_second_thermostat_is_followed_too(self, monkeypatch):
+        """Issue #1546 (post-wave leftover): the zone action shown follows whichever thermostat runs."""
+        tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)})
+        tracker.coordinator.config["second_climate_entity"] = "climate.split"
+        tracker.async_start()
+        followed = [ids for kind, ids, _ in tracker.subscriptions if "climate.house" in ids]
+        assert followed == [["climate.house", "climate.split"]]
+        tracker.coordinator._read_chart_hvac_action = lambda: "cooling"
+        tracker._async_sensor_changed(SimpleNamespace(data={"entity_id": "climate.split"}))
+        assert tracker.reading(ROOM["id"]).zone_hvac_action == "cooling"
+
     def test_a_silent_sensor_goes_unavailable_at_the_stale_limit_not_at_the_next_cycle(self, monkeypatch):
         states = {ROOM["sensor"]: _state(72.0)}
         tracker = _tracker(monkeypatch, states)

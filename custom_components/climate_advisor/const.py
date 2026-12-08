@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.18"
+VERSION = "1.0.19"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -2683,7 +2683,7 @@ ROOM_BALANCE_LIMIT_C = 0.8
 ROOM_BALANCE_MAX_GAP_MINUTES = 60
 # Width of one point of a room's sparkline.
 ROOM_BALANCE_TREND_STEP_MINUTES = 180
-# Issue #1353 step 4 (jsnyder, #1587): a heating or cooling run this long or longer is a LONG run. Long runs (cold days)
+# Issue #1353 step 4 (#1587): a heating or cooling run this long or longer is a LONG run. Long runs (cold days)
 # show about twice the offset of short ones for a room near or far from the air handler, so the advice keeps the
 # time-weighted mean over every run (stable across the weather) and uses the split only to say why a room is off:
 # a gap that grows on long runs points at distance / duct length, one that stays the same points at the register.

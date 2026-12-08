@@ -606,6 +606,7 @@
       "github_repo_invalid": "O repositório tem de estar no formato owner/repo (por exemplo, myuser/MyRepo).",
       "zone_name_too_long": "O nome da zona deve ter 50 carateres ou menos",
       "whf_entity_shared_zone": "Esta ventoinha já é controlada por outra zona do Climate Advisor. Uma ventoinha de toda a casa só pode pertencer a uma zona. Escolha outra ventoinha ou remova-a primeiro da outra zona.",
+      "fireplace_signal_is_control_entity": "Isto já é um ventilador, um interruptor de presença ou um termostato que o Climate Advisor usa nesta zona ou noutra. O Climate Advisor desliga o sinal da lareira, por isso escolha um interruptor, auxiliar ou sensor separado para a lareira.",
       "whf_no_sensors_warning": "Não há sensores de porta ou janela selecionados, por isso o Climate Advisor não sabe quando a casa está fechada e não vai parar a ventoinha de toda a casa por esse motivo. Envie novamente para manter assim, ou adicione sensores.",
       "whf_command_only_warning": "O Climate Advisor não vê o estado real da ventoinha, por isso não consegue ver nem parar uma ventoinha que não tenha iniciado. Envie novamente para manter assim, ou adicione um sensor de estado da ventoinha em Opções de sensores e ventoinha.",
       "thresholds_must_be_ascending": "Os limites por tipo de dia têm de aumentar de Fresco para Ameno, Morno e Muito quente (Fresco < Ameno < Morno < Muito quente).",

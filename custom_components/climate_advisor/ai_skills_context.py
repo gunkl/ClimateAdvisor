@@ -80,6 +80,7 @@ from .record_text import record_en
 from .remote_offset import remote_offset_lines, remote_offset_view_for
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
 from .setpoint_combinations import vacation_edges
+from .source_router import second_source_of
 from .swing import swing_tolerance, thermostat_holds_direction, within_thermostat_hysteresis
 from .temperature import (
     UNIT_SYMBOL,
@@ -1618,7 +1619,11 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",
             f"  learning_enabled:{cfg.get('learning_enabled', 'unknown')}",
             _main_sensor_line(cfg),
-            *([_main_sensor_line(cfg, THERMOSTAT_SOURCE_SECOND)] if cfg.get(CONF_SECOND_CLIMATE_ENTITY) else []),
+            *(
+                [_main_sensor_line(cfg, THERMOSTAT_SOURCE_SECOND)]
+                if second_source_of(cfg, str(cfg.get("climate_entity") or ""), CONF_SECOND_CLIMATE_ENTITY)
+                else []
+            ),
             _thermal_learning_line(coordinator),
             _fireplace_line(coordinator),
             "",

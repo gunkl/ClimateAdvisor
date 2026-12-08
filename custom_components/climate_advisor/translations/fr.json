@@ -606,6 +606,7 @@
       "github_repo_invalid": "Le dépôt doit être au format propriétaire/dépôt (p. ex. monutilisateur/MonDepot).",
       "zone_name_too_long": "Le nom de la zone doit comporter 50 caractères au maximum",
       "whf_entity_shared_zone": "Ce ventilateur est déjà contrôlé par une autre zone Climate Advisor. Un ventilateur de toute la maison ne peut appartenir qu’à une seule zone. Choisissez un autre ventilateur ou retirez-le d’abord de l’autre zone.",
+      "fireplace_signal_is_control_entity": "Il s'agit déjà d'un ventilateur, d'un interrupteur de présence ou d'un thermostat que Climate Advisor utilise dans cette zone ou dans une autre. Climate Advisor éteint le signal de cheminée : choisissez un interrupteur, une entrée ou un capteur distinct pour la cheminée.",
       "whf_no_sensors_warning": "Aucun capteur de porte ou de fenêtre n’est sélectionné : Climate Advisor ne peut donc pas savoir si la maison est fermée et n’arrêtera pas le ventilateur de toute la maison pour cette raison. Validez à nouveau pour conserver ce choix, ou ajoutez des capteurs.",
       "whf_command_only_warning": "Climate Advisor ne voit pas l’état réel du ventilateur : il ne peut donc ni voir ni arrêter un ventilateur qu’il n’a pas démarré. Validez à nouveau pour conserver ce choix, ou ajoutez un capteur d’état du ventilateur dans les options Capteurs et ventilateur.",
       "thresholds_must_be_ascending": "Les seuils des types de journée doivent augmenter de Fraîche à Douce, Tiède puis Chaude (Fraîche < Douce < Tiède < Chaude).",

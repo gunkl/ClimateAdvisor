@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.19] — 2026-12-08
+
+### Fixed
+- #1546: in a zone with two thermostats, the thermostat's fan (Fan mode "HVAC fan" or "Both") now runs on the forced-air thermostat and turns off on that same thermostat, also after the Heat source changes. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
+- #1546: in a zone with two thermostats, the zone's heating or cooling status now follows the thermostats that are switched on. A thermostat that takes over during a fire now holds the fire's range, and one that comes back without a planned temperature keeps its own setting.
+- #1546: the Settings page now shows the extra-thermostat rows and the sensor location rows only for the setups they belong to, the same as the configuration screens. The room list now also follows the extra thermostat.
+- #1545: Settings now asks for a different fireplace signal when the one picked is a thermostat, a fan, a fan remote or status sensor, or a home, vacation or guest toggle in any zone. When two zones share one fireplace signal and one of them only observes, the other zone now turns the fireplace off as set. See [Fireplace or wood stove](docs/configuration-options.md#fireplace-or-wood-stove-issue-1545).
+
 ## [1.0.18] — 2026-12-08
 
 ### Added

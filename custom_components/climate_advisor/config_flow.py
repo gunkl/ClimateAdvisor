@@ -696,6 +696,7 @@ def threshold_slider_ranges(is_celsius: bool) -> dict[str, tuple[float, float, f
 
 # Issue #1144: sealed-house safety setup checks, shared by the initial setup and the options flow.
 _WHF_ERR_SHARED = "whf_entity_shared_zone"
+_FIREPLACE_ERR_CONTROL_ENTITY = "fireplace_signal_is_control_entity"
 _WHF_WARN_NO_SENSORS = "whf_no_sensors_warning"
 _WHF_WARN_COMMAND_ONLY = "whf_command_only_warning"
 
@@ -2044,6 +2045,10 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             errors, warnings = _whf_setup_findings(
                 self.hass, merged, self.config_entry.entry_id, fan_feedback_asked=True
             )
+            if zone_registry.fireplace_signal_is_control_entity(
+                self.hass, merged.get(CONF_FIREPLACE_ENTITY), merged, self.config_entry.entry_id
+            ):
+                errors[CONF_FIREPLACE_ENTITY] = _FIREPLACE_ERR_CONTROL_ENTITY  # it would be turned off as a fireplace
             if not errors and warnings and self._whf_acknowledged != warnings:
                 # Issue #1144: warn once (nothing saved yet), accept the identical resubmit.
                 self._whf_acknowledged = dict(warnings)

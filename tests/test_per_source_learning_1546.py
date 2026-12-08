@@ -1379,3 +1379,73 @@ def test_the_radiator_decision_forecast_needs_a_usable_model_and_a_live_zone(mon
     with scheduler.installed():
         asyncio.run(coord._emitter_control_cycle())
     assert coord._emitter_control_future is None  # still learning: no radiator forecast for the decisions
+
+
+def test_the_runs_are_pruned_when_a_run_changes_or_on_the_tick_not_on_every_thermostat_change():
+    """Security review N2: a chatty thermostat's state events do not rebuild the stored run lists each time."""
+    coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat", sec_attrs={"hvac_action": "heating"})
+    pruned: list = []
+    runs = coord._source_learning.runs
+    real = runs.prune
+    runs.prune = lambda now_ts: (pruned.append(now_ts), real(now_ts))[1]
+    with scheduler.installed():
+        assert runs.running("second") == "heat"  # the run started when the split reported (at setup)
+        coord._source_observe(scheduler.now())  # the tick prunes
+        assert len(pruned) == 1
+        for i in range(5):  # temperature ticks of the running split: nothing starts or ends
+            attrs = {"hvac_modes": SPLIT_MODES, "hvac_action": "heating", "current_temperature": 66.0 + i / 10}
+            hass.states.async_set(SECOND, "heat", attrs)
+            scheduler.advance_by(1)
+        assert len(pruned) == 1, "every thermostat event pruned the runs"
+        hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
+        scheduler.advance_by(1)
+        assert len(pruned) == 2  # the run ended
+        coord._source_observe(scheduler.now())  # the tick
+        assert len(pruned) == 3
+
+
+@pytest.mark.parametrize(
+    ("second_system", "kind", "second_tau", "kept"),
+    [("radiators", "emitter", 3.0, True), ("forced_air", "v4", None, False)],
+    ids=["radiators_to_radiators_kept", "radiators_to_forced_air_ended"],
+)
+def test_a_source_change_replans_the_early_turn_down_from_the_new_sources_own_after_heat(
+    second_system, kind, second_tau, kept
+):
+    """The boiler on radiators started the turn-down 30 minutes before bedtime; the user switches to the second
+    source. Real models and the real planning path; only the readings (day, room, outdoor) are set."""
+    from tests.test_remote_offset_1194a import _classification
+
+    coord, hass, scheduler, _ = _coordinator(selection="main", main_modes=SPLIT_MODES)
+    coord.config.update({"heating_system": "radiators", "second_heating_system": second_system})
+    coord.config["primary_engine"] = "emitter"
+    main = _model(5.0, tau_e=3.0)
+    _with_models(coord, main=main, second=_model(12.0, tau_e=second_tau), kind=kind)
+    coord._emitter_store.model = main
+    engine = coord.automation_engine
+    engine._current_classification = _classification("heat")
+    engine._last_outdoor_temp = 40.0
+    with scheduler.installed():
+        hass.states.async_set(
+            MAIN, "heat", {"hvac_modes": SPLIT_MODES, "current_temperature": 70.5, "temperature": 68.0}
+        )
+        scheduler.advance_by(1)
+        engine._stop_early_until = until = scheduler.now() + timedelta(minutes=30)
+        assert engine.stop_early_active(scheduler.now())
+        coord.apply_heat_source("second")
+        scheduler.advance_by(1)
+    assert (engine._stop_early_until == until) is kept, "the turn-down did not follow the new source's after-heat"
+
+
+def test_an_unavailable_second_source_that_still_lists_its_modes_keeps_the_fitted_modes():
+    """The ``not view.available`` branch on its own: the unavailable state still carries ``hvac_modes`` (both)."""
+    coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
+    model = _model(12.0)
+    model["fit"] = {**model.get("fit", {}), "served_modes": ["cool"]}
+    _with_models(coord, main=_model(5.0), second=model)
+    with scheduler.installed():
+        hass.states.async_set(SECOND, "unavailable", {"hvac_modes": SPLIT_MODES})
+        scheduler.advance_by(1)
+    view = coord.automation_engine._source_views(coord._source_router())[SECOND]
+    assert view.hvac_modes and not view.available
+    assert coord._second_served_modes() == ["cool"], "an unavailable thermostat's listed modes were trusted"

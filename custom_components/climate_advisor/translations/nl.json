@@ -606,6 +606,7 @@
       "github_repo_invalid": "De repository moet het formaat owner/repo hebben (bijv. myuser/MyRepo).",
       "zone_name_too_long": "De zonenaam mag maximaal 50 tekens lang zijn",
       "whf_entity_shared_zone": "Deze ventilator wordt al bediend door een andere Climate Advisor-zone. Een huisventilator kan maar bij één zone horen. Kies een andere ventilator of verwijder hem eerst uit de andere zone.",
+      "fireplace_signal_is_control_entity": "Dit is al een ventilator, een aanwezigheidsschakelaar of een thermostaat die Climate Advisor in deze of een andere zone gebruikt. Climate Advisor zet het haardsignaal uit, dus kies een aparte schakelaar, helper of sensor voor de haard.",
       "whf_no_sensors_warning": "Er zijn geen deur- of raamsensoren geselecteerd. Climate Advisor kan dus niet zien of het huis dicht is en stopt de huisventilator daar niet voor. Verstuur opnieuw om dit te behouden of voeg sensoren toe.",
       "whf_command_only_warning": "Climate Advisor ziet de werkelijke status van de ventilator niet en kan een ventilator die het niet zelf heeft gestart dus niet zien of stoppen. Verstuur opnieuw om dit te behouden of voeg een ventilatorstatussensor toe bij de opties voor Sensoren en ventilator.",
       "thresholds_must_be_ascending": "De drempels voor dagtypen moeten oplopen van Koel via Mild en Warm naar Heet (Koel < Mild < Warm < Heet).",

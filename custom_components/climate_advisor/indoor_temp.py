@@ -65,7 +65,11 @@ from .const import (
     COMPANION_PROOF_FINER_RATIO,
     COMPANION_PROOF_MIN_ATTR_VALUES,
     COMPANION_PROOF_MIN_COMP_VALUES,
+    CONF_HEAT_SOURCE,
+    CONF_MAIN_SENSOR_LOCATION,
     CONF_SECOND_CLIMATE_ENTITY,
+    CONF_SECOND_HEATING_SYSTEM,
+    CONF_SECOND_MAIN_SENSOR_LOCATION,
     DEFAULT_MAIN_SENSOR_LOCATION,
     INDOOR_SENSOR_STALE_HOURS,
     MAIN_SENSOR_LOCATION_KEYS,
@@ -76,9 +80,9 @@ from .const import (
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
     THERMOSTAT_SOURCE_MAIN,
-    THERMOSTAT_SOURCE_SECOND,
     is_unavailable_state,
 )
+from .source_router import second_source_of
 from .temperature import is_sensor_stale, read_attribute_temp_f, read_sensor_state_f, stale_check_applies
 from .thermostat_recal import ThermostatRecal
 from .time_utils import seconds_since
@@ -649,11 +653,33 @@ def main_sensor_remote(config: Mapping[str, Any], source: str = THERMOSTAT_SOURC
     key = MAIN_SENSOR_LOCATION_KEYS.get(source)
     if key is None or config.get(key, DEFAULT_MAIN_SENSOR_LOCATION) != MAIN_SENSOR_REMOTE:
         return False
-    if source == THERMOSTAT_SOURCE_SECOND and not config.get(CONF_SECOND_CLIMATE_ENTITY):
-        return False
+    return settings_row_applies(key, config)
+
+
+def main_sensor_is_separate(config: Mapping[str, Any]) -> bool:
+    """Whether the zone's main indoor sensor is an entity of its own: a dedicated sensor or helper is the indoor source
+    and an entity is picked (with the thermostat's built-in source the main sensor IS the thermostat)."""
     return config.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER) and bool(
         config.get("indoor_temp_entity")
     )
+
+
+def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
+    """Whether the setting ``key`` means anything for the zone ``config`` (the Settings tab hides it otherwise; the
+    settings payload sends this as ``applies``, so the dashboard keeps no copy of the rule).
+
+    The main sensor location settings apply only with a main sensor of its own (``main_sensor_is_separate``, the
+    rule ``main_sensor_remote`` reads them by); the second thermostat's settings (its heating system, its sensor
+    location and the heat source) only while a second thermostat is saved (``second_source_of``).
+    """
+    has_second = second_source_of(config, str(config.get("climate_entity") or ""), CONF_SECOND_CLIMATE_ENTITY)
+    if key in (CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE) and has_second is None:
+        return False
+    if key == CONF_MAIN_SENSOR_LOCATION:
+        return main_sensor_is_separate(config)
+    if key == CONF_SECOND_MAIN_SENSOR_LOCATION:
+        return has_second is not None and main_sensor_is_separate(config)
+    return True
 
 
 class SteeringSensor(NamedTuple):
@@ -735,9 +761,15 @@ def resolve_indoor_temp_f(
     ).value
 
 
+def plausible_indoor_f(val_f: float | None) -> bool:
+    """Whether an indoor reading (internal F) is within the plausible indoor range (``MIN/MAX_PLAUSIBLE_INDOOR_F``),
+    the one range every indoor reader applies (the resolver, room steering, the rooms' offset)."""
+    return val_f is not None and MIN_PLAUSIBLE_INDOOR_F <= val_f <= MAX_PLAUSIBLE_INDOOR_F
+
+
 def _check_plausible(val_f: float, source_entity: str) -> float | None:
     """Return val_f if within the plausible indoor range, else log (DEBUG) and return None."""
-    if MIN_PLAUSIBLE_INDOOR_F <= val_f <= MAX_PLAUSIBLE_INDOOR_F:
+    if plausible_indoor_f(val_f):
         return val_f
     _LOGGER.debug(
         "Indoor temp %.1f°F from %s is outside plausible range [%.0f, %.0f]°F; treating as unavailable",

@@ -3562,6 +3562,62 @@ class TestWholeHouseFanSafetySetup:
         assert result["errors"] == {"fan_entity": "whf_entity_shared_zone"}
 
 
+class TestFireplaceSignalIsNotAControlEntity:
+    """Security review M2: a fireplace signal is turned off by Climate Advisor, so it may never be one of a zone's own
+    fans, occupancy toggles or thermostats, nor another zone's."""
+
+    BASE = {"door_window_sensors": ["binary_sensor.window"], "fan_mode": "disabled"}
+
+    def _submit(self, user_input: dict, *, base: dict | None = None, others: list | None = None):
+        flow, captured = _make_options_flow({**FULL_CONFIG, **(base or {})})
+        flow.hass.config_entries.async_entries = MagicMock(return_value=others or [])
+        return asyncio.run(flow.async_step_sensors(dict(user_input))), captured
+
+    @pytest.mark.parametrize(
+        ("signal", "base"),
+        [
+            ("input_boolean.home", {"home_toggle_entity": "input_boolean.home"}),
+            ("input_boolean.away_trip", {"vacation_toggle_entity": "input_boolean.away_trip"}),
+            ("input_boolean.guests", {"guest_toggle_entity": "input_boolean.guests"}),
+            ("switch.whf_remote", {"fan_remote_entity": "switch.whf_remote"}),
+        ],
+        ids=["home_toggle", "vacation_toggle", "guest_toggle", "fan_remote"],
+    )
+    def test_a_signal_that_is_this_zones_control_entity_is_refused(self, signal, base):
+        # the toggles live in another step (stored); the fan remote is a field of this same form
+        form = base if "fan_remote_entity" in base else {}
+        result, captured = self._submit({**self.BASE, **form, "fireplace_entity": signal}, base=base)
+        assert result["errors"] == {"fireplace_entity": "fireplace_signal_is_control_entity"}
+        assert "data" not in captured
+
+    def test_the_zones_own_whole_house_fan_switch_is_refused(self):
+        user_input = {
+            **self.BASE,
+            "fan_mode": "whole_house_fan",
+            "fan_entity": "switch.whf",
+            "fan_state_feedback": True,
+            "fireplace_entity": "switch.whf",
+        }
+        result, captured = self._submit(user_input)
+        assert result["errors"] == {"fireplace_entity": "fireplace_signal_is_control_entity"}
+        assert "data" not in captured
+
+    def test_another_zones_whole_house_fan_switch_is_refused(self):
+        other = MagicMock()
+        other.entry_id = "other_zone"
+        other.data = {"fan_mode": "whole_house_fan", "fan_entity": "switch.attic_fan"}
+        result, captured = self._submit({**self.BASE, "fireplace_entity": "switch.attic_fan"}, others=[other])
+        assert result["errors"] == {"fireplace_entity": "fireplace_signal_is_control_entity"}
+        assert "data" not in captured
+
+    def test_a_separate_signal_is_saved(self):
+        result, captured = self._submit(
+            {**self.BASE, "fireplace_entity": "switch.fireplace"}, base={"home_toggle_entity": "input_boolean.home"}
+        )
+        assert not result.get("errors")
+        assert captured["data"]["fireplace_entity"] == "switch.fireplace"
+
+
 class TestOptionsFlowSchedulerGates:
     """Issues #1558/#1565: the schedule editor stores "applies to" and the enable entity (REAL handlers)."""
 

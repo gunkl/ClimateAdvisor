@@ -96,6 +96,7 @@ from .const import (
 )
 from .engine_inputs import decide, decide_sync
 from .humidity_facts import humid_overcool_enabled
+from .indoor_temp import settings_row_applies
 from .learning import SUGGESTION_KEYS
 from .remote_offset import remote_offset_view_for
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, SCHEDULE_TIME_KEYS, saved_schedule_time, schedule_time
@@ -1173,6 +1174,8 @@ class ClimateAdvisorConfigView(HomeAssistantView):
                 }
                 if value_msg is not None:
                     entry["value_msg"] = value_msg.to_wire()
+                if not settings_row_applies(key, config):
+                    entry["applies"] = False  # the Settings tab hides it (one rule, in Python)
                 # Issue #1775: the engine actually in force (the stored choice may be unavailable for this heating
                 # system, or equal to the primary); the settings view shows this, never its own copy of the rule.
                 if key in effective_engines:

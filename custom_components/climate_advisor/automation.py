@@ -287,9 +287,11 @@ from .incident_payload import build_incident_payload, is_climate_validation_erro
 from .indoor_temp import (
     CompanionSensors,
     IndoorTempReading,
+    main_sensor_remote,
     remote_reading_fresh,
     resolve_indoor_temp_f,
     resolve_indoor_temp_with_provenance,
+    steering_sensor,
 )
 from .lifecycle_dispatcher import LifecycleDispatcher
 from .lifecycle_events import LifecycleEvent, LifecycleEventType
@@ -1997,6 +1999,8 @@ class AutomationEngine:
     _overcool_echo: tuple[float, datetime] | None = None  # (commanded F, sent at) of an adjustment-only write
     _overcool_write_sig: tuple[float, str, float] | None = None  # (target, mode, remote offset) of the last write
     _overcool_closed_commanded_f: float | None = None  # commanded value when an occupant change closed the gate
+    # Issue #1838 review: (mode, commanded F) of CA's last executed write carrying a remote-sensor offset, else None.
+    _remote_offset_commanded: tuple[str, float] | None = None
     _overcool_last_dp_f: float | None = None
     _overcool_preview_f: float | None = None  # observe-only: the lowering a dry-run write previews (log only)
     _force_plain_write: bool = False  # the one release write when automation is switched off (no adjustment at all)
@@ -5691,7 +5695,21 @@ class AutomationEngine:
         except TypeError, ValueError:
             return True
         current_f = self._overcool_adopt_setpoint(current_f, target_f, decision_mode)
+        current_f = self._remote_adopt_setpoint(current_f, target_f, decision_mode)
         return abs(current_f - target_f) <= OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F
+
+    def _remote_adopt_setpoint(self, current_f: float, target_f: float | None, mode: str | None) -> float:
+        """The live setpoint as override adoption should read it while a remote-sensor offset was last commanded.
+
+        Issue #1838 review (the remote-loop twin of ``_overcool_adopt_setpoint``): an occupant's Off -> Heat/Cool
+        toggle while the loop held an offset brings the thermostat back at CA's own value (target + 4 F heating), more
+        than the adoption tolerance from the band edge, so the toggle would be held by a grace as an override. That
+        value is CA's command: read it as the target. Any other value is returned unchanged. Inert unless CA's last
+        executed write carried an offset in this mode (``_remote_offset_commanded``)."""
+        held = self._remote_offset_commanded
+        if held is None or target_f is None or mode != held[0] or not self._own_value_matches(held[1], current_f):
+            return current_f
+        return float(target_f)
 
     def _overcool_adopt_setpoint(self, current_f: float, target_f: float | None, mode: str | None) -> float:
         """The live setpoint as override adoption should read it (Issue #1694, CHECK-D #7).
@@ -7609,7 +7627,12 @@ class AutomationEngine:
         return result
 
     def _command_adjustments(
-        self, target_f: float, mode: str, *, skip_setpoint_sanity_check: bool = False
+        self,
+        target_f: float,
+        mode: str,
+        *,
+        skip_setpoint_sanity_check: bool = False,
+        thermostat: str | None = None,
     ) -> tuple[tuple[str, float], ...]:
         """The signed command adjustments for THIS write, through ONE clamp (Issue #1694 generalises #1194 a).
 
@@ -7618,10 +7641,14 @@ class AutomationEngine:
         once: overcool never brings the commanded cool setpoint within ``MIN_HEAT_COOL_GAP_F`` of the floor of the band
         being written, after the remote offset. With no overcool in force the result is the remote offset alone,
         exactly as before.
+
+        ``thermostat`` is the device this write goes to (default: the zone's thermostat). The remote offset belongs to
+        the steering thermostat only (Issue #1838 groundwork for #1546): a write to any other device carries none.
         """
         if self._force_plain_write:
             return (("remote", 0.0),)  # the release write before observe-only: the plain target, nothing added
-        remote = self._remote_offset_for_write(target_f, mode)
+        target_device = self.climate_entity if thermostat is None else thermostat
+        remote = self._remote_offset_for_write(target_f, mode) if target_device == self._steering_thermostat() else 0.0
         overcool = self._overcool_for_write(mode, skip_setpoint_sanity_check=skip_setpoint_sanity_check)
         if not overcool:
             return (("remote", remote),)
@@ -7749,10 +7776,31 @@ class AutomationEngine:
         # judges comfort (sanity check, retry, re-asserts); ``commanded`` is what the thermostat is told.
         _target_f = temperature
         if mode in ("heat", "cool"):
+            # Captured BEFORE it is overwritten (Issue #1838 review); read with a default like the stub-safe reads on
+            # this path (an engine built without ``__init__`` has no loop state yet).
+            _previous_mode = getattr(self, "_remote_target_mode", None)
             self._remote_target_f = _target_f
             self._remote_target_mode = mode
+            if _previous_mode in ("heat", "cool") and _previous_mode != mode:
+                # A heating offset is a raise; carried into a cool write its sign would flip into a LOWERED cool
+                # setpoint (and the reverse). The offset and its step clocks belong to the mode they were earned in:
+                # a write in the other mode starts the loop again from the plain target.
+                _held_f = getattr(self, "_remote_offset_f", 0.0)
+                if _held_f or getattr(self, "_remote_raise_at", None) is not None:
+                    _LOGGER.info(
+                        "Remote-sensor offset reset: the write changes mode %s -> %s (offset %s dropped)",
+                        _previous_mode,
+                        mode,
+                        self._td(_held_f),
+                    )
+                self._reset_remote_offset()
         # Issue #1694: the signed adjustments (remote offset, humid overcool) summed through one clamp.
-        _adjustments = self._command_adjustments(_target_f, mode, skip_setpoint_sanity_check=skip_setpoint_sanity_check)
+        _adjustments = self._command_adjustments(
+            _target_f,
+            mode,
+            skip_setpoint_sanity_check=skip_setpoint_sanity_check,
+            thermostat=self.climate_entity,
+        )
         _offset_f = _adjustments[0][1]  # the remote-sensor offset (the outer loop diffs on it)
         _overcool_term_f = sum(v for k, v in _adjustments[1:])
         temperature = _target_f + _offset_f + _overcool_term_f
@@ -8077,6 +8125,9 @@ class AutomationEngine:
             f" overcool=-{self._td(abs(_overcool_term_f))}" if _overcool_term_f else "",
         )
         self._remote_offset_applied_f = abs(_offset_f)  # the thermostat now holds target + this (the loop diffs on it)
+        # What the thermostat was told with the offset in it: an Off -> Heat/Cool toggle brings it back at this value,
+        # which is CA's command, not the occupant's choice (``_remote_adopt_setpoint``). A plain write forgets it.
+        self._remote_offset_commanded = (mode, float(temperature)) if abs(_offset_f) > 1e-6 else None
         self._overcool_applied_f = abs(_overcool_term_f)  # the thermostat now holds target - this (Issue #1694)
         self._remote_exit_at = None  # any writer's setpoint ends the exit's wait for "the next band" (Issue #1194 c)
         if _call.ok:
@@ -8101,12 +8152,13 @@ class AutomationEngine:
     # are later increments (#1194 d, e).
 
     def _remote_sensor_configured(self) -> bool:
-        """Whether any remote-sensor context is configured at all (today: the sleep-window bedroom sensor).
+        """Whether any remote-sensor context is configured at all: the sleep-window bedroom sensor, or a main indoor
+        sensor that is not the thermostat's own (Issue #1838, the per-thermostat main-sensor location).
 
         The offset machinery is inert, and costs nothing per write, on installs without one. A future remote-sensor
         context adds its own configured-entity test here.
         """
-        return bool(self.config.get("sleep_indoor_temp_entity"))
+        return bool(self.config.get("sleep_indoor_temp_entity")) or main_sensor_remote(self.config)
 
     def _remote_offset_gate(self) -> RemoteOffsetGate:
         """The ONE gate predicate of the outer loop (Issue #1194 b); the write path and the check both ask it.
@@ -8165,17 +8217,65 @@ class AutomationEngine:
         return gate, reason
 
     def _remote_context(self) -> RemoteContext | None:
-        """The remote sensor supplying the indoor reading right now, or None when the primary sensor does."""
-        reading = self._get_indoor_reading()
-        if reading.remote_context is None or reading.value is None or not reading.source_entity:
+        """The sensor that STEERS the thermostat right now, or None when the thermostat's own sensor is the room's.
+
+        Issue #1838 (#1353 step 1): the steering sensor (``indoor_temp.steering_sensor``) is kept separate from the
+        reading comfort is judged by (``IndoorTempReading.value``). The sleep-window bedroom sensor steers while it
+        supplies the reading (as before); otherwise a remote main sensor steers, all day (``REMOTE_CONTEXT_MAIN``).
+        """
+        steer = steering_sensor(self._get_indoor_reading(), main_remote=main_sensor_remote(self.config))
+        if steer is None:
             return None
-        state = self.hass.states.get(reading.source_entity)
+        state = self.hass.states.get(steer.entity_id)
         reported = state_last_seen(state)
         return RemoteContext(
-            key=f"{reading.remote_context}:{reading.source_entity}",
-            value_f=reading.value,
-            fresh=remote_reading_fresh(state, reading.source_entity, dt_util.utcnow()),
+            key=f"{steer.context}:{steer.entity_id}",
+            value_f=steer.value_f,
+            fresh=remote_reading_fresh(state, steer.entity_id, dt_util.utcnow()),
             reported_at=reported,
+        )
+
+    def _steering_thermostat(self) -> str:
+        """The thermostat the steering loop commands (Issue #1838 groundwork for #1546).
+
+        Today a zone has one thermostat, so this is it. When a zone gains a second heat/cool source (#1546) this is
+        the one place that names the source in use, and ``_send_steering_setpoint`` follows it.
+        """
+        return self.climate_entity
+
+    async def _send_steering_setpoint(
+        self,
+        target: float,
+        *,
+        thermostat: str,
+        mode: str,
+        reason: str | i18n.Msg,
+        skip_setpoint_sanity_check: bool = False,
+    ) -> HvacCommandResult:
+        """The ONE function every steering setpoint change goes through (Issue #1838 groundwork for #1546).
+
+        ``thermostat`` names the target thermostat explicitly (``_steering_thermostat()``); the write itself is the
+        single setpoint path (``_set_temperature`` -> ``_set_temperature_impl``, which applies the offset), re-sending
+        the SAME comfort target with the loop's new offset, so it keeps a held pre-cool band. A thermostat this zone
+        does not command is refused (nothing is sent) rather than written to the wrong device.
+
+        Its callers: the loop's step writes and the release write when automation is switched off. Band writers (wake,
+        bedtime, TOU, restores) still use the single setpoint path directly; the offset they carry is applied there
+        only for a write to ``_steering_thermostat()`` (``_command_adjustments``).
+        """
+        if thermostat != self.climate_entity:
+            _LOGGER.warning(
+                "Steering setpoint refused: thermostat=%s is not this zone's thermostat (role=%s)",
+                thermostat,
+                self.role,
+            )
+            return HvacCommandResult.FAILED
+        return await self._set_temperature(
+            target,
+            reason=reason,
+            mode=mode,
+            keep_pre_cool_hold=True,
+            skip_setpoint_sanity_check=skip_setpoint_sanity_check,
         )
 
     def _remote_swing_f(self, mode: str) -> float:
@@ -8287,6 +8387,28 @@ class AutomationEngine:
         seen.append(value)
         del seen[:-REMOTE_SENSOR_STEP_SAMPLES]
 
+    def commanded_setpoint_for(self, target_f: float, mode: str) -> float:
+        """What CA has the thermostat hold for comfort target ``target_f`` in ``mode`` (Issue #1838 review). Pure read.
+
+        ``target_f`` itself, unless it is the target of CA's last heat/cool write in that mode and an adjustment is in
+        force on the thermostat: then target + the remote offset applied (heat; minus for cool) minus the humid
+        overcool lowering (cool). A reader that asks "does the thermostat hold this target?" (the time-of-use bank
+        check) compares the live setpoint with this, so a held offset is not read as a lost target and rewritten every
+        few minutes.
+        """
+        last = getattr(self, "_remote_target_f", None)
+        if (
+            mode not in ("heat", "cool")
+            or getattr(self, "_remote_target_mode", None) != mode
+            or not isinstance(last, (int, float))
+            or isinstance(last, bool)
+            or abs(float(last) - float(target_f)) > 0.05
+        ):
+            return float(target_f)
+        offset = float(getattr(self, "_remote_offset_applied_f", None) or 0.0)
+        lowering = float(getattr(self, "_overcool_applied_f", 0.0) or 0.0) if mode == "cool" else 0.0
+        return float(target_f) + (offset if mode == "heat" else -offset) - lowering
+
     def remote_comfort_target_f(self) -> float | None:
         """The comfort TARGET behind the thermostat's setpoint while the loop holds an offset, else None (#1678).
 
@@ -8327,7 +8449,7 @@ class AutomationEngine:
         if self.dry_run is True or not self.command_adjustments_applied():
             return
         target, mode = self._remote_target_f, self._remote_target_mode
-        live = self.hass.states.get(self.climate_entity)
+        live = self.hass.states.get(self._steering_thermostat())
         writable = (
             target is not None
             and mode in ("heat", "cool")
@@ -8358,11 +8480,11 @@ class AutomationEngine:
             # Review FINAL-B F3: while a TOU bank owns the setpoint the plain target IS the bank target (the bedroom
             # offset also rides bank writes), so this write takes the bank write's own sanity-check skip: a cool bank
             # below comfort_heat - 1 is by design, not a SETPOINT INCONSISTENCY.
-            await self._set_temperature(
+            await self._send_steering_setpoint(
                 float(target),
-                reason=_R("reason_adjustments_released"),
+                thermostat=self._steering_thermostat(),
                 mode=mode,
-                keep_pre_cool_hold=True,
+                reason=_R("reason_adjustments_released"),
                 skip_setpoint_sanity_check=self._tou_precondition_active(dt_util.now()),
             )
         finally:
@@ -8700,7 +8822,8 @@ class AutomationEngine:
                 cap_f=self._remote_offset_cap_for(target, mode),
                 seconds_since_raise=seconds_since(self._remote_raise_at, now=now) if self._remote_raise_at else None,
                 wait_s=startup_wait_s(self._remote_startup_latency_s),
-                equipment_active=self._live_hvac_action() == ("heating" if mode == "heat" else "cooling"),
+                equipment_active=self._live_hvac_action(self._steering_thermostat())
+                == ("heating" if mode == "heat" else "cooling"),
             )
         except Exception:  # noqa: BLE001 - a read for the comfort detectors must never break the update cycle
             _LOGGER.debug("Remote loop comfort view unavailable", exc_info=True)
@@ -8936,7 +9059,7 @@ class AutomationEngine:
             # A door/window is open inside its debounce (owner decision D1): hold the offset exactly as it is -- no
             # step, no reset, no write. If it closes in time nothing happened; if not, the pause (CLOSED) takes over.
             return
-        live = self.hass.states.get(self.climate_entity)
+        live = self.hass.states.get(self._steering_thermostat())
         if live is None or getattr(live, "state", None) != mode:
             return  # never switch the thermostat's mode from the outer loop
         if (
@@ -8967,7 +9090,8 @@ class AutomationEngine:
                 max_magnitude_f=self._remote_offset_cap_for(target, mode),
                 seconds_since_raise=seconds_since(self._remote_raise_at, now=now) if self._remote_raise_at else None,
                 wait_s=startup_wait_s(self._remote_startup_latency_s),
-                equipment_active=self._live_hvac_action() == ("heating" if mode == "heat" else "cooling"),
+                equipment_active=self._live_hvac_action(self._steering_thermostat())
+                == ("heating" if mode == "heat" else "cooling"),
             )
             desired = decision.magnitude_f
             self._remote_offset_f = desired  # read by the single setpoint path for the write below
@@ -8991,11 +9115,11 @@ class AutomationEngine:
                 return
         elif abs(desired - applied) <= 1e-6:
             return  # nothing to change on the thermostat: write only when the step changes
-        result = await self._set_temperature(
+        result = await self._send_steering_setpoint(
             target,
-            reason=_R("reason_remote_offset", delta=self._tdp(desired), note=str(note)),
+            thermostat=self._steering_thermostat(),
             mode=mode,
-            keep_pre_cool_hold=True,
+            reason=_R("reason_remote_offset", delta=self._tdp(desired), note=str(note)),
         )
         if result is HvacCommandResult.CAPABILITY_BLOCKED:
             return  # Issue #1699: the zone cannot use this family now; the selector re-arms the other side
@@ -17690,8 +17814,12 @@ class AutomationEngine:
                 raw_setpoint = state.attributes.get("temperature") if state else None
                 if raw_setpoint is not None:
                     unit = self._temp_unit
-                    current_setpoint_f = self._overcool_adopt_setpoint(
-                        to_fahrenheit(float(raw_setpoint), unit), decision_target_f, decision_mode
+                    current_setpoint_f = self._remote_adopt_setpoint(
+                        self._overcool_adopt_setpoint(
+                            to_fahrenheit(float(raw_setpoint), unit), decision_target_f, decision_mode
+                        ),
+                        decision_target_f,
+                        decision_mode,
                     )
         except TypeError, ValueError, AttributeError:
             current_setpoint_f = None
@@ -18327,14 +18455,16 @@ class AutomationEngine:
         attr = "_last_hvac_heating_active" if key == "heat" else "_last_hvac_cooling_active"
         return self._minutes_since_iso(getattr(self, attr, None), now=now)
 
-    def _live_hvac_action(self) -> str | None:
-        """The thermostat's reported ``hvac_action`` ("heating"/"cooling"/...) or None if unreadable.
+    def _live_hvac_action(self, entity_id: str | None = None) -> str | None:
+        """A thermostat's reported ``hvac_action`` ("heating"/"cooling"/...) or None if unreadable.
 
-        Issue #1546: with a second thermostat, what any source does (``zone_hvac_action``)."""
-        if self.source_router is not None:
+        ``entity_id`` names one thermostat (the steering loop passes ``_steering_thermostat()``). Without it: the
+        zone's thermostat, or with a second thermostat what any source does (``zone_hvac_action``, Issue #1546).
+        """
+        if entity_id is None and self.source_router is not None:
             return self.zone_hvac_action()
         try:
-            state = self.hass.states.get(self.climate_entity)
+            state = self.hass.states.get(self.climate_entity if entity_id is None else entity_id)
             attrs = getattr(state, "attributes", None) if state is not None else None
             action = attrs.get("hvac_action") if isinstance(attrs, dict) else None
         except Exception:  # noqa: BLE001 - a read helper must never break the selector

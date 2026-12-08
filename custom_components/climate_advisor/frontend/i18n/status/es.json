@@ -242,6 +242,7 @@
   "status.remote_offset.gated_plain": "{label}: compensación desactivada",
   "status.remote_offset.held": "{label}: compensación mantenida ({reason})",
   "status.remote_offset.label_bedroom": "Dormitorio",
+  "status.remote_offset.label_main": "Habitación",
   "status.remote_offset.label_remote": "Sensor remoto",
   "status.remote_offset.main": "{label}: objetivo {target} - termostato en {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "ajustando",

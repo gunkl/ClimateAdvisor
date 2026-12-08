@@ -268,6 +268,7 @@
           "outdoor_humidity_entity": "Sensore di umidità esterna",
           "indoor_temp_source": "Sorgente della temperatura interna",
           "indoor_temp_entity": "Entità della temperatura interna",
+          "main_sensor_location": "Posizione del sensore principale",
           "indoor_humidity_entity": "Sensore di umidità interna",
           "sleep_indoor_temp_entity": "Sensore di temperatura interna notturna",
           "sleep_indoor_humidity_entity": "Sensore di umidità notturna",
@@ -280,6 +281,7 @@
           "outdoor_humidity_entity": "Il sensore di umidità esterna mostrato nel grafico di stato insieme alla temperatura percepita all’esterno. Solo per il grafico: nessuna decisione di riscaldamento o raffreddamento lo usa. Lasciare vuoto per il rilevamento automatico.",
           "indoor_temp_source": "Da dove leggere la temperatura interna. «Entità climatica» usa il sensore integrato del termostato; un sensore dedicato o un aiutante di input permette di usare un’entità separata.",
           "indoor_temp_entity": "Scegli il sensore o l’aiutante di input che riporta la temperatura interna: la sorgente qui sopra cambia automaticamente. Svuota questo campo per tornare al sensore integrato del termostato.",
+          "main_sensor_location": "Dove si trova il tuo sensore interno principale. «Sul termostato» (predefinito): è il sensore del termostato stesso, che porta da solo la stanza alla temperatura di comfort. «Lontano dal termostato»: un sensore separato o un aiutante di media lontano dal termostato; Climate Advisor regola allora il setpoint del termostato a piccoli passi per tutto il giorno finché quel sensore non raggiunge l’intervallo di comfort. Vale solo se la sorgente interna è un sensore dedicato o un aiutante.",
           "indoor_humidity_entity": "Il sensore di umidità della stanza che Climate Advisor legge di giorno, mostrato nel grafico di stato insieme alla temperatura percepita nella stanza. Solo per il grafico: nessuna decisione di riscaldamento o raffreddamento lo usa. Lasciare vuoto per il rilevamento automatico.",
           "sleep_indoor_temp_entity": "Sensore facoltativo della camera da letto usato per le decisioni di comfort e automazione mentre il programma notturno è attivo (il modello termico usa sempre il sensore principale). Se non è disponibile si usa il sensore principale. Lasciare vuoto per disattivarlo.",
           "sleep_indoor_humidity_entity": "Il sensore di umidità della camera da letto, mostrato nel grafico di stato mentre il programma notturno è attivo. Solo per il grafico: nessuna decisione di riscaldamento o raffreddamento lo usa. Lasciare vuoto per il rilevamento automatico.",
@@ -879,6 +881,12 @@
       "options": {
         "auto": "Auto (usa il sensore più preciso del termostato quando si dimostra affidabile)",
         "off": "Off (usa sempre la lettura del termostato)"
+      }
+    },
+    "main_sensor_location": {
+      "options": {
+        "thermostat": "Sul termostato",
+        "remote": "Lontano dal termostato"
       }
     },
     "temp_unit": {

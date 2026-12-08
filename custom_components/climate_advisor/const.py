@@ -876,6 +876,22 @@ REMOTE_OFFSET_EXIT_GRACE_S: float = REMOTE_OFFSET_MIN_WAIT_S
 SETPOINT_RETRY_DELAY_S: int = 900
 # The remote-context label carried by IndoorTempReading.remote_context for the sleep-window bedroom sensor.
 REMOTE_CONTEXT_SLEEP: str = "sleep"
+# Issue #1838 (#1353 step 1): the steering context of a zone whose MAIN indoor sensor is a remote sensor (not the
+# thermostat's own). The remote-sensor outer loop then steers on the main sensor all day (``steering_sensor``).
+REMOTE_CONTEXT_MAIN: str = "main"
+
+# Issue #1838 (#1353 step 1): where the zone's main indoor sensor is, PER THERMOSTAT (heat/cool source). ``thermostat``
+# (default, also for entries saved before the option existed) = the main sensor is the thermostat's own sensor, so the
+# thermostat holding the comfort target brings the room there (the behaviour before 1.0.14). ``remote`` = the main
+# sensor sits away from the thermostat, and the remote-sensor outer loop (#1194) steers the thermostat on it all day.
+# One stored key per source (``MAIN_SENSOR_LOCATION_KEYS``): today only the main thermostat exists; a second source
+# (#1546) adds its own entry, e.g. ``{THERMOSTAT_SOURCE_SECOND: "second_main_sensor_location"}``.
+CONF_MAIN_SENSOR_LOCATION = "main_sensor_location"
+MAIN_SENSOR_AT_THERMOSTAT = "thermostat"
+MAIN_SENSOR_REMOTE = "remote"
+DEFAULT_MAIN_SENSOR_LOCATION = MAIN_SENSOR_AT_THERMOSTAT
+THERMOSTAT_SOURCE_MAIN = "main"
+MAIN_SENSOR_LOCATION_KEYS: dict[str, str] = {THERMOSTAT_SOURCE_MAIN: CONF_MAIN_SENSOR_LOCATION}
 
 # Sensor attributes
 ATTR_DAY_TYPE = "day_type"
@@ -1140,6 +1156,18 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "sensors",
         "display_transform": "temp_source_label",
+    },
+    CONF_MAIN_SENSOR_LOCATION: {
+        "label": "Main Sensor Location",
+        "description": (
+            "Where your main indoor sensor is. 'At the thermostat' (default): it is the thermostat's own sensor, so"
+            " the thermostat brings the room to the comfort temperature by itself. 'Away from the thermostat': a"
+            " separate sensor or averaging helper elsewhere in the room; Climate Advisor then nudges the thermostat's"
+            " setpoint in small steps all day until that sensor reaches the comfort range. Only applies when the"
+            " indoor source is a dedicated sensor or helper."
+        ),
+        "category": "sensors",
+        "default": DEFAULT_MAIN_SENSOR_LOCATION,
     },
     "thermostat_companion_sensor": {
         "label": "Thermostat Finer Sensor",

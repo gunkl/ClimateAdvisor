@@ -242,6 +242,7 @@
   "status.remote_offset.gated_plain": "{label}偏移已关闭",
   "status.remote_offset.held": "{label}偏移保持不变：{reason}",
   "status.remote_offset.label_bedroom": "卧室",
+  "status.remote_offset.label_main": "房间",
   "status.remote_offset.label_remote": "远程传感器",
   "status.remote_offset.main": "{label}目标 {target} - 恒温器设为 {commanded}（{amount}，{note}）",
   "status.remote_offset.note_adjusting": "调整中",

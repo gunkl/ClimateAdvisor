@@ -242,6 +242,7 @@
   "status.remote_offset.gated_plain": "{label}溫度補償已關閉",
   "status.remote_offset.held": "{label}溫度補償維持不變：{reason}",
   "status.remote_offset.label_bedroom": "臥室",
+  "status.remote_offset.label_main": "房間",
   "status.remote_offset.label_remote": "遠端感測器",
   "status.remote_offset.main": "{label}目標 {target} - 溫控器設為 {commanded}（{amount}，{note}）",
   "status.remote_offset.note_adjusting": "調整中",

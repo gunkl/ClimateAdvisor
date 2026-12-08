@@ -242,6 +242,7 @@
   "status.remote_offset.gated_plain": "{label}: Versatz aus",
   "status.remote_offset.held": "{label}: Versatz gehalten ({reason})",
   "status.remote_offset.label_bedroom": "Schlafzimmer",
+  "status.remote_offset.label_main": "Raum",
   "status.remote_offset.label_remote": "Fernsensor",
   "status.remote_offset.main": "{label}: Ziel {target} - Thermostat steht auf {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "wird angepasst",

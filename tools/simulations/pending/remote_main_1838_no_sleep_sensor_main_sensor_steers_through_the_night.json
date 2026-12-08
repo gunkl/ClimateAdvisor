@@ -1,0 +1,190 @@
+{
+  "description": "Remote main sensor, no bedroom sensor. The main sensor steers all night: the held offset carries over to the bedtime band (clamped for it) and to the morning band, and the main sensor keeps stepping it.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T20:59:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 40.0,
+      "note": "The thermostat's own sensor: at its setpoint."
+    },
+    {
+      "time": "2026-11-02T20:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Main sensor far below the floor."
+    },
+    {
+      "time": "2026-11-02T20:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "Idle."
+    },
+    {
+      "time": "2026-11-02T21:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-11-02T21:50:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Main sensor still cold."
+    },
+    {
+      "time": "2026-11-02T22:00:05",
+      "type": "bedtime",
+      "note": "Bedtime: the sleep band; the main sensor keeps steering."
+    },
+    {
+      "time": "2026-11-02T23:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Main sensor report."
+    },
+    {
+      "time": "2026-11-03T01:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0
+    },
+    {
+      "time": "2026-11-03T02:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0
+    },
+    {
+      "time": "2026-11-03T04:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0
+    },
+    {
+      "time": "2026-11-03T05:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0
+    },
+    {
+      "time": "2026-11-03T06:29:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 40.0
+    },
+    {
+      "time": "2026-11-03T06:30:05",
+      "type": "wakeup",
+      "note": "Wake: the morning band."
+    },
+    {
+      "time": "2026-11-03T06:40:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "Main sensor still cold."
+    },
+    {
+      "time": "2026-11-03T06:50:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T21:59:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "By day: at the +4 F cap on the 68 F floor.",
+      "value": 72.0
+    },
+    {
+      "at": "2026-11-02T22:00:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "BEDTIME: the held 4 F rides the 66 F sleep floor once (70 F), never stacked twice.",
+      "value": 70.0
+    },
+    {
+      "at": "2026-11-03T06:29:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "All night: the main sensor keeps the cap, no other write.",
+      "values": [
+        70.0
+      ],
+      "since": "2026-11-02T21:59:30"
+    },
+    {
+      "at": "2026-11-03T06:31:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "WAKE: the held 4 F rides the 68 F morning floor (72 F): no step lost to the band change.",
+      "value": 72.0
+    },
+    {
+      "at": "2026-11-03T06:49:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Morning: one write, the band with the held offset.",
+      "values": [
+        72.0
+      ],
+      "since": "2026-11-03T06:29:30"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with main_sensor_location ignored (steering_sensor never names the main sensor) the thermostat stays at the plain target and the night runs at the plain sleep floor and this scenario FAILS; with the change it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: The room would drop to the plain sleep floor at bedtime and the thermostat would stop heating a cold room."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "No sleep sensor: the main sensor steers through the night.",
+    "observed_behavior": "72 by day, 70 at bedtime, 72 at wake.",
+    "expected_behavior": "The offset reflects where the thermostat sits, not the band."
+  },
+  "name": "remote_main_1838_no_sleep_sensor_main_sensor_steers_through_the_night",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

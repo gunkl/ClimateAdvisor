@@ -701,7 +701,22 @@ class HouseStepper:
         return self.coast(t, mass, e, outdoor, win, fan, hour)[0]
 
 
-def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepper | None:
+def control_state(source: Any, config: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    """The primary engine's stored model dict when it can drive decisions (a usable house model), else None."""
+    engine = _control_engine(config)
+    if not isinstance(engine, _HouseModelEngine) or not control_ready(source, config):
+        return None
+    state = engine.state_of(source)
+    return state if isinstance(state, Mapping) else None
+
+
+def control_stepper(
+    source: Any,
+    config: Mapping[str, Any] | None,
+    *,
+    gains: Mapping[str, float] | None = None,
+    heat_tau_e: float | None = None,
+) -> HouseStepper | None:
     """The primary's house model as a ``HouseStepper`` when it has one and a usable fit (v4, or the radiator /
     underfloor model: the same nine house parameters, equipment off), else None.
 
@@ -711,7 +726,11 @@ def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepp
     Issue #1775 (phase 4a): for the radiator / underfloor model the stepper also carries the emitter-aware fields
     (``HouseStepper``) while its fitted time constant is above ``predictor_emitter.TAU_NEGLIGIBLE_H``; the pre-heat
     lead reads them (``thermal_lead_time``), the operation timeline does not and keeps stepping the room with the
-    heating at its instant rate (documented in ``docs/predictor-emitter-spec.md``)."""
+    heating at its instant rate (documented in ``docs/predictor-emitter-spec.md``).
+
+    Issue #1546 (part 2): ``gains`` (``{"heat" | "cool": gain}``) replaces the house's heating / cooling gain with the
+    planning source's own, and ``heat_tau_e`` (not None) the after-heat the lead steps: that source's emitter time
+    constant (0 for forced air: no emitter fields), whichever engine the main source uses. Both None: unchanged."""
     try:
         engine = _control_engine(config)
         if not isinstance(engine, _HouseModelEngine) or not control_ready(source, config):
@@ -721,14 +740,18 @@ def control_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepp
         model = engine.loader()(dict(engine.state_of(source) or {}))
         if model is None:
             return None
-        house = tuple(float(model.house[k]) for k in predictor_v4.HOUSE_KEYS)
+        values = {k: float(model.house[k]) for k in predictor_v4.HOUSE_KEYS}
+        for mode, gain in (gains or {}).items():
+            values["q_h" if mode == "heat" else "q_c"] = float(gain)
+        house = tuple(values[k] for k in predictor_v4.HOUSE_KEYS)
 
         def _step(t: float, mass: float, outdoor: float, win: float, fan: float, hour: float) -> tuple[float, float]:
             return predictor_v4.free_step(house, t, mass, out=outdoor, win=win, fan=fan, hour=hour)
 
         heat_gain, cool_gain = max(house[7], 0.0), max(house[8], 0.0)
-        if engine.emitter_aware and model.house["tau_e"] > predictor_emitter.TAU_NEGLIGIBLE_H:
-            tau_e = float(model.house["tau_e"])
+        own_tau = float(model.house["tau_e"]) if engine.emitter_aware else 0.0
+        tau_e = own_tau if heat_tau_e is None else float(heat_tau_e)
+        if tau_e > predictor_emitter.TAU_NEGLIGIBLE_H:
 
             def _step_heat(
                 t: float, mass: float, e: float, u: float, outdoor: float, win: float, fan: float, hour: float

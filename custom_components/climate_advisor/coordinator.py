@@ -58,6 +58,7 @@ from . import (
     v4_shadow,
     window_span,
 )
+from . import source_learning as srcl
 from . import zone_capability as zc
 from .ai_settings_sync import is_ai_configured
 from .automation import (
@@ -181,6 +182,7 @@ from .const import (
     CONF_NATURAL_VENT_DELTA,
     CONF_OUTDOOR_HUMIDITY_ENTITY,
     CONF_SECOND_CLIMATE_ENTITY,
+    CONF_SECOND_HEATING_SYSTEM,
     CONF_SENSOR_DEBOUNCE,
     CONF_SENSOR_POLARITY_INVERTED,
     CONF_SLEEP_HEAT,
@@ -227,6 +229,7 @@ from .const import (
     ECONOMIZER_EVENING_START_HOUR,
     ECONOMIZER_TEMP_DELTA,
     EMITTER_ENGINE_LABEL,
+    EMITTER_HEATING_SYSTEMS,
     ENGINE_EMITTER,
     ENGINE_V3,
     EVENT_LOG_CAP,
@@ -571,6 +574,7 @@ from .setpoint_combinations import (
     narrow_band_findings,
     vacation_edges,
 )
+from .source_learning_store import SourceLearningStore
 from .source_router import (
     SOURCE_FAILOVER_CONFIRM_S,
     SourceRouter,
@@ -1437,6 +1441,12 @@ _FIREPLACE_NOTIFY_KEYS: dict[str, str] = {
 }
 
 
+def _zone_source_router(coord: Any) -> SourceRouter | None:
+    """``coord``'s engine source router (None: one thermostat, or no engine yet; Issue #1546)."""
+    router = getattr(getattr(coord, "automation_engine", None), "source_router", None)
+    return router if isinstance(router, SourceRouter) else None
+
+
 class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     """Coordinate all Climate Advisor activities."""
 
@@ -1620,6 +1630,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._emitter_last_fit_attempt: float | None = None
         self._emitter_last_archive_save: float | None = None
         self._emitter_cycle_failed_logged = False
+        # Issue #1546 (part 2): the second heat source's own models and when each source ran. Loaded, written and
+        # fitted only for a zone with a second thermostat (``_source_store``): a one-thermostat zone creates no file.
+        self._source_learning = SourceLearningStore(Path(hass.config.config_dir), entry_id=self._entry_id)
+        self._source_fit_running = False
+        self._source_fit_task: asyncio.Task[Any] | None = None
+        self._source_last_fit_attempt: float | None = None
+        self._source_last_save: float | None = None
+        self._source_planning_logged: dict[str, tuple[str | None, str]] = {}
         # Issue #1512/#1516: the pooled cycle model's raw material. The recorder is a pure state machine fed from the
         # thermostat/sensor listeners and the 5-minute tick; the store keeps the closed cycles (90 days) so every
         # closed cycle refits the heat/cool rate from all of them. load() is blocking -> async_restore_state().
@@ -2137,8 +2155,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _source_router(self) -> SourceRouter | None:
         """The engine's source router (None: one thermostat, or no engine yet)."""
-        router = getattr(getattr(self, "automation_engine", None), "source_router", None)
-        return router if isinstance(router, SourceRouter) else None
+        return _zone_source_router(self)
 
     def _guard_climate_state(self) -> Any:
         """The thermostat state the house-protecting reads use: with a second thermostat the most active source
@@ -2182,6 +2199,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _LOGGER.info("Heat source changed %s -> %s (zone=%s)", before, new, self._zone_log_id())
         if self._source_router() is not None:
             self._spawn(self._async_reroute_heat_sources(f"heat source {before} -> {new}"))
+            self._replan_for_heat_source(before, new)  # Issue #1546 (part 2): planning follows the new source
         self.async_update_listeners()
         return True
 
@@ -2198,34 +2216,31 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return changed
 
     def _second_source_running(self) -> bool:
-        """True while a source other than the main one in its normal role runs (the learning mask, Issue #1546).
+        """True while the second source's heat is in the room (the main source's learning mask, Issue #1546).
 
         The main thermostat's learning describes the main source alone, so it is masked while:
 
         * the second thermostat runs, whatever the selection (Second, Both, a failover, cooling routed to it, or a
           change by hand);
-        * the main thermostat runs while it is not a source in use (switched on by hand while Second is selected):
-          part 1 has no model of its own to credit that time to.
+        * a radiator / underfloor second source still gives off the heat it stored after it stopped (part 2: its
+          after-heat, ``source_learning.after_heat_s``), so that heat is credited to it, not to the main source.
 
         Each source's own ``hvac_action`` decides; one that reports neither heating nor idle (``auto`` or nothing,
         #1756) is credited by the mode it was last left in: the last mode Climate Advisor sent it, the mode the user
-        set by hand, else (after a restart) the mode it shows.
+        set by hand, else (after a restart) the mode it shows. The main thermostat running on its own (also switched
+        on by hand while Second is selected) is the main source's own heat: since part 2 it teaches the main source
+        and is masked out of the second source's learning instead (``source_learning.source_view``).
         """
         router = self._source_router()
         if router is None:
             return False
         if self._source_runs(router, router.second):
             return True
-        if not (router.initialized and router.main not in router.active and self._source_runs(router, router.main)):
+        store = self._source_store()
+        if store is None:
             return False
-        # The main thermostat runs outside the current job (switched on by hand). It is in its own role, and learns
-        # as a one-thermostat zone does, when the selection would run that mode on it (e.g. Main selected and the job
-        # Off); it is masked only when the selection gives that mode to the other source.
-        engine = self.automation_engine
-        main_state = self.hass.states.get(router.main)
-        mode = str(getattr(main_state, "state", "") or "")
-        plan = router.plan(engine.heat_source_selection(), engine._source_views(router), mode)
-        return router.main not in plan.active
+        now_ts = dt_util.now().timestamp()
+        return srcl.after_heat_present(store.runs, srcl.SOURCE_SECOND, now_ts, self._source_tails()[srcl.SOURCE_SECOND])
 
     def _source_runs(self, router: SourceRouter, entity: str) -> bool:
         """Whether ``entity`` heats or cools now (its hvac_action, else the mode it was last left in)."""
@@ -2261,6 +2276,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The state half of ``_running_source``."""
         return self._running_source()[1]
 
+    def _chart_source_entity(self) -> str:
+        """The thermostat a chart row's ``hvac`` and ``setpoint`` describe (Issue #1546, part 2): the one source that
+        runs (credited as the learning mask credits it), else the source in use. So a row where the main source runs
+        on its own (also switched on by hand while Second is selected) records ITS run, which teaches the main source,
+        and a row where only the second source runs records the second's. One thermostat: that thermostat."""
+        lead = self._control_climate_entity()
+        router = self._source_router()
+        if router is None:
+            return lead
+        running = [e for e in router.sources if self._source_runs(router, e)]
+        return running[0] if len(running) == 1 else lead
+
     def _adopt_source_grace(self) -> None:
         """Keep the manual-change grace deadlines across a reload of the zone, and arm the end of any still running."""
         router = self._source_router()
@@ -2295,6 +2322,460 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             unsub()
         timers.clear()
 
+    # ---- Issue #1546 (part 2): each source learned on its own; planning from the source in use ----
+    #
+    # Occupant view: the house is learned once (heat loss, sun, the building's thermal mass: the main source's models,
+    # unchanged) and each source's own response on top (the second source's own v4 or radiator / underfloor model,
+    # fitted on the history when it ran alone). Pre-heat, the early turn-down before bedtime, the time-of-use pre-heat
+    # and the chart's prediction use the source in use for each job; with Both the slower one until enough time with
+    # both running has been seen (``source_learning.BOTH_MIN_RUNS`` / ``BOTH_MIN_HOURS``). A source that has not learned
+    # a mode yet plans that mode on the "still learning" defaults, as a new home does. One thermostat: none of this.
+
+    def _source_store(self) -> SourceLearningStore | None:
+        """The per-source learning store while the zone has a second thermostat (None: one thermostat)."""
+        if self._second_climate_entity() is None:
+            return None
+        src_store = getattr(self, "_source_learning", None)
+        return src_store if isinstance(src_store, SourceLearningStore) else None
+
+    def _second_model_kind(self) -> str:
+        """The model the second source learns: the radiator / underfloor model for radiators or underfloor (its
+        after-heat), else v4."""
+        system = (getattr(self, "config", None) or {}).get(CONF_SECOND_HEATING_SYSTEM)
+        return "emitter" if system in EMITTER_HEATING_SYSTEMS else "v4"
+
+    def _second_model(self) -> dict[str, Any] | None:
+        """The second source's stored model (None: not fitted yet, or learned for another thermostat)."""
+        src_store = self._source_store()
+        if src_store is None or src_store.second_entity != self._second_climate_entity():
+            return None
+        model = src_store.models.get(self._second_model_kind())
+        return model if isinstance(model, dict) else None
+
+    def _source_tails(self) -> dict[str, float]:
+        """Seconds of after-heat credited to each source after it stops (radiators / underfloor; 0 for forced air)."""
+        config = getattr(self, "config", None) or {}
+        main_model = getattr(getattr(self, "_emitter_store", None), "model", None) if self._emitter_active() else None
+        return {
+            srcl.SOURCE_MAIN: srcl.after_heat_s(
+                str(config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)), srcl.model_tau_e(main_model)
+            ),
+            srcl.SOURCE_SECOND: srcl.after_heat_s(
+                config.get(CONF_SECOND_HEATING_SYSTEM), srcl.model_tau_e(self._second_model())
+            ),
+        }
+
+    def _source_run_mode(self, router: SourceRouter, entity: str) -> str | None:
+        """``heat`` / ``cool`` while ``entity`` runs (credited as the learning mask credits it), else None."""
+        if not self._source_runs(router, entity):
+            return None
+        state = self.hass.states.get(entity)
+        action = str(state.attributes.get("hvac_action", "") or "").lower() if state is not None else ""
+        if action in ("heating", "cooling"):
+            return "heat" if action == "heating" else "cool"
+        last = router.hand_mode(entity) or router.last_sent_mode(entity) or (state.state if state else None)
+        if last in srcl.MODES:
+            return str(last)
+        return router.job if router.job in srcl.MODES else None
+
+    def _source_observe(self, now: datetime) -> None:
+        """Record which source runs now (the 5-minute tick and every thermostat change). Never raises."""
+        try:
+            router = self._source_router()
+            src_store = self._source_store()
+            if router is None or src_store is None:
+                return
+            if src_store.second_entity != router.second and src_store.adopt_second(router.second):
+                _LOGGER.info(
+                    "Heat sources: the second thermostat is now %s; its own models learn afresh", router.second
+                )
+            running = {
+                srcl.SOURCE_MAIN: self._source_run_mode(router, router.main),
+                srcl.SOURCE_SECOND: self._source_run_mode(router, router.second),
+            }
+            if src_store.runs.observe(now.timestamp(), running):
+                src_store.dirty = True
+                _LOGGER.debug(
+                    "Heat sources: running now main=%s second=%s (zone=%s)",
+                    running[srcl.SOURCE_MAIN],
+                    running[srcl.SOURCE_SECOND],
+                    self._zone_log_id(),
+                )
+            src_store.runs.prune(now.timestamp())
+        except Exception:  # noqa: BLE001 - attribution must never break a listener or the tick
+            _LOGGER.debug("Heat sources: run attribution failed", exc_info=True)
+
+    async def _source_load(self) -> None:
+        """Load the per-source store at setup (a two-thermostat zone only). Never raises."""
+        try:
+            src_store = self._source_store()
+            second = self._second_climate_entity()
+            if src_store is None or second is None:
+                return
+            await self._executor_job(src_store.load)
+            if src_store.adopt_second(second):
+                _LOGGER.info("Heat sources: the second thermostat is now %s; its own models learn afresh", second)
+            age_s = restored_attempt_age(
+                src_store.fit_attempt_at, now=dt_util.now(), within_s=V4_FIT_RETRY_MIN_INTERVAL_S
+            )
+            if age_s is not None:
+                self._source_last_fit_attempt = _monotonic() - age_s
+        except Exception:  # noqa: BLE001 - a broken store means "nothing learned yet"
+            _LOGGER.warning("Heat sources: could not load the per-source learning", exc_info=True)
+
+    async def _source_flush_on_shutdown(self) -> None:
+        """Write the per-source store once more on unload (its last observation closes an open run). Never raises."""
+        try:
+            src_store = self._source_store()
+            if src_store is not None:
+                self._source_observe(dt_util.now())
+                await self._executor_job(src_store.save)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - shutdown must continue
+            _LOGGER.warning("Heat sources: could not save the per-source learning on shutdown", exc_info=True)
+
+    async def _source_learning_cycle(self) -> None:
+        """Per 30-minute cycle: the second source's first fit / retry, the planning log line, a throttled save."""
+        try:
+            src_store = self._source_store()
+            if src_store is None:
+                return
+            model = self._second_model()
+            usable = isinstance(model, dict) and model.get("confidence", "none") != "none"
+            if not usable and getattr(self, "_startup_coalesce_active", False) is not True:
+                last = self._source_last_fit_attempt
+                if last is None or _monotonic() - last >= V4_FIT_RETRY_MIN_INTERVAL_S:
+                    self._source_start_fit("first" if model is None else "retry")
+            self._note_source_planning()
+            last_save = self._source_last_save
+            if src_store.dirty or last_save is None or _monotonic() - last_save >= 1800.0:
+                self._source_last_save = _monotonic()
+                await self._executor_job(src_store.save)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - never crash the cycle
+            _LOGGER.debug("Heat sources: per-source learning cycle failed", exc_info=True)
+
+    def _second_served_modes(self) -> list[str] | None:
+        """The modes the second thermostat reports (the v4 fit's confidence gates); None: both, or unknown."""
+        router = self._source_router()
+        if router is None:
+            return None
+        view = self.automation_engine._source_views(router).get(router.second)
+        if view is None or not view.hvac_modes:
+            return None
+        modes = [m for m in srcl.MODES if view.can_do(m)]
+        return modes if len(modes) == 1 else None
+
+    def _source_start_fit(self, reason: str) -> bool:
+        """Start one background fit of the second source's model unless one runs. True when started."""
+        if getattr(self, "_shut_down", False) is True or getattr(self, "_ha_stopping", False) is True:
+            return False
+        if self._source_store() is None:
+            return False
+        if self._learning_fits_blocked():
+            _LOGGER.debug("second source fit (%s): skipped, thermal learning is excluded", reason)
+            return False
+        if self._source_fit_running:
+            _LOGGER.debug("second source fit (%s): skipped, a fit is already running", reason)
+            return False
+        if not v4_shadow.predictor_available():
+            return False
+        self._source_fit_running = True
+        self._source_last_fit_attempt = _monotonic()
+        coro = self._source_run_fit(reason)
+        try:
+            self._source_fit_task = self._spawn(coro, background=True)  # HA cancels it on unload
+        except Exception:
+            coro.close()
+            self._source_fit_running = False
+            raise
+        return True
+
+    async def _source_run_fit(self, reason: str) -> None:
+        """Fit the second source's model on its own view of the history (a worker process) and measure the combined
+        effect of both running; on any failure the previous model is kept."""
+        started = _monotonic()
+        src_store = self._source_store()
+        second = self._second_climate_entity()
+        kind = self._second_model_kind()
+        try:
+            assert src_store is not None and second is not None  # narrowing: _source_start_fit checked the store
+            with log_capture.zone_scope(self.zone_label):
+                now = dt_util.now()
+                src_store.fit_attempt_at = now.isoformat()  # before any work: a restart does not refit at once
+                src_store.dirty = True
+                await self._executor_job(src_store.save)
+                node = self._v4_node_inputs()
+                runs = srcl.SourceRuns.from_dict(src_store.runs.to_dict())  # a copy: the executor never reads the store
+                common: dict[str, Any] = {
+                    "rows": self._chart_log.raw_entries(),
+                    "runs": runs,
+                    "tails": self._source_tails(),
+                    "now": now,
+                    "tz": _aware_tz(now),
+                    "train_days": V4_FIT_TRAIN_DAYS,
+                    "snapshots_fn": self._forecast_archive.get_snapshots,
+                    "raw_snapshots_fn": self._forecast_archive.get_snapshots_raw,
+                    "primary_aliases": node["aliases"],
+                    "sleep_window": node["sleep_window"],
+                }
+                if kind == "v4":
+                    extra: dict[str, Any] = {
+                        "primary": node["primary"],
+                        "sensors": node["sensors"],
+                        "previous_model": src_store.models.get("v4"),
+                        "sleep_sensor": node.get("sleep_sensor"),
+                        "climate_entity": second,  # the same-HVAC rule, per source: never another thermostat's model
+                        "served_modes": self._second_served_modes(),
+                    }
+                else:
+                    extra = {"heating_system": str(self.config.get(CONF_SECOND_HEATING_SYSTEM))}
+                async with self._v4_fit_lock():
+                    if kind == "v4":
+                        model_dict, seconds, fit_line = await self._process_job(
+                            "v4_fit",
+                            functools.partial(srcl.second_fit_payload, kind, **common, **extra),
+                            WORKER_TIMEOUT_V4_FIT_S,
+                        )
+                    else:
+                        model_dict, seconds, fit_line = await self._process_job(
+                            "emitter_fit",
+                            functools.partial(srcl.second_fit_payload, kind, **common, **extra),
+                            WORKER_TIMEOUT_EMITTER_FIT_S,
+                        )
+                if getattr(self, "_shut_down", False) is True:
+                    return
+                previous = src_store.models.get(kind)
+                usable_before = isinstance(previous, dict) and previous.get("confidence", "none") != "none"
+                kept = usable_before and model_dict.get("confidence", "none") == "none"
+                if not kept:  # an unusable refit is not evidence against the model in use (as the main source's)
+                    src_store.models[kind] = model_dict
+                k_passive = (self.control_thermal_model(dict(self._thermal_model or {})) or {}).get("k_passive")
+                src_store.both = await self._executor_job(
+                    functools.partial(
+                        srcl.both_stats_all,
+                        self._chart_log.raw_entries(),
+                        runs,
+                        k_passive=k_passive if isinstance(k_passive, (int, float)) else None,
+                        now_ts=now.timestamp(),
+                    )
+                )
+                src_store.last_fit = {
+                    "at": now.isoformat(),
+                    "reason": reason,
+                    "seconds": round(seconds, 1),
+                    "ok": True,
+                    "kind": kind,
+                    **({"unusable": True} if kept else {}),
+                }
+                src_store.last_fit_error = None
+                src_store.dirty = True
+                _LOGGER.info(
+                    "second source fit (%s, %s, %s): %s%s took %.1fs; both running: %s",
+                    reason,
+                    kind,
+                    second,
+                    "kept the previous model; " if kept else "",
+                    fit_line,
+                    seconds,
+                    {m: src_store.both[m].to_dict() for m in srcl.MODES},
+                )
+                await self._executor_job(src_store.save)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - a failed fit keeps the previous model; the main source is unaffected
+            if src_store is not None:
+                src_store.last_fit = {
+                    "at": dt_util.now().isoformat(),
+                    "reason": reason,
+                    "seconds": round(_monotonic() - started, 1),
+                    "ok": False,
+                    "kind": kind,
+                }
+                src_store.last_fit_error = "fit failed; see the log"
+                src_store.dirty = True
+            _LOGGER.warning("second source fit (%s) failed; keeping its previous model", reason, exc_info=True)
+        finally:
+            self._source_fit_running = False
+            self._source_fit_task = None
+
+    def _source_planning(self) -> dict[str, srcl.PlanningChoice] | None:
+        """Per mode, which source it is planned from now (None: one thermostat). Never raises."""
+        try:
+            router = self._source_router()
+            store = self._source_store()
+            if router is None or store is None:
+                return None
+            engine = self.automation_engine
+            views = engine._source_views(router)
+            selection = engine.heat_source_selection()
+            labels = {router.main: srcl.SOURCE_MAIN, router.second: srcl.SOURCE_SECOND}
+            second = self._second_model()
+            second_rates = srcl.model_rates(second)
+            main_rates = prediction_engines.control_model(self, self.config, dict(self._thermal_model or {}))
+            out: dict[str, srcl.PlanningChoice] = {}
+            for mode in srcl.MODES:
+                plan = router.plan(selection, views, mode)
+                active = [labels[e] for e in plan.active if e in labels]
+                rates = {
+                    srcl.SOURCE_MAIN: main_rates,
+                    srcl.SOURCE_SECOND: second_rates if srcl.mode_learned(second, mode) else None,
+                }
+                out[mode] = srcl.choose_planning(active, mode, rates, store.both.get(mode))
+            return out
+        except Exception:  # noqa: BLE001 - planning then reads the main source's models, as one thermostat does
+            _LOGGER.debug("Heat sources: planning source failed", exc_info=True)
+            return None
+
+    @staticmethod
+    def _planning_unchanged(choices: Mapping[str, srcl.PlanningChoice] | None) -> bool:
+        """True when every mode plans from the main source's own models (nothing to lay over)."""
+        return not choices or all(c.source in (None, srcl.SOURCE_MAIN) and c.scale == 1.0 for c in choices.values())
+
+    def _planning_overlay_rates(self, model: dict[str, Any] | None) -> dict[str, Any] | None:
+        """``model`` (the rates the decisions read) with each mode's rates from its planning source."""
+        choices = self._source_planning()
+        if self._planning_unchanged(choices):
+            return model
+        assert choices is not None  # narrowing: _planning_unchanged is True for None
+        second = self._second_model()
+        second_rates = srcl.model_rates(second)
+        out: dict[str, Any] = dict(model or {})
+        main_rates = dict(model or {})
+        for mode, choice in choices.items():
+            if choice.source == srcl.SOURCE_SECOND:
+                learned = second_rates if srcl.mode_learned(second, mode) else None
+                out = srcl.overlay_rates(out, mode, learned, choice.scale)
+            elif choice.source == srcl.SOURCE_MAIN and choice.scale != 1.0:
+                out = srcl.overlay_rates(out, mode, main_rates, choice.scale)
+        return out
+
+    def _planning_gains(self, main_dict: Mapping[str, Any] | None) -> tuple[dict[str, float], float | None] | None:
+        """``({mode: house gain}, heat tau_e)`` for the house model of the planning sources, ``({}, None)`` when
+        nothing changes, None when a planning source has not learned its mode (the house stepper is then not used)."""
+        choices = self._source_planning()
+        if self._planning_unchanged(choices) or not isinstance(main_dict, Mapping):
+            return {}, None
+        assert choices is not None  # narrowing: _planning_unchanged is True for None
+        second = self._second_model()
+        gains: dict[str, float] = {}
+        tau: float | None = None
+        main_house = main_dict.get("house") if isinstance(main_dict.get("house"), Mapping) else {}
+        for mode, choice in choices.items():
+            key = srcl.GAIN_KEYS[mode]
+            if choice.source == srcl.SOURCE_SECOND:
+                if not srcl.mode_learned(second, mode):
+                    return None
+                assert second is not None  # narrowing: mode_learned is False for None
+                gains[mode] = float(second["house"][key]) * choice.scale
+                if mode == "heat":
+                    tau = srcl.model_tau_e(second) if self._second_model_kind() == "emitter" else 0.0
+            elif choice.source == srcl.SOURCE_MAIN and choice.scale != 1.0 and isinstance(main_house, Mapping):
+                gains[mode] = float(main_house[key]) * choice.scale
+        return gains, tau
+
+    def _planning_model_dict(self, main_dict: dict[str, Any]) -> dict[str, Any]:
+        """The model the chart's prediction runs: the shared house (``main_dict``) with each mode's gain from its
+        planning source (a mode whose source has not learned keeps the main source's gain on the chart)."""
+        try:
+            choices = self._source_planning()
+            if self._planning_unchanged(choices):
+                return main_dict
+            assert choices is not None  # narrowing: _planning_unchanged is True for None
+            second = self._second_model()
+            gains: dict[str, tuple[Mapping[str, Any], float]] = {}
+            tau: float | None = None
+            for mode, choice in choices.items():
+                if choice.source == srcl.SOURCE_SECOND and second is not None and srcl.mode_learned(second, mode):
+                    gains[mode] = (second, choice.scale)
+                    if mode == "heat":
+                        own = srcl.model_tau_e(second) if self._second_model_kind() == "emitter" else None
+                        tau = own if own is not None else float(main_dict.get("tau_bounds", [0.05])[0])
+                elif choice.source == srcl.SOURCE_MAIN and choice.scale != 1.0:
+                    gains[mode] = (main_dict, choice.scale)
+            return srcl.overlay_house(main_dict, gains, heat_tau_e=tau) if gains else main_dict
+        except Exception:  # noqa: BLE001 - display only: the main source's model draws
+            _LOGGER.debug("Heat sources: chart model overlay failed", exc_info=True)
+            return main_dict
+
+    def _note_source_planning(self) -> None:
+        """One INFO line when the source a mode is planned from changes (and why)."""
+        choices = self._source_planning() or {}
+        for mode, choice in choices.items():
+            key = (choice.source, choice.basis)
+            if self._source_planning_logged.get(mode) == key:
+                continue
+            self._source_planning_logged[mode] = key
+            _LOGGER.info(
+                "Heat sources: %s is planned from the %s source (%s)%s (zone=%s)",
+                "heating" if mode == "heat" else "cooling",
+                choice.source or "no",
+                choice.basis,
+                f", combined rate x{choice.scale:.2f}" if choice.basis == "combined" else "",
+                self._zone_log_id(),
+            )
+
+    def _replan_for_heat_source(self, before: str, new: str) -> None:
+        """A selector change re-plans like a wake-up / bedtime change (Issue #890): the early turn-down is re-evaluated
+        on the new source's after-heat, a planned overnight pre-cool is re-planned, and the cycle that follows re-plans
+        pre-heat and the time-of-use bank. Logs one INFO line. Never raises."""
+        decided: list[str] = []
+        try:
+            engine = getattr(self, "automation_engine", None)
+            if engine is not None:
+                outcome = engine.reconcile_stop_early(dt_util.now())
+                if outcome == "restarted":
+                    decided.append("the early turn-down had started and is re-evaluated for the new source")
+                elif outcome == "kept":
+                    decided.append("the early turn-down had already started and stays")
+            decided.extend(self._replan_pre_cool_for_new_times())
+            self._note_source_planning()
+        except Exception:  # noqa: BLE001 - a plan read must never fail a selector change
+            _LOGGER.debug("Re-planning after a heat source change failed", exc_info=True)
+        _LOGGER.info(
+            "Heat source %s -> %s: planning follows the new source%s",
+            before,
+            new,
+            f"; {'; '.join(decided)}" if decided else "",
+        )
+        self._spawn(self.async_request_refresh())
+
+    def heat_source_learning_status(self) -> dict[str, Any] | None:
+        """Debug / diagnostics view of the per-source learning (None: one thermostat). Rates in the user's unit.
+        Never raises."""
+        try:
+            store = self._source_store()
+            if store is None:
+                return None
+            unit = self.config.get("temp_unit", "fahrenheit")
+            second = self._second_model()
+            rates = srcl.model_rates(second) or {}
+            choices = self._source_planning() or {}
+            return {
+                "second_model": self._second_model_kind(),
+                "second_confidence": (second or {}).get("confidence", "none"),
+                "second_learned": [m for m in srcl.MODES if srcl.mode_learned(second, m)],
+                "second_rates": {
+                    m: display_delta(r, unit, 2)
+                    for m in srcl.MODES
+                    if (r := srcl.mode_rate(rates, m)) is not None and srcl.mode_learned(second, m)
+                },
+                "after_heat_minutes": {k: round(v / 60.0) for k, v in self._source_tails().items()},
+                "planning": {
+                    m: {"source": c.source, "basis": c.basis, "scale": round(c.scale, 3)} for m, c in choices.items()
+                },
+                "both_running": {m: store.both[m].to_dict() for m in srcl.MODES},
+                "both_needed": {"runs": srcl.BOTH_MIN_RUNS, "hours": srcl.BOTH_MIN_HOURS},
+                "fit_running": self._source_fit_running,
+                "last_fit": dict(store.last_fit or {}),
+                "last_fit_error": store.last_fit_error,
+            }
+        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
+            _LOGGER.debug("heat_source_learning_status failed", exc_info=True)
+            return {"error": True}
+
     async def _async_source_state_changed(self, event: Event) -> None:
         """A state change of either thermostat of a two-source zone (Issue #1546): the source in use gets today's
         handling (``_async_thermostat_changed``), the other one ``_async_other_source_changed``; then availability."""
@@ -2304,6 +2785,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         else:
             await self._async_other_source_changed(event)
         await self._async_source_availability_changed(event)
+        self._source_observe(dt_util.now())  # Issue #1546 (part 2): a run starting or ending on either source
 
     @_whf_safety_after_event(_whf_after_thermostat_event)
     async def _async_other_source_changed(self, event: Event) -> None:
@@ -3418,6 +3900,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:
             _LOGGER.warning("Blind-fan recovery check failed on thermal tick; sampling continues", exc_info=True)
         self._cycle_tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
+        self._source_observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
         if (
             self._fireplace_entity()
@@ -3629,6 +4112,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._executor_job(self._emitter_archive.load)
             await self._executor_job(self._emitter_store.load)
             self._emitter_restore_attempt_throttle()
+        if isinstance(getattr(self, "_source_learning", None), SourceLearningStore):
+            await self._source_load()  # Issue #1546 (part 2): never raises; a one-thermostat zone reads nothing
         await self._executor_job(self.learning.load_state)
         # Restore rejection_log from LearningState (load_state() already validated and capped it)
         loaded_rl: object = self.learning._state.rejection_log  # restored JSON: may not be a dict
@@ -7290,6 +7775,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1775 (phase 2): the radiator / underfloor model in shadow, for radiators / underfloor zones only. After
         # v4 and fully isolated from it: it has its own try/except and never raises into the cycle.
         await self._emitter_shadow_cycle()
+        # Issue #1546 (part 2): the second source's first fit / retry and the store's throttled save (never raises).
+        if isinstance(getattr(self, "_source_learning", None), SourceLearningStore):
+            await self._source_learning_cycle()
 
         # Detect and emit post-cycle incidents
         self._detect_and_emit_incidents()
@@ -9416,6 +9904,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._emitter_start_fit("nightly")
         except Exception:  # noqa: BLE001 - the shadow model must never affect v4 or the timer
             _LOGGER.warning("emitter fit (nightly): could not start; v4 is unaffected", exc_info=True)
+        try:
+            self._source_start_fit("nightly")  # Issue #1546 (part 2): the second source's own model
+        except Exception:  # noqa: BLE001 - the second source's fit must never affect the main source's
+            _LOGGER.warning("second source fit (nightly): could not start", exc_info=True)
 
     def _v4_start_fit(self, reason: str) -> bool:
         """Start one background fit unless one is running or the v4 engine is unavailable. True when started.
@@ -9986,7 +10478,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         predictions, new_mass, new_emitter = await self._executor_job(
             functools.partial(
                 emitter_shadow.run_cycle,
-                model_dict=model_dict,
+                model_dict=self._planning_model_dict(model_dict) if self._source_router() is not None else model_dict,
                 now=now,
                 tz=_aware_tz(now),
                 reading=cycle["readings"].get("_ca"),
@@ -11441,6 +11933,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return
         # Issue #1483: the display line runs up to a week, as far as the forecast goes (decisions stay on 24 h).
         cycle = self._v4_cycle_kwargs(now, row, model_dict, state, week=True)
+        if self._source_router() is not None:  # Issue #1546 (part 2): the chart follows the source in use
+            cycle["model_dict"] = self._planning_model_dict(model_dict)
         readings = cycle["readings"]
         inputs = cycle["inputs"]
         # Issue #1553: inside the sleep window the house regulates the bedroom through the remote-sensor outer loop
@@ -11585,6 +12079,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - shutdown must continue
             _LOGGER.warning("v4: could not flush on shutdown", exc_info=True)
         await self._emitter_flush_on_shutdown()  # Issue #1775: own try/except; a no-op for a forced-air zone
+        if isinstance(getattr(self, "_source_learning", None), SourceLearningStore):
+            await self._source_flush_on_shutdown()  # Issue #1546 (part 2): own try/except; no-op with one thermostat
 
     def v4_accuracy_inputs(self) -> dict[str, Any]:
         """Everything the prediction-accuracy endpoint needs from this zone, read on the event loop (Issue #1230 R1).
@@ -11833,7 +12329,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def control_house_stepper(self) -> Any:
         """The primary engine's own house model for lead times (Issue #1517): an engine-neutral ``HouseStepper``, or
         None on a v3 zone or while the primary is still learning (the leak-aware formula then applies). Never raises."""
-        return prediction_engines.control_stepper(self, self.config)
+        if _zone_source_router(self) is None:
+            return prediction_engines.control_stepper(self, self.config)
+        # Issue #1546 (part 2): the shared house with the planning sources' own gains and after-heat
+        try:
+            planned = self._planning_gains(prediction_engines.control_state(self, self.config))
+        except Exception:  # noqa: BLE001 - the formula then applies
+            _LOGGER.debug("Heat sources: planning stepper failed", exc_info=True)
+            planned = None
+        if planned is None:
+            return None
+        gains, tau = planned
+        return prediction_engines.control_stepper(self, self.config, gains=gains or None, heat_tau_e=tau)
 
     def control_thermal_model(self, base: dict | None) -> dict | None:
         """The thermal-model dict the RATE decisions read (``base`` = the v3 model the learning engine holds).
@@ -11843,7 +12350,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         lands between cycles takes effect at the next decision. Never raises: a failure reads as "not learned"."""
         try:
             model: dict | None = prediction_engines.control_model(self, self.config, base)
-            return model
+            # Issue #1546 (part 2): each mode's rates from the source it is planned from (one thermostat: unchanged)
+            return self._planning_overlay_rates(model) if _zone_source_router(self) is not None else model
         except Exception:  # noqa: BLE001 - a decision never crashes on the engine layer; defaults apply
             _LOGGER.debug("control_thermal_model failed", exc_info=True)
             return {**dict(base or {}), **prediction_engines.CONTROL_BLANK_MODEL}
@@ -22477,7 +22985,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         callers and unused. Returns "" if the climate entity is unavailable.
         """
         del _fan_status
-        climate_id = self._control_climate_entity()
+        climate_id = self._chart_source_entity()  # Issue #1546 (part 2): the source that runs, else the one in use
         cs = self.hass.states.get(climate_id) if climate_id else None
         if cs is None:
             _LOGGER.debug("chart_hvac_action: climate entity unavailable, logging ''")
@@ -22584,7 +23092,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         history (15k+ entries, both heat and cool) for the real zone.
         """
         unit = self.config.get("temp_unit", "fahrenheit")
-        climate_id = self._control_climate_entity()
+        climate_id = self._chart_source_entity()  # Issue #1546 (part 2): the source the row's ``hvac`` describes
         cs = self.hass.states.get(climate_id) if climate_id else None
         if cs is None or cs.state not in ("heat", "cool"):
             return None
@@ -24308,6 +24816,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return {
             "automation_enabled": self._automation_enabled,
             "thermal_learning": self.thermal_learning_status(),  # Issue #1545 (diagnostics download, Debug tab)
+            "heat_source_learning": self.heat_source_learning_status(),  # Issue #1546 (part 2); None: one thermostat
             "promise_summary": self._promise_summary(),
             "occupancy_mode": self._occupancy_mode,
             "paused_by_door": ae.is_paused_by_door,

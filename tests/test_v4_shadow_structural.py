@@ -57,6 +57,10 @@ _DISPLAY_MODULES = {"prediction_engines.py"}
 _ADVISORY_MODULES = {"night_strategy.py"}  # advise only (DP-7): see test_advisory_modules_command_nothing
 _DATA_MODULES = {"const.py", "api.py"}  # fields/constants/endpoint only; checked below
 _RUNNER_MODULES = {"process_offload.py"}  # job names in JOBS only; checked below (Issue #1722)
+# Issue #1546 (part 2): the second thermostat's own learned model (a v4 or radiator / underfloor fit on its own view of
+# the chart rows) and its rates. Pure; the decisions read it only through the coordinator's control feed
+# (control_thermal_model / control_house_stepper), as they read the primary's.
+_SOURCE_LEARNING_MODULES = {"source_learning.py", "source_learning_store.py"}
 _COORDINATOR_WIRING = {
     "__init__",
     "async_setup",
@@ -78,6 +82,13 @@ _COORDINATOR_WIRING = {
     "_emitter_sleep_window",  # v4's own rule for adding the bedroom loop (``_v4_sleep_node``)
     "_emitter_control_cycle",
     "emitter_chart_series",
+    # Issue #1546 (part 2): the second source's own model is fitted like v4's (v4's inputs, fit lock, retry interval
+    # and worker job) and stored apart; the decisions read it only through the control feed.
+    "_second_model_kind",
+    "_source_load",
+    "_source_learning_cycle",
+    "_source_start_fit",
+    "_source_run_fit",
     "_async_update_data_impl",
     "get_debug_state",
     # Issue #1230 R2: the Status chart DISPLAYS v4 (when v4 has data or the occupant selected it). Display only:
@@ -183,6 +194,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
             | _DATA_MODULES
             | _DISPLAY_MODULES
             | _RUNNER_MODULES
+            | _SOURCE_LEARNING_MODULES
             | {"coordinator.py"}
         ):
             continue
@@ -412,6 +424,9 @@ _SELECTION_COORDINATOR_METHODS = {
     "control_predicted_indoor",
     "_refresh_control_prediction",
     "control_house_stepper",  # Issue #1517: hands the primary's own house model to the lead-time decisions
+    # Issue #1546 (part 2): which source each mode is planned from compares the primary's rates for the main source
+    # with the second source's own; called only by the control feed, the chart model and the planning log.
+    "_source_planning",
     "_v3_curve_wanted",
     # Issue #1775 phase 3: display only - the emitter's forecast runs a week while it is shown (primary / comparison)
     # and its debug group drops "(shadow)" while it is the primary; no decision reads either.

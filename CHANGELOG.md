@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.17] — 2026-12-08
+
+### Added
+- #1546: in a zone with two thermostats, each thermostat now learns how fast it heats and cools your house. Pre-heating, the turn-down before bedtime, time-of-use pre-heating, the chart and the briefing use what was learned for the thermostat in use, and a new Heat source choice re-plans right away. With Both, Climate Advisor plans from the slower thermostat until it has seen the two run together for a while. The main thermostat keeps everything it learned so far. Going back to an older version keeps the main thermostat's learning and sets the extra thermostat's learning aside. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
+
+### Fixed
+- #1546: when you switch the Heat source while a fire is burning, the thermostat taking over now heats to the fire's lower range (for example your bedtime temperature at night) instead of the Away temperature.
+
 ## [1.0.16] — 2026-12-08
 
 ### Added

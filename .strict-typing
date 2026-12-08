@@ -117,6 +117,8 @@ custom_components.climate_advisor.sensor
 custom_components.climate_advisor.services
 custom_components.climate_advisor.setpoint_combinations
 custom_components.climate_advisor.setpoint_verify_decision
+custom_components.climate_advisor.source_learning
+custom_components.climate_advisor.source_learning_store
 custom_components.climate_advisor.source_router
 custom_components.climate_advisor.state
 custom_components.climate_advisor.status_text

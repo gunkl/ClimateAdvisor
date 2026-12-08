@@ -630,7 +630,9 @@ def test_a_second_source_reporting_nothing_under_main_is_credited_by_the_last_co
     assert coord._second_source_running() is True  # no hvac_action at all: the last command was heat
 
 
-def test_a_boiler_switched_on_by_hand_while_second_is_selected_is_masked_out_of_its_learning():
+def test_a_boiler_switched_on_by_hand_while_second_is_selected_teaches_the_boiler_not_the_split():
+    # Issue #1546 part 2 (replaces part 1's mask): the boiler running on its own is the boiler's own heat. It teaches
+    # the main source (no mask) and is recorded as the boiler's run, which masks it out of the split's learning.
     coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat", sec_attrs={"hvac_action": "idle"})
     engine = coord.automation_engine
     assert engine.climate_entity == SECOND
@@ -638,8 +640,10 @@ def test_a_boiler_switched_on_by_hand_while_second_is_selected_is_masked_out_of_
     with scheduler.installed():
         hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
         scheduler.advance_by(1)
-    assert coord._second_source_running() is True
-    assert "second_source" in coord.learning_exclusion()
+    assert coord._second_source_running() is False
+    assert "second_source" not in coord.learning_exclusion()
+    assert coord._source_learning.runs.running("main") == "heat"
+    assert coord._chart_source_entity() == MAIN  # the chart row records the boiler's run and setpoint
 
 
 def test_main_switched_on_by_hand_with_main_selected_and_the_job_off_learns_from_its_own_run():

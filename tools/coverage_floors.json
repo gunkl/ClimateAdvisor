@@ -118,6 +118,8 @@
     "services.py": 98.9,
     "setpoint_combinations.py": 98.4,
     "setpoint_verify_decision.py": 100.0,
+    "source_learning.py": 99.0,
+    "source_learning_store.py": 98.0,
     "source_router.py": 99.5,
     "state.py": 100.0,
     "status_text.py": 100.0,

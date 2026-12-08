@@ -2523,7 +2523,7 @@ class AutomationEngine:
         reason = _R("reason_heat_source_route", source=self._source_name(plan.lead))
         target_f = self._carry_target_f(plan.mode, donor_state) if plan.mode in ("heat", "cool") else None
         if target_f is None and plan.mode == "heat":
-            target_f = self._fireplace_heat_cap_f()  # the fire hold: never the new source's own (higher) setpoint
+            target_f = self._fireplace_hold_target_f()  # the fire hold: never the new source's own (higher) setpoint
         if target_f is not None:
             # a TOU bank's target, like the bank's own writes: no sanity check and no humid overcool (Issue #786)
             await self._set_temperature(
@@ -8181,8 +8181,8 @@ class AutomationEngine:
                         if not await self._ensure_hvac_mode_for_write(_retry_mode, _retry_seq):
                             return
                         self._restamp_climate_command_times()
-                        # Issue #1546: the nudge is for the lead's dedupe only; the real target that follows reaches
-                        # every source in use with its own adjustments.
+                        # Issue #1546: the nudge is for the lead's dedupe only; the real target repeats the rejected
+                        # write to the same sources (a band write: every source in use; a lead steering step: the lead).
                         _lead_token = _STEER_LEAD_ONLY.set(self)
                         try:
                             _nudge_call = await self._call_climate(
@@ -23989,6 +23989,21 @@ class AutomationEngine:
             return None
         edges = self._fireplace_away_edges(getattr(self, "_current_classification", None))
         return None if edges is None else edges[0]
+
+    def _fireplace_hold_target_f(self) -> float | None:
+        """The heating target the fire hold itself asks for (internal F): the floor of the band in force during the fire
+        (``_fireplace_band``: the Away floor, or the band's own floor when that is lower, e.g. a sleep floor below the
+        Away floor). A cap is a ceiling, not a target: a fire never makes Climate Advisor heat more. None: no hold."""
+        cap = self._fireplace_heat_cap_f()
+        if cap is None:
+            return None
+        c = getattr(self, "_current_classification", None)
+        floor = (
+            float(self._resolved_comfort_band(c).floor)
+            if c is not None
+            else float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        )
+        return min(cap, floor)
 
     def _fireplace_capped_heat_f(self, target_f: float, mode: str | None) -> float:
         """``target_f`` held at the fire hold's cap for a heating write (unchanged otherwise)."""

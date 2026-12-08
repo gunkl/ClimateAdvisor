@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.16"
+VERSION = "1.0.17"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -747,6 +747,8 @@ LEARNING_DB_FILE = "climate_advisor_learning.json"
 INVESTIGATION_REPORTS_FILE = "climate_advisor_investigation_reports.json"
 # Issue #1512/#1516: the raw heat/cool cycles (readings in seconds, outdoor, flags) the pooled cycle model fits.
 CYCLE_FILE = "climate_advisor_cycles.json"
+# Issue #1546 (part 2): the second heat source's own models and when each source ran (``source_learning_store``).
+SOURCE_LEARNING_FILE = "climate_advisor_sources.json"
 # Every per-zone file Climate Advisor writes in the HA config dir, by its unscoped base name (Issue #1375).
 # async_remove_entry deletes each one's entry-scoped copy when a zone is deleted. A new entry-scoped file must be
 # listed here, or a removed zone leaves it on disk forever: tests/test_zone_removal_cleanup.py fails if any
@@ -765,6 +767,7 @@ ENTRY_SCOPED_FILES: tuple[str, ...] = (
     EMITTER_MODEL_FILE,
     INVESTIGATION_REPORTS_FILE,
     CYCLE_FILE,
+    SOURCE_LEARNING_FILE,
 )
 SUGGESTION_COOLDOWN_DAYS = 7  # Don't repeat the same suggestion within a week
 MIN_DATA_POINTS_FOR_SUGGESTION = 14  # Need 2 weeks of data before suggesting changes

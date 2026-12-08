@@ -1,0 +1,229 @@
+{
+  "description": "Cooling mirrors heating. Hot day: the thermostat sits in a cool spot and reads 75 F, its cool setpoint, so it will not cool; the main sensor reads 78 F. The loop LOWERS the cool setpoint one 2 F step, holds while the AC runs, lowers once more to the -4 F cap when the thermostat stops with the room still warm, and raises it back as soon as the main sensor passes target - swing.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "cool",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T09:59:00",
+      "type": "temp_update",
+      "indoor_f": 75.0,
+      "outdoor_f": 92.0,
+      "note": "The thermostat's own sensor: at its cool setpoint."
+    },
+    {
+      "time": "2026-11-02T09:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 78.0,
+      "note": "The main sensor reads 78 F."
+    },
+    {
+      "time": "2026-11-02T09:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "idle",
+      "note": "The thermostat is idle."
+    },
+    {
+      "time": "2026-11-02T10:00:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false,
+      "today_high": 95.0,
+      "today_low": 74.0,
+      "tomorrow_high": 95.0,
+      "tomorrow_low": 74.0,
+      "note": "Hot day: cool."
+    },
+    {
+      "time": "2026-11-02T10:01:03",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "cooling",
+      "note": "The AC starts 3 s after the first step (75 -> 73)."
+    },
+    {
+      "time": "2026-11-02T10:10:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 77.0,
+      "note": "Still warm while the AC runs: hold."
+    },
+    {
+      "time": "2026-11-02T10:20:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "idle",
+      "note": "The thermostat stops at its own 73 F."
+    },
+    {
+      "time": "2026-11-02T10:20:30",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 77.0,
+      "note": "Still 2 F warm with the AC off: the next step."
+    },
+    {
+      "time": "2026-11-02T10:21:05",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "cooling",
+      "note": "The AC starts again (73 -> 71)."
+    },
+    {
+      "time": "2026-11-02T10:28:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "idle",
+      "note": "The thermostat stops at its own 71 F."
+    },
+    {
+      "time": "2026-11-02T10:29:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 76.8,
+      "note": "Still warm, but at the -4 F cap: no 69 F."
+    },
+    {
+      "time": "2026-11-02T10:31:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "cooling",
+      "note": "The thermostat's own cycle."
+    },
+    {
+      "time": "2026-11-02T10:35:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 73.4,
+      "note": "Main sensor passes target - swing (75 - 1.5 = 73.5): raise one step back."
+    },
+    {
+      "time": "2026-11-02T10:35:40",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 74.4,
+      "note": "In the band."
+    },
+    {
+      "time": "2026-11-02T10:40:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "idle",
+      "note": "The thermostat stops."
+    },
+    {
+      "time": "2026-11-02T11:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 74.6,
+      "note": "In the band: no more writes."
+    },
+    {
+      "time": "2026-11-02T11:10:00",
+      "type": "temp_update",
+      "indoor_f": 74.0,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T10:00:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The day's band is written plain first.",
+      "value": 75.0
+    },
+    {
+      "at": "2026-11-02T10:01:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The main sensor is more than the swing above 75 F: the cool setpoint is lowered one 2 F step.",
+      "value": 73.0
+    },
+    {
+      "at": "2026-11-02T10:19:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "While the AC runs, no second step.",
+      "values": [
+        73.0
+      ],
+      "since": "2026-11-02T10:00:30"
+    },
+    {
+      "at": "2026-11-02T10:21:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The thermostat stopped with the main sensor still warm: one more step, to the -4 F cap.",
+      "value": 71.0
+    },
+    {
+      "at": "2026-11-02T10:34:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Capped: never 69 F.",
+      "values": [
+        73.0,
+        71.0
+      ],
+      "since": "2026-11-02T10:00:30"
+    },
+    {
+      "at": "2026-11-02T10:35:30",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "The main sensor passed target - swing: one step back up.",
+      "value": 73.0
+    },
+    {
+      "at": "2026-11-02T11:09:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "In band afterwards: no writes.",
+      "values": [],
+      "since": "2026-11-02T10:35:30"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with main_sensor_location ignored (steering_sensor never names the main sensor) the thermostat stays at the plain target and this scenario FAILS; with the change it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: A room 3 F above the cooling setpoint all afternoon while the thermostat in a cool spot is satisfied."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Cool-spot thermostat, warm room: the cool setpoint is lowered in steps, capped at -4 F.",
+    "observed_behavior": "75 at 10:00, 73 at 10:01, held while cooling, 71 at 10:20, never 69, 73 at 10:35, then held in band.",
+    "expected_behavior": "Cooling follows the main sensor exactly as heating does."
+  },
+  "name": "remote_main_1838_cool_day_thermostat_satisfied_room_warm_lowers_and_steps_back",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

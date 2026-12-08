@@ -1,0 +1,173 @@
+{
+  "description": "Warm day, cooling, the cool offset at the -4 F cap (the main sensor reads 78 F, the thermostat is satisfied). A window opens with cooler air outside: natural ventilation owns the house and the loop writes nothing. When the window closes, cooling comes back at the PLAIN ceiling, then the loop resumes one step at a time.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "cool",
+    "fan_mode": "whole_house_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120,
+    "thermostat_action": "scripted",
+    "fan_entity": "fan.whf",
+    "fan_state_entity": "fan.whf",
+    "fan_state_feedback": true,
+    "door_window_sensors": [
+      "binary_sensor.living_window"
+    ],
+    "sensor_debounce_seconds": 60,
+    "natural_vent_delta": 3.0
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T09:59:00",
+      "type": "temp_update",
+      "indoor_f": 74.0,
+      "outdoor_f": 66.0,
+      "note": "The thermostat's own sensor: below its cool setpoint."
+    },
+    {
+      "time": "2026-11-02T09:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 78.0,
+      "note": "The main sensor reads 78 F."
+    },
+    {
+      "time": "2026-11-02T09:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "idle",
+      "note": "Idle."
+    },
+    {
+      "time": "2026-11-02T09:59:12",
+      "type": "sensor_close",
+      "entity": "binary_sensor.living_window",
+      "note": "The window is closed."
+    },
+    {
+      "time": "2026-11-02T10:00:00",
+      "type": "classification",
+      "day_type": "warm",
+      "hvac_mode": "cool",
+      "windows_recommended": false,
+      "today_high": 95.0,
+      "today_low": 72.0,
+      "tomorrow_high": 95.0,
+      "tomorrow_low": 72.0,
+      "note": "Warm day: cool."
+    },
+    {
+      "time": "2026-11-02T11:00:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.living_window",
+      "note": "A window opens; it is cooler outside."
+    },
+    {
+      "time": "2026-11-02T11:20:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 78.0,
+      "note": "Room still warm."
+    },
+    {
+      "time": "2026-11-02T11:30:00",
+      "type": "sensor_close",
+      "entity": "binary_sensor.living_window",
+      "note": "The window closes."
+    },
+    {
+      "time": "2026-11-02T11:32:00",
+      "type": "temp_update",
+      "indoor_f": 74.5,
+      "outdoor_f": 66.0
+    },
+    {
+      "time": "2026-11-02T11:40:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 78.0,
+      "note": "Room still warm."
+    },
+    {
+      "time": "2026-11-02T11:55:00",
+      "type": "temp_update",
+      "indoor_f": 74.5,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T10:59:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "Precondition: the cool offset is at the -4 F cap.",
+      "value": 71.0
+    },
+    {
+      "at": "2026-11-02T11:01:30",
+      "expect": "event_emitted",
+      "track": "integration",
+      "reason": "Natural ventilation (the fan session) owns the house.",
+      "event": "sensor_opened",
+      "payload_subset": {
+        "result": "natural_ventilation"
+      }
+    },
+    {
+      "at": "2026-11-02T11:29:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "While ventilating, no setpoint write: no offset into a ventilating house.",
+      "values": [],
+      "since": "2026-11-02T10:59:00"
+    },
+    {
+      "at": "2026-11-02T11:40:30",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "After the window closes: cooling at the plain ceiling (75), then one step (73), the band refresh re-applying the held step (73), then the next step after the startup wait (71).",
+      "values": [
+        75.0,
+        73.0,
+        73.0,
+        71.0
+      ],
+      "since": "2026-11-02T11:29:30"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with main_sensor_location ignored (steering_sensor never names the main sensor) the thermostat stays at the plain target and this scenario FAILS at the precondition; with the change it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: A cooling offset pushed into a house that is ventilating, or a stranded -4 F afterwards."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Natural ventilation closes the gate.",
+    "observed_behavior": "71, nothing while ventilating, plain 75, then steps.",
+    "expected_behavior": "Natural ventilation holds all day."
+  },
+  "name": "remote_main_1838_natural_ventilation_stands_down_cool",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

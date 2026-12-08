@@ -242,6 +242,7 @@
   "status.remote_offset.gated_plain": "{label}: compensação desativada",
   "status.remote_offset.held": "{label}: compensação mantida ({reason})",
   "status.remote_offset.label_bedroom": "Quarto",
+  "status.remote_offset.label_main": "Divisão",
   "status.remote_offset.label_remote": "Sensor remoto",
   "status.remote_offset.main": "{label}: objetivo {target} - termóstato definido para {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "a ajustar",

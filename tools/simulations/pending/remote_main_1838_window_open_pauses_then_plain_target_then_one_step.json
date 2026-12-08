@@ -1,0 +1,167 @@
+{
+  "description": "Heat day with the offset at the cap. A window opens and stays open past the 5-minute debounce: the pause turns the heat off and the loop writes nothing. On close the thermostat gets the PLAIN floor, then one fresh step.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120,
+    "door_window_sensors": [
+      "binary_sensor.living_window"
+    ],
+    "sensor_debounce_seconds": 300
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T09:59:00",
+      "type": "temp_update",
+      "indoor_f": 69.0,
+      "outdoor_f": 40.0,
+      "note": "The thermostat's own sensor: satisfied, so it will not heat by itself."
+    },
+    {
+      "time": "2026-11-02T09:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "The main sensor (away from the thermostat) is far below the comfort floor."
+    },
+    {
+      "time": "2026-11-02T09:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat is idle."
+    },
+    {
+      "time": "2026-11-02T09:59:12",
+      "type": "sensor_close",
+      "entity": "binary_sensor.living_window",
+      "note": "The window is closed."
+    },
+    {
+      "time": "2026-11-02T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-11-02T11:00:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.living_window",
+      "note": "The window opens."
+    },
+    {
+      "time": "2026-11-02T11:10:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 57.8,
+      "note": "Room cold."
+    },
+    {
+      "time": "2026-11-02T11:20:00",
+      "type": "sensor_close",
+      "entity": "binary_sensor.living_window",
+      "note": "The window closes."
+    },
+    {
+      "time": "2026-11-02T11:20:30",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "Heat is back on; the thermostat is satisfied at its own reading."
+    },
+    {
+      "time": "2026-11-02T11:30:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 57.8,
+      "note": "Room cold."
+    },
+    {
+      "time": "2026-11-02T11:40:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T10:59:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "Precondition: the main sensor is far below the floor, so the offset is at the +4 F cap.",
+      "value": 72.0
+    },
+    {
+      "at": "2026-11-02T11:05:30",
+      "expect": "event_emitted",
+      "track": "integration",
+      "reason": "Past the debounce the pause takes over: no heat into an open window.",
+      "event": "sensor_opened",
+      "payload_subset": {
+        "result": "paused"
+      }
+    },
+    {
+      "at": "2026-11-02T11:19:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "No loop write while the window is open.",
+      "values": [],
+      "since": "2026-11-02T10:59:00"
+    },
+    {
+      "at": "2026-11-02T11:24:59",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "On close: the plain floor, then ONE fresh step, never the stranded cap.",
+      "values": [
+        68.0,
+        70.0
+      ],
+      "since": "2026-11-02T11:19:59"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with main_sensor_location ignored (steering_sensor never names the main sensor) the thermostat stays at the plain target and this scenario FAILS at the precondition; with the change it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: Extra heat into an open window, or a stranded +4 F after it closes."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A window pause closes the gate; close restores plain then one step.",
+    "observed_behavior": "72, paused, 68 then 70 on close.",
+    "expected_behavior": "Door/window rules hold all day."
+  },
+  "name": "remote_main_1838_window_open_pauses_then_plain_target_then_one_step",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

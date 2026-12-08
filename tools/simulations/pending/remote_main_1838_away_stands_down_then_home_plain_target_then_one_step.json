@@ -1,0 +1,149 @@
+{
+  "description": "Heat day with the offset at the cap. Everyone leaves: the away setback owns the thermostat and the loop adds nothing. On return the comfort band comes back at the PLAIN floor, then one fresh step (never the stranded cap).",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "indoor_temp_source": "sensor",
+    "indoor_temp_entity": "sensor.room_avg",
+    "main_sensor_location": "remote",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T09:59:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 40.0,
+      "note": "The thermostat's own sensor: satisfied, so it will not heat by itself."
+    },
+    {
+      "time": "2026-11-02T09:59:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 58.0,
+      "note": "The main sensor (away from the thermostat) is far below the comfort floor."
+    },
+    {
+      "time": "2026-11-02T09:59:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat is idle."
+    },
+    {
+      "time": "2026-11-02T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Cold day: heat."
+    },
+    {
+      "time": "2026-11-02T11:00:00",
+      "type": "occupancy_away",
+      "note": "Everyone leaves."
+    },
+    {
+      "time": "2026-11-02T11:20:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 57.0,
+      "note": "Room cold (the setback)."
+    },
+    {
+      "time": "2026-11-02T11:30:00",
+      "type": "occupancy_home",
+      "note": "Someone comes home."
+    },
+    {
+      "time": "2026-11-02T11:40:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.room_avg",
+      "value_f": 57.0,
+      "note": "Room still cold."
+    },
+    {
+      "time": "2026-11-02T11:45:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T10:59:00",
+      "expect": "commanded_setpoint_at",
+      "track": "integration",
+      "reason": "Precondition: the main sensor is far below the floor, so the offset is at the +4 F cap.",
+      "value": 72.0
+    },
+    {
+      "at": "2026-11-02T11:29:59",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Away: the setback is written plain, no offset on it.",
+      "values": [
+        60.0
+      ],
+      "since": "2026-11-02T10:59:00"
+    },
+    {
+      "at": "2026-11-02T11:30:30",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "Home: the comfort floor comes back PLAIN, not 72 F.",
+      "values": [
+        68.0
+      ],
+      "since": "2026-11-02T11:29:59"
+    },
+    {
+      "at": "2026-11-02T11:31:30",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "...then ONE fresh step.",
+      "values": [
+        70.0
+      ],
+      "since": "2026-11-02T11:30:30"
+    }
+  ],
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md section 10), Issue #1838 (#1353 step 1). Tier A: the real ClimateAdvisorCoordinator + AutomationEngine under FakeHass/FakeScheduler (use_coordinator=true, so the main sensor's listener and the 1-minute timer are real); every assertion is track=integration and is evaluated.",
+    "(a) Effectiveness: revert-proven: with main_sensor_location ignored (steering_sensor never names the main sensor) the thermostat stays at the plain target and this scenario FAILS at the precondition; with the change it passes.",
+    "(b) Docs <-> production alignment: docs/08-COMPUTATION-REFERENCE.md 'A remote main sensor: the loop all day (Issue #1838, #1353 step 1)' and the #1194 rule table it reuses. Matches production.",
+    "(c) Occupant outcome if this regressed: The setback would be raised by the room's offset while nobody is home."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Away closes the gate; home restores plain then one step.",
+    "observed_behavior": "72, away 60, home 68, then 70.",
+    "expected_behavior": "Away and vacation stand the loop down exactly as at night."
+  },
+  "name": "remote_main_1838_away_stands_down_then_home_plain_target_then_one_step",
+  "issue": 1838,
+  "source": "Issue #1838 (#1353 step 1): the zone's main sensor can be remote (owner-approved design 2026-12-08)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

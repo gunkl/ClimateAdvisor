@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.14] — 2026-12-08
+
+### Added
+- #1838: a new **Main Sensor Location** setting (Temperature Sources) for a zone whose main indoor sensor is away from the thermostat. Choose "Away from the thermostat" and Climate Advisor adjusts the thermostat all day, for heating and cooling, until that sensor reaches the comfort range; a bedroom sensor still leads during the sleep window. The Status page shows the adjustment. Going back to an older version drops the setting, and the thermostat again holds the comfort temperature at its own sensor. Part of #1353. See [Main sensor location](docs/configuration-options.md#main-sensor-location-issue-1838).
+
 ## [1.0.13] — 2026-12-07
 
 ### Added

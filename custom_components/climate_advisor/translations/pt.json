@@ -261,6 +261,7 @@
           "outdoor_humidity_entity": "Sensor de humidade exterior",
           "indoor_temp_source": "Fonte da temperatura interior",
           "indoor_temp_entity": "Entidade da temperatura interior",
+          "main_sensor_location": "Local do sensor principal",
           "indoor_humidity_entity": "Sensor de humidade interior",
           "sleep_indoor_temp_entity": "Sensor de temperatura interior (sono)",
           "sleep_indoor_humidity_entity": "Sensor de humidade (sono)",
@@ -273,6 +274,7 @@
           "outdoor_humidity_entity": "O sensor de humidade exterior mostrado no gráfico de Estado, com a sensação de calor ou frio no exterior. Apenas para o gráfico: nenhuma decisão de aquecimento ou arrefecimento o usa. Deixe em branco para deteção automática.",
           "indoor_temp_source": "Onde ler a temperatura interior. «Entidade climate» usa o sensor integrado do termóstato; um sensor dedicado ou um auxiliar de entrada permite usar uma entidade separada.",
           "indoor_temp_entity": "Escolha o sensor ou auxiliar de entrada que indica a temperatura interior — a fonte acima muda automaticamente em conformidade. Limpe este campo para voltar ao sensor integrado do termóstato.",
+          "main_sensor_location": "Onde fica o seu sensor interior principal. «No termóstato» (predefinição): é o próprio sensor do termóstato, que leva sozinho a divisão à temperatura de conforto. «Longe do termóstato»: um sensor separado ou um auxiliar de média longe do termóstato; o Climate Advisor ajusta então o ponto de regulação do termóstato em pequenos passos ao longo do dia até esse sensor atingir a faixa de conforto. Só se aplica quando a fonte interior é um sensor dedicado ou um auxiliar.",
           "indoor_humidity_entity": "O sensor de humidade da divisão que o Climate Advisor lê durante o dia, mostrado no gráfico de Estado com a sensação térmica da divisão. Apenas para o gráfico: nenhuma decisão de aquecimento ou arrefecimento o usa. Deixe em branco para deteção automática.",
           "sleep_indoor_temp_entity": "Sensor opcional do quarto usado nas decisões de conforto e automatização enquanto o horário de sono está ativo (o modelo térmico usa sempre o sensor principal). Se não estiver disponível, usa o sensor principal. Deixe em branco para desativar.",
           "sleep_indoor_humidity_entity": "O sensor de humidade do quarto, mostrado no gráfico de Estado enquanto o horário de sono está ativo. Apenas para o gráfico: nenhuma decisão de aquecimento ou arrefecimento o usa. Deixe em branco para deteção automática.",
@@ -861,6 +863,12 @@
       "options": {
         "auto": "Auto (usar o sensor mais preciso do termóstato quando comprovado)",
         "off": "Desligado (usar sempre a leitura do próprio termóstato)"
+      }
+    },
+    "main_sensor_location": {
+      "options": {
+        "thermostat": "No termóstato",
+        "remote": "Longe do termóstato"
       }
     },
     "temp_unit": {

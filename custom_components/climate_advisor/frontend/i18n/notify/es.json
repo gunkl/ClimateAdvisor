@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "respaldo de estado de la regla 2: el termostato cambió a {mode} tras encenderse el ventilador y está en {action} junto a él ({seconds} s) — apagando el ventilador (gana la acción más reciente)",
   "notify.whf_reason_backstop_suppress_hvac": "respaldo de estado de la regla 2: termostato en {action} ({mode}) junto al ventilador en marcha ({seconds} s) — suprimiendo calefacción/refrigeración (el ventilador es la acción más reciente)",
   "notify.whf_reason_fan_not_running": "ventilador parado",
+  "notify.whf_reason_fireplace": "ventilador de toda la casa en marcha mientras arde una chimenea",
   "notify.whf_reason_no_conflict": "sin conflicto",
   "notify.whf_reason_not_a_whf": "no es una instalación de ventilador de toda la casa",
   "notify.whf_reason_occupant_fan_after_hvac": "el ocupante encendió el ventilador después de la climatización ({mode}) — gana la acción más reciente",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "El ventilador de toda la casa está en marcha con todas las puertas y ventanas cerradas y Climate Advisor no pudo apagarlo: {detail}. Apágalo con el mando o el interruptor de pared, o abre una ventana.",
   "notify.whf_stop_failed_detail_attempts": "el ventilador seguía en marcha tras {attempts, plural, one {# comando de apagado} many {# comandos de apagado} other {# comandos de apagado}}",
   "notify.whf_stop_failed_detail_control_off": "la entidad de control ya indica apagado (el firmware puede no reflejar el estado de energía remoto)",
+  "notify.whf_stopped_fireplace": "Climate Advisor apagó el ventilador de toda la casa porque hay una chimenea encendida. Por seguridad, el ventilador de toda la casa permanece apagado mientras arde un fuego.",
   "notify.whf_stopped_rule2": "Climate Advisor apagó el ventilador de toda la casa porque la calefacción/refrigeración se encendió después. El ventilador y la calefacción/refrigeración nunca funcionan juntos, y gana el cambio más reciente.",
   "notify.whf_stopped_sealed": "Climate Advisor apagó el ventilador de toda la casa porque todas las puertas y ventanas vigiladas están cerradas. No volverá a ponerlo en marcha hasta que se abra una ventana."
 }

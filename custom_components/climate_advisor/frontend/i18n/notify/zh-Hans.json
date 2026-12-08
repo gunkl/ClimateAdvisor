@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "规则2状态兜底：风扇开启后恒温器切换为{mode}，并与风扇同时{action}（{seconds}秒）——正在停止风扇（以最新操作为准）",
   "notify.whf_reason_backstop_suppress_hvac": "规则2状态兜底：恒温器在风扇运行的同时处于{action}（{mode}）状态（{seconds}秒）——正在抑制供暖/制冷（风扇的操作更新）",
   "notify.whf_reason_fan_not_running": "风扇未运行",
+  "notify.whf_reason_fireplace": "壁炉燃烧时全屋换气扇正在运行",
   "notify.whf_reason_no_conflict": "无冲突",
   "notify.whf_reason_not_a_whf": "并非全屋换气扇安装",
   "notify.whf_reason_occupant_fan_after_hvac": "住户在暖通空调（{mode}）之后打开了风扇——以最新操作为准",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "所有门窗都已关闭，全屋换气扇正在运行，而Climate Advisor无法将其停止：{detail}。请用遥控器或墙壁开关关闭它，或打开一扇窗。",
   "notify.whf_stop_failed_detail_attempts": "发送{attempts, plural, other {#次关闭命令}}后风扇仍在运行",
   "notify.whf_stop_failed_detail_control_off": "控制实体已显示为关闭（固件可能没有反映遥控器的电源状态）",
+  "notify.whf_stopped_fireplace": "壁炉正在燃烧，Climate Advisor 已关闭全屋换气扇。为安全起见，火燃烧期间全屋换气扇保持关闭。",
   "notify.whf_stopped_rule2": "由于供暖/制冷在其之后开启，Climate Advisor关闭了全屋换气扇。风扇与供暖/制冷从不同时运行，以最近的操作为准。",
   "notify.whf_stopped_sealed": "由于所有受监测的门窗都已关闭，Climate Advisor关闭了全屋换气扇。在有窗户打开之前，它不会重新启动风扇。"
 }

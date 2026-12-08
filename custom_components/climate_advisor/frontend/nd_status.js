@@ -192,7 +192,7 @@
     var fp = d.fireplace || null;
     if (fp && fp.on) {
       statusLine += '<div class="n" id="status-fireplace">' + esc(t(fp.circulating ? 'fireplace_on_circulating'
-        : 'fireplace_on')) + '</div>';
+        : 'fireplace_on', { whf: fp.whf ? 'yes' : 'no' })) + '</div>';
       if (fp.signal_unavailable) {
         statusLine += '<div class="n" id="status-fireplace-signal">' + esc(t('fireplace_signal_unavailable')) + '</div>';
       }

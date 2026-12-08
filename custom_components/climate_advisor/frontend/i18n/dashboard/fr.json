@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "L’apprentissage thermique est en pause depuis {since} : les modèles conservent ce qu’ils savent et n’apprennent plus rien de nouveau",
   "dashboard.status.thermal_learning_tail": "L’apprentissage thermique reprendra à {time} : la chaleur de l’autre source persiste encore dans la maison",
   "dashboard.status.thermal_learning_off": "L’apprentissage thermique est désactivé, car l’apprentissage est désactivé dans les Paramètres : les modèles conservent ce qu’ils savent et n’apprennent plus rien de nouveau",
-  "dashboard.status.fireplace_on": "Cheminée allumée : pas de rafraîchissement ni de ventilateur de toute la maison tant qu'elle brûle",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Cheminée allumée : pas de rafraîchissement ni de ventilateur de toute la maison tant qu'elle brûle} other {Cheminée allumée : pas de rafraîchissement tant qu'elle brûle}}",
   "dashboard.status.fireplace_on_circulating": "Cheminée allumée : le ventilateur répartit sa chaleur, sans rafraîchissement tant qu'elle brûle",
   "dashboard.status.fireplace_signal_unavailable": "Le signal de la cheminée est illisible, Climate Advisor continue donc de la considérer comme allumée",
   "dashboard.status.fireplace_tail": "L'apprentissage thermique reprend dès que la chaleur de la cheminée s'est répartie dans la maison",

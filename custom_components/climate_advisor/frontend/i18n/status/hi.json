@@ -5,7 +5,7 @@
   "status.auto.active_guest": "सक्रिय (अतिथि)",
   "status.auto.active_vacation": "सक्रिय (छुट्टी)",
   "status.auto.disabled": "बंद",
-  "status.auto.fireplace_away": "फ़ायरप्लेस चालू है और घर पर कोई नहीं: बाहर होने पर तापमान लागू, कूलिंग और पंखे बंद",
+  "status.auto.fireplace_away": "फ़ायरप्लेस चालू है और घर पर कोई नहीं: बाहर होने पर तापमान लागू, और आग बुझने तक कूलिंग रुकी रहेगी",
   "status.auto.grace_note": " · विराम अवधि ({source, select, automation {ऑटोमेशन} manual {मैन्युअल} other {{source}}}){detail}",
   "status.auto.grace_period": "विराम अवधि ({source, select, automation {ऑटोमेशन} manual {मैन्युअल} other {{source}}}){detail}",
   "status.auto.nat_vent": "प्राकृतिक वेंटिलेशन",

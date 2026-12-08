@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "Uczenie termiczne jest wstrzymane od {since}: modele zachowują to, co wiedzą, i niczego nowego się nie uczą",
   "dashboard.status.thermal_learning_tail": "Uczenie termiczne wznowi się o {time}: ciepło z drugiego źródła wciąż utrzymuje się w domu",
   "dashboard.status.thermal_learning_off": "Uczenie termiczne jest wyłączone, bo uczenie się jest wyłączone w ustawieniach: modele zachowują to, co wiedzą, i niczego nowego się nie uczą",
-  "dashboard.status.fireplace_on": "Kominek włączony: bez chłodzenia i bez wentylatora całego domu, dopóki się pali",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Kominek włączony: bez chłodzenia i bez wentylatora całego domu, dopóki się pali} other {Kominek włączony: bez chłodzenia, dopóki się pali}}",
   "dashboard.status.fireplace_on_circulating": "Kominek włączony: dmuchawa rozprowadza jego ciepło, bez chłodzenia, dopóki się pali",
   "dashboard.status.fireplace_signal_unavailable": "Nie można odczytać sygnału kominka, więc Climate Advisor nadal traktuje go jako palący się",
   "dashboard.status.fireplace_tail": "Uczenie termiczne zostanie wznowione, gdy ciepło kominka rozejdzie się po domu",

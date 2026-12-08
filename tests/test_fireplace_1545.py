@@ -19,7 +19,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -111,10 +111,7 @@ def test_learning_tail_with_and_without_a_room_sensor():
     s.stop(_at(1060))
     assert fp.TAIL_FIXED_S == 4 * 3600
     assert s.masks_learning(_at(1060 + 239), room_f=None, main_f=None, has_room_sensor=False)
-    assert fp.tail_end_hint(s, has_room_sensor=False) == _at(1060 + 240)
-    assert fp.tail_end_hint(s, has_room_sensor=True) == _at(1060 + 360)
     assert not s.masks_learning(_at(1060 + 240), room_f=None, main_f=None, has_room_sensor=False)
-    assert fp.tail_end_hint(s, has_room_sensor=False) is None
 
 
 def test_heat_notice_sequence_in_fahrenheit():
@@ -403,8 +400,48 @@ def test_climate_advisor_fan_starts_are_refused_and_its_own_fan_session_is_stopp
     f.engine._natural_vent_active = True
     assert run_coro(f.engine.stop_fan_for_fireplace()) is True
     f.engine._exit_nat_vent.assert_awaited_once()
-    f.engine._fan_override_active = True  # the occupant's own fan is theirs
+    # owner ruling 2026-11-13: an occupant's whole-house fan is stopped too (the safety enforcer does it) ...
+    f.engine.request_whf_safety_check = MagicMock()
+    f.engine._fan_override_active, f.engine._fan_override_is_hvac_fan = True, False
+    assert run_coro(f.engine.stop_fan_for_fireplace()) is True
+    f.engine.request_whf_safety_check.assert_called_with("fireplace_on")
+    # ... while the occupant's own thermostat blower is left alone
+    f.engine._fan_override_is_hvac_fan = True
     assert run_coro(f.engine.stop_fan_for_fireplace()) is False
+
+
+def _whf_notices(f: Fire, since: float = -999) -> list[str]:
+    return [
+        c["data"]["message"]
+        for c in f.calls("notify", None, since)
+        if c.get("service") != "send_email" and "whole-house fan" in c["data"]["message"]
+    ]
+
+
+def test_an_occupant_whole_house_fan_is_stopped_at_fire_start_and_every_time_during_the_fire(fires):
+    f = fires(fan_mode="whole_house_fan", fan_entity="fan.whf", fan_state_feedback=True)
+    f.feed(5, type="external_fan_state_change", entity="fan.whf", state="off")
+    f.feed(28, type="external_fan_state_change", entity="fan.whf", state="on")  # the occupant's own fan
+    f.go(29)
+    assert f.engine._fan_override_active and not f.calls("fan", "turn_off")
+    f.set_signal(30, "on")
+    f.go(31)
+    assert len(f.calls("fan", "turn_off", since=30)) == 1
+    assert len(_whf_notices(f, since=30)) == 1 and "fireplace" in _whf_notices(f, since=30)[0]
+    assert not f.engine._fan_override_active  # no manual override (nor its grace) is held during the fire
+    f.feed(32, type="external_fan_state_change", entity="fan.whf", state="off")  # the stop lands
+    f.feed(40, type="external_fan_state_change", entity="fan.whf", state="on")  # pressed again during the fire
+    f.go(41)
+    assert len(f.calls("fan", "turn_off", since=40)) == 1
+    assert len(_whf_notices(f, since=40)) == 1
+    assert not f.engine._fan_override_active
+    f.feed(42, type="external_fan_state_change", entity="fan.whf", state="off")
+    f.go(50)
+    assert f.calls("climate", "set_hvac_mode", since=30)[-1]["data"]["hvac_mode"] == "heat"  # the hold heats again
+    f.set_signal(60, "off")
+    f.feed(70, type="external_fan_state_change", entity="fan.whf", state="on")  # the fire is out: theirs again
+    f.go(71)
+    assert not f.calls("fan", "turn_off", since=60) and f.engine._fan_override_active
 
 
 def test_the_blower_spreads_the_fires_heat_with_hysteresis(fires):
@@ -702,3 +739,243 @@ def test_a_naive_clock_never_raises_and_errs_on_the_safe_side():
     assert not s.set_blower(False, T0) and s.set_blower(True, T0) and not s.set_blower(True, T0)
     s.stop(T0)
     assert s.masks_learning(naive, room_f=None, main_f=None, has_room_sensor=False)  # keeps masking
+
+
+# ============================================================================== review round (gates, safety, retries)
+
+
+def test_no_pre_heat_or_pre_cool_bank_while_the_fire_burns(fires):
+    f = fires()
+    assert f.engine._zone_bank_allowed(zc.FAMILY_HEAT) is True
+    f.set_signal(30, "on")
+    assert f.engine._zone_bank_allowed(zc.FAMILY_HEAT) is False  # the hold owns heating
+    assert f.engine._zone_bank_allowed(zc.FAMILY_COOL) is False
+    f.set_signal(60, "off")
+    assert f.engine._zone_bank_allowed(zc.FAMILY_HEAT) is True
+
+
+def test_activate_fan_itself_refuses_a_start_while_the_fire_burns(fires):
+    from custom_components.climate_advisor.automation import FanCommandResult
+
+    f = fires(fan_mode="whole_house_fan", fan_entity="fan.whf", fan_state_feedback=True)
+    f.feed(5, type="external_fan_state_change", entity="fan.whf", state="off")
+    f.set_signal(30, "on")
+    assert run_coro(f.engine._activate_fan(reason="test start")) is FanCommandResult.SUPPRESSED
+    assert not f.calls("fan", "turn_on", since=30)
+
+
+def test_fire_start_ends_climate_advisors_fan_session(fires):
+    f = fires()
+    f.engine.stop_fan_for_fireplace = AsyncMock(return_value=True)
+    f.set_signal(30, "on")
+    f.engine.stop_fan_for_fireplace.assert_awaited_once()
+    assert f.events("fireplace_on")[0]["fan_stopped"] is True
+
+
+def test_the_fan_reconcile_leaves_the_fireplace_circulation_alone(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    assert f.fan_modes() == ["on"]
+    f.go(45)  # past the fresh-command window: the reconcile would judge the running blower
+    run_coro(
+        f.engine.reconcile_fan_on_startup(
+            indoor=68.0, outdoor=40.0, thermostat_fan_running=True, any_sensor_open=False, trigger="test"
+        )
+    )
+    assert f.fan_modes() == ["on"] and f.engine._fireplace_circulating
+    assert not f.engine._fan_active  # not adopted as a Climate Advisor fan session (its backstop would end it)
+
+
+def _thermostat(f: Fire, minutes: float, state: str, fan_mode: str | None = None) -> None:
+    attrs: dict[str, Any] = {}
+    if state != "unavailable":
+        attrs = {"fan_modes": ["auto", "on"], "fan_mode": fan_mode or "auto", "hvac_modes": ["off", "heat", "cool"]}
+    f.feed(
+        minutes, type="external_entity_state_change", entity="climate.test_thermostat", state=state, attributes=attrs
+    )
+
+
+def test_a_blower_off_that_cannot_be_sent_is_kept_and_sent_when_the_thermostat_is_back(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    assert f.fan_modes() == ["on"]
+    _thermostat(f, 50, "unavailable")  # the cloud thermostat drops out ...
+    f.set_signal(55, "off")  # ... and the fire goes out meanwhile
+    session = f.coord._fireplace_session()
+    assert f.fan_modes() == ["on"] and session.blower_off_pending and not session.blower_on
+    assert session.to_state()["blower_off_pending"] is True  # survives a restart
+    _thermostat(f, 70, "heat", fan_mode="on")  # back, still circulating: the owed off goes out at once
+    assert f.fan_modes() == ["on", "auto"] and not session.blower_off_pending
+
+
+def test_a_blower_off_owed_is_dropped_when_the_blower_already_reads_off(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    _thermostat(f, 50, "unavailable")
+    f.set_signal(55, "off")
+    _thermostat(f, 70, "heat", fan_mode="auto")
+    assert f.fan_modes() == ["on"] and not f.coord._fireplace_session().blower_off_pending
+
+
+def test_restart_after_the_fire_went_out_while_home_assistant_was_down(fires):
+    """Reviewer probe: restart mid-fire, the fire went out while HA was down, the thermostat loads late."""
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    run_coro(f.coord._async_save_state())
+    saved = str(Path(f.hass.config.config_dir))
+    co, fh, sch, _ev = build_headless_coordinator(
+        config=dict(f.coord.config),
+        climate_state="heat",
+        start_time=_at(120),
+        config_dir=saved,
+        skip_startup_coalesce=True,
+    )
+    try:
+        thermostat = "climate.test_thermostat"
+        with sch.installed():
+            fh.states.async_set(thermostat, "unavailable", {})
+            fh.states.async_set(SIGNAL, "off", {})
+            sch.advance_to(_at(121))
+            session = co._fireplace_session()
+            assert not session.active and session.blower_off_pending
+            fh.states.async_set(thermostat, "heat", {"fan_modes": ["auto", "on"], "fan_mode": "on"})
+            sch.advance_to(_at(122))
+        sent = [c["data"]["fan_mode"] for c in fh.action_log if c.get("service") == "set_fan_mode"]
+        assert sent == ["auto"] and not session.blower_off_pending
+    finally:
+        del co, fh
+
+
+def test_clearing_the_fireplace_in_settings_while_circulating_turns_the_blower_off(fires):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    assert f.coord._fireplace_session().blower_on
+    run_coro(f.coord._async_save_state())
+    saved = str(Path(f.hass.config.config_dir))
+    cfg = dict(f.coord.config)
+    cfg.pop("fireplace_entity")
+    co, fh, sch, _ev = build_headless_coordinator(
+        config=cfg, climate_state="heat", start_time=_at(41), config_dir=saved, skip_startup_coalesce=True
+    )
+    try:
+        session = co._fireplace_session()
+        assert not session.active and not session.blower_on and session.blower_off_pending
+        assert not co.automation_engine._fireplace_lock
+        with sch.installed():
+            fh.states.async_set("climate.test_thermostat", "heat", {"fan_modes": ["auto", "on"], "fan_mode": "on"})
+            sch.advance_to(_at(42))
+        sent = [c["data"]["fan_mode"] for c in fh.action_log if c.get("service") == "set_fan_mode"]
+        assert sent == ["auto"] and not session.blower_off_pending
+    finally:
+        del co, fh
+
+
+def test_comfort_kept_promise_excuses_the_fireplace_hold():
+    from custom_components.climate_advisor.invariant_watchdog import PromiseConfig, check_p7_comfort_kept
+    from custom_components.climate_advisor.promise_journal import PromiseJournal, Reading
+
+    cfg = PromiseConfig.from_config({"comfort_heat": 68, "comfort_cool": 76})
+
+    def hits(hold: bool | None) -> list:
+        j = PromiseJournal()
+        for m in range(5, 161, 5):  # held at the Away floor 62 F, the room at 64 F: 4 F under the home floor
+            j.record_reading(
+                Reading(
+                    ts=_at(m),
+                    hvac_mode="heat",
+                    hvac_action="idle",
+                    indoor_f=64.0,
+                    outdoor_f=30.0,
+                    forecast_high_f=40.0,
+                    setpoint_f=62.0,
+                    occupancy="home",
+                    fireplace_hold=hold,
+                )
+            )
+        return check_p7_comfort_kept(j.window(_at(160)), cfg)
+
+    assert hits(True) == []
+    assert len(hits(False)) == 1 and len(hits(None)) == 1  # the control: the same hours without a fire are a miss
+
+
+def test_the_promise_reading_carries_the_fireplace_hold(fires):
+    f = fires()
+    assert f.coord._promise_reading_now(_at(20)).fireplace_hold is False
+    f.set_signal(30, "on")
+    assert f.coord._promise_reading_now(_at(31)).fireplace_hold is True
+
+
+def test_two_zones_sharing_one_signal_send_one_turn_off_and_one_notice():
+    zones, hass, scheduler = build_headless_multi_zone(
+        configs=[
+            {"climate_entity": "climate.zone_a", "fireplace_entity": HELPER},
+            {"climate_entity": "climate.zone_b", "fireplace_entity": HELPER},
+        ]
+    )
+    for z in zones.values():
+        z["entry"].async_create_task = lambda hass, coro, name=None: hass.async_create_task(coro)
+    a, b = zones["zone_0"]["coordinator"], zones["zone_1"]["coordinator"]
+    with scheduler.installed():
+        hass.states.async_set(HELPER, "on", {})
+        scheduler.advance_to(scheduler.now() + timedelta(seconds=5))
+        assert a._fireplace_session().active and b._fireplace_session().active
+        for co in (a, b):  # everyone leaves: both zones see it
+            run_coro(co._fireplace_everyone_left())
+    offs = [c for c in hass.action_log if c.get("domain") == "input_boolean" and c.get("service") == "turn_off"]
+    notes = [
+        c
+        for c in hass.action_log
+        if c.get("domain") == "notify" and c.get("service") != "send_email" and "fireplace" in str(c["data"]).lower()
+    ]
+    assert len(offs) == 1 and len(notes) == 1
+
+
+def test_whf_safety_decision_stops_a_running_whole_house_fan_while_a_fire_burns():
+    from custom_components.climate_advisor.whf_safety_decision import (
+        WhfSafetyAction,
+        WhfSafetyInputs,
+        decide_whf_safety,
+    )
+
+    def decide(**kw: Any) -> WhfSafetyAction:
+        base: dict[str, Any] = {
+            "fan_mode": "whole_house_fan",
+            "fan_on": True,
+            "fan_believed_on": True,
+            "fan_on_for_s": 60.0,
+            "sensors": (),
+            "sealed_confirmed": False,
+            "thermostat_mode": "heat",
+            "occupant_fan_on_at": None,
+            "occupant_hvac_on_at": None,
+            "whf_owns_hvac": False,
+        }
+        base.update(kw)
+        return decide_whf_safety(WhfSafetyInputs(**base)).action
+
+    assert decide(fireplace_on=True) is WhfSafetyAction.STOP_FIREPLACE
+    assert decide(fireplace_on=True, occupant_fan_on_at=_at(0)) is WhfSafetyAction.STOP_FIREPLACE  # theirs too
+    assert decide(fireplace_on=True, fan_on_for_s=3.0) is WhfSafetyAction.DEFER  # the 10 s settle
+    assert decide(fireplace_on=True, fan_on=False) is WhfSafetyAction.NONE
+    assert decide(fireplace_on=True, fan_mode="hvac_fan") is WhfSafetyAction.NONE
+    assert decide(fireplace_on=False) is WhfSafetyAction.NONE  # the control: no fire, no stop
+
+
+def test_activity_and_ai_say_the_held_temperature_and_name_the_whole_house_fan_only_where_there_is_one(fires):
+    from custom_components.climate_advisor import i18n
+
+    render = EVENT_RENDERERS["fireplace_on"]
+    home = i18n.render_en(render({"held_f": 62.0, "whf": False, "fan_stopped": False}, "fahrenheit")[0])
+    assert "62" in home and "held" in home and "whole-house" not in home
+    away = i18n.render_en(render({"held_f": None, "whf": True, "fan_stopped": False}, "fahrenheit")[0])
+    assert "held" not in away and "nobody home" in away and "whole-house fan" in away
+    f = fires()
+    f.set_signal(30, "on")
+    assert f.events("fireplace_on")[0]["held_f"] == pytest.approx(62.0) and f.events("fireplace_on")[0]["whf"] is False
+    line = _fireplace_line(f.coord)
+    assert "62" in line and "whole-house" not in line

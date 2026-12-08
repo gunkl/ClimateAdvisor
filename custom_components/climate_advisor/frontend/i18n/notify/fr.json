@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "garde-fou règle 2 : thermostat passé en {mode} après le démarrage du ventilateur et en {action} à côté ({seconds} s) — arrêt du ventilateur (l’action la plus récente l’emporte)",
   "notify.whf_reason_backstop_suppress_hvac": "garde-fou règle 2 : thermostat en {action} ({mode}) à côté du ventilateur en marche ({seconds} s) — chauffage/climatisation coupé (le ventilateur est l’action la plus récente)",
   "notify.whf_reason_fan_not_running": "ventilateur à l’arrêt",
+  "notify.whf_reason_fireplace": "ventilateur de toute la maison en marche pendant qu'une cheminée brûle",
   "notify.whf_reason_no_conflict": "aucun conflit",
   "notify.whf_reason_not_a_whf": "pas une installation de ventilateur de toute la maison",
   "notify.whf_reason_occupant_fan_after_hvac": "l’occupant a allumé le ventilateur après le chauffage/climatisation ({mode}) — l’action la plus récente l’emporte",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "Le ventilateur de toute la maison fonctionne, toutes portes et fenêtres fermées, et Climate Advisor n’a pas pu l’arrêter : {detail}. Éteignez-le à la télécommande ou à l’interrupteur mural, ou ouvrez une fenêtre.",
   "notify.whf_stop_failed_detail_attempts": "le ventilateur fonctionnait encore après {attempts, plural, one {# commande d’arrêt} many {# commandes d’arrêt} other {# commandes d’arrêt}}",
   "notify.whf_stop_failed_detail_control_off": "l’entité de commande indique déjà éteint (le firmware peut ne pas refléter l’alimentation à distance)",
+  "notify.whf_stopped_fireplace": "Climate Advisor a arrêté le ventilateur de toute la maison parce qu'une cheminée brûle. Par sécurité, le ventilateur de toute la maison reste arrêté tant qu'un feu brûle.",
   "notify.whf_stopped_rule2": "Climate Advisor a éteint le ventilateur de toute la maison car le chauffage/la climatisation a été allumé après lui. Le ventilateur et le chauffage/la climatisation ne fonctionnent jamais ensemble, et le changement le plus récent l’emporte.",
   "notify.whf_stopped_sealed": "Climate Advisor a éteint le ventilateur de toute la maison car toutes les portes et fenêtres surveillées sont fermées. Il ne le redémarrera pas tant qu’une fenêtre ne s’ouvre pas."
 }

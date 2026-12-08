@@ -5,7 +5,7 @@
   "status.auto.active_guest": "aktiv (Gäste)",
   "status.auto.active_vacation": "aktiv (Urlaub)",
   "status.auto.disabled": "deaktiviert",
-  "status.auto.fireplace_away": "Kamin an und niemand zu Hause: Die Abwesenheitstemperaturen gelten, ohne Kühlung und ohne Ventilatoren",
+  "status.auto.fireplace_away": "Kamin an und niemand zu Hause: Die Abwesenheitstemperaturen gelten, und die Kühlung wartet, bis das Feuer aus ist",
   "status.auto.grace_note": " · Pause ({source, select, automation {automatisch} manual {manuell} other {{source}}}){detail}",
   "status.auto.grace_period": "Pausenzeit ({source, select, automation {automatisch} manual {manuell} other {{source}}}){detail}",
   "status.auto.nat_vent": "natürliche Lüftung",

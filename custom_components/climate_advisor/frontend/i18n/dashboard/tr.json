@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "Isıl öğrenme {since} tarihinden beri duraklatılmış durumda: modeller bildiklerini korur ve yeni bir şey öğrenmez",
   "dashboard.status.thermal_learning_tail": "Isıl öğrenme {time} saatinde devam edecek: diğer ısı kaynağının sıcaklığı evde hâlâ sürüyor",
   "dashboard.status.thermal_learning_off": "Ayarlarda öğrenme kapalı olduğu için ısıl öğrenme kapalı: modeller bildiklerini korur ve yeni bir şey öğrenmez",
-  "dashboard.status.fireplace_on": "Şömine açık: yandığı sürece soğutma ve tüm ev fanı yok",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Şömine açık: yandığı sürece soğutma ve tüm ev fanı yok} other {Şömine açık: yandığı sürece soğutma yok}}",
   "dashboard.status.fireplace_on_circulating": "Şömine açık: üfleyici ısısını yayıyor, yandığı sürece soğutma yok",
   "dashboard.status.fireplace_signal_unavailable": "Şömine sinyali okunamıyor, bu yüzden Climate Advisor şömineyi yanıyor kabul etmeye devam ediyor",
   "dashboard.status.fireplace_tail": "Şöminenin ısısı eve yayıldığında termal öğrenme yeniden başlar",

@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "ルール2の状態バックストップ：ファンの作動後にサーモスタットが{mode}に切り替わり、並行して{action}中です（{seconds}秒）。ファンを停止します（最新の操作を優先）",
   "notify.whf_reason_backstop_suppress_hvac": "ルール2の状態バックストップ：作動中のファンと並行してサーモスタットが{action}（{mode}）です（{seconds}秒）。暖房/冷房を抑制します（ファンの操作が新しいため）",
   "notify.whf_reason_fan_not_running": "ファンは停止中",
+  "notify.whf_reason_fireplace": "暖炉が燃えている間に全館換気ファンが動いています",
   "notify.whf_reason_no_conflict": "競合なし",
   "notify.whf_reason_not_a_whf": "全館換気ファンの設備ではありません",
   "notify.whf_reason_occupant_fan_after_hvac": "住人が空調（{mode}）の後にファンをオンにしました。最新の操作を優先",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "すべてのドアと窓が閉まった状態で全館換気ファンが作動していて、Climate Advisorは停止できませんでした：{detail}。リモコンまたは壁のスイッチでオフにするか、窓を開けてください。",
   "notify.whf_stop_failed_detail_attempts": "{attempts, plural, other {オフコマンド#回}}の後もファンが作動したままでした",
   "notify.whf_stop_failed_detail_control_off": "制御エンティティはすでにオフと表示されています（ファームウェアがリモコンの電源状態を反映していない可能性があります）",
+  "notify.whf_stopped_fireplace": "暖炉が燃えているため、Climate Advisor は全館換気ファンをオフにしました。安全のため、火が燃えている間は全館換気ファンはオフのままです。",
   "notify.whf_stopped_rule2": "暖房/冷房がファンの後にオンになったため、Climate Advisorは全館換気ファンをオフにしました。ファンと暖房/冷房は同時に動かさず、最後の操作が優先されます。",
   "notify.whf_stopped_sealed": "監視対象のドアと窓がすべて閉まったため、Climate Advisorは全館換気ファンをオフにしました。窓が開くまで、ファンは再開しません。"
 }

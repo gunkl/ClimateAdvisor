@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "التعلّم الحراري متوقف مؤقتًا منذ {since}: تحتفظ النماذج بما تعرفه ولا تتعلّم أي شيء جديد",
   "dashboard.status.thermal_learning_tail": "سيُستأنف التعلّم الحراري في {time}: ما زالت حرارة المصدر الآخر باقية في المنزل",
   "dashboard.status.thermal_learning_off": "التعلّم الحراري متوقف لأن التعلّم متوقف في الإعدادات: تحتفظ النماذج بما تعرفه ولا تتعلّم أي شيء جديد",
-  "dashboard.status.fireplace_on": "المدفأة قيد التشغيل: بلا تبريد وبلا مروحة المنزل بالكامل ما دامت مشتعلة",
+  "dashboard.status.fireplace_on": "{whf, select, yes {المدفأة قيد التشغيل: بلا تبريد وبلا مروحة المنزل بالكامل ما دامت مشتعلة} other {المدفأة قيد التشغيل: بلا تبريد ما دامت مشتعلة}}",
   "dashboard.status.fireplace_on_circulating": "المدفأة قيد التشغيل: مروحة النفخ تنشر حرارتها، بلا تبريد ما دامت مشتعلة",
   "dashboard.status.fireplace_signal_unavailable": "لا يمكن قراءة إشارة المدفأة، لذا يواصل Climate Advisor معاملتها على أنها مشتعلة",
   "dashboard.status.fireplace_tail": "يستأنف التعلّم الحراري بمجرد انتشار حرارة المدفأة في المنزل",

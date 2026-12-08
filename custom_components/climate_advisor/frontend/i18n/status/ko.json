@@ -5,7 +5,7 @@
   "status.auto.active_guest": "활성 (손님)",
   "status.auto.active_vacation": "활성 (휴가)",
   "status.auto.disabled": "비활성",
-  "status.auto.fireplace_away": "벽난로가 켜져 있고 집에 아무도 없음: 외출 온도가 적용되며 냉방과 팬은 쓰지 않습니다",
+  "status.auto.fireplace_away": "벽난로가 켜져 있고 집에 아무도 없음: 외출 온도가 적용되며, 냉방은 불이 꺼질 때까지 기다립니다",
   "status.auto.grace_note": " · 일시 정지 시간 ({source, select, automation {자동} manual {수동} other {{source}}}){detail}",
   "status.auto.grace_period": "일시 정지 시간 ({source, select, automation {자동} manual {수동} other {{source}}}){detail}",
   "status.auto.nat_vent": "자연 환기",

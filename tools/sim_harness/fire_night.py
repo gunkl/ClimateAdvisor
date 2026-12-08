@@ -13,9 +13,9 @@ Three uses:
 
 * ``sweep()``: the blower thresholds (start gap, stop gap, dwell) over a set of fires, plant only, with the policy
   ``fireplace.circulation_next`` -- blower starts per fire, the shortest on and off runs, the fire room's peak and the
-  heat moved to the hallway.  ``python -I -m tools.sim_harness.fire_night sweep``.
+  heat moved to the hallway.  ``python -m tools.sim_harness.fire_night sweep``.
 * ``tail_hours()``: how long after the fire goes out the fire room takes to come back within 1 F of the hallway with
-  no blower (the learning tail without a room sensor).  ``python -I -m tools.sim_harness.fire_night tail``.
+  no blower (the learning tail without a room sensor).  ``python -m tools.sim_harness.fire_night tail``.
 * ``run_fire_night(spec)``: a closed-loop evening against the REAL coordinator and engine (fakehass), recording the
   realised events as an ordinary scenario (``tools/simulations/pending/fireplace_1545_*.json``).
 """
@@ -453,6 +453,49 @@ def _pending_specs() -> list[tuple[FireNightSpec, str, bool]]:
             "no room sensor: the hold only, no circulation",
             False,
         ),
+        (
+            FireNightSpec(name="fireplace_1545_evening_open_plan_blower_cycles", fire=FIRES["open_plan"]),
+            "open-plan fire room: the gap closes to the stop threshold while the fire burns, the blower stops, then "
+            "starts again when the gap reopens",
+            True,
+        ),
+    ]
+
+
+def _hysteresis_assertions(res: FireNightResult, out_t: datetime) -> list[dict[str, Any]]:
+    """The mid-fire stop (gap down to 1 F) and the restart after it, from the realised run (Issue #1545 review)."""
+    circ = [(k, p, ts) for k, p, ts in res.event_log if k.startswith("fireplace_circulation_") and ts is not None]
+    stop = next(
+        ((p, ts) for k, p, ts in circ if k == "fireplace_circulation_stopped" and ts < out_t and p.get("gap_f")),
+        None,
+    )
+    if stop is None:
+        raise RuntimeError(f"{res.spec.name}: no blower stop while the fire burned (the hysteresis was not exercised)")
+    restart = next(
+        ((p, ts) for k, p, ts in circ if k == "fireplace_circulation_started" and stop[1] < ts < out_t), None
+    )
+    if restart is None:
+        raise RuntimeError(f"{res.spec.name}: the blower did not start again after its mid-fire stop")
+    first = next(p for k, p, ts in circ if k == "fireplace_circulation_started")
+    if first.get("gap_f") == restart[0].get("gap_f"):
+        raise RuntimeError(f"{res.spec.name}: the two starts carry the same gap; pick a fire that tells them apart")
+    return [
+        {
+            "at": _iso(stop[1] + timedelta(minutes=1)),
+            "expect": "event_emitted",
+            "track": "integration",
+            "event": "fireplace_circulation_stopped",
+            "payload_subset": {"gap_f": stop[0]["gap_f"]},
+            "reason": "While the fire still burns the gap closes to the 1 F stop threshold: the blower stops.",
+        },
+        {
+            "at": _iso(restart[1] + timedelta(minutes=1)),
+            "expect": "event_emitted",
+            "track": "integration",
+            "event": "fireplace_circulation_started",
+            "payload_subset": {"gap_f": restart[0]["gap_f"]},
+            "reason": "The gap reopens to the 3 F start threshold while the fire burns: the blower starts again.",
+        },
     ]
 
 
@@ -487,6 +530,8 @@ def record_pending() -> list[Path]:
                 "reason": "The fire ended: the comfort band (68 F) returns at once.",
             },
         ]
+        if spec.name.endswith("_blower_cycles"):
+            assertions.extend(_hysteresis_assertions(res, out_t))
         if circulates:
             assertions.append(
                 {
@@ -528,7 +573,10 @@ def record_pending() -> list[Path]:
     return out
 
 
-if __name__ == "__main__":  # python -I -m tools.sim_harness.fire_night sweep|tail|record
+if __name__ == "__main__":  # python -m tools.sim_harness.fire_night sweep|tail|record
+    from tools.sim_harness.ha_stubs import install_ha_stubs  # noqa: PLC0415  (the policy imports the package)
+
+    install_ha_stubs()
     what = sys.argv[1] if len(sys.argv) > 1 else "sweep"
     if what == "record":
         for p in record_pending():

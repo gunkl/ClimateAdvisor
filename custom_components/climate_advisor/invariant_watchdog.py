@@ -1334,6 +1334,8 @@ def _p7_runs(inp: PromiseInput, cfg: PromiseConfig) -> list[dict[str, Any]]:
             return False
         if _p7_unoccupied(r, away_tl) or _state_at(vent_tl, r.ts):
             return False
+        if r.fireplace_hold is True:
+            return False  # Issue #1545: the fireplace hold, excused like Away (heating held at the Away range)
         if any(e.start_ts <= r.ts and (e.end_ts is None or e.end_ts >= r.ts) for e in inp.episodes):
             return False
         if (

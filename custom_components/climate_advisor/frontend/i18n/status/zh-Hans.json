@@ -5,7 +5,7 @@
   "status.auto.active_guest": "已启用（访客）",
   "status.auto.active_vacation": "已启用（度假）",
   "status.auto.disabled": "已停用",
-  "status.auto.fireplace_away": "壁炉开启且无人在家：采用离家温度，不制冷，不开风扇",
+  "status.auto.fireplace_away": "壁炉开启且无人在家：采用离家温度，制冷等到火熄灭后再进行",
   "status.auto.grace_note": " · 暂停期（{source, select, automation {自动} manual {手动} other {{source}}}）{detail}",
   "status.auto.grace_period": "暂停期（{source, select, automation {自动} manual {手动} other {{source}}}）{detail}",
   "status.auto.nat_vent": "自然通风",

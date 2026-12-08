@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "Thermal learning is paused since {since}: the models keep what they know and learn nothing new",
   "dashboard.status.thermal_learning_tail": "Thermal learning resumes at {time}: the other heat source's heat still lingers in the house",
   "dashboard.status.thermal_learning_off": "Thermal learning is off because learning is turned off in Settings: the models keep what they know and learn nothing new",
-  "dashboard.status.fireplace_on": "Fireplace on: no cooling and no whole-house fan while it burns",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Fireplace on: no cooling and no whole-house fan while it burns} other {Fireplace on: no cooling while it burns}}",
   "dashboard.status.fireplace_on_circulating": "Fireplace on: the blower is spreading its heat, with no cooling while it burns",
   "dashboard.status.fireplace_signal_unavailable": "The fireplace signal can't be read, so Climate Advisor keeps treating the fireplace as burning",
   "dashboard.status.fireplace_tail": "Thermal learning resumes once the fireplace's heat has spread through the house",

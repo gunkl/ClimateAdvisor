@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 STATE_KEY = "fireplace"
@@ -147,7 +147,9 @@ class FireplaceSession:
     signal last turned on (the six-hour helper rule counts from it); ``off_at`` is when the fire ended and the
     learning tail started (None once the tail is over). ``blower_on`` is Climate Advisor's own circulation;
     ``blower_declined`` is True once the occupant changed the blower during a fire (Climate Advisor leaves it alone
-    until the fire ends).
+    until the fire ends). ``blower_off_pending`` is True while Climate Advisor's own circulation has ended but the
+    blower-off command could not be sent yet (thermostat not loaded, no usable fan mode, observe-only): it is retried
+    on every step until it is sent or the blower reads off.
     """
 
     active: bool = False
@@ -164,6 +166,7 @@ class FireplaceSession:
     signal_lost_since: datetime | None = None
     signal_lost_notified: bool = False
     auto_off_sent: bool = False
+    blower_off_pending: bool = False
 
     # ---- the signal ----------------------------------------------------------------------------------------------
 
@@ -329,6 +332,8 @@ class FireplaceSession:
 
     def set_blower(self, on: bool, now: datetime) -> bool:
         """Record Climate Advisor's own circulation. True when it changed."""
+        if on:
+            self.blower_off_pending = False
         if on == self.blower_on:
             return False
         self.blower_on = on
@@ -354,6 +359,7 @@ class FireplaceSession:
             "signal_lost_since": _iso(self.signal_lost_since),
             "signal_lost_notified": self.signal_lost_notified,
             "auto_off_sent": self.auto_off_sent,
+            "blower_off_pending": self.blower_off_pending,
         }
 
     @classmethod
@@ -377,11 +383,5 @@ class FireplaceSession:
             signal_lost_since=_parse(raw.get("signal_lost_since")),
             signal_lost_notified=raw.get("signal_lost_notified") is True,
             auto_off_sent=raw.get("auto_off_sent") is True,
+            blower_off_pending=raw.get("blower_off_pending") is True,
         )
-
-
-def tail_end_hint(session: FireplaceSession, *, has_room_sensor: bool) -> datetime | None:
-    """When the tail ends at the latest (the fixed tail, or the cap with a room sensor); None without a tail."""
-    if session.off_at is None or session.active:
-        return None
-    return session.off_at + timedelta(seconds=TAIL_MAX_S if has_room_sensor else TAIL_FIXED_S)

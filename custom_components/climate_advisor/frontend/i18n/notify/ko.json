@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "규칙 2 상태 백스톱: 송풍기가 켜진 뒤 온도 조절기가 {mode}(으)로 전환되어 함께 {action} 중입니다({seconds}초) — 송풍기를 끕니다(최신 조작 우선)",
   "notify.whf_reason_backstop_suppress_hvac": "규칙 2 상태 백스톱: 작동 중인 송풍기와 함께 온도 조절기가 {action}({mode}) 상태입니다({seconds}초) — 난방/냉방을 억제합니다(송풍기가 더 최근 조작)",
   "notify.whf_reason_fan_not_running": "송풍기가 작동하지 않음",
+  "notify.whf_reason_fireplace": "벽난로가 타는 동안 집 전체 환기 송풍기 작동 중",
   "notify.whf_reason_no_conflict": "충돌 없음",
   "notify.whf_reason_not_a_whf": "집 전체 환기 송풍기 설치가 아님",
   "notify.whf_reason_occupant_fan_after_hvac": "거주자가 냉난방({mode}) 후 송풍기를 켬 — 최신 조작 우선",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "모든 문과 창문이 닫힌 상태에서 집 전체 환기 송풍기가 작동 중이며 Climate Advisor가 끄지 못했습니다: {detail}. 리모컨이나 벽 스위치로 끄거나 창문을 여세요.",
   "notify.whf_stop_failed_detail_attempts": "끄기 명령 {attempts, plural, other {#회}} 후에도 송풍기가 계속 작동 중이었음",
   "notify.whf_stop_failed_detail_control_off": "제어 엔티티가 이미 꺼짐으로 표시됨(펌웨어가 리모컨 전원 상태를 반영하지 않을 수 있음)",
+  "notify.whf_stopped_fireplace": "벽난로가 타고 있어 Climate Advisor가 집 전체 환기 송풍기를 껐습니다. 안전을 위해 불이 타는 동안 집 전체 환기 송풍기는 꺼진 상태로 유지됩니다.",
   "notify.whf_stopped_rule2": "난방/냉방이 나중에 켜졌으므로 Climate Advisor가 집 전체 환기 송풍기를 껐습니다. 송풍기와 난방/냉방은 동시에 작동하지 않으며, 가장 최근 조작이 우선합니다.",
   "notify.whf_stopped_sealed": "모니터링 중인 모든 문과 창문이 닫혀 있어 Climate Advisor가 집 전체 환기 송풍기를 껐습니다. 창문이 열릴 때까지 송풍기를 다시 켜지 않습니다."
 }

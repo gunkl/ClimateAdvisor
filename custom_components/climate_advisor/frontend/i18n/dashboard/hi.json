@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "थर्मल लर्निंग {since} से रुकी हुई है: मॉडल अपनी जानकारी रखते हैं और कुछ नया नहीं सीखते",
   "dashboard.status.thermal_learning_tail": "थर्मल लर्निंग {time} पर फिर से शुरू होगी: दूसरे स्रोत की गर्मी अभी घर में बाकी है",
   "dashboard.status.thermal_learning_off": "थर्मल लर्निंग बंद है क्योंकि सेटिंग्स में लर्निंग बंद है: मॉडल अपनी जानकारी रखते हैं और कुछ नया नहीं सीखते",
-  "dashboard.status.fireplace_on": "फ़ायरप्लेस चालू: जलने तक कूलिंग और पूरे घर का पंखा बंद",
+  "dashboard.status.fireplace_on": "{whf, select, yes {फ़ायरप्लेस चालू: जलने तक कूलिंग और पूरे घर का पंखा बंद} other {फ़ायरप्लेस चालू: जलने तक कूलिंग बंद}}",
   "dashboard.status.fireplace_on_circulating": "फ़ायरप्लेस चालू: ब्लोअर उसकी गर्मी फैला रहा है, जलने तक कूलिंग बंद",
   "dashboard.status.fireplace_signal_unavailable": "फ़ायरप्लेस सिग्नल पढ़ा नहीं जा सकता, इसलिए Climate Advisor उसे जलता हुआ मानता रहता है",
   "dashboard.status.fireplace_tail": "फ़ायरप्लेस की गर्मी पूरे घर में फैलने के बाद थर्मल लर्निंग फिर शुरू होगी",

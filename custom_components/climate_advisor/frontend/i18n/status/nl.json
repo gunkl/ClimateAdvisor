@@ -5,7 +5,7 @@
   "status.auto.active_guest": "actief (gasten)",
   "status.auto.active_vacation": "actief (vakantie)",
   "status.auto.disabled": "uitgeschakeld",
-  "status.auto.fireplace_away": "Haard aan en niemand thuis: de afwezigheidstemperaturen gelden, zonder koeling en zonder ventilatoren",
+  "status.auto.fireplace_away": "Haard aan en niemand thuis: de afwezigheidstemperaturen gelden, en de koeling wacht tot het vuur uit is",
   "status.auto.grace_note": " · pauze ({source, select, automation {automatisering} manual {handmatig} other {{source}}}){detail}",
   "status.auto.grace_period": "pauzeperiode ({source, select, automation {automatisering} manual {handmatig} other {{source}}}){detail}",
   "status.auto.nat_vent": "natuurlijke ventilatie",

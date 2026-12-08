@@ -5,7 +5,7 @@
   "status.auto.active_guest": "ativo (convidados)",
   "status.auto.active_vacation": "ativo (férias)",
   "status.auto.disabled": "desativado",
-  "status.auto.fireplace_away": "Lareira acesa e ninguém em casa: aplicam-se as temperaturas de ausência, sem arrefecimento nem ventoinhas",
+  "status.auto.fireplace_away": "Lareira acesa e ninguém em casa: aplicam-se as temperaturas de ausência, e o arrefecimento espera até o fogo se apagar",
   "status.auto.grace_note": " · pausa ({source, select, automation {automática} manual {manual} other {{source}}}){detail}",
   "status.auto.grace_period": "período de pausa ({source, select, automation {automática} manual {manual} other {{source}}}){detail}",
   "status.auto.nat_vent": "ventilação natural",

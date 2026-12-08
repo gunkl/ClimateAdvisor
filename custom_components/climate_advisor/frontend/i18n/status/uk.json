@@ -5,7 +5,7 @@
   "status.auto.active_guest": "активна (гості)",
   "status.auto.active_vacation": "активна (відпустка)",
   "status.auto.disabled": "вимкнена",
-  "status.auto.fireplace_away": "Камін горить, а вдома нікого: діють температури під час відсутності, без охолодження і без вентиляторів",
+  "status.auto.fireplace_away": "Камін горить, а вдома нікого: діють температури під час відсутності, а охолодження чекає, поки вогонь згасне",
   "status.auto.grace_note": " · пауза ({source, select, automation {автоматизація} manual {вручну} other {{source}}}){detail}",
   "status.auto.grace_period": "період паузи ({source, select, automation {автоматизація} manual {вручну} other {{source}}}){detail}",
   "status.auto.nat_vent": "природна вентиляція",

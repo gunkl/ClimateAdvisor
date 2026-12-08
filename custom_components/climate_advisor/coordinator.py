@@ -1410,6 +1410,22 @@ def _restore_briefing_text(text: str, wire: Any) -> str:
     return text
 
 
+# Issue #1545: zones that share one fireplace signal send one turn-off and one notice (hass.data, keyed by entity, why).
+_FIREPLACE_TURN_OFF_KEY = "climate_advisor_fireplace_turn_off"
+_FIREPLACE_TURN_OFF_DEDUPE_S = 600.0
+
+# Issue #1545: the fireplace notices, spelled out so the catalog check sees every key in use.
+_FIREPLACE_NOTIFY_KEYS: dict[str, str] = {
+    "ceiling": "notify.fireplace_ceiling",
+    "margin": "notify.fireplace_margin",
+    "rising": "notify.fireplace_rising",
+    "extreme": "notify.fireplace_extreme",
+    "signal_lost": "notify.fireplace_signal_lost",
+    "auto_off": "notify.fireplace_auto_off",
+    "away_off": "notify.fireplace_away_off",
+}
+
+
 class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     """Coordinate all Climate Advisor activities."""
 
@@ -3054,6 +3070,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.config.get(CONF_FIREPLACE_ENTITY)
             or self._fireplace_session().active
             or self._fireplace_session().off_at is not None
+            or self._fireplace_session().blower_off_pending
         ):
             self._spawn(self._async_fireplace_update("tick"))  # Issue #1545: notices, the blower, the tail, 6 h rule
         try:  # Issue #1690: the decision dew point's 5-minute sample (nothing is decided here)
@@ -3384,7 +3401,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # the live signal is read again at setup and wins.
         self._fireplace = FireplaceSession.from_state(state.get(FIREPLACE_STATE_KEY))
         if not self.config.get(CONF_FIREPLACE_ENTITY):
-            self._fireplace = FireplaceSession()  # the fireplace was removed from the options: nothing to restore
+            self._fireplace_reset_session()  # the fireplace was removed from the options: nothing else to restore
         self._fireplace_push_engine()
         if self._fireplace_session().active or self._fireplace_session().off_at is not None:
             _LOGGER.info(
@@ -7366,6 +7383,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._fireplace = session
         return session
 
+    def _fireplace_reset_session(self) -> None:
+        """Forget the fireplace session (the signal was removed from the options), keeping one thing: a blower that
+        Climate Advisor's circulation left on (or could not yet turn off) still gets its off command, retried on the
+        tick until it is sent or the blower reads off."""
+        old = self._fireplace_session()
+        fresh = FireplaceSession()
+        fresh.blower_off_pending = old.blower_on or old.blower_off_pending
+        self._fireplace = fresh
+        if fresh.blower_off_pending:
+            _LOGGER.info("Fireplace removed from the options while circulating: the blower-off is sent next")
+
     def _fireplace_entity(self) -> str | None:
         entity = self.config.get(CONF_FIREPLACE_ENTITY)
         return str(entity) if entity else None
@@ -7436,6 +7464,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             has_room_sensor=has_room,
         )
 
+    def _fireplace_held_f(self) -> float | None:
+        """The heating floor the fireplace hold keeps now (internal degF), None when no hold applies (nobody home)."""
+        try:
+            hold = self.current_hold()
+        except Exception:  # noqa: BLE001 - a surface value, never fatal
+            return None
+        if hold is None or getattr(hold, "fireplace", False) is not True:
+            return None
+        return float(hold.band.floor)
+
+    def _fireplace_zone_has_whf(self) -> bool:
+        return self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH)
+
     def fireplace_status(self) -> dict[str, Any] | None:
         """The Status / API / diagnostics / AI view of the fireplace, None when the zone has none configured."""
         entity = self._fireplace_entity()
@@ -7447,6 +7488,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "on": session.active,
             "since": session.on_since.isoformat() if session.on_since else None,
             "hold": self.automation_engine.fireplace_hold_active() is True,
+            "held_f": self._fireplace_held_f(),
+            "whf": self._fireplace_zone_has_whf(),
             "circulating": session.blower_on,
             "blower_left_to_occupant": session.blower_declined,
             "learning_masked": session.active or session.off_at is not None,
@@ -7460,9 +7503,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         entities = [e for e in (self._fireplace_entity(), self._fireplace_room_entity()) if e]
         if not entities:
             if self._fireplace_session().active or self._fireplace_session().blower_on:
-                self._fireplace = FireplaceSession()  # the fireplace was removed from the options
+                self._fireplace_reset_session()  # the fireplace was removed from the options
                 self._fireplace_push_engine()
-            return
+            if not self._fireplace_session().blower_off_pending:
+                return
+        # The thermostat too: a blower-off still owed is sent as soon as the thermostat loads (it is ignored otherwise).
+        climate = self.config.get("climate_entity")
+        if climate:
+            entities.append(str(climate))
         self._unsub_listeners.append(
             async_track_state_change_event(self.hass, entities, self._zone_scoped(self._async_fireplace_changed))
         )
@@ -7471,12 +7519,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         def _initial_read(_now: Any) -> None:
             # the live signal read once setup is done (a fire lit while Home Assistant was down; the restored session
             # already holds the lockout it had)
-            self.hass.async_create_task(self._async_fireplace_update("setup"))
+            self._spawn(self._async_fireplace_update("setup"))
 
         self._unsub_listeners.append(_call_later(self, 1, self._zone_scoped_sync(_initial_read)))
 
     async def _async_fireplace_changed(self, event: Event) -> None:
-        trigger = "signal" if event.data.get("entity_id") == self._fireplace_entity() else "room"
+        entity_id = event.data.get("entity_id")
+        if entity_id == self._fireplace_entity():
+            trigger = "signal"
+        elif entity_id == self._fireplace_room_entity():
+            trigger = "room"
+        elif self._fireplace_session().blower_off_pending:
+            trigger = "thermostat"
+        else:
+            return  # a thermostat update with no blower-off owed
         await self._async_fireplace_update(trigger)
 
     async def _async_fireplace_update(self, trigger: str) -> None:
@@ -7491,6 +7547,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         session = self._fireplace_session()
         entity = self._fireplace_entity()
         changed = False
+        if session.blower_off_pending:
+            changed = await self._fireplace_retry_blower_off(now)
         if entity is None:
             if session.active or session.blower_on:
                 if session.blower_on:
@@ -7530,7 +7588,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._learning_close_windows("fireplace on")
         self._append_occupancy_chart_row(None)
         self._emit_event(
-            "fireplace_on", {"zone": self._indoor_zone_title(), "fan_stopped": stopped, "since": now.isoformat()}
+            "fireplace_on",
+            {
+                "zone": self._indoor_zone_title(),
+                "fan_stopped": stopped,
+                "since": now.isoformat(),
+                "held_f": self._fireplace_held_f(),
+                "whf": self._fireplace_zone_has_whf(),
+            },
         )
         await self._fireplace_reapply()
 
@@ -7585,10 +7650,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return bool(due)
 
     async def _fireplace_notify(self, kind: str, **params: Any) -> None:
-        title_key = "fireplace_extreme" if kind == ALERT_EXTREME else "fireplace"
+        title_key = "notify.title.fireplace_extreme" if kind == ALERT_EXTREME else "notify.title.fireplace"
         await self.automation_engine._notify(
-            i18n.Msg(f"notify.fireplace_{kind}", zone=self._indoor_zone_title(), **params),
-            i18n.Msg(f"notify.title.{title_key}", zone=self._indoor_zone_title()),
+            i18n.Msg(_FIREPLACE_NOTIFY_KEYS[kind], zone=self._indoor_zone_title(), **params),
+            i18n.Msg(title_key, zone=self._indoor_zone_title()),
             "fireplace",
             observe_only_ok=True,
             log_trigger=self._fireplace_entity(),
@@ -7604,7 +7669,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         domain = signal_domain(entity)
         if entity is None or domain not in CONTROLLABLE_DOMAINS:
             return False
-        observing = bool(getattr(self.automation_engine, "dry_run", False))
+        # Zones sharing one fireplace signal: the first zone turns it off and notifies; the others stand aside.
+        if _refuse_if_shut_down(self, "turn the fireplace off", label=_coordinator_label):
+            return False
+        shared: dict[tuple[str, str], datetime] = self.hass.data.setdefault(_FIREPLACE_TURN_OFF_KEY, {})
+        now = dt_util.now()
+        done_at = shared.get((entity, why))
+        if isinstance(done_at, datetime) and 0 <= seconds_since(done_at, now=now) < _FIREPLACE_TURN_OFF_DEDUPE_S:
+            _LOGGER.info("Fireplace turn-off (%s): zone=%s already handled by another zone", why, self._zone_log_id())
+            return False
+        shared[(entity, why)] = now
+        observing = self.automation_engine.dry_run is True
         _LOGGER.info(
             "Fireplace turn-off (%s): zone=%s entity=%s%s",
             why,
@@ -7634,10 +7709,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Fireplace turn-off on leaving failed", exc_info=True)
 
     def _fireplace_blower_live_on(self) -> bool | None:
-        """Whether the thermostat's blower runs now by its own attributes (None: no thermostat state)."""
+        """Whether the thermostat's blower runs now, by its attributes (None: no thermostat state or unavailable)."""
         cs = self.hass.states.get(self.config.get("climate_entity", ""))
-        if cs is None:
-            return None
+        if cs is None or cs.state in ("unavailable", "unknown"):
+            return None  # a thermostat dropping out is not the occupant changing the blower
         return is_thermostat_fan_physically_active(
             str(cs.attributes.get("fan_mode") or ""),
             str(cs.attributes.get("hvac_action") or ""),
@@ -7651,8 +7726,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         session = self._fireplace_session()
         if not self._fireplace_circulation_possible():
             return await self._fireplace_set_blower(False, now) if session.blower_on else False
-        if session.blower_declined:
-            return False
+        if session.blower_declined or session.blower_off_pending:
+            return False  # theirs; or Climate Advisor's own off is still to be sent (retried first, every step)
         live = self._fireplace_blower_live_on()
         settled = session.blower_changed_at is None or seconds_since(session.blower_changed_at, now=now) >= 120
         if live is not None and settled and live != session.blower_on:
@@ -7678,6 +7753,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return False  # refused recently (no usable fan mode, observe only): retried every 30 minutes
         return await self._fireplace_set_blower(want, now, gap=gap)
 
+    async def _fireplace_retry_blower_off(self, now: datetime) -> bool:
+        """Send the blower-off that Climate Advisor's circulation still owes. True when the pending off cleared."""
+        session = self._fireplace_session()
+        off = self.automation_engine.fireplace_blower_reads_off()
+        if off is None:
+            return False  # the thermostat is not loaded yet: the next step (tick, or the thermostat appearing) retries
+        if not off and not await self.automation_engine.command_fireplace_circulation(False):
+            return False
+        session.blower_off_pending = False
+        _LOGGER.info("Fireplace circulation: the pending blower-off is done (%s)", "already off" if off else "sent")
+        if not off:
+            self._emit_event("fireplace_circulation_stopped", {"zone": self._indoor_zone_title(), "gap_f": None})
+        return True
+
     async def _fireplace_set_blower(self, on: bool, now: datetime, *, gap: float | None = None) -> bool:
         session = self._fireplace_session()
         sent = await self.automation_engine.command_fireplace_circulation(on)
@@ -7687,6 +7776,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._fireplace_circ_refused_at = None
         session.set_blower(on, now)
         self._fireplace_push_engine()
+        if not on and not sent:
+            # The circulation is over but the off could not be sent (the thermostat is not loaded yet, offers no usable
+            # fan mode, or observe-only): keep it pending and retry it on every step until it is sent.
+            session.blower_off_pending = True
+            _LOGGER.info("Fireplace circulation ended; the blower-off could not be sent yet and is retried")
+            return True
         _payload = {"zone": self._indoor_zone_title(), "gap_f": round(gap, 1) if gap is not None else None}
         if on:
             self._emit_event("fireplace_circulation_started", _payload)
@@ -17160,7 +17255,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1544: P7 judges the DEFENDED view (a side the safety release runs now is judged).
             serves_heat=service.defends("heat"),
             serves_cool=service.defends("cool"),
+            fireplace_hold=self._promise_fireplace_hold(),
         )
+
+    def _promise_fireplace_hold(self) -> bool | None:
+        """Issue #1545: whether the fireplace hold is on now, for the comfort-kept promise (None: no engine)."""
+        held = getattr(getattr(self, "automation_engine", None), "fireplace_hold_active", None)
+        if not callable(held):
+            return None
+        return held() is True
 
     def _promise_occupancy(self) -> str | None:
         """The occupancy mode Climate Advisor acts on now, for the comfort-kept promise (Issues #1411/#1412).

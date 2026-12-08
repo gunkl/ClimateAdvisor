@@ -5,7 +5,7 @@
   "status.auto.active_guest": "actif (invités)",
   "status.auto.active_vacation": "actif (vacances)",
   "status.auto.disabled": "désactivé",
-  "status.auto.fireplace_away": "Cheminée allumée et personne à la maison : les températures d'absence s'appliquent, sans rafraîchissement ni ventilateur",
+  "status.auto.fireplace_away": "Cheminée allumée et personne à la maison : les températures d'absence s'appliquent, et le rafraîchissement attend que le feu soit éteint",
   "status.auto.grace_note": " · pause ({source, select, automation {automatique} manual {manuelle} other {{source}}}){detail}",
   "status.auto.grace_period": "pause ({source, select, automation {automatique} manual {manuelle} other {{source}}}){detail}",
   "status.auto.nat_vent": "ventilation naturelle",

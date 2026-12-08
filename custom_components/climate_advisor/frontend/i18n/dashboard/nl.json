@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "Thermisch leren staat gepauzeerd sinds {since}: de modellen houden wat ze weten en leren niets nieuws",
   "dashboard.status.thermal_learning_tail": "Thermisch leren gaat verder om {time}: de warmte van de andere bron werkt in huis nog na",
   "dashboard.status.thermal_learning_off": "Thermisch leren staat uit omdat leren in de instellingen is uitgeschakeld: de modellen houden wat ze weten en leren niets nieuws",
-  "dashboard.status.fireplace_on": "Haard aan: geen koeling en geen huisventilator zolang hij brandt",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Haard aan: geen koeling en geen huisventilator zolang hij brandt} other {Haard aan: geen koeling zolang hij brandt}}",
   "dashboard.status.fireplace_on_circulating": "Haard aan: de ventilator verspreidt de warmte, zonder koeling zolang hij brandt",
   "dashboard.status.fireplace_signal_unavailable": "Het haardsignaal is niet leesbaar, dus Climate Advisor behandelt de haard nog als brandend",
   "dashboard.status.fireplace_tail": "Thermisch leren gaat verder zodra de warmte van de haard zich door het huis heeft verspreid",

@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "zabezpieczenie stanu reguły 2: termostat przełączył się na {mode} po włączeniu wentylatora i pracuje ({action}) obok niego ({seconds} s) — zatrzymanie wentylatora (wygrywa najnowsze działanie)",
   "notify.whf_reason_backstop_suppress_hvac": "zabezpieczenie stanu reguły 2: termostat pracuje ({action}, {mode}) obok działającego wentylatora ({seconds} s) — wstrzymanie ogrzewania/chłodzenia (wentylator jest nowszym działaniem)",
   "notify.whf_reason_fan_not_running": "wentylator nie działa",
+  "notify.whf_reason_fireplace": "wentylator całego domu działa, gdy pali się kominek",
   "notify.whf_reason_no_conflict": "brak konfliktu",
   "notify.whf_reason_not_a_whf": "to nie jest instalacja wentylatora całego domu",
   "notify.whf_reason_occupant_fan_after_hvac": "mieszkaniec włączył wentylator po HVAC ({mode}) — wygrywa najnowsze działanie",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "Wentylator całego domu działa przy zamkniętych wszystkich drzwiach i oknach, a Climate Advisor nie zdołał go zatrzymać: {detail}. Wyłącz go pilotem lub wyłącznikiem ściennym albo otwórz okno.",
   "notify.whf_stop_failed_detail_attempts": "wentylator nadal działał po {attempts, plural, one {# poleceniu wyłączenia} few {# poleceniach wyłączenia} many {# poleceniach wyłączenia} other {# poleceniach wyłączenia}}",
   "notify.whf_stop_failed_detail_control_off": "encja sterująca już wskazuje wyłączenie (oprogramowanie może nie odzwierciedlać stanu zasilania z pilota)",
+  "notify.whf_stopped_fireplace": "Climate Advisor wyłączył wentylator całego domu, ponieważ pali się kominek. Ze względów bezpieczeństwa wentylator całego domu pozostaje wyłączony, dopóki pali się ogień.",
   "notify.whf_stopped_rule2": "Climate Advisor wyłączył wentylator całego domu, ponieważ po nim włączono ogrzewanie/chłodzenie. Wentylator i ogrzewanie/chłodzenie nigdy nie działają razem, a obowiązuje ostatnia zmiana.",
   "notify.whf_stopped_sealed": "Climate Advisor wyłączył wentylator całego domu, ponieważ wszystkie monitorowane drzwi i okna są zamknięte. Nie uruchomi go ponownie, dopóki nie zostanie otwarte okno."
 }

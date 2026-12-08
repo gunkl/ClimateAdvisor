@@ -5,7 +5,7 @@
   "status.auto.active_guest": "aktywna (goście)",
   "status.auto.active_vacation": "aktywna (wakacje)",
   "status.auto.disabled": "wyłączona",
-  "status.auto.fireplace_away": "Kominek włączony i nikogo nie ma w domu: obowiązują temperatury podczas nieobecności, bez chłodzenia i bez wentylatorów",
+  "status.auto.fireplace_away": "Kominek włączony i nikogo nie ma w domu: obowiązują temperatury podczas nieobecności, a chłodzenie czeka, aż ogień zgaśnie",
   "status.auto.grace_note": " · wstrzymanie ({source, select, automation {automatyzacja} manual {ręczne} other {{source}}}){detail}",
   "status.auto.grace_period": "okres wstrzymania ({source, select, automation {automatyzacja} manual {ręczne} other {{source}}}){detail}",
   "status.auto.nat_vent": "wentylacja naturalna",

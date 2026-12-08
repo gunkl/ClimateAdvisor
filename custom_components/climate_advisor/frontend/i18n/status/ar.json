@@ -5,7 +5,7 @@
   "status.auto.active_guest": "نشط (ضيوف)",
   "status.auto.active_vacation": "نشط (إجازة)",
   "status.auto.disabled": "معطّل",
-  "status.auto.fireplace_away": "المدفأة قيد التشغيل ولا أحد في المنزل: تُطبّق درجات حرارة الغياب، بلا تبريد وبلا مراوح",
+  "status.auto.fireplace_away": "المدفأة قيد التشغيل ولا أحد في المنزل: تُطبّق درجات حرارة الغياب، وينتظر التبريد حتى تنطفئ النار",
   "status.auto.grace_note": " · فترة الإيقاف المؤقت ({source, select, automation {تلقائي} manual {يدوي} other {{source}}}){detail}",
   "status.auto.grace_period": "فترة الإيقاف المؤقت ({source, select, automation {تلقائي} manual {يدوي} other {{source}}}){detail}",
   "status.auto.nat_vent": "تهوية طبيعية",

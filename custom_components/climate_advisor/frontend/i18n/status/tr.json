@@ -5,7 +5,7 @@
   "status.auto.active_guest": "etkin (misafir)",
   "status.auto.active_vacation": "etkin (tatil)",
   "status.auto.disabled": "devre dışı",
-  "status.auto.fireplace_away": "Şömine açık ve evde kimse yok: evde yokken sıcaklıkları geçerli, soğutma ve fan yok",
+  "status.auto.fireplace_away": "Şömine açık ve evde kimse yok: evde yokken sıcaklıkları geçerli, soğutma ateş sönene kadar bekler",
   "status.auto.grace_note": " · duraklatma ({source, select, automation {otomasyon} manual {manuel} other {{source}}}){detail}",
   "status.auto.grace_period": "duraklatma süresi ({source, select, automation {otomasyon} manual {manuel} other {{source}}}){detail}",
   "status.auto.nat_vent": "doğal havalandırma",

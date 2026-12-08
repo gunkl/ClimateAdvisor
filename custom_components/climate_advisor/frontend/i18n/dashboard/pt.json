@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "A aprendizagem térmica está em pausa desde {since}: os modelos mantêm o que sabem e não aprendem nada de novo",
   "dashboard.status.thermal_learning_tail": "A aprendizagem térmica retoma às {time}: o calor da outra fonte ainda persiste na casa",
   "dashboard.status.thermal_learning_off": "A aprendizagem térmica está desligada porque a aprendizagem está desativada nas definições: os modelos mantêm o que sabem e não aprendem nada de novo",
-  "dashboard.status.fireplace_on": "Lareira acesa: sem arrefecimento nem ventoinha de toda a casa enquanto arde",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Lareira acesa: sem arrefecimento nem ventoinha de toda a casa enquanto arde} other {Lareira acesa: sem arrefecimento enquanto arde}}",
   "dashboard.status.fireplace_on_circulating": "Lareira acesa: a ventoinha espalha o seu calor, sem arrefecimento enquanto arde",
   "dashboard.status.fireplace_signal_unavailable": "O sinal da lareira não pode ser lido, por isso o Climate Advisor continua a tratá-la como acesa",
   "dashboard.status.fireplace_tail": "A aprendizagem térmica é retomada quando o calor da lareira se tiver espalhado pela casa",

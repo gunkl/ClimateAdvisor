@@ -5,7 +5,7 @@
   "status.auto.active_guest": "attivo (ospiti)",
   "status.auto.active_vacation": "attivo (vacanza)",
   "status.auto.disabled": "disattivato",
-  "status.auto.fireplace_away": "Camino acceso e nessuno in casa: valgono le temperature di assenza, senza raffrescamento né ventole",
+  "status.auto.fireplace_away": "Camino acceso e nessuno in casa: valgono le temperature di assenza, e il raffrescamento attende che il fuoco sia spento",
   "status.auto.grace_note": " · pausa ({source, select, automation {automatica} manual {manuale} other {{source}}}){detail}",
   "status.auto.grace_period": "periodo di pausa ({source, select, automation {automatica} manual {manuale} other {{source}}}){detail}",
   "status.auto.nat_vent": "ventilazione naturale",

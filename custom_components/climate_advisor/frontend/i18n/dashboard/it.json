@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "L’apprendimento termico è in pausa da {since}: i modelli conservano ciò che sanno e non imparano nulla di nuovo",
   "dashboard.status.thermal_learning_tail": "L’apprendimento termico riprenderà alle {time}: il calore dell’altra fonte persiste ancora in casa",
   "dashboard.status.thermal_learning_off": "L’apprendimento termico è disattivato perché l’apprendimento è disattivato nelle impostazioni: i modelli conservano ciò che sanno e non imparano nulla di nuovo",
-  "dashboard.status.fireplace_on": "Camino acceso: niente raffrescamento né ventola per tutta la casa finché brucia",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Camino acceso: niente raffrescamento né ventola per tutta la casa finché brucia} other {Camino acceso: niente raffrescamento finché brucia}}",
   "dashboard.status.fireplace_on_circulating": "Camino acceso: la ventola distribuisce il suo calore, senza raffrescamento finché brucia",
   "dashboard.status.fireplace_signal_unavailable": "Il segnale del camino non è leggibile, quindi Climate Advisor continua a considerarlo acceso",
   "dashboard.status.fireplace_tail": "L'apprendimento termico riprende quando il calore del camino si è distribuito in casa",

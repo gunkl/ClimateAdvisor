@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "熱学習は{since}から一時停止中です。モデルは現在の内容を保持し、新しいことは学習しません",
   "dashboard.status.thermal_learning_tail": "熱学習は{time}に再開します。もう一方の熱源の熱がまだ家に残っています",
   "dashboard.status.thermal_learning_off": "設定で学習がオフになっているため、熱学習はオフです。モデルは現在の内容を保持し、新しいことは学習しません",
-  "dashboard.status.fireplace_on": "暖炉がオン：燃えている間、冷房と全館換気ファンは使いません",
+  "dashboard.status.fireplace_on": "{whf, select, yes {暖炉がオン：燃えている間、冷房と全館換気ファンは使いません} other {暖炉がオン：燃えている間は冷房を使いません}}",
   "dashboard.status.fireplace_on_circulating": "暖炉がオン：送風ファンが熱を広げています。燃えている間、冷房は使いません",
   "dashboard.status.fireplace_signal_unavailable": "暖炉の信号を読み取れないため、Climate Advisor は引き続き暖炉が燃えているものとして扱います",
   "dashboard.status.fireplace_tail": "暖炉の熱が家中に広がったら熱学習を再開します",

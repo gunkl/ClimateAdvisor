@@ -5,7 +5,7 @@
   "status.auto.active_guest": "有効（ゲスト）",
   "status.auto.active_vacation": "有効（バケーション）",
   "status.auto.disabled": "無効",
-  "status.auto.fireplace_away": "暖炉がオンで誰も家にいません：外出時の温度を適用し、冷房とファンは使いません",
+  "status.auto.fireplace_away": "暖炉がオンで誰も家にいません：外出時の温度を適用し、冷房は火が消えるまで待ちます",
   "status.auto.grace_note": " · 一時停止期間（{source, select, automation {自動} manual {手動} other {{source}}}）{detail}",
   "status.auto.grace_period": "一時停止期間（{source, select, automation {自動} manual {手動} other {{source}}}）{detail}",
   "status.auto.nat_vent": "自然換気",

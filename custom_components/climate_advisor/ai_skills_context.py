@@ -1537,10 +1537,14 @@ def _fireplace_line(coordinator: Any) -> str:
         if not isinstance(status, dict):
             return "  fireplace: none configured"
         parts = [f"  fireplace: {'on' if status.get('on') else 'off'} (signal {status.get('entity') or 'none'})"]
+        no_fan = ", no whole-house fan" if status.get("whf") else ""
         if status.get("hold"):
-            parts.append(", heating held at the Away range; no cooling, no whole-house fan")
+            held = status.get("held_f")
+            unit = getattr(coordinator, "config", {}).get("temp_unit", "fahrenheit")
+            at = f" ({format_temp(float(held), unit)})" if isinstance(held, (int, float)) else ""
+            parts.append(f", heating held at the Away range{at}; no cooling{no_fan}")
         elif status.get("on"):
-            parts.append(", nobody home: setback applies; no cooling, no fans")
+            parts.append(f", nobody home: setback applies; no cooling{no_fan}")
         if status.get("circulating"):
             parts.append(", blower circulating the fire's heat")
         if status.get("blower_left_to_occupant"):
@@ -3005,8 +3009,15 @@ def _render_thermostat_recalibration_ended(p: dict, unit: str) -> tuple[Cell, Ce
 
 @_msg_renderer
 def _render_fireplace_on(p: dict, unit: str) -> tuple[Cell, Cell]:
-    """Issue #1545: the fireplace signal turned on: heating held at the Away range, no cooling, no fans."""
-    return _m("fireplace_on_stopped_fan" if p.get("fan_stopped") else "fireplace_on"), _join([])
+    """Issue #1545: the fireplace signal turned on: heating held at the Away range (when someone is home), no cooling,
+    no whole-house fan (in a zone that has one)."""
+    held = p.get("held_f")
+    params: dict[str, Any] = {
+        "home": "yes" if isinstance(held, (int, float)) else "no",
+        "heat": _tp(held if isinstance(held, (int, float)) else 0.0, unit),
+        "whf": "yes" if p.get("whf") else "no",
+    }
+    return _m("fireplace_on_stopped_fan" if p.get("fan_stopped") else "fireplace_on", **params), _join([])
 
 
 @_msg_renderer

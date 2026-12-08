@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "regel-2-statusbackstop: thermostaat schakelde naar {mode} nadat de ventilator aanging en is actief ({action}) naast de ventilator ({seconds} s) — ventilator stoppen (nieuwste actie wint)",
   "notify.whf_reason_backstop_suppress_hvac": "regel-2-statusbackstop: thermostaat actief ({action}, {mode}) naast de draaiende ventilator ({seconds} s) — verwarmen/koelen onderdrukken (de ventilator is de nieuwere actie)",
   "notify.whf_reason_fan_not_running": "ventilator draait niet",
+  "notify.whf_reason_fireplace": "huisventilator draait terwijl een haard brandt",
   "notify.whf_reason_no_conflict": "geen conflict",
   "notify.whf_reason_not_a_whf": "geen huisventilator-installatie",
   "notify.whf_reason_occupant_fan_after_hvac": "bewoner zette de ventilator aan na HVAC ({mode}) — nieuwste actie wint",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "De huisventilator draait terwijl alle deuren en ramen dicht zijn en Climate Advisor kon hem niet stoppen: {detail}. Zet hem uit met de afstandsbediening of de wandschakelaar, of open een raam.",
   "notify.whf_stop_failed_detail_attempts": "de ventilator draaide nog na {attempts, plural, one {# uit-opdracht} other {# uit-opdrachten}}",
   "notify.whf_stop_failed_detail_control_off": "bedieningsentiteit staat al op uit (firmware geeft de vermogensstatus van de afstandsbediening mogelijk niet weer)",
+  "notify.whf_stopped_fireplace": "Climate Advisor heeft de huisventilator uitgezet omdat er een haard brandt. Voor de veiligheid blijft de huisventilator uit zolang er een vuur brandt.",
   "notify.whf_stopped_rule2": "Climate Advisor heeft de huisventilator uitgezet omdat daarna het verwarmen/koelen werd aangezet. De ventilator en het verwarmen/koelen draaien nooit samen; de meest recente wijziging wint.",
   "notify.whf_stopped_sealed": "Climate Advisor heeft de huisventilator uitgezet omdat alle bewaakte deuren en ramen dicht zijn. De ventilator start pas weer als er een raam opengaat."
 }

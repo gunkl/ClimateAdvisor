@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "열 학습이 {since}부터 일시 중지되어 있습니다. 모델은 아는 내용을 유지하고 새로운 것은 학습하지 않습니다",
   "dashboard.status.thermal_learning_tail": "열 학습은 {time}에 재개됩니다. 다른 열원의 열이 아직 집 안에 남아 있습니다",
   "dashboard.status.thermal_learning_off": "설정에서 학습이 꺼져 있어 열 학습이 꺼져 있습니다. 모델은 아는 내용을 유지하고 새로운 것은 학습하지 않습니다",
-  "dashboard.status.fireplace_on": "벽난로 켜짐: 타는 동안 냉방과 집 전체 환기 송풍기를 쓰지 않습니다",
+  "dashboard.status.fireplace_on": "{whf, select, yes {벽난로 켜짐: 타는 동안 냉방과 집 전체 환기 송풍기를 쓰지 않습니다} other {벽난로 켜짐: 타는 동안 냉방을 쓰지 않습니다}}",
   "dashboard.status.fireplace_on_circulating": "벽난로 켜짐: 송풍기가 열을 퍼뜨리고 있으며, 타는 동안 냉방은 쓰지 않습니다",
   "dashboard.status.fireplace_signal_unavailable": "벽난로 신호를 읽을 수 없어 Climate Advisor는 계속 벽난로가 타고 있는 것으로 봅니다",
   "dashboard.status.fireplace_tail": "벽난로의 열이 집 안에 퍼지면 열 학습이 다시 시작됩니다",

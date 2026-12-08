@@ -5,7 +5,7 @@
   "status.auto.active_guest": "activo (invitados)",
   "status.auto.active_vacation": "activo (vacaciones)",
   "status.auto.disabled": "desactivado",
-  "status.auto.fireplace_away": "Chimenea encendida y nadie en casa: se aplican las temperaturas de ausencia, sin refrigeración ni ventiladores",
+  "status.auto.fireplace_away": "Chimenea encendida y nadie en casa: se aplican las temperaturas de ausencia, y la refrigeración espera hasta que se apague el fuego",
   "status.auto.grace_note": " · pausa ({source, select, automation {automática} manual {manual} other {{source}}}){detail}",
   "status.auto.grace_period": "periodo de pausa ({source, select, automation {automática} manual {manual} other {{source}}}){detail}",
   "status.auto.nat_vent": "ventilación natural",

@@ -5,7 +5,7 @@
   "status.auto.active_guest": "active (guest)",
   "status.auto.active_vacation": "active (vacation)",
   "status.auto.disabled": "disabled",
-  "status.auto.fireplace_away": "Fireplace on and nobody home: the Away temperatures apply, with no cooling and no fans",
+  "status.auto.fireplace_away": "Fireplace on and nobody home: the Away temperatures apply, and cooling waits until the fire is out",
   "status.auto.grace_note": " · grace ({source, select, automation {automation} manual {manual} other {{source}}}){detail}",
   "status.auto.grace_period": "grace period ({source, select, automation {automation} manual {manual} other {{source}}}){detail}",
   "status.auto.nat_vent": "nat-vent",

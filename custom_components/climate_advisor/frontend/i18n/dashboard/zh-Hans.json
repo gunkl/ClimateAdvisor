@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "热学习自{since}起已暂停：模型保留已有内容，不再学习新内容",
   "dashboard.status.thermal_learning_tail": "热学习将在{time}恢复：另一个热源的热量仍残留在房屋中",
   "dashboard.status.thermal_learning_off": "热学习已关闭，因为设置中的学习已关闭：模型保留已有内容，不再学习新内容",
-  "dashboard.status.fireplace_on": "壁炉开启：燃烧期间不制冷，不开全屋换气扇",
+  "dashboard.status.fireplace_on": "{whf, select, yes {壁炉开启：燃烧期间不制冷，不开全屋换气扇} other {壁炉开启：燃烧期间不制冷}}",
   "dashboard.status.fireplace_on_circulating": "壁炉开启：风机正在输送其热量，燃烧期间不制冷",
   "dashboard.status.fireplace_signal_unavailable": "无法读取壁炉信号，因此 Climate Advisor 继续将壁炉视为在燃烧",
   "dashboard.status.fireplace_tail": "壁炉的热量散布到整个房屋后，热学习将恢复",

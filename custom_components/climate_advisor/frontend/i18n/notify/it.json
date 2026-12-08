@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "salvaguardia di stato regola 2: termostato passato a {mode} dopo l’accensione della ventola e in {action} accanto ad essa ({seconds} s) — arresto della ventola (prevale l’azione più recente)",
   "notify.whf_reason_backstop_suppress_hvac": "salvaguardia di stato regola 2: termostato in {action} ({mode}) accanto alla ventola in funzione ({seconds} s) — riscaldamento/raffrescamento soppresso (la ventola è l’azione più recente)",
   "notify.whf_reason_fan_not_running": "ventola ferma",
+  "notify.whf_reason_fireplace": "ventola per tutta la casa in funzione mentre brucia un camino",
   "notify.whf_reason_no_conflict": "nessun conflitto",
   "notify.whf_reason_not_a_whf": "non è un impianto con ventola per tutta la casa",
   "notify.whf_reason_occupant_fan_after_hvac": "l’occupante ha acceso la ventola dopo la climatizzazione ({mode}) — prevale l’azione più recente",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "La ventola per tutta la casa è in funzione con tutte le porte e finestre chiuse e Climate Advisor non è riuscito a fermarla: {detail}. Spegnerla dal telecomando o dall’interruttore a parete, oppure aprire una finestra.",
   "notify.whf_stop_failed_detail_attempts": "la ventola era ancora in funzione dopo {attempts, plural, one {# comando di spegnimento} many {# comandi di spegnimento} other {# comandi di spegnimento}}",
   "notify.whf_stop_failed_detail_control_off": "l’entità di controllo risulta già spenta (il firmware potrebbe non riflettere lo stato di alimentazione remoto)",
+  "notify.whf_stopped_fireplace": "Climate Advisor ha spento la ventola per tutta la casa perché un camino è acceso. Per sicurezza, la ventola per tutta la casa resta spenta finché brucia un fuoco.",
   "notify.whf_stopped_rule2": "Climate Advisor ha spento la ventola per tutta la casa perché il riscaldamento/raffrescamento è stato acceso dopo di essa. Ventola e riscaldamento/raffrescamento non funzionano mai insieme e prevale la modifica più recente.",
   "notify.whf_stopped_sealed": "Climate Advisor ha spento la ventola per tutta la casa perché tutte le porte e finestre monitorate sono chiuse. Non la riavvierà finché non si apre una finestra."
 }

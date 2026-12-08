@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "Thermisches Lernen ist seit {since} pausiert: Die Modelle behalten ihr Wissen und lernen nichts Neues",
   "dashboard.status.thermal_learning_tail": "Thermisches Lernen wird um {time} fortgesetzt: Die Wärme der anderen Quelle wirkt im Haus noch nach",
   "dashboard.status.thermal_learning_off": "Thermisches Lernen ist aus, weil das Lernen in den Einstellungen ausgeschaltet ist: Die Modelle behalten ihr Wissen und lernen nichts Neues",
-  "dashboard.status.fireplace_on": "Kamin an: keine Kühlung und kein Hausventilator, solange er brennt",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Kamin an: keine Kühlung und kein Hausventilator, solange er brennt} other {Kamin an: keine Kühlung, solange er brennt}}",
   "dashboard.status.fireplace_on_circulating": "Kamin an: Das Gebläse verteilt seine Wärme, ohne Kühlung, solange er brennt",
   "dashboard.status.fireplace_signal_unavailable": "Das Kamin-Signal ist nicht lesbar, daher behandelt Climate Advisor den Kamin weiter als brennend",
   "dashboard.status.fireplace_tail": "Thermisches Lernen wird fortgesetzt, sobald sich die Wärme des Kamins im Haus verteilt hat",

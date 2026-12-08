@@ -95,6 +95,7 @@
   "notify.whf_reason_backstop_stop_fan": "salvaguarda de estado da regra 2: termóstato mudou para {mode} depois de a ventoinha ligar e está em {action} ao lado ({seconds} s) — a parar a ventoinha (prevalece a ação mais recente)",
   "notify.whf_reason_backstop_suppress_hvac": "salvaguarda de estado da regra 2: termóstato em {action} ({mode}) ao lado da ventoinha em funcionamento ({seconds} s) — a suprimir aquecimento/arrefecimento (a ventoinha é a ação mais recente)",
   "notify.whf_reason_fan_not_running": "ventoinha parada",
+  "notify.whf_reason_fireplace": "ventoinha de toda a casa a funcionar enquanto arde uma lareira",
   "notify.whf_reason_no_conflict": "sem conflito",
   "notify.whf_reason_not_a_whf": "não é uma instalação de ventoinha de toda a casa",
   "notify.whf_reason_occupant_fan_after_hvac": "o ocupante ligou a ventoinha depois do AVAC ({mode}) — prevalece a ação mais recente",
@@ -107,6 +108,7 @@
   "notify.whf_stop_failed": "A ventoinha de toda a casa está a funcionar com todas as portas e janelas fechadas e o Climate Advisor não conseguiu pará-la: {detail}. Desligue-a no comando ou no interruptor de parede, ou abra uma janela.",
   "notify.whf_stop_failed_detail_attempts": "a ventoinha ainda estava a funcionar após {attempts, plural, one {# comando de desligar} many {# comandos de desligar} other {# comandos de desligar}}",
   "notify.whf_stop_failed_detail_control_off": "a entidade de controlo já indica desligado (o firmware pode não refletir o estado de alimentação remoto)",
+  "notify.whf_stopped_fireplace": "O Climate Advisor desligou a ventoinha de toda a casa porque há uma lareira acesa. Por segurança, a ventoinha de toda a casa fica desligada enquanto arde um fogo.",
   "notify.whf_stopped_rule2": "O Climate Advisor desligou a ventoinha de toda a casa porque o aquecimento/arrefecimento foi ligado depois dela. A ventoinha e o aquecimento/arrefecimento nunca funcionam juntos, e prevalece a alteração mais recente.",
   "notify.whf_stopped_sealed": "O Climate Advisor desligou a ventoinha de toda a casa porque todas as portas e janelas monitorizadas estão fechadas. Não a volta a ligar até uma janela abrir."
 }

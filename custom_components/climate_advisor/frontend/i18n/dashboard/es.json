@@ -908,7 +908,7 @@
   "dashboard.status.thermal_learning_paused": "El aprendizaje térmico está en pausa desde {since}: los modelos conservan lo que saben y no aprenden nada nuevo",
   "dashboard.status.thermal_learning_tail": "El aprendizaje térmico se reanudará a las {time}: el calor de la otra fuente aún persiste en la casa",
   "dashboard.status.thermal_learning_off": "El aprendizaje térmico está desactivado porque el aprendizaje está desactivado en la configuración: los modelos conservan lo que saben y no aprenden nada nuevo",
-  "dashboard.status.fireplace_on": "Chimenea encendida: sin refrigeración ni ventilador de toda la casa mientras arde",
+  "dashboard.status.fireplace_on": "{whf, select, yes {Chimenea encendida: sin refrigeración ni ventilador de toda la casa mientras arde} other {Chimenea encendida: sin refrigeración mientras arde}}",
   "dashboard.status.fireplace_on_circulating": "Chimenea encendida: el ventilador reparte su calor, sin refrigeración mientras arde",
   "dashboard.status.fireplace_signal_unavailable": "La señal de la chimenea no se puede leer, así que Climate Advisor la sigue tratando como encendida",
   "dashboard.status.fireplace_tail": "El aprendizaje térmico se reanuda cuando el calor de la chimenea se haya repartido por la casa",

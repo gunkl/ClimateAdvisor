@@ -5,7 +5,7 @@
   "status.auto.active_guest": "運作中（訪客）",
   "status.auto.active_vacation": "運作中（度假）",
   "status.auto.disabled": "已停用",
-  "status.auto.fireplace_away": "壁爐開啟且無人在家：採用離家溫度，不開冷氣，不開風扇",
+  "status.auto.fireplace_away": "壁爐開啟且無人在家：採用離家溫度，冷氣等到火熄滅後再開",
   "status.auto.grace_note": " · 寬限期（{source, select, automation {自動化} manual {手動} other {{source}}}）{detail}",
   "status.auto.grace_period": "寬限期（{source, select, automation {自動化} manual {手動} other {{source}}}）{detail}",
   "status.auto.nat_vent": "自然通風",

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.21] — 2026-12-08
+
+### Internal
+- #1848 (project tooling only, nothing changes in your house): a nightly test failure is now always reported. An automatic diagnosis that ends without posting anything now posts a short note on the issue, with the tool calls it was refused and the run link, and labels it `needs-human`. A job stopped because GitHub's test machine shut down or was lost is reported as that, with re-running the job as the usual fix. A scheduled nightly run that never starts now gets an issue too, checked every 6 hours. The diagnosis is told how to run commands so they are not refused.
+
 ## [1.0.20] — 2026-12-08
 
 ### Changed

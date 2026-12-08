@@ -195,6 +195,7 @@ _FAKE_GH = r"""#!/usr/bin/env bash
 d="$FAKE_DIR"
 case "$1 $2" in
   "label create") exit 0 ;;
+  "api repos/o/r/check-runs/"*) n="${2#repos/o/r/check-runs/}"; cat "$d/annotations_${n%%/*}.txt" 2>/dev/null || true ;;
   "api repos/"*) cat "$d/jobs.tsv" ;;
   "run view") cat "$d/log_$3_$4.txt" 2>/dev/null || true ;;
   "issue list") cat "$d/issue_list.txt" 2>/dev/null || true ;;

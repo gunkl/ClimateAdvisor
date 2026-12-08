@@ -237,6 +237,7 @@ re-staging files are in [claude.md, Pre-commit Hooks](../claude.md#pre-commit-ho
 | `hacs.yml` | `hacs` | HACS validation | no |
 | `codeql.yml` | `Analyze (python / javascript-typescript / actions)` | CodeQL code scanning on pushes to `main`, every pull request to `main` (forks included) and weekly. Replaces GitHub's default setup, which did not analyse fork pull requests, so the "protect main" ruleset's code-scanning and code-quality rules could never clear on an outside contribution (#1753). Default setup must stay off (Settings → Code security → CodeQL analysis → Switch to advanced) or GitHub rejects these results | via the ruleset |
 | `nightly.yml` | see [§Nightly](DEVELOPMENT.md#nightly) | Scheduled runs | no |
+| `nightly-startup-check.yml` | `check` | Every 6 hours: files a `nightly-failure` issue for a scheduled nightly that never started (see [§Nightly](DEVELOPMENT.md#nightly), #1848) | no |
 | `ha-compare-weekly.yml` | `compare` | Every golden on FakeHass and on real HA, with a diff report | no |
 | `badges.yml` | `unit`, `ha`, `publish` | Both tiers with coverage, then the README badges (see [§Test badges](DEVELOPMENT.md#test-badges)) | no |
 
@@ -262,8 +263,19 @@ regenerated, because CI uses `--locked`.
 | `surfaces` | Runs `simulate.py --surfaces --generate 50` on the same seeds (P8, ratcheted by `tools/simulations/surface_divergences.json`). |
 | `ha-lifecycle` | Runs the full real-HA tier. |
 | `ci-timing` | Warning only (Issue #1745): a `::warning::` for any job of the run that used more than 75% of its limit (`scripts/ci_job_times.sh warn`). Never fails (`continue-on-error`). Runs after `report-failure`, so it is never one of the failed jobs that job files. |
-| `report-failure` | Runs when any job failed or was cancelled. It files one issue per distinct failure: title "Nightly failure <date>: <jobs>", labels `bug`, `nightly-failure`, `severity: medium`, the failing tests (pytest `FAILED`/`ERROR` lines) and broken household promises (`UNWAIVED <promise> day_seed=<n>`). A job that hit its time limit is "cancelled"; the issue says "`<job>` timed out or was cancelled after 2h 0m 3s" (from the run's jobs API) and the title ends "(timed out)". The signature is the failing tests plus the promise NAMES (seeds change every night) plus `timeout:<job>` for each cancelled job with its ` (shard N/4)` suffix removed, so the same failure on a later night, or a timeout of any shard, comments on the open issue instead of filing a new one, and a timeout never shares an issue with a test failure. Hidden markers `nightly-signature` and `nightly-run` tie the issue to the run. |
-| `close-resolved` | Runs only when all five other jobs succeeded, on the scheduled run (or a manual run of `main` with the default 12 seeds and 250 days). Open issues with the `nightly-failure` label and both hidden markers (so only ones the workflow filed) whose failed jobs (from the issue's "Jobs" line) are all jobs of this run get a comment linking the green run and are closed as completed; each close is logged. An issue for a household-promise hit (seed-specific, so a green night with fresh seeds does not show it fixed) or one labelled `needs-human` stays open, as does anything it cannot read or that was not filed by the workflow. It needs only `issues: write`. |
+| `report-failure` | Runs when any job failed or was cancelled. It files one issue per distinct failure: title "Nightly failure <date>: <jobs>", labels `bug`, `nightly-failure`, `severity: medium`, the failing tests (pytest `FAILED`/`ERROR` lines) and broken household promises (`UNWAIVED <promise> day_seed=<n>`). A job that hit its time limit is "cancelled"; the issue says "`<job>` timed out or was cancelled after 2h 0m 3s" (from the run's jobs API) and the title ends "(timed out)". The signature is the failing tests plus the promise NAMES (seeds change every night) plus `timeout:<job>` for each cancelled job with its ` (shard N/4)` suffix removed, so the same failure on a later night, or a timeout of any shard, comments on the open issue instead of filing a new one, and a timeout never shares an issue with a test failure. Hidden markers `nightly-signature` and `nightly-run` tie the issue to the run. A failed or cancelled job whose log or annotations say `The runner has received a shutdown signal` or `lost communication with the server` (#1848) is reported as "stopped because GitHub's test machine shut down or was lost partway through, with no test failing ... re-running the job is the usual fix" (or "after the failing tests listed here"), never as a timeout; the title ends "(test machine shut down)" and the signature gets `shutdown:<job>`, so repeats share one issue. Nothing re-runs it automatically (a re-run could loop). It needs `issues: write`, `actions: read` and `checks: read` (annotations). |
+| `close-resolved` | Runs only when all five other jobs succeeded, on the scheduled run (or a manual run of `main` with the default 12 seeds and 250 days). Open issues with the `nightly-failure` label and both hidden markers (so only ones the workflow filed) whose failed jobs (from the issue's "Jobs" line) are all jobs of this run get a comment linking the green run and are closed as completed; each close is logged. An issue `nightly-startup-check.yml` filed for a run that never started (its `nightly-startup-failure` marker) is closed the same way. An issue for a household-promise hit (seed-specific, so a green night with fresh seeds does not show it fixed) or one labelled `needs-human` stays open, as does anything it cannot read or that was not filed by the workflow. It needs only `issues: write`. |
+
+**A scheduled run that never starts** (#1848: run 47900163342 on 2026-12-07 concluded `startup_failure` with no job)
+has no `report-failure` job, and GitHub sent no `workflow_run` event for it (every other completed nightly has a
+`nightly-autofix.yml` run; that one has none), so nothing was filed. `nightly-startup-check.yml` runs every 6 hours (and
+by hand), looks at this repository's scheduled `nightly.yml` runs on the default branch (read from the API: a schedule
+event has no repository payload) created in the last 72 hours, and files a `nightly-failure` issue for each that
+concluded `startup_failure`, or failed with no job (a cancelled run with no job was cancelled by a person while queued).
+It uses the same signature marker (one signature for every startup failure, so a repeat comments on the open issue)
+and adds `<!-- nightly-startup-failure: <run id> -->`; a run whose marker is already in an issue (any label) or comment by
+`github-actions[bot]` from the last 72 hours is skipped, and a failed read files nothing (the next check retries). The issue has no
+`nightly-run` marker, so the auto-diagnosis never picks it: there are no logs to read. `issues: write`, `actions: read`.
 
 To replay a failure, run `python tools/simulate.py --replay-generated <file>` on the downloaded artifact, or
 `--generate-day <day_seed> --profile <profile>` with the values from the log.
@@ -303,7 +315,20 @@ refused), **out of credit** (the Anthropic organization behind the federation ru
 
 **Which tool calls the allow-list refused** (Issue #1764). After every diagnosis, `autodiag_failure.py --denials` lists
 the refused tool calls from the execution file's result in the job summary and log: the tool and a short, redacted form
-of its input only (never output or the transcript). Use it to tune the allow-list.
+of its input only (never output or the transcript). Use it to tune the allow-list. The prompt asks the agent for one
+plain command per Bash call (no `cd`, no `;`, `&&` or `|`, no `>` redirection, no `VAR=value` prefix), to read logs
+with `gh run view <id> --log-failed` or `--log --job <job id>` directly and to search with the Grep tool: the four
+calls refused in #1848's diagnosis were all refused for their shell form, not for what they did (#1848).
+
+**When the diagnosis ends without a comment** (#1848). Run 48137493788 ended cleanly after 28 turns, posted nothing and
+labelled nothing, and the failure report above runs only on `failure()`. The step "Report a diagnosis that finished
+without a comment" runs after every diagnosis (`always()`), after the failure report. It is skipped when the failure
+report posted (that step's `posted` output is set only when its comment went up), so the two never both post. Otherwise,
+if `claude[bot]` has not created or edited a comment on the issue since the find step started (other
+`github-actions[bot]` comments, such as a re-run's "same failure again", do not count), it posts
+`autodiag_failure.py --no-comment` (the diagnosis finished, was stopped or ended with an error, from the Claude step's
+outcome, without one; the refused tool calls as `--denials` lists them, redacted, never the transcript; and the run
+link) and labels the issue `needs-human`.
 
 ### Submission check (`submission-check.yml`, Issue #1683)
 

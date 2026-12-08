@@ -267,14 +267,23 @@ def reconcile_sleep_room(
 
     * a bedroom room ("drives both, during sleep") whose sensor is no longer the key goes back to advice only (its
       sensor stays a room): the key moved away from it;
-    * a room that already has the key's sensor keeps its own settings, whatever they are (the night is the bedroom
-      sensor's through the key either way);
+    * a room that has the key's sensor and no steering settings of its own (advice only, as 1.0.9 and later let
+      people add the bedroom sensor) becomes the bedroom room, full list or not: that discards nothing;
+    * a room that has the key's sensor and its own ``drives`` keeps its settings (the night is the bedroom sensor's
+      through the key either way);
     * with no room for the key's sensor, a bedroom room is added (named ``name``, made unique), unless the list is
       full, in which case the old key alone keeps the bedroom sensor working.
     """
     sensor = sleep_entity if isinstance(sleep_entity, str) and sleep_entity else None
     current = [dict(room) for room in rooms]
-    out = [_advice_only(room) if is_sleep_room(room) and room.get("sensor") != sensor else room for room in current]
+    out: list[dict[str, Any]] = []
+    for room in current:
+        if is_sleep_room(room) and room.get("sensor") != sensor:
+            out.append(_advice_only(room))
+        elif sensor is not None and room.get("sensor") == sensor and room_drives(room) is None:
+            out.append({**_advice_only(room), CONF_DRIVES: DRIVES_BOTH, CONF_WHEN: WHEN_SLEEP})
+        else:
+            out.append(room)
     if sensor is not None and not any(room.get("sensor") == sensor for room in out) and len(out) < max_rooms:
         out.append(
             {

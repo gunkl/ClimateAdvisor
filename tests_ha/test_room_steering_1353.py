@@ -420,7 +420,9 @@ async def test_a_sleep_sensor_changed_in_an_older_version_wins_at_setup(make_hou
     )
     by_sensor = {r["sensor"]: r for r in house.ca_entry.data["rooms"]}
     assert "drives" not in by_sensor[BEDROOM], "the old bedroom room goes back to advice only"
-    assert by_sensor[DOWN_A] == _room("a", "Living", DOWN_A), "a room with the new sleep sensor keeps its settings"
+    assert by_sensor[DOWN_A] == _room("a", "Living", DOWN_A, drives="both", when="sleep"), (
+        "an advice-only room with the new sleep sensor becomes the bedroom room"
+    )
     assert house.ca_entry.data["sleep_indoor_temp_entity"] == DOWN_A
 
 
@@ -713,3 +715,30 @@ async def test_one_zone_update_reads_the_rooms_once_for_all_five_entities(make_h
         assert calls == 1
     finally:
         engine.room_steering_view = original
+
+
+async def test_the_signals_follow_a_change_of_the_second_thermostat(make_house) -> None:
+    """With a second thermostat either one can be the one steered: a change of it re-reads the signals at once."""
+    from custom_components.climate_advisor import room_steering_live as live
+
+    house, _engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
+    coordinator = house.coordinator
+    config = coordinator.config
+    try:
+        coordinator.config = {**config, "second_climate_entity": "climate.second_twin"}
+        publisher = live.RoomSteeringPublisher(house.hass, coordinator, lambda: None)
+        stop = publisher.async_start()
+        reads = 0
+
+        def _count() -> None:
+            nonlocal reads
+            reads += 1
+
+        publisher.async_add_listener(_count)
+        publisher._snapshot = None  # any re-read now tells the listener
+        house.hass.states.async_set("climate.second_twin", "heat", {})
+        await house.hass.async_block_till_done()
+        stop()
+        assert reads == 1
+    finally:
+        coordinator.config = config

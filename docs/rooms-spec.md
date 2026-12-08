@@ -305,7 +305,8 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
   the old key `sleep_indoor_temp_entity` whenever the bedroom room changes (`sleep_key_after_save`); at setup
   `reconcile_sleep_room` makes the list agree with the old key, which wins (an older release or the Temperature
   Sources step wrote it last) without ever discarding a room setting: a bedroom room whose sensor is no longer the
-  key goes back to advice only; a room that already has the key's sensor keeps its own settings; with no such room a
+  key goes back to advice only; an advice-only room with the key's sensor becomes the bedroom room (full list or
+  not); a room with the key's sensor and its own `drives` keeps its settings; with no such room a
   bedroom room named after the sensor is added (the migration). A full list keeps the old key alone, and a rooms list
   that does not read cleanly is never rewritten. Deleting the bedroom room clears the key only while the key still
   names that room's sensor (a key set in Temperature Sources in the same session stays).

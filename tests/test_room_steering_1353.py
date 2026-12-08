@@ -161,6 +161,14 @@ def test_reconcile_keeps_the_own_settings_of_a_room_that_has_the_sleep_sensor() 
     assert _reconcile([den], "sensor.bed") is None, "nothing to write: the room keeps its settings"
 
 
+def test_reconcile_turns_an_advice_only_room_with_the_sleep_sensor_into_the_bedroom_room() -> None:
+    """1.0.9 and later let people add the bedroom sensor as an advice room: it becomes the bedroom room (it had no
+    steering settings, so nothing is lost)."""
+    advice = _room("bed", "sensor.bed")
+    living = _room("liv", "sensor.liv", drives="heat")
+    assert _reconcile([living, advice], "sensor.bed") == [living, BED]
+
+
 def test_reconcile_writes_nothing_when_the_rooms_already_agree() -> None:
     assert _reconcile([BED], "sensor.bed") is None
     assert _reconcile([_room("liv", "sensor.liv")], None) is None
@@ -175,7 +183,9 @@ def test_reconcile_with_a_full_list_keeps_the_old_key_alone() -> None:
     full = [_room(f"r{i}", f"sensor.r{i}") for i in range(2)]
     assert _reconcile(full, "sensor.bed", max_rooms=2) is None
     with_bed_advice = [full[0], _room("bed", "sensor.bed")]
-    assert _reconcile(with_bed_advice, "sensor.bed", max_rooms=2) is None, "an advice-only room is not converted"
+    assert _reconcile(with_bed_advice, "sensor.bed", max_rooms=2) == [full[0], BED], (
+        "an advice-only room with the sleep sensor becomes the bedroom room, full list or not"
+    )
     other_bed = _room("old", "sensor.old", drives="both", when="sleep")
     out = _reconcile([other_bed, full[0]], "sensor.bed", max_rooms=2)
     assert out == [{"id": "old", "name": "Old", "sensor": "sensor.old"}, full[0]]

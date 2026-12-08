@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} («{entity_id}») no responde. {consequence} Revisa Configuración > Dispositivos y servicios.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {La chimenea ({entity}) llevaba 6 horas encendida, así que Climate Advisor la apagó. Vuelve a encenderla si el fuego sigue ardiendo.} other {La chimenea ({entity}) lleva 6 horas encendida. Climate Advisor solo observa, así que sigue encendida.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Todos salieron, así que Climate Advisor apagó la chimenea ({entity}).} other {Todos salieron y la chimenea ({entity}) sigue encendida. Climate Advisor solo observa, así que sigue encendida.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Todos salieron, así que Climate Advisor apagó la chimenea ({entity}).} other {Todos salieron y la chimenea ({entity}) sigue encendida. Climate Advisor solo observa, así que no la apagó.}}",
   "notify.fireplace_ceiling": "Hace {temp} {where, select, room {en la habitación de la chimenea} other {en la casa}}, el límite superior de tu rango de confort ({ceiling}). La calefacción se mantiene en la temperatura de ausencia mientras arde el fuego.",
   "notify.fireplace_extreme": "Hace {temp} {where, select, room {en la habitación de la chimenea} other {en la casa}}. Hace mucho calor: revisa el fuego.",
   "notify.fireplace_margin": "Hace {temp} {where, select, room {en la habitación de la chimenea} other {en la casa}}, por encima de tu rango de confort ({ceiling}). Abrir las puertas a otras habitaciones o dejar que el fuego baje lo refrescará.",

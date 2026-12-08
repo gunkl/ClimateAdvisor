@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} (“{entity_id}”) non risponde. {consequence} Controllare Impostazioni > Dispositivi e servizi.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {Il camino ({entity}) era acceso da 6 ore, quindi Climate Advisor lo ha spento. Riaccendilo se il fuoco brucia ancora.} other {Il camino ({entity}) è acceso da 6 ore. Climate Advisor sta solo osservando, quindi è ancora acceso.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Sono usciti tutti, quindi Climate Advisor ha spento il camino ({entity}).} other {Sono usciti tutti e il camino ({entity}) è ancora acceso. Climate Advisor sta solo osservando, quindi è ancora acceso.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Sono usciti tutti, quindi Climate Advisor ha spento il camino ({entity}).} other {Sono usciti tutti e il camino ({entity}) è ancora acceso. Climate Advisor sta solo osservando, quindi non l'ha spento.}}",
   "notify.fireplace_ceiling": "Ci sono {temp} {where, select, room {nella stanza del camino} other {in casa}}, il limite superiore del tuo intervallo di comfort ({ceiling}). Il riscaldamento resta alla temperatura di assenza finché il fuoco brucia.",
   "notify.fireplace_extreme": "Ci sono {temp} {where, select, room {nella stanza del camino} other {in casa}}. Fa molto caldo: controlla il fuoco.",
   "notify.fireplace_margin": "Ci sono {temp} {where, select, room {nella stanza del camino} other {in casa}}, sopra il tuo intervallo di comfort ({ceiling}). Aprire le porte verso le altre stanze o lasciar calare il fuoco la rinfrescherà.",

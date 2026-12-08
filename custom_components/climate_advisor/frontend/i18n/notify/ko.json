@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name}(''{entity_id}'')이(가) 응답하지 않습니다. {consequence} 설정 > 기기 및 서비스를 확인하세요.",
   "notify.entity_label": "{name}({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {벽난로({entity})가 6시간 동안 켜져 있어 Climate Advisor가 껐습니다. 불이 아직 타고 있으면 다시 켜세요.} other {벽난로({entity})가 6시간째 켜져 있습니다. Climate Advisor는 관찰만 하므로 여전히 켜져 있습니다.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {모두 외출하여 Climate Advisor가 벽난로({entity})를 껐습니다.} other {모두 외출했지만 벽난로({entity})가 여전히 켜져 있습니다. Climate Advisor는 관찰만 하므로 여전히 켜져 있습니다.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {모두 외출하여 Climate Advisor가 벽난로({entity})를 껐습니다.} other {모두 외출했지만 벽난로({entity})가 여전히 켜져 있습니다. Climate Advisor는 관찰만 하므로 끄지 않았습니다.}}",
   "notify.fireplace_ceiling": "{where, select, room {벽난로 방} other {집 안}}은(는) {temp}로 쾌적 온도 범위의 상한({ceiling})입니다. 불이 타는 동안 난방은 외출 온도로 유지됩니다.",
   "notify.fireplace_extreme": "{where, select, room {벽난로 방} other {집 안}}은(는) {temp}입니다. 매우 덥습니다. 불을 확인하세요.",
   "notify.fireplace_margin": "{where, select, room {벽난로 방} other {집 안}}은(는) {temp}로 쾌적 온도 범위({ceiling})를 넘었습니다. 다른 방으로 통하는 문을 열거나 불을 줄이면 시원해집니다.",

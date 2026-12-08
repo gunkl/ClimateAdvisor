@@ -6149,7 +6149,8 @@ class AutomationEngine:
         """
         # Issue #1545: while a fireplace burns and someone is home, every band write holds heating at the Away range
         # (the one choke point all writers funnel through: the 30-minute cycle, bedtime, wake-up, restores).
-        band = self._fireplace_band(band, getattr(self, "_current_classification", None))
+        if self.fireplace_hold_active() is True:
+            band = self._fireplace_band(band, getattr(self, "_current_classification", None))
         self._note_applied_comfort_band(band)
         if (
             decide_open_sensor_hold(
@@ -8948,7 +8949,9 @@ class AutomationEngine:
             )
             held = self._hold_pre_cool_band(band)
             band = held if isinstance(held, ComfortBand) else band
-            return self._fireplace_band(band, c)
+            if self.fireplace_hold_active() is True:  # Issue #1545: consulted only while a fire burns, someone home
+                band = self._fireplace_band(band, c)
+            return band
         except Exception:  # noqa: BLE001 - a resolver fault must not strand a restore
             _LOGGER.warning(
                 "Resolved comfort band unavailable, restoring on the flat comfort band: zone=%s",
@@ -23282,13 +23285,14 @@ class AutomationEngine:
             return None
         return str(cs.attributes.get("fan_mode") or "") == off
 
-    async def command_fireplace_circulation(self, on: bool) -> bool:
+    async def command_fireplace_circulation(self, on: bool, *, retry: bool = False) -> bool:
         """Turn the thermostat's blower on (``fan_mode`` on) or back off for the fireplace circulation (Issue #1545).
 
         A fan-only command on the forced-air thermostat, whatever the zone's fan mode: it recirculates indoor air and
         never touches the whole-house fan. Refused (False) when the thermostat offers no on value, or no value that
         leaves the blower idle (Climate Advisor could not turn it back off), and in observe-only mode. The command's
-        echo is Climate Advisor's own (the fan command stamp), never an occupant's blower press.
+        echo is Climate Advisor's own (the fan command stamp), never an occupant's blower press. ``retry``: a pending
+        blower-off sent again on a later step; observe-only logs its "[DRY RUN]" line once, when the off first fails.
         """
         cs = self.hass.states.get(self.climate_entity)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
@@ -23302,7 +23306,10 @@ class AutomationEngine:
             )
             return False
         if self.dry_run:
-            _LOGGER.info("[DRY RUN] Would set the blower to %s for the fireplace circulation role=%s", value, self.role)
+            if not retry:
+                _LOGGER.info(
+                    "[DRY RUN] Would set the blower to %s for the fireplace circulation role=%s", value, self.role
+                )
             return False
         self._fan_command_time = dt_util.now()
         await self._call_service_with_context(

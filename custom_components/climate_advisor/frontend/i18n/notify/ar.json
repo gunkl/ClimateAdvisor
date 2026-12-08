@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} (''{entity_id}'') لا يستجيب. {consequence} تحقق من الإعدادات > الأجهزة والخدمات.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {كانت المدفأة ({entity}) قيد التشغيل لمدة 6 ساعات، لذا أطفأها Climate Advisor. أعد تشغيلها إذا كانت النار لا تزال مشتعلة.} other {المدفأة ({entity}) قيد التشغيل منذ 6 ساعات. Climate Advisor يراقب فقط، لذا ما زالت قيد التشغيل.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {غادر الجميع، لذا أطفأ Climate Advisor المدفأة ({entity}).} other {غادر الجميع والمدفأة ({entity}) ما زالت قيد التشغيل. Climate Advisor يراقب فقط، لذا ما زالت قيد التشغيل.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {غادر الجميع، لذا أطفأ Climate Advisor المدفأة ({entity}).} other {غادر الجميع والمدفأة ({entity}) ما زالت قيد التشغيل. Climate Advisor يراقب فقط، لذا لم يُطفئها.}}",
   "notify.fireplace_ceiling": "الحرارة {temp} {where, select, room {في غرفة المدفأة} other {في المنزل}}، وهي الحد الأعلى لنطاق الراحة ({ceiling}). تبقى التدفئة على درجة حرارة الغياب ما دامت النار مشتعلة.",
   "notify.fireplace_extreme": "الحرارة {temp} {where, select, room {في غرفة المدفأة} other {في المنزل}}. هذا حار جدًا: يرجى التحقق من النار.",
   "notify.fireplace_margin": "الحرارة {temp} {where, select, room {في غرفة المدفأة} other {في المنزل}}، فوق نطاق الراحة ({ceiling}). فتح الأبواب إلى الغرف الأخرى أو ترك النار تخبو سيبرّدها.",

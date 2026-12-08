@@ -722,6 +722,26 @@ def test_no_fireplace_configured_changes_nothing(fires):
     assert not f.engine._fireplace_lock and f.setpoints(30) == []
 
 
+def test_dst_nights_count_real_time_for_the_helper_turn_off_and_the_blower_dwell():
+    """Issue #1244 / #1545: on a DST night the 6-hour helper rule and the blower dwell count real elapsed time.
+
+    Wall-clock subtraction of two local times is an hour off across the change: the helper would stay on 7 real hours
+    on the autumn night, and the blower could change again 5 real minutes after the last change in spring.
+    """
+    from zoneinfo import ZoneInfo
+
+    la = ZoneInfo("America/Los_Angeles")
+    # Autumn (2026-11-01, 02:00 PDT -> 01:00 PST): lit 00:30 PDT, 6 real hours later is 05:30 PST (5 wall hours).
+    s = fp.FireplaceSession()
+    s.start(datetime(2026, 11, 1, 0, 30, tzinfo=la))
+    assert not s.auto_off_due("input_boolean", datetime(2026, 11, 1, 4, 45, tzinfo=la))  # 5 h 15 min real
+    assert s.auto_off_due("input_boolean", datetime(2026, 11, 1, 5, 30, tzinfo=la))  # 6 h real
+    # Spring (2026-03-08, 02:00 PST -> 03:00 PDT): the blower changed at 01:55 PST; 03:00 PDT is 5 real minutes later.
+    changed = datetime(2026, 3, 8, 1, 55, tzinfo=la)
+    assert fp.circulation_next(False, 5.0, now=datetime(2026, 3, 8, 3, 0, tzinfo=la), changed_at=changed) is False
+    assert fp.circulation_next(False, 5.0, now=datetime(2026, 3, 8, 3, 5, tzinfo=la), changed_at=changed) is True
+
+
 def test_a_naive_clock_never_raises_and_errs_on_the_safe_side():
     naive = T0.replace(tzinfo=None)
     assert fp.circulation_next(False, 5.0, now=naive, changed_at=T0) is True  # the change is not held
@@ -933,6 +953,49 @@ def test_two_zones_sharing_one_signal_send_one_turn_off_and_one_notice():
         if c.get("domain") == "notify" and c.get("service") != "send_email" and "fireplace" in str(c["data"]).lower()
     ]
     assert len(offs) == 1 and len(notes) == 1
+
+
+def test_two_zones_sharing_one_signal_send_one_signal_lost_notice():
+    zones, hass, scheduler = build_headless_multi_zone(
+        configs=[
+            {"climate_entity": "climate.zone_a", "fireplace_entity": SIGNAL},
+            {"climate_entity": "climate.zone_b", "fireplace_entity": SIGNAL},
+        ]
+    )
+    for z in zones.values():
+        z["entry"].async_create_task = lambda hass, coro, name=None: hass.async_create_task(coro)
+    a, b = zones["zone_0"]["coordinator"], zones["zone_1"]["coordinator"]
+    with scheduler.installed():
+        hass.states.async_set(SIGNAL, "on", {})
+        scheduler.advance_to(scheduler.now() + timedelta(seconds=5))
+        hass.states.async_set(SIGNAL, "unavailable", {})
+        scheduler.advance_to(scheduler.now() + timedelta(minutes=6))
+        for co in (a, b):  # both zones reach the 5-minute mark
+            run_coro(co._async_fireplace_update("test"))
+        assert a._fireplace_session().signal_lost_notified and b._fireplace_session().signal_lost_notified
+    lost = [
+        c
+        for c in hass.action_log
+        if c.get("domain") == "notify" and c.get("service") != "send_email" and "read the fireplace" in str(c["data"])
+    ]
+    assert len(lost) == 1
+
+
+def test_observe_only_logs_a_pending_blower_off_once(fires, caplog):
+    f = fires()
+    f.set_signal(30, "on")
+    f.room(40, 72.0)
+    assert f.fan_modes() == ["on"]
+    f.engine.dry_run = True  # observe-only from here
+    with caplog.at_level("INFO"):
+        f.set_signal(55, "off")
+        session = f.coord._fireplace_session()
+        assert session.blower_off_pending
+        for m in range(60, 180, 5):  # many steps while the off stays owed
+            run_coro(f.coord._async_fireplace_update("tick"))
+            f.go(m)
+    dry = [r for r in caplog.records if "[DRY RUN] Would set the blower" in r.getMessage()]
+    assert session.blower_off_pending and len(dry) == 1
 
 
 def test_whf_safety_decision_stops_a_running_whole_house_fan_while_a_fire_burns():

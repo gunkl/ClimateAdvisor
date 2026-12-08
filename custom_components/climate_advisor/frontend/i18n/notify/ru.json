@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} («{entity_id}») не отвечает. {consequence} Проверьте «Настройки» > «Устройства и службы».",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {Камин ({entity}) был включён 6 часов, поэтому Climate Advisor выключил его. Включите его снова, если огонь ещё горит.} other {Камин ({entity}) включён уже 6 часов. Climate Advisor только наблюдает, поэтому он всё ещё включён.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Все ушли, поэтому Climate Advisor выключил камин ({entity}).} other {Все ушли, а камин ({entity}) всё ещё включён. Climate Advisor только наблюдает, поэтому он всё ещё включён.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Все ушли, поэтому Climate Advisor выключил камин ({entity}).} other {Все ушли, а камин ({entity}) всё ещё включён. Climate Advisor только наблюдает, поэтому не выключил его.}}",
   "notify.fireplace_ceiling": "Сейчас {temp} {where, select, room {в комнате с камином} other {в доме}}, верхняя граница вашего диапазона комфорта ({ceiling}). Отопление остаётся на температуре на время отсутствия, пока горит огонь.",
   "notify.fireplace_extreme": "Сейчас {temp} {where, select, room {в комнате с камином} other {в доме}}. Это очень жарко: проверьте огонь.",
   "notify.fireplace_margin": "Сейчас {temp} {where, select, room {в комнате с камином} other {в доме}}, выше вашего диапазона комфорта ({ceiling}). Открытые двери в другие комнаты или догорающий огонь охладят её.",

@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name}（''{entity_id}''）没有响应。{consequence}请检查设置 > 设备与服务。",
   "notify.entity_label": "{name}（{entity_id}）",
   "notify.fireplace_auto_off": "{sent, select, yes {壁炉（{entity}）已开启 6 小时，因此 Climate Advisor 将其关闭。如果炉火仍在燃烧，请重新开启。} other {壁炉（{entity}）已开启 6 小时。Climate Advisor 仅在观察，因此它仍开着。}}",
-  "notify.fireplace_away_off": "{sent, select, yes {所有人都已离开，因此 Climate Advisor 关闭了壁炉（{entity}）。} other {所有人都已离开，壁炉（{entity}）仍开着。Climate Advisor 仅在观察，因此它仍开着。}}",
+  "notify.fireplace_away_off": "{sent, select, yes {所有人都已离开，因此 Climate Advisor 关闭了壁炉（{entity}）。} other {所有人都已离开，壁炉（{entity}）仍开着。Climate Advisor 仅在观察，因此没有将其关闭。}}",
   "notify.fireplace_ceiling": "{where, select, room {壁炉房间} other {室内}}现在是 {temp}，已到舒适范围上限（{ceiling}）。炉火燃烧期间，供暖保持在离家温度。",
   "notify.fireplace_extreme": "{where, select, room {壁炉房间} other {室内}}现在是 {temp}。温度非常高：请检查炉火。",
   "notify.fireplace_margin": "{where, select, room {壁炉房间} other {室内}}现在是 {temp}，高于舒适范围（{ceiling}）。打开通往其他房间的门或让炉火变小即可降温。",

@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name}（{entity_id}）沒有回應。{consequence}請檢查「設定 > 裝置與服務」。",
   "notify.entity_label": "{name}（{entity_id}）",
   "notify.fireplace_auto_off": "{sent, select, yes {壁爐（{entity}）已開啟 6 小時，因此 Climate Advisor 將它關閉。如果爐火仍在燃燒，請重新開啟。} other {壁爐（{entity}）已開啟 6 小時。Climate Advisor 僅在觀察，因此它仍開著。}}",
-  "notify.fireplace_away_off": "{sent, select, yes {所有人都已離開，因此 Climate Advisor 關閉了壁爐（{entity}）。} other {所有人都已離開，壁爐（{entity}）仍開著。Climate Advisor 僅在觀察，因此它仍開著。}}",
+  "notify.fireplace_away_off": "{sent, select, yes {所有人都已離開，因此 Climate Advisor 關閉了壁爐（{entity}）。} other {所有人都已離開，壁爐（{entity}）仍開著。Climate Advisor 僅在觀察，因此沒有將其關閉。}}",
   "notify.fireplace_ceiling": "{where, select, room {壁爐房間} other {室內}}目前為 {temp}，已達舒適溫度範圍上限（{ceiling}）。爐火燃燒期間，暖氣維持在離家溫度。",
   "notify.fireplace_extreme": "{where, select, room {壁爐房間} other {室內}}目前為 {temp}。溫度非常高：請檢查爐火。",
   "notify.fireplace_margin": "{where, select, room {壁爐房間} other {室內}}目前為 {temp}，高於舒適溫度範圍（{ceiling}）。打開通往其他房間的門或讓爐火變小即可降溫。",

@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} (''{entity_id}'') से जवाब नहीं मिल रहा है। {consequence} सेटिंग्स > डिवाइस और सेवाएँ जाँचें।",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {फ़ायरप्लेस ({entity}) 6 घंटे से चालू था, इसलिए Climate Advisor ने उसे बंद कर दिया। आग अभी भी जल रही हो तो उसे फिर से चालू करें।} other {फ़ायरप्लेस ({entity}) 6 घंटे से चालू है। Climate Advisor केवल देख रहा है, इसलिए वह अभी भी चालू है।}}",
-  "notify.fireplace_away_off": "{sent, select, yes {सब बाहर चले गए, इसलिए Climate Advisor ने फ़ायरप्लेस ({entity}) बंद कर दिया।} other {सब बाहर चले गए और फ़ायरप्लेस ({entity}) अभी भी चालू है। Climate Advisor केवल देख रहा है, इसलिए वह अभी भी चालू है।}}",
+  "notify.fireplace_away_off": "{sent, select, yes {सब बाहर चले गए, इसलिए Climate Advisor ने फ़ायरप्लेस ({entity}) बंद कर दिया।} other {सब बाहर चले गए और फ़ायरप्लेस ({entity}) अभी भी चालू है। Climate Advisor केवल देख रहा है, इसलिए उसने इसे बंद नहीं किया।}}",
   "notify.fireplace_ceiling": "{where, select, room {फ़ायरप्लेस वाले कमरे में} other {घर में}} {temp} है, जो आपकी आरामदायक तापमान सीमा की ऊपरी सीमा ({ceiling}) है। आग जलने तक हीटिंग बाहर होने पर तापमान पर रहती है।",
   "notify.fireplace_extreme": "{where, select, room {फ़ायरप्लेस वाले कमरे में} other {घर में}} {temp} है। यह बहुत गर्म है: कृपया आग जांचें।",
   "notify.fireplace_margin": "{where, select, room {फ़ायरप्लेस वाले कमरे में} other {घर में}} {temp} है, आपकी आरामदायक तापमान सीमा ({ceiling}) से ऊपर। दूसरे कमरों के दरवाज़े खोलने या आग धीमी होने देने से ठंडक होगी।",

@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} («{entity_id}») não responde. {consequence} Verifique Definições > Dispositivos e serviços.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {A lareira ({entity}) estava ligada há 6 horas, por isso o Climate Advisor desligou-a. Volte a ligá-la se o fogo ainda estiver a arder.} other {A lareira ({entity}) está ligada há 6 horas. O Climate Advisor está só a observar, por isso continua ligada.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Todos saíram, por isso o Climate Advisor desligou a lareira ({entity}).} other {Todos saíram e a lareira ({entity}) continua ligada. O Climate Advisor está só a observar, por isso continua ligada.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Todos saíram, por isso o Climate Advisor desligou a lareira ({entity}).} other {Todos saíram e a lareira ({entity}) continua ligada. O Climate Advisor está só a observar, por isso não a desligou.}}",
   "notify.fireplace_ceiling": "Estão {temp} {where, select, room {na divisão da lareira} other {em casa}}, o limite superior do seu intervalo de conforto ({ceiling}). O aquecimento mantém a temperatura de ausência enquanto o fogo arde.",
   "notify.fireplace_extreme": "Estão {temp} {where, select, room {na divisão da lareira} other {em casa}}. Está muito calor: verifique o fogo.",
   "notify.fireplace_margin": "Estão {temp} {where, select, room {na divisão da lareira} other {em casa}}, acima do seu intervalo de conforto ({ceiling}). Abrir as portas para outras divisões ou deixar o fogo baixar vai arrefecer.",

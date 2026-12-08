@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} («{entity_id}») не відповідає. {consequence} Перевірте «Налаштування» > «Пристрої та служби».",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {Камін ({entity}) був увімкнений 6 годин, тож Climate Advisor вимкнув його. Увімкніть його знову, якщо вогонь ще горить.} other {Камін ({entity}) увімкнений уже 6 годин. Climate Advisor лише спостерігає, тож він досі увімкнений.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Усі пішли, тож Climate Advisor вимкнув камін ({entity}).} other {Усі пішли, а камін ({entity}) досі увімкнений. Climate Advisor лише спостерігає, тож він досі увімкнений.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Усі пішли, тож Climate Advisor вимкнув камін ({entity}).} other {Усі пішли, а камін ({entity}) досі увімкнений. Climate Advisor лише спостерігає, тож не вимкнув його.}}",
   "notify.fireplace_ceiling": "Зараз {temp} {where, select, room {у кімнаті з каміном} other {у будинку}}, верхня межа вашого діапазону комфорту ({ceiling}). Опалення залишається на температурі під час відсутності, поки горить вогонь.",
   "notify.fireplace_extreme": "Зараз {temp} {where, select, room {у кімнаті з каміном} other {у будинку}}. Це дуже спекотно: перевірте вогонь.",
   "notify.fireplace_margin": "Зараз {temp} {where, select, room {у кімнаті з каміном} other {у будинку}}, вище вашого діапазону комфорту ({ceiling}). Відчинені двері до інших кімнат або згасаючий вогонь охолодять її.",

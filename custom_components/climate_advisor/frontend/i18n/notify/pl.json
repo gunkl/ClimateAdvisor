@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} („{entity_id}”) nie odpowiada. {consequence} Sprawdź Ustawienia > Urządzenia oraz usługi.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {Kominek ({entity}) był włączony od 6 godzin, więc Climate Advisor go wyłączył. Włącz go ponownie, jeśli ogień nadal się pali.} other {Kominek ({entity}) jest włączony od 6 godzin. Climate Advisor tylko obserwuje, więc nadal jest włączony.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Wszyscy wyszli, więc Climate Advisor wyłączył kominek ({entity}).} other {Wszyscy wyszli, a kominek ({entity}) jest nadal włączony. Climate Advisor tylko obserwuje, więc nadal jest włączony.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Wszyscy wyszli, więc Climate Advisor wyłączył kominek ({entity}).} other {Wszyscy wyszli, a kominek ({entity}) jest nadal włączony. Climate Advisor tylko obserwuje, więc go nie wyłączył.}}",
   "notify.fireplace_ceiling": "Jest {temp} {where, select, room {w pokoju z kominkiem} other {w domu}}, górna granica zakresu komfortu ({ceiling}). Ogrzewanie pozostaje na temperaturze podczas nieobecności, dopóki pali się ogień.",
   "notify.fireplace_extreme": "Jest {temp} {where, select, room {w pokoju z kominkiem} other {w domu}}. To bardzo gorąco: sprawdź ogień.",
   "notify.fireplace_margin": "Jest {temp} {where, select, room {w pokoju z kominkiem} other {w domu}}, powyżej zakresu komfortu ({ceiling}). Otwarcie drzwi do innych pokoi lub przygaszenie ognia obniży temperaturę.",

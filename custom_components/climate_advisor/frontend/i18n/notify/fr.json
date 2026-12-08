@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} (« {entity_id} ») ne répond pas. {consequence} Vérifiez Paramètres > Appareils et services.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {La cheminée ({entity}) était allumée depuis 6 heures, Climate Advisor l'a donc éteinte. Rallumez-la si le feu brûle encore.} other {La cheminée ({entity}) est allumée depuis 6 heures. Climate Advisor observe seulement, elle est donc toujours allumée.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Tout le monde est parti, Climate Advisor a donc éteint la cheminée ({entity}).} other {Tout le monde est parti et la cheminée ({entity}) est toujours allumée. Climate Advisor observe seulement, elle est donc toujours allumée.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Tout le monde est parti, Climate Advisor a donc éteint la cheminée ({entity}).} other {Tout le monde est parti et la cheminée ({entity}) est toujours allumée. Climate Advisor observe seulement, il ne l'a donc pas éteinte.}}",
   "notify.fireplace_ceiling": "Il fait {temp} {where, select, room {dans la pièce de la cheminée} other {dans la maison}}, le haut de votre plage de confort ({ceiling}). Le chauffage reste à la température d'absence tant que le feu brûle.",
   "notify.fireplace_extreme": "Il fait {temp} {where, select, room {dans la pièce de la cheminée} other {dans la maison}}. C'est très chaud : vérifiez le feu.",
   "notify.fireplace_margin": "Il fait {temp} {where, select, room {dans la pièce de la cheminée} other {dans la maison}}, au-dessus de votre plage de confort ({ceiling}). Ouvrir les portes vers les autres pièces ou laisser le feu baisser la rafraîchira.",

@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} (''{entity_id}'') isn't responding. {consequence} Check Settings > Devices & Services.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {The fireplace ({entity}) had been on for 6 hours, so Climate Advisor turned it off. Turn it back on if the fire is still burning.} other {The fireplace ({entity}) has been on for 6 hours. Climate Advisor is only observing, so it is still on.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Everyone left, so Climate Advisor turned the fireplace ({entity}) off.} other {Everyone left and the fireplace ({entity}) is still on. Climate Advisor is only observing, so it is still on.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Everyone left, so Climate Advisor turned the fireplace ({entity}) off.} other {Everyone left and the fireplace ({entity}) is still on. Climate Advisor is only observing, so it did not turn it off.}}",
   "notify.fireplace_ceiling": "It's {temp} {where, select, room {in the fireplace room} other {in the house}}, the top of your comfort range ({ceiling}). Heating stays at the Away temperature while the fire burns.",
   "notify.fireplace_extreme": "It's {temp} {where, select, room {in the fireplace room} other {in the house}}. That is very hot: please check the fire.",
   "notify.fireplace_margin": "It's {temp} {where, select, room {in the fireplace room} other {in the house}}, above your comfort range ({ceiling}). Opening the doors to other rooms or letting the fire burn down will cool it.",

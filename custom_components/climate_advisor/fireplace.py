@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from .time_utils import seconds_since
+
 STATE_KEY = "fireplace"
 
 #: Domains the "fireplace on" signal may come from (plug power or a temperature rule is the user's own template
@@ -132,7 +134,7 @@ def circulation_next(
         return running
     if changed_at is not None:
         try:
-            if (now - changed_at).total_seconds() < dwell_s:
+            if seconds_since(changed_at, now=now) < dwell_s:
                 return running
         except TypeError:  # naive vs aware: do not hold the change
             pass
@@ -222,7 +224,7 @@ class FireplaceSession:
         if self.signal_lost_since is None or self.signal_lost_notified:
             return False
         try:
-            return (now - self.signal_lost_since).total_seconds() >= SIGNAL_LOST_NOTIFY_S
+            return seconds_since(self.signal_lost_since, now=now) >= SIGNAL_LOST_NOTIFY_S
         except TypeError:
             return False
 
@@ -231,7 +233,7 @@ class FireplaceSession:
         if domain != "input_boolean" or not self.active or self.on_since is None or self.auto_off_sent:
             return False
         try:
-            return (now - self.on_since).total_seconds() >= MANUAL_AUTO_OFF_S
+            return seconds_since(self.on_since, now=now) >= MANUAL_AUTO_OFF_S
         except TypeError:
             return False
 
@@ -246,7 +248,7 @@ class FireplaceSession:
         if self.off_at is None:
             return False
         try:
-            elapsed = (now - self.off_at).total_seconds()
+            elapsed = seconds_since(self.off_at, now=now)
         except TypeError:
             return True
         if has_room_sensor:
@@ -299,7 +301,7 @@ class FireplaceSession:
         if self.alert_temp_f is None or self.alert_at is None:
             return False
         try:
-            waited = (now - self.alert_at).total_seconds() >= RISE_NOTIFY_INTERVAL_S
+            waited = seconds_since(self.alert_at, now=now) >= RISE_NOTIFY_INTERVAL_S
         except TypeError:
             return False
         return waited and temp_f >= self.alert_temp_f + RISE_STEP_F
@@ -320,7 +322,7 @@ class FireplaceSession:
             self.extreme_peak_f = None
             return []
         try:
-            due = (now - self.extreme_at).total_seconds() >= EXTREME_REPEAT_S
+            due = seconds_since(self.extreme_at, now=now) >= EXTREME_REPEAT_S
         except TypeError:
             due = False
         if due and temp_f >= limit:

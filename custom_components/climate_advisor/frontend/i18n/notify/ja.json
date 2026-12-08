@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name}（''{entity_id}''）が応答していません。{consequence} 設定 > デバイスとサービスを確認してください。",
   "notify.entity_label": "{name}（{entity_id}）",
   "notify.fireplace_auto_off": "{sent, select, yes {暖炉（{entity}）が6時間オンだったため、Climate Advisor がオフにしました。まだ火が燃えている場合はオンに戻してください。} other {暖炉（{entity}）が6時間オンです。Climate Advisor は監視のみのため、オンのままです。}}",
-  "notify.fireplace_away_off": "{sent, select, yes {全員が外出したため、Climate Advisor が暖炉（{entity}）をオフにしました。} other {全員が外出しましたが、暖炉（{entity}）はオンのままです。Climate Advisor は監視のみのため、オンのままです。}}",
+  "notify.fireplace_away_off": "{sent, select, yes {全員が外出したため、Climate Advisor が暖炉（{entity}）をオフにしました。} other {全員が外出しましたが、暖炉（{entity}）はオンのままです。Climate Advisor は監視のみのため、オフにしていません。}}",
   "notify.fireplace_ceiling": "{where, select, room {暖炉の部屋} other {家の中}}は{temp}で、快適温度範囲の上限（{ceiling}）です。火が燃えている間、暖房は外出時の温度のままです。",
   "notify.fireplace_extreme": "{where, select, room {暖炉の部屋} other {家の中}}は{temp}です。とても暑いので、火を確認してください。",
   "notify.fireplace_margin": "{where, select, room {暖炉の部屋} other {家の中}}は{temp}で、快適温度範囲（{ceiling}）を超えています。ほかの部屋へのドアを開けるか、火を弱めると涼しくなります。",

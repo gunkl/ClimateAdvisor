@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} („{entity_id}“) antwortet nicht. {consequence} Prüfe Einstellungen > Geräte & Dienste.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {Der Kamin ({entity}) war 6 Stunden an, daher hat Climate Advisor ihn ausgeschaltet. Schalten Sie ihn wieder ein, wenn das Feuer noch brennt.} other {Der Kamin ({entity}) ist seit 6 Stunden an. Climate Advisor beobachtet nur, daher ist er noch an.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Alle sind gegangen, daher hat Climate Advisor den Kamin ({entity}) ausgeschaltet.} other {Alle sind gegangen und der Kamin ({entity}) ist noch an. Climate Advisor beobachtet nur, daher ist er noch an.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Alle sind gegangen, daher hat Climate Advisor den Kamin ({entity}) ausgeschaltet.} other {Alle sind gegangen und der Kamin ({entity}) ist noch an. Climate Advisor beobachtet nur, daher hat es ihn nicht ausgeschaltet.}}",
   "notify.fireplace_ceiling": "Es sind {temp} {where, select, room {im Kaminzimmer} other {im Haus}}, die Obergrenze Ihres Komfortbereichs ({ceiling}). Die Heizung bleibt auf der Abwesenheitstemperatur, solange das Feuer brennt.",
   "notify.fireplace_extreme": "Es sind {temp} {where, select, room {im Kaminzimmer} other {im Haus}}. Das ist sehr heiß: Bitte prüfen Sie das Feuer.",
   "notify.fireplace_margin": "Es sind {temp} {where, select, room {im Kaminzimmer} other {im Haus}}, über Ihrem Komfortbereich ({ceiling}). Türen zu anderen Räumen öffnen oder das Feuer herunterbrennen lassen kühlt ab.",

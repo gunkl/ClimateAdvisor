@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} (''{entity_id}'') reageert niet. {consequence} Controleer Instellingen > Apparaten & services.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {De haard ({entity}) stond 6 uur aan, dus Climate Advisor heeft hem uitgezet. Zet hem weer aan als het vuur nog brandt.} other {De haard ({entity}) staat 6 uur aan. Climate Advisor observeert alleen, dus hij staat nog aan.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Iedereen is weg, dus Climate Advisor heeft de haard ({entity}) uitgezet.} other {Iedereen is weg en de haard ({entity}) staat nog aan. Climate Advisor observeert alleen, dus hij staat nog aan.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Iedereen is weg, dus Climate Advisor heeft de haard ({entity}) uitgezet.} other {Iedereen is weg en de haard ({entity}) staat nog aan. Climate Advisor observeert alleen, dus heeft het hem niet uitgezet.}}",
   "notify.fireplace_ceiling": "Het is {temp} {where, select, room {in de kamer met de haard} other {in huis}}, de bovengrens van je comfortbereik ({ceiling}). De verwarming blijft op de afwezigheidstemperatuur zolang het vuur brandt.",
   "notify.fireplace_extreme": "Het is {temp} {where, select, room {in de kamer met de haard} other {in huis}}. Dat is erg warm: controleer het vuur.",
   "notify.fireplace_margin": "Het is {temp} {where, select, room {in de kamer met de haard} other {in huis}}, boven je comfortbereik ({ceiling}). De deuren naar andere kamers openen of het vuur laten uitdoven koelt het af.",

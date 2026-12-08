@@ -34,7 +34,7 @@
   "notify.entity_health_single": "{name} (''{entity_id}'') yanıt vermiyor. {consequence} Ayarlar > Cihazlar ve Hizmetler bölümünü kontrol edin.",
   "notify.entity_label": "{name} ({entity_id})",
   "notify.fireplace_auto_off": "{sent, select, yes {Şömine ({entity}) 6 saattir açıktı, bu yüzden Climate Advisor onu kapattı. Ateş hâlâ yanıyorsa yeniden açın.} other {Şömine ({entity}) 6 saattir açık. Climate Advisor yalnızca izliyor, bu yüzden hâlâ açık.}}",
-  "notify.fireplace_away_off": "{sent, select, yes {Herkes çıktı, bu yüzden Climate Advisor şömineyi ({entity}) kapattı.} other {Herkes çıktı ve şömine ({entity}) hâlâ açık. Climate Advisor yalnızca izliyor, bu yüzden hâlâ açık.}}",
+  "notify.fireplace_away_off": "{sent, select, yes {Herkes çıktı, bu yüzden Climate Advisor şömineyi ({entity}) kapattı.} other {Herkes çıktı ve şömine ({entity}) hâlâ açık. Climate Advisor yalnızca izliyor, bu yüzden kapatmadı.}}",
   "notify.fireplace_ceiling": "{where, select, room {şömine odasında} other {evde}} sıcaklık {temp}, konfor aralığınızın üst sınırı ({ceiling}). Ateş yandığı sürece ısıtma evde yokken sıcaklığında kalır.",
   "notify.fireplace_extreme": "{where, select, room {şömine odasında} other {evde}} sıcaklık {temp}. Bu çok sıcak: lütfen ateşi kontrol edin.",
   "notify.fireplace_margin": "{where, select, room {şömine odasında} other {evde}} sıcaklık {temp}, konfor aralığınızın üstünde ({ceiling}). Diğer odaların kapılarını açmak veya ateşin sönmesine izin vermek serinletir.",

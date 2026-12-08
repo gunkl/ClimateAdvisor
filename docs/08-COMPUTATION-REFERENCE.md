@@ -5395,6 +5395,21 @@ Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This k
 _Last Updated: 2026-06-12_
 
 
+## Two thermostats: the planning source (Issue #1546, part 2)
+
+Per mode, `source_learning.choose_planning(active, mode, rates, both)`:
+
+* One source in use for the mode (`router.plan(selection, views, mode).active`): that source (`basis` `in_use`).
+* Both, either rate not learned: the unlearned source (`slower`; planning waits for it).
+* Both, rates `r_main`, `r_second` (F/h): the slower source, `r_slow = min(r_main, r_second)`.
+* Both, and both-running learned (`runs >= 5`, `hours >= 5`, each overlap `>= 1800 s`): `combined = clamp(rate_both, max(r_main, r_second), r_main + r_second)`, `scale = combined / r_slow` (`basis` `combined`).
+
+`q` per overlap = `(T_end - T_start) / h - k_passive * mean(T_in - T_out)` (`k_passive` negative, from the decisions' model), `rate_both` = the duration-weighted mean of `q` (heat) or `-q` (cool), None unless positive; rows another learning reason masks are skipped, and each overlap counts toward `runs` / `hours` even when its rate cannot be measured.
+
+The decisions read `overlay_rates(base, mode, source_rates, scale)`: the mode's rate keys from `rates_from_house` of the shared house (the primary's house terms with the planning source's `q_h` / `q_c`), times `scale`; `None` (not learned) blanks them to the defaults. The house stepper takes `house[q_h|q_c] * scale` and, for heat, the source's `tau_e` (0 for a forced-air second source); a mode its planning source has not learned gets gain 0 (`stepper_lead_minutes` returns None, the formula applies to that mode only).
+
+Early turn-down after a source change: kept while `emitter_stop_early_minutes(new stepper, indoor now, day floor, minutes_to_drop = minutes left) >= minutes left`, else ended. After-heat: `after_heat_s = clamp(3 * tau_e, 1 h, 12 h)` for radiators / underfloor (prior `tau_e` 1 h / 3 h), 0 otherwise.
+
 ## Fireplace (Issue #1545)
 
 One `FireplaceSession` per zone (`fireplace.py`, pure; the coordinator glue is `_fireplace_step()`), driven by the user's signal (`fireplace_entity`: `switch` / `input_boolean` / `binary_sensor`; `signal_reading()` maps `on` / `off`, anything else is unreadable). Persisted under the additive state key `fireplace` (an older file without it reads as no fire); restored before setup and pushed to the engine (`set_fireplace_state(lock, circulating)`), then the live signal is read 1 s after setup and on every signal / room-sensor change and the 5-minute thermal tick. Climate Advisor never turns a fireplace on and never regulates it.

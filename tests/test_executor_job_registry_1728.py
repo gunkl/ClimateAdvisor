@@ -444,6 +444,32 @@ REGISTRY: dict[str, dict[str, Any]] = {
     ),
     "coordinator.py:self._emitter_store.load": io("emitter model file JSON read (one model dict plus scores)"),
     "coordinator.py:self._emitter_store.save": io("emitter model file atomic JSON write (one model dict, under 1 ms)"),
+    # Issue #1546 (part 2): the second thermostat's own learning (source_learning.py, source_learning_store.py)
+    "coordinator.py:src_store.load": io(
+        "per-source learning file JSON read",
+        cpu_ms=19,
+        at="6,000 runs per source (RUNS_MAX_PER_SOURCE), 420 kB",
+    ),
+    "coordinator.py:src_store.write": io(
+        "per-source learning file atomic JSON write of a snapshot taken on the loop (SourceLearningStore.snapshot)",
+        cpu_ms=15,
+        at="6,000 runs per source (RUNS_MAX_PER_SOURCE), 420 kB",
+    ),
+    "coordinator.py:ClimateAdvisorCoordinator._planning_display_run(param run)": forwarder(
+        "the planning source's display forecast: run is v4_shadow.run_cycle or emitter_shadow.run_cycle (their own "
+        "entries), once more on the planning model"
+    ),
+    "coordinator.py:srcl.second_fit_payload": short_cpu(
+        18,
+        f"train_days=30 (production), {_MAX_LOG}, 6,000 runs per source, no forecast snapshots",
+        "windows the rows, builds the second source's view (merged runs, a bisection per row), then the same "
+        "v4_shadow / emitter_shadow.fit_job_payload as the main source's fit (their own entries); the worker fits",
+    ),
+    "coordinator.py:srcl.both_stats_all": short_cpu(
+        57,
+        f"{_MAX_LOG}, 6,000 runs per source, both modes",
+        "parses every row's timestamp once per mode, a sweep over the merged runs, a bisection per overlap",
+    ),
     "coordinator.py:self._emitter_archive.load": io(
         "emitter archive JSON read", cpu_ms=25, at="1 line x 4 leads x 400 days"
     ),

@@ -8,10 +8,12 @@ Real coordinator (headless) + the real v4 predictor.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import timedelta
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -316,3 +318,66 @@ def test_a_frozen_window_or_fan_term_is_not_exported_1505() -> None:
     assert rates["confidence_k_vent"] == "none"
     blank = pe.CONTROL_BLANK_MODEL
     assert blank["k_vent_window"] is None and blank["k_vent_fan"] is None and blank["confidence_k_vent"] == "none"
+
+
+def test_without_a_forecast_the_decisions_get_no_curve_rather_than_a_guess() -> None:
+    coord, _hass, scheduler = _build()
+    model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
+    _ready(coord, scheduler, "v4", model)
+    coord._hourly_forecast_temps = []
+    coord._control_cyclers.pop("v4", None)  # no pre-decision run of its own this cycle
+    _refresh(coord, scheduler)
+    assert coord._control_path == []
+
+
+def test_a_failure_before_the_engine_is_known_never_borrows_v3s_curve_for_v4(monkeypatch) -> None:
+
+    coord, _hass, scheduler = _build()
+    model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
+    _ready(coord, scheduler, "v4", model)
+    coord._last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 12.3}]
+
+    def not_ready(*a, **k):
+        raise RuntimeError("engine layer")
+
+    monkeypatch.setattr(pe, "control_ready", not_ready)
+    real_primary = pe.primary_id
+    answers: list[Any] = []
+
+    def primary(config):
+        if answers:
+            answer = answers.pop(0)
+            if isinstance(answer, BaseException):
+                raise answer
+            return answer
+        return real_primary(config)
+
+    monkeypatch.setattr(pe, "primary_id", primary)
+    _refresh(coord, scheduler)
+    estimate = coord._control_path
+    assert estimate is not None and all(e.get("temp") != 12.3 for e in estimate)  # the schedule estimate
+
+    answers[:] = ["v4", "v3"]  # v3 is the primary when the failure is handled: its own curve (None)
+    _refresh(coord, scheduler)
+    assert coord._control_path is None
+
+    answers[:] = ["v4", RuntimeError("config")]  # the engine cannot be read: never v3's curve
+    _refresh(coord, scheduler)
+    assert coord._control_path is not None
+
+    async def no_estimate():
+        raise RuntimeError("no schedule")
+
+    monkeypatch.setattr(coord, "_build_no_model_path", no_estimate)
+    _refresh(coord, scheduler)
+    assert coord._control_path == []  # no curve this cycle, and no exception into the cycle
+
+    async def cancelled():
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(coord, "_build_no_model_path", cancelled)
+    with pytest.raises(asyncio.CancelledError):
+        _refresh(coord, scheduler)
+    monkeypatch.setattr(pe, "control_ready", lambda *a, **k: (_ for _ in ()).throw(asyncio.CancelledError()))
+    with pytest.raises(asyncio.CancelledError):
+        _refresh(coord, scheduler)

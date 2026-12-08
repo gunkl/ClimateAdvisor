@@ -795,3 +795,46 @@ class TestRecordOnlyPaths:
         coord._self_heal_fan_ownership()
         coord.automation_engine.clear_stale_fan_ownership.assert_not_called()
         coord._emit_event.assert_not_called()
+
+
+# ---------------------------------------------------------------------------------------------- Status: stuck / resumed
+
+
+def _status_coordinator():
+    from tools.sim_harness.build_coordinator import build_headless_coordinator  # noqa: PLC0415
+
+    coord, _hass, scheduler, _ = build_headless_coordinator(
+        config={"fan_mode": "disabled"},
+        climate_entity="climate.thermostat",
+        start_time=_NOW,
+        skip_startup_coalesce=True,
+    )
+    return coord, scheduler
+
+
+def test_status_names_an_override_whose_grace_ended_without_being_cleared():
+    coord, scheduler = _status_coordinator()
+    ae = coord.automation_engine
+    ae._manual_override_active = True
+    ae._grace_active = False
+    with scheduler.installed():
+        ae._grace_end_time = (scheduler.now() - timedelta(minutes=5)).isoformat()
+        assert coord._compute_automation_status().code == "override_stuck"
+        ae._grace_end_time = (scheduler.now() + timedelta(minutes=5)).isoformat()  # not over yet: not stuck
+        assert coord._compute_automation_status().code != "override_stuck"
+
+
+def test_status_after_a_door_resume_leaves_the_timing_to_the_fan_card_while_a_remote_timer_runs():
+    coord, scheduler = _status_coordinator()
+    ae = coord.automation_engine
+    ae._grace_active = True
+    ae._resumed_from_pause = True
+    ae._fan_remote_timer_hours = None
+    with scheduler.installed():
+        ae._grace_end_time = (scheduler.now() + timedelta(minutes=90)).isoformat()
+        ae._grace_duration_seconds = 5400
+        own = coord._compute_automation_status()
+        ae._fan_remote_timer_hours = 2.0
+        status = coord._compute_automation_status()
+    assert own.code == status.code == "resumed_door_window"
+    assert str(own).startswith(str(status)) and len(str(own)) > len(str(status))  # the Fan card shows the timing

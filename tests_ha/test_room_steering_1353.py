@@ -533,6 +533,52 @@ async def test_with_two_heat_sources_the_one_in_use_is_steered(make_house) -> No
     assert not _raises(house, mark, plain, CLIMATE_ENTITY), "the boiler is off: nothing to steer"
 
 
+async def test_rooms_steer_the_source_in_use_and_a_switch_carries_the_plain_target(make_house) -> None:
+    """#1546 (part 2) with #1353: the rooms' offset stays on the source in use; the planning target stays plain, the
+    comfort target reads the source in use, and a switch hands the other thermostat the plain target."""
+    house = await make_house(
+        start=_WINTER,
+        initial_indoor_f=72.0,
+        outdoor_f=30.0,
+        high_f=38.0,
+        low_f=24.0,
+        initial_hvac_mode="heat",
+        startup="settled",
+        before_ca_setup=_split_and_rooms,
+        ca_config={**_CA, "second_climate_entity": _SPLIT, "heat_source": "second", "rooms": DOWNSTAIRS},
+    )
+    engine = house.coordinator.automation_engine
+    plain = float(engine._remote_target_f)
+    mark = len(house.calls)
+    await house.advance(seconds=75)
+    assert _raises(house, mark, plain, _SPLIT) == [plain + 2.0]
+    assert engine._remote_target_f == plain, "the planning target never takes the rooms' offset"
+    assert house.hass.states.get(CLIMATE_ENTITY).state == "off"
+
+    publisher = house.coordinator.__dict__["room_steering_publisher"]
+    engine._remote_target_f = None  # as after a restart, before the first write
+    try:
+        snap = publisher.refresh()
+    finally:
+        engine._remote_target_f = plain
+    assert snap is not None and snap.comfort_target_f == snap.target_heat_f, "the split in use is heating"
+
+    unique = f"{house.ca_entry.entry_id}_heat_source"
+    select_id = er.async_get(house.hass).async_get_entity_id("select", CA_DOMAIN, unique)
+    assert select_id is not None
+    mark = len(house.calls)
+    await house.hass.services.async_call(
+        "select", "select_option", {"entity_id": select_id, "option": "main"}, blocking=True
+    )
+    await house._drain()
+    boiler = _ca_setpoints(house, mark, CLIMATE_ENTITY)
+    assert boiler and boiler[0] == plain, f"the split's offset was carried onto the boiler: {boiler}"
+    await house.advance(seconds=75)
+    assert _raises(house, mark, plain, CLIMATE_ENTITY) == [plain + 2.0], "the boiler is steered on the rooms"
+    assert _ca_setpoints(house, mark, _SPLIT) == []
+    assert engine._remote_target_f == plain
+
+
 # ------------------------------------------------------------------------------------- a remote main sensor (#1838)
 MAIN = "sensor.house_room_average"
 

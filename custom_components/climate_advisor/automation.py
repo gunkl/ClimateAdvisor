@@ -2530,7 +2530,7 @@ class AutomationEngine:
         reason = _R("reason_heat_source_route", source=self._source_name(plan.lead))
         target_f = self._carry_target_f(plan.mode, donor_state) if plan.mode in ("heat", "cool") else None
         if target_f is None and plan.mode == "heat":
-            target_f = self._fireplace_heat_cap_f()  # the fire hold: never the new source's own (higher) setpoint
+            target_f = self._fireplace_hold_target_f()  # the fire hold: never the new source's own (higher) setpoint
         if target_f is not None:
             # a TOU bank's target, like the bank's own writes: no sanity check and no humid overcool (Issue #786)
             await self._set_temperature(
@@ -8188,8 +8188,8 @@ class AutomationEngine:
                         if not await self._ensure_hvac_mode_for_write(_retry_mode, _retry_seq):
                             return
                         self._restamp_climate_command_times()
-                        # Issue #1546: the nudge is for the lead's dedupe only; the real target that follows reaches
-                        # every source in use with its own adjustments.
+                        # Issue #1546: the nudge is for the lead's dedupe only; the real target repeats the rejected
+                        # write to the same sources (a band write: every source in use; a lead steering step: the lead).
                         _lead_token = _STEER_LEAD_ONLY.set(self)
                         try:
                             _nudge_call = await self._call_climate(
@@ -14573,13 +14573,18 @@ class AutomationEngine:
         until = getattr(self, "_stop_early_until", None)  # getattr: tests build engines via __new__
         return until is not None and now < until
 
-    def reconcile_stop_early(self, now: datetime) -> str | None:
-        """After the bedtime changed: None (no early turn-down), "restarted" or "kept" (Issue #890).
+    def reconcile_stop_early(self, now: datetime, *, source_changed: bool = False) -> str | None:
+        """After the bedtime or the heat source changed: None (no early turn-down), "restarted" or "kept" (#890, #1546).
 
         An early turn-down is armed until the bedtime it was started for. When the next bedtime is now LATER than that
         (compared as moments, so 23:30 -> 00:30 counts, #1376), the sleep band would end before the real bedtime and the
         heat would run: the turn-down is forgotten and the next 5-minute check decides again. A bedtime that moved
         earlier leaves it in place (the sleep window starts at the new bedtime anyway).
+
+        ``source_changed`` (Issue #1546, part 2: the Heat source selector changed): the turn-down was started on the old
+        source's after-heat. It stays only while the source now planned from still carries the room to that bedtime
+        (``_stop_early_still_carries``); a forced-air source, or one whose after-heat is shorter than the time left,
+        ends it, so the day band holds the room until bedtime again.
         """
         if not self.stop_early_active(now):
             return None
@@ -14588,7 +14593,44 @@ class AutomationEngine:
         if new_bed is not None and until is not None and new_bed > until:
             self._stop_early_until = None
             return "restarted"
+        if source_changed and not self._stop_early_still_carries(now):
+            self._stop_early_until = None
+            return "restarted"
         return "kept"
+
+    def _stop_early_still_carries(self, now: datetime) -> bool:
+        """True when the house model planned from now (``_control_stepper``) says the heat still stored carries the
+        room to the bedtime the early turn-down was started for, judged as ``maybe_stop_heating_early`` judges a start
+        (``emitter_stop_early_minutes`` against the day band's floor, from the room now). Never raises."""
+        try:
+            until = self._stop_early_until
+            stepper = self._control_stepper()
+            c = self._current_classification
+            indoor = self._get_indoor_temp_f()
+            if until is None or c is None or indoor is None or getattr(stepper, "step_heat", None) is None:
+                return False
+            day_band = select_comfort_band(
+                c,
+                self.config,
+                occupancy_mode=self._occupancy_mode,
+                in_sleep_window=False,
+                aggressive_savings=bool(self.config.get("aggressive_savings", False)),
+            )
+            swing = self._control_model().get("swing_heat_f")
+            tolerance = float(swing) if isinstance(swing, (int, float)) and swing > 0 else THERMAL_SWING_DEFAULT_F
+            minutes_left = (until - now).total_seconds() / 60.0
+            early = emitter_stop_early_minutes(
+                stepper,
+                indoor=indoor,
+                comfort_floor=day_band.floor,
+                tolerance_f=tolerance,
+                outdoor_at=lambda _t: self._last_outdoor_temp,
+                now=now,
+                minutes_to_drop=minutes_left,
+            )
+            return early > 0.0 and minutes_left <= early
+        except Exception:  # noqa: BLE001 - unknown: the day band holds the room (never colder than planned)
+            return False
 
     def _next_bedtime(self, now: datetime) -> datetime | None:
         """The next ``sleep_time`` after ``now`` (local), or None when it is unset or malformed."""
@@ -24119,6 +24161,21 @@ class AutomationEngine:
             return None
         edges = self._fireplace_away_edges(getattr(self, "_current_classification", None))
         return None if edges is None else edges[0]
+
+    def _fireplace_hold_target_f(self) -> float | None:
+        """The heating target the fire hold itself asks for (internal F): the floor of the band in force during the fire
+        (``_fireplace_band``: the Away floor, or the band's own floor when that is lower, e.g. a sleep floor below the
+        Away floor). A cap is a ceiling, not a target: a fire never makes Climate Advisor heat more. None: no hold."""
+        cap = self._fireplace_heat_cap_f()
+        if cap is None:
+            return None
+        c = getattr(self, "_current_classification", None)
+        floor = (
+            float(self._resolved_comfort_band(c).floor)
+            if c is not None
+            else float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        )
+        return min(cap, floor)
 
     def _fireplace_capped_heat_f(self, target_f: float, mode: str | None) -> float:
         """``target_f`` held at the fire hold's cap for a heating write (unchanged otherwise)."""

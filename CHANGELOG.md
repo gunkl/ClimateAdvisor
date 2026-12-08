@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.22] — 2026-12-08
+
+### Internal
+- #1850 (project tooling only, nothing changes in your house): the nightly real Home Assistant tests no longer run GitHub's test machine out of memory. On 2026-12-08 the machine was shut down near the end of that run twice, because the logs of every passing test were kept until the run ended. They are now dropped as each test passes, and the run peaks at about 8.6 GB instead of passing 13.8 GB.
+
 ## [1.0.21] — 2026-12-08
 
 ### Internal

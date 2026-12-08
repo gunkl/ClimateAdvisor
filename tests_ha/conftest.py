@@ -133,6 +133,21 @@ def pytest_collection_modifyitems(config, items):
         random.Random(int(order.partition(":")[2] or 0)).shuffle(items)
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_logreport(report):
+    """Drop the captured output of a passing test phase before it is kept or sent to the xdist controller.
+
+    2026-12-08 (#1848, #1850): real HA logs at DEBUG and the xdist controller keeps every report it receives until the
+    run ends, so with 4 workers the captured logs of the passing tests piled up (the controller alone held 2.2 GB after
+    90 s; the machine passed 13.8 GB at 77 % of the tier). GitHub's 16 GB test machine was shut down at 96 % of the
+    nightly ha-lifecycle run, twice. With this hook the same run peaks at about 8.6 GB. Nothing reads the output of a
+    passing phase (no -rA, and junit_logging is off); a failing or skipped phase keeps all of it, and caplog is
+    unaffected (it reads the log during the test).
+    """
+    if report.passed:
+        report.sections = []
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Let HA load integrations from custom_components/."""

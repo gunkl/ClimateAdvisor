@@ -35,7 +35,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Heating system** `heating_system` | What heats your home (shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, or underfloor heating. For radiators and underfloor, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
 | **Extra thermostat** `second_climate_entity` | A second thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators (Issue #1546). Climate Advisor then adds a **Heat source** selector to the zone. Clearing it removes the selector. Adding or removing it asks for a reload. A thermostat can belong to only one zone, as either thermostat. | None | A `climate` entity, other than the Thermostat |
-| **Extra heating system** `second_heating_system` | What the extra thermostat heats with. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor |
+| **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor |
 | **Heat source** `heat_source` | Which thermostat heats and cools: the main one, the extra one, or both. Shown once an extra thermostat is saved; the same value as the Heat source entity (see below). A change here applies at once, with no reload. | Main | Main thermostat, Second thermostat, Both |
 
 ### Two thermostats in one zone: the Heat source selector (Issue #1546)
@@ -48,9 +48,10 @@ What happens:
 - **Both** runs every thermostat that can do the current job.
 - The thermostat not in use is turned **off once** when it stops being needed (when you switch, or when the job changes between heating, cooling and off). On a cooling day, heating is off on both.
 - **Changing the selection** turns the thermostat you leave off and gives the new one the current mode and setpoint at once.
-- **Changing a thermostat by hand** gets the same grace as today (Manual override grace period): a thermostat you switch on yourself is left alone, and Climate Advisor does not turn it off again until the next switch or change of job after the grace.
+- **Changing a thermostat by hand** gets the same grace as today (Manual override grace period). During the grace Climate Advisor leaves that thermostat alone, also with **Both** (it gets neither the mode nor the setpoint). When the grace ends, Climate Advisor takes it back: a thermostat that should be off is turned off, and with **Both** it gets the current mode and setpoint again. An open door or window, the whole-house fan or an Off day count, so the thermostat follows them.
+- **After a restart or a reload** (for example after saving the Heat source together with another setting), the selection applies again: the selected thermostat takes over the current job and a thermostat that should be off is turned off once.
 - If the thermostat in use **stops responding** for 2 minutes, the other one takes over and you get a notification (entity health notifications). When it is back, Climate Advisor returns to the selected one.
-- While the extra thermostat heats or cools, the main thermostat's learning skips that time, as the Thermal learning switch does, so you no longer turn learning off by hand. A thermostat that reports `auto` instead of heating or idle counts as running while the selector uses it and Climate Advisor last turned it on. Pre-heat timing and the bedtime turn-down still use what Climate Advisor learned from the main thermostat.
+- The main thermostat's learning skips the time the extra thermostat heats or cools, whatever the selection (also after a take-over, for cooling sent to the extra thermostat, or when you switched it on by hand), as the Thermal learning switch does. It also skips the time the main thermostat runs while it is not in use, for example when you switch it on by hand while **Second** is selected. A thermostat that reports `auto` instead of heating or idle counts as running when the last mode it got (from Climate Advisor or from you) was not Off. Pre-heat timing and the bedtime turn-down use what Climate Advisor learned from the main thermostat.
 
 The entity id below is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor.
 
@@ -86,7 +87,7 @@ automation:
           option: "{{ 'main' if is_state('group.family', 'home') else 'second' }}"
 ```
 
-By outdoor temperature (both run on the coldest days):
+By outdoor temperature (both run on the coldest days). The numbers are in your sensor's unit: `0` and `2` for °C, or `32` and `36` for °F:
 
 ```yaml
 automation:
@@ -94,11 +95,11 @@ automation:
     triggers:
       - trigger: numeric_state
         entity_id: sensor.outdoor_temperature
-        below: 0
+        below: 0  # 32 for °F
         id: cold
       - trigger: numeric_state
         entity_id: sensor.outdoor_temperature
-        above: 2
+        above: 2  # 36 for °F
         id: mild
     actions:
       - action: select.select_option
@@ -108,13 +109,28 @@ automation:
           option: "{{ 'both' if trigger.id == 'cold' else 'main' }}"
 ```
 
-From a dashboard button (a tile card that cycles through the three choices):
+On a dashboard, a tile card with the three choices in a dropdown:
 
 ```yaml
 type: tile
 entity: select.living_room_heat_source
 features:
   - type: select-options
+```
+
+Or a button that moves to the next choice on each press (Main, Second, Both, then Main again):
+
+```yaml
+type: button
+entity: select.living_room_heat_source
+show_state: true
+tap_action:
+  action: perform-action
+  perform_action: select.select_next
+  target:
+    entity_id: select.living_room_heat_source
+  data:
+    cycle: true
 ```
 
 ## Temperature Setpoints

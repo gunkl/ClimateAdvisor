@@ -7,8 +7,10 @@ and this module decides which thermostat does the job:
 
 * heating goes to the selected source if it can heat, else to the other one; cooling the same with cool;
 * **Both** runs every source that can do the job;
-* every source not in use for the current job is turned off, **once** per job (``off_targets``): a source the user
-  then switches on by hand is left alone, and a manual change on a source gets the usual grace (``start_grace``);
+* every source not in use for the current job is turned off, **once** per job (``off_targets``);
+* a change the user makes by hand on a source gets the zone's manual-change grace (``start_grace``): Climate Advisor
+  leaves that source alone (no Off, no copy of a Both command) until the grace ends, then takes it back
+  (``revisit_targets``), exactly as it does with a one-thermostat zone;
 * a source that is unavailable is never chosen, so the other one takes over.
 
 What each source can do comes from the modes its thermostat reports (``hvac_modes``); a thermostat that reports none
@@ -19,10 +21,12 @@ read and write of "the thermostat" follows the lead (``AutomationEngine.climate_
 climate sender fans each command out to the other sources (``extra_calls``). A zone with one thermostat has no router
 and behaves exactly as before.
 
-Restart and reload: nothing here is stored. The router rebuilds its job and lead from the thermostats' live states
-(``initialize``) and counts every source not in use as already handled, so a restart neither re-sends an off nor
-turns off a source the user had switched on by hand. A failover after the source in use went unavailable is handled
-by the next re-route (``AutomationEngine.reroute_heat_sources``).
+Restart and reload: the router rebuilds its job and lead from the thermostats' live states (``initialize``). A source
+not in use that is already off counts as handled (nothing is re-sent); one that is still running (a restart or reload
+in the middle of a switch) is turned off once by the startup re-route, unless its manual-change grace is still
+running. The grace deadlines live in a store the coordinator keeps across a reload (``adopt_grace_store``); a full
+restart forgets them, so a source left running is taken back at start. A failover after the source in use went
+unavailable is handled by the next re-route (``AutomationEngine.reroute_heat_sources``).
 
 Pure: no Home Assistant state or service access, no clock (callers pass ``now``; elapsed time is real seconds via
 ``time_utils.seconds_since``, Issue #1244), no logging.
@@ -176,6 +180,7 @@ class SourceRouter:
     _grace_until: dict[str, datetime] = field(default_factory=dict)
     _sent: dict[str, tuple[str, datetime]] = field(default_factory=dict)
     _wrote: dict[str, datetime] = field(default_factory=dict)
+    _hand_mode: dict[str, str] = field(default_factory=dict)
 
     @property
     def sources(self) -> tuple[str, str]:
@@ -190,8 +195,8 @@ class SourceRouter:
     def initialize(self, selection: str, views: Mapping[str, SourceView]) -> SourcePlan:
         """Rebuild the job and lead from the live thermostats (start, restart, reload).
 
-        Every source not in use counts as handled, so nothing is sent at start and a source the user had switched on
-        by hand stays on until the job changes.
+        A source not in use that is off or unavailable counts as handled (nothing is re-sent). One that is running is
+        left unhandled, so the startup re-route (or the first command) turns it off once, unless it is in grace.
         """
         mode = job_from_live(selection, views, self.main, self.second)
         plan = plan_for(selection, views, self.main, self.second, mode)
@@ -199,7 +204,11 @@ class SourceRouter:
         self.lead = plan.lead
         self.active = plan.active
         self._epoch = (mode, selection, plan.active)
-        self._handled = {e for e in self.sources if e not in plan.active}
+        self._handled = {
+            e
+            for e in self.sources
+            if e not in plan.active and (views.get(e) is None or not views[e].available or views[e].is_off)
+        }
         return plan
 
     def plan(self, selection: str, views: Mapping[str, SourceView], mode: str | None = None) -> SourcePlan:
@@ -249,11 +258,50 @@ class SourceRouter:
             out.append(entity)
         return out
 
-    def start_grace(self, entity: str, now: datetime, seconds: float) -> None:
-        """A manual change on ``entity``: leave it alone for ``seconds`` (the zone's manual-change grace)."""
+    def adopt_grace_store(self, store: dict[str, datetime]) -> None:
+        """Keep the grace deadlines in ``store`` (the coordinator's, kept across a reload of the zone)."""
+        store.update(self._grace_until)
+        self._grace_until = store
+
+    def start_grace(self, entity: str, now: datetime, seconds: float, *, mode: str | None = None) -> datetime:
+        """A manual change on ``entity``: leave it alone for ``seconds`` (the zone's manual-change grace). ``mode`` is
+        the mode the user left it in (the learning mask credits a running mode). Returns when the grace ends."""
         start = now.astimezone(UTC) if now.tzinfo is not None else now  # real seconds across a DST change
-        self._grace_until[entity] = start + timedelta(seconds=max(0.0, seconds))
+        until = start + timedelta(seconds=max(0.0, seconds))
+        self._grace_until[entity] = until
         self._handled.add(entity)
+        if mode is not None:
+            self._hand_mode[entity] = mode
+        return until
+
+    def hand_mode(self, entity: str) -> str | None:
+        """The mode the user last left ``entity`` in by hand (None: no hand change since start, or taken back since)."""
+        return self._hand_mode.get(entity)
+
+    def revisit_targets(
+        self, plan: SourcePlan, views: Mapping[str, SourceView], now: datetime
+    ) -> tuple[list[str], list[str]]:
+        """Take the sources back once their grace is over: ``(offs, rejoin)``.
+
+        ``offs``: sources not in use that are on, available and not in grace, whatever was sent before (the grace is
+        what kept them on). ``rejoin``: sources in use, other than the lead, that do not show the job's mode and are
+        not in grace (a Both source the user had changed). Each source taken back loses its hand-change memory.
+        """
+        offs: list[str] = []
+        rejoin: list[str] = []
+        for entity in self.sources:
+            view = views.get(entity)
+            if view is None or not view.available or self.in_grace(entity, now):
+                continue
+            if entity not in plan.active and entity != plan.lead:
+                if not view.is_off:
+                    offs.append(entity)
+                self._handled.add(entity)
+                self._hand_mode.pop(entity, None)
+            elif entity != plan.lead and plan.mode != MODE_OFF and view.mode != plan.mode:
+                rejoin.append(entity)
+                self._hand_mode.pop(entity, None)
+        return offs, rejoin
 
     def in_grace(self, entity: str, now: datetime) -> bool:
         """True while a manual change on ``entity`` is in its grace."""

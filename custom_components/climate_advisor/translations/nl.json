@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "De vakantiekoeling staat koeler dan de koeling bij afwezigheid. Een vakantie kost dus meer energie dan een gewone dag van huis. Verstuur opnieuw om dit te behouden.",
       "vacation_freeze_warning": "Met deze instelling komt de vakantieverwarming onder 45 °F (7 °C). Tijdens een lange reis kunnen leidingen bevriezen. Verstuur opnieuw om dit te behouden.",
       "github_token_invalid": "GitHub heeft dit token geweigerd. Controleer of het niet is verlopen en het bereik issues:write heeft.",
-      "github_unreachable": "GitHub was niet bereikbaar om het token te testen. Controleer de verbinding en probeer het opnieuw."
+      "github_unreachable": "GitHub was niet bereikbaar om het token te testen. Controleer de verbinding en probeer het opnieuw.",
+      "second_source_same_as_main": "De tweede thermostaat moet een andere thermostaat zijn dan de hoofdthermostaat."
     },
     "abort": {
       "already_configured": "Voor deze thermostaat is al een Climate Advisor-zone ingesteld.",

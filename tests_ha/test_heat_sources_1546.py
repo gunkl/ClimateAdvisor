@@ -185,7 +185,7 @@ async def _boiler_on_by_hand(house) -> None:
     await house._drain()
 
 
-async def test_a_boiler_switched_on_by_hand_while_ha_is_down_is_left_on_after_the_restart(make_house):
+async def test_a_boiler_switched_on_by_hand_while_ha_is_down_is_turned_off_once_at_the_restart(make_house):
     house = await _house(make_house)
     await _pick(house, "second")
     assert _mode(house, CLIMATE_ENTITY) == "off"
@@ -193,19 +193,112 @@ async def test_a_boiler_switched_on_by_hand_while_ha_is_down_is_left_on_after_th
     mark = len(house.calls)
     await house.restart(while_down=_boiler_on_by_hand)
     assert house.coordinator.heat_source_setting() == "second"
-    assert _mode(house, CLIMATE_ENTITY) == "heat"
+    assert _mode(house, CLIMATE_ENTITY) == "off"  # the selection applies at start
     await house.advance(minutes=30)
-    ca_to_boiler = [c for c in _commands(house, CLIMATE_ENTITY, mark) if c.origin.startswith("ca:")]
-    assert ca_to_boiler == [], ca_to_boiler
+    ca_offs = [
+        c
+        for c in _commands(house, CLIMATE_ENTITY, mark)
+        if c.origin.startswith("ca:") and c.data.get("hvac_mode") == "off"
+    ]
+    assert len(ca_offs) == 1, _commands(house, CLIMATE_ENTITY, mark)
     assert _mode(house, _SPLIT) == "heat"
 
 
-async def test_a_manual_change_on_the_boiler_not_in_use_is_left_alone(make_house):
+async def test_a_restart_in_the_middle_of_a_switch_leaves_only_the_selected_source_heating(make_house):
+    """Second is saved (with another setting, so the zone reloads) while the boiler still heats."""
     house = await _house(make_house)
+    assert _mode(house, CLIMATE_ENTITY) == "heat" and _mode(house, _SPLIT) == "off"
+
+    async def _save_second_while_down(h) -> None:
+        h.hass.config_entries.async_update_entry(
+            h.ca_entry, data={**h.ca_entry.data, "heat_source": "second", "comfort_heat": 69.0}
+        )
+        await h._drain()
+
+    await house.restart(while_down=_save_second_while_down)
+    assert house.coordinator.heat_source_setting() == "second"
+    assert _mode(house, CLIMATE_ENTITY) == "off"
+    assert _mode(house, _SPLIT) == "heat"
+    await house.advance(minutes=30)
+    assert _mode(house, CLIMATE_ENTITY) == "off" and _mode(house, _SPLIT) == "heat"
+
+
+async def test_a_manual_change_on_the_boiler_not_in_use_gets_the_grace_then_is_taken_back(make_house):
+    house = await _house(make_house, manual_grace_seconds=1800)
     await _pick(house, "second")
     mark = len(house.calls)
     await _boiler_on_by_hand(house)
-    await house.advance(minutes=20)
-    assert _mode(house, CLIMATE_ENTITY) == "heat"
+    await house.advance(minutes=25)
+    assert _mode(house, CLIMATE_ENTITY) == "heat"  # inside the grace: left alone
     ca_to_boiler = [c for c in _commands(house, CLIMATE_ENTITY, mark) if c.origin.startswith("ca:")]
     assert ca_to_boiler == [], ca_to_boiler
+    await house.advance(minutes=10)
+    assert _mode(house, CLIMATE_ENTITY) == "off"  # the grace is over: Climate Advisor takes the boiler back
+    assert _mode(house, _SPLIT) == "heat"
+
+
+async def test_both_leaves_the_split_alone_during_its_grace_then_takes_it_back(make_house):
+    house = await _house(make_house, manual_grace_seconds=1800)
+    await _pick(house, "both")
+    assert _mode(house, _SPLIT) == "heat"
+    await house.hass.services.async_call(
+        "climate",
+        "set_hvac_mode",
+        {"entity_id": _SPLIT, "hvac_mode": "off"},
+        blocking=True,
+        context=house._occupant_context(),
+    )
+    await house._drain()
+    mark = len(house.calls)
+    await house.advance(minutes=25)  # CA keeps writing its setpoint to the boiler meanwhile
+    assert _mode(house, _SPLIT) == "off"
+    assert [c for c in _commands(house, _SPLIT, mark) if c.origin.startswith("ca:")] == []
+    await house.advance(minutes=10)
+    assert _mode(house, _SPLIT) == "heat"
+
+
+async def test_reconfigure_refuses_the_zones_own_extra_thermostat_as_its_thermostat(make_house):
+    from homeassistant.config_entries import SOURCE_RECONFIGURE
+    from homeassistant.data_entry_flow import FlowResultType
+
+    house = await _house(make_house)
+    hass = house.hass
+    result = await hass.config_entries.flow.async_init(
+        house.ca_entry.domain, context={"source": SOURCE_RECONFIGURE, "entry_id": house.ca_entry.entry_id}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"weather_entity": "weather.house", "climate_entity": _SPLIT, "notify_service": "notify.notify"},
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"climate_entity": "second_source_same_as_main"}
+    assert house.ca_entry.data["climate_entity"] == CLIMATE_ENTITY
+
+
+async def test_a_new_zone_on_another_zones_extra_thermostat_is_refused(make_house):
+    from homeassistant.data_entry_flow import FlowResultType
+
+    house = await _house(make_house)
+    hass = house.hass
+    result = await hass.config_entries.flow.async_init(house.ca_entry.domain, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"weather_entity": "weather.house", "climate_entity": _SPLIT, "notify_service": "notify.notify"},
+    )
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+
+
+async def test_both_to_second_saved_while_down_turns_the_boiler_off_at_the_start(make_house):
+    """Both ran, then Second was saved while Home Assistant was down: the split already heats, so only the start
+    re-route turns the boiler off (no heating decision needs to write anything)."""
+    house = await _house(make_house)
+    await _pick(house, "both")
+    assert _mode(house, CLIMATE_ENTITY) == "heat" and _mode(house, _SPLIT) == "heat"
+
+    async def _save_second_while_down(h) -> None:
+        h.hass.config_entries.async_update_entry(h.ca_entry, data={**h.ca_entry.data, "heat_source": "second"})
+        await h._drain()
+
+    await house.restart(while_down=_save_second_while_down)
+    assert _mode(house, CLIMATE_ENTITY) == "off"
+    assert _mode(house, _SPLIT) == "heat"

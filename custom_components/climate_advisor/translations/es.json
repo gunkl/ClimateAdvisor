@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "La refrigeración de vacaciones es más fría que la refrigeración en ausencia, así que unas vacaciones consumen más energía que un día normal fuera. Envía de nuevo para conservarla.",
       "vacation_freeze_warning": "Con este ajuste, la calefacción de vacaciones queda por debajo de 45 °F (7 °C). Las tuberías pueden congelarse durante un viaje largo. Envía de nuevo para conservarla.",
       "github_token_invalid": "GitHub rechazó este token. Comprueba que no haya caducado y que tenga el permiso issues:write.",
-      "github_unreachable": "No se pudo contactar con GitHub para probar el token. Comprueba la conexión e inténtalo de nuevo."
+      "github_unreachable": "No se pudo contactar con GitHub para probar el token. Comprueba la conexión e inténtalo de nuevo.",
+      "second_source_same_as_main": "El segundo termostato debe ser distinto del termostato principal."
     },
     "abort": {
       "already_configured": "Este termostato ya tiene una zona de Climate Advisor configurada.",

@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "휴가 냉방이 외출 냉방보다 낮아서 휴가 중에 평소 외출한 날보다 에너지를 더 많이 씁니다. 그대로 사용하려면 다시 제출하세요.",
       "vacation_freeze_warning": "이 설정에서는 휴가 난방이 45 °F (7 °C) 아래로 내려갑니다. 장기 여행 중에 배관이 얼 수 있습니다. 그대로 사용하려면 다시 제출하세요.",
       "github_token_invalid": "GitHub가 이 토큰을 거부했습니다. 만료되지 않았는지, issues:write 범위가 있는지 확인하세요.",
-      "github_unreachable": "토큰을 테스트하기 위해 GitHub에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요."
+      "github_unreachable": "토큰을 테스트하기 위해 GitHub에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요.",
+      "second_source_same_as_main": "두 번째 온도조절기는 기본 온도조절기와 다른 온도조절기여야 합니다."
     },
     "abort": {
       "already_configured": "이 온도 조절기에는 이미 Climate Advisor 구역이 설정되어 있습니다.",

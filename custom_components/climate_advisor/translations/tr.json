@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "Tatil soğutması evde yokken soğutmadan daha serin; bu yüzden tatil, normal bir dışarıda gününden daha fazla enerji harcar. Korumak için yeniden gönderin.",
       "vacation_freeze_warning": "Bu ayarla tatil ısıtması 45 °F (7 °C) altına düşer. Uzun bir yolculukta borular donabilir. Korumak için yeniden gönderin.",
       "github_token_invalid": "GitHub bu belirteci reddetti. Süresinin dolmadığını ve issues:write kapsamına sahip olduğunu kontrol edin.",
-      "github_unreachable": "Belirteci test etmek için GitHub'a ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin."
+      "github_unreachable": "Belirteci test etmek için GitHub'a ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.",
+      "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır."
     },
     "abort": {
       "already_configured": "Bu termostat için zaten bir Climate Advisor bölgesi yapılandırılmış.",

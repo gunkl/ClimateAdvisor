@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "度假冷氣溫度比離家冷氣溫度還低，因此度假期間會比平常外出一天更耗能。若要保留此設定，請再次傳送。",
       "vacation_freeze_warning": "依此設定，度假暖氣溫度最終會低於 45 °F（7 °C）。長時間外出旅行時，水管可能會結凍。若要保留此設定，請再次傳送。",
       "github_token_invalid": "GitHub 拒絕了此權杖。請檢查它是否已過期，以及是否具有 issues:write 權限範圍。",
-      "github_unreachable": "無法連線至 GitHub 來測試權杖。請檢查網路連線後再試一次。"
+      "github_unreachable": "無法連線至 GitHub 來測試權杖。請檢查網路連線後再試一次。",
+      "second_source_same_as_main": "第二個恆溫器必須與主恆溫器不同。"
     },
     "abort": {
       "already_configured": "此溫控器已設定 Climate Advisor 區域。",

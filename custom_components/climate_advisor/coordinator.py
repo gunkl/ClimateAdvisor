@@ -555,8 +555,6 @@ from .setpoint_combinations import (
     vacation_edges,
 )
 from .source_router import (
-    HEAT_SOURCE_BOTH,
-    HEAT_SOURCE_SECOND,
     SOURCE_FAILOVER_CONFIRM_S,
     SourceRouter,
     normalize_heat_source,
@@ -1516,6 +1514,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1546: the pending failover confirmation and the sources whose take-over was already announced.
         self._unsub_source_failover: Callable[[], None] | None = None
         self._source_takeover_notified: set[str] = set()
+        self._source_grace_timers: dict[str, Callable[[], None]] = {}
         self._resolved_sensors: list[str] = []
         # Restart-cause diagnostics (Issue #403): set True when a homeassistant.restart/stop
         # service call is observed before shutdown, so async_shutdown() can distinguish a
@@ -1860,6 +1859,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # (previously only a local variable) so flush-time logic can consult it.
         self._thermostat_fan_only_on_since: datetime | None = None
         self._hvac_session_mode: str | None = None
+        self._hvac_session_entity: str | None = None  # Issue #1546: the source whose run the session is
         # Owner decision 2026-11-13: a run exists only when the thermostat reports heating/cooling. For the notice of a
         # thermostat that never does: the climate entity watched, the heat/cool-mode seconds since its last
         # heating/cooling report, and whether it ever reported one (persisted as ``hvac_action_report``).
@@ -2154,20 +2154,93 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return changed
 
     def _second_source_running(self) -> bool:
-        """True while the second thermostat heats or cools (the second-source learning mask, Issue #1546).
+        """True while a source other than the main one in its normal role runs (the learning mask, Issue #1546).
 
-        Its own ``hvac_action`` decides; a thermostat that reports no heating / idle (``auto``, #1756) is credited by
-        the selector (Second or Both) and the last mode Climate Advisor sent it (after a restart: the mode it shows).
+        The main thermostat's learning describes the main source alone, so it is masked while:
+
+        * the second thermostat runs, whatever the selection (Second, Both, a failover, cooling routed to it, or a
+          change by hand);
+        * the main thermostat runs while it is not a source in use (switched on by hand while Second is selected):
+          part 1 has no model of its own to credit that time to.
+
+        Each source's own ``hvac_action`` decides; one that reports neither heating nor idle (``auto`` or nothing,
+        #1756) is credited by the mode it was last left in: the last mode Climate Advisor sent it, the mode the user
+        set by hand, else (after a restart) the mode it shows.
         """
         router = self._source_router()
         if router is None:
             return False
-        state = self.hass.states.get(router.second)
+        if self._source_runs(router, router.second):
+            return True
+        return bool(router.initialized and router.main not in router.active and self._source_runs(router, router.main))
+
+    def _source_runs(self, router: SourceRouter, entity: str) -> bool:
+        """Whether ``entity`` heats or cools now (its hvac_action, else the mode it was last left in)."""
+        state = self.hass.states.get(entity)
         if state is None or is_unavailable_state(state.state) or state.state == "off":
             return False
-        last = router.last_sent_mode(router.second) or state.state
-        credit = self.heat_source_setting() in (HEAT_SOURCE_SECOND, HEAT_SOURCE_BOTH) and last not in (None, "off")
-        return source_running(state.attributes.get("hvac_action"), auto_credit=credit)
+        last = router.hand_mode(entity) or router.last_sent_mode(entity) or state.state
+        return source_running(state.attributes.get("hvac_action"), auto_credit=last not in (None, "off"))
+
+    def _source_entity_states(self) -> list[tuple[str, Any]]:
+        """``(entity, state)`` of the zone's thermostats that have a state, the source in use first."""
+        lead = self._control_climate_entity()
+        router = self._source_router()
+        entities = [lead] if router is None else [lead, *(e for e in router.sources if e != lead)]
+        return [(e, st) for e, st in ((e, self.hass.states.get(e)) for e in entities) if st is not None]
+
+    def _source_states(self) -> list[Any]:
+        """The live states of the zone's thermostats, the source in use first (one thermostat: just it)."""
+        return [st for _e, st in self._source_entity_states()]
+
+    def _running_source(self) -> tuple[str | None, Any]:
+        """``(entity, state)`` of the source that heats or cools now (the lead first), else the lead's.
+
+        The cycle's equipment reads (activity stamps, the late-start session, the invariant watchdog) use it, so a
+        source that is not the lead is never invisible."""
+        pairs = self._source_entity_states()
+        for entity, st in pairs:
+            if is_hvac_compressor_active(str(st.attributes.get("hvac_action", "") or "")):
+                return entity, st
+        return pairs[0] if pairs else (None, None)
+
+    def _running_source_state(self) -> Any:
+        """The state half of ``_running_source``."""
+        return self._running_source()[1]
+
+    def _adopt_source_grace(self) -> None:
+        """Keep the manual-change grace deadlines across a reload of the zone, and arm the end of any still running."""
+        router = self._source_router()
+        if router is None or not self._entry_id:
+            return
+        stores = self.hass.data.setdefault(f"{DOMAIN}_source_grace", {})
+        router.adopt_grace_store(stores.setdefault(self._entry_id, {}))
+        now = dt_util.now()
+        for entity, until in list(router._grace_until.items()):
+            if router.in_grace(entity, now):
+                self._arm_source_grace_end(entity, seconds_since(now, now=until))
+
+    def _arm_source_grace_end(self, entity: str, seconds: float) -> None:
+        """When the grace on ``entity`` ends, Climate Advisor takes the source back (``revisit_heat_sources``)."""
+        old = self._source_grace_timers.pop(entity, None)
+        if old is not None:
+            old()
+
+        async def _grace_over(_now: Any) -> None:
+            self._source_grace_timers.pop(entity, None)
+            try:
+                await self.automation_engine.revisit_heat_sources(why=f"grace on {entity} ended")
+            except Exception:  # noqa: BLE001 - a timer must never raise
+                _LOGGER.warning("Heat sources: revisit after the grace failed", exc_info=True)
+
+        self._source_grace_timers[entity] = _call_later(self, max(1.0, seconds + 1.0), self._zone_scoped(_grace_over))
+
+    def _cancel_source_grace_timers(self) -> None:
+        """Cancel the grace-end timers (the unload sweep's entry)."""
+        timers = getattr(self, "_source_grace_timers", None) or {}
+        for unsub in list(timers.values()):
+            unsub()
+        timers.clear()
 
     async def _async_source_state_changed(self, event: Event) -> None:
         """A state change of either thermostat of a two-source zone (Issue #1546): the source in use gets today's
@@ -2198,9 +2271,23 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             is_session_running(old_state.state, old_action)
             and not is_session_running(new_state.state, new_action)
             and getattr(self, "_hvac_session_mode", None) is not None
+            and getattr(self, "_hvac_session_entity", None) == entity
         ):
-            # the run that started while this source led ends here (it is no longer the lead)
-            await self._track_hvac_runtime_edges(old_state, new_state)
+            # the run that started while this source led ends here (it is no longer the lead); a run of the other
+            # source (Both, or a hand change) never ends a session that belongs to the source in use
+            await self._track_hvac_runtime_edges(old_state, new_state, entity=entity)
+        if entity == self.config.get("climate_entity") and (
+            is_hvac_compressor_active(new_action) or is_hvac_compressor_active(old_action)
+        ):
+            self._note_hvac_action_reported()  # the main thermostat reports its runs wherever it is in the routing
+        if entity == self.config.get("climate_entity") and not self._startup_coalesce_active:
+            # the main thermostat's own reading is the room temperature (climate fallback, or a companion source
+            # resolved from it): its changes drive the reactive checks even while the other source leads
+            _new_t = new_state.attributes.get("current_temperature")
+            if _new_t is not None and _new_t != old_state.attributes.get("current_temperature"):
+                if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) == TEMP_SOURCE_CLIMATE_FALLBACK:
+                    self._refresh_indoor_sensor_health()
+                await self._async_run_temp_reactive_checks()
         mode_changed = old_state.state != new_state.state
         setpoint_changed = any(
             old_state.attributes.get(a) != new_state.attributes.get(a)
@@ -2223,15 +2310,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         except TypeError:
             own = False
-        own = own or router.wrote_recently(entity, now)
         if mode_changed:
+            # a mode change is Climate Advisor's own only when it is the mode it sent (a recent write of another kind
+            # does not make the user's mode change its own)
             own = own or router.is_own_echo(entity, new_state.state, now)
+        else:
+            own = own or router.wrote_recently(entity, now)
         if own:
             return
         grace_s = float(self.config.get(CONF_MANUAL_GRACE_PERIOD, DEFAULT_MANUAL_GRACE_SECONDS))
-        router.start_grace(entity, now, grace_s)
+        router.start_grace(entity, now, grace_s, mode=str(new_state.state))
+        self._arm_source_grace_end(entity, grace_s)
         _LOGGER.info(
-            "Manual change on the heat source not in use %s (%s -> %s): left alone for %ds (zone=%s)",
+            "Manual change on heat source %s (%s -> %s): left alone for %ds, then taken back (zone=%s)",
             entity,
             old_state.state,
             new_state.state,
@@ -2714,6 +2805,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 )
             )
             self._unsub_listeners.append(self._cancel_source_failover)
+            self._unsub_listeners.append(self._cancel_source_grace_timers)
+            self._adopt_source_grace()
 
         # Listeners: fan entity (for detecting manual fan overrides)
         fan_entity = self.config.get(CONF_FAN_ENTITY)
@@ -5457,7 +5550,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if ae is None:
             return False
         try:
-            caps = ae._get_thermostat_capabilities()
+            # Issue #1546: with a second thermostat, either source can cool
+            caps = ae._source_capabilities() if self._source_router() is not None else ae._get_thermostat_capabilities()
             if caps is not None and caps.supports_heat and not caps.supports_cool:
                 return False
             mode = self._thermostat_hvac_mode()
@@ -6088,6 +6182,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "fan_archetype": self.config.get("fan_mode"),
             },
         )
+        if self._source_router() is not None:
+            # Issue #1546: apply the selection at start (a restart or reload, also one in the middle of a switch):
+            # a source not in use that still runs is turned off once, the source(s) in use take the job over.
+            await self._async_reroute_heat_sources("start")
         self._startup_coalesce_active = False
         _LOGGER.info("Startup coalescing complete — startup grace period ended")
         self.hass.async_create_task(self.async_request_refresh())
@@ -6562,9 +6660,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         compliance = self.learning.get_compliance_summary()
 
         # HVAC action (compressor/fan actual operation state) and today's runtime
-        _climate_entity_id = self.config.get("climate_entity", "")
+        # Issue #1546: mode and target from the source in use; equipment (hvac_action: activity stamps, the late-start
+        # session, the invariant watchdog) from whichever source runs, so a second source is never invisible.
+        _climate_entity_id = self._control_climate_entity()
         _cs = self.hass.states.get(_climate_entity_id) if _climate_entity_id else None
-        hvac_action = _cs.attributes.get("hvac_action", "") if _cs else ""
+        _run_entity, _cs_run = self._running_source() if self._source_router() is not None else (None, _cs)
+        hvac_action = _cs_run.attributes.get("hvac_action", "") if _cs_run else ""
+        if self._source_router() is not None:
+            hvac_action = self.automation_engine.zone_hvac_action() or ""
         hvac_mode = _cs.state if _cs else ""
         # Issue #968: CA never commands heat_cool (no write call site does), so this is
         # visibility only, not an error — CA's comfort-band/classification logic doesn't
@@ -6591,6 +6694,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # persists these stamps; this cycle only reports what it read.
         if self.automation_engine:
             self.automation_engine.note_cycle_activity(hvac_action, dt_util.now())
+            if self._source_router() is not None:  # Issue #1546: each source's heating / cooling is stamped
+                for _src in self._source_states():
+                    _act = str(_src.attributes.get("hvac_action", "") or "")
+                    if _act and _act.lower() != str(hvac_action).lower():
+                        self.automation_engine.note_cycle_activity(_act, dt_util.now())
         # Issue #466: setpoint fields, so consumers that don't need live sub-cycle
         # freshness (ai_skills_activity.py/ai_skills_context.py) can read from
         # coordinator.data instead of independently re-fetching hass.states.get().
@@ -6610,13 +6718,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # _hvac_on_since is only set via state transitions in _async_thermostat_changed.
         # If HA restarts mid-HVAC-session, no transition fires and thermal obs are skipped.
         if (
-            _cs is not None
+            _cs_run is not None
             and is_hvac_compressor_active(hvac_action)
             and self._hvac_on_since is None
             and not self._startup_hvac_initialized
         ):
             self._startup_hvac_initialized = True
-            await self._initialize_hvac_session_from_current_state(_cs)
+            await self._initialize_hvac_session_from_current_state(_cs_run, entity=_run_entity)
 
         # Issue #510 0.4: compute once, reuse below (including at the untracked-fan check
         # further down) — avoids repeated duplicate _compute_fan_status() calls (and duplicate
@@ -10624,7 +10732,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         sleep_node, sleep_time, wake_time = self._v4_sleep_node(model_dict)
         readings: dict[str, float | None] = dict(row.get("indoor_sensors") or {})
         readings["_ca"] = row.get("indoor")
-        climate = self.hass.states.get(self.config.get("climate_entity", ""))
+        climate = self.hass.states.get(self._control_climate_entity())  # Issue #1546: the source in use
         mode = climate.state if climate is not None else ""
         setpoint = row.get("setpoint")
         sample_fields = {
@@ -13972,9 +14080,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _local_trigger.strftime("%H:%M"),
         )
 
-    def _note_thermostat_action(self, old_action: str, new_action: str) -> None:
-        """Note a heating/cooling report (for the no-report notice), and stamp each start and stop (Issue #1512)."""
-        if is_hvac_compressor_active(old_action) or is_hvac_compressor_active(new_action):
+    def _note_thermostat_action(self, old_action: str, new_action: str, *, entity: str | None = None) -> None:
+        """Note a heating/cooling report (for the no-report notice), and stamp each start and stop (Issue #1512).
+
+        Issue #1546: the no-report watch is the main thermostat's (its learning); a second source's reports (``entity``
+        another thermostat) never count as the main one reporting."""
+        _main = (getattr(self, "config", None) or {}).get("climate_entity")
+        _other_source = isinstance(entity, str) and entity != _main and self._source_router() is not None
+        if not _other_source and (is_hvac_compressor_active(old_action) or is_hvac_compressor_active(new_action)):
             self._note_hvac_action_reported()
         if is_hvac_compressor_active(old_action) and not is_hvac_compressor_active(new_action):
             self._last_compressor_stop_ts = dt_util.now().timestamp()
@@ -14237,6 +14350,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         The one source every fan_mode read and write uses (the engine reaches it through ``_fan_profile_provider``).
         """
         entity = (getattr(self, "config", None) or {}).get("climate_entity")
+        if self._source_router() is not None:
+            entity = self._control_climate_entity()  # Issue #1546: fan writes go to the source in use
         hass = getattr(self, "hass", None)
         state = hass.states.get(entity) if hass is not None and entity else None
         return live_fan_profile(getattr(self, "_thermostat_profiles", None), state)
@@ -14274,6 +14389,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
            safe fan-off value exists.
         """
         entity: str | None = self.config.get("climate_entity")
+        router = self._source_router()
+        if router is not None:
+            entity = (
+                self._control_climate_entity()
+            )  # Issue #1546: the profile of the source in use (each device its own)
         state = self.hass.states.get(entity) if entity else None
         if not entity or state is None or state.state in ("unavailable", "unknown"):  # no entity -> no state
             self._thermostat_profile_last_ts = None  # no reading: do not credit the gap to any mode
@@ -14287,6 +14407,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         change = store.select(identity, fan_modes, now.isoformat())
         if change.kind == "new":
             _LOGGER.info("Thermostat profile started: device=%s fan_modes=%s", identity.label, list(fan_modes or []))
+        elif (
+            change.kind in ("swapped", "restored")
+            and router is not None
+            and previous is not None
+            and previous.identity.label in {self._thermostat_identity(e).label for e in router.sources}
+        ):
+            # Issue #1546: the other heat source took over; each keeps its own profile (not a replaced thermostat)
+            _LOGGER.info("Thermostat profile: heat source in use is now device=%s", identity.label)
         elif change.kind in ("swapped", "restored"):
             _LOGGER.warning(
                 "Thermostat changed: device=%s (was %s) -- %s; fan_modes=%s",
@@ -14408,7 +14536,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         is kept only when an edge with this state on both sides would keep it running. An unreadable
         thermostat counts as not running.
         """
-        state = self.hass.states.get(self._control_climate_entity())
+        _owner = getattr(self, "_hvac_session_entity", None)  # Issue #1546: the source whose run the session is
+        state = self.hass.states.get(
+            _owner if _owner and self._source_router() is not None else self._control_climate_entity()
+        )
         if state is None:
             return False
         ae = self.automation_engine
@@ -14509,6 +14640,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._hvac_session_mode,
             )
             self._hvac_session_mode = None
+            self._hvac_session_entity = None
         if self._hvac_session_mode is None:
             self._hvac_on_since = None
             self._thermostat_fan_only_on_since = None
@@ -14833,7 +14965,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return
         await decide(self, engine.overcool_check)
 
-    async def _track_hvac_runtime_edges(self, old_state: Any, new_state: Any) -> None:
+    async def _track_hvac_runtime_edges(self, old_state: Any, new_state: Any, *, entity: str | None = None) -> None:
         """HVAC runtime tracking via hvac_action (preferred) or mode: on/off/glide edges of the session.
 
         Starts/flushes the runtime timer and opens/ends the heat/cool thermal observation at the thermostat's
@@ -14841,7 +14973,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         new_action = new_state.attributes.get("hvac_action", "").lower()
         old_action = old_state.attributes.get("hvac_action", "").lower()
-        self._note_thermostat_action(old_action, new_action)
+        self._note_thermostat_action(
+            old_action, new_action, entity=entity if entity is not None else getattr(new_state, "entity_id", None)
+        )
 
         # Owner decision 2026-11-13 ("Never, remove it."): a heating or cooling run exists ONLY when the thermostat
         # reports hvac_action heating/cooling. The #93 mode fallback (a mode selected and hvac_action fan / missing
@@ -14864,6 +14998,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             is_running,
         )
         self._cycle_thermostat_event(old_state, new_state, was_running, is_running)  # Issue #1512
+        # Issue #1546: one HVAC session at a time, owned by the source that started it; its runtime and thermal
+        # observation end on that source's own edge. Another source's edges never start or end it.
+        _entity = entity if entity is not None else getattr(new_state, "entity_id", None)
+        _owner = getattr(self, "_hvac_session_entity", None)
+        if _owner is not None and isinstance(_entity, str) and _entity != _owner and self._source_router() is not None:
+            return
 
         if not was_running and is_running:
             # HVAC just turned on — determine session_mode from hvac_action or hvac_mode
@@ -14882,6 +15022,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # start a thermal observation — a fan_only session is not compressor/burner
             # activity and must never be recorded as an OBS_TYPE_HVAC_COOL observation.
             self._hvac_session_mode = session_mode
+            self._hvac_session_entity = _entity if isinstance(_entity, str) else None
             if session_mode in self._RUNTIME_TRACKING:
                 self._start_runtime_timer(session_mode)
             # Issue #1234: a phantom session (mode change while hvac_action reads idle/off) never reaches
@@ -14898,6 +15039,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._hvac_on_since = None
             self._thermostat_fan_only_on_since = None
             self._hvac_session_mode = None
+            self._hvac_session_entity = None
             self._spawn(self._async_save_state())
         elif was_running and is_running and old_action != new_action:
             # heat_cool mode: hvac_action switched heating↔cooling mid-session
@@ -15001,7 +15143,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # restart mid-run used to miss a stop inside the ~300 s window and kept counting runtime (and sampling
             # the heat/cool observation) for idle equipment; a start inside it was not counted until coalescing
             # ended.
-            await self._track_hvac_runtime_edges(old_state, new_state)
+            await self._track_hvac_runtime_edges(old_state, new_state, entity=event.data.get("entity_id"))
 
         # Bug 1 (Issue #321): Suppress override detection during startup coalescing window
         if self._suppress_during_startup_coalescing(f"thermostat override detection for {new_state.state}"):
@@ -17516,7 +17658,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return thermostat_signal  # unsupported `both` (#1175): unchanged
         return thermostat_signal
 
-    async def _initialize_hvac_session_from_current_state(self, climate_state: Any) -> None:
+    async def _initialize_hvac_session_from_current_state(
+        self, climate_state: Any, *, entity: str | None = None
+    ) -> None:
         """Late-start HVAC session when HA restarted mid-session (Issue #96).
 
         Sets session start from current time. The thermal observation covers only the
@@ -17547,6 +17691,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # hvac_runtime_minutes — previously _hvac_on_since was set unconditionally here
         # regardless of mode.
         self._hvac_session_mode = session_mode
+        _owner = entity if entity is not None else getattr(climate_state, "entity_id", None)
+        self._hvac_session_entity = _owner if isinstance(_owner, str) else None  # Issue #1546
         if session_mode in self._RUNTIME_TRACKING:
             self._start_runtime_timer(session_mode)
         if session_mode in ("heat", "cool"):
@@ -20799,6 +20945,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         action = attrs.get("hvac_action")
         action = action if isinstance(action, str) and action else None
         modes = attrs.get("hvac_modes")
+        if self._source_router() is not None:
+            # Issue #1546: what either source runs, and what either can do (a heat-only boiler plus a split can cool)
+            action = ae.zone_hvac_action() or action
+            modes = list(ae._source_capabilities().modes) or modes
+            if state is None or is_unavailable_state(state_str):
+                _avail = next((st for st in self._source_states() if not is_unavailable_state(st.state)), None)
+                state, state_str = (_avail, _avail.state) if _avail is not None else (state, state_str)
         self._note_equipment_activity(action, now=now)
 
         # The same tolerances as _is_tolerated_comfort_deviation (nat-vent OR the control tolerances: swing, the remote

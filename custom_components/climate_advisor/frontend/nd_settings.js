@@ -80,6 +80,9 @@
     var q = ($('set-search').value || '').toLocaleLowerCase(CAI18N.lang), showDesc = $('set-desc').checked, onlyChanged = $('set-changed').checked;
     var by = {}, used = {}, groups = [], total = 0;
     C.forEach(function (s) { by[s.key] = s; });
+    // Issue #1546: the extra thermostat's heating system and the heat source exist only with an extra thermostat.
+    var second = by.second_climate_entity;
+    if (!second || second.value == null || second.value === '') { delete by.second_heating_system; delete by.heat_source; }
     CUR = by;
     function add(id, keys) {
       var rows = keys.filter(function (k) { return by[k]; }).map(function (k) { used[k] = 1; return by[k]; }).filter(function (s) {

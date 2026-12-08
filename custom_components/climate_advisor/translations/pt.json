@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "O arrefecimento de férias é mais frio do que o arrefecimento em ausência, pelo que umas férias gastam mais energia do que um dia normal fora. Envie novamente para manter.",
       "vacation_freeze_warning": "Com esta definição, o aquecimento de férias fica abaixo de 45 °F (7 °C). Os canos podem congelar durante uma viagem longa. Envie novamente para manter.",
       "github_token_invalid": "O GitHub recusou este token. Verifique se não expirou e se tem o âmbito issues:write.",
-      "github_unreachable": "Não foi possível contactar o GitHub para testar o token. Verifique a ligação e tente novamente."
+      "github_unreachable": "Não foi possível contactar o GitHub para testar o token. Verifique a ligação e tente novamente.",
+      "second_source_same_as_main": "O segundo termóstato tem de ser diferente do termóstato principal."
     },
     "abort": {
       "already_configured": "Este termóstato já tem uma zona do Climate Advisor configurada.",

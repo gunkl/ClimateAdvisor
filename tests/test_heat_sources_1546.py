@@ -152,14 +152,50 @@ def test_off_targets_skip_a_source_that_is_already_off_or_unavailable_or_in_grac
     assert not router.in_grace(MAIN, NOW + timedelta(minutes=31))
 
 
-def test_initialize_after_restart_counts_sources_not_in_use_as_handled():
-    """A restart re-sends nothing: a source left on by hand (not in use) is not turned off at the next command."""
+def test_initialize_after_restart_turns_a_running_source_not_in_use_off_once():
+    """A restart in the middle of a switch: the source not in use that still runs is turned off once."""
     router = sr.SourceRouter(MAIN, SECOND)
     views = _views(SPLIT_MODES, SPLIT_MODES, main="heat", sec="heat")
     plan = router.initialize("second", views)
     assert router.job == "heat" and plan.lead == SECOND
     plan = router.note_job("second", views, "heat")  # same job after the restart
+    assert router.off_targets(plan, views, NOW) == [MAIN]
+    assert router.off_targets(plan, views, NOW) == []  # once
+
+
+def test_initialize_counts_a_source_not_in_use_that_is_off_as_handled_and_honours_a_running_grace():
+    router = sr.SourceRouter(MAIN, SECOND)
+    views = _views(SPLIT_MODES, SPLIT_MODES, main="off", sec="heat")
+    plan = router.initialize("second", views)
+    assert router.off_targets(plan, views, NOW) == []  # already off: nothing re-sent
+    store = {MAIN: NOW + timedelta(minutes=10)}  # a grace kept across the reload
+    router = sr.SourceRouter(MAIN, SECOND)
+    router.adopt_grace_store(store)
+    views = _views(SPLIT_MODES, SPLIT_MODES, main="heat", sec="heat")
+    plan = router.initialize("second", views)
     assert router.off_targets(plan, views, NOW) == []
+    assert router.off_targets(plan, views, NOW + timedelta(minutes=11)) == [MAIN]
+
+
+def test_revisit_after_the_grace_turns_off_a_source_not_in_use_and_rejoins_a_both_source():
+    router = sr.SourceRouter(MAIN, SECOND)
+    views = _views(SPLIT_MODES, SPLIT_MODES, main="heat", sec="heat")
+    router.initialize("second", views)
+    router.off_targets(router.plan("second", views), views, NOW)  # handled once
+    router.start_grace(MAIN, NOW, 600, mode="heat")
+    assert router.hand_mode(MAIN) == "heat"
+    plan = router.plan("second", views)
+    assert router.revisit_targets(plan, views, NOW + timedelta(minutes=5)) == ([], [])  # still in grace
+    assert router.revisit_targets(plan, views, NOW + timedelta(minutes=11)) == ([MAIN], [])
+    assert router.hand_mode(MAIN) is None
+    off_views = _views(SPLIT_MODES, SPLIT_MODES, main="off", sec="heat")
+    assert router.revisit_targets(plan, off_views, NOW + timedelta(minutes=12)) == ([], [])  # already off
+    both = sr.SourceRouter(MAIN, SECOND)
+    views = _views(SPLIT_MODES, SPLIT_MODES, main="heat", sec="off")
+    both.initialize("both", views)
+    both.note_job("both", views, "heat")
+    both.start_grace(SECOND, NOW, 60, mode="off")
+    assert both.revisit_targets(both.plan("both", views), views, NOW + timedelta(minutes=2)) == ([], [SECOND])
 
 
 def test_job_from_live_prefers_the_selected_source():
@@ -375,8 +411,7 @@ def test_switching_the_selection_turns_the_old_source_off_once_and_carries_the_j
     assert _run(scheduler, engine.reroute_heat_sources(why="test")) is True
     calls = _calls(hass, n)
     assert calls.count(("set_hvac_mode", MAIN, "off", None)) == 1
-    assert ("set_hvac_mode", SECOND, "heat", None) in calls
-    assert ("set_temperature", SECOND, None, 69.0) in calls  # the setpoint the old source held
+    assert ("set_temperature", SECOND, "heat", 69.0) in calls  # the job and its comfort target, the normal write
     assert engine.climate_entity == SECOND
     n = len(hass.action_log)
     assert _run(scheduler, engine.reroute_heat_sources(why="again")) is False  # nothing changed: nothing sent
@@ -573,16 +608,37 @@ def test_learning_is_masked_while_the_second_source_heats():
     assert "second_source" not in coord.learning_exclusion()
 
 
-def test_auto_reporting_second_source_is_credited_by_selector_and_last_command():
-    # Selected Second, the thermostat shows a mode but no heating / idle report (Netatmo "auto", #1756)
+def test_auto_reporting_second_source_is_credited_by_the_mode_it_was_left_in_whatever_the_selection():
+    # The thermostat shows a mode but no heating / idle report (Netatmo "auto", #1756)
     coord, hass, scheduler, _ = _coordinator(selection="second", sec="auto", sec_attrs={"hvac_action": "auto"})
     assert coord._second_source_running() is True
     assert "second_source" in coord.learning_exclusion()
-    coord.config["heat_source"] = "main"  # not selected: not credited
+    coord.config["heat_source"] = "main"  # what runs counts, not the selector (a failover, cooling, a hand change)
+    assert coord._second_source_running() is True
+    router = coord.automation_engine.source_router
+    router.note_sent(SECOND, "off", scheduler.now())  # CA last sent it Off: not credited
     assert coord._second_source_running() is False
-    coord.config["heat_source"] = "second"
-    coord.automation_engine.source_router.note_sent(SECOND, "off", scheduler.now())  # CA last sent it Off
+    router.start_grace(SECOND, scheduler.now(), 60, mode="heat")  # then the user set it to heat by hand
+    assert coord._second_source_running() is True
+
+
+def test_a_second_source_reporting_nothing_under_main_is_credited_by_the_last_command():
+    coord, hass, scheduler, _ = _coordinator(sec="heat")
+    router = coord.automation_engine.source_router
+    router.note_sent(SECOND, "heat", scheduler.now())
+    assert coord._second_source_running() is True  # no hvac_action at all: the last command was heat
+
+
+def test_a_boiler_switched_on_by_hand_while_second_is_selected_is_masked_out_of_its_learning():
+    coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat", sec_attrs={"hvac_action": "idle"})
+    engine = coord.automation_engine
+    assert engine.climate_entity == SECOND
     assert coord._second_source_running() is False
+    with scheduler.installed():
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
+        scheduler.advance_by(1)
+    assert coord._second_source_running() is True
+    assert "second_source" in coord.learning_exclusion()
 
 
 def test_second_source_off_or_unavailable_is_never_running():
@@ -710,3 +766,295 @@ def test_a_thermostat_used_as_another_zones_second_source_is_owned():
     hass.config_entries.async_entries.return_value = [other]
     assert zone_registry.thermostat_owned_by_other_zone(hass, SECOND, "z1") is True
     assert zone_registry.thermostat_owned_by_other_zone(hass, "climate.free", "z1") is False
+
+
+# ------------------------------------------------------------------------------- review round 1 (Issue #1546)
+
+
+def test_a_restart_in_the_middle_of_a_switch_leaves_only_the_selected_source_heating():
+    """Selection Second saved, the boiler still heating when the new engine starts (reload or restart)."""
+    engine, hass, scheduler, _ = _engine(selection="second", main_modes=SPLIT_MODES, main="heat")
+    _run(scheduler, engine._set_temperature(69.0, reason="t", mode="heat"))
+    assert hass.states.get(MAIN).state == "off"
+    assert hass.states.get(SECOND).state == "heat"
+
+
+def test_the_start_reroute_applies_the_selection_once():
+    engine, hass, scheduler, _ = _engine(selection="second", main_modes=SPLIT_MODES, main="heat")
+    assert _run(scheduler, engine.reroute_heat_sources(why="start")) is True
+    calls = _calls(hass)
+    assert calls.count(("set_hvac_mode", MAIN, "off", None)) == 1
+    assert ("set_temperature", SECOND, "heat", 69.0) in [c for c in calls if c[1] == SECOND] or (
+        "set_hvac_mode",
+        SECOND,
+        "heat",
+        None,
+    ) in calls
+    assert hass.states.get(MAIN).state == "off" and hass.states.get(SECOND).state == "heat"
+    n = len(hass.action_log)
+    assert _run(scheduler, engine.reroute_heat_sources(why="start again")) is False
+    assert _calls(hass, n) == []
+
+
+def test_both_leaves_a_source_changed_by_hand_alone_during_its_grace():
+    engine, hass, scheduler, _ = _engine(selection="both", main_modes=SPLIT_MODES)
+    _run(scheduler, engine._set_temperature(69.0, reason="t", mode="heat"))
+    router = engine.source_router
+    hass.states.async_set(SECOND, "off", {"hvac_modes": SPLIT_MODES, "temperature": 69.0})  # the user, by hand
+    router.start_grace(SECOND, NOW, 1800, mode="off")
+    n = len(hass.action_log)
+    with scheduler.installed():
+        asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
+    assert [c for c in _calls(hass, n) if c[1] == SECOND] == []  # neither the mode nor the setpoint
+    assert hass.states.get(SECOND).state == "off"
+
+
+def test_revisit_after_the_grace_takes_the_both_source_back():
+    engine, hass, scheduler, _ = _engine(selection="both", main_modes=SPLIT_MODES)
+    _run(scheduler, engine._set_temperature(69.0, reason="t", mode="heat"))
+    router = engine.source_router
+    hass.states.async_set(SECOND, "off", {"hvac_modes": SPLIT_MODES, "temperature": 69.0})
+    router.start_grace(SECOND, NOW - timedelta(hours=1), 1800, mode="off")  # already over
+    n = len(hass.action_log)
+    _run(scheduler, engine.revisit_heat_sources(why="test"))
+    calls = _calls(hass, n)
+    assert ("set_hvac_mode", SECOND, "heat", None) in calls
+    assert ("set_temperature", SECOND, None, 69.0) in calls
+    assert hass.states.get(SECOND).state == "heat"
+
+
+def test_revisit_turns_off_a_source_not_in_use_left_on_by_hand():
+    engine, hass, scheduler, _ = _engine(selection="second", main_modes=SPLIT_MODES)
+    _run(scheduler, engine._set_temperature(69.0, reason="t", mode="heat"))
+    hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 72.0})
+    engine.source_router.start_grace(MAIN, NOW - timedelta(hours=1), 1800, mode="heat")
+    n = len(hass.action_log)
+    _run(scheduler, engine.revisit_heat_sources(why="test"))
+    assert _calls(hass, n) == [("set_hvac_mode", MAIN, "off", None)]
+    engine.dry_run = True  # observe-only sends nothing
+    hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES})
+    engine.source_router.start_grace(MAIN, NOW - timedelta(hours=1), 1, mode="heat")
+    n = len(hass.action_log)
+    _run(scheduler, engine.revisit_heat_sources(why="test"))
+    assert _calls(hass, n) == []
+
+
+def test_the_grace_end_timer_takes_the_source_back():
+    coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat")
+    engine = coord.automation_engine
+    with scheduler.installed():
+        asyncio.run(engine._set_temperature(69.0, reason="t", mode="heat"))
+        scheduler.advance_by(1)
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 72.0})  # by hand
+        scheduler.advance_by(1)
+        assert hass.states.get(MAIN).state == "heat"
+        scheduler.advance_by(1700)
+        assert hass.states.get(MAIN).state == "heat"  # inside the 1800 s grace: left alone
+        scheduler.advance_by(200)
+    assert hass.states.get(MAIN).state == "off"  # the grace is over: taken back
+
+
+def test_a_split_cycling_in_both_never_ends_the_boilers_session():
+    coord, hass, scheduler, _ = _coordinator(selection="both", main="heat", sec="heat")
+    with scheduler.installed():
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
+        scheduler.advance_by(1)
+        assert coord._hvac_session_mode == "heat" and coord._hvac_session_entity == MAIN
+        hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
+        scheduler.advance_by(1)
+        hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
+        scheduler.advance_by(1)
+        assert coord._hvac_session_mode == "heat"  # the split's stop is not the boiler's
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
+        scheduler.advance_by(1)
+    assert coord._hvac_session_mode is None and coord._hvac_session_entity is None
+
+
+def test_the_zone_action_sees_the_split_cooling_while_a_heat_only_boiler_leads():
+    coord, hass, scheduler, _ = _coordinator(main_modes=BOILER_MODES, main="heat")
+    engine = coord.automation_engine
+    assert engine.climate_entity == MAIN
+    with scheduler.installed():
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": BOILER_MODES, "hvac_action": "idle"})
+        hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "hvac_action": "cooling"})
+        scheduler.advance_by(1)
+    assert engine.zone_hvac_action() == "cooling"
+    assert engine._live_hvac_action() == "cooling"
+    assert coord._running_source_state() is hass.states.get(SECOND)
+    assert engine._source_capabilities().supports_cool
+
+
+def test_the_main_thermostats_room_temperature_drives_the_reactive_checks_while_second_leads():
+    coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat")
+    assert coord.automation_engine.climate_entity == SECOND
+    coord._async_run_temp_reactive_checks = AsyncMock()
+    with scheduler.installed():
+        hass.states.async_set(MAIN, "off", {"hvac_modes": SPLIT_MODES, "current_temperature": 64.0})
+        scheduler.advance_by(1)
+    coord._async_run_temp_reactive_checks.assert_awaited()
+
+
+def test_cooling_moved_to_the_split_is_fitted_to_the_splits_limits():
+    engine, hass, scheduler, _ = _engine()
+    hass.states.async_set(
+        MAIN, "heat", {"hvac_modes": BOILER_MODES, "temperature": 68.0, "min_temp": 41.0, "max_temp": 72.0}
+    )
+    hass.states.async_set(SECOND, "off", {"hvac_modes": SPLIT_MODES, "min_temp": 61.0, "max_temp": 86.0})
+    _run(scheduler, engine._set_temperature(76.0, reason="t", mode="cool"))
+    assert ("set_temperature", SECOND, "cool", 76.0) in _calls(hass)  # the boiler's 72 maximum does not clamp it
+
+
+def test_the_carried_setpoint_is_the_comfort_target_without_the_remote_offset():
+    engine, hass, scheduler, _ = _engine(main_modes=SPLIT_MODES)
+    _run(scheduler, engine._set_temperature(69.0, reason="t", mode="heat"))
+    # the main thermostat holds 71 (69 plus a remote-sensor offset of 2); the target was 69
+    hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 71.0})
+    engine.config["heat_source"] = "second"
+    n = len(hass.action_log)
+    assert _run(scheduler, engine.reroute_heat_sources(why="test")) is True
+    assert ("set_temperature", SECOND, "heat", 69.0) in _calls(hass, n)
+
+
+def test_the_takeover_notice_is_sent_once_per_outage():
+    coord, hass, scheduler, _ = _coordinator(main="heat")
+    coord._async_reroute_heat_sources = AsyncMock(return_value=True)
+    check = coord._async_source_failover_check(MAIN)
+    with scheduler.installed():
+        hass.states.async_set(MAIN, "unavailable", {})
+        scheduler.advance_by(1)
+        n = len(hass.action_log)
+        asyncio.run(check(None))
+        asyncio.run(check(None))
+        scheduler.advance_by(5)
+    notes = [
+        a
+        for a in hass.action_log[n:]
+        if a["domain"] == "notify" and a["service"] != "send_email" and "until it is back" in a["data"]["message"]
+    ]
+    assert len(notes) == 1
+
+
+# ----------------------------------------------------------------------------------------- the settings forms
+
+_CORE = {
+    "zone_name": "House",
+    "weather_entity": "weather.home",
+    "climate_entity": MAIN,
+    "temp_unit": "fahrenheit",
+    "notify_service": "notify.notify",
+}
+
+
+def _options(entry_data: dict, others: list | None = None):
+    from tests.test_config_flow import _make_options_flow
+
+    flow, captured = _make_options_flow(entry_data)
+    flow.config_entry.title = "House"
+    flow.config_entry.unique_id = MAIN
+    flow.config_entry.entry_id = "z1"
+    flow.hass.config_entries.async_entries.return_value = others or []
+    return flow, captured
+
+
+def _core_keys(result) -> set[str]:
+    return {str(k) for k in result["data_schema"].schema}
+
+
+def test_core_refuses_the_main_thermostat_as_the_second_and_another_zones_thermostat():
+    other = SimpleNamespace(entry_id="z2", unique_id="climate.upstairs", data={"climate_entity": "climate.upstairs"})
+    flow, _ = _options(dict(_CORE), [other])
+    result = asyncio.run(flow.async_step_core({**_CORE, "second_climate_entity": MAIN}))
+    assert result["errors"] == {"second_climate_entity": "second_source_same_as_main"}
+    result = asyncio.run(flow.async_step_core({**_CORE, "second_climate_entity": "climate.upstairs"}))
+    assert result["errors"] == {"second_climate_entity": "thermostat_shared_zone"}
+
+
+def test_core_shows_the_extra_heating_system_and_heat_source_only_with_a_second_thermostat():
+    flow, _ = _options(dict(_CORE))
+    keys = _core_keys(asyncio.run(flow.async_step_core(None)))
+    assert "second_climate_entity" in keys
+    assert "second_heating_system" not in keys and "heat_source" not in keys
+    flow, _ = _options({**_CORE, "second_climate_entity": SECOND})
+    keys = _core_keys(asyncio.run(flow.async_step_core(None)))
+    assert {"second_heating_system", "heat_source"} <= keys
+
+
+def test_core_removing_then_adding_the_second_thermostat_in_one_session_keeps_its_settings():
+    flow, captured = _options(
+        {**_CORE, "second_climate_entity": SECOND, "second_heating_system": "radiators", "heat_source": "second"}
+    )
+
+    async def _drive():
+        await flow.async_step_core(dict(_CORE))  # removed
+        await flow.async_step_core({**_CORE, "second_climate_entity": SECOND})  # added back
+        await flow.async_step_core(
+            {**_CORE, "second_climate_entity": SECOND, "second_heating_system": "heat_pump", "heat_source": "both"}
+        )
+
+    asyncio.run(_drive())
+    data = captured["data"]
+    assert data["second_climate_entity"] == SECOND
+    assert data["second_heating_system"] == "heat_pump" and data["heat_source"] == "both"
+
+
+def test_core_without_a_second_thermostat_drops_its_heating_system_and_heat_source():
+    flow, captured = _options(
+        {**_CORE, "second_climate_entity": SECOND, "second_heating_system": "radiators", "heat_source": "second"}
+    )
+    asyncio.run(flow.async_step_core(dict(_CORE)))
+    data = captured["data"]
+    assert "second_climate_entity" not in data and "second_heating_system" not in data and "heat_source" not in data
+
+
+def test_core_normalizes_a_stored_heat_source():
+    flow, captured = _options({**_CORE, "second_climate_entity": SECOND})
+    asyncio.run(flow.async_step_core({**_CORE, "second_climate_entity": SECOND, "heat_source": "bogus"}))
+    assert captured["data"]["heat_source"] == "main"
+
+
+def test_a_new_zone_on_another_zones_second_thermostat_is_refused():
+    from tests.test_config_flow import _run_config_flow_user_step
+
+    other = MagicMock()
+    other.entry_id = "z2"
+    other.unique_id = MAIN
+    other.data = {"climate_entity": MAIN, "second_climate_entity": SECOND}
+    user = {"weather_entity": "weather.home", "climate_entity": SECOND, "notify_service": "notify.notify"}
+    result = _run_config_flow_user_step([other], user)
+    assert result["type"] == "abort" and result["reason"] == "already_configured"
+
+
+def test_a_one_thermostat_zone_with_no_stale_selector_removes_nothing(monkeypatch):
+    from custom_components.climate_advisor import select as select_platform
+
+    registry = MagicMock()
+    registry.async_get_entity_id.return_value = None
+    monkeypatch.setattr(select_platform.er, "async_get", lambda hass: registry)
+    added: list = []
+    asyncio.run(select_platform.async_setup_entry(MagicMock(), _entry({"climate_entity": MAIN}), added.extend))
+    assert added == []
+    registry.async_remove.assert_not_called()
+
+
+def test_the_settings_page_hides_the_extra_heating_system_and_heat_source_without_an_extra_thermostat():
+    js = (_PKG / "frontend" / "nd_settings.js").read_text(encoding="utf-8")
+    guard = js[js.index("var second = by.second_climate_entity;") :][:220]
+    assert "delete by.second_heating_system" in guard and "delete by.heat_source" in guard
+
+
+def test_the_update_cycle_shows_the_watchdog_and_activity_stamps_the_split_cooling():
+    coord, hass, scheduler, _ = _coordinator(main_modes=BOILER_MODES, main="heat")
+    watchdog = MagicMock(return_value=[])
+    coord._run_invariant_watchdog = watchdog
+    stamps: list = []
+    real_note = coord.automation_engine.note_cycle_activity
+    coord.automation_engine.note_cycle_activity = lambda action, now: (stamps.append(action), real_note(action, now))
+    with scheduler.installed():
+        hass.states.async_set(MAIN, "heat", {"hvac_modes": BOILER_MODES, "hvac_action": "idle"})
+        hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "hvac_action": "cooling"})
+        scheduler.advance_by(1)
+        asyncio.run(coord._async_update_data())
+        scheduler.advance_by(0)
+    assert coord.automation_engine.climate_entity == MAIN
+    assert watchdog.call_args.kwargs["hvac_action"] == "cooling"
+    assert "cooling" in stamps

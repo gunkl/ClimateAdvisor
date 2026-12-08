@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.20] — 2026-12-08
+
+### Changed
+- README: the fireplace or wood stove, two thermostats in one zone, a main sensor away from the thermostat, the Wake-up time, Bedtime, Heat source and room-steering entities, an example that picks the heat source by electricity price, and a link to the v1.0.19 release notes.
+
 ## [1.0.19] — 2026-12-08
 
 ### Fixed

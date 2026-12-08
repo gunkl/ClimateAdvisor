@@ -4,7 +4,8 @@ name: Nightly startup check
 # never ran and no issue was filed; GitHub did not send a workflow_run event for it either, so the auto-diagnosis did
 # not start (nightly-autofix.yml has a run for every other completed nightly, none for that one). This workflow looks
 # back over the scheduled nightly runs of the last few days, on its own schedule, and files a nightly-failure issue for
-# each one that never started (startup_failure, or a failed or cancelled run with no job at all).
+# each one that never started (startup_failure, or a failed run with no job at all; a cancelled run with no job was
+# cancelled by a person while queued, so it is left out).
 #
 # - Never twice: a run is skipped when an issue or comment by this repository's bot already carries its
 #   `<!-- nightly-startup-failure: <run id> -->` marker; a repeat comments on the open issue with the same signature.
@@ -37,12 +38,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           SERVER_URL: ${{ github.server_url }}
           BOT: github-actions[bot]
           LOOKBACK_HOURS: "72"
         run: |
           set -euo pipefail
+          # read from the API: a schedule event has no repository payload, so github.event.repository is empty
+          DEFAULT_BRANCH=$(gh api "repos/$GH_REPO" --jq .default_branch || true)
+          if [ -z "$DEFAULT_BRANCH" ]; then
+            echo "::error::Could not read the default branch of $GH_REPO; checked nothing."; exit 1
+          fi
           since=$(date -u -d "-$LOOKBACK_HOURS hours" +%Y-%m-%dT%H:%M:%SZ)
           # the scheduled nightly runs of this repository's default branch created since then, finished, that may not
           # have started: "<id> TAB <conclusion> TAB <created> TAB <sha>", oldest first
@@ -55,8 +60,8 @@ jobs:
               && [ "$event" = schedule ] && [ "$status" = completed ] && [[ ! "$created" < "$since" ]] || continue
             case "$conclusion" in
               startup_failure) ;;
-              # a failed or cancelled run with no job never reached report-failure either
-              failure|cancelled) [ "$(gh api "repos/$GH_REPO/actions/runs/$id/jobs?per_page=1" --jq '.total_count')" = 0 ] || continue ;;
+              # a failed run with no job never reached report-failure either (a cancelled one was cancelled by a person)
+              failure) [ "$(gh api "repos/$GH_REPO/actions/runs/$id/jobs?per_page=1" --jq '.total_count')" = 0 ] || continue ;;
               *) continue ;;
             esac
             printf '%s\t%s\t%s\t%s\n' "$id" "$conclusion" "$created" "$sha" >> candidates.tsv
@@ -65,10 +70,11 @@ jobs:
           if [ ! -s candidates.tsv ]; then
             echo "Every scheduled nightly since $since started."; exit 0
           fi
-          # the runs already reported: markers in this repository's bot's nightly-failure issues and comments since
-          # then (an issue or comment created since then was also updated since then). A failed read stops the step
-          # (it files nothing on what it could not check; the next check tries again).
-          gh api --paginate "repos/$GH_REPO/issues?state=all&labels=nightly-failure&since=$since&per_page=100" \
+          # the runs already reported: markers in this repository's bot's issues and comments since then (an issue or
+          # comment created since then was also updated since then; every label, so a removed nightly-failure label
+          # cannot cause a duplicate). A failed read stops the step (it files nothing on what it could not check; the
+          # next check tries again).
+          gh api --paginate "repos/$GH_REPO/issues?state=all&since=$since&per_page=100" \
             --jq '.[] | select(.pull_request == null and .user.login == $ENV.BOT) | .body // ""' > seen.txt
           gh api --paginate "repos/$GH_REPO/issues/comments?since=$since&per_page=100" \
             --jq '.[] | select(.user.login == $ENV.BOT) | .body // ""' >> seen.txt

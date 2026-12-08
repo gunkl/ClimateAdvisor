@@ -269,11 +269,12 @@ regenerated, because CI uses `--locked`.
 **A scheduled run that never starts** (#1848: run 47900163342 on 2026-12-07 concluded `startup_failure` with no job)
 has no `report-failure` job, and GitHub sent no `workflow_run` event for it (every other completed nightly has a
 `nightly-autofix.yml` run; that one has none), so nothing was filed. `nightly-startup-check.yml` runs every 6 hours (and
-by hand), looks at this repository's scheduled `nightly.yml` runs on the default branch created in the last 72 hours,
-and files a `nightly-failure` issue for each that concluded `startup_failure`, or failed or was cancelled with no job.
+by hand), looks at this repository's scheduled `nightly.yml` runs on the default branch (read from the API: a schedule
+event has no repository payload) created in the last 72 hours, and files a `nightly-failure` issue for each that
+concluded `startup_failure`, or failed with no job (a cancelled run with no job was cancelled by a person while queued).
 It uses the same signature marker (one signature for every startup failure, so a repeat comments on the open issue)
-and adds `<!-- nightly-startup-failure: <run id> -->`; a run whose marker is already in an issue or comment by
-`github-actions[bot]` is skipped, and a failed read files nothing (the next check retries). The issue has no
+and adds `<!-- nightly-startup-failure: <run id> -->`; a run whose marker is already in an issue (any label) or comment by
+`github-actions[bot]` from the last 72 hours is skipped, and a failed read files nothing (the next check retries). The issue has no
 `nightly-run` marker, so the auto-diagnosis never picks it: there are no logs to read. `issues: write`, `actions: read`.
 
 To replay a failure, run `python tools/simulate.py --replay-generated <file>` on the downloaded artifact, or
@@ -321,10 +322,13 @@ calls refused in #1848's diagnosis were all refused for their shell form, not fo
 
 **When the diagnosis ends without a comment** (#1848). Run 48137493788 ended cleanly after 28 turns, posted nothing and
 labelled nothing, and the failure report above runs only on `failure()`. The step "Report a diagnosis that finished
-without a comment" runs after every diagnosis (`always()`), after the failure report: if neither `claude[bot]` nor
-`github-actions[bot]` commented on the issue since the find step started, it posts
-`autodiag_failure.py --no-comment` (the diagnosis finished without one, the refused tool calls as `--denials` lists
-them, redacted, never the transcript, and the run link) and labels the issue `needs-human`. So the two never both post.
+without a comment" runs after every diagnosis (`always()`), after the failure report. It is skipped when the failure
+report posted (that step's `posted` output is set only when its comment went up), so the two never both post. Otherwise,
+if `claude[bot]` has not created or edited a comment on the issue since the find step started (other
+`github-actions[bot]` comments, such as a re-run's "same failure again", do not count), it posts
+`autodiag_failure.py --no-comment` (the diagnosis finished, was stopped or ended with an error, from the Claude step's
+outcome, without one; the refused tool calls as `--denials` lists them, redacted, never the transcript; and the run
+link) and labels the issue `needs-human`.
 
 ### Submission check (`submission-check.yml`, Issue #1683)
 

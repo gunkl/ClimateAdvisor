@@ -11,8 +11,8 @@ agent's allow-list can be tuned. It always exits 0.
 
 With ``--no-comment`` it prints the comment for a diagnosis that ended without posting anything on the issue (run
 48137493788 for #1848 ended cleanly after 28 turns, said nothing on the issue, and its refused tool calls were only in
-the job log): that it finished without a diagnosis, the same redacted list of refused tool calls as ``--denials``, and
-the run link. Never the transcript.
+the job log): that it finished (or, by OUTCOME, the Claude step's outcome, was stopped or ended with an error) without
+a diagnosis, the same redacted list of refused tool calls as ``--denials``, and the run link. Never the transcript.
 
 Inputs (environment): EXEC_FILE (the action's ``execution_file`` output; falls back to
 ``$RUNNER_TEMP/claude-execution-output.json``), ISSUE, RUN_URL, GITHUB_STEP_SUMMARY. Standard library only.
@@ -120,19 +120,21 @@ def summarize(messages: list[dict]) -> dict[str, str]:
     }
 
 
+def _denial_records(messages: list[dict]) -> list[dict]:
+    result = next((m for m in reversed(messages) if m.get("type") == "result"), {})
+    return [d for d in result.get("permission_denials") or [] if isinstance(d, dict)]
+
+
 def denials(messages: list[dict], limit: int = 50) -> list[str]:
     """Issue #1764: the refused tool calls of the last result message, as "Tool: input" lines (redacted, short)."""
-    result = next((m for m in reversed(messages) if m.get("type") == "result"), {})
     lines = []
-    for d in result.get("permission_denials") or []:
-        if not isinstance(d, dict):
-            continue
+    for d in _denial_records(messages)[:limit]:
         tool = redact(str(d.get("tool_name") or "?"), 60)
         inp = d.get("tool_input")
         if isinstance(inp, dict):
             inp = inp.get("command") or inp.get("file_path") or inp.get("pattern") or json.dumps(inp, sort_keys=True)
         lines.append(f"{tool}: {redact(str(inp or ''), 200)}")
-    return lines[:limit]
+    return lines
 
 
 def _exec_path() -> Path:
@@ -154,16 +156,23 @@ def main_denials() -> None:
     sys.stdout.write(text)
 
 
-def no_comment_text(messages: list[dict], run_url: str) -> str:
-    """The comment for a diagnosis that finished without posting one: refused tool calls only, never the transcript."""
+# the Claude step's outcome (steps.claude.outcome) -> how the note says the diagnosis ended
+_ENDED = {"cancelled": "was stopped", "failure": "ended with an error"}
+
+
+def no_comment_text(messages: list[dict], run_url: str, outcome: str = "") -> str:
+    """The comment for a diagnosis that ended without posting one: refused tool calls only, never the transcript."""
+    total = len(_denial_records(messages))
     lines = denials(messages)
     result = next((m for m in reversed(messages) if m.get("type") == "result"), {})
     turns = result.get("num_turns")
-    ended = f" after {redact(str(turns), 10)} turns" if turns is not None else ""
-    text = f"The automatic diagnosis of this nightly failure finished{ended} without posting a diagnosis here.\n\n"
+    after = f" after {redact(str(turns), 10)} turns" if turns is not None else ""
+    ended = _ENDED.get(outcome, "finished")
+    text = f"The automatic diagnosis of this nightly failure {ended}{after} without posting a diagnosis here.\n\n"
     if lines:
+        shown = f" (the first {len(lines)} are listed)" if total > len(lines) else ""
         text += (
-            f"Its permission rules refused {len(lines)} of its tool calls, which may be why it did not finish:\n\n"
+            f"Its permission rules refused {total} of its tool calls{shown}, which may be why it did not finish:\n\n"
             + "".join(f"- `{line}`\n" for line in lines)
             + "\n"
         )
@@ -173,11 +182,11 @@ def no_comment_text(messages: list[dict], run_url: str) -> str:
 
 
 def main_no_comment() -> None:
-    text = no_comment_text(load_messages(_exec_path()), os.environ.get("RUN_URL", ""))
+    text = no_comment_text(load_messages(_exec_path()), os.environ.get("RUN_URL", ""), os.environ.get("OUTCOME", ""))
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as fh:
-            fh.write("### Auto-diagnosis finished without posting a comment\n\n" + text)
+            fh.write("### Auto-diagnosis ended without posting a comment\n\n" + text)
     sys.stdout.write(text)
 
 

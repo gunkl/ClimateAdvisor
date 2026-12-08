@@ -91,6 +91,20 @@ def test_the_no_comment_text_names_the_refused_calls_and_the_run_but_never_the_t
     assert "private transcript" not in text and "sk-ant" not in text and "<!--" not in text
 
 
+def test_a_stopped_diagnosis_says_so_and_the_count_is_right_past_the_listed_50():
+    many = [{"tool_name": "Bash", "tool_input": {"command": f"c{i}"}} for i in range(60)]
+    msgs = [_result(is_error=False, num_turns=9, permission_denials=many)]
+    stopped = autodiag.no_comment_text(msgs, "u", "cancelled")
+    assert stopped.startswith("The automatic diagnosis of this nightly failure was stopped after 9 turns without")
+    assert "refused 60 of its tool calls (the first 50 are listed)" in stopped
+    assert stopped.count("\n- `Bash: c") == 50
+    assert autodiag.no_comment_text(msgs, "u", "failure").startswith(
+        "The automatic diagnosis of this nightly failure ended with an error"
+    )
+    assert "finished after 9 turns" in autodiag.no_comment_text(msgs, "u", "success")
+    assert "(the first" not in autodiag.no_comment_text([_result(permission_denials=many[:3])], "u")
+
+
 def test_the_no_comment_text_without_refusals_still_says_what_happened(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("EXEC_FILE", str(tmp_path / "missing.json"))
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
@@ -108,12 +122,16 @@ def test_the_no_comment_step_runs_after_every_diagnosis_and_after_the_failure_re
     i = names.index(_NO_COMMENT_STEP)
     assert names.index("Diagnose and propose a fix") < names.index("Report why the diagnosis could not run") < i
     step = _DIAG_STEPS[i]
-    assert step["if"] == "${{ always() && steps.find.outputs.issue }}"
+    # skipped when the failure report posted (its output, not a read of the comments that could fail)
+    assert step["if"] == "${{ always() && steps.find.outputs.issue && steps.report_failure.outputs.posted != '1' }}"
     assert "--no-comment" in step["run"] and "needs-human" in step["run"]
     assert step["env"]["STARTED"] == "${{ steps.find.outputs.started }}"
-    assert set(step["env"]["POSTERS"].split()) == {"claude[bot]", "github-actions[bot]"}
+    assert step["env"]["AGENT"] == "claude[bot]"  # only the agent's comment is a diagnosis
+    assert step["env"]["OUTCOME"] == "${{ steps.claude.outcome }}"
     # the failure report still runs only on a real error
-    assert _step("Report why the diagnosis could not run")["if"] == "${{ failure() && steps.find.outputs.issue }}"
+    report = _step("Report why the diagnosis could not run")
+    assert report["id"] == "report_failure"
+    assert report["if"] == "${{ failure() && steps.find.outputs.issue }}"
     # no new permission: the job's issues: write covers the comment and the label
     assert _DIAG["permissions"]["issues"] == "write" and len(_DIAG["permissions"]) == 5
 
@@ -126,6 +144,31 @@ def test_the_find_step_records_when_it_started_only_with_its_other_outputs(tmp_p
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", out["started"])
     proc, out, _, _ = _find(tmp_path / "b", event="workflow_dispatch", input_issue="7", issues={7: _issue(7)})
     assert proc.returncode != 0 and not out  # a refused run still writes no output at all
+
+
+@_SHELL
+@pytest.mark.parametrize(("comment_ok", "posted"), [(True, True), (False, False)])
+def test_the_failure_report_says_posted_only_when_its_comment_went_up(tmp_path, comment_ok, posted):
+    e = _write_gh(
+        tmp_path,
+        _JQ_GH
+        + r"""case "${pos[0]} ${pos[1]:-}" in
+  "issue comment") [ -e "$d/comment_fails" ] && { echo "HTTP 502" >&2; exit 1; }; echo ok ;;
+  "issue edit") exit 0 ;;
+  *) echo "unexpected gh $*" >&2; exit 1 ;;
+esac
+""",
+    )
+    if not comment_ok:
+        (Path(e["FAKE_DIR"]) / "comment_fails").write_text("")
+    out = tmp_path / "out.txt"
+    out.write_text("")
+    env = {**e, "ISSUE": "7", "EXEC_FILE": str(tmp_path / "none.json"), "RUNNER_TEMP": str(tmp_path)}
+    env |= {"RUN_URL": "u", "GITHUB_OUTPUT": str(out)}
+    env.pop("GITHUB_STEP_SUMMARY", None)
+    step = _step("Report why the diagnosis could not run")
+    subprocess.run(["bash", "-c", step["run"]], env=env, cwd=_ROOT, check=True, capture_output=True)
+    assert ("posted=1" in out.read_text()) is posted
 
 
 def _no_comment(tmp_path: Path, comments: list[dict]) -> tuple[str, str]:
@@ -153,7 +196,8 @@ esac
         **e,
         "ISSUE": "7",
         "STARTED": "2026-12-08T19:03:30Z",
-        "POSTERS": step["env"]["POSTERS"],
+        "AGENT": step["env"]["AGENT"],
+        "OUTCOME": "success",
         "EXEC_FILE": str(exec_file),
         "RUNNER_TEMP": str(tmp_path),
         "RUN_URL": "https://example/runs/77",
@@ -164,8 +208,8 @@ esac
     return read("commented.txt"), read("edited.txt")
 
 
-def _c(login: str, at: str) -> dict:
-    return {"user": {"login": login}, "created_at": at, "body": "b"}
+def _c(login: str, at: str, updated: str | None = None) -> dict:
+    return {"user": {"login": login}, "created_at": at, "updated_at": updated or at, "body": "b"}
 
 
 @_SHELL
@@ -174,8 +218,12 @@ def _c(login: str, at: str) -> dict:
     [
         ([], True),  # the #1848 case: nothing posted
         ([_c("claude[bot]", "2026-12-08T19:40:00Z")], False),  # the diagnosis commented
-        ([_c("github-actions[bot]", "2026-12-08T19:41:00Z")], False),  # the failure report did: never both
+        # an unrelated bot comment (a re-run's "same failure again", close-resolved) is not a diagnosis; the failure
+        # report's own comment is handled by its posted output (the step's `if`)
+        ([_c("github-actions[bot]", "2026-12-08T19:41:00Z")], True),
         ([_c("claude[bot]", "2026-12-08T10:00:00Z")], True),  # an earlier run's comment does not count
+        # the agent edited its earlier comment during this run (`gh issue comment --edit-last`)
+        ([_c("claude[bot]", "2026-12-08T10:00:00Z", "2026-12-08T19:50:00Z")], False),
         ([_c("stranger", "2026-12-08T19:40:00Z")], True),  # nor does anyone else's
     ],
 )
@@ -280,6 +328,7 @@ _STARTUP_GH = (
     _JQ_GH
     + r"""case "${pos[0]} ${pos[1]:-}" in
   "label create") exit 0 ;;
+  "api repos/o/r") emit "$d/repo.json" ;;
   "api repos/o/r/actions/workflows/nightly.yml/runs"*) emit "$d/runs.json" ;;
   "api repos/o/r/actions/runs/"*"/jobs"*) n="${pos[1]#repos/o/r/actions/runs/}"; emit "$d/jobs_${n%%/*}.json" ;;
   "api repos/o/r/issues?"*) emit "$d/issues.json" ;;
@@ -294,10 +343,14 @@ esac
 )
 
 
-def _startup(tmp_path: Path, runs: list[dict], jobs=None, issues=(), comments=(), open_issue="") -> SimpleNamespace:
-    """Run the startup check; ``comments=None`` makes the comments read fail."""
+def _startup(
+    tmp_path: Path, runs: list[dict], jobs=None, issues=(), comments=(), open_issue="", default_branch="main"
+) -> SimpleNamespace:
+    """Run the startup check; ``comments=None`` makes the comments read fail, ``default_branch=None`` the repo read."""
     e = _write_gh(tmp_path, _STARTUP_GH)
     fake = Path(e["FAKE_DIR"])
+    if default_branch is not None:
+        (fake / "repo.json").write_text(json.dumps({"default_branch": default_branch}))
     (fake / "runs.json").write_text(json.dumps({"workflow_runs": runs}))
     for rid, count in (jobs or {}).items():
         (fake / f"jobs_{rid}.json").write_text(json.dumps({"total_count": count, "jobs": []}))
@@ -307,15 +360,16 @@ def _startup(tmp_path: Path, runs: list[dict], jobs=None, issues=(), comments=()
     (fake / "open_with_sig.txt").write_text(open_issue)
     step = _startup_wf()["jobs"]["check"]["steps"][0]
     assert "${{" not in step["run"]
+    # no DEFAULT_BRANCH: a schedule event has no repository payload, so the step reads it from the API
     env = {
         **e,
-        "DEFAULT_BRANCH": "main",
         "SERVER_URL": "https://github.com",
         "BOT": step["env"]["BOT"],
         "LOOKBACK_HOURS": step["env"]["LOOKBACK_HOURS"],
     }
     work = tmp_path / "work"
     work.mkdir()
+    env.pop("DEFAULT_BRANCH", None)
     proc = subprocess.run(["bash", "-e", "-c", step["run"]], env=env, cwd=work, capture_output=True, text=True)
     read = lambda n: (fake / n).read_text() if (fake / n).exists() else ""  # noqa: E731
     return SimpleNamespace(
@@ -347,6 +401,11 @@ def test_a_run_already_reported_by_the_bot_is_not_filed_again_but_a_strangers_ma
     stranger = {"user": {"login": "stranger"}, "body": marker}
     r = _startup(tmp_path / "c", [_nrun(47900163342)], comments=[stranger])
     assert "nightly-startup-failure: 47900163342" in r.created
+    # nor does a stranger's issue that carries the marker
+    r = _startup(tmp_path / "d", [_nrun(47900163342)], issues=[stranger | {"pull_request": None}])
+    assert "nightly-startup-failure: 47900163342" in r.created
+    # the bot's issues are read whatever their labels, so a removed nightly-failure label cannot cause a duplicate
+    assert "labels=" not in r.calls and "issues?state=all&since=" in r.calls
 
 
 @_SHELL
@@ -363,6 +422,7 @@ def test_only_this_repositorys_own_scheduled_runs_that_never_started_count(tmp_p
     runs = [
         _nrun(1, conclusion="failure"),  # a failure with jobs: report-failure filed it
         _nrun(2, conclusion="failure"),  # a failure with no job: never reached report-failure
+        _nrun(10, conclusion="cancelled"),  # cancelled by a person while queued (no job): not a failure to start
         _nrun(3, conclusion="success"),
         _nrun(4, event="workflow_dispatch"),
         _nrun(5, head_repository={"full_name": "fork/r"}),
@@ -371,11 +431,24 @@ def test_only_this_repositorys_own_scheduled_runs_that_never_started_count(tmp_p
         _nrun(8, status="in_progress", conclusion=None),
         _nrun(9, path=".github/workflows/other.yml"),
     ]
-    r = _startup(tmp_path, runs, jobs={1: 6, 2: 0})
+    r = _startup(tmp_path, runs, jobs={1: 6, 2: 0, 10: 0})
     assert r.proc.returncode == 0, r.proc.stderr
     filed = sorted(re.findall(r"nightly-startup-failure: (\d+) -->", r.created + r.commented))
     assert filed == ["2"]
-    assert "runs/1/jobs" in r.calls and "runs/3/jobs" not in r.calls
+    assert "runs/1/jobs" in r.calls and "runs/3/jobs" not in r.calls and "runs/10/jobs" not in r.calls
+
+
+@_SHELL
+def test_the_default_branch_is_read_from_the_api_and_an_unreadable_one_stops_the_check(tmp_path):
+    runs = [_nrun(1, head_branch="trunk"), _nrun(2, head_branch="main")]
+    r = _startup(tmp_path / "a", runs, default_branch="trunk")
+    assert r.proc.returncode == 0, r.proc.stderr
+    assert sorted(re.findall(r"nightly-startup-failure: (\d+) -->", r.created + r.commented)) == ["1"]
+    r = _startup(tmp_path / "b", runs, default_branch=None)
+    assert r.proc.returncode != 0 and "::error::Could not read the default branch" in r.proc.stdout
+    assert not r.created and "workflows/nightly.yml/runs" not in r.calls
+    r = _startup(tmp_path / "c", runs, default_branch="")
+    assert r.proc.returncode != 0 and not r.created
 
 
 @_SHELL

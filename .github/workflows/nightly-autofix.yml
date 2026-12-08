@@ -309,6 +309,7 @@ jobs:
         run: python3 .github/scripts/autodiag_failure.py --denials || true
 
       - name: Report why the diagnosis could not run
+        id: report_failure
         if: ${{ failure() && steps.find.outputs.issue }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -319,34 +320,40 @@ jobs:
         run: |
           set -uo pipefail
           python3 .github/scripts/autodiag_failure.py > "$RUNNER_TEMP/autodiag_comment.md"
-          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/autodiag_comment.md" || true
+          # posted=1 only when the comment went up: the next step then adds nothing (#1848)
+          if gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/autodiag_comment.md"; then
+            echo "posted=1" >> "$GITHUB_OUTPUT"
+          fi
           gh issue edit "$ISSUE" --add-label needs-human || true
 
       # 2026-12-08, #1848 (run 48137493788): the diagnosis ended cleanly after 28 turns without posting anything, and the
       # step above only runs on failure(), so the issue heard nothing. This step runs after every diagnosis, after the
-      # step above, and posts only when nothing was posted on the issue since this job started by the agent
-      # (claude[bot]) or by this workflow (github-actions[bot], e.g. the failure report just above), so the two never
-      # both post. It names the refused tool calls (redacted, never the transcript: this repo is public) and labels
-      # the issue needs-human. It uses the job's existing issues: write.
+      # step above. It is skipped when the step above posted its report (its posted output, so a failed read here can
+      # never make a second note), and otherwise posts only when the agent (claude[bot]) has not created or edited a
+      # comment on the issue since this job started. Other github-actions[bot] comments (a re-run's "same failure
+      # again", close-resolved) do not count: they are not a diagnosis. The note names the refused tool calls
+      # (redacted, never the transcript: this repo is public) and labels the issue needs-human. It uses the job's
+      # existing issues: write.
       - name: Report a diagnosis that finished without a comment
-        if: ${{ always() && steps.find.outputs.issue }}
+        if: ${{ always() && steps.find.outputs.issue && steps.report_failure.outputs.posted != '1' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           ISSUE: ${{ steps.find.outputs.issue }}
           STARTED: ${{ steps.find.outputs.started }}
-          POSTERS: claude[bot] github-actions[bot]
+          AGENT: claude[bot]
+          OUTCOME: ${{ steps.claude.outcome }}
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -uo pipefail
-          # comments by the agent or this workflow created since the job started; a failed read counts as none, so
-          # the issue still hears something (a second note is better than silence)
+          # the agent's comments created or edited since the job started (it may edit its last comment); a failed read
+          # counts as none, so the issue still hears something (a second note is better than silence)
           posted=$(gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments?since=$STARTED&per_page=100" \
-            --jq '.[] | .user.login + " " + .created_at' 2>/dev/null \
-            | awk -v started="$STARTED" -v posters=" $POSTERS " 'index(posters, " " $1 " ") && $2 >= started' | wc -l)
+            --jq '.[] | .user.login + " " + .created_at + " " + (.updated_at // .created_at)' 2>/dev/null \
+            | awk -v started="$STARTED" -v agent="$AGENT" '$1 == agent && ($2 >= started || $3 >= started)' | wc -l)
           if [ "${posted:-0}" -gt 0 ]; then
-            echo "The diagnosis (or the failure report) commented on #$ISSUE; nothing to add."
+            echo "The diagnosis commented on #$ISSUE; nothing to add."
             exit 0
           fi
           python3 .github/scripts/autodiag_failure.py --no-comment > "$RUNNER_TEMP/autodiag_no_comment.md"

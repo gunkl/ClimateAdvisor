@@ -12,9 +12,11 @@ asks :func:`resolve` for the set of reasons learning is excluded right now:
   lingers in the house after it stops, so the hour after is not clean either);
 * ``learning_off``: the ``learning_enabled`` option is off (it now stops ALL thermal learning, v4 included);
 * ``recal``: the thermostat is recalibrating after a heating shutdown (Issue #1676, ``thermostat_recal``);
+* ``second_source``: the zone's second thermostat heats or cools (Issue #1546, part 1): the main source's models do
+  not learn from heat it did not make. Like ``recal`` it masks the samples and rows, it does not stop the refits.
 * ``fireplace``: the zone's fireplace burns, or its after-heat tail runs (Issue #1545 Release 2, ``fireplace.py``).
 
-Room for later reasons: ``second_source`` (#1546). Readers of stored rows tolerate reasons they do not know.
+Readers of stored rows tolerate reasons they do not know.
 
 Every learning path consults the coordinator's single resolver, and every chart_log row written while the set is not
 empty carries it as ``learn_excl`` (additive; ``reasons_from_row`` reads it, and ``recal_false`` written before this
@@ -34,6 +36,7 @@ from .time_utils import seconds_since
 REASON_PAUSED = "paused"
 REASON_LEARNING_OFF = "learning_off"
 REASON_RECAL = "recal"
+REASON_SECOND_SOURCE = "second_source"
 REASON_FIREPLACE = "fireplace"
 
 #: Reasons that stop the model REFITS (v4 nightly / retry / display fits, the emitter fit, the night replay, the cycle
@@ -144,6 +147,7 @@ def resolve(
     *,
     learning_enabled: bool,
     recal_active: bool,
+    second_source_running: bool = False,
     fireplace: bool = False,
 ) -> frozenset[str]:
     """The reasons thermal learning is excluded at ``now`` (empty = it may learn).
@@ -152,6 +156,8 @@ def resolve(
     them; it does not stop the refits (they read the masked log), like ``recal``.
     """
     reasons: set[str] = set()
+    if second_source_running:
+        reasons.add(REASON_SECOND_SOURCE)
     if not learning_enabled:
         reasons.add(REASON_LEARNING_OFF)
     if pause is not None and pause.paused(now):

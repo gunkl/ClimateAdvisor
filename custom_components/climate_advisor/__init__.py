@@ -53,6 +53,7 @@ from .const import (
     CONF_FAN_MODE,
     CONF_GUEST_TOGGLE,
     CONF_GUEST_TOGGLE_INVERT,
+    CONF_HEAT_SOURCE,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
     CONF_MANUAL_GRACE_NOTIFY,
@@ -115,7 +116,7 @@ from .zone_registry import ClimateAdvisorConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["sensor", "binary_sensor", "switch", "time"]
+PLATFORMS = ["sensor", "binary_sensor", "switch", "time", "select"]
 
 # Set up from the UI only; no YAML configuration (needed now that the integration has async_setup, #1637).
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -893,6 +894,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
         value = entry.data.get(key)
         if value:
             coordinator.apply_schedule_time(key, value)
+    # Issue #1546: the heat source selector, saved in Settings or by the select entity, also applies live.
+    coordinator.apply_heat_source(entry.data.get(CONF_HEAT_SOURCE))
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -911,6 +914,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650
+    # Issue #1546: the zone's manual-change grace deadlines (kept across a reload) go with it.
+    grace_stores = hass.data.get(f"{DOMAIN}_source_grace")
+    if isinstance(grace_stores, dict):
+        grace_stores.pop(entry.entry_id, None)
     try:
         await hass.async_add_executor_job(
             remove_entry_scoped_files, Path(hass.config.config_dir), entry.entry_id, ENTRY_SCOPED_FILES

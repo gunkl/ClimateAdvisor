@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "Chłodzenie podczas wakacji jest chłodniejsze niż chłodzenie podczas nieobecności, więc wakacje zużywają więcej energii niż zwykły dzień poza domem. Zatwierdź ponownie, aby to zachować.",
       "vacation_freeze_warning": "Przy tym ustawieniu ogrzewanie podczas wakacji spada poniżej 45 °F (7 °C). Podczas długiego wyjazdu rury mogą zamarznąć. Zatwierdź ponownie, aby to zachować.",
       "github_token_invalid": "GitHub odrzucił ten token. Sprawdź, czy nie wygasł i czy ma zakres issues:write.",
-      "github_unreachable": "Nie można połączyć się z GitHub, aby sprawdzić token. Sprawdź połączenie i spróbuj ponownie."
+      "github_unreachable": "Nie można połączyć się z GitHub, aby sprawdzić token. Sprawdź połączenie i spróbuj ponownie.",
+      "second_source_same_as_main": "Drugi termostat musi być innym termostatem niż główny."
     },
     "abort": {
       "already_configured": "Ten termostat ma już skonfigurowaną strefę Climate Advisor.",
@@ -211,6 +212,9 @@
           "notify_service": "Usługa powiadomień",
           "temp_unit": "Jednostka temperatury",
           "heating_system": "System grzewczy",
+          "second_climate_entity": "Drugi termostat",
+          "second_heating_system": "System grzewczy drugiego termostatu",
+          "heat_source": "Źródło ciepła",
           "zone_name": "Nazwa strefy"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "Usługa powiadomień Home Assistant dla alertów i codziennych podsumowań (np. notify.mobile_app_yourphone).",
           "temp_unit": "Używana dla każdej temperatury wyświetlanej i wprowadzanej w Climate Advisor. Po zmianie wymagane jest ponowne wczytanie, o czym poinformuje Climate Advisor.",
           "heating_system": "Czym ogrzewana jest ta strefa. Wybierz go sam: Climate Advisor nigdy go nie zgaduje. Nawiew ciepłego powietrza (kanałami i kratkami: nagrzewnica lub pompa ciepła) to ustawienie domyślne i nic nie zmienia. Przy grzejnikach lub ogrzewaniu podłogowym Climate Advisor zaczyna w tle uczyć się modelu tego, jak wolno ciepło dociera do pomieszczenia, i pokazuje na karcie Debugowanie, jak dobrze przewiduje. Możesz go potem wybrać jako silnik prognoz; dopóki tego nie zrobisz, nic się nie zmienia w sterowaniu domem.",
+          "second_climate_entity": "Inny termostat, który ogrzewa lub chłodzi to samo pomieszczenie, na przykład klimatyzator split z pompą ciepła obok kotła z grzejnikami. Climate Advisor dodaje wtedy wybór źródła ciepła, którym wybierasz, który działa. Zostaw puste przy jednym termostacie.",
+          "second_heating_system": "Czym grzeje drugi termostat. System grzewczy powyżej należy do głównego termostatu.",
+          "heat_source": "Który termostat grzeje i chłodzi: Główny, Drugi lub Oba. Twoje automatyzacje mogą to też ustawiać encją Źródło ciepła. Działa od razu.",
           "zone_name": "Nazwa tej strefy na pulpicie i w liście urządzeń. Zmiana nazwy nie zmienia identyfikatorów encji."
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "Źródło temperatury wewnętrznej",
           "indoor_temp_entity": "Encja temperatury wewnętrznej",
           "main_sensor_location": "Położenie czujnika głównego",
+          "second_main_sensor_location": "Położenie czujnika drugiego termostatu",
           "indoor_humidity_entity": "Czujnik wilgotności wewnętrznej",
           "sleep_indoor_temp_entity": "Czujnik temperatury wewnętrznej (sen)",
           "sleep_indoor_humidity_entity": "Czujnik wilgotności (sen)",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "Skąd odczytywać temperaturę wewnątrz. „Encja klimatu” korzysta z wbudowanego czujnika termostatu; dedykowany czujnik lub pomocnik wejściowy pozwala użyć osobnej encji.",
           "indoor_temp_entity": "Wybierz czujnik lub pomocnik wejściowy, który podaje temperaturę wewnętrzną – źródło powyżej przełączy się automatycznie. Wyczyść to pole, aby wrócić do wbudowanego czujnika termostatu.",
           "main_sensor_location": "Gdzie znajduje się główny czujnik wewnętrzny. „Przy termostacie” (domyślnie): to własny czujnik termostatu, więc termostat sam doprowadza pokój do temperatury komfortu. „Z dala od termostatu”: osobny czujnik lub pomocnik uśredniający z dala od termostatu; Climate Advisor przez cały dzień przesuwa wtedy nastawę termostatu małymi krokami, aż ten czujnik osiągnie zakres komfortu. Dotyczy tylko sytuacji, gdy źródłem wewnętrznym jest osobny czujnik lub pomocnik.",
+          "second_main_sensor_location": "Położenie czujnika głównego dla drugiego termostatu. „Przy termostacie” (domyślnie): główny czujnik wewnętrzny to czujnik drugiego termostatu. „Z dala od termostatu”: gdy drugi termostat pracuje, Climate Advisor zmienia jego nastawę małymi krokami, aż czujnik główny osiągnie zakres komfortu. Dotyczy tylko sytuacji, gdy źródłem temperatury wewnętrznej jest osobny czujnik lub pomocnik, a drugi termostat jest zapisany.",
           "indoor_humidity_entity": "Czujnik wilgotności w pomieszczeniu, które Climate Advisor odczytuje w ciągu dnia, pokazywany na wykresie Status razem z temperaturą odczuwalną w pomieszczeniu. Tylko do wykresu: żadna decyzja o ogrzewaniu ani chłodzeniu go nie używa. Zostaw puste, aby wykryć automatycznie.",
           "sleep_indoor_temp_entity": "Opcjonalny czujnik w sypialni używany do decyzji o komforcie i automatyzacji, gdy aktywny jest harmonogram snu (model termiczny zawsze używa czujnika głównego). Gdy jest niedostępny, używany jest czujnik główny. Zostaw puste, aby wyłączyć.",
           "sleep_indoor_humidity_entity": "Czujnik wilgotności w sypialni, pokazywany na wykresie Status, gdy aktywny jest harmonogram snu. Tylko do wykresu: żadna decyzja o ogrzewaniu ani chłodzeniu go nie używa. Zostaw puste, aby wykryć automatycznie.",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "To czujnik temperatury zewnętrznej strefy. Wybierz czujnik znajdujący się w pomieszczeniu.",
       "room_sensor_is_companion": "Ten czujnik należy do termostatu, który strefa już odczytuje. Wybierz inny czujnik.",
       "room_sensor_duplicate": "Inne pomieszczenie już używa tego czujnika.",
-      "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne."
+      "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne.",
+      "second_source_same_as_main": "Drugi termostat musi być innym termostatem niż główny."
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "Pora snu"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Źródło ciepła",
+        "state": {
+          "main": "Główny",
+          "second": "Drugi",
+          "both": "Oba"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "Nawiew ciepłego powietrza (kanałami i kratkami: nagrzewnica lub pompa ciepła)",
         "radiators": "Grzejniki (na gorącą wodę zasilane z kotła lub akumulacyjne)",
         "underfloor": "Ogrzewanie podłogowe"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Główny termostat",
+        "second": "Drugi termostat",
+        "both": "Oba"
       }
     }
   },

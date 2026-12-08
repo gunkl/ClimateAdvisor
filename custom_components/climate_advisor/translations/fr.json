@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "La climatisation en mode vacances est plus fraîche que la climatisation en absence : des vacances consomment donc plus d’énergie qu’une journée d’absence ordinaire. Validez à nouveau pour conserver ce choix.",
       "vacation_freeze_warning": "Avec ce réglage, le chauffage en mode vacances descend sous 45 °F (7 °C). Les canalisations peuvent geler pendant un long voyage. Validez à nouveau pour conserver ce choix.",
       "github_token_invalid": "GitHub a refusé ce jeton. Vérifiez qu’il n’a pas expiré et qu’il a la portée issues:write.",
-      "github_unreachable": "Impossible de joindre GitHub pour tester le jeton. Vérifiez la connexion et réessayez."
+      "github_unreachable": "Impossible de joindre GitHub pour tester le jeton. Vérifiez la connexion et réessayez.",
+      "second_source_same_as_main": "Le second thermostat doit être différent du thermostat principal."
     },
     "abort": {
       "already_configured": "Ce thermostat a déjà une zone Climate Advisor configurée.",
@@ -211,6 +212,9 @@
           "notify_service": "Service de notification",
           "temp_unit": "Unité de température",
           "heating_system": "Système de chauffage",
+          "second_climate_entity": "Second thermostat",
+          "second_heating_system": "Système de chauffage du second thermostat",
+          "heat_source": "Source de chaleur",
           "zone_name": "Nom de la zone"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "Le service de notification Home Assistant pour les alertes et les bilans quotidiens (p. ex. notify.mobile_app_yourphone).",
           "temp_unit": "Utilisée pour toutes les températures affichées et saisies dans Climate Advisor. Après modification, un rechargement est nécessaire et Climate Advisor vous le proposera.",
           "heating_system": "Ce qui chauffe cette zone. Choisissez-le vous-même : Climate Advisor ne le devine jamais. L’air pulsé (air chaud soufflé par des conduits et des bouches : générateur d’air chaud ou pompe à chaleur) est le réglage par défaut et ne change rien. Pour des radiateurs ou un chauffage au sol, Climate Advisor commence à apprendre, en arrière-plan, un modèle de la lenteur avec laquelle votre chaleur atteint la pièce, et montre la qualité de ses prévisions dans l’onglet Débogage. Vous pouvez ensuite le choisir comme moteur de prévision ; tant que vous ne le faites pas, rien ne change dans la régulation de la maison.",
+          "second_climate_entity": "Un autre thermostat qui chauffe ou refroidit le même espace, par exemple un split de pompe à chaleur à côté d’une chaudière avec radiateurs. Climate Advisor ajoute alors un sélecteur de source de chaleur pour choisir lequel fonctionne. Laissez vide pour un seul thermostat.",
+          "second_heating_system": "Ce avec quoi le second thermostat chauffe. Le système de chauffage ci-dessus est celui du thermostat principal.",
+          "heat_source": "Quel thermostat chauffe et refroidit : Principal, Second ou Les deux. Vos automatisations peuvent aussi le régler avec l’entité Source de chaleur. S’applique tout de suite.",
           "zone_name": "Le nom affiché pour cette zone dans le tableau de bord et la liste des appareils. Renommer ne modifie pas les identifiants d’entité."
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "Source de la température intérieure",
           "indoor_temp_entity": "Entité de température intérieure",
           "main_sensor_location": "Emplacement du capteur principal",
+          "second_main_sensor_location": "Emplacement du capteur du second thermostat",
           "indoor_humidity_entity": "Capteur d’humidité intérieure",
           "sleep_indoor_temp_entity": "Capteur de température intérieure de nuit",
           "sleep_indoor_humidity_entity": "Capteur d’humidité de nuit",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "D’où lire la température intérieure. « Entité climat » utilise le capteur intégré de votre thermostat ; un capteur dédié ou une aide de saisie permet d’utiliser une entité distincte.",
           "indoor_temp_entity": "Choisissez le capteur ou l’aide de saisie qui indique la température intérieure ; la source ci-dessus bascule automatiquement. Videz ce champ pour revenir au capteur intégré du thermostat.",
           "main_sensor_location": "Où se trouve votre capteur intérieur principal. « Au thermostat » (par défaut) : c’est le capteur du thermostat lui-même, qui amène donc seul la pièce à la température de confort. « Loin du thermostat » : un capteur séparé ou une aide de moyenne, loin du thermostat ; Climate Advisor ajuste alors la consigne du thermostat par petits paliers toute la journée jusqu’à ce que ce capteur atteigne la plage de confort. S’applique seulement si la source intérieure est un capteur dédié ou une aide.",
+          "second_main_sensor_location": "Emplacement du capteur principal pour le second thermostat. « Au thermostat » (par défaut) : le capteur intérieur principal est le capteur du second thermostat. « Loin du thermostat » : pendant que le second thermostat fonctionne, Climate Advisor ajuste sa consigne par petits pas jusqu'à ce que le capteur principal atteigne la plage de confort. S'applique uniquement si la source intérieure est un capteur dédié ou une entrée d'aide et qu'un second thermostat est enregistré.",
           "indoor_humidity_entity": "Le capteur d’humidité de la pièce que Climate Advisor lit en journée, affiché sur le graphique d’état avec la température ressentie dans la pièce. Graphique uniquement : aucune décision de chauffage ou de climatisation ne l’utilise. Laissez vide pour une détection automatique.",
           "sleep_indoor_temp_entity": "Capteur facultatif de la chambre utilisé pour les décisions de confort et d’automatisation tant que votre planning de nuit est actif (le modèle thermique utilise toujours le capteur principal). Retour au capteur principal s’il n’est pas disponible. Laissez vide pour désactiver.",
           "sleep_indoor_humidity_entity": "Le capteur d’humidité de la chambre, affiché sur le graphique d’état tant que votre planning de nuit est actif. Graphique uniquement : aucune décision de chauffage ou de climatisation ne l’utilise. Laissez vide pour une détection automatique.",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "C'est le capteur de température extérieure de la zone. Choisissez un capteur situé dans la pièce.",
       "room_sensor_is_companion": "Ce capteur appartient au thermostat, que la zone lit déjà. Choisissez un autre capteur.",
       "room_sensor_duplicate": "Une autre pièce utilise déjà ce capteur.",
-      "rooms_max_reached": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre."
+      "rooms_max_reached": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre.",
+      "second_source_same_as_main": "Le second thermostat doit être différent du thermostat principal."
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "Heure du coucher"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Source de chaleur",
+        "state": {
+          "main": "Principal",
+          "second": "Second",
+          "both": "Les deux"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "Air pulsé (air chaud soufflé par des conduits et des bouches : générateur d’air chaud ou pompe à chaleur)",
         "radiators": "Radiateurs (à eau chaude alimentés par une chaudière, ou à accumulation)",
         "underfloor": "Chauffage au sol (plancher chauffant)"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Thermostat principal",
+        "second": "Second thermostat",
+        "both": "Les deux"
       }
     }
   },

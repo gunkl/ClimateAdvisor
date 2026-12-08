@@ -110,5 +110,6 @@
   "notify.whf_stop_failed_detail_control_off": "bedieningsentiteit staat al op uit (firmware geeft de vermogensstatus van de afstandsbediening mogelijk niet weer)",
   "notify.whf_stopped_fireplace": "Climate Advisor heeft de huisventilator uitgezet omdat er een haard brandt. Voor de veiligheid blijft de huisventilator uit zolang er een vuur brandt.",
   "notify.whf_stopped_rule2": "Climate Advisor heeft de huisventilator uitgezet omdat daarna het verwarmen/koelen werd aangezet. De ventilator en het verwarmen/koelen draaien nooit samen; de meest recente wijziging wint.",
-  "notify.whf_stopped_sealed": "Climate Advisor heeft de huisventilator uitgezet omdat alle bewaakte deuren en ramen dicht zijn. De ventilator start pas weer als er een raam opengaat."
+  "notify.whf_stopped_sealed": "Climate Advisor heeft de huisventilator uitgezet omdat alle bewaakte deuren en ramen dicht zijn. De ventilator start pas weer als er een raam opengaat.",
+  "notify.heat_source_takeover": "{source} is niet beschikbaar, dus {other} verwarmt en koelt deze zone tot hij terug is."
 }

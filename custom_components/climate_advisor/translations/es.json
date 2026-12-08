@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "La refrigeración de vacaciones es más fría que la refrigeración en ausencia, así que unas vacaciones consumen más energía que un día normal fuera. Envía de nuevo para conservarla.",
       "vacation_freeze_warning": "Con este ajuste, la calefacción de vacaciones queda por debajo de 45 °F (7 °C). Las tuberías pueden congelarse durante un viaje largo. Envía de nuevo para conservarla.",
       "github_token_invalid": "GitHub rechazó este token. Comprueba que no haya caducado y que tenga el permiso issues:write.",
-      "github_unreachable": "No se pudo contactar con GitHub para probar el token. Comprueba la conexión e inténtalo de nuevo."
+      "github_unreachable": "No se pudo contactar con GitHub para probar el token. Comprueba la conexión e inténtalo de nuevo.",
+      "second_source_same_as_main": "El segundo termostato debe ser distinto del termostato principal."
     },
     "abort": {
       "already_configured": "Este termostato ya tiene una zona de Climate Advisor configurada.",
@@ -211,6 +212,9 @@
           "notify_service": "Servicio de notificaciones",
           "temp_unit": "Unidad de temperatura",
           "heating_system": "Sistema de calefacción",
+          "second_climate_entity": "Segundo termostato",
+          "second_heating_system": "Sistema de calefacción del segundo termostato",
+          "heat_source": "Fuente de calor",
           "zone_name": "Nombre de la zona"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "El servicio de notificaciones de Home Assistant para alertas y resúmenes diarios (p. ej., notify.mobile_app_yourphone).",
           "temp_unit": "Se usa para todas las temperaturas que se muestran e introducen en Climate Advisor. Tras cambiarla es necesario recargar y Climate Advisor te lo indicará.",
           "heating_system": "Lo que calienta esta zona. Elígelo tú: Climate Advisor nunca lo adivina. El aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor) es el valor predeterminado y no cambia nada. Con radiadores o suelo radiante, Climate Advisor empieza a aprender en segundo plano un modelo de lo lento que llega el calor a la habitación y muestra lo bien que predice en la pestaña Depuración. Después puedes elegirlo como motor de predicción; hasta entonces no cambia nada en el control de la casa.",
+          "second_climate_entity": "Otro termostato que calienta o enfría el mismo espacio, por ejemplo un split de bomba de calor junto a una caldera con radiadores. Climate Advisor añade entonces un selector de fuente de calor para elegir cuál funciona. Déjalo vacío si solo hay un termostato.",
+          "second_heating_system": "Con qué calienta el segundo termostato. El sistema de calefacción de arriba es el del termostato principal.",
+          "heat_source": "Qué termostato calienta y enfría: Principal, Segundo o Ambos. Tus automatizaciones también pueden cambiarlo con la entidad Fuente de calor. Se aplica al momento.",
           "zone_name": "El nombre que se muestra para esta zona en el panel y en la lista de dispositivos. Cambiar el nombre no modifica los ID de entidad."
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "Fuente de la temperatura interior",
           "indoor_temp_entity": "Entidad de temperatura interior",
           "main_sensor_location": "Ubicación del sensor principal",
+          "second_main_sensor_location": "Ubicación del sensor del segundo termostato",
           "indoor_humidity_entity": "Sensor de humedad interior",
           "sleep_indoor_temp_entity": "Sensor de temperatura interior para dormir",
           "sleep_indoor_humidity_entity": "Sensor de humedad para dormir",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "De dónde leer la temperatura interior. «Entidad de clima» usa el sensor integrado de tu termostato; un sensor dedicado o un ayudante de entrada te permite usar una entidad independiente.",
           "indoor_temp_entity": "Elige el sensor o ayudante de entrada que informa de la temperatura interior; la fuente de arriba cambia automáticamente. Vacía este campo para volver al sensor integrado del termostato.",
           "main_sensor_location": "Dónde está tu sensor interior principal. «En el termostato» (predeterminado): es el propio sensor del termostato, así que el termostato lleva la habitación a la temperatura de confort por sí solo. «Lejos del termostato»: un sensor aparte o un ayudante de promedio lejos del termostato; Climate Advisor ajusta entonces la consigna del termostato en pequeños pasos durante todo el día hasta que ese sensor alcanza el rango de confort. Solo se aplica cuando la fuente interior es un sensor dedicado o un ayudante.",
+          "second_main_sensor_location": "Ubicación del sensor principal para el segundo termostato. «En el termostato» (predeterminado): el sensor interior principal es el propio sensor del segundo termostato. «Lejos del termostato»: mientras el segundo termostato funciona, Climate Advisor ajusta su consigna en pequeños pasos hasta que el sensor principal alcanza el rango de confort. Solo se aplica cuando la fuente interior es un sensor dedicado o un ayudante y hay un segundo termostato guardado.",
           "indoor_humidity_entity": "El sensor de humedad de la habitación que Climate Advisor lee de día, mostrado en el gráfico de estado junto con la sensación térmica de la habitación. Solo para el gráfico: ninguna decisión de calefacción o refrigeración lo usa. Déjalo en blanco para detectarlo automáticamente.",
           "sleep_indoor_temp_entity": "Sensor opcional del dormitorio que se usa para las decisiones de confort y automatización mientras tu horario de sueño está activo (el modelo térmico siempre usa el sensor principal). Si no está disponible, se usa el sensor principal. Déjalo en blanco para desactivarlo.",
           "sleep_indoor_humidity_entity": "El sensor de humedad del dormitorio, mostrado en el gráfico de estado mientras tu horario de sueño está activo. Solo para el gráfico: ninguna decisión de calefacción o refrigeración lo usa. Déjalo en blanco para detectarlo automáticamente.",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "Es el sensor de temperatura exterior de la zona. Elige un sensor que esté dentro de la habitación.",
       "room_sensor_is_companion": "Este sensor pertenece al termostato, que la zona ya lee. Elige otro sensor.",
       "room_sensor_duplicate": "Otra habitación ya usa este sensor.",
-      "rooms_max_reached": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra."
+      "rooms_max_reached": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra.",
+      "second_source_same_as_main": "El segundo termostato debe ser distinto del termostato principal."
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "Hora de dormir"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Fuente de calor",
+        "state": {
+          "main": "Principal",
+          "second": "Segundo",
+          "both": "Ambos"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "Aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor)",
         "radiators": "Radiadores (de agua caliente alimentados por caldera, o de acumulación)",
         "underfloor": "Suelo radiante (calefacción por el suelo)"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Termostato principal",
+        "second": "Segundo termostato",
+        "both": "Ambos"
       }
     }
   },

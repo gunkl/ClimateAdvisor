@@ -53,6 +53,7 @@ from .const import (
     CONF_GUEST_TOGGLE_INVERT,
     CONF_HEAT_LOCKOUT_OUTDOOR_TEMP,
     CONF_HEAT_POWER_KW,
+    CONF_HEAT_SOURCE,
     CONF_HEATING_SYSTEM,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
@@ -73,6 +74,9 @@ from .const import (
     CONF_PUSH_DOOR_WINDOW_PAUSE,
     CONF_PUSH_ENTITY_HEALTH,
     CONF_PUSH_OCCUPANCY_HOME,
+    CONF_SECOND_CLIMATE_ENTITY,
+    CONF_SECOND_HEATING_SYSTEM,
+    CONF_SECOND_MAIN_SENSOR_LOCATION,
     CONF_SENSOR_DEBOUNCE,
     CONF_SENSOR_POLARITY_INVERTED,
     CONF_SHADOW_ENGINE,
@@ -171,6 +175,7 @@ from .setpoint_combinations import (
     SETPOINT_SANITY_MIN_F,
     setpoint_combination_findings,
 )
+from .source_router import DEFAULT_HEAT_SOURCE, HEAT_SOURCE_OPTIONS, normalize_heat_source
 from .temperature import (
     CELSIUS,
     FAHRENHEIT,
@@ -567,6 +572,9 @@ _VACATION_KEYS: tuple[str, ...] = (CONF_VACATION_HEAT, CONF_VACATION_COOL)
 _LOCKOUT_KEYS: tuple[str, ...] = (CONF_COOL_LOCKOUT_OUTDOOR_TEMP, CONF_HEAT_LOCKOUT_OUTDOOR_TEMP)
 HVAC_SEASON_SELECTOR = "hvac_season"
 HEATING_SYSTEM_SELECTOR = "heating_system"  # Issue #1775: forced air / radiators / underfloor
+HEAT_SOURCE_SELECTOR = "heat_source"  # Issue #1546: Main / Second / Both
+# Issue #1546 / #890: settings that apply to the running zone without a reload (the entry's update listener).
+LIVE_SETTING_KEYS: frozenset[str] = frozenset({*SCHEDULE_TIME_KEYS, CONF_HEAT_SOURCE})
 
 
 def lockout_slider_range(is_celsius: bool) -> tuple[float, float, float]:
@@ -829,6 +837,10 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["notify_service"] = "invalid_notify_service"
 
             if not errors:
+                # Issue #1546: a thermostat another zone runs as its second thermostat is that zone's too.
+                if zone_registry.thermostat_owned_by_other_zone(self.hass, user_input.get("climate_entity"), None):
+                    _LOGGER.info("Setup refused: thermostat already belongs to a zone")
+                    return self.async_abort(reason="already_configured")
                 await self.async_set_unique_id(user_input["climate_entity"])
                 self._abort_if_unique_id_configured()
                 self._data.update(user_input)
@@ -855,6 +867,10 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             if not _NOTIFY_SERVICE_RE.match(user_input.get("notify_service", "")):
                 errors["notify_service"] = "invalid_notify_service"
+            if user_input.get("climate_entity") and user_input.get("climate_entity") == entry.data.get(
+                CONF_SECOND_CLIMATE_ENTITY
+            ):
+                errors["climate_entity"] = "second_source_same_as_main"  # Issue #1546: the zone's own extra one
             if not errors:
                 climate = user_input["climate_entity"]
                 if zone_registry.thermostat_owned_by_other_zone(self.hass, climate, entry.entry_id):
@@ -1286,11 +1302,11 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         # Issue #890: the wake-up time and bedtime apply live (the entry's update listener), so a save that changes
         # only those two needs no reload; any other change in the same save still does.
         changed = {k for k in {*self.config_entry.data, *data} if self.config_entry.data.get(k) != data.get(k)}
-        live_only = bool(changed) and changed <= set(SCHEDULE_TIME_KEYS)
+        live_only = bool(changed) and changed <= LIVE_SETTING_KEYS
 
         self.hass.config_entries.async_update_entry(self.config_entry, data=data)
         if live_only:
-            _LOGGER.info("Options section saved (wake-up time / bedtime only) — applied without a reload")
+            _LOGGER.info("Options section saved (wake-up time / bedtime / heat source only) — applied without a reload")
             self._updates = {}
             self._removed = set()
             return
@@ -1344,9 +1360,28 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             new_climate = user_input.get("climate_entity")
             if zone_registry.thermostat_owned_by_other_zone(self.hass, new_climate, self.config_entry.entry_id):
                 errors["climate_entity"] = "thermostat_shared_zone"
+            # Issue #1546: the optional second thermostat is another thermostat, and no other zone's.
+            new_second = user_input.get(CONF_SECOND_CLIMATE_ENTITY)
+            if new_second and new_second == new_climate:
+                errors[CONF_SECOND_CLIMATE_ENTITY] = "second_source_same_as_main"
+            elif new_second and zone_registry.thermostat_owned_by_other_zone(
+                self.hass, new_second, self.config_entry.entry_id
+            ):
+                errors[CONF_SECOND_CLIMATE_ENTITY] = "thermostat_shared_zone"
             if not errors:
                 section = {k: v for k, v in user_input.items() if k != "zone_name"}
-                await self._commit_section(section)
+                if not new_second:
+                    # No second thermostat: its heating system and the selector go with it (the selector entity is
+                    # removed at the next setup), so adding one later starts from Main again.
+                    section.pop(CONF_SECOND_HEATING_SYSTEM, None)
+                    section.pop(CONF_HEAT_SOURCE, None)
+                    section.pop(CONF_SECOND_MAIN_SENSOR_LOCATION, None)
+                    self._removed.update(
+                        {CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE, CONF_SECOND_MAIN_SENSOR_LOCATION}
+                    )
+                elif CONF_HEAT_SOURCE in section:
+                    section[CONF_HEAT_SOURCE] = normalize_heat_source(section[CONF_HEAT_SOURCE])
+                await self._commit_section(section, clearable_keys=(CONF_SECOND_CLIMATE_ENTITY,))
                 if new_climate and self.config_entry.unique_id != new_climate:
                     # The unique id is the thermostat, so setup's duplicate check keeps seeing the right one.
                     self.hass.config_entries.async_update_entry(self.config_entry, unique_id=new_climate)
@@ -1354,6 +1389,40 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     _LOGGER.info("Zone renamed — old=%s new=%s", self.config_entry.title, new_title)
                     self.hass.config_entries.async_update_entry(self.config_entry, title=new_title)
                 return await self.async_step_init()
+
+        # Issue #1546: the optional second thermostat; once one is saved, its heating system and the heat source
+        # selector (which applies at once without a reload). A zone with one thermostat shows neither.
+        second_fields: dict[Any, Any] = {
+            vol.Optional(
+                CONF_SECOND_CLIMATE_ENTITY,
+                description={"suggested_value": current.get(CONF_SECOND_CLIMATE_ENTITY)},
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="climate")),
+        }
+        if current.get(CONF_SECOND_CLIMATE_ENTITY):
+            second_fields[
+                vol.Optional(
+                    CONF_SECOND_HEATING_SYSTEM,
+                    default=current.get(CONF_SECOND_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM),
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(HEATING_SYSTEM_OPTIONS),
+                    translation_key=HEATING_SYSTEM_SELECTOR,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            )
+            second_fields[
+                vol.Optional(
+                    CONF_HEAT_SOURCE,
+                    default=normalize_heat_source(current.get(CONF_HEAT_SOURCE, DEFAULT_HEAT_SOURCE)),
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(HEAT_SOURCE_OPTIONS),
+                    translation_key=HEAT_SOURCE_SELECTOR,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            )
 
         return self.async_show_form(
             step_id="core",
@@ -1392,6 +1461,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         "notify_service",
                         default=current.get("notify_service", "notify.notify"),
                     ): selector.TextSelector(),
+                    **second_fields,
                 }
             ),
             errors=errors,
@@ -1622,6 +1692,24 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             )
                         }
                         if current.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER)
+                        else {}
+                    ),
+                    # Issue #1546: the same setting for the second thermostat, on the same terms, once one is saved.
+                    **(
+                        {
+                            vol.Required(
+                                CONF_SECOND_MAIN_SENSOR_LOCATION,
+                                default=current.get(CONF_SECOND_MAIN_SENSOR_LOCATION, DEFAULT_MAIN_SENSOR_LOCATION),
+                            ): selector.SelectSelector(
+                                selector.SelectSelectorConfig(
+                                    options=MAIN_SENSOR_LOCATION_OPTIONS,
+                                    translation_key=MAIN_SENSOR_LOCATION_SELECTOR,
+                                    mode=selector.SelectSelectorMode.DROPDOWN,
+                                )
+                            )
+                        }
+                        if current.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER)
+                        and current.get(CONF_SECOND_CLIMATE_ENTITY)
                         else {}
                     ),
                     vol.Optional(

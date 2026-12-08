@@ -65,6 +65,7 @@ from .const import (
     COMPANION_PROOF_FINER_RATIO,
     COMPANION_PROOF_MIN_ATTR_VALUES,
     COMPANION_PROOF_MIN_COMP_VALUES,
+    CONF_SECOND_CLIMATE_ENTITY,
     DEFAULT_MAIN_SENSOR_LOCATION,
     INDOOR_SENSOR_STALE_HOURS,
     MAIN_SENSOR_LOCATION_KEYS,
@@ -75,6 +76,7 @@ from .const import (
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
     THERMOSTAT_SOURCE_MAIN,
+    THERMOSTAT_SOURCE_SECOND,
     is_unavailable_state,
 )
 from .temperature import is_sensor_stale, read_attribute_temp_f, read_sensor_state_f, stale_check_applies
@@ -641,10 +643,13 @@ def main_sensor_remote(config: Mapping[str, Any], source: str = THERMOSTAT_SOURC
     The per-thermostat setting (``MAIN_SENSOR_LOCATION_KEYS[source]``, default: the thermostat's own sensor) only takes
     effect when the main sensor really is a separate entity: the indoor source is a dedicated sensor or helper with an
     entity picked. With the thermostat's built-in source the main sensor IS the thermostat, whatever the setting says.
-    Absent or unknown values (entries saved before the option existed) read as the thermostat's own sensor.
+    Absent or unknown values (entries saved before the option existed) read as the thermostat's own sensor. The second
+    thermostat's setting (Issue #1546) counts only while a second thermostat is saved.
     """
     key = MAIN_SENSOR_LOCATION_KEYS.get(source)
     if key is None or config.get(key, DEFAULT_MAIN_SENSOR_LOCATION) != MAIN_SENSOR_REMOTE:
+        return False
+    if source == THERMOSTAT_SOURCE_SECOND and not config.get(CONF_SECOND_CLIMATE_ENTITY):
         return False
     return config.get("indoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER) and bool(
         config.get("indoor_temp_entity")

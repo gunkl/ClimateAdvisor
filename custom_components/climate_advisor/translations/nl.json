@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "De vakantiekoeling staat koeler dan de koeling bij afwezigheid. Een vakantie kost dus meer energie dan een gewone dag van huis. Verstuur opnieuw om dit te behouden.",
       "vacation_freeze_warning": "Met deze instelling komt de vakantieverwarming onder 45 °F (7 °C). Tijdens een lange reis kunnen leidingen bevriezen. Verstuur opnieuw om dit te behouden.",
       "github_token_invalid": "GitHub heeft dit token geweigerd. Controleer of het niet is verlopen en het bereik issues:write heeft.",
-      "github_unreachable": "GitHub was niet bereikbaar om het token te testen. Controleer de verbinding en probeer het opnieuw."
+      "github_unreachable": "GitHub was niet bereikbaar om het token te testen. Controleer de verbinding en probeer het opnieuw.",
+      "second_source_same_as_main": "De tweede thermostaat moet een andere thermostaat zijn dan de hoofdthermostaat."
     },
     "abort": {
       "already_configured": "Voor deze thermostaat is al een Climate Advisor-zone ingesteld.",
@@ -211,6 +212,9 @@
           "notify_service": "Notificatieservice",
           "temp_unit": "Temperatuureenheid",
           "heating_system": "Verwarmingssysteem",
+          "second_climate_entity": "Tweede thermostaat",
+          "second_heating_system": "Verwarmingssysteem van de tweede thermostaat",
+          "heat_source": "Warmtebron",
           "zone_name": "Zonenaam"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "De Home Assistant-notificatieservice voor meldingen en dagelijkse briefings (bijv. notify.mobile_app_yourphone).",
           "temp_unit": "Wordt gebruikt voor elke temperatuur die in Climate Advisor wordt getoond en ingevoerd. Na een wijziging is een herlaadactie nodig en Climate Advisor vraagt je daarom.",
           "heating_system": "Waarmee deze zone wordt verwarmd. Kies het zelf: Climate Advisor raadt het nooit. Luchtverwarming (warme lucht via kanalen en roosters: luchtverwarmer of warmtepomp) is de standaard en verandert niets. Bij radiatoren of vloerverwarming begint Climate Advisor op de achtergrond een model te leren van hoe langzaam de warmte de kamer bereikt, en laat op het tabblad Debug zien hoe goed het voorspelt. Je kunt het daarna kiezen als voorspellingsengine; tot die tijd verandert er niets aan hoe het huis wordt aangestuurd.",
+          "second_climate_entity": "Een andere thermostaat die dezelfde ruimte verwarmt of koelt, bijvoorbeeld een split-warmtepomp naast een ketel met radiatoren. Climate Advisor voegt dan een keuze voor de warmtebron toe om te kiezen welke draait. Laat leeg bij één thermostaat.",
+          "second_heating_system": "Waarmee de tweede thermostaat verwarmt. Het verwarmingssysteem hierboven hoort bij de hoofdthermostaat.",
+          "heat_source": "Welke thermostaat verwarmt en koelt: Hoofd, Tweede of Beide. Je automatiseringen kunnen dit ook instellen met de entiteit Warmtebron. Geldt meteen.",
           "zone_name": "De naam van deze zone in het dashboard en de apparatenlijst. Hernoemen verandert de entiteits-ID's niet."
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "Bron binnentemperatuur",
           "indoor_temp_entity": "Entiteit binnentemperatuur",
           "main_sensor_location": "Locatie hoofdsensor",
+          "second_main_sensor_location": "Sensorlocatie tweede thermostaat",
           "indoor_humidity_entity": "Sensor binnenluchtvochtigheid",
           "sleep_indoor_temp_entity": "Binnentemperatuursensor (slapen)",
           "sleep_indoor_humidity_entity": "Luchtvochtigheidssensor (slapen)",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "Waar de binnentemperatuur vandaan komt. ‘Klimaatentiteit’ gebruikt de ingebouwde sensor van je thermostaat; met een eigen sensor of invoerhulp kun je een aparte entiteit gebruiken.",
           "indoor_temp_entity": "Kies de sensor of invoerhulp die de binnentemperatuur meldt – de bron hierboven schakelt automatisch mee. Maak dit veld leeg om terug te gaan naar de ingebouwde sensor van de thermostaat.",
           "main_sensor_location": "Waar je belangrijkste binnensensor zit. „Bij de thermostaat” (standaard): het is de eigen sensor van de thermostaat, dus de thermostaat brengt de kamer zelf op de comforttemperatuur. „Uit de buurt van de thermostaat”: een aparte sensor of een middelende helper uit de buurt van de thermostaat; Climate Advisor verschuift dan de hele dag het setpoint van de thermostaat in kleine stappen tot die sensor het comfortbereik bereikt. Geldt alleen als de binnenbron een aparte sensor of helper is.",
+          "second_main_sensor_location": "Locatie hoofdsensor voor de tweede thermostaat. 'Bij de thermostaat' (standaard): de hoofdbinnensensor is de eigen sensor van de tweede thermostaat. 'Uit de buurt van de thermostaat': zolang de tweede thermostaat draait, past Climate Advisor het setpoint in kleine stappen aan tot de hoofdsensor het comfortbereik bereikt. Geldt alleen als de binnenbron een aparte sensor of helper is en er een tweede thermostaat is opgeslagen.",
           "indoor_humidity_entity": "De luchtvochtigheidssensor in de ruimte die Climate Advisor overdag uitleest, getoond in de statusgrafiek samen met hoe warm de ruimte aanvoelt. Alleen voor de grafiek: geen verwarmings- of koelbeslissing gebruikt hem. Laat leeg om automatisch te detecteren.",
           "sleep_indoor_temp_entity": "Optionele slaapkamersensor die wordt gebruikt voor comfort- en automatiseringsbeslissingen zolang je slaapschema actief is (het thermische model gebruikt altijd de primaire sensor). Valt terug op de primaire sensor als hij niet beschikbaar is. Laat leeg om uit te schakelen.",
           "sleep_indoor_humidity_entity": "De luchtvochtigheidssensor in de slaapkamer, getoond in de statusgrafiek zolang je slaapschema actief is. Alleen voor de grafiek: geen verwarmings- of koelbeslissing gebruikt hem. Laat leeg om automatisch te detecteren.",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "Dit is de buitentemperatuursensor van de zone. Kies een sensor in de kamer.",
       "room_sensor_is_companion": "Deze sensor hoort bij de thermostaat, die de zone al uitleest. Kies een andere sensor.",
       "room_sensor_duplicate": "Een andere kamer gebruikt deze sensor al.",
-      "rooms_max_reached": "Deze zone heeft het maximale aantal kamers ({max}). Verwijder een kamer om er een toe te voegen."
+      "rooms_max_reached": "Deze zone heeft het maximale aantal kamers ({max}). Verwijder een kamer om er een toe te voegen.",
+      "second_source_same_as_main": "De tweede thermostaat moet een andere thermostaat zijn dan de hoofdthermostaat."
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "Bedtijd"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Warmtebron",
+        "state": {
+          "main": "Hoofd",
+          "second": "Tweede",
+          "both": "Beide"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "Luchtverwarming (warme lucht via kanalen en roosters: luchtverwarmer of warmtepomp)",
         "radiators": "Radiatoren (warm water, door een ketel gevoed, of accumulerende kachels)",
         "underfloor": "Vloerverwarming"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Hoofdthermostaat",
+        "second": "Tweede thermostaat",
+        "both": "Beide"
       }
     }
   },

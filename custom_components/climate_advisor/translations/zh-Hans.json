@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "度假制冷温度低于离家制冷温度，因此度假比平常外出的一天更耗能。再次提交可保留此设置。",
       "vacation_freeze_warning": "按此设置，度假制热温度最终会低于 45 °F (7 °C)。长途旅行期间水管可能会冻结。再次提交可保留此设置。",
       "github_token_invalid": "GitHub 拒绝了此令牌。请检查它是否已过期，以及是否具有 issues:write 权限范围。",
-      "github_unreachable": "无法连接 GitHub 来测试令牌。请检查网络连接后重试。"
+      "github_unreachable": "无法连接 GitHub 来测试令牌。请检查网络连接后重试。",
+      "second_source_same_as_main": "第二个恒温器必须与主恒温器不同。"
     },
     "abort": {
       "already_configured": "此恒温器已配置了 Climate Advisor 区域。",
@@ -211,6 +212,9 @@
           "notify_service": "通知服务",
           "temp_unit": "温度单位",
           "heating_system": "供暖方式",
+          "second_climate_entity": "第二个恒温器",
+          "second_heating_system": "第二个恒温器的供暖系统",
+          "heat_source": "热源",
           "zone_name": "区域名称"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "用于警报和每日简报的 Home Assistant 通知服务（例如 notify.mobile_app_yourphone）。",
           "temp_unit": "用于 Climate Advisor 中显示和输入的所有温度。更改后需要重新加载，Climate Advisor 会提示您。",
           "heating_system": "这个区域靠什么供暖。请自行选择，Climate Advisor 从不猜测。强制送风（通过风管和出风口送出暖风：热风炉或热泵）为默认值，不会改变任何东西。选择暖气片或地暖后，Climate Advisor 会在后台开始学习热量到达房间有多慢的模型，并在调试标签页中显示它的预测效果。之后您可以选择它作为预测引擎；在您选择之前，房屋的控制方式不会有任何变化。",
+          "second_climate_entity": "为同一空间供暖或制冷的另一个恒温器，例如带散热器的锅炉旁边的热泵分体空调。设置后，Climate Advisor 会添加热源选择器，用来选择由哪个运行。只有一个恒温器时请留空。",
+          "second_heating_system": "第二个恒温器用什么供暖。上面的供暖系统属于主恒温器。",
+          "heat_source": "由哪个恒温器供暖和制冷：主、第二个或两者。你的自动化也可以通过热源实体设置它。立即生效。",
           "zone_name": "此区域在仪表板和设备列表中显示的名称。重命名不会更改实体 ID。"
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "室内温度来源",
           "indoor_temp_entity": "室内温度实体",
           "main_sensor_location": "主传感器位置",
+          "second_main_sensor_location": "第二个恒温器的传感器位置",
           "indoor_humidity_entity": "室内湿度传感器",
           "sleep_indoor_temp_entity": "睡眠室内温度传感器",
           "sleep_indoor_humidity_entity": "睡眠湿度传感器",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "从何处读取室内温度。“Climate 实体”使用恒温器内置的传感器；选择专用传感器或输入辅助元素，则可使用单独的实体。",
           "indoor_temp_entity": "选择报告室内温度的传感器或输入辅助元素——上方的来源会自动随之切换。清空此字段即可返回恒温器内置传感器。",
           "main_sensor_location": "您的主室内传感器所在位置。“在温控器上”（默认）：即温控器自带的传感器，温控器自己就能把房间调到舒适温度。“远离温控器”：远离温控器的独立传感器或求平均值的辅助元素；Climate Advisor 会全天以小步调整温控器的设定温度，直到该传感器进入舒适范围。仅当室内来源为专用传感器或辅助元素时适用。",
+          "second_main_sensor_location": "第二个恒温器的主传感器位置。“在温控器处”(默认):主室内传感器就是第二个恒温器自带的传感器。“远离温控器”:第二个恒温器运行时,Climate Advisor 会小步调整其设定温度,直到主传感器达到舒适范围。仅在室内温度来源为独立传感器或辅助实体且已保存第二个恒温器时适用。",
           "indoor_humidity_entity": "Climate Advisor 白天读取的房间湿度传感器，与该房间的体感温度一起显示在状态图表上。仅用于图表：任何制热或制冷决策都不会用到它。留空则自动检测。",
           "sleep_indoor_temp_entity": "可选的卧室传感器，在睡眠计划生效期间用于舒适度和自动化决策（热模型始终使用主传感器）。不可用时回退到主传感器。留空则禁用。",
           "sleep_indoor_humidity_entity": "卧室的湿度传感器，在睡眠计划生效期间显示在状态图表上。仅用于图表：任何制热或制冷决策都不会用到它。留空则自动检测。",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "这是此区域的室外温度传感器。请选择位于房间内的传感器。",
       "room_sensor_is_companion": "此传感器属于恒温器，区域已在读取。请选择其他传感器。",
       "room_sensor_duplicate": "另一个房间已在使用此传感器。",
-      "rooms_max_reached": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。"
+      "rooms_max_reached": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。",
+      "second_source_same_as_main": "第二个恒温器必须与主恒温器不同。"
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "就寝时间"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "热源",
+        "state": {
+          "main": "主",
+          "second": "第二个",
+          "both": "两者"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "强制送风（通过风管和出风口送出暖风：热风炉或热泵）",
         "radiators": "暖气片（锅炉供热水，或蓄热式）",
         "underfloor": "地暖"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "主恒温器",
+        "second": "第二个恒温器",
+        "both": "两者"
       }
     }
   },

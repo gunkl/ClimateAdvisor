@@ -110,5 +110,6 @@
   "notify.whf_stop_failed_detail_control_off": "control entity already reads off (firmware may not reflect remote power state)",
   "notify.whf_stopped_fireplace": "Climate Advisor turned off the whole-house fan because a fireplace is burning. For safety, the whole-house fan stays off while a fire burns.",
   "notify.whf_stopped_rule2": "Climate Advisor turned off the whole-house fan because the heating/cooling was turned on after it. The fan and the heating/cooling are never run together, and the most recent change wins.",
-  "notify.whf_stopped_sealed": "Climate Advisor turned off the whole-house fan because every monitored door and window is closed. It will not restart the fan until a window opens."
+  "notify.whf_stopped_sealed": "Climate Advisor turned off the whole-house fan because every monitored door and window is closed. It will not restart the fan until a window opens.",
+  "notify.heat_source_takeover": "{source} is unavailable, so {other} now heats and cools this zone until it is back."
 }

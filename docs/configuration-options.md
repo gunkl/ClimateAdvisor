@@ -34,6 +34,105 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Temperature Unit** `temp_unit` | The unit for every temperature you see and type in Climate Advisor. Changing it needs a reload; Climate Advisor prompts you. Your settings are kept and shown in the new unit. | Fahrenheit | Fahrenheit (°F), Celsius (°C) |
 | **Heating system** `heating_system` | What heats your home (shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, or underfloor heating. For radiators and underfloor, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
+| **Extra thermostat** `second_climate_entity` | A second thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators (Issue #1546). Climate Advisor then adds a **Heat source** selector to the zone. Clearing it removes the selector. Adding or removing it asks for a reload. A thermostat can belong to only one zone, as either thermostat. | None | A `climate` entity, other than the Thermostat |
+| **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor |
+| **Heat source** `heat_source` | Which thermostat heats and cools: the main one, the extra one, or both. Shown once an extra thermostat is saved; the same value as the Heat source entity (see below). A change here applies at once, with no reload. | Main | Main thermostat, Second thermostat, Both |
+
+### Two thermostats in one zone: the Heat source selector (Issue #1546)
+
+When a zone has an extra thermostat, its device gets a **Heat source** entity (`select`, in the device's Configuration section) with **Main**, **Second** and **Both**. It starts at **Main**, so nothing changes until you pick. It is the same value as the Heat source setting: a change in either place shows in the other, and it is kept across restarts. Climate Advisor never picks a source by itself; your own automations do, for example by electricity price or when you leave.
+
+What happens:
+
+- **Heating** runs on the selected thermostat if it can heat; otherwise on the other one. **Cooling** works the same way. What each thermostat can do comes from the modes it offers, so a heat-only boiler thermostat never gets a cooling command, and the zone can cool as long as either thermostat can.
+- **Both** runs every thermostat that can do the current job.
+- The thermostat not in use is turned **off once** when it stops being needed (when you switch, or when the job changes between heating, cooling and off). On a cooling day, heating is off on both.
+- **Changing the selection** turns the thermostat you leave off and gives the new one the current mode and setpoint at once.
+- **Changing a thermostat by hand** gets the same grace as today (Manual override grace period). During the grace Climate Advisor leaves that thermostat alone, also with **Both** (it gets neither the mode nor the setpoint). When the grace ends, Climate Advisor takes it back: a thermostat that should be off is turned off, and with **Both** it gets the current mode and setpoint again. An open door or window, the whole-house fan or an Off day count, so the thermostat follows them.
+- **After a restart or a reload** (for example after saving the Heat source together with another setting), the selection applies again: the selected thermostat takes over the current job and a thermostat that should be off is turned off once.
+- If the thermostat in use **stops responding** for 2 minutes, the other one takes over and you get a notification (entity health notifications). When it is back, Climate Advisor returns to the selected one.
+- A main sensor away from the thermostats steers the thermostat in use, and with **Both** each running one, on its own setting ([Main sensor location](#main-sensor-location-issue-1838)).
+- The main thermostat's learning skips the time the extra thermostat heats or cools, whatever the selection (also after a take-over, for cooling sent to the extra thermostat, or when you switched it on by hand), as the Thermal learning switch does. It also skips the time the main thermostat runs while it is not in use, for example when you switch it on by hand while **Second** is selected. A thermostat that reports `auto` instead of heating or idle counts as running when the last mode it got (from Climate Advisor or from you) was not Off. Pre-heat timing and the bedtime turn-down use what Climate Advisor learned from the main thermostat.
+
+The entity id below is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor.
+
+By electricity price (a sensor with your current price per kWh):
+
+```yaml
+automation:
+  - alias: Heat with the heat pump when electricity is cheap
+    triggers:
+      - trigger: state
+        entity_id: sensor.electricity_price
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.living_room_heat_source
+        data:
+          option: "{{ 'second' if states('sensor.electricity_price') | float(1) < 0.20 else 'main' }}"
+```
+
+By away mode (the heat pump keeps the house warm while you are out):
+
+```yaml
+automation:
+  - alias: Heat source follows home and away
+    triggers:
+      - trigger: state
+        entity_id: group.family
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.living_room_heat_source
+        data:
+          option: "{{ 'main' if is_state('group.family', 'home') else 'second' }}"
+```
+
+By outdoor temperature (both run on the coldest days). The numbers are in your sensor's unit: `0` and `2` for °C, or `32` and `36` for °F:
+
+```yaml
+automation:
+  - alias: Both heat sources below freezing
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.outdoor_temperature
+        below: 0  # 32 for °F
+        id: cold
+      - trigger: numeric_state
+        entity_id: sensor.outdoor_temperature
+        above: 2  # 36 for °F
+        id: mild
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.living_room_heat_source
+        data:
+          option: "{{ 'both' if trigger.id == 'cold' else 'main' }}"
+```
+
+On a dashboard, a tile card with the three choices in a dropdown:
+
+```yaml
+type: tile
+entity: select.living_room_heat_source
+features:
+  - type: select-options
+```
+
+Or a button that moves to the next choice on each press (Main, Second, Both, then Main again):
+
+```yaml
+type: button
+entity: select.living_room_heat_source
+show_state: true
+tap_action:
+  action: perform-action
+  perform_action: select.select_next
+  target:
+    entity_id: select.living_room_heat_source
+  data:
+    cycle: true
+```
 
 ## Temperature Setpoints
 
@@ -63,6 +162,7 @@ All setpoints accept 40–95°F (4–35°C), in steps of 1°F (0.5°C). If a com
 | **Indoor Temperature Source** `indoor_temp_source` | Where the indoor temperature comes from. The thermostat's own sensor is fine for most homes; pick a room sensor if the thermostat sits somewhere unrepresentative. | Climate entity | Climate entity, Dedicated sensor, Input helper |
 | **Indoor Temperature Entity** `indoor_temp_entity` | The indoor sensor or input helper, when the source above is not the thermostat. | Blank | A temperature `sensor` or `input_number` |
 | **Main Sensor Location** `main_sensor_location` | Where the main indoor sensor is. At the thermostat: the thermostat holds the comfort temperature at its own sensor. Away from the thermostat: the main sensor is a separate sensor or an averaging helper elsewhere in the room, and Climate Advisor adjusts the thermostat all day so that sensor reaches the comfort range. See [Main sensor location](#main-sensor-location-issue-1838). Shown only when the indoor source is a dedicated sensor or input helper. | At the thermostat | At the thermostat, Away from the thermostat |
+| **Extra Thermostat Sensor Location** `second_main_sensor_location` | Main Sensor Location for the extra thermostat (Issue #1546): whether the main indoor sensor is the extra thermostat's own sensor or away from it. Shown when the indoor source is a dedicated sensor or input helper and an extra thermostat is saved. | At the thermostat | At the thermostat, Away from the thermostat |
 | **Indoor Humidity Sensor** `indoor_humidity_entity` | Shown on the Status chart, with how warm the room feels. Chart only. | Blank: found automatically | A humidity `sensor` |
 | **Sleep Indoor Temp Sensor** `sleep_indoor_temp_entity` | A bedroom sensor used while the sleep schedule is active and someone is home (not while you are Away or on Vacation: then the thermostat's own reading is used), so the bedroom (not the hallway) stays on target. Climate Advisor nudges the thermostat up to 4°F (2°C) past your sleep temperature to get there. If the sensor goes missing, the main sensor is used. | Blank: off | A temperature `sensor` |
 | **Sleep Humidity Sensor** `sleep_indoor_humidity_entity` | The bedroom humidity, shown on the Status chart at night. Chart only. | Blank: found automatically | A humidity `sensor` |
@@ -78,6 +178,7 @@ Choose **Away from the thermostat** when the thermostat sits in a warm or cold s
 - If a main sensor (a `sensor` entity) has not reported for 2 hours, the thermostat goes back to the plain comfort temperature until the sensor reports again. An `input_number` helper only changes when it is set, so it never counts as silent.
 - In the sleep window, a bedroom sensor that has not reported for 2 hours does the same: the thermostat holds the plain sleep temperature, and the main sensor does not take over. The main sensor leads again only once the bedroom sensor has been silent for 12 hours or is unavailable.
 - When Climate Advisor switches between heating and cooling, the thermostat gets the plain comfort temperature first and the adjustment starts again from there.
+- In a zone with an extra thermostat, the adjustment goes to the thermostat in use. Each thermostat has its own setting (**Extra Thermostat Sensor Location** for the extra one). When the zone hands the job to the other thermostat, that thermostat starts from the plain comfort temperature. With **Both**, each running thermostat gets its own adjustment.
 - The Status page shows the adjustment on the HVAC card (for example "Room 68°F target - thermostat set 72°F (4° above the target, raising)"), and the chart draws the thermostat setting as its own dashed line.
 - The setting is shown only when the indoor source is a dedicated sensor or input helper; with the thermostat's own sensor as the source it does not apply.
 - Keep **At the thermostat** when the main sensor is the thermostat's own sensor (or a sensor on the thermostat itself): the thermostat already controls the room.

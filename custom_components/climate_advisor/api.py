@@ -543,7 +543,11 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             # check (#402/#462), whose entire purpose is comparing CA's computed target against
             # the REAL thermostat right now. Reading a stale cached setpoint here would mask
             # exactly the kind of stuck/frozen-target bug that check exists to catch.
-            climate_state = hass.states.get(coordinator.config.get("climate_entity", ""))
+            _climate_id = coordinator.config.get("climate_entity", "")
+            _lead = getattr(ae, "climate_entity", None)  # Issue #1546: the source in use (the main one by default)
+            if isinstance(_lead, str) and _lead:
+                _climate_id = _lead
+            climate_state = hass.states.get(_climate_id)
             hvac_mode = climate_state.state if climate_state else "unknown"
 
             # Set point(s): only include when HVAC is actively running. Single-setpoint modes

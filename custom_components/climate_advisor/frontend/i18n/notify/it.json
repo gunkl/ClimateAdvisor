@@ -110,5 +110,6 @@
   "notify.whf_stop_failed_detail_control_off": "l’entità di controllo risulta già spenta (il firmware potrebbe non riflettere lo stato di alimentazione remoto)",
   "notify.whf_stopped_fireplace": "Climate Advisor ha spento la ventola per tutta la casa perché un camino è acceso. Per sicurezza, la ventola per tutta la casa resta spenta finché brucia un fuoco.",
   "notify.whf_stopped_rule2": "Climate Advisor ha spento la ventola per tutta la casa perché il riscaldamento/raffrescamento è stato acceso dopo di essa. Ventola e riscaldamento/raffrescamento non funzionano mai insieme e prevale la modifica più recente.",
-  "notify.whf_stopped_sealed": "Climate Advisor ha spento la ventola per tutta la casa perché tutte le porte e finestre monitorate sono chiuse. Non la riavvierà finché non si apre una finestra."
+  "notify.whf_stopped_sealed": "Climate Advisor ha spento la ventola per tutta la casa perché tutte le porte e finestre monitorate sono chiuse. Non la riavvierà finché non si apre una finestra.",
+  "notify.heat_source_takeover": "{source} non è disponibile, quindi {other} riscalda e raffresca questa zona finché non torna."
 }

@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "O arrefecimento de férias é mais frio do que o arrefecimento em ausência, pelo que umas férias gastam mais energia do que um dia normal fora. Envie novamente para manter.",
       "vacation_freeze_warning": "Com esta definição, o aquecimento de férias fica abaixo de 45 °F (7 °C). Os canos podem congelar durante uma viagem longa. Envie novamente para manter.",
       "github_token_invalid": "O GitHub recusou este token. Verifique se não expirou e se tem o âmbito issues:write.",
-      "github_unreachable": "Não foi possível contactar o GitHub para testar o token. Verifique a ligação e tente novamente."
+      "github_unreachable": "Não foi possível contactar o GitHub para testar o token. Verifique a ligação e tente novamente.",
+      "second_source_same_as_main": "O segundo termóstato tem de ser diferente do termóstato principal."
     },
     "abort": {
       "already_configured": "Este termóstato já tem uma zona do Climate Advisor configurada.",
@@ -211,6 +212,9 @@
           "notify_service": "Serviço de notificações",
           "temp_unit": "Unidade de temperatura",
           "heating_system": "Sistema de aquecimento",
+          "second_climate_entity": "Segundo termóstato",
+          "second_heating_system": "Sistema de aquecimento do segundo termóstato",
+          "heat_source": "Fonte de calor",
           "zone_name": "Nome da zona"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "O serviço notify do Home Assistant para alertas e resumos diários (por exemplo, notify.mobile_app_yourphone).",
           "temp_unit": "Usada em todas as temperaturas mostradas e introduzidas no Climate Advisor. Depois de a alterar é necessário recarregar, e o Climate Advisor avisa-o.",
           "heating_system": "O que aquece esta zona. Escolha-o você mesmo: o Climate Advisor nunca o adivinha. Ar forçado (ar quente soprado por condutas e grelhas: gerador de ar quente ou bomba de calor) é o valor predefinido e não altera nada. Com radiadores ou piso radiante, o Climate Advisor começa a aprender, em segundo plano, um modelo de quão lentamente o calor chega à divisão e mostra quão bem prevê no separador Depuração. Depois pode escolhê-lo como motor de previsão; até o fazer, nada muda no controlo da casa.",
+          "second_climate_entity": "Outro termóstato que aquece ou arrefece o mesmo espaço, por exemplo um split de bomba de calor ao lado de uma caldeira com radiadores. O Climate Advisor acrescenta então um seletor de fonte de calor para escolher qual funciona. Deixe vazio se houver só um termóstato.",
+          "second_heating_system": "Com o que o segundo termóstato aquece. O sistema de aquecimento acima é o do termóstato principal.",
+          "heat_source": "Que termóstato aquece e arrefece: Principal, Segundo ou Ambos. As suas automatizações também o podem definir com a entidade Fonte de calor. Aplica-se de imediato.",
           "zone_name": "O nome mostrado para esta zona no painel e na lista de dispositivos. Mudar o nome não altera os IDs das entidades."
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "Fonte da temperatura interior",
           "indoor_temp_entity": "Entidade da temperatura interior",
           "main_sensor_location": "Local do sensor principal",
+          "second_main_sensor_location": "Local do sensor do segundo termóstato",
           "indoor_humidity_entity": "Sensor de humidade interior",
           "sleep_indoor_temp_entity": "Sensor de temperatura interior (sono)",
           "sleep_indoor_humidity_entity": "Sensor de humidade (sono)",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "Onde ler a temperatura interior. «Entidade climate» usa o sensor integrado do termóstato; um sensor dedicado ou um auxiliar de entrada permite usar uma entidade separada.",
           "indoor_temp_entity": "Escolha o sensor ou auxiliar de entrada que indica a temperatura interior — a fonte acima muda automaticamente em conformidade. Limpe este campo para voltar ao sensor integrado do termóstato.",
           "main_sensor_location": "Onde fica o seu sensor interior principal. «No termóstato» (predefinição): é o próprio sensor do termóstato, que leva sozinho a divisão à temperatura de conforto. «Longe do termóstato»: um sensor separado ou um auxiliar de média longe do termóstato; o Climate Advisor ajusta então o ponto de regulação do termóstato em pequenos passos ao longo do dia até esse sensor atingir a faixa de conforto. Só se aplica quando a fonte interior é um sensor dedicado ou um auxiliar.",
+          "second_main_sensor_location": "Local do sensor principal para o segundo termóstato. «No termóstato» (predefinição): o sensor interior principal é o sensor do próprio segundo termóstato. «Longe do termóstato»: enquanto o segundo termóstato funciona, o Climate Advisor ajusta o seu setpoint em pequenos passos até o sensor principal atingir o intervalo de conforto. Só se aplica quando a fonte interior é um sensor dedicado ou um auxiliar e há um segundo termóstato guardado.",
           "indoor_humidity_entity": "O sensor de humidade da divisão que o Climate Advisor lê durante o dia, mostrado no gráfico de Estado com a sensação térmica da divisão. Apenas para o gráfico: nenhuma decisão de aquecimento ou arrefecimento o usa. Deixe em branco para deteção automática.",
           "sleep_indoor_temp_entity": "Sensor opcional do quarto usado nas decisões de conforto e automatização enquanto o horário de sono está ativo (o modelo térmico usa sempre o sensor principal). Se não estiver disponível, usa o sensor principal. Deixe em branco para desativar.",
           "sleep_indoor_humidity_entity": "O sensor de humidade do quarto, mostrado no gráfico de Estado enquanto o horário de sono está ativo. Apenas para o gráfico: nenhuma decisão de aquecimento ou arrefecimento o usa. Deixe em branco para deteção automática.",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "Este é o sensor de temperatura exterior da zona. Escolha um sensor que esteja dentro da divisão.",
       "room_sensor_is_companion": "Este sensor pertence ao termóstato, que a zona já lê. Escolha outro sensor.",
       "room_sensor_duplicate": "Outra divisão já usa este sensor.",
-      "rooms_max_reached": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra."
+      "rooms_max_reached": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra.",
+      "second_source_same_as_main": "O segundo termóstato tem de ser diferente do termóstato principal."
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "Hora de deitar"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Fonte de calor",
+        "state": {
+          "main": "Principal",
+          "second": "Segundo",
+          "both": "Ambos"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "Ar forçado (ar quente soprado por condutas e grelhas: gerador de ar quente ou bomba de calor)",
         "radiators": "Radiadores (de água quente alimentados por caldeira, ou de acumulação)",
         "underfloor": "Piso radiante"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Termóstato principal",
+        "second": "Segundo termóstato",
+        "both": "Ambos"
       }
     }
   },

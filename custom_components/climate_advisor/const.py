@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.15"
+VERSION = "1.0.16"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -322,6 +322,13 @@ CONF_FIREPLACE_ENTITY = "fireplace_entity"
 CONF_FIREPLACE_ROOM_SENSOR = "fireplace_room_sensor"
 CONF_FIREPLACE_OFF_WHEN_AWAY = "fireplace_off_when_away"
 DEFAULT_FIREPLACE_OFF_WHEN_AWAY = True
+
+# Issue #1546 (part 1): an optional second thermostat per zone and the heat source selector. The zone's
+# ``heating_system`` stays the MAIN source's heating system (no stored data moves). All three keys are additive and read
+# with ``config.get(KEY, DEFAULT)``: an entry from before them is a one-thermostat zone and behaves exactly as before.
+CONF_SECOND_CLIMATE_ENTITY = "second_climate_entity"
+CONF_SECOND_HEATING_SYSTEM = "second_heating_system"
+CONF_HEAT_SOURCE = "heat_source"  # the selector (Main / Second / Both), stored in the entry like wake_time (#890)
 
 # Fan control configuration
 CONF_FAN_ENTITY = "fan_entity"
@@ -886,14 +893,19 @@ REMOTE_CONTEXT_MAIN: str = "main"
 # (default, also for entries saved before the option existed) = the main sensor is the thermostat's own sensor, so the
 # thermostat holding the comfort target brings the room there (the behaviour before 1.0.14). ``remote`` = the main
 # sensor sits away from the thermostat, and the remote-sensor outer loop (#1194) steers the thermostat on it all day.
-# One stored key per source (``MAIN_SENSOR_LOCATION_KEYS``): today only the main thermostat exists; a second source
-# (#1546) adds its own entry, e.g. ``{THERMOSTAT_SOURCE_SECOND: "second_main_sensor_location"}``.
+# One stored key per source (``MAIN_SENSOR_LOCATION_KEYS``): the main thermostat's, and the zone's second thermostat's
+# (#1546, ``second_main_sensor_location``, same values and default), read only while a second thermostat is saved.
 CONF_MAIN_SENSOR_LOCATION = "main_sensor_location"
+CONF_SECOND_MAIN_SENSOR_LOCATION = "second_main_sensor_location"
 MAIN_SENSOR_AT_THERMOSTAT = "thermostat"
 MAIN_SENSOR_REMOTE = "remote"
 DEFAULT_MAIN_SENSOR_LOCATION = MAIN_SENSOR_AT_THERMOSTAT
 THERMOSTAT_SOURCE_MAIN = "main"
-MAIN_SENSOR_LOCATION_KEYS: dict[str, str] = {THERMOSTAT_SOURCE_MAIN: CONF_MAIN_SENSOR_LOCATION}
+THERMOSTAT_SOURCE_SECOND = "second"
+MAIN_SENSOR_LOCATION_KEYS: dict[str, str] = {
+    THERMOSTAT_SOURCE_MAIN: CONF_MAIN_SENSOR_LOCATION,
+    THERMOSTAT_SOURCE_SECOND: CONF_SECOND_MAIN_SENSOR_LOCATION,
+}
 
 # Sensor attributes
 ATTR_DAY_TYPE = "day_type"
@@ -1089,6 +1101,33 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "category": "core",
         "default": DEFAULT_HEATING_SYSTEM,
     },
+    "second_climate_entity": {
+        "label": "Extra thermostat",
+        "description": (
+            "Another thermostat that heats or cools the same space, for example a heat-pump split next to a"
+            " boiler with radiators. Climate Advisor then adds a Heat source selector to choose which one runs."
+            " Leave empty for one thermostat."
+        ),
+        "category": "core",
+        "no_default": True,
+    },
+    "second_heating_system": {
+        "label": "Extra heating system",
+        "description": (
+            "What the second thermostat heats with. The Heating system above belongs to the main thermostat."
+        ),
+        "category": "core",
+        "default": DEFAULT_HEATING_SYSTEM,
+    },
+    "heat_source": {
+        "label": "Heat source",
+        "description": (
+            "Which thermostat heats and cools: Main, Second or Both. Your automations can also set it with the"
+            " Heat source entity. Applies at once."
+        ),
+        "category": "core",
+        "default": "main",
+    },
     "hvac_season": {
         "label": "Heating and cooling allowed",
         "description": (
@@ -1140,6 +1179,17 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             " separate sensor or averaging helper elsewhere in the room; Climate Advisor then nudges the thermostat's"
             " setpoint in small steps all day until that sensor reaches the comfort range. Only applies when the"
             " indoor source is a dedicated sensor or helper."
+        ),
+        "category": "sensors",
+        "default": DEFAULT_MAIN_SENSOR_LOCATION,
+    },
+    CONF_SECOND_MAIN_SENSOR_LOCATION: {
+        "label": "Extra Thermostat Sensor Location",
+        "description": (
+            "Main Sensor Location for the extra thermostat. 'At the thermostat' (default): the main indoor sensor is"
+            " the extra thermostat's own sensor. 'Away from the thermostat': while the extra thermostat runs, Climate"
+            " Advisor nudges its setpoint in small steps until the main sensor reaches the comfort range. Only applies"
+            " when the indoor source is a dedicated sensor or helper and an extra thermostat is saved."
         ),
         "category": "sensors",
         "default": DEFAULT_MAIN_SENSOR_LOCATION,

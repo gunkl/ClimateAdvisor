@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "휴가 냉방이 외출 냉방보다 낮아서 휴가 중에 평소 외출한 날보다 에너지를 더 많이 씁니다. 그대로 사용하려면 다시 제출하세요.",
       "vacation_freeze_warning": "이 설정에서는 휴가 난방이 45 °F (7 °C) 아래로 내려갑니다. 장기 여행 중에 배관이 얼 수 있습니다. 그대로 사용하려면 다시 제출하세요.",
       "github_token_invalid": "GitHub가 이 토큰을 거부했습니다. 만료되지 않았는지, issues:write 범위가 있는지 확인하세요.",
-      "github_unreachable": "토큰을 테스트하기 위해 GitHub에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요."
+      "github_unreachable": "토큰을 테스트하기 위해 GitHub에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요.",
+      "second_source_same_as_main": "두 번째 온도조절기는 기본 온도조절기와 다른 온도조절기여야 합니다."
     },
     "abort": {
       "already_configured": "이 온도 조절기에는 이미 Climate Advisor 구역이 설정되어 있습니다.",
@@ -211,6 +212,9 @@
           "notify_service": "알림 서비스",
           "temp_unit": "온도 단위",
           "heating_system": "난방 방식",
+          "second_climate_entity": "두 번째 온도조절기",
+          "second_heating_system": "두 번째 온도조절기의 난방 방식",
+          "heat_source": "열원",
           "zone_name": "구역 이름"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "알림과 일일 브리핑에 사용하는 Home Assistant 알림 서비스입니다 (예: notify.mobile_app_yourphone).",
           "temp_unit": "Climate Advisor에서 표시하고 입력하는 모든 온도에 사용됩니다. 변경 후에는 다시 불러오기가 필요하며 Climate Advisor가 안내합니다.",
           "heating_system": "이 구역을 데우는 방식입니다. 직접 선택하세요. Climate Advisor는 절대 추측하지 않습니다. 온풍 난방(덕트와 송풍구로 따뜻한 공기를 보내는 방식: 온풍기 또는 히트 펌프)가 기본값이며 아무것도 바뀌지 않습니다. 라디에이터나 바닥 난방을 선택하면 Climate Advisor가 열이 방에 얼마나 느리게 도달하는지에 대한 모델을 백그라운드에서 학습하기 시작하고, 디버그 탭에 예측이 얼마나 정확한지 보여 줍니다. 그 후 예측 엔진으로 선택할 수 있으며, 선택하기 전까지는 집의 제어 방식이 바뀌지 않습니다.",
+          "second_climate_entity": "같은 공간을 난방하거나 냉방하는 다른 온도조절기입니다. 예를 들어 라디에이터가 달린 보일러 옆의 히트펌프 에어컨입니다. 설정하면 어느 쪽을 가동할지 고르는 열원 선택기가 추가됩니다. 온도조절기가 하나라면 비워 두세요.",
+          "second_heating_system": "두 번째 온도조절기가 무엇으로 난방하는지입니다. 위의 난방 방식은 기본 온도조절기의 것입니다.",
+          "heat_source": "어느 온도조절기가 난방과 냉방을 할지: 기본, 두 번째 또는 둘 다. 자동화에서 열원 엔터티로 설정할 수도 있습니다. 즉시 적용됩니다.",
           "zone_name": "대시보드와 기기 목록에 이 구역으로 표시되는 이름입니다. 이름을 바꿔도 엔터티 ID는 바뀌지 않습니다."
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "실내 온도 소스",
           "indoor_temp_entity": "실내 온도 엔터티",
           "main_sensor_location": "주 센서 위치",
+          "second_main_sensor_location": "두 번째 온도조절기의 센서 위치",
           "indoor_humidity_entity": "실내 습도 센서",
           "sleep_indoor_temp_entity": "취침 실내 온도 센서",
           "sleep_indoor_humidity_entity": "취침 습도 센서",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "실내 온도를 읽어 올 위치입니다. ‘Climate 엔터티’는 온도 조절기에 내장된 센서를 사용합니다. 전용 센서나 입력 도우미를 선택하면 별도의 엔터티를 사용할 수 있습니다.",
           "indoor_temp_entity": "실내 온도를 보고하는 센서 또는 입력 도우미를 선택하세요. 위의 소스가 자동으로 그에 맞게 전환됩니다. 이 입력란을 비우면 온도 조절기 내장 센서로 돌아갑니다.",
           "main_sensor_location": "주 실내 센서가 있는 곳입니다. '온도 조절기'(기본값): 온도 조절기 자체 센서이므로 온도 조절기가 스스로 방을 쾌적 온도로 맞춥니다. '온도 조절기에서 떨어진 곳': 온도 조절기에서 떨어진 별도 센서나 평균 도우미입니다. Climate Advisor가 하루 종일 그 센서가 쾌적 범위에 들 때까지 온도 조절기 설정 온도를 조금씩 조정합니다. 실내 소스가 전용 센서나 도우미일 때만 적용됩니다.",
+          "second_main_sensor_location": "두 번째 온도조절기의 주 센서 위치입니다. '온도 조절기에 있음'(기본값): 주 실내 센서가 두 번째 온도조절기 자체의 센서입니다. '온도 조절기에서 떨어진 곳': 두 번째 온도조절기가 작동하는 동안 Climate Advisor가 주 센서가 쾌적 범위에 들어올 때까지 설정 온도를 조금씩 조정합니다. 실내 온도 소스가 전용 센서나 도우미이고 두 번째 온도조절기가 저장된 경우에만 적용됩니다.",
           "indoor_humidity_entity": "Climate Advisor가 낮 동안 읽는 방의 습도 센서이며, 그 방의 체감 온도와 함께 상태 차트에 표시됩니다. 차트 전용이며 난방이나 냉방 결정에는 사용되지 않습니다. 비워 두면 자동으로 감지합니다.",
           "sleep_indoor_temp_entity": "취침 일정이 활성화된 동안 쾌적도와 자동화 결정에 사용하는 침실 센서(선택 사항)입니다 (열 모델은 항상 기본 센서를 사용합니다). 사용할 수 없으면 기본 센서로 대체됩니다. 비활성화하려면 비워 두세요.",
           "sleep_indoor_humidity_entity": "취침 일정이 활성화된 동안 상태 차트에 표시되는 침실의 습도 센서입니다. 차트 전용이며 난방이나 냉방 결정에는 사용되지 않습니다. 비워 두면 자동으로 감지합니다.",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "구역의 실외 온도 센서입니다. 방 안에 있는 센서를 선택하세요.",
       "room_sensor_is_companion": "구역에서 이미 읽고 있는 온도조절기의 센서입니다. 다른 센서를 선택하세요.",
       "room_sensor_duplicate": "다른 방에서 이미 이 센서를 사용하고 있습니다.",
-      "rooms_max_reached": "이 구역의 방 수가 최대({max}개)입니다. 다른 방을 추가하려면 방을 하나 삭제하세요."
+      "rooms_max_reached": "이 구역의 방 수가 최대({max}개)입니다. 다른 방을 추가하려면 방을 하나 삭제하세요.",
+      "second_source_same_as_main": "두 번째 온도조절기는 기본 온도조절기와 다른 온도조절기여야 합니다."
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "취침 시간"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "열원",
+        "state": {
+          "main": "기본",
+          "second": "두 번째",
+          "both": "둘 다"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "온풍 난방(덕트와 송풍구로 따뜻한 공기를 보내는 방식: 온풍기 또는 히트 펌프)",
         "radiators": "라디에이터(보일러 온수식 또는 축열식)",
         "underfloor": "바닥 난방"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "기본 온도조절기",
+        "second": "두 번째 온도조절기",
+        "both": "둘 다"
       }
     }
   },

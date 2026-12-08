@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.16] — 2026-12-08
+
+### Added
+- #1546: a zone can have an extra thermostat, for example a heat-pump split next to a boiler with radiators. The zone then has a Heat source entity (Main, Second, Both) that your automations and dashboards can set, for example by electricity price, when you leave, or by outdoor temperature. Climate Advisor runs heating and cooling on the thermostat you pick and turns the other one off. A thermostat you change by hand is left alone for the manual override grace period, then Climate Advisor takes it back. If the thermostat in use stops responding, the other one takes over and you get a notification. A main sensor away from the thermostats steers the thermostat in use (with Both, each one), and the extra thermostat has its own Extra Thermostat Sensor Location setting. The main thermostat's learning skips the time the extra thermostat runs. Going back to an older version removes the Heat source entity, and automations that set it stop working.
+
 ## [1.0.15] — 2026-12-08
 
 ### Added

@@ -469,6 +469,7 @@
   "activity.reason_why_indoor_le_comfort_floor": "interior {indoor} ≤ limite inferior de conforto {floor}",
   "activity.reason_why_outdoor_ge_indoor": "exterior {outdoor} >= interior {indoor}",
   "activity.reason_zone_no_capable_mode": "Nem aquecimento nem arrefecimento disponíveis agora nesta zona (era {mode})",
+  "activity.reason_heat_source_route": "Fonte de calor: {source} aquece e arrefece agora esta zona",
   "activity.resumes_once_clears": "retoma quando se resolver",
   "activity.resumes_once_clears_mode": "retoma quando se resolver ({mode})",
   "activity.sensor_open_recheck": "Nova verificação: porta/janela confirmada aberta",

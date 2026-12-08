@@ -469,6 +469,7 @@
   "activity.reason_why_indoor_le_comfort_floor": "intérieur {indoor} ≤ plancher de confort {floor}",
   "activity.reason_why_outdoor_ge_indoor": "extérieur {outdoor} >= intérieur {indoor}",
   "activity.reason_zone_no_capable_mode": "Ni chauffage ni climatisation disponibles dans cette zone pour l'instant (était {mode})",
+  "activity.reason_heat_source_route": "Source de chaleur : {source} chauffe et refroidit maintenant cette zone",
   "activity.resumes_once_clears": "reprend dès que c’est résolu",
   "activity.resumes_once_clears_mode": "reprend dès que c’est résolu ({mode})",
   "activity.sensor_open_recheck": "Revérification : porte/fenêtre confirmée ouverte",

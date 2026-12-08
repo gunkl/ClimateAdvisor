@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "Die Urlaubskühlung ist kühler als die Abwesenheitskühlung. Ein Urlaub verbraucht also mehr Energie als ein normaler Tag außer Haus. Sende erneut ab, um das beizubehalten.",
       "vacation_freeze_warning": "Mit dieser Einstellung liegt die Urlaubsheizung unter 45 °F (7 °C). Bei einer langen Reise können Leitungen einfrieren. Sende erneut ab, um das beizubehalten.",
       "github_token_invalid": "GitHub hat dieses Token abgelehnt. Prüfe, ob es abgelaufen ist und den Bereich issues:write hat.",
-      "github_unreachable": "GitHub war zum Testen des Tokens nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
+      "github_unreachable": "GitHub war zum Testen des Tokens nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
+      "second_source_same_as_main": "Das zweite Thermostat muss ein anderes Thermostat als das Hauptthermostat sein."
     },
     "abort": {
       "already_configured": "Für dieses Thermostat ist bereits eine Climate-Advisor-Zone eingerichtet.",
@@ -211,6 +212,9 @@
           "notify_service": "Benachrichtigungsdienst",
           "temp_unit": "Temperatureinheit",
           "heating_system": "Heizsystem",
+          "second_climate_entity": "Zweites Thermostat",
+          "second_heating_system": "Heizsystem des zweiten Thermostats",
+          "heat_source": "Wärmequelle",
           "zone_name": "Zonenname"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "Der Home-Assistant-Benachrichtigungsdienst für Hinweise und Tagesbriefings (z. B. notify.mobile_app_yourphone).",
           "temp_unit": "Gilt für alle Temperaturen, die in Climate Advisor angezeigt und eingegeben werden. Nach einer Änderung ist ein Neuladen nötig, und Climate Advisor fordert dich dazu auf.",
           "heating_system": "Womit diese Zone geheizt wird. Wähle es selbst aus: Climate Advisor errät es nie. Warmluft (über Kanäle und Auslässe geblasen: Lufterhitzer oder Wärmepumpe) ist die Voreinstellung und ändert nichts. Bei Heizkörpern oder Fußbodenheizung beginnt Climate Advisor im Hintergrund, ein Modell dafür zu lernen, wie langsam die Wärme im Raum ankommt, und zeigt im Debug-Tab, wie gut es vorhersagt. Du kannst es dann als Vorhersage-Engine wählen; bis dahin ändert sich an der Steuerung des Hauses nichts.",
+          "second_climate_entity": "Ein weiteres Thermostat, das denselben Raum heizt oder kühlt, zum Beispiel ein Split-Klimagerät neben einem Kessel mit Heizkörpern. Climate Advisor fügt dann eine Auswahl der Wärmequelle hinzu, mit der du festlegst, welches läuft. Leer lassen bei nur einem Thermostat.",
+          "second_heating_system": "Womit das zweite Thermostat heizt. Das Heizsystem oben gehört zum Hauptthermostat.",
+          "heat_source": "Welches Thermostat heizt und kühlt: Haupt, Zweites oder Beide. Deine Automationen können sie auch über die Entität Wärmequelle setzen. Gilt sofort.",
           "zone_name": "Der Name dieser Zone im Dashboard und in der Geräteliste. Eine Umbenennung ändert die Entitäts-IDs nicht."
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "Quelle der Innentemperatur",
           "indoor_temp_entity": "Entität für die Innentemperatur",
           "main_sensor_location": "Ort des Hauptsensors",
+          "second_main_sensor_location": "Sensorort des zweiten Thermostats",
           "indoor_humidity_entity": "Innenluftfeuchtigkeitssensor",
           "sleep_indoor_temp_entity": "Innentemperatursensor (Schlafzeit)",
           "sleep_indoor_humidity_entity": "Luftfeuchtigkeitssensor (Schlafzeit)",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "Woher die Innentemperatur kommt. „Klima-Entität“ nutzt den eingebauten Sensor deines Thermostats; mit einem eigenen Sensor oder Eingabehelfer kannst du eine separate Entität verwenden.",
           "indoor_temp_entity": "Wähle den Sensor oder Eingabehelfer, der die Innentemperatur meldet – die Quelle oben stellt sich automatisch passend um. Leere dieses Feld, um zum eingebauten Sensor des Thermostats zurückzukehren.",
           "main_sensor_location": "Wo dein Haupt-Innensensor sitzt. „Am Thermostat“ (Standard): Es ist der eigene Sensor des Thermostats, das den Raum also selbst auf die Komforttemperatur bringt. „Entfernt vom Thermostat“: ein separater Sensor oder ein Mittelwert-Helfer entfernt vom Thermostat; Climate Advisor verschiebt dann den ganzen Tag den Sollwert des Thermostats in kleinen Schritten, bis dieser Sensor den Komfortbereich erreicht. Gilt nur, wenn die Innenquelle ein eigener Sensor oder Helfer ist.",
+          "second_main_sensor_location": "Ort des Hauptsensors für das zweite Thermostat. „Am Thermostat“ (Standard): Der Haupt-Innensensor ist der eigene Sensor des zweiten Thermostats. „Entfernt vom Thermostat“: Solange das zweite Thermostat läuft, verschiebt Climate Advisor dessen Sollwert in kleinen Schritten, bis der Hauptsensor den Komfortbereich erreicht. Gilt nur, wenn die Innenquelle ein eigener Sensor oder Helfer ist und ein zweites Thermostat gespeichert ist.",
           "indoor_humidity_entity": "Der Luftfeuchtigkeitssensor in dem Raum, den Climate Advisor tagsüber abliest. Er wird im Status-Diagramm zusammen mit der gefühlten Raumtemperatur angezeigt. Nur für das Diagramm: Keine Heiz- oder Kühlentscheidung nutzt ihn. Leer lassen für automatische Erkennung.",
           "sleep_indoor_temp_entity": "Optionaler Schlafzimmersensor für Komfort- und Automatisierungsentscheidungen, solange dein Schlafplan aktiv ist (das thermische Modell nutzt immer den Hauptsensor). Fällt auf den Hauptsensor zurück, wenn er nicht verfügbar ist. Leer lassen zum Deaktivieren.",
           "sleep_indoor_humidity_entity": "Der Luftfeuchtigkeitssensor im Schlafzimmer, der im Status-Diagramm angezeigt wird, solange dein Schlafplan aktiv ist. Nur für das Diagramm: Keine Heiz- oder Kühlentscheidung nutzt ihn. Leer lassen für automatische Erkennung.",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "Das ist der Außentemperatursensor der Zone. Wähle einen Sensor im Raum.",
       "room_sensor_is_companion": "Dieser Sensor gehört zum Thermostat, das die Zone bereits ausliest. Wähle einen anderen Sensor.",
       "room_sensor_duplicate": "Ein anderer Raum nutzt diesen Sensor bereits.",
-      "rooms_max_reached": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen."
+      "rooms_max_reached": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen.",
+      "second_source_same_as_main": "Das zweite Thermostat muss ein anderes Thermostat als das Hauptthermostat sein."
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "Schlafenszeit"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Wärmequelle",
+        "state": {
+          "main": "Haupt",
+          "second": "Zweites",
+          "both": "Beide"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "Warmluft (über Kanäle und Auslässe geblasen: Lufterhitzer oder Wärmepumpe)",
         "radiators": "Heizkörper (Warmwasser, vom Heizkessel gespeist, oder Speicherheizung)",
         "underfloor": "Fußbodenheizung"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Hauptthermostat",
+        "second": "Zweites Thermostat",
+        "both": "Beide"
       }
     }
   },

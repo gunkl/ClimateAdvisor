@@ -173,7 +173,8 @@
       "vacation_cool_below_away_warning": "Tatil soğutması evde yokken soğutmadan daha serin; bu yüzden tatil, normal bir dışarıda gününden daha fazla enerji harcar. Korumak için yeniden gönderin.",
       "vacation_freeze_warning": "Bu ayarla tatil ısıtması 45 °F (7 °C) altına düşer. Uzun bir yolculukta borular donabilir. Korumak için yeniden gönderin.",
       "github_token_invalid": "GitHub bu belirteci reddetti. Süresinin dolmadığını ve issues:write kapsamına sahip olduğunu kontrol edin.",
-      "github_unreachable": "Belirteci test etmek için GitHub'a ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin."
+      "github_unreachable": "Belirteci test etmek için GitHub'a ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.",
+      "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır."
     },
     "abort": {
       "already_configured": "Bu termostat için zaten bir Climate Advisor bölgesi yapılandırılmış.",
@@ -211,6 +212,9 @@
           "notify_service": "Bildirim hizmeti",
           "temp_unit": "Sıcaklık birimi",
           "heating_system": "Isıtma sistemi",
+          "second_climate_entity": "İkinci termostat",
+          "second_heating_system": "İkinci termostatın ısıtma sistemi",
+          "heat_source": "Isı kaynağı",
           "zone_name": "Bölge adı"
         },
         "data_description": {
@@ -219,6 +223,9 @@
           "notify_service": "Uyarılar ve günlük özetler için Home Assistant notify hizmeti (ör. notify.mobile_app_yourphone).",
           "temp_unit": "Climate Advisor'da gösterilen ve girilen tüm sıcaklıklarda kullanılır. Değiştirdikten sonra yeniden yükleme gerekir ve Climate Advisor sizi uyarır.",
           "heating_system": "Bu bölgeyi neyin ısıttığı. Kendiniz seçin: Climate Advisor bunu asla tahmin etmez. Havalı ısıtma (kanallar ve menfezler üzerinden üflenen sıcak hava: sıcak hava jeneratörü veya ısı pompası) varsayılandır ve hiçbir şeyi değiştirmez. Radyatörler veya yerden ısıtma için Climate Advisor, ısının odaya ne kadar yavaş ulaştığına dair bir modeli arka planda öğrenmeye başlar ve Debug sekmesinde ne kadar iyi tahmin ettiğini gösterir. Ardından tahmin motoru olarak seçebilirsiniz; seçene kadar evin denetiminde hiçbir şey değişmez.",
+          "second_climate_entity": "Aynı alanı ısıtan veya soğutan başka bir termostat, örneğin radyatörlü bir kazanın yanındaki ısı pompalı split klima. Climate Advisor bu durumda hangisinin çalışacağını seçmen için bir ısı kaynağı seçici ekler. Tek termostat varsa boş bırak.",
+          "second_heating_system": "İkinci termostatın neyle ısıttığı. Yukarıdaki ısıtma sistemi ana termostata aittir.",
+          "heat_source": "Hangi termostatın ısıtıp soğuttuğu: Ana, İkinci veya İkisi. Otomasyonların bunu Isı kaynağı varlığıyla da ayarlayabilir. Hemen uygulanır.",
           "zone_name": "Bu bölgenin panoda ve cihaz listesinde gösterilen adı. Yeniden adlandırma varlık kimliklerini değiştirmez."
         }
       },
@@ -262,6 +269,7 @@
           "indoor_temp_source": "İç sıcaklık kaynağı",
           "indoor_temp_entity": "İç sıcaklık varlığı",
           "main_sensor_location": "Ana sensör konumu",
+          "second_main_sensor_location": "İkinci termostatın sensör konumu",
           "indoor_humidity_entity": "İç nem sensörü",
           "sleep_indoor_temp_entity": "Uyku iç sıcaklık sensörü",
           "sleep_indoor_humidity_entity": "Uyku nem sensörü",
@@ -275,6 +283,7 @@
           "indoor_temp_source": "İç sıcaklığın nereden okunacağı. 'Climate varlığı' termostatınızın yerleşik sensörünü kullanır; özel bir sensör veya giriş yardımcısı ayrı bir varlığı kullanmanızı sağlar.",
           "indoor_temp_entity": "İç sıcaklığı bildiren sensörü veya giriş yardımcısını seçin; yukarıdaki kaynak otomatik olarak buna uyar. Termostatın yerleşik sensörüne dönmek için bu alanı temizleyin.",
           "main_sensor_location": "Ana iç mekân sensörünüzün nerede olduğu. 'Termostatta' (varsayılan): termostatın kendi sensörüdür, bu yüzden termostat odayı konfor sıcaklığına kendisi getirir. 'Termostattan uzakta': termostattan uzakta ayrı bir sensör veya ortalama alan bir yardımcı; Climate Advisor bu durumda gün boyu termostatın ayar noktasını küçük adımlarla değiştirir, ta ki o sensör konfor aralığına ulaşana kadar. Yalnızca iç mekân kaynağı ayrı bir sensör veya yardımcı olduğunda geçerlidir.",
+          "second_main_sensor_location": "İkinci termostat için ana sensör konumu. 'Termostatta' (varsayılan): ana iç mekân sensörü ikinci termostatın kendi sensörüdür. 'Termostattan uzakta': ikinci termostat çalışırken Climate Advisor, ana sensör konfor aralığına ulaşana kadar ayar noktasını küçük adımlarla değiştirir. Yalnızca iç mekân kaynağı ayrı bir sensör veya yardımcı olduğunda ve ikinci bir termostat kayıtlı olduğunda geçerlidir.",
           "indoor_humidity_entity": "Climate Advisor'ın gündüz okuduğu odadaki nem sensörü; Durum grafiğinde odanın ne kadar sıcak hissettirdiğiyle birlikte gösterilir. Yalnızca grafik içindir: hiçbir ısıtma veya soğutma kararı bunu kullanmaz. Otomatik algılama için boş bırakın.",
           "sleep_indoor_temp_entity": "Uyku zamanlamanız etkinken konfor ve otomasyon kararlarında kullanılan isteğe bağlı yatak odası sensörü (termal model her zaman birincil sensörü kullanır). Kullanılamazsa birincil sensöre geri döner. Devre dışı bırakmak için boş bırakın.",
           "sleep_indoor_humidity_entity": "Uyku zamanlamanız etkinken Durum grafiğinde gösterilen yatak odasındaki nem sensörü. Yalnızca grafik içindir: hiçbir ısıtma veya soğutma kararı bunu kullanmaz. Otomatik algılama için boş bırakın.",
@@ -601,7 +610,8 @@
       "room_sensor_is_outdoor": "Bu, bölgenin dış sıcaklık sensörüdür. Odanın içindeki bir sensörü seçin.",
       "room_sensor_is_companion": "Bu sensör, bölgenin zaten okuduğu termostata aittir. Başka bir sensör seçin.",
       "room_sensor_duplicate": "Başka bir oda bu sensörü zaten kullanıyor.",
-      "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin."
+      "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin.",
+      "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır."
     }
   },
   "issues": {
@@ -834,6 +844,16 @@
       "sleep_time": {
         "name": "Yatma saati"
       }
+    },
+    "select": {
+      "heat_source": {
+        "name": "Isı kaynağı",
+        "state": {
+          "main": "Ana",
+          "second": "İkinci",
+          "both": "İkisi"
+        }
+      }
     }
   },
   "selector": {
@@ -935,6 +955,13 @@
         "forced_air": "Havalı ısıtma (kanallar ve menfezler üzerinden üflenen sıcak hava: sıcak hava jeneratörü veya ısı pompası)",
         "radiators": "Radyatörler (kazanla beslenen sıcak su radyatörleri veya depolamalı ısıtıcılar)",
         "underfloor": "Yerden ısıtma"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "main": "Ana termostat",
+        "second": "İkinci termostat",
+        "both": "İkisi"
       }
     }
   },

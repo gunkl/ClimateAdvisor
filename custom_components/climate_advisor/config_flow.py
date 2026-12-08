@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector, translation
 
-from . import ai_settings_sync, prediction_engines, reauth, room_tracker, rooms, zone_registry
+from . import ai_settings_sync, prediction_engines, reauth, room_steering, room_tracker, rooms, zone_registry
 from .const import (
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
@@ -365,6 +365,12 @@ WEEKDAY_SELECTOR = "weekday"
 SCHEDULER_ADD = "add_new"
 # The room list's "add a room" choice (Issue #1353). A room id is a 32-character hex uuid, so this cannot collide.
 ROOMS_ADD = "add_new"
+# Issue #1353 step 4: the Rooms form field that shows each steering error (room_steering.steering_form_error).
+_ROOM_STEERING_FORM_FIELDS = {
+    "schedule_start": "room_schedule_start",
+    "occupancy_entity": "room_occupancy",
+    "when": "room_when",
+}
 
 
 def _suggest_zone_name(hass: HomeAssistant, climate_entity: str | None) -> str:
@@ -1840,6 +1846,36 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             return await self.async_step_rooms()
         return await self._room_form("rooms_edit", existing, user_input)
 
+    @staticmethod
+    def _room_steering_answers(existing: dict[str, Any] | None, user_input: dict[str, Any]) -> dict[str, Any]:
+        """The steering answers of a Rooms form (Issue #1353 step 4); a field not sent keeps the room's own."""
+        stored = existing or {}
+        return {
+            "drives": str(
+                user_input.get("room_drives", room_steering.room_drives(stored) or room_steering.DRIVES_NONE)
+            ),
+            "when": str(user_input.get("room_when") or room_steering.room_when(stored)),
+            "schedule_start": user_input.get("room_schedule_start", stored.get(room_steering.CONF_SCHEDULE_START)),
+            "schedule_end": user_input.get("room_schedule_end", stored.get(room_steering.CONF_SCHEDULE_END)),
+            "occupancy_entity": user_input.get("room_occupancy", stored.get(room_steering.CONF_OCCUPANCY_ENTITY)),
+        }
+
+    async def _commit_rooms(self, before: list[dict[str, Any]], after: list[dict[str, Any]]) -> None:
+        """Save the Rooms list; when the bedroom room changed, also write the old sleep-sensor key (Issue #1353 step 4).
+
+        The bedroom room ("drives both, during sleep") is the zone's sleep sensor. Writing the old key with it keeps
+        the bedroom sensor for an older release that reads only that key (owner decision 2026-12-08).
+        """
+        write, sleep_sensor = room_steering.sleep_key_after_save(before, after)
+        if not write:
+            await self._commit_section({rooms.CONF_ROOMS: after})
+        elif sleep_sensor is not None:
+            await self._commit_section({rooms.CONF_ROOMS: after, "sleep_indoor_temp_entity": sleep_sensor})
+        else:
+            await self._commit_section({rooms.CONF_ROOMS: after}, clearable_keys=("sleep_indoor_temp_entity",))
+        if write:
+            _LOGGER.info("Bedroom sensor %s from the Rooms list", "set" if sleep_sensor else "cleared")
+
     async def _room_form(
         self, step_id: str, existing: dict[str, Any] | None, user_input: dict[str, Any] | None
     ) -> config_entries.ConfigFlowResult:
@@ -1850,8 +1886,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
 
         if user_input is not None:
             if existing is not None and user_input.get("delete_room"):
+                before = room_list
                 room_list = [r for r in room_list if r["id"] != editing_id]
-                await self._commit_section({rooms.CONF_ROOMS: room_list})
+                await self._commit_rooms(before, room_list)
                 # The room's two outputs go with it now; the reload (the repair above) rebuilds the rest (Issue #1353).
                 room_tracker.remove_stale_room_entities(
                     self.hass, self.config_entry.entry_id, [r["id"] for r in room_list]
@@ -1880,26 +1917,42 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             )
             if sensor_error:
                 errors["room_sensor"] = sensor_error
+            steering = self._room_steering_answers(existing, user_input)
+            if steering_error := room_steering.steering_form_error(**steering, rooms=room_list, editing_id=editing_id):
+                errors[_ROOM_STEERING_FORM_FIELDS[steering_error[0]]] = steering_error[1]
             if errors:
                 _LOGGER.info("Room rejected: errors=%s", ",".join(sorted(errors.values())))
             else:
                 room = rooms.build_room(existing, name, sensor)
+                if "room_drives" in user_input:
+                    # Issue #1353 step 4: the form owns the steering fields once it shows them.
+                    room = {
+                        **{k: v for k, v in room.items() if k not in room_steering.STEERING_FIELDS},
+                        **room_steering.steering_fields(**steering),
+                    }
+                before = room_list
                 if existing is not None:
                     room_list = [room if r["id"] == editing_id else r for r in room_list]
                 else:
                     room_list = [*room_list, room]
-                await self._commit_section({rooms.CONF_ROOMS: room_list})
+                await self._commit_rooms(before, room_list)
                 _LOGGER.info("Room %s: rooms=%d", "updated" if existing is not None else "added", len(room_list))
                 self._editing_room_id = None
                 return await self.async_step_rooms()
 
         # A validation error keeps what the user just typed.
+        stored = existing or {}
         defaults = (
             user_input
             if user_input is not None
             else {
-                "room_name": (existing or {}).get("name", ""),
-                "room_sensor": (existing or {}).get("sensor"),
+                "room_name": stored.get("name", ""),
+                "room_sensor": stored.get("sensor"),
+                "room_drives": room_steering.room_drives(stored) or room_steering.DRIVES_NONE,
+                "room_when": stored.get(room_steering.CONF_WHEN),
+                "room_schedule_start": stored.get(room_steering.CONF_SCHEDULE_START),
+                "room_schedule_end": stored.get(room_steering.CONF_SCHEDULE_END),
+                "room_occupancy": stored.get(room_steering.CONF_OCCUPANCY_ENTITY),
             }
         )
         schema_dict: dict[Any, Any] = {
@@ -1909,6 +1962,34 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             vol.Required(
                 "room_sensor", description={"suggested_value": defaults.get("room_sensor")}
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+            # Issue #1353 step 4: whether the room steers the thermostat (drives) and when. Advice only by default.
+            vol.Required(
+                "room_drives", default=defaults.get("room_drives") or room_steering.DRIVES_NONE
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(room_steering.DRIVES_OPTIONS),
+                    translation_key="room_drives",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional("room_when", description={"suggested_value": defaults.get("room_when")}): (
+                selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=list(room_steering.WHEN_OPTIONS),
+                        translation_key="room_when",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                )
+            ),
+            vol.Optional(
+                "room_schedule_start", description={"suggested_value": defaults.get("room_schedule_start")}
+            ): selector.TimeSelector(),
+            vol.Optional(
+                "room_schedule_end", description={"suggested_value": defaults.get("room_schedule_end")}
+            ): selector.TimeSelector(),
+            vol.Optional("room_occupancy", description={"suggested_value": defaults.get("room_occupancy")}): (
+                selector.EntitySelector(selector.EntitySelectorConfig(domain=["binary_sensor", "input_boolean"]))
+            ),
         }
         if existing is not None:
             schema_dict[vol.Optional("delete_room", default=False)] = selector.BooleanSelector()

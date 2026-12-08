@@ -187,14 +187,72 @@ How it works: [Remote-sensor outer loop](08-COMPUTATION-REFERENCE.md#remote-sens
 
 ## Rooms
 
-Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids' room"). Each room gets two sensors on the zone's device (since 0.9.129): `<room> comfort demand` (`heat needed` / `cool needed` / `satisfied`, `unavailable` when the sensor is missing, unavailable or silent for more than 120 minutes; attributes include the room temperature, the band, the delta, whether the zone is observe-only and the zone's `heating_system`: `forced_air`, `radiators` or `underfloor`) and `<room> comfort delta` (the signed distance outside the band in your unit; disabled by default). A sensor that drops out for 15 minutes or less does not make a room forget its state. The delta sensor is a temperature difference (device class `temperature_delta`), so changing its unit in the entity settings converts by scale only. Saving rooms raises the usual "reload needed" notice; new or renamed rooms appear after the reload it asks for, and a deleted room's sensors disappear at once. Nothing changes in how the zone is controlled or learned, and Climate Advisor never controls dampers itself. Design: [rooms-spec.md](rooms-spec.md).
+Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids' room"). Each room gets two sensors on the zone's device (since 0.9.129): `<room> comfort demand` (`heat needed` / `cool needed` / `satisfied`, `unavailable` when the sensor is missing, unavailable or silent for more than 120 minutes; attributes include the room temperature, the band, the delta, whether the zone is observe-only and the zone's `heating_system`: `forced_air`, `radiators` or `underfloor`) and `<room> comfort delta` (the signed distance outside the band in your unit; disabled by default). A sensor that drops out for 15 minutes or less does not make a room forget its state. The delta sensor is a temperature difference (device class `temperature_delta`), so changing its unit in the entity settings converts by scale only. Saving rooms raises the usual "reload needed" notice; new or renamed rooms appear after the reload it asks for, and a deleted room's sensors disappear at once. A room left on "Advice only" changes nothing in how the zone is controlled or learned; a room set to steer adjusts the thermostat (see below). Climate Advisor never controls dampers itself. Design: [rooms-spec.md](rooms-spec.md).
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
 | **Manage room** `room_manage` | Pick a room to edit, or add a new one. Rooms are listed as "name — sensor name". Add is not offered once the zone has 10 rooms; the screen says so. | None | One of your rooms, or Add a room |
 | **Room name** `room_name` | A short name for the room, shown with its outputs. Surrounding spaces are removed. | Blank (required) | Up to 40 characters, one line, no invisible or control characters, different from the zone's other rooms (ignoring case) |
 | **Temperature sensor** `room_sensor` | The temperature sensor in this room. It cannot be the zone's main indoor sensor, its outdoor sensor or one of the thermostat's own sensors (the zone already reads those). A sensor with no device class is accepted when it reports a number in °F, °C or K, and each sensor can belong to one room only. The bedroom sensor (Sleep Indoor Temp Sensor) can also be a room. | None (required) | A temperature `sensor` |
+| **Steers the thermostat** `room_drives` | Advice only, or let this room steer heating, cooling or both. See [Rooms that steer the thermostat](#rooms-that-steer-the-thermostat-issue-1353). | Advice only | Advice only, Heating, Cooling, Heating and cooling |
+| **When it steers** `room_when` | When a steering room counts. Empty means always. A room set to steer heating and cooling during sleep is the zone's bedroom sensor. | Always | Always, On a schedule, During sleep, While in use |
+| **Schedule start** `room_schedule_start` | For "On a schedule": the local time steering starts. | Blank | A time |
+| **Schedule end** `room_schedule_end` | For "On a schedule": the local time steering stops. It can be after midnight, and must differ from the start. | Blank | A time |
+| **Occupancy sensor** `room_occupancy` | For "While in use": the room counts while this is on. Unavailable counts as not in use. | Blank | A `binary_sensor` or `input_boolean` |
 | **Delete this room** `delete_room` | Turn on and submit to delete the room you are editing. Shown only when editing. | Off | On, Off |
+
+### Rooms that steer the thermostat (Issue #1353)
+
+A room set to steer makes Climate Advisor adjust the thermostat for that room, the same way the bedroom sensor works at night: the thermostat setpoint goes up (heating) or down (cooling) a little at a time, at most 4 °F (2 °C), until the room is in the comfort range, then steps back.
+
+- **The main sensor still decides.** Whether to heat or cool, the comfort range and every pause (a door or window open, away, a manual change, the fireplace, the fan) come from the zone's main sensor and settings, exactly as before. The rooms only decide how far the thermostat is pushed.
+- **Groups.** The rooms that steer heating and count right now form the heating group, the rooms that steer cooling form the cooling group, and each group uses the average of its rooms. While Climate Advisor heats, the heating group steers; while it cools, the cooling group steers. On a spring day with upstairs hot and downstairs cold, the direction the main sensor chose wins and the other group waits.
+- **With a main sensor away from the thermostat** ([Main Sensor Location](#main-sensor-location-issue-1838)): heating steers on the colder of the main sensor and the heating group, cooling on the warmer of the main sensor and the cooling group.
+- **At night** a bedroom sensor that reads keeps the sleep window, exactly as before, and the rooms wait.
+- A room sensor that stops reporting is left out; with no room left, the thermostat goes back to the plain comfort temperature.
+
+**The bedroom sensor is a room.** The zone's Sleep Indoor Temp Sensor is shown in the Rooms list as a room that steers heating and cooling during sleep. Editing that room, or setting another room that way, changes the Sleep Indoor Temp Sensor too, and the other way round. Only one room can be the bedroom sensor.
+
+**Entities for your dampers.** A zone with at least one steering room (not counting the bedroom room) gets five entities, after the reload Home Assistant asks for:
+
+| Entity | What it shows |
+|---|---|
+| **Heating group demand** (`binary_sensor`) | On while the heating group's average is below the comfort range (on at 0.5 °F past the edge, off 0.5 °F back inside, held at least 10 minutes). Attributes: the group's temperature and target, its active rooms and those that read. |
+| **Cooling group demand** (`binary_sensor`) | The same for the cooling group, above the range. |
+| **Steering priority** (`sensor`) | `none`, `heating` or `cooling`: the group the thermostat is being steered for now. |
+| **Normal comfort target** (`sensor`) | What the thermostat would hold without the room adjustment. |
+| **Room steering active** (`binary_sensor`) | On while Climate Advisor is steering on the rooms. Off whenever it is not: observe only, no room counting or reading, a pause, the bedroom's night, or just after a restart. Off is your signal to put the dampers back to normal. |
+
+After a restart or with the room sensors unavailable these read off and `none`, never unavailable. Turning steering off for every room removes them at the next reload. Climate Advisor never moves a damper itself; an automation like this one does (replace the entity ids with yours):
+
+```yaml
+automation:
+  - alias: Downstairs dampers follow room steering
+    trigger:
+      - platform: state
+        entity_id:
+          - binary_sensor.living_room_room_steering_active
+          - sensor.living_room_steering_priority
+    action:
+      - choose:
+          - conditions:
+              - condition: state
+                entity_id: binary_sensor.living_room_room_steering_active
+                state: "on"
+              - condition: state
+                entity_id: sensor.living_room_steering_priority
+                state: heating
+            sequence:
+              - service: cover.close_cover
+                target:
+                  entity_id: cover.upstairs_damper
+        default:
+          - service: cover.open_cover
+            target:
+              entity_id: cover.upstairs_damper
+```
+
+Going back to an older version keeps the bedroom sensor working and ignores the steering settings; the five entities stop updating (Home Assistant shows them as unavailable; you can delete them), and automations that use them stop working.
 
 ## Sensors & Fan
 

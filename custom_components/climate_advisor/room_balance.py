@@ -21,7 +21,14 @@ Rules, per room and per season over the last ``ROOM_BALANCE_WINDOW_DAYS`` days:
 * the limit is ``ROOM_BALANCE_LIMIT_F`` (1.5 F) in a Fahrenheit zone and ``ROOM_BALANCE_LIMIT_C`` (0.8 C, the same
   limit as shown in Celsius) in a Celsius zone, compared with the mean as the panel shows it: in the zone's display
   unit (scale only, never the 32 degree offset) and rounded to one decimal, so the number the person reads and the
-  advice next to it always agree.
+  advice next to it always agree;
+* (Issue #1353 step 4) each counted stretch belongs to a run (consecutive heating, or cooling, rows); a run of
+  ``ROOM_BALANCE_LONG_RUN_MINUTES`` or more is a long run. The offset is also kept per run length (``regimes``), and
+  ``offset_pattern`` says whether the gap grows on long runs (the room is far from, or very close to, the air handler)
+  or stays the same (the register, or something blocking it). The advice above is unchanged: the mean over all runs
+  is the stable number, the split only explains it;
+* ``suggestions``: the rooms whose advice asks for a change, the farthest past the limit first, at most
+  ``ROOM_BALANCE_MAX_SUGGESTIONS`` (never "fully close").
 
 Pure and strict typed: no Home Assistant imports, no I/O; time and the live readings are passed in. Internal degrees F;
 the payload is in the zone's display unit.
@@ -37,10 +44,14 @@ from typing import Any
 
 from .chart_log import _parse_ts
 from .const import (
+    ROOM_BALANCE_GROWTH_RATIO,
     ROOM_BALANCE_LIMIT_C,
     ROOM_BALANCE_LIMIT_F,
+    ROOM_BALANCE_LONG_RUN_MINUTES,
     ROOM_BALANCE_MAX_GAP_MINUTES,
+    ROOM_BALANCE_MAX_SUGGESTIONS,
     ROOM_BALANCE_MIN_HOURS,
+    ROOM_BALANCE_REGIME_MIN_HOURS,
     ROOM_BALANCE_TREND_STEP_MINUTES,
     ROOM_BALANCE_WINDOW_DAYS,
 )
@@ -55,6 +66,16 @@ ADVICE_OPEN_MORE = "open_more"
 ADVICE_CLOSE_A_BIT = "close_a_bit"
 ADVICE_BALANCED = "balanced"
 ADVICE_LEARNING = "learning"
+# The advice that asks for a change (the ranked suggestions are made of these; never "fully close").
+ACTION_ADVICE = frozenset({ADVICE_OPEN_MORE, ADVICE_CLOSE_A_BIT})
+
+REGIME_SHORT = "short"
+REGIME_LONG = "long"
+REGIMES = (REGIME_SHORT, REGIME_LONG)
+# Why a room is off (Issue #1353 step 4): its gap grows on long runs (distance / duct length), or it stays the same
+# (the register, or something blocking it); None while either regime has too little time to tell.
+PATTERN_GROWS = "grows_on_long_runs"
+PATTERN_STEADY = "steady"
 
 
 @dataclass(frozen=True)
@@ -127,6 +148,66 @@ def _season_block(seasons: Mapping[str, _Season], season: str, unit: str) -> dic
     }
 
 
+def _regime_block(total: _Season | None, unit: str) -> dict[str, Any] | None:
+    """One run regime's numbers (hours, mean offset in the display unit), or None when it was never observed."""
+    if total is None or total.seconds <= 0:
+        return None
+    return {
+        "hours": round(total.seconds / 3600, 1),
+        "offset": display_delta(total.weighted_offset_f / total.seconds, unit),
+    }
+
+
+def offset_pattern(short: _Season | None, long: _Season | None) -> str | None:
+    """``grows_on_long_runs`` / ``steady`` from the two regimes' means (internal F), or None when it cannot tell.
+
+    Each regime needs ``ROOM_BALANCE_REGIME_MIN_HOURS``. "Grows" when the long-run offset is at least
+    ``ROOM_BALANCE_GROWTH_RATIO`` times the short-run one on the same side (jsnyder's data: about twice for the rooms
+    near or far from the air handler, the same for a room with a blocked register).
+    """
+    need = ROOM_BALANCE_REGIME_MIN_HOURS * 3600
+    if short is None or long is None or short.seconds < need or long.seconds < need:
+        return None
+    short_f = short.weighted_offset_f / short.seconds
+    long_f = long.weighted_offset_f / long.seconds
+    if short_f * long_f > 0 and abs(long_f) >= ROOM_BALANCE_GROWTH_RATIO * abs(short_f):
+        return PATTERN_GROWS
+    return PATTERN_STEADY
+
+
+def rank_suggestions(rooms: Sequence[Mapping[str, Any]], limit: float) -> list[dict[str, Any]]:
+    """The register changes to make first: rooms whose season advice asks for a change, the farthest past the limit
+    first (ties: the room's order, then heating before cooling), at most ``ROOM_BALANCE_MAX_SUGGESTIONS``.
+
+    ``rooms`` are the payload's rooms (offsets in the display unit, ``limit`` in it too).
+    """
+    found: list[tuple[float, int, int, dict[str, Any]]] = []
+    for index, room in enumerate(rooms):
+        for season_index, season in enumerate(SEASONS):
+            block = room.get(season)
+            if not isinstance(block, Mapping) or block.get("advice") not in ACTION_ADVICE:
+                continue
+            offset = float(block.get("offset") or 0.0)
+            regimes = _mapping(_mapping(room.get("regimes")).get(season))
+            found.append(
+                (
+                    -(abs(offset) - limit),
+                    index,
+                    season_index,
+                    {
+                        "room_id": room.get("id"),
+                        "room": room.get("name"),
+                        "season": season,
+                        "advice": block.get("advice"),
+                        "offset": block.get("offset"),
+                        "pattern": regimes.get("pattern"),
+                    },
+                )
+            )
+    found.sort(key=lambda item: item[:3])
+    return [item[3] for item in found[:ROOM_BALANCE_MAX_SUGGESTIONS]]
+
+
 def _trend(
     points: Sequence[tuple[float, float]], lo: float, buckets: int, step_s: float, unit: str
 ) -> list[float | None]:
@@ -195,10 +276,29 @@ def build_room_balance(
     # The newest row counts until now, so a heating run in progress is observed up to the minute.
     stops = [*(t for t, _ in timed[1:]), end] if timed else []
 
+    # Issue #1353 step 4: every counted stretch belongs to a run (consecutive counted rows of one season); a run's
+    # total length decides whether its samples are short-run or long-run ones.
+    long_run_s = ROOM_BALANCE_LONG_RUN_MINUTES * 60.0
+    run_of: list[int | None] = []
+    run_seconds: list[float] = []
+    previous: str | None = None
+    for (t, row), stop in zip(timed, stops, strict=True):
+        season = _season_of(row)
+        if season is None or not 0 < stop - t <= max_gap_s:
+            run_of.append(None)
+            previous = None
+            continue
+        if season != previous:
+            run_seconds.append(0.0)
+        run_seconds[-1] += stop - t
+        run_of.append(len(run_seconds) - 1)
+        previous = season
+
     room_ids = [str(room["id"]) for room in rooms]
     seasons: dict[str, dict[str, _Season]] = {room_id: {} for room_id in room_ids}
+    regimes: dict[str, dict[tuple[str, str], _Season]] = {room_id: {} for room_id in room_ids}
     points: dict[str, list[tuple[float, float]]] = {room_id: [] for room_id in room_ids}
-    for (t, row), stop in zip(timed, stops, strict=True):
+    for (t, row), stop, run in zip(timed, stops, run_of, strict=True):
         room_temps = _mapping(row.get("room_temps"))
         if not room_temps:
             continue
@@ -216,6 +316,11 @@ def build_room_balance(
                 total = seasons[room_id].setdefault(observed[0], _Season())
                 total.seconds += duration
                 total.weighted_offset_f += (temp_f - observed[1]) * duration
+                assert run is not None  # narrowing: an observed row is a counted stretch, so it has a run
+                regime = REGIME_LONG if run_seconds[run] >= long_run_s else REGIME_SHORT
+                part = regimes[room_id].setdefault((observed[0], regime), _Season())
+                part.seconds += duration
+                part.weighted_offset_f += (temp_f - observed[1]) * duration
 
     out_rooms: list[dict[str, Any]] = []
     for room in rooms:
@@ -231,6 +336,16 @@ def build_room_balance(
                 SEASON_HEATING: _season_block(seasons[room_id], SEASON_HEATING, unit),
                 SEASON_COOLING: _season_block(seasons[room_id], SEASON_COOLING, unit),
                 "trend": _trend(points[room_id], lo, buckets, step_s, unit),
+                "regimes": {
+                    season: {
+                        REGIME_SHORT: _regime_block(regimes[room_id].get((season, REGIME_SHORT)), unit),
+                        REGIME_LONG: _regime_block(regimes[room_id].get((season, REGIME_LONG)), unit),
+                        "pattern": offset_pattern(
+                            regimes[room_id].get((season, REGIME_SHORT)), regimes[room_id].get((season, REGIME_LONG))
+                        ),
+                    }
+                    for season in SEASONS
+                },
             }
         )
     return {
@@ -242,4 +357,6 @@ def build_room_balance(
         "trend_step_minutes": ROOM_BALANCE_TREND_STEP_MINUTES,
         "zone_hvac_action": zone_hvac_action,
         "rooms": out_rooms,
+        "long_run_minutes": ROOM_BALANCE_LONG_RUN_MINUTES,
+        "suggestions": rank_suggestions(out_rooms, limit_for_unit(unit)),
     }

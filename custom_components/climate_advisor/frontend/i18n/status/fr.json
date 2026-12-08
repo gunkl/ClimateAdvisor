@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "Chambre",
   "status.remote_offset.label_main": "Pièce",
   "status.remote_offset.label_remote": "Capteur distant",
+  "status.remote_offset.label_rooms": "Pièces",
   "status.remote_offset.main": "{label} : cible {target} - thermostat réglé sur {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "ajustement",
   "status.remote_offset.note_awaiting_startup": "attente du démarrage du thermostat",

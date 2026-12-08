@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "Yatak odası",
   "status.remote_offset.label_main": "Oda",
   "status.remote_offset.label_remote": "Uzak sensör",
+  "status.remote_offset.label_rooms": "Odalar",
   "status.remote_offset.main": "{label}: hedef {target} - termostat {commanded} değerine ayarlı ({amount}, {note})",
   "status.remote_offset.note_adjusting": "ayarlanıyor",
   "status.remote_offset.note_awaiting_startup": "termostatın başlaması bekleniyor",

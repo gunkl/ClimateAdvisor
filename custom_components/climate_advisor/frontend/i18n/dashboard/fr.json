@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "Aucun chauffage ni refroidissement observé pour l'instant. Le conseil apparaît après {needed} de chauffage ou de refroidissement.",
   "dashboard.rooms.load_failed": "Impossible de charger les pièces : {error}",
   "dashboard.rooms.trend_label": "{room} : température sur les {days} derniers jours, de {low} à {high}",
-  "dashboard.rooms.trend_none": "Aucune mesure"
+  "dashboard.rooms.trend_none": "Aucune mesure",
+  "dashboard.rooms.top_title": "Commencez par ceux-ci",
+  "dashboard.rooms.top_item": "{room}, {season} : {advice} (écart {offset})",
+  "dashboard.rooms.pattern.grows_on_long_runs": "L’écart augmente pendant les longs cycles : la pièce est sans doute loin de l’unité de traitement d’air, ou très près.",
+  "dashboard.rooms.pattern.steady": "L’écart est le même sur les cycles courts et longs : vérifiez la grille, ou cherchez ce qui la bloque."
 }

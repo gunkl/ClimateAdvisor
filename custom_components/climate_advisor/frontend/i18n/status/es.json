@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "Dormitorio",
   "status.remote_offset.label_main": "Habitación",
   "status.remote_offset.label_remote": "Sensor remoto",
+  "status.remote_offset.label_rooms": "Habitaciones",
   "status.remote_offset.main": "{label}: objetivo {target} - termostato en {commanded} ({amount}, {note})",
   "status.remote_offset.note_adjusting": "ajustando",
   "status.remote_offset.note_awaiting_startup": "esperando a que arranque el termostato",

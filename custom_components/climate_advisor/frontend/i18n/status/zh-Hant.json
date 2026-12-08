@@ -249,6 +249,7 @@
   "status.remote_offset.label_bedroom": "臥室",
   "status.remote_offset.label_main": "房間",
   "status.remote_offset.label_remote": "遠端感測器",
+  "status.remote_offset.label_rooms": "各房間",
   "status.remote_offset.main": "{label}目標 {target} - 溫控器設為 {commanded}（{amount}，{note}）",
   "status.remote_offset.note_adjusting": "調整中",
   "status.remote_offset.note_awaiting_startup": "等待溫控器啟動",

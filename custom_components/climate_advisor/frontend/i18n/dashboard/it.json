@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "Finora nessun riscaldamento o raffrescamento osservato. Il consiglio compare dopo {needed} di riscaldamento o raffrescamento.",
   "dashboard.rooms.load_failed": "Impossibile caricare le stanze: {error}",
   "dashboard.rooms.trend_label": "{room}: temperatura negli ultimi {days} giorni, da {low} a {high}",
-  "dashboard.rooms.trend_none": "Nessuna lettura"
+  "dashboard.rooms.trend_none": "Nessuna lettura",
+  "dashboard.rooms.top_title": "Inizia da questi",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice} (scarto {offset})",
+  "dashboard.rooms.pattern.grows_on_long_runs": "Lo scarto cresce nei cicli lunghi: la stanza è probabilmente lontana dall’unità di trattamento aria, o molto vicina.",
+  "dashboard.rooms.pattern.steady": "Lo scarto è uguale nei cicli brevi e lunghi: controlla la bocchetta o cerca qualcosa che la ostruisca."
 }

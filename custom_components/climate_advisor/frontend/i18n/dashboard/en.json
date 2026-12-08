@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "No heating or cooling has been observed yet. Advice appears after {needed} of heating or cooling.",
   "dashboard.rooms.load_failed": "Could not load the rooms: {error}",
   "dashboard.rooms.trend_label": "{room}: temperature over the last {days} days, from {low} to {high}",
-  "dashboard.rooms.trend_none": "No readings"
+  "dashboard.rooms.trend_none": "No readings",
+  "dashboard.rooms.top_title": "Start with these",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice} (offset {offset})",
+  "dashboard.rooms.pattern.grows_on_long_runs": "The gap grows on long runs: the room is likely far from the air handler, or very close to it.",
+  "dashboard.rooms.pattern.steady": "The gap is the same on short and long runs: check the register, or look for something blocking it."
 }

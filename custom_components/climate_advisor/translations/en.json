@@ -306,11 +306,21 @@
         "description": "Give the room a name and pick its temperature sensor. The zone's main indoor sensor, its outdoor sensor and the thermostat's own sensors cannot be used; the bedroom sensor can.",
         "data": {
           "room_name": "Room name",
-          "room_sensor": "Temperature sensor"
+          "room_sensor": "Temperature sensor",
+          "room_drives": "Steers the thermostat",
+          "room_when": "When it steers",
+          "room_schedule_start": "Schedule start",
+          "room_schedule_end": "Schedule end",
+          "room_occupancy": "Occupancy sensor"
         },
         "data_description": {
           "room_name": "A short name such as \"Office\", up to {max_len} characters, different from your other rooms.",
-          "room_sensor": "The temperature sensor in this room. Each sensor can belong to one room only."
+          "room_sensor": "The temperature sensor in this room. Each sensor can belong to one room only.",
+          "room_drives": "Advice only, or let this room steer heating, cooling or both. The zone's main sensor still decides when to heat or cool.",
+          "room_when": "Always, on a schedule, during the sleep window, or while the occupancy sensor says the room is in use. Empty means always. A room that steers heating and cooling during sleep is the bedroom sensor.",
+          "room_schedule_start": "For \"On a schedule\": when steering starts.",
+          "room_schedule_end": "For \"On a schedule\": when steering stops. It can be after midnight.",
+          "room_occupancy": "For \"While in use\": the room's occupancy sensor or toggle."
         }
       },
       "rooms_edit": {
@@ -319,12 +329,22 @@
         "data": {
           "room_name": "Room name",
           "room_sensor": "Temperature sensor",
-          "delete_room": "Delete this room"
+          "delete_room": "Delete this room",
+          "room_drives": "Steers the thermostat",
+          "room_when": "When it steers",
+          "room_schedule_start": "Schedule start",
+          "room_schedule_end": "Schedule end",
+          "room_occupancy": "Occupancy sensor"
         },
         "data_description": {
           "room_name": "A short name such as \"Office\", up to {max_len} characters, different from your other rooms.",
           "room_sensor": "The temperature sensor in this room. Each sensor can belong to one room only.",
-          "delete_room": "Turn on and submit to delete this room."
+          "delete_room": "Turn on and submit to delete this room.",
+          "room_drives": "Advice only, or let this room steer heating, cooling or both. The zone's main sensor still decides when to heat or cool.",
+          "room_when": "Always, on a schedule, during the sleep window, or while the occupancy sensor says the room is in use. Empty means always. A room that steers heating and cooling during sleep is the bedroom sensor.",
+          "room_schedule_start": "For \"On a schedule\": when steering starts.",
+          "room_schedule_end": "For \"On a schedule\": when steering stops. It can be after midnight.",
+          "room_occupancy": "For \"While in use\": the room's occupancy sensor or toggle."
         }
       },
       "sensors": {
@@ -611,7 +631,10 @@
       "room_sensor_is_companion": "This sensor belongs to the thermostat, which the zone already reads. Pick another sensor.",
       "room_sensor_duplicate": "Another room already uses this sensor.",
       "rooms_max_reached": "This zone has the most rooms allowed ({max}). Delete a room to add another.",
-      "second_source_same_as_main": "The second thermostat must be a different thermostat from the main one."
+      "second_source_same_as_main": "The second thermostat must be a different thermostat from the main one.",
+      "room_schedule_invalid": "Pick a start and an end time that differ.",
+      "room_occupancy_required": "Pick the room's occupancy sensor.",
+      "room_sleep_duplicate": "Another room already steers heating and cooling during sleep. Only one room can be the bedroom sensor."
     }
   },
   "issues": {
@@ -719,6 +742,15 @@
             "name": "Planned today"
           }
         }
+      },
+      "steering_heat_demand": {
+        "name": "Heating group demand"
+      },
+      "steering_cool_demand": {
+        "name": "Cooling group demand"
+      },
+      "steering_active": {
+        "name": "Room steering active"
       }
     },
     "sensor": {
@@ -827,6 +859,17 @@
       },
       "room_comfort_delta": {
         "name": "{room} comfort delta"
+      },
+      "steering_priority": {
+        "name": "Steering priority",
+        "state": {
+          "none": "None",
+          "heating": "Heating group",
+          "cooling": "Cooling group"
+        }
+      },
+      "steering_comfort_target": {
+        "name": "Normal comfort target"
       }
     },
     "switch": {
@@ -962,6 +1005,22 @@
         "main": "Main thermostat",
         "second": "Second thermostat",
         "both": "Both"
+      }
+    },
+    "room_drives": {
+      "options": {
+        "none": "Advice only",
+        "heat": "Heating",
+        "cool": "Cooling",
+        "both": "Heating and cooling"
+      }
+    },
+    "room_when": {
+      "options": {
+        "always": "Always",
+        "schedule": "On a schedule",
+        "sleep": "During sleep",
+        "occupancy": "While in use"
       }
     }
   },

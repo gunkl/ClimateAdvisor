@@ -11,6 +11,7 @@ This integration provides:
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -18,10 +19,11 @@ from typing import Any
 import homeassistant.helpers.config_validation as cv
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
 
-from . import ai_settings_sync, i18n, log_capture, zone_registry
+from . import ai_settings_sync, i18n, log_capture, room_steering, rooms, zone_registry
 from .ai_limits import preferred_ai_task_entity
 from .api import API_VIEWS, ZONELESS_VIEWS
 from .const import (
@@ -672,6 +674,46 @@ def _panel_asset_bytes(frontend_path: Path) -> bytes:
     return b"".join(chunks)
 
 
+def _bedroom_room_name(hass: HomeAssistant, sensor: object) -> str:
+    """The name for a bedroom room added from the sleep sensor: the sensor's own name, else "Bedroom"."""
+    if not isinstance(sensor, str) or not sensor:
+        return "Bedroom"
+    state = hass.states.get(sensor)
+    if state is not None and state.name:
+        return str(state.name)
+    reg_entry = er.async_get(hass).async_get(sensor)
+    if reg_entry is not None and (reg_entry.name or reg_entry.original_name):
+        return str(reg_entry.name or reg_entry.original_name)
+    return "Bedroom"
+
+
+def _reconcile_bedroom_room(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Make the Rooms list agree with the sleep-sensor key (Issue #1353 step 4); the migration of an older entry.
+
+    The bedroom sensor becomes one Rooms entry, "drives both, during sleep", with today's behaviour; the old key stays
+    (an older release keeps the bedroom sensor). The key wins when the two disagree: it was written last, by the
+    Temperature Sources step or by an older release (``room_steering.reconcile_sleep_room``). No version bump: the
+    rooms list is additive and older releases ignore the fields. Never raises into setup.
+    """
+    try:
+        sleep_entity = entry.data.get("sleep_indoor_temp_entity")
+        updated = room_steering.reconcile_sleep_room(
+            rooms.stored_rooms(entry.data),
+            sleep_entity,
+            new_id=lambda: uuid.uuid4().hex,
+            name=_bedroom_room_name(hass, sleep_entity),
+            max_rooms=rooms.MAX_ROOMS,
+            max_name_length=rooms.ROOM_NAME_MAX_LENGTH,
+        )
+    except Exception:  # noqa: BLE001 - a malformed list must never stop the zone from starting
+        _LOGGER.warning("Bedroom room check failed; the bedroom sensor keeps working as set", exc_info=True)
+        return
+    if updated is None:
+        return
+    hass.config_entries.async_update_entry(entry, data={**entry.data, rooms.CONF_ROOMS: updated})
+    _LOGGER.info("Rooms list updated to match the bedroom sensor: rooms=%d", len(updated))
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntry) -> bool:
     """Set up Climate Advisor from a config entry."""
     # Issue #578: capture real WARNING+/ERROR log records for the AI
@@ -768,6 +810,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
     # or once on EVENT_HOMEASSISTANT_STARTED (first boot). Its cancel goes to the entry's
     # on_unload, so a STARTED listener can no longer outlive an unload of this entry.
     entry.async_on_unload(async_at_started(hass, _validate_weather_entity))
+
+    # Issue #1353 step 4: the bedroom (sleep) sensor is one Rooms entry; make the list agree with the old key first.
+    _reconcile_bedroom_room(hass, entry)
 
     coordinator = ClimateAdvisorCoordinator(hass, dict(entry.data), entry_id=entry.entry_id)
 

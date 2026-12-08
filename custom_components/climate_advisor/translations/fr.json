@@ -306,11 +306,21 @@
         "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si.",
         "data": {
           "room_name": "Nom de la pièce",
-          "room_sensor": "Capteur de température"
+          "room_sensor": "Capteur de température",
+          "room_drives": "Pilote le thermostat",
+          "room_when": "Quand il pilote",
+          "room_schedule_start": "Début du programme",
+          "room_schedule_end": "Fin du programme",
+          "room_occupancy": "Capteur de présence"
         },
         "data_description": {
           "room_name": "Un nom court, par exemple « Bureau », de {max_len} caractères au maximum, différent de vos autres pièces.",
-          "room_sensor": "Le capteur de température de cette pièce. Chaque capteur ne peut appartenir qu'à une seule pièce."
+          "room_sensor": "Le capteur de température de cette pièce. Chaque capteur ne peut appartenir qu'à une seule pièce.",
+          "room_drives": "Conseils seulement, ou laissez cette pièce piloter le chauffage, la climatisation ou les deux. Le capteur principal de la zone décide toujours quand chauffer ou refroidir.",
+          "room_when": "Toujours, selon un programme, pendant la période de sommeil ou quand le capteur de présence indique que la pièce est occupée. Vide signifie toujours. Une pièce qui pilote le chauffage et la climatisation pendant le sommeil est le capteur de la chambre.",
+          "room_schedule_start": "Pour « Selon un programme » : quand le pilotage commence.",
+          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit.",
+          "room_occupancy": "Pour « Quand la pièce est occupée » : le capteur de présence ou l’interrupteur de la pièce."
         }
       },
       "rooms_edit": {
@@ -319,12 +329,22 @@
         "data": {
           "room_name": "Nom de la pièce",
           "room_sensor": "Capteur de température",
-          "delete_room": "Supprimer cette pièce"
+          "delete_room": "Supprimer cette pièce",
+          "room_drives": "Pilote le thermostat",
+          "room_when": "Quand il pilote",
+          "room_schedule_start": "Début du programme",
+          "room_schedule_end": "Fin du programme",
+          "room_occupancy": "Capteur de présence"
         },
         "data_description": {
           "room_name": "Un nom court, par exemple « Bureau », de {max_len} caractères au maximum, différent de vos autres pièces.",
           "room_sensor": "Le capteur de température de cette pièce. Chaque capteur ne peut appartenir qu'à une seule pièce.",
-          "delete_room": "Activez et validez pour supprimer cette pièce."
+          "delete_room": "Activez et validez pour supprimer cette pièce.",
+          "room_drives": "Conseils seulement, ou laissez cette pièce piloter le chauffage, la climatisation ou les deux. Le capteur principal de la zone décide toujours quand chauffer ou refroidir.",
+          "room_when": "Toujours, selon un programme, pendant la période de sommeil ou quand le capteur de présence indique que la pièce est occupée. Vide signifie toujours. Une pièce qui pilote le chauffage et la climatisation pendant le sommeil est le capteur de la chambre.",
+          "room_schedule_start": "Pour « Selon un programme » : quand le pilotage commence.",
+          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit.",
+          "room_occupancy": "Pour « Quand la pièce est occupée » : le capteur de présence ou l’interrupteur de la pièce."
         }
       },
       "sensors": {
@@ -611,7 +631,10 @@
       "room_sensor_is_companion": "Ce capteur appartient au thermostat, que la zone lit déjà. Choisissez un autre capteur.",
       "room_sensor_duplicate": "Une autre pièce utilise déjà ce capteur.",
       "rooms_max_reached": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre.",
-      "second_source_same_as_main": "Le second thermostat doit être différent du thermostat principal."
+      "second_source_same_as_main": "Le second thermostat doit être différent du thermostat principal.",
+      "room_schedule_invalid": "Choisissez une heure de début et une heure de fin différentes.",
+      "room_occupancy_required": "Choisissez le capteur de présence de la pièce.",
+      "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre."
     }
   },
   "issues": {
@@ -719,6 +742,15 @@
             "name": "Prévu aujourd'hui"
           }
         }
+      },
+      "steering_heat_demand": {
+        "name": "Demande du groupe chauffage"
+      },
+      "steering_cool_demand": {
+        "name": "Demande du groupe climatisation"
+      },
+      "steering_active": {
+        "name": "Pilotage par pièces actif"
       }
     },
     "sensor": {
@@ -827,6 +859,17 @@
       },
       "room_comfort_delta": {
         "name": "{room} écart de confort"
+      },
+      "steering_priority": {
+        "name": "Priorité de pilotage",
+        "state": {
+          "none": "Aucune",
+          "heating": "Groupe chauffage",
+          "cooling": "Groupe climatisation"
+        }
+      },
+      "steering_comfort_target": {
+        "name": "Consigne de confort normale"
       }
     },
     "switch": {
@@ -962,6 +1005,22 @@
         "main": "Thermostat principal",
         "second": "Second thermostat",
         "both": "Les deux"
+      }
+    },
+    "room_drives": {
+      "options": {
+        "none": "Conseils seulement",
+        "heat": "Chauffage",
+        "cool": "Climatisation",
+        "both": "Chauffage et climatisation"
+      }
+    },
+    "room_when": {
+      "options": {
+        "always": "Toujours",
+        "schedule": "Selon un programme",
+        "sleep": "Pendant le sommeil",
+        "occupancy": "Quand la pièce est occupée"
       }
     }
   },

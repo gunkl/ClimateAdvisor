@@ -108,6 +108,8 @@
     "repairs.py": 100.0,
     "room_balance.py": 100.0,
     "room_demand.py": 100.0,
+    "room_steering.py": 99.5,
+    "room_steering_live.py": 99.5,
     "room_tracker.py": 100.0,
     "rooms.py": 100.0,
     "schedule_times.py": 95.9,

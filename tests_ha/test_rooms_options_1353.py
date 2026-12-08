@@ -54,7 +54,9 @@ async def _house(make_house, **ca_config):
         ca_config={
             "indoor_temp_source": "sensor",
             "indoor_temp_entity": MAIN,
-            "sleep_indoor_temp_entity": BEDROOM,
+            # Issue #1353 step 4 (owner decision 2026-12-08): a saved sleep sensor now becomes the zone's bedroom room
+            # at setup (tests_ha/test_room_steering_1353.py); these form tests start from a zone without one, so the
+            # bedroom sensor is just a temperature sensor here.
             "outdoor_temp_source": "sensor",
             "outdoor_temp_entity": OUTDOOR,
             **ca_config,

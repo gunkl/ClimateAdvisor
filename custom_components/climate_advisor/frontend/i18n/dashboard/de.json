@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "Bisher wurde kein Heizen oder Kühlen beobachtet. Der Hinweis erscheint nach {needed} Heiz- oder Kühlzeit.",
   "dashboard.rooms.load_failed": "Die Räume konnten nicht geladen werden: {error}",
   "dashboard.rooms.trend_label": "{room}: Temperatur der letzten {days} Tage, von {low} bis {high}",
-  "dashboard.rooms.trend_none": "Keine Messwerte"
+  "dashboard.rooms.trend_none": "Keine Messwerte",
+  "dashboard.rooms.top_title": "Fang hiermit an",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice} (Abweichung {offset})",
+  "dashboard.rooms.pattern.grows_on_long_runs": "Die Abweichung wächst bei langen Laufzeiten: Der Raum liegt wohl weit vom Lüftungsgerät entfernt oder sehr nah daran.",
+  "dashboard.rooms.pattern.steady": "Die Abweichung ist bei kurzen und langen Laufzeiten gleich: Prüfe das Lüftungsgitter oder suche nach etwas, das es blockiert."
 }

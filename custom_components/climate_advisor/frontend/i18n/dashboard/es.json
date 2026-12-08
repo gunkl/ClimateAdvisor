@@ -1001,5 +1001,9 @@
   "dashboard.rooms.empty_all": "Todavía no se ha observado calefacción ni refrigeración. El consejo aparece tras {needed} de calefacción o refrigeración.",
   "dashboard.rooms.load_failed": "No se pudieron cargar las habitaciones: {error}",
   "dashboard.rooms.trend_label": "{room}: temperatura en los últimos {days} días, de {low} a {high}",
-  "dashboard.rooms.trend_none": "Sin lecturas"
+  "dashboard.rooms.trend_none": "Sin lecturas",
+  "dashboard.rooms.top_title": "Empieza por estos",
+  "dashboard.rooms.top_item": "{room}, {season}: {advice} (diferencia {offset})",
+  "dashboard.rooms.pattern.grows_on_long_runs": "La diferencia crece en los ciclos largos: la habitación probablemente está lejos de la unidad de aire, o muy cerca.",
+  "dashboard.rooms.pattern.steady": "La diferencia es igual en ciclos cortos y largos: revisa la rejilla o busca algo que la bloquee."
 }

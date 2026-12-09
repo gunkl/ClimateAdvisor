@@ -100,6 +100,7 @@ from .const import (
     ISSUE_BUILTIN_CLAUDE_REMOVED,
     ISSUE_THERMAL_LEARNING_PAUSED,
     ISSUE_THERMOSTAT_RECALIBRATION,
+    ISSUE_WEATHER_NO_FORECAST,
     PANEL_FRONTEND_PATH,
     PANEL_URL,
     TEMP_SOURCE_CLIMATE_FALLBACK,
@@ -963,6 +964,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         f"reload_needed_{entry.entry_id}",
         f"{ISSUE_THERMOSTAT_RECALIBRATION}_{entry.entry_id}",  # Issue #1676
         f"{ISSUE_THERMAL_LEARNING_PAUSED}_{entry.entry_id}",  # Issue #1545
+        f"{ISSUE_WEATHER_NO_FORECAST}_{entry.entry_id}",  # Issue #1860
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650

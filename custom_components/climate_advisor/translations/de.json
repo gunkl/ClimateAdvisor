@@ -161,6 +161,7 @@
       "zone_name_too_long": "Der Zonenname darf höchstens 50 Zeichen lang sein",
       "whf_entity_shared_zone": "Dieser Lüfter wird bereits von einer anderen Climate-Advisor-Zone gesteuert. Ein Hausventilator kann nur zu einer Zone gehören. Wähle einen anderen Lüfter oder entferne ihn zuerst aus der anderen Zone.",
       "whf_no_sensors_warning": "Es sind keine Tür- oder Fenstersensoren ausgewählt. Climate Advisor kann daher nicht erkennen, ob das Haus geschlossen ist, und stoppt den Hausventilator nicht deswegen. Sende erneut ab, um das beizubehalten, oder füge Sensoren hinzu.",
+      "weather_no_forecast_warning": "Dieser Wetterdienst liefert keine tägliche, zweimal tägliche oder stündliche Vorhersage. Climate Advisor würde jeden Tag daher nach der aktuellen Außentemperatur planen. Sende erneut ab, um ihn beizubehalten, oder wähle einen anderen Wetterdienst.",
       "whf_command_only_warning": "Climate Advisor sieht den tatsächlichen Zustand des Lüfters nicht und kann daher einen Lüfter, den es nicht selbst gestartet hat, weder erkennen noch stoppen. Sende erneut ab, um das beizubehalten, oder füge in den Optionen „Sensoren & Lüfter“ einen Lüfterstatus-Sensor hinzu.",
       "setpoint_band_inverted_warning": "Diese Heiztemperatur liegt auf oder über der zugehörigen Kühltemperatur. Bei einer Anlage mit Heizung und Klimaanlage wechseln beide den ganzen Tag ab: Erst wird das Haus geheizt, dann wieder gekühlt. Stelle die Heiztemperatur mindestens 4 °F (2,5 °C) unter die Kühltemperatur. Sende erneut ab, um das beizubehalten.",
       "setpoint_band_narrow_warning": "Diese Heiztemperatur liegt weniger als 4 °F (2,5 °C) unter der zugehörigen Kühltemperatur. Die Geräte schießen über ihre Solltemperatur hinaus. Bei so kleinem Abstand können Heizung und Klimaanlage daher öfter hin- und herschalten als nötig. Sende erneut ab, um das beizubehalten.",
@@ -608,6 +609,7 @@
       "whf_entity_shared_zone": "Dieser Lüfter wird bereits von einer anderen Climate-Advisor-Zone gesteuert. Ein Hausventilator kann nur zu einer Zone gehören. Wähle einen anderen Lüfter oder entferne ihn zuerst aus der anderen Zone.",
       "fireplace_signal_is_control_entity": "Das ist bereits ein Lüfter, ein Anwesenheitsschalter oder ein Thermostat, den Climate Advisor in dieser oder einer anderen Zone verwendet. Climate Advisor schaltet das Kamin-Signal aus. Wähle deshalb einen eigenen Schalter, Helfer oder Sensor für den Kamin.",
       "whf_no_sensors_warning": "Es sind keine Tür- oder Fenstersensoren ausgewählt. Climate Advisor kann daher nicht erkennen, ob das Haus geschlossen ist, und stoppt den Hausventilator nicht deswegen. Sende erneut ab, um das beizubehalten, oder füge Sensoren hinzu.",
+      "weather_no_forecast_warning": "Dieser Wetterdienst liefert keine tägliche, zweimal tägliche oder stündliche Vorhersage. Climate Advisor würde jeden Tag daher nach der aktuellen Außentemperatur planen. Sende erneut ab, um ihn beizubehalten, oder wähle einen anderen Wetterdienst.",
       "whf_command_only_warning": "Climate Advisor sieht den tatsächlichen Zustand des Lüfters nicht und kann daher einen Lüfter, den es nicht selbst gestartet hat, weder erkennen noch stoppen. Sende erneut ab, um das beizubehalten, oder füge in den Optionen „Sensoren & Lüfter“ einen Lüfterstatus-Sensor hinzu.",
       "thresholds_must_be_ascending": "Die Schwellenwerte der Tagestypen müssen von Kühl über Mild und Warm bis Heiß ansteigen (Kühl < Mild < Warm < Heiß).",
       "setpoint_band_inverted_warning": "Diese Heiztemperatur liegt auf oder über der zugehörigen Kühltemperatur. Bei einer Anlage mit Heizung und Klimaanlage wechseln beide den ganzen Tag ab: Erst wird das Haus geheizt, dann wieder gekühlt. Stelle die Heiztemperatur mindestens 4 °F (2,5 °C) unter die Kühltemperatur. Sende erneut ab, um das beizubehalten.",
@@ -655,6 +657,10 @@
           }
         }
       }
+    },
+    "weather_no_forecast": {
+      "title": "Wetterdienst liefert keine Vorhersage",
+      "description": "Der Wetterdienst {entity_id} von {zone} liefert keine tägliche, zweimal tägliche oder stündliche Vorhersage. Climate Advisor plant jeden Tag daher nach der aktuellen Außentemperatur. Wähle in den Kerneinstellungen der Zone einen anderen Wetterdienst."
     },
     "reload_needed": {
       "title": "Neuladen nötig, um Konfigurationsänderungen zu übernehmen.",

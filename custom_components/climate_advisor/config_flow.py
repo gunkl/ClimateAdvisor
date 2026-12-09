@@ -16,7 +16,16 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector, translation
 
-from . import ai_settings_sync, prediction_engines, reauth, room_steering, room_tracker, rooms, zone_registry
+from . import (
+    ai_settings_sync,
+    forecast_source,
+    prediction_engines,
+    reauth,
+    room_steering,
+    room_tracker,
+    rooms,
+    zone_registry,
+)
 from .const import (
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
@@ -768,6 +777,33 @@ def _setpoint_warnings(hass: HomeAssistant, climate_entity: str | None, values_f
     )
 
 
+_WEATHER_WARN_NO_FORECAST = "weather_no_forecast_warning"
+
+
+def _weather_forecast_warnings(hass: HomeAssistant, weather_entity: str | None) -> dict[str, str]:
+    """Issue #1860: a warning when the chosen weather service offers none of daily, twice-daily or hourly forecasts.
+
+    Never blocks: the step shows it once and accepts the identical resubmit (the #1144 / #1347 pattern). An entity
+    that is not loaded yet, or does not report its supported features, gets no warning.
+    """
+    state = hass.states.get(weather_entity) if weather_entity else None
+    if state is None or forecast_source.offers_any_forecast(getattr(state, "attributes", None)):
+        return {}
+    _LOGGER.info("Setup warning: weather service offers no forecast — entity=%s", weather_entity)
+    return {"weather_entity": _WEATHER_WARN_NO_FORECAST}
+
+
+def _weather_warning_once(
+    flow: ClimateAdvisorConfigFlow | ClimateAdvisorOptionsFlow, weather_entity: str | None
+) -> dict[str, str]:
+    """The "no forecast" warning for this weather service, unless it was just shown for it (Issue #1860)."""
+    warnings = _weather_forecast_warnings(flow.hass, weather_entity)
+    if warnings and flow._weather_acknowledged != weather_entity:
+        flow._weather_acknowledged = weather_entity
+        return dict(warnings)
+    return {}
+
+
 def _core_entities_schema() -> vol.Schema:
     """The setup wizard's first step: weather service, thermostat, notify service (also the reconfigure form)."""
     return vol.Schema(
@@ -824,6 +860,8 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     _whf_acknowledged: dict[str, str] = {}
 
     _setpoints_acknowledged: dict[str, Any] = {}
+    # Issue #1860: the weather service whose "no forecast" warning was last shown (a resubmit with it is accepted).
+    _weather_acknowledged: str | None = None
 
     def __init__(self) -> None:
         """Initialize the config flow."""
@@ -850,6 +888,8 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     return self.async_abort(reason="already_configured")
                 await self.async_set_unique_id(user_input["climate_entity"])
                 self._abort_if_unique_id_configured()
+                errors = _weather_warning_once(self, user_input.get("weather_entity"))
+            if not errors:
                 self._data.update(user_input)
                 _LOGGER.debug(
                     "Config flow — weather=%s, climate=%s",
@@ -858,7 +898,9 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
                 return await self.async_step_unit()
 
-        return self.async_show_form(step_id="user", data_schema=_core_entities_schema(), errors=errors)
+        # A re-shown form (warnings) keeps what the occupant typed, so "Submit again" really resubmits it.
+        schema = self.add_suggested_values_to_schema(_core_entities_schema(), user_input or {})
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     # ---- Reconfigure (Issue #1646) ----
 
@@ -883,6 +925,8 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if zone_registry.thermostat_owned_by_other_zone(self.hass, climate, entry.entry_id):
                     _LOGGER.info("Reconfigure refused: thermostat already has a zone — zone=%s", entry.title)
                     return self.async_abort(reason="already_configured")
+                errors = _weather_warning_once(self, user_input.get("weather_entity"))
+            if not errors:
                 _LOGGER.info(
                     "Zone reconfigured — zone=%s thermostat_changed=%s weather_changed=%s (learning kept)",
                     entry.title,
@@ -1244,6 +1288,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     _ai_limits_text: str = ""
     # Issue #1353: the room async_step_rooms_edit() edits (None: none picked).
     _editing_room_id: str | None = None
+    # Issue #1860: the weather service whose "no forecast" warning was last shown (a resubmit with it is accepted).
+    _weather_acknowledged: str | None = None
 
     def __init__(self) -> None:
         """Initialize the options flow."""
@@ -1353,7 +1399,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         """Core entities, unit, and notification service."""
         errors: dict[str, str] = {}
 
-        current = self.config_entry.data
+        current: Mapping[str, Any] = self.config_entry.data
 
         if user_input is not None:
             notify_svc = user_input.get("notify_service", "")
@@ -1376,6 +1422,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             ):
                 errors[CONF_SECOND_CLIMATE_ENTITY] = "thermostat_shared_zone"
             if not errors:
+                # Issue #1860: warn (once) when the weather service offers no forecast; the resubmit saves it.
+                errors = _weather_warning_once(self, user_input.get("weather_entity"))
+            if not errors:
                 section = {k: v for k, v in user_input.items() if k != "zone_name"}
                 if not new_second:
                     # No second thermostat: its heating system and the selector go with it (the selector entity is
@@ -1396,6 +1445,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     _LOGGER.info("Zone renamed — old=%s new=%s", self.config_entry.title, new_title)
                     self.hass.config_entries.async_update_entry(self.config_entry, title=new_title)
                 return await self.async_step_init()
+
+        # A re-shown form (errors, warnings) keeps what the occupant typed, so "Submit again" really resubmits it.
+        current = {**current, **(user_input or {})}
 
         # Issue #1546: the optional second thermostat; once one is saved, its heating system and the heat source
         # selector (which applies at once without a reload). A zone with one thermostat shows neither.
@@ -1435,7 +1487,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             step_id="core",
             data_schema=vol.Schema(
                 {
-                    vol.Required("zone_name", default=self.config_entry.title): selector.TextSelector(),
+                    vol.Required(
+                        "zone_name", default=current.get("zone_name", self.config_entry.title)
+                    ): selector.TextSelector(),
                     vol.Required(
                         "weather_entity",
                         default=current.get("weather_entity"),

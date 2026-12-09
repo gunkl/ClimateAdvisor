@@ -161,6 +161,7 @@
       "zone_name_too_long": "O nome da zona deve ter 50 carateres ou menos",
       "whf_entity_shared_zone": "Esta ventoinha já é controlada por outra zona do Climate Advisor. Uma ventoinha de toda a casa só pode pertencer a uma zona. Escolha outra ventoinha ou remova-a primeiro da outra zona.",
       "whf_no_sensors_warning": "Não há sensores de porta ou janela selecionados, por isso o Climate Advisor não sabe quando a casa está fechada e não vai parar a ventoinha de toda a casa por esse motivo. Envie novamente para manter assim, ou adicione sensores.",
+      "weather_no_forecast_warning": "Este serviço meteorológico não dá previsão diária, de duas vezes por dia nem horária, por isso o Climate Advisor planearia cada dia a partir da temperatura exterior atual. Envie novamente para o manter, ou escolha outro serviço meteorológico.",
       "whf_command_only_warning": "O Climate Advisor não vê o estado real da ventoinha, por isso não consegue ver nem parar uma ventoinha que não tenha iniciado. Envie novamente para manter assim, ou adicione um sensor de estado da ventoinha em Opções de sensores e ventoinha.",
       "setpoint_band_inverted_warning": "Esta temperatura de aquecimento é igual ou superior à temperatura de arrefecimento correspondente. Num sistema com aquecimento e ar condicionado, vão alternar o dia todo, aquecendo e arrefecendo a casa em seguida. Defina o aquecimento pelo menos 4 °F (2,5 °C) abaixo do arrefecimento. Envie novamente para manter.",
       "setpoint_band_narrow_warning": "Esta temperatura de aquecimento fica menos de 4 °F (2,5 °C) abaixo da temperatura de arrefecimento correspondente. O equipamento ultrapassa a temperatura-alvo, por isso, com uma diferença tão pequena, o aquecimento e o ar condicionado podem alternar mais do que o necessário. Envie novamente para manter.",
@@ -608,6 +609,7 @@
       "whf_entity_shared_zone": "Esta ventoinha já é controlada por outra zona do Climate Advisor. Uma ventoinha de toda a casa só pode pertencer a uma zona. Escolha outra ventoinha ou remova-a primeiro da outra zona.",
       "fireplace_signal_is_control_entity": "Isto já é um ventilador, um interruptor de presença ou um termostato que o Climate Advisor usa nesta zona ou noutra. O Climate Advisor desliga o sinal da lareira, por isso escolha um interruptor, auxiliar ou sensor separado para a lareira.",
       "whf_no_sensors_warning": "Não há sensores de porta ou janela selecionados, por isso o Climate Advisor não sabe quando a casa está fechada e não vai parar a ventoinha de toda a casa por esse motivo. Envie novamente para manter assim, ou adicione sensores.",
+      "weather_no_forecast_warning": "Este serviço meteorológico não dá previsão diária, de duas vezes por dia nem horária, por isso o Climate Advisor planearia cada dia a partir da temperatura exterior atual. Envie novamente para o manter, ou escolha outro serviço meteorológico.",
       "whf_command_only_warning": "O Climate Advisor não vê o estado real da ventoinha, por isso não consegue ver nem parar uma ventoinha que não tenha iniciado. Envie novamente para manter assim, ou adicione um sensor de estado da ventoinha em Opções de sensores e ventoinha.",
       "thresholds_must_be_ascending": "Os limites por tipo de dia têm de aumentar de Fresco para Ameno, Morno e Muito quente (Fresco < Ameno < Morno < Muito quente).",
       "setpoint_band_inverted_warning": "Esta temperatura de aquecimento é igual ou superior à temperatura de arrefecimento correspondente. Num sistema com aquecimento e ar condicionado, vão alternar o dia todo, aquecendo e arrefecendo a casa em seguida. Defina o aquecimento pelo menos 4 °F (2,5 °C) abaixo do arrefecimento. Envie novamente para manter.",
@@ -655,6 +657,10 @@
           }
         }
       }
+    },
+    "weather_no_forecast": {
+      "title": "O serviço meteorológico não dá previsão",
+      "description": "O serviço meteorológico {entity_id} usado por {zone} não dá previsão diária, de duas vezes por dia nem horária, por isso o Climate Advisor planeia cada dia a partir da temperatura exterior atual. Escolha outro serviço meteorológico nas Definições principais da zona."
     },
     "reload_needed": {
       "title": "É necessário recarregar para aplicar as alterações.",

@@ -161,6 +161,7 @@
       "zone_name_too_long": "De zonenaam mag maximaal 50 tekens lang zijn",
       "whf_entity_shared_zone": "Deze ventilator wordt al bediend door een andere Climate Advisor-zone. Een huisventilator kan maar bij één zone horen. Kies een andere ventilator of verwijder hem eerst uit de andere zone.",
       "whf_no_sensors_warning": "Er zijn geen deur- of raamsensoren geselecteerd. Climate Advisor kan dus niet zien of het huis dicht is en stopt de huisventilator daar niet voor. Verstuur opnieuw om dit te behouden of voeg sensoren toe.",
+      "weather_no_forecast_warning": "Deze weerdienst geeft geen dagelijkse, tweemaal daagse of uurlijkse voorspelling. Climate Advisor zou elke dag dus plannen op basis van de huidige buitentemperatuur. Verstuur opnieuw om hem te behouden of kies een andere weerdienst.",
       "whf_command_only_warning": "Climate Advisor ziet de werkelijke status van de ventilator niet en kan een ventilator die het niet zelf heeft gestart dus niet zien of stoppen. Verstuur opnieuw om dit te behouden of voeg een ventilatorstatussensor toe bij de opties voor Sensoren en ventilator.",
       "setpoint_band_inverted_warning": "Deze verwarmingstemperatuur is gelijk aan of hoger dan de bijbehorende koeltemperatuur. Bij een systeem met zowel verwarming als airco wisselen die elkaar de hele dag af: eerst wordt het huis verwarmd, daarna weer gekoeld. Stel de verwarming minstens 4 °F (2,5 °C) lager in dan de koeling. Verstuur opnieuw om dit te behouden.",
       "setpoint_band_narrow_warning": "Deze verwarmingstemperatuur ligt minder dan 4 °F (2,5 °C) onder de bijbehorende koeltemperatuur. Apparatuur schiet door zijn streeftemperatuur heen, dus bij zo'n klein verschil kunnen verwarming en airco vaker heen en weer schakelen dan nodig is. Verstuur opnieuw om dit te behouden.",
@@ -608,6 +609,7 @@
       "whf_entity_shared_zone": "Deze ventilator wordt al bediend door een andere Climate Advisor-zone. Een huisventilator kan maar bij één zone horen. Kies een andere ventilator of verwijder hem eerst uit de andere zone.",
       "fireplace_signal_is_control_entity": "Dit is al een ventilator, een aanwezigheidsschakelaar of een thermostaat die Climate Advisor in deze of een andere zone gebruikt. Climate Advisor zet het haardsignaal uit, dus kies een aparte schakelaar, helper of sensor voor de haard.",
       "whf_no_sensors_warning": "Er zijn geen deur- of raamsensoren geselecteerd. Climate Advisor kan dus niet zien of het huis dicht is en stopt de huisventilator daar niet voor. Verstuur opnieuw om dit te behouden of voeg sensoren toe.",
+      "weather_no_forecast_warning": "Deze weerdienst geeft geen dagelijkse, tweemaal daagse of uurlijkse voorspelling. Climate Advisor zou elke dag dus plannen op basis van de huidige buitentemperatuur. Verstuur opnieuw om hem te behouden of kies een andere weerdienst.",
       "whf_command_only_warning": "Climate Advisor ziet de werkelijke status van de ventilator niet en kan een ventilator die het niet zelf heeft gestart dus niet zien of stoppen. Verstuur opnieuw om dit te behouden of voeg een ventilatorstatussensor toe bij de opties voor Sensoren en ventilator.",
       "thresholds_must_be_ascending": "De drempels voor dagtypen moeten oplopen van Koel via Mild en Warm naar Heet (Koel < Mild < Warm < Heet).",
       "setpoint_band_inverted_warning": "Deze verwarmingstemperatuur is gelijk aan of hoger dan de bijbehorende koeltemperatuur. Bij een systeem met zowel verwarming als airco wisselen die elkaar de hele dag af: eerst wordt het huis verwarmd, daarna weer gekoeld. Stel de verwarming minstens 4 °F (2,5 °C) lager in dan de koeling. Verstuur opnieuw om dit te behouden.",
@@ -655,6 +657,10 @@
           }
         }
       }
+    },
+    "weather_no_forecast": {
+      "title": "Weerdienst geeft geen voorspelling",
+      "description": "De weerdienst {entity_id} van {zone} geeft geen dagelijkse, tweemaal daagse of uurlijkse voorspelling. Climate Advisor plant elke dag dus op basis van de huidige buitentemperatuur. Kies een andere weerdienst in de Kerninstellingen van de zone."
     },
     "reload_needed": {
       "title": "Herladen vereist om configuratiewijzigingen toe te passen.",

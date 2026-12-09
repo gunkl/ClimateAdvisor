@@ -50,6 +50,7 @@ from . import (
     cycle_model,
     emitter_scores,
     emitter_shadow,
+    forecast_source,
     i18n,
     log_capture,
     prediction_engines,
@@ -247,6 +248,7 @@ from .const import (
     ISSUE_THERMAL_LEARNING_PAUSED,
     ISSUE_THERMOSTAT_RECALIBRATION,
     ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE,
+    ISSUE_WEATHER_NO_FORECAST,
     MAX_PLAUSIBLE_OUTDOOR_F,
     MAX_WEATHER_BIAS_APPLY_F,
     MIN_PLAUSIBLE_OUTDOOR_F,
@@ -1782,6 +1784,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._weather_unit_info: dict[str, Any] | None = None
         # Issue #1015: (kind, observed_ts) pairs already warned about today (cleared at end of day)
         self._observed_extreme_warned: set[tuple[str, str]] = set()
+        # Issue #1860: the (weather entity, forecast type) last logged, and the missing days already warned about.
+        self._daily_forecast_type_noted: tuple[str, str | None] | None = None
+        self._forecast_missing_warned: set[tuple[str, date]] = set()
 
         # State
         self._current_classification: DayClassification | None = None
@@ -4355,7 +4360,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             daily = kept.get("daily")
             hourly = kept.get("hourly")
             if isinstance(daily, list):
-                self._daily_forecast_full = [e for e in daily if isinstance(e, dict)]
+                # Issue #1860: past days are dropped, so a forecast saved weeks ago is never matched again.
+                self._daily_forecast_full = forecast_source.unexpired_daily_forecast(daily, dt_util.now().date())
             if isinstance(hourly, list):
                 self._hourly_forecast_temps = _unexpired_hourly_forecast(
                     [e for e in hourly if isinstance(e, dict)], dt_util.now()
@@ -9822,15 +9828,85 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         )
 
-    async def _get_forecast_data(self) -> list:
-        """Get forecast data using the weather.get_forecasts service.
+    def _note_daily_forecast_type(self, weather_entity: str, kind: str | None) -> None:
+        """Log which forecast type gives the daily high and low, once per weather entity and type (Issue #1860).
 
-        Falls back to the deprecated forecast attribute if the service
-        call is unavailable.
+        A weather service with none of daily, twice-daily or hourly raises the zone's Repairs notice
+        (``weather_no_forecast_<entry_id>``); it is removed once the service (or a newly chosen one) offers one.
+        Never raises.
+        """
+        key = (weather_entity, kind)
+        if getattr(self, "_daily_forecast_type_noted", None) == key:
+            return
+        self._daily_forecast_type_noted = key
+        issue_id = f"{ISSUE_WEATHER_NO_FORECAST}_{getattr(self, '_entry_id', None) or 'default'}"
+        if kind is None:
+            _LOGGER.warning(
+                "Weather service offers no forecast: entity=%s — Climate Advisor plans from the current outdoor "
+                "temperature; choose a weather service with a daily, twice-daily or hourly forecast",
+                weather_entity,
+            )
+            try:
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    issue_id,
+                    is_fixable=False,
+                    is_persistent=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key=ISSUE_WEATHER_NO_FORECAST,
+                    translation_placeholders={"zone": self._indoor_zone_title(), "entity_id": weather_entity},
+                )
+            except Exception:  # noqa: BLE001 - a notice must never break the cycle
+                _LOGGER.debug("Weather forecast Repairs notice failed", exc_info=True)
+            return
+        _LOGGER.info("Daily forecast source: entity=%s type=%s", weather_entity, kind)
+        try:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Weather forecast Repairs notice removal failed", exc_info=True)
+
+    async def _get_forecast_data(self) -> list:
+        """Get the daily forecast using the weather.get_forecasts service.
+
+        Issue #1860: the type asked for follows what the weather entity supports (``forecast_source``). Daily when it
+        offers one (or does not say): unchanged, and falling back to the deprecated forecast attribute if the service
+        call is unavailable. Otherwise twice-daily, turned into daily entries with gaps filled from the hourly
+        forecast, or, for an hourly-only entity, daily entries from the hourly forecast alone (no extra call: the
+        hourly forecast is the one the cycle already keeps). None of the three: [] and a Repairs notice.
         """
         weather_entity = self.config["weather_entity"]
-        if not self.hass.states.get(weather_entity):
+        weather_state = self.hass.states.get(weather_entity)
+        if not weather_state:
             return []
+        kind = forecast_source.daily_forecast_type(
+            forecast_source.supported_forecast_types(getattr(weather_state, "attributes", None))
+        )
+        self._note_daily_forecast_type(weather_entity, kind)
+        if kind is None:
+            return []
+        if kind != forecast_source.FORECAST_DAILY:
+            twice_daily: list = []
+            if kind == forecast_source.FORECAST_TWICE_DAILY:
+                try:
+                    response_td: Any = await self.hass.services.async_call(
+                        "weather",
+                        "get_forecasts",
+                        {"entity_id": weather_entity, "type": forecast_source.FORECAST_TWICE_DAILY},
+                        blocking=True,
+                        return_response=True,
+                    )
+                    twice_daily = (response_td.get(weather_entity, {}).get("forecast", []) if response_td else []) or []
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("weather.get_forecasts (twice_daily) failed for %s", weather_entity)
+            if not twice_daily and kind == forecast_source.FORECAST_TWICE_DAILY:
+                return []  # the service is down: the kept forecast is used (Issue #1337)
+            return forecast_source.build_daily_forecast(
+                twice_daily,
+                getattr(self, "_hourly_forecast_temps", None),
+                self.config.get("temp_unit", "fahrenheit"),
+                dt_util.now().tzinfo or UTC,
+            )
         try:
             response: Any = await self.hass.services.async_call(
                 "weather",
@@ -9860,9 +9936,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         Returns a list of hourly forecast dicts, or [] if the weather
         integration does not support hourly forecasts or the call fails.
+
+        Issue #1860 (mirror of the daily type choice): an entity that says it has no hourly forecast is not asked,
+        so a refusal Home Assistant always gives is not announced as an outage.
         """
         weather_entity = self.config["weather_entity"]
-        if not self.hass.states.get(weather_entity):
+        weather_state = self.hass.states.get(weather_entity)
+        if not weather_state:
+            return []
+        supported = forecast_source.supported_forecast_types(getattr(weather_state, "attributes", None))
+        if supported is not None and forecast_source.FORECAST_HOURLY not in supported:
+            _LOGGER.debug("Hourly forecast not offered by %s", weather_entity)
             return []
         try:
             response: Any = await self.hass.services.async_call(
@@ -13040,11 +13124,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         forecast = await self._get_forecast_data()
         if forecast:
             self._daily_forecast_full = forecast
-        elif getattr(self, "_daily_forecast_full", None):
+        else:
             # Issue #1337: an empty daily response keeps the last good forecast; today/tomorrow are
             # still matched by date below, so a day the old forecast no longer covers falls back as before.
-            _LOGGER.debug("Daily forecast empty for %s — using the last forecast", weather_entity)
-            forecast = self._daily_forecast_full
+            # Issue #1860: minus its past days, so a stale forecast is never used.
+            self._daily_forecast_full = forecast_source.unexpired_daily_forecast(
+                getattr(self, "_daily_forecast_full", None), dt_util.now().date()
+            )
+            if self._daily_forecast_full:
+                _LOGGER.debug("Daily forecast empty for %s — using the last forecast", weather_entity)
+                forecast = self._daily_forecast_full
         return self._build_forecast_snapshot(forecast, current_outdoor, attrs, from_kept_forecast=False)
 
     def _kept_forecast_snapshot(self) -> ForecastSnapshot | None:
@@ -13053,8 +13142,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         None when no kept entry is for today (classifying from stand-in highs would be invented data) or when no
         real outdoor reading exists (``_outage_outdoor_temp()``: a dedicated sensor, else the kept hourly forecast).
         """
-        kept = getattr(self, "_daily_forecast_full", None) or []
         today = dt_util.now().date()
+        # Issue #1860: past days are dropped (the daily mirror of _unexpired_hourly_forecast()).
+        kept = forecast_source.unexpired_daily_forecast(getattr(self, "_daily_forecast_full", None), today)
+        self._daily_forecast_full = kept
         if not any(_daily_entry_date(e) == today for e in kept):
             return None
         current_outdoor = self._outage_outdoor_temp()
@@ -13108,27 +13199,29 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
             forecast_by_date: dict = {}
             for entry in forecast:
-                fc_dt = entry.get("datetime", "")
-                try:
-                    fc_obj = datetime.fromisoformat(fc_dt)
-                    # Raw date: no tz conversion. API date intent, compared against local now_date.
-                    fc_date = fc_obj.date()
+                # Raw date: no tz conversion. API date intent, compared against local now_date.
+                fc_date = _daily_entry_date(entry)
+                if fc_date is not None:
                     forecast_by_date.setdefault(fc_date, entry)
-                except ValueError, TypeError:
-                    continue
             today_fc = forecast_by_date.get(now_date)
             tomorrow_fc = forecast_by_date.get(tomorrow_date)
             available_dates = sorted(forecast_by_date.keys())
-            if today_fc is None and available_dates:
-                _LOGGER.warning(
-                    "_get_forecast: no entry for today (%s local); available dates: %s",
-                    now_date,
-                    available_dates,
-                )
-            if tomorrow_fc is None and available_dates:
-                _LOGGER.warning(
-                    "_get_forecast: no entry for tomorrow (%s local); available dates: %s",
-                    tomorrow_date,
+            # Issue #1860: each missing day is a WARNING once (per day and date), then DEBUG; this runs every cycle.
+            _missing_warned = getattr(self, "_forecast_missing_warned", None)
+            if not isinstance(_missing_warned, set):
+                _missing_warned = set()
+            _missing_warned &= {("today", now_date), ("tomorrow", tomorrow_date)}
+            self._forecast_missing_warned = _missing_warned
+            for _label, _date, _fc in (("today", now_date, today_fc), ("tomorrow", tomorrow_date, tomorrow_fc)):
+                if _fc is not None or not available_dates:
+                    continue
+                _level = logging.DEBUG if (_label, _date) in _missing_warned else logging.WARNING
+                _missing_warned.add((_label, _date))
+                _LOGGER.log(
+                    _level,
+                    "_get_forecast: no entry for %s (%s local); available dates: %s",
+                    _label,
+                    _date,
                     available_dates,
                 )
             _LOGGER.info(
@@ -26849,14 +26942,8 @@ def _parse_forecast_entries(hourly_forecast: list[dict] | None) -> list[tuple[da
     return result
 
 
-def _daily_entry_date(entry: Any) -> date | None:
-    """The raw calendar date of a daily forecast entry, as ``_build_forecast_snapshot()`` matches it (#190, #1337)."""
-    if not isinstance(entry, dict):
-        return None
-    try:
-        return datetime.fromisoformat(entry.get("datetime", "")).date()
-    except ValueError, TypeError:
-        return None
+# The raw calendar date of a daily forecast entry (#190, #1337); one definition, in forecast_source (Issue #1860).
+_daily_entry_date = forecast_source.daily_entry_date
 
 
 def _unexpired_hourly_forecast(hourly_forecast: list[dict] | None, now: datetime) -> list[dict]:

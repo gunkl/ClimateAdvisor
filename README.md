@@ -98,7 +98,7 @@ If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, no
 
 - Home Assistant 2026.3 or newer.
 - A `climate` entity that supports heat and/or cool and a target temperature. See [Thermostat requirements](#thermostat-requirements) and [Supported devices](#supported-devices).
-- A `weather` entity with a forecast.
+- A `weather` entity with a daily, twice-daily or hourly forecast (the National Weather Service gives twice-daily and hourly).
 - Optional: door and window sensors, a whole-house fan (`fan` or `switch`), indoor and outdoor temperature sensors, occupancy helpers, and an AI Task provider for the AI Investigator.
 
 ## Installation

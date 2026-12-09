@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.25] — 2026-12-09
+
+### Fixed
+- #1860: with the National Weather Service as your weather service, Climate Advisor now plans each day from that day's forecast high and low. It reads the service's day-and-night forecast (the day's high, and the low of the night that follows), and fills any missing value from the hourly forecast. Day types, pre-cooling, pre-heating and window advice follow the forecast again. A weather service that has only an hourly forecast works too.
+- #1860: the forecast kept through a restart or a weather outage now holds only today and the days ahead, so each day is planned from its own forecast.
+
+### Added
+- #1860: when the weather service you choose gives no forecast Climate Advisor can use, setup and settings tell you, and Repairs shows a notice until you choose another one. See [Weather Service](docs/configuration-options.md#core-settings).
+
 ## [1.0.24] — 2026-12-09
 
 ### Internal

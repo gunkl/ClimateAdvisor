@@ -379,13 +379,16 @@ def check_issue(
             if gaps:
                 findings.append(_missing("Your update doesn't say " + _join(gaps) + " yet. Adding it here is fine."))
         else:
-            findings.append(
-                _missing(
-                    f"The [feature form]({FEATURE_FORM}) asks two things that help the maintainer most: what the "
-                    "person at home should get, and how you handle it today. You can add those two here in your own "
-                    "words; there's no need to file it again."
+            # a clear request that already says both in its own words is not asked for the form
+            gaps = feature_parts_missing([body])
+            if gaps:
+                findings.append(
+                    _missing(
+                        f"The [feature form]({FEATURE_FORM}) asks what the person at home should get, and how you "
+                        "handle it today. Please add " + _join(gaps) + " here in your own words; there's no need to "
+                        "file it again."
+                    )
                 )
-            )
     elif later:
         # Issue #1700: round 1 asked for the form; the reply counts. Ask only for the parts still not given.
         gaps = form_parts_missing([body, *replies])
@@ -546,6 +549,8 @@ AI_MAX_ADDRESSED = 6
 AI_MAX_FOR_MAINTAINER = 3
 # Issue #1852: a feature or enhancement request is answered first with how to do it today, and related open issues.
 AI_MAX_HOW_TODAY = 3
+# Issue #1857: step-by-step plain wording needs more room than other AI text
+AI_HOW_TODAY_CHARS = 700
 AI_MAX_RELATED = 3
 AI_MAX_DOC_LINKS = 3  # doc paths turned into links, per item
 # Issue #1857: the friendly paragraph to the person who asked, at most this many characters
@@ -573,11 +578,12 @@ _CONFLICT_RE = re.compile(r"conflict|contradict|inconsisten|doesn't match|does n
 _QUOTE_RE = re.compile(r'"[^"]{3,}"|\u201c[^\u201d]{3,}\u201d')
 
 
-def _ai_strings(value: Any, repo: str, cap: int) -> list[str]:
+def _ai_strings(value: Any, repo: str, cap: int, limit: int | None = None) -> list[str]:
     """A list of AI strings, each sanitised, empty ones dropped, at most ``cap``; anything else gives []."""
     if not isinstance(value, list):
         return []
-    out = [sanitise_ai_text(v, repo) for v in value if isinstance(v, str)]
+    kw = {} if limit is None else {"limit": limit}
+    out = [sanitise_ai_text(v, repo, **kw) for v in value if isinstance(v, str)]
     return [t for t in out if t][:cap]
 
 
@@ -678,7 +684,10 @@ def compose_comment(check: dict[str, Any], ai_review: dict[str, Any] | None, rep
         for_maintainer = (verdict + for_maintainer + rest)[:AI_MAX_FOR_MAINTAINER]
         step = ai_review.get("next_step")
         next_step = sanitise_ai_text(step, repo) if isinstance(step, str) else ""
-        how_today = [_link_docs(t, repo) for t in _ai_strings(ai_review.get("how_today"), repo, AI_MAX_HOW_TODAY)]
+        how_today = [
+            _link_docs(t, repo)
+            for t in _ai_strings(ai_review.get("how_today"), repo, AI_MAX_HOW_TODAY, AI_HOW_TODAY_CHARS)
+        ]
         related = _related_issues(ai_review.get("related_issues"), check)
         raw_about = ai_review.get("about")
         if isinstance(raw_about, str):

@@ -295,3 +295,20 @@ def test_contributing_mentions_the_friendly_explanation_first():
     about, how = section.index("**About your request:**"), section.index("**How to do it today:**")
     assert about < how
     assert "friendly paragraph" in section
+
+
+def test_round_1_does_not_ask_a_clear_request_for_the_form():
+    clear = (
+        "I'd like the Analysis tab to show the real cost on my dynamic tariff. "
+        "Today I enter an average price by hand, which is wrong on most days."
+    )
+    findings, _ = sc.check_issue(clear, False, title="Feature: dynamic tariff")
+    assert findings == []
+
+
+def test_round_1_asks_only_for_the_part_a_request_leaves_out():
+    findings, _ = sc.check_issue("I'd like the cost to follow my live price.", False, title="Feature: live price")
+    assert len(findings) == 1
+    text = findings[0]["text"]
+    assert "how you handle it today" in text.split("Please add", 1)[1]
+    assert "what the person at home should get" not in text.split("Please add", 1)[1]

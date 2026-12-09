@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.24"
+VERSION = "1.0.25"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -850,6 +850,9 @@ DEFAULT_THERMOSTAT_RECAL_GUARD = True
 ISSUE_THERMOSTAT_RECALIBRATION = "thermostat_recalibration"
 ISSUE_THERMAL_LEARNING_PAUSED = "thermal_learning_paused"  # Issue #1545: the 7-day reminder (id + _<entry_id>)
 ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE = "thermostat_recalibration_no_alternate"
+# Issue #1860: per-zone Repairs notice (``<this>_<entry_id>``) when the weather service offers no daily, twice-daily
+# or hourly forecast.
+ISSUE_WEATHER_NO_FORECAST = "weather_no_forecast"
 
 # Issue #1194 (a): remote-sensor outer loop. While the comfort-facing indoor reading comes from a REMOTE
 # sensor (today: the bedroom sensor in the sleep window) CA nudges the thermostat's setpoint so the

@@ -60,6 +60,7 @@
     "fireplace.py": 98.0,
     "fix_history.py": 100.0,
     "forecast_archive.py": 99.1,
+    "forecast_source.py": 100.0,
     "humid_overcool.py": 100.0,
     "humidity_facts.py": 96.5,
     "humidity_sources.py": 96.3,

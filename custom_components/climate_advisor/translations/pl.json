@@ -161,6 +161,7 @@
       "zone_name_too_long": "Nazwa strefy może mieć maksymalnie 50 znaków",
       "whf_entity_shared_zone": "Ten wentylator jest już sterowany przez inną strefę Climate Advisor. Wentylator całego domu może należeć tylko do jednej strefy. Wybierz inny wentylator lub najpierw usuń go z drugiej strefy.",
       "whf_no_sensors_warning": "Nie wybrano czujników drzwi ani okien, więc Climate Advisor nie wie, kiedy dom jest zamknięty, i nie zatrzyma z tego powodu wentylatora całego domu. Zatwierdź ponownie, aby to zachować, lub dodaj czujniki.",
+      "weather_no_forecast_warning": "Ta usługa pogodowa nie podaje prognozy dziennej, dwa razy dziennej ani godzinowej, więc Climate Advisor planowałby każdy dzień na podstawie bieżącej temperatury na zewnątrz. Zatwierdź ponownie, aby ją zachować, lub wybierz inną usługę pogodową.",
       "whf_command_only_warning": "Climate Advisor nie widzi rzeczywistego stanu wentylatora, więc nie może zobaczyć ani zatrzymać wentylatora, którego sam nie uruchomił. Zatwierdź ponownie, aby to zachować, lub dodaj czujnik stanu wentylatora w opcjach Czujniki i wentylator.",
       "setpoint_band_inverted_warning": "Ta temperatura ogrzewania jest równa odpowiedniej temperaturze chłodzenia lub wyższa. W systemie z ogrzewaniem i klimatyzacją będą działać na zmianę przez cały dzień: najpierw ogrzewać dom, a potem znowu go chłodzić. Ustaw ogrzewanie co najmniej 4 °F (2,5 °C) poniżej chłodzenia. Zatwierdź ponownie, aby to zachować.",
       "setpoint_band_narrow_warning": "Ta temperatura ogrzewania jest mniej niż 4 °F (2,5 °C) niższa od odpowiedniej temperatury chłodzenia. Urządzenia przekraczają temperaturę zadaną, więc przy tak małej różnicy ogrzewanie i klimatyzacja mogą przełączać się tam i z powrotem częściej, niż to konieczne. Zatwierdź ponownie, aby to zachować.",
@@ -608,6 +609,7 @@
       "whf_entity_shared_zone": "Ten wentylator jest już sterowany przez inną strefę Climate Advisor. Wentylator całego domu może należeć tylko do jednej strefy. Wybierz inny wentylator lub najpierw usuń go z drugiej strefy.",
       "fireplace_signal_is_control_entity": "To już jest wentylator, przełącznik obecności lub termostat, którego Climate Advisor używa w tej lub innej strefie. Climate Advisor wyłącza sygnał kominka, więc wybierz dla kominka osobny przełącznik, pomocnika lub czujnik.",
       "whf_no_sensors_warning": "Nie wybrano czujników drzwi ani okien, więc Climate Advisor nie wie, kiedy dom jest zamknięty, i nie zatrzyma z tego powodu wentylatora całego domu. Zatwierdź ponownie, aby to zachować, lub dodaj czujniki.",
+      "weather_no_forecast_warning": "Ta usługa pogodowa nie podaje prognozy dziennej, dwa razy dziennej ani godzinowej, więc Climate Advisor planowałby każdy dzień na podstawie bieżącej temperatury na zewnątrz. Zatwierdź ponownie, aby ją zachować, lub wybierz inną usługę pogodową.",
       "whf_command_only_warning": "Climate Advisor nie widzi rzeczywistego stanu wentylatora, więc nie może zobaczyć ani zatrzymać wentylatora, którego sam nie uruchomił. Zatwierdź ponownie, aby to zachować, lub dodaj czujnik stanu wentylatora w opcjach Czujniki i wentylator.",
       "thresholds_must_be_ascending": "Progi typów dnia muszą rosnąć od Chłodnego przez Łagodny i Ciepły do Upalnego (Chłodny < Łagodny < Ciepły < Upalny).",
       "setpoint_band_inverted_warning": "Ta temperatura ogrzewania jest równa odpowiedniej temperaturze chłodzenia lub wyższa. W systemie z ogrzewaniem i klimatyzacją będą działać na zmianę przez cały dzień: najpierw ogrzewać dom, a potem znowu go chłodzić. Ustaw ogrzewanie co najmniej 4 °F (2,5 °C) poniżej chłodzenia. Zatwierdź ponownie, aby to zachować.",
@@ -655,6 +657,10 @@
           }
         }
       }
+    },
+    "weather_no_forecast": {
+      "title": "Usługa pogodowa nie podaje prognozy",
+      "description": "Usługa pogodowa {entity_id} używana przez {zone} nie podaje prognozy dziennej, dwa razy dziennej ani godzinowej, więc Climate Advisor planuje każdy dzień na podstawie bieżącej temperatury na zewnątrz. Wybierz inną usługę pogodową w sekcji „Ustawienia podstawowe” strefy."
     },
     "reload_needed": {
       "title": "Wczytaj ponownie, aby zastosować zmiany konfiguracji.",

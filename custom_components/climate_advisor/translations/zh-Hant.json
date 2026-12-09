@@ -161,6 +161,7 @@
       "zone_name_too_long": "區域名稱不得超過 50 個字元",
       "whf_entity_shared_zone": "此風扇已由另一個 Climate Advisor 區域控制。一台全屋換氣扇只能屬於一個區域。請選擇其他風扇，或先將它從另一個區域移除。",
       "whf_no_sensors_warning": "未選擇任何門窗感測器，因此 Climate Advisor 無法判斷何時門窗緊閉，也不會因此停止全屋換氣扇。若要保留此設定，請再次傳送，或新增感測器。",
+      "weather_no_forecast_warning": "此天氣服務不提供每日、每日兩次或逐時預報，因此 Climate Advisor 會依目前的室外溫度安排每一天。若要保留此服務，請再次傳送，或選擇其他天氣服務。",
       "whf_command_only_warning": "Climate Advisor 無法得知風扇的實際狀態，因此無法察覺或停止不是由它啟動的風扇。若要保留此設定，請再次傳送，或在「感測器與風扇」選項中新增風扇狀態感測器。",
       "setpoint_band_inverted_warning": "此暖氣溫度等於或高於對應的冷氣溫度。若系統同時有暖氣與冷氣，兩者會整天輪流運轉，先把房子加熱，再把它降溫。請將暖氣溫度設為比冷氣溫度至少低 4 °F（2.5 °C）。若要保留此設定，請再次傳送。",
       "setpoint_band_narrow_warning": "此暖氣溫度比對應的冷氣溫度低不到 4 °F（2.5 °C）。空調設備運轉時會超過設定溫度，間距這麼小時，暖氣與冷氣可能會不必要地反覆切換。若要保留此設定，請再次傳送。",
@@ -608,6 +609,7 @@
       "whf_entity_shared_zone": "此風扇已由另一個 Climate Advisor 區域控制。一台全屋換氣扇只能屬於一個區域。請選擇其他風扇，或先將它從另一個區域移除。",
       "fireplace_signal_is_control_entity": "這已是 Climate Advisor 在此區域或其他區域使用的風扇、在家開關或溫控器。Climate Advisor 會關閉壁爐訊號，因此請為壁爐選擇另一個開關、輔助元件或感測器。",
       "whf_no_sensors_warning": "未選擇任何門窗感測器，因此 Climate Advisor 無法判斷何時門窗緊閉，也不會因此停止全屋換氣扇。若要保留此設定，請再次傳送，或新增感測器。",
+      "weather_no_forecast_warning": "此天氣服務不提供每日、每日兩次或逐時預報，因此 Climate Advisor 會依目前的室外溫度安排每一天。若要保留此服務，請再次傳送，或選擇其他天氣服務。",
       "whf_command_only_warning": "Climate Advisor 無法得知風扇的實際狀態，因此無法察覺或停止不是由它啟動的風扇。若要保留此設定，請再次傳送，或在「感測器與風扇」選項中新增風扇狀態感測器。",
       "thresholds_must_be_ascending": "當日類型臨界值必須依涼爽、溫和、溫暖、炎熱的順序遞增（涼爽 < 溫和 < 溫暖 < 炎熱）。",
       "setpoint_band_inverted_warning": "此暖氣溫度等於或高於對應的冷氣溫度。若系統同時有暖氣與冷氣，兩者會整天輪流運轉，先把房子加熱，再把它降溫。請將暖氣溫度設為比冷氣溫度至少低 4 °F（2.5 °C）。若要保留此設定，請再次傳送。",
@@ -655,6 +657,10 @@
           }
         }
       }
+    },
+    "weather_no_forecast": {
+      "title": "天氣服務不提供預報",
+      "description": "{zone} 使用的天氣服務 {entity_id} 不提供每日、每日兩次或逐時預報，因此 Climate Advisor 正依目前的室外溫度安排每一天。請在該區域的核心設定中選擇其他天氣服務。"
     },
     "reload_needed": {
       "title": "需要重新載入才能套用設定變更。",

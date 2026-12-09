@@ -161,6 +161,7 @@
       "zone_name_too_long": "El nombre de la zona debe tener 50 caracteres o menos",
       "whf_entity_shared_zone": "Este ventilador ya está controlado por otra zona de Climate Advisor. Un ventilador de toda la casa solo puede pertenecer a una zona. Elige otro ventilador o quítalo primero de la otra zona.",
       "whf_no_sensors_warning": "No hay ningún sensor de puerta o ventana seleccionado, así que Climate Advisor no puede saber cuándo la casa está cerrada y no detendrá el ventilador de toda la casa por ello. Envía de nuevo para conservarlo o añade sensores.",
+      "weather_no_forecast_warning": "Este servicio meteorológico no ofrece previsión diaria, de dos veces al día ni por horas, así que Climate Advisor planificaría cada día a partir de la temperatura exterior actual. Envía de nuevo para conservarlo o elige otro servicio meteorológico.",
       "whf_command_only_warning": "Climate Advisor no puede ver el estado real del ventilador, así que no puede ver ni detener un ventilador que no haya encendido él. Envía de nuevo para conservarlo o añade un sensor de estado del ventilador en las opciones de Sensores y ventilador.",
       "setpoint_band_inverted_warning": "Esta temperatura de calefacción es igual o superior a la temperatura de refrigeración correspondiente. En un sistema con calefacción y aire acondicionado, se turnarán todo el día: calentarán la casa y luego la enfriarán de nuevo. Pon la calefacción al menos 4 °F (2,5 °C) por debajo de la refrigeración. Envía de nuevo para conservarla.",
       "setpoint_band_narrow_warning": "Esta temperatura de calefacción es menos de 4 °F (2,5 °C) inferior a la temperatura de refrigeración correspondiente. Los equipos se pasan de su temperatura objetivo, así que con una diferencia tan pequeña la calefacción y el aire acondicionado pueden alternarse más de lo necesario. Envía de nuevo para conservarla.",
@@ -608,6 +609,7 @@
       "whf_entity_shared_zone": "Este ventilador ya está controlado por otra zona de Climate Advisor. Un ventilador de toda la casa solo puede pertenecer a una zona. Elige otro ventilador o quítalo primero de la otra zona.",
       "fireplace_signal_is_control_entity": "Esto ya es un ventilador, un interruptor de presencia o un termostato que Climate Advisor usa en esta zona o en otra. Climate Advisor apaga la señal de la chimenea, así que elige un interruptor, ayudante o sensor aparte para la chimenea.",
       "whf_no_sensors_warning": "No hay ningún sensor de puerta o ventana seleccionado, así que Climate Advisor no puede saber cuándo la casa está cerrada y no detendrá el ventilador de toda la casa por ello. Envía de nuevo para conservarlo o añade sensores.",
+      "weather_no_forecast_warning": "Este servicio meteorológico no ofrece previsión diaria, de dos veces al día ni por horas, así que Climate Advisor planificaría cada día a partir de la temperatura exterior actual. Envía de nuevo para conservarlo o elige otro servicio meteorológico.",
       "whf_command_only_warning": "Climate Advisor no puede ver el estado real del ventilador, así que no puede ver ni detener un ventilador que no haya encendido él. Envía de nuevo para conservarlo o añade un sensor de estado del ventilador en las opciones de Sensores y ventilador.",
       "thresholds_must_be_ascending": "Los umbrales de tipo de día deben aumentar de Fresco a Templado, Cálido y Caluroso (Fresco < Templado < Cálido < Caluroso).",
       "setpoint_band_inverted_warning": "Esta temperatura de calefacción es igual o superior a la temperatura de refrigeración correspondiente. En un sistema con calefacción y aire acondicionado, se turnarán todo el día: calentarán la casa y luego la enfriarán de nuevo. Pon la calefacción al menos 4 °F (2,5 °C) por debajo de la refrigeración. Envía de nuevo para conservarla.",
@@ -655,6 +657,10 @@
           }
         }
       }
+    },
+    "weather_no_forecast": {
+      "title": "El servicio meteorológico no ofrece previsión",
+      "description": "El servicio meteorológico {entity_id} que usa {zone} no ofrece previsión diaria, de dos veces al día ni por horas, así que Climate Advisor planifica cada día a partir de la temperatura exterior actual. Elige otro servicio meteorológico en los Ajustes principales de la zona."
     },
     "reload_needed": {
       "title": "Es necesario recargar para aplicar los cambios de configuración.",

@@ -56,6 +56,7 @@ REFERENCES: dict[str, list[str]] = {
     "fe:ai.notice.ai_task_no_entity": [MENU_AI],
     "ha:issues.ai_settings_unified.description": [MENU_AI],
     "ha:issues.builtin_claude_removed.description": [MENU_AI],
+    "ha:issues.weather_no_forecast.description": [MENU_CORE],  # Issue #1860
     "ha:config.step.unit.description": [MENU_CORE],
     "ha:config.step.unit.data_description.temp_unit": [MENU_CORE],
     "ha:config.error.whf_command_only_warning": [MENU_SENSORS],

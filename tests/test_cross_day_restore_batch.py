@@ -215,6 +215,19 @@ class TestKeptForecastAndPredArchive1359:
         assert [e["temperature"] for e in coord._hourly_forecast_temps] == [52.0, 58.0]
 
     @_CROSS_DAY
+    def test_kept_daily_forecast_drops_past_days(self, saved_date):
+        """Issue #1860. Occupant impact: a forecast saved days or weeks ago is never planned from again; only
+        today and later come back."""
+        daily = [
+            {"datetime": "2026-10-21T00:00:00-08:00", "temperature": 80, "templow": 60},
+            {"datetime": "2026-11-05", "temperature": 62, "templow": 45},
+            {"datetime": "2026-11-06", "temperature": 60, "templow": 44},
+            {"datetime": "2026-11-07", "temperature": 58, "templow": 42},
+        ]
+        coord = _restore(_base(saved_date, kept_forecast={"daily": daily, "hourly": []}))
+        assert [e["datetime"] for e in coord._daily_forecast_full] == ["2026-11-06", "2026-11-07"]
+
+    @_CROSS_DAY
     def test_pred_archive_kept_and_week_old_entries_dropped(self, saved_date):
         """Occupant impact: the prediction-accuracy history is not wiped by a restart, yet entries past the
         7-day expiry do not come back to be judged against."""

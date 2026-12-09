@@ -456,6 +456,25 @@ class _MockConfigFlow:
         entries_fn = self.hass.config_entries.async_entries
         return list(entries_fn())
 
+    def add_suggested_values_to_schema(self, data_schema, suggested_values):  # noqa: ANN001, ANN201
+        """HA's ``FlowHandler.add_suggested_values_to_schema`` (sections aside): a copy of the schema whose markers
+        named in ``suggested_values`` carry them as ``suggested_value`` (Issue #1860: the setup step re-shows what was
+        typed). With voluptuous mocked the schema is returned unchanged."""
+        import copy  # noqa: PLC0415
+
+        import voluptuous as vol  # noqa: PLC0415
+
+        if not isinstance(getattr(vol, "Marker", None), type):
+            return data_schema
+        schema = {}
+        for key, val in data_schema.schema.items():
+            new_key = key
+            if suggested_values and key in suggested_values and isinstance(key, vol.Marker):
+                new_key = copy.copy(key)
+                new_key.description = {"suggested_value": suggested_values[key.schema]}
+            schema[new_key] = val
+        return vol.Schema(schema)
+
     def _abort_if_unique_id_configured(
         self,
         updates: dict | None = None,

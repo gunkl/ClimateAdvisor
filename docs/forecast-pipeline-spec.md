@@ -6,12 +6,14 @@
 
 Covers `_get_forecast()` in `coordinator.py`: how raw HA weather forecast data is fetched,
 parsed, timezone-normalized, and returned as `(today_high, today_low, tomorrow_high, tomorrow_low)`
-to the classifier and briefing.
+to the classifier and briefing. Which forecast type is asked for, and how a twice-daily or hourly
+forecast becomes daily entries, is in `forecast_source.py` ([§ Forecast type](#forecast-type-issue-1860)).
 
 ## Anchors
 
 | Question | Location |
 |---|---|
+| Which forecast type is asked for, and what if the weather service has no daily forecast (NWS, Issue #1860)? | Daily when the entity offers it (or does not say); otherwise twice-daily, turned into daily highs and lows, gaps filled from the hourly forecast; otherwise the hourly forecast alone. None of the three: a Settings warning and a Repairs notice. [§ Forecast type](#forecast-type-issue-1860) |
 | What datetime format does the HA weather API return? | [§ Datetime Format](#datetime-format) |
 | How are today and tomorrow entries identified? | [§ Date-Keyed Matching](#date-keyed-matching) |
 | What happens when today's forecast is missing from the API? | [§ Missing Today Handling](#missing-today-handling) |
@@ -23,7 +25,33 @@ to the classifier and briefing.
 | What happens while the weather entity is unavailable, and how is it retried? | [§ Weather Source Outage](#weather-source-outage) |
 | Does the 30-minute cycle stop while the weather service is down (Issue #1337)? | No. The snapshot is built from the kept daily forecast and live readings, so the cycle runs as usual; with no snapshot at all the work that needs no forecast still runs. A failed retry changes nothing; outdoor is never the 65°F placeholder. [§ Weather Source Outage](#weather-source-outage) |
 | Is every fetched hourly forecast kept for later error scoring (Issue #1230 R0)? | Yes, one snapshot per local clock hour, but only from a fetch that returned entries; the outage kept-forecast branch never records. [§ Forecast Archive](#forecast-archive-issue-1230-r0) |
-| Is the forecast thrown away during an outage (Issue #1337)? | No. Only a fetch that returns entries replaces the hourly or daily forecast; an outage keeps the last good one (hourly: minus hours more than 1 h past) and every consumer keeps using it. The cosine model is used only for hours past its end. [§ Kept forecast](#kept-forecast-issue-1337) |
+| Is the forecast thrown away during an outage (Issue #1337)? | No. Only a fetch that returns entries replaces the hourly or daily forecast; an outage keeps the last good one (hourly: minus hours more than 1 h past; daily: minus days before today, Issue #1860) and every consumer keeps using it. The cosine model is used only for hours past its end. [§ Kept forecast](#kept-forecast-issue-1337) |
+
+## Forecast type (Issue #1860)
+
+Home Assistant's `weather.get_forecasts` refuses a type the entity does not support (`ServiceValidationError` `unsupported_forecast_type`, `homeassistant/components/weather/services.py`). The National Weather Service integration supports only `FORECAST_HOURLY | FORECAST_TWICE_DAILY`, so before 1.0.25 the daily request always failed there, the deprecated `forecast` attribute was empty, and every day was planned from the current outdoor temperature (high) and that minus 15°F (low).
+
+`_get_forecast_data()` now reads the entity's `supported_features` (`forecast_source.supported_forecast_types()`; the bits are HA's `WeatherEntityFeature`, checked against HA by `tests_ha/test_nws_forecast_1860.py`) and picks the source with `forecast_source.daily_forecast_type()`:
+
+| Entity offers | Source of the daily high/low | `get_forecasts` calls per cycle |
+|---|---|---|
+| daily (with or without others) | the daily forecast, unchanged (then the deprecated `forecast` attribute, as before) | 1 (`daily`) |
+| does not report `supported_features` | as daily (the behaviour before #1860) | 1 (`daily`) |
+| twice-daily, no daily (NWS) | `forecast_source.build_daily_forecast()` from the twice-daily forecast, gaps filled from the hourly forecast | 1 (`twice_daily`) |
+| hourly only | `build_daily_forecast()` from the hourly forecast the cycle already keeps | 0 (no extra call) |
+| none of the three | nothing: `[]`, a WARNING once, and the zone's Repairs notice `weather_no_forecast_<entry_id>` (removed once the entity, or a newly chosen one, offers a forecast, and when the zone is deleted) | 0 |
+
+The hourly forecast is still fetched separately by `_refresh_hourly_forecast()`, as before. The twice-daily build reads `_hourly_forecast_temps` as the cycle left it (fetched about 30 minutes earlier), so no extra call is made; on the very first cycle after a fresh install that list may still be empty.
+
+**Built entries.** One daily-shaped entry per local date, oldest first: `datetime` is local midnight of the date (so the raw-date rule below matches it and the chart's day-spacing check sees 24 h gaps), `temperature` is the high, `templow` the low, plus `condition` (the day period's, else the night's) and `precipitation_probability` (the larger of the two) when present. A date with neither a high nor a low is left out; a date with only one of them keeps only that key, so the snapshot falls back for the other exactly as for a provider that leaves it out (`low_is_estimated` included).
+
+**Which date a period belongs to.** A twice-daily entry's date is the raw date of its `datetime` (no time-zone conversion, the [#190 rule](#timezone-strategy); NWS writes each period's start with the forecast point's own offset, so the raw date is the local date). A day period gives that date's high. A night period gives the low of the date whose evening it starts on: "Tonight" starting 18:00 on 9 December is 9 December's low, as NWS pairs "Wednesday" with "Wednesday Night". This matches what `today_low` already means for daily providers through the day ([§ Missing Today Handling](#missing-today-handling): the remaining-period low is tonight's), and the morning's real low comes from the observed outdoor history. A night period that starts before noon (the "Overnight" period NWS lists after midnight) belongs to the previous date, so at 02:00 it is not taken as tonight's low. A provider that leaves out `is_daytime` (mandatory in HA for twice-daily) is read by the start hour: 06:00-17:59 is day.
+
+**Hourly fill and units.** Where a date has no day period, its high is the warmest hourly entry from 06:00 to 17:59 local on that date; where it has no night period, its low is the coldest hourly entry from 18:00 that evening to 05:59 the next morning (hourly timestamps are converted to local time, like every hourly consumer). A twice-daily value always wins over the hourly one. Daily entries stay in the provider's unit, like every daily entry, and are converted to °F only in `_build_forecast_snapshot()` (`_resolve_forecast_temp_f`). The hourly forecast is already °F (normalised where it is fetched, Issue #1015), so a filled value is converted back with `from_fahrenheit(value, configured unit)`; the snapshot's `to_fahrenheit` then returns the same °F value.
+
+**Logs.** `Daily forecast source: entity=<id> type=<daily|twice_daily|hourly>` (INFO) once per weather entity and type; `Weather service offers no forecast: entity=<id> ...` (WARNING) once when none is offered.
+
+**Setup.** The setup wizard's first step, Reconfigure and Core Settings warn (`weather_no_forecast_warning`, shown once on the Weather Service field; the identical resubmit saves it) when the chosen entity reports none of the three. An entity that is not loaded yet, or does not report its features, is not warned about.
 
 ## Datetime Format
 
@@ -59,7 +87,7 @@ No blind-index fallback exists. Array position carries no semantic meaning.
 
 ## Missing Today Handling
 
-When `today_fc is None` after the dict build, a WARNING log records the available local dates:
+When `today_fc is None` after the dict build, a WARNING log records the available local dates (Issue #1860: once per missing date, then DEBUG for the rest of that day, since this runs every cycle; the same for tomorrow):
 
 ```
 _get_forecast: no entry for today (2026-05-15 local); available dates: [2026-05-16, 2026-05-17, ...]
@@ -129,8 +157,8 @@ While the weather entity is missing or `unavailable`/`unknown`, `_get_forecast()
 A failed or empty fetch never wipes forecast data Climate Advisor already has.
 
 - **Hourly** (`_refresh_hourly_forecast()`, the single choke point for the 30-min cycle, the briefing and midnight): a fetch with entries replaces `_hourly_forecast_temps` (coordinator and engine copies). An empty or failed fetch keeps the previous list through `_unexpired_hourly_forecast()`, which drops entries more than 1 hour old (one point behind now stays for interpolation). The midnight reset no longer clears the list before refetching.
-- **Daily** (`_get_forecast()` → `_build_forecast_snapshot()`): a daily response with entries replaces `_daily_forecast_full`. An empty one keeps the previous list and matches today/tomorrow from it by date, so a day it no longer covers falls back exactly as a missing day does ([§ Missing Today Handling](#missing-today-handling)). While the entity itself is down, the snapshot is built from the kept list (above).
-- **Across restarts:** both lists are saved with the state (`kept_forecast`) and restored at start-up (hourly pruned of past hours, mirrored to the engine), so a restart in the middle of an outage still has them. Restored on any restart, including one that comes back after midnight (Issue #1359; the date gate guards only "today" data). Not restored after a unit change, like the other persisted readings.
+- **Daily** (`_get_forecast()` → `_build_forecast_snapshot()`): a daily response with entries replaces `_daily_forecast_full`. An empty one keeps the previous list, minus the days before today (`forecast_source.unexpired_daily_forecast()`, Issue #1860, the daily mirror of `_unexpired_hourly_forecast()`), and matches today/tomorrow from it by date, so a day it no longer covers falls back exactly as a missing day does ([§ Missing Today Handling](#missing-today-handling)). While the entity itself is down, the snapshot is built from the kept list (above), pruned the same way. Before #1860 the daily list was never pruned: a forecast fetched weeks earlier (21-26 November, still in use on 9 December in #1859) stayed in use and logged "no entry for today" every cycle.
+- **Across restarts:** both lists are saved with the state (`kept_forecast`) and restored at start-up (hourly pruned of past hours, daily of past days, hourly mirrored to the engine), so a restart in the middle of an outage still has them. Restored on any restart, including one that comes back after midnight (Issue #1359; the date gate guards only "today" data). Not restored after a unit change, like the other persisted readings.
 - **Consumers** (outdoor interpolation, the ODE/ceiling-guard cache, nat-vent plan, Next Automation card, chart future series and multi-day extension) all read these lists, so they keep using real forecast hours. As the outage goes on the kept hourly list gets shorter, which each consumer handles the way it handles a provider with a short hourly horizon: the indoor prediction covers the hours that remain, and the chart's multi-day extension fills later days from the kept daily forecast (`_build_extended_hourly_forecast()`). The cosine model (`_cosine_outdoor_curve()`) is used only once no future hour is left.
 - **Logs:** the outage start is one ERROR ("using the last forecast until it returns, the cosine model past its end"), then one INFO naming the kept forecast's end, then one WARNING if the outage outlasts it ("the last forecast has run out — using the cosine model"). A successful fetch logs the return at INFO and re-arms both.
 
@@ -180,6 +208,7 @@ and "now" uses the local calendar date the user actually experiences.
 | v0.3.44 (Fix #143) | Replaced loop + fallback block with UTC-date-keyed dict. Removed all blind index assumptions. Switched from `dt_util.as_local()` to `astimezone(UTC)` for entry date extraction — fixes one-day off-by-one for UTC midnight forecast timestamps. Added WARNING logging for missing dates and INFO for matched raw temps. |
 | v0.3.55 (Fix #190) | Replaced UTC-date approach with raw-date + local-now. `dt_util.utcnow()` → `dt_util.now()` for the reference date; `fc_obj.astimezone(UTC).date()` → `fc_obj.date()` for entry bucketing. Fixes evening UTC rollover: in UTC-7 timezones after 5pm, UTC had already rolled to the next day causing tomorrow's forecast to appear as today. |
 | v0.7.83 (Fix #1015) | Added the observed-extreme override WARNING (>20°F) naming the history sample, and the one-shot weather-unit mismatch WARNING. Return values unchanged. |
+| v1.0.25 (Fix #1860) | The forecast type follows the entity's `supported_features`: twice-daily (NWS) and hourly-only providers get daily highs/lows ([§ Forecast type](#forecast-type-issue-1860)). The kept daily forecast drops past days on restore and on use. "No entry for today/tomorrow" warns once per date. Settings warning and Repairs notice for a weather service with no forecast. `_daily_entry_date` now lives in `forecast_source.daily_entry_date` (one definition; the snapshot's date matching uses it too). |
 
 ### Why the fallback was wrong (Fix #143)
 

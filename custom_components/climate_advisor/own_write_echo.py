@@ -18,8 +18,8 @@ Rules (owner decisions 2026-11-02):
 * Once an echo is recognised, older remembered writes of the same entity and recorded attribute (sent before
   the newest write it answers) are superseded and forgotten (owner decision, D3): an occupant dialling back to
   one of those values is the occupant; an older echo arriving out of order is then judged as the occupant too.
-* A different value, or one outside the window, is NOT an echo: it is evaluated as a possible occupant
-  change exactly as before.
+* A different value, or one outside the window, is NOT an echo here: it is evaluated as a possible occupant
+  change exactly as before (except the late echo of the latest write, Issue #1862, below).
 * Every changed attribute must be accounted for. A heat_cool event that moves ``target_temp_low`` as
   echo and ``target_temp_high`` as a real change is an occupant change.
 * CA writes a single ``temperature`` (with ``hvac_mode``). A thermostat in a band mode may report that
@@ -40,6 +40,15 @@ Setpoint hold (Issue #1397, owner decision 2026-11-07): a thermostat that report
 -- a HomeKit thermostat reports 18.0 C, then 17.9 C a minute later -- not the occupant turning the dial
 (``holds_own_setpoint``, no time window, never consumed). The same tolerance lets the value echo match such a
 report. Every one-step occupant change (1 F, 0.5 C = 0.9 F) is larger, so it is still caught.
+
+Late echo (Issue #1862, owner decision 2026-12-09): a cloud thermostat whose integration throttles its reads (HA's
+ecobee: one cloud read per 180 s, and the read right after a write still returns the old value) first shows a write
+about 4 minutes later, after the window above. Per thermostat, the writes of Climate Advisor's LATEST setpoint call are
+kept as "unanswered" until the thermostat reports a setpoint change: when that FIRST change lands on the value of the
+latest write (same step and tolerance rules) it is Climate Advisor's own echo, however late
+(``decide_late_setpoint_echo``). Any other value ends it (``unanswered_after_change``), as does a newer write (it
+replaces the record) or a change made by a signed-in person. So a change to another value, a value changed away and
+back, or an older value after a newer write is still judged as a possible occupant change.
 
 Pure: no Home Assistant imports, no I/O, no clock reads (``now`` is passed in).
 """
@@ -330,6 +339,81 @@ def _superseded_by(
             newest[write.attribute] = index
     return tuple(
         w for index, w in enumerate(live) if w not in consumed and w.attribute in newest and index < newest[w.attribute]
+    )
+
+
+def _late_match(write: OwnSetpointWrite, attribute: str, value: float, step: float, hold_tolerance: float) -> bool:
+    return _applies(write, attribute) and values_match(write.value, value, step, hold_tolerance=hold_tolerance)
+
+
+def _observed_floats(observed: Mapping[str, object]) -> dict[str, float] | None:
+    values: dict[str, float] = {}
+    for attribute, raw in observed.items():
+        try:
+            values[attribute] = float(raw)  # type: ignore[arg-type]
+        except TypeError, ValueError:
+            return None
+    return values
+
+
+def decide_late_setpoint_echo(
+    *,
+    unanswered: Iterable[OwnSetpointWrite],
+    observed: Mapping[str, object],
+    step: float,
+    event_context_user_id: str | None = None,
+    hold_tolerance: float = 0.0,
+) -> EchoVerdict:
+    """Is this setpoint change the late echo of Climate Advisor's latest write to the thermostat? (Issue #1862)
+
+    ``unanswered`` are the writes of CA's latest ``set_temperature`` call to this thermostat whose echo has not
+    arrived and that the thermostat has not contradicted since (the engine keeps them, ``unanswered_after_change``).
+    Recognised, with no time window, when every changed attribute lands on one of them (the same step rounding and
+    hold tolerance as ``decide_setpoint_echo``, the same ``temperature`` -> band-edge aliasing). A change made by a
+    signed-in person (``user_id``) never is. ``consumed`` are the matching writes.
+    """
+    writes = tuple(unanswered)
+    if not observed or not writes or event_context_user_id is not None:
+        return EchoVerdict(False, "no_memory" if not writes else "no_match")
+    values = _observed_floats(observed)
+    if values is None:
+        return EchoVerdict(False, "no_match")
+    consumed: list[OwnSetpointWrite] = []
+    for attribute, value in values.items():
+        matches = [w for w in writes if _late_match(w, attribute, value, step, hold_tolerance)]
+        if not matches:
+            return EchoVerdict(False, "no_match")
+        consumed.extend(matches)
+    return EchoVerdict(True, "late", tuple(dict.fromkeys(consumed)))
+
+
+def unanswered_after_change(
+    unanswered: Iterable[OwnSetpointWrite],
+    *,
+    observed: Mapping[str, object],
+    recognised: bool,
+    step: float,
+    hold_tolerance: float = 0.0,
+    answered: Iterable[OwnSetpointWrite] = (),
+) -> tuple[OwnSetpointWrite, ...]:
+    """The latest writes still awaiting their echo after the thermostat reported a setpoint change (Issue #1862).
+
+    A change that was not recognised as CA's echo (another value, a signed-in person) ends them all: the thermostat
+    has shown something else, so a later return to CA's value is judged again. A recognised echo answers the writes
+    its values land on, and ``answered`` (the writes the echo consumed, matched by Context id and attribute, so a
+    Context-matched echo the thermostat rounded answers its own write too); the others (a band echoed edge by edge,
+    or an older write's in-window echo) keep waiting.
+    """
+    writes = tuple(unanswered)
+    if not recognised:
+        return ()
+    values = _observed_floats(observed) or {}
+    done = {(w.context_id, w.attribute) for w in answered if w.context_id is not None}
+    return tuple(
+        w
+        for w in writes
+        if (w.context_id, w.attribute) not in done
+        and not any(_late_match(w, a, v, step, hold_tolerance) for a, v in values.items())
     )
 
 

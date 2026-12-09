@@ -248,6 +248,8 @@ Audit of every store (#1438), verdict for a real restart before 0.9.8:
 
 `AutomationEngine._own_setpoint_writes` (entity, attribute, value, time, Context id of each setpoint CA wrote, kept 180 s so a late thermostat echo is recognised) is deliberately transient. It lives 180 s and is only about to be compared with a thermostat report that is itself a reaction to a write made moments ago; a restart ends both, and the startup coalescing window already suppresses override detection for the first 5 minutes after a restart (Issue #1235). Persisting it would add a state-file field, a version question and a stale-entry risk for no occupant benefit. No `STATE_VERSION` change.
 
+The same holds for the late-echo record (Issue #1862): `AutomationEngine._unanswered_own_setpoints` (the writes of CA's latest setpoint call per thermostat, waiting for the thermostat to show them, no window), `_setpoint_rejected_seq` and `SourceRouter._unanswered_mode`. A write sent before a restart that the thermostat shows after it lands inside the startup coalescing window (not detected by design), and CA writes the plan again when that window ends, which starts a new record.
+
 ## Disclosure Path
 
 ← Tier 1 parent: [02-ARCHITECTURE-REFERENCE.md](02-ARCHITECTURE-REFERENCE.md) (see "Integration Version" and "Coordinator State Listeners" sections)

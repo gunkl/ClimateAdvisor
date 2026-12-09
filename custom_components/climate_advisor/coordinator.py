@@ -2848,6 +2848,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._async_thermostat_changed(event)
         else:
             await self._async_other_source_changed(event)
+        old_state, new_state = event.data.get("old_state"), event.data.get("new_state")
+        router = self._source_router()
+        if (
+            router is not None
+            and old_state is not None
+            and new_state is not None
+            and old_state.state != new_state.state
+        ):
+            router.note_shown_mode(str(entity))  # Issue #1862: only the first mode change after a write is its echo
         await self._async_source_availability_changed(event)
         self._source_observe(dt_util.now(), tick=False)  # Issue #1546 (part 2): a run starting or ending on a source
 
@@ -2910,12 +2919,37 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         except TypeError:
             own = False
+        # Issue #1862: a throttled cloud thermostat shows a write after the 120 s window. The engine's echo memory
+        # (in-window, then the late echo of its latest write to this source) is asked for every setpoint change, so a
+        # change to another value also ends the wait for that write's late echo.
+        own_setpoint = False
+        if setpoint_changed:
+            own_setpoint = (
+                self.automation_engine.recognise_own_setpoint_echo(
+                    {
+                        a: new_state.attributes.get(a)
+                        for a in ("temperature", "target_temp_low", "target_temp_high")
+                        if old_state.attributes.get(a) != new_state.attributes.get(a)
+                    },
+                    step=new_state.attributes.get("target_temp_step"),
+                    event_context_id=getattr(ctx, "id", None),
+                    event_context_parent_id=getattr(ctx, "parent_id", None),
+                    event_context_user_id=getattr(ctx, "user_id", None),
+                    entity_id=entity,
+                )
+                is True
+            )
         if mode_changed:
             # a mode change is Climate Advisor's own only when it is the mode it sent (a recent write of another kind
-            # does not make the user's mode change its own)
-            own = own or router.is_own_echo(entity, new_state.state, now)
+            # does not make the user's mode change its own); the first mode change after that write, however late, is
+            # its echo too (Issue #1862)
+            own = (
+                own
+                or router.is_own_echo(entity, new_state.state, now)
+                or router.is_late_own_echo(entity, new_state.state)
+            )
         else:
-            own = own or router.wrote_recently(entity, now)
+            own = own or router.wrote_recently(entity, now) or own_setpoint
         if own:
             return
         grace_s = float(self.config.get(CONF_MANUAL_GRACE_PERIOD, DEFAULT_MANUAL_GRACE_SECONDS))

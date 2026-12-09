@@ -222,18 +222,30 @@ def test_dialling_back_to_cas_value_after_a_real_change_is_the_occupant(fan_mode
 
 
 @pytest.mark.parametrize("fan_mode", FAN_MODES)
-def test_a_value_the_thermostat_never_showed_is_judged_as_before(fan_mode):
-    """CA wrote 18.0 but the thermostat never showed it; 17.9 reported after the echo window is a possible change.
-
-    Same as #1232's "equal value after the window": with no sign the thermostat took the write there is nothing it is
-    holding.
-    """
+def test_a_value_the_thermostat_never_showed_is_its_late_echo_within_the_tolerance(fan_mode):
+    """CA wrote 18.0 and the thermostat had not shown it; its FIRST change, 17.9 after the echo window, is CA's own
+    late echo (Issue #1862, same tolerance as the in-window echo). Was "a possible change" before #1862."""
     house = _homekit(fan_mode)
     with house.sch.installed():
         house.ca_writes(_18C_F)
         house.wait(400)
         house.thermostat_reports(temperature=17.9)
-    assert house.overrides == 1
+    assert house.overrides == 0
+
+
+@pytest.mark.parametrize("fan_mode", FAN_MODES)
+def test_a_value_the_thermostat_never_showed_after_another_change_is_judged_as_before(fan_mode):
+    """The thermostat showed something else first: there is nothing it is holding, so 17.9 is a possible change."""
+    house = _homekit(fan_mode)
+    with house.sch.installed():
+        house.ca_writes(_18C_F)
+        house.wait(400)
+        house.thermostat_reports(temperature=19.0)
+        first = house.overrides
+        house.wait(60)
+        house.thermostat_reports(temperature=17.9)
+    assert first == 1
+    assert house.overrides == 2
 
 
 @pytest.mark.parametrize("fan_mode", FAN_MODES)

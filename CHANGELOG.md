@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.26] — 2026-12-09
+
+### Fixed
+- #1862: with an ecobee, or another thermostat that shows a new setpoint a few minutes late, Climate Advisor no longer mistakes its own setpoint change for yours. When the thermostat first shows the setpoint Climate Advisor sent, it is no longer treated as a manual change and does not pause Climate Advisor for the manual grace period, however late it shows up. If Climate Advisor had already reported that setpoint as not accepted, it stops there and does not send it again. A change you make to any other setpoint is still treated as yours straight away. The same applies to a zone's second thermostat.
+
 ## [1.0.25] — 2026-12-09
 
 ### Fixed

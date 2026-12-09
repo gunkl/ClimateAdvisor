@@ -424,6 +424,31 @@ def humid_air_view(engine: Any, unit: str, lang: str | None = None) -> dict[str,
     }
 
 
+def outdoor_air_view(engine: Any, lang: str | None = None) -> dict[str, Any] | None:
+    """The "Outdoor air not suitable" Status line (Issue #1867) while the zone's entity is on, else None.
+
+    Read live from the engine (``outdoor_air_status()``, the same read every fan start and every window-advice surface
+    asks). ``fan``: a fan exists for ventilation, so the line also says no fan was started. The dashboard reads
+    ``outdoor_air_block``. ``{fan, text, text_msg}``.
+    """
+    getter = getattr(engine, "outdoor_air_status", None)
+    if not callable(getter):
+        return None
+    try:
+        status = getter()
+    except Exception:  # noqa: BLE001 - a status read must never break the endpoint
+        return None
+    if not isinstance(status, dict):
+        return None
+    fan = bool(status.get("fan"))
+    msg = i18n.Msg("status.outdoor_air.blocking", fan="yes" if fan else "no")
+    return {
+        "fan": fan,
+        "text": i18n.render(msg, lang) if lang else i18n.render_en(msg),
+        "text_msg": msg.to_wire(),
+    }
+
+
 def _ambiguous_zone_payload(hass: HomeAssistant) -> dict[str, Any]:
     """Response body for a POST request refused for ambiguous zone selection.
 
@@ -755,6 +780,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "remote_offset": _remote_offset,
                 # Issue #1691: the humid-air guard's line while it blocks fan starts (None otherwise)
                 "humid_air_guard": humid_air_view(ae, unit, _lang),
+                # Issue #1867: the "Outdoor air not suitable" line while the zone's entity is on (None otherwise)
+                "outdoor_air_block": outdoor_air_view(ae, _lang),
                 "nat_vent_active": _nat_vent_active,
                 "nat_vent_ac_assist": _nat_vent_ac_assist,
                 "nat_vent_target": _nat_vent_target_display,

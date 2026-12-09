@@ -368,6 +368,7 @@
           "nat_vent_soft_start_enabled": "Sanfter Start der natürlichen Lüftung",
           "humid_air_guard_enabled": "Schutz vor feuchter Luft",
           "humid_air_guard_ceiling_f": "Taupunkt-Obergrenze feuchte Luft",
+          "outdoor_air_block_entity": "Außenluft nicht geeignet",
           "fireplace_entity": "Kamin-An-Signal",
           "fireplace_room_sensor": "Kaminzimmer-Sensor",
           "fireplace_off_when_away": "Kamin bei Abwesenheit ausschalten"
@@ -389,6 +390,7 @@
           "nat_vent_soft_start_enabled": "Wenn aktiviert, darf der Hausventilator schon bei gleicher Außen- und Innentemperatur starten (ohne abzuwarten, bis es draußen messbar kühler ist), sobald bestätigt ist, dass die heutige Außentemperatur ihren Höhepunkt überschritten hat und sinkt — für Luftbewegung und das Ausspülen von Dachboden und Gebäudemasse, nicht zum Kühlen im großen Stil. Standardmäßig an; deaktiviere es, wenn der Lüfter erst laufen soll, wenn es draußen messbar kühler ist als drinnen. In feuchten Nächten verhindert der Schutz vor feuchter Luft den Start.",
           "humid_air_guard_enabled": "Wenn aktiviert, starten der Hausventilator und die natürliche Lüftung nicht, solange die Außenluft zu feucht ist: Ihr Taupunkt liegt bei oder über der Obergrenze, oder die Außenluft ist feucht und deutlich feuchter als im Haus. Eine laufende Sitzung wird nicht beendet. Ohne Außenfeuchtewert ändert sich nichts. Standardmäßig aktiviert.",
           "humid_air_guard_ceiling_f": "Außentaupunkt, ab dem der Schutz vor feuchter Luft den Ventilator nie startet, unabhängig von der Feuchte im Haus. Niedriger sperrt mehr Nächte. Der Schutz endet knapp darunter.",
+          "outdoor_air_block_entity": "Optional. Eine Ein/Aus-Entität (Binärsensor, Schalter-Helfer oder Schalter), die eingeschaltet ist, solange die Außenluft nicht geeignet ist, zum Beispiel schlechte Luftqualität, viel Pollen oder Rauch. Solange sie an ist, rät Climate Advisor nicht zum Fensteröffnen und startet weder Fensterkühlung noch den Ventilator für Außenluft; eine von ihm gestartete Lüftung oder Fensterkühlung wird beendet. Einen Ventilator, den du selbst eingeschaltet hast, lässt es in Ruhe. Lege einen Template-Binärsensor an, um deine eigene Grenze festzulegen.",
           "fireplace_entity": "Optional. Ein Schalter, Helfer-Schalter oder binärer Sensor, der an ist, solange Ihr Kamin oder Holzofen brennt. Solange er an ist, hält die Heizung die Abwesenheitstemperatur und das Haus wird nicht gekühlt. Für Steckdosenleistung oder eine Temperaturregel legen Sie einen binären Template-Sensor an und wählen ihn hier.",
           "fireplace_room_sensor": "Optionaler Temperatursensor im Kaminzimmer. Damit verteilt das Gebläse der Heizung die Wärme des Feuers, solange dieser Raum deutlich wärmer ist als der Hauptsensor, und die Wärmehinweise lesen diesen Raum.",
           "fireplace_off_when_away": "Wenn alle gehen, den Kamin ausschalten und Sie benachrichtigen. Funktioniert, wenn das Signal ein Schalter oder Helfer-Schalter ist. Standardmäßig an."
@@ -740,6 +742,7 @@
               "cooler_outside": "Kühlere Luft draußen",
               "free_heating": "Wärmere Luft draußen hilft",
               "humid_outside": "Draußen zu feucht",
+              "outdoor_air": "Außenluft nicht geeignet",
               "warming_outside": "Draußen wärmer als drinnen",
               "too_cool": "Draußen zu kühl",
               "none": "Kein Lüftungszeitraum"

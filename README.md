@@ -31,6 +31,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 - If you change the thermostat yourself, it leaves your change alone for a while before going back to its plan.
 - When a door or window has been open past its delay, it pauses heating and cooling (unless you turned them on yourself) and resumes when it closes. A sensor that stops reporting keeps the pause.
 - When the outside air can do the job, it runs a whole-house fan or the thermostat's fan instead of the AC.
+- Give it an on/off entity that is on while the outdoor air is poor (air quality, pollen, smoke) and it keeps the windows shut and its fan off for outdoor air while it is on. See [Outdoor air not suitable](docs/configuration-options.md#outdoor-air-not-suitable-issue-1867).
 - It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks. After about two weeks it offers suggestions on the Analysis tab.
 - It works with a fireplace or wood stove: while the fire burns it holds heating at your Away range, keeps cooling and its own fans off, and spreads the fire's heat with the furnace blower.
 - A zone can have two thermostats, for example a boiler and a heat-pump split. You choose which one runs, or both.
@@ -170,7 +171,7 @@ Each zone has its own settings, learning and dashboard data, and one thermostat 
 ### How data updates
 
 - Every 30 minutes each zone fetches the forecast, reclassifies the day and refreshes its plan and sensors.
-- Right away when one of the entities you picked changes: the thermostats, a door or window, a room sensor, occupancy, the fan or the fireplace signal.
+- Right away when one of the entities you picked changes: the thermostats, a door or window, a room sensor, occupancy, the fan, the fireplace signal or the outdoor air signal.
 - At your briefing time, when the daily briefing is sent.
 
 If an update fails, the zone's sensors show as unavailable until the next good update. After a restart a zone does not wait for a slow (for example, cloud) thermostat; it starts on fallbacks and catches up when the thermostat appears.

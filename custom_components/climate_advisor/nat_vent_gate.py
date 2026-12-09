@@ -242,6 +242,7 @@ NO_WORKING_FAN = "no_working_fan"
 FORECAST_PEAK_ABOVE_THRESHOLD = "forecast_peak_above_threshold"
 FLOOR_IMMINENT = "floor_imminent"
 HUMID_AIR = "humid_air"  # Issue #1691 (#1507 H1): the outdoor air is too humid to bring in
+OUTDOOR_AIR = "outdoor_air"  # Issue #1867: the user's "Outdoor air not suitable" entity is on
 
 
 def fan_available_for_nat_vent(fan_mode: str) -> bool:
@@ -284,6 +285,8 @@ class NatVentStartVetoInputs:
     outdoor_dew_point_f: float | None = None
     humid_latches: frozenset[str] = frozenset()
     humid_ceiling_f: float | None = None
+    # Issue #1867: the zone's "Outdoor air not suitable" entity reads on (False = unset, off or unreadable).
+    outdoor_air_blocked: bool = False
 
 
 @dataclass(frozen=True)
@@ -313,7 +316,11 @@ def decide_nat_vent_start_veto(inputs: NatVentStartVetoInputs) -> NatVentStartVe
     would end almost immediately. Guard 3 (Issue #1691, #1507 H1): the outdoor air is too humid
     (``humidity_facts.humid_air_verdict``: dew point at or above the ceiling, or humid and at least 2 °F wetter than
     the house), so a session would pull moisture in. Earlier guards win when several hold. None = no veto.
+    Guard 0 (Issue #1867), ahead of the others: the user's "Outdoor air not suitable" entity is on, so no session
+    brings outdoor air in.
     """
+    if inputs.outdoor_air_blocked:
+        return NatVentStartVeto(OUTDOOR_AIR)
     threshold = inputs.comfort_cool + inputs.nat_vent_delta
     if inputs.forecast_peak_2h is not None and inputs.forecast_peak_2h > threshold:
         return NatVentStartVeto(

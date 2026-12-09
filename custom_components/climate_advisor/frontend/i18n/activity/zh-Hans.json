@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "风扇/恒温器检查 — {why}",
   "activity.reason_fireplace_fan_stop": "壁炉开启：风扇已关闭",
   "activity.reason_fireplace_hold": "壁炉开启：供暖保持在离家温度",
+  "activity.reason_outdoor_air_fan_stop": "室外空气不适宜：已停止通风",
   "activity.reason_flat_band": "固定舒适范围（解析器不可用）",
   "activity.reason_grace_expired_repause": "暂停期已结束 — 门/窗仍处于打开状态，再次暂停",
   "activity.reason_grace_nv": "暂停期已结束 — 自然通风：室外 {outdoor} < 室内 {indoor}，室外 {outdoor} ≤ {threshold}",

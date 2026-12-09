@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "पंखा थर्मोस्टैट जांच — {why}",
   "activity.reason_fireplace_fan_stop": "फ़ायरप्लेस चालू: पंखा बंद किया गया",
   "activity.reason_fireplace_hold": "फ़ायरप्लेस चालू: हीटिंग बाहर होने पर तापमान पर",
+  "activity.reason_outdoor_air_fan_stop": "बाहर की हवा ठीक नहीं: वेंटिलेशन रोका गया",
   "activity.reason_flat_band": "सपाट आराम सीमा (रिज़ॉल्वर उपलब्ध नहीं)",
   "activity.reason_grace_expired_repause": "छूट अवधि समाप्त — दरवाज़ा/खिड़की अब भी खुली, फिर रोका जा रहा है",
   "activity.reason_grace_nv": "छूट अवधि समाप्त — प्राकृतिक वेंटिलेशन: बाहर {outdoor} < अंदर {indoor}, बाहर {outdoor} ≤ {threshold}",

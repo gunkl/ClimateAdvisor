@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Fenster: ab {open} öffnen",
   "briefing.tldr.windows_hot_morning": "  Fenster: bis {when} schließen (<{threshold})",
   "briefing.tldr.windows_humid": "  Fenster: vorerst zu – draußen feucht{has_dp, select, yes { (Taupunkt {dew_point})} other {}}; neuer Plan, wenn es trockener wird",
+  "briefing.tldr.windows_outdoor_air": "  Fenster: vorerst zu – Außenluft nicht geeignet; neuer Plan, sobald sie wieder passt",
   "briefing.tldr.windows_open_close": "  Fenster: um {open} öffnen – bis {when} schließen",
   "briefing.tldr.windows_veto_heat": "  Fenster: vorerst zu – die Außenluft würde das Haus unter die Untergrenze kühlen",
   "briefing.tldr.windows_veto_warm": "  Fenster: vorerst zu – die Außenluft ist noch nicht kühler als drinnen",

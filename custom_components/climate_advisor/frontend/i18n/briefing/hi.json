@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  खिड़कियाँ: {open} से खोलें",
   "briefing.tldr.windows_hot_morning": "  खिड़कियाँ: {when} तक बंद करें (<{threshold})",
   "briefing.tldr.windows_humid": "  खिड़कियाँ: अभी बंद — बाहर नमी{has_dp, select, yes { (ओसांक {dew_point})} other {}}; सूखने पर योजना अपडेट होगी",
+  "briefing.tldr.windows_outdoor_air": "  खिड़कियाँ: अभी बंद — बाहर की हवा ठीक नहीं; ठीक होने पर योजना अपडेट होगी",
   "briefing.tldr.windows_open_close": "  खिड़कियाँ: {open} पर खोलें – {when} तक बंद करें",
   "briefing.tldr.windows_veto_heat": "  खिड़कियाँ: अभी बंद — बाहर की हवा घर को सीमा से ज़्यादा ठंडा करेगी",
   "briefing.tldr.windows_veto_warm": "  खिड़कियाँ: अभी बंद — बाहर की हवा अभी ठंडी नहीं",

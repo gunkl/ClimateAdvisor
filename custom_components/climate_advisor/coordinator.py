@@ -181,6 +181,7 @@ from .const import (
     CONF_MANUAL_GRACE_PERIOD,
     CONF_NAT_VENT_HYSTERESIS_F,
     CONF_NATURAL_VENT_DELTA,
+    CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     CONF_OUTDOOR_HUMIDITY_ENTITY,
     CONF_SECOND_CLIMATE_ENTITY,
     CONF_SECOND_HEATING_SYSTEM,
@@ -1820,6 +1821,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1404: the time-of-use bank baked into the briefing text (drift trigger: the bank opened or ended).
         self._briefing_tou_bank: tuple | None = None
         self._briefing_humid_blocking: bool | None = None  # Issue #1692: the humid-air guard as the text was written
+        # Issue #1867: the "Outdoor air not suitable" entity as the briefing text was written, and as last seen
+        # (None = not read yet; the first read that finds it on counts as turning on).
+        self._briefing_outdoor_air_blocking: bool | None = None
+        self._outdoor_air_was_blocked: bool | None = None
         # Issue #1692: the close-the-windows notice's episode and spacing (memory only: a restart can send one more)
         self._humid_notice_episode: bool = False
         self._humid_notice_last_at: datetime | None = None
@@ -3446,6 +3451,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Listeners: the fireplace signal and the fireplace-room sensor (Issue #1545)
         self._subscribe_fireplace_listeners()
+        # Listener: the "Outdoor air not suitable" entity (Issue #1867)
+        self._subscribe_outdoor_air_listener()
 
         # Listeners: fan entity (for detecting manual fan overrides)
         fan_entity = self.config.get(CONF_FAN_ENTITY)
@@ -4013,6 +4020,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a humidity sample must never break thermal sampling
             _LOGGER.debug("dew point sample failed", exc_info=True)
         self._tick_humid_windows_notice(dt_util.now())  # Issue #1692: after the sample (never raises)
+        if (getattr(self, "config", None) or {}).get(CONF_OUTDOOR_AIR_BLOCK_ENTITY):
+            self._spawn(self._async_outdoor_air_update("tick"))  # Issue #1867: the stop's backstop (never raises)
         if humid_overcool_enabled(getattr(self, "config", None)):
             # Issue #1694: the humid-overcool decision on the same tick as its latch (option on only).
             self._spawn(self._async_overcool_tick())
@@ -4554,6 +4563,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._briefing_windows_recommended = briefing.get("briefing_windows_recommended")
         # Issue #1692: missing (a state saved before 0.9.76) = written while not blocking
         self._briefing_humid_blocking = bool(briefing.get("briefing_humid_blocking", False))
+        # Issue #1867: missing (a state saved before 1.0.29) = written while not blocking
+        self._briefing_outdoor_air_blocking = bool(briefing.get("briefing_outdoor_air_blocking", False))
         _restored_nat_vent_cutoff = briefing.get("briefing_nat_vent_cutoff")
         try:
             self._briefing_nat_vent_cutoff = (
@@ -4707,6 +4718,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "briefing_today_high": getattr(self, "_briefing_today_high", None),
                 "briefing_windows_recommended": getattr(self, "_briefing_windows_recommended", None),
                 "briefing_humid_blocking": getattr(self, "_briefing_humid_blocking", None),
+                "briefing_outdoor_air_blocking": getattr(self, "_briefing_outdoor_air_blocking", None),  # #1867
                 "briefing_nat_vent_cutoff": (nat_vent_cutoff.isoformat() if nat_vent_cutoff else None),
                 "briefing_nat_vent_cutoff_reason": getattr(self, "_briefing_nat_vent_cutoff_reason", None),
                 "briefing_evening_open_time": (evening_open_time.isoformat() if evening_open_time else None),
@@ -6068,6 +6080,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if c is None or not c.windows_recommended:
             return
 
+        if self._outdoor_air_blocked():
+            # Issue #1867 (owner decision): the user's "Outdoor air not suitable" entity is on: no window advice,
+            # whatever the temperatures. Like the humid-air guard it only clears; the next classification restores it.
+            _LOGGER.info("Window advice withdrawn: outdoor air not suitable (zone=%s)", self._zone_log_id())
+            c.windows_recommended = False
+            self._schedule_planned_window_exit_check()
+            return
+
         outdoor = self._last_outdoor_temp
         if outdoor is None:
             return  # No current data — keep classifier's recommendation
@@ -6137,6 +6157,73 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if humid is None or not humid.blocks or humid.outdoor_dp_f is None:
             return None
         return humid
+
+    # ------------------------------------------------------------------
+    # Issue #1867: the zone's "Outdoor air not suitable" entity
+    # ------------------------------------------------------------------
+
+    def _outdoor_air_blocked(self) -> bool:
+        """Whether the zone's "Outdoor air not suitable" entity reads on (Issue #1867). The engine's one read
+        (``AutomationEngine.outdoor_air_blocked``), so the fan starts and every advice surface agree. Never raises:
+        no engine, no setting, or an unreadable entity = not blocking."""
+        getter = getattr(getattr(self, "automation_engine", None), "outdoor_air_blocked", None)
+        if not callable(getter):
+            return False
+        try:
+            return getter() is True
+        except Exception:  # noqa: BLE001 - advice never fails on this read; unreadable = not blocking
+            return False
+
+    def _subscribe_outdoor_air_listener(self) -> None:
+        """Listen to the "Outdoor air not suitable" entity (Issue #1867). Not configured: nothing subscribed."""
+        entity = self.config.get(CONF_OUTDOOR_AIR_BLOCK_ENTITY)
+        if not isinstance(entity, str) or not entity:
+            return
+        self._unsub_listeners.append(
+            async_track_state_change_event(self.hass, entity, self._zone_scoped(self._async_outdoor_air_changed))
+        )
+
+    async def _async_outdoor_air_changed(self, _event: Event) -> None:
+        await self._async_outdoor_air_update("signal")
+
+    async def _async_outdoor_air_update(self, trigger: str) -> None:
+        """One "Outdoor air not suitable" step (Issue #1867), on the entity's change and on the 5-minute tick. Never
+        raises.
+
+        While it is on: Climate Advisor's own fan / window-cooling session is ended
+        (``AutomationEngine.stop_fan_for_outdoor_air``; an occupant's fan is never touched) and the window advice is
+        withdrawn (``_apply_outdoor_windows_gate``). The tick repeats the stop, so a session restored at startup or
+        whose stop was deferred by the fan-toggle floor is ended too. Turning on or off, or a stop, refreshes the plan
+        so every advice surface (Next Action, the Windows recommended sensor, the briefing) says so at once; turning
+        off lets the next classification give the window advice back.
+        """
+        try:
+            blocked = self._outdoor_air_blocked()
+            was = self._outdoor_air_was_blocked
+            self._outdoor_air_was_blocked = blocked
+            flipped = blocked != bool(was)
+            if flipped:
+                _LOGGER.info(
+                    "Outdoor air %s (zone=%s, trigger=%s)",
+                    "not suitable: no window advice, no fan or window cooling started" if blocked else "suitable again",
+                    self._zone_log_id(),
+                    trigger,
+                )
+            ae = self.automation_engine
+            stopped = False
+            if not blocked:
+                if flipped and ae is not None:
+                    ae.note_outdoor_air_clear()
+            elif ae is not None and getattr(self, "_startup_coalesce_active", False):
+                _LOGGER.debug("Outdoor air not suitable: the stop waits for the end of startup coalescing")
+            elif ae is not None:
+                stopped = bool(await decide(self, ae.stop_fan_for_outdoor_air))
+            if blocked:
+                self._apply_outdoor_windows_gate()
+            if flipped or stopped:
+                await self.async_request_refresh()
+        except Exception:  # noqa: BLE001 - this step must never break a listener or the tick
+            _LOGGER.warning("Outdoor-air step failed (trigger=%s)", trigger, exc_info=True)
 
     def _tick_humid_windows_notice(self, now: datetime) -> None:
         """Tell the occupant once to close the windows when humid air is coming in (Issue #1692). Never raises.
@@ -11334,7 +11421,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             grace_end=dt_util.parse_datetime(ae._grace_end_time) if isinstance(ae._grace_end_time, str) else None,
             paused_by_door=bool(ae._paused_by_door),
             nat_vent_active=bool(ae._natural_vent_active),
-            humid_air_blocks=self._humid_blocks(now) is not None,  # Issue #1692: the live latch only
+            # Issue #1692: the live latch only; Issue #1867: or the user's "Outdoor air not suitable" entity
+            humid_air_blocks=self._humid_blocks(now) is not None or self._outdoor_air_blocked(),
         )
 
     def _timeline_night_apply(self, snap: TimelineSnapshot, regenerated: bool) -> None:
@@ -11392,7 +11480,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if strategy is None:
                 return
             # Issue #1692: tonight's open-window options are withheld while the live humid-air latch blocks
-            strategy = night_strategy.withhold_outdoor_air(strategy, self._humid_blocking_dp(now))
+            strategy = night_strategy.withhold_outdoor_air(
+                strategy, self._humid_blocking_dp(now), outdoor_air_blocked=self._outdoor_air_blocked()
+            )
             unit = snap.unit
             latch.amend(lambda tl: night_strategy.apply_night_strategy(tl, strategy, unit=unit, now=now))
             self._timeline_night_failed_logged = False
@@ -11571,7 +11661,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             strategy = cache.get("strategy")
             if strategy is None:
                 return None, str(cache.get("reason") or "not_ready")
-            strategy = night_strategy.withhold_outdoor_air(strategy, self._humid_blocking_dp())  # Issue #1692
+            strategy = night_strategy.withhold_outdoor_air(  # Issues #1692 / #1867
+                strategy, self._humid_blocking_dp(), outdoor_air_blocked=self._outdoor_air_blocked()
+            )
             unit = self.config.get("temp_unit", "fahrenheit")
             body = night_strategy.api_payload(
                 strategy, unit=unit, convert=display_temp, lang=i18n.hass_language(getattr(self, "hass", None))
@@ -11632,6 +11724,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             armed_heat=armed.floor,
             armed_cool=armed.ceiling,
             humid_dp_f=humid.outdoor_dp_f if humid is not None else None,
+            outdoor_air_blocked=self._outdoor_air_blocked(),  # Issue #1867
         )
 
     def _apply_live_direction_veto(self, tl: Any) -> Any:
@@ -13505,6 +13598,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _baked_humid = getattr(self, "_briefing_humid_blocking", None)
         live_humid = self._humid_blocks() is not None
         humid_flipped = bool(_baked_humid) != live_humid  # missing (a state saved before 0.9.76) = not blocking
+        # Issue #1867: the "Outdoor air not suitable" entity turning on or off changes the day's window plan too
+        live_outdoor_air = self._outdoor_air_blocked() is True
+        outdoor_air_flipped = (getattr(self, "_briefing_outdoor_air_blocking", None) is True) != live_outdoor_air
 
         if not (
             day_type_changed
@@ -13515,6 +13611,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             or evening_open_drifted
             or bank_changed
             or humid_flipped
+            or outdoor_air_flipped
         ):
             return False
 
@@ -13551,6 +13648,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._briefing_evening_open_time = live_evening_open
         self._briefing_tou_bank = live_bank
         self._briefing_humid_blocking = live_humid
+        self._briefing_outdoor_air_blocking = live_outdoor_air
         return True
 
     def _build_briefing_text(
@@ -13644,6 +13742,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1696: indoor / outdoor dew point and the decisions the humid-air guard changed today.
             humidity=self._briefing_humidity(),
             zone_service=service,
+            # Issue #1867: the zone's "Outdoor air not suitable" entity is on (no window plan; the Windows row says why)
+            outdoor_air_blocked=self._outdoor_air_blocked(),
         )
         return generate_briefing(**briefing_kwargs), generate_briefing(**briefing_kwargs, verbosity="tldr_only")
 
@@ -13877,6 +13977,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._briefing_evening_open_time = _plan_at_generation.get("evening_open_time")
             self._briefing_tou_bank = self._briefing_tou_bank_key()
             self._briefing_humid_blocking = self._humid_blocks() is not None
+            self._briefing_outdoor_air_blocking = self._outdoor_air_blocked()  # Issue #1867
 
             # In observe-only mode, skip sending the notification
             if not self._automation_enabled:
@@ -15996,6 +16097,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._briefing_evening_open_time = None
         self._briefing_tou_bank = None
         self._briefing_humid_blocking = None
+        self._briefing_outdoor_air_blocking = None
         # Issue #1241: a session still running at 23:59 carries over. The flush above already credited
         # today's part and reset its timer to now, so the rest lands in tomorrow's record (and the live
         # getters keep counting). Clearing it here dropped every post-rollover minute. The clear was also
@@ -21724,6 +21826,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # same verdict the fan starts and the windows gate read); an open window is told to close (below).
         _humid = self._humid_blocks()
         _humid_dp = _humid.outdoor_dp_f if _humid is not None else None
+        # Issue #1867: the same while the user's "Outdoor air not suitable" entity is on (worded first).
+        _outdoor_air = self._outdoor_air_blocked()
 
         def _decide(code: str, msg: i18n.Msg | str, *, warn: bool = False, **ctx: Any) -> CodedText:
             # ``msg`` is a catalog message, or plain text another module still produces (the timeline card).
@@ -21734,7 +21838,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if isinstance(msg, i18n.Msg)
                 else CodedText(code, getattr(msg, "msg", None), text=msg)
             )
-            if _humid_dp is not None and advises_opening(result):
+            if _outdoor_air and (advises_opening(result) or code == "outdoor_not_cooler"):
+                # "isn't cooler yet" would blame the temperature; the user's own reason is the one that holds
+                ctx = {**ctx, "withdrawn": code}
+                code = "keep_closed_outdoor_air"
+                result = CodedText(code, i18n.Msg("status.next_action.keep_closed_outdoor_air"))
+            elif _humid_dp is not None and advises_opening(result):
                 ctx = {**ctx, "withdrawn": code, "outdoor_dp": f"{_humid_dp:.2f}"}
                 code = "keep_closed_humid"
                 result = CodedText(code, i18n.Msg("status.next_action.keep_closed_humid", dew_point=_tmp(_humid_dp)))
@@ -21808,6 +21917,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         direction_ok = self._outdoor_direction_ok(outdoor_temp, indoor_temp, _armed_heat, _armed_cool, humid=_humid)
         # Air going the wrong way: cooler air into a house the heat is holding (or warmer air into one the AC is).
         heat_side_veto = outdoor_temp is not None and indoor_temp is not None and outdoor_temp < indoor_temp
+        if _outdoor_air and windows_physically_open:
+            # Issue #1867: the user says the outdoor air is not suitable and it is coming in through the open windows.
+            return _decide("close_windows_outdoor_air", i18n.Msg("status.next_action.close_windows_outdoor_air"))
         if _humid_dp is not None and windows_physically_open:
             # Issue #1692: humid air is coming in through the open windows; the thermostat stays off while they are
             # open, so closing them is the occupant's move (the close-the-windows notice says the same).
@@ -22628,6 +22740,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # verdict the caller already read this pass (None = not blocking).
         if ok and (self._humid_blocks() if humid is _READ_HUMID else humid) is not None:
             return False
+        if ok and self._outdoor_air_blocked():
+            return False  # Issue #1867: outdoor air the user marked not suitable never helps either
         return ok
 
     def _is_within_thermostat_hysteresis(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
@@ -24133,6 +24247,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1691 (review B4): future hours have no humidity, so the prediction asks no humid-air guard; while
             # the live guard blocks (the best forecast for the next hours), the card promises no fan start at all.
             and getattr(decide_sync(self, ae.humid_air_verdict), "blocks", False) is not True
+            # Issue #1867: no fan start promised while the "Outdoor air not suitable" entity is on (the engine's read)
+            and getattr(ae, "outdoor_air_blocked", lambda: False)() is not True
         ):
 
             def _nat_vent_gate_comparator(ts: datetime, outdoor: float, indoor: float) -> bool:

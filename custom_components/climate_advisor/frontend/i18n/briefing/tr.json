@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Pencereler: {open} sonrası aç",
   "briefing.tldr.windows_hot_morning": "  Pencereler: {when} öncesinde kapat (<{threshold})",
   "briefing.tldr.windows_humid": "  Pencereler: şimdilik kapalı — dışarısı nemli{has_dp, select, yes { (çiğ noktası {dew_point})} other {}}; kurursa planı güncellerim",
+  "briefing.tldr.windows_outdoor_air": "  Pencereler: şimdilik kapalı — dış hava uygun değil; düzelince planı güncellerim",
   "briefing.tldr.windows_open_close": "  Pencereler: {open} aç – {when} öncesinde kapat",
   "briefing.tldr.windows_veto_heat": "  Pencereler: kapalı — dış hava evi çok soğutur",
   "briefing.tldr.windows_veto_warm": "  Pencereler: kapalı — dışarısı henüz daha serin değil",

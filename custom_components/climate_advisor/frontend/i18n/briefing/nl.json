@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Ramen: Open vanaf {open}",
   "briefing.tldr.windows_hot_morning": "  Ramen: Sluiten vóór {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Ramen: Voorlopig dicht — vochtig buiten{has_dp, select, yes { (dauwpunt {dew_point})} other {}}; plan volgt als het droger wordt",
+  "briefing.tldr.windows_outdoor_air": "  Ramen: Voorlopig dicht — buitenlucht niet geschikt; plan volgt zodra dat voorbij is",
   "briefing.tldr.windows_open_close": "  Ramen: Open {open} – sluiten vóór {when}",
   "briefing.tldr.windows_veto_heat": "  Ramen: Dicht — buitenlucht koelt het huis te ver af",
   "briefing.tldr.windows_veto_warm": "  Ramen: Dicht — buiten nog niet koeler dan binnen",

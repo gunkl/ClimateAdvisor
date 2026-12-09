@@ -368,6 +368,7 @@
           "nat_vent_soft_start_enabled": "Zachte start natuurlijke ventilatie",
           "humid_air_guard_enabled": "Bescherming tegen vochtige lucht",
           "humid_air_guard_ceiling_f": "Dauwpuntgrens vochtige lucht",
+          "outdoor_air_block_entity": "Buitenlucht niet geschikt",
           "fireplace_entity": "Signaal haard aan",
           "fireplace_room_sensor": "Sensor kamer met haard",
           "fireplace_off_when_away": "Haard uitzetten bij afwezigheid"
@@ -389,6 +390,7 @@
           "nat_vent_soft_start_enabled": "Indien ingeschakeld mag de huisventilator al starten als de buiten- en binnentemperatuur gelijk zijn (zonder te wachten tot het buiten meetbaar koeler is), zodra is bevestigd dat de buitentemperatuur van vandaag haar piek voorbij is en daalt — voor luchtbeweging en het doorspoelen van zolder en thermische massa, niet voor grootschalig koelen. Standaard aan; schakel uit als de ventilator pas mag draaien als het buiten meetbaar koeler is dan binnen. Op vochtige nachten voorkomt de bescherming tegen vochtige lucht dat hij start.",
           "humid_air_guard_enabled": "Indien ingeschakeld starten de huisventilator en natuurlijke ventilatie niet, zolang de buitenlucht te vochtig is: het dauwpunt ligt op of boven de grens, of de buitenlucht is vochtig en duidelijk vochtiger dan in huis. Een lopende sessie wordt niet gestopt. Zonder buitenvochtmeting verandert er niets. Standaard ingeschakeld.",
           "humid_air_guard_ceiling_f": "Buitendauwpunt vanaf waar de bescherming tegen vochtige lucht de ventilator nooit start, hoe vochtig het in huis ook is. Lager blokkeert meer nachten. De bescherming laat net eronder los.",
+          "outdoor_air_block_entity": "Optioneel. Een aan/uit-entiteit (binaire sensor, schakelhelper of schakelaar) die aan staat zolang de buitenlucht niet geschikt is, bijvoorbeeld slechte luchtkwaliteit, veel pollen of rook. Zolang die aan staat, raadt Climate Advisor niet aan de ramen te openen en start het geen raamkoeling of ventilator voor buitenlucht; ventilatie of raamkoeling die het zelf startte, wordt gestopt. Een ventilator die je zelf aanzette, blijft ongemoeid. Maak een template-binaire sensor om je eigen grens te bepalen.",
           "fireplace_entity": "Optioneel. Een schakelaar, hulpschakelaar of binaire sensor die aan is zolang je haard of houtkachel brandt. Zolang die aan is, houdt de verwarming de afwezigheidstemperatuur aan en wordt het huis niet gekoeld. Voor het verbruik van een stekker of een temperatuurregel maak je een binaire templatesensor en kies je die hier.",
           "fireplace_room_sensor": "Optionele temperatuursensor in de kamer met de haard. Daarmee verspreidt de ventilator van de verwarming de warmte van het vuur zolang die kamer duidelijk warmer is dan de hoofdsensor, en lezen de warmtemeldingen die kamer.",
           "fireplace_off_when_away": "Als iedereen weggaat, zet de haard uit en laat het je weten. Werkt als het signaal een schakelaar of hulpschakelaar is. Standaard aan."
@@ -740,6 +742,7 @@
               "cooler_outside": "Koelere lucht buiten",
               "free_heating": "Warmere lucht buiten helpt",
               "humid_outside": "Buiten te vochtig",
+              "outdoor_air": "Buitenlucht niet geschikt",
               "warming_outside": "Buiten warmer dan binnen",
               "too_cool": "Buiten te koel",
               "none": "Geen raamperiode"

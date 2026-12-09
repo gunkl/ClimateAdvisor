@@ -193,6 +193,9 @@ class _BriefingFacts:
     # Issue #1692: the outdoor dew point while the humid-air guard withholds outdoor air (None: not blocking), so the
     # Windows row says why the windows stay closed.
     humid_dp: float | None = None
+    # Issue #1867: the zone's "Outdoor air not suitable" entity is on as the briefing is written (the Windows row says
+    # why the windows stay closed; checked before the humid wording).
+    outdoor_air_blocked: bool = False
     # Issue #1488: the families this zone serves (``AutomationEngine.zone_service()``); the side it cannot serve is
     # advice, never a promise. ``raw_mode`` is the classifier's day mode before it became the mode the zone runs.
     service: zc.ZoneService = zc.FULL_SERVICE
@@ -511,6 +514,7 @@ def generate_briefing_msg(
     current_hold: Any | None = None,
     humidity: BriefingHumidity | None = None,
     zone_service: zc.ZoneService | None = None,
+    outdoor_air_blocked: bool = False,
 ) -> i18n.Msg:
     """Build the daily climate briefing as ONE message (``briefing.full.<day type>``; ``briefing.tldr`` for
     ``verbosity="tldr_only"``). ``generate_briefing()`` renders it.
@@ -589,16 +593,18 @@ def generate_briefing_msg(
             cooling is locked out) gets no AC, pre-cool or "I'll handle the AC transition" promise: the day mode is
             the one the zone runs (``ZoneService.shown_mode``) and the unserved side becomes window, blind and
             ventilation advice with its reason; a cool-only zone gets the mirror ("close up, the sun is your heat").
+        outdoor_air_blocked: Issue #1867 -- the zone's "Outdoor air not suitable" entity is on: the day's plan is not a
+            window plan and the Windows row says the outdoor air isn't suitable.
 
     Returns:
         The briefing message; ``i18n.render(msg, lang)`` is the text for email or notification.
     """
     ensure_catalogs()
     c = classification
-    if humidity is not None and humidity.blocking is not None:
-        # Issue #1692: the humid-air guard withholds outdoor air as the briefing is written, so the day's plan is not
-        # a window plan (the same verdict the fan starts, the windows gate and the Next Action card read). A copy:
-        # the shared classification keeps the classifier's answer for the automation.
+    if outdoor_air_blocked or (humidity is not None and humidity.blocking is not None):
+        # Issue #1692 (and #1867, the user's "Outdoor air not suitable" entity): outdoor air is withheld as the
+        # briefing is written, so the day's plan is not a window plan (the same verdict the fan starts, the windows
+        # gate and the Next Action card read). A copy: the shared classification keeps the classifier's answer.
         c = copy.copy(c)
         c.windows_recommended = False
         c.forecast_windows_recommended = False
@@ -740,6 +746,8 @@ def generate_briefing_msg(
         facts = replace(facts, current_hold=current_hold)
     if humidity is not None and humidity.blocking is not None and humidity.outdoor_dp_f is not None:
         facts = replace(facts, humid_dp=humidity.outdoor_dp_f)  # Issue #1692: the Windows row says why
+    if outdoor_air_blocked:
+        facts = replace(facts, outdoor_air_blocked=True)  # Issue #1867: the Windows row says why
     if not service.full:
         facts = replace(facts, service=service, raw_mode=raw_mode)
         if not service.cool:
@@ -1066,6 +1074,9 @@ def _tldr_msg(
         windows_row = i18n.Msg("briefing.tldr.windows_hot_morning", when=facts.close.msg, threshold=threshold)
     elif facts.hot_evening and facts.hot_evening_open is not None:
         windows_row = i18n.Msg("briefing.tldr.windows_hot_evening", open=_clock(facts.hot_evening_open))
+    elif facts.window_veto == "outdoor_air" or (facts.outdoor_air_blocked and not facts.unoccupied):
+        # Issue #1867: withdrawn because the user's "Outdoor air not suitable" entity is on
+        windows_row = i18n.Msg("briefing.tldr.windows_outdoor_air")
     elif facts.window_veto == "humid" or (facts.humid_dp is not None and not facts.unoccupied):
         # Issue #1692: withdrawn because the outdoor air is humid (the live veto on a running period, or the gate)
         windows_row = i18n.Msg(

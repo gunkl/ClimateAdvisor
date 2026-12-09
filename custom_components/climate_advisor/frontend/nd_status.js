@@ -226,6 +226,8 @@
     }
     if (corr != null) outNote += '<div class="n" title="' + esc(t('corrected_title')) + '">' + ND.iso(t('corrected_forecast', { temp: ND.num(corr, 1) + u })) + '</div>';
     // Issue #1691: while the humid-air guard blocks fan starts, say so (and the dew points) on the outdoor card.
+    // Issue #1867: while the zone's "Outdoor air not suitable" entity is on, say so on the same card.
+    if (d.outdoor_air_block && d.outdoor_air_block.text) outNote += '<div class="n" id="status-outdoor-air">' + esc(ND.text(d.outdoor_air_block, 'text')) + '</div>';
     if (d.humid_air_guard && d.humid_air_guard.text) outNote += '<div class="n" id="status-humid-air">' + esc(ND.text(d.humid_air_guard, 'text')) + '</div>';
     cards.push(tile('status-card-outdoor', t('card_outdoor'), temp1(d.outdoor_temp), outNote));
     // Today

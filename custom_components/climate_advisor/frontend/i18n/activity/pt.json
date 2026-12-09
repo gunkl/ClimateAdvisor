@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "verificação da ventoinha do termóstato — {why}",
   "activity.reason_fireplace_fan_stop": "lareira acesa: a ventoinha foi desligada",
   "activity.reason_fireplace_hold": "lareira acesa: aquecimento na temperatura de ausência",
+  "activity.reason_outdoor_air_fan_stop": "ar exterior não adequado: ventilação parada",
   "activity.reason_flat_band": "intervalo de conforto fixo (determinação indisponível)",
   "activity.reason_grace_expired_repause": "pausa terminada — porta/janela ainda aberta, nova pausa",
   "activity.reason_grace_nv": "pausa terminada — ventilação natural: exterior {outdoor} < interior {indoor}, exterior {outdoor} ≤ {threshold}",

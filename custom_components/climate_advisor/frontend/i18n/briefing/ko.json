@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  창문: {open}부터 열기",
   "briefing.tldr.windows_hot_morning": "  창문: {when}까지 닫기 (<{threshold})",
   "briefing.tldr.windows_humid": "  창문: 당분간 닫기 — 밖이 습함{has_dp, select, yes {(이슬점 {dew_point})} other {}}. 건조해지면 계획을 업데이트",
+  "briefing.tldr.windows_outdoor_air": "  창문: 당분간 닫기 — 바깥 공기가 적합하지 않음. 나아지면 계획을 업데이트",
   "briefing.tldr.windows_open_close": "  창문: {open}에 열고 {when}까지 닫기",
   "briefing.tldr.windows_veto_heat": "  창문: 당분간 닫기 — 바깥 공기가 집을 하한 아래로 식힐 수 있음",
   "briefing.tldr.windows_veto_warm": "  창문: 당분간 닫기 — 바깥 공기가 아직 실내보다 시원하지 않음",

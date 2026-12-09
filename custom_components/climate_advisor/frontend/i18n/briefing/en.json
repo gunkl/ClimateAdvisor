@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Windows: Open {open} onward",
   "briefing.tldr.windows_hot_morning": "  Windows: Close by {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Windows: Closed for now — humid outside{has_dp, select, yes { (dew point {dew_point})} other {}}; I'll update the plan if it dries out",
+  "briefing.tldr.windows_outdoor_air": "  Windows: Closed for now — the outdoor air isn't suitable; I'll update the plan when it clears",
   "briefing.tldr.windows_open_close": "  Windows: Open {open} – close by {when}",
   "briefing.tldr.windows_veto_heat": "  Windows: Closed for now — outdoor air would cool the house below its floor",
   "briefing.tldr.windows_veto_warm": "  Windows: Closed for now — outdoor air isn't cooler than indoor yet",

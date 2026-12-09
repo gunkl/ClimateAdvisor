@@ -277,10 +277,50 @@ Going back to an older version keeps the bedroom sensor working and ignores the 
 | **Nat-Vent Soft-Start** `nat_vent_soft_start_enabled` | Lets the whole-house fan start when outside is about as warm as inside, once today's outdoor peak has passed and it is cooling down. This moves air and purges a hot attic early. Turn off to run the fan only when outside is clearly cooler. On humid nights the Humid-Air Guard keeps it from starting. Configure only. | On | On, Off |
 | **Humid-Air Guard** `humid_air_guard_enabled` | Keeps humid outdoor air out (Issue #1691): while the outdoor dew point is at or above the ceiling below, or is 55 °F or more and at least 2 °F above the house's, the whole-house fan, the blower and the window-cooling economizer do not start their fan. A session already running is not stopped; a house with no fan is unaffected. Without an outdoor humidity reading (sensor or weather service) nothing changes. Configure only. | On | On, Off |
 | **Humid-Air Dew Point Ceiling** `humid_air_guard_ceiling_f` | The outdoor dew point at or above which the Humid-Air Guard always blocks, even when the house is wetter. Lower blocks more nights. The guard lets go 1 °F below it. Shown and entered in your temperature unit, stored in °F. Configure only. | 65 °F (18.3 °C) | 55–70 °F (12.8–21.1 °C) |
+| **Outdoor Air Not Suitable** `outdoor_air_block_entity` | Something in Home Assistant that is on while the outdoor air is not suitable: poor air quality, high pollen, smoke. While it is on, Climate Advisor does not suggest opening windows and does not start window cooling, the whole-house fan or the blower for outdoor air, and stops a fan or window-cooling session it started. A fan you started yourself is left alone. If it cannot be read (unavailable or unknown), the outdoor air counts as suitable. See [Outdoor air not suitable](#outdoor-air-not-suitable-issue-1867). Configure only. | Blank: not used | A `binary_sensor`, `input_boolean` or `switch` |
 | **Fireplace On Signal** `fireplace_entity` | Something in Home Assistant that is on while your fireplace or wood stove burns. See [Fireplace or wood stove](#fireplace-or-wood-stove-issue-1545). | Blank: no fireplace | A `switch`, `input_boolean` or `binary_sensor` |
 | **Fireplace Room Sensor** `fireplace_room_sensor` | A temperature sensor in the fireplace room. With it, the furnace blower spreads the fire's heat and the heat notices read that room; without it the blower is left alone. | Blank | A `sensor` with the temperature device class |
 | **Turn Fireplace Off When Away** `fireplace_off_when_away` | When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a helper toggle. | On | On, Off |
 
+
+### Outdoor air not suitable (Issue #1867)
+
+Climate Advisor does not read air quality or pollen itself: every service uses its own scale, and what counts as "poor"
+is your choice. Instead, choose one on/off entity that is on while you want the windows shut.
+
+While it is on:
+
+- the window advice says to keep the windows closed (or to close them, if they are open) because the outdoor air isn't
+  suitable, and the **Windows recommended** sensor is off with the reason "Outdoor air not suitable";
+- window cooling, the whole-house fan and the blower are not started to bring outdoor air in;
+- a fan or window-cooling session Climate Advisor started is stopped. A fan you turned on yourself is left alone.
+
+When it turns off, the window advice comes back with the next plan update.
+
+The easiest way is a template binary sensor: Settings > Devices & services > Helpers > Create helper > Template >
+Template a binary sensor. These templates are examples: the entity names differ in every install, so use the names
+of your own sensors.
+
+AirNow air quality index above 100 (unhealthy for sensitive groups):
+
+```
+{{ states('sensor.airnow_aqi') | float(0) > 100 }}
+```
+
+AccuWeather tree or grass pollen "High" or worse:
+
+```
+{{ states('sensor.home_tree_pollen_day_0') in ['high', 'very_high', 'extreme']
+   or states('sensor.home_grass_pollen_day_0') in ['high', 'very_high', 'extreme'] }}
+```
+
+Tomorrow.io pollen index 4 or more (0-5 scale):
+
+```
+{{ states('sensor.tomorrow_io_home_tree_pollen_index') | int(0) >= 4 }}
+```
+
+A helper toggle (`input_boolean`) you switch yourself, for example on a smoky day, works too.
 
 ### Fireplace or wood stove (Issue #1545)
 

@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "controle thermostaatventilator — {why}",
   "activity.reason_fireplace_fan_stop": "haard aan: de ventilator is uitgezet",
   "activity.reason_fireplace_hold": "haard aan: verwarming op de afwezigheidstemperatuur",
+  "activity.reason_outdoor_air_fan_stop": "buitenlucht niet geschikt: ventilatie gestopt",
   "activity.reason_flat_band": "vlak comfortbereik (bepaling niet beschikbaar)",
   "activity.reason_grace_expired_repause": "pauze verlopen — deur/raam nog open, opnieuw gepauzeerd",
   "activity.reason_grace_nv": "pauze verlopen — natuurlijke ventilatie: buiten {outdoor} < binnen {indoor}, buiten {outdoor} ≤ {threshold}",

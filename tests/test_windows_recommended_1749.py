@@ -686,6 +686,7 @@ def test_reason_codes_are_the_documented_machine_stable_set() -> None:
         "cooler_outside",
         "free_heating",
         "humid_outside",
+        "outdoor_air",  # Issue #1867
         "warming_outside",
         "too_cool",
         "none",

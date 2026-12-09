@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "проверка вентилятора термостата — {why}",
   "activity.reason_fireplace_fan_stop": "камин горит: вентилятор выключен",
   "activity.reason_fireplace_hold": "камин горит: отопление на температуре на время отсутствия",
+  "activity.reason_outdoor_air_fan_stop": "наружный воздух не подходит: проветривание остановлено",
   "activity.reason_flat_band": "ровный диапазон комфорта (определение диапазона недоступно)",
   "activity.reason_grace_expired_repause": "период паузы истёк — дверь/окно всё ещё открыты, повторная пауза",
   "activity.reason_grace_nv": "период паузы истёк — естественная вентиляция: на улице {outdoor} < в помещении {indoor}, на улице {outdoor} ≤ {threshold}",

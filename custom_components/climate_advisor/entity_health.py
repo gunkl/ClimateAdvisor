@@ -39,6 +39,7 @@ from .const import (
     CONF_FAN_STATE_ENTITY,
     CONF_GUEST_TOGGLE,
     CONF_HOME_TOGGLE,
+    CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     CONF_VACATION_TOGGLE,
     FAN_MODE_BOTH,
     FAN_MODE_DISABLED,
@@ -114,6 +115,9 @@ def entity_health_consequence_msg(
     if issue.config_key == TOU_CONDITION_CONFIG_KEY:
         # Issue #1565: a schedule's enable entity that cannot be read fails open.
         return i18n.Msg("notify.entity_consequence_tou_condition")
+    if issue.config_key == CONF_OUTDOOR_AIR_BLOCK_ENTITY:
+        # Issue #1867 (owner decision): an unreadable "Outdoor air not suitable" entity never blocks.
+        return i18n.Msg("notify.entity_consequence_outdoor_air")
     if issue.config_key == THERMOSTAT_CONFIG_KEY and whf_running:
         return i18n.Msg("notify.entity_consequence_thermostat_whf")
     return None
@@ -265,6 +269,13 @@ ENTITY_HEALTH_REGISTRY: dict[str, dict[str, Any]] = {
     },
     CONF_GUEST_TOGGLE: {
         "friendly_name": i18n.Msg("notify.entity.guest_toggle_entity"),
+        "criticality": "optional",
+        "relevant": _always_relevant,
+        "checker": _check_scalar_entity,
+    },
+    # Issue #1867: unset is never flagged; missing or unavailable reads as "outdoor air suitable" (fails open).
+    CONF_OUTDOOR_AIR_BLOCK_ENTITY: {
+        "friendly_name": i18n.Msg("notify.entity.outdoor_air_block_entity"),
         "criticality": "optional",
         "relevant": _always_relevant,
         "checker": _check_scalar_entity,

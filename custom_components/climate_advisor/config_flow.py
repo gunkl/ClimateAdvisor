@@ -76,6 +76,7 @@ from .const import (
     CONF_MANUAL_GRACE_NOTIFY,
     CONF_MANUAL_GRACE_PERIOD,
     CONF_NAT_VENT_SOFT_START_ENABLED,
+    CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     CONF_OUTDOOR_HUMIDITY_ENTITY,
     CONF_OVERRIDE_CONFIRM_PERIOD,
     CONF_PRIMARY_ENGINE,
@@ -155,6 +156,7 @@ from .const import (
     MAIN_SENSOR_REMOTE,
     MAX_HUMID_AIR_GUARD_CEILING_F,
     MIN_HUMID_AIR_GUARD_CEILING_F,
+    OUTDOOR_AIR_BLOCK_DOMAINS,
     TEMP_SOURCE_CLIMATE_FALLBACK,
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
@@ -2091,6 +2093,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 CONF_FAN_REMOTE_ENTITY,
                 CONF_FIREPLACE_ENTITY,  # Issue #1545
                 CONF_FIREPLACE_ROOM_SENSOR,
+                CONF_OUTDOOR_AIR_BLOCK_ENTITY,  # Issue #1867
             )
             merged = {**self.config_entry.data, **user_input}
             for key in clearable:
@@ -2261,6 +2264,15 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             unit_of_measurement=UNIT_SYMBOL[CELSIUS if is_celsius else FAHRENHEIT],
                             mode=selector.NumberSelectorMode.BOX,
                         )
+                    ),
+                    # Issue #1867: on while the outdoor air is not suitable (no window advice, no fan for outdoor air).
+                    vol.Optional(
+                        CONF_OUTDOOR_AIR_BLOCK_ENTITY,
+                        description={"suggested_value": current.get(CONF_OUTDOOR_AIR_BLOCK_ENTITY)},
+                    ): _entity_selector(
+                        self.hass,
+                        list(OUTDOOR_AIR_BLOCK_DOMAINS),
+                        keep=current.get(CONF_OUTDOOR_AIR_BLOCK_ENTITY),
                     ),
                     # Issue #1545: the fireplace / wood stove "on" signal, its room's sensor, the turn-off on leaving.
                     vol.Optional(

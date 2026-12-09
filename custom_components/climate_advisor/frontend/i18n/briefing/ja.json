@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  窓：{open}以降は開ける",
   "briefing.tldr.windows_hot_morning": "  窓：{when}までに閉める（<{threshold}）",
   "briefing.tldr.windows_humid": "  窓：当面は閉める — 外が湿っているため{has_dp, select, yes {（露点 {dew_point}）} other {}}。乾いたら計画を更新します",
+  "briefing.tldr.windows_outdoor_air": "  窓：当面は閉める — 外気が適していないため。良くなったら計画を更新します",
   "briefing.tldr.windows_open_close": "  窓：{open}に開ける～{when}までに閉める",
   "briefing.tldr.windows_veto_heat": "  窓：当面は閉める — 外気で室温が下限を下回るため",
   "briefing.tldr.windows_veto_warm": "  窓：当面は閉める — 外気がまだ室温より涼しくないため",

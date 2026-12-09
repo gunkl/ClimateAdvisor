@@ -494,6 +494,15 @@ SENTENCES: dict[str, Sentence] = dict(
             "applied by timeline_surfaces.apply_direction_veto on every read; never stored in the latched plan",
         ),
         _s(
+            "held.direction_veto.outdoor_air",
+            "Keep windows closed for now — the outdoor air isn't suitable right now.",
+            {},
+            'the zone\'s "Outdoor air not suitable" entity (Issue #1867, R3b surface layer)',
+            "a window period is running, the windows are shut, and the user's entity says the outdoor air is not "
+            "suitable (poor air quality, pollen, smoke)",
+            "applied by timeline_surfaces.apply_direction_veto on every read; never stored in the latched plan",
+        ),
+        _s(
             "held.pause",
             "{base} It applies when the door or window closes.",
             {"base": "text"},

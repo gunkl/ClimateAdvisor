@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Вікна: відчинити від {open}",
   "briefing.tldr.windows_hot_morning": "  Вікна: зачинити до {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Вікна: поки зачинені — надворі волого{has_dp, select, yes { (точка роси {dew_point})} other {}}; оновлю план, коли стане сухіше",
+  "briefing.tldr.windows_outdoor_air": "  Вікна: поки зачинені — зовнішнє повітря не підходить; оновлю план, коли це мине",
   "briefing.tldr.windows_open_close": "  Вікна: відчинити {open} – зачинити до {when}",
   "briefing.tldr.windows_veto_heat": "  Вікна: зачинені — повітря ззовні надто охолодить дім",
   "briefing.tldr.windows_veto_warm": "  Вікна: зачинені — надворі ще не прохолодніше",

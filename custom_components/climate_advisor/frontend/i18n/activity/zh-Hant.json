@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "風扇溫控器檢查 — {why}",
   "activity.reason_fireplace_fan_stop": "壁爐開啟：風扇已關閉",
   "activity.reason_fireplace_hold": "壁爐開啟：暖氣維持在離家溫度",
+  "activity.reason_outdoor_air_fan_stop": "戶外空氣不適宜：已停止通風",
   "activity.reason_flat_band": "固定舒適溫度範圍（無法解析範圍）",
   "activity.reason_grace_expired_repause": "寬限期到期 — 門窗仍開啟，再次暫停",
   "activity.reason_grace_nv": "寬限期到期 — 自然通風：戶外 {outdoor} < 室內 {indoor}，戶外 {outdoor} ≤ {threshold}",

@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "Prüfung des Thermostat-Ventilators — {why}",
   "activity.reason_fireplace_fan_stop": "Kamin an: Der Ventilator wurde ausgeschaltet",
   "activity.reason_fireplace_hold": "Kamin an: Heizung auf der Abwesenheitstemperatur",
+  "activity.reason_outdoor_air_fan_stop": "Außenluft nicht geeignet: Lüftung gestoppt",
   "activity.reason_flat_band": "flacher Komfortbereich (Ermittlung nicht verfügbar)",
   "activity.reason_grace_expired_repause": "Pausenzeit abgelaufen — Tür/Fenster noch offen, erneut pausiert",
   "activity.reason_grace_nv": "Pausenzeit abgelaufen — natürliche Lüftung: außen {outdoor} < innen {indoor}, außen {outdoor} ≤ {threshold}",

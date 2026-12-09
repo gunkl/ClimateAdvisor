@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "Usługa pogodowa nie podaje prognozy",
-      "description": "Usługa pogodowa {entity_id} używana przez {zone} nie podaje prognozy dziennej, dwa razy dziennej ani godzinowej, więc Climate Advisor planuje każdy dzień na podstawie bieżącej temperatury na zewnątrz. Wybierz inną usługę pogodową w sekcji „Ustawienia podstawowe” strefy."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Usługa pogodowa nie podaje prognozy",
+            "description": "Usługa pogodowa {entity_id} używana przez {zone} nie podaje prognozy dziennej, dwa razy dziennej ani godzinowej, więc Climate Advisor planuje każdy dzień na podstawie bieżącej temperatury na zewnątrz. Wybierz poniżej usługę pogodową, która podaje prognozę, i zatwierdź. Zmienia to usługę pogodową w sekcji „Ustawienia podstawowe” strefy; potem przeładuj Climate Advisor, aby jej użyć.",
+            "data": {
+              "weather_entity": "Usługa pogodowa"
+            },
+            "data_description": {
+              "weather_entity": "Integracja pogodowa, z której Climate Advisor korzysta przy prognozach i warunkach na zewnątrz."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "Ta usługa pogodowa nie podaje prognozy dziennej, dwa razy dziennej ani godzinowej, więc Climate Advisor planowałby każdy dzień na podstawie bieżącej temperatury na zewnątrz. Zatwierdź ponownie, aby ją zachować, lub wybierz inną usługę pogodową."
+        }
+      }
     },
     "reload_needed": {
       "title": "Wczytaj ponownie, aby zastosować zmiany konfiguracji.",

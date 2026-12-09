@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "Il servizio meteo non fornisce previsioni",
-      "description": "Il servizio meteo {entity_id} usato da {zone} non fornisce previsioni giornaliere, due volte al giorno o orarie: Climate Advisor pianifica quindi ogni giornata in base alla temperatura esterna attuale. Scegli un altro servizio meteo nelle Impostazioni principali della zona."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Il servizio meteo non fornisce previsioni",
+            "description": "Il servizio meteo {entity_id} usato da {zone} non fornisce previsioni giornaliere, due volte al giorno o orarie: Climate Advisor pianifica quindi ogni giornata in base alla temperatura esterna attuale. Scegli qui sotto un servizio meteo che fornisca previsioni e invia. Questo cambia il servizio meteo nelle Impostazioni principali della zona; poi ricarica Climate Advisor per usarlo.",
+            "data": {
+              "weather_entity": "Servizio meteo"
+            },
+            "data_description": {
+              "weather_entity": "L’integrazione meteo che Climate Advisor usa per le previsioni e le condizioni esterne."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "Questo servizio meteo non fornisce previsioni giornaliere, due volte al giorno o orarie: Climate Advisor pianificherebbe quindi ogni giornata in base alla temperatura esterna attuale. Invia di nuovo per mantenerlo oppure scegli un altro servizio meteo."
+        }
+      }
     },
     "reload_needed": {
       "title": "Ricaricamento necessario per applicare le modifiche alla configurazione.",

@@ -156,12 +156,22 @@ The optional AI Investigator reads what Climate Advisor did and why, and writes 
 
 If you used Climate Advisor's old built-in Claude (an Anthropic API key entered in Climate Advisor), see [Moving from built-in Claude](docs/builtin-claude-removed.md). More detail: [ai-integration](docs/ai-integration.md).
 
+### Ask Home Assistant's assistant
+
+Home Assistant's own assistant can help with Climate Advisor, using the AI conversation agent you already have. In that agent's options, under **Control Home Assistant**:
+
+- tick **Device control** to ask what a zone is doing and why ("why is the heating off?"). It covers the zones whose thermostat you expose to the assistant. Works on Home Assistant 2026.10 and later.
+- tick **Home Assistant** (administrators, on Home Assistant versions that offer it) to also ask whether Climate Advisor is set up right and what a setting does. The assistant lists missing or unavailable entities, a weather service without a forecast, settings that contradict each other and open Repairs notices, each with what to do.
+
+The assistant only reads. You change settings yourself, in Climate Advisor's settings or from the Repairs notice. It sees setting values, entity names, room names, temperatures and what the zone is doing; never your GitHub token or other keys, your exact location or any log.
+
 ### Privacy
 
 Climate Advisor runs inside Home Assistant and gets weather from the weather entity you choose. It sends data outside your network only in these cases:
 
 - AI reports, if you turn AI on: your house data goes to the AI provider behind the AI Task entity. With a local model such as Ollama it stays at home. While building a report it also reads the public list of Climate Advisor issues from GitHub; nothing about your house is sent there.
 - Submitting a report as a GitHub issue, only when you press the button and have set a GitHub token under **Configure → GitHub Integration**.
+- Questions you ask Home Assistant's assistant about Climate Advisor go to that assistant's AI provider, with the data listed in [Ask Home Assistant's assistant](#ask-home-assistants-assistant).
 
 ### Multiple zones
 

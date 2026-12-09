@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "날씨 서비스가 예보를 제공하지 않음",
-      "description": "{zone}에서 사용하는 날씨 서비스 {entity_id}는 일별, 하루 두 번, 시간별 예보를 하나도 제공하지 않으므로 Climate Advisor가 현재 바깥 온도로 하루 계획을 세우고 있습니다. 구역의 핵심 설정에서 다른 날씨 서비스를 선택하세요."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "날씨 서비스가 예보를 제공하지 않음",
+            "description": "{zone}에서 사용하는 날씨 서비스 {entity_id}는 일별, 하루 두 번, 시간별 예보를 하나도 제공하지 않으므로 Climate Advisor가 현재 바깥 온도로 하루 계획을 세우고 있습니다. 아래에서 예보를 제공하는 날씨 서비스를 선택하고 제출하세요. 구역의 핵심 설정에 있는 날씨 서비스가 바뀝니다. 그런 다음 Climate Advisor를 다시 불러오면 적용됩니다.",
+            "data": {
+              "weather_entity": "날씨 서비스"
+            },
+            "data_description": {
+              "weather_entity": "Climate Advisor가 일기 예보와 실외 날씨 정보를 가져오는 데 사용하는 날씨 통합 구성요소입니다."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "이 날씨 서비스는 일별, 하루 두 번, 시간별 예보를 하나도 제공하지 않으므로 Climate Advisor가 현재 바깥 온도로 하루 계획을 세우게 됩니다. 그대로 사용하려면 다시 제출하거나 다른 날씨 서비스를 선택하세요."
+        }
+      }
     },
     "reload_needed": {
       "title": "구성 변경을 적용하려면 다시 불러오기가 필요합니다.",

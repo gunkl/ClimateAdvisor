@@ -316,6 +316,8 @@ class TestCoordinatorForecastSource:
         args, kwargs = ir.async_create_issue.call_args
         assert args[2] == "weather_no_forecast_Z1" and kwargs["translation_key"] == "weather_no_forecast"
         assert kwargs["translation_placeholders"] == {"zone": "House", "entity_id": _WEATHER}
+        # Issue #1864: the notice has a fix step (choose another weather service) aimed at this zone
+        assert kwargs["is_fixable"] is True and kwargs["data"] == {"entry_id": "Z1"}
         assert len([r for r in caplog.records if "offers no forecast" in r.message]) == 1
         coord.hass.states.get.return_value.attributes["supported_features"] = _NWS_FEATURES
         _, ir = _run(coord._get_forecast_data)

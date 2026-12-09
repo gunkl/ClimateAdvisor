@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.28] — 2026-12-09
+
+### Added
+- #1864: Home Assistant's AI assistant can now help with Climate Advisor. If you have an AI assistant set up in Home Assistant, it can check a zone's setup and tell you what to fix (a missing or unavailable entity, a weather service with no forecast, settings that work against each other, open Repairs notices), explain any setting and what it is set to now, and describe what a zone is doing and why (mode, target, day type, a pause, hold or manual change). Setup help needs the admin "Home Assistant" option in your assistant's settings; describing a zone also works with "Device control", for zones whose thermostat you exposed to the assistant. The assistant only reads; it never changes a setting. Your GitHub token, other keys and passwords, your exact location and your log files are never sent to it. See [Ask Home Assistant's assistant](README.md#ask-home-assistants-assistant).
+- #1864: the Repairs notice for a weather service with no forecast now has a fix step: it shows the Weather Service setting with your current choice, and you pick another one and save it yourself.
+
+### Fixed
+- #1864: the Repairs fix step for a missing weather service now shows the name of the weather service it is about.
+
 ## [1.0.27] — 2026-12-09
 
 ### Changed

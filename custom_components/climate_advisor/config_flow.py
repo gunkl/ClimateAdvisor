@@ -592,6 +592,37 @@ HEAT_SOURCE_SELECTOR = "heat_source"  # Issue #1546: Main / Second / Both
 LIVE_SETTING_KEYS: frozenset[str] = frozenset({*SCHEDULE_TIME_KEYS, CONF_HEAT_SOURCE})
 
 
+def commit_zone_settings(
+    hass: HomeAssistant, entry: config_entries.ConfigEntry, data: dict[str, Any], *, cleared: int = 0
+) -> None:
+    """Save a zone's settings the way every options section does (Issues #573, #890, #1864).
+
+    Writes ``data`` as the entry's data. A save that changes only settings that apply live (wake-up time, bedtime,
+    heat source) needs no reload; any other change raises the zone's "reload_needed" Repairs notice, so the occupant
+    reloads Climate Advisor when ready. Shared by the options flow and the Repairs fix steps that change a setting
+    (``repairs.py``), so a fix saves exactly as the options screen would.
+    """
+    changed = {k for k in {*entry.data, *data} if entry.data.get(k) != data.get(k)}
+    live_only = bool(changed) and changed <= LIVE_SETTING_KEYS
+    hass.config_entries.async_update_entry(entry, data=data)
+    if live_only:
+        _LOGGER.info("Options section saved (wake-up time / bedtime / heat source only) — applied without a reload")
+        return
+    # Issue #812: entry-scoped issue_id + data={"entry_id": ...} so a multi-zone install's Repairs "Fix" targets THIS
+    # zone specifically, not always the first config entry — see repairs.py's ReloadNeededRepairFlow.
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"reload_needed_{entry.entry_id}",
+        is_fixable=True,
+        is_persistent=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="reload_needed",
+        data={"entry_id": entry.entry_id},
+    )
+    _LOGGER.info("Options section saved (cleared=%d) — reload not yet applied", cleared)
+
+
 def lockout_slider_range(is_celsius: bool) -> tuple[float, float, float]:
     """``(min, max, step)`` for an outdoor lockout temperature in the display unit (Issue #1699)."""
     return (-30.0, 45.0, 0.5) if is_celsius else (-20.0, 110.0, 1.0)
@@ -1352,32 +1383,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         for key in self._removed:
             data.pop(key, None)
 
-        # Issue #890: the wake-up time and bedtime apply live (the entry's update listener), so a save that changes
-        # only those two needs no reload; any other change in the same save still does.
-        changed = {k for k in {*self.config_entry.data, *data} if self.config_entry.data.get(k) != data.get(k)}
-        live_only = bool(changed) and changed <= LIVE_SETTING_KEYS
-
-        self.hass.config_entries.async_update_entry(self.config_entry, data=data)
-        if live_only:
-            _LOGGER.info("Options section saved (wake-up time / bedtime / heat source only) — applied without a reload")
-            self._updates = {}
-            self._removed = set()
-            return
-        # Issue #812: entry-scoped issue_id + data={"entry_id": ...} so a
-        # multi-zone install's Repairs "Fix" targets THIS zone specifically,
-        # not always the first config entry — see repairs.py's
-        # ReloadNeededRepairFlow/_resolve_target_entry().
-        ir.async_create_issue(
-            self.hass,
-            DOMAIN,
-            f"reload_needed_{self.config_entry.entry_id}",
-            is_fixable=True,
-            is_persistent=True,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key="reload_needed",
-            data={"entry_id": self.config_entry.entry_id},
-        )
-        _LOGGER.info("Options section saved (cleared=%d) — reload not yet applied", len(self._removed))
+        commit_zone_settings(self.hass, self.config_entry, data, cleared=len(self._removed))
 
         # Everything just flushed to config_entry.data; reset scratch state so
         # the next section's commit starts clean.

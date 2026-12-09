@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "Weather service gives no forecast",
-      "description": "The weather service {entity_id} used by {zone} gives no daily, twice-daily or hourly forecast, so Climate Advisor plans each day from the current outdoor temperature. Choose another weather service in the zone's Core Settings."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Weather service gives no forecast",
+            "description": "The weather service {entity_id} used by {zone} gives no daily, twice-daily or hourly forecast, so Climate Advisor plans each day from the current outdoor temperature. Choose a weather service that gives a forecast below and submit. This changes the Weather Service in the zone's Core Settings; reload Climate Advisor afterwards to use it.",
+            "data": {
+              "weather_entity": "Weather Service"
+            },
+            "data_description": {
+              "weather_entity": "The weather integration Climate Advisor uses for forecasts and outdoor conditions."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "This weather service gives no daily, twice-daily or hourly forecast, so Climate Advisor would plan each day from the current outdoor temperature. Submit again to keep it, or choose another weather service."
+        }
+      }
     },
     "reload_needed": {
       "title": "Reload to apply config changes required.",

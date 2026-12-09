@@ -12,6 +12,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Fixed
 - #1864: the Repairs fix step for a missing weather service now shows the name of the weather service it is about.
 
+## [1.0.27] — 2026-12-09
+
+### Changed
+- #1865: the Climate Advisor icon now shows the coloured house filling the square on a transparent background, instead of a small house on a mostly white square. It shows up larger in the integrations list, the HACS store and the sidebar.
+
 ## [1.0.26] — 2026-12-09
 
 ### Fixed

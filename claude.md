@@ -37,6 +37,10 @@ When investigating any symptom (wrong values, unexpected behavior, report inaccu
 
 Skipping to code without completing steps 1–3 is a process violation. The Coordinator must redirect the agent to restart from step 1.
 
+### Scope and extensions — what gets built (owner decisions 2026-12-09, Issue #1852)
+
+Before proposing, building, replying to or triaging any feature or enhancement request, read `docs/scope-and-extensions.md`. Climate Advisor owns thermostats, the HVAC equipment it must coordinate, the smarts and safety; for shades, dampers, valves, extra fans, prices, schedules and costing it publishes signals and inputs and the home's own automations do the rest. Answer first with how to do it today; never call an idea good, and never promise a feature: scope is the owner's decision. A change Home Assistant core would reject needs a stated reason.
+
 ### Scope Facts — check these before calling anything a bug (Issue #1197)
 
 Every investigation brief (including every subagent prompt) must carry these, because the code alone suggests otherwise:

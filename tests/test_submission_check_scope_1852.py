@@ -252,3 +252,16 @@ def test_the_prompt_applies_the_scope_page():
     assert "${{" not in prompt
     # still read-only: the same four tools
     assert '--allowedTools "Read,Glob,Grep,Write"' in step["with"]["claude_args"]
+
+
+def test_the_scope_verdict_keeps_its_slot_when_findings_fill_the_list():
+    moved = [
+        {"level": "missing", "text": "Whether to split this into two issues."},
+        {"level": "missing", "text": "Whether this is a bug or a feature."},
+        {"level": "suggestion", "text": "The scope of the fan change."},
+    ]
+    ai = dict(FEATURE_AI, findings=moved, for_maintainer=["Other note.", "Scope: input (section 2 step 3)."])
+    text, _ = sc.compose_comment(_check(), ai, REPO)
+    items = _heading_items(text, sc.H_MAINTAINER)
+    assert items[0] == "Scope: input (section 2 step 3)."
+    assert len(items) == sc.AI_MAX_FOR_MAINTAINER

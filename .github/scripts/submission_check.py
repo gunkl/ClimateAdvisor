@@ -598,9 +598,11 @@ def compose_comment(check: dict[str, Any], ai_review: dict[str, Any] | None, rep
                     continue
             findings.append({"level": level, "text": text})
         addressed = _ai_strings(ai_review.get("addressed"), repo, AI_MAX_ADDRESSED) if later else []
-        for_maintainer = (for_maintainer + _ai_strings(ai_review.get("for_maintainer"), repo, AI_MAX_FOR_MAINTAINER))[
-            :AI_MAX_FOR_MAINTAINER
-        ]
+        ai_for_maintainer = _ai_strings(ai_review.get("for_maintainer"), repo, AI_MAX_FOR_MAINTAINER)
+        # Issue #1852: the scope verdict always keeps its slot, ahead of findings moved here.
+        verdict = [t for t in ai_for_maintainer if t.lower().startswith("scope:")][:1]
+        rest = [t for t in ai_for_maintainer if t not in verdict]
+        for_maintainer = (verdict + for_maintainer + rest)[:AI_MAX_FOR_MAINTAINER]
         step = ai_review.get("next_step")
         next_step = sanitise_ai_text(step, repo) if isinstance(step, str) else ""
         how_today = [_link_docs(t, repo) for t in _ai_strings(ai_review.get("how_today"), repo, AI_MAX_HOW_TODAY)]

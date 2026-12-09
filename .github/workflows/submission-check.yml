@@ -19,6 +19,11 @@ name: Submission check
 # Issue #1700: round 2 builds on round 1. prepare writes the round, what the previous check said and the attached
 # files into submission.json; the AI returns what the update settled, at most 3 items still missing, one next step,
 # and the maintainer's own decisions in a separate list.
+#
+# Issue #1852: feature and enhancement requests (and bugs that are really requests) are answered from
+# docs/scope-and-extensions.md: how to do it today first, the open issues that track related work, and a scope
+# verdict for the maintainer. The AI never says yes or no and never promises a feature. Tests:
+# tests/test_submission_check_scope_1852.py.
 
 on:
   issues:
@@ -145,9 +150,9 @@ jobs:
 
             The round. "round" in submission.json is 1 for the first check and 2 for the check after the
             author's first edit, push or reply (3 or more only when the maintainer asked for a recheck).
-            From round 2 on, "previous_check" holds what the last check said (addressed, missing, suggestions,
-            for_maintainer, next_step) and "author_comments" holds the author's replies. Round 2 must build on
-            round 1:
+            From round 2 on, "previous_check" holds what the last check said (how_today, related_issues,
+            addressed, missing, suggestions, for_maintainer, next_step) and "author_comments" holds the
+            author's replies. Round 2 must build on round 1:
             - Read the replies and the current body first. Under "addressed", list each earlier point the
               author has now settled, in a few words with the detail they gave.
             - Don't repeat an earlier point the author has answered, in any layout. A reply that gives the
@@ -173,8 +178,32 @@ jobs:
             its scope are for the maintainer to decide, even when the author offered. Put them under
             "for_maintainer", never in "findings".
 
+            Feature and enhancement requests. Read docs/scope-and-extensions.md in full, especially section 2
+            ("How a request is judged") and section 4 ("The submission check's answers"). Apply it to a
+            feature or enhancement request, and to a bug report that is really a request: the feature already
+            exists, a setting does it, or an automation or template on Climate Advisor's entities does it.
+            - "how_today": up to 3 short plain items saying how to do it today with existing features,
+              settings or entities, or an example automation or template. Name the doc file where it is
+              explained, as a bare path such as docs/configuration-options.md, with the section name. Check
+              docs/ before you name a feature or setting: only what really exists. Empty when nothing
+              applies, and for anything that isn't a request.
+            - "related_issues": up to 3 numbers of open issues from "similar_issues" that track related work.
+              The comment says "Related work is tracked in #N", with no dates or promises. Empty when none.
+            - A scope verdict as one "for_maintainer" item, first in that list: one of owned, signal, input
+              or out of scope, and the section of docs/scope-and-extensions.md that applies, for example
+              "Scope: signal (section 1, signals not control; section 2 step 3)." For owned, also say
+              whether the data that section 2 step 2 asks for is there.
+            - A pull request that adds a feature: in "for_maintainer", say which part of section 1 it falls
+              under, a simpler signal or automation if one would do, and anything Home Assistant core would
+              reject (section 5).
+            Never say yes or no, never call the idea good or bad, and never promise or predict a feature:
+            the maintainer decides scope. On round 2 or later, leave "how_today" and "related_issues" empty
+            when "previous_check" already gave the same answer.
+
             Write ONLY the file ai-output/ai_review.json, as JSON:
-            {"addressed": ["<an earlier point the update settled>"],
+            {"how_today": ["<how to do it today with what exists, naming the doc file>"],
+             "related_issues": [<an open issue number from similar_issues>],
+             "addressed": ["<an earlier point the update settled>"],
              "findings": [{"level": "missing" | "suggestion", "text": "<one or two plain sentences>"}],
              "next_step": "<the single most useful concrete action for the author, or empty>",
              "for_maintainer": ["<a decision for the maintainer, in one sentence>"]}
@@ -182,8 +211,10 @@ jobs:
             At most 6 findings, the most useful first (at most 3 of them "missing" from round 2 on). An empty
             list means it looks complete. "addressed" is empty on round 1. "next_step" names one concrete
             thing to do, for example "Attach climate_advisor_chart_log.json covering Nov 12 to 14."; leave it
-            empty when nothing is needed. At most 3 "for_maintainer" items.
-            Be friendly and specific; no @-mentions, no links. Don't judge whether the idea is good.
+            empty when nothing is needed. At most 3 "for_maintainer" items, 3 "how_today" items and 3
+            "related_issues".
+            Be friendly and specific; no @-mentions, no links (a bare doc path is fine).
+            Don't judge whether the idea is good.
       - if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

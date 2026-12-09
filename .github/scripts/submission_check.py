@@ -478,6 +478,10 @@ AI_MAX_FINDINGS = 6
 AI_MAX_MISSING_LATER = 3  # round 2 on: only what still blocks the maintainer
 AI_MAX_ADDRESSED = 6
 AI_MAX_FOR_MAINTAINER = 3
+# Issue #1852: a feature or enhancement request is answered first with how to do it today, and related open issues.
+AI_MAX_HOW_TODAY = 3
+AI_MAX_RELATED = 3
+AI_MAX_DOC_LINKS = 3  # doc paths turned into links, per item
 
 # Issue #1700: headings of the comment's sections (parse_previous_check reads them back on the next round).
 H_SETTLED = "What your update settled"
@@ -486,6 +490,8 @@ H_STILL_MISSING = "Still missing"
 H_NEXT = "Next step:"
 H_SUGGESTIONS = "Suggestions"
 H_MAINTAINER = "For the maintainer"
+H_HOW_TODAY = "How to do it today"
+RELATED_PREFIX = "Related work is tracked in"
 
 # Issue #1700: splitting, bug vs feature and scope are the maintainer's calls, never the author's gap.
 _MAINTAINER_CALL_RE = re.compile(
@@ -506,6 +512,48 @@ def _ai_strings(value: Any, repo: str, cap: int) -> list[str]:
     return [t for t in out if t][:cap]
 
 
+# Issue #1852: a bare doc path (docs/name.md, optionally #anchor, optionally in backticks) becomes a link into this
+# repository. Only these characters, and no "..", so the link can't leave the repository's docs folder.
+_DOC_PATH_RE = re.compile(
+    r"(?<![\w/.\[(#-])(`?)(docs/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md)(#[A-Za-z0-9_-]+)?\1(?![\w/\])])"
+)
+
+
+def _link_docs(text: str, repo: str) -> str:
+    """Turn up to AI_MAX_DOC_LINKS bare doc paths in already-sanitised text into links to this repository's docs."""
+
+    def link(m: re.Match[str]) -> str:
+        path, anchor = m.group(2), m.group(3) or ""
+        return f"[{path}](https://github.com/{repo}/blob/main/{path}{anchor})"
+
+    return _DOC_PATH_RE.sub(link, text, count=AI_MAX_DOC_LINKS)
+
+
+def _related_issues(value: Any, check: dict[str, Any]) -> list[int]:
+    """Issue #1852: at most AI_MAX_RELATED distinct positive issue numbers, never the submission itself.
+
+    When the check lists the open similar issues (``similar_open``), only those count: the AI can't send a
+    cross-reference to an issue that wasn't among the ones it was given.
+    """
+    if not isinstance(value, list):
+        return []
+    allowed = check.get("similar_open")
+    out: list[int] = []
+    for n in value:
+        if type(n) is not int or n <= 0 or n == check.get("number") or n in out:
+            continue
+        if isinstance(allowed, list) and n not in allowed:
+            continue
+        out.append(n)
+    return out[:AI_MAX_RELATED]
+
+
+def related_line(numbers: list[int]) -> str:
+    refs = [f"#{n}" for n in numbers]
+    joined = refs[0] if len(refs) == 1 else ", ".join(refs[:-1]) + " and " + refs[-1]
+    return f"{RELATED_PREFIX} {joined}."
+
+
 def _unquoted_conflict(text: str) -> bool:
     return bool(_CONFLICT_RE.search(text)) and len(_QUOTE_RE.findall(text)) < 2
 
@@ -517,6 +565,10 @@ def compose_comment(check: dict[str, Any], ai_review: dict[str, Any] | None, rep
     concrete action) and ``for_maintainer`` (decisions that are the maintainer's, not gaps). An older
     ``ai_review.json`` without them renders as before. From round 2 on, the comment opens with what the update
     settled and keeps at most three AI items under "Still missing".
+
+    Issue #1852: for a feature or enhancement request the AI may also return ``how_today`` (how to do it today
+    with what exists) and ``related_issues`` (open issues tracking related work). They open the comment, before
+    anything missing. An ``ai_review.json`` without them renders exactly as before.
     """
     round_no = check["round"]
     later = round_no > 1
@@ -525,6 +577,8 @@ def compose_comment(check: dict[str, Any], ai_review: dict[str, Any] | None, rep
     addressed: list[str] = []
     for_maintainer: list[str] = []
     next_step = ""
+    how_today: list[str] = []
+    related: list[int] = []
     if ai_review:
         ai_missing = 0
         raw = ai_review.get("findings")
@@ -544,11 +598,15 @@ def compose_comment(check: dict[str, Any], ai_review: dict[str, Any] | None, rep
                     continue
             findings.append({"level": level, "text": text})
         addressed = _ai_strings(ai_review.get("addressed"), repo, AI_MAX_ADDRESSED) if later else []
-        for_maintainer = (for_maintainer + _ai_strings(ai_review.get("for_maintainer"), repo, AI_MAX_FOR_MAINTAINER))[
-            :AI_MAX_FOR_MAINTAINER
-        ]
+        ai_for_maintainer = _ai_strings(ai_review.get("for_maintainer"), repo, AI_MAX_FOR_MAINTAINER)
+        # Issue #1852: the scope verdict always keeps its slot, ahead of findings moved here.
+        verdict = [t for t in ai_for_maintainer if t.lower().startswith("scope:")][:1]
+        rest = [t for t in ai_for_maintainer if t not in verdict]
+        for_maintainer = (verdict + for_maintainer + rest)[:AI_MAX_FOR_MAINTAINER]
         step = ai_review.get("next_step")
         next_step = sanitise_ai_text(step, repo) if isinstance(step, str) else ""
+        how_today = [_link_docs(t, repo) for t in _ai_strings(ai_review.get("how_today"), repo, AI_MAX_HOW_TODAY)]
+        related = _related_issues(ai_review.get("related_issues"), check)
     missing = [f["text"] for f in findings if f["level"] == "missing"]
     suggestions = [f["text"] for f in findings if f["level"] == "suggestion"]
     complete = not missing
@@ -566,6 +624,14 @@ def compose_comment(check: dict[str, Any], ai_review: dict[str, Any] | None, rep
             out.append(f"**{heading}**")
             out.extend(f"- {t}" for t in items)
 
+    # Issue #1852: how to do it today, and where related work is tracked, come first
+    if how_today:
+        out.append(f"**{H_HOW_TODAY}**")
+        out.extend(f"- {t}" for t in how_today)
+        out.append("")
+    if related:
+        out.append(related_line(related))
+        out.append("")
     if later:
         out.append("Thanks for the update.")
         section(H_SETTLED, addressed)
@@ -615,6 +681,7 @@ _SECTION_KEYS = {
     H_STILL_MISSING: "missing",
     H_SUGGESTIONS: "suggestions",
     H_MAINTAINER: "for_maintainer",
+    H_HOW_TODAY: "how_today",
 }
 _HEADING_RE = re.compile(r"^\*\*(.+?)\*\*\s*(.*)$")
 
@@ -623,7 +690,8 @@ def parse_previous_check(body: str) -> dict[str, Any] | None:
     """Issue #1700: what one of the check's own comments said, read back from its sections, or None.
 
     Reads both the round-1 layout (Missing / Suggestions) and the later one (settled / Still missing / Next step
-    / For the maintainer), so round 2 can build on round 1.
+    / For the maintainer), so round 2 can build on round 1. Issue #1852: also "How to do it today" and the
+    "Related work is tracked in" line.
     """
     marker = parse_marker(body)
     if marker is None:
@@ -636,6 +704,8 @@ def parse_previous_check(body: str) -> dict[str, Any] | None:
         "suggestions": [],
         "for_maintainer": [],
         "next_step": "",
+        "how_today": [],
+        "related_issues": [],
     }
     key: str | None = None
     for line in body.splitlines():
@@ -652,6 +722,8 @@ def parse_previous_check(body: str) -> dict[str, Any] | None:
             continue
         else:
             key = None
+            if line.startswith(RELATED_PREFIX):
+                prev["related_issues"] = [int(n) for n in re.findall(r"#(\d+)", line)]
     return prev
 
 
@@ -829,6 +901,8 @@ def cmd_prepare() -> None:
         "labels": sorted(labels),
         "ai_allowed": allowed,
         "ai_reason": reason,
+        # Issue #1852: the only issues the comment may say track related work
+        "similar_open": [i["number"] for i in similar if i["state"] == "open"],
     }
     (out_dir / "check.json").write_text(json.dumps(check, indent=1), encoding="utf-8")
     (out_dir / "submission.json").write_text(json.dumps(submission, indent=1), encoding="utf-8")

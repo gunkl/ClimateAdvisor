@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.23] — 2026-12-09
+
+### Internal
+- #1852 (project process only, nothing changes in your house): a new page, [Scope and extensions](docs/scope-and-extensions.md), sets out what Climate Advisor builds and what each home builds on it with its own automations. The automatic submission check now follows it for feature requests, and for bug reports that turn out to be requests: its comment starts with how to do it today with what already exists, linking the guide, says when related work is tracked in an open issue, and gives the maintainer a short note on where the request fits. It never says yes or no and never promises a feature.
+
 ## [1.0.22] — 2026-12-08
 
 ### Internal

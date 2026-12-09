@@ -69,6 +69,11 @@ A workflow (`.github/workflows/submission-check.yml`) reads every new issue and 
   - **Second round:** it builds on the first. It reads your edits and replies, lists **what your update settled**, then what's **still missing** (at most three items from the AI review). Your replies count: if a comment gives the form's parts, it doesn't ask for the form again.
   - **Next step:** the one most useful thing to do now, such as a file to attach.
   - **For the maintainer:** decisions that are the maintainer's, not gaps in your submission: whether to split it, whether it's a bug or a feature, and its scope. They never count as missing.
+- **Feature requests** (and bug reports that turn out to be requests): the check follows [Scope and extensions](docs/scope-and-extensions.md).
+  - **How to do it today:** first, up to three ways to get what you asked for with what already exists (a feature, a setting, an entity, or an example automation or template), with a link to the guide that explains it.
+  - **Related work:** when an open issue already tracks something related, it says "Related work is tracked in #N". No dates, no promises.
+  - **Scope, for the maintainer:** a short note on where the request fits (owned, signal, input or out of scope) and which part of the scope page says so. For a pull request that adds a feature, it also notes a simpler signal or automation that would do, and anything Home Assistant core would turn down.
+  - It never says yes or no and never promises a feature: the maintainer decides.
 - **Labels:**
   - `needs-info` while something is missing;
   - `submission: complete` once nothing is missing;

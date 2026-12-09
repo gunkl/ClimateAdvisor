@@ -4,6 +4,10 @@ Owner decisions, 2026-12-09 (Issue #1852). This page decides whether a request i
 what already exists, or met with the smallest helper that lets every home do it themselves. The submission check
 uses it to answer feature requests, and every reply, review and issue triage follows it.
 
+**Today and planned.** Some of what this page describes already exists and some is planned. Where it matters, the
+page says which: "today" is in Climate Advisor now; "planned" is decided but not built, and an answer to a request
+never presents it as available.
+
 The aim: Climate Advisor is very good at one job, and it publishes what it knows so that each home can customise
 the rest with Home Assistant's own tools. Room balancing is the model. Climate Advisor works out which rooms need
 heat or cooling and publishes it; each home's own automations move its dampers, valves and registers. Nobody gets a
@@ -26,9 +30,9 @@ feature built for their house alone.
 **Owns the smarts, the home owns the device (signals, not control):**
 - Shades, dampers, registers, valves, floor-loop actuators and additional fans.
 - Climate Advisor works out what would help: which rooms need heat or cooling, their priority, the comfort target,
-  when sun or outside air helps. It publishes that as entities and attributes. The home's own automation, or a
-  blueprint we ship, moves the device. Examples: the steering entities for dampers, the `heating_system` attribute on
-  room sensors, Windows recommended.
+  when sun or outside air helps. It publishes that as entities and attributes. The home's own automation moves the
+  device (official blueprints for this are planned; none ship yet, see section 3). Examples that exist today: the
+  steering entities for dampers, the `heating_system` attribute on room sensors, Windows recommended.
 - **A new signal is built only when Climate Advisor knows something users can't easily get**, such as learned house
   behaviour, its own plan, or a room's demand against the comfort range in force. When Home Assistant or Climate
   Advisor's existing entities already carry what's needed, the answer is an automation, not a new signal.
@@ -42,13 +46,24 @@ feature built for their house alone.
   during an expensive period, such as pre-cooling. Which hours are expensive comes from the home, as a setting or any
   on/off entity. No price figures or tariffs live inside Climate Advisor.
 - **Schedules:** each zone has one wake-up time and one bedtime, both entities, plus occupancy. Workday sensors,
-  calendars and schedule helpers set them through automations. We provide examples and a blueprint, never a
+  calendars and schedule helpers set them through automations. Today the docs explain the two entities
+  (docs/configuration-options.md, "Wake-up time and Bedtime as entities"); an official blueprint is planned. Never a
   schedule engine.
-- **Costing:** Climate Advisor publishes heating, cooling and fan runtime per day, and runtime saved compared with not
-  using Climate Advisor, which only it can estimate from what it has learned. Home Assistant and the home turn that
-  into energy and money with their own power figures and tariffs (Energy dashboard, utility meters, templates). The
-  built-in per-kWh estimate is phased out: the runtime and savings entities ship with an example template that
-  rebuilds today's figure, a Home Assistant repair notice runs for a few releases, then the estimate is removed.
+- **Costing:** Home Assistant and the home turn heating and cooling into energy and money, with their own power
+  figures and tariffs (Energy dashboard, utility meters, templates). Climate Advisor shares what only it knows.
+  - **Today:** Climate Advisor has a built-in estimate from one flat price: the Energy Rate, Heating Power and Cooling
+    Power settings (docs/configuration-options.md, "Learning & Behavior") let the dashboard estimate each day's cost.
+    Anything else, such as a price that changes through the day, a gas furnace or a measured power reading, is done
+    with Home Assistant's own tools: a template binary sensor for "the thermostat is heating" (or cooling), a
+    history_stats sensor on it for the hours per day, a template that multiplies the hours by the power and the price,
+    and a utility meter to add it up. For a price that changes through the day, the template is the power times the
+    price sensor while the thermostat runs (0 otherwise), and the Integration helper adds it up hour by hour. An
+    example history_stats sensor is in docs/balancing-manual-registers.md ("Step 3").
+  - **Planned (#1564), not built yet:** entities for heating, cooling and fan runtime per day, and for runtime saved
+    compared with not using Climate Advisor, which only it can estimate from what it has learned. These entities don't
+    exist yet. When they ship, they come with an example template that rebuilds today's cost figure; then the built-in
+    per-kWh estimate is phased out: a Home Assistant repair notice runs for a few releases, then the estimate is
+    removed.
 - **Device-specific code:** any Home Assistant entity can be an input, whether a switch, helper, binary sensor or
   template.
 
@@ -76,9 +91,12 @@ feature built for their house alone.
 
 ## 3. Contributions we welcome
 
-- **Blueprints and example automations** built on published entities. We ship and test a small official set for
-  the common needs, such as dampers and valves from room steering, and wake-up time and bedtime from schedules.
-  Community blueprints come in by PR with owner review, and are linked from the docs.
+- **Blueprints and example automations** built on published entities. Planned: a small official set of blueprints,
+  shipped and tested, for the common needs, such as dampers and valves from room steering, and wake-up time and
+  bedtime from schedules. None ship yet. Today the examples live in the docs: docs/configuration-options.md ("Rooms
+  that steer the thermostat", a damper automation), docs/room-radiator-valves.md (valves and TRVs) and
+  docs/balancing-manual-registers.md (hand-set registers). Community blueprints come in by PR with owner review, and
+  are linked from the docs.
 - **New published signals**, when the rule in section 1 holds.
 - **New input types:** an input that accepts any reasonable Home Assistant entity.
 - **Device and thermostat fixes**, so a device works with existing behaviour (fan-mode names, missing attributes).
@@ -91,8 +109,12 @@ feature built for their house alone.
 The submission check (`.github/workflows/submission-check.yml`, see CONTRIBUTING.md) applies this page to feature
 and enhancement requests, including bugs that are really requests:
 
-- It answers first with **how to do it today**: existing features, settings and entities, or an example automation
-  or template, linking the doc.
+- It opens with **a short, friendly paragraph** in plain words to the person who asked: what Climate Advisor
+  focuses on, how it handles this kind of request and why, what they can do now, and a link to this page.
+- Then **how to do it today**: existing features, settings and entities, or an example automation or template,
+  linking the doc. Only what exists today; planned work is pointed to its issue instead.
+- A feature request is not asked for measured data, logs or versions, unless it changes how Climate Advisor controls
+  the heating, cooling or fans (section 2, step 2).
 - When related work is tracked in an open issue, it says "related work is tracked in #N", with no dates or promises.
 - It drafts a scope verdict for the maintainer, naming the part of section 1 or 2 that applies: owned, signal, input,
   or out of scope.
@@ -111,12 +133,12 @@ was the first.
   meets core's quality rules anyway, ready if the core team picks it, and it takes part in core's own learning design
   ("Climate data: calculate insights", discussion 1514 in the home-assistant/architecture repository), offering its learning as a reference or
   library. Climate Advisor stays the advanced layer on top of whatever core ships.
-- **The dashboard becomes a companion** that reads only entities, attributes and services the integration publishes
-  anyway, so anyone can build their own view. This happens gradually, starting now: new information is published as
-  entities or attributes first and the panel reads those; existing panel-only data moves over a few releases; the
-  companion split comes last.
-- **The learning models and forecast maths move into a separate Python library**, gradually, logic first, behind
-  tests.
+- **Direction: the dashboard becomes a companion** that reads only entities, attributes and services the
+  integration publishes anyway, so anyone can build their own view. This is gradual: from now on, new information is
+  published as entities or attributes first and the panel reads those; existing panel-only data moves over a few
+  releases; the companion split comes last. Today the dashboard is still part of the integration.
+- **Direction: the learning models and forecast maths move into a separate Python library**, gradually, logic first,
+  behind tests. There is no separate library yet.
 - **Kept in the integration:** the AI Investigator, which uses Home Assistant's AI Task and stores no keys; and filing
   issues to GitHub with a stored token. Filing is a known gap against core's rule that outside services go through a
   library.
@@ -127,10 +149,10 @@ was the first.
 |---|---|---|
 | Shades and sun (#1028) | Moving blinds: an automation. Irradiance and window-exposure inputs: the owner's decision (section 2, requests that touch learning) | First say whether the learned sun effect copes with shades; if not, how to move the shades from the sun's position, outdoor temperature and forecast |
 | Positional valve or damper % (#1813) | Covered by what's published | A TRV follows the zone's Heat Threshold; a positional damper follows a template on the room's comfort delta, gated by comfort demand. Closed as not planned |
-| Balancing follow-up, damper blueprint, damper positions (#1847) | Follow-up report: in, only Climate Advisor knows the before and after. Blueprint: in, official set. Damper positions as an input: waits until a home asks | — |
+| Balancing follow-up, damper blueprint, damper positions (#1847) | Follow-up report: in, only Climate Advisor knows the before and after. Blueprint: in, planned for the official set. Damper positions as an input: waits until a home asks | — |
 | Rooms with their own ranges and priority (#1587) | Owned HVAC decision; needs the data bar | — |
 | Gas furnace cost (#1822) | Costing isn't owned | A template binary sensor for "the thermostat is heating", a history_stats sensor on it for hours per day, times the furnace's therms per hour and the rate, into a utility meter. Related work is tracked in #1564 |
 | Time-of-use from a price integration (#891) | Generic input for the expensive hours: in | Today the time-of-use schedule can be switched on and off by an entity you pick |
-| Savings (#1564) | In: runtime saved is part of the costing plan | — |
-| Schedules for workdays, shifts and holidays | No schedule engine | An automation, or the official blueprint, sets the zone's Wake-up time and Bedtime from a workday sensor, calendar or schedule helper |
+| Savings (#1564) | In: runtime saved is part of the costing plan (planned, not built yet) | — |
+| Schedules for workdays, shifts and holidays | No schedule engine | An automation sets the zone's Wake-up time and Bedtime from a workday sensor, calendar or schedule helper (an official blueprint is planned, none ships yet) |
 | Run the blower when HVAC has been idle; timed fan cycles with windows open (discussion 1831) | Out: an automation can do both, the first works against the moisture rule after cooling, and no data shows a problem | Neither feature exists; a short automation does either |

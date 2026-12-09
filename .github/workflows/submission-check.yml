@@ -24,6 +24,11 @@ name: Submission check
 # docs/scope-and-extensions.md: how to do it today first, the open issues that track related work, and a scope
 # verdict for the maintainer. The AI never says yes or no and never promises a feature. Tests:
 # tests/test_submission_check_scope_1852.py.
+#
+# Issue #1857: a request is answered in friendly, plain words. The AI writes one short paragraph to the person
+# ("about"), which opens the comment; "how_today" is steps a home user can follow, naming only what exists today;
+# a feature request is not asked for measured data, a hypothesis marking, logs or versions unless it changes how
+# Climate Advisor controls the heating, cooling or fans. Tests: tests/test_submission_check_advice_1857.py.
 
 on:
   issues:
@@ -141,7 +146,8 @@ jobs:
             Read CONTRIBUTING.md, sections "Start with an issue", "Evidence or hypothesis: say which" and
             "How we diagnose, fix and verify", and the "Scope Facts" section of claude.md. Then judge:
             - Does it say what the person at home experiences, before the mechanism?
-            - Is a hypothesis (no data from a real house or the harness) presented as a finding?
+            - Is a hypothesis (no data from a real house or the harness) presented as a finding? (Bug reports
+              only: a feature or enhancement request follows the rules for requests below.)
             - For a PR: do "Evidence", "Root cause and origin", "States covered", "Blast radius" and
               "Mirror check" say something real about this change (not filler)? Does the diff match the
               description? Does it fix the cause at the right layer?
@@ -150,9 +156,9 @@ jobs:
 
             The round. "round" in submission.json is 1 for the first check and 2 for the check after the
             author's first edit, push or reply (3 or more only when the maintainer asked for a recheck).
-            From round 2 on, "previous_check" holds what the last check said (how_today, related_issues,
-            addressed, missing, suggestions, for_maintainer, next_step) and "author_comments" holds the
-            author's replies. Round 2 must build on round 1:
+            From round 2 on, "previous_check" holds what the last check said (about, how_today,
+            related_issues, addressed, missing, suggestions, for_maintainer, next_step) and
+            "author_comments" holds the author's replies. Round 2 must build on round 1:
             - Read the replies and the current body first. Under "addressed", list each earlier point the
               author has now settled, in a few words with the detail they gave.
             - Don't repeat an earlier point the author has answered, in any layout. A reply that gives the
@@ -182,11 +188,24 @@ jobs:
             ("How a request is judged") and section 4 ("The submission check's answers"). Apply it to a
             feature or enhancement request, and to a bug report that is really a request: the feature already
             exists, a setting does it, or an automation or template on Climate Advisor's entities does it.
-            - "how_today": up to 3 short plain items saying how to do it today with existing features,
-              settings or entities, or an example automation or template. Name the doc file where it is
-              explained, as a bare path such as docs/configuration-options.md, with the section name. Check
-              docs/ before you name a feature or setting: only what really exists. Empty when nothing
-              applies, and for anything that isn't a request.
+            - "about": one short paragraph (2 to 5 sentences, at most 800 characters) in friendly, plain,
+              human English, written to the person who filed it. Say what Climate Advisor focuses on
+              (deciding when and how the heating and cooling run, learning how the house heats and cools,
+              and safety); how it handles requests like this one, and why (for example, for costs: Home
+              Assistant already has good tools for prices and energy, so Climate Advisor shares what only it
+              knows and lets those tools do the sums, rather than building every tariff in); what they can do
+              now; and that the full approach is on docs/scope-and-extensions.md (that bare path). Thank them
+              genuinely, once. No section numbers, no labels such as "owned", "signal" or "input", no code
+              or file names other than doc paths, no yes or no, no "good idea", no promises or dates. Empty
+              for anything that isn't a request.
+            - "how_today": up to 3 items in plain words a home user can follow: what to create in Home
+              Assistant, step by step, in a sentence or two each, naming the doc file where it is explained
+              as a bare path such as docs/configuration-options.md, with the section's name (not its number).
+              Only features that exist today in this repository: check docs/ and the code
+              (custom_components/climate_advisor/) before you name an entity, a setting or a blueprint. Never
+              present planned work as available, even when docs/scope-and-extensions.md describes it: point
+              to its issue with "related_issues" instead. Empty when nothing applies, and for anything that
+              isn't a request.
             - "related_issues": up to 3 numbers of open issues from "similar_issues" that track related work.
               The comment says "Related work is tracked in #N", with no dates or promises. Empty when none.
             - A scope verdict as one "for_maintainer" item, first in that list: one of owned, signal, input
@@ -196,12 +215,22 @@ jobs:
             - A pull request that adds a feature: in "for_maintainer", say which part of section 1 it falls
               under, a simpler signal or automation if one would do, and anything Home Assistant core would
               reject (section 5).
+            - Evidence for a request. For a feature or enhancement request, do NOT ask for measured data,
+              evidence, marking it as a hypothesis, diagnostics, logs or versions. The one exception is a
+              request that changes how Climate Advisor controls the heating, cooling or fans (an owned HVAC
+              behaviour change): there, data from a real home is what the maintainer needs, so ask for it
+              once, kindly.
+            - Findings for a request are about understanding the need: what they want to get at home, and
+              how they handle it today. None, when the request already says both.
+            - "next_step" for a request: usually to try the how-today route, or, when the need isn't clear,
+              to say in a sentence what they want to get at home.
             Never say yes or no, never call the idea good or bad, and never promise or predict a feature:
-            the maintainer decides scope. On round 2 or later, leave "how_today" and "related_issues" empty
-            when "previous_check" already gave the same answer.
+            the maintainer decides scope. On round 2 or later, leave "about", "how_today" and
+            "related_issues" empty when "previous_check" already gave the same answer.
 
             Write ONLY the file ai-output/ai_review.json, as JSON:
-            {"how_today": ["<how to do it today with what exists, naming the doc file>"],
+            {"about": "<a short friendly paragraph to the person, for a request; otherwise empty>",
+             "how_today": ["<how to do it today with what exists, naming the doc file>"],
              "related_issues": [<an open issue number from similar_issues>],
              "addressed": ["<an earlier point the update settled>"],
              "findings": [{"level": "missing" | "suggestion", "text": "<one or two plain sentences>"}],

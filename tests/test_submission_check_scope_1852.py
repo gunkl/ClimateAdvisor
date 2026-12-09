@@ -118,9 +118,9 @@ class TestHowToday:
         assert len(re.findall(r"<!-- submission-check", text)) == 1 and "<!--" not in text.split("-->", 1)[1]
         items = _heading_items(text, HOW_TODAY)
         assert len(items) == sc.AI_MAX_HOW_TODAY == 3
-        # at most 3 doc links per item, and the AI text itself is capped at 500 characters
+        # at most 3 doc links per item, and the AI text itself is capped (700 characters since #1857)
         assert all(item.count("](https://") == 3 and "docs/d.md" in item and "/docs/d.md" not in item for item in items)
-        assert max(len(line) for line in text.splitlines()) < 800
+        assert max(len(line) for line in text.splitlines()) < 1000
 
     def test_malformed_is_ignored(self):
         for value in ("a string", [3, None, {}, ["x"]], {"a": 1}, ["", "   "]):

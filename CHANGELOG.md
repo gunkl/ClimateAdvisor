@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.24] — 2026-12-09
+
+### Internal
+- #1857 (project process only, nothing changes in your house): the automatic submission check now answers a feature request in friendly, plain words. Its comment opens with a short paragraph to the person who asked: what Climate Advisor focuses on, how it handles requests like theirs and why, what they can do now, and a link to [Scope and extensions](docs/scope-and-extensions.md). The how-to steps are written for a home user and name only what exists today. A feature request is no longer asked for the bug form's parts, measured data or versions (unless it changes how Climate Advisor controls the heating, cooling or fans); a request written without the form is pointed to the feature form's own two questions. The scope page now says plainly what exists today and what is planned: the runtime and savings entities (#1564) and official blueprints don't exist yet.
+
 ## [1.0.23] — 2026-12-09
 
 ### Internal

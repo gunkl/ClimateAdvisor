@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "Weerdienst geeft geen voorspelling",
-      "description": "De weerdienst {entity_id} van {zone} geeft geen dagelijkse, tweemaal daagse of uurlijkse voorspelling. Climate Advisor plant elke dag dus op basis van de huidige buitentemperatuur. Kies een andere weerdienst in de Kerninstellingen van de zone."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Weerdienst geeft geen voorspelling",
+            "description": "De weerdienst {entity_id} van {zone} geeft geen dagelijkse, tweemaal daagse of uurlijkse voorspelling. Climate Advisor plant elke dag dus op basis van de huidige buitentemperatuur. Kies hieronder een weerdienst die een voorspelling geeft en verstuur. Dit wijzigt de weerdienst in de Kerninstellingen van de zone; herlaad Climate Advisor daarna om hem te gebruiken.",
+            "data": {
+              "weather_entity": "Weerdienst"
+            },
+            "data_description": {
+              "weather_entity": "De weerintegratie die Climate Advisor gebruikt voor voorspellingen en de buitenomstandigheden."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "Deze weerdienst geeft geen dagelijkse, tweemaal daagse of uurlijkse voorspelling. Climate Advisor zou elke dag dus plannen op basis van de huidige buitentemperatuur. Verstuur opnieuw om hem te behouden of kies een andere weerdienst."
+        }
+      }
     },
     "reload_needed": {
       "title": "Herladen vereist om configuratiewijzigingen toe te passen.",

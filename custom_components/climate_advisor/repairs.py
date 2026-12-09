@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector
 
+from .config_flow import _weather_forecast_warnings, commit_zone_settings
 from .const import DOMAIN
 
 if TYPE_CHECKING:
@@ -48,6 +49,16 @@ def _resolve_target_entry(hass: HomeAssistant, entry_id: str | None) -> tuple[Co
     entries = hass.config_entries.async_entries(DOMAIN)
     entry = entries[0] if entries else None
     return entry, (entry.entry_id if entry else None)
+
+
+def _issue_placeholders(flow: RepairsFlow) -> dict[str, str] | None:
+    """The placeholders of the notice a fix step belongs to, for its own text (None when unknown)."""
+    try:
+        issue_id = flow.issue_id
+    except AttributeError:  # a flow built outside the flow manager (tests) has no issue
+        return None
+    issue = ir.async_get(flow.hass).async_get_issue(DOMAIN, issue_id) if isinstance(issue_id, str) else None
+    return dict(issue.translation_placeholders or {}) if issue is not None else None
 
 
 class WeatherEntityRepairFlow(RepairsFlow):
@@ -94,6 +105,7 @@ class WeatherEntityRepairFlow(RepairsFlow):
 
             return self.async_create_entry(title="", data={})
 
+        # Issue #1864: the text names the missing entity ({entity_id}), so pass the notice's own placeholders.
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
@@ -103,6 +115,7 @@ class WeatherEntityRepairFlow(RepairsFlow):
                     ),
                 }
             ),
+            description_placeholders=_issue_placeholders(self),
         )
 
 
@@ -135,6 +148,52 @@ class ReloadNeededRepairFlow(RepairsFlow):
         return self.async_show_form(step_id="init", data_schema=vol.Schema({}))
 
 
+class WeatherNoForecastRepairFlow(RepairsFlow):
+    """Fix step for "weather service gives no forecast" (Issues #1860, #1864): pick another weather service.
+
+    Owner decision 2026-12-09: a fix step only shows the right setting, prefilled with the current value and
+    explained, and the occupant saves it; nothing is written without that. Saving goes through
+    ``config_flow.commit_zone_settings``, exactly as the Core Settings screen saves it (a "reload needed" notice
+    follows). A weather service that gives no forecast either is warned about once, as on that screen.
+    """
+
+    def __init__(self, entry_id: str | None = None) -> None:
+        """Store the entry_id captured when the issue was raised."""
+        self._entry_id = entry_id
+        self._acknowledged: str | None = None
+
+    async def async_step_init(self, user_input: dict[str, str] | None = None) -> RepairsFlowResult:
+        """Show the weather service setting; save the occupant's choice."""
+        entry, _entry_id = _resolve_target_entry(self.hass, self._entry_id)
+        if entry is None:
+            return self.async_create_entry(title="", data={})
+        current = entry.data.get("weather_entity")
+        errors: dict[str, str] = {}
+        # Home Assistant opens a fix flow with ``{"issue_id": ...}`` as the first input; only a submit has the field.
+        if user_input is not None and "weather_entity" in user_input:
+            chosen = user_input["weather_entity"]
+            warnings = _weather_forecast_warnings(self.hass, chosen)
+            if warnings and self._acknowledged != chosen:
+                self._acknowledged = chosen
+                errors = warnings
+            else:
+                commit_zone_settings(self.hass, entry, {**entry.data, "weather_entity": chosen})
+                return self.async_create_entry(title="", data={})
+            current = chosen
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("weather_entity", default=current): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="weather")
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders=_issue_placeholders(self),
+        )
+
+
 async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict | None) -> RepairsFlow:
     """Create a fix flow for the given issue.
 
@@ -158,6 +217,9 @@ async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict |
     if issue_id == "weather_entity_not_found" or issue_id.startswith("weather_entity_not_found_"):
         entry_id = data.get("entry_id") if data else None
         return WeatherEntityRepairFlow(entry_id)
+    if issue_id.startswith("weather_no_forecast_"):
+        entry_id = data.get("entry_id") if data else None
+        return WeatherNoForecastRepairFlow(entry_id)
     if issue_id == "reload_needed" or issue_id.startswith("reload_needed_"):
         entry_id = data.get("entry_id") if data else None
         return ReloadNeededRepairFlow(entry_id)

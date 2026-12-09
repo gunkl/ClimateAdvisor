@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "天气服务不提供预报",
-      "description": "{zone} 使用的天气服务 {entity_id} 不提供每日、每日两次或逐小时预报，因此 Climate Advisor 正根据当前室外温度安排每一天。请在该区域的核心设置中选择其他天气服务。"
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "天气服务不提供预报",
+            "description": "{zone} 使用的天气服务 {entity_id} 不提供每日、每日两次或逐小时预报，因此 Climate Advisor 正根据当前室外温度安排每一天。请在下方选择一个提供预报的天气服务并提交。这会更改该区域核心设置中的天气服务；之后重新加载 Climate Advisor 即可使用。",
+            "data": {
+              "weather_entity": "天气服务"
+            },
+            "data_description": {
+              "weather_entity": "Climate Advisor 用于获取天气预报和室外天气状况的天气集成。"
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "此天气服务不提供每日、每日两次或逐小时预报，因此 Climate Advisor 将根据当前室外温度安排每一天。再次提交可保留此服务，或选择其他天气服务。"
+        }
+      }
     },
     "reload_needed": {
       "title": "需要重新加载以应用配置更改。",

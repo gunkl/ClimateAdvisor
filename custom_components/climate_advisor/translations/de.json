@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "Wetterdienst liefert keine Vorhersage",
-      "description": "Der Wetterdienst {entity_id} von {zone} liefert keine tägliche, zweimal tägliche oder stündliche Vorhersage. Climate Advisor plant jeden Tag daher nach der aktuellen Außentemperatur. Wähle in den Kerneinstellungen der Zone einen anderen Wetterdienst."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Wetterdienst liefert keine Vorhersage",
+            "description": "Der Wetterdienst {entity_id} von {zone} liefert keine tägliche, zweimal tägliche oder stündliche Vorhersage. Climate Advisor plant jeden Tag daher nach der aktuellen Außentemperatur. Wähle unten einen Wetterdienst mit Vorhersage und sende das Formular ab. Das ändert den Wetterdienst in den Kerneinstellungen der Zone; lade Climate Advisor danach neu, damit er verwendet wird.",
+            "data": {
+              "weather_entity": "Wetterdienst"
+            },
+            "data_description": {
+              "weather_entity": "Die Wetter-Integration, die Climate Advisor für Vorhersagen und die Außenbedingungen nutzt."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "Dieser Wetterdienst liefert keine tägliche, zweimal tägliche oder stündliche Vorhersage. Climate Advisor würde jeden Tag daher nach der aktuellen Außentemperatur planen. Sende erneut ab, um ihn beizubehalten, oder wähle einen anderen Wetterdienst."
+        }
+      }
     },
     "reload_needed": {
       "title": "Neuladen nötig, um Konfigurationsänderungen zu übernehmen.",

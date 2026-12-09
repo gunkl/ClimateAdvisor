@@ -41,6 +41,10 @@ Skipping to code without completing steps 1–3 is a process violation. The Coor
 
 Before proposing, building, replying to or triaging any feature or enhancement request, read `docs/scope-and-extensions.md`. Climate Advisor owns thermostats, the HVAC equipment it must coordinate, the smarts and safety; for shades, dampers, valves, extra fans, prices, schedules and costing it publishes signals and inputs and the home's own automations do the rest. Answer first with how to do it today; never call an idea good, and never promise a feature: scope is the owner's decision. A change Home Assistant core would reject needs a stated reason.
 
+### Home Assistant's assistant helper stays complete (Issue #1864)
+
+`llm.py` gives Home Assistant's AI assistant three read-only tools: `climate_advisor__check_setup` and `climate_advisor__explain_setting` (admin "Home Assistant" AI option only) and `climate_advisor__describe_zone` (also "Device control", only for zones whose thermostat is exposed). Tool names and which option each joins are owner decisions (one-way). Their logic and coverage lists live in `assistant_helper.py`. **Every new setting, repair notice or setup warning/error is covered by `check_setup` / `explain_setting` or listed in `assistant_helper.py` as excluded with a reason** (`REPAIR_COVERAGE`/`REPAIR_EXCLUSIONS`, `SETUP_WARNING_COVERAGE`/`SETUP_WARNING_EXCLUSIONS`, `SETTING_EXCLUSIONS`); `tests/test_assistant_helper_1864.py` fails otherwise. Data sent to the AI goes through `assistant_helper`'s redaction: never the GitHub token, any key, secret or password, an exact latitude/longitude or a log file. A repair fix step that changes a setting only shows that setting, prefilled and explained; the user saves it, through `config_flow.commit_zone_settings` (no silent writes).
+
 ### Scope Facts — check these before calling anything a bug (Issue #1197)
 
 Every investigation brief (including every subagent prompt) must carry these, because the code alone suggests otherwise:

@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "Hava durumu hizmeti tahmin vermiyor",
-      "description": "{zone} tarafından kullanılan {entity_id} hava durumu hizmeti günlük, günde iki kez veya saatlik tahmin vermiyor; bu nedenle Climate Advisor her günü mevcut dış sıcaklığa göre planlıyor. Bölgenin Temel ayarlarından başka bir hava durumu hizmeti seçin."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Hava durumu hizmeti tahmin vermiyor",
+            "description": "{zone} tarafından kullanılan {entity_id} hava durumu hizmeti günlük, günde iki kez veya saatlik tahmin vermiyor; bu nedenle Climate Advisor her günü mevcut dış sıcaklığa göre planlıyor. Aşağıdan tahmin veren bir hava durumu hizmeti seçip gönderin. Bu, bölgenin Temel ayarlarındaki hava durumu hizmetini değiştirir; ardından kullanılması için Climate Advisor'ı yeniden yükleyin.",
+            "data": {
+              "weather_entity": "Hava durumu hizmeti"
+            },
+            "data_description": {
+              "weather_entity": "Climate Advisor'ın tahminler ve dış hava koşulları için kullandığı hava durumu entegrasyonu."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "Bu hava durumu hizmeti günlük, günde iki kez veya saatlik tahmin vermiyor; bu nedenle Climate Advisor her günü mevcut dış sıcaklığa göre planlar. Korumak için yeniden gönderin veya başka bir hava durumu hizmeti seçin."
+        }
+      }
     },
     "reload_needed": {
       "title": "Yapılandırma değişikliklerini uygulamak için yeniden yüklemek gerekir.",

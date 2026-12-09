@@ -225,10 +225,12 @@ class _MockRepairsFlow:
 
     hass = None
 
-    def async_show_form(self, *, step_id, data_schema, errors=None):
+    def async_show_form(self, *, step_id, data_schema, errors=None, description_placeholders=None):
         result = {"type": "form", "step_id": step_id, "data_schema": data_schema}
         if errors:
             result["errors"] = errors
+        if description_placeholders is not None:  # Issue #1864: the notice's placeholders fill the step's text
+            result["description_placeholders"] = description_placeholders
         return result
 
     def async_create_entry(self, *, title="", data):

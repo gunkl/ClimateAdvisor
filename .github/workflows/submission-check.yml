@@ -215,6 +215,12 @@ jobs:
             - A pull request that adds a feature: in "for_maintainer", say which part of section 1 it falls
               under, a simpler signal or automation if one would do, and anything Home Assistant core would
               reject (section 5).
+            - A pull request that adds a setting (a new field in strings.json or CONFIG_METADATA), a repair
+              notice (ir.async_create_issue) or a setup warning: check that
+              custom_components/climate_advisor/assistant_helper.py covers it for Home Assistant's assistant
+              (check_setup / explain_setting) or lists it as excluded with a reason. When neither, add a
+              "for_maintainer" item: "Assistant helper: <what> is not covered by check_setup / explain_setting
+              and not excluded (Issue #1864)."
             - Evidence for a request. For a feature or enhancement request, do NOT ask for measured data,
               evidence, marking it as a hypothesis, diagnostics, logs or versions. The one exception is a
               request that changes how Climate Advisor controls the heating, cooling or fans (an owned HVAC

@@ -9885,11 +9885,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self.hass,
                     DOMAIN,
                     issue_id,
-                    is_fixable=False,
+                    # Issue #1864: fixable — the fix step shows the Weather Service setting and the occupant saves it.
+                    is_fixable=True,
                     is_persistent=False,
                     severity=ir.IssueSeverity.WARNING,
                     translation_key=ISSUE_WEATHER_NO_FORECAST,
                     translation_placeholders={"zone": self._indoor_zone_title(), "entity_id": weather_entity},
+                    data={"entry_id": getattr(self, "_entry_id", None)},
                 )
             except Exception:  # noqa: BLE001 - a notice must never break the cycle
                 _LOGGER.debug("Weather forecast Repairs notice failed", exc_info=True)

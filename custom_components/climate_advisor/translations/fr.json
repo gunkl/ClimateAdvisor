@@ -660,7 +660,23 @@
     },
     "weather_no_forecast": {
       "title": "Le service météo ne fournit aucune prévision",
-      "description": "Le service météo {entity_id} utilisé par {zone} ne fournit aucune prévision quotidienne, biquotidienne ou horaire : Climate Advisor planifie donc chaque journée à partir de la température extérieure actuelle. Choisissez un autre service météo dans les Réglages principaux de la zone."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Le service météo ne fournit aucune prévision",
+            "description": "Le service météo {entity_id} utilisé par {zone} ne fournit aucune prévision quotidienne, biquotidienne ou horaire : Climate Advisor planifie donc chaque journée à partir de la température extérieure actuelle. Choisissez ci-dessous un service météo qui fournit des prévisions, puis validez. Cela modifie le service météo dans les Réglages principaux de la zone ; rechargez ensuite Climate Advisor pour l'utiliser.",
+            "data": {
+              "weather_entity": "Service météo"
+            },
+            "data_description": {
+              "weather_entity": "L’intégration météo que Climate Advisor utilise pour les prévisions et les conditions extérieures."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "Ce service météo ne fournit aucune prévision quotidienne, biquotidienne ou horaire : Climate Advisor planifierait donc chaque journée à partir de la température extérieure actuelle. Validez à nouveau pour le conserver, ou choisissez un autre service météo."
+        }
+      }
     },
     "reload_needed": {
       "title": "Rechargement nécessaire pour appliquer les modifications.",

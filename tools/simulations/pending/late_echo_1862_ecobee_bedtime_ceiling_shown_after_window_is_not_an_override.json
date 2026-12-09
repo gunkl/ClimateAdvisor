@@ -1,0 +1,106 @@
+{
+  "description": "Issue #1862 (#1859): an ecobee-style cloud thermostat (Home Assistant reads the ecobee cloud at most once per 180 s) first shows the bedtime ceiling Climate Advisor sent 237 s after the write, after the 180 s echo window. CA's own setpoint is NOT read as the occupant: no override, no manual grace, and no setpoint retry over the value the thermostat now shows.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "20:30",
+    "wake_time": "06:30",
+    "initial_thermostat_mode": "cool",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 1800,
+    "override_confirm_seconds": 600,
+    "thermostat_echo_delay_s": 237
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.0,
+    "swing_cool_f": 1.0
+  },
+  "events": [
+    {
+      "time": "2026-12-08T19:58:00",
+      "type": "temp_update",
+      "indoor_f": 74.0,
+      "outdoor_f": 80.0,
+      "note": "A warm evening; the house sits just under the day's cooling setpoint."
+    },
+    {
+      "time": "2026-12-08T19:58:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "cool",
+      "hvac_action": "idle",
+      "note": "The thermostat reports idle in cool."
+    },
+    {
+      "time": "2026-12-08T20:00:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false,
+      "today_high": 92.0,
+      "today_low": 72.0,
+      "tomorrow_high": 92.0,
+      "tomorrow_low": 72.0,
+      "note": "Hot day: cool. Its setpoint write echoes at 20:03:57, long before bedtime."
+    },
+    {
+      "time": "2026-12-08T20:30:05",
+      "type": "bedtime",
+      "note": "Bedtime: CA sends the sleep ceiling (72 F). The thermostat shows it at 20:34:02, 237 s later."
+    },
+    {
+      "time": "2026-12-08T21:10:00",
+      "type": "temp_update",
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-12-08T21:05:00",
+      "expect": "override_not_detected",
+      "track": "integration",
+      "reason": "The thermostat first showed CA's own bedtime ceiling 237 s after the write, after the 180 s echo window: the first change since CA's latest write, landing on its value, is CA's late echo (#1862), not the occupant turning the dial."
+    },
+    {
+      "at": "2026-12-08T21:05:00",
+      "expect": "field_equals",
+      "track": "integration",
+      "reason": "No manual override, so the bedroom is not left to drift for the manual grace period (in #1859 it drifted from 73.2 to 75.2 F).",
+      "field": "engine_state._manual_override_active",
+      "value": false
+    },
+    {
+      "at": "2026-12-08T21:05:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "The late echo ended the rejection the read-back logged at the end of the window (20:33:01): the 15-minute retry (due 20:48:01) is cancelled, so no setpoint is re-sent over the value the thermostat already shows.",
+      "values": [],
+      "since": "2026-12-08T20:30:10"
+    }
+  ],
+  "notes": [
+    "Issue #1862. Tier A: the real coordinator + engine under FakeHass/FakeScheduler (use_coordinator=true); thermostat_echo_delay_s=237 is the ecobee timing from #1859 (180 s cloud-read throttle, then the next 60 s poll).",
+    "One write in flight at a time on purpose: FakeHass delivers each delayed write as its own state change, while a throttled ecobee read reports only the latest value, so two writes seconds apart would reach the house as an older value after a newer write (judged as the occupant by design).",
+    "(a) Effectiveness: fails on the pre-fix tree (override_detected at the late echo, then the manual grace) and the setpoint_writes assertion fails if the rejection is not ended (the retry re-sends 72 at 20:48:01).",
+    "(b) Docs: docs/grace-periods-spec.md 'Late echo after the window (Issue #1862)'; own_write_echo.decide_late_setpoint_echo.",
+    "(c) Occupant outcome if this regressed: a false 'manual override' at bedtime and a 30-minute pause while the bedroom warms."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "CA's own setpoint shown after the echo window is its late echo, not an override (#1862).",
+    "observed_behavior": "No override_detected; no manual grace; the reject streak ends at 0.",
+    "expected_behavior": "The first setpoint change after CA's latest write, landing on its value, is CA's own however late."
+  },
+  "name": "late_echo_1862_ecobee_bedtime_ceiling_shown_after_window_is_not_an_override",
+  "issue": 1862,
+  "source": "Issue #1862 (#1859 event log, ecobee3 lite)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

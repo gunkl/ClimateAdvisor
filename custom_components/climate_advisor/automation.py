@@ -183,9 +183,11 @@ from .override_confirm_split import (
 )
 from .override_match import decide_override_matches_decision
 from .own_write_echo import (
+    EchoVerdict,
     OwnModeWrite,
     OwnSetpointWrite,
     context_id_matches,
+    decide_late_setpoint_echo,
     decide_mode_echo,
     decide_setpoint_echo,
     echo_window_wait_s,
@@ -195,6 +197,7 @@ from .own_write_echo import (
     outstanding_own_write,
     prune_own_writes,
     resolve_step,
+    unanswered_after_change,
     values_match,
 )
 from .status_text import CodedText
@@ -2913,6 +2916,9 @@ class AutomationEngine:
         # On the 2nd+ consecutive rejection, the retry nudges the setpoint by ±1°F first to
         # force the device to recognize a real change before sending the actual target.
         self._setpoint_reject_streak: int = 0
+        # Issue #1862: the ``_write_seq`` of the write whose read-back logged ``setpoint_rejected`` (None: no rejection
+        # open). The thermostat later showing that write (a late echo) ends the episode: no retry over it.
+        self._setpoint_rejected_seq: int | None = None
         self._write_seq: int = 0  # monotonic counter: validation callbacks skip if a newer write has superseded them
         self._hvac_command_time: datetime | None = None  # last system-initiated HVAC command timestamp
         self._fan_command_time: datetime | None = None  # last system-initiated fan command timestamp (race guard)
@@ -2963,6 +2969,12 @@ class AutomationEngine:
         # holding CA's setpoint, not the occupant. No window; dropped on CA's next write and when a setpoint change is
         # counted as the occupant's. Transient (CA rewrites after a restart).
         self._held_own_setpoints: dict[str, dict[str, float]] = {}
+        # Issue #1862: per thermostat, the writes of CA's LATEST setpoint call whose echo has not arrived and that the
+        # thermostat has not contradicted (no window). A throttled cloud thermostat (ecobee: one read per 180 s) first
+        # shows a write ~4 min later, after the 180 s window above; that first change landing on this value is CA's own
+        # late echo. Replaced on every send, ended by any other reported value. Transient: after a restart the
+        # start-up window ignores thermostat changes and CA writes the plan again.
+        self._unanswered_own_setpoints: dict[str, tuple[OwnSetpointWrite, ...]] = {}
         # Issue #1246: the same memory for CA's own HVAC MODE writes (a door-close restore then a family flip is two
         # writes inside the echo window; ``_last_commanded_hvac_mode`` keeps only the last). Transient too.
         self._own_mode_writes: list[OwnModeWrite] = []
@@ -8128,6 +8140,7 @@ class AutomationEngine:
                     self._rearm_timer("_setpoint_retry_cancel", _echo_wait_s, _schedule_check)
                     return
                 self._setpoint_reject_streak += 1
+                self._setpoint_rejected_seq = _my_seq  # Issue #1862: a late echo of this write ends the episode
                 _LOGGER.error(
                     "Setpoint validation FAILED: commanded=%.1f (%s mode), "
                     "thermostat reports=%.1f — reject streak=%d — scheduling retry in 15 minutes",
@@ -8281,6 +8294,7 @@ class AutomationEngine:
                 self._rearm_timer("_setpoint_retry_cancel", SETPOINT_RETRY_DELAY_S, _schedule_retry)
             else:
                 self._setpoint_reject_streak = 0
+                self._setpoint_rejected_seq = None
                 with contextlib.suppress(TypeError, ValueError):
                     # Issue #1397: the thermostat shows CA's setpoint; hold the value CA sent (thermostat unit).
                     self._hold_own_setpoint(self.climate_entity, {"temperature": float(service_temp)})
@@ -21555,6 +21569,10 @@ class AutomationEngine:
         if not new:
             return
         self.forget_held_own_setpoint(entity_id)  # Issue #1397: held again once the thermostat shows this write
+        # Issue #1862: the newest write is the one a late echo may answer (an older value is then the occupant's).
+        unanswered = getattr(self, "_unanswered_own_setpoints", None)
+        if isinstance(unanswered, dict):
+            unanswered[entity_id] = tuple(new)
         try:
             kept = prune_own_writes(getattr(self, "_own_setpoint_writes", []), now)
             self._own_setpoint_writes = list(prune_own_writes([*kept, *new], now))
@@ -21673,6 +21691,11 @@ class AutomationEngine:
             return
         if not sent:
             self._own_setpoint_writes = [w for w in writes if w.context_id != context_id]
+            unanswered = getattr(self, "_unanswered_own_setpoints", None)
+            if isinstance(unanswered, dict):  # Issue #1862: a write that never reached the thermostat will not echo
+                for entity_id, pending in list(unanswered.items()):
+                    if any(w.context_id == context_id for w in pending):
+                        unanswered.pop(entity_id, None)
             return
         now = dt_util.now()
         self._own_setpoint_writes = [replace(w, written_at=now) if w.context_id == context_id else w for w in writes]
@@ -21726,46 +21749,80 @@ class AutomationEngine:
         event_context_id: str | None = None,
         event_context_parent_id: str | None = None,
         event_context_user_id: str | None = None,
+        entity_id: str | None = None,
     ) -> bool:
-        """True when this thermostat setpoint change is CA's own write coming back (Issue #1232).
+        """True when this thermostat setpoint change is CA's own write coming back (Issues #1232, #1862).
 
         ``observed`` maps each CHANGED setpoint attribute to its new reported value; ``step`` is the
-        thermostat's advertised ``target_temp_step`` (None -> a unit default). An echo is consumed from the
-        memory (cleared on arrival); anything else, or anything outside the window, is left for the
-        caller to evaluate as a possible occupant change. The one recognition rule is
-        ``own_write_echo.decide_setpoint_echo``.
+        thermostat's advertised ``target_temp_step`` (None -> a unit default); ``entity_id`` is the thermostat
+        that reported it (default: this engine's; a zone's second thermostat passes its own, Issue #1546). Inside
+        the 180 s window the rule is ``own_write_echo.decide_setpoint_echo`` (consumed from the memory). After it,
+        the FIRST change the thermostat reports since CA's latest write is still CA's echo when it lands on that
+        write's value (``decide_late_setpoint_echo``, Issue #1862: a throttled cloud thermostat shows a write ~4 min
+        late). Anything else is left for the caller to evaluate as a possible occupant change, and ends the wait for
+        the late echo (``unanswered_after_change``).
         """
-        writes = getattr(self, "_own_setpoint_writes", None)
-        if not writes:
+        entity = entity_id if isinstance(entity_id, str) else self.climate_entity
+        writes = getattr(self, "_own_setpoint_writes", None) or []
+        unanswered_all = getattr(self, "_unanswered_own_setpoints", None)
+        unanswered = unanswered_all.get(entity, ()) if isinstance(unanswered_all, dict) else ()
+        if not writes and not unanswered:
             return False
         config = getattr(self, "config", None)
         unit = config.get("temp_unit") if isinstance(config, dict) else None
         now = dt_util.now()
-        try:
-            verdict = decide_setpoint_echo(
-                writes=writes,
-                entity_id=self.climate_entity,
+        user_id = event_context_user_id if isinstance(event_context_user_id, str) else None
+        tolerance = hold_tolerance(unit)
+        resolved_step = resolve_step(step, unit)
+        verdict = EchoVerdict(False, "no_memory")
+        if writes:
+            try:
+                verdict = decide_setpoint_echo(
+                    writes=writes,
+                    entity_id=entity,
+                    observed=observed,
+                    now=now,
+                    step=resolved_step,
+                    event_context_id=event_context_id if isinstance(event_context_id, str) else None,
+                    event_context_parent_id=(
+                        event_context_parent_id if isinstance(event_context_parent_id, str) else None
+                    ),
+                    event_context_user_id=user_id,
+                    hold_tolerance=tolerance,
+                )
+                # Cleared on echo arrival or window end (spec step 4).
+                live = prune_own_writes(writes, now)
+            except TypeError:  # naive/aware (or stubbed) clock mix: no memory, so evaluate as before
+                verdict, live = EchoVerdict(False, "no_memory"), ()
+            # Consumed (the echo's own writes) and superseded (older writes of the same attribute it moved past, D3).
+            consumed = set(verdict.consumed) | set(verdict.superseded)
+            self._own_setpoint_writes = [w for w in live if w not in consumed]
+        late = EchoVerdict(False, "no_memory")
+        if not verdict.recognised and unanswered:
+            late = decide_late_setpoint_echo(
+                unanswered=unanswered,
                 observed=observed,
-                now=now,
-                step=resolve_step(step, unit),
-                event_context_id=event_context_id if isinstance(event_context_id, str) else None,
-                event_context_parent_id=event_context_parent_id if isinstance(event_context_parent_id, str) else None,
-                event_context_user_id=event_context_user_id if isinstance(event_context_user_id, str) else None,
-                hold_tolerance=hold_tolerance(unit),
+                step=resolved_step,
+                event_context_user_id=user_id,
+                hold_tolerance=tolerance,
             )
-        except TypeError:  # naive/aware (or stubbed) clock mix: no memory, so evaluate as before
-            return False
-        # Cleared on echo arrival or window end (spec step 4).
-        try:
-            live = prune_own_writes(writes, now)
-        except TypeError:
-            live = ()
-        # Consumed (the echo's own writes) and superseded (older writes of the same attribute it moved past, #1232 D3).
-        consumed = set(verdict.consumed) | set(verdict.superseded)
-        self._own_setpoint_writes = [w for w in live if w not in consumed]
+        recognised = verdict.recognised or late.recognised
+        if unanswered and isinstance(unanswered_all, dict):
+            remaining = unanswered_after_change(
+                unanswered,
+                observed=observed,
+                recognised=recognised,
+                step=resolved_step,
+                hold_tolerance=tolerance,
+                answered=verdict.consumed,
+            )
+            if remaining:
+                unanswered_all[entity] = remaining
+            else:
+                unanswered_all.pop(entity, None)
         if verdict.recognised:
             # Issue #1397: the thermostat has shown CA's newest answered write; hold it as the reference.
-            self._hold_own_setpoint(self.climate_entity, {w.attribute: w.value for w in verdict.consumed})
+            self._hold_own_setpoint(entity, {w.attribute: w.value for w in verdict.consumed})
             _LOGGER.info(
                 "Setpoint change recognised as Climate Advisor's own write echoing back (%s): observed=%s "
                 "age_s=%s role=%s",
@@ -21774,7 +21831,57 @@ class AutomationEngine:
                 [round(seconds_since(w.written_at, now=now)) for w in verdict.consumed],
                 self.role,
             )
-        return verdict.recognised
+        elif late.recognised:
+            self._hold_own_setpoint(entity, {w.attribute: w.value for w in late.consumed})
+            try:
+                ages: list[int] | str = [round(seconds_since(w.written_at, now=now)) for w in late.consumed]
+            except TypeError:
+                ages = "unknown"
+            _LOGGER.info(
+                "Late echo of own setpoint: thermostat now shows Climate Advisor's latest write, after the %.0fs "
+                "echo window -- not a manual change: observed=%s age_s=%s entity=%s role=%s",
+                OWN_WRITE_ECHO_WINDOW_S,
+                observed,
+                ages,
+                entity,
+                self.role,
+            )
+        if recognised and entity == self.climate_entity:
+            self._end_setpoint_rejection_on_echo(verdict.consumed or late.consumed)
+        return recognised
+
+    def _end_setpoint_rejection_on_echo(self, consumed: tuple[OwnSetpointWrite, ...]) -> None:
+        """The thermostat has shown the write whose read-back logged ``setpoint_rejected`` (Issue #1862).
+
+        It was slow, not refusing: end the rejection episode -- cancel the pending retry (or nudge) so it does not
+        re-send over the value now shown, and reset the reject streak so a later rejection does not nudge at once.
+        Only for the latest write (a newer write already superseded the retry) and only when the echo carries the
+        value that write sent (a nudge's own echo is not the rejected write's).
+        """
+        rejected_seq = getattr(self, "_setpoint_rejected_seq", None)
+        if rejected_seq is None or rejected_seq != getattr(self, "_write_seq", None):
+            return
+        try:
+            sent = float(getattr(self, "_pending_setpoint_sent", None))  # type: ignore[arg-type]
+        except TypeError, ValueError:
+            return  # nothing known about the rejected write: leave the episode alone
+        if not any(w.attribute == "temperature" and abs(float(w.value) - sent) < 1e-6 for w in consumed):
+            return
+        cancel = getattr(self, "_setpoint_retry_cancel", None)
+        if cancel:
+            cancel()
+        self._setpoint_retry_cancel = None
+        streak = self._setpoint_reject_streak
+        self._setpoint_reject_streak = 0
+        self._setpoint_rejected_seq = None
+        _LOGGER.info(
+            "Setpoint rejection ended: the thermostat now shows the commanded %.1f (%s mode) -- it was slow, not "
+            "refusing; retry cancelled, reject streak %d -> 0 role=%s",
+            sent,
+            getattr(self, "_pending_setpoint_mode", None),
+            streak,
+            self.role,
+        )
 
     def _record_fan_command_context(self, context_id: str) -> None:
         """Record a just-issued CA fan-command context id (Issue #561); see ``_record_command_context``."""

@@ -159,13 +159,30 @@ def test_different_value_at_45s_is_still_an_override(fan_mode):
 
 @pytest.mark.parametrize("fan_mode", FAN_MODES)
 @pytest.mark.parametrize("delay_s", [181, 600])
-def test_equal_value_after_the_window_is_an_override(fan_mode, delay_s):
+def test_equal_value_after_the_window_is_the_late_echo_of_the_latest_write(fan_mode, delay_s):
+    """Issue #1862 (owner decision 2026-12-09; was "an override" under #1232): the FIRST change after CA's latest
+    write, landing on its value, is CA's own late echo however late (a throttled ecobee shows it ~4 min later)."""
     house, clock = _run(fan_mode)
     with clock:
         house.ca_writes(72.0)
         house.wait(delay_s)
         house.thermostat_reports(temperature=72.0)
-    assert house.overrides == 1
+    assert house.overrides == 0
+    assert house.override_state == (False, False)
+
+
+@pytest.mark.parametrize("fan_mode", FAN_MODES)
+@pytest.mark.parametrize("delay_s", [181, 600])
+def test_equal_value_after_the_window_after_another_value_is_an_override(fan_mode, delay_s):
+    """The thermostat showed another value first: a later return to CA's value is judged as the occupant (#1862)."""
+    house, clock = _run(fan_mode)
+    with clock:
+        house.ca_writes(72.0)
+        house.wait(delay_s)
+        house.thermostat_reports(temperature=73.0)
+        house.wait(30)
+        house.thermostat_reports(temperature=72.0)
+    assert house.overrides >= 1
     assert any(house.override_state)
 
 
@@ -396,7 +413,7 @@ def test_context_match_after_the_window_is_not_trusted(fan_mode):
         house.ca_writes(72.0)
         ctx = house.ca_context()
         house.wait(400)
-        house.thermostat_reports(context=ctx, temperature=72.0)
+        house.thermostat_reports(context=ctx, temperature=73.0)  # a Context, but not CA's value: past the window
     assert house.overrides == 1
 
 

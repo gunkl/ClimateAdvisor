@@ -277,8 +277,10 @@ def test_recognise_consumes_the_echo_and_clears_on_window_end(clock):
     assert e.recognise_own_setpoint_echo({"temperature": 72.0}) is False  # nothing left to answer a second change
     asyncio.run(e._call_climate("set_temperature", {"entity_id": CE, "temperature": 73.0}, "l"))
     clock["t"] += timedelta(seconds=OWN_WRITE_ECHO_WINDOW_S + 1)
-    assert e.recognise_own_setpoint_echo({"temperature": 73.0}) is False
+    # Issue #1862: past the window the FIRST change, landing on CA's latest write, is still its (late) echo ...
+    assert e.recognise_own_setpoint_echo({"temperature": 73.0}) is True
     assert e._own_setpoint_writes == []  # cleared at window end
+    assert e.recognise_own_setpoint_echo({"temperature": 73.0}) is False  # ... once: nothing left to answer
 
 
 def test_non_echo_leaves_other_writes_in_flight(clock):
@@ -298,6 +300,9 @@ def test_naive_clock_mix_never_raises(clock):
     e = _engine()
     asyncio.run(e._call_climate("set_temperature", {"entity_id": CE, "temperature": 72.0}, "l"))
     clock["t"] = datetime(2026, 11, 2, 1, 1)  # naive
+    # The windowed memory is skipped on a broken clock; the late-echo rule (Issue #1862) reads no clock, so the
+    # first change landing on CA's latest write is still recognised -- and nothing raises.
+    assert e.recognise_own_setpoint_echo({"temperature": 72.0}) is True
     assert e.recognise_own_setpoint_echo({"temperature": 72.0}) is False
 
 

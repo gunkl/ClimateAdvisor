@@ -181,6 +181,8 @@ class SourceRouter:
     _sent: dict[str, tuple[str, datetime]] = field(default_factory=dict)
     _wrote: dict[str, datetime] = field(default_factory=dict)
     _hand_mode: dict[str, str] = field(default_factory=dict)
+    #: Issue #1862: the last mode sent to each source that it has not reported a mode change since (no window).
+    _unanswered_mode: dict[str, str] = field(default_factory=dict)
 
     @property
     def sources(self) -> tuple[str, str]:
@@ -320,6 +322,7 @@ class SourceRouter:
         """Remember the last mode Climate Advisor sent ``entity`` (own-echo check and the ``auto`` learning credit)."""
         self._sent[entity] = (mode, now)
         self._wrote[entity] = now
+        self._unanswered_mode[entity] = mode
 
     def note_write(self, entity: str, now: datetime) -> None:
         """Remember that Climate Advisor wrote to ``entity`` (any climate service)."""
@@ -344,6 +347,15 @@ class SourceRouter:
         """The last mode Climate Advisor sent ``entity`` since start (None: none)."""
         sent = self._sent.get(entity)
         return sent[0] if sent else None
+
+    def is_late_own_echo(self, entity: str, mode: str | None) -> bool:
+        """True when ``mode`` is the last mode Climate Advisor sent ``entity`` and it is the first mode change the
+        source reports since (Issue #1862): a throttled cloud thermostat shows a write after ``OWN_ECHO_WINDOW_S``."""
+        return mode is not None and self._unanswered_mode.get(entity) == mode
+
+    def note_shown_mode(self, entity: str) -> None:
+        """``entity`` reported a mode change: the last mode sent to it is answered, or contradicted (Issue #1862)."""
+        self._unanswered_mode.pop(entity, None)
 
     def is_own_echo(self, entity: str, mode: str | None, now: datetime) -> bool:
         """True when ``entity`` now reporting ``mode`` is a mode write the router sent it moments ago."""

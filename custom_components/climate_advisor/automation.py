@@ -17472,22 +17472,25 @@ class AutomationEngine:
             sleep_cool=float(self.config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL)),
         )
 
-    def _nat_vent_start_band(self, at: datetime) -> NatVentBand:
+    def _nat_vent_start_band(self, at: datetime) -> tuple[NatVentBand, float]:
         """The band the start veto reads at ``at`` (Issue #1872, review A7): the occupied band (``_nat_vent_band_now``)
         at home, the armed away / vacation setback band while nobody is home (REPLAY used the band in force: 63/79
-        away, 60/82 vacation), so an empty house is not refused against the occupied floor."""
+        away, 60/82 vacation), so an empty house is not refused against the occupied floor. Returned with the cool
+        edge the forecast thresholds compare against (review C N4): ``comfort_cool`` at home, the setback ceiling while
+        away / on vacation."""
         occupancy = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
         classification = getattr(self, "_current_classification", None)
         if occupancy not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) or classification is None:
-            return self._nat_vent_band_now(at)
+            return self._nat_vent_band_now(at), float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
         armed = resolve_active_band(classification, self.config, occupancy_mode=occupancy, now=at)
-        return nat_vent_band(
+        band = nat_vent_band(
             comfort_heat_raw=float(armed.floor),
             comfort_cool=float(armed.ceiling),
             sleep_heat=float(armed.floor),
             in_sleep_window=False,
             hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
         )
+        return band, float(armed.ceiling)
 
     def _note_sleep_vent_target_above_band(self, target: float, sleep_heat: float) -> None:
         """Log once per night that the overnight nat-vent target sits above ``sleep_cool`` and why (Issue #1514).
@@ -17867,13 +17870,14 @@ class AutomationEngine:
         # force at ``now`` (the future time for the prediction scan; the armed setback band while away). Note for the
         # prediction: a heating run still open is counted up to the scanned time, so it blocks each predicted start
         # until the scan passes the 3 h window (conservative; the live answer is asked again at that time).
-        band = self._nat_vent_start_band(now)
+        band, cool_edge = self._nat_vent_start_band(now)
         rate = resolve_vent_rate(thermal)
         return NatVentStartVetoInputs(
             outdoor=outdoor,
             indoor=indoor,
             comfort_heat=band.off,
             comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            heat_guard_cool=cool_edge,
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             forecast_peak_2h=self._forecast_peak_next_2h(now),
             heat_side_guards=True,

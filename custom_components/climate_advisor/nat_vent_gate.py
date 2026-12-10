@@ -384,6 +384,9 @@ class NatVentStartVetoInputs:
     # Issue #1867: the zone's "Outdoor air not suitable" entity reads on (False = unset, off or unreadable).
     outdoor_air_blocked: bool = False
     heat_side_guards: bool = False
+    # The cool edge the cooling need and the no-cooling-day guard compare against (None = ``comfort_cool``); the
+    # armed setback ceiling while away / on vacation (review C N4). Guard 1 keeps ``comfort_cool``.
+    heat_guard_cool: float | None = None
     band: NatVentBand | None = None
     forecast_high_24h: float | None = None
     forecast_24h_full: bool = False
@@ -441,11 +444,15 @@ def nat_vent_cooling_need(
     return bool(highs) and max(highs) >= comfort_cool + high_margin_f
 
 
+def _heat_guard_cool(inputs: NatVentStartVetoInputs) -> float:
+    return inputs.heat_guard_cool if inputs.heat_guard_cool is not None else inputs.comfort_cool
+
+
 def _cooling_need(inputs: NatVentStartVetoInputs) -> bool:
     return nat_vent_cooling_need(
         indoor=inputs.indoor,
         band=inputs.band,
-        comfort_cool=inputs.comfort_cool,
+        comfort_cool=_heat_guard_cool(inputs),
         forecast_high_24h=inputs.forecast_high_24h,
         day_high_max=inputs.day_high_max,
     )
@@ -488,10 +495,10 @@ def _heat_side_veto(inputs: NatVentStartVetoInputs) -> NatVentStartVeto | None:
     if (
         blocking_high is not None
         and outdoor is not None
-        and blocking_high < inputs.comfort_cool - NAT_VENT_NO_COOLING_DAY_MARGIN_F
+        and blocking_high < _heat_guard_cool(inputs) - NAT_VENT_NO_COOLING_DAY_MARGIN_F
         and outdoor < floor - NAT_VENT_NO_COOLING_DAY_OUTDOOR_BELOW_FLOOR_F
     ):
-        return _heat_veto(NO_COOLING_DAY, inputs, floor, threshold=inputs.comfort_cool)
+        return _heat_veto(NO_COOLING_DAY, inputs, floor, threshold=_heat_guard_cool(inputs))
     # 2. The house was being heated (hvac_action only), or the occupant asked for heat and it ran. Abstains unknown.
     minutes = inputs.heating_minutes_recent
     if (

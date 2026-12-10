@@ -21,9 +21,9 @@ from custom_components.climate_advisor.operation_timeline import (
     _interp,
     _sleep_loop_edges,
     build_timeline,
-    fan_would_run,
+    fan_configured,
+    fan_session_step,
     ode_step,
-    open_hour_rate,
     solar_factor,
 )
 from custom_components.climate_advisor.prediction_engines import HouseStepper
@@ -48,6 +48,8 @@ def _reference_run(self, spans, until=None):
     hvac_total = 0.0
     disc_total = 0.0
     span_pts = [(a.timestamp(), b.timestamp()) for a, b in spans]
+    # Issue #1872 (review C N1): the simulated fan session (start, then the live cycling), stepped from scratch.
+    session, fan_prev = False, False
     while True:
         ts_next = ts + timedelta(minutes=SIM_STEP_MINUTES)
         if ts_next > self.end or ts_next.timestamp() > last_fc or (until is not None and ts_next > until):
@@ -56,15 +58,24 @@ def _reference_run(self, spans, until=None):
         seg = self.index.at(ts)
         mid = ts.timestamp() + SIM_STEP_MINUTES * 30
         open_ = any(a <= mid < b for a, b in span_pts)
+        if open_ and fan_configured(snap.fan_mode):
+            session, fan_step_on = fan_session_step(
+                snap, seg, out, t, session_active=session, fan_was_on=fan_prev, at_epoch=mid
+            )
+        else:
+            session, fan_step_on = False, False
         if stepper is not None:
-            fan_on = open_ and fan_would_run(snap, seg, out, t)
+            fan_on = fan_step_on
+            fan_prev = fan_on
             local = ts_next.astimezone(snap.now.tzinfo) if snap.now.tzinfo is not None else ts_next
             hour = local.hour + local.minute / 60.0
             free, mass = stepper.step(t, mass, out, 1.0 if open_ else 0.0, 1.0 if fan_on else 0.0, hour)
             heat_rate = stepper.heat_gain or None
             cool_rate = stepper.cool_gain or None
         else:
-            k = open_hour_rate(snap, r, seg, out, t) if open_ else r.k_passive
+            fan_prev = fan_step_on
+            vent_k = r.k_vent_window if r.k_vent_window is not None else r.k_passive
+            k = (r.k_vent_fan if fan_step_on and r.k_vent_fan is not None else vent_k) if open_ else r.k_passive
             q_sun = (r.k_solar or 0.0) * solar_factor(ts.hour, r.phase_h)
             free = ode_step(t, out, k, q_sun, dt_h)
             heat_rate = abs(r.k_active_heat) if r.k_active_heat else None

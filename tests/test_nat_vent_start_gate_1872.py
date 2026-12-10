@@ -217,3 +217,22 @@ class TestHeatingWindowAcrossDst:
         engine = _incident_engine(hourly=None)
         engine.note_heating_state(True, now - timedelta(hours=5))  # heating the whole time, 5 real hours
         assert engine.heating_minutes_in_window(now) == pytest.approx(180.0)
+
+
+def test_away_thresholds_use_the_setback_ceiling() -> None:
+    """Review C N4: while away the cooling need compares against the away cool edge (79 F), not the home 74 F."""
+    away = nat_vent_band(comfort_heat_raw=63.0, comfort_cool=79.0, sleep_heat=63.0, in_sleep_window=False, hysteresis=1)
+    base = {
+        **_INCIDENT,
+        "band": away,
+        "comfort_heat": away.off,
+        "indoor": 70.5,
+        "outdoor": 50.0,
+        "forecast_high_24h": 76.0,
+        "heating_minutes_recent": 0.0,
+        "occupant_heat_recent": False,
+    }
+    # At home 76 >= 74 is a cooling need (no veto). Away 76 < 79 is not, and 76 < 77 with 50 < 58 is a no-cooling day.
+    assert decide_nat_vent_start_veto(NatVentStartVetoInputs(**base)) is None
+    veto = decide_nat_vent_start_veto(NatVentStartVetoInputs(**base, heat_guard_cool=79.0))
+    assert veto is not None and veto.reason == NO_COOLING_DAY and veto.threshold == 79.0

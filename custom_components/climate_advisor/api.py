@@ -449,6 +449,45 @@ def outdoor_air_view(engine: Any, lang: str | None = None) -> dict[str, Any] | N
     }
 
 
+def live_readings_view(coordinator: Any, unit: str) -> dict[str, Any]:
+    """The Status cards' readings now, in the display unit (Issue #1870).
+
+    The chart's last point can be 30 minutes old (rows are written every 30 minutes and on HVAC / setpoint / day-type
+    changes), an hourly mean on the week and month ranges, or the end of a past window, so the cards read these instead:
+
+    - ``indoor_sensors_now``: ``{entity_id: temp | None}``, every indoor sensor a chart row records, read under the
+      chart rows' own parse / plausibility / stale rules (``_read_chart_indoor_sensors``);
+    - ``indoor_sensors_meta``: those sensors named like the chart names them (``v4_indoor_sensors_meta``: name, role,
+      role_code, role_msg, primary), so the cards are the same before and after the chart data arrives;
+    - ``indoor_sensors_now_at``: when they were read (now, ISO);
+    - ``weather_service_now``: the weather service's forecast for this hour (what a chart row's ``pred_outdoor`` holds).
+
+    Pure read; never raises (a failed read leaves its part empty).
+    """
+    out: dict[str, Any] = {
+        "indoor_sensors_now": {},
+        "indoor_sensors_meta": [],
+        "indoor_sensors_now_at": dt_util.utcnow().isoformat(),
+        "weather_service_now": None,
+    }
+    try:
+        readings = coordinator._read_chart_indoor_sensors()
+        if isinstance(readings, dict):
+            out["indoor_sensors_now"] = {sid: display_temp(v, unit) for sid, v in readings.items()}
+            out["indoor_sensors_meta"] = list(coordinator.v4_indoor_sensors_meta(list(readings)))
+    except Exception:  # noqa: BLE001 - a status read must never break the endpoint
+        _LOGGER.debug("status: live indoor sensor read failed", exc_info=True)
+    try:
+        from .coordinator import _extract_current_hour_forecast_temp  # noqa: PLC0415 - coordinator imports late
+
+        out["weather_service_now"] = display_temp(
+            _extract_current_hour_forecast_temp(coordinator._hourly_forecast_temps, dt_util.now()), unit
+        )
+    except Exception:  # noqa: BLE001 - a status read must never break the endpoint
+        _LOGGER.debug("status: weather service figure for this hour failed", exc_info=True)
+    return out
+
+
 def _ambiguous_zone_payload(hass: HomeAssistant) -> dict[str, Any]:
     """Response body for a POST request refused for ambiguous zone selection.
 
@@ -782,6 +821,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "humid_air_guard": humid_air_view(ae, unit, _lang),
                 # Issue #1867: the "Outdoor air not suitable" line while the zone's entity is on (None otherwise)
                 "outdoor_air_block": outdoor_air_view(ae, _lang),
+                # Issue #1870: the reading cards' live values (indoor sensors, the weather service's figure for now)
+                **live_readings_view(coordinator, unit),
                 "nat_vent_active": _nat_vent_active,
                 "nat_vent_ac_assist": _nat_vent_ac_assist,
                 "nat_vent_target": _nat_vent_target_display,

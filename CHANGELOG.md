@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.30] — 2026-12-10
+
+### Fixed
+- #1870: the indoor sensor cards on the dashboard's Status tab (the thermostat, the bedroom sensor and any other indoor sensor) now show each sensor's temperature now, updated every minute, instead of the last value saved for the chart, which could be half an hour old or more. The card no longer shows the right temperature for a moment and then an older one. A card shows the last saved value only while its sensor has no reading, and its tooltip then says when that value was saved. The same cards show before and after the chart loads, whatever range the chart shows. The outdoor card's "The weather service says" line uses the weather service's figure for this hour, read now.
+
 ## [1.0.29] — 2026-12-09
 
 ### Added

@@ -264,7 +264,6 @@ from .fan_thermostat_decision import (
     FanThermostatOutcome,
     _resolve_vent_floor,
     decide_fan_thermostat_check,
-    resolve_hard_exit_floor,
 )
 from .fan_toggle_rate_limit import (
     FanToggleRateLimitOutcome,
@@ -309,7 +308,7 @@ from .indoor_temp import (
 )
 from .lifecycle_dispatcher import LifecycleDispatcher
 from .lifecycle_events import LifecycleEvent, LifecycleEventType
-from .nat_vent_cycling import NatVentCyclingInputs, compute_nat_vent_target, decide_nat_vent_cycling
+from .nat_vent_cycling import NatVentBand, NatVentCyclingInputs, decide_nat_vent_cycling, nat_vent_band
 from .nat_vent_exit import (
     NatVentExitDecision,
     NatVentExitInputs,
@@ -11813,28 +11812,23 @@ class AutomationEngine:
             hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
             sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat))
             in_sleep_window = _in_sleep_window(dt_util.now(), self.config)
-            nat_vent_target = compute_nat_vent_target(
-                sleep_heat=sleep_heat,
-                in_sleep_window=in_sleep_window,
+            # Issue #1872: every point of the band (target, cycle off/on, hard exit) from the one nat_vent_band().
+            # In the sleep branch the hard exit (resolve_hard_exit_floor, Issue #456) is one hysteresis step below
+            # the cycling-off point, so the fan can cycle off gracefully at sleep_heat before the session ends.
+            _band = nat_vent_band(
                 comfort_heat_raw=comfort_heat,
                 comfort_cool=comfort_cool,
+                sleep_heat=sleep_heat,
+                in_sleep_window=in_sleep_window,
                 hysteresis=hysteresis,
             )
+            nat_vent_target = _band.target
             _context = "sleep" if in_sleep_window else "daytime"
             if in_sleep_window:
                 self._note_sleep_vent_target_above_band(nat_vent_target, sleep_heat)
-            # Hard exit floor — single source of truth in resolve_hard_exit_floor() (Issue #456),
-            # also used by fan_thermostat_check()/check_natural_vent_conditions(). In the sleep
-            # branch this is one hysteresis step below the cycling-off threshold above, so the
-            # fan can cycle off gracefully at sleep_heat before the session ends.
-            _hard_floor = resolve_hard_exit_floor(
-                comfort_heat_raw=comfort_heat,
-                sleep_heat=sleep_heat,
-                in_sleep_window=in_sleep_window,
-                hysteresis=hysteresis,
-            )
-            off_threshold = nat_vent_target - hysteresis
-            on_threshold = nat_vent_target + hysteresis
+            _hard_floor = _band.hard_exit
+            off_threshold = _band.off
+            on_threshold = _band.on
 
             # Issue #757 Phase 6 Step 5: the fast per-tick hard-exit check calls
             # decide_nat_vent_exit() — the SAME 4-check priority chain (comfort-floor,
@@ -17368,19 +17362,19 @@ class AutomationEngine:
         session's sleep-window off_threshold (``sleep_heat + hysteresis - hysteresis``),
         which is why this gap only showed up during the day.
         """
+        return self._nat_vent_band_now().off
+
+    def _nat_vent_band_now(self) -> NatVentBand:
+        """The nat-vent band points in force now (Issue #1872): the config edges and the sleep window, through the one
+        pure ``nat_vent_band()`` every floor reads (start floor, cycling, hard exit, dashboard, timeline)."""
         comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-        if _in_sleep_window(dt_util.now(), self.config):
-            return float(self.config.get(CONF_SLEEP_HEAT, comfort_heat))
-        comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
-        hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
-        nat_vent_target = compute_nat_vent_target(
-            sleep_heat=0.0,
-            in_sleep_window=False,
+        return nat_vent_band(
             comfort_heat_raw=comfort_heat,
-            comfort_cool=comfort_cool,
-            hysteresis=hysteresis,
+            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
+            in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
+            hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
         )
-        return nat_vent_target - hysteresis
 
     def _note_sleep_vent_target_above_band(self, target: float, sleep_heat: float) -> None:
         """Log once per night that the overnight nat-vent target sits above ``sleep_cool`` and why (Issue #1514).

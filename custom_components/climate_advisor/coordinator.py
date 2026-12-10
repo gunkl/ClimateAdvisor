@@ -505,7 +505,7 @@ from .learning_exclusion import (
 )
 from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
 from .learning_exclusion import resolve as resolve_learning_exclusion
-from .nat_vent_cycling import compute_nat_vent_target
+from .nat_vent_cycling import NatVentBand, compute_nat_vent_target, nat_vent_band
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
 from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
 from .nat_vent_lifecycle import NatVentLifecycleState
@@ -15325,17 +15325,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         physically-running fan mechanism (a manual override or untracked run
         included), since the cycling formula itself doesn't care why the fan is on.
         """
+        return self._fan_cycling_band_now().target
+
+    def _fan_cycling_band_now(self) -> NatVentBand:
+        """The nat-vent band points in force now, from the one pure ``nat_vent_band()`` (Issue #1872)."""
         comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-        comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
-        hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
-        sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat))
-        in_sleep_window = _in_sleep_window(dt_util.now(), self.config)
-        return compute_nat_vent_target(
-            sleep_heat=sleep_heat,
-            in_sleep_window=in_sleep_window,
+        return nat_vent_band(
             comfort_heat_raw=comfort_heat,
-            comfort_cool=comfort_cool,
-            hysteresis=hysteresis,
+            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
+            in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
+            hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
         )
 
     def _nat_vent_target_now(self) -> float | None:
@@ -24991,19 +24991,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         is NOT a thermostat setpoint and is never written to the climate entity; do not
         confuse it with comfort_heat/comfort_cool or the armed comfort-band ceiling/floor.
         """
-        hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
-        # Phase 3a-pre: routed through the shared self._nat_vent_target_now() (which itself
-        # delegates to nat_vent_cycling.compute_nat_vent_target()) instead of an independent
-        # third inline copy of the same formula — this function pre-dated the DRY
-        # consolidation and was found to be a third duplicate not named in the original
-        # audit (which only tracked automation.py and nat_vent_cycling.py).
-        target = self._nat_vent_target_now()
-        if target is None:
+        # Issue #1872: target, on and off all read the one nat_vent_band() the live cycling uses (Phase 3a-pre had
+        # routed only the target through the shared formula; the on/off points were still re-derived here).
+        if self._nat_vent_target_now() is None:
             return {"nat_vent_target": None, "nat_vent_on_threshold": None, "nat_vent_off_threshold": None}
+        band = self._fan_cycling_band_now()
         return {
-            "nat_vent_target": target,
-            "nat_vent_on_threshold": target + hysteresis,
-            "nat_vent_off_threshold": target - hysteresis,
+            "nat_vent_target": band.target,
+            "nat_vent_on_threshold": band.on,
+            "nat_vent_off_threshold": band.off,
         }
 
     def _compute_fan_remote_status_fields(self) -> dict[str, Any]:

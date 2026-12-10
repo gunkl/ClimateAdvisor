@@ -521,6 +521,11 @@ PEAK_DECLINE_MARGIN_F = 1.0
 # will hit comfort_heat floor within this many hours (Guard 2, `nat_vent_floor_imminent_skip`
 # in automation.py). The matching predictive-exit branch was removed in Issue #959.
 MIN_VIABLE_NAT_VENT_HOURS = 1.0
+# Issue #1872: the venting rate (1/h, Newton cooling toward outdoor) the start gate's time-to-floor check uses when the
+# zone has learned neither a fan rate (k_vent_fan) nor a windows-only rate (k_vent_window). Deliberately slow (the
+# owner's learned whole-house rate was 0.103/h; clean fan sessions measured 0.03-0.39/h, median 0.17/h): a slow rate
+# predicts a longer time to the floor, so an unlearned zone is vetoed less, never more, than a learned one.
+DEFAULT_NAT_VENT_RATE_PER_H = 0.1
 
 # Issue #821: sustain-confirmation windows for confirmed_transition.py's shared
 # primitive. Sized from real thermal-response data (Zone 1's real k_active_heat =

@@ -31,9 +31,12 @@ Issue #1142 later deleted; the replay tool is gone and the FSM now calls this mo
 
 from __future__ import annotations
 
+import math
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
-from .const import CEILING_ESCALATION_SAVINGS_MARGIN_F, MIN_VIABLE_NAT_VENT_HOURS
+from .const import CEILING_ESCALATION_SAVINGS_MARGIN_F, DEFAULT_NAT_VENT_RATE_PER_H, MIN_VIABLE_NAT_VENT_HOURS
 from .humidity_facts import humid_air_verdict
 
 FAN_MODE_DISABLED = "disabled"
@@ -254,6 +257,50 @@ def fan_available_for_nat_vent(fan_mode: str) -> bool:
     ``SUPPRESSED`` result, handled by the caller.)
     """
     return fan_mode != FAN_MODE_DISABLED
+
+
+VENT_RATE_SOURCE_FAN = "k_vent_fan"
+VENT_RATE_SOURCE_WINDOW = "k_vent_window"
+VENT_RATE_SOURCE_DEFAULT = "default"
+
+
+@dataclass(frozen=True)
+class VentRate:
+    """The venting rate a time-to-floor estimate uses: ``per_h`` > 0 (1/h, Newton cooling toward outdoor) and where it
+    came from (``VENT_RATE_SOURCE_*``), so a log line or Activity row can say whether it was learned."""
+
+    per_h: float
+    source: str
+
+
+def resolve_vent_rate(model: Mapping[str, Any] | None) -> VentRate:
+    """The one venting-rate lookup for nat-vent physics (Issue #1872).
+
+    The learned fan rate (``k_vent_fan``), else the learned windows-only rate (``k_vent_window``), else
+    ``DEFAULT_NAT_VENT_RATE_PER_H``. Read at any confidence grade: a learned rate, even a young one, describes this
+    house better than the default. Learned rates are stored negative (indoor falls toward outdoor); anything that is
+    not a negative number (missing, None, zero, positive, a bool) is treated as not learned.
+    """
+    for key, source in (("k_vent_fan", VENT_RATE_SOURCE_FAN), ("k_vent_window", VENT_RATE_SOURCE_WINDOW)):
+        value = model.get(key) if model else None
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value < 0:
+            return VentRate(per_h=-float(value), source=source)
+    return VentRate(per_h=DEFAULT_NAT_VENT_RATE_PER_H, source=VENT_RATE_SOURCE_DEFAULT)
+
+
+def hours_to_threshold(*, indoor: float, outdoor: float, threshold: float, rate_per_h: float) -> float:
+    """Hours for indoor to fall to ``threshold`` while venting toward ``outdoor`` (Issue #1872; the one copy of the
+    time-to-floor arithmetic the start gate's physics check reads).
+
+    Newton cooling, ``T(t) = outdoor + (indoor - outdoor) * exp(-rate * t)``, solved for ``T = threshold``.
+    ``0.0`` when indoor is already at or below the threshold; ``math.inf`` when it never gets there (outdoor at or
+    above the threshold, so venting cannot pull the house that low) or the rate is not positive.
+    """
+    if indoor <= threshold:
+        return 0.0
+    if outdoor >= threshold or rate_per_h <= 0:
+        return math.inf
+    return math.log((indoor - outdoor) / (threshold - outdoor)) / rate_per_h
 
 
 @dataclass(frozen=True)

@@ -526,6 +526,12 @@ MIN_VIABLE_NAT_VENT_HOURS = 1.0
 # owner's learned whole-house rate was 0.103/h; clean fan sessions measured 0.03-0.39/h, median 0.17/h): a slow rate
 # predicts a longer time to the floor, so an unlearned zone is vetoed less, never more, than a learned one.
 DEFAULT_NAT_VENT_RATE_PER_H = 0.1
+# Issue #1872: the windows-only counterpart (no fan), used when k_vent_window is not learned. The owner's learned
+# windows-only rate was ~0.023/h.
+DEFAULT_OPEN_WINDOW_RATE_PER_H = 0.025
+# Issue #1872: the one margin over comfort_cool a forecast high must reach to count as a cooling need (start gate and
+# bedtime window advice share it, so they cannot contradict each other). 0 = the replay's S4 permit.
+NAT_VENT_COOLING_NEED_HIGH_MARGIN_F = 0.0
 # Issue #1872: the heat-side start guards (asked only when there is no cooling need: indoor at or below mid-band and
 # the next-24 h forecast high below comfort_cool). Thresholds from the replay of one house's 2026 season
 # (REPLAY-whf-gate, 229 fan sessions: 12 of 16 harmful starts blocked, 0 of 186 useful ones).

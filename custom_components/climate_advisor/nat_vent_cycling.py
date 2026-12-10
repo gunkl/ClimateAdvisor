@@ -114,6 +114,9 @@ class NatVentBand:
                      raw ``comfort_heat`` by day, ``sleep_heat - hysteresis`` at night)
     comfort_floor -> the plain comfort floor in force (``resolve_comfort_heat``: ``comfort_heat`` by day,
                      ``sleep_heat`` at night), the floor the window-open first start and the plan cutoff read
+    mid           -> the middle of the band in force, ``(comfort_floor + ceiling) / 2`` (ceiling: ``comfort_cool`` by
+                     day, ``sleep_cool`` at night when given): above it the house needs cooling
+                     (``nat_vent_gate.nat_vent_cooling_need``)
     """
 
     target: float
@@ -121,6 +124,7 @@ class NatVentBand:
     on: float
     hard_exit: float
     comfort_floor: float
+    mid: float
 
 
 def nat_vent_band(
@@ -130,6 +134,7 @@ def nat_vent_band(
     sleep_heat: float,
     in_sleep_window: bool,
     hysteresis: float,
+    sleep_cool: float | None = None,
 ) -> NatVentBand:
     """The one pure source of the nat-vent band points (Issue #1872).
 
@@ -146,6 +151,8 @@ def nat_vent_band(
         comfort_cool=comfort_cool,
         hysteresis=hysteresis,
     )
+    comfort_floor = resolve_comfort_heat(comfort_heat_raw, sleep_heat, in_sleep_window)
+    ceiling = sleep_cool if in_sleep_window and sleep_cool is not None else comfort_cool
     return NatVentBand(
         target=target,
         off=sleep_heat if in_sleep_window else target - hysteresis,
@@ -156,7 +163,8 @@ def nat_vent_band(
             in_sleep_window=in_sleep_window,
             hysteresis=hysteresis,
         ),
-        comfort_floor=resolve_comfort_heat(comfort_heat_raw, sleep_heat, in_sleep_window),
+        comfort_floor=comfort_floor,
+        mid=(comfort_floor + ceiling) / 2.0,
     )
 
 

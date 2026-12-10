@@ -34,17 +34,22 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .const import (
     CEILING_ESCALATION_SAVINGS_MARGIN_F,
     DEFAULT_NAT_VENT_RATE_PER_H,
+    DEFAULT_OPEN_WINDOW_RATE_PER_H,
     MIN_VIABLE_NAT_VENT_HOURS,
+    NAT_VENT_COOLING_NEED_HIGH_MARGIN_F,
     NAT_VENT_NO_COOLING_DAY_MARGIN_F,
     NAT_VENT_NO_COOLING_DAY_OUTDOOR_BELOW_FLOOR_F,
     NAT_VENT_RECENT_HEAT_MIN_MINUTES,
 )
 from .humidity_facts import humid_air_verdict
+
+if TYPE_CHECKING:
+    from .nat_vent_cycling import NatVentBand
 
 FAN_MODE_DISABLED = "disabled"
 FAN_MODE_WHOLE_HOUSE = "whole_house_fan"
@@ -273,6 +278,19 @@ def fan_available_for_nat_vent(fan_mode: str) -> bool:
 VENT_RATE_SOURCE_FAN = "k_vent_fan"
 VENT_RATE_SOURCE_WINDOW = "k_vent_window"
 VENT_RATE_SOURCE_DEFAULT = "default"
+VENT_MODE_FAN = "fan"
+VENT_MODE_WINDOW = "window"
+
+# Issue #1872: the one table of venting-rate lookups. Per mode: the learned rates to try, in order, and the default
+# when none is learned (both deliberately slow: a slow rate predicts a longer time to the floor, so an unlearned
+# zone is vetoed or warned less, never more).
+_VENT_RATE_TABLE: dict[str, tuple[tuple[tuple[str, str], ...], float]] = {
+    VENT_MODE_FAN: (
+        (("k_vent_fan", VENT_RATE_SOURCE_FAN), ("k_vent_window", VENT_RATE_SOURCE_WINDOW)),
+        DEFAULT_NAT_VENT_RATE_PER_H,
+    ),
+    VENT_MODE_WINDOW: ((("k_vent_window", VENT_RATE_SOURCE_WINDOW),), DEFAULT_OPEN_WINDOW_RATE_PER_H),
+}
 
 
 @dataclass(frozen=True)
@@ -284,19 +302,31 @@ class VentRate:
     source: str
 
 
-def resolve_vent_rate(model: Mapping[str, Any] | None) -> VentRate:
+def learned_vent_rate(model: Mapping[str, Any] | None, key: str) -> float | None:
+    """A learned venting rate as stored (negative, 1/h), or None when it is not learned (Issue #1872).
+
+    The one validity rule for ``k_vent_fan`` / ``k_vent_window``: a negative number that is not a bool. Missing,
+    None, zero, positive or a bool reads as not learned."""
+    value = model.get(key) if model else None
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value < 0:
+        return float(value)
+    return None
+
+
+def resolve_vent_rate(model: Mapping[str, Any] | None, mode: str = VENT_MODE_FAN) -> VentRate:
     """The one venting-rate lookup for nat-vent physics (Issue #1872).
 
-    The learned fan rate (``k_vent_fan``), else the learned windows-only rate (``k_vent_window``), else
-    ``DEFAULT_NAT_VENT_RATE_PER_H``. Read at any confidence grade: a learned rate, even a young one, describes this
-    house better than the default. Learned rates are stored negative (indoor falls toward outdoor); anything that is
-    not a negative number (missing, None, zero, positive, a bool) is treated as not learned.
+    ``mode="fan"`` (the whole-house fan or blower running): the learned fan rate, else the learned windows-only rate,
+    else ``DEFAULT_NAT_VENT_RATE_PER_H``. ``mode="window"`` (windows open, no fan): the learned windows-only rate, else
+    ``DEFAULT_OPEN_WINDOW_RATE_PER_H``. Read at any confidence grade: a learned rate, even a young one, describes this
+    house better than the default.
     """
-    for key, source in (("k_vent_fan", VENT_RATE_SOURCE_FAN), ("k_vent_window", VENT_RATE_SOURCE_WINDOW)):
-        value = model.get(key) if model else None
-        if isinstance(value, (int, float)) and not isinstance(value, bool) and value < 0:
-            return VentRate(per_h=-float(value), source=source)
-    return VentRate(per_h=DEFAULT_NAT_VENT_RATE_PER_H, source=VENT_RATE_SOURCE_DEFAULT)
+    keys, default = _VENT_RATE_TABLE[mode]
+    for key, source in keys:
+        learned = learned_vent_rate(model, key)
+        if learned is not None:
+            return VentRate(per_h=-learned, source=source)
+    return VentRate(per_h=default, source=VENT_RATE_SOURCE_DEFAULT)
 
 
 def hours_to_threshold(*, indoor: float, outdoor: float, threshold: float, rate_per_h: float) -> float:
@@ -319,20 +349,17 @@ class NatVentStartVetoInputs:
     """Inputs for the start guards (Issue #1138, moved out of ``handle_door_window_open()``'s inline code so every
     start site shares one definition).
 
-      comfort_heat       -> the caller's sleep-resolved reactivation floor (the band's cycle-off point)
+      comfort_heat       -> the band's cycle-off point in force (the start floor; ``NatVentBand.off``)
       forecast_peak_2h   -> highest hourly-forecast temperature in the next 2 hours (None = no
                             forecast data; the caller resolves the clock and the parsing)
-      thermal_confidence -> ``thermal_model["confidence"]`` ("none" when there is no model); kept for the record,
-                            no guard reads it since Issue #1872 (a learned rate is used at any grade)
-      thermal_k_passive  -> ``thermal_model["k_passive"]``; likewise not read since Issue #1872
 
     Issue #1872, the heat-side guards (``heat_side_guards`` True at every live start site; False = not asked, the
-    default, today's behaviour for a caller that builds these inputs by hand). Each abstains on missing data:
-      band_mid             -> the middle of the band in force (cooling need: indoor above it)
-      comfort_floor        -> the plain comfort floor in force (``NatVentBand.comfort_floor``; None = ``comfort_heat``)
-      forecast_high_24h    -> the highest hourly-forecast temperature over the next 24 h (None = not enough forecast)
-      day_high_max         -> the day classification's today/tomorrow high; used only when there is no hourly
-                            forecast, and only as a cooling-need permit (never to block)
+    default for a caller that builds these inputs by hand). Each abstains on missing data:
+      band                 -> the ``NatVentBand`` in force (mid-band for the cooling need, the comfort floor, the hard
+                            exit for physics)
+      forecast_high_24h    -> the highest hourly-forecast temperature over the next 24 h (any coverage: may permit)
+      forecast_24h_full    -> that forecast covers at least ``FORECAST_BLOCK_MIN_COVERAGE_H`` (only then may it block)
+      day_high_max         -> the day classification's high, a permit-only fallback (None when the forecast is full)
       heating_minutes_recent -> minutes of hvac_action heating in the last ``NAT_VENT_RECENT_HEAT_WINDOW_H`` (None =
                             unknown)
       occupant_heat_recent -> the occupant's own heat change is in force or was made in that window
@@ -350,8 +377,6 @@ class NatVentStartVetoInputs:
     comfort_cool: float
     nat_vent_delta: float
     forecast_peak_2h: float | None
-    thermal_confidence: str = "none"
-    thermal_k_passive: float | None = None
     indoor_dew_point_f: float | None = None
     outdoor_dew_point_f: float | None = None
     humid_latches: frozenset[str] = frozenset()
@@ -359,14 +384,14 @@ class NatVentStartVetoInputs:
     # Issue #1867: the zone's "Outdoor air not suitable" entity reads on (False = unset, off or unreadable).
     outdoor_air_blocked: bool = False
     heat_side_guards: bool = False
-    band_mid: float | None = None
-    comfort_floor: float | None = None
+    band: NatVentBand | None = None
     forecast_high_24h: float | None = None
+    forecast_24h_full: bool = False
+    day_high_max: float | None = None
     heating_minutes_recent: float | None = None
     occupant_heat_recent: bool = False
     vent_rate_per_h: float | None = None
     vent_rate_source: str | None = None
-    day_high_max: float | None = None
 
 
 @dataclass(frozen=True)
@@ -377,7 +402,6 @@ class NatVentStartVeto:
     forecast_peak: float | None = None
     threshold: float | None = None
     time_to_floor_hr: float | None = None
-    k_passive: float | None = None
     indoor: float | None = None
     comfort_heat: float | None = None
     # Issue #1691: the humid-air guard's numbers (HUMID_AIR only)
@@ -387,7 +411,7 @@ class NatVentStartVeto:
     humid_ceiling_f: float | None = None
     # Issue #1872: the heat-side guards' numbers
     outdoor: float | None = None
-    floor: float | None = None  # the floor the guard compared against (the band's cycle-off or comfort floor)
+    floor: float | None = None  # the floor the guard compared against
     forecast_high_24h: float | None = None
     heating_minutes: float | None = None
     occupant_heat: bool = False
@@ -395,14 +419,36 @@ class NatVentStartVeto:
     vent_rate_source: str | None = None
 
 
-def nat_vent_cooling_need(inputs: NatVentStartVetoInputs) -> bool:
-    """Whether there is a positive reason to vent (Issue #1872): indoor above the middle of the band in force, or a
-    forecast high over the next 24 h at or above ``comfort_cool`` (a pre-cool for tomorrow's heat; with no hourly
-    forecast, the day classification's high stands in). Unknown inputs are no reason."""
-    if inputs.indoor is not None and inputs.band_mid is not None and inputs.indoor > inputs.band_mid:
+def nat_vent_cooling_need(
+    *,
+    indoor: float | None,
+    band: NatVentBand | None,
+    comfort_cool: float,
+    forecast_high_24h: float | None,
+    day_high_max: float | None,
+    high_margin_f: float = NAT_VENT_COOLING_NEED_HIGH_MARGIN_F,
+) -> bool:
+    """Whether there is a positive reason to vent (Issue #1872; the ONE cooling-need predicate, shared by the start
+    gate and the bedtime window advice).
+
+    Indoor above the band's middle (``band.mid``), or a forecast high at or above ``comfort_cool + high_margin_f``:
+    the hourly 24 h high, or the day classification's high (``day_high_max``, which the facts carry only when the
+    hourly forecast does not cover the next 24 h). Unknown inputs are no reason.
+    """
+    if indoor is not None and band is not None and indoor > band.mid:
         return True
-    high = inputs.forecast_high_24h if inputs.forecast_high_24h is not None else inputs.day_high_max
-    return high is not None and high >= inputs.comfort_cool
+    highs = [h for h in (forecast_high_24h, day_high_max) if h is not None]
+    return bool(highs) and max(highs) >= comfort_cool + high_margin_f
+
+
+def _cooling_need(inputs: NatVentStartVetoInputs) -> bool:
+    return nat_vent_cooling_need(
+        indoor=inputs.indoor,
+        band=inputs.band,
+        comfort_cool=inputs.comfort_cool,
+        forecast_high_24h=inputs.forecast_high_24h,
+        day_high_max=inputs.day_high_max,
+    )
 
 
 def _heat_veto(
@@ -435,12 +481,14 @@ def _heat_veto(
 def _heat_side_veto(inputs: NatVentStartVetoInputs) -> NatVentStartVeto | None:
     """The heat-side guards (Issue #1872), asked only when there is no cooling need. First refusal wins."""
     indoor, outdoor = inputs.indoor, inputs.outdoor
-    floor = inputs.comfort_floor if inputs.comfort_floor is not None else inputs.comfort_heat
-    # 1. No cooling today or tomorrow, and cold outside: venting only removes heat. Abstains with no forecast.
+    floor = inputs.band.comfort_floor if inputs.band is not None else inputs.comfort_heat
+    # A forecast may block only when it covers the next ~24 h (a short or expiring one misses tomorrow's heat).
+    blocking_high = inputs.forecast_high_24h if inputs.forecast_24h_full else None
+    # 1. No cooling today or tomorrow, and cold outside: venting only removes heat. Abstains without a full forecast.
     if (
-        inputs.forecast_high_24h is not None
+        blocking_high is not None
         and outdoor is not None
-        and inputs.forecast_high_24h < inputs.comfort_cool - NAT_VENT_NO_COOLING_DAY_MARGIN_F
+        and blocking_high < inputs.comfort_cool - NAT_VENT_NO_COOLING_DAY_MARGIN_F
         and outdoor < floor - NAT_VENT_NO_COOLING_DAY_OUTDOOR_BELOW_FLOOR_F
     ):
         return _heat_veto(NO_COOLING_DAY, inputs, floor, threshold=inputs.comfort_cool)
@@ -454,21 +502,22 @@ def _heat_side_veto(inputs: NatVentStartVetoInputs) -> NatVentStartVeto | None:
     ):
         return _heat_veto(RECENT_HEATING, inputs, floor)
     # 3. Physics. Fix B: indoor already at or below the cycle-off point (a session would stop the fan at once; no
-    # rate needed). Else the fan would take the house to the comfort floor within MIN_VIABLE_NAT_VENT_HOURS;
-    # abstains with no forecast (it cannot tell a pre-cool from a harmful start without one) or no rate.
+    # rate needed). Else the fan would take the house to the session's hard exit within MIN_VIABLE_NAT_VENT_HOURS;
+    # abstains without a full forecast (it cannot tell a pre-cool from a harmful start without one) or no rate.
     if indoor is not None and indoor <= inputs.comfort_heat:
         return _heat_veto(
             FLOOR_IMMINENT, inputs, inputs.comfort_heat, time_to_floor_hr=0.0, comfort_heat=inputs.comfort_heat
         )
-    if (
-        inputs.forecast_high_24h is not None
-        and inputs.vent_rate_per_h is not None
-        and indoor is not None
-        and outdoor is not None
-    ):
-        hours = hours_to_threshold(indoor=indoor, outdoor=outdoor, threshold=floor, rate_per_h=inputs.vent_rate_per_h)
+    if blocking_high is not None and inputs.vent_rate_per_h is not None and indoor is not None and outdoor is not None:
+        # The session would end within the hour: time to its hard exit (comfort_heat by day, sleep_heat - h at night).
+        exit_floor = inputs.band.hard_exit if inputs.band is not None else floor
+        hours = hours_to_threshold(
+            indoor=indoor, outdoor=outdoor, threshold=exit_floor, rate_per_h=inputs.vent_rate_per_h
+        )
         if hours < MIN_VIABLE_NAT_VENT_HOURS:
-            return _heat_veto(FLOOR_IMMINENT, inputs, floor, time_to_floor_hr=hours, comfort_heat=floor, vent_rate=True)
+            return _heat_veto(
+                FLOOR_IMMINENT, inputs, exit_floor, time_to_floor_hr=hours, comfort_heat=exit_floor, vent_rate=True
+            )
     return None
 
 
@@ -494,7 +543,7 @@ def decide_nat_vent_start_veto(inputs: NatVentStartVetoInputs) -> NatVentStartVe
         return NatVentStartVeto(
             FORECAST_PEAK_ABOVE_THRESHOLD, forecast_peak=inputs.forecast_peak_2h, threshold=threshold
         )
-    if inputs.heat_side_guards and not nat_vent_cooling_need(inputs):
+    if inputs.heat_side_guards and not _cooling_need(inputs):
         heat_veto = _heat_side_veto(inputs)
         if heat_veto is not None:
             return heat_veto

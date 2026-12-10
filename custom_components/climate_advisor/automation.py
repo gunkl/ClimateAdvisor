@@ -17468,6 +17468,24 @@ class AutomationEngine:
             sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
             in_sleep_window=_in_sleep_window(at if at is not None else dt_util.now(), self.config),
             hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
+            sleep_cool=float(self.config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL)),
+        )
+
+    def _nat_vent_start_band(self, at: datetime) -> NatVentBand:
+        """The band the start veto reads at ``at`` (Issue #1872, review A7): the occupied band (``_nat_vent_band_now``)
+        at home, the armed away / vacation setback band while nobody is home (REPLAY used the band in force: 63/79
+        away, 60/82 vacation), so an empty house is not refused against the occupied floor."""
+        occupancy = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        classification = getattr(self, "_current_classification", None)
+        if occupancy not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) or classification is None:
+            return self._nat_vent_band_now(at)
+        armed = resolve_active_band(classification, self.config, occupancy_mode=occupancy, now=at)
+        return nat_vent_band(
+            comfort_heat_raw=float(armed.floor),
+            comfort_cool=float(armed.ceiling),
+            sleep_heat=float(armed.floor),
+            in_sleep_window=False,
+            hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
         )
 
     def _note_sleep_vent_target_above_band(self, target: float, sleep_heat: float) -> None:
@@ -17634,7 +17652,9 @@ class AutomationEngine:
             # this reassigns comfort_heat_raw AFTER _sleep_heat's own raw-comfort_heat
             # fallback above is computed, so _sleep_heat is never accidentally
             # derived from the already-tightened value.
-            comfort_heat_raw = self._nat_vent_reactivation_floor()
+            # Issue #1872 (review B#10): the band at ``now`` -- the future time for the "Next Automation" scan --
+            # not at the real clock, so a scan across bedtime reads one band for the gate and the veto.
+            comfort_heat_raw = self._nat_vent_band_now(now).off
             _in_sleep_window_val = False
         return NatVentFsmInputs(
             indoor=indoor,
@@ -17843,25 +17863,22 @@ class AutomationEngine:
             # Automation" prediction leaves both out and skips its scan while either blocks live).
             humid["outdoor_air_blocked"] = self.outdoor_air_blocked()
         # Issue #1872: the heat-side guards, at every live start site (prediction included: one answer). The band in
-        # force at ``now`` (config edges and the sleep window: the engine arms the flat sleep band at bedtime, #1610).
-        band = self._nat_vent_band_now(now)
+        # force at ``now`` (the future time for the prediction scan; the armed setback band while away). Note for the
+        # prediction: a heating run still open is counted up to the scanned time, so it blocks each predicted start
+        # until the scan passes the 3 h window (conservative; the live answer is asked again at that time).
+        band = self._nat_vent_start_band(now)
         rate = resolve_vent_rate(thermal)
-        comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
-        in_sleep = _in_sleep_window(now, self.config)
-        band_ceiling = float(self.config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL)) if in_sleep else comfort_cool
         return NatVentStartVetoInputs(
             outdoor=outdoor,
             indoor=indoor,
             comfort_heat=band.off,
-            comfort_cool=comfort_cool,
+            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             forecast_peak_2h=self._forecast_peak_next_2h(now),
-            thermal_confidence=str(thermal.get("confidence", "none")),
-            thermal_k_passive=thermal.get("k_passive"),
             heat_side_guards=True,
-            band_mid=(band.comfort_floor + band_ceiling) / 2.0,
-            comfort_floor=band.comfort_floor,
+            band=band,
             forecast_high_24h=facts.forecast_high_24h,
+            forecast_24h_full=facts.forecast_24h_full,
             day_high_max=facts.day_high_max,
             heating_minutes_recent=self.heating_minutes_in_window(now),
             occupant_heat_recent=self._occupant_heat_recent(now),

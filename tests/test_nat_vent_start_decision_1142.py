@@ -24,6 +24,7 @@ from custom_components.climate_advisor.const import (
     FAN_MODE_BOTH,
     FAN_MODE_WHOLE_HOUSE,
 )
+from custom_components.climate_advisor.nat_vent_cycling import nat_vent_band
 from custom_components.climate_advisor.nat_vent_fsm import (
     NatVentFsmEvent,
     NatVentFsmEventKind,
@@ -428,8 +429,6 @@ def _veto_inputs(**kw) -> NatVentStartVetoInputs:
         "comfort_cool": 74.0,
         "nat_vent_delta": 3.0,
         "forecast_peak_2h": None,
-        "thermal_confidence": "none",
-        "thermal_k_passive": None,
     }
     base.update(kw)
     return NatVentStartVetoInputs(**base)
@@ -446,24 +445,29 @@ class TestPureVeto:
     def test_floor_imminent_reads_the_fan_rate_at_any_confidence(self):
         """Issue #1872 (deliberate update; this pinned the old gap): the floor guard used to run only on a
         medium/high-confidence ``k_passive``, so the 2026-12-10 'low' fit silenced it. It now reads the resolved
-        venting rate at any grade, when there is no cooling need and a forecast exists."""
-        hot = {
-            "indoor": 70.4,
-            "outdoor": 66.0,
-            "comfort_heat": 70.0,
-            "heat_side_guards": True,
-            "band_mid": 71.0,
-            "forecast_high_24h": 71.0,
-            "vent_rate_per_h": 0.103,
-            "vent_rate_source": "k_vent_fan",
-        }
-        for grade in ("low", "high"):
-            v = decide_nat_vent_start_veto(_veto_inputs(thermal_confidence=grade, **hot))
-            assert v is not None and v.reason == FLOOR_IMMINENT
+        venting rate (no confidence input at all), when there is no cooling need and a full forecast exists:
+        68/74 day band, indoor 70.4 above the 70 cycle-off point, 0.3/h fan rate -> the 68 hard exit in 0.42 h."""
+        band = nat_vent_band(
+            comfort_heat_raw=68.0, comfort_cool=74.0, sleep_heat=66.0, in_sleep_window=False, hysteresis=1
+        )
+        v = decide_nat_vent_start_veto(
+            _veto_inputs(
+                indoor=70.4,
+                outdoor=50.0,
+                comfort_heat=70.0,
+                heat_side_guards=True,
+                band=band,
+                forecast_high_24h=73.0,
+                forecast_24h_full=True,
+                vent_rate_per_h=0.3,
+                vent_rate_source="k_vent_fan",
+            )
+        )
+        assert v is not None and v.reason == FLOOR_IMMINENT and v.floor == 68.0
 
     def test_forecast_guard_wins_when_both_hold(self):
         v = decide_nat_vent_start_veto(
-            _veto_inputs(forecast_peak_2h=90.0, thermal_confidence="high", thermal_k_passive=-1.0, outdoor=40.0)
+            _veto_inputs(forecast_peak_2h=90.0, outdoor=40.0, indoor=69.0, comfort_heat=70.0, heat_side_guards=True)
         )
         assert v.reason == FORECAST_PEAK_ABOVE_THRESHOLD
 

@@ -14,6 +14,7 @@ from datetime import timedelta
 import pytest
 
 from custom_components.climate_advisor.const import CONF_FAN_MODE, FAN_MODE_WHOLE_HOUSE
+from custom_components.climate_advisor.nat_vent_cycling import nat_vent_band
 from custom_components.climate_advisor.nat_vent_gate import (
     FLOOR_IMMINENT,
     NO_COOLING_DAY,
@@ -33,12 +34,12 @@ _INCIDENT = {
     "comfort_cool": 74.0,
     "nat_vent_delta": 3.0,
     "forecast_peak_2h": 46.0,
-    "thermal_confidence": "low",
-    "thermal_k_passive": -0.05,
     "heat_side_guards": True,
-    "band_mid": 71.0,
-    "comfort_floor": 68.0,
+    "band": nat_vent_band(
+        comfort_heat_raw=68.0, comfort_cool=74.0, sleep_heat=66.0, in_sleep_window=False, hysteresis=1
+    ),
     "forecast_high_24h": 48.0,
+    "forecast_24h_full": True,
     "heating_minutes_recent": 104.0,
     "occupant_heat_recent": True,
     "vent_rate_per_h": 0.103,
@@ -63,23 +64,30 @@ class TestPureVeto:
         # Fix B alone: indoor at or below the cycle-off point, no forecast, no heating.
         alone_floor = _veto(forecast_high_24h=None, heating_minutes_recent=0.0, occupant_heat_recent=False)
         assert alone_floor is not None and alone_floor.reason == FLOOR_IMMINENT and alone_floor.time_to_floor_hr == 0
-        # Physics alone: above the cycle-off point, forecast present but mild-ish outdoor, no heating.
+        # Physics alone: above the cycle-off point, a full forecast with no cooling day (73 is not < 72), no heating:
+        # the fan would take the house to the 68 hard exit in ln(20.4/18)/0.3 = 0.42 h.
         physics = _veto(
             indoor=70.4,
-            outdoor=66.0,
-            forecast_high_24h=71.0,
+            outdoor=50.0,
+            forecast_high_24h=73.0,
             heating_minutes_recent=0.0,
             occupant_heat_recent=False,
-            comfort_floor=70.0,
+            vent_rate_per_h=0.3,
         )
         assert physics is not None and physics.reason == FLOOR_IMMINENT and 0 < physics.time_to_floor_hr < 1.0
-        assert physics.vent_rate_source == "k_vent_fan"
+        assert physics.vent_rate_source == "k_vent_fan" and physics.floor == 68.0
+
+    def test_a_partial_forecast_may_permit_but_never_block(self) -> None:
+        """Review B#7: a 12 h forecast misses tomorrow's afternoon, so it must not confidently refuse."""
+        assert (
+            _veto(indoor=70.5, forecast_24h_full=False, heating_minutes_recent=0.0, occupant_heat_recent=False) is None
+        )
+        hot_partial = NatVentStartVetoInputs(**{**_INCIDENT, "forecast_high_24h": 80.0, "forecast_24h_full": False})
+        assert decide_nat_vent_start_veto(hot_partial) is None  # a cooling need even from partial data
 
     def test_low_confidence_model_no_longer_silences_the_guard(self) -> None:
         """#1872 root cause 2: the old guard only ran at medium/high confidence."""
-        veto = _veto(
-            thermal_confidence="low", forecast_high_24h=None, heating_minutes_recent=0.0, occupant_heat_recent=False
-        )
+        veto = _veto(forecast_high_24h=None, heating_minutes_recent=0.0, occupant_heat_recent=False)
         assert veto is not None and veto.reason == FLOOR_IMMINENT
 
     def test_forecast_cooling_need_lets_a_pre_cool_start(self) -> None:
@@ -93,7 +101,16 @@ class TestPureVeto:
                 "occupant_heat_recent": False,
             }
         )
-        assert nat_vent_cooling_need(inputs) is True
+        assert (
+            nat_vent_cooling_need(
+                indoor=inputs.indoor,
+                band=inputs.band,
+                comfort_cool=inputs.comfort_cool,
+                forecast_high_24h=inputs.forecast_high_24h,
+                day_high_max=None,
+            )
+            is True
+        )
         assert decide_nat_vent_start_veto(inputs) is None
 
     def test_warm_house_lets_the_fan_start(self) -> None:

@@ -33,7 +33,7 @@ import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from homeassistant.util import dt as dt_util
 
@@ -69,48 +69,69 @@ def _parse_forecast_dt(dt_str: str | None) -> datetime | None:
         return None
 
 
+# Issue #1872: one parse of the hourly forecast list, reused while the list is unchanged (the Next Automation scan
+# builds facts once per scan point from the same list). Keyed by the list's identity, length and end items.
+_PARSED_HOURLY_CACHE: dict[str, Any] = {"key": None, "points": ()}
+
+# Issue #1872: a forecast must reach this far ahead before a start guard may BLOCK on its 24 h high (a 12 h provider
+# or a kept, expiring forecast misses tomorrow's afternoon and would refuse a pre-cool before a hot day).
+FORECAST_BLOCK_MIN_COVERAGE_H = 22.0
+
+
+def _parsed_hourly(hourly: list[dict] | None) -> tuple[tuple[datetime, float], ...]:
+    """``(aware datetime, temperature)`` for every usable hourly row, parsed once per list (Issue #1872)."""
+    if not hourly:
+        return ()
+    key = (id(hourly), len(hourly), id(hourly[0]), id(hourly[-1]))
+    if _PARSED_HOURLY_CACHE["key"] == key:
+        return cast(tuple[tuple[datetime, float], ...], _PARSED_HOURLY_CACHE["points"])
+    points: list[tuple[datetime, float]] = []
+    for h in hourly:
+        temp = h.get("temperature") if isinstance(h, dict) else None
+        parsed = _parse_forecast_dt(h.get("datetime")) if isinstance(h, dict) else None
+        if not isinstance(temp, (int, float)) or isinstance(temp, bool) or parsed is None:
+            continue
+        points.append((parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC), float(temp)))
+    result = tuple(points)
+    _PARSED_HOURLY_CACHE["key"], _PARSED_HOURLY_CACHE["points"] = key, result
+    return result
+
+
+@dataclass(frozen=True)
+class HourlyForecastSummary:
+    """What the start guards read from the hourly forecast, in one pass (Issue #1872)."""
+
+    peak_2h: float | None  # highest temperature over (now, now + 2 h], #1138
+    high_24h: float | None  # highest temperature over (now, now + 24 h] (any coverage), #1872
+    covered_h: float  # how far ahead the forecast reaches within those 24 h (0 with none)
+
+
+def summarize_hourly_forecast(hourly: list[dict] | None, now: datetime) -> HourlyForecastSummary:
+    """The 2 h peak, the 24 h high and the 24 h coverage of the hourly forecast (Issue #1872)."""
+    now_dt = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
+    in_2h = now_dt + timedelta(hours=2)
+    in_24h = now_dt + timedelta(hours=24)
+    peak_2h: float | None = None
+    high_24h: float | None = None
+    last: datetime | None = None
+    for at, temp in _parsed_hourly(hourly):
+        if not now_dt < at <= in_24h:
+            continue
+        high_24h = temp if high_24h is None else max(high_24h, temp)
+        last = at if last is None else max(last, at)
+        if at <= in_2h:
+            peak_2h = temp if peak_2h is None else max(peak_2h, temp)
+    covered = (last - now_dt).total_seconds() / 3600.0 if last is not None else 0.0
+    return HourlyForecastSummary(peak_2h=peak_2h, high_24h=high_24h, covered_h=covered)
+
+
 def forecast_peak_next_2h(hourly: list[dict] | None, now: datetime) -> float | None:
     """Highest hourly-forecast temperature in the next 2 hours, or None (Issue #1138).
 
     The shell half of the forecast-peak start guard: clock and datetime parsing live here, the comparison lives in
-    ``nat_vent_gate.decide_nat_vent_start_veto``. Moved verbatim from ``AutomationEngine._forecast_peak_next_2h``.
+    ``nat_vent_gate.decide_nat_vent_start_veto``.
     """
-    hourly = hourly or []
-    if not hourly:
-        return None
-    now_dt = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
-    temps = [
-        h["temperature"]
-        for h in hourly
-        if h.get("temperature") is not None
-        and (parsed := _parse_forecast_dt(h.get("datetime"))) is not None
-        and now_dt
-        < (parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC))
-        <= now_dt + timedelta(hours=2)
-    ]
-    return max(temps) if temps else None
-
-
-def forecast_high_next_24h(hourly: list[dict] | None, now: datetime) -> float | None:
-    """The highest hourly-forecast temperature over ``(now, now + 24 h]``, or None (Issue #1872).
-
-    None unless the hourly forecast reaches at least 12 hours ahead: a short or missing forecast cannot say "no
-    cooling today", so the start guards that block on it abstain. (The day classification's highs are carried
-    separately, ``EngineFacts.day_high_max``, and may only permit a start.)
-    """
-    now_dt = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
-    points: list[tuple[datetime, float]] = []
-    for h in hourly or []:
-        temp = h.get("temperature")
-        parsed = _parse_forecast_dt(h.get("datetime"))
-        if not isinstance(temp, (int, float)) or isinstance(temp, bool) or parsed is None:
-            continue
-        at = parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
-        if now_dt < at <= now_dt + timedelta(hours=24):
-            points.append((at, float(temp)))
-    if points and max(at for at, _ in points) >= now_dt + timedelta(hours=12):
-        return max(t for _, t in points)
-    return None
+    return summarize_hourly_forecast(hourly, now).peak_2h
 
 
 def day_high_max(day_highs: tuple[float | None, ...]) -> float | None:
@@ -125,12 +146,13 @@ class EngineFacts:
 
     as_of: datetime
     forecast_peak_2h: float | None = None  # hourly-forecast peak over (as_of, as_of + 2 h], #1138
-    forecast_high_24h: float | None = (
-        None  # hourly-forecast high over the next 24 h (None = not enough forecast), #1872
-    )
-    day_high_max: float | None = (
-        None  # the day classification's today/tomorrow high (a cooling-need permit only), #1872
-    )
+    # Issue #1872: the hourly-forecast high over the next 24 h (any coverage; it may PERMIT a start) and whether the
+    # forecast covers at least FORECAST_BLOCK_MIN_COVERAGE_H (only then may it BLOCK one).
+    forecast_high_24h: float | None = None
+    forecast_24h_full: bool = False
+    # Issue #1872: the day classification's today/tomorrow high, a permit-only fallback; None when the hourly forecast
+    # covers the next 24 h (it then speaks for itself).
+    day_high_max: float | None = None
     outdoor_today_peak: float | None = None  # today's observed outdoor peak so far, #540
     outdoor_today_sample_count: int = 0
     tou_av: TouAvWindow = TOU_AV_INACTIVE  # the active Away/Vacation TOU window, #899
@@ -171,6 +193,8 @@ def build_engine_facts(
     ``outdoor_today`` (peak, sample count) replaces the values derived from ``outdoor_history`` when the caller holds
     them directly (``StaticEngineInputs``).
     """
+    summary = summarize_hourly_forecast(hourly_forecast, now)
+    full = summary.high_24h is not None and summary.covered_h >= FORECAST_BLOCK_MIN_COVERAGE_H
     if outdoor_today is not None:
         peak, count = outdoor_today
     else:
@@ -178,9 +202,10 @@ def build_engine_facts(
         peak, count = (max(temps) if temps else None), len(temps)
     return EngineFacts(
         as_of=now,
-        forecast_peak_2h=forecast_peak_next_2h(hourly_forecast, now),
-        forecast_high_24h=forecast_high_next_24h(hourly_forecast, now),
-        day_high_max=day_high_max(day_highs),
+        forecast_peak_2h=summary.peak_2h,
+        forecast_high_24h=summary.high_24h,
+        forecast_24h_full=full,
+        day_high_max=None if full else day_high_max(day_highs),
         outdoor_today_peak=peak,
         outdoor_today_sample_count=count,
         tou_av=tou_av if isinstance(tou_av, TouAvWindow) else TOU_AV_INACTIVE,

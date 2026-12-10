@@ -13,7 +13,7 @@ import math
 
 import pytest
 
-from custom_components.climate_advisor.const import DEFAULT_NAT_VENT_RATE_PER_H
+from custom_components.climate_advisor.const import DEFAULT_NAT_VENT_RATE_PER_H, DEFAULT_OPEN_WINDOW_RATE_PER_H
 from custom_components.climate_advisor.fan_thermostat_decision import resolve_hard_exit_floor
 from custom_components.climate_advisor.nat_vent_cycling import (
     NatVentCyclingInputs,
@@ -22,6 +22,7 @@ from custom_components.climate_advisor.nat_vent_cycling import (
     nat_vent_band,
 )
 from custom_components.climate_advisor.nat_vent_gate import (
+    VENT_MODE_WINDOW,
     VENT_RATE_SOURCE_DEFAULT,
     VENT_RATE_SOURCE_FAN,
     VENT_RATE_SOURCE_WINDOW,
@@ -60,6 +61,7 @@ def test_band_matches_the_formulas_it_replaced(
         comfort_heat_raw=heat, sleep_heat=sleep, in_sleep_window=asleep, hysteresis=hyst
     )
     assert band.comfort_floor == resolve_comfort_heat(heat, sleep, asleep)
+    assert band.mid == (band.comfort_floor + cool) / 2.0  # no sleep_cool given: the day ceiling
 
 
 def test_owner_band_numbers() -> None:
@@ -107,6 +109,27 @@ class TestResolveVentRate:
         """A low-grade learned rate is still used (#1872: the old guard went silent on a 'low' fit)."""
         rate = resolve_vent_rate({"k_vent_fan": -0.103, "confidence_k_vent": "low", "confidence": "low"})
         assert rate.source == VENT_RATE_SOURCE_FAN
+
+
+def test_band_mid_uses_sleep_cool_at_night() -> None:
+    night = nat_vent_band(
+        comfort_heat_raw=68.0, comfort_cool=74.0, sleep_heat=66.0, in_sleep_window=True, hysteresis=1, sleep_cool=72.0
+    )
+    assert night.mid == 69.0
+    day = nat_vent_band(
+        comfort_heat_raw=68.0, comfort_cool=74.0, sleep_heat=66.0, in_sleep_window=False, hysteresis=1, sleep_cool=72.0
+    )
+    assert day.mid == 71.0
+
+
+class TestWindowMode:
+    def test_window_mode_reads_only_the_window_rate(self) -> None:
+        rate = resolve_vent_rate({"k_vent_fan": -0.103, "k_vent_window": -0.023}, mode=VENT_MODE_WINDOW)
+        assert (rate.per_h, rate.source) == (pytest.approx(0.023), VENT_RATE_SOURCE_WINDOW)
+
+    def test_window_mode_default(self) -> None:
+        rate = resolve_vent_rate({"k_vent_fan": -0.103}, mode=VENT_MODE_WINDOW)
+        assert (rate.per_h, rate.source) == (DEFAULT_OPEN_WINDOW_RATE_PER_H, VENT_RATE_SOURCE_DEFAULT)
 
 
 class TestHoursToThreshold:

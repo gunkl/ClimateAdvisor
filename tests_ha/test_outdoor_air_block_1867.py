@@ -179,3 +179,49 @@ async def test_unset_or_unreadable_changes_nothing(make_house, configured, state
         assert (await _status(house))["outdoor_air_block"] is None
     finally:
         house.fan.close()
+
+
+# ── Home Assistant's AI assistant (Issue #1864's tools) ───────────────────────────────────────────────────────────
+
+
+async def _assistant_tools(hass) -> dict:
+    from homeassistant.components.llm import async_get_tools
+    from homeassistant.setup import async_setup_component
+
+    from tests_ha.test_assistant_helper_1864 import _ctx
+
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "llm", {})
+    result = await async_get_tools(hass, _ctx(), "homeassistant")
+    return {t.name: t for t in result.tools if t.name.startswith("climate_advisor__")}
+
+
+async def test_check_setup_reports_an_unavailable_outdoor_air_entity(make_house):
+    from tests_ha.test_assistant_helper_1864 import CHECK, _call
+
+    house = await _house(make_house, air="unavailable")
+    tools = await _assistant_tools(house.hass)
+    (zone,) = (await _call(house.hass, tools[CHECK])).data["zones"]
+    found = [p for p in zone["problems"] if p.get("setting") == "outdoor_air_block_entity"]
+    assert len(found) == 1, zone["problems"]
+    assert found[0]["kind"] == "entity" and found[0]["status"] == "unavailable"
+    assert found[0]["importance"] == "optional" and AIR in found[0]["problem"] and found[0]["what_to_do"]
+    await _air(house, "off")  # reporting again: no longer a problem
+    (zone,) = (await _call(house.hass, tools[CHECK])).data["zones"]
+    assert not [p for p in zone["problems"] if p.get("setting") == "outdoor_air_block_entity"]
+
+
+async def test_explain_setting_explains_the_outdoor_air_setting(make_house):
+    from tests_ha.test_assistant_helper_1864 import EXPLAIN, _call
+
+    house = await _house(make_house)
+    tools = await _assistant_tools(house.hass)
+    entry = house.ca_entry
+    out = (await _call(house.hass, tools[EXPLAIN], setting="outdoor_air_block_entity", zone=entry.title)).data
+    assert out["label"] == "Outdoor Air Not Suitable"
+    assert "on/off entity" in out["help"].lower() or "template" in out["help"].lower()
+    assert "fan you started yourself is left alone" in out["explanation"]
+    assert out["zones"] == [{"zone": entry.title, "current_value": AIR}]
+    assert "Sensors" in out["where_to_change"] and out["doc"].endswith("#sensors--fan")
+    by_label = (await _call(house.hass, tools[EXPLAIN], setting="outdoor air not suitable")).data
+    assert by_label["setting"] == "outdoor_air_block_entity"

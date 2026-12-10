@@ -662,7 +662,23 @@
     },
     "weather_no_forecast": {
       "title": "O serviço meteorológico não dá previsão",
-      "description": "O serviço meteorológico {entity_id} usado por {zone} não dá previsão diária, de duas vezes por dia nem horária, por isso o Climate Advisor planeia cada dia a partir da temperatura exterior atual. Escolha outro serviço meteorológico nas Definições principais da zona."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "O serviço meteorológico não dá previsão",
+            "description": "O serviço meteorológico {entity_id} usado por {zone} não dá previsão diária, de duas vezes por dia nem horária, por isso o Climate Advisor planeia cada dia a partir da temperatura exterior atual. Escolha abaixo um serviço meteorológico que dê previsão e submeta. Isto altera o serviço meteorológico nas Definições principais da zona; depois recarregue o Climate Advisor para o usar.",
+            "data": {
+              "weather_entity": "Serviço meteorológico"
+            },
+            "data_description": {
+              "weather_entity": "A integração meteorológica que o Climate Advisor usa para previsões e condições exteriores."
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "Este serviço meteorológico não dá previsão diária, de duas vezes por dia nem horária, por isso o Climate Advisor planearia cada dia a partir da temperatura exterior atual. Envie novamente para o manter, ou escolha outro serviço meteorológico."
+        }
+      }
     },
     "reload_needed": {
       "title": "É necessário recarregar para aplicar as alterações.",

@@ -29,6 +29,7 @@ Fixes #<issue>  <!-- bug fix: the bug issue. Feature or enhancement: an issue la
 ## Housekeeping
 - [ ] Version bumped (`const.py`, `manifest.json`), `CHANGELOG.md`, `fix_history.jsonl` via `tools/add_fix_entry.py`
 - [ ] Docs updated where behaviour changed; new occupant-facing strings in every language
+- [ ] Assistant helper (#1864): a new setting, repair notice or setup warning is covered by `check_setup` / `explain_setting` (`custom_components/climate_advisor/assistant_helper.py`), or listed there as excluded with a reason. Say which.
 - [ ] No golden or `tools/sim_harness/outcomes.py` change without the maintainer's approval
 
 <!-- Small changes (typos, links, translations) only need the first section. See CONTRIBUTING.md. -->

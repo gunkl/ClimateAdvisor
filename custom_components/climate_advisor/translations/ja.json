@@ -662,7 +662,23 @@
     },
     "weather_no_forecast": {
       "title": "天気サービスが予報を提供していません",
-      "description": "{zone} が使う天気サービス {entity_id} は日ごと、1日2回、1時間ごとのいずれの予報も提供しないため、Climate Advisor は現在の外気温から毎日の計画を立てています。ゾーンのコア設定で別の天気サービスを選んでください。"
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "天気サービスが予報を提供していません",
+            "description": "{zone} が使う天気サービス {entity_id} は日ごと、1日2回、1時間ごとのいずれの予報も提供しないため、Climate Advisor は現在の外気温から毎日の計画を立てています。下で予報を提供する天気サービスを選んで送信してください。ゾーンのコア設定の天気サービスが変更されます。その後 Climate Advisor を再読み込みすると使われます。",
+            "data": {
+              "weather_entity": "天気サービス"
+            },
+            "data_description": {
+              "weather_entity": "Climate Advisor が天気予報と屋外の状況の取得に使う天気連携です。"
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "この天気サービスは日ごと、1日2回、1時間ごとのいずれの予報も提供しないため、Climate Advisor は現在の外気温から毎日の計画を立てることになります。このまま使う場合はもう一度送信してください。別の天気サービスを選ぶこともできます。"
+        }
+      }
     },
     "reload_needed": {
       "title": "設定の変更を反映するには再読み込みが必要です。",

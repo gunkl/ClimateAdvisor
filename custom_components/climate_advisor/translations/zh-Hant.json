@@ -662,7 +662,23 @@
     },
     "weather_no_forecast": {
       "title": "天氣服務不提供預報",
-      "description": "{zone} 使用的天氣服務 {entity_id} 不提供每日、每日兩次或逐時預報，因此 Climate Advisor 正依目前的室外溫度安排每一天。請在該區域的核心設定中選擇其他天氣服務。"
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "天氣服務不提供預報",
+            "description": "{zone} 使用的天氣服務 {entity_id} 不提供每日、每日兩次或逐時預報，因此 Climate Advisor 正依目前的室外溫度安排每一天。請在下方選擇一個提供預報的天氣服務並提交。這會變更該區域核心設定中的天氣服務；之後重新載入 Climate Advisor 即可使用。",
+            "data": {
+              "weather_entity": "天氣服務"
+            },
+            "data_description": {
+              "weather_entity": "Climate Advisor 用於天氣預報與戶外狀況的天氣整合。"
+            }
+          }
+        },
+        "error": {
+          "weather_no_forecast_warning": "此天氣服務不提供每日、每日兩次或逐時預報，因此 Climate Advisor 會依目前的室外溫度安排每一天。若要保留此服務，請再次傳送，或選擇其他天氣服務。"
+        }
+      }
     },
     "reload_needed": {
       "title": "需要重新載入才能套用設定變更。",

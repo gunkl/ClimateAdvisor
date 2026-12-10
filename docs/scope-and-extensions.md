@@ -122,6 +122,9 @@ and enhancement requests, including bugs that are really requests:
 - On a pull request that adds a feature, it says which part of section 1 the change falls under, points out a
   simpler signal or automation where one would do, and flags anything core would reject. It never approves or
   closes.
+- On a pull request that adds a setting, a repair notice or a setup warning, it checks that Home Assistant's
+  assistant helper covers it (`check_setup` / `explain_setting`, Issue #1864) or lists it as excluded with a reason,
+  and flags it when neither.
 
 **Backlog:** the owner's "idea, waiting for a request" issues that this page answers with an automation or an
 existing guide are closed as not planned, with a comment linking the how-to, and reopened if a real home asks. #1813

@@ -312,6 +312,7 @@ class TestRegistryShape:
             "home_toggle_entity",
             "vacation_toggle_entity",
             "guest_toggle_entity",
+            "outdoor_air_block_entity",  # Issue #1867
         }
         assert set(ENTITY_HEALTH_REGISTRY.keys()) == expected_keys
 

@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.28"
+VERSION = "1.0.29"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -486,6 +486,13 @@ CONF_HUMID_AIR_GUARD_CEILING_F = "humid_air_guard_ceiling_f"
 DEFAULT_HUMID_AIR_GUARD_CEILING_F = 65.0
 MIN_HUMID_AIR_GUARD_CEILING_F = 55.0
 MAX_HUMID_AIR_GUARD_CEILING_F = 70.0
+# Issue #1867: an optional on/off entity per zone that is on while the outdoor air is not suitable (poor air quality,
+# high pollen, smoke: the user decides with a template sensor or helper). While it is on Climate Advisor gives no
+# open-window advice and starts no window cooling, whole-house fan or blower ventilation; a fan or window-cooling
+# session it started is stopped when it turns on. A fan the occupant started is never touched. Only the state "on"
+# blocks: off, unavailable, unknown or a missing entity read as "not blocking". Options only; read with ``config.get``.
+CONF_OUTDOOR_AIR_BLOCK_ENTITY = "outdoor_air_block_entity"
+OUTDOOR_AIR_BLOCK_DOMAINS = ("binary_sensor", "input_boolean", "switch")
 # Issue #1692: the "humid outside, close the windows" notice goes out once per humid-with-windows-open episode, and a
 # new episode (windows reopened, or the guard engaging again) waits at least this long after the last notice.
 HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES = 60
@@ -1461,6 +1468,18 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "fan",
         "display_transform": "temp_abs",
+    },
+    "outdoor_air_block_entity": {
+        "label": "Outdoor Air Not Suitable",
+        "description": (
+            "Optional. An on/off entity (binary sensor, helper toggle or switch) that is on while the outdoor air is"
+            " not suitable, for example poor air quality, high pollen or smoke. While it is on, Climate Advisor does"
+            " not suggest opening windows and does not start window cooling or the fan for outdoor air; a fan or"
+            " window-cooling session it started is stopped. A fan you started yourself is left alone. Make a"
+            " template binary sensor to set your own limit."
+        ),
+        "sensitive": False,
+        "category": "fan",
     },
     "fan_min_runtime_per_hour": {
         "label": "Fan Minimum Runtime Per Hour",
@@ -2649,6 +2668,7 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         "ai_task_entity",
         CONF_FIREPLACE_ENTITY,
         CONF_FIREPLACE_ROOM_SENSOR,
+        CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     }
 )
 for _key, _default in _METADATA_DEFAULTS.items():

@@ -368,6 +368,7 @@
           "nat_vent_soft_start_enabled": "Nat-Vent Soft-Start",
           "humid_air_guard_enabled": "Humid-Air Guard",
           "humid_air_guard_ceiling_f": "Humid-Air Dew Point Ceiling",
+          "outdoor_air_block_entity": "Outdoor Air Not Suitable",
           "fireplace_entity": "Fireplace On Signal",
           "fireplace_room_sensor": "Fireplace Room Sensor",
           "fireplace_off_when_away": "Turn Fireplace Off When Away"
@@ -389,6 +390,7 @@
           "nat_vent_soft_start_enabled": "When enabled, the whole-house fan may start at outdoor/indoor temperature parity (not waiting for outdoor to be measurably cooler) once today's outdoor temperature is confirmed past its peak and declining — for air movement and attic/thermal-mass purge, not bulk cooling. On by default; disable if you only want the fan to run once outdoor is measurably cooler than indoor. On humid nights the Humid-Air Guard keeps it from starting.",
           "humid_air_guard_enabled": "When on, the whole-house fan and natural ventilation do not start while the outdoor air is too humid: its dew point is at or above the ceiling, or the outdoor air is humid and clearly wetter than the house. A running session is not stopped. Without an outdoor humidity reading nothing changes. On by default.",
           "humid_air_guard_ceiling_f": "Outdoor dew point at or above which the Humid-Air Guard never starts the fan, whatever the house's humidity. Lower blocks more nights. The guard releases just below it.",
+          "outdoor_air_block_entity": "Optional. An on/off entity (binary sensor, helper toggle or switch) that is on while the outdoor air is not suitable, for example poor air quality, high pollen or smoke. While it is on, Climate Advisor does not suggest opening windows and does not start window cooling or the fan for outdoor air; a fan or window-cooling session it started is stopped. A fan you started yourself is left alone. Make a template binary sensor to set your own limit.",
           "fireplace_entity": "Optional. A switch, helper toggle or binary sensor that is on while your fireplace or wood stove burns. While it is on, heating holds at the Away temperature and the house is not cooled. For plug power or a temperature rule, make a template binary sensor and choose it here.",
           "fireplace_room_sensor": "Optional temperature sensor in the fireplace room. With it, the furnace blower spreads the fire's heat while that room is well above the main sensor, and the heat notices read that room.",
           "fireplace_off_when_away": "When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a helper toggle. On by default."
@@ -756,6 +758,7 @@
               "cooler_outside": "Cooler air outside",
               "free_heating": "Warmer air outside helps",
               "humid_outside": "Too humid outside",
+              "outdoor_air": "Outdoor air not suitable",
               "warming_outside": "Warmer outside than inside",
               "too_cool": "Too cool outside",
               "none": "No window period"

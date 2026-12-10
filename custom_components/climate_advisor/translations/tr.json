@@ -368,6 +368,7 @@
           "nat_vent_soft_start_enabled": "Doğal havalandırma yumuşak başlatma",
           "humid_air_guard_enabled": "Nemli hava koruması",
           "humid_air_guard_ceiling_f": "Çiğ noktası sınırı",
+          "outdoor_air_block_entity": "Dış hava uygun değil",
           "fireplace_entity": "Şömine Açık Sinyali",
           "fireplace_room_sensor": "Şömine Odası Sensörü",
           "fireplace_off_when_away": "Dışarıdayken Şömineyi Kapat"
@@ -389,6 +390,7 @@
           "nat_vent_soft_start_enabled": "Etkinleştirildiğinde, bugünün dış sıcaklığının zirveyi geçtiği ve düştüğü doğrulandıktan sonra tüm ev fanı dış/iç sıcaklık eşitliğinde (dışarının belirgin biçimde serinlemesini beklemeden) başlayabilir; amaç toplu soğutma değil, hava hareketi ile çatı arası/ısıl kütle tahliyesidir. Varsayılan olarak açıktır; fanın yalnızca dışarı içeriden belirgin biçimde serin olduğunda çalışmasını istiyorsanız kapatın. Nemli gecelerde nemli hava koruması başlamasını engeller.",
           "humid_air_guard_enabled": "Açıkken, dış hava fazla nemli olduğu sürece tüm ev fanı ve doğal havalandırma başlamaz: çiğ noktası sınıra eşit veya üstündedir ya da dış hava nemlidir ve evin içinden belirgin şekilde daha nemlidir. Çalışan bir oturum durdurulmaz. Dış nem ölçümü yoksa hiçbir şey değişmez. Varsayılan olarak açık.",
           "humid_air_guard_ceiling_f": "Evdeki nem ne olursa olsun, nemli hava korumasının fanı asla başlatmadığı dış çiğ noktası. Daha düşük değer daha çok geceyi engeller. Koruma bu değerin hemen altında bırakır.",
+          "outdoor_air_block_entity": "İsteğe bağlı. Dış hava uygun olmadığı sürece (ör. kötü hava kalitesi, yoğun polen veya duman) açık olan bir açık/kapalı varlık (ikili sensör, yardımcı anahtar veya anahtar). Açıkken Climate Advisor pencere açmayı önermez, pencereyle serinletmeyi veya dış hava için fanı başlatmaz; kendi başlattığı havalandırmayı veya pencereyle serinletmeyi durdurur. Sizin açtığınız fana dokunmaz. Kendi sınırınızı belirlemek için bir şablon ikili sensör oluşturun.",
           "fireplace_entity": "İsteğe bağlı. Şömineniz veya odun sobanız yanarken açık olan bir anahtar, yardımcı anahtar ya da ikili sensör. Açıkken ısıtma evde yokken sıcaklığında kalır ve ev soğutulmaz. Priz gücü veya bir sıcaklık kuralı için şablon ikili sensör oluşturup burada seçin.",
           "fireplace_room_sensor": "Şömine odasında isteğe bağlı sıcaklık sensörü. Bununla, o oda ana sensörden belirgin şekilde sıcakken ısıtmanın üfleyicisi ateşin ısısını yayar ve ısı bildirimleri o odayı okur.",
           "fireplace_off_when_away": "Herkes çıktığında şömineyi kapatır ve size bildirir. Sinyal bir anahtar veya yardımcı anahtar olduğunda çalışır. Varsayılan olarak açık."
@@ -756,6 +758,7 @@
               "cooler_outside": "Dışarıdaki hava daha serin",
               "free_heating": "Dışarıdaki daha sıcak hava yardımcı olur",
               "humid_outside": "Dışarısı çok nemli",
+              "outdoor_air": "Dış hava uygun değil",
               "warming_outside": "Dışarısı içeriden daha sıcak",
               "too_cool": "Dışarısı çok serin",
               "none": "Pencere dönemi yok"

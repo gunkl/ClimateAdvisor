@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "fan termostat kontrolü — {why}",
   "activity.reason_fireplace_fan_stop": "şömine açık: fan kapatıldı",
   "activity.reason_fireplace_hold": "şömine açık: ısıtma evde yokken sıcaklığında",
+  "activity.reason_outdoor_air_fan_stop": "dış hava uygun değil: havalandırma durduruldu",
   "activity.reason_flat_band": "sabit konfor aralığı (çözümleyici kullanılamıyor)",
   "activity.reason_grace_expired_repause": "bekleme süresi doldu — kapı/pencere hâlâ açık, yeniden duraklatılıyor",
   "activity.reason_grace_nv": "bekleme süresi doldu — doğal havalandırma: dış mekan {outdoor} < iç mekan {indoor}, dış mekan {outdoor} ≤ {threshold}",

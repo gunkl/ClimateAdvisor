@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Janelas: abrir a partir de {open}",
   "briefing.tldr.windows_hot_morning": "  Janelas: fechar até {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Janelas: fechadas por agora — húmido lá fora{has_dp, select, yes { (ponto de orvalho {dew_point})} other {}}; atualizo o plano se secar",
+  "briefing.tldr.windows_outdoor_air": "  Janelas: fechadas por agora — o ar exterior não é adequado; atualizo o plano quando melhorar",
   "briefing.tldr.windows_open_close": "  Janelas: abrir às {open} – fechar até {when}",
   "briefing.tldr.windows_veto_heat": "  Janelas: fechadas por agora — o ar exterior arrefeceria a casa abaixo do mínimo",
   "briefing.tldr.windows_veto_warm": "  Janelas: fechadas por agora — o ar exterior ainda não está mais fresco do que o interior",

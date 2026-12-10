@@ -163,6 +163,9 @@ class CardLive:
     # Issue #1692: the outdoor dew point (internal F) while the humid-air guard blocks; None = not blocking. Humid air
     # never helps the house: the open step is held and an open window is told to close, worded as "humid outside".
     humid_dp_f: float | None = None
+    # Issue #1867: the zone's "Outdoor air not suitable" entity is on. Like humid air, the open step is held and an open
+    # window is told to close, worded as "the outdoor air isn't suitable" (checked before the humid wording).
+    outdoor_air_blocked: bool = False
 
 
 DIRECTION_VETO = "direction_veto"  # ``meta["hold_kind"]`` of a window step the live direction rule vetoes
@@ -175,8 +178,8 @@ def is_direction_vetoed(step: TimelineStep) -> bool:
 
 def _open_ok(reason: str, live: CardLive) -> bool:
     """Whether the live direction rule lets the occupant open the windows for an open step with this ``reason``."""
-    if live.humid_dp_f is not None:
-        return False  # Issue #1692: humid outdoor air never helps, whatever its temperature
+    if live.outdoor_air_blocked or live.humid_dp_f is not None:
+        return False  # Issues #1867 / #1692: unsuitable or humid outdoor air never helps, whatever its temperature
     o, i = live.outdoor, live.indoor
     if o is None or i is None:
         return True  # unknown readings never veto
@@ -214,7 +217,10 @@ def apply_direction_veto(tl: Timeline, now: datetime, live: CardLive) -> Timelin
         return tl
     o, i = live.outdoor, live.indoor
     try:
-        if live.humid_dp_f is not None:
+        if live.outdoor_air_blocked:
+            key = "held.direction_veto.outdoor_air"  # Issue #1867
+            msg = sentence_msg(key, live.unit)
+        elif live.humid_dp_f is not None:
             key = "held.direction_veto.humid"
             msg = sentence_msg(key, live.unit, dew_point=live.humid_dp_f)
         elif live.heat_side_veto:
@@ -267,6 +273,8 @@ def window_card_msg(tl: Timeline, now: datetime, live: CardLive) -> tuple[i18n.M
             return i18n.Msg("timeline.card.open_cooler", **params), step
         return i18n.Msg("timeline.card.open_unknown"), step
     # a close step
+    if live.windows_open and live.outdoor_air_blocked:  # Issue #1867: unsuitable outdoor air is coming in
+        return i18n.Msg("timeline.card.close_outdoor_air"), step
     if live.windows_open and live.humid_dp_f is not None:  # Issue #1692: humid air is coming in
         return i18n.Msg("timeline.card.close_humid", dew_point=i18n.Temp(live.humid_dp_f, unit)), step
     if live.windows_open and known and not live.direction_ok:
@@ -298,6 +306,7 @@ def window_card_text(
 WINDOWS_REASON_COOLER = "cooler_outside"  # inside a planned period: cooler outside air helps the house
 WINDOWS_REASON_FREE_HEATING = "free_heating"  # inside a planned period: the outside is warmer and the house needs it
 WINDOWS_REASON_HUMID = "humid_outside"  # the humid-air guard (#1691/#1692) keeps the windows closed
+WINDOWS_REASON_OUTDOOR_AIR = "outdoor_air"  # the "Outdoor air not suitable" entity (#1867) keeps the windows closed
 WINDOWS_REASON_WARMING = "warming_outside"  # outside is not cooler than inside: opening would warm the house
 WINDOWS_REASON_TOO_COOL = "too_cool"  # outside is cooler than a house the heat is holding at its floor
 WINDOWS_REASON_NONE = "none"  # no window period right now (nothing holds the windows shut but the plan itself)
@@ -305,11 +314,13 @@ WINDOWS_REASONS = (
     WINDOWS_REASON_COOLER,
     WINDOWS_REASON_FREE_HEATING,
     WINDOWS_REASON_HUMID,
+    WINDOWS_REASON_OUTDOOR_AIR,
     WINDOWS_REASON_WARMING,
     WINDOWS_REASON_TOO_COOL,
     WINDOWS_REASON_NONE,
 )
 _VETO_REASONS = {
+    "held.direction_veto.outdoor_air": WINDOWS_REASON_OUTDOOR_AIR,
     "held.direction_veto.humid": WINDOWS_REASON_HUMID,
     "held.direction_veto.heat": WINDOWS_REASON_TOO_COOL,
     "held.direction_veto.warm": WINDOWS_REASON_WARMING,
@@ -358,6 +369,8 @@ def windows_recommendation(tl: Timeline, now: datetime, live: CardLive) -> Windo
         return WindowsRecommendation(on, reason, next_open, next_close, planned_today, min(due, default=None))
 
     def veto_reason() -> str:
+        if live.outdoor_air_blocked:
+            return WINDOWS_REASON_OUTDOOR_AIR
         if live.humid_dp_f is not None:
             return WINDOWS_REASON_HUMID
         return WINDOWS_REASON_TOO_COOL if live.heat_side_veto else WINDOWS_REASON_WARMING
@@ -365,6 +378,8 @@ def windows_recommendation(tl: Timeline, now: datetime, live: CardLive) -> Windo
     if current is not None:
         opened, closes_at = current
         if live.windows_open:
+            if live.outdoor_air_blocked:
+                return answer(False, WINDOWS_REASON_OUTDOOR_AIR)
             if live.humid_dp_f is not None:
                 return answer(False, WINDOWS_REASON_HUMID)
             if known and not live.direction_ok:
@@ -377,7 +392,9 @@ def windows_recommendation(tl: Timeline, now: datetime, live: CardLive) -> Windo
         free_heat = known and live.outdoor is not None and live.indoor is not None and live.outdoor > live.indoor
         return answer(True, WINDOWS_REASON_FREE_HEATING if free_heat else WINDOWS_REASON_COOLER)
     step = card_user_step(tl, now, windows_open=live.windows_open)
-    if live.humid_dp_f is not None:
+    if live.outdoor_air_blocked:
+        reason = WINDOWS_REASON_OUTDOOR_AIR
+    elif live.humid_dp_f is not None:
         reason = WINDOWS_REASON_HUMID
     elif step is not None and is_direction_vetoed(step):
         reason = _VETO_REASONS.get(str(step.meta.get("hold")), WINDOWS_REASON_WARMING)
@@ -572,8 +589,8 @@ class TimelineWindows:
 
     periods: tuple[tuple[datetime | None, datetime], ...]
     # The period the live direction rule vetoes right now (its open step is held): the briefing says "closed for now"
-    # instead of "close by", and does not promise the open. None, "heat", "warm" or "humid" (Issue #1692): which
-    # sentence the step carries.
+    # instead of "close by", and does not promise the open. None, "heat", "warm", "humid" (Issue #1692) or
+    # "outdoor_air" (Issue #1867): which sentence the step carries.
     vetoed: str | None = None
 
 
@@ -583,7 +600,11 @@ def timeline_windows(tl: Timeline, day: Any) -> TimelineWindows:
     for o, c in window_periods(tl, day):
         if o is not None and is_direction_vetoed(o):
             hold = o.meta.get("hold")
-            vetoed = {"held.direction_veto.heat": "heat", "held.direction_veto.humid": "humid"}.get(str(hold), "warm")
+            vetoed = {
+                "held.direction_veto.heat": "heat",
+                "held.direction_veto.humid": "humid",
+                "held.direction_veto.outdoor_air": "outdoor_air",  # Issue #1867
+            }.get(str(hold), "warm")
             continue
         live.append((o.ts if o else None, c.ts))
     return TimelineWindows(tuple(live), vetoed)

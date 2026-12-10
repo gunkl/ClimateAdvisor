@@ -313,7 +313,7 @@ Both are rendered in the dashboard as a stepped purple/magenta line: solid past,
 | `sensor.climate_advisor_daily_briefing` | TLDR summary, capped at 250 chars (HA's hard limit is 255 — Issue #555) | full_briefing (complete text), tldr (untruncated TLDR) |
 | `sensor.climate_advisor_comfort_score` | 0–100% | `pending_suggestions`, `suggestions` (text in HA language, Issue #1341), `suggestion_codes` (`[{code, params}]`), `comfort_violations_minutes_today`, `comfort_range_low`, `comfort_range_high` |
 | `sensor.climate_advisor_status` | active/inactive | — |
-| `binary_sensor.climate_advisor_windows_recommended` | on = the plan says the windows should be open now, off = closed or kept closed; unavailable before the first plan (Issue #1749) | next_open, next_close (ISO timestamps or null), reason (`cooler_outside`, `free_heating`, `humid_outside`, `warming_outside`, `too_cool`, `none`), planned_today |
+| `binary_sensor.climate_advisor_windows_recommended` | on = the plan says the windows should be open now, off = closed or kept closed; unavailable before the first plan (Issue #1749) | next_open, next_close (ISO timestamps or null), reason (`cooler_outside`, `free_heating`, `humid_outside`, `outdoor_air`, `warming_outside`, `too_cool`, `none`), planned_today |
 | `sensor.climate_advisor_occupancy_mode` | home/away/vacation/guest | occupancy_entity_states (raw toggle states) |
 | `sensor.climate_advisor_ai_status` | active/inactive/error/disabled/circuit_open | last_request_time, error_count, total_requests, ai_task_entity, circuit_breaker, auto_requests_today, manual_requests_today. Same values in every zone (one shared client, Issue #1336) |
 

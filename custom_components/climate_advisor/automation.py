@@ -70,6 +70,7 @@ from .const import (
     CONF_NAT_VENT_REACTIVATION_LOCKOUT_S,
     CONF_NAT_VENT_SOFT_START_ENABLED,
     CONF_NATURAL_VENT_DELTA,
+    CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     CONF_OVERRIDE_CONFIRM_PERIOD,
     CONF_SECOND_CLIMATE_ENTITY,
     CONF_SECOND_HEATING_SYSTEM,
@@ -320,6 +321,7 @@ from .nat_vent_gate import (
     FLOOR_IMMINENT,
     FORECAST_PEAK_ABOVE_THRESHOLD,
     HUMID_AIR,
+    OUTDOOR_AIR,
     NatVentGateInputs,
     NatVentSoftStartGateInputs,
     NatVentStartVeto,
@@ -3136,6 +3138,9 @@ class AutomationEngine:
         # Issue #1691 (#1507 H1): a humid-air start refusal was reported (Activity row + INFO line) for the current
         # humid spell; cleared when a start decision finds the air no longer humid, so one spell = one row.
         self._humid_skip_reported: bool = False
+        # Issue #1867: a fan start refused because the "Outdoor air not suitable" entity is on was reported (INFO
+        # line) for the current spell; cleared by ``note_outdoor_air_clear`` when the entity turns off.
+        self._outdoor_air_skip_reported: bool = False
         # Today's observed outdoor peak-so-far and sample count: read live from the coordinator's
         # _outdoor_temp_history through ``self._inputs`` (Issue #1443; no engine copy).
         # Issue #757 Phase 6 Step 5 correction: the nat-vent lifecycle FSM
@@ -5276,6 +5281,15 @@ class AutomationEngine:
             and self._humid_air_blocks_fan_start(starter="min_runtime")
         ):
             self._defer_min_runtime_cycle("humid outdoor air")
+            return
+
+        # Issue #1867: the same whole-house-fan scope for the user's "Outdoor air not suitable" entity.
+        if (
+            outcome in (FanCycleOutcome.ACTIVATE_ALWAYS_ON, FanCycleOutcome.ACTIVATE_WITH_OFF_TIMER)
+            and self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) == FAN_MODE_WHOLE_HOUSE
+            and self._outdoor_air_blocks_fan_start(starter="min_runtime")
+        ):
+            self._defer_min_runtime_cycle("outdoor air not suitable")
             return
 
         # Issue #1205: the occupant's fan-off hold also holds off the min-runtime cycle (it restarts when the person
@@ -12068,7 +12082,10 @@ class AutomationEngine:
             if (
                 not self._fan_active
                 and _should_be_active
-                and self._humid_air_blocks_fan_start(starter="nat_vent_cycling")
+                and (
+                    self._outdoor_air_blocks_fan_start(starter="nat_vent_cycling")  # Issue #1867
+                    or self._humid_air_blocks_fan_start(starter="nat_vent_cycling")
+                )
             ):
                 # Issue #1691 (#1507 H1, D4 start-only): the session stays active, but the fan is not switched back
                 # on into humid outdoor air; the next cycling check retries (the guard is re-asked every time).
@@ -13179,6 +13196,22 @@ class AutomationEngine:
                 archetype,
             )
             self._note_observed_fan_started()
+            return
+
+        if (
+            thermostat_fan_running
+            and not (self._fan_active or self._natural_vent_active)
+            and self.outdoor_air_blocked()
+        ):
+            # Issue #1867 (owner): a fan Climate Advisor did not start is never touched while the user's "Outdoor air
+            # not suitable" entity is on: not adopted (the outdoor-air stop would then end it) and not turned off as
+            # unwarranted. The next reconcile after the air clears decides as before.
+            _LOGGER.info(
+                "Fan reconcile: a fan Climate Advisor did not start is running while the outdoor air is marked not"
+                " suitable trigger=%s archetype=%s — decision=leave-alone (observe-only)",
+                trigger,
+                archetype,
+            )
             return
 
         if nat_vent_eligible:
@@ -17717,6 +17750,10 @@ class AutomationEngine:
                 "humid_latches": facts.humid_latches,
                 "humid_ceiling_f": humid_air_ceiling_from_config(self.config),
             }
+        if humid_guard:
+            # Issue #1867: the user's "Outdoor air not suitable" entity, asked with the humid-air guard (the "Next
+            # Automation" prediction leaves both out and skips its scan while either blocks live).
+            humid["outdoor_air_blocked"] = self.outdoor_air_blocked()
         return NatVentStartVetoInputs(
             outdoor=outdoor,
             indoor=indoor,
@@ -17811,6 +17848,94 @@ class AutomationEngine:
                 },
             )
 
+    # ------------------------------------------------------------------
+    # Issue #1867: the user's "Outdoor air not suitable" entity
+    # ------------------------------------------------------------------
+
+    def outdoor_air_entity(self) -> str | None:
+        """The zone's "Outdoor air not suitable" entity (Issue #1867), or None when the setting is not used."""
+        entity = self.config.get(CONF_OUTDOOR_AIR_BLOCK_ENTITY)
+        return entity if isinstance(entity, str) and entity else None
+
+    def outdoor_air_blocked(self) -> bool:
+        """Whether the "Outdoor air not suitable" entity reads on right now (Issue #1867, pure read).
+
+        Only the state ``on`` blocks. Unset, off, unavailable, unknown or a missing entity read as not blocking
+        (owner decision: an unreadable entity never blocks; entity health reports it). Never raises."""
+        entity = self.outdoor_air_entity()
+        if entity is None:
+            return False
+        try:
+            state = self.hass.states.get(entity)
+        except Exception:  # noqa: BLE001 - a state read never breaks a decision; unreadable = not blocking
+            return False
+        return getattr(state, "state", None) == "on"
+
+    def outdoor_air_status(self) -> dict[str, bool] | None:
+        """The Status line's facts while the entity blocks (Issue #1867): ``{"fan": ...}`` (a fan exists for
+        ventilation, so the line also says no fan was started), None while it does not block."""
+        if not self.outdoor_air_blocked():
+            return None
+        return {"fan": fan_available_for_nat_vent(str(self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)))}
+
+    def note_outdoor_air_clear(self) -> None:
+        """The entity turned off (Issue #1867): the next refused fan start is logged at INFO again."""
+        self._outdoor_air_skip_reported = False
+
+    def _outdoor_air_blocks_fan_start(self, *, starter: str) -> bool:
+        """Issue #1867: the "Outdoor air not suitable" guard for the fan starts outside the nat-vent start chain (the
+        economizer, the mid-session cycling-on and the whole-house-fan min-runtime cycle), next to the humid-air
+        guard. True = do not start now (INFO once per spell, DEBUG on repeats)."""
+        if not self.outdoor_air_blocked():
+            return False
+        self._report_outdoor_air_skip(starter)
+        return True
+
+    def _report_outdoor_air_skip(self, starter: str) -> None:
+        """INFO once per "outdoor air not suitable" spell, DEBUG on the repeats (Issue #1867)."""
+        if self._outdoor_air_skip_reported:
+            _LOGGER.debug("Fan start skipped (outdoor air still not suitable): starter=%s", starter)
+            return
+        self._outdoor_air_skip_reported = True
+        _LOGGER.info(
+            "Fan start skipped: outdoor air not suitable starter=%s fan_mode=%s -- the fan is not started",
+            starter,
+            self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
+        )
+
+    async def stop_fan_for_outdoor_air(self) -> bool:
+        """The "Outdoor air not suitable" entity is on: end the fan or window-cooling session Climate Advisor started
+        (Issue #1867). True when one was running.
+
+        Owner decision: a nat-vent session (whole-house fan or blower), an economizer session (with or without a fan)
+        and a whole-house-fan min-runtime cycle are Climate Advisor's own and are stopped through their own exits
+        (``_exit_nat_vent``: an open window then pauses HVAC, rule 3). A fan the occupant started (an override) is
+        never touched. A blower min-runtime cycle runs with the windows shut and only recirculates indoor air, so it
+        is left alone (the same scope as the humid-air guard). Idempotent: nothing running, nothing done.
+        """
+        reason = _R("reason_outdoor_air_fan_stop")
+        if self._fan_override_active:
+            _LOGGER.info("Outdoor air not suitable: the occupant's fan is left alone (override active)")
+            return False
+        if self._natural_vent_active:
+            _LOGGER.info("Outdoor air not suitable: ending Climate Advisor's ventilation session")
+            await self._exit_nat_vent(reason=reason)
+            return True
+        if self.economizer_session_active:
+            _LOGGER.info("Outdoor air not suitable: ending Climate Advisor's window-cooling session")
+            outdoor = getattr(self, "_last_outdoor_temp", None)  # for the exit's log line only
+            await self._deactivate_economizer(float(outdoor) if outdoor is not None else 0.0, reason=reason)
+            return True
+        if (
+            self._fan_active
+            and self._fan_min_runtime_active
+            and self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) == FAN_MODE_WHOLE_HOUSE
+        ):
+            _LOGGER.info("Outdoor air not suitable: stopping Climate Advisor's whole-house fan cycle")
+            await self._deactivate_fan(reason=reason)
+            return True
+        return False
+
     def _report_nat_vent_start_veto(self, veto: NatVentStartVeto, *, entity_id: str) -> None:
         """Log (and for the two guards, emit the Activity Report event for) a refused nat-vent start.
 
@@ -17832,6 +17957,8 @@ class AutomationEngine:
                         "fan_device": _fan_device_label(self.config),
                     },
                 )
+        elif veto.reason == OUTDOOR_AIR:
+            self._report_outdoor_air_skip("nat_vent")  # Issue #1867
         elif veto.reason == HUMID_AIR:
             self._report_humid_air_skip(
                 veto.humid_reason,
@@ -18750,8 +18877,9 @@ class AutomationEngine:
             reasons.append("reactivation_lockout")
         if veto is not None:
             reasons.append(veto.reason)
-            if veto.reason == HUMID_AIR:
-                # Issue #1691: every start site reports a humid refusal (one Activity row per humid spell).
+            if veto.reason in (HUMID_AIR, OUTDOOR_AIR):
+                # Issue #1691: every start site reports a humid refusal (one Activity row per humid spell); Issue
+                # #1867: and an "outdoor air not suitable" refusal (one INFO line per spell).
                 self._report_nat_vent_start_veto(veto, entity_id="")
         reasons.extend(
             self._nat_vent_gate_rejections(
@@ -23795,6 +23923,17 @@ class AutomationEngine:
         if result.deferred:
             return False
 
+        if self.outdoor_air_blocked():
+            # Issue #1867 (owner decision): no window cooling while the "Outdoor air not suitable" entity is on, with
+            # or without a fan. A running session Climate Advisor started is ended (the turn-on edge does it at once,
+            # this tick is the backstop); none is started (the open window pauses HVAC like any other).
+            if current_state != EconomizerLifecycleState.INACTIVE:
+                await self._deactivate_economizer(outdoor_temp, reason=_R("reason_outdoor_air_fan_stop"))
+            elif result.to_state != EconomizerLifecycleState.INACTIVE:
+                self._report_outdoor_air_skip("economizer")
+                self._apply_economizer_fsm_state(EconomizerLifecycleState.INACTIVE)
+            return False
+
         if result.to_state == EconomizerLifecycleState.INACTIVE:
             if result.changed:
                 await self._deactivate_economizer(outdoor_temp)
@@ -23883,7 +24022,7 @@ class AutomationEngine:
             outdoor_temp, indoor_temp, windows_physically_open, current_hour
         )
 
-    async def _deactivate_economizer(self, outdoor_temp: float) -> None:
+    async def _deactivate_economizer(self, outdoor_temp: float, *, reason: str | i18n.Msg | None = None) -> None:
         """Deactivate economizer and resume normal AC operation.
 
         Issue #936: mirrors ``_end_nat_vent_session()``'s (#931) gating pattern —
@@ -23900,7 +24039,9 @@ class AutomationEngine:
         """
         unit = self._temp_unit
         c = self._current_classification
-        result = await self._deactivate_fan(reason=_R("reason_economizer_off_fan"), ends_economizer=False)
+        result = await self._deactivate_fan(
+            reason=reason if reason is not None else _R("reason_economizer_off_fan"), ends_economizer=False
+        )
         if result is FanCommandResult.DRY_RUN:
             # Issue #1304: observe-only sent no stop -- the fan runs on, so its economizer session stays recorded.
             _LOGGER.debug("Economizer session kept — fan-off not sent (observe-only)")

@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  窗戶：{open} 起開窗",
   "briefing.tldr.windows_hot_morning": "  窗戶：{when}關窗（<{threshold}）",
   "briefing.tldr.windows_humid": "  窗戶：暫時關閉，戶外潮濕{has_dp, select, yes {（露點 {dew_point}）} other {}}；空氣變乾後我會更新計畫",
+  "briefing.tldr.windows_outdoor_air": "  窗戶：暫時關閉，戶外空氣不適宜；情況好轉後我會更新計畫",
   "briefing.tldr.windows_open_close": "  窗戶：{open} 開窗，{when}關窗",
   "briefing.tldr.windows_veto_heat": "  窗戶：暫時關閉，戶外空氣會讓室溫低於下限",
   "briefing.tldr.windows_veto_warm": "  窗戶：暫時關閉，戶外空氣還沒有比室內涼",

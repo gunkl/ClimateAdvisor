@@ -936,7 +936,9 @@ def plan_night(inp: NightInputs) -> NightStrategy:
     )
 
 
-def withhold_outdoor_air(strategy: NightStrategy, dew_point_f: float | None) -> NightStrategy:
+def withhold_outdoor_air(
+    strategy: NightStrategy, dew_point_f: float | None, *, outdoor_air_blocked: bool = False
+) -> NightStrategy:
     """``strategy`` without its open-window options while the humid-air guard blocks (Issue #1692). Pure.
 
     Occupant view: on a muggy evening the bedroom advice never says "open the windows" or "run the fan" (which opens
@@ -944,20 +946,23 @@ def withhold_outdoor_air(strategy: NightStrategy, dew_point_f: float | None) -> 
     dew point while it blocks, None when it does not). Closed and the blower (windows shut) stay; the recommendation
     is re-picked from what is left by the same rule as ``plan_night``. Applied on every read of the planned night with
     the LIVE latch only: tonight's future hours have no humidity forecast (deferred with the other forecast layers).
+    Issue #1867: ``outdoor_air_blocked`` (the zone's "Outdoor air not suitable" entity is on) withholds the same
+    options, whatever the dew point.
     """
-    if dew_point_f is None:
+    if dew_point_f is None and not outdoor_air_blocked:
         return strategy
     keep = tuple(o for o in strategy.options if not (o.key in _SPECS and _SPECS[o.key].windows))
     if len(keep) == len(strategy.options):
         return strategy
+    if outdoor_air_blocked:
+        why: dict[str, Any] = {"reasons": ["outdoor air marked not suitable"], "outdoor_air": True}
+        debug: dict[str, Any] = {"outdoor_air_blocked": True}
+    else:
+        assert dew_point_f is not None
+        why = {"reasons": [f"outdoor air too humid (dew point {dew_point_f:.1f} F)"], "humid_air": True}
+        debug = {"humid_air_dp_f": round(float(dew_point_f), 2)}
     withheld = tuple(
-        {
-            "key": o.key,
-            "label": o.label,
-            "class": o.cls,
-            "reasons": [f"outdoor air too humid (dew point {dew_point_f:.1f} F)"],
-            "humid_air": True,
-        }
+        {"key": o.key, "label": o.label, "class": o.cls, **why}
         for o in strategy.options
         if o.key in _SPECS and _SPECS[o.key].windows
     )
@@ -966,7 +971,7 @@ def withhold_outdoor_air(strategy: NightStrategy, dew_point_f: float | None) -> 
         options=keep,
         recommended=_pick_recommended(keep),
         hidden=tuple(strategy.hidden) + withheld,
-        debug={**dict(strategy.debug), "humid_air_dp_f": round(float(dew_point_f), 2)},
+        debug={**dict(strategy.debug), **debug},
     )
 
 

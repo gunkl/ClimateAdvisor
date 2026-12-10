@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Ventanas: abrir desde {open}",
   "briefing.tldr.windows_hot_morning": "  Ventanas: cerrar antes de {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Ventanas: cerradas por ahora — hace humedad fuera{has_dp, select, yes { (punto de rocío {dew_point})} other {}}; actualizaré el plan si se seca",
+  "briefing.tldr.windows_outdoor_air": "  Ventanas: cerradas por ahora — el aire exterior no es adecuado; actualizaré el plan cuando mejore",
   "briefing.tldr.windows_open_close": "  Ventanas: abrir a {open} – cerrar antes de {when}",
   "briefing.tldr.windows_veto_heat": "  Ventanas: cerradas por ahora — el aire exterior enfriaría la casa por debajo de su mínimo",
   "briefing.tldr.windows_veto_warm": "  Ventanas: cerradas por ahora — el aire exterior aún no está más fresco que el interior",

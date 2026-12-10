@@ -368,6 +368,7 @@
           "nat_vent_soft_start_enabled": "Łagodny rozruch wentylacji naturalnej",
           "humid_air_guard_enabled": "Ochrona przed wilgotnym powietrzem",
           "humid_air_guard_ceiling_f": "Limit punktu rosy",
+          "outdoor_air_block_entity": "Powietrze nieodpowiednie",
           "fireplace_entity": "Sygnał włączonego kominka",
           "fireplace_room_sensor": "Czujnik pokoju z kominkiem",
           "fireplace_off_when_away": "Wyłącz kominek podczas nieobecności"
@@ -389,6 +390,7 @@
           "nat_vent_soft_start_enabled": "Po włączeniu wentylator całego domu może ruszyć przy równych temperaturach na zewnątrz i wewnątrz (bez czekania, aż na zewnątrz będzie wyraźnie chłodniej), gdy potwierdzono, że dzisiejsza temperatura zewnętrzna minęła szczyt i spada — dla ruchu powietrza i przewietrzenia strychu oraz masy termicznej, nie do intensywnego chłodzenia. Domyślnie włączone; wyłącz, jeśli wentylator ma pracować dopiero wtedy, gdy na zewnątrz jest wyraźnie chłodniej niż w środku. W wilgotne noce ochrona przed wilgotnym powietrzem nie pozwala mu ruszyć.",
           "humid_air_guard_enabled": "Gdy włączone, wentylator całego domu i wentylacja naturalna nie ruszają, dopóki powietrze na zewnątrz jest zbyt wilgotne: jego punkt rosy jest równy limitowi lub wyższy albo powietrze na zewnątrz jest wilgotne i wyraźnie wilgotniejsze niż w domu. Trwająca sesja nie jest przerywana. Bez odczytu wilgotności zewnętrznej nic się nie zmienia. Domyślnie włączone.",
           "humid_air_guard_ceiling_f": "Zewnętrzny punkt rosy, od którego ochrona przed wilgotnym powietrzem nigdy nie uruchamia wentylatora, niezależnie od wilgotności w domu. Niżej blokuje więcej nocy. Ochrona zwalnia tuż poniżej.",
+          "outdoor_air_block_entity": "Opcjonalne. Encja wł./wył. (czujnik binarny, przełącznik pomocniczy lub przełącznik), która jest włączona, gdy powietrze na zewnątrz się nie nadaje, na przykład zła jakość powietrza, dużo pyłków lub dym. Dopóki jest włączona, Climate Advisor nie radzi otwierać okien i nie uruchamia chłodzenia przez okna ani wentylatora dla powietrza z zewnątrz; zatrzymuje wentylację lub chłodzenie przez okna, które sam uruchomił. Wentylatora włączonego przez ciebie nie rusza. Utwórz czujnik binarny z szablonu, aby ustalić własny próg.",
           "fireplace_entity": "Opcjonalnie. Przełącznik, pomocnik przełącznika lub czujnik binarny, który jest włączony, gdy pali się kominek lub piec na drewno. Gdy jest włączony, ogrzewanie utrzymuje temperaturę podczas nieobecności, a dom nie jest chłodzony. Dla poboru mocy z gniazdka lub reguły temperatury utwórz czujnik binarny z szablonu i wybierz go tutaj.",
           "fireplace_room_sensor": "Opcjonalny czujnik temperatury w pokoju z kominkiem. Dzięki niemu dmuchawa ogrzewania rozprowadza ciepło ognia, gdy ten pokój jest wyraźnie cieplejszy niż główny czujnik, a powiadomienia o cieple odczytują ten pokój.",
           "fireplace_off_when_away": "Gdy wszyscy wyjdą, wyłącz kominek i powiadom. Działa, gdy sygnał jest przełącznikiem lub pomocnikiem przełącznika. Domyślnie włączone."
@@ -756,6 +758,7 @@
               "cooler_outside": "Chłodniejsze powietrze na zewnątrz",
               "free_heating": "Cieplejsze powietrze na zewnątrz pomaga",
               "humid_outside": "Na zewnątrz zbyt wilgotno",
+              "outdoor_air": "Powietrze nieodpowiednie",
               "warming_outside": "Na zewnątrz cieplej niż w środku",
               "too_cool": "Na zewnątrz zbyt chłodno",
               "none": "Brak okresu wietrzenia"

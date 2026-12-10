@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Fenêtres : ouvrir à partir de {open}",
   "briefing.tldr.windows_hot_morning": "  Fenêtres : fermer avant {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Fenêtres : fermées pour l’instant — il fait humide dehors{has_dp, select, yes { (point de rosée {dew_point})} other {}} ; plan mis à jour si l’air s’assèche",
+  "briefing.tldr.windows_outdoor_air": "  Fenêtres : fermées pour l’instant — l’air extérieur ne convient pas ; plan mis à jour quand ce sera fini",
   "briefing.tldr.windows_open_close": "  Fenêtres : ouvrir à {open} – fermer avant {when}",
   "briefing.tldr.windows_veto_heat": "  Fenêtres : fermées pour l’instant — l’air extérieur refroidirait la maison sous son minimum",
   "briefing.tldr.windows_veto_warm": "  Fenêtres : fermées pour l’instant — l’air extérieur n’est pas encore plus frais que l’intérieur",

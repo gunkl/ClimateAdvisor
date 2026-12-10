@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "fan thermostat check — {why}",
   "activity.reason_fireplace_fan_stop": "fireplace on: the fan was turned off",
   "activity.reason_fireplace_hold": "fireplace on: heating held at the Away temperature",
+  "activity.reason_outdoor_air_fan_stop": "outdoor air not suitable: ventilation stopped",
   "activity.reason_flat_band": "flat comfort band (resolver unavailable)",
   "activity.reason_grace_expired_repause": "grace expired — door/window still open, re-pausing",
   "activity.reason_grace_nv": "grace expired — nat-vent: outdoor {outdoor} < indoor {indoor}, outdoor {outdoor} ≤ {threshold}",

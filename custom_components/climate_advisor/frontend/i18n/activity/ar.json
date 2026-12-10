@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "فحص ثرموستات المروحة — {why}",
   "activity.reason_fireplace_fan_stop": "المدفأة قيد التشغيل: تم إيقاف المروحة",
   "activity.reason_fireplace_hold": "المدفأة قيد التشغيل: التدفئة على درجة حرارة الغياب",
+  "activity.reason_outdoor_air_fan_stop": "الهواء الخارجي غير مناسب: أُوقفت التهوية",
   "activity.reason_flat_band": "نطاق راحة ثابت (المحلِّل غير متاح)",
   "activity.reason_grace_expired_repause": "انتهت فترة السماح — الباب/النافذة ما زال مفتوحًا، إيقاف مؤقت مجددًا",
   "activity.reason_grace_nv": "انتهت فترة السماح — التهوية الطبيعية: الخارج {outdoor} < الداخل {indoor}، الخارج {outdoor} ≤ {threshold}",

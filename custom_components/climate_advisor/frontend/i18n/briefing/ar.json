@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  النوافذ: افتحها من {open} فصاعدًا",
   "briefing.tldr.windows_hot_morning": "  النوافذ: أغلقها بحلول {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  النوافذ: مغلقة حاليًا — رطوبة في الخارج{has_dp, select, yes { (نقطة الندى {dew_point})} other {}}؛ سأحدّث الخطة إذا جفّ الهواء",
+  "briefing.tldr.windows_outdoor_air": "  النوافذ: مغلقة حاليًا — الهواء الخارجي غير مناسب؛ سأحدّث الخطة عندما يتحسن",
   "briefing.tldr.windows_open_close": "  النوافذ: افتحها {open} – وأغلقها بحلول {when}",
   "briefing.tldr.windows_veto_heat": "  النوافذ: مغلقة حاليًا — الهواء الخارجي قد يبرّد المنزل دون الحد الأدنى",
   "briefing.tldr.windows_veto_warm": "  النوافذ: مغلقة حاليًا — الخارج ليس أبرد من الداخل بعد",

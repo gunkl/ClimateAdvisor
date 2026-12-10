@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Okna: otwórz od {open}",
   "briefing.tldr.windows_hot_morning": "  Okna: zamknij do {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Okna: na razie zamknięte — wilgotno{has_dp, select, yes { (punkt rosy {dew_point})} other {}}; zaktualizuję plan, gdy przeschnie",
+  "briefing.tldr.windows_outdoor_air": "  Okna: na razie zamknięte — powietrze na zewnątrz się nie nadaje; zaktualizuję plan, gdy to minie",
   "briefing.tldr.windows_open_close": "  Okna: otwórz {open} – zamknij do {when}",
   "briefing.tldr.windows_veto_heat": "  Okna: zamknięte — powietrze z zewnątrz zbytnio by schłodziło dom",
   "briefing.tldr.windows_veto_warm": "  Okna: zamknięte — na zewnątrz nie chłodniej niż w domu",

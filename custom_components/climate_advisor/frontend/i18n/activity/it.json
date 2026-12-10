@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "controllo del ventilatore del termostato — {why}",
   "activity.reason_fireplace_fan_stop": "camino acceso: la ventola è stata spenta",
   "activity.reason_fireplace_hold": "camino acceso: riscaldamento alla temperatura di assenza",
+  "activity.reason_outdoor_air_fan_stop": "aria esterna non adatta: ventilazione fermata",
   "activity.reason_flat_band": "intervallo di comfort fisso (risolutore non disponibile)",
   "activity.reason_grace_expired_repause": "pausa terminata — porta/finestra ancora aperta, nuova pausa",
   "activity.reason_grace_nv": "pausa terminata — ventilazione naturale: esterno {outdoor} < interno {indoor}, esterno {outdoor} ≤ {threshold}",

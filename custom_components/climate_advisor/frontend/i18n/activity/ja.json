@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "ファン/サーモスタットの確認 — {why}",
   "activity.reason_fireplace_fan_stop": "暖炉オン：ファンをオフにしました",
   "activity.reason_fireplace_hold": "暖炉オン：暖房を外出時の温度に保持",
+  "activity.reason_outdoor_air_fan_stop": "外気が不適：換気を停止しました",
   "activity.reason_flat_band": "一定の快適温度範囲(リゾルバーが利用不可)",
   "activity.reason_grace_expired_repause": "一時停止期間が終了 — ドア/窓がまだ開いているため再度一時停止",
   "activity.reason_grace_nv": "一時停止期間が終了 — 自然換気: 外気温 {outdoor} < 室温 {indoor}、外気温 {outdoor} ≤ {threshold}",

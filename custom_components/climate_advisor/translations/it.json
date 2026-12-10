@@ -368,6 +368,7 @@
           "nat_vent_soft_start_enabled": "Avvio graduale in ventilazione naturale",
           "humid_air_guard_enabled": "Protezione dall’aria umida",
           "humid_air_guard_ceiling_f": "Limite del punto di rugiada",
+          "outdoor_air_block_entity": "Aria esterna non adatta",
           "fireplace_entity": "Segnale camino acceso",
           "fireplace_room_sensor": "Sensore della stanza del camino",
           "fireplace_off_when_away": "Spegni il camino quando sei fuori casa"
@@ -389,6 +390,7 @@
           "nat_vent_soft_start_enabled": "Se attivo, la ventola per tutta la casa può partire quando la temperatura esterna e quella interna sono pari (senza aspettare che l’esterno sia nettamente più fresco), una volta confermato che la temperatura esterna di oggi ha superato il picco e sta scendendo: per muovere l’aria e smaltire il calore del sottotetto e della massa termica, non per raffreddare in modo massiccio. Attivo per impostazione predefinita; disattivare se si vuole che la ventola giri solo quando l’esterno è nettamente più fresco dell’interno. Nelle notti umide la protezione dall’aria umida ne impedisce l’avvio.",
           "humid_air_guard_enabled": "Se attivo, la ventola di tutta la casa e la ventilazione naturale non partono finché l’aria esterna è troppo umida: il suo punto di rugiada è pari o superiore al limite, oppure l’aria esterna è umida e nettamente più umida di quella della casa. Una sessione in corso non viene interrotta. Senza una lettura dell’umidità esterna non cambia nulla. Attivo per impostazione predefinita.",
           "humid_air_guard_ceiling_f": "Punto di rugiada esterno a partire dal quale la protezione dall’aria umida non avvia mai la ventola, qualunque sia l’umidità della casa. Più basso blocca più notti. La protezione si rilascia appena sotto.",
+          "outdoor_air_block_entity": "Facoltativo. Un’entità on/off (sensore binario, interruttore ausiliario o interruttore) che è accesa mentre l’aria esterna non è adatta, per esempio cattiva qualità dell’aria, molto polline o fumo. Mentre è accesa, Climate Advisor non suggerisce di aprire le finestre e non avvia il raffrescamento dalle finestre né la ventola per l’aria esterna; ferma la ventilazione o il raffrescamento dalle finestre che ha avviato. Una ventola accesa da te non viene toccata. Crea un sensore binario modello per impostare il tuo limite.",
           "fireplace_entity": "Facoltativo. Un interruttore, un interruttore di supporto o un sensore binario acceso mentre il camino o la stufa a legna brucia. Finché è acceso, il riscaldamento resta alla temperatura di assenza e la casa non viene raffrescata. Per l'assorbimento di una presa o una regola di temperatura, crea un sensore binario template e sceglilo qui.",
           "fireplace_room_sensor": "Sensore di temperatura facoltativo nella stanza del camino. Con esso, la ventola della caldaia distribuisce il calore del fuoco finché quella stanza è molto più calda del sensore principale, e gli avvisi di calore leggono quella stanza.",
           "fireplace_off_when_away": "Quando tutti escono, spegne il camino e ti avvisa. Funziona se il segnale è un interruttore o un interruttore di supporto. Attivo per impostazione predefinita."
@@ -756,6 +758,7 @@
               "cooler_outside": "Aria più fresca fuori",
               "free_heating": "L'aria più calda fuori aiuta",
               "humid_outside": "Troppo umido fuori",
+              "outdoor_air": "Aria esterna non adatta",
               "warming_outside": "Fuori più caldo che dentro",
               "too_cool": "Troppo fresco fuori",
               "none": "Nessun periodo finestre"

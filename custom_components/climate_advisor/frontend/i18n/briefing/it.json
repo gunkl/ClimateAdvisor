@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Finestre: aprire da {open}",
   "briefing.tldr.windows_hot_morning": "  Finestre: chiudere entro {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Finestre: chiuse per ora — fuori è umido{has_dp, select, yes { (punto di rugiada {dew_point})} other {}}; aggiorno il piano se si asciuga",
+  "briefing.tldr.windows_outdoor_air": "  Finestre: chiuse per ora — aria esterna non adatta; aggiorno il piano quando migliora",
   "briefing.tldr.windows_open_close": "  Finestre: aprire alle {open} – chiudere entro {when}",
   "briefing.tldr.windows_veto_heat": "  Finestre: chiuse per ora — l’aria esterna raffredderebbe la casa sotto il minimo",
   "briefing.tldr.windows_veto_warm": "  Finestre: chiuse per ora — l’aria esterna non è ancora più fresca di quella interna",

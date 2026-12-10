@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  窗户：{open}起开启",
   "briefing.tldr.windows_hot_morning": "  窗户：{when}前关闭（<{threshold}）",
   "briefing.tldr.windows_humid": "  窗户：暂时关闭——室外潮湿{has_dp, select, yes {（露点 {dew_point}）} other {}}；空气变干后我会更新计划",
+  "briefing.tldr.windows_outdoor_air": "  窗户：暂时关闭——室外空气不适宜；情况好转后我会更新计划",
   "briefing.tldr.windows_open_close": "  窗户：{open}开启——{when}前关闭",
   "briefing.tldr.windows_veto_heat": "  窗户：暂时关闭——室外空气会让室温降到下限以下",
   "briefing.tldr.windows_veto_warm": "  窗户：暂时关闭——室外空气还没有比室内凉爽",

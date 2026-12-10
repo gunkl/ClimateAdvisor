@@ -403,6 +403,7 @@
   "activity.reason_fan_thermostat_check": "comprobación del ventilador del termostato — {why}",
   "activity.reason_fireplace_fan_stop": "chimenea encendida: se apagó el ventilador",
   "activity.reason_fireplace_hold": "chimenea encendida: calefacción en la temperatura de ausencia",
+  "activity.reason_outdoor_air_fan_stop": "aire exterior no adecuado: ventilación detenida",
   "activity.reason_flat_band": "rango de confort fijo (resolutor no disponible)",
   "activity.reason_grace_expired_repause": "pausa terminada — puerta/ventana aún abierta, nueva pausa",
   "activity.reason_grace_nv": "pausa terminada — ventilación natural: exterior {outdoor} < interior {indoor}, exterior {outdoor} ≤ {threshold}",

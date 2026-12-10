@@ -156,6 +156,12 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
         "(_activate_fan's fireplace gate), so the reactivation gate cannot restart nat-vent on the next tick and "
         "the paused-reactivation lockout has nothing to guard"
     ),
+    ("stop_fan_for_outdoor_air", 1): (
+        'exempted: Issue #1867 -- the user\'s "Outdoor air not suitable" entity is on; every fan start is refused '
+        "while it stays on (guard 0 of decide_nat_vent_start_veto and the economizer / cycling-on / min-runtime "
+        "guards), so the reactivation gate cannot restart nat-vent on the next tick and the paused-reactivation "
+        "lockout has nothing to guard"
+    ),
 }
 
 

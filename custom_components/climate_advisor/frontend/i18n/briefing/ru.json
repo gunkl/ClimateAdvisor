@@ -117,6 +117,7 @@
   "briefing.tldr.windows_hot_evening": "  Окна: открыть с {open}",
   "briefing.tldr.windows_hot_morning": "  Окна: закрыть до {when} (<{threshold})",
   "briefing.tldr.windows_humid": "  Окна: пока закрыты — на улице влажно{has_dp, select, yes { (точка росы {dew_point})} other {}}; обновлю план, когда станет суше",
+  "briefing.tldr.windows_outdoor_air": "  Окна: пока закрыты — наружный воздух не подходит; обновлю план, когда это пройдёт",
   "briefing.tldr.windows_open_close": "  Окна: открыть {open} – закрыть до {when}",
   "briefing.tldr.windows_veto_heat": "  Окна: закрыты — наружный воздух слишком охладит дом",
   "briefing.tldr.windows_veto_warm": "  Окна: закрыты — на улице ещё не прохладнее",

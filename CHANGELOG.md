@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.29] — 2026-12-09
+
+### Added
+- #1867: a new optional setting, **Outdoor air not suitable**, in each zone's Configure > Sensors & Fan. Choose an on/off entity (binary sensor, helper toggle or switch) that is on while the outdoor air is poor: air quality, pollen or smoke, by your own limit. While it is on, Climate Advisor does not suggest opening the windows and says why, does not start window cooling, the whole-house fan or the blower to bring outdoor air in, and stops a fan or window-cooling session it started. A fan you turned on yourself is left alone. The Windows recommended sensor's reason reads "Outdoor air not suitable". Example templates for AirNow, AccuWeather and Tomorrow.io: [Outdoor air not suitable](docs/configuration-options.md#outdoor-air-not-suitable-issue-1867).
+
 ## [1.0.28] — 2026-12-09
 
 ### Added

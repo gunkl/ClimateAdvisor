@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.31] — 2026-12-10
+
+### Docs
+- #1545: the fireplace settings now include a ready-made example for a fireplace or wood stove with no switch or plug: a temperature sensor in the fire's room plus two Home Assistant helpers tell Climate Advisor when the fire burns. Checked against seven real fires (recognised 41-65 minutes after lighting, released 1-10 minutes after it went out, no false starts from furnace warm-ups).
+
 ## [1.0.30] — 2026-12-10
 
 ### Fixed

@@ -1,0 +1,249 @@
+{
+  "name": "night_start_1876_nov06_refused_after_evening_heat",
+  "description": "11-06-like evening after the heat ran from 19:00 to bedtime: the window opens at 20:30 with the bedroom 67.1 F and 54 F outside; no window-cooling session starts (the #1872 recent-heating guard applies to night idle starts too) and the open window keeps the heat paused until it closes",
+  "source": "replay-derived (2026-11-06 20:30, owner's chart_log: 6-minute run took the bedroom 67.1 -> 65.3 F)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the heat-side guards exempted at night, a session (idle) starts at 20:30 and nat_vent_not_active / paused fail. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)' (heat-side guards apply) and #1872's recent-heating guard (nat_vent_gate.decide_nat_vent_start_veto). (c) occupant: after the evening's heating, a fan or 'window cooling ready' session would only pull the heat out of the house.",
+    "#1872 rebase (owner decision 2026-12-10): the heat-side start guards apply to night idle starts too. Hourly forecast covering more than 24 h (the #1872 coverage rule) with a 73 F next-day high (below comfort_cool 74: no cooling need, so the heat-side guards are asked; not 2 F below it, so the no-cooling-day guard does not block).",
+    "use_coordinator: the heating runs the recent-heating guard reads are recorded by the coordinator's equipment hook (hvac_action), as in production.",
+    "Overnight low 63 F (outdoor below the 66 F floor, so the recent-heating guard is asked) but warm enough that the bedtime window advice does not hold (67 F toward 63 F at 0.025/h stays above 66 F by 06:30): the refusal here is the heat-side guard's, asserted through its own Activity row."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "No night session after evening heating",
+    "observed_behavior": "Paused, heat back on close",
+    "expected_behavior": "Recent-heating guard refuses"
+  },
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "sleep_time": "20:00",
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ],
+    "outdoor_temp_source": "sensor",
+    "outdoor_temp_entity": "sensor.outdoor_temp",
+    "initial_thermostat_mode": "heat"
+  },
+  "events": [
+    {
+      "time": "2026-11-06T19:00:00",
+      "type": "temp_update",
+      "indoor_f": 66.4,
+      "outdoor_f": 63.0,
+      "note": "Evening, day band 68-74: the heat holds 68 F and runs (indoor 66.4 F)."
+    },
+    {
+      "time": "2026-11-06T19:01:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 70,
+      "today_low": 49,
+      "note": "Mild November day."
+    },
+    {
+      "time": "2026-11-06T19:45:00",
+      "type": "temp_update",
+      "indoor_f": 66.8,
+      "outdoor_f": 63.0,
+      "note": "Still heating."
+    },
+    {
+      "time": "2026-11-06T20:10:00",
+      "type": "temp_update",
+      "indoor_f": 67.3,
+      "outdoor_f": 63.0,
+      "note": "Sleep window (from 20:00), sleep setpoint 66 F."
+    },
+    {
+      "time": "2026-11-06T20:29:00",
+      "type": "temp_update",
+      "indoor_f": 67.1,
+      "outdoor_f": 63.0,
+      "note": "Bedroom 67.1 F."
+    },
+    {
+      "time": "2026-11-06T20:30:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window opens: night start conditions hold, but the heat ran within the last 3 h with outdoor below the floor."
+    },
+    {
+      "time": "2026-11-06T21:13:00",
+      "type": "sensor_close",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Occupant closes the window."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-06T21:13:00",
+      "expect": "event_emitted",
+      "event": "nat_vent_recent_heat_skip",
+      "reason": "The recent-heating guard (#1872) is what refuses the night start: heating ran within 3 h with outdoor below the floor and no cooling need."
+    },
+    {
+      "at": "2026-11-06T20:30:00",
+      "expect": "paused",
+      "reason": "The recent-heating guard refuses the night start (no idle exemption): the open window pauses the heat (rule 3)."
+    },
+    {
+      "at": "2026-11-06T21:13:00",
+      "expect": "nat_vent_not_active",
+      "reason": "No window-cooling session at any point."
+    },
+    {
+      "at": "2026-11-06T21:13:00",
+      "expect": "fan_not_active",
+      "reason": "The fan never ran."
+    },
+    {
+      "at": "2026-11-06T21:13:00",
+      "expect": "last_hvac_mode",
+      "mode": "heat",
+      "reason": "Closing the window brings the heat back."
+    }
+  ],
+  "hourly_forecast": [
+    {
+      "datetime": "2026-11-06T19:00:00+00:00",
+      "temperature": 64
+    },
+    {
+      "datetime": "2026-11-06T20:00:00+00:00",
+      "temperature": 64
+    },
+    {
+      "datetime": "2026-11-06T21:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-06T22:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-06T23:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T00:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T01:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T02:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T03:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T04:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T05:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T06:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T07:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T08:00:00+00:00",
+      "temperature": 64
+    },
+    {
+      "datetime": "2026-11-07T09:00:00+00:00",
+      "temperature": 66
+    },
+    {
+      "datetime": "2026-11-07T10:00:00+00:00",
+      "temperature": 68
+    },
+    {
+      "datetime": "2026-11-07T11:00:00+00:00",
+      "temperature": 70
+    },
+    {
+      "datetime": "2026-11-07T12:00:00+00:00",
+      "temperature": 71
+    },
+    {
+      "datetime": "2026-11-07T13:00:00+00:00",
+      "temperature": 72
+    },
+    {
+      "datetime": "2026-11-07T14:00:00+00:00",
+      "temperature": 73
+    },
+    {
+      "datetime": "2026-11-07T15:00:00+00:00",
+      "temperature": 73
+    },
+    {
+      "datetime": "2026-11-07T16:00:00+00:00",
+      "temperature": 72
+    },
+    {
+      "datetime": "2026-11-07T17:00:00+00:00",
+      "temperature": 70
+    },
+    {
+      "datetime": "2026-11-07T18:00:00+00:00",
+      "temperature": 67
+    },
+    {
+      "datetime": "2026-11-07T19:00:00+00:00",
+      "temperature": 66
+    },
+    {
+      "datetime": "2026-11-07T20:00:00+00:00",
+      "temperature": 64
+    },
+    {
+      "datetime": "2026-11-07T21:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-11-07T22:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-11-07T23:00:00+00:00",
+      "temperature": 61
+    },
+    {
+      "datetime": "2026-11-08T00:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-11-08T01:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-11-08T02:00:00+00:00",
+      "temperature": 60
+    }
+  ],
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

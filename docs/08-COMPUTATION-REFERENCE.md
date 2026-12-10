@@ -3963,6 +3963,9 @@ the fan stays off, and the in-session cycling rule above switches it on at the o
   for a whole-house-fan-only install, the blower restriction), in that order. A fan already running is never reported
   as an idle start: the start inputs carry the real fan state and the idle path hands a running fan to
   `_activate_fan()` (`ALREADY_IN_STATE`).
+- **Heat-side guards apply** (owner decision 2026-12-10): #1872's recent-heating, no-cooling-day and floor-imminent
+  start guards refuse a night start exactly as a day start, idle or not (no night exemption); a refused night start
+  pauses HVAC for the open window like any refused start.
 - **No coexistence with the bedtime advice** (owner decision 2026-12-10): while the bedtime window advice holds (below),
   every start site's FSM question carries `bedtime_advice_holds` and the start is vetoed
   (`VETO_BEDTIME_CLOSE_WINDOWS`, INFO `Nat vent skipped: bedtime window advice holds`); the open window then pauses
@@ -3989,12 +3992,16 @@ bedroom would drop to about X by morning." Advice only.
 
 - **Projection** (`bedtime_window_advice.decide_bedtime_window_advice`): Newton drift toward the forecast overnight low
   (hourly forecast from an hour ago to wake, else the classification's low) at the windows-only rate
-  (`open_window_rate()`: learned `k_vent_window`, else `DEFAULT_OPEN_WINDOW_RATE_PER_H` = 0.025/h, never the fan
-  rate); crossing = `nat_vent_gate.hours_to_threshold(bedroom, low, sleep_heat, rate) < hours to wake` (#1872's
+  (`nat_vent_gate.resolve_vent_rate(model, mode="window")`, #1872's one rate table: learned `k_vent_window`, else
+  `DEFAULT_OPEN_WINDOW_RATE_PER_H` = 0.025/h, never the fan rate); crossing = `nat_vent_gate.hours_to_threshold(bedroom, low, sleep_heat, rate) < hours to wake` (#1872's
   shared helper); "about X" = the projected bedroom at wake.
-- **Cooling-need permit** (`cooling_still_needed`): no advice while the bedroom is above the middle of the comfort band
-  or the next 24 hours reach `comfort_cool + natural_vent_delta` (a day hot enough that a cool night is worth it).
-  The four harmful October/November nights had a 74-75 °F forecast max, under that threshold.
+- **Cooling-need permit:** the start gate's ONE predicate, `nat_vent_gate.nat_vent_cooling_need` (#1872), with the
+  same margin (`NAT_VENT_COOLING_NEED_HIGH_MARGIN_F` = 0), the band the gate reads at that moment
+  (`_nat_vent_start_band`, its `mid`) and the same `EngineFacts` forecast (`forecast_high_24h`, else `day_high_max`):
+  no advice while the room is above the band's middle or a forecast high reaches `comfort_cool`. So the advice and a
+  fan start can never contradict each other. On a night whose next day is forecast at or above `comfort_cool` (the
+  four Oct/Nov nights had 74-75 °F against 74) the advice stays silent and the night start (idle below the on-point)
+  is judged by the gate as any start.
 - **Surfaces** (review A-F1: "before bed" only before bed, and only when there is something to say):
   - windows gate: `windows_recommended` cleared while the advice holds (lead and night; planned window period ends;
     only clears, the next classification after wake restores it);

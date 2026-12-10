@@ -23,16 +23,16 @@ from custom_components.climate_advisor.bedtime_window_advice import (
     ADVICE_NO_DATA,
     ADVICE_STAYS_ABOVE,
     BedtimeWindowInputs,
-    cooling_still_needed,
     decide_bedtime_window_advice,
-    open_window_rate,
     projected_temp,
 )
 from custom_components.climate_advisor.const import DEFAULT_OPEN_WINDOW_RATE_PER_H
 from custom_components.climate_advisor.nat_vent_gate import (
+    VENT_MODE_WINDOW,
     VENT_RATE_SOURCE_DEFAULT,
     VENT_RATE_SOURCE_WINDOW,
     hours_to_threshold,
+    resolve_vent_rate,
 )
 from tools.sim_harness.run_production import FakeHassSession
 
@@ -45,7 +45,7 @@ def _inputs(**over: Any) -> BedtimeWindowInputs:
         "overnight_low_f": 48.0,
         "hours_to_wake": 9.0,
         "sleep_floor_f": 66.0,
-        "rate": open_window_rate(None),
+        "rate": resolve_vent_rate(None, mode=VENT_MODE_WINDOW),
         "cooling_needed": False,
     }
     base.update(over)
@@ -88,37 +88,23 @@ class TestProjection:
 
 class TestRate:
     def test_learned_window_rate_is_used(self):
-        r = open_window_rate({"k_vent_window": -0.023, "k_vent_fan": -0.103})
+        r = resolve_vent_rate({"k_vent_window": -0.023, "k_vent_fan": -0.103}, mode=VENT_MODE_WINDOW)
         assert r.per_h == pytest.approx(0.023) and r.source == VENT_RATE_SOURCE_WINDOW
 
     def test_fan_rate_never_stands_in_for_open_windows(self):
-        r = open_window_rate({"k_vent_fan": -0.103})
+        r = resolve_vent_rate({"k_vent_fan": -0.103}, mode=VENT_MODE_WINDOW)
         assert r.per_h == DEFAULT_OPEN_WINDOW_RATE_PER_H and r.source == VENT_RATE_SOURCE_DEFAULT
 
     def test_a_faster_learned_rate_advises_sooner(self):
         slow = decide_bedtime_window_advice(_inputs(bedroom_f=69.0, overnight_low_f=58.0))
         fast = decide_bedtime_window_advice(
-            _inputs(bedroom_f=69.0, overnight_low_f=58.0, rate=open_window_rate({"k_vent_window": -0.08}))
+            _inputs(
+                bedroom_f=69.0,
+                overnight_low_f=58.0,
+                rate=resolve_vent_rate({"k_vent_window": -0.08}, mode=VENT_MODE_WINDOW),
+            )
         )
         assert not slow.close_before_bed and fast.close_before_bed
-
-
-class TestCoolingNeed:
-    def test_room_above_mid_band_still_needs_cooling(self):
-        assert cooling_still_needed(
-            bedroom_f=71.5, comfort_heat=68, comfort_cool=74, nat_vent_delta=3, forecast_max_24h_f=70
-        )
-
-    def test_hot_day_ahead_still_needs_cooling(self):
-        assert cooling_still_needed(
-            bedroom_f=67, comfort_heat=68, comfort_cool=74, nat_vent_delta=3, forecast_max_24h_f=77
-        )
-
-    def test_the_four_october_nights_do_not_count_as_cooling_need(self):
-        """The harmful nights had a 74-75 F forecast max: below comfort_cool + delta (77 F)."""
-        assert not cooling_still_needed(
-            bedroom_f=67.1, comfort_heat=68, comfort_cool=74, nat_vent_delta=3, forecast_max_24h_f=75
-        )
 
 
 # ── the coordinator: surfaces, the notice, once per night (FakeHassSession = real coordinator + engine) ──────────
@@ -139,8 +125,10 @@ def _hourly(day: str, temps: list[float]) -> list[dict]:
     return [{"datetime": (t0 + timedelta(hours=i)).isoformat(), "temperature": v} for i, v in enumerate(temps)]
 
 
-def _session(day: str, *, indoor: float, low: float, **config: Any) -> FakeHassSession:
-    temps = [max(low, t) for t in (58, 56, 55, 54, 53, 52, 51, 50, 49)] + [low, low, low, low, low + 1]
+def _session(
+    day: str, *, indoor: float, low: float, temps: list[float] | None = None, **config: Any
+) -> FakeHassSession:
+    temps = temps or [max(low, t) for t in (58, 56, 55, 54, 53, 52, 51, 50, 49)] + [low, low, low, low, low + 1]
     scenario = {
         "name": "bedtime_window_advice_1876",
         "use_coordinator": True,
@@ -441,3 +429,22 @@ class TestStatusNamesWhatHoldsTheFan:
             ae._get_indoor_temp_f = lambda: 68.4
             setup(ae)
             assert session.coordinator.nat_vent_fan_held() == code
+
+
+class TestTheGatesCoolingNeed:
+    """Review A-F2/B-F1: the advice reads the start gate's ONE cooling-need predicate (same margin, band and facts)."""
+
+    def test_a_forecast_high_at_the_cool_edge_withholds_the_advice(self):
+        from custom_components.climate_advisor.bedtime_window_advice import ADVICE_COOLING_NEEDED
+
+        warm_tomorrow = [58, 56, 55, 54, 53, 52, 51, 50, 49, 48, 48, 48, 48, 49, 55, 62, 68, 72, 74, 75, 74, 70, 65, 60]
+        with _session(DAY, indoor=67.0, low=48.0, temps=warm_tomorrow) as session:
+            session.advance_to(_at(DAY, "20:10"))
+            advice = session.coordinator._bedtime_window_advice()
+            assert advice is not None and advice.outcome == ADVICE_COOLING_NEEDED
+
+    def test_without_a_cool_edge_forecast_the_same_evening_is_advised(self):
+        with _session(DAY, indoor=67.0, low=48.0) as session:
+            session.advance_to(_at(DAY, "20:10"))
+            advice = session.coordinator._bedtime_window_advice()
+            assert advice is not None and advice.close_before_bed

@@ -6,7 +6,9 @@ and the heat ran next morning. Climate Advisor cannot close windows, so before b
 windows before bed - the bedroom would drop to about X by morning", and stops recommending open windows for that night.
 
 Pure: the coordinator gathers the inputs (the sleep-window comfort sensor, the forecast overnight low, the learned
-open-window rate, the hours to wake, the cooling-need permit) and acts on the answer (Next Action card, briefing line,
+open-window rate from the one rate table ``resolve_vent_rate(model, mode="window")``, the hours to wake, and the start
+gate's own cooling-need predicate ``nat_vent_cooling_need`` with the same margin, so the advice and the fan start can
+never contradict each other) and acts on the answer (Next Action card, briefing line,
 one notice per night, ``windows_recommended`` withdrawn). Advice only: nothing here changes a setting or the thermostat.
 
 Physics: Newton cooling toward the forecast overnight low at the learned windows-only rate (``k_vent_window``), the same
@@ -18,12 +20,9 @@ when the rate is not learned, so an unlearned house is advised less, never more,
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
 
-from .const import DEFAULT_OPEN_WINDOW_RATE_PER_H
-from .nat_vent_gate import VENT_RATE_SOURCE_DEFAULT, VentRate, hours_to_threshold, resolve_vent_rate
+from .nat_vent_gate import VentRate, hours_to_threshold
 
 ADVICE_CLOSE = "close_before_bed"
 ADVICE_STAYS_ABOVE = "stays_above_floor"
@@ -35,43 +34,14 @@ ADVICE_NO_DATA = "no_data"
 VETO_BEDTIME_CLOSE_WINDOWS = "bedtime_close_windows"
 
 
-def open_window_rate(model: Mapping[str, Any] | None) -> VentRate:
-    """The windows-only venting rate (Issue #1876): the learned ``k_vent_window``, else
-    ``DEFAULT_OPEN_WINDOW_RATE_PER_H``. Read through the one rate resolver (``resolve_vent_rate``) with only the window
-    rate offered, so the fan rate (about 4x faster) never stands in for open windows with the fan off."""
-    rate = resolve_vent_rate({"k_vent_window": (model or {}).get("k_vent_window")})
-    if rate.source == VENT_RATE_SOURCE_DEFAULT:
-        return VentRate(per_h=DEFAULT_OPEN_WINDOW_RATE_PER_H, source=VENT_RATE_SOURCE_DEFAULT)
-    return rate
-
-
-def cooling_still_needed(
-    *,
-    bedroom_f: float | None,
-    comfort_heat: float,
-    comfort_cool: float,
-    nat_vent_delta: float,
-    forecast_max_24h_f: float | None,
-) -> bool:
-    """Whether the open windows are still doing a cooling job tonight (Issue #1876; the cooling-need permit).
-
-    The room is warmer than the middle of the comfort band, or the next 24 hours reach the whole-house fan's own
-    ceiling threshold (``comfort_cool + natural_vent_delta``: a day hot enough that the night's stored coolness is
-    worth a cool bedroom). A no-forecast night is judged on the room alone.
-    """
-    if bedroom_f is not None and bedroom_f > (comfort_heat + comfort_cool) / 2.0:
-        return True
-    return forecast_max_24h_f is not None and forecast_max_24h_f >= comfort_cool + nat_vent_delta
-
-
 @dataclass(frozen=True)
 class BedtimeWindowInputs:
     bedroom_f: float | None  # the sleep-window comfort sensor now (internal F)
     overnight_low_f: float | None  # the forecast low between now and wake
     hours_to_wake: float
     sleep_floor_f: float  # sleep_heat: the floor in force overnight
-    rate: VentRate  # ``open_window_rate()``
-    cooling_needed: bool  # ``cooling_still_needed()``
+    rate: VentRate  # ``nat_vent_gate.resolve_vent_rate(model, mode="window")``
+    cooling_needed: bool  # ``nat_vent_gate.nat_vent_cooling_need`` (the start gate's one predicate)
 
 
 @dataclass(frozen=True)

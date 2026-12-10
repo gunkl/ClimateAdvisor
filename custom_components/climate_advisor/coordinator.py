@@ -100,9 +100,7 @@ from .automation import (
 from .bedtime_window_advice import (
     BedtimeWindowAdvice,
     BedtimeWindowInputs,
-    cooling_still_needed,
     decide_bedtime_window_advice,
-    open_window_rate,
 )
 from .briefing import BriefingHumidity, BriefingText, generate_briefing
 from .chart_log import ChartStateLog
@@ -517,7 +515,13 @@ from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
 from .learning_exclusion import resolve as resolve_learning_exclusion
 from .nat_vent_cycling import NatVentBand, compute_nat_vent_target, nat_vent_band
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
-from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
+from .nat_vent_gate import (
+    VENT_MODE_WINDOW,
+    NatVentGateInputs,
+    decide_nat_vent_gate,
+    nat_vent_cooling_need,
+    resolve_vent_rate,
+)
 from .nat_vent_lifecycle import NatVentLifecycleState
 from .nat_vent_plan import (
     compute_nat_vent_plan,
@@ -6362,25 +6366,27 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             hours_to_wake = (wake - now).total_seconds() / 3600.0
             entries = _parse_forecast_entries(getattr(self, "_hourly_forecast_temps", None))
             overnight = [t for d, t in entries if _aware_le(now - timedelta(hours=1), d) and _aware_le(d, wake)]
-            day_ahead = [t for d, t in entries if _aware_le(now, d) and _aware_le(d, now + timedelta(hours=24))]
             low = min(overnight) if overnight else (c.tomorrow_low if wake.date() > now.date() else c.today_low)
-            high = max(day_ahead) if day_ahead else c.tomorrow_high
             comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
             comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
             bedroom = ae.sleep_comfort_temp_f()
+            # Issue #1876 (review A-F2/B-F1): the start gate's ONE cooling-need predicate with the same margin, the band
+            # the gate reads at this moment and the same facts forecast, so the advice and a fan start never disagree.
+            facts = ae._facts(now)
+            high = facts.forecast_high_24h if facts.forecast_high_24h is not None else facts.day_high_max
             advice = decide_bedtime_window_advice(
                 BedtimeWindowInputs(
                     bedroom_f=bedroom,
                     overnight_low_f=float(low) if low is not None else None,
                     hours_to_wake=hours_to_wake,
                     sleep_floor_f=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
-                    rate=open_window_rate(ae._control_model()),
-                    cooling_needed=cooling_still_needed(
-                        bedroom_f=bedroom,
-                        comfort_heat=comfort_heat,
+                    rate=resolve_vent_rate(ae._control_model(), mode=VENT_MODE_WINDOW),
+                    cooling_needed=nat_vent_cooling_need(
+                        indoor=bedroom,
+                        band=ae._nat_vent_start_band(now),
                         comfort_cool=comfort_cool,
-                        nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
-                        forecast_max_24h_f=float(high) if high is not None else None,
+                        forecast_high_24h=facts.forecast_high_24h,
+                        day_high_max=facts.day_high_max,
                     ),
                 )
             )
@@ -6389,7 +6395,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._bedtime_advice_logged = _key
                 _LOGGER.info(
                     "Bedtime window advice: outcome=%s bedroom=%s overnight_low=%s hours_to_wake=%.2f "
-                    "projected_wake=%s hours_to_floor=%s forecast_max_24h=%s (zone=%s)",
+                    "projected_wake=%s hours_to_floor=%s forecast_high=%s (zone=%s)",
                     advice.outcome,
                     bedroom,
                     low,

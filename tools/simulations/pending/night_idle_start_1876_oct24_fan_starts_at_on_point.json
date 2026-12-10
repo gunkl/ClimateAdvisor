@@ -5,7 +5,7 @@
   "issue": 1876,
   "notes": [
     "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the cycling hand-off broken (an idle session that never cycles on) 01:30 reads no nat_vent_fan_on; with the idle start deleted the fan already runs at 23:47 and fan_starts_at is missing. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)' and docs/nat-vent-lifecycle-spec.md state that a new session in the sleep window starts with the fan off and the cycling rule (nat_vent_cycling.decide_nat_vent_cycling) switches it on at the night on-point (sleep_heat + 2 x hysteresis = 68 F); production applies it through nat_vent_fsm._transition_from_inactive + AutomationEngine._start_nat_vent_fan. (c) occupant: the occupant who left the window open for cooling gets the fan when the bedroom really is warm (68 F), not a 5-minute burst at 66.6 F.",
-    "Review B-F8: an hourly forecast like the real nights' (next-day max 75 F, low 51 F), so the start runs through the forecast-based start rules a real night meets, not through their abstention. Engine-only: the bedtime window advice is the coordinator's and is not asked here (its start veto is pinned by the bedtime_advice_1876 scenarios and tests/test_bedtime_window_advice_1876.py)."
+    "#1872 rebase (owner decision 2026-12-10): the heat-side start guards apply to night idle starts too. Hourly forecast covering more than 24 h (the #1872 coverage rule) with a 73 F next-day high (below comfort_cool 74: no cooling need, so the heat-side guards are asked; not 2 F below it, so the no-cooling-day guard does not block). No heating ran in the evening (the house was already at the 66 F sleep setpoint), so the idle start happens."
   ],
   "verdict": {
     "type": "positive",
@@ -156,35 +156,67 @@
     },
     {
       "datetime": "2026-10-25T13:00:00+00:00",
-      "temperature": 67
+      "temperature": 66
     },
     {
       "datetime": "2026-10-25T14:00:00+00:00",
-      "temperature": 70
+      "temperature": 69
     },
     {
       "datetime": "2026-10-25T15:00:00+00:00",
-      "temperature": 72
+      "temperature": 71
     },
     {
       "datetime": "2026-10-25T16:00:00+00:00",
-      "temperature": 74
-    },
-    {
-      "datetime": "2026-10-25T17:00:00+00:00",
-      "temperature": 75
-    },
-    {
-      "datetime": "2026-10-25T18:00:00+00:00",
-      "temperature": 74
-    },
-    {
-      "datetime": "2026-10-25T19:00:00+00:00",
       "temperature": 72
     },
     {
+      "datetime": "2026-10-25T17:00:00+00:00",
+      "temperature": 73
+    },
+    {
+      "datetime": "2026-10-25T18:00:00+00:00",
+      "temperature": 72
+    },
+    {
+      "datetime": "2026-10-25T19:00:00+00:00",
+      "temperature": 70
+    },
+    {
       "datetime": "2026-10-25T20:00:00+00:00",
-      "temperature": 68
+      "temperature": 66
+    },
+    {
+      "datetime": "2026-10-25T21:00:00+00:00",
+      "temperature": 66
+    },
+    {
+      "datetime": "2026-10-25T22:00:00+00:00",
+      "temperature": 64
+    },
+    {
+      "datetime": "2026-10-25T23:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-10-26T00:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-10-26T01:00:00+00:00",
+      "temperature": 61
+    },
+    {
+      "datetime": "2026-10-26T02:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-10-26T03:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-10-26T04:00:00+00:00",
+      "temperature": 60
     }
   ]
 }

@@ -3,6 +3,13 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.33] — 2026-12-10
+
+### Fixed
+- #1876: on a cool night with the windows open, the whole-house fan no longer starts the moment a window opens when the bedroom is only just above the night floor. Its 5-minute minimum run used to take the bedroom 1-2 °F below the floor, and with the window open it stayed there for hours. Window cooling is now ready with the fan off, and the fan starts when the bedroom reaches the night switch-on point (the night floor plus twice the fan step, 68 °F for a 66 °F floor). The Status fan line, the Activity log, the plan and the Next Automation card say "window cooling ready, fan starts at 68°F". Daytime fan starts are unchanged.
+
+### Added
+- #1876: from an hour before bedtime until you get up, if open windows would take the bedroom below the night floor before morning, Climate Advisor stops suggesting open windows for the night and says "Close the windows before bed — the bedroom would drop to about 63°F by morning" on the Next Action card, in the briefing and in one notification that night (the same notification setting as the other close-the-windows notices). It uses the open-window rate it has learned for your house and the forecast overnight low. It is advice only: Climate Advisor can't close windows. It doesn't ask while the house still needs cooling or while you are away.
 ## [1.0.32] — 2026-12-10
 
 ### Fixed

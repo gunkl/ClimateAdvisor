@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Вентилятор не запущен -- на улице влажно",
   "activity.nat_vent_skip_humid_ceiling": "Вентилятор не запущен -- на улице влажно: точка росы {outdoor} на пороге {ceiling} или выше",
   "activity.nat_vent_skip_humid_wetter": "Вентилятор не запущен -- наружный воздух влажнее, чем в доме (точка росы {outdoor} против {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Вентилятор не запущен -- охлаждение не нужно",
   "activity.nat_vent_skip_no_cooling_day": "Вентилятор не запущен -- охлаждение не нужно: прогнозируемый максимум {high}, снаружи {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Вентилятор не запущен -- дом отапливался ({minutes} мин за последние {hours} ч)",
   "activity.nat_vent_skip_recent_heat_occupant": "Вентилятор не запущен -- вы включили отопление ({minutes} мин отопления за последние {hours} ч)",

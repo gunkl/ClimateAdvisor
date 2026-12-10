@@ -19,6 +19,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from custom_components.climate_advisor.override_grace_fsm import (
     OverrideGraceFsmEvent,
     OverrideGraceFsmEventKind,
@@ -479,3 +481,18 @@ class TestConfirmExpiryHonoursTheCommandedMode1209:
             _ev(self._EXPIRED, current_mode="off", classification_mode="off", commanded_mode="cool"),
         )
         assert t.to_state == _IDLE_PROTECTING
+
+
+class TestOverrideRestored:
+    """Issue #1872: the restart re-arm of a confirmed heat/cool change. Dispatched only after the grace really started,
+    it lands on (IDLE, ACTIVE_PROTECTING_OVERRIDE) from any origin state (nothing else survives a restart)."""
+
+    @pytest.mark.parametrize("origin", [_IDLE_NONE, _PENDING_NONE, _IDLE_PROTECTING, _IDLE_UNPROTECTED])
+    def test_lands_protecting_from_any_origin(self, origin):
+        t = transition(origin, _ev(OverrideGraceFsmEventKind.OVERRIDE_RESTORED))
+        assert t.to_state == _IDLE_PROTECTING
+        assert t.outcome == "override_restored"
+
+    def test_no_grace_lands_on_no_grace(self):
+        t = transition(_IDLE_NONE, _ev(OverrideGraceFsmEventKind.OVERRIDE_RESTORED, grace_would_start=False))
+        assert t.to_state == (OverrideConfirmState.IDLE, GraceState.NONE)

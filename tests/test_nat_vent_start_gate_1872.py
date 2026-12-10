@@ -202,3 +202,18 @@ class TestHeatingRuns:
         fresh = _incident_engine(hourly=None)
         fresh.restore_state(state)
         assert fresh.heating_minutes_in_window(_DAY) == pytest.approx(40.0)
+
+
+class TestHeatingWindowAcrossDst:
+    """Review A5: the 3 h window is real time. On the fall-back night a zoneinfo ``now - 3 h`` is 4 real hours."""
+
+    @pytest.mark.parametrize("when_utc", ["2026-11-01T10:30:00+00:00", "2026-03-08T10:30:00+00:00"])
+    def test_window_is_three_real_hours(self, when_utc: str) -> None:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo("America/Los_Angeles")
+        now = datetime.fromisoformat(when_utc).astimezone(tz)  # 02:30 local after the clock change
+        engine = _incident_engine(hourly=None)
+        engine.note_heating_state(True, now - timedelta(hours=5))  # heating the whole time, 5 real hours
+        assert engine.heating_minutes_in_window(now) == pytest.approx(180.0)

@@ -163,3 +163,47 @@ class TestCoalescingAfterReconnectOnAColdMorning:
             run_coro(coordinator._do_startup_coalesce())
         assert coordinator.automation_engine._natural_vent_active is False
         assert not [c for c in fake_hass.action_log if "fan.whf" in str(c) and "turn_on" in str(c)]
+
+
+class TestRestoreOrderWithTheOccupantsFanRun:
+    """Review A6 (#1205 F3): a persisted heat change and the occupant's own fan run. Only one grace is persisted (the
+    latest manual change's), so the latest change wins after the restart: a heat change made after the fan run is
+    restored; a fan run made after the heat change is restored and the heat change is not."""
+
+    def _build_with_fan(self, *, mode: str, fan_on: bool):
+        coordinator, fake_hass, scheduler, event_log = _build(mode=mode)
+        state = fake_hass.states.get(coordinator.config["climate_entity"])
+        attrs = dict(state.attributes)
+        attrs["fan_mode"] = "on" if fan_on else "auto"
+        fake_hass.states.set(coordinator.config["climate_entity"], FakeState(state=mode, attributes=attrs))
+        return coordinator, fake_hass, scheduler, event_log
+
+    def test_heat_change_after_the_fan_run_is_restored(self) -> None:
+        coordinator, _fh, scheduler, _log = self._build_with_fan(mode="heat", fan_on=False)
+        state = _persisted(scheduler, mode="heat", remaining_s=3600)
+        state["fan_override_until"] = (scheduler.now() + timedelta(minutes=50)).isoformat()
+        _restart(coordinator, scheduler, state)
+        ae = coordinator.automation_engine
+        assert ae._manual_override_active is True and ae._manual_override_mode == "heat"
+        assert ae._last_grace_trigger == "override_confirmed"
+
+    def test_fan_run_after_the_heat_change_wins(self) -> None:
+        coordinator, _fh, scheduler, _log = self._build_with_fan(mode="heat", fan_on=True)
+        state = _persisted(scheduler, mode="heat", remaining_s=3600)
+        state["last_grace_trigger"] = "fan_manual_override"  # the fan run was the latest manual change
+        _restart(coordinator, scheduler, state)
+        ae = coordinator.automation_engine
+        assert ae._manual_override_active is False  # only the latest change's grace survives a restart
+
+
+class TestRearmNeedsARealGrace:
+    def test_no_grace_no_override(self) -> None:
+        """Review A6: when no grace can start (e.g. the engine is shutting down), no override is set: an override with
+        no grace behind it would never expire."""
+        coordinator, _fh, scheduler, _log = _build(mode="heat")
+        ae = coordinator.automation_engine
+        with scheduler.installed():
+            ae.restore_state(_persisted(scheduler, mode="heat", remaining_s=3600))
+            ae._start_grace_period_action = lambda *_a, **_k: False
+            assert ae.rearm_manual_override_after_restart(window_open=True) is False
+        assert ae._manual_override_active is False and ae._manual_override_mode is None

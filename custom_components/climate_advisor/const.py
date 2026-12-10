@@ -532,6 +532,9 @@ DEFAULT_OPEN_WINDOW_RATE_PER_H = 0.025
 # Issue #1872: the one margin over comfort_cool a forecast high must reach to count as a cooling need (start gate and
 # bedtime window advice share it, so they cannot contradict each other). 0 = the replay's S4 permit.
 NAT_VENT_COOLING_NEED_HIGH_MARGIN_F = 0.0
+# Issue #1872: a forecast must reach this far ahead before a start guard may BLOCK on its 24 h high (a 12 h provider
+# or a kept, expiring forecast misses tomorrow's afternoon and would refuse a pre-cool before a hot day).
+FORECAST_BLOCK_MIN_COVERAGE_H = 22.0
 # Issue #1872: the heat-side start guards (asked only when there is no cooling need: indoor at or below mid-band and
 # the next-24 h forecast high below comfort_cool). Thresholds from the replay of one house's 2026 season
 # (REPLAY-whf-gate, 229 fan sessions: 12 of 16 harmful starts blocked, 0 of 186 useful ones).

@@ -3945,7 +3945,7 @@ def _render_nat_vent_floor_imminent_skip(p: dict, unit: str) -> tuple[Cell, Cell
 def _render_nat_vent_no_cooling_day_skip(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1872: a fan start refused on a day with no cooling need and cold outdoor air."""
     high, outdoor = p.get("forecast_high"), p.get("outdoor_temp")
-    label: Cell = _m("nat_vent_skip_forecast_warm")
+    label: Cell = _m("nat_vent_skip_no_cooling")  # review B#11: never the opposite ("forecast too warm") reason
     if high is not None and outdoor is not None:
         with contextlib.suppress(TypeError, ValueError):
             label = _m("nat_vent_skip_no_cooling_day", high=_tp(float(high), unit), outdoor=_tp(float(outdoor), unit))

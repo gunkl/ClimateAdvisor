@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Ventilateur non démarré -- humide dehors",
   "activity.nat_vent_skip_humid_ceiling": "Ventilateur non démarré -- humide dehors : point de rosée {outdoor} au plafond {ceiling} ou au-dessus",
   "activity.nat_vent_skip_humid_wetter": "Ventilateur non démarré -- air extérieur plus humide que la maison (point de rosée {outdoor} contre {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Ventilateur non démarré -- pas besoin de rafraîchir",
   "activity.nat_vent_skip_no_cooling_day": "Ventilateur non démarré -- pas besoin de rafraîchir : maximum prévu {high}, extérieur {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Ventilateur non démarré -- la maison était chauffée ({minutes} min au cours des {hours} dernières h)",
   "activity.nat_vent_skip_recent_heat_occupant": "Ventilateur non démarré -- vous avez allumé le chauffage ({minutes} min de chauffage au cours des {hours} dernières h)",

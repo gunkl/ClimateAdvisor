@@ -38,6 +38,7 @@ from . import i18n
 from .const import (
     DEFAULT_NATURAL_VENT_DELTA,
     FAN_MODE_DISABLED,
+    FORECAST_BLOCK_MIN_COVERAGE_H,
     NAT_VENT_HYSTERESIS_F,
     OCCUPANCY_AWAY,
     OCCUPANCY_VACATION,
@@ -46,7 +47,14 @@ from .const import (
     THERMAL_SWING_DEFAULT_F,
 )
 from .nat_vent_cycling import nat_vent_band
-from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
+from .nat_vent_gate import (
+    NatVentGateInputs,
+    NatVentStartVetoInputs,
+    decide_nat_vent_gate,
+    decide_nat_vent_start_veto,
+    learned_vent_rate,
+    resolve_vent_rate,
+)
 from .remote_offset import cap_f, max_magnitude_f
 from .temperature import outdoor_direction_ok_for_thermostat
 from .thermal_confidence import grade_hvac_confidence, grade_solar_confidence
@@ -1277,8 +1285,6 @@ def model_rates(model: Mapping[str, Any] | None) -> ModelRates | None:
     if not model:
         return None
     k_passive = model.get("k_passive")
-    k_vent = model.get("k_vent_window")
-    k_fan = model.get("k_vent_fan")
     vent_grade = model.get("confidence_k_vent")
     if not isinstance(k_passive, (int, float)) or k_passive >= 0:
         # No k_vent_window -> k_passive substitution (Issue #1512): without a closed-house rate there is no simulation.
@@ -1290,7 +1296,8 @@ def model_rates(model: Mapping[str, Any] | None) -> ModelRates | None:
 
     return ModelRates(
         k_passive=float(k_passive),
-        k_vent_window=float(k_vent) if isinstance(k_vent, (int, float)) and k_vent < 0 else None,
+        # Issue #1872 (review B#4): the one validity rule for a learned venting rate.
+        k_vent_window=learned_vent_rate(model, "k_vent_window"),
         k_active_heat=num("k_active_heat"),
         k_active_cool=num("k_active_cool"),
         k_solar=num("k_solar"),
@@ -1299,9 +1306,7 @@ def model_rates(model: Mapping[str, Any] | None) -> ModelRates | None:
         swing_cool=num("swing_cool_f"),
         window_obs=int(model.get("observation_count_vent_window", 0) or 0),
         hvac_grade=grade_hvac_confidence(dict(model)),
-        k_vent_fan=float(k_fan)
-        if isinstance(k_fan, (int, float)) and not isinstance(k_fan, bool) and k_fan < 0
-        else None,
+        k_vent_fan=learned_vent_rate(model, "k_vent_fan"),
         vent_grade=vent_grade if isinstance(vent_grade, str) else None,
     )
 
@@ -1311,43 +1316,117 @@ def fan_configured(fan_mode: str) -> bool:
     return fan_mode not in ("", FAN_MODE_DISABLED)
 
 
-def fan_would_run(snap: TimelineSnapshot, seg: Segment, outdoor: float, indoor: float) -> bool:
-    """Whether the live nat-vent gate (``decide_nat_vent_gate``) would run this home's fan at these temperatures.
+# Issue #1872: the forecast facts the start veto reads, per scanned hour, from one snapshot's hourly list.
+_FORECAST_AT_CACHE: dict[tuple[int, int], tuple[float | None, float | None, bool]] = {}
 
-    Issue #1872: the floor is the band's cycle-off point (``nat_vent_band``) for the segment's band in force (its
-    floor, ramps included, and its sleep state), the point a running session switches the fan off at. The plain
-    floor used before showed fan cooling between the floor and the cycle-off point that a session never keeps."""
+
+def _forecast_at(snap: TimelineSnapshot, at_epoch: float) -> tuple[float | None, float | None, bool]:
+    """``(peak over the next 2 h, high over the next 24 h, covers >= FORECAST_BLOCK_MIN_COVERAGE_H)`` at a step."""
+    hour = int(at_epoch // 3600)
+    key = (id(snap.hourly), hour)
+    cached = _FORECAST_AT_CACHE.get(key)
+    if cached is not None:
+        return cached
+    if len(_FORECAST_AT_CACHE) > 4096:
+        _FORECAST_AT_CACHE.clear()
+    peak_2h: float | None = None
+    high_24h: float | None = None
+    last = 0.0
+    for when, temp in snap.hourly:
+        dt_s = when.timestamp() - at_epoch
+        if not 0 < dt_s <= 24 * 3600:
+            continue
+        high_24h = temp if high_24h is None else max(high_24h, temp)
+        last = max(last, dt_s)
+        if dt_s <= 2 * 3600:
+            peak_2h = temp if peak_2h is None else max(peak_2h, temp)
+    result = (peak_2h, high_24h, high_24h is not None and last >= FORECAST_BLOCK_MIN_COVERAGE_H * 3600)
+    _FORECAST_AT_CACHE[key] = result
+    return result
+
+
+def fan_would_run(
+    snap: TimelineSnapshot,
+    seg: Segment,
+    outdoor: float,
+    indoor: float,
+    *,
+    fan_was_on: bool = False,
+    at_epoch: float | None = None,
+) -> bool:
+    """Whether Climate Advisor would run this home's fan at these temperatures (Issues #1505, #1872).
+
+    The segment's band in force (its floor, ramps included, its sleep state) through the one ``nat_vent_band``. A fan
+    already on in the previous step keeps running until the cycle-off point (``band.off``, as a live session cycles).
+    A fan that was off asks the start question the window-open handler asks: the gate at the plain comfort floor,
+    then the start veto with what the snapshot knows at the step's time (the hourly forecast's 2 h peak and 24 h high,
+    the learned venting rate; no live heating facts, so the recent-heating guard abstains)."""
     if not fan_configured(snap.fan_mode):
         return False
     comfort_cool = snap.comfort_cool if snap.comfort_cool is not None else seg.ceiling
-    start_floor = nat_vent_band(
+    band = nat_vent_band(
         comfort_heat_raw=seg.floor,
         comfort_cool=comfort_cool,
         sleep_heat=seg.floor,
         in_sleep_window=seg.asleep,
         hysteresis=snap.nat_vent_hysteresis_f,
-    ).off
-    return decide_nat_vent_gate(
+        sleep_cool=seg.ceiling if seg.asleep else None,
+    )
+    gate_floor = band.off if fan_was_on else band.comfort_floor
+    if not decide_nat_vent_gate(
         NatVentGateInputs(
             outdoor=outdoor,
             indoor=indoor,
-            comfort_heat_raw=start_floor,
-            sleep_heat=start_floor,
+            comfort_heat_raw=gate_floor,
+            sleep_heat=gate_floor,
             in_sleep_window=False,
             comfort_cool=comfort_cool,
             nat_vent_delta=snap.nat_vent_delta,
-            hysteresis=snap.nat_vent_hysteresis_f,
+            hysteresis=0.0 if fan_was_on else snap.nat_vent_hysteresis_f,
             fan_mode=snap.fan_mode,
             aggressive_savings=snap.aggressive_savings,
         )
+    ):
+        return False
+    if fan_was_on:
+        return True
+    peak_2h, high_24h, full = _forecast_at(snap, at_epoch) if at_epoch is not None else (None, None, False)
+    rate = resolve_vent_rate(snap.thermal_model)
+    veto = decide_nat_vent_start_veto(
+        NatVentStartVetoInputs(
+            outdoor=outdoor,
+            indoor=indoor,
+            comfort_heat=band.off,
+            comfort_cool=comfort_cool,
+            nat_vent_delta=snap.nat_vent_delta,
+            forecast_peak_2h=peak_2h,
+            heat_side_guards=True,
+            band=band,
+            forecast_high_24h=high_24h,
+            forecast_24h_full=full,
+            vent_rate_per_h=rate.per_h,
+            vent_rate_source=rate.source,
+        )
     )
+    return veto is None
 
 
-def open_hour_rate(snap: TimelineSnapshot, rates: ModelRates, seg: Segment, outdoor: float, indoor: float) -> float:
+def open_hour_rate(
+    snap: TimelineSnapshot,
+    rates: ModelRates,
+    seg: Segment,
+    outdoor: float,
+    indoor: float,
+    *,
+    fan_was_on: bool = False,
+    at_epoch: float | None = None,
+) -> float:
     """The rate toward outdoor for one simulated window-open step of the single-node simulation (Issue #1505).
 
-    The fan rate when the nat-vent gate would run the fan, else the windows-only rate, else the envelope rate."""
-    if rates.k_vent_fan is not None and fan_would_run(snap, seg, outdoor, indoor):
+    The fan rate when Climate Advisor would run the fan, else the windows-only rate, else the envelope rate."""
+    if rates.k_vent_fan is not None and fan_would_run(
+        snap, seg, outdoor, indoor, fan_was_on=fan_was_on, at_epoch=at_epoch
+    ):
         return rates.k_vent_fan
     return rates.k_vent_window if rates.k_vent_window is not None else rates.k_passive
 
@@ -1535,13 +1614,17 @@ class _Simulator:
         step_heat = getattr(stepper, "step_heat", None)  # a radiator / underfloor primary (Issue #1775, phase 4b)
         sw_h = r.swing_heat if r.swing_heat is not None else THERMAL_SWING_DEFAULT_F
         sw_c = r.swing_cool if r.swing_cool is not None else THERMAL_SWING_DEFAULT_F
+        # Issue #1872: the fan's state in the previous step (a window closes it; a resumed prefix starts closed, since
+        # it resumes at the first step a span opens), so a running fan cycles at the cycle-off point.
+        fan_prev = False
         for ts_next, out, seg, mid, hour, q_sun, hold_floor, hold_ceiling, can_heat, can_cool in grid[i0:i1]:
             open_ = any(a <= mid < b for a, b in span_pts)
             if step_heat is not None:
                 # Issue #1775 (phase 4b): the emitter's heat is a state, not instant. ``free`` is the room with the
                 # heating off from the carried emitter heat (what the radiators still give), the hold below runs the
                 # heating for the fraction of the step that brings the room to the floor, and the emitter keeps it.
-                fan_on = open_ and fan_would_run(snap, seg, out, t)
+                fan_on = open_ and fan_would_run(snap, seg, out, t, fan_was_on=fan_prev, at_epoch=mid)
+                fan_prev = fan_on
                 win_in, fan_in = (1.0 if open_ else 0.0), (1.0 if fan_on else 0.0)
                 mass_prev, emitter_prev = mass, emitter_e  # the state this step starts from (the hold re-steps it)
                 free, mass, emitter_e = step_heat(t, mass, emitter_e, 0.0, out, win_in, fan_in, hour)
@@ -1549,12 +1632,20 @@ class _Simulator:
                 cool_rate: float | None = stepper.cool_gain or None
             elif stepper is not None:
                 # the primary's own model: windows and the fan are inputs to its leak, the mass carries step to step
-                fan_on = open_ and fan_would_run(snap, seg, out, t)
+                fan_on = open_ and fan_would_run(snap, seg, out, t, fan_was_on=fan_prev, at_epoch=mid)
+                fan_prev = fan_on
                 free, mass = stepper.step(t, mass, out, 1.0 if open_ else 0.0, 1.0 if fan_on else 0.0, hour)
                 heat_rate = stepper.heat_gain or None
                 cool_rate = stepper.cool_gain or None
             else:
-                k = open_hour_rate(snap, r, seg, out, t) if open_ else r.k_passive
+                fan_on = (
+                    open_
+                    and r.k_vent_fan is not None
+                    and fan_would_run(snap, seg, out, t, fan_was_on=fan_prev, at_epoch=mid)
+                )
+                fan_prev = fan_on
+                vent_k = r.k_vent_window if r.k_vent_window is not None else r.k_passive
+                k = (r.k_vent_fan if fan_on and r.k_vent_fan is not None else vent_k) if open_ else r.k_passive
                 free = ode_step(t, out, k, q_sun, dt_h)
                 heat_rate = abs(r.k_active_heat) if r.k_active_heat else None
                 cool_rate = abs(r.k_active_cool) if r.k_active_cool else None

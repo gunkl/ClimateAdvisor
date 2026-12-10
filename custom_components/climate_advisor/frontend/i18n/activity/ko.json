@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "송풍기 시작 안 함 -- 실외가 습함",
   "activity.nat_vent_skip_humid_ceiling": "송풍기 시작 안 함 -- 실외가 습함: 이슬점 {outdoor}, 상한 {ceiling} 이상",
   "activity.nat_vent_skip_humid_wetter": "송풍기 시작 안 함 -- 실외 공기가 집 안보다 습함 (이슬점 {outdoor} 대 {indoor})",
+  "activity.nat_vent_skip_no_cooling": "송풍기 시작 안 함 -- 냉방 불필요",
   "activity.nat_vent_skip_no_cooling_day": "송풍기 시작 안 함 -- 냉방 불필요: 예상 최고 {high}, 실외 {outdoor}",
   "activity.nat_vent_skip_recent_heat": "송풍기 시작 안 함 -- 집을 난방하던 중 (최근 {hours}시간 동안 {minutes}분)",
   "activity.nat_vent_skip_recent_heat_occupant": "송풍기 시작 안 함 -- 난방을 켜셨습니다 (최근 {hours}시간 동안 {minutes}분 난방)",

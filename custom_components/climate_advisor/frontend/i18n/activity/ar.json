@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "لم تُشغَّل المروحة -- الجو رطب في الخارج",
   "activity.nat_vent_skip_humid_ceiling": "لم تُشغَّل المروحة -- الجو رطب في الخارج: نقطة الندى {outdoor} عند الحد {ceiling} أو فوقه",
   "activity.nat_vent_skip_humid_wetter": "لم تُشغَّل المروحة -- الهواء الخارجي أرطب من المنزل (نقطة الندى {outdoor} مقابل {indoor})",
+  "activity.nat_vent_skip_no_cooling": "لم تُشغَّل المروحة -- لا حاجة للتبريد",
   "activity.nat_vent_skip_no_cooling_day": "لم تُشغَّل المروحة -- لا حاجة للتبريد: أعلى درجة متوقعة {high}، الخارج {outdoor}",
   "activity.nat_vent_skip_recent_heat": "لم تُشغَّل المروحة -- كان المنزل يُدفَّأ ({minutes} دقيقة خلال آخر {hours} ساعة)",
   "activity.nat_vent_skip_recent_heat_occupant": "لم تُشغَّل المروحة -- قمت بتشغيل التدفئة ({minutes} دقيقة تدفئة خلال آخر {hours} ساعة)",

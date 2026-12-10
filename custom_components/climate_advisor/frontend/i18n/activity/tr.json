@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Fan başlatılmadı -- dışarısı nemli",
   "activity.nat_vent_skip_humid_ceiling": "Fan başlatılmadı -- dışarısı nemli: çiğ noktası {outdoor}, sınır {ceiling} veya üstünde",
   "activity.nat_vent_skip_humid_wetter": "Fan başlatılmadı -- dış hava evden daha nemli (çiğ noktası {outdoor}, evde {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Fan başlatılmadı -- soğutma gerekmiyor",
   "activity.nat_vent_skip_no_cooling_day": "Fan başlatılmadı -- soğutma gerekmiyor: tahmini en yüksek {high}, dışarısı {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Fan başlatılmadı -- ev ısıtılıyordu (son {hours} sa içinde {minutes} dk)",
   "activity.nat_vent_skip_recent_heat_occupant": "Fan başlatılmadı -- ısıtmayı siz açtınız (son {hours} sa içinde {minutes} dk ısıtma)",

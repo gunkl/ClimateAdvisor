@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Ventilator niet gestart -- vochtig buiten",
   "activity.nat_vent_skip_humid_ceiling": "Ventilator niet gestart -- vochtig buiten: dauwpunt {outdoor} op of boven de grens {ceiling}",
   "activity.nat_vent_skip_humid_wetter": "Ventilator niet gestart -- buitenlucht vochtiger dan in huis (dauwpunt {outdoor} tegen {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Ventilator niet gestart -- geen koeling nodig",
   "activity.nat_vent_skip_no_cooling_day": "Ventilator niet gestart -- geen koeling nodig: verwachte maximum {high}, buiten {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Ventilator niet gestart -- het huis werd verwarmd ({minutes} min in de laatste {hours} uur)",
   "activity.nat_vent_skip_recent_heat_occupant": "Ventilator niet gestart -- u hebt de verwarming aangezet ({minutes} min verwarmd in de laatste {hours} uur)",

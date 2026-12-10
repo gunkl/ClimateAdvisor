@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Fan not started -- humid outside",
   "activity.nat_vent_skip_humid_ceiling": "Fan not started -- humid outside: dew point {outdoor} at or above the ceiling {ceiling}",
   "activity.nat_vent_skip_humid_wetter": "Fan not started -- outdoor air wetter than the house (dew point {outdoor} vs {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Fan not started -- no cooling needed",
   "activity.nat_vent_skip_no_cooling_day": "Fan not started -- no cooling needed: forecast high {high}, outdoor {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Fan not started -- the house was being heated ({minutes} min in the last {hours} h)",
   "activity.nat_vent_skip_recent_heat_occupant": "Fan not started -- you turned the heat on ({minutes} min of heating in the last {hours} h)",

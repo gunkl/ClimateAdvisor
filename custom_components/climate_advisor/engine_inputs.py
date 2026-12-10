@@ -37,6 +37,7 @@ from typing import Any, Protocol, cast
 
 from homeassistant.util import dt as dt_util
 
+from .const import FORECAST_BLOCK_MIN_COVERAGE_H
 from .feels_like import dew_point_f
 
 # A passed-in snapshot is for ONE decision: older than this (a timer that fires later inside the context that
@@ -72,10 +73,6 @@ def _parse_forecast_dt(dt_str: str | None) -> datetime | None:
 # Issue #1872: one parse of the hourly forecast list, reused while the list is unchanged (the Next Automation scan
 # builds facts once per scan point from the same list). Keyed by the list's identity, length and end items.
 _PARSED_HOURLY_CACHE: dict[str, Any] = {"key": None, "points": ()}
-
-# Issue #1872: a forecast must reach this far ahead before a start guard may BLOCK on its 24 h high (a 12 h provider
-# or a kept, expiring forecast misses tomorrow's afternoon and would refuse a pre-cool before a hot day).
-FORECAST_BLOCK_MIN_COVERAGE_H = 22.0
 
 
 def _parsed_hourly(hourly: list[dict] | None) -> tuple[tuple[datetime, float], ...]:

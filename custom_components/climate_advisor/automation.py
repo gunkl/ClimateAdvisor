@@ -1080,7 +1080,9 @@ def _parse_iso_utc(value: Any) -> datetime | None:
         parsed = datetime.fromisoformat(value)
     except ValueError:
         return None
-    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+    # Issue #1872 (review A5): in UTC, so arithmetic between two stamps is real elapsed time across a DST change
+    # (two datetimes sharing one zoneinfo subtract as wall-clock time).
+    return parsed.astimezone(UTC) if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
 def awake_comfort_edges(config: dict, *, aggressive_savings: bool) -> tuple[float, float]:
@@ -3502,8 +3504,8 @@ class AutomationEngine:
     def note_heating_state(self, heating: bool, stamp: datetime) -> None:
         """The thermostat reports heating (``hvac_action``) or not at ``stamp`` (Issue #1872): open or close a run.
 
-        Fed at event grain by the coordinator's thermostat listener and at cycle grain by ``note_cycle_activity``
-        (a missed event is caught by the next cycle read). Only ``hvac_action`` counts, never the mode."""
+        Fed by the coordinator's one equipment hook (``_note_equipment_activity``: every thermostat event, both sources
+        of a two-source zone, and the cycle's read). Only ``hvac_action`` counts, never the mode."""
         runs = self.__dict__.setdefault("_heating_runs", [])
         running = bool(runs) and runs[-1][1] is None
         iso = stamp.isoformat()
@@ -3515,6 +3517,7 @@ class AutomationEngine:
 
     def _prune_heating_runs(self, now: datetime) -> None:
         """Drop runs that ended more than ``HEATING_RUNS_KEEP_H`` ago and cap the list (Issue #1872)."""
+        now = now.astimezone(UTC) if now.tzinfo is not None else now.replace(tzinfo=UTC)
         keep_after = now - timedelta(hours=HEATING_RUNS_KEEP_H)
         kept: list[list[str | None]] = []
         for start, end in self._heating_runs:
@@ -3527,8 +3530,8 @@ class AutomationEngine:
     def heating_minutes_in_window(self, now: datetime, hours: float = NAT_VENT_RECENT_HEAT_WINDOW_H) -> float:
         """Minutes of hvac_action heating within ``(now - hours, now]`` (Issue #1872). A run still open counts to
         ``now``. 0.0 with no record (a fresh install, or an upgrade before the first heating run is seen)."""
-        if now.tzinfo is None:
-            now = now.replace(tzinfo=UTC)
+        # UTC (review A5): a zoneinfo ``now`` minus 3 h is wall-clock arithmetic, 2 or 4 real hours across DST.
+        now = now.astimezone(UTC) if now.tzinfo is not None else now.replace(tzinfo=UTC)
         window_start = now - timedelta(hours=hours)
         total = 0.0
         for start, end in getattr(self, "_heating_runs", ()):
@@ -3555,8 +3558,6 @@ class AutomationEngine:
         """The 30-min cycle's hvac_action read (#835) plus this engine's own fan/nat-vent flags (#843) at ``now``."""
         iso = now.isoformat()
         _hvac_action_lower = str(hvac_action).lower()
-        if _hvac_action_lower not in ("", "none", "unknown", "unavailable"):
-            self.note_heating_state(_hvac_action_lower == "heating", now)  # Issue #1872
         if _hvac_action_lower == "heating":
             self._last_hvac_heating_active = iso
         elif _hvac_action_lower == "cooling":
@@ -18177,6 +18178,8 @@ class AutomationEngine:
         _LOGGER.info(line, *args)
         if not self._emit_event_callback:
             return
+        # Literal event names on purpose (review B#12): tests/test_activity_renderers.py finds each renderer's emit
+        # call by its string literal, so one ``self._emit_event_callback(event, payload)`` would read as dead code.
         if event == "nat_vent_no_cooling_day_skip":
             self._emit_event_callback("nat_vent_no_cooling_day_skip", payload)
         elif event == "nat_vent_recent_heat_skip":
@@ -25248,19 +25251,28 @@ class AutomationEngine:
             return False
         from .override_grace_fsm import OverrideGraceFsmEventKind as _OGFEventKind
 
+        # Review A6: the grace first. An override with no grace behind it would never expire (and the orphaned-grace
+        # watchdog cannot see it), so the flags are set only when a grace really started (it does not when manual
+        # grace is off or the engine is shutting down).
+        started = self._start_grace_period_action("manual", trigger="override_confirmed", duration_override=remaining)
+        if not started:
+            _LOGGER.info(
+                "Manual override not restored after restart: no grace could start (manual grace off or shutting down)"
+                " mode=%s -- clean slate",
+                mode,
+            )
+            return False
         self._manual_override_active = True
         self._manual_override_mode = mode
         self._manual_override_source = source
         self._manual_override_time = when or dt_util.now().isoformat()
-        started = self._start_grace_period_action("manual", trigger="override_confirmed", duration_override=remaining)
         self._resolve_override_grace_fsm_state(kind=_OGFEventKind.OVERRIDE_RESTORED)
         _LOGGER.info(
-            "Manual override restored after restart: mode=%s source=%s remaining=%.0fs grace_started=%s"
+            "Manual override restored after restart: mode=%s source=%s remaining=%.0fs"
             " (a door/window is open and the thermostat still shows %s)",
             mode,
             source or "unknown",
             remaining,
-            started,
             mode,
         )
         return True
@@ -25396,8 +25408,10 @@ class AutomationEngine:
     def get_serializable_state(self) -> dict[str, Any]:
         """Return a JSON-serializable snapshot of the engine's internal state.
 
-        Override state remains intentionally omitted: it is always cleared on restore
-        (clean-slate policy, Issue #282/#263/#327), so saving it provides no benefit.
+        Override state is cleared on restore (clean-slate policy, Issue #282/#263/#327), with one narrow exception
+        (Issue #1872): the confirmed override's mode/source/time are saved while it is active, and read back only to
+        re-arm an occupant's heat/cool change at startup coalescing while a window is open
+        (``_stash_manual_override_rearm`` / ``rearm_manual_override_after_restart``).
 
         Issue #1006: grace timing fields (``grace_end_time``/``grace_duration_seconds``/
         ``last_grace_trigger``/``last_resume_source``) ARE now serialized — narrow exception to

@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Ventoinha não arrancada -- húmido lá fora",
   "activity.nat_vent_skip_humid_ceiling": "Ventoinha não arrancada -- húmido lá fora: ponto de orvalho {outdoor} no limite {ceiling} ou acima",
   "activity.nat_vent_skip_humid_wetter": "Ventoinha não arrancada -- ar exterior mais húmido do que a casa (ponto de orvalho {outdoor} contra {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Ventoinha não arrancada -- não é preciso arrefecer",
   "activity.nat_vent_skip_no_cooling_day": "Ventoinha não arrancada -- não é preciso arrefecer: máxima prevista {high}, exterior {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Ventoinha não arrancada -- a casa estava a ser aquecida ({minutes} min nas últimas {hours} h)",
   "activity.nat_vent_skip_recent_heat_occupant": "Ventoinha não arrancada -- ligou o aquecimento ({minutes} min de aquecimento nas últimas {hours} h)",

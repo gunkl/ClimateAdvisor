@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Ventilador no arrancado -- húmedo fuera",
   "activity.nat_vent_skip_humid_ceiling": "Ventilador no arrancado -- húmedo fuera: punto de rocío {outdoor} en el límite {ceiling} o por encima",
   "activity.nat_vent_skip_humid_wetter": "Ventilador no arrancado -- aire exterior más húmedo que la casa (punto de rocío {outdoor} frente a {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Ventilador no arrancado -- no hace falta enfriar",
   "activity.nat_vent_skip_no_cooling_day": "Ventilador no arrancado -- no hace falta enfriar: máxima prevista {high}, exterior {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Ventilador no arrancado -- la casa se estaba calentando ({minutes} min en las últimas {hours} h)",
   "activity.nat_vent_skip_recent_heat_occupant": "Ventilador no arrancado -- usted encendió la calefacción ({minutes} min de calefacción en las últimas {hours} h)",

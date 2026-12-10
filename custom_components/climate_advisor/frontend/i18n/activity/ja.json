@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "ファンを始動せず -- 外が湿っています",
   "activity.nat_vent_skip_humid_ceiling": "ファンを始動せず -- 外が湿っています: 露点 {outdoor} が上限 {ceiling} 以上",
   "activity.nat_vent_skip_humid_wetter": "ファンを始動せず -- 外気が室内より湿っています (露点 {outdoor} 対 {indoor})",
+  "activity.nat_vent_skip_no_cooling": "ファンを始動せず -- 冷房は不要",
   "activity.nat_vent_skip_no_cooling_day": "ファンを始動せず -- 冷房は不要: 予想最高 {high}、外気 {outdoor}",
   "activity.nat_vent_skip_recent_heat": "ファンを始動せず -- 家は暖房中でした (過去 {hours} 時間に {minutes} 分)",
   "activity.nat_vent_skip_recent_heat_occupant": "ファンを始動せず -- 暖房をオンにされました (過去 {hours} 時間に {minutes} 分暖房)",

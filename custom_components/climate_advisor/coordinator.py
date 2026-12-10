@@ -507,7 +507,7 @@ from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
 from .learning_exclusion import resolve as resolve_learning_exclusion
 from .nat_vent_cycling import NatVentBand, compute_nat_vent_target, nat_vent_band
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
-from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
+from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate, learned_vent_rate
 from .nat_vent_lifecycle import NatVentLifecycleState
 from .nat_vent_plan import (
     compute_nat_vent_plan,
@@ -16611,11 +16611,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._note_equipment_activity(
                 new_state.attributes.get("hvac_action"), old_state.attributes.get("hvac_action")
             )
-            # Issue #1872: open/close a heating run at the event (the nat-vent start guard counts recent minutes).
-            _new_action = new_state.attributes.get("hvac_action")
-            _ae_runs = getattr(self, "automation_engine", None)
-            if isinstance(_new_action, str) and _new_action and _ae_runs is not None:
-                _ae_runs.note_heating_state(_new_action.lower() == "heating", dt_util.now())
 
             # Issue #1234: sample the thermostat's own hysteresis at each REAL hvac_action edge. Before any
             # early return (like the equipment-activity stamp) so a short cycle is never missed; never raises.
@@ -22434,6 +22429,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 ae.note_equipment_ran(direction, stamp)
                 # Issue #1194 (a): the thermostat starting after an offset raise is the loop's actuation feedback.
                 ae.note_remote_offset_actuation(direction, stamp)
+        # Issue #1872 (review B#5): the heating-run record (recent-heating start guard) is fed from this hook, for the
+        # whole zone: with two sources what any of them does (zone_hvac_action), else the reported action (the first
+        # argument is the new one). Only hvac_action counts.
+        ae = getattr(self, "automation_engine", None)
+        if ae is not None and actions:
+            zone = ae.zone_hvac_action() if self._source_router() is not None else actions[0]
+            if isinstance(zone, str) and zone:
+                ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
 
     def _update_comfort_stall(
         self, indoor: float | None, comfort_heat: float | None, comfort_cool: float | None, now: datetime
@@ -26625,8 +26628,9 @@ def _build_predicted_indoor_future(
         _k_active_heat = thermal_model.get("k_active_heat")
         _k_active_cool = thermal_model.get("k_active_cool")
         _k_solar = thermal_model.get("k_solar")
-        _k_vent_window = thermal_model.get("k_vent_window")
-        _k_vent_fan = thermal_model.get("k_vent_fan")
+        # Issue #1872 (review B#4): the one validity rule for a learned venting rate (negative, not a bool).
+        _k_vent_window = learned_vent_rate(thermal_model, "k_vent_window")
+        _k_vent_fan = learned_vent_rate(thermal_model, "k_vent_fan")
         _raw_phase = thermal_model.get("solar_phase_offset_h")
         _phase_offset = float(_raw_phase) if _raw_phase is not None else 0.0
         # Issue #1512: no gate bridge. A home with no closed-house k_passive is not physics-eligible; the

@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Ventilator nicht gestartet -- draußen feucht",
   "activity.nat_vent_skip_humid_ceiling": "Ventilator nicht gestartet -- draußen feucht: Taupunkt {outdoor} bei oder über der Obergrenze {ceiling}",
   "activity.nat_vent_skip_humid_wetter": "Ventilator nicht gestartet -- Außenluft feuchter als im Haus (Taupunkt {outdoor} gegenüber {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Ventilator nicht gestartet -- keine Kühlung nötig",
   "activity.nat_vent_skip_no_cooling_day": "Ventilator nicht gestartet -- keine Kühlung nötig: Höchstwert laut Prognose {high}, draußen {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Ventilator nicht gestartet -- das Haus wurde geheizt ({minutes} min in den letzten {hours} h)",
   "activity.nat_vent_skip_recent_heat_occupant": "Ventilator nicht gestartet -- Sie haben die Heizung eingeschaltet ({minutes} min Heizen in den letzten {hours} h)",

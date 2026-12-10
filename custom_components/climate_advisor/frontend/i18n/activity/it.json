@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Ventola non avviata -- umido fuori",
   "activity.nat_vent_skip_humid_ceiling": "Ventola non avviata -- umido fuori: punto di rugiada {outdoor} pari o sopra il limite {ceiling}",
   "activity.nat_vent_skip_humid_wetter": "Ventola non avviata -- aria esterna più umida della casa (punto di rugiada {outdoor} contro {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Ventola non avviata -- nessun bisogno di raffrescare",
   "activity.nat_vent_skip_no_cooling_day": "Ventola non avviata -- nessun bisogno di raffrescare: massima prevista {high}, esterno {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Ventola non avviata -- la casa era in riscaldamento ({minutes} min nelle ultime {hours} h)",
   "activity.nat_vent_skip_recent_heat_occupant": "Ventola non avviata -- hai acceso il riscaldamento ({minutes} min di riscaldamento nelle ultime {hours} h)",

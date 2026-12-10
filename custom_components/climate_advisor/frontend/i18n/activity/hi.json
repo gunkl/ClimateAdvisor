@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "पंखा शुरू नहीं किया -- बाहर नमी है",
   "activity.nat_vent_skip_humid_ceiling": "पंखा शुरू नहीं किया -- बाहर नमी है: ओसांक {outdoor} सीमा {ceiling} के बराबर या ऊपर",
   "activity.nat_vent_skip_humid_wetter": "पंखा शुरू नहीं किया -- बाहर की हवा घर से अधिक नम (ओसांक {outdoor} बनाम {indoor})",
+  "activity.nat_vent_skip_no_cooling": "पंखा शुरू नहीं किया -- ठंडक की ज़रूरत नहीं",
   "activity.nat_vent_skip_no_cooling_day": "पंखा शुरू नहीं किया -- ठंडक की ज़रूरत नहीं: पूर्वानुमानित अधिकतम {high}, बाहर {outdoor}",
   "activity.nat_vent_skip_recent_heat": "पंखा शुरू नहीं किया -- घर गरम किया जा रहा था (पिछले {hours} घंटे में {minutes} मिनट)",
   "activity.nat_vent_skip_recent_heat_occupant": "पंखा शुरू नहीं किया -- आपने हीट चालू की थी (पिछले {hours} घंटे में {minutes} मिनट हीटिंग)",

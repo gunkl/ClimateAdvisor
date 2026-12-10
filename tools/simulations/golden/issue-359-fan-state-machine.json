@@ -6,7 +6,7 @@
   "simulator_support": true,
   "track": "unit",
   "notes": [
-    "Occupant outcome: User woke up (2026-06-28 ~07:39) to a 73°F home with outdoor 57°F.",
+    "Occupant outcome: User woke up (2026-06-28 ~07:39) to a 71°F home with outdoor 57°F (the reported incident; the scenario's input is 73°F since the #1872 re-verdict, see the last note).",
     "Fan turned on (manually or by thermostat program). CA should adopt it as nat-vent free cooling.",
     "Around 08:11 indoor reached the comfort floor — CA exits nat-vent, fan stops.",
     "This scenario validates the full nat-vent session lifecycle: activation → comfort-floor exit.",

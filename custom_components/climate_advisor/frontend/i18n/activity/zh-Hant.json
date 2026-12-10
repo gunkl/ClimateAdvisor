@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "未啟動風扇 -- 戶外潮濕",
   "activity.nat_vent_skip_humid_ceiling": "未啟動風扇 -- 戶外潮濕：露點 {outdoor} 達到或超過上限 {ceiling}",
   "activity.nat_vent_skip_humid_wetter": "未啟動風扇 -- 戶外空氣比室內更潮濕（露點 {outdoor} 對 {indoor}）",
+  "activity.nat_vent_skip_no_cooling": "未啟動風扇 -- 無需降溫",
   "activity.nat_vent_skip_no_cooling_day": "未啟動風扇 -- 無需降溫：預報最高 {high}，戶外 {outdoor}",
   "activity.nat_vent_skip_recent_heat": "未啟動風扇 -- 房屋正在暖氣運轉（過去 {hours} 小時內 {minutes} 分鐘）",
   "activity.nat_vent_skip_recent_heat_occupant": "未啟動風扇 -- 您開啟了暖氣（過去 {hours} 小時內暖氣運轉 {minutes} 分鐘）",

@@ -306,6 +306,7 @@
   "activity.nat_vent_skip_humid": "Wentylator nie uruchomiony -- wilgotno na zewnątrz",
   "activity.nat_vent_skip_humid_ceiling": "Wentylator nie uruchomiony -- wilgotno na zewnątrz: punkt rosy {outdoor} na limicie {ceiling} lub wyżej",
   "activity.nat_vent_skip_humid_wetter": "Wentylator nie uruchomiony -- powietrze na zewnątrz wilgotniejsze niż w domu (punkt rosy {outdoor} wobec {indoor})",
+  "activity.nat_vent_skip_no_cooling": "Wentylator nie uruchomiony -- chłodzenie niepotrzebne",
   "activity.nat_vent_skip_no_cooling_day": "Wentylator nie uruchomiony -- chłodzenie niepotrzebne: prognozowane maksimum {high}, na zewnątrz {outdoor}",
   "activity.nat_vent_skip_recent_heat": "Wentylator nie uruchomiony -- dom był ogrzewany ({minutes} min w ciągu ostatnich {hours} godz.)",
   "activity.nat_vent_skip_recent_heat_occupant": "Wentylator nie uruchomiony -- włączono ogrzewanie ({minutes} min ogrzewania w ciągu ostatnich {hours} godz.)",

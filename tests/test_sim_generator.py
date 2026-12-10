@@ -535,7 +535,9 @@ def test_p5_is_reachable_by_generated_days(blind_fan_guard_removed) -> None:
     tried = 0
     # Issue #1872: 600 -> 1000 day seeds. The start veto now refuses more fan starts (no cooling need on a cold
     # day), so fewer generated outage days hold a start for the fail-open engine to misuse; the first one is now
-    # seed 641 (60 outage days in). The 90-outage-day cap is unchanged.
+    # seed 641 (60 outage days in). The 90-outage-day cap is unchanged. Known cost (review B#14): generated fan
+    # days now hold fewer fan sessions overall, so every fuzzed promise sees fewer of them; giving fan-start outage
+    # days a cooling need in the generator is the better long-term fix (owner call), not done here.
     for i in range(1000):
         plan = build_plan(day_seed_of(9, i), "engine")
         if not any(k == "indoor_unreadable" for _, k, _a in plan.timed):

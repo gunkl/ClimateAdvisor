@@ -1,0 +1,173 @@
+{
+  "name": "bedtime_advice_1876_oct24_no_session_while_advice_holds",
+  "description": "10-24-like night: after the before-bed advice, the sleep window starts with the window still open and the bedroom 66.9 F; no window-cooling session (idle or fan) starts while the advice holds, and the open window keeps the heat paused",
+  "source": "replay-derived (2026-10-24, owner's chart_log: bedroom slid to 63.7 F by 06:23 with the window open)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: without the start veto the paused re-activation at 21:05 starts an idle session (nat_vent_not_active fails; verified by mutation). (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)', 'No coexistence with the bedtime advice' matches nat_vent_fsm._transition_from_inactive's VETO_BEDTIME_CLOSE_WINDOWS. (c) occupant: Status would say 'window cooling ready' while the phone says 'close the windows before bed'.",
+    "Owner decision 2026-12-10 (coordinator): an idle session and a close-windows push must not coexist."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "No window-cooling session while the bedtime advice holds",
+    "observed_behavior": "Paused, no session",
+    "expected_behavior": "No session beside the close-the-windows advice"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": false,
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "sleep_time": "21:00",
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ],
+    "outdoor_temp_source": "sensor",
+    "outdoor_temp_entity": "sensor.outdoor_temp",
+    "initial_thermostat_mode": "heat"
+  },
+  "hourly_forecast": [
+    {
+      "datetime": "2026-10-24T19:00:00+00:00",
+      "temperature": 58
+    },
+    {
+      "datetime": "2026-10-24T20:00:00+00:00",
+      "temperature": 56
+    },
+    {
+      "datetime": "2026-10-24T21:00:00+00:00",
+      "temperature": 55
+    },
+    {
+      "datetime": "2026-10-24T22:00:00+00:00",
+      "temperature": 54
+    },
+    {
+      "datetime": "2026-10-24T23:00:00+00:00",
+      "temperature": 53
+    },
+    {
+      "datetime": "2026-10-25T00:00:00+00:00",
+      "temperature": 52
+    },
+    {
+      "datetime": "2026-10-25T01:00:00+00:00",
+      "temperature": 51
+    },
+    {
+      "datetime": "2026-10-25T02:00:00+00:00",
+      "temperature": 50
+    },
+    {
+      "datetime": "2026-10-25T03:00:00+00:00",
+      "temperature": 49
+    },
+    {
+      "datetime": "2026-10-25T04:00:00+00:00",
+      "temperature": 49
+    },
+    {
+      "datetime": "2026-10-25T05:00:00+00:00",
+      "temperature": 48
+    },
+    {
+      "datetime": "2026-10-25T06:00:00+00:00",
+      "temperature": 48
+    },
+    {
+      "datetime": "2026-10-25T07:00:00+00:00",
+      "temperature": 48
+    },
+    {
+      "datetime": "2026-10-25T08:00:00+00:00",
+      "temperature": 49
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-10-24T19:00:00",
+      "type": "temp_update",
+      "indoor_f": 67.0,
+      "outdoor_f": 58.0,
+      "note": "Evening, bedroom/house 67 F."
+    },
+    {
+      "time": "2026-10-24T19:01:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 73,
+      "today_low": 52,
+      "tomorrow_low": 48,
+      "tomorrow_high": 70,
+      "note": "Mild October day."
+    },
+    {
+      "time": "2026-10-24T19:30:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "The window is open for the evening."
+    },
+    {
+      "time": "2026-10-24T20:15:00",
+      "type": "temp_update",
+      "indoor_f": 67.0,
+      "outdoor_f": 56.0,
+      "note": "45 min before bed (advice period from 20:00)."
+    },
+    {
+      "time": "2026-10-24T20:40:00",
+      "type": "temp_update",
+      "indoor_f": 66.9,
+      "outdoor_f": 55.0,
+      "note": "Still open."
+    },
+    {
+      "time": "2026-10-24T21:05:00",
+      "type": "temp_update",
+      "indoor_f": 66.9,
+      "outdoor_f": 54.0,
+      "note": "Sleep window: the paused re-activation is asked (66.9 F, between the 66 F floor and the 68 F on-point)."
+    },
+    {
+      "time": "2026-10-24T21:35:00",
+      "type": "temp_update",
+      "indoor_f": 66.8,
+      "outdoor_f": 53.0,
+      "note": "Still open."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-10-24T20:40:00",
+      "expect": "event_emitted",
+      "event": "bedtime_close_windows_advised",
+      "reason": "The advice was given before bed."
+    },
+    {
+      "at": "2026-10-24T21:35:00",
+      "expect": "nat_vent_not_active",
+      "reason": "Owner decision 2026-12-10: while the bedtime advice holds no window-cooling session starts (no 'window cooling ready' beside 'close the windows')."
+    },
+    {
+      "at": "2026-10-24T21:35:00",
+      "expect": "paused_by_door",
+      "reason": "The open window keeps the heat paused (rule 3) until the occupant closes it."
+    },
+    {
+      "at": "2026-10-24T21:35:00",
+      "expect": "fan_not_active",
+      "reason": "No fan run into a night the advice says is too cold for open windows."
+    }
+  ]
+}

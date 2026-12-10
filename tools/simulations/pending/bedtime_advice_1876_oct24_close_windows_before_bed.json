@@ -5,7 +5,8 @@
   "issue": 1876,
   "notes": [
     "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the bedtime advice deleted no bedtime_close_windows_advised row is written and the Next Action card does not say to close the windows. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Bedtime window advice (Issue #1876)' states the projection (Newton drift of the sleep-window comfort sensor toward the forecast overnight low at k_vent_window, default 0.025/h, crossing sleep_heat before wake) and the surfaces; production applies it through bedtime_window_advice.decide_bedtime_window_advice + coordinator._bedtime_window_advice. (c) occupant: the occupant goes to bed with the windows open (still recommended open until ~3 am) and the bedroom sits 1.4-2 F under the sleep floor for hours; the heat runs next morning.",
-    "use_coordinator: the advice is the coordinator's (5-minute tick, Next Action card); the classification is mild/heat as classifier.py derives for a 73 F October day."
+    "use_coordinator: the advice is the coordinator's (5-minute tick, Next Action card); the classification is mild/heat as classifier.py derives for a 73 F October day.",
+    "Review follow-up: the card and briefing name the house without a bedroom sensor (A-F6); the night veto is its own scenario (bedtime_advice_1876_oct24_no_session_while_advice_holds) because the card is captured at the run's end."
   ],
   "verdict": {
     "type": "positive",
@@ -151,15 +152,15 @@
       "at": "2026-10-24T20:40:00",
       "expect": "field_equals",
       "field": "engine_state._next_action.text",
-      "value": "Close the windows before bed — the bedroom would drop to about 63°F by morning.",
+      "value": "Close the windows before bed — the house would drop to about 63°F by morning.",
       "track": "logic",
-      "reason": "The Next Action card: advice only (Climate Advisor cannot close windows); 67 F drifting toward the 48 F low at the default open-window rate 0.025/h gives ~62.6 F at 06:30."
+      "reason": "The Next Action card: advice only (Climate Advisor cannot close windows); 67 F drifting toward the 48 F low at the default open-window rate 0.025/h gives ~62.6 F at 06:30. No bedroom sensor here, so the card names the house (review A-F6)."
     },
     {
       "at": "2026-10-24T20:40:00",
       "expect": "field_equals",
       "field": "engine_state._next_action.briefing_windows_row",
-      "value": "Windows: Close before bed — the bedroom would drop to about 63°F by morning",
+      "value": "Windows: Close before bed — the house would drop to about 63°F by morning",
       "track": "logic",
       "reason": "The briefing Windows row says the same."
     }

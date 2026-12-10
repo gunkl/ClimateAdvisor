@@ -214,7 +214,7 @@ class TestCoordinator:
             session.advance_to(_at(DAY, "20:10"))
             assert len(_notices(session)) == 1
             assert _pushes(session)[0]["data"]["message"] == (
-                "Close the windows before bed — the bedroom would drop to about 63°F by morning."
+                "Close the windows before bed — the house would drop to about 63°F by morning."
             )
             session.advance_to(_at(DAY, "23:30"))
             assert len(_notices(session)) == 1, "one per night"
@@ -257,3 +257,187 @@ class TestCoordinator:
         with _session(DAY, indoor=67.0, low=48.0) as session:
             session.advance_to(_at(DAY, "22:00"))
             assert _notices(session) == []
+
+
+# ── review follow-ups (A-F1, A-F3, A-F6, A-F8, owner decision: no session while the advice holds) ─────────────────
+
+NEXT = "2026-10-25"
+
+
+class TestOnlyBeforeBedAndOnlyWhenRelevant:
+    def test_cold_morning_briefing_with_windows_shut_never_says_close_before_bed(self):
+        """A-F1: the 06:00 briefing on a cold night, every window shut."""
+        with _session(DAY, indoor=67.0, low=35.0) as session:
+            session.advance_to(_at(NEXT, "06:00"))
+            c = session.coordinator
+            assert c._bedtime_close_windows_f() is None
+            full, _short = c._build_briefing_text(c._current_classification)
+            assert "before bed" not in str(full)
+
+    def test_inside_the_night_no_before_bed_text_even_with_a_window_open(self):
+        with _session(DAY, indoor=67.0, low=48.0) as session:
+            _go(session, DAY, "22:30", {"type": "sensor_open", "entity": WINDOW})
+            session.advance_to(_at(DAY, "23:00"))
+            c = session.coordinator
+            assert c._bedtime_close_windows_f() is None
+            card = c._compute_next_action(
+                c._current_classification,
+                indoor_temp=67.0,
+                outdoor_temp=50.0,
+                windows_physically_open=True,
+                ae=c.automation_engine,
+            )
+            assert card.code != "close_windows_before_bed"
+            assert _notices(session) == [], "no notice inside the sleep window"
+
+    def test_in_the_night_an_invitation_to_open_becomes_keep_closed_tonight(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from custom_components.climate_advisor import coordinator as coord_mod
+        from custom_components.climate_advisor import i18n
+        from custom_components.climate_advisor.timeline_surfaces import ADVISES_OPENING_KEYS
+
+        with _session(DAY, indoor=67.0, low=48.0) as session:
+            session.advance_to(_at(DAY, "23:00"))
+            key = "timeline.card.open_unknown"
+            assert key in ADVISES_OPENING_KEYS
+            monkeypatch.setattr(
+                coord_mod, "window_card_text", lambda *_a, **_k: (i18n.Msg(key), SimpleNamespace(id="s"))
+            )
+            c = session.coordinator
+            card = c._compute_next_action(
+                c._current_classification,
+                indoor_temp=67.0,
+                outdoor_temp=50.0,
+                windows_physically_open=False,
+                ae=c.automation_engine,
+            )
+            assert card.code == "keep_closed_tonight"
+            assert str(card).startswith("Keep the windows closed tonight — with them open the house")
+
+    def test_window_advice_comes_back_after_wake(self):
+        with _session(DAY, indoor=69.0, low=48.0) as session:
+            session.advance_to(_at(DAY, "20:10"))
+            assert session.coordinator._current_classification.windows_recommended is False
+            session.advance_to(_at(NEXT, "07:00"))
+            assert session.coordinator._bedtime_window_advice() is None, "the advice period ends at wake"
+            _go(
+                session,
+                NEXT,
+                "07:05",
+                {
+                    "type": "classification",
+                    "day_type": "mild",
+                    "hvac_mode": "heat",
+                    "today_high": 73,
+                    "today_low": 50,
+                    "windows_recommended": True,
+                    "window_open_time": "10:00",
+                    "window_close_time": "18:00",
+                },
+            )
+            session.coordinator._apply_outdoor_windows_gate()
+            assert session.coordinator._current_classification.windows_recommended is True
+
+    def test_notice_rearms_the_next_night(self):
+        with _session(DAY, indoor=67.0, low=48.0) as session:
+            _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
+            session.advance_to(_at(DAY, "20:10"))
+            assert len(_notices(session)) == 1
+            session.advance_to(_at(NEXT, "20:10"))
+            assert len(_notices(session)) == 2, "a new wake date is a new night"
+
+
+class TestNoWindowCoolingSessionWhileTheAdviceHolds:
+    def test_bedtime_reactivation_is_refused_and_the_heat_stays_paused(self):
+        """Owner decision 2026-12-10: no idle session beside a 'close the windows' push."""
+        with _session(DAY, indoor=67.0, low=48.0, fan_mode="whole_house_fan") as session:
+            _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
+            # the sleep window starts at 21:00: the paused re-activation is asked on these readings (without the
+            # advice it starts an idle session here, 66.9 F being under the 68 F on-point)
+            _go(session, DAY, "21:05", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 55.0})
+            _go(session, DAY, "21:35", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 54.0})
+            session.advance_to(_at(DAY, "21:40"))
+            ae = session.engine
+            assert ae._natural_vent_active is False, "no 'window cooling ready' while the advice says close"
+            assert ae._fan_active is False
+            assert ae.is_paused_by_door is True
+            assert not any(e.get("type") == "nat_vent_reactivated_while_paused" for e in session.coordinator._event_log)
+
+    def test_control_without_the_advice_the_same_night_starts_idle(self):
+        with _session(DAY, indoor=67.0, low=48.0, fan_mode="whole_house_fan") as session:
+            session.engine._bedtime_advice_provider = lambda _now: False
+            _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
+            _go(session, DAY, "21:05", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 55.0})
+            session.advance_to(_at(DAY, "21:10"))
+            assert session.engine._natural_vent_active is True and session.engine._fan_active is False
+            assert session.coordinator.nat_vent_fan_held() is None, "below the on-point: the cycling rule waits"
+
+
+class TestRoomWording:
+    def test_bedroom_with_a_sleep_sensor(self):
+        with _session(DAY, indoor=67.0, low=48.0, sleep_indoor_temp_entity="sensor.bedroom_temp") as session:
+            assert session.coordinator._bedtime_room() == "bedroom"
+
+    def test_house_without_one(self):
+        with _session(DAY, indoor=67.0, low=48.0) as session:
+            assert session.coordinator._bedtime_room() == "house"
+
+
+class TestOneCloseWindowsGate:
+    def test_another_kind_within_the_hour_is_held_back(self):
+        from types import SimpleNamespace
+
+        from custom_components.climate_advisor.automation import (
+            claim_close_windows_notice,
+            close_windows_notice_refusal,
+        )
+
+        eng = SimpleNamespace(_natural_vent_active=False, _close_windows_advised=False)
+        t0 = _at(DAY, "20:00")
+        assert close_windows_notice_refusal(eng, "humid", t0) is None
+        claim_close_windows_notice(eng, "humid", t0)
+        assert close_windows_notice_refusal(eng, "bedtime", t0 + timedelta(minutes=20)) == "interval"
+        assert close_windows_notice_refusal(eng, "bedtime", t0 + timedelta(minutes=61)) is None
+        assert close_windows_notice_refusal(eng, "humid", t0 + timedelta(minutes=20)) is None, "same kind: own rule"
+
+    def test_session_advised_by_any_kind_mutes_the_others(self):
+        from types import SimpleNamespace
+
+        from custom_components.climate_advisor.automation import (
+            claim_close_windows_notice,
+            close_windows_notice_refusal,
+        )
+
+        eng = SimpleNamespace(_natural_vent_active=True, _close_windows_advised=False)
+        claim_close_windows_notice(eng, "bedtime", _at(DAY, "20:00"))
+        assert eng._close_windows_advised is True
+        assert close_windows_notice_refusal(eng, "blower", _at(DAY, "23:00")) == "session_advised"
+
+
+class TestStatusNamesWhatHoldsTheFan:
+    """A-F4: "fan starts at X" only when the cycling rule keeps the fan off; otherwise the block is named."""
+
+    def _idle(self, session: FakeHassSession) -> None:
+        session.engine._bedtime_advice_provider = lambda _now: False
+        _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
+        _go(session, DAY, "21:05", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 55.0})
+        session.advance_to(_at(DAY, "21:10"))
+        assert session.engine._natural_vent_active is True and session.engine._fan_active is False
+
+    @pytest.mark.parametrize(
+        ("setup", "code"),
+        [
+            (lambda ae: setattr(ae, "_fireplace_lock", True), "fireplace"),
+            (lambda ae: setattr(ae, "outdoor_air_blocked", lambda: True), "outdoor_air"),
+            (lambda ae: None, "other"),
+        ],
+        ids=["fireplace", "outdoor_air", "other"],
+    )
+    def test_at_the_on_point_with_the_fan_off_the_block_is_named(self, setup, code):
+        with _session(DAY, indoor=67.0, low=48.0, fan_mode="whole_house_fan") as session:
+            self._idle(session)
+            ae = session.engine
+            ae._get_indoor_temp_f = lambda: 68.4
+            setup(ae)
+            assert session.coordinator.nat_vent_fan_held() == code

@@ -3116,6 +3116,21 @@ def _render_humid_windows_close_notice(p: dict, unit: str) -> tuple[Cell, Cell]:
 
 
 @_msg_renderer
+def _render_bedtime_close_windows_advised(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1876: with the windows open the bedroom would reach the sleep floor before morning; the occupant was
+    asked to close them before bed (advice only)."""
+    wake = p.get("projected_wake")
+    bedroom = p.get("bedroom")
+    floor = p.get("sleep_floor")
+    parts: list[Cell] = []
+    if isinstance(bedroom, (int, float)) and isinstance(wake, (int, float)):
+        parts.append(_m("fact_bedroom_by_morning", now=_tp(bedroom, unit, 1), wake=_tp(wake, unit, 1)))
+    if isinstance(floor, (int, float)):
+        parts.append(_m("fact_floor", floor=_tp(floor, unit)))
+    return _m("bedtime_close_windows_advised"), _join(parts)
+
+
+@_msg_renderer
 def _render_humidity_source_changed(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1455: the source a chart humidity line (room, bedroom, outdoor) is read from changed. Chart only."""
     subject = str(p.get("subject") or "humidity")
@@ -3688,6 +3703,16 @@ def _render_nat_vent_soft_start_entered(p: dict, unit: str) -> tuple[Cell, Cell]
     return label, _join(parts)
 
 
+def _idle_start_fact(p: dict, unit: str) -> Cell | None:
+    """Issue #1876: a night window-cooling session that started with the fan off says where the fan starts."""
+    on = p.get("fan_starts_at")
+    if on is None:
+        return None
+    with contextlib.suppress(TypeError, ValueError):
+        return _m("fact_window_cooling_ready", temp=_tp(float(on), unit))
+    return None
+
+
 @_msg_renderer
 def _render_nat_vent_reactivated_while_paused(p: dict, unit: str) -> tuple[Cell, Cell]:
     outdoor = p.get("outdoor")
@@ -3701,6 +3726,9 @@ def _render_nat_vent_reactivated_while_paused(p: dict, unit: str) -> tuple[Cell,
     if threshold is not None:
         with contextlib.suppress(TypeError, ValueError):
             settings = _m("fact_threshold", threshold=_tp(float(threshold), unit))
+    idle = _idle_start_fact(p, unit)  # Issue #1876
+    if idle is not None:
+        settings = _join([idle, settings] if settings else [idle])
     return label, settings
 
 
@@ -3808,6 +3836,9 @@ def _render_sensor_opened(p: dict, unit: str) -> tuple[Cell, Cell]:
         parts.append(_m("fact_mode", mode=str(hvac_change)))
     if fan_change:
         parts.append(_m("fact_fan", fan=fan_change))
+    idle = _idle_start_fact(p, unit)  # Issue #1876
+    if idle is not None:
+        parts.append(idle)
     outdoor = p.get("outdoor_temp")
     indoor = p.get("indoor_temp")
     threshold = p.get("threshold")
@@ -4505,6 +4536,7 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "thermal_learning_pause_ended": _render_thermal_learning_pause_ended,
     "humidity_source_changed": _render_humidity_source_changed,
     "humid_windows_close_notice": _render_humid_windows_close_notice,
+    "bedtime_close_windows_advised": _render_bedtime_close_windows_advised,
     "forecast_model_changed": _render_forecast_model_changed,
     "fan_blind_started": _render_fan_blind_started,
     "fan_blind_stopped": _render_fan_blind_stopped,

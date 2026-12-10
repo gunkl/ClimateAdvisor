@@ -1005,5 +1005,6 @@
   "dashboard.rooms.top_title": "先從這些開始",
   "dashboard.rooms.top_item": "{room}，{season}：{advice}；偏差 {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "長時間運轉時差距變大：房間可能離空氣處理機組很遠，或非常近。",
-  "dashboard.rooms.pattern.steady": "短時和長時運轉的差距相同：請檢查出風口，或查看是否有東西擋住了它。"
+  "dashboard.rooms.pattern.steady": "短時和長時運轉的差距相同：請檢查出風口，或查看是否有東西擋住了它。",
+  "dashboard.status.fan_ready": "{name}：開窗降溫已就緒，{on}時啟動"
 }

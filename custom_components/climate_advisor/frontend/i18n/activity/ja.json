@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "テストモード、送信なし",
   "activity.write_outcome_failed": "コマンドが失敗",
   "activity.write_outcome_not_sent": "コマンド未送信",
-  "activity.write_outcome_superseded": "新しいコマンドに置き換えられました"
+  "activity.write_outcome_superseded": "新しいコマンドに置き換えられました",
+  "activity.fact_window_cooling_ready": "窓による冷却の準備完了、ファンは{temp}で始動",
+  "activity.bedtime_close_windows_advised": "就寝前に窓を閉めるようお知らせしました",
+  "activity.fact_bedroom_by_morning": "寝室は現在{now}、窓を開けたままだと朝には約{wake}"
 }

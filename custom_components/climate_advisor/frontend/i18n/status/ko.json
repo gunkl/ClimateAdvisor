@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "냉방 꺼짐: 외부 {outdoor} ({threshold} 미만)",
   "status.zone_lockout.cool_season": "냉방 꺼짐: 난방만 허용",
   "status.zone_lockout.heat_outdoor": "난방 꺼짐: 외부 {outdoor} ({threshold} 초과)",
-  "status.zone_lockout.heat_season": "난방 꺼짐: 냉방만 허용"
+  "status.zone_lockout.heat_season": "난방 꺼짐: 냉방만 허용",
+  "status.next_action.close_windows_before_bed": "잠들기 전에 창문을 닫으세요 — 아침에는 침실이 약 {temp}까지 내려갑니다.",
+  "status.next_action.keep_closed_tonight": "오늘 밤에는 창문을 닫아 두세요 — 열어 두면 아침에는 침실이 약 {temp}까지 내려갑니다.",
+  "status.next_automation.natural_ventilation_idle": "자연 환기 (팬은 {temp}에서 시작)"
 }

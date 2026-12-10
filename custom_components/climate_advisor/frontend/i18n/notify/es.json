@@ -113,5 +113,7 @@
   "notify.whf_stopped_fireplace": "Climate Advisor apagó el ventilador de toda la casa porque hay una chimenea encendida. Por seguridad, el ventilador de toda la casa permanece apagado mientras arde un fuego.",
   "notify.whf_stopped_rule2": "Climate Advisor apagó el ventilador de toda la casa porque la calefacción/refrigeración se encendió después. El ventilador y la calefacción/refrigeración nunca funcionan juntos, y gana el cambio más reciente.",
   "notify.whf_stopped_sealed": "Climate Advisor apagó el ventilador de toda la casa porque todas las puertas y ventanas vigiladas están cerradas. No volverá a ponerlo en marcha hasta que se abra una ventana.",
-  "notify.heat_source_takeover": "{source} no está disponible, así que {other} calienta y enfría esta zona hasta que vuelva."
+  "notify.heat_source_takeover": "{source} no está disponible, así que {other} calienta y enfría esta zona hasta que vuelva.",
+  "notify.bedtime_close_windows": "Cierre las ventanas antes de dormir: el dormitorio bajaría a unos {temp} por la mañana.",
+  "notify.title.bedtime_close_windows": "Climate Advisor — cierre las ventanas antes de dormir"
 }

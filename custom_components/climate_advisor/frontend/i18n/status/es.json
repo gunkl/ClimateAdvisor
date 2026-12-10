@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "Refrigeración apagada: exterior {outdoor} (por debajo de {threshold})",
   "status.zone_lockout.cool_season": "Refrigeración apagada: solo calefacción permitida",
   "status.zone_lockout.heat_outdoor": "Calefacción apagada: exterior {outdoor} (por encima de {threshold})",
-  "status.zone_lockout.heat_season": "Calefacción apagada: solo refrigeración permitida"
+  "status.zone_lockout.heat_season": "Calefacción apagada: solo refrigeración permitida",
+  "status.next_action.close_windows_before_bed": "Cierre las ventanas antes de dormir: el dormitorio bajaría a unos {temp} por la mañana.",
+  "status.next_action.keep_closed_tonight": "Mantenga las ventanas cerradas esta noche: abiertas, el dormitorio bajaría a unos {temp} por la mañana.",
+  "status.next_automation.natural_ventilation_idle": "Ventilación natural (el ventilador arranca a {temp})"
 }

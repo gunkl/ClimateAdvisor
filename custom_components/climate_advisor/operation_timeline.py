@@ -362,6 +362,14 @@ SENTENCES: dict[str, Sentence] = dict(
             "the start is the engine's own gate answer as of that hour, never promised without an open window",
         ),
         _s(
+            "natvent_start.predicted_idle",
+            "{t}: CA keeps window cooling ready and starts the {fan} when the bedroom reaches {on}.",
+            {"t": "time", "fan": "text", "on": "temp"},
+            "the engine's nat-vent start prediction in the sleep window, below the cycling on-point (Issue #1876)",
+            "only with a fan configured, a window already open and a predicted start the engine would make idle",
+            "the session starts with the fan off; the in-session cycling rule starts the fan at the on-point",
+        ),
+        _s(
             "windows_open.free_cooling",
             "{t}: open the windows. Outdoor is {delta} cooler than the house until about {end}.",
             {"t": "time", "delta": "delta", "end": "time"},
@@ -798,6 +806,9 @@ class TimelineSnapshot:
         None  # R3b: nat_vent_plan ceiling_breach_time (AC switches on to hold the ceiling)
     )
     nat_vent_predicted_start: datetime | None = None  # R3b: the engine's own nat-vent start prediction (Issue #528)
+    # Issue #1876: the cycling on-point (internal F) when that predicted start would begin idle (a night start below the
+    # on-point: the session starts with the fan off); None when the fan would start with it.
+    nat_vent_predicted_fan_starts_at: float | None = None
     # R3b: the classification facts per local day (today, tomorrow), the one place the Analysis "Tomorrow (plan)" column
     # and the window plan for tomorrow come from. Each: date, day_type, hvac_mode, trend_direction, windows_recommended,
     # window_open_time, window_close_time, pre_condition, expected_high, expected_low (internal degrees F).
@@ -2535,13 +2546,24 @@ def build_timeline(
         and snap.nat_vent_predicted_start is not None
         and snap.nat_vent_predicted_start > now
     ):
-        add(
-            snap.nat_vent_predicted_start,
-            StepKind.NAT_VENT_START,
-            "natvent_start.predicted",
-            "medium",
-            {"t": snap.nat_vent_predicted_start, "fan": fan, "cause": "engine_prediction"},
-        )
+        _idle_on = snap.nat_vent_predicted_fan_starts_at  # Issue #1876: the night start that begins idle
+        if _idle_on is None:
+            add(
+                snap.nat_vent_predicted_start,
+                StepKind.NAT_VENT_START,
+                "natvent_start.predicted",
+                "medium",
+                {"t": snap.nat_vent_predicted_start, "fan": fan, "cause": "engine_prediction"},
+            )
+        else:
+            add(
+                snap.nat_vent_predicted_start,
+                StepKind.NAT_VENT_START,
+                "natvent_start.predicted_idle",
+                "medium",
+                {"t": snap.nat_vent_predicted_start, "fan": fan, "on": _idle_on, "cause": "engine_prediction"},
+                target_f=_idle_on,
+            )
 
     # window periods (you) and the fan session they allow (ca)
     for cand in candidates:
@@ -2996,7 +3018,12 @@ LIVE_KINDS = frozenset(
 # Issue #1404 (mirror): the away/vacation high-cost widening follows the live TOU resolution, which can appear after the
 # plan was latched (an occupancy change regenerates the plan before the next resolution names the window).
 _LIVE_REASONS = frozenset(
-    {"natvent_start.predicted", "setpoint_change.tou_expansion_start", "setpoint_change.tou_expansion_end"}
+    {
+        "natvent_start.predicted",
+        "natvent_start.predicted_idle",
+        "setpoint_change.tou_expansion_start",
+        "setpoint_change.tou_expansion_end",
+    }
 )
 
 

@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "오늘은 온도 조절기가 {band} 범위를 유지합니다.",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "오늘 밤 주무시는 동안 집을 {target}까지 식혀 내일 더위에 앞서 냉기를 저장해 두겠습니다. 그러면 에어컨이 작동하기까지 집이 더 오래 버팁니다.",
-  "briefing.warm.windows_open_morning": "시원한 아침 공기를 받아들이도록 창문이 열려 있습니다. 맞바람 환기로 에어컨 없이도 쾌적하게 유지됩니다."
+  "briefing.warm.windows_open_morning": "시원한 아침 공기를 받아들이도록 창문이 열려 있습니다. 맞바람 환기로 에어컨 없이도 쾌적하게 유지됩니다.",
+  "briefing.tldr.windows_close_before_bed": "  창문: 잠들기 전에 닫기 — 아침에는 침실이 약 {temp}까지 내려갑니다"
 }

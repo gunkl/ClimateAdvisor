@@ -3924,6 +3924,69 @@ The exit hierarchy (§17 Exit Hierarchy above) is evaluated before the cycling l
 
 **Test coverage:** `tests/test_nat_vent_thermostat.py`; golden scenario `nat_vent_thermostat_cycling` (Issue #321). Sleep-window cycling behavior added in Issue #374.
 
+### Night sessions start idle (Issue #1876)
+
+**Occupant view:** on a cool autumn evening with the windows open, the whole-house fan no longer starts the moment a
+window opens when the bedroom is only just above the night floor. Before, a fresh start needed only indoor above the
+cycling-off point (`sleep_heat`), while a running session switches its fan on only at the on-point
+(`sleep_heat + 2 × hysteresis`); the fan's 5-minute minimum run (`FAN_MIN_TOGGLE_INTERVAL_S`) then took the bedroom
+(which cools 0.2-0.3 °F a minute under the fan) 1-2 °F under the floor, and the open window kept it there for hours
+(replay of Oct/Nov 2026: 4 such nights, heat or a manual +1 °F next morning on 3). Now, in the sleep window, a NEW
+session starts **idle**: the session is recorded (window cooling ready; the thermostat is held as after a cycle-off),
+the fan stays off, and the in-session cycling rule above switches it on at the on-point. Replay: catches 12 of 13
+"too cold" night starts; delays 7 good ones by at most about 1 °F of overnight pre-cooling.
+
+| Start in force | Bedroom vs night on-point (`sleep_heat + 2h`, 68 °F for 66/1) | Session | Fan |
+|---|---|---|---|
+| Daytime (any site) | any | starts | on (unchanged) |
+| Sleep window, any start site (window open, idle-open re-entry, paused re-activation, grace-expiry re-check, soft start) | below | starts **idle** (`FanCommandResult.SESSION_IDLE`) | off until the cycling on-point |
+| Sleep window | at or above | starts | on |
+| Sleep window, runtime refusal (occupant fan override or protected thermostat change, fan-off hold, fireplace, fan switch gave up, blower restriction, indoor unreadable) | below | not recorded (same results as `_activate_fan()`), the window pauses HVAC as before | off |
+| Sleep window, observe-only | below | not recorded (`DRY_RUN`, no paper sessions #1304) | off |
+| A day session still running at bedtime | — | continues | follows cycling (not a new session) |
+
+- **One rule, no copy:** the start sites build their FSM inputs with `start_idle_cycling` (sleep window only: the
+  live band's cycling inputs, the configured hysteresis and the real sleep edges, `fan_hardware_active=False`);
+  `nat_vent_fsm._transition_from_inactive()` asks `nat_vent_cycling.decide_nat_vent_cycling()` (the same pure
+  function the live session cycles with) and returns `fan_should_be_active`. `AutomationEngine._start_nat_vent_fan()`
+  then either calls `_activate_fan()` or starts idle (`_suppress_hvac_for_whf()` for a whole-house fan; the blower's
+  `_apply_nat_vent_hvac_state()` holds the thermostat Off for the open window as for any blower session).
+- **Exits are unchanged** and apply to an idle session as to one whose fan cycled off: window close (heat restored),
+  the night hard floor (`sleep_heat − hysteresis`), the day floor once the sleep window ends, outdoor rise, the
+  occupant's fan or thermostat change, the indoor-blind stop, observe-only.
+- **Economizer:** gated off while any nat-vent session is active (unchanged); a night start below the on-point is far
+  below its `comfort_cool` entry anyway. **Soft start (#540):** needs indoor above `comfort_cool`, which is above the
+  night on-point on any valid band, so a night soft start always runs its fan; it goes through the same rule.
+- **Surfaces:** the start rows (`sensor_opened` natural_ventilation, `nat_vent_reactivated_while_paused`) carry
+  `fan_starts_at` (the on-point) and read "window cooling ready, fan starts at X"; the Status fan line reads
+  "{fan}: window cooling ready, fan starts at X" whenever the session's fan is off; the Next Automation card and the
+  plan read "Natural ventilation (fan starts at X)" (`natvent_start.predicted_idle`) when the engine's predicted start
+  would begin idle.
+
+### Bedtime window advice (Issue #1876)
+
+**Occupant view:** Climate Advisor cannot close windows. From 60 minutes before the sleep time
+(`BEDTIME_WINDOW_ADVICE_LEAD_MINUTES`) until wake it projects the sleep-window comfort sensor (the bedroom when one is
+configured, `AutomationEngine.sleep_comfort_temp_f()`) to wake time with the windows open. If it would reach the sleep
+floor before wake, the open-window advice is withdrawn and the occupant is told: "Close the windows before bed — the
+bedroom would drop to about X by morning." Advice only.
+
+- **Projection** (`bedtime_window_advice.decide_bedtime_window_advice`): Newton drift toward the forecast overnight low
+  (hourly forecast from an hour ago to wake, else the classification's low) at the windows-only rate
+  (`open_window_rate()`: learned `k_vent_window`, else `DEFAULT_OPEN_WINDOW_RATE_PER_H` = 0.025/h, never the fan
+  rate); crossing = `nat_vent_gate.hours_to_threshold(bedroom, low, sleep_heat, rate) < hours to wake` (#1872's
+  shared helper); "about X" = the projected bedroom at wake.
+- **Cooling-need permit** (`cooling_still_needed`): no advice while the bedroom is above the middle of the comfort band
+  or the next 24 hours reach `comfort_cool + natural_vent_delta` (a day hot enough that a cool night is worth it).
+  The four harmful October/November nights had a 74-75 °F forecast max, under that threshold.
+- **Surfaces:** windows gate (`windows_recommended` cleared, planned window period ends; only clears), the Next Action
+  card (`close_windows_before_bed` with a window open; any invitation to open becomes `keep_closed_tonight`), the
+  briefing Windows row (when the advice holds as it is written), and one notice per night on the 5-minute tick
+  (`_tick_bedtime_windows_notice`: window open past its delay, `door_window_pause` push preference, no email, not while
+  away / vacation, keyed on the wake date in memory; during a CA session it counts as that session's close-windows
+  advice) with an Activity row `bedtime_close_windows_advised`. One INFO log per outcome change
+  (`Bedtime window advice: outcome=...`).
+
 ### Phase 2 Note
 
 Trajectory-aware look-ahead — using the thermal model and short-range outdoor temperature forecast to project the activation window into the future — is deferred to Issue #116.

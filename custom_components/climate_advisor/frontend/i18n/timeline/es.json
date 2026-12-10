@@ -186,5 +186,8 @@
   "timeline.weekday.tue": "mar",
   "timeline.weekday.wed": "mié",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}: CA mantiene listo el enfriamiento por ventanas y arranca el {fan} cuando el dormitorio llega a {on}.",
+  "timeline.step_short.natvent_start.predicted_idle": "Mantiene listo el enfriamiento por ventanas y arranca el {fan} cuando el dormitorio llega a {on}.",
+  "timeline.next_automation.natvent_start.predicted_idle": "Ventilación natural (el ventilador arranca a {temp})"
 }

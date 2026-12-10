@@ -1005,5 +1005,6 @@
   "dashboard.rooms.top_title": "Commencez par ceux-ci",
   "dashboard.rooms.top_item": "{room}, {season} : {advice} ; écart {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "L’écart augmente pendant les longs cycles : la pièce est sans doute loin de l’unité de traitement d’air, ou très près.",
-  "dashboard.rooms.pattern.steady": "L’écart est le même sur les cycles courts et longs : vérifiez la grille, ou cherchez ce qui la bloque."
+  "dashboard.rooms.pattern.steady": "L’écart est le même sur les cycles courts et longs : vérifiez la grille, ou cherchez ce qui la bloque.",
+  "dashboard.status.fan_ready": "{name} : refroidissement par les fenêtres prêt, démarrage à {on}"
 }

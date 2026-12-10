@@ -113,5 +113,7 @@
   "notify.whf_stopped_fireplace": "暖炉が燃えているため、Climate Advisor は全館換気ファンをオフにしました。安全のため、火が燃えている間は全館換気ファンはオフのままです。",
   "notify.whf_stopped_rule2": "暖房/冷房がファンの後にオンになったため、Climate Advisorは全館換気ファンをオフにしました。ファンと暖房/冷房は同時に動かさず、最後の操作が優先されます。",
   "notify.whf_stopped_sealed": "監視対象のドアと窓がすべて閉まったため、Climate Advisorは全館換気ファンをオフにしました。窓が開くまで、ファンは再開しません。",
-  "notify.heat_source_takeover": "{source}が使用できないため、復帰するまで{other}がこのゾーンの暖房と冷房をします。"
+  "notify.heat_source_takeover": "{source}が使用できないため、復帰するまで{other}がこのゾーンの暖房と冷房をします。",
+  "notify.bedtime_close_windows": "就寝前に窓を閉めてください — 朝には寝室が約{temp}まで下がります。",
+  "notify.title.bedtime_close_windows": "Climate Advisor — 就寝前に窓を閉めてください"
 }

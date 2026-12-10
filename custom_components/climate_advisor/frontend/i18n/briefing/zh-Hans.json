@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "恒温器今天保持{band}。",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "今晚您睡觉时，我会把家降温至{target}，在明天的高温来临前积蓄冷量——这样空调需要启动前，房子能撑得更久。",
-  "briefing.warm.windows_open_morning": "窗户已打开，迎接清凉的晨风——穿堂通风可在不开空调的情况下保持舒适。"
+  "briefing.warm.windows_open_morning": "窗户已打开，迎接清凉的晨风——穿堂通风可在不开空调的情况下保持舒适。",
+  "briefing.tldr.windows_close_before_bed": "  窗户：睡前关上——否则到早上卧室会降到约{temp}"
 }

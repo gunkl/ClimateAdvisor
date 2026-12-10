@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "وضع الاختبار، لم يُرسَل شيء",
   "activity.write_outcome_failed": "فشل الأمر",
   "activity.write_outcome_not_sent": "لم يُرسَل أي أمر",
-  "activity.write_outcome_superseded": "تم استبداله بأمر أحدث"
+  "activity.write_outcome_superseded": "تم استبداله بأمر أحدث",
+  "activity.fact_window_cooling_ready": "التبريد عبر النوافذ جاهز، تبدأ المروحة عند {temp}",
+  "activity.bedtime_close_windows_advised": "طلب منك إغلاق النوافذ قبل النوم",
+  "activity.fact_bedroom_by_morning": "غرفة النوم الآن {now}، ونحو {wake} صباحًا مع فتح النوافذ"
 }

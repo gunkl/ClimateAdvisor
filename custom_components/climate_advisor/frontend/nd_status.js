@@ -113,7 +113,12 @@
   function fanSentence(name, d, field) {
     d = d || {};
     var code = d[field + '_code'], w = d[field + '_msg'], key = FAN_SENTENCE[code];
-    if (key && !(w && w.key === 'status.fan_status.compound')) return t(key, { name: name, rest: '' });
+    var plain = !(w && w.key === 'status.fan_status.compound');
+    // #1876: a window-cooling session waiting for its fan (a night start, or between runs) says where the fan starts
+    if (code === 'nat_vent_idle' && plain && d.nat_vent_on_threshold != null) {
+      return t('fan_ready', { name: name, on: num(Math.round(d.nat_vent_on_threshold), 0) + sym() });
+    }
+    if (key && plain) return t(key, { name: name, rest: '' });
     return t('fan_line', { name: name, status: ND.text(d, field) || t('fan_unknown') });
   }
   // What the thermostat is doing, in one line: "Heating to 68°F · idle now", "Keeping between 66°F and 74°F", with

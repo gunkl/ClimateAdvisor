@@ -113,5 +113,7 @@
   "notify.whf_stopped_fireplace": "O Climate Advisor desligou a ventoinha de toda a casa porque há uma lareira acesa. Por segurança, a ventoinha de toda a casa fica desligada enquanto arde um fogo.",
   "notify.whf_stopped_rule2": "O Climate Advisor desligou a ventoinha de toda a casa porque o aquecimento/arrefecimento foi ligado depois dela. A ventoinha e o aquecimento/arrefecimento nunca funcionam juntos, e prevalece a alteração mais recente.",
   "notify.whf_stopped_sealed": "O Climate Advisor desligou a ventoinha de toda a casa porque todas as portas e janelas monitorizadas estão fechadas. Não a volta a ligar até uma janela abrir.",
-  "notify.heat_source_takeover": "{source} está indisponível, por isso {other} aquece e arrefece esta zona até voltar."
+  "notify.heat_source_takeover": "{source} está indisponível, por isso {other} aquece e arrefece esta zona até voltar.",
+  "notify.bedtime_close_windows": "Feche as janelas antes de dormir — o quarto desceria para cerca de {temp} de manhã.",
+  "notify.title.bedtime_close_windows": "Climate Advisor — feche as janelas antes de dormir"
 }

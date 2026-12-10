@@ -1005,5 +1005,6 @@
   "dashboard.rooms.top_title": "Start with these",
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; offset {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "The gap grows on long runs: the room is likely far from the air handler, or very close to it.",
-  "dashboard.rooms.pattern.steady": "The gap is the same on short and long runs: check the register, or look for something blocking it."
+  "dashboard.rooms.pattern.steady": "The gap is the same on short and long runs: check the register, or look for something blocking it.",
+  "dashboard.status.fan_ready": "{name}: window cooling ready, fan starts at {on}"
 }

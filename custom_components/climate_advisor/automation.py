@@ -619,6 +619,10 @@ class FanCommandResult(Enum):
     # economizer / min-runtime session starts or ends, no session or escalation Activity row (mirror of
     # ``HvacCommandResult.DRY_RUN``, #1293/#1295/#1301). Before, dry-run reported EXECUTED.
     DRY_RUN = "dry_run"
+    # Issue #1876: a night nat-vent session started IDLE -- no fan command was sent on purpose (the bedroom is below
+    # the cycling on-point); the session is recorded and the in-session cycling rule switches the fan on at the
+    # on-point. Never returned by ``_activate_fan()`` itself, only by ``_start_nat_vent_fan()``.
+    SESSION_IDLE = "session_idle"
 
 
 # Issue #1132: the FanCommandResult values meaning "the fan-ON command did NOT take effect, so the
@@ -10769,7 +10773,10 @@ class AutomationEngine:
                 # main for RATE_LIMITED/OVERRIDDEN). Captured BEFORE the await: an override arriving
                 # mid-await is the start path's own business (#706).
                 _session_was_live = self._natural_vent_active
-                _activation_result = await self._activate_fan(reason=nat_vent_reason)
+                # Issue #1876: a night start below the cycling on-point starts the session idle (fan off).
+                _activation_result = await self._start_nat_vent_fan(
+                    reason=nat_vent_reason, start_idle=_fsm_result.fan_should_be_active is False
+                )
                 # Project onto the FSM state that matches legacy's writes at this
                 # site exactly: legacy only ever set _natural_vent_active = True
                 # here, leaving _nat_vent_soft_start unchanged and _paused_by_door
@@ -10831,10 +10838,13 @@ class AutomationEngine:
                 else:
                     _LOGGER.info(
                         "Natural ventilation mode: outdoor %.1f°F < indoor %.1f°F,"
-                        " outdoor ≤ target %.1f°F — fan on, applying nat-vent HVAC state",
+                        " outdoor ≤ target %.1f°F — %s, applying nat-vent HVAC state",
                         outdoor,
                         indoor,
                         nat_vent_threshold,
+                        "session idle (fan waits for the on-point)"
+                        if _activation_result is FanCommandResult.SESSION_IDLE
+                        else "fan on",
                     )
                     _nv_hold = await self._apply_nat_vent_hvac_state()
                     if _is_soft_start and not _session_was_live and self._emit_event_callback:
@@ -10856,6 +10866,7 @@ class AutomationEngine:
                         "entity": entity_id,
                         "result": "natural_ventilation",
                         **nat_vent_start_fields(_old_mode_nv, _nv_hold),
+                        **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
                     }
                     # Issue #1140: claim a fan transition only when the fan command really ran. A deferred
                     # (rate-limited) or overridden command still reports the window hand-off as before -- the
@@ -11285,7 +11296,8 @@ class AutomationEngine:
                 if _to_state == NatVentLifecycleState.ACTIVE_FULL_GATE:
                     # Issue #1606: the mode the thermostat held when ventilation restarted (for the row below).
                     _reeval_mode_before = self._thermostat_mode_now()
-                    _activation_result = await self._activate_fan(
+                    _activation_result = await self._start_nat_vent_fan(
+                        start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                         reason=_R(
                             "reason_nv_reengaged",
                             outdoor=self._tp(outdoor),
@@ -11293,7 +11305,7 @@ class AutomationEngine:
                             hysteresis=self._tdp(_hysteresis),
                             heat=self._tp(_comfort_heat),
                             threshold=self._tp(threshold),
-                        )
+                        ),
                     )
                     # Preserve _paused_by_door across the apply: legacy's
                     # `self._natural_vent_active = True` write at this site never
@@ -11326,6 +11338,7 @@ class AutomationEngine:
                                     "result": "natural_ventilation",
                                     "trigger": "open_door_reeval",
                                     **nat_vent_start_fields(_reeval_mode_before, _reeval_hold),
+                                    **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
                                 },
                             )
                 elif _to_state == NatVentLifecycleState.ACTIVE_SOFT_START:
@@ -11338,8 +11351,9 @@ class AutomationEngine:
                         PEAK_DECLINE_MARGIN_F,
                         _comfort_heat,
                     )
-                    _activation_result = await self._activate_fan(
-                        reason=_R("reason_nv_soft_start", outdoor=self._tp(outdoor), indoor=self._tp(_indoor))
+                    _activation_result = await self._start_nat_vent_fan(
+                        reason=_R("reason_nv_soft_start", outdoor=self._tp(outdoor), indoor=self._tp(_indoor)),
+                        start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                     )
                     # Preserve _paused_by_door across the apply — see the matching
                     # comment on the ACTIVE_FULL_GATE branch above for the rationale.
@@ -11775,6 +11789,7 @@ class AutomationEngine:
                         ),
                         outdoor=outdoor,
                         indoor=indoor,
+                        start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                     )
                     if not _applied:
                         return
@@ -11785,7 +11800,12 @@ class AutomationEngine:
                     if self._emit_event_callback:
                         self._emit_event_callback(
                             "nat_vent_reactivated_while_paused",
-                            {"outdoor": outdoor, "indoor": indoor, "threshold": threshold},
+                            {
+                                "outdoor": outdoor,
+                                "indoor": indoor,
+                                "threshold": threshold,
+                                **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
+                            },
                         )
                     self._paused_entity = None
                     self._paused_since = None
@@ -11806,6 +11826,7 @@ class AutomationEngine:
                         reason=_R("reason_nv_soft_start_paused", outdoor=self._tp(outdoor), indoor=self._tp(indoor)),
                         outdoor=outdoor,
                         indoor=indoor,
+                        start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                     )
                     if not _applied:
                         return
@@ -11816,7 +11837,12 @@ class AutomationEngine:
                     if self._emit_event_callback:
                         self._emit_event_callback(
                             "nat_vent_reactivated_while_paused",
-                            {"outdoor": outdoor, "indoor": indoor, "threshold": threshold},
+                            {
+                                "outdoor": outdoor,
+                                "indoor": indoor,
+                                "threshold": threshold,
+                                **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
+                            },
                         )
                     self._paused_entity = None
                     self._paused_since = None
@@ -14460,6 +14486,7 @@ class AutomationEngine:
                     reason=nat_vent_reason,
                     outdoor=outdoor,
                     indoor=indoor,
+                    start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                 )
                 if not _applied:
                     _reactivates = False
@@ -14504,7 +14531,10 @@ class AutomationEngine:
                 _marker_is_this_run = (
                     self._fan_manual_origin_unclosed and self._fan_manual_origin_run == self._fan_on_since
                 )
-                if _activation_result is not FanCommandResult.ALREADY_IN_STATE or not _marker_is_this_run:
+                # Issue #1876: a session started idle ran no fan, so there is no run to label.
+                if _activation_result is FanCommandResult.SESSION_IDLE:
+                    pass
+                elif _activation_result is not FanCommandResult.ALREADY_IN_STATE or not _marker_is_this_run:
                     self._arm_fan_manual_origin("re_pause_for_open_sensor", "reactivation_applied", kind="restart")
                 # Issue #821: same fresh-session reset as the other activation site.
                 self._nat_vent_exit_candidate_reason = None
@@ -14582,6 +14612,7 @@ class AutomationEngine:
                             "entity": "re-check",
                             "result": "natural_ventilation",
                             **nat_vent_start_fields(_repause_mode_before, _repause_hold),  # Issue #1606
+                            **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
                             "outdoor_temp": outdoor,
                             "indoor_temp": indoor,
                             "threshold": nat_vent_threshold,
@@ -17647,6 +17678,23 @@ class AutomationEngine:
             _grace_active = False
         _sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat_raw))
         _in_sleep_window_val = _in_sleep_window(now, self.config)
+        # Issue #1876: a START question asked in the sleep window carries the live band's cycling inputs (the real
+        # sleep edges and the configured hysteresis, read before the profile adjustments below), so a new night
+        # session starts idle unless the bedroom is already at the cycling on-point (``NatVentFsmInputs``).
+        _start_idle_cycling = (
+            NatVentCyclingInputs(
+                indoor=indoor,
+                outdoor=outdoor,
+                comfort_heat_raw=comfort_heat_raw,
+                sleep_heat=_sleep_heat,
+                in_sleep_window=True,
+                comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+                hysteresis=_configured_hysteresis,
+                fan_hardware_active=False,
+            )
+            if start_guards and _in_sleep_window_val
+            else None
+        )
         if apply_reactivation_floor:
             # Issue #775: pre-resolve through the same daytime cycling-off-threshold
             # formula _nat_vent_reactivation_floor() already applies for every other
@@ -17701,6 +17749,7 @@ class AutomationEngine:
             if start_guards
             else None,
             soft_start_enabled=soft_start_enabled,
+            start_idle_cycling=_start_idle_cycling,
         )
 
     def _fan_session_about_to_take_over(self, *, caller: str) -> bool:
@@ -18271,6 +18320,58 @@ class AutomationEngine:
             caller="_apply_nat_vent_fsm_state",
         )
 
+    async def _start_nat_vent_fan(self, *, reason: str | i18n.Msg, start_idle: bool) -> FanCommandResult:
+        """The fan half of a nat-vent session START, for every start site (Issue #1876).
+
+        Occupant view: on a cool night with the windows open the whole-house fan no longer runs straight away when
+        the bedroom is only just above the sleep floor (its 5-minute minimum run took the bedroom 1-2 degrees under
+        the floor). The session starts idle and the fan comes on when the bedroom reaches the cycling on-point.
+
+        ``start_idle`` is the nat-vent FSM's answer (``NatVentTransition.fan_should_be_active is False``). By day, or
+        when the bedroom is already at the on-point, this is plain ``_activate_fan()``. Idle: the same runtime
+        refusals ``_activate_fan()`` applies (a fan the occupant owns, the fan-off hold, a protected thermostat
+        change, a fireplace, a fan switch that gave up, the blower restriction) give the same results, so a start
+        the fan could not make is not recorded either; observe-only gives ``DRY_RUN`` ("no paper sessions", #1304).
+        Otherwise the whole-house fan takes the thermostat as it would at a fan start (``_suppress_hvac_for_whf``:
+        rule 2/3, the state a session holds after its fan cycles off) and ``SESSION_IDLE`` is returned.
+        """
+        if not start_idle:
+            return await self._activate_fan(reason=reason)
+        reason = msg_text(reason)
+        fan_mode = self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
+        if fan_mode == FAN_MODE_DISABLED:
+            return FanCommandResult.DISABLED
+        if self._fan_override_active or self._protected_active_mode() is not None:
+            _LOGGER.info("Nat-vent idle start skipped: the occupant owns the fan or the thermostat (%s)", reason)
+            return FanCommandResult.OVERRIDDEN
+        refusal = self._fan_start_runtime_refusal()
+        if refusal is None and self._fan_start_blind():
+            refusal = "indoor temperature unreadable"
+        if refusal is not None:
+            _LOGGER.info("Nat-vent idle start refused: %s (%s)", refusal, reason)
+            return FanCommandResult.SUPPRESSED
+        if _refuse_if_shut_down(self, f"start nat-vent session idle ({reason})"):
+            return FanCommandResult.DISABLED
+        if self.dry_run:
+            _LOGGER.info("[DRY RUN] Would start a natural-ventilation session idle (%s) role=%s", reason, self.role)
+            return FanCommandResult.DRY_RUN
+        await self._suppress_hvac_for_whf(reason=_R("reason_whf_active_suppress"))
+        _LOGGER.info(
+            "Nat-vent session started idle (sleep window): fan off until the bedroom reaches the cycling on-point "
+            "%.1f°F (%s) role=%s",
+            self._nat_vent_band_now().on,
+            reason,
+            self.role,
+        )
+        return FanCommandResult.SESSION_IDLE
+
+    def _nat_vent_idle_start_fields(self, result: FanCommandResult) -> dict[str, Any]:
+        """The start-row field of a session that started idle (Issue #1876): ``fan_starts_at`` = the cycling on-point
+        (internal degrees F) the fan waits for. Empty for a fan that started (the row then reads as before)."""
+        if result is not FanCommandResult.SESSION_IDLE:
+            return {}
+        return {"fan_starts_at": round(self._nat_vent_band_now().on, 2)}
+
     async def _activate_fan_for_paused_reactivation(
         self,
         to_state: NatVentLifecycleState,
@@ -18278,6 +18379,7 @@ class AutomationEngine:
         reason: str | i18n.Msg,
         outdoor: float | None,
         indoor: float | None,
+        start_idle: bool = False,
     ) -> tuple[bool, FanCommandResult]:
         """Issue #1132: fan-ON for a nat-vent reactivation while a door/window pause may be recorded.
 
@@ -18287,7 +18389,7 @@ class AutomationEngine:
         -- keeps the pause. Returns ``(applied, result)``; callers clear the pause only if ``applied``.
         """
         reason = msg_text(reason)  # Issue #1341: a Msg reason becomes its English text plus the message
-        result = await self._activate_fan(reason=reason)
+        result = await self._start_nat_vent_fan(reason=reason, start_idle=start_idle)  # Issue #1876
         applied = self._nat_vent_activation_applied(result)
         self._apply_nat_vent_fsm_state_after_activation(to_state, result, keep_door_pause=True)
         if not applied:
@@ -24283,6 +24385,14 @@ class AutomationEngine:
         ``self.config``/``self.hass`` fresh on every call — no caching.
         """
         return resolve_indoor_temp_f(**self._indoor_resolver_kwargs())
+
+    def sleep_comfort_temp_f(self) -> float | None:
+        """The sleep-window comfort reading now (internal F, Issue #1876): the bedroom sensor when one is configured and
+        counts tonight, else the main reading -- the same resolver the night decisions read, asked as if asleep, so the
+        bedtime window advice can project the bedroom before the sleep window starts."""
+        kwargs = self._indoor_resolver_kwargs()
+        kwargs["in_sleep_window"] = True
+        return resolve_indoor_temp_f(**kwargs)
 
     def _indoor_resolver_kwargs(self) -> dict[str, Any]:
         """The one set of arguments the indoor-temperature resolver is called with (Issue #1194).

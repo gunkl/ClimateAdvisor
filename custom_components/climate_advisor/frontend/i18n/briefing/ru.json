@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "Сегодня термостат поддерживает {band}.",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Сегодня вечером я охлажу дом до {target}, пока вы спите, чтобы накопить прохладу перед завтрашней жарой — тогда дом дольше продержится, прежде чем включится кондиционер.",
-  "briefing.warm.windows_open_morning": "Окна открыты, чтобы впустить прохладный утренний воздух — сквозное проветривание поддерживает комфорт без кондиционера."
+  "briefing.warm.windows_open_morning": "Окна открыты, чтобы впустить прохладный утренний воздух — сквозное проветривание поддерживает комфорт без кондиционера.",
+  "briefing.tldr.windows_close_before_bed": "  Окна: Закрыть перед сном — к утру спальня остыла бы примерно до {temp}"
 }

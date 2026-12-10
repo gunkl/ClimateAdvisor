@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "The thermostat holds {band} today.",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Tonight I'll cool the home to {target} while you sleep to build up cold thermal mass before tomorrow's heat — so the house coasts longer before the AC needs to kick in.",
-  "briefing.warm.windows_open_morning": "Windows are open to catch the cool morning air — cross-ventilation keeps things comfortable without the AC."
+  "briefing.warm.windows_open_morning": "Windows are open to catch the cool morning air — cross-ventilation keeps things comfortable without the AC.",
+  "briefing.tldr.windows_close_before_bed": "  Windows: Close before bed — the bedroom would drop to about {temp} by morning"
 }

@@ -186,5 +186,8 @@
   "timeline.weekday.tue": "di",
   "timeline.weekday.wed": "wo",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}: CA houdt raamkoeling klaar en start de {fan} zodra de slaapkamer {on} bereikt.",
+  "timeline.step_short.natvent_start.predicted_idle": "Houdt raamkoeling klaar en start de {fan} zodra de slaapkamer {on} bereikt.",
+  "timeline.next_automation.natvent_start.predicted_idle": "Natuurlijke ventilatie (ventilator start bij {temp})"
 }

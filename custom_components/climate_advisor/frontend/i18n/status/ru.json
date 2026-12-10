@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "Охлаждение выключено: снаружи {outdoor} (ниже {threshold})",
   "status.zone_lockout.cool_season": "Охлаждение выключено: разрешено только отопление",
   "status.zone_lockout.heat_outdoor": "Отопление выключено: снаружи {outdoor} (выше {threshold})",
-  "status.zone_lockout.heat_season": "Отопление выключено: разрешено только охлаждение"
+  "status.zone_lockout.heat_season": "Отопление выключено: разрешено только охлаждение",
+  "status.next_action.close_windows_before_bed": "Закройте окна перед сном — к утру спальня остыла бы примерно до {temp}.",
+  "status.next_action.keep_closed_tonight": "Не открывайте окна на ночь — с открытыми спальня к утру остыла бы примерно до {temp}.",
+  "status.next_automation.natural_ventilation_idle": "Естественная вентиляция (вентилятор включится при {temp})"
 }

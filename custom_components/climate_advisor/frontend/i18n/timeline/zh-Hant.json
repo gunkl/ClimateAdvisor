@@ -186,5 +186,8 @@
   "timeline.weekday.tue": "週二",
   "timeline.weekday.wed": "週三",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}：CA 保持開窗降溫就緒，臥室達到{on}時啟動{fan}。",
+  "timeline.step_short.natvent_start.predicted_idle": "保持開窗降溫就緒，臥室達到{on}時啟動{fan}。",
+  "timeline.next_automation.natvent_start.predicted_idle": "自然通風（風扇在{temp}時啟動）"
 }

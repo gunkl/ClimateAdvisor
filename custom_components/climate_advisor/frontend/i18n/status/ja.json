@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "冷房オフ：外気 {outdoor}（{threshold} 未満）",
   "status.zone_lockout.cool_season": "冷房オフ：暖房のみ許可",
   "status.zone_lockout.heat_outdoor": "暖房オフ：外気 {outdoor}（{threshold} 超）",
-  "status.zone_lockout.heat_season": "暖房オフ：冷房のみ許可"
+  "status.zone_lockout.heat_season": "暖房オフ：冷房のみ許可",
+  "status.next_action.close_windows_before_bed": "就寝前に窓を閉めてください — 朝には寝室が約{temp}まで下がります。",
+  "status.next_action.keep_closed_tonight": "今夜は窓を閉めたままにしてください — 開けていると朝には寝室が約{temp}まで下がります。",
+  "status.next_automation.natural_ventilation_idle": "自然換気（ファンは{temp}で始動）"
 }

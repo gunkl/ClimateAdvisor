@@ -1005,5 +1005,6 @@
   "dashboard.rooms.top_title": "Comece por estes",
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; diferença {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "A diferença aumenta nos ciclos longos: a divisão está provavelmente longe da unidade de ar, ou muito perto.",
-  "dashboard.rooms.pattern.steady": "A diferença é igual em ciclos curtos e longos: verifique a grelha ou procure algo que a esteja a bloquear."
+  "dashboard.rooms.pattern.steady": "A diferença é igual em ciclos curtos e longos: verifique a grelha ou procure algo que a esteja a bloquear.",
+  "dashboard.status.fan_ready": "{name}: arrefecimento pelas janelas pronto, arranca a {on}"
 }

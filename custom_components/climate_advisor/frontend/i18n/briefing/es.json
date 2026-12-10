@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "Hoy el termostato mantiene {band}.",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Esta noche enfriaré la casa a {target} mientras duermes para acumular frío antes del calor de mañana, de modo que la casa aguante más tiempo antes de que haga falta el aire acondicionado.",
-  "briefing.warm.windows_open_morning": "Las ventanas están abiertas para aprovechar el aire fresco de la mañana: la ventilación cruzada mantiene el confort sin aire acondicionado."
+  "briefing.warm.windows_open_morning": "Las ventanas están abiertas para aprovechar el aire fresco de la mañana: la ventilación cruzada mantiene el confort sin aire acondicionado.",
+  "briefing.tldr.windows_close_before_bed": "  Ventanas: Cerrar antes de dormir; el dormitorio bajaría a unos {temp} por la mañana"
 }

@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "Koelen uit: buiten {outdoor} (onder {threshold})",
   "status.zone_lockout.cool_season": "Koelen uit: alleen verwarmen toegestaan",
   "status.zone_lockout.heat_outdoor": "Verwarmen uit: buiten {outdoor} (boven {threshold})",
-  "status.zone_lockout.heat_season": "Verwarmen uit: alleen koelen toegestaan"
+  "status.zone_lockout.heat_season": "Verwarmen uit: alleen koelen toegestaan",
+  "status.next_action.close_windows_before_bed": "Sluit de ramen voor het slapengaan — de slaapkamer zou 's ochtends tot ongeveer {temp} afkoelen.",
+  "status.next_action.keep_closed_tonight": "Houd de ramen vannacht dicht — open zou de slaapkamer 's ochtends tot ongeveer {temp} afkoelen.",
+  "status.next_automation.natural_ventilation_idle": "Natuurlijke ventilatie (ventilator start bij {temp})"
 }

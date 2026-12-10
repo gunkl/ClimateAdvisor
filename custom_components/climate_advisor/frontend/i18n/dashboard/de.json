@@ -1005,5 +1005,6 @@
   "dashboard.rooms.top_title": "Fang hiermit an",
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; Abweichung {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "Die Abweichung wächst bei langen Laufzeiten: Der Raum liegt wohl weit vom Lüftungsgerät entfernt oder sehr nah daran.",
-  "dashboard.rooms.pattern.steady": "Die Abweichung ist bei kurzen und langen Laufzeiten gleich: Prüfe das Lüftungsgitter oder suche nach etwas, das es blockiert."
+  "dashboard.rooms.pattern.steady": "Die Abweichung ist bei kurzen und langen Laufzeiten gleich: Prüfe das Lüftungsgitter oder suche nach etwas, das es blockiert.",
+  "dashboard.status.fan_ready": "{name}: Fensterkühlung bereit, startet bei {on}"
 }

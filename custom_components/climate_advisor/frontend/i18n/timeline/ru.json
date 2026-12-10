@@ -186,5 +186,8 @@
   "timeline.weekday.tue": "вт",
   "timeline.weekday.wed": "ср",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}: CA держит охлаждение через окна наготове и включит {fan}, когда спальня достигнет {on}.",
+  "timeline.step_short.natvent_start.predicted_idle": "Держит охлаждение через окна наготове и включит {fan}, когда спальня достигнет {on}.",
+  "timeline.next_automation.natvent_start.predicted_idle": "Естественная вентиляция (вентилятор включится при {temp})"
 }

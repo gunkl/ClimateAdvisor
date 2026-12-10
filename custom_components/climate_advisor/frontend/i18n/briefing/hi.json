@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "आज थर्मोस्टैट {band} बनाए रखता है।",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "आज रात आपके सोते समय घर को {target} तक ठंडा किया जाएगा ताकि कल की गर्मी से पहले ठंडक जमा हो जाए — इससे AC को चालू होने की ज़रूरत पड़ने से पहले घर ज़्यादा देर तक ठंडा रहता है।",
-  "briefing.warm.windows_open_morning": "सुबह की ठंडी हवा के लिए खिड़कियाँ खुली हैं — आर-पार की हवा AC के बिना भी आराम बनाए रखती है।"
+  "briefing.warm.windows_open_morning": "सुबह की ठंडी हवा के लिए खिड़कियाँ खुली हैं — आर-पार की हवा AC के बिना भी आराम बनाए रखती है।",
+  "briefing.tldr.windows_close_before_bed": "  खिड़कियाँ: सोने से पहले बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा"
 }

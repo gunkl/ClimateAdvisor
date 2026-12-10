@@ -58,6 +58,7 @@ NEXT_AUTOMATION_LABEL_KEYS: dict[str, str] = {
         "precool_start.tou",
         "preheat_start.tou",
         "natvent_start.predicted",
+        "natvent_start.predicted_idle",
         "ceiling_guard",
         "tou_bank_end",  # Issue #1404: the end of a time-of-use bank (its high-cost period starts)
         "tou_expansion_start",  # Issue #1404 (mirror): the away/vacation widening for the high-cost period...
@@ -460,9 +461,8 @@ def _label_key(step: TimelineStep) -> str | None:
     if k == StepKind.PREHEAT_START:
         return "preheat_start.tou"
     if k == StepKind.NAT_VENT_START:
-        return (
-            "natvent_start.predicted" if step.reason == "natvent_start.predicted" else None
-        )  # the planned one follows the occupant's window
+        # the planned one follows the occupant's window; Issue #1876: a night start that begins idle says so
+        return step.reason if step.reason in ("natvent_start.predicted", "natvent_start.predicted_idle") else None
     if k == StepKind.CEILING_GUARD:
         return "ceiling_guard"
     if k == StepKind.SETPOINT_CHANGE and step.reason == "setpoint_change.tou_expansion_start":
@@ -481,6 +481,7 @@ _TEMP_LABELS = frozenset(
         "preheat_start.tou",
         "tou_expansion_start",
         "tou_expansion_end",
+        "natvent_start.predicted_idle",  # Issue #1876: "fan starts at {temp}" = the cycling on-point (target_f)
     }
 )
 

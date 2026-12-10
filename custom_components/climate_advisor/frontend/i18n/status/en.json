@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "Cooling off: outdoor {outdoor} (below {threshold})",
   "status.zone_lockout.cool_season": "Cooling off: heating only allowed",
   "status.zone_lockout.heat_outdoor": "Heating off: outdoor {outdoor} (above {threshold})",
-  "status.zone_lockout.heat_season": "Heating off: cooling only allowed"
+  "status.zone_lockout.heat_season": "Heating off: cooling only allowed",
+  "status.next_action.close_windows_before_bed": "Close the windows before bed — the bedroom would drop to about {temp} by morning.",
+  "status.next_action.keep_closed_tonight": "Keep the windows closed tonight — with them open the bedroom would drop to about {temp} by morning.",
+  "status.next_automation.natural_ventilation_idle": "Natural ventilation (fan starts at {temp})"
 }

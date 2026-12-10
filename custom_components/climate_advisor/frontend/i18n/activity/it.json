@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "modalità di prova, nulla inviato",
   "activity.write_outcome_failed": "comando non riuscito",
   "activity.write_outcome_not_sent": "nessun comando inviato",
-  "activity.write_outcome_superseded": "sostituito da un comando più recente"
+  "activity.write_outcome_superseded": "sostituito da un comando più recente",
+  "activity.fact_window_cooling_ready": "raffrescamento dalle finestre pronto, la ventola parte a {temp}",
+  "activity.bedtime_close_windows_advised": "Ti ha chiesto di chiudere le finestre prima di dormire",
+  "activity.fact_bedroom_by_morning": "camera ora {now}, circa {wake} al mattino con le finestre aperte"
 }

@@ -186,5 +186,8 @@
   "timeline.weekday.tue": "火",
   "timeline.weekday.wed": "水",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}：CAが窓による冷却を準備し、寝室が{on}に達すると{fan}を始動します。",
+  "timeline.step_short.natvent_start.predicted_idle": "窓による冷却を準備し、寝室が{on}に達すると{fan}を始動します。",
+  "timeline.next_automation.natvent_start.predicted_idle": "自然換気（ファンは{temp}で始動）"
 }

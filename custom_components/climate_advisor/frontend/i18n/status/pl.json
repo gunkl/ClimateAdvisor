@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "Chłodzenie wyłączone: na zewnątrz {outdoor} (poniżej {threshold})",
   "status.zone_lockout.cool_season": "Chłodzenie wyłączone: dozwolone tylko ogrzewanie",
   "status.zone_lockout.heat_outdoor": "Ogrzewanie wyłączone: na zewnątrz {outdoor} (powyżej {threshold})",
-  "status.zone_lockout.heat_season": "Ogrzewanie wyłączone: dozwolone tylko chłodzenie"
+  "status.zone_lockout.heat_season": "Ogrzewanie wyłączone: dozwolone tylko chłodzenie",
+  "status.next_action.close_windows_before_bed": "Zamknij okna przed snem — do rana sypialnia spadłaby do ok. {temp}.",
+  "status.next_action.keep_closed_tonight": "Nie otwieraj dziś okien na noc — przy otwartych sypialnia spadłaby do rana do ok. {temp}.",
+  "status.next_automation.natural_ventilation_idle": "Wentylacja naturalna (wentylator ruszy przy {temp})"
 }

@@ -210,6 +210,13 @@ class NatVentFsmInputs:
     # site. ``CONF_NAT_VENT_SOFT_START_ENABLED`` and the per-site profile resolve it in the shell; the FSM only
     # honors it. Default True keeps every caller that never set it (exit chain, startup adoption) unchanged.
     soft_start_enabled: bool = True
+    # Issue #1876 (owner decision 2026-12-10): in the sleep window a NEW session starts idle (session on, fan off) and
+    # the fan follows the in-session cycling rule from the first tick: on only at the cycling on-point of the floor
+    # in force. The start sites fill this, in the sleep window only, with the cycling inputs for the live band (the
+    # configured hysteresis and the real sleep edges, NOT the profile-adjusted floor above) and
+    # ``fan_hardware_active=False``; ``decide_nat_vent_cycling()`` then answers whether the fan starts with the
+    # session. ``None`` (by day, and every non-start caller): a start runs the fan as before.
+    start_idle_cycling: NatVentCyclingInputs | None = None
 
 
 @dataclass(frozen=True)
@@ -229,7 +236,10 @@ class NatVentTransition:
     at: datetime | None = None
     # Issue #698 (Phase 2d): populated ONLY when the exit chain returned NONE and
     # to_state is one of the two ACTIVE_* states (see _transition_from_active()) --
-    # None in every other case (inactive states, any exit reason firing). Callers
+    # None in every other case (inactive states, any exit reason firing).
+    # Issue #1876: also set on a START from inactive when ``start_idle_cycling`` was given (sleep window): False
+    # means the session starts idle (fan off until the cycling on-point). None on a start = run the fan (by day).
+    # Callers
     # that don't care about mid-session cycling (every call site wired before
     # Phase 2d) simply never read this field.
     fan_should_be_active: bool | None = None
@@ -486,7 +496,19 @@ def _transition_from_inactive(current_state: NatVentLifecycleState, event: NatVe
             vetoed_state=next_state,
         )
 
-    return NatVentTransition(from_state=current_state, to_state=next_state, event_kind=event.kind, at=inputs.now)
+    # Issue #1876: a night start asks the in-session cycling rule whether the fan runs now (``fan_should_be_active``
+    # False = the session starts idle and the next cycling check switches the fan on at the on-point). The same
+    # pure function a live session cycles with, so "start fan" and "cycling fan-on" cannot disagree.
+    fan_on: bool | None = None
+    if next_state != NatVentLifecycleState.INACTIVE and inputs.start_idle_cycling is not None:
+        fan_on = decide_nat_vent_cycling(inputs.start_idle_cycling).fan_should_be_active
+    return NatVentTransition(
+        from_state=current_state,
+        to_state=next_state,
+        event_kind=event.kind,
+        at=inputs.now,
+        fan_should_be_active=fan_on,
+    )
 
 
 def transition(current_state: NatVentLifecycleState, event: NatVentFsmEvent) -> NatVentTransition:

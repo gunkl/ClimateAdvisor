@@ -91,12 +91,41 @@ def forecast_peak_next_2h(hourly: list[dict] | None, now: datetime) -> float | N
     return max(temps) if temps else None
 
 
+def forecast_high_next_24h(
+    hourly: list[dict] | None, now: datetime, day_highs: tuple[float | None, ...] = ()
+) -> float | None:
+    """The highest forecast temperature over the next 24 hours, or None with no forecast at all (Issue #1872).
+
+    The hourly forecast over ``(now, now + 24 h]`` when it reaches at least 12 hours ahead; otherwise the highest of
+    ``day_highs`` (the day classification's today/tomorrow forecast highs, which the coordinator holds from its own
+    daily forecast). The daily fallback can only read higher than the next 24 hours really are, so it errs toward
+    "cooling may be needed", which lets a start through rather than blocking it.
+    """
+    now_dt = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
+    points: list[tuple[datetime, float]] = []
+    for h in hourly or []:
+        temp = h.get("temperature")
+        parsed = _parse_forecast_dt(h.get("datetime"))
+        if not isinstance(temp, (int, float)) or isinstance(temp, bool) or parsed is None:
+            continue
+        at = parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+        if now_dt < at <= now_dt + timedelta(hours=24):
+            points.append((at, float(temp)))
+    if points and max(at for at, _ in points) >= now_dt + timedelta(hours=12):
+        return max(t for _, t in points)
+    highs = [float(h) for h in day_highs if isinstance(h, (int, float)) and not isinstance(h, bool)]
+    if highs:
+        return max([*highs, *(t for _, t in points)])
+    return max(t for _, t in points) if points else None
+
+
 @dataclass(frozen=True)
 class EngineFacts:
     """The single coordinator-owned facts one decision reads, frozen at ``as_of`` (Issue #1443)."""
 
     as_of: datetime
     forecast_peak_2h: float | None = None  # hourly-forecast peak over (as_of, as_of + 2 h], #1138
+    forecast_high_24h: float | None = None  # forecast high over the next 24 h (hourly, else daily highs), #1872
     outdoor_today_peak: float | None = None  # today's observed outdoor peak so far, #540
     outdoor_today_sample_count: int = 0
     tou_av: TouAvWindow = TOU_AV_INACTIVE  # the active Away/Vacation TOU window, #899
@@ -130,6 +159,7 @@ def build_engine_facts(
     humid_latches: frozenset[str] | None = None,
     indoor_dew_point_source: str | None = None,
     outdoor_dew_point_source: str | None = None,
+    day_highs: tuple[float | None, ...] = (),
 ) -> EngineFacts:
     """The one place a snapshot is computed (the coordinator's ``engine_facts`` and a bare engine's source).
 
@@ -144,6 +174,7 @@ def build_engine_facts(
     return EngineFacts(
         as_of=now,
         forecast_peak_2h=forecast_peak_next_2h(hourly_forecast, now),
+        forecast_high_24h=forecast_high_next_24h(hourly_forecast, now, day_highs),
         outdoor_today_peak=peak,
         outdoor_today_sample_count=count,
         tou_av=tou_av if isinstance(tou_av, TouAvWindow) else TOU_AV_INACTIVE,
@@ -184,6 +215,7 @@ class StaticEngineInputs:
     outdoor_f: float | None = None
     outdoor_humidity: float | None = None
     humid_latches: frozenset[str] = frozenset()
+    day_highs: tuple[float | None, ...] = ()  # Issue #1872: the day's forecast highs (today, tomorrow)
 
     def build_facts(self, now: datetime) -> EngineFacts:
         return build_engine_facts(
@@ -195,6 +227,7 @@ class StaticEngineInputs:
             indoor_dew_point_f=dew_point_f(self.indoor_f, self.humidity),
             outdoor_dew_point_f=dew_point_f(self.outdoor_f, self.outdoor_humidity),
             humid_latches=self.humid_latches,
+            day_highs=self.day_highs,
         )
 
     def thermal_model(self) -> dict:

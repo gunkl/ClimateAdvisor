@@ -133,8 +133,10 @@ from .const import (
     INDOOR_BLIND_PUSH_DEBOUNCE_S,
     MIN_VIABLE_NAT_VENT_HOURS,
     NAT_VENT_EXIT_SUSTAIN_S,
+    NAT_VENT_HEAT_VETO_REPORT_INTERVAL_S,
     NAT_VENT_HYSTERESIS_F,
     NAT_VENT_REACTIVATION_LOCKOUT_S,
+    NAT_VENT_RECENT_HEAT_WINDOW_H,
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
@@ -317,10 +319,12 @@ from .nat_vent_exit import (
 )
 from .nat_vent_fsm import overheat_bypasses_grace as _overheat_bypasses_grace
 from .nat_vent_gate import (
-    FLOOR_IMMINENT,
     FORECAST_PEAK_ABOVE_THRESHOLD,
+    HEAT_SIDE_VETO_REASONS,
     HUMID_AIR,
+    NO_COOLING_DAY,
     OUTDOOR_AIR,
+    RECENT_HEATING,
     NatVentGateInputs,
     NatVentSoftStartGateInputs,
     NatVentStartVeto,
@@ -328,6 +332,7 @@ from .nat_vent_gate import (
     decide_nat_vent_soft_start_gate,
     explain_nat_vent_gate,
     fan_available_for_nat_vent,
+    resolve_vent_rate,
 )
 from .nat_vent_lifecycle import (
     NatVentLifecycleInputs,
@@ -1060,6 +1065,22 @@ BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_VACATION,
     BAND_CONTEXT_TOU_EXPANSION,
 )
+
+
+# Issue #1872: how long heating runs are kept (the start guard reads 3 h) and how many at most.
+HEATING_RUNS_KEEP_H = 6.0
+HEATING_RUNS_MAX = 64
+
+
+def _parse_iso_utc(value: Any) -> datetime | None:
+    """An ISO timestamp as an aware datetime (naive read as UTC), or None when unparseable."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
 def awake_comfort_edges(config: dict, *, aggressive_savings: bool) -> tuple[float, float]:
@@ -2779,6 +2800,15 @@ class AutomationEngine:
         # forgetting a recent cycle on restart would defeat the guard's purpose.
         self._last_hvac_heating_active: str | None = None  # ISO timestamp
         self._last_hvac_cooling_active: str | None = None  # ISO timestamp
+        # Issue #1872: the heating runs (hvac_action "heating") of the last hours as [start ISO, end ISO or None while
+        # running], so the nat-vent start guard can ask "how many minutes did the house heat in the last 3 h?".
+        # Persisted (a restart must not forget the morning's heating); pruned to HEATING_RUNS_KEEP_H.
+        self._heating_runs: list[list[str | None]] = []
+        # Issue #1872: the last heat-side start refusal reported (reason, when), so one reason is one Activity row.
+        self._heat_veto_reported: tuple[str, datetime] | None = None
+        # Issue #1872: an occupant's confirmed heat/cool change persisted across a restart, re-armed at startup
+        # coalescing when a window is open (mode, source, override time ISO, grace end ISO).
+        self._pending_manual_override_rearm: tuple[str, str | None, str | None, str] | None = None
         # Issues #1416/#1417: the newest DELIBERATE command per side ("heat"/"cool" -> {"ts": ISO, "reason": ...}):
         # a TOU bank write, an overnight pre-cool write or a ceiling-guard cool write, each one the thermostat
         # accepted. It counts as "that side ran" for the settling guard
@@ -3469,10 +3499,64 @@ class AutomationEngine:
         else:
             self._last_hvac_cooling_active = iso
 
+    def note_heating_state(self, heating: bool, stamp: datetime) -> None:
+        """The thermostat reports heating (``hvac_action``) or not at ``stamp`` (Issue #1872): open or close a run.
+
+        Fed at event grain by the coordinator's thermostat listener and at cycle grain by ``note_cycle_activity``
+        (a missed event is caught by the next cycle read). Only ``hvac_action`` counts, never the mode."""
+        runs = self.__dict__.setdefault("_heating_runs", [])
+        running = bool(runs) and runs[-1][1] is None
+        iso = stamp.isoformat()
+        if heating and not running:
+            runs.append([iso, None])
+        elif not heating and running:
+            runs[-1][1] = iso
+        self._prune_heating_runs(stamp)
+
+    def _prune_heating_runs(self, now: datetime) -> None:
+        """Drop runs that ended more than ``HEATING_RUNS_KEEP_H`` ago and cap the list (Issue #1872)."""
+        keep_after = now - timedelta(hours=HEATING_RUNS_KEEP_H)
+        kept: list[list[str | None]] = []
+        for start, end in self._heating_runs:
+            end_dt = _parse_iso_utc(end) if end is not None else None
+            if end is not None and (end_dt is None or end_dt < keep_after):
+                continue
+            kept.append([start, end])
+        self._heating_runs = kept[-HEATING_RUNS_MAX:]
+
+    def heating_minutes_in_window(self, now: datetime, hours: float = NAT_VENT_RECENT_HEAT_WINDOW_H) -> float:
+        """Minutes of hvac_action heating within ``(now - hours, now]`` (Issue #1872). A run still open counts to
+        ``now``. 0.0 with no record (a fresh install, or an upgrade before the first heating run is seen)."""
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=UTC)
+        window_start = now - timedelta(hours=hours)
+        total = 0.0
+        for start, end in getattr(self, "_heating_runs", ()):
+            start_dt = _parse_iso_utc(start)
+            end_dt = _parse_iso_utc(end) if end is not None else now
+            if start_dt is None or end_dt is None:
+                continue
+            lo, hi = max(start_dt, window_start), min(end_dt, now)
+            if hi > lo:
+                total += (hi - lo).total_seconds() / 60.0
+        return total
+
+    def _occupant_heat_recent(self, now: datetime) -> bool:
+        """The occupant's own heat change is in force, or was made within the recent-heating window (Issue #1872).
+
+        The live override flag (cleared by a restart unless re-armed) or the mode-change ring buffer's user entries
+        (which survive a restart)."""
+        if self._manual_override_active and str(self._manual_override_mode or "").lower() == "heat":
+            return True
+        minutes = self.minutes_since_mode_set("heat", now, reasons=frozenset({"user"}))
+        return minutes is not None and minutes <= NAT_VENT_RECENT_HEAT_WINDOW_H * 60.0
+
     def note_cycle_activity(self, hvac_action: Any, now: datetime) -> None:
         """The 30-min cycle's hvac_action read (#835) plus this engine's own fan/nat-vent flags (#843) at ``now``."""
         iso = now.isoformat()
         _hvac_action_lower = str(hvac_action).lower()
+        if _hvac_action_lower not in ("", "none", "unknown", "unavailable"):
+            self.note_heating_state(_hvac_action_lower == "heating", now)  # Issue #1872
         if _hvac_action_lower == "heating":
             self._last_hvac_heating_active = iso
         elif _hvac_action_lower == "cooling":
@@ -10620,18 +10704,27 @@ class AutomationEngine:
             comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
             nat_vent_delta = float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA))
             nat_vent_threshold = comfort_cool + nat_vent_delta
-            comfort_heat = self._nat_vent_reactivation_floor()
+            # Issue #1872 (fix C): print the floors the decision actually used. The window-open profile's gate reads
+            # the plain comfort floor (``NatVentBand.comfort_floor``); the start veto holds the band's cycle-off point
+            # when there is no cooling need. This line used to print the cycle-off point as the gate's floor.
+            _band_dbg = self._nat_vent_band_now()
+            comfort_heat = _band_dbg.off  # the start floor (the soft-start event's comfort_heat, unchanged)
+            _gate_floor = (
+                _band_dbg.off if NAT_VENT_START_WINDOW_OPEN.apply_reactivation_floor else _band_dbg.comfort_floor
+            )
             _LOGGER.debug(
-                "Nat vent gate check (%s): outdoor=%s indoor=%s comfort_heat=%.1f threshold=%.1f | "
-                "dir=%s floor=%s ceiling=%s response=%s",
+                "Nat vent gate check (%s): outdoor=%s indoor=%s gate_floor=%.1f start_floor=%.1f threshold=%.1f | "
+                "dir=%s above_gate_floor=%s ceiling=%s veto=%s response=%s",
                 entity_id,
                 f"{outdoor:.1f}" if outdoor is not None else "unavailable",
                 f"{indoor:.1f}" if indoor is not None else "unavailable",
-                comfort_heat,
+                _gate_floor,
+                _band_dbg.off,
                 nat_vent_threshold,
                 outdoor is not None and indoor is not None and outdoor < indoor,
-                indoor is not None and indoor > comfort_heat,
+                indoor is not None and indoor > _gate_floor,
                 outdoor is not None and outdoor < nat_vent_threshold,
+                _start_veto.reason if _start_veto is not None else None,
                 _response.value,
             )
             if _response is DoorOpenResponse.PAUSE_FAN_OFF_HOLD:
@@ -10781,7 +10874,7 @@ class AutomationEngine:
                     f"{outdoor:.1f}" if outdoor is not None else "unavailable",
                     f"{indoor:.1f}" if indoor is not None else "unavailable",
                     outdoor is not None and indoor is not None and outdoor < indoor,
-                    indoor is not None and indoor > comfort_heat,
+                    indoor is not None and indoor > _gate_floor,
                     outdoor is not None and outdoor < nat_vent_threshold,
                 )
 
@@ -17364,15 +17457,16 @@ class AutomationEngine:
         """
         return self._nat_vent_band_now().off
 
-    def _nat_vent_band_now(self) -> NatVentBand:
-        """The nat-vent band points in force now (Issue #1872): the config edges and the sleep window, through the one
-        pure ``nat_vent_band()`` every floor reads (start floor, cycling, hard exit, dashboard, timeline)."""
+    def _nat_vent_band_now(self, at: datetime | None = None) -> NatVentBand:
+        """The nat-vent band points in force at ``at`` (default now; Issue #1872): the config edges and the sleep
+        window, through the one pure ``nat_vent_band()`` every floor reads (start floor, cycling, hard exit,
+        dashboard, timeline). The engine arms the flat sleep band at bedtime (#1610), so there is no ramp here."""
         comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
         return nat_vent_band(
             comfort_heat_raw=comfort_heat,
             comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
             sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
-            in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
+            in_sleep_window=_in_sleep_window(at if at is not None else dt_util.now(), self.config),
             hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
         )
 
@@ -17748,15 +17842,30 @@ class AutomationEngine:
             # Issue #1867: the user's "Outdoor air not suitable" entity, asked with the humid-air guard (the "Next
             # Automation" prediction leaves both out and skips its scan while either blocks live).
             humid["outdoor_air_blocked"] = self.outdoor_air_blocked()
+        # Issue #1872: the heat-side guards, at every live start site (prediction included: one answer). The band in
+        # force at ``now`` (config edges and the sleep window: the engine arms the flat sleep band at bedtime, #1610).
+        band = self._nat_vent_band_now(now)
+        rate = resolve_vent_rate(thermal)
+        comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+        in_sleep = _in_sleep_window(now, self.config)
+        band_ceiling = float(self.config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL)) if in_sleep else comfort_cool
         return NatVentStartVetoInputs(
             outdoor=outdoor,
             indoor=indoor,
-            comfort_heat=self._nat_vent_reactivation_floor(),
-            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_heat=band.off,
+            comfort_cool=comfort_cool,
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             forecast_peak_2h=self._forecast_peak_next_2h(now),
             thermal_confidence=str(thermal.get("confidence", "none")),
             thermal_k_passive=thermal.get("k_passive"),
+            heat_side_guards=True,
+            band_mid=(band.comfort_floor + band_ceiling) / 2.0,
+            comfort_floor=band.comfort_floor,
+            forecast_high_24h=facts.forecast_high_24h,
+            heating_minutes_recent=self.heating_minutes_in_window(now),
+            occupant_heat_recent=self._occupant_heat_recent(now),
+            vent_rate_per_h=rate.per_h,
+            vent_rate_source=rate.source,
             **humid,
         )
 
@@ -17961,25 +18070,8 @@ class AutomationEngine:
                 veto.humid_ceiling_f,
                 "nat_vent",
             )
-        elif veto.reason == FLOOR_IMMINENT:
-            _LOGGER.info(
-                "Nat vent skipped: floor predicted in %.2f hr < %.1f hr threshold (k_passive=%.3f)",
-                veto.time_to_floor_hr,
-                MIN_VIABLE_NAT_VENT_HOURS,
-                veto.k_passive,
-            )
-            if self._emit_event_callback:
-                # FLOOR_IMMINENT vetoes always carry these four numbers (decide_nat_vent_start_veto()).
-                self._emit_event_callback(
-                    "nat_vent_floor_imminent_skip",
-                    {
-                        "time_to_floor_hr": round(cast(float, veto.time_to_floor_hr), 2),
-                        "indoor_temp": round(cast(float, veto.indoor), 1),
-                        "comfort_heat": round(cast(float, veto.comfort_heat), 1),
-                        "k_passive": round(cast(float, veto.k_passive), 4),
-                        "fan_device": _fan_device_label(self.config),
-                    },
-                )
+        elif veto.reason in HEAT_SIDE_VETO_REASONS:
+            self._report_heat_side_veto(veto)
         else:
             _LOGGER.info(
                 "Nat vent not started (%s): %s (fan_mode=%s) — an open window pauses HVAC like any other",
@@ -17987,6 +18079,92 @@ class AutomationEngine:
                 veto.reason,
                 self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
             )
+
+    def _report_heat_side_veto(self, veto: NatVentStartVeto) -> None:
+        """Issue #1872: INFO line and Activity row for a heat-side start refusal, once per reason per
+        ``NAT_VENT_HEAT_VETO_REPORT_INTERVAL_S`` (every start site asks again on each check while the window stays
+        open; the repeats log at DEBUG). The line names the numbers and the floor actually used."""
+        now = dt_util.now()
+        last = getattr(self, "_heat_veto_reported", None)
+        repeat = (
+            last is not None
+            and last[0] == veto.reason
+            and 0 <= (now - last[1]).total_seconds() < NAT_VENT_HEAT_VETO_REPORT_INTERVAL_S
+        )
+
+        def _f(value: float | None, digits: int = 1) -> float | None:
+            return round(value, digits) if value is not None else None
+
+        common = {
+            "indoor_temp": _f(veto.indoor),
+            "outdoor_temp": _f(veto.outdoor),
+            "floor": _f(veto.floor),
+            "forecast_high": _f(veto.forecast_high_24h),
+            "fan_device": _fan_device_label(self.config),
+        }
+        if veto.reason == NO_COOLING_DAY:
+            event = "nat_vent_no_cooling_day_skip"
+            payload = {**common, "comfort_cool": _f(veto.threshold)}
+            line = (
+                "Nat vent skipped: no cooling need -- forecast high %s over the next 24 h, outdoor %s is cold"
+                " (indoor=%s floor=%s comfort_cool=%s)"
+            )
+            args: tuple[Any, ...] = (veto.forecast_high_24h, veto.outdoor, veto.indoor, veto.floor, veto.threshold)
+        elif veto.reason == RECENT_HEATING:
+            event = "nat_vent_recent_heat_skip"
+            payload = {
+                **common,
+                "heating_minutes": _f(veto.heating_minutes, 0),
+                "window_h": NAT_VENT_RECENT_HEAT_WINDOW_H,
+                "occupant_heat": veto.occupant_heat,
+            }
+            line = (
+                "Nat vent skipped: the house was being heated -- heating_minutes=%s in the last %.0f h"
+                " occupant_heat=%s (indoor=%s outdoor=%s floor=%s)"
+            )
+            args = (
+                veto.heating_minutes,
+                NAT_VENT_RECENT_HEAT_WINDOW_H,
+                veto.occupant_heat,
+                veto.indoor,
+                veto.outdoor,
+                veto.floor,
+            )
+        else:  # FLOOR_IMMINENT
+            event = "nat_vent_floor_imminent_skip"
+            payload = {
+                **common,
+                "time_to_floor_hr": _f(veto.time_to_floor_hr, 2),
+                "comfort_heat": _f(veto.comfort_heat),
+                "vent_rate": _f(veto.vent_rate_per_h, 3),
+                "rate_source": veto.vent_rate_source,
+            }
+            line = (
+                "Nat vent skipped: floor reached in %.2f hr < %.1f hr (indoor=%s outdoor=%s floor=%s"
+                " vent_rate=%s rate_source=%s)"
+            )
+            args = (
+                veto.time_to_floor_hr or 0.0,
+                MIN_VIABLE_NAT_VENT_HOURS,
+                veto.indoor,
+                veto.outdoor,
+                veto.floor,
+                veto.vent_rate_per_h,
+                veto.vent_rate_source or "none (indoor at or below the cycle-off point)",
+            )
+        if repeat:
+            _LOGGER.debug(line + " [repeat]", *args)
+            return
+        self._heat_veto_reported = (veto.reason, now)
+        _LOGGER.info(line, *args)
+        if not self._emit_event_callback:
+            return
+        if event == "nat_vent_no_cooling_day_skip":
+            self._emit_event_callback("nat_vent_no_cooling_day_skip", payload)
+        elif event == "nat_vent_recent_heat_skip":
+            self._emit_event_callback("nat_vent_recent_heat_skip", payload)
+        else:
+            self._emit_event_callback("nat_vent_floor_imminent_skip", payload)
 
     @property
     def nat_vent_lifecycle_state(self) -> NatVentLifecycleState:
@@ -18871,9 +19049,10 @@ class AutomationEngine:
             reasons.append("reactivation_lockout")
         if veto is not None:
             reasons.append(veto.reason)
-            if veto.reason in (HUMID_AIR, OUTDOOR_AIR):
+            if veto.reason in (HUMID_AIR, OUTDOOR_AIR) or veto.reason in HEAT_SIDE_VETO_REASONS:
                 # Issue #1691: every start site reports a humid refusal (one Activity row per humid spell); Issue
-                # #1867: and an "outdoor air not suitable" refusal (one INFO line per spell).
+                # #1867: and an "outdoor air not suitable" refusal (one INFO line per spell); Issue #1872: and a
+                # heat-side refusal (one Activity row per reason per hour).
                 self._report_nat_vent_start_veto(veto, entity_id="")
         reasons.extend(
             self._nat_vent_gate_rejections(
@@ -24865,6 +25044,7 @@ class AutomationEngine:
         # coil, recreating exactly the humidity issue the feature exists to prevent.
         self._last_hvac_heating_active = state.get("last_hvac_heating_active")
         self._last_hvac_cooling_active = state.get("last_hvac_cooling_active")
+        self._restore_heating_runs(state.get("heating_runs"))
         # Issues #1416/#1417: same rationale -- a restart right after a bank or pre-cool must not forget that its
         # side ran.
         self._deliberate_commands = self._sanitize_deliberate_commands(state.get("deliberate_commands"))
@@ -24961,6 +25141,111 @@ class AutomationEngine:
         self._maybe_restore_fan_off_grace(state)
         # Issue #1045: the fan_manual_override counterpart — stashed for reconcile, not applied here.
         self._stash_fan_manual_override_rearm(state)
+        # Issue #1872: the occupant's heat/cool change -- stashed for startup coalescing, not applied here.
+        self._stash_manual_override_rearm(state)
+
+    def _restore_heating_runs(self, raw: Any) -> None:
+        """Restore the persisted heating runs (Issue #1872), validated. A run still open at shutdown is closed at the
+        last time heating was seen (``_last_hvac_heating_active``): the outage is not counted as heating; the first
+        live read reopens it if the burner is still on."""
+        runs: list[list[str | None]] = []
+        for item in raw if isinstance(raw, list) else []:
+            if not isinstance(item, (list, tuple)) or len(item) != 2:
+                continue
+            start, end = item
+            if _parse_iso_utc(start) is None or (end is not None and _parse_iso_utc(end) is None):
+                continue
+            runs.append([start, end])
+        if runs and runs[-1][1] is None:
+            last_seen = self._last_hvac_heating_active
+            start_dt, seen_dt = _parse_iso_utc(runs[-1][0]), _parse_iso_utc(last_seen)
+            runs[-1][1] = (
+                last_seen if seen_dt is not None and start_dt is not None and seen_dt >= start_dt else runs[-1][0]
+            )
+        self._heating_runs = runs[-HEATING_RUNS_MAX:]
+
+    def _stash_manual_override_rearm(self, state: dict[str, Any]) -> None:
+        """Remember a still-running persisted heat/cool override for startup coalescing (Issue #1872).
+
+        Occupant view: with a window open, the occupant switched the heat on by hand (a protected change: Climate
+        Advisor does not pause it for the window). A restart used to forget that (clean slate, #263/#327), so the
+        window was treated as just opened and the house could be paused or vented while they were heating it.
+        Like ``_stash_fan_manual_override_rearm`` (#1045) this is a stash: the override is protected by an
+        ``override_confirmed`` grace, so re-arming the grace alone would be cancelled by
+        ``coordinator._check_orphaned_grace()``. ``rearm_manual_override_after_restart()`` re-arms override AND grace
+        together at the start of ``_do_startup_coalesce`` when a window is open, the thermostat still shows the
+        saved mode and the grace has time left. A cool change takes the same path (owner: symmetric).
+        """
+        self._pending_manual_override_rearm = None
+        mode = state.get("manual_override_mode")
+        if mode not in ("heat", "cool"):
+            return
+        persisted = self._persisted_manual_grace(state, "override_confirmed")
+        if persisted is None:
+            return
+        remaining_seconds, grace_end_time = persisted
+        source = state.get("manual_override_source")
+        when = state.get("manual_override_time")
+        self._pending_manual_override_rearm = (
+            mode,
+            source if isinstance(source, str) else None,
+            when if isinstance(when, str) else None,
+            grace_end_time,
+        )
+        _LOGGER.info(
+            "Manual override restore pending: mode=%s remaining=%.0fs ends=%s -- startup coalescing re-arms it"
+            " if a door/window is open and the thermostat still shows %s",
+            mode,
+            remaining_seconds,
+            grace_end_time,
+            mode,
+        )
+
+    def rearm_manual_override_after_restart(self, *, window_open: bool) -> bool:
+        """Re-arm the occupant's persisted heat/cool override at startup coalescing (Issue #1872). True if re-armed.
+
+        Only when (a) a monitored door/window reads open (``window_open``: the coordinator's own open-sensor read),
+        (b) the thermostat still shows the saved mode (the occupant did not change it during the outage) and (c) the
+        grace still has time left. Otherwise the stash is dropped and the clean slate stands. Runs before the
+        coalescing door/window decision, so that decision sees the protected change as it was before the restart.
+        """
+        pending = getattr(self, "_pending_manual_override_rearm", None)  # getattr: tests build engines via __new__
+        self._pending_manual_override_rearm = None
+        if pending is None:
+            return False
+        mode, source, when, grace_end = pending
+        end_dt = _parse_iso_utc(grace_end)
+        remaining = (end_dt - dt_util.now()).total_seconds() if end_dt is not None else 0.0
+        live_state = self.hass.states.get(self.climate_entity)
+        live_mode = str(getattr(live_state, "state", "") or "").lower()
+        if not window_open or live_mode != mode or remaining <= 0:
+            _LOGGER.info(
+                "Manual override not restored after restart: window_open=%s thermostat=%s saved_mode=%s"
+                " remaining=%.0fs -- clean slate",
+                window_open,
+                live_mode or "unknown",
+                mode,
+                remaining,
+            )
+            return False
+        from .override_grace_fsm import OverrideGraceFsmEventKind as _OGFEventKind
+
+        self._manual_override_active = True
+        self._manual_override_mode = mode
+        self._manual_override_source = source
+        self._manual_override_time = when or dt_util.now().isoformat()
+        started = self._start_grace_period_action("manual", trigger="override_confirmed", duration_override=remaining)
+        self._resolve_override_grace_fsm_state(kind=_OGFEventKind.OVERRIDE_RESTORED)
+        _LOGGER.info(
+            "Manual override restored after restart: mode=%s source=%s remaining=%.0fs grace_started=%s"
+            " (a door/window is open and the thermostat still shows %s)",
+            mode,
+            source or "unknown",
+            remaining,
+            started,
+            mode,
+        )
+        return True
 
     def _maybe_restore_fan_off_grace(self, state: dict[str, Any]) -> None:
         """Re-arm a `fan_off` manual grace with meaningful remaining duration (Issue #1006).
@@ -25129,6 +25414,13 @@ class AutomationEngine:
             # Issue #835: NOT clean-slate — restored on restart (see restore_state()).
             "last_hvac_heating_active": self._last_hvac_heating_active,
             "last_hvac_cooling_active": self._last_hvac_cooling_active,
+            # Issue #1872: NOT clean-slate -- the heating runs of the last hours (the nat-vent start guard reads them).
+            "heating_runs": [list(run) for run in self._heating_runs],
+            # Issue #1872: the occupant's confirmed heat/cool change, read back only to re-arm it at startup
+            # coalescing while a window is open (restore_state() keeps the clean slate otherwise).
+            "manual_override_mode": self._manual_override_mode if self._manual_override_active else None,
+            "manual_override_source": self._manual_override_source if self._manual_override_active else None,
+            "manual_override_time": self._manual_override_time if self._manual_override_active else None,
             # Issues #1416/#1417: NOT clean-slate -- restored on restart (see restore_state()).
             "deliberate_commands": {k: dict(v) for k, v in (getattr(self, "_deliberate_commands", None) or {}).items()},
             # Issue #843: NOT clean-slate — restored on restart (see restore_state()).

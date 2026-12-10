@@ -36,7 +36,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .const import CEILING_ESCALATION_SAVINGS_MARGIN_F, DEFAULT_NAT_VENT_RATE_PER_H, MIN_VIABLE_NAT_VENT_HOURS
+from .const import (
+    CEILING_ESCALATION_SAVINGS_MARGIN_F,
+    DEFAULT_NAT_VENT_RATE_PER_H,
+    MIN_VIABLE_NAT_VENT_HOURS,
+    NAT_VENT_NO_COOLING_DAY_MARGIN_F,
+    NAT_VENT_NO_COOLING_DAY_OUTDOOR_BELOW_FLOOR_F,
+    NAT_VENT_RECENT_HEAT_MIN_MINUTES,
+)
 from .humidity_facts import humid_air_verdict
 
 FAN_MODE_DISABLED = "disabled"
@@ -246,6 +253,10 @@ FORECAST_PEAK_ABOVE_THRESHOLD = "forecast_peak_above_threshold"
 FLOOR_IMMINENT = "floor_imminent"
 HUMID_AIR = "humid_air"  # Issue #1691 (#1507 H1): the outdoor air is too humid to bring in
 OUTDOOR_AIR = "outdoor_air"  # Issue #1867: the user's "Outdoor air not suitable" entity is on
+NO_COOLING_DAY = "no_cooling_day"  # Issue #1872: no cooling need in the next 24 h and cold outside
+RECENT_HEATING = "recent_heating"  # Issue #1872: the house was being heated in the last hours
+# Issue #1872: the reasons the heat-side guards give (asked only when there is no cooling need)
+HEAT_SIDE_VETO_REASONS = frozenset({NO_COOLING_DAY, RECENT_HEATING, FLOOR_IMMINENT})
 
 
 def fan_available_for_nat_vent(fan_mode: str) -> bool:
@@ -305,14 +316,25 @@ def hours_to_threshold(*, indoor: float, outdoor: float, threshold: float, rate_
 
 @dataclass(frozen=True)
 class NatVentStartVetoInputs:
-    """Inputs for the forecast-peak and thermal-floor start guards (Issue #1138, moved out of
-    ``handle_door_window_open()``'s inline code so every start site shares one definition).
+    """Inputs for the start guards (Issue #1138, moved out of ``handle_door_window_open()``'s inline code so every
+    start site shares one definition).
 
-      comfort_heat       -> the caller's sleep-resolved reactivation floor
+      comfort_heat       -> the caller's sleep-resolved reactivation floor (the band's cycle-off point)
       forecast_peak_2h   -> highest hourly-forecast temperature in the next 2 hours (None = no
                             forecast data; the caller resolves the clock and the parsing)
-      thermal_confidence -> ``thermal_model["confidence"]`` ("none" when there is no model)
-      thermal_k_passive  -> ``thermal_model["k_passive"]``
+      thermal_confidence -> ``thermal_model["confidence"]`` ("none" when there is no model); kept for the record,
+                            no guard reads it since Issue #1872 (a learned rate is used at any grade)
+      thermal_k_passive  -> ``thermal_model["k_passive"]``; likewise not read since Issue #1872
+
+    Issue #1872, the heat-side guards (``heat_side_guards`` True at every live start site; False = not asked, the
+    default, today's behaviour for a caller that builds these inputs by hand). Each abstains on missing data:
+      band_mid             -> the middle of the band in force (cooling need: indoor above it)
+      comfort_floor        -> the plain comfort floor in force (``NatVentBand.comfort_floor``; None = ``comfort_heat``)
+      forecast_high_24h    -> the highest forecast temperature over the next 24 h (None = no forecast)
+      heating_minutes_recent -> minutes of hvac_action heating in the last ``NAT_VENT_RECENT_HEAT_WINDOW_H`` (None =
+                            unknown)
+      occupant_heat_recent -> the occupant's own heat change is in force or was made in that window
+      vent_rate_per_h / vent_rate_source -> ``resolve_vent_rate()`` (None = physics not asked)
 
     Issue #1691 (#1507 H1), the humid-air guard: the decision's dew points and the humid latches from the facts
     (``EngineFacts``), and the configured ceiling (``humidity_facts.humid_air_ceiling_from_config``). The defaults
@@ -326,14 +348,22 @@ class NatVentStartVetoInputs:
     comfort_cool: float
     nat_vent_delta: float
     forecast_peak_2h: float | None
-    thermal_confidence: str
-    thermal_k_passive: float | None
+    thermal_confidence: str = "none"
+    thermal_k_passive: float | None = None
     indoor_dew_point_f: float | None = None
     outdoor_dew_point_f: float | None = None
     humid_latches: frozenset[str] = frozenset()
     humid_ceiling_f: float | None = None
     # Issue #1867: the zone's "Outdoor air not suitable" entity reads on (False = unset, off or unreadable).
     outdoor_air_blocked: bool = False
+    heat_side_guards: bool = False
+    band_mid: float | None = None
+    comfort_floor: float | None = None
+    forecast_high_24h: float | None = None
+    heating_minutes_recent: float | None = None
+    occupant_heat_recent: bool = False
+    vent_rate_per_h: float | None = None
+    vent_rate_source: str | None = None
 
 
 @dataclass(frozen=True)
@@ -352,15 +382,102 @@ class NatVentStartVeto:
     indoor_dew_point_f: float | None = None
     outdoor_dew_point_f: float | None = None
     humid_ceiling_f: float | None = None
+    # Issue #1872: the heat-side guards' numbers
+    outdoor: float | None = None
+    floor: float | None = None  # the floor the guard compared against (the band's cycle-off or comfort floor)
+    forecast_high_24h: float | None = None
+    heating_minutes: float | None = None
+    occupant_heat: bool = False
+    vent_rate_per_h: float | None = None
+    vent_rate_source: str | None = None
+
+
+def nat_vent_cooling_need(inputs: NatVentStartVetoInputs) -> bool:
+    """Whether there is a positive reason to vent (Issue #1872): indoor above the middle of the band in force, or a
+    forecast high over the next 24 h at or above ``comfort_cool`` (a pre-cool for tomorrow's heat). Unknown inputs
+    are no reason."""
+    if inputs.indoor is not None and inputs.band_mid is not None and inputs.indoor > inputs.band_mid:
+        return True
+    return inputs.forecast_high_24h is not None and inputs.forecast_high_24h >= inputs.comfort_cool
+
+
+def _heat_veto(
+    reason: str,
+    inputs: NatVentStartVetoInputs,
+    floor: float,
+    *,
+    threshold: float | None = None,
+    time_to_floor_hr: float | None = None,
+    comfort_heat: float | None = None,
+    vent_rate: bool = False,
+) -> NatVentStartVeto:
+    """One heat-side refusal with the numbers its log line and Activity row carry (Issue #1872)."""
+    return NatVentStartVeto(
+        reason,
+        threshold=threshold,
+        time_to_floor_hr=time_to_floor_hr,
+        indoor=inputs.indoor,
+        comfort_heat=comfort_heat,
+        outdoor=inputs.outdoor,
+        floor=floor,
+        forecast_high_24h=inputs.forecast_high_24h,
+        heating_minutes=inputs.heating_minutes_recent,
+        occupant_heat=inputs.occupant_heat_recent,
+        vent_rate_per_h=inputs.vent_rate_per_h if vent_rate else None,
+        vent_rate_source=inputs.vent_rate_source if vent_rate else None,
+    )
+
+
+def _heat_side_veto(inputs: NatVentStartVetoInputs) -> NatVentStartVeto | None:
+    """The heat-side guards (Issue #1872), asked only when there is no cooling need. First refusal wins."""
+    indoor, outdoor = inputs.indoor, inputs.outdoor
+    floor = inputs.comfort_floor if inputs.comfort_floor is not None else inputs.comfort_heat
+    # 1. No cooling today or tomorrow, and cold outside: venting only removes heat. Abstains with no forecast.
+    if (
+        inputs.forecast_high_24h is not None
+        and outdoor is not None
+        and inputs.forecast_high_24h < inputs.comfort_cool - NAT_VENT_NO_COOLING_DAY_MARGIN_F
+        and outdoor < floor - NAT_VENT_NO_COOLING_DAY_OUTDOOR_BELOW_FLOOR_F
+    ):
+        return _heat_veto(NO_COOLING_DAY, inputs, floor, threshold=inputs.comfort_cool)
+    # 2. The house was being heated (hvac_action only), or the occupant asked for heat and it ran. Abstains unknown.
+    minutes = inputs.heating_minutes_recent
+    if (
+        minutes is not None
+        and outdoor is not None
+        and outdoor < floor
+        and (minutes >= NAT_VENT_RECENT_HEAT_MIN_MINUTES or (inputs.occupant_heat_recent and minutes > 0))
+    ):
+        return _heat_veto(RECENT_HEATING, inputs, floor)
+    # 3. Physics. Fix B: indoor already at or below the cycle-off point (a session would stop the fan at once; no
+    # rate needed). Else the fan would take the house to the comfort floor within MIN_VIABLE_NAT_VENT_HOURS;
+    # abstains with no forecast (it cannot tell a pre-cool from a harmful start without one) or no rate.
+    if indoor is not None and indoor <= inputs.comfort_heat:
+        return _heat_veto(
+            FLOOR_IMMINENT, inputs, inputs.comfort_heat, time_to_floor_hr=0.0, comfort_heat=inputs.comfort_heat
+        )
+    if (
+        inputs.forecast_high_24h is not None
+        and inputs.vent_rate_per_h is not None
+        and indoor is not None
+        and outdoor is not None
+    ):
+        hours = hours_to_threshold(indoor=indoor, outdoor=outdoor, threshold=floor, rate_per_h=inputs.vent_rate_per_h)
+        if hours < MIN_VIABLE_NAT_VENT_HOURS:
+            return _heat_veto(FLOOR_IMMINENT, inputs, floor, time_to_floor_hr=hours, comfort_heat=floor, vent_rate=True)
+    return None
 
 
 def decide_nat_vent_start_veto(inputs: NatVentStartVetoInputs) -> NatVentStartVeto | None:
-    """Pure forecast-peak then thermal-floor start guards (the former inline Phase 2 guards).
+    """Pure start guards (the former inline Phase 2 guards, extended by Issue #1872).
 
     Guard 1: a hourly-forecast peak within 2 h above ``comfort_cool + nat_vent_delta`` means the
-    window of useful outdoor air is about to close. Guard 2: a medium/high-confidence thermal
-    model predicting the indoor comfort floor within ``MIN_VIABLE_NAT_VENT_HOURS`` means a session
-    would end almost immediately. Guard 3 (Issue #1691, #1507 H1): the outdoor air is too humid
+    window of useful outdoor air is about to close. Guard 2 (Issue #1872, replacing the former
+    medium/high-confidence ``k_passive`` floor estimate): when there is no cooling need
+    (``nat_vent_cooling_need``), the heat-side guards in order -- no cooling day, recent heating, and
+    physics (indoor at or below the cycle-off point, or the fan reaching the comfort floor within
+    ``MIN_VIABLE_NAT_VENT_HOURS`` at the resolved venting rate).
+    Guard 3 (Issue #1691, #1507 H1): the outdoor air is too humid
     (``humidity_facts.humid_air_verdict``: dew point at or above the ceiling, or humid and at least 2 °F wetter than
     the house), so a session would pull moisture in. Earlier guards win when several hold. None = no veto.
     Guard 0 (Issue #1867), ahead of the others: the user's "Outdoor air not suitable" entity is on, so no session
@@ -373,24 +490,10 @@ def decide_nat_vent_start_veto(inputs: NatVentStartVetoInputs) -> NatVentStartVe
         return NatVentStartVeto(
             FORECAST_PEAK_ABOVE_THRESHOLD, forecast_peak=inputs.forecast_peak_2h, threshold=threshold
         )
-    if (
-        inputs.thermal_confidence in ("medium", "high")
-        and inputs.thermal_k_passive is not None
-        and inputs.thermal_k_passive < 0
-        and inputs.indoor is not None
-        and inputs.outdoor is not None
-    ):
-        passive_rate = inputs.thermal_k_passive * (inputs.indoor - inputs.outdoor)  # F/hr, negative
-        if passive_rate < 0:
-            time_to_floor = (inputs.indoor - inputs.comfort_heat) / abs(passive_rate)
-            if time_to_floor < MIN_VIABLE_NAT_VENT_HOURS:
-                return NatVentStartVeto(
-                    FLOOR_IMMINENT,
-                    time_to_floor_hr=time_to_floor,
-                    k_passive=inputs.thermal_k_passive,
-                    indoor=inputs.indoor,
-                    comfort_heat=inputs.comfort_heat,
-                )
+    if inputs.heat_side_guards and not nat_vent_cooling_need(inputs):
+        heat_veto = _heat_side_veto(inputs)
+        if heat_veto is not None:
+            return heat_veto
     if inputs.humid_ceiling_f is not None:
         humid = humid_air_verdict(
             inputs.indoor_dew_point_f,

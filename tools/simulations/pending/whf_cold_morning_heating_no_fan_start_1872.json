@@ -1,0 +1,238 @@
+{
+  "name": "whf_cold_morning_heating_no_fan_start_1872",
+  "description": "Cold morning, the occupant heating with a window open: the whole-house fan is not started (Issue #1872)",
+  "source": "issue-report",
+  "issue": 1872,
+  "notes": [
+    "Occupant outcome (2026-12-10 09:20, Zone 1): 44 F outside, a window open, the house at 69.6 F on its way to the occupant's 70 F. Climate Advisor turned the heat Off and ran the whole-house fan, pulling cold air into a house being heated. It must leave the fan off: the open window pauses HVAC (rule 3) and nothing pulls 44 F air in.",
+    "Band 68/74, hysteresis 1: the fan's cycle-off point is 70 F and mid-band 71 F. 69.6 F is above the window-open gate's plain 68 F floor (the incident's path) but at or below the 70 F cycle-off point; the 24 h forecast peaks at 48 F, so there is no cooling need. The no-cooling-day guard refuses the start (forecast high 48 < 72 and outdoor 44.4 < 63); the cycle-off check (fix B) and the physics guard (time to the 68 F floor ~38 min at the learned 0.103/h fan rate, low-confidence fit) would refuse it on their own.",
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: delete the heat-side guards (or go back to the confidence-gated k_passive guard) and the 09:20 start passes the 68 F gate, so the 09:20 assertion reads natural_ventilation and fails. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Nat-vent start veto: the heat-side guards (Issue #1872)' states these rules; production applies them in nat_vent_gate.decide_nat_vent_start_veto at every start site. (c) occupant: if this regresses, a cold morning with a window open gets its heat switched off and 44 F air pulled through the house until the occupant intervenes."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "No whole-house fan on a cold morning the occupant is heating",
+    "observed_behavior": "paused",
+    "expected_behavior": "paused"
+  },
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "natural_vent_delta": 3.0,
+    "door_window_sensors": [
+      "binary_sensor.living_window"
+    ],
+    "fan_mode": "whole_house_fan",
+    "fan_entity": "fan.whole_house",
+    "initial_thermostat_mode": "heat"
+  },
+  "thermal_model": {
+    "confidence": "low",
+    "k_passive": -0.05,
+    "k_vent_fan": -0.103,
+    "k_vent_window": -0.023
+  },
+  "hourly_forecast": [
+    {
+      "datetime": "2026-12-10T00:00:00+00:00",
+      "temperature": 40
+    },
+    {
+      "datetime": "2026-12-10T01:00:00+00:00",
+      "temperature": 40
+    },
+    {
+      "datetime": "2026-12-10T02:00:00+00:00",
+      "temperature": 39
+    },
+    {
+      "datetime": "2026-12-10T03:00:00+00:00",
+      "temperature": 39
+    },
+    {
+      "datetime": "2026-12-10T04:00:00+00:00",
+      "temperature": 39
+    },
+    {
+      "datetime": "2026-12-10T05:00:00+00:00",
+      "temperature": 40
+    },
+    {
+      "datetime": "2026-12-10T06:00:00+00:00",
+      "temperature": 41
+    },
+    {
+      "datetime": "2026-12-10T07:00:00+00:00",
+      "temperature": 42
+    },
+    {
+      "datetime": "2026-12-10T08:00:00+00:00",
+      "temperature": 43
+    },
+    {
+      "datetime": "2026-12-10T09:00:00+00:00",
+      "temperature": 44
+    },
+    {
+      "datetime": "2026-12-10T10:00:00+00:00",
+      "temperature": 45
+    },
+    {
+      "datetime": "2026-12-10T11:00:00+00:00",
+      "temperature": 46
+    },
+    {
+      "datetime": "2026-12-10T12:00:00+00:00",
+      "temperature": 47
+    },
+    {
+      "datetime": "2026-12-10T13:00:00+00:00",
+      "temperature": 48
+    },
+    {
+      "datetime": "2026-12-10T14:00:00+00:00",
+      "temperature": 48
+    },
+    {
+      "datetime": "2026-12-10T15:00:00+00:00",
+      "temperature": 47
+    },
+    {
+      "datetime": "2026-12-10T16:00:00+00:00",
+      "temperature": 46
+    },
+    {
+      "datetime": "2026-12-10T17:00:00+00:00",
+      "temperature": 45
+    },
+    {
+      "datetime": "2026-12-10T18:00:00+00:00",
+      "temperature": 44
+    },
+    {
+      "datetime": "2026-12-10T19:00:00+00:00",
+      "temperature": 43
+    },
+    {
+      "datetime": "2026-12-10T20:00:00+00:00",
+      "temperature": 42
+    },
+    {
+      "datetime": "2026-12-10T21:00:00+00:00",
+      "temperature": 41
+    },
+    {
+      "datetime": "2026-12-10T22:00:00+00:00",
+      "temperature": 41
+    },
+    {
+      "datetime": "2026-12-10T23:00:00+00:00",
+      "temperature": 40
+    },
+    {
+      "datetime": "2026-12-11T00:00:00+00:00",
+      "temperature": 40
+    },
+    {
+      "datetime": "2026-12-11T01:00:00+00:00",
+      "temperature": 39
+    },
+    {
+      "datetime": "2026-12-11T02:00:00+00:00",
+      "temperature": 39
+    },
+    {
+      "datetime": "2026-12-11T03:00:00+00:00",
+      "temperature": 38
+    },
+    {
+      "datetime": "2026-12-11T04:00:00+00:00",
+      "temperature": 38
+    },
+    {
+      "datetime": "2026-12-11T05:00:00+00:00",
+      "temperature": 38
+    },
+    {
+      "datetime": "2026-12-11T06:00:00+00:00",
+      "temperature": 39
+    },
+    {
+      "datetime": "2026-12-11T07:00:00+00:00",
+      "temperature": 40
+    },
+    {
+      "datetime": "2026-12-11T08:00:00+00:00",
+      "temperature": 41
+    },
+    {
+      "datetime": "2026-12-11T09:00:00+00:00",
+      "temperature": 42
+    },
+    {
+      "datetime": "2026-12-11T10:00:00+00:00",
+      "temperature": 43
+    },
+    {
+      "datetime": "2026-12-11T11:00:00+00:00",
+      "temperature": 44
+    },
+    {
+      "datetime": "2026-12-11T12:00:00+00:00",
+      "temperature": 45
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-12-10T09:00:00",
+      "type": "temp_update",
+      "indoor_f": 69.6,
+      "outdoor_f": 44.4,
+      "note": "Cold morning: the house at 69.6 F, warming toward the occupant's 70 F; 44.4 F outside."
+    },
+    {
+      "time": "2026-12-10T09:01:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "note": "Cold day: heat mode (what classifier.py derives for day_type cold)."
+    },
+    {
+      "time": "2026-12-10T09:20:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.living_window",
+      "note": "A window is open past its delay (the incident's restart coalescing asked this same window-open question)."
+    },
+    {
+      "time": "2026-12-10T09:30:00",
+      "type": "temp_update",
+      "indoor_f": 69.6,
+      "outdoor_f": 44.6,
+      "note": "Ten minutes later, same air: the start question is asked again (paused-reactivation / idle-open re-check)."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-12-10T09:01:00",
+      "expect": "classification_applied",
+      "reason": "Windows closed: the heat band is armed."
+    },
+    {
+      "at": "2026-12-10T09:20:00",
+      "expect": "paused",
+      "reason": "No cooling need (indoor 69.6 F at or below mid-band 71 F, forecast high 48 F below comfort_cool 74 F) and cold outdoor air: the start is refused, so the open window pauses HVAC (rule 3) instead of starting the whole-house fan."
+    },
+    {
+      "at": "2026-12-10T09:20:00",
+      "expect": "paused_by_door",
+      "reason": "Rule 3: the open window pauses HVAC."
+    },
+    {
+      "at": "2026-12-10T09:30:00",
+      "expect": "paused",
+      "reason": "The re-check refuses again: still no cooling need, still cold outside. The fan stays off."
+    }
+  ]
+}

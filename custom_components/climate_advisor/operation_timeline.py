@@ -45,6 +45,7 @@ from .const import (
     THERMAL_SOLAR_DAYTIME_START_H,
     THERMAL_SWING_DEFAULT_F,
 )
+from .nat_vent_cycling import nat_vent_band
 from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
 from .remote_offset import cap_f, max_magnitude_f
 from .temperature import outdoor_direction_ok_for_thermostat
@@ -1311,17 +1312,29 @@ def fan_configured(fan_mode: str) -> bool:
 
 
 def fan_would_run(snap: TimelineSnapshot, seg: Segment, outdoor: float, indoor: float) -> bool:
-    """Whether the live nat-vent gate (``decide_nat_vent_gate``) would run this home's fan at these temperatures."""
+    """Whether the live nat-vent gate (``decide_nat_vent_gate``) would run this home's fan at these temperatures.
+
+    Issue #1872: the floor is the band's cycle-off point (``nat_vent_band``) for the segment's band in force (its
+    floor, ramps included, and its sleep state), the point a running session switches the fan off at. The plain
+    floor used before showed fan cooling between the floor and the cycle-off point that a session never keeps."""
     if not fan_configured(snap.fan_mode):
         return False
+    comfort_cool = snap.comfort_cool if snap.comfort_cool is not None else seg.ceiling
+    start_floor = nat_vent_band(
+        comfort_heat_raw=seg.floor,
+        comfort_cool=comfort_cool,
+        sleep_heat=seg.floor,
+        in_sleep_window=seg.asleep,
+        hysteresis=snap.nat_vent_hysteresis_f,
+    ).off
     return decide_nat_vent_gate(
         NatVentGateInputs(
             outdoor=outdoor,
             indoor=indoor,
-            comfort_heat_raw=seg.floor,
-            sleep_heat=seg.floor,
+            comfort_heat_raw=start_floor,
+            sleep_heat=start_floor,
             in_sleep_window=False,
-            comfort_cool=snap.comfort_cool if snap.comfort_cool is not None else seg.ceiling,
+            comfort_cool=comfort_cool,
             nat_vent_delta=snap.nat_vent_delta,
             hysteresis=snap.nat_vent_hysteresis_f,
             fan_mode=snap.fan_mode,

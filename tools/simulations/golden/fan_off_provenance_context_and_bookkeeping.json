@@ -59,7 +59,10 @@
     "(b) Docs-production alignment: docs/08-COMPUTATION-REFERENCE.md's fan-off classification",
     "    section should be updated to mention event.context as an additional corroborating",
     "    signal alongside the existing timing heuristic (Scribe follow-up).",
-    "(c) User outcome: verified above in the occupant-impact note."
+    "(c) User outcome: verified above in the occupant-impact note.",
+    "Issue #1872 re-verdict (2026-12-10): the morning was 72F on a mild day (forecast high 72F) with outdoor 60F:",
+    "no cooling need and cold outside air, so the start is now refused (no-cooling-day guard). Indoor raised to",
+    "73F (above mid-band) so this scenario keeps testing fan-command provenance, which needs a real start."
   ],
   "config": {
     "comfort_heat": 70,
@@ -76,9 +79,9 @@
     {
       "time": "2026-07-12T07:00:00",
       "type": "temp_update",
-      "indoor_f": 72.0,
+      "indoor_f": 73.0,
       "outdoor_f": 60.0,
-      "note": "Morning: indoor=72F, outdoor=60F -- outdoor well below indoor, favorable for nat-vent."
+      "note": "Morning: indoor=73F (above the 72.5F mid-band of the 70/75 band: cooling is needed, Issue #1872), outdoor=60F -- outdoor well below indoor, favorable for nat-vent."
     },
     {
       "time": "2026-07-12T07:01:00",
@@ -92,7 +95,7 @@
       "time": "2026-07-12T08:00:00",
       "type": "sensor_open",
       "entity": "binary_sensor.front_door",
-      "note": "Sensor opens. outdoor=60F < indoor=72F, indoor > comfort_heat=70F, outdoor <= threshold 78F -- nat-vent activates. _activate_fan() commands fan.whf on via _call_fan_service_with_context (Issue #482), carrying a real HA Context all the way through to the resulting state-changed event the real coordinator listener sees."
+      "note": "Sensor opens. outdoor=60F < indoor=73F, indoor > comfort_heat=70F and above mid-band (so the #1872 heat-side start guards do not apply), outdoor <= threshold 78F -- nat-vent activates. _activate_fan() commands fan.whf on via _call_fan_service_with_context (Issue #482), carrying a real HA Context all the way through to the resulting state-changed event the real coordinator listener sees."
     },
     {
       "time": "2026-07-12T09:00:00",

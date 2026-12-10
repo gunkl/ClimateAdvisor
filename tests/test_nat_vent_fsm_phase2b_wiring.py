@@ -129,12 +129,15 @@ class TestSite1DoorWindowOpenEntry:
     def test_authoritative_uses_zero_hysteresis_matching_legacy(self):
         """This call site is one of only 2 (of 5) callers of the since-deleted
         _nat_vent_may_reactivate() (Issue #1142) that always uses hysteresis=0.0, not the configured value (here 1.0F).
-        outdoor=69.5, indoor=70.0: with hysteresis=0 the gate clears (69.5 < 70);
-        with the configured 1.0F hysteresis it would NOT (69.5 is not < 69.0). Both
+        outdoor=71.5, indoor=72.0: with hysteresis=0 the gate clears (71.5 < 72);
+        with the configured 1.0F hysteresis it would NOT (71.5 is not < 71.0). Both
         paths must activate — proving the FSM branch was fed hysteresis=0.0, not
-        the configured value _build_nat_vent_fsm_inputs() would otherwise supply."""
+        the configured value _build_nat_vent_fsm_inputs() would otherwise supply.
+        Issue #1872 (deliberate update): the readings moved from 70.0/69.5 to 72.0/71.5. Indoor 70.0 sits at the
+        68/74 band's cycle-off point, so the start veto now refuses it (fix B); 72.0 is above mid-band (cooling
+        need), which keeps this test about hysteresis only."""
         for authoritative in (True, False):
-            engine = self._run(authoritative=authoritative, outdoor=69.5, indoor=70.0)
+            engine = self._run(authoritative=authoritative, outdoor=71.5, indoor=72.0)
             assert engine._natural_vent_active is True, (
                 f"authoritative={authoritative}: hysteresis must be 0.0 at this call site"
             )

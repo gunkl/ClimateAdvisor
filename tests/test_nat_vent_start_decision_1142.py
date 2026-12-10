@@ -443,11 +443,23 @@ class TestPureVeto:
     def test_forecast_peak_at_threshold_is_not_a_veto(self):
         assert decide_nat_vent_start_veto(_veto_inputs(forecast_peak_2h=77.0)) is None
 
-    def test_floor_imminent_needs_a_confident_model(self):
-        hot = {"thermal_k_passive": -1.0, "outdoor": 40.0}
-        assert decide_nat_vent_start_veto(_veto_inputs(thermal_confidence="low", **hot)) is None
-        v = decide_nat_vent_start_veto(_veto_inputs(thermal_confidence="high", **hot))
-        assert v is not None and v.reason == FLOOR_IMMINENT
+    def test_floor_imminent_reads_the_fan_rate_at_any_confidence(self):
+        """Issue #1872 (deliberate update; this pinned the old gap): the floor guard used to run only on a
+        medium/high-confidence ``k_passive``, so the 2026-12-10 'low' fit silenced it. It now reads the resolved
+        venting rate at any grade, when there is no cooling need and a forecast exists."""
+        hot = {
+            "indoor": 70.4,
+            "outdoor": 66.0,
+            "comfort_heat": 70.0,
+            "heat_side_guards": True,
+            "band_mid": 71.0,
+            "forecast_high_24h": 71.0,
+            "vent_rate_per_h": 0.103,
+            "vent_rate_source": "k_vent_fan",
+        }
+        for grade in ("low", "high"):
+            v = decide_nat_vent_start_veto(_veto_inputs(thermal_confidence=grade, **hot))
+            assert v is not None and v.reason == FLOOR_IMMINENT
 
     def test_forecast_guard_wins_when_both_hold(self):
         v = decide_nat_vent_start_veto(

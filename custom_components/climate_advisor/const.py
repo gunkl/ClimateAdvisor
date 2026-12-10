@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.31"
+VERSION = "1.0.32"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -526,6 +526,18 @@ MIN_VIABLE_NAT_VENT_HOURS = 1.0
 # owner's learned whole-house rate was 0.103/h; clean fan sessions measured 0.03-0.39/h, median 0.17/h): a slow rate
 # predicts a longer time to the floor, so an unlearned zone is vetoed less, never more, than a learned one.
 DEFAULT_NAT_VENT_RATE_PER_H = 0.1
+# Issue #1872: the heat-side start guards (asked only when there is no cooling need: indoor at or below mid-band and
+# the next-24 h forecast high below comfort_cool). Thresholds from the replay of one house's 2026 season
+# (REPLAY-whf-gate, 229 fan sessions: 12 of 16 harmful starts blocked, 0 of 186 useful ones).
+# No-cooling-day guard: next-24 h forecast high below comfort_cool by this margin AND outdoor this far below the floor.
+NAT_VENT_NO_COOLING_DAY_MARGIN_F = 2.0
+NAT_VENT_NO_COOLING_DAY_OUTDOOR_BELOW_FLOOR_F = 5.0
+# Recent-heating guard: this many minutes of hvac_action heating within the window (or the occupant's own heat
+# change with any heating in it), while outdoor is below the floor.
+NAT_VENT_RECENT_HEAT_WINDOW_H = 3.0
+NAT_VENT_RECENT_HEAT_MIN_MINUTES = 10.0
+# How long one heat-side refusal reason stays one Activity row (repeats inside it log at DEBUG).
+NAT_VENT_HEAT_VETO_REPORT_INTERVAL_S = 3600
 
 # Issue #821: sustain-confirmation windows for confirmed_transition.py's shared
 # primitive. Sized from real thermal-response data (Zone 1's real k_active_heat =

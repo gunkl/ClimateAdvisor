@@ -1,0 +1,220 @@
+{
+  "name": "whf_mild_morning_precool_still_starts_1872",
+  "description": "Summer morning at the floor with a hot afternoon coming: the whole-house fan still starts (Issue #1872 control)",
+  "source": "synthetic",
+  "issue": 1872,
+  "notes": [
+    "Occupant outcome: a summer morning, the house at 69.5 F, 60 F outside, 86 F forecast for the afternoon. Venting now banks cool air for the hot afternoon (a pre-cool the owner ran about 50 times by hand in July-August), so the whole-house fan must start.",
+    "Band 68/74, hysteresis 1: 69.5 F is below the 70 F cycle-off point and below mid-band 71 F, so without a cooling need the new heat-side guards would refuse it. The next-24 h forecast high (86 F >= comfort_cool 74 F) is the cooling need that lets it start. The first two forecast hours stay at 59-61 F, below the forecast-peak guard (77 F).",
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: delete the cooling-need permit (or make the cycle-off check unconditional, i.e. triage fix A unconditional) and the 07:10 start is refused, so the assertion reads paused and fails. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Nat-vent start veto: the heat-side guards (Issue #1872)' states the permit; production applies it in nat_vent_gate.nat_vent_cooling_need. (c) occupant: if this regresses, summer pre-cool mornings lose their free cooling and the AC runs in the afternoon instead."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A summer pre-cool morning still starts the whole-house fan",
+    "observed_behavior": "natural_ventilation",
+    "expected_behavior": "natural_ventilation"
+  },
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "natural_vent_delta": 3.0,
+    "door_window_sensors": [
+      "binary_sensor.living_window"
+    ],
+    "fan_mode": "whole_house_fan",
+    "fan_entity": "fan.whole_house"
+  },
+  "thermal_model": {
+    "confidence": "low",
+    "k_passive": -0.05,
+    "k_vent_fan": -0.103,
+    "k_vent_window": -0.023
+  },
+  "hourly_forecast": [
+    {
+      "datetime": "2026-07-20T00:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-07-20T01:00:00+00:00",
+      "temperature": 61
+    },
+    {
+      "datetime": "2026-07-20T02:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-07-20T03:00:00+00:00",
+      "temperature": 59
+    },
+    {
+      "datetime": "2026-07-20T04:00:00+00:00",
+      "temperature": 59
+    },
+    {
+      "datetime": "2026-07-20T05:00:00+00:00",
+      "temperature": 59
+    },
+    {
+      "datetime": "2026-07-20T06:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-07-20T07:00:00+00:00",
+      "temperature": 61
+    },
+    {
+      "datetime": "2026-07-20T08:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-07-20T09:00:00+00:00",
+      "temperature": 64
+    },
+    {
+      "datetime": "2026-07-20T10:00:00+00:00",
+      "temperature": 68
+    },
+    {
+      "datetime": "2026-07-20T11:00:00+00:00",
+      "temperature": 72
+    },
+    {
+      "datetime": "2026-07-20T12:00:00+00:00",
+      "temperature": 76
+    },
+    {
+      "datetime": "2026-07-20T13:00:00+00:00",
+      "temperature": 80
+    },
+    {
+      "datetime": "2026-07-20T14:00:00+00:00",
+      "temperature": 83
+    },
+    {
+      "datetime": "2026-07-20T15:00:00+00:00",
+      "temperature": 85
+    },
+    {
+      "datetime": "2026-07-20T16:00:00+00:00",
+      "temperature": 86
+    },
+    {
+      "datetime": "2026-07-20T17:00:00+00:00",
+      "temperature": 85
+    },
+    {
+      "datetime": "2026-07-20T18:00:00+00:00",
+      "temperature": 83
+    },
+    {
+      "datetime": "2026-07-20T19:00:00+00:00",
+      "temperature": 80
+    },
+    {
+      "datetime": "2026-07-20T20:00:00+00:00",
+      "temperature": 76
+    },
+    {
+      "datetime": "2026-07-20T21:00:00+00:00",
+      "temperature": 72
+    },
+    {
+      "datetime": "2026-07-20T22:00:00+00:00",
+      "temperature": 68
+    },
+    {
+      "datetime": "2026-07-20T23:00:00+00:00",
+      "temperature": 65
+    },
+    {
+      "datetime": "2026-07-21T00:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-07-21T01:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-07-21T02:00:00+00:00",
+      "temperature": 61
+    },
+    {
+      "datetime": "2026-07-21T03:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-07-21T04:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-07-21T05:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-07-21T06:00:00+00:00",
+      "temperature": 61
+    },
+    {
+      "datetime": "2026-07-21T07:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-07-21T08:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-07-21T09:00:00+00:00",
+      "temperature": 65
+    },
+    {
+      "datetime": "2026-07-21T10:00:00+00:00",
+      "temperature": 69
+    },
+    {
+      "datetime": "2026-07-21T11:00:00+00:00",
+      "temperature": 73
+    },
+    {
+      "datetime": "2026-07-21T12:00:00+00:00",
+      "temperature": 77
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-07-20T07:00:00",
+      "type": "temp_update",
+      "indoor_f": 69.5,
+      "outdoor_f": 60.0,
+      "note": "Summer morning: 69.5 F inside, 60 F outside, an 86 F afternoon forecast."
+    },
+    {
+      "time": "2026-07-20T07:01:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false,
+      "note": "Hot day: cool mode (what classifier.py derives for day_type hot)."
+    },
+    {
+      "time": "2026-07-20T07:10:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.living_window",
+      "note": "The occupant opens a window for the morning pre-cool."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-07-20T07:01:00",
+      "expect": "classification_applied",
+      "reason": "Windows closed: the cool band is armed."
+    },
+    {
+      "at": "2026-07-20T07:10:00",
+      "expect": "natural_ventilation",
+      "reason": "Cooling need: the forecast high over the next 24 h (86 F) is at or above comfort_cool (74 F), so the heat-side guards do not apply; outdoor 60 F < indoor 69.5 F and < 77 F, indoor above the window-open gate's 68 F floor. The fan starts."
+    }
+  ]
+}

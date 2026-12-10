@@ -637,8 +637,11 @@ class TestAutomationRestoreState:
         serialized = engine.get_serializable_state()
 
         assert "manual_override_active" not in serialized
-        assert "manual_override_mode" not in serialized
-        assert "manual_override_time" not in serialized
+        # Issue #1872 (deliberate update): the confirmed override's mode/source/time ARE serialized now, read back
+        # only to re-arm the occupant's heat/cool change at startup coalescing while a window is open
+        # (test_manual_override_restart_1872.py). With no override active they serialize as None.
+        assert serialized["manual_override_mode"] is None
+        assert serialized["manual_override_time"] is None
         assert "grace_active" not in serialized
         assert "override_confirm_pending" not in serialized
         assert "override_confirm_time" not in serialized

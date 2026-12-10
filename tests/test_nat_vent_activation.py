@@ -949,14 +949,15 @@ class TestThermalFloorImminentSkip:
     """Phase 2 Guard 2: thermal model floor imminence blocks nat vent activation."""
 
     def test_floor_imminent_skips_activation(self):
-        """Medium confidence, time_to_floor < 1 hr -> skip activation, fall to pause.
+        """Indoor already at or below the band's cycle-off point -> skip activation, fall to pause.
 
-        indoor=70.5, comfort_heat=70.0, delta=0.5
-        k_passive=-0.3, outdoor=68.0 -> passive_rate = -0.3 * (70.5 - 68.0) = -0.75 F/hr
-        time_to_floor = 0.5 / 0.75 = 0.67 hr < 1.0 -> skip
+        Issue #1872 (deliberate update): the guard no longer reads ``k_passive`` at medium/high confidence (a 'low'
+        fit silenced it on the 2026-12-10 cold morning). Its rate-free part (fix B) refuses a start when indoor is
+        at or below the point a running session switches the fan off at, with no cooling need.
+        Band 68/74, hysteresis 1: cycle-off point 70, mid-band 71. indoor=69.5 -> time_to_floor 0 -> skip.
         """
-        engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=70.5)
-        engine._last_outdoor_temp = 68.0
+        engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=69.5)
+        engine._last_outdoor_temp = 60.0
         engine._natural_vent_active = False
         engine._fan_override_active = False
         engine.inputs.hourly_forecast = []

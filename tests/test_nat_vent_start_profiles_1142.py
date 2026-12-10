@@ -54,6 +54,11 @@ def test_profile_table_is_the_documented_knob_set():
     assert (NAT_VENT_START_WINDOW_OPEN.hysteresis, NAT_VENT_START_WINDOW_OPEN.grace_active) == (0.0, False)
     assert NAT_VENT_START_WINDOW_OPEN.soft_start is True  # Issue #1142 D1
     assert NAT_VENT_START_WINDOW_OPEN.paused_by_door is None
+    # Issue #1872 (reviewed deliberately, kept): the window-open gate keeps the plain comfort floor. Triage fix A
+    # (cycle-off point for this profile) lives in the start veto instead, where it applies only without a cooling
+    # need; setting this True would refuse summer pre-cool mornings between the floor and the cycle-off point
+    # (replay: 29 good starts). The cold-morning start it used to let through is refused by the veto
+    # (tests/test_nat_vent_start_gate_1872.py).
     assert NAT_VENT_START_WINDOW_OPEN.apply_reactivation_floor is False
     assert NAT_VENT_START_WINDOW_OPEN.live_lifecycle_state is False
 

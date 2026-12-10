@@ -6851,6 +6851,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         nat_vent_activated = False
         hvac_commanded = False
 
+        # Issue #1872: an occupant's heat/cool change protected before the restart is re-armed first (only with a
+        # window open, the thermostat still in that mode and grace time left), so the door/window decision below
+        # sees the protected change instead of a window that just opened.
+        self.automation_engine.rearm_manual_override_after_restart(window_open=bool(open_sensors))
+
         if open_sensors:
             # Issue #523: this call site used to hand-roll its own incomplete copy of the
             # nat-vent gate purely to decide WHETHER to call handle_door_window_open() — a
@@ -12633,6 +12638,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             outdoor_dew_point_source=(
                 getattr(outdoor, "humidity_source", None) if getattr(outdoor, "known", False) else None
             ),
+            # Issue #1872: the fresh classification's forecast highs (classified before startup coalescing runs).
+            day_highs=_classification_day_highs(getattr(self, "_current_classification", None)),
         )
 
     def control_house_stepper(self) -> Any:
@@ -16604,6 +16611,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._note_equipment_activity(
                 new_state.attributes.get("hvac_action"), old_state.attributes.get("hvac_action")
             )
+            # Issue #1872: open/close a heating run at the event (the nat-vent start guard counts recent minutes).
+            _new_action = new_state.attributes.get("hvac_action")
+            _ae_runs = getattr(self, "automation_engine", None)
+            if isinstance(_new_action, str) and _new_action and _ae_runs is not None:
+                _ae_runs.note_heating_state(_new_action.lower() == "heating", dt_util.now())
 
             # Issue #1234: sample the thermostat's own hysteresis at each REAL hvac_action edge. Before any
             # early return (like the equipment-activity stamp) so a short cycle is never missed; never raises.
@@ -26109,6 +26121,13 @@ def _zone_service_of(coord: Any) -> zc.ZoneService:
     built coordinator (tests bind single methods onto stubs) still gets a real answer: both families unless its
     engine answers."""
     return ClimateAdvisorCoordinator.zone_service(coord)
+
+
+def _classification_day_highs(c: Any) -> tuple[float | None, ...]:
+    """Today's and tomorrow's forecast highs from a day classification (Issue #1872), or () with none."""
+    if c is None:
+        return ()
+    return (getattr(c, "today_high", None), getattr(c, "tomorrow_high", None))
 
 
 def _compute_target_band_schedule(

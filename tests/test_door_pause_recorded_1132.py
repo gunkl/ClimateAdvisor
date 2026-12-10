@@ -57,8 +57,18 @@ def _forecast_peak_ahead(engine: AutomationEngine) -> None:
 
 
 def _floor_imminent(engine: AutomationEngine) -> None:
-    """Phase 2 Guard 2: the thermal model predicts the comfort floor within MIN_VIABLE_NAT_VENT_HOURS."""
-    engine.inputs.thermal = {"confidence": "high", "k_passive": -1.0}
+    """Guard 2: the fan would take the house to the comfort floor within MIN_VIABLE_NAT_VENT_HOURS.
+
+    Issue #1872 (deliberate update): Guard 2 now asks only when there is no cooling need (indoor at or below
+    mid-band 71, next-24 h forecast high below comfort_cool 74), reads the learned fan rate at any grade, and
+    abstains with no forecast. So: indoor 70.5 (above the 70 cycle-off point), a flat 70 °F forecast, a fast
+    learned fan rate: ln((70.5-65)/(68-65)) / 1.0 = 0.61 h < 1 h. Clearing the model (``thermal = {}``) falls
+    back to the slow default rate (6 h), which clears the guard."""
+    engine._test_state.attributes["current_temperature"] = 70.5
+    engine.inputs.hourly_forecast = [
+        {"temperature": 70.0, "datetime": (_DAY + timedelta(hours=h)).isoformat()} for h in range(1, 25)
+    ]
+    engine.inputs.thermal = {"confidence": "high", "k_passive": -1.0, "k_vent_fan": -1.0}
 
 
 def _open(engine: AutomationEngine) -> None:

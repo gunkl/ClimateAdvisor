@@ -54,8 +54,6 @@ def _veto_inputs(**kw: Any) -> NatVentStartVetoInputs:
         comfort_cool=76.0,
         nat_vent_delta=3.0,
         forecast_peak_2h=None,
-        thermal_confidence="none",
-        thermal_k_passive=None,
     )
     base.update(kw)
     return NatVentStartVetoInputs(**base)

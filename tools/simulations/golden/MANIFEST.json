@@ -299,7 +299,7 @@
     "issue": 229
   },
   "issue-359-fan-state-machine": {
-    "sha256": "f46e30c435b34834d0b6aec9a567e6ebf7c332c739283925524f865b09126f68",
+    "sha256": "05c264242973f03011498d42830002db0d33489395a373e34c6e21c46e806abb",
     "signed": "2026-12-10",
     "issue": 359
   },
@@ -935,6 +935,11 @@
   },
   "whf_mild_morning_precool_still_starts_1872": {
     "sha256": "b3b5854b0e009b11370e65fab08887f25e5d9006db75003e2706905aa264ae20",
+    "signed": "2026-12-10",
+    "issue": 1872
+  },
+  "sleep_window_start_refused_after_evening_heat_1872": {
+    "sha256": "b394e51aecba383b4733ad15ec277aea2013d0869d8b9408a415bed59b88901d",
     "signed": "2026-12-10",
     "issue": 1872
   }

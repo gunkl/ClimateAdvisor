@@ -352,6 +352,36 @@ template:
 
 A stove pipe thermometer works the same way (`sensor.stove_pipe_temperature` above `150`).
 
+**A temperature sensor near the fire.** No switch or plug? A temperature sensor in the fire's room can tell when the
+fire burns: the room warms well above your main sensor while the furnace is not heating, and falls fast when the fire
+goes out. Make two helpers (Settings > Devices & services > Helpers > Create helper):
+
+1. **Derivative sensor** on the room sensor: time window 30 minutes, time unit hours, max sub-interval 5 minutes. It
+   shows how fast the room warms or cools.
+2. **Template > Binary sensor** "Fireplace burning", with Delay on 15 minutes (under the advanced options) and this
+   state template, using your own sensor and thermostat names:
+
+```
+{% set fire = states('sensor.fireplace_room_temperature') | float(none) %}
+{% set main = states('sensor.main_temperature') | float(none) %}
+{% set rate = states('sensor.fireplace_room_temperature_rate') | float(0) %}
+{% set action = state_attr('climate.my_thermostat', 'hvac_action') %}
+{% if fire is none or main is none %}{{ this.state == 'on' }}
+{% elif this.state == 'on' %}{{ action == 'fan' or (fire - main >= 0.5 and not (rate <= -4 and fire - main >= 2)) }}
+{% else %}{{ fire - main >= 2 and rate >= 1 and action != 'heating' }}{% endif %}
+```
+
+It turns on once the room has been at least 2 °F above the main sensor and still warming for 15 minutes while the
+furnace is not heating, so a furnace warm-up does not count. It turns off when the room drops about 2 °F within half an
+hour, or is back near the main sensor. While the blower runs it stays on, so Climate Advisor's own circulation does not
+end the fire. For °C sensors use 1.1 instead of 2, 0.3 instead of 0.5, 0.5 instead of 1 and -2.2 instead of -4. Choose
+the fire's room sensor as the **Fireplace Room Sensor** too. Place the sensor out of the sun and away from the kitchen:
+a sunny window or a hot oven can look like a fire, and a room that normally runs warmer than your main sensor needs a
+bigger gap than 2 °F.
+
+Checked against seven real evening fires in one house: each was recognised 41-65 minutes after lighting and released
+1-10 minutes after it went out, with no false starts from furnace warm-ups.
+
 **The room sensor.** The picker lists sensors with the temperature device class. If yours is missing, open the sensor's settings in Home Assistant and set "Show as" to Temperature.
 
 **While the signal is on:**

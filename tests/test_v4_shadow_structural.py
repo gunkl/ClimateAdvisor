@@ -13,8 +13,8 @@ Allowed to mention v4 (anything named ``v4``/``predictor_v4``):
   decides or calls a service;
 * the generic worker runner ``process_offload.py`` (Issue #1722): it may name the v4 jobs only as string entries of
   its ``JOBS`` allowlist, never import or read v4 (``test_the_worker_runner_names_v4_only_in_its_job_allowlist``);
-* ``const.py`` (``V4_*`` constants), ``api.py`` (the read-only endpoint
-  and the Debug ``engines`` field);
+* ``const.py`` (``V4_*`` constants), ``api.py`` (the read-only endpoint, the Debug ``engines`` field and the Status
+  cards' sensor names, ``live_readings_view``, Issue #1870);
 * ``coordinator.py``, only in ``_v4*``/``v4_*`` methods and in fixed wiring points that never feed v4 back: the
   constructor, ``async_setup`` (nightly timer), ``async_restore_state`` (archive load), ``async_shutdown`` and the
   HA-stop write task ``_persist_on_ha_stop`` (archive flush, Issue #1423),
@@ -259,7 +259,9 @@ def test_learning_py_knows_nothing_about_v4() -> None:
 
 
 def test_api_py_only_exposes_v4_read_only() -> None:
-    allowed_funcs = {"ClimateAdvisorPredictionAccuracyView", "ClimateAdvisorEnginesView"}
+    # Issue #1870: live_readings_view names the Status cards' sensors with v4_indoor_sensors_meta, the call the Status
+    # chart's payload already makes (display only: name, role and the sensor v4 calls primary; nothing decides on it).
+    allowed_funcs = {"ClimateAdvisorPredictionAccuracyView", "ClimateAdvisorEnginesView", "live_readings_view"}
     stray = [
         f"line {getattr(n, 'lineno', '?')} {name} in {'.'.join(where) or '<module>'}"
         for n, name, where in _references(_tree(_PKG / "api.py"))

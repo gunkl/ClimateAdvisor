@@ -4,7 +4,8 @@
      - "For you" / "CA next": the status payload's next_action / next_automation_action / next_automation_time
        (the operation timeline is authoritative for them since R3b; nothing here recomputes them);
      - the reading cards (per indoor sensor, outdoor sensor against the
-       weather service, today, doors / windows with the fan, occupancy with the comfort score);
+       weather service, today, doors / windows with the fan, occupancy with the comfort score), from the status
+       payload's readings now (Issue #1870), redrawn on every status poll;
      - the temperature chart: the shared module chart_v2.js;
      - "Next 24 hours": the operation timeline's steps (chart_v2.js renderPlanList), with the nat-vent cycling range;
      - "Tonight in the bedroom" on GET /api/climate_advisor/night_strategy (nd_night_card.js);
@@ -21,6 +22,26 @@
   function latestReading(cd, sid) {
     var arr = ((cd || {}).actual_indoor_sensors || {})[sid];
     return arr && arr.length ? arr[arr.length - 1] : null;
+  }
+  // Issue #1870: a sensor card shows the status payload's reading now ({temp, time: when it was read}); the chart's last
+  // point (up to 30 minutes old, an hourly mean on the week / month ranges, or the end of a past window) only when the
+  // sensor has no reading now. Which sensors get a card comes from the payload too (indoor_sensors_meta, named like the
+  // chart names them), so the cards are the same before the chart data arrives, after it, and on every range.
+  function sensorReading(d, cd, sid) {
+    var now = (d || {}).indoor_sensors_now;
+    if (now && now[sid] != null) return { temp: now[sid], time: d.indoor_sensors_now_at };
+    return latestReading(cd, sid);
+  }
+  function sensorMetas(d, cd) {
+    var live = (d || {}).indoor_sensors_meta;
+    if (live && live.length) return live;
+    // a payload without the sensors (an older Climate Advisor, or a failed read): the chart's sensors that have a reading
+    return ((cd || {}).indoor_sensors || []).filter(function (m) { return latestReading(cd, m.id); });
+  }
+  // The weather service's figure for this hour: the status payload's (live) when it sends the field, else the
+  // chart's newest logged one.
+  function serviceFigure(d, cd) {
+    return d && Object.prototype.hasOwnProperty.call(d, 'weather_service_now') ? d.weather_service_now : serviceNow(cd);
   }
   function serviceNow(cd) {
     if (!cd) return null;
@@ -200,25 +221,25 @@
       statusLine += '<div class="n" id="status-fireplace-tail">' + esc(t('fireplace_tail')) + '</div>';
     }
     var cards = [];
-    var metas = ((cd || {}).indoor_sensors || []).filter(function (m) { return latestReading(cd, m.id); });
+    var metas = sensorMetas(d, cd);
     if (!metas.length) {
       cards.push(tile('status-card-hallway', t('card_indoor_hvac'), indoor, hvacNote + statusLine +
         (d.sleep_indoor_sensor_active ? '<div class="n" id="status-sleep-sensor">' + esc(t('reads_bedroom_sleep')) + '</div>' : '')));
     } else {
       var holder = metas.filter(function (m) { return m.role_code === 'thermostat'; })[0] || metas.filter(function (m) { return m.primary; })[0] || metas[0];
       metas.forEach(function (m, i) {
-        var r = latestReading(cd, m.id), isBed = m.role_code === 'bedroom_sensor';
+        var r = sensorReading(d, cd, m.id) || {}, isBed = m.role_code === 'bedroom_sensor';
         var reads = recal && recal.entity ? m.id === recal.entity
           : isBed ? !!d.sleep_indoor_sensor_active : (m.primary && !d.sleep_indoor_sensor_active);
         var id = m === holder ? 'status-card-hallway' : isBed ? 'status-card-bedroom' : 'status-card-sensor-' + i;
         var note = (m === holder ? hvacNote + statusLine : '') +
           (reads ? '<div class="n"' + (isBed ? ' id="status-sleep-sensor"' : '') + '>' + esc(t('reads_this_sensor')) + '</div>'
             : isBed ? '<div class="n" id="status-sleep-sensor">' + esc(t('reads_in_sleep')) + '</div>' : '');
-        cards.push(tile(id, t('sensor_head', { name: m.name, role: roleText(m) }), temp1(r.temp), note, t('logged_at', { time: ND.fmtTime(r.time) })));
+        cards.push(tile(id, t('sensor_head', { name: m.name, role: roleText(m) }), temp1(r.temp), note, r.time ? t('logged_at', { time: ND.fmtTime(r.time) }) : ''));
       });
     }
     // Outdoor sensor against the weather service (and the corrected forecast once v4 is shown).
-    var svc = serviceNow(cd), v4 = (cd || {}).v4 || {};
+    var svc = serviceFigure(d, cd), v4 = (cd || {}).v4 || {};
     var corr = v4.ready && v4.corrected_outdoor && v4.corrected_outdoor.future && v4.corrected_outdoor.future.length ? v4.corrected_outdoor.future[0].temp : null;
     var outNote = '';
     if (svc != null && d.outdoor_temp != null) {

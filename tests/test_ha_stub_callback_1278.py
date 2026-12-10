@@ -91,3 +91,30 @@ def test_generated_days_do_not_keep_earlier_days_alive():
         logging.disable(logging.NOTSET)
     # The latest day may still be pinned until the next one starts; no earlier day may be.
     assert len([h for h in live_hasses() if h not in before]) <= 1
+
+
+def test_generated_days_free_a_stub_child_a_test_patched_and_restored():
+    """Issue #1874: a test's ``patch("...ir.async_delete_issue")`` puts the original child back with setattr, and the
+    parent stub's ``reset_mock()`` no longer reached it. Every later day's call to it then kept that day's FakeHass
+    alive, so the two leak guards above failed whenever such a test ran first in the same process (the unit badge)."""
+    from homeassistant.helpers import issue_registry as ir
+
+    from tools.sim_harness import replay
+    from tools.sim_harness.fake_hass import FakeHass
+    from tools.sim_harness.generator import day_seed_of, run_day
+
+    with mock.patch.object(ir, "async_delete_issue"):
+        pass
+
+    def live_hasses() -> list:
+        gc.collect()
+        return [o for o in gc.get_objects() if type(o) is FakeHass]
+
+    before = weakref.WeakSet(live_hasses())
+    replay._quiet()
+    try:
+        for i in range(3):
+            run_day(day_seed_of(1874, i), "coordinator")
+    finally:
+        logging.disable(logging.NOTSET)
+    assert len([h for h in live_hasses() if h not in before]) <= 1

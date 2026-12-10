@@ -1749,7 +1749,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1230 R6b: the engine reads the primary engine's thermal-model scalars through this live provider (it
         # never names an engine); None on a bare engine (headless tools) = its own ``_thermal_model``.
         self.automation_engine._control_model_provider = self.control_thermal_model
-        self.automation_engine._bedtime_advice_provider = self._bedtime_advice_holds_at  # Issue #1876
+        self.automation_engine.set_bedtime_advice_provider(self._bedtime_advice_holds_at)  # Issue #1876
         # Issue #1517: and the primary's house model (engine-neutral stepper) for the lead times; None on a v3 zone.
         self.automation_engine._control_stepper_provider = self.control_house_stepper
         # Issue #1556/#1566: and this zone's learned thermostat fan profile for every fan_mode read/write.
@@ -25304,7 +25304,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return "fan_off_hold"
             if ae.outdoor_air_blocked():
                 return "outdoor_air"
-            if getattr(ae.humid_air_verdict(), "blocks", False):
+            if getattr(decide_sync(self, ae.humid_air_verdict), "blocks", False):
                 return "humid_air"
             outdoor = self._last_outdoor_temp
             if outdoor is not None and outdoor >= indoor:

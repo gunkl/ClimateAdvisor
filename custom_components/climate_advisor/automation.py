@@ -17798,6 +17798,11 @@ class AutomationEngine:
             bedtime_advice_holds=self._bedtime_advice_holds(now) if start_guards else False,
         )
 
+    def set_bedtime_advice_provider(self, provider: Callable[[datetime], bool] | None) -> None:
+        """Install the coordinator's "does the bedtime window advice hold at this moment?" answer (Issue #1876): the
+        coordinator owns the forecast and the projection; the engine only asks it at a start decision."""
+        self._bedtime_advice_provider = provider
+
     def _bedtime_advice_holds(self, now: datetime) -> bool:
         """Whether the bedtime window advice holds at ``now`` (Issue #1876): the coordinator's projection says open
         windows would take the sleep-window sensor below the sleep floor before wake (and nothing still needs cooling).
@@ -22588,13 +22593,13 @@ class AutomationEngine:
         # Issue #1196/#1693: a start the blower restriction refuses sends nothing (hvac_fan; with BOTH the restriction
         # is applied to the blower leg at its write).
         if fan_mode == FAN_MODE_HVAC:
-            _verdict = restriction if restriction is not None else self._hvac_fan_restriction_verdict()
-            if _verdict.reason:
+            _block = restriction.reason if restriction is not None else self._hvac_fan_restriction_block_reason()
+            if _block:
                 if acting:
-                    _LOGGER.info("Feature suppressed: HVAC fan not activated — %s (%s)", _verdict.reason, reason)
+                    _LOGGER.info("Feature suppressed: HVAC fan not activated — %s (%s)", _block, reason)
                     # A deferral recorded by an earlier attempt is moot (the start is refused, nothing is pending).
                     self._clear_fan_deferral_record("activate", "hvac_fan_restriction")
-                return FanCommandResult.SUPPRESSED, str(_verdict.reason)
+                return FanCommandResult.SUPPRESSED, str(_block)
         return None
 
     async def _activate_fan(self, *, reason: str | i18n.Msg, emit_event: bool = True) -> FanCommandResult:

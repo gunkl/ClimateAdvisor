@@ -1006,5 +1006,12 @@
   "dashboard.rooms.top_item": "{room}, {season} : {advice} ; écart {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "L’écart augmente pendant les longs cycles : la pièce est sans doute loin de l’unité de traitement d’air, ou très près.",
   "dashboard.rooms.pattern.steady": "L’écart est le même sur les cycles courts et longs : vérifiez la grille, ou cherchez ce qui la bloque.",
-  "dashboard.status.fan_ready": "{name} : refroidissement par les fenêtres prêt, démarrage à {on}"
+  "dashboard.status.fan_ready": "{name} : refroidissement par les fenêtres prêt, démarrage à {on}",
+  "dashboard.status.fan_held_humid_air": "{name} est à l’arrêt : l’air extérieur est humide",
+  "dashboard.status.fan_held_outdoor_air": "{name} est à l’arrêt : l’air extérieur est signalé comme inadapté",
+  "dashboard.status.fan_held_fireplace": "{name} est à l’arrêt tant que la cheminée est allumée",
+  "dashboard.status.fan_held_fan_off_hold": "{name} est à l’arrêt : vous l’avez éteint (en pause pour l’instant)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} est à l’arrêt : il ne fait pas plus frais dehors que dedans",
+  "dashboard.status.fan_held_toggle_floor": "{name} démarre dans quelques minutes (au moins 5 minutes entre deux commutations)",
+  "dashboard.status.fan_held_other": "{name} est à l’arrêt pour l’instant"
 }

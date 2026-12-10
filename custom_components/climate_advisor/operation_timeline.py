@@ -363,8 +363,8 @@ SENTENCES: dict[str, Sentence] = dict(
         ),
         _s(
             "natvent_start.predicted_idle",
-            "{t}: CA keeps window cooling ready and starts the {fan} when the bedroom reaches {on}.",
-            {"t": "time", "fan": "text", "on": "temp"},
+            "{t}: CA keeps window cooling ready and starts the {fan} when {room} reaches {on}.",
+            {"t": "time", "fan": "text", "on": "temp", "room": "text"},
             "the engine's nat-vent start prediction in the sleep window, below the cycling on-point (Issue #1876)",
             "only with a fan configured, a window already open and a predicted start the engine would make idle",
             "the session starts with the fan off; the in-session cycling rule starts the fan at the on-point",
@@ -562,6 +562,8 @@ _TEXT_CODES: dict[str, dict[str, str]] = {
     "old": {m: f"timeline.mode.{m}" for m in ("heat", "cool", "off")},
     "new": {m: f"timeline.mode.{m}" for m in ("heat", "cool", "off")},
     "occupancy": {"away": "timeline.occupancy.away", "vacation": "timeline.occupancy.vacation"},
+    # Issue #1876 A-F6: the room a night start reads (the bedroom with a sleep sensor configured, else the house)
+    "room": {"the bedroom": "timeline.room.bedroom", "the house": "timeline.room.house"},
 }
 
 
@@ -809,6 +811,8 @@ class TimelineSnapshot:
     # Issue #1876: the cycling on-point (internal F) when that predicted start would begin idle (a night start below the
     # on-point: the session starts with the fan off); None when the fan would start with it.
     nat_vent_predicted_fan_starts_at: float | None = None
+    # Issue #1876 A-F6: the room the night start reads ("bedroom" with a sleep sensor configured, else "house").
+    sleep_room: str = "bedroom"
     # R3b: the classification facts per local day (today, tomorrow), the one place the Analysis "Tomorrow (plan)" column
     # and the window plan for tomorrow come from. Each: date, day_type, hvac_mode, trend_direction, windows_recommended,
     # window_open_time, window_close_time, pre_condition, expected_high, expected_low (internal degrees F).
@@ -2561,7 +2565,13 @@ def build_timeline(
                 StepKind.NAT_VENT_START,
                 "natvent_start.predicted_idle",
                 "medium",
-                {"t": snap.nat_vent_predicted_start, "fan": fan, "on": _idle_on, "cause": "engine_prediction"},
+                {
+                    "t": snap.nat_vent_predicted_start,
+                    "fan": fan,
+                    "on": _idle_on,
+                    "room": "the house" if snap.sleep_room == "house" else "the bedroom",
+                    "cause": "engine_prediction",
+                },
                 target_f=_idle_on,
             )
 

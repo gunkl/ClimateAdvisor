@@ -146,5 +146,5 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Yarının sıcağından önce soğuk ısıl kütle biriktirmek için bu gece siz uyurken evi {target} değerine kadar soğutacağım — böylece klima devreye girmeden önce ev daha uzun süre idare eder.",
   "briefing.warm.windows_open_morning": "Serin sabah havasını yakalamak için pencereler açık — çapraz havalandırma klima olmadan konforu korur.",
-  "briefing.tldr.windows_close_before_bed": "  Pencereler: Yatmadan önce kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Pencereler: Yatmadan önce kapatın — ev sabaha kadar yaklaşık {temp} sıcaklığa düşer} other {Pencereler: Yatmadan önce kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer}}"
 }

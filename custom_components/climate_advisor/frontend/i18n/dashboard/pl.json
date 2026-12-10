@@ -1006,5 +1006,12 @@
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; odchylenie {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "Różnica rośnie przy długich cyklach: pokój jest prawdopodobnie daleko od centrali, albo bardzo blisko niej.",
   "dashboard.rooms.pattern.steady": "Różnica jest taka sama przy krótkich i długich cyklach: sprawdź kratkę albo poszukaj czegoś, co ją blokuje.",
-  "dashboard.status.fan_ready": "{name}: chłodzenie przez okna gotowe, ruszy przy {on}"
+  "dashboard.status.fan_ready": "{name}: chłodzenie przez okna gotowe, ruszy przy {on}",
+  "dashboard.status.fan_held_humid_air": "{name} jest wyłączony: powietrze na zewnątrz jest wilgotne",
+  "dashboard.status.fan_held_outdoor_air": "{name} jest wyłączony: powietrze zewnętrzne oznaczono jako nieodpowiednie",
+  "dashboard.status.fan_held_fireplace": "{name} jest wyłączony, gdy kominek jest włączony",
+  "dashboard.status.fan_held_fan_off_hold": "{name} jest wyłączony: wyłączono go ręcznie (na razie wstrzymany)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} jest wyłączony: na zewnątrz nie jest chłodniej niż w środku",
+  "dashboard.status.fan_held_toggle_floor": "{name} ruszy za kilka minut (co najmniej 5 minut między przełączeniami)",
+  "dashboard.status.fan_held_other": "{name} jest na razie wyłączony"
 }

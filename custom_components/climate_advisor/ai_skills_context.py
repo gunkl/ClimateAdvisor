@@ -3124,7 +3124,8 @@ def _render_bedtime_close_windows_advised(p: dict, unit: str) -> tuple[Cell, Cel
     floor = p.get("sleep_floor")
     parts: list[Cell] = []
     if isinstance(bedroom, (int, float)) and isinstance(wake, (int, float)):
-        parts.append(_m("fact_bedroom_by_morning", now=_tp(bedroom, unit, 1), wake=_tp(wake, unit, 1)))
+        room = p.get("room") if p.get("room") in ("bedroom", "house") else "bedroom"  # rows before A-F6: bedroom
+        parts.append(_m("fact_bedroom_by_morning", room=room, now=_tp(bedroom, unit, 1), wake=_tp(wake, unit, 1)))
     if isinstance(floor, (int, float)):
         parts.append(_m("fact_floor", floor=_tp(floor, unit)))
     return _m("bedtime_close_windows_advised"), _join(parts)

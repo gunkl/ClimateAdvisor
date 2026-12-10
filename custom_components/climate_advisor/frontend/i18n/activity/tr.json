@@ -598,5 +598,5 @@
   "activity.write_outcome_superseded": "daha yeni bir komutla değiştirildi",
   "activity.fact_window_cooling_ready": "pencereyle serinletme hazır, fan {temp} sıcaklığında başlar",
   "activity.bedtime_close_windows_advised": "Yatmadan önce pencereleri kapatmanız istendi",
-  "activity.fact_bedroom_by_morning": "yatak odası şu an {now}, pencereler açıkken sabaha yaklaşık {wake}"
+  "activity.fact_bedroom_by_morning": "{room, select, house {ev şu an {now}, pencereler açıkken sabaha yaklaşık {wake}} other {yatak odası şu an {now}, pencereler açıkken sabaha yaklaşık {wake}}}"
 }

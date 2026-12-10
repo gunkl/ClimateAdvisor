@@ -285,7 +285,7 @@
   "status.zone_lockout.cool_season": "Охолодження вимкнено: дозволено лише опалення",
   "status.zone_lockout.heat_outdoor": "Опалення вимкнено: надворі {outdoor} (вище {threshold})",
   "status.zone_lockout.heat_season": "Опалення вимкнено: дозволено лише охолодження",
-  "status.next_action.close_windows_before_bed": "Зачиніть вікна перед сном — до ранку спальня охолола б приблизно до {temp}.",
-  "status.next_action.keep_closed_tonight": "Тримайте вікна зачиненими цієї ночі — з відчиненими спальня до ранку охолола б приблизно до {temp}.",
+  "status.next_action.close_windows_before_bed": "{room, select, house {Зачиніть вікна перед сном — до ранку будинок охолов би приблизно до {temp}.} other {Зачиніть вікна перед сном — до ранку спальня охолола б приблизно до {temp}.}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {Тримайте вікна зачиненими цієї ночі — з відчиненими будинок до ранку охолов би приблизно до {temp}.} other {Тримайте вікна зачиненими цієї ночі — з відчиненими спальня до ранку охолола б приблизно до {temp}.}}",
   "status.next_automation.natural_ventilation_idle": "Природна вентиляція (вентилятор запуститься при {temp})"
 }

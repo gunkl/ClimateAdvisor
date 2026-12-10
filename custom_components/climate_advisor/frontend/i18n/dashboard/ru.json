@@ -1006,5 +1006,12 @@
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; разница {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "Разница растёт на долгих циклах: комната, вероятно, далеко от вентиляционной установки или очень близко к ней.",
   "dashboard.rooms.pattern.steady": "Разница одинакова на коротких и долгих циклах: проверьте решётку или поищите, что её закрывает.",
-  "dashboard.status.fan_ready": "{name}: охлаждение через окна готово, включится при {on}"
+  "dashboard.status.fan_ready": "{name}: охлаждение через окна готово, включится при {on}",
+  "dashboard.status.fan_held_humid_air": "{name} выключен: наружный воздух влажный",
+  "dashboard.status.fan_held_outdoor_air": "{name} выключен: наружный воздух отмечен как непригодный",
+  "dashboard.status.fan_held_fireplace": "{name} выключен, пока горит камин",
+  "dashboard.status.fan_held_fan_off_hold": "{name} выключен: вы его выключили (пока на паузе)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} выключен: снаружи не прохладнее, чем внутри",
+  "dashboard.status.fan_held_toggle_floor": "{name} включится через несколько минут (не менее 5 минут между переключениями)",
+  "dashboard.status.fan_held_other": "{name} пока выключен"
 }

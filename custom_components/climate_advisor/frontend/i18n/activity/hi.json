@@ -598,5 +598,5 @@
   "activity.write_outcome_superseded": "नए आदेश से बदल दिया गया",
   "activity.fact_window_cooling_ready": "खिड़की से ठंडक तैयार, पंखा {temp} पर चलेगा",
   "activity.bedtime_close_windows_advised": "सोने से पहले खिड़कियाँ बंद करने को कहा",
-  "activity.fact_bedroom_by_morning": "शयनकक्ष अभी {now}, खिड़कियाँ खुली रहें तो सुबह तक लगभग {wake}"
+  "activity.fact_bedroom_by_morning": "{room, select, house {घर अभी {now}, खिड़कियाँ खुली रहें तो सुबह तक लगभग {wake}} other {शयनकक्ष अभी {now}, खिड़कियाँ खुली रहें तो सुबह तक लगभग {wake}}}"
 }

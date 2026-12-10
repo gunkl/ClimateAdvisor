@@ -1006,5 +1006,12 @@
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; verschil {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "Het verschil groeit bij lange cycli: de kamer ligt waarschijnlijk ver van de luchtbehandelingskast, of er juist heel dichtbij.",
   "dashboard.rooms.pattern.steady": "Het verschil is even groot bij korte en lange cycli: controleer het rooster, of zoek naar iets dat het blokkeert.",
-  "dashboard.status.fan_ready": "{name}: raamkoeling klaar, start bij {on}"
+  "dashboard.status.fan_ready": "{name}: raamkoeling klaar, start bij {on}",
+  "dashboard.status.fan_held_humid_air": "{name} staat uit: de buitenlucht is vochtig",
+  "dashboard.status.fan_held_outdoor_air": "{name} staat uit: de buitenlucht is als ongeschikt gemarkeerd",
+  "dashboard.status.fan_held_fireplace": "{name} staat uit zolang de haard aan is",
+  "dashboard.status.fan_held_fan_off_hold": "{name} staat uit: u heeft hem uitgezet (voorlopig gepauzeerd)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} staat uit: buiten is het niet koeler dan binnen",
+  "dashboard.status.fan_held_toggle_floor": "{name} start over enkele minuten (minstens 5 minuten tussen schakelingen)",
+  "dashboard.status.fan_held_other": "{name} staat voorlopig uit"
 }

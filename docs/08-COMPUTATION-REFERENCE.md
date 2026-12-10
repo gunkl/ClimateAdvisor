@@ -3957,11 +3957,27 @@ the fan stays off, and the in-session cycling rule above switches it on at the o
 - **Economizer:** gated off while any nat-vent session is active (unchanged); a night start below the on-point is far
   below its `comfort_cool` entry anyway. **Soft start (#540):** needs indoor above `comfort_cool`, which is above the
   night on-point on any valid band, so a night soft start always runs its fan; it goes through the same rule.
+- **Refusals, one list** (review B-F2): the idle start, `_activate_fan()` and the pause's take-over check all read
+  `AutomationEngine._fan_start_refusal()` (no fan, fireplace, the occupant's fan override, fan-off hold, an occupant
+  press settling, a protected thermostat change, already running, indoor unreadable, fan switch gave up, a sealed house
+  for a whole-house-fan-only install, the blower restriction), in that order. A fan already running is never reported
+  as an idle start: the start inputs carry the real fan state and the idle path hands a running fan to
+  `_activate_fan()` (`ALREADY_IN_STATE`).
+- **No coexistence with the bedtime advice** (owner decision 2026-12-10): while the bedtime window advice holds (below),
+  every start site's FSM question carries `bedtime_advice_holds` and the start is vetoed
+  (`VETO_BEDTIME_CLOSE_WINDOWS`, INFO `Nat vent skipped: bedtime window advice holds`); the open window then pauses
+  HVAC like any refused start. So no session (idle or with its fan) starts on a night the advice says to close up, and
+  Status / Next Automation / the plan never say "window cooling ready" while the advice says close. A session already
+  running when the advice begins (a warm evening's day session) is not ended.
 - **Surfaces:** the start rows (`sensor_opened` natural_ventilation, `nat_vent_reactivated_while_paused`) carry
-  `fan_starts_at` (the on-point) and read "window cooling ready, fan starts at X"; the Status fan line reads
-  "{fan}: window cooling ready, fan starts at X" whenever the session's fan is off; the Next Automation card and the
-  plan read "Natural ventilation (fan starts at X)" (`natvent_start.predicted_idle`) when the engine's predicted start
-  would begin idle.
+  `fan_starts_at` (the on-point) and read "window cooling ready, fan starts at X" (never when the fan already runs);
+  the Status fan line reads "{fan}: window cooling ready, fan starts at X" only when the room is below the on-point
+  (the cycling rule is what keeps the fan off); otherwise it names the block (`coordinator.nat_vent_fan_held()`:
+  humid air, outdoor air not suitable, fireplace, the occupant's fan-off pause, outside not cooler, the 5-minute switch
+  floor, other). The Next Automation card and the plan read "Natural ventilation (fan starts at X)"
+  (`natvent_start.predicted_idle`) when the engine's predicted start would begin idle (`_predict_nat_vent_start`
+  returns `(start, fan_starts_at)`); in the sleep window the prediction reads the predicted curve shifted by today's
+  bedroom-vs-main difference when a sleep sensor is configured, so it judges the same room as the live start.
 
 ### Bedtime window advice (Issue #1876)
 
@@ -3979,13 +3995,21 @@ bedroom would drop to about X by morning." Advice only.
 - **Cooling-need permit** (`cooling_still_needed`): no advice while the bedroom is above the middle of the comfort band
   or the next 24 hours reach `comfort_cool + natural_vent_delta` (a day hot enough that a cool night is worth it).
   The four harmful October/November nights had a 74-75 °F forecast max, under that threshold.
-- **Surfaces:** windows gate (`windows_recommended` cleared, planned window period ends; only clears), the Next Action
-  card (`close_windows_before_bed` with a window open; any invitation to open becomes `keep_closed_tonight`), the
-  briefing Windows row (when the advice holds as it is written), and one notice per night on the 5-minute tick
-  (`_tick_bedtime_windows_notice`: window open past its delay, `door_window_pause` push preference, no email, not while
-  away / vacation, keyed on the wake date in memory; during a CA session it counts as that session's close-windows
-  advice) with an Activity row `bedtime_close_windows_advised`. One INFO log per outcome change
-  (`Bedtime window advice: outcome=...`).
+- **Surfaces** (review A-F1: "before bed" only before bed, and only when there is something to say):
+  - windows gate: `windows_recommended` cleared while the advice holds (lead and night; planned window period ends;
+    only clears, the next classification after wake restores it);
+  - the Next Action card: `close_windows_before_bed` only before the sleep time with a window open; at any time in the
+    period an invitation to open becomes `keep_closed_tonight` ("Keep the windows closed tonight ...");
+  - the briefing Windows row: only before the sleep time and only with a window open or the day's forecast
+    recommending windows (so the 06:00 briefing on a cold night with everything shut never says "close before bed");
+  - one notice per night (`_tick_bedtime_windows_notice`): before the sleep time only, a window open past its delay,
+    keyed on the wake date in memory, through the ONE close-the-windows sender and gate shared with the humid (#1692)
+    and blower (#1142 D7) pushes (`AutomationEngine.close_windows_notice` / `close_windows_notice_refusal`: one per
+    ventilation session, none within 60 minutes of another of any kind; `door_window_pause` preference, no email),
+    with an Activity row `bedtime_close_windows_advised`;
+  - the start veto above (no session while the advice holds).
+- **Wording:** "the bedroom" when a sleep sensor is configured, else "the house" (ICU `room` select; the timeline's
+  `timeline.room.*`). One INFO log per outcome change (`Bedtime window advice: outcome=...`).
 
 ### Phase 2 Note
 

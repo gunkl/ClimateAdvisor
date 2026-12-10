@@ -598,5 +598,5 @@
   "activity.write_outcome_superseded": "더 새로운 명령으로 대체됨",
   "activity.fact_window_cooling_ready": "창문 냉방 준비됨, 팬은 {temp}에서 시작",
   "activity.bedtime_close_windows_advised": "잠들기 전에 창문을 닫도록 안내함",
-  "activity.fact_bedroom_by_morning": "침실 현재 {now}, 창문을 열어 두면 아침에 약 {wake}"
+  "activity.fact_bedroom_by_morning": "{room, select, house {집 현재 {now}, 창문을 열어 두면 아침에 약 {wake}} other {침실 현재 {now}, 창문을 열어 두면 아침에 약 {wake}}}"
 }

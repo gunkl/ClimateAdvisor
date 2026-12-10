@@ -1006,5 +1006,12 @@
   "dashboard.rooms.top_item": "{room}、{season}：{advice}；差 {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "長時間の運転でずれが大きくなります。部屋が空調機から遠い、または非常に近い可能性があります。",
   "dashboard.rooms.pattern.steady": "短い運転でも長い運転でもずれは同じです。吹出口を確認するか、ふさいでいる物がないか探してください。",
-  "dashboard.status.fan_ready": "{name}：窓による冷却の準備完了、{on}で始動"
+  "dashboard.status.fan_ready": "{name}：窓による冷却の準備完了、{on}で始動",
+  "dashboard.status.fan_held_humid_air": "{name}は停止中：外気の湿度が高いため",
+  "dashboard.status.fan_held_outdoor_air": "{name}は停止中：外気が不適と設定されています",
+  "dashboard.status.fan_held_fireplace": "暖炉の使用中は{name}は停止します",
+  "dashboard.status.fan_held_fan_off_hold": "{name}は停止中：手動でオフにされました（一時停止中）",
+  "dashboard.status.fan_held_outdoor_warmer": "{name}は停止中：外気が室内より涼しくありません",
+  "dashboard.status.fan_held_toggle_floor": "{name}は数分後に始動します（切り替えの間隔は最低5分）",
+  "dashboard.status.fan_held_other": "{name}は現在停止中"
 }

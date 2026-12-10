@@ -1006,5 +1006,12 @@
   "dashboard.rooms.top_item": "{room}，{season}：{advice}；偏差 {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "长时间运行时差距变大：房间可能离空气处理机组很远，或非常近。",
   "dashboard.rooms.pattern.steady": "短时和长时运行的差距相同：请检查出风口，或查看是否有东西挡住了它。",
-  "dashboard.status.fan_ready": "{name}：开窗降温已就绪，{on}时启动"
+  "dashboard.status.fan_ready": "{name}：开窗降温已就绪，{on}时启动",
+  "dashboard.status.fan_held_humid_air": "{name}已停止：室外空气潮湿",
+  "dashboard.status.fan_held_outdoor_air": "{name}已停止：室外空气被标记为不适合",
+  "dashboard.status.fan_held_fireplace": "壁炉开启期间{name}停止",
+  "dashboard.status.fan_held_fan_off_hold": "{name}已停止：您手动关闭了它（暂时暂停）",
+  "dashboard.status.fan_held_outdoor_warmer": "{name}已停止：室外不比室内凉",
+  "dashboard.status.fan_held_toggle_floor": "{name}将在几分钟后启动（两次切换至少间隔5分钟）",
+  "dashboard.status.fan_held_other": "{name}暂时停止"
 }

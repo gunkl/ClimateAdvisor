@@ -187,7 +187,9 @@
   "timeline.weekday.wed": "बुध",
   "timeline.when.at": "{t}",
   "timeline.when.other_day": "{weekday} {t}",
-  "timeline.step.natvent_start.predicted_idle": "{t}: CA खिड़की से ठंडक तैयार रखता है और शयनकक्ष {on} पर पहुँचने पर {fan} चलाता है।",
-  "timeline.step_short.natvent_start.predicted_idle": "खिड़की से ठंडक तैयार रखता है और शयनकक्ष {on} पर पहुँचने पर {fan} चलाता है।",
-  "timeline.next_automation.natvent_start.predicted_idle": "प्राकृतिक वेंटिलेशन (पंखा {temp} पर चलेगा)"
+  "timeline.step.natvent_start.predicted_idle": "{t}: CA खिड़की से ठंडक तैयार रखता है और {room} {on} पर पहुँचने पर {fan} चलाता है।",
+  "timeline.step_short.natvent_start.predicted_idle": "खिड़की से ठंडक तैयार रखता है और {room} {on} पर पहुँचने पर {fan} चलाता है।",
+  "timeline.next_automation.natvent_start.predicted_idle": "प्राकृतिक वेंटिलेशन (पंखा {temp} पर चलेगा)",
+  "timeline.room.bedroom": "शयनकक्ष",
+  "timeline.room.house": "घर"
 }

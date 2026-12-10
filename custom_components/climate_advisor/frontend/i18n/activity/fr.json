@@ -598,5 +598,5 @@
   "activity.write_outcome_superseded": "remplacée par une commande plus récente",
   "activity.fact_window_cooling_ready": "refroidissement par les fenêtres prêt, le ventilateur démarre à {temp}",
   "activity.bedtime_close_windows_advised": "Vous a demandé de fermer les fenêtres avant le coucher",
-  "activity.fact_bedroom_by_morning": "chambre à {now} maintenant, environ {wake} au matin fenêtres ouvertes"
+  "activity.fact_bedroom_by_morning": "{room, select, house {maison à {now} maintenant, environ {wake} au matin fenêtres ouvertes} other {chambre à {now} maintenant, environ {wake} au matin fenêtres ouvertes}}"
 }

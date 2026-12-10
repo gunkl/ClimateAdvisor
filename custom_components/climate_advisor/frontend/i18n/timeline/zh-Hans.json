@@ -187,7 +187,9 @@
   "timeline.weekday.wed": "周三",
   "timeline.when.at": "{t}",
   "timeline.when.other_day": "{weekday} {t}",
-  "timeline.step.natvent_start.predicted_idle": "{t}：CA 保持开窗降温就绪，卧室达到{on}时启动{fan}。",
-  "timeline.step_short.natvent_start.predicted_idle": "保持开窗降温就绪，卧室达到{on}时启动{fan}。",
-  "timeline.next_automation.natvent_start.predicted_idle": "自然通风（风扇在{temp}时启动）"
+  "timeline.step.natvent_start.predicted_idle": "{t}：CA 保持开窗降温就绪，{room}达到{on}时启动{fan}。",
+  "timeline.step_short.natvent_start.predicted_idle": "保持开窗降温就绪，{room}达到{on}时启动{fan}。",
+  "timeline.next_automation.natvent_start.predicted_idle": "自然通风（风扇在{temp}时启动）",
+  "timeline.room.bedroom": "卧室",
+  "timeline.room.house": "室内"
 }

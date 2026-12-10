@@ -198,6 +198,7 @@ class _BriefingFacts:
     outdoor_air_blocked: bool = False
     # Issue #1876: the bedtime window advice holds: the bedroom by morning with the windows open (internal F)
     bedtime_close_f: float | None = None
+    bedtime_room: str = "bedroom"  # Issue #1876 A-F6: "bedroom" with a sleep sensor configured, else "house"
     # Issue #1488: the families this zone serves (``AutomationEngine.zone_service()``); the side it cannot serve is
     # advice, never a promise. ``raw_mode`` is the classifier's day mode before it became the mode the zone runs.
     service: zc.ZoneService = zc.FULL_SERVICE
@@ -518,6 +519,7 @@ def generate_briefing_msg(
     zone_service: zc.ZoneService | None = None,
     outdoor_air_blocked: bool = False,
     bedtime_close_windows_f: float | None = None,
+    bedtime_room: str = "bedroom",
 ) -> i18n.Msg:
     """Build the daily climate briefing as ONE message (``briefing.full.<day type>``; ``briefing.tldr`` for
     ``verbosity="tldr_only"``). ``generate_briefing()`` renders it.
@@ -600,7 +602,8 @@ def generate_briefing_msg(
             window plan and the Windows row says the outdoor air isn't suitable.
         bedtime_close_windows_f: Issue #1876 -- the bedtime window advice holds as the briefing is written: with the
             windows open the bedroom would reach the sleep floor before morning, about this temperature (internal F).
-            The Windows row says to close them before bed (advice only).
+            The Windows row says to close them before bed (advice only). ``bedtime_room``: "bedroom" when a sleep
+            sensor is configured, else "house" (the room the projection read).
 
     Returns:
         The briefing message; ``i18n.render(msg, lang)`` is the text for email or notification.
@@ -755,7 +758,7 @@ def generate_briefing_msg(
     if outdoor_air_blocked:
         facts = replace(facts, outdoor_air_blocked=True)  # Issue #1867: the Windows row says why
     if bedtime_close_windows_f is not None:
-        facts = replace(facts, bedtime_close_f=bedtime_close_windows_f)  # Issue #1876: the Windows row says so
+        facts = replace(facts, bedtime_close_f=bedtime_close_windows_f, bedtime_room=bedtime_room)  # Issue #1876
     if not service.full:
         facts = replace(facts, service=service, raw_mode=raw_mode)
         if not service.cool:
@@ -1064,7 +1067,9 @@ def _tldr_msg(
     if facts.bedtime_close_f is not None and not facts.unoccupied:
         # Issue #1876: tonight the open windows would take the bedroom below the sleep floor before morning
         windows_row = i18n.Msg(
-            "briefing.tldr.windows_close_before_bed", temp=i18n.Temp(facts.bedtime_close_f, temp_unit)
+            "briefing.tldr.windows_close_before_bed",
+            room=facts.bedtime_room,
+            temp=i18n.Temp(facts.bedtime_close_f, temp_unit),
         )
     elif c.day_type != DAY_TYPE_HOT and facts.windows_advice and c.window_open_time and facts.close is not None:
         # Issue #876: the morning OPEN time is intentionally dropped from this row -- it carries no useful

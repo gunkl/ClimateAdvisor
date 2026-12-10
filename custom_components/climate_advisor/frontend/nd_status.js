@@ -110,11 +110,18 @@
     running_manual_override: 'fan_running_manual', off_manual_override: 'fan_off_manual', running_untracked: 'fan_running_untracked',
     running_thermostat: 'fan_running_thermostat', running_fireplace: 'fan_running_fireplace', nat_vent_idle: 'fan_resting'
   };
-  function fanSentence(name, d, field) {
+  var FAN_HELD = { // #1876: why a window-cooling session's fan is off although the room is at its switch-on point
+    humid_air: 'fan_held_humid_air', outdoor_air: 'fan_held_outdoor_air', fireplace: 'fan_held_fireplace',
+    fan_off_hold: 'fan_held_fan_off_hold', outdoor_warmer: 'fan_held_outdoor_warmer', toggle_floor: 'fan_held_toggle_floor',
+    other: 'fan_held_other'
+  };
+    function fanSentence(name, d, field) {
     d = d || {};
     var code = d[field + '_code'], w = d[field + '_msg'], key = FAN_SENTENCE[code];
     var plain = !(w && w.key === 'status.fan_status.compound');
     // #1876: a window-cooling session waiting for its fan (a night start, or between runs) says where the fan starts
+    // (A-F4) only when the cycling rule is what keeps the fan off; otherwise name what holds it
+    if (code === 'nat_vent_idle' && plain && FAN_HELD[d.nat_vent_fan_held]) return t(FAN_HELD[d.nat_vent_fan_held], { name: name });
     if (code === 'nat_vent_idle' && plain && d.nat_vent_on_threshold != null) {
       return t('fan_ready', { name: name, on: num(Math.round(d.nat_vent_on_threshold), 0) + sym() });
     }

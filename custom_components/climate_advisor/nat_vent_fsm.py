@@ -98,6 +98,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 
+from .bedtime_window_advice import VETO_BEDTIME_CLOSE_WINDOWS
 from .nat_vent_cycling import NatVentCyclingInputs, decide_nat_vent_cycling
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
 from .nat_vent_gate import (
@@ -217,6 +218,11 @@ class NatVentFsmInputs:
     # ``fan_hardware_active=False``; ``decide_nat_vent_cycling()`` then answers whether the fan starts with the
     # session. ``None`` (by day, and every non-start caller): a start runs the fan as before.
     start_idle_cycling: NatVentCyclingInputs | None = None
+    # Issue #1876 (owner decision 2026-12-10): the bedtime window advice holds for this moment (open windows would take
+    # the sleep-window sensor below the sleep floor before wake, no cooling need): a start is vetoed
+    # (``VETO_BEDTIME_CLOSE_WINDOWS``) so no session says "window cooling ready" while the advice says close up. Only
+    # the start questions set it (``start_guards``).
+    bedtime_advice_holds: bool = False
 
 
 @dataclass(frozen=True)
@@ -486,6 +492,8 @@ def _transition_from_inactive(current_state: NatVentLifecycleState, event: NatVe
             veto = NatVentStartVeto(NO_WORKING_FAN)
         elif inputs.start_veto is not None:
             veto = decide_nat_vent_start_veto(inputs.start_veto)
+        if veto is None and inputs.bedtime_advice_holds:
+            veto = NatVentStartVeto(VETO_BEDTIME_CLOSE_WINDOWS)  # Issue #1876
     if veto is not None:
         return NatVentTransition(
             from_state=current_state,

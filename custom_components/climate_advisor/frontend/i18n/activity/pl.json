@@ -598,5 +598,5 @@
   "activity.write_outcome_superseded": "zastąpione nowszym poleceniem",
   "activity.fact_window_cooling_ready": "chłodzenie przez okna gotowe, wentylator ruszy przy {temp}",
   "activity.bedtime_close_windows_advised": "Poproszono o zamknięcie okien przed snem",
-  "activity.fact_bedroom_by_morning": "sypialnia teraz {now}, rano ok. {wake} przy otwartych oknach"
+  "activity.fact_bedroom_by_morning": "{room, select, house {dom teraz {now}, rano ok. {wake} przy otwartych oknach} other {sypialnia teraz {now}, rano ok. {wake} przy otwartych oknach}}"
 }

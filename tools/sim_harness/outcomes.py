@@ -231,7 +231,10 @@ UNMAPPED_PRODUCTION_EVENTS: frozenset[str] = frozenset(
         # door/window pause or the night session holds the thermostat), so mapping it would only let an advice row
         # shadow a real decision under last-decision-wins. Could this let a real failure pass silently? No: every
         # HVAC/fan decision that night still emits its own mapped event and action_log entry, and the advice itself
-        # is pinned by tests/test_bedtime_window_advice_1876.py.
+        # is pinned by tests/test_bedtime_window_advice_1876.py. One side effect, also advice-only: sending it during a
+        # live ventilation session marks the session advised (the shared close-windows gate,
+        # AutomationEngine.close_windows_notice), which mutes that session's later blower "too warm, close the windows"
+        # push; no HVAC or fan command changes.
         "bedtime_close_windows_advised",
         # Issue #1432: forecast_model_changed announces which v4 model the decisions read after a nightly fit
         # (stitched CA reading or each room separately). It commands nothing itself; the decisions that read the new

@@ -598,5 +598,5 @@
   "activity.write_outcome_superseded": "sustituida por una orden más reciente",
   "activity.fact_window_cooling_ready": "enfriamiento por ventanas listo, el ventilador arranca a {temp}",
   "activity.bedtime_close_windows_advised": "Le pidió cerrar las ventanas antes de dormir",
-  "activity.fact_bedroom_by_morning": "dormitorio a {now} ahora, unos {wake} por la mañana con las ventanas abiertas"
+  "activity.fact_bedroom_by_morning": "{room, select, house {casa a {now} ahora, unos {wake} por la mañana con las ventanas abiertas} other {dormitorio a {now} ahora, unos {wake} por la mañana con las ventanas abiertas}}"
 }

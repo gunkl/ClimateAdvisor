@@ -114,6 +114,6 @@
   "notify.whf_stopped_rule2": "Climate Advisor hat den Hausventilator ausgeschaltet, weil Heizen/Kühlen danach eingeschaltet wurde. Ventilator und Heizen/Kühlen laufen nie zusammen, und die jüngste Änderung gilt.",
   "notify.whf_stopped_sealed": "Climate Advisor hat den Hausventilator ausgeschaltet, weil alle überwachten Türen und Fenster geschlossen sind. Er startet ihn erst wieder, wenn ein Fenster geöffnet wird.",
   "notify.heat_source_takeover": "{source} ist nicht erreichbar, daher heizt und kühlt {other} diese Zone, bis es wieder da ist.",
-  "notify.bedtime_close_windows": "Schließen Sie die Fenster vor dem Schlafengehen — das Schlafzimmer würde bis morgen auf etwa {temp} abkühlen.",
+  "notify.bedtime_close_windows": "{room, select, house {Schließen Sie die Fenster vor dem Schlafengehen — das Haus würde bis morgen auf etwa {temp} abkühlen.} other {Schließen Sie die Fenster vor dem Schlafengehen — das Schlafzimmer würde bis morgen auf etwa {temp} abkühlen.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — Fenster vor dem Schlafengehen schließen"
 }

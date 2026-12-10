@@ -1006,5 +1006,12 @@
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; 차이 {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "긴 운전에서 차이가 커집니다. 방이 공조기에서 멀거나 아주 가까울 가능성이 큽니다.",
   "dashboard.rooms.pattern.steady": "짧은 운전과 긴 운전에서 차이가 같습니다. 송풍구를 확인하거나 막고 있는 것이 없는지 찾아보세요.",
-  "dashboard.status.fan_ready": "{name}: 창문 냉방 준비됨, {on}에서 시작"
+  "dashboard.status.fan_ready": "{name}: 창문 냉방 준비됨, {on}에서 시작",
+  "dashboard.status.fan_held_humid_air": "{name} 꺼짐: 바깥 공기가 습함",
+  "dashboard.status.fan_held_outdoor_air": "{name} 꺼짐: 바깥 공기가 부적합으로 표시됨",
+  "dashboard.status.fan_held_fireplace": "벽난로 사용 중에는 {name} 꺼짐",
+  "dashboard.status.fan_held_fan_off_hold": "{name} 꺼짐: 직접 끄셨습니다(일시 중지 중)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} 꺼짐: 바깥이 실내보다 시원하지 않음",
+  "dashboard.status.fan_held_toggle_floor": "{name}은(는) 몇 분 후 시작(전환 간격 최소 5분)",
+  "dashboard.status.fan_held_other": "{name} 현재 꺼짐"
 }

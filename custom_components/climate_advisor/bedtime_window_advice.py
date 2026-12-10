@@ -30,6 +30,10 @@ ADVICE_STAYS_ABOVE = "stays_above_floor"
 ADVICE_COOLING_NEEDED = "cooling_needed"
 ADVICE_NO_DATA = "no_data"
 
+# The nat-vent start veto while the advice holds (Issue #1876, owner decision 2026-12-10): a window-cooling session
+# and a "close the windows" push must not coexist: no session (idle or fan) starts while the advice says close up.
+VETO_BEDTIME_CLOSE_WINDOWS = "bedtime_close_windows"
+
 
 def open_window_rate(model: Mapping[str, Any] | None) -> VentRate:
     """The windows-only venting rate (Issue #1876): the learned ``k_vent_window``, else

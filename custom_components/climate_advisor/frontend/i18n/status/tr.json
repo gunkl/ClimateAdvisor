@@ -285,7 +285,7 @@
   "status.zone_lockout.cool_season": "Soğutma kapalı: yalnızca ısıtmaya izin var",
   "status.zone_lockout.heat_outdoor": "Isıtma kapalı: dışarısı {outdoor} ({threshold} üstünde)",
   "status.zone_lockout.heat_season": "Isıtma kapalı: yalnızca soğutmaya izin var",
-  "status.next_action.close_windows_before_bed": "Yatmadan önce pencereleri kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer.",
-  "status.next_action.keep_closed_tonight": "Bu gece pencereleri kapalı tutun — açık kalırsa yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer.",
+  "status.next_action.close_windows_before_bed": "{room, select, house {Yatmadan önce pencereleri kapatın — ev sabaha kadar yaklaşık {temp} sıcaklığa düşer.} other {Yatmadan önce pencereleri kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer.}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {Bu gece pencereleri kapalı tutun — açık kalırsa ev sabaha kadar yaklaşık {temp} sıcaklığa düşer.} other {Bu gece pencereleri kapalı tutun — açık kalırsa yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer.}}",
   "status.next_automation.natural_ventilation_idle": "Doğal havalandırma (fan {temp} sıcaklığında başlar)"
 }

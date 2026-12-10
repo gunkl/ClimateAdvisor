@@ -598,5 +598,5 @@
   "activity.write_outcome_superseded": "replaced by a newer command",
   "activity.fact_window_cooling_ready": "window cooling ready, fan starts at {temp}",
   "activity.bedtime_close_windows_advised": "Asked you to close the windows before bed",
-  "activity.fact_bedroom_by_morning": "bedroom {now} now, about {wake} by morning with the windows open"
+  "activity.fact_bedroom_by_morning": "{room, select, house {house {now} now, about {wake} by morning with the windows open} other {bedroom {now} now, about {wake} by morning with the windows open}}"
 }

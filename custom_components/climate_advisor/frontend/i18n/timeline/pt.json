@@ -187,7 +187,9 @@
   "timeline.weekday.wed": "qua",
   "timeline.when.at": "{t}",
   "timeline.when.other_day": "{weekday} {t}",
-  "timeline.step.natvent_start.predicted_idle": "{t}: o CA mantém o arrefecimento pelas janelas pronto e liga a {fan} quando o quarto chega a {on}.",
-  "timeline.step_short.natvent_start.predicted_idle": "Mantém o arrefecimento pelas janelas pronto e liga a {fan} quando o quarto chega a {on}.",
-  "timeline.next_automation.natvent_start.predicted_idle": "Ventilação natural (a ventoinha arranca a {temp})"
+  "timeline.step.natvent_start.predicted_idle": "{t}: o CA mantém o arrefecimento pelas janelas pronto e liga a {fan} quando {room} chega a {on}.",
+  "timeline.step_short.natvent_start.predicted_idle": "Mantém o arrefecimento pelas janelas pronto e liga a {fan} quando {room} chega a {on}.",
+  "timeline.next_automation.natvent_start.predicted_idle": "Ventilação natural (a ventoinha arranca a {temp})",
+  "timeline.room.bedroom": "o quarto",
+  "timeline.room.house": "a casa"
 }

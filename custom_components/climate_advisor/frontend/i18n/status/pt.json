@@ -285,7 +285,7 @@
   "status.zone_lockout.cool_season": "Arrefecimento desligado: só aquecimento permitido",
   "status.zone_lockout.heat_outdoor": "Aquecimento desligado: exterior {outdoor} (acima de {threshold})",
   "status.zone_lockout.heat_season": "Aquecimento desligado: só arrefecimento permitido",
-  "status.next_action.close_windows_before_bed": "Feche as janelas antes de dormir — o quarto desceria para cerca de {temp} de manhã.",
-  "status.next_action.keep_closed_tonight": "Mantenha as janelas fechadas esta noite — abertas, o quarto desceria para cerca de {temp} de manhã.",
+  "status.next_action.close_windows_before_bed": "{room, select, house {Feche as janelas antes de dormir — a casa desceria para cerca de {temp} de manhã.} other {Feche as janelas antes de dormir — o quarto desceria para cerca de {temp} de manhã.}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {Mantenha as janelas fechadas esta noite — abertas, a casa desceria para cerca de {temp} de manhã.} other {Mantenha as janelas fechadas esta noite — abertas, o quarto desceria para cerca de {temp} de manhã.}}",
   "status.next_automation.natural_ventilation_idle": "Ventilação natural (a ventoinha arranca a {temp})"
 }

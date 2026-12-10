@@ -1006,5 +1006,12 @@
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; offset {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "The gap grows on long runs: the room is likely far from the air handler, or very close to it.",
   "dashboard.rooms.pattern.steady": "The gap is the same on short and long runs: check the register, or look for something blocking it.",
-  "dashboard.status.fan_ready": "{name}: window cooling ready, fan starts at {on}"
+  "dashboard.status.fan_ready": "{name}: window cooling ready, fan starts at {on}",
+  "dashboard.status.fan_held_humid_air": "{name} is off: the outside air is humid",
+  "dashboard.status.fan_held_outdoor_air": "{name} is off: the outdoor air is marked not suitable",
+  "dashboard.status.fan_held_fireplace": "{name} is off while the fireplace is on",
+  "dashboard.status.fan_held_fan_off_hold": "{name} is off: you switched it off (paused for now)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} is off: outside is not cooler than inside",
+  "dashboard.status.fan_held_toggle_floor": "{name} starts in a few minutes (at least 5 minutes between switches)",
+  "dashboard.status.fan_held_other": "{name} is off for now"
 }

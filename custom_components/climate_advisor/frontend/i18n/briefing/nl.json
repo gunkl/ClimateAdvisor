@@ -146,5 +146,5 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Vanavond koel ik het huis tot {target} terwijl je slaapt, om koude thermische massa op te bouwen vóór de hitte van morgen — zodat het huis langer doorkoelt voordat de airco hoeft in te grijpen.",
   "briefing.warm.windows_open_morning": "De ramen staan open om de koele ochtendlucht op te vangen — kruisventilatie houdt het comfortabel zonder airco.",
-  "briefing.tldr.windows_close_before_bed": "  Ramen: Sluiten voor het slapengaan — de slaapkamer zou 's ochtends tot ongeveer {temp} afkoelen"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Ramen: Sluiten voor het slapengaan — het huis zou 's ochtends tot ongeveer {temp} afkoelen} other {Ramen: Sluiten voor het slapengaan — de slaapkamer zou 's ochtends tot ongeveer {temp} afkoelen}}"
 }

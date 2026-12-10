@@ -114,6 +114,6 @@
   "notify.whf_stopped_rule2": "Climate Advisor turned off the whole-house fan because the heating/cooling was turned on after it. The fan and the heating/cooling are never run together, and the most recent change wins.",
   "notify.whf_stopped_sealed": "Climate Advisor turned off the whole-house fan because every monitored door and window is closed. It will not restart the fan until a window opens.",
   "notify.heat_source_takeover": "{source} is unavailable, so {other} now heats and cools this zone until it is back.",
-  "notify.bedtime_close_windows": "Close the windows before bed — the bedroom would drop to about {temp} by morning.",
+  "notify.bedtime_close_windows": "{room, select, house {Close the windows before bed — the house would drop to about {temp} by morning.} other {Close the windows before bed — the bedroom would drop to about {temp} by morning.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — close the windows before bed"
 }

@@ -285,7 +285,7 @@
   "status.zone_lockout.cool_season": "कूलिंग बंद: केवल हीटिंग की अनुमति",
   "status.zone_lockout.heat_outdoor": "हीटिंग बंद: बाहर {outdoor} ({threshold} से अधिक)",
   "status.zone_lockout.heat_season": "हीटिंग बंद: केवल कूलिंग की अनुमति",
-  "status.next_action.close_windows_before_bed": "सोने से पहले खिड़कियाँ बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।",
-  "status.next_action.keep_closed_tonight": "आज रात खिड़कियाँ बंद रखें — खुली रहीं तो सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।",
+  "status.next_action.close_windows_before_bed": "{room, select, house {सोने से पहले खिड़कियाँ बंद करें — सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा।} other {सोने से पहले खिड़कियाँ बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {आज रात खिड़कियाँ बंद रखें — खुली रहीं तो सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा।} other {आज रात खिड़कियाँ बंद रखें — खुली रहीं तो सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।}}",
   "status.next_automation.natural_ventilation_idle": "प्राकृतिक वेंटिलेशन (पंखा {temp} पर चलेगा)"
 }

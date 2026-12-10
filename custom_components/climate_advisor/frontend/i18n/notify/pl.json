@@ -114,6 +114,6 @@
   "notify.whf_stopped_rule2": "Climate Advisor wyłączył wentylator całego domu, ponieważ po nim włączono ogrzewanie/chłodzenie. Wentylator i ogrzewanie/chłodzenie nigdy nie działają razem, a obowiązuje ostatnia zmiana.",
   "notify.whf_stopped_sealed": "Climate Advisor wyłączył wentylator całego domu, ponieważ wszystkie monitorowane drzwi i okna są zamknięte. Nie uruchomi go ponownie, dopóki nie zostanie otwarte okno.",
   "notify.heat_source_takeover": "{source} jest niedostępny, więc {other} grzeje i chłodzi tę strefę, dopóki nie wróci.",
-  "notify.bedtime_close_windows": "Zamknij okna przed snem — do rana sypialnia spadłaby do ok. {temp}.",
+  "notify.bedtime_close_windows": "{room, select, house {Zamknij okna przed snem — do rana dom spadłby do ok. {temp}.} other {Zamknij okna przed snem — do rana sypialnia spadłaby do ok. {temp}.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — zamknij okna przed snem"
 }

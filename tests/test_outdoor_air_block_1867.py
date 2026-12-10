@@ -315,6 +315,24 @@ class TestStatusLine:
 
         assert outdoor_air_view(_engine(air=air)) is None
 
+    def test_no_line_when_the_engine_cannot_say(self):
+        from custom_components.climate_advisor.api import outdoor_air_view
+
+        class NoGetter:
+            pass
+
+        class Raises:
+            def outdoor_air_status(self):
+                raise RuntimeError("boom")
+
+        class NotADict:
+            def outdoor_air_status(self):
+                return "on"
+
+        assert outdoor_air_view(NoGetter()) is None
+        assert outdoor_air_view(Raises()) is None
+        assert outdoor_air_view(NotADict()) is None
+
 
 class TestEntityHealth:
     def test_unreadable_entity_is_reported_and_fails_open(self):

@@ -284,8 +284,8 @@
     "issue": 327
   },
   "fan_off_provenance_context_and_bookkeeping": {
-    "sha256": "1e06df652d529709eef40583d5e47882e6c0e6ec076d02be841dfa6d8fed513f",
-    "signed": "2026-07-12",
+    "sha256": "22f3c9fc4d01d9a420cf5397ff959a7c22fd2d3193ecadb727cc8571ce9648eb",
+    "signed": "2026-12-10",
     "issue": 482
   },
   "grace_full_lifecycle_clean_expiry": {
@@ -299,8 +299,8 @@
     "issue": 229
   },
   "issue-359-fan-state-machine": {
-    "sha256": "2c456304ab8289c20a91b68f8811d48c6b292cd5542760305d3dbb259b98b2a9",
-    "signed": "2026-09-02",
+    "sha256": "f46e30c435b34834d0b6aec9a567e6ebf7c332c739283925524f865b09126f68",
+    "signed": "2026-12-10",
     "issue": 359
   },
   "issue-392-natvent-ceiling-oscillation": {
@@ -314,8 +314,8 @@
     "issue": 411
   },
   "issue-427-natvent-sleep-floor-churn": {
-    "sha256": "3f76c1b8de250ad2beccfea58ecc4d2faa6c62886e8aacfa3db4597a8be43c35",
-    "signed": "2026-11-02",
+    "sha256": "7547e6d4f5c27afecd6e922c313855bda5ac4b09693b0f287945c3337d7eaa56",
+    "signed": "2026-12-10",
     "issue": 427
   },
   "issue-481-sleep-band-no-false-undertemp-incident": {
@@ -927,5 +927,15 @@
     "sha256": "f80773835a8882f8bcfb37b04f12baa863ee5c6d1fed2f91eb777f41e43c38ba",
     "signed": "2026-12-03",
     "issue": 1775
+  },
+  "whf_cold_morning_heating_no_fan_start_1872": {
+    "sha256": "7c0f8fc179fbc44212ddbc6daa9b3d3e99025199b6214bd253ae6be3955d35c3",
+    "signed": "2026-12-10",
+    "issue": 1872
+  },
+  "whf_mild_morning_precool_still_starts_1872": {
+    "sha256": "b3b5854b0e009b11370e65fab08887f25e5d9006db75003e2706905aa264ae20",
+    "signed": "2026-12-10",
+    "issue": 1872
   }
 }

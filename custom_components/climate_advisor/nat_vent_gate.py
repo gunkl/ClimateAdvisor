@@ -330,7 +330,9 @@ class NatVentStartVetoInputs:
     default, today's behaviour for a caller that builds these inputs by hand). Each abstains on missing data:
       band_mid             -> the middle of the band in force (cooling need: indoor above it)
       comfort_floor        -> the plain comfort floor in force (``NatVentBand.comfort_floor``; None = ``comfort_heat``)
-      forecast_high_24h    -> the highest forecast temperature over the next 24 h (None = no forecast)
+      forecast_high_24h    -> the highest hourly-forecast temperature over the next 24 h (None = not enough forecast)
+      day_high_max         -> the day classification's today/tomorrow high; used only when there is no hourly
+                            forecast, and only as a cooling-need permit (never to block)
       heating_minutes_recent -> minutes of hvac_action heating in the last ``NAT_VENT_RECENT_HEAT_WINDOW_H`` (None =
                             unknown)
       occupant_heat_recent -> the occupant's own heat change is in force or was made in that window
@@ -364,6 +366,7 @@ class NatVentStartVetoInputs:
     occupant_heat_recent: bool = False
     vent_rate_per_h: float | None = None
     vent_rate_source: str | None = None
+    day_high_max: float | None = None
 
 
 @dataclass(frozen=True)
@@ -394,11 +397,12 @@ class NatVentStartVeto:
 
 def nat_vent_cooling_need(inputs: NatVentStartVetoInputs) -> bool:
     """Whether there is a positive reason to vent (Issue #1872): indoor above the middle of the band in force, or a
-    forecast high over the next 24 h at or above ``comfort_cool`` (a pre-cool for tomorrow's heat). Unknown inputs
-    are no reason."""
+    forecast high over the next 24 h at or above ``comfort_cool`` (a pre-cool for tomorrow's heat; with no hourly
+    forecast, the day classification's high stands in). Unknown inputs are no reason."""
     if inputs.indoor is not None and inputs.band_mid is not None and inputs.indoor > inputs.band_mid:
         return True
-    return inputs.forecast_high_24h is not None and inputs.forecast_high_24h >= inputs.comfort_cool
+    high = inputs.forecast_high_24h if inputs.forecast_high_24h is not None else inputs.day_high_max
+    return high is not None and high >= inputs.comfort_cool
 
 
 def _heat_veto(

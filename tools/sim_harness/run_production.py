@@ -836,6 +836,18 @@ def _dispatch_event(
         # _current_classification — _async_thermostat_changed's override-detection
         # branches read self._current_classification (coordinator's own copy, not
         # engine._current_classification) to know what mode CA expects.
+        if coordinator is None:
+            # Issue #1872: a bare engine has no coordinator to hand it the classification's forecast highs, so the
+            # harness does what the coordinator's engine_facts() does (day_highs = today/tomorrow high). Without it an
+            # engine-only hot day would read "no cooling need" where production reads one (a tier divergence).
+            from custom_components.climate_advisor.engine_inputs import StaticEngineInputs  # noqa: PLC0415
+
+            _inputs = getattr(engine, "_inputs", None)
+            if isinstance(_inputs, StaticEngineInputs):
+                _inputs.day_highs = (
+                    getattr(classification, "today_high", None),
+                    getattr(classification, "tomorrow_high", None),
+                )
         if coordinator is not None:
             coordinator._current_classification = classification
             # Issue #602: mirrors the real production hook (coordinator.py's regular

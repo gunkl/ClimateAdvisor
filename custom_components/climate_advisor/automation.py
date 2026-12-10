@@ -17862,6 +17862,7 @@ class AutomationEngine:
             band_mid=(band.comfort_floor + band_ceiling) / 2.0,
             comfort_floor=band.comfort_floor,
             forecast_high_24h=facts.forecast_high_24h,
+            day_high_max=facts.day_high_max,
             heating_minutes_recent=self.heating_minutes_in_window(now),
             occupant_heat_recent=self._occupant_heat_recent(now),
             vent_rate_per_h=rate.per_h,
@@ -18089,7 +18090,7 @@ class AutomationEngine:
         repeat = (
             last is not None
             and last[0] == veto.reason
-            and 0 <= (now - last[1]).total_seconds() < NAT_VENT_HEAT_VETO_REPORT_INTERVAL_S
+            and 0 <= seconds_since(last[1], now=now) < NAT_VENT_HEAT_VETO_REPORT_INTERVAL_S
         )
 
         def _f(value: float | None, digits: int = 1) -> float | None:

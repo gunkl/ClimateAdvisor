@@ -37,7 +37,7 @@ _HOUSE = {
     "contacts": ["window"],
     "startup": "settled",
     "profile": "scripted",
-    "initial_indoor_f": 72.0,
+    "initial_indoor_f": 73.0,  # Issue #1872: above mid-band 72.5 F, so the fan start has a cooling need
     "outdoor_f": 65.0,
     "high_f": 70.0,
     "low_f": 55.0,

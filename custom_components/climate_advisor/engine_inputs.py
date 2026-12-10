@@ -91,15 +91,12 @@ def forecast_peak_next_2h(hourly: list[dict] | None, now: datetime) -> float | N
     return max(temps) if temps else None
 
 
-def forecast_high_next_24h(
-    hourly: list[dict] | None, now: datetime, day_highs: tuple[float | None, ...] = ()
-) -> float | None:
-    """The highest forecast temperature over the next 24 hours, or None with no forecast at all (Issue #1872).
+def forecast_high_next_24h(hourly: list[dict] | None, now: datetime) -> float | None:
+    """The highest hourly-forecast temperature over ``(now, now + 24 h]``, or None (Issue #1872).
 
-    The hourly forecast over ``(now, now + 24 h]`` when it reaches at least 12 hours ahead; otherwise the highest of
-    ``day_highs`` (the day classification's today/tomorrow forecast highs, which the coordinator holds from its own
-    daily forecast). The daily fallback can only read higher than the next 24 hours really are, so it errs toward
-    "cooling may be needed", which lets a start through rather than blocking it.
+    None unless the hourly forecast reaches at least 12 hours ahead: a short or missing forecast cannot say "no
+    cooling today", so the start guards that block on it abstain. (The day classification's highs are carried
+    separately, ``EngineFacts.day_high_max``, and may only permit a start.)
     """
     now_dt = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
     points: list[tuple[datetime, float]] = []
@@ -113,10 +110,13 @@ def forecast_high_next_24h(
             points.append((at, float(temp)))
     if points and max(at for at, _ in points) >= now_dt + timedelta(hours=12):
         return max(t for _, t in points)
+    return None
+
+
+def day_high_max(day_highs: tuple[float | None, ...]) -> float | None:
+    """The higher of the day classification's today/tomorrow forecast highs, or None (Issue #1872)."""
     highs = [float(h) for h in day_highs if isinstance(h, (int, float)) and not isinstance(h, bool)]
-    if highs:
-        return max([*highs, *(t for _, t in points)])
-    return max(t for _, t in points) if points else None
+    return max(highs) if highs else None
 
 
 @dataclass(frozen=True)
@@ -125,7 +125,12 @@ class EngineFacts:
 
     as_of: datetime
     forecast_peak_2h: float | None = None  # hourly-forecast peak over (as_of, as_of + 2 h], #1138
-    forecast_high_24h: float | None = None  # forecast high over the next 24 h (hourly, else daily highs), #1872
+    forecast_high_24h: float | None = (
+        None  # hourly-forecast high over the next 24 h (None = not enough forecast), #1872
+    )
+    day_high_max: float | None = (
+        None  # the day classification's today/tomorrow high (a cooling-need permit only), #1872
+    )
     outdoor_today_peak: float | None = None  # today's observed outdoor peak so far, #540
     outdoor_today_sample_count: int = 0
     tou_av: TouAvWindow = TOU_AV_INACTIVE  # the active Away/Vacation TOU window, #899
@@ -174,7 +179,8 @@ def build_engine_facts(
     return EngineFacts(
         as_of=now,
         forecast_peak_2h=forecast_peak_next_2h(hourly_forecast, now),
-        forecast_high_24h=forecast_high_next_24h(hourly_forecast, now, day_highs),
+        forecast_high_24h=forecast_high_next_24h(hourly_forecast, now),
+        day_high_max=day_high_max(day_highs),
         outdoor_today_peak=peak,
         outdoor_today_sample_count=count,
         tou_av=tou_av if isinstance(tou_av, TouAvWindow) else TOU_AV_INACTIVE,

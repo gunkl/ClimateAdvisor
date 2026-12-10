@@ -158,8 +158,11 @@ class TestActionTracking:
         state = engine.get_serializable_state()
 
         assert "manual_override_active" not in state
-        assert "manual_override_mode" not in state
-        assert "manual_override_time" not in state
+        # Issue #1872 (deliberate update): mode/time are persisted now, read only to re-arm the occupant's heat or cool
+        # change at startup coalescing while a window is open (restore_state() itself still clears the override; see
+        # test_restore_state_ignores_override_fields below and tests/test_manual_override_restart_1872.py).
+        assert state["manual_override_mode"] == "heat"
+        assert state["manual_override_time"] == "2026-03-19T14:00:00"
 
     def test_restore_state_ignores_override_fields(self):
         """restore_state() must always clear override fields — clean slate on restart."""

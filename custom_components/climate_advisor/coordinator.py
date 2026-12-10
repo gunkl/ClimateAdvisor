@@ -6854,7 +6854,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1872: an occupant's heat/cool change protected before the restart is re-armed first (only with a
         # window open, the thermostat still in that mode and grace time left), so the door/window decision below
         # sees the protected change instead of a window that just opened.
-        self.automation_engine.rearm_manual_override_after_restart(window_open=bool(open_sensors))
+        decide_sync(self, self.automation_engine.rearm_manual_override_after_restart, window_open=bool(open_sensors))
 
         if open_sensors:
             # Issue #523: this call site used to hand-roll its own incomplete copy of the

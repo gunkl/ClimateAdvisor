@@ -18,7 +18,7 @@ import os
 import sys
 import uuid
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, NonCallableMock
 
 
 def _make_mock_module(name: str) -> MagicMock:
@@ -767,10 +767,31 @@ def clear_stub_call_history() -> None:
     many sessions in one process call this before each one (``generator.run_plan`` /
     ``replay_scenario``), so at most the latest session stays reachable.
     """
+    seen: set[int] = set()
     for mod_name in _HA_MODULES:
         mod = sys.modules.get(mod_name)
         if isinstance(mod, MagicMock):
-            mod.reset_mock()
+            _reset_mock_tree(mod, seen)
+
+
+def _reset_mock_tree(root: NonCallableMock, seen: set[int]) -> None:
+    """``reset_mock()`` on ``root`` and on every mock set as an attribute anywhere below it (Issue #1874).
+
+    A test's ``patch("custom_components.climate_advisor.ir.async_delete_issue")`` puts the original child back with
+    setattr when it exits, and from then on the parent's own ``reset_mock()`` no longer reaches it. Production imports
+    ``issue_registry`` as a child of the ``homeassistant.helpers`` stub, so such a child sits two levels down. Its
+    calls, each holding that day's FakeHass, then piled up for the rest of the process, but only in runs where a test
+    like that came first: the unit badge's two order-dependent failures in ``test_ha_stub_callback_1278.py``.
+    """
+    stack: list[NonCallableMock] = [root]
+    while stack:
+        node = stack.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        node.reset_mock()
+        stack.extend(v for v in vars(node).values() if isinstance(v, NonCallableMock))
+        stack.extend(v for v in node._mock_children.values() if isinstance(v, NonCallableMock))
 
 
 def install_ha_stubs() -> None:

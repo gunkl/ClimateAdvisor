@@ -1,0 +1,168 @@
+{
+  "name": "bedtime_advice_1876_oct12_bedroom_sensor_drives_the_advice",
+  "description": "10-12-like evening with a bedroom sensor: the hallway reads 70.5 F but the bedroom 67.1 F; the advice projects the bedroom (the sleep-window comfort sensor), which would pass the 66 F floor before morning",
+  "source": "replay-derived (2026-10-12, owner's chart_log: bedroom 64.6 F at 06:24 with the window open)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: an advice that projected the main (hallway) reading would keep the windows recommended here (70.5 F toward 54 F stays ~66.8 F); deleting the advice removes the notice. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Bedtime window advice (Issue #1876)' states the projection (Newton drift of the sleep-window comfort sensor toward the forecast overnight low at k_vent_window, default 0.025/h, crossing sleep_heat before wake) and the surfaces; production applies it through bedtime_window_advice.decide_bedtime_window_advice + coordinator._bedtime_window_advice. (c) occupant: the bedroom, where the occupant sleeps, is the room that gets cold; the advice follows it."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Bedroom sensor drives the bedtime advice",
+    "observed_behavior": "Advice from the bedroom projection",
+    "expected_behavior": "Close before bed"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "sleep_time": "21:00",
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ],
+    "outdoor_temp_source": "sensor",
+    "outdoor_temp_entity": "sensor.outdoor_temp",
+    "initial_thermostat_mode": "heat",
+    "sleep_indoor_temp_entity": "sensor.bedroom_temp"
+  },
+  "hourly_forecast": [
+    {
+      "datetime": "2026-10-12T19:00:00+00:00",
+      "temperature": 60
+    },
+    {
+      "datetime": "2026-10-12T20:00:00+00:00",
+      "temperature": 59
+    },
+    {
+      "datetime": "2026-10-12T21:00:00+00:00",
+      "temperature": 58
+    },
+    {
+      "datetime": "2026-10-12T22:00:00+00:00",
+      "temperature": 57
+    },
+    {
+      "datetime": "2026-10-12T23:00:00+00:00",
+      "temperature": 57
+    },
+    {
+      "datetime": "2026-10-13T00:00:00+00:00",
+      "temperature": 56
+    },
+    {
+      "datetime": "2026-10-13T01:00:00+00:00",
+      "temperature": 55
+    },
+    {
+      "datetime": "2026-10-13T02:00:00+00:00",
+      "temperature": 55
+    },
+    {
+      "datetime": "2026-10-13T03:00:00+00:00",
+      "temperature": 54
+    },
+    {
+      "datetime": "2026-10-13T04:00:00+00:00",
+      "temperature": 54
+    },
+    {
+      "datetime": "2026-10-13T05:00:00+00:00",
+      "temperature": 54
+    },
+    {
+      "datetime": "2026-10-13T06:00:00+00:00",
+      "temperature": 54
+    },
+    {
+      "datetime": "2026-10-13T07:00:00+00:00",
+      "temperature": 55
+    },
+    {
+      "datetime": "2026-10-13T08:00:00+00:00",
+      "temperature": 57
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-10-12T19:00:00",
+      "type": "temp_update",
+      "indoor_f": 70.5,
+      "outdoor_f": 60.0,
+      "note": "Hallway 70.5 F."
+    },
+    {
+      "time": "2026-10-12T19:00:30",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.1,
+      "note": "Bedroom 67.1 F."
+    },
+    {
+      "time": "2026-10-12T19:01:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 72,
+      "today_low": 51,
+      "tomorrow_low": 54,
+      "tomorrow_high": 70,
+      "note": "Mild October day."
+    },
+    {
+      "time": "2026-10-12T19:30:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window open."
+    },
+    {
+      "time": "2026-10-12T20:10:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.1,
+      "note": "Bedroom still 67.1 F."
+    },
+    {
+      "time": "2026-10-12T20:15:00",
+      "type": "temp_update",
+      "indoor_f": 70.5,
+      "outdoor_f": 58.0,
+      "note": "Advice period."
+    },
+    {
+      "time": "2026-10-12T20:40:00",
+      "type": "temp_update",
+      "indoor_f": 70.4,
+      "outdoor_f": 57.0,
+      "note": "Still open."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-10-12T20:40:00",
+      "expect": "event_emitted",
+      "event": "bedtime_close_windows_advised",
+      "payload_subset": {
+        "bedroom": 67.1
+      },
+      "reason": "The bedroom (sleep-window comfort sensor) is projected, not the hallway."
+    },
+    {
+      "at": "2026-10-12T20:40:00",
+      "expect": "field_equals",
+      "field": "engine_state._next_action.advises_opening_windows",
+      "value": false,
+      "reason": "No invitation to keep the windows open tonight."
+    }
+  ]
+}

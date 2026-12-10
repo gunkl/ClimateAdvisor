@@ -1,0 +1,99 @@
+{
+  "name": "night_idle_start_1876_oct12_fan_waits_below_on_point",
+  "description": "10-12-like night: the window-cooling session starts at 67.1 F (on-point 68 F) with the fan off, and the fan stays off while the bedroom sits below the on-point",
+  "source": "replay-derived (2026-10-12 23:39, owner's chart_log)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the idle start deleted the fan starts at 23:39 at 67.1 F (the 10-12 incident: 10 min run, bedroom 65.3 F), so fan_not_active and the fan_starts_at payload fail. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)' and docs/nat-vent-lifecycle-spec.md state that a new session in the sleep window starts with the fan off and the cycling rule (nat_vent_cycling.decide_nat_vent_cycling) switches it on at the night on-point (sleep_heat + 2 x hysteresis = 68 F); production applies it through nat_vent_fsm._transition_from_inactive + AutomationEngine._start_nat_vent_fan. (c) occupant: the whole-house fan runs its 5-minute minimum on a bedroom 1.1 F above the night floor and drives it ~1.8 F under the floor; the occupant wakes cold and the heat runs next morning.",
+    "The classification is mild with hvac_mode heat, as classifier.py derives for an October day with a 72 F high (heat side)."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Night start below the on-point: session ready, fan off",
+    "observed_behavior": "Session active, fan off at 67.1-67.6 F",
+    "expected_behavior": "Fan waits for 68 F"
+  },
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "sleep_time": "21:00",
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ]
+  },
+  "events": [
+    {
+      "time": "2026-10-12T21:30:00",
+      "type": "temp_update",
+      "indoor_f": 67.4,
+      "outdoor_f": 59.0,
+      "note": "Sleep window (from 21:00); bedroom 67.4 F."
+    },
+    {
+      "time": "2026-10-12T21:31:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 72,
+      "today_low": 51,
+      "note": "Mild October day."
+    },
+    {
+      "time": "2026-10-12T23:38:00",
+      "type": "temp_update",
+      "indoor_f": 67.1,
+      "outdoor_f": 57.0,
+      "note": "Bedroom 67.1 F, outdoor 57 F."
+    },
+    {
+      "time": "2026-10-12T23:39:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window opens: a fresh night start, 0.9 F below the on-point."
+    },
+    {
+      "time": "2026-10-12T23:50:00",
+      "type": "nat_vent_temperature_check",
+      "indoor_f": 67.6,
+      "outdoor_f": 56.5,
+      "note": "Bedroom drifts up a little: still below 68 F."
+    },
+    {
+      "time": "2026-10-13T00:20:00",
+      "type": "nat_vent_temperature_check",
+      "indoor_f": 67.4,
+      "outdoor_f": 56.0,
+      "note": "Still below the on-point."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-10-12T23:39:00",
+      "expect": "event_emitted",
+      "event": "sensor_opened",
+      "payload_subset": {
+        "result": "natural_ventilation",
+        "fan_starts_at": 68.0
+      },
+      "reason": "The session starts idle and the row says the fan starts at the 68 F on-point (sleep_heat 66 + 2 x 1 F hysteresis)."
+    },
+    {
+      "at": "2026-10-13T00:20:00",
+      "expect": "nat_vent_still_active",
+      "reason": "The window-cooling session is ready all along (hard exit only at 65 F)."
+    },
+    {
+      "at": "2026-10-13T00:20:00",
+      "expect": "fan_not_active",
+      "reason": "The bedroom never reached the on-point, so the fan never ran (no 5-minute overshoot below the 66 F floor)."
+    }
+  ]
+}

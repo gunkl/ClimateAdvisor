@@ -1,0 +1,151 @@
+{
+  "name": "bedtime_advice_1876_warm_night_windows_stay_recommended",
+  "description": "Warm night: windows open, bedroom 70.5 F, forecast low 62 F; with the windows open the bedroom stays above the 66 F sleep floor until 06:30, so no close-windows advice",
+  "source": "synthetic control (warm night)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: an advice that fired on every open-window night (e.g. ignoring the projection) writes a bedtime_close_windows_advised row here and the scenario fails on the card text. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Bedtime window advice (Issue #1876)' states the projection (Newton drift of the sleep-window comfort sensor toward the forecast overnight low at k_vent_window, default 0.025/h, crossing sleep_heat before wake) and the surfaces; production applies it through bedtime_window_advice.decide_bedtime_window_advice + coordinator._bedtime_window_advice. (c) occupant: the occupant is not nagged to close the windows on a warm night when they keep the bedroom comfortable."
+  ],
+  "verdict": {
+    "type": "negative",
+    "summary": "No advice on a warm night",
+    "observed_behavior": "No bedtime notice",
+    "expected_behavior": "Windows stay fine"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "sleep_time": "21:00",
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ],
+    "outdoor_temp_source": "sensor",
+    "outdoor_temp_entity": "sensor.outdoor_temp",
+    "initial_thermostat_mode": "heat"
+  },
+  "hourly_forecast": [
+    {
+      "datetime": "2026-07-24T19:00:00+00:00",
+      "temperature": 70
+    },
+    {
+      "datetime": "2026-07-24T20:00:00+00:00",
+      "temperature": 68
+    },
+    {
+      "datetime": "2026-07-24T21:00:00+00:00",
+      "temperature": 67
+    },
+    {
+      "datetime": "2026-07-24T22:00:00+00:00",
+      "temperature": 66
+    },
+    {
+      "datetime": "2026-07-24T23:00:00+00:00",
+      "temperature": 65
+    },
+    {
+      "datetime": "2026-07-25T00:00:00+00:00",
+      "temperature": 64
+    },
+    {
+      "datetime": "2026-07-25T01:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-07-25T02:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-07-25T03:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-07-25T04:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-07-25T05:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-07-25T06:00:00+00:00",
+      "temperature": 62
+    },
+    {
+      "datetime": "2026-07-25T07:00:00+00:00",
+      "temperature": 63
+    },
+    {
+      "datetime": "2026-07-25T08:00:00+00:00",
+      "temperature": 65
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-07-24T19:00:00",
+      "type": "temp_update",
+      "indoor_f": 70.5,
+      "outdoor_f": 70.0,
+      "note": "Warm evening."
+    },
+    {
+      "time": "2026-07-24T19:01:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "off",
+      "today_high": 76,
+      "today_low": 62,
+      "tomorrow_low": 62,
+      "tomorrow_high": 76,
+      "note": "Mild summer day (76 F high: below comfort_cool + delta, so no cooling-need permit)."
+    },
+    {
+      "time": "2026-07-24T19:30:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window open."
+    },
+    {
+      "time": "2026-07-24T20:15:00",
+      "type": "temp_update",
+      "indoor_f": 70.5,
+      "outdoor_f": 67.0,
+      "note": "Advice period."
+    },
+    {
+      "time": "2026-07-24T20:40:00",
+      "type": "temp_update",
+      "indoor_f": 70.4,
+      "outdoor_f": 66.0,
+      "note": "Still open."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-07-24T20:40:00",
+      "expect": "event_emitted",
+      "event": "sensor_opened",
+      "reason": "Control: the window is open in this run (the advice had its chance)."
+    },
+    {
+      "at": "2026-07-24T20:40:00",
+      "expect": "field_equals",
+      "field": "engine_state._next_action.text",
+      "value": "Windows open — you're all set.",
+      "track": "logic",
+      "reason": "70.5 F toward a 62 F low at 0.025/h stays ~68.6 F at 06:30, above the 66 F floor: the open windows are fine and the card says so (no close-before-bed)."
+    }
+  ]
+}

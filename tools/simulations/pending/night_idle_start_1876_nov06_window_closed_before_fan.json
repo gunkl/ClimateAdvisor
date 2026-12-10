@@ -1,0 +1,103 @@
+{
+  "name": "night_idle_start_1876_nov06_window_closed_before_fan",
+  "description": "11-06-like evening: a night start at 67.1 F starts idle; the occupant closes the window at 21:13 before the bedroom reaches the on-point, so the fan never ran and the heat comes back",
+  "source": "replay-derived (2026-11-06 20:30, owner's chart_log: 6-minute run took the bedroom 67.1 -> 65.3 F)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the idle start deleted the fan runs at 20:30 (fan_starts_at missing from the start row); with an idle session that failed to end on the window close, nat_vent_not_active / last_hvac_mode heat fail. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)' and docs/nat-vent-lifecycle-spec.md state that a new session in the sleep window starts with the fan off and the cycling rule (nat_vent_cycling.decide_nat_vent_cycling) switches it on at the night on-point (sleep_heat + 2 x hysteresis = 68 F); production applies it through nat_vent_fsm._transition_from_inactive + AutomationEngine._start_nat_vent_fan. (c) occupant: no 6-minute fan burst taking the bedroom 1.8 F under the floor; closing the window ends the ready session and the heat resumes."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Idle start ends cleanly on window close",
+    "observed_behavior": "No fan run; heat restored",
+    "expected_behavior": "Fan waits; close restores heat"
+  },
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "sleep_time": "20:00",
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ]
+  },
+  "events": [
+    {
+      "time": "2026-11-06T20:10:00",
+      "type": "temp_update",
+      "indoor_f": 67.3,
+      "outdoor_f": 55.0,
+      "note": "Sleep window (from 20:00)."
+    },
+    {
+      "time": "2026-11-06T20:11:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 70,
+      "today_low": 49,
+      "note": "Mild November day."
+    },
+    {
+      "time": "2026-11-06T20:29:00",
+      "type": "temp_update",
+      "indoor_f": 67.1,
+      "outdoor_f": 54.0,
+      "note": "Bedroom 67.1 F."
+    },
+    {
+      "time": "2026-11-06T20:30:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window opens: night start below the on-point."
+    },
+    {
+      "time": "2026-11-06T20:50:00",
+      "type": "nat_vent_temperature_check",
+      "indoor_f": 67.0,
+      "outdoor_f": 53.5,
+      "note": "Below the on-point: fan stays off."
+    },
+    {
+      "time": "2026-11-06T21:13:00",
+      "type": "sensor_close",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Occupant closes the window."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-06T20:30:00",
+      "expect": "event_emitted",
+      "event": "sensor_opened",
+      "payload_subset": {
+        "result": "natural_ventilation",
+        "fan_starts_at": 68.0
+      },
+      "reason": "Started idle below the 68 F on-point."
+    },
+    {
+      "at": "2026-11-06T21:13:00",
+      "expect": "nat_vent_not_active",
+      "reason": "The window close ends the ready session."
+    },
+    {
+      "at": "2026-11-06T21:13:00",
+      "expect": "fan_not_active",
+      "reason": "The fan never ran."
+    },
+    {
+      "at": "2026-11-06T21:13:00",
+      "expect": "last_hvac_mode",
+      "mode": "heat",
+      "reason": "The heat the session held off comes back once the window is closed."
+    }
+  ]
+}

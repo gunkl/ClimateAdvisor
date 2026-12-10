@@ -51,6 +51,7 @@ EXPECTED_OPENING: dict[str, tuple[str, str]] = {  # key -> (actor, how the row s
     "briefing_send.default": ("ca", "Sends the daily briefing."),
     "ceiling_guard.default": ("ca", "Switches the AC on to hold the "),
     "natvent_start.predicted": ("ca", "Starts the "),
+    "natvent_start.predicted_idle": ("ca", "Keeps window cooling ready and starts the "),  # Issue #1876
     "windows_open.free_cooling": ("you", "Open the windows. Outdoor is "),
     "windows_open.free_heating": ("you", "Open the windows. Outdoor is "),
     "windows_open.planned": ("you", "Open the windows. Outdoor air helps "),

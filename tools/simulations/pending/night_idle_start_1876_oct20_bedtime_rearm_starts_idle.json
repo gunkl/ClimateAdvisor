@@ -1,0 +1,105 @@
+{
+  "name": "night_idle_start_1876_oct20_bedtime_rearm_starts_idle",
+  "description": "10-20-like evening: a window paused the heat before bed; when the sleep window starts the start floor drops to the 66 F night floor and the paused re-activation starts the session idle at 67.3 F instead of running the fan",
+  "source": "replay-derived (2026-10-20 21:00, owner's chart_log: the fan restarted at 67.28 F at the sleep-band edge and ran 34 min to 66.74 F)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the idle start deleted the paused re-activation at 21:00 runs the fan (the reactivation row has no fan_starts_at and fan_not_active fails). (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)' and docs/nat-vent-lifecycle-spec.md state that a new session in the sleep window starts with the fan off and the cycling rule (nat_vent_cycling.decide_nat_vent_cycling) switches it on at the night on-point (sleep_heat + 2 x hysteresis = 68 F); production applies it through nat_vent_fsm._transition_from_inactive + AutomationEngine._start_nat_vent_fan. (c) occupant: at bedtime the fan no longer kicks in on a bedroom barely above the night floor; it waits for 68 F.",
+    "The 20:31 open is below the daytime floor (68 F raw / 70 F re-arm), so the window pauses the heat by day under both today's and #1872's start floor."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Bedtime re-arm starts idle",
+    "observed_behavior": "Session ready, fan off",
+    "expected_behavior": "Fan waits for 68 F"
+  },
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "sleep_time": "21:00",
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ]
+  },
+  "events": [
+    {
+      "time": "2026-10-20T20:00:00",
+      "type": "temp_update",
+      "indoor_f": 67.8,
+      "outdoor_f": 60.0,
+      "note": "Evening, before bed (21:00)."
+    },
+    {
+      "time": "2026-10-20T20:01:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 72,
+      "today_low": 52,
+      "note": "Mild October day."
+    },
+    {
+      "time": "2026-10-20T20:30:00",
+      "type": "temp_update",
+      "indoor_f": 67.6,
+      "outdoor_f": 59.0,
+      "note": "Below the daytime floor."
+    },
+    {
+      "time": "2026-10-20T20:31:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window opens by day: below the day floor, so the heat pauses for the open window."
+    },
+    {
+      "time": "2026-10-20T21:01:00",
+      "type": "temp_update",
+      "indoor_f": 67.3,
+      "outdoor_f": 58.0,
+      "note": "Sleep window: the start floor is now the 66 F night floor."
+    },
+    {
+      "time": "2026-10-20T21:05:00",
+      "type": "check_natural_vent",
+      "indoor_f": 67.3,
+      "outdoor_f": 58.0,
+      "note": "Paused re-activation check."
+    },
+    {
+      "time": "2026-10-20T21:30:00",
+      "type": "nat_vent_temperature_check",
+      "indoor_f": 67.2,
+      "outdoor_f": 57.5,
+      "note": "Below the on-point."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-10-20T21:05:00",
+      "expect": "event_emitted",
+      "event": "nat_vent_reactivated_while_paused",
+      "payload_subset": {
+        "fan_starts_at": 68.0
+      },
+      "reason": "The night re-arm starts the session idle."
+    },
+    {
+      "at": "2026-10-20T21:30:00",
+      "expect": "nat_vent_still_active",
+      "reason": "Session ready."
+    },
+    {
+      "at": "2026-10-20T21:30:00",
+      "expect": "fan_not_active",
+      "reason": "No fan run below the 68 F on-point."
+    }
+  ]
+}

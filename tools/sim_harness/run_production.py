@@ -576,9 +576,21 @@ class FakeHassSession:
         self.scheduler.advance_to(ts)
         self.probe.step("tick")
 
+    def _note_bare_engine_heating(self) -> None:
+        """Issue #1872 (review A2/B#8): a bare engine has no coordinator listener, so hand it the fake thermostat's
+        reported hvac_action at the event's time, the way the coordinator's ``_note_equipment_activity`` does live.
+        Input plumbing for the heating-run record (recent-heating start guard), not the outcome layer."""
+        if self.coordinator is not None:
+            return
+        state = self.fake_hass.states.get(self.climate_entity)
+        action = state.attributes.get("hvac_action") if state is not None else None
+        if isinstance(action, str) and action:
+            self.engine.note_heating_state(action.lower() == "heating", self.scheduler.now())
+
     def feed(self, event: dict) -> None:
         """Dispatch one event to its production entry point (step 2), then settle (step 3)."""
         etype = event.get("type", "")
+        self._note_bare_engine_heating()
         _dispatch_event(
             event,
             etype,
@@ -612,6 +624,7 @@ class FakeHassSession:
         # settling arbitrarily deep chains to a fixed point at the ACTUAL
         # dispatch time, before any more wall-clock time is allowed to pass.
         self.scheduler.advance_to(self.scheduler.now())
+        self._note_bare_engine_heating()
 
         if self.probe is not None:
             if etype == "simulate_restart" and self.coordinator is not None:
@@ -836,6 +849,18 @@ def _dispatch_event(
         # _current_classification — _async_thermostat_changed's override-detection
         # branches read self._current_classification (coordinator's own copy, not
         # engine._current_classification) to know what mode CA expects.
+        if coordinator is None:
+            # Issue #1872: a bare engine has no coordinator to hand it the classification's forecast highs, so the
+            # harness does what the coordinator's engine_facts() does (day_highs = today/tomorrow high). Without it an
+            # engine-only hot day would read "no cooling need" where production reads one (a tier divergence).
+            from custom_components.climate_advisor.engine_inputs import StaticEngineInputs  # noqa: PLC0415
+
+            _inputs = getattr(engine, "_inputs", None)
+            if isinstance(_inputs, StaticEngineInputs):
+                _inputs.day_highs = (
+                    getattr(classification, "today_high", None),
+                    getattr(classification, "tomorrow_high", None),
+                )
         if coordinator is not None:
             coordinator._current_classification = classification
             # Issue #602: mirrors the real production hook (coordinator.py's regular

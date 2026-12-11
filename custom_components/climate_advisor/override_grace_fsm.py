@@ -121,6 +121,10 @@ class OverrideGraceFsmEventKind(Enum):
     # only the new trigger — so it's handled the same way, before the state-based
     # dispatch, not inside any of the three _transition_from_* functions.
     UNPROTECTED_GRACE_STARTED = "unprotected_grace_started"
+    # Issue #1872: the occupant's confirmed heat/cool change re-armed at startup coalescing (a window open across the
+    # restart). Lands on a protecting grace (when the grace really started, which the caller checks via
+    # ``grace_would_start``), unconditional on origin state like FAN_OVERRIDE_DETECTED: nothing survives a restart.
+    OVERRIDE_RESTORED = "override_restored"
 
 
 @dataclass(frozen=True)
@@ -490,6 +494,16 @@ def transition(current_state: OverrideGraceLifecycleState, event: OverrideGraceF
         next_state = (OverrideConfirmState.IDLE, grace_next)
         return OverrideGraceTransition(
             current_state, next_state, event.kind, "fan_override_immediate", event.inputs.now
+        )
+
+    if event.kind == OverrideGraceFsmEventKind.OVERRIDE_RESTORED:
+        grace_next = GraceState.ACTIVE_PROTECTING_OVERRIDE if event.inputs.grace_would_start else GraceState.NONE
+        return OverrideGraceTransition(
+            current_state,
+            (OverrideConfirmState.IDLE, grace_next),
+            event.kind,
+            "override_restored",
+            event.inputs.now,
         )
 
     if event.kind == OverrideGraceFsmEventKind.HVAC_FAN_OVERRIDE_DETECTED:

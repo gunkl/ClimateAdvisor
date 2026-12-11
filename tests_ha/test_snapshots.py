@@ -105,7 +105,12 @@ async def test_warm_day_through_the_day(make_house, snapshot) -> None:
 
 
 async def test_mild_day_with_window_open_and_whole_house_fan(make_house, snapshot) -> None:
-    """A mild day, window opened by the person, a whole-house fan available: Status, fan and next-step cards."""
+    """A mild day, window opened by the person, a whole-house fan available: Status, fan and next-step cards.
+
+    Snapshot history (Issue #1872): this mild day (71 F inside, a 72 F high) has no cooling need, so the start is
+    refused and the reference shows the door/window pause. Before #1872 it showed "nat-vent (session active, fan
+    idle)": the session started below its own cycle-off point with the fan already off. No reference day here shows
+    a live nat-vent session's surfaces any more (review B#15)."""
     house = await _day(make_house, "mild", fan="whf", contacts=["window"], ca_config={"fan_min_runtime_per_hour": 0})
     await house.advance(minutes=40)
     await house.open("window")

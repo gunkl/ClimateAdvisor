@@ -144,10 +144,10 @@
         Bedtime Setback: No setback
         Tomorrow: Stable (72°F)
     ''',
-    'fan': 'nat-vent (session active, fan idle)',
+    'fan': 'inactive',
     'next_automation': 'Bedtime check @ 2026-07-15T22:30:00+00:00',
     'next_user_action': 'Open windows at 10:00 AM',
-    'status': 'nat-vent',
+    'status': 'paused — door/window open',
   })
 # ---
 # name: test_reference_day_surfaces[cold]

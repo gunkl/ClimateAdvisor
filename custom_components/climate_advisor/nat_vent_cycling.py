@@ -31,7 +31,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .fan_thermostat_decision import is_outdoor_rise_exit
+from .fan_thermostat_decision import is_outdoor_rise_exit, resolve_hard_exit_floor
+from .nat_vent_gate import resolve_comfort_heat
 
 
 @dataclass(frozen=True)
@@ -100,6 +101,73 @@ def compute_nat_vent_target(
     return (comfort_heat_raw + comfort_cool) / 2.0
 
 
+@dataclass(frozen=True)
+class NatVentBand:
+    """Every nat-vent temperature point for the band in force, from one formula (Issue #1872).
+
+    target        -> the cycling target (``compute_nat_vent_target``)
+    off           -> the fan's cycle-off point, and the floor a session may start or re-arm above
+                     (``_nat_vent_reactivation_floor``): ``target - hysteresis`` by day; ``sleep_heat`` in the sleep
+                     window (which is ``target - hysteresis`` there too)
+    on            -> the fan's cycle-on point inside a live session: ``target + hysteresis``
+    hard_exit     -> the floor that ends a live session (``resolve_hard_exit_floor``; deliberately asymmetric:
+                     raw ``comfort_heat`` by day, ``sleep_heat - hysteresis`` at night)
+    comfort_floor -> the plain comfort floor in force (``resolve_comfort_heat``: ``comfort_heat`` by day,
+                     ``sleep_heat`` at night), the floor the window-open first start and the plan cutoff read
+    mid           -> the middle of the band in force, ``(comfort_floor + ceiling) / 2`` (ceiling: ``comfort_cool`` by
+                     day, ``sleep_cool`` at night when given): above it the house needs cooling
+                     (``nat_vent_gate.nat_vent_cooling_need``)
+    """
+
+    target: float
+    off: float
+    on: float
+    hard_exit: float
+    comfort_floor: float
+    mid: float
+
+
+def nat_vent_band(
+    *,
+    comfort_heat_raw: float,
+    comfort_cool: float,
+    sleep_heat: float,
+    in_sleep_window: bool,
+    hysteresis: float,
+    sleep_cool: float | None = None,
+) -> NatVentBand:
+    """The one pure source of the nat-vent band points (Issue #1872).
+
+    Before this, five call sites derived the same floors independently (the reactivation floor re-derived the sleep
+    branch by hand, the cycling decision, the live cycling check, the dashboard band and the timeline). Each now reads
+    the field it needs from here, so the start floor can never drift from the point a live session cycles off at.
+    The edges are the ones in force for the moment asked about: the caller passes the band it resolved (config edges
+    and the sleep window for the live engine, the timeline segment's band for a forecast hour).
+    """
+    target = compute_nat_vent_target(
+        sleep_heat=sleep_heat,
+        in_sleep_window=in_sleep_window,
+        comfort_heat_raw=comfort_heat_raw,
+        comfort_cool=comfort_cool,
+        hysteresis=hysteresis,
+    )
+    comfort_floor = resolve_comfort_heat(comfort_heat_raw, sleep_heat, in_sleep_window)
+    ceiling = sleep_cool if in_sleep_window and sleep_cool is not None else comfort_cool
+    return NatVentBand(
+        target=target,
+        off=sleep_heat if in_sleep_window else target - hysteresis,
+        on=target + hysteresis,
+        hard_exit=resolve_hard_exit_floor(
+            comfort_heat_raw=comfort_heat_raw,
+            sleep_heat=sleep_heat,
+            in_sleep_window=in_sleep_window,
+            hysteresis=hysteresis,
+        ),
+        comfort_floor=comfort_floor,
+        mid=(comfort_floor + ceiling) / 2.0,
+    )
+
+
 def decide_nat_vent_cycling(inputs: NatVentCyclingInputs) -> NatVentCyclingDecision:
     """Pure reimplementation of ``nat_vent_temperature_check()``'s two cycling
     branches ONLY (automation.py, the code below its hard-floor exit check).
@@ -124,15 +192,15 @@ def decide_nat_vent_cycling(inputs: NatVentCyclingInputs) -> NatVentCyclingDecis
     doesn't share that same precondition — not because it's expected to fire
     on the wired ``nat_vent_temperature_check()``/``transition()`` call paths.
     """
-    nat_vent_target = compute_nat_vent_target(
-        sleep_heat=inputs.sleep_heat,
-        in_sleep_window=inputs.in_sleep_window,
+    band = nat_vent_band(
         comfort_heat_raw=inputs.comfort_heat_raw,
         comfort_cool=inputs.comfort_cool,
+        sleep_heat=inputs.sleep_heat,
+        in_sleep_window=inputs.in_sleep_window,
         hysteresis=inputs.hysteresis,
     )
-    off_threshold = nat_vent_target - inputs.hysteresis
-    on_threshold = nat_vent_target + inputs.hysteresis
+    off_threshold = band.off
+    on_threshold = band.on
 
     if inputs.indoor is None:
         # No live reading -- hold the fan in its current state (matches

@@ -1,0 +1,107 @@
+{
+  "name": "sleep_window_start_refused_after_evening_heat_1872",
+  "description": "Bedtime window on a cold night right after the house was heated: the fan is not started (Issue #1872 recent-heating guard; sibling of issue-427 at 58 F)",
+  "source": "synthetic",
+  "issue": 1872,
+  "notes": [
+    "Occupant outcome: a January evening, 58 F outside. The house was at 66 F, under the 68 F evening floor, so the thermostat heated it for the hour before bedtime. At 22:05, in the sleep window, the occupant opens the bedroom window. Climate Advisor must not start the whole-house fan and pull 58 F air through a house it just heated: the open window pauses HVAC (rule 3) and the fan stays off.",
+    "Same readings as issue-427-natvent-sleep-floor-churn (whose outdoor was raised to 64.5 F to keep testing the sleep-floor resolution). Here, at 58 F (below the 64 F sleep floor) with >= 10 min of hvac_action heating in the last 3 h, the recent-heating guard refuses the start (no cooling need: indoor 66 F <= the sleep band's middle, no forecast).",
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: delete the recent-heating guard (or the harness's hvac_action feed to the heating record) and the 22:05:01 assertion reads natural_ventilation. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Start veto: the heat-side guards (Issue #1872)'. (c) occupant: if this regresses, a just-heated house is vented with cold air at bedtime and is cold by morning."
+  ],
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "sleep_heat": 64,
+    "sleep_time": "22:00",
+    "wake_time": "06:30",
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ],
+    "fan_entity": "fan.whole_house"
+  },
+  "thermal_model": {
+    "confidence": "none"
+  },
+  "events": [
+    {
+      "time": "2026-01-10T20:55:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "off",
+      "windows_recommended": true,
+      "note": "Evening classification: mild day, hvac_mode=off. windows_recommended=true, but window_open_time is not set by this bare event, so handle_door_window_open()'s planned-window-period exemption does not short-circuit the reactivation gate below (matches the original #427 scenario's own precedent)."
+    },
+    {
+      "time": "2026-01-10T21:00:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 58.0,
+      "note": "Before the sleep window (sleep_time=22:00). indoor=66F is BELOW the flat daytime comfort_heat floor (68F)."
+    },
+    {
+      "time": "2026-01-10T21:00:01",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window opens at 21:00, before the sleep window. _nat_vent_reactivation_floor() resolves to comfort_heat=68F (daytime branch). Gate check: indoor(66) > comfort_heat(68) is FALSE -- reactivation gate correctly refuses. Window-open falls through to the pause path instead of activating nat-vent."
+    },
+    {
+      "time": "2026-01-10T21:05:00",
+      "type": "sensor_close",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window closes -- resumes from the pause (nothing was running, so this is a no-op resume)."
+    },
+    {
+      "time": "2026-01-10T22:05:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 58.0,
+      "note": "Now inside the sleep window (22:00-06:30 wraps midnight; 22:05 is unambiguously after sleep_time). SAME indoor/outdoor readings as 21:00 -- the only thing that changed is time-of-day."
+    },
+    {
+      "time": "2026-01-10T22:05:01",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window reopens. _nat_vent_reactivation_floor() now resolves to sleep_heat=64F (sleep-window branch). Gate check: indoor(66) > comfort_heat(64) is TRUE, outdoor(58) < indoor(66) is TRUE, outdoor(58) < threshold(74+3=77) is TRUE, ceiling_ok (WHF fan_mode -> no ceiling check) is TRUE -- reactivation gate correctly activates nat-vent on the exact same temperature reading that was refused 65 minutes earlier."
+    },
+    {
+      "time": "2026-01-10T23:00:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 58.0,
+      "note": "Steady-state check: session remains active under normal conditions (no special mechanism required -- this just confirms nothing else in the pipeline destabilizes the session immediately after the sleep-floor reactivation)."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-10T21:00:01",
+      "expect": "paused",
+      "reason": "Before the sleep window, the reactivation gate uses the flat daytime comfort_heat (68F). indoor=66F is below it, so the gate correctly refuses to restart free cooling -- the window-open falls through to the pause path instead."
+    },
+    {
+      "at": "2026-01-10T21:05:00",
+      "expect": "resumed",
+      "reason": "Window closes -- resumes cleanly (no nat-vent or fan was ever started)."
+    },
+    {
+      "at": "2026-01-10T22:05:01",
+      "expect": "paused",
+      "reason": "Inside the sleep window the gate floor is 64 F, but the house was heated for about an hour before bedtime and it is 58 F outside (below that floor), with no cooling need: the recent-heating guard refuses the start, so the open window pauses HVAC."
+    },
+    {
+      "at": "2026-01-10T23:00:00",
+      "expect": "paused_by_door",
+      "reason": "Still no fan: the heating run (21:05-22:05) is inside the 3 h window, so every re-check refuses; the window keeps HVAC paused."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "No fan at bedtime in a just-heated house on a cold night",
+    "observed_behavior": "paused",
+    "expected_behavior": "paused"
+  }
+}

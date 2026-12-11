@@ -39,7 +39,7 @@ async def test_closing_the_window_on_nat_vent_gives_the_ac_back_once_the_fan_sto
         startup="settled",
         profile="scripted",  # indoor stays put: the only exit is the window close the test causes
         start=datetime(2026, 7, 15, 9, 0, tzinfo=UTC),
-        initial_indoor_f=72.0,
+        initial_indoor_f=73.0,  # Issue #1872: above mid-band 72.5 F, so the fan start has a cooling need
         outdoor_f=65.0,
         high_f=70.0,
         low_f=55.0,

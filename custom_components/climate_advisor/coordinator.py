@@ -505,7 +505,7 @@ from .learning_exclusion import (
 )
 from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
 from .learning_exclusion import resolve as resolve_learning_exclusion
-from .nat_vent_cycling import compute_nat_vent_target
+from .nat_vent_cycling import NatVentBand, compute_nat_vent_target, nat_vent_band
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
 from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
 from .nat_vent_lifecycle import NatVentLifecycleState
@@ -6851,6 +6851,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         nat_vent_activated = False
         hvac_commanded = False
 
+        # Issue #1872: an occupant's heat/cool change protected before the restart is re-armed first (only with a
+        # window open, the thermostat still in that mode and grace time left), so the door/window decision below
+        # sees the protected change instead of a window that just opened.
+        decide_sync(self, self.automation_engine.rearm_manual_override_after_restart, window_open=bool(open_sensors))
+
         if open_sensors:
             # Issue #523: this call site used to hand-roll its own incomplete copy of the
             # nat-vent gate purely to decide WHETHER to call handle_door_window_open() — a
@@ -12633,6 +12638,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             outdoor_dew_point_source=(
                 getattr(outdoor, "humidity_source", None) if getattr(outdoor, "known", False) else None
             ),
+            # Issue #1872: the fresh classification's forecast highs (classified before startup coalescing runs).
+            day_highs=_classification_day_highs(getattr(self, "_current_classification", None)),
         )
 
     def control_house_stepper(self) -> Any:
@@ -15325,17 +15332,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         physically-running fan mechanism (a manual override or untracked run
         included), since the cycling formula itself doesn't care why the fan is on.
         """
+        return self._fan_cycling_band_now().target
+
+    def _fan_cycling_band_now(self) -> NatVentBand:
+        """The nat-vent band points in force now, from the one pure ``nat_vent_band()`` (Issue #1872)."""
         comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-        comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
-        hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
-        sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat))
-        in_sleep_window = _in_sleep_window(dt_util.now(), self.config)
-        return compute_nat_vent_target(
-            sleep_heat=sleep_heat,
-            in_sleep_window=in_sleep_window,
+        return nat_vent_band(
             comfort_heat_raw=comfort_heat,
-            comfort_cool=comfort_cool,
-            hysteresis=hysteresis,
+            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
+            in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
+            hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
         )
 
     def _nat_vent_target_now(self) -> float | None:
@@ -22422,6 +22429,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 ae.note_equipment_ran(direction, stamp)
                 # Issue #1194 (a): the thermostat starting after an offset raise is the loop's actuation feedback.
                 ae.note_remote_offset_actuation(direction, stamp)
+        # Issue #1872 (review B#5): the heating-run record (recent-heating start guard) is fed from this hook, for the
+        # whole zone: with two sources what any of them does (zone_hvac_action), else the reported action (the first
+        # argument is the new one). Only hvac_action counts.
+        ae = getattr(self, "automation_engine", None)
+        if ae is not None and actions:
+            zone = ae.zone_hvac_action() if self._source_router() is not None else actions[0]
+            if isinstance(zone, str) and zone:
+                ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
 
     def _update_comfort_stall(
         self, indoor: float | None, comfort_heat: float | None, comfort_cool: float | None, now: datetime
@@ -24991,19 +25006,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         is NOT a thermostat setpoint and is never written to the climate entity; do not
         confuse it with comfort_heat/comfort_cool or the armed comfort-band ceiling/floor.
         """
-        hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
-        # Phase 3a-pre: routed through the shared self._nat_vent_target_now() (which itself
-        # delegates to nat_vent_cycling.compute_nat_vent_target()) instead of an independent
-        # third inline copy of the same formula — this function pre-dated the DRY
-        # consolidation and was found to be a third duplicate not named in the original
-        # audit (which only tracked automation.py and nat_vent_cycling.py).
-        target = self._nat_vent_target_now()
-        if target is None:
+        # Issue #1872: target, on and off all read the one nat_vent_band() the live cycling uses (Phase 3a-pre had
+        # routed only the target through the shared formula; the on/off points were still re-derived here).
+        if self._nat_vent_target_now() is None:
             return {"nat_vent_target": None, "nat_vent_on_threshold": None, "nat_vent_off_threshold": None}
+        band = self._fan_cycling_band_now()
         return {
-            "nat_vent_target": target,
-            "nat_vent_on_threshold": target + hysteresis,
-            "nat_vent_off_threshold": target - hysteresis,
+            "nat_vent_target": band.target,
+            "nat_vent_on_threshold": band.on,
+            "nat_vent_off_threshold": band.off,
         }
 
     def _compute_fan_remote_status_fields(self) -> dict[str, Any]:
@@ -26115,6 +26126,13 @@ def _zone_service_of(coord: Any) -> zc.ZoneService:
     return ClimateAdvisorCoordinator.zone_service(coord)
 
 
+def _classification_day_highs(c: Any) -> tuple[float | None, ...]:
+    """Today's and tomorrow's forecast highs from a day classification (Issue #1872), or () with none."""
+    if c is None:
+        return ()
+    return (getattr(c, "today_high", None), getattr(c, "tomorrow_high", None))
+
+
 def _compute_target_band_schedule(
     hourly_timestamps: list,
     config: dict,
@@ -26610,6 +26628,9 @@ def _build_predicted_indoor_future(
         _k_active_heat = thermal_model.get("k_active_heat")
         _k_active_cool = thermal_model.get("k_active_cool")
         _k_solar = thermal_model.get("k_solar")
+        # Not learned_vent_rate (Issue #1872 review B#4, deliberately left): this physics path takes the stored value
+        # as is, a 0.0 window rate included (an inert house, test_thermal_predictions), while the start gate reads a
+        # non-negative rate as "not learned".
         _k_vent_window = thermal_model.get("k_vent_window")
         _k_vent_fan = thermal_model.get("k_vent_fan")
         _raw_phase = thermal_model.get("solar_phase_offset_h")

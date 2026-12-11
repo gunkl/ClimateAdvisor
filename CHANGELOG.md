@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.32] — 2026-12-10
+
+### Fixed
+- #1872: Climate Advisor no longer starts the whole-house fan (or the blower for ventilation) on a cold morning with a window open while you are heating the house. Before, with 44 °F outside and the house just below your heat setting, it could turn the heat off and pull cold air through the house. Now, when the house does not need cooling (it is not above the middle of your comfort range and no temperature at or above your cool setting is forecast for the next 24 hours), a fan start is refused: when the forecast stays at least 2 °F below your cool setting and it is more than 5 °F colder outside than your heat setting; when the heating ran at least 10 minutes in the last 3 hours (or you turned the heat on yourself and it ran) while it is colder outside than your heat setting; or when the house is already at the temperature where the fan would switch off, or the fan would cool it to where the session ends within an hour. A forecast that does not reach a full day ahead can let the fan start, never stop it. While you are away, your away temperatures are used. On a summer morning with a hot afternoon coming, the fan still starts to cool the house. Each refusal is one line in the Activity Report with the numbers behind it.
+- #1872: if you switch the heat (or the cooling) on yourself with a window open, a Home Assistant restart no longer forgets it. Before, the restart treated the window as just opened and could turn your heat off. Your change is restored when the window is still open, the thermostat still shows the mode you chose, and its hold time has not run out.
+
+Downgrade note: this version saves two new items in its state file (recent heating times and your active heat/cool change). An older version ignores them.
+
 ## [1.0.31] — 2026-12-10
 
 ### Docs

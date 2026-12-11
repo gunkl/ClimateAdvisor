@@ -35,7 +35,7 @@ async def _cycled_off_whf_session(make_house):
         startup="settled",
         profile="scripted",
         start=datetime(2026, 7, 15, 9, 0, tzinfo=UTC),
-        initial_indoor_f=72.0,
+        initial_indoor_f=73.0,  # Issue #1872: above mid-band 72.5 F, so the fan start has a cooling need
         outdoor_f=65.0,
         high_f=70.0,
         low_f=55.0,

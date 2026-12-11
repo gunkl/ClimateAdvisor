@@ -6,7 +6,7 @@
   "simulator_support": true,
   "track": "unit",
   "notes": [
-    "Occupant outcome: User woke up (2026-06-28 ~07:39) to a 71°F home with outdoor 57°F.",
+    "Occupant outcome: User woke up (2026-06-28 ~07:39) to a 71°F home with outdoor 57°F (the reported incident; the scenario's input is 73°F since the #1872 re-verdict, see the last note).",
     "Fan turned on (manually or by thermostat program). CA should adopt it as nat-vent free cooling.",
     "Around 08:11 indoor reached the comfort floor — CA exits nat-vent, fan stops.",
     "This scenario validates the full nat-vent session lifecycle: activation → comfort-floor exit.",
@@ -21,7 +21,10 @@
     "    documents comfort-floor exit. This scenario exercises that exact path.",
     "(c) Occupant experience: without nat-vent activation CA would run AC on a cool morning,",
     "    wasting energy and potentially overcooling. With correct adoption the occupant gets",
-    "    free cooling until the comfort floor (70°F) is reached — zero energy cost."
+    "    free cooling until the comfort floor (70°F) is reached — zero energy cost.",
+    "Issue #1872 re-verdict (2026-12-10): the morning was 71°F, at or below the band's 71.5°F cycle-off point. With no",
+    "    cooling need the start is now refused (a session would switch the fan off at once). Indoor raised to 73°F",
+    "    (above mid-band) so this scenario keeps testing the adoption -> comfort-floor exit lifecycle it exists for."
   ],
   "config": {
     "comfort_heat": 70,
@@ -36,9 +39,9 @@
     {
       "time": "2026-06-28T07:35:00",
       "type": "temp_update",
-      "indoor_f": 71.0,
+      "indoor_f": 73.0,
       "outdoor_f": 57.0,
-      "note": "Morning: indoor=71°F (above comfort_heat=70°F), outdoor=57°F. outdoor < indoor by 14°F — well beyond hysteresis. outdoor=57°F < threshold (75+3=78°F). Nat-vent conditions met when window/sensor opens."
+      "note": "Morning: indoor=73°F (above the 72.5°F mid-band of the 70/75 band, so cooling is needed; Issue #1872), outdoor=57°F. outdoor < indoor by 16°F — well beyond hysteresis. outdoor=57°F < threshold (75+3=78°F). Nat-vent conditions met when window/sensor opens."
     },
     {
       "time": "2026-06-28T07:36:00",
@@ -52,7 +55,7 @@
       "time": "2026-06-28T07:39:00",
       "type": "sensor_open",
       "entity": "binary_sensor.front_door",
-      "note": "Door/window opens. outdoor=57°F < indoor=71°F (directional OK); indoor=71°F > comfort_heat=70°F (floor OK); outdoor=57°F < threshold=78°F. Nat-vent activates, fan turns on."
+      "note": "Door/window opens. outdoor=57°F < indoor=73°F (directional OK); indoor=73°F > comfort_heat=70°F (floor OK); outdoor=57°F < threshold=78°F; indoor above mid-band, so the #1872 heat-side guards do not apply. Nat-vent activates, fan turns on."
     },
     {
       "time": "2026-06-28T08:11:00",
@@ -71,12 +74,12 @@
     {
       "at": "2026-06-28T07:39:00",
       "expect": "natural_ventilation",
-      "reason": "Sensor opened with outdoor=57°F < indoor=71°F (14°F differential exceeds hysteresis); outdoor=57°F < threshold=78°F; indoor=71°F > comfort_heat=70°F. All three nat-vent conditions met — engine activates nat-vent and turns on HVAC fan. Issue #359 validates this adoption path works after the on_fan_turned_off() refactor."
+      "reason": "Sensor opened with outdoor=57°F < indoor=73°F (16°F differential exceeds hysteresis); outdoor=57°F < threshold=78°F; indoor=73°F > comfort_heat=70°F and above mid-band 72.5°F (a cooling need, Issue #1872). All nat-vent conditions met — engine activates nat-vent and turns on HVAC fan. Issue #359 validates this adoption path works after the on_fan_turned_off() refactor."
     },
     {
       "at": "2026-06-28T08:12:35",
       "expect": "nat_vent_comfort_floor_exit",
-      "reason": "nat_vent_temperature_check called with indoor=70°F = comfort_heat floor, sustained for 95s (Issue #821, NAT_VENT_EXIT_SUSTAIN_S=90s). Comfort-floor exit fires: _natural_vent_active cleared, fan deactivated, grace period started. Occupant: free cooling ran ~33 min bringing home from 71°F to 70°F at zero energy cost."
+      "reason": "nat_vent_temperature_check called with indoor=70°F = comfort_heat floor, sustained for 95s (Issue #821, NAT_VENT_EXIT_SUSTAIN_S=90s). Comfort-floor exit fires: _natural_vent_active cleared, fan deactivated, grace period started. Occupant: free cooling ran ~33 min bringing home from 73°F to 70°F at zero energy cost."
     }
   ],
   "verdict": {

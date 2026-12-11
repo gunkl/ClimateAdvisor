@@ -3918,19 +3918,59 @@ def _render_overcool_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
 def _render_nat_vent_floor_imminent_skip(p: dict, unit: str) -> tuple[Cell, Cell]:
     ttf = p.get("time_to_floor_hr")
     label = _m("nat_vent_skip_floor_imminent")
+    heat = p.get("comfort_heat")
     if ttf is not None:
         with contextlib.suppress(TypeError, ValueError):
             label = _m("nat_vent_skip_floor_in_hr", hours=f"{float(ttf):.2f}")
+            if float(ttf) <= 0 and heat is not None and p.get("rate_source") is None and "k_passive" not in p:
+                # Issue #1872: indoor already at or below the point a session switches the fan off at.
+                label = _m("nat_vent_skip_at_floor", floor=_tp(float(heat), unit))
     parts: list[Cell] = []
     indoor = p.get("indoor_temp")
-    heat = p.get("comfort_heat")
     if indoor is not None and heat is not None:
         with contextlib.suppress(TypeError, ValueError):
             parts.append(_m("fact_indoor_to_floor", indoor=_tp(float(indoor), unit), floor=_tp(float(heat), unit)))
-    k_passive = p.get("k_passive")
+    k_passive = p.get("k_passive")  # events recorded before Issue #1872
     if k_passive is not None:
         with contextlib.suppress(TypeError, ValueError):
             parts.append(_m("fact_k_passive", k=f"{float(k_passive):.4f}"))
+    rate = p.get("vent_rate")
+    if rate is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            parts.append(_m("fact_vent_rate", rate=f"{float(rate):.3f}", source=str(p.get("rate_source") or "")))
+    return label, _join(parts)
+
+
+@_msg_renderer
+def _render_nat_vent_no_cooling_day_skip(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1872: a fan start refused on a day with no cooling need and cold outdoor air."""
+    high, outdoor = p.get("forecast_high"), p.get("outdoor_temp")
+    label: Cell = _m("nat_vent_skip_no_cooling")  # review B#11: never the opposite ("forecast too warm") reason
+    if high is not None and outdoor is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            label = _m("nat_vent_skip_no_cooling_day", high=_tp(float(high), unit), outdoor=_tp(float(outdoor), unit))
+    parts: list[Cell] = []
+    indoor, floor = p.get("indoor_temp"), p.get("floor")
+    if indoor is not None and floor is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            parts.append(_m("fact_indoor_to_floor", indoor=_tp(float(indoor), unit), floor=_tp(float(floor), unit)))
+    return label, _join(parts)
+
+
+@_msg_renderer
+def _render_nat_vent_recent_heat_skip(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1872: a fan start refused because the house was being heated (or the occupant turned the heat on)."""
+    key = "nat_vent_skip_recent_heat_occupant" if p.get("occupant_heat") else "nat_vent_skip_recent_heat"
+    minutes, hours = p.get("heating_minutes"), p.get("window_h")
+    label: Cell = _m(key, minutes="?", hours="?")
+    if minutes is not None and hours is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            label = _m(key, minutes=f"{float(minutes):.0f}", hours=f"{float(hours):.0f}")
+    parts: list[Cell] = []
+    indoor, outdoor = p.get("indoor_temp"), p.get("outdoor_temp")
+    if indoor is not None and outdoor is not None:
+        with contextlib.suppress(TypeError, ValueError):
+            parts.append(_m("fact_indoor_outdoor", indoor=_tp(float(indoor), unit), outdoor=_tp(float(outdoor), unit)))
     return label, _join(parts)
 
 
@@ -4506,6 +4546,8 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "sensor_all_closed": _render_sensor_all_closed,
     "nat_vent_forecast_skip": _render_nat_vent_forecast_skip,
     "nat_vent_floor_imminent_skip": _render_nat_vent_floor_imminent_skip,
+    "nat_vent_no_cooling_day_skip": _render_nat_vent_no_cooling_day_skip,  # Issue #1872
+    "nat_vent_recent_heat_skip": _render_nat_vent_recent_heat_skip,  # Issue #1872
     "nat_vent_humid_skip": _render_nat_vent_humid_skip,
     "overcool_started": _render_overcool_started,
     "overcool_ended": _render_overcool_ended,

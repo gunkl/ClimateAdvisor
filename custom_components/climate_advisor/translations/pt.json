@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "Seleção de zona ambígua",
-      "description": "O Climate Advisor tem mais do que uma zona e um pedido não indicou a que zona se destinava: {request}. Foi {outcome}. O que o enviou (um script, uma automatização, uma ferramenta de linha de comandos ou um separador antigo do navegador) pode estar a mostrar informações de outra zona.\n\nPara corrigir, adicione `?zone=ENTRY_ID` a esse pedido, em que ENTRY_ID é o `entry_id` da zona, listado em `GET /api/climate_advisor/status`. Os painéis do Climate Advisor já fazem isto. Este aviso desaparece na próxima vez que o Climate Advisor iniciar."
+      "description": "O Climate Advisor tem mais do que uma zona e um pedido não indicou a que zona se destinava: {request}. Foi {outcome}. O que o enviou (um script, uma automatização, uma ferramenta de linha de comandos ou um separador antigo do navegador) pode estar a mostrar informações de outra zona.\n\nPara corrigir, adicione `?zone=ENTRY_ID` a esse pedido, em que ENTRY_ID é o `entry_id` da zona, listado em `GET /api/climate_advisor/status`. Os painéis do Climate Advisor já fazem isto. Este aviso é retirado após 7 dias sem pedidos deste tipo, e aparece um novo se voltar a acontecer."
     },
     "ai_settings_unified": {
       "title": "As definições de IA aplicam-se agora a todas as zonas",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "Leitura do termostato demasiado alta após o aquecimento parar",
-      "description": "Às {time} o aquecimento em {zone} parou antes de a divisão atingir o ponto de ajuste, e {thermostat} saltou para uma leitura vários graus demasiado alta. Normalmente isto significa que a caldeira sobreaqueceu e a segurança de sobreaquecimento a desligou; depois o termostato recalibra durante 10 a 40 minutos. Até estabilizar, o Climate Advisor lê a divisão a partir de {sensor} e deixa as leituras falsas fora do que aprende.\n\nSe acontecer com frequência, mande verificar a caldeira: um filtro sujo ou grelhas tapadas são causas comuns. Ignore este aviso para deixar de o ver; o Climate Advisor continua a tratar a situação da mesma forma."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Leitura do termostato demasiado alta após o aquecimento parar",
+            "description": "Às {time} o aquecimento em {zone} parou antes de a divisão atingir o ponto de ajuste, e {thermostat} saltou para uma leitura vários graus demasiado alta. Normalmente isto significa que a caldeira sobreaqueceu e a segurança de sobreaquecimento a desligou; depois o termostato recalibra durante 10 a 40 minutos. Até estabilizar, o Climate Advisor lê a divisão a partir de {sensor} e deixa as leituras falsas fora do que aprende.\n\nSe acontecer com frequência, mande verificar a caldeira: um filtro sujo ou grelhas tapadas são causas comuns. Este aviso é retirado após 7 dias sem outro corte assim, e aparece um novo se voltar a acontecer.",
+            "menu_options": {
+              "fixed": "Já foi reparado",
+              "ignore_until_back": "Ignorar até parar e voltar",
+              "ignore_forever": "Ignorar para sempre"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Aviso ignorado. Pode voltar a mostrá-lo a partir das reparações ignoradas."
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "Leitura do termostato demasiado alta após o aquecimento parar",
-      "description": "Às {time} o aquecimento em {zone} parou antes de a divisão atingir o ponto de ajuste, e {thermostat} saltou para uma leitura vários graus demasiado alta. Normalmente isto significa que a caldeira sobreaqueceu e a segurança de sobreaquecimento a desligou; depois o termostato recalibra durante 10 a 40 minutos. O Climate Advisor deixa as leituras falsas fora do que aprende, mas esta zona não tem outro sensor de temperatura para ler a divisão entretanto: adicione um sensor de sono ou um sensor interior dedicado em Fontes de temperatura.\n\nSe acontecer com frequência, mande verificar a caldeira: um filtro sujo ou grelhas tapadas são causas comuns. Ignore este aviso para deixar de o ver."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Leitura do termostato demasiado alta após o aquecimento parar",
+            "description": "Às {time} o aquecimento em {zone} parou antes de a divisão atingir o ponto de ajuste, e {thermostat} saltou para uma leitura vários graus demasiado alta. Normalmente isto significa que a caldeira sobreaqueceu e a segurança de sobreaquecimento a desligou; depois o termostato recalibra durante 10 a 40 minutos. O Climate Advisor deixa as leituras falsas fora do que aprende, mas esta zona não tem outro sensor de temperatura para ler a divisão entretanto: adicione um sensor de sono ou um sensor interior dedicado em Fontes de temperatura.\n\nSe acontecer com frequência, mande verificar a caldeira: um filtro sujo ou grelhas tapadas são causas comuns. Este aviso é retirado após 7 dias sem outro corte assim, e aparece um novo se voltar a acontecer.",
+            "menu_options": {
+              "fixed": "Já foi reparado",
+              "ignore_until_back": "Ignorar até parar e voltar",
+              "ignore_forever": "Ignorar para sempre"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Aviso ignorado. Pode voltar a mostrá-lo a partir das reparações ignoradas."
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "A aprendizagem térmica está em pausa há mais de uma semana",

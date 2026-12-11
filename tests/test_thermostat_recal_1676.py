@@ -292,6 +292,7 @@ class Env:
         coord._startup_coalesce_active = False
         coord._coast_candidates = {"heat": {"off_dt": T0}}
         coord._cycle_gap = MagicMock()
+        coord._async_save_state = MagicMock()  # Issue #1880: a trip saves its time at once
         self.coord = coord
         self.emit = MagicMock()
         self.ir = MagicMock()
@@ -345,7 +346,8 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     assert len(started) == 1 and started[0]["alternate_entity"] == SLEEP and started[0]["jump_f"] == 7.0
     kwargs = env.ir.async_create_issue.call_args.kwargs
     assert env.ir.async_create_issue.call_args.args[2] == "thermostat_recalibration_01ABC"
-    assert kwargs["translation_key"] == "thermostat_recalibration" and kwargs["is_fixable"] is False
+    assert kwargs["translation_key"] == "thermostat_recalibration" and kwargs["is_fixable"] is True  # #1880 Fix step
+    assert kwargs["data"] == {"entry_id": "01ABC"}
     assert kwargs["is_persistent"] is True and kwargs["translation_placeholders"]["sensor"] == "Primary Bedroom"
     assert kwargs["translation_placeholders"]["time"]  # the local date and time, in the zone's language
     switch = env.events("indoor_source_changed")

@@ -13,10 +13,13 @@ requests check that:
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.climate_advisor.const import ZONE_AMBIGUOUS_QUIET_DAYS
 from tests_ha.house.builder import CA_DOMAIN, SIM_DOMAIN
 
 ISSUE_ID = "zone_resolution_ambiguous"
@@ -123,7 +126,8 @@ async def test_every_endpoint_flags_an_unscoped_request_every_time(make_house, h
     """Owner's rule (Issue #1418): "it still needs to be flagged the same way when it happens".
 
     Every registered Climate Advisor view and method, sent with no zone on a multi-zone install, raises the
-    "Ambiguous zone selection" card, including a repeat of the same request after the card was cleared or dismissed.
+    "Ambiguous zone selection" card, including a repeat of the same request after the card was cleared. Since Issue
+    #1880 a card the owner ignored stays ignored until no such request has come for a week (then a new card shows).
     No caller is exempt: these requests come from the same client a tool or an agent would use. If a new view
     resolves its zone some other way, or a view returns before resolving one, this test names it.
     """
@@ -155,12 +159,25 @@ async def test_every_endpoint_flags_an_unscoped_request_every_time(make_house, h
                         unflagged.append(f"{method.upper()} {view_cls.url} (attempt {attempt + 1}, HTTP {resp.status})")
         assert not unflagged, "unscoped requests not flagged: " + ", ".join(unflagged)
 
-        # A card the owner dismissed comes back on the next unscoped request.
+        # Issue #1880 (Home Assistant's Repairs pattern; supersedes "a dismissed card comes back at once"): an ignored
+        # card stays ignored while such requests keep coming (it is still refreshed to the latest one), and survives
+        # a reload of a zone; after a quiet week it is deleted, so the next such request shows a NEW card.
         registry.async_ignore(CA_DOMAIN, ISSUE_ID, True)
-        assert registry.async_get_issue(CA_DOMAIN, ISSUE_ID).dismissed_version is not None
         await (await client.get("/api/climate_advisor/chart_data")).read()
         issue = registry.async_get_issue(CA_DOMAIN, ISSUE_ID)
-        assert issue is not None and issue.dismissed_version is None, "a dismissed card stayed hidden"
+        assert issue is not None and issue.dismissed_version is not None, "an ignored card was shown again"
+        assert "GET /api/climate_advisor/chart_data" in issue.translation_placeholders["request"]
+        assert await hass.config_entries.async_reload(added[-1].entry_id)
+        await house.advance(minutes=6)
+        issue = registry.async_get_issue(CA_DOMAIN, ISSUE_ID)
+        assert issue is not None and issue.dismissed_version is not None, "a reload deleted the ignored card"
+        house.freezer.tick(timedelta(days=ZONE_AMBIGUOUS_QUIET_DAYS))
+        await house.advance(minutes=6)  # a 5-minute tick sees the quiet week
+        assert registry.async_get_issue(CA_DOMAIN, ISSUE_ID) is None, "the card outlived a quiet week"
+        client = await hass_client(hass.auth.async_create_access_token(refresh))  # the old token expired meanwhile
+        await (await client.get("/api/climate_advisor/chart_data")).read()
+        issue = registry.async_get_issue(CA_DOMAIN, ISSUE_ID)
+        assert issue is not None and issue.dismissed_version is None, "the problem came back but the card stayed hidden"
     finally:
         for entry in reversed(added):
             if entry.state is ConfigEntryState.LOADED:

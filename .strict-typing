@@ -106,6 +106,7 @@ custom_components.climate_advisor.predictor_v4
 custom_components.climate_advisor.process_offload
 custom_components.climate_advisor.promise_journal
 custom_components.climate_advisor.reauth
+custom_components.climate_advisor.recal_notice
 custom_components.climate_advisor.record_text
 custom_components.climate_advisor.remote_offset
 custom_components.climate_advisor.repairs

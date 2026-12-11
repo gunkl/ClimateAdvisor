@@ -236,6 +236,17 @@ class _MockRepairsFlow:
     def async_create_entry(self, *, title="", data):
         return {"type": "create_entry", "title": title, "data": data}
 
+    def async_show_menu(self, *, step_id, menu_options, description_placeholders=None):  # Issue #1880
+        return {
+            "type": "menu",
+            "step_id": step_id,
+            "menu_options": list(menu_options),
+            "description_placeholders": description_placeholders,
+        }
+
+    def async_abort(self, *, reason):  # Issue #1880
+        return {"type": "abort", "reason": reason}
+
 
 class _MockConfirmRepairFlow(_MockRepairsFlow):
     """Minimal stand-in for homeassistant.components.repairs.ConfirmRepairFlow."""

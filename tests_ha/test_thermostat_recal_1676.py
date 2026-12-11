@@ -13,12 +13,14 @@ moves when the test moves it, so the jump and its decay are the owner's shape: +
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 
-from custom_components.climate_advisor.const import DOMAIN
+from custom_components.climate_advisor.const import DOMAIN, RECAL_ISSUE_QUIET_DAYS
 
 pytestmark = pytest.mark.house
 
@@ -102,7 +104,7 @@ async def test_trip_with_a_bedroom_sensor_falls_back_and_returns(make_house, cap
 
     issue_id = f"thermostat_recalibration_{house.ca_entry.entry_id}"
     issue = ir.async_get(house.hass).async_get_issue(DOMAIN, issue_id)
-    assert issue is not None and issue.translation_key == "thermostat_recalibration" and not issue.is_fixable
+    assert issue is not None and issue.translation_key == "thermostat_recalibration" and issue.is_fixable
     # the occupant ignores it; the next episode keeps it ignored
     ir.async_ignore_issue(house.hass, DOMAIN, issue_id, True)
     await house.advance(minutes=20)
@@ -139,3 +141,110 @@ async def test_guard_off_ignores_the_jump(make_house) -> None:
     result = await _trip_and_settle(house)
     assert result["active"] is False and result["indoor"] == pytest.approx(75.0), result
     assert _events(house.coordinator, "thermostat_recalibration_started") == []
+
+
+# ---- Issue #1880: the notice follows Home Assistant's Repairs pattern -------------------------------------------
+#
+# Occupant view: the furnace trips its high limit; the occupant ignores the notice. While trips keep coming it stays
+# hidden, but once the trips stop for a week the notice is deleted, so when the furnace starts tripping again the
+# occupant hears about it. "Ignore forever" in the Fix step keeps it hidden for good (Unignore undoes that), and
+# "It's been fixed" deletes it at once. A reload of the zone never brings an ignored notice back.
+
+
+def _recal_issue(house):
+    return ir.async_get(house.hass).async_get_issue(DOMAIN, f"thermostat_recalibration_{house.ca_entry.entry_id}")
+
+
+async def _quiet_week(house) -> None:
+    """A week with no trip on the virtual clock, then the 5-minute tick that notices it."""
+    house.freezer.tick(timedelta(days=RECAL_ISSUE_QUIET_DAYS))
+    await house.advance(minutes=6)
+
+
+async def _fix_step(house, choice: str) -> dict:
+    assert await async_setup_component(house.hass, "repairs", {})
+    manager = house.hass.data["repairs"]["flow_manager"]
+    result = await manager.async_init(DOMAIN, context={"issue_id": _recal_issue(house).issue_id})
+    assert result["type"] is FlowResultType.MENU and result["menu_options"] == [
+        "fixed",
+        "ignore_until_back",
+        "ignore_forever",
+    ]
+    assert result["description_placeholders"]["zone"] == "House"
+    return await manager.async_configure(result["flow_id"], {"next_step_id": choice})
+
+
+async def test_an_ignored_notice_comes_back_when_the_trips_return_after_a_quiet_week(make_house) -> None:
+    house = await make_house(**_HOUSE)
+    await _trip_and_settle(house)
+    issue_id = _recal_issue(house).issue_id
+    ir.async_ignore_issue(house.hass, DOMAIN, issue_id, True)  # Home Assistant's own Ignore
+
+    await house.reload_zone()  # a settings save: the ignored notice is neither deleted nor shown again
+    await house.advance(minutes=6)
+    assert _recal_issue(house).dismissed_version is not None
+    await house.advance(minutes=20)
+    await _trip_and_settle(house)  # trips keep coming: refreshed, still hidden
+    assert _recal_issue(house).dismissed_version is not None
+
+    await _quiet_week(house)
+    assert _recal_issue(house) is None, "the notice outlived a week without a trip"
+    await _trip_and_settle(house)
+    issue = _recal_issue(house)
+    assert issue is not None and issue.dismissed_version is None, "the trips came back but the notice stayed hidden"
+
+
+async def test_ignore_forever_survives_quiet_weeks_until_the_occupant_unignores(make_house) -> None:
+    house = await make_house(**_HOUSE)
+    coord = house.coordinator
+    await _trip_and_settle(house)
+    result = await _fix_step(house, "ignore_forever")
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "issue_ignored"
+    assert _recal_issue(house).dismissed_version is not None and coord._recal_notice.ignore_forever is True
+
+    await _quiet_week(house)
+    assert _recal_issue(house) is not None and _recal_issue(house).dismissed_version is not None
+    await _trip_and_settle(house)
+    assert _recal_issue(house).dismissed_version is not None, "'Ignore forever' showed the notice again"
+
+    await house.restart()  # the flag is saved with the zone's state
+    assert house.coordinator._recal_notice.ignore_forever is True
+    ir.async_ignore_issue(house.hass, DOMAIN, _recal_issue(house).issue_id, False)  # Home Assistant's Unignore
+    await house.advance(seconds=30)
+    assert _recal_issue(house).dismissed_version is None
+    assert house.coordinator._recal_notice.ignore_forever is False, "Unignore did not drop 'Ignore forever'"
+    await _quiet_week(house)
+    assert _recal_issue(house) is None  # back to the ordinary rule
+
+
+async def test_ignore_until_it_comes_back_from_the_fix_step(make_house) -> None:
+    house = await make_house(**_HOUSE)
+    await _trip_and_settle(house)
+    result = await _fix_step(house, "ignore_until_back")
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "issue_ignored"
+    assert _recal_issue(house).dismissed_version is not None
+    assert house.coordinator._recal_notice.ignore_forever is False
+    await _quiet_week(house)
+    assert _recal_issue(house) is None
+
+
+async def test_its_been_fixed_deletes_the_notice_and_the_next_trip_shows(make_house) -> None:
+    house = await make_house(**_HOUSE)
+    await _trip_and_settle(house)
+    ir.async_ignore_issue(house.hass, DOMAIN, _recal_issue(house).issue_id, True)
+    result = await _fix_step(house, "fixed")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert _recal_issue(house) is None
+    await house.advance(minutes=20)
+    await _trip_and_settle(house)
+    issue = _recal_issue(house)
+    assert issue is not None and issue.dismissed_version is None
+
+
+async def test_guard_switched_off_deletes_the_notice(make_house) -> None:
+    house = await make_house(**_HOUSE)
+    await _trip_and_settle(house)
+    assert _recal_issue(house) is not None
+    await house.reload_zone(thermostat_recalibration_guard=False)
+    await house.advance(minutes=6)
+    assert _recal_issue(house) is None

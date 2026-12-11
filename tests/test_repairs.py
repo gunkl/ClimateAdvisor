@@ -370,36 +370,43 @@ class TestZoneResolutionAmbiguousIssue:
         assert coordinator is not None
         assert _zone_resolution_ambiguous_calls(mock_create) == []
 
-    def test_stale_persisted_issue_from_before_the_fix_is_cleared_on_setup(self):
-        """Live-deploy regression (found via SSH inspection of
-        .storage/repairs.issue_registry on the user's real 2-zone instance,
-        not just code reading): zone_resolution_ambiguous has
-        is_persistent=True, so it survives an HA restart. An install that had
-        it raised under the OLD unconditional-at-setup logic keeps that
-        stale, now-permanently-wrong card forever after upgrading, unless
-        setup explicitly clears it — the new code only ever CREATES the
-        issue conditionally, it never clears a pre-existing one on its own.
-        async_setup_entry() must delete it unconditionally on every setup,
-        the same migration pattern already used for weather_entity_not_found/
-        reload_needed."""
+    def test_setup_keeps_the_card_on_a_multi_zone_install(self):
+        """Issue #1880 (supersedes the #813 delete at every setup): a zone setup (restart or reload) on a multi-zone
+        install no longer deletes the card, because deleting and re-creating it forgets that the occupant ignored it
+        (Home Assistant's Repairs rule). It is deleted when its problem is gone (quiet spell, one zone)."""
         from custom_components.climate_advisor import async_setup_entry
         from tools.sim_harness._loop import run_coro
         from tools.sim_harness.build_coordinator import build_headless_multi_zone
 
-        # First setup: old-style stale issue already exists in the registry
-        # (simulating an install that upgraded from before this fix).
         with patch("custom_components.climate_advisor.ir.async_create_issue"):
             zones, fake_hass, scheduler = build_headless_multi_zone(zone_count=2)
 
-        # Simulate a restart of just one zone (a real HA restart re-runs
-        # async_setup_entry for every config entry) and confirm the stale
-        # issue is explicitly deleted, not left standing.
         entry = zones["zone_0"]["entry"]
-        with patch("custom_components.climate_advisor.ir.async_delete_issue") as mock_delete, scheduler.installed():
+        with (
+            patch("custom_components.climate_advisor.zone_registry.ir.async_delete_issue") as mock_delete,
+            scheduler.installed(),
+        ):
             run_coro(async_setup_entry(fake_hass, entry))
 
-        calls = _zone_resolution_ambiguous_calls(mock_delete)
-        assert len(calls) == 1, f"expected the stale zone_resolution_ambiguous issue to be cleared, got {calls}"
+        assert _zone_resolution_ambiguous_calls(mock_delete) == []
+
+    def test_setup_clears_the_card_on_a_single_zone_install(self):
+        """A card left on an install that is down to one zone is cleared at the next setup (its problem is gone)."""
+        from custom_components.climate_advisor import async_setup_entry
+        from tools.sim_harness._loop import run_coro
+        from tools.sim_harness.build_coordinator import build_headless_multi_zone
+
+        with patch("custom_components.climate_advisor.ir.async_create_issue"):
+            zones, fake_hass, scheduler = build_headless_multi_zone(zone_count=1)
+
+        entry = zones["zone_0"]["entry"]
+        with (
+            patch("custom_components.climate_advisor.zone_registry.ir.async_delete_issue") as mock_delete,
+            scheduler.installed(),
+        ):
+            run_coro(async_setup_entry(fake_hass, entry))
+
+        assert len(_zone_resolution_ambiguous_calls(mock_delete)) == 1
 
     def test_raised_on_every_unscoped_call(self):
         """Issue #1418 (owner: "it still needs to be flagged the same way when it
@@ -420,18 +427,51 @@ class TestZoneResolutionAmbiguousIssue:
 
         assert len(_zone_resolution_ambiguous_calls(mock_create)) == 3
 
-    def test_cleared_when_unloaded_back_to_one_zone(self):
+    def test_reloading_one_zone_of_two_keeps_the_card(self):
+        """Issue #1880: a reload unloads the zone first, so only one zone is loaded for a moment. That is not "down to
+        one zone": the card (maybe ignored by the occupant) stays."""
         from tools.sim_harness._loop import run_coro
         from tools.sim_harness.build_coordinator import async_unload_entry_like_ha, build_headless_multi_zone
 
         zones, fake_hass, _scheduler = build_headless_multi_zone(zone_count=2)
         entry_to_unload = zones["zone_1"]["entry"]
 
-        with patch("custom_components.climate_advisor.ir.async_delete_issue") as mock_delete:
+        with patch("custom_components.climate_advisor.zone_registry.ir.async_delete_issue") as mock_delete:
             run_coro(async_unload_entry_like_ha(fake_hass, entry_to_unload))
 
-        calls = _zone_resolution_ambiguous_calls(mock_delete)
-        assert len(calls) == 1, f"expected exactly one zone_resolution_ambiguous clear, got {calls}"
+        assert _zone_resolution_ambiguous_calls(mock_delete) == []
+
+    def test_disabling_down_to_one_zone_clears_the_card(self):
+        """Disabling a zone sets ``disabled_by`` before the unload, so the unload sees one zone left."""
+        from tools.sim_harness._loop import run_coro
+        from tools.sim_harness.build_coordinator import async_unload_entry_like_ha, build_headless_multi_zone
+
+        zones, fake_hass, _scheduler = build_headless_multi_zone(zone_count=2)
+        entry_to_unload = zones["zone_1"]["entry"]
+        entry_to_unload.disabled_by = "user"
+
+        with patch("custom_components.climate_advisor.zone_registry.ir.async_delete_issue") as mock_delete:
+            run_coro(async_unload_entry_like_ha(fake_hass, entry_to_unload))
+
+        assert len(_zone_resolution_ambiguous_calls(mock_delete)) == 1
+
+    def test_removing_down_to_one_zone_clears_the_card(self):
+        """Deleting a zone: Home Assistant drops it from the entries before ``async_remove_entry``."""
+        from custom_components.climate_advisor import async_remove_entry
+        from tools.sim_harness._loop import run_coro
+        from tools.sim_harness.build_coordinator import async_unload_entry_like_ha, build_headless_multi_zone
+
+        zones, fake_hass, _scheduler = build_headless_multi_zone(zone_count=2)
+        removed = zones["zone_1"]["entry"]
+
+        with patch("custom_components.climate_advisor.zone_registry.ir.async_delete_issue") as mock_delete:
+            run_coro(async_unload_entry_like_ha(fake_hass, removed))
+            assert _zone_resolution_ambiguous_calls(mock_delete) == []  # the unload alone is not the deletion
+            fake_hass.config_entries._entries.pop(removed.entry_id)
+            with patch("custom_components.climate_advisor.remove_entry_scoped_files"):
+                run_coro(async_remove_entry(fake_hass, removed))
+
+        assert len(_zone_resolution_ambiguous_calls(mock_delete)) == 1
 
     def test_not_cleared_while_more_than_one_zone_remains(self):
         """Three zones, unload one: two remain — the issue must stay active, not clear."""

@@ -10,7 +10,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import selector
 
 from .config_flow import _weather_forecast_warnings, commit_zone_settings
-from .const import DOMAIN
+from .const import DOMAIN, ISSUE_THERMOSTAT_RECALIBRATION
 
 if TYPE_CHECKING:
     import probatio as vol
@@ -194,6 +194,63 @@ class WeatherNoForecastRepairFlow(RepairsFlow):
         )
 
 
+class ThermostatRecalRepairFlow(RepairsFlow):
+    """Fix step of the recalibration notice (Issues #1676, #1880): Home Assistant's core pattern (Shelly, Z-Wave JS,
+    Synology DSM) of a menu with an Ignore choice, for a notice with nothing to set in Climate Advisor.
+
+    * "It's been fixed" (the furnace was serviced): the notice is deleted now (Home Assistant deletes a notice whose
+      fix step finishes); the next trip raises a new notice that shows.
+    * "Ignore until it stops and comes back": ignored (as Home Assistant's own Ignore); deleted after
+      ``RECAL_ISSUE_QUIET_DAYS`` without a trip, so the problem's next return shows again.
+    * "Ignore forever": ignored, plus a flag on the zone so the quiet-spell delete skips it. Home Assistant's Unignore
+      undoes it (the coordinator drops the flag when it sees the notice un-ignored).
+    """
+
+    def __init__(self, entry_id: str | None = None) -> None:
+        """Store the entry_id captured when the issue was raised."""
+        self._entry_id = entry_id
+
+    def _target_issue_id(self) -> str:
+        issue_id = getattr(self, "issue_id", None)
+        if isinstance(issue_id, str):
+            return issue_id
+        return f"{ISSUE_THERMOSTAT_RECALIBRATION}_{self._entry_id or 'default'}"
+
+    def _set_forever(self, forever: bool) -> None:
+        """Tell the zone's coordinator (when it is loaded) whether the occupant chose "Ignore forever"."""
+        entry, _entry_id = _resolve_target_entry(self.hass, self._entry_id)
+        coordinator = getattr(entry, "runtime_data", None) if entry is not None else None
+        setter = getattr(coordinator, "set_recal_notice_ignore_forever", None)
+        if callable(setter):
+            setter(forever)
+
+    async def async_step_init(self, user_input: dict[str, str] | None = None) -> RepairsFlowResult:
+        """The three choices."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["fixed", "ignore_until_back", "ignore_forever"],
+            description_placeholders=_issue_placeholders(self),
+        )
+
+    async def async_step_fixed(self, user_input: dict[str, str] | None = None) -> RepairsFlowResult:
+        """It's been fixed: finishing the flow deletes the notice (Home Assistant's repairs flow manager)."""
+        self._set_forever(False)
+        ir.async_delete_issue(self.hass, DOMAIN, self._target_issue_id())
+        return self.async_create_entry(data={})
+
+    async def async_step_ignore_until_back(self, user_input: dict[str, str] | None = None) -> RepairsFlowResult:
+        """Ignore until the trips stop and come back (the same as Home Assistant's own Ignore)."""
+        self._set_forever(False)
+        ir.async_ignore_issue(self.hass, DOMAIN, self._target_issue_id(), True)
+        return self.async_abort(reason="issue_ignored")
+
+    async def async_step_ignore_forever(self, user_input: dict[str, str] | None = None) -> RepairsFlowResult:
+        """Ignore for good: the flag is set before the ignore, so the registry update sees it already set."""
+        self._set_forever(True)
+        ir.async_ignore_issue(self.hass, DOMAIN, self._target_issue_id(), True)
+        return self.async_abort(reason="issue_ignored")
+
+
 async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict | None) -> RepairsFlow:
     """Create a fix flow for the given issue.
 
@@ -220,6 +277,9 @@ async def async_create_fix_flow(hass: HomeAssistant, issue_id: str, data: dict |
     if issue_id.startswith("weather_no_forecast_"):
         entry_id = data.get("entry_id") if data else None
         return WeatherNoForecastRepairFlow(entry_id)
+    if issue_id.startswith(f"{ISSUE_THERMOSTAT_RECALIBRATION}_"):
+        entry_id = data.get("entry_id") if data else None
+        return ThermostatRecalRepairFlow(entry_id or issue_id.removeprefix(f"{ISSUE_THERMOSTAT_RECALIBRATION}_"))
     if issue_id == "reload_needed" or issue_id.startswith("reload_needed_"):
         entry_id = data.get("entry_id") if data else None
         return ReloadNeededRepairFlow(entry_id)

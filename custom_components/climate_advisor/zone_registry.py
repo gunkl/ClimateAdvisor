@@ -35,13 +35,24 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 
-from .const import CONF_FAN_ENTITY, CONF_FAN_MODE, DOMAIN, FAN_MODE_BOTH, FAN_MODE_WHOLE_HOUSE
+from .const import (
+    CONF_FAN_ENTITY,
+    CONF_FAN_MODE,
+    DOMAIN,
+    FAN_MODE_BOTH,
+    FAN_MODE_WHOLE_HOUSE,
+    ISSUE_ZONE_RESOLUTION_AMBIGUOUS,
+    ZONE_AMBIGUOUS_QUIET_DAYS,
+)
 from .fireplace import signal_is_control_entity
+from .time_utils import seconds_since
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -69,8 +80,8 @@ _LOGGER = logging.getLogger(__name__)
 # SAME outcome (e.g. the same fallback entry_id, poll after poll) is
 # suppressed; a call that resolves to a DIFFERENT outcome (zone set changed,
 # or a different one of the three fallback branches fired) still logs, since
-# that's new information. __init__.py's async_unload_entry() clears this
-# state in lockstep with the zone_resolution_ambiguous Repairs issue, so the
+# that's new information. clear_ambiguous_issue() clears this state in
+# lockstep with the zone_resolution_ambiguous Repairs issue, so the
 # next time the ambiguous condition recurs it warns again from a clean slate.
 _WARNED_STATE_KEY = "climate_advisor_zone_registry_warned"
 
@@ -102,9 +113,10 @@ def _warn_once(hass: HomeAssistant, token: str, message: str, *args: object) -> 
 def reset_warning_state(hass: HomeAssistant) -> None:
     """Clear get_default_coordinator()'s WARNING throttle state.
 
-    Called by __init__.py's async_unload_entry() in lockstep with clearing
-    the zone_resolution_ambiguous Repairs issue, once zone count drops back
-    to <= 1 — so if the ambiguous condition recurs later (a zone re-added),
+    Called by ``clear_ambiguous_issue()`` in lockstep with clearing the
+    zone_resolution_ambiguous Repairs issue (zone count down to <= 1, or a
+    quiet week without such a request, Issue #1880) — so if the ambiguous
+    condition recurs later (a zone re-added, a tool sends one again),
     it warns again from a clean slate instead of staying suppressed by a
     token left over from this now-resolved episode. A no-op if no warning
     has been logged yet.
@@ -280,7 +292,7 @@ def _zone_title(hass: HomeAssistant, entry_id: str) -> str:
 
 
 def _raise_ambiguous_issue(hass: HomeAssistant, *, request: str | None, outcome: str) -> None:
-    """Raise the ``zone_resolution_ambiguous`` Repairs issue.
+    """Raise or refresh the ``zone_resolution_ambiguous`` Repairs issue.
 
     Shared by both the guess path in ``get_default_coordinator()`` below and
     the refuse path in ``resolve_zone()`` — same underlying condition (an
@@ -289,28 +301,98 @@ def _raise_ambiguous_issue(hass: HomeAssistant, *, request: str | None, outcome:
     is_fixable=False: nothing to configure in Climate Advisor — the fix is in
     whatever sent the request. Issue #1418: the card names that request and
     what happened to it (``request``/``outcome`` placeholders) and says how
-    to fix it, instead of only "may resolve to the wrong one". Cleared at
-    every zone setup (``__init__.py``) and when zone count drops to <= 1.
+    to fix it, instead of only "may resolve to the wrong one".
 
     Called on EVERY unscoped request on a multi-zone install, from any caller
     (owner's rule, Issue #1418: "it still needs to be flagged the same way
     when it happens") — never behind the WARNING log's throttle. Re-creating
-    an existing issue only refreshes its placeholders to the latest request.
-    A card the owner dismissed is brought back: a dismissed issue stays hidden
-    through ``async_create_issue()``, so it is deleted and created again.
+    an existing issue refreshes its placeholders to the latest request.
+
+    Issue #1880 (Home Assistant's Repairs pattern): a card the occupant
+    ignored is NOT deleted and created again any more (that made Ignore
+    useless: it came back at the next request). It stays ignored while such
+    requests keep coming, and is deleted once none has come for
+    ``ZONE_AMBIGUOUS_QUIET_DAYS`` (``expire_ambiguous_issue``) or the install
+    is down to one zone, so the problem's next return shows a new card. The
+    time of the latest request is kept in the issue's own ``data``, which Home
+    Assistant saves with a persistent issue, so the quiet spell survives a
+    restart.
     """
-    existing = ir.async_get(hass).async_get_issue(DOMAIN, "zone_resolution_ambiguous")
-    if existing is not None and existing.dismissed_version is not None:
-        ir.async_delete_issue(hass, DOMAIN, "zone_resolution_ambiguous")
     ir.async_create_issue(
         hass,
         DOMAIN,
-        "zone_resolution_ambiguous",
+        ISSUE_ZONE_RESOLUTION_AMBIGUOUS,
+        data={"last_request": dt_util.utcnow().isoformat()},
         is_fixable=False,
         is_persistent=True,
         severity=ir.IssueSeverity.WARNING,
-        translation_key="zone_resolution_ambiguous",
+        translation_key=ISSUE_ZONE_RESOLUTION_AMBIGUOUS,
         translation_placeholders={"request": request or "a request", "outcome": outcome},
+    )
+
+
+def _last_unscoped_request(issue: ir.IssueEntry) -> datetime | None:
+    """The time of the latest unscoped request stored on the card, or None (raised before Issue #1880)."""
+    raw = (issue.data or {}).get("last_request")
+    if not isinstance(raw, str):
+        return None
+    parsed = dt_util.parse_datetime(raw)
+    return parsed if parsed is not None and parsed.tzinfo is not None else None
+
+
+def expire_ambiguous_issue(hass: HomeAssistant, now: datetime | None = None) -> bool:
+    """Delete the "Ambiguous zone selection" card when its problem is gone (Issue #1880); True when deleted.
+
+    Gone = no request named no zone for ``ZONE_AMBIGUOUS_QUIET_DAYS``. A card with no stored request time (raised
+    by a version before #1880) starts its quiet spell now. Called from every zone's 5-minute tick; cheap when there
+    is no card. Never raises.
+    """
+    try:
+        now = now or dt_util.utcnow()
+        issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ZONE_RESOLUTION_AMBIGUOUS)
+        if issue is None or getattr(issue, "issue_id", None) != ISSUE_ZONE_RESOLUTION_AMBIGUOUS:
+            return False  # no card (or a registry stand-in without one)
+        last = _last_unscoped_request(issue)
+        if last is None:
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                ISSUE_ZONE_RESOLUTION_AMBIGUOUS,
+                data={"last_request": now.isoformat()},
+                is_fixable=False,
+                is_persistent=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_ZONE_RESOLUTION_AMBIGUOUS,
+                translation_placeholders=dict(issue.translation_placeholders or {}),
+            )
+            return False
+        if seconds_since(last, now=now) < ZONE_AMBIGUOUS_QUIET_DAYS * 86400:
+            return False
+        _LOGGER.info(
+            'Climate Advisor: no request without a zone since %s (%d days): the "Ambiguous zone selection" notice'
+            " is removed; the next such request raises a new one",
+            last.isoformat(),
+            ZONE_AMBIGUOUS_QUIET_DAYS,
+        )
+        clear_ambiguous_issue(hass)
+        return True
+    except Exception:  # noqa: BLE001 - a notice must never break a tick
+        _LOGGER.debug("Ambiguous-zone notice expiry failed", exc_info=True)
+        return False
+
+
+def clear_ambiguous_issue(hass: HomeAssistant) -> None:
+    """Delete the card and the WARNING throttle together (quiet spell over, or the install is down to one zone)."""
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_ZONE_RESOLUTION_AMBIGUOUS)
+    reset_warning_state(hass)
+
+
+def active_zone_count(hass: HomeAssistant, *, excluding: str | None = None) -> int:
+    """The number of configured zones that are not disabled (a reload keeps its zone in the count; Issue #1880)."""
+    return sum(
+        1
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.entry_id != excluding and getattr(entry, "disabled_by", None) is None
     )
 
 
@@ -352,9 +434,9 @@ def get_default_coordinator(hass: HomeAssistant, *, context: str | None = None) 
     caller that doesn't yet send an entry_id (the dashboard's 60s/5-endpoint
     ``_pollCycle`` before PR9 ships) would otherwise re-trigger it constantly.
     The native HA Repairs issue (``zone_resolution_ambiguous``) that also
-    signals this condition is raised/cleared at the config-entry
-    setup/unload lifecycle points in ``__init__.py``, not here — this
-    function only performs the fallback selection and logs it.
+    signals this condition is raised below on every such request (Issue
+    #1418) and deleted when its problem is gone (Issue #1880:
+    ``expire_ambiguous_issue``, ``clear_ambiguous_issue``).
 
     Issue #885: ``context`` is an optional free-form description of the
     caller (e.g. "GET /api/climate_advisor/briefing from 192.168.1.50") used

@@ -107,6 +107,7 @@
     "process_offload.py": 98.7,
     "promise_journal.py": 97.4,
     "reauth.py": 100.0,
+    "recal_notice.py": 100.0,
     "record_text.py": 100.0,
     "remote_offset.py": 98.4,
     "repairs.py": 100.0,

@@ -7,17 +7,18 @@ raises a new notice, which shows even if the old one was ignored. While trips ke
 ignored notice stays ignored. "Ignore forever" in the Fix step keeps it ignored through quiet spells too; Home
 Assistant's Unignore undoes that.
 
-Pure: no Home Assistant import. The coordinator owns one per zone, saves it under ``STATE_KEY`` (additive state key)
-and does the Repairs calls.
+Pure (no Home Assistant call; ``time_utils`` for DST-safe elapsed time). The coordinator owns one per zone, saves
+it under ``STATE_KEY`` (additive state key) and does the Repairs calls.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from .const import RECAL_ISSUE_QUIET_DAYS
+from .time_utils import seconds_since
 
 STATE_KEY = "thermostat_recal_notice"
 
@@ -36,7 +37,7 @@ class RecalNotice:
 
     def quiet_spell_over(self, now: datetime) -> bool:
         """True once there has been no trip for ``RECAL_ISSUE_QUIET_DAYS`` (False when no trip is known)."""
-        return self.last_trip is not None and now - self.last_trip >= timedelta(days=RECAL_ISSUE_QUIET_DAYS)
+        return self.last_trip is not None and seconds_since(self.last_trip, now=now) >= RECAL_ISSUE_QUIET_DAYS * 86400
 
     def to_state(self) -> dict[str, Any]:
         return {

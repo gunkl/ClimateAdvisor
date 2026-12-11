@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
@@ -52,6 +52,7 @@ from .const import (
     ZONE_AMBIGUOUS_QUIET_DAYS,
 )
 from .fireplace import signal_is_control_entity
+from .time_utils import seconds_since
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -365,7 +366,7 @@ def expire_ambiguous_issue(hass: HomeAssistant, now: datetime | None = None) -> 
                 translation_placeholders=dict(issue.translation_placeholders or {}),
             )
             return False
-        if now - last < timedelta(days=ZONE_AMBIGUOUS_QUIET_DAYS):
+        if seconds_since(last, now=now) < ZONE_AMBIGUOUS_QUIET_DAYS * 86400:
             return False
         _LOGGER.info(
             'Climate Advisor: no request without a zone since %s (%d days): the "Ambiguous zone selection" notice'

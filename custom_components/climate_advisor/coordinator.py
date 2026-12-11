@@ -3741,7 +3741,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._on_recal_issue_updated(event.data)
 
         self._unsub_listeners.append(
-            self.hass.bus.async_listen(EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, _on_issue_registry_updated)
+            self.hass.bus.async_listen(
+                EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, self._zone_scoped_sync(_on_issue_registry_updated)
+            )
         )
 
         self._perf_start()

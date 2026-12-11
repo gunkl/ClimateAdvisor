@@ -314,7 +314,7 @@
     "issue": 411
   },
   "issue-427-natvent-sleep-floor-churn": {
-    "sha256": "7547e6d4f5c27afecd6e922c313855bda5ac4b09693b0f287945c3337d7eaa56",
+    "sha256": "a74c2f9750eb429f19d50b5bcfa1584852110aadcb166582ca51295d08054913",
     "signed": "2026-12-10",
     "issue": 427
   },
@@ -942,5 +942,45 @@
     "sha256": "b394e51aecba383b4733ad15ec277aea2013d0869d8b9408a415bed59b88901d",
     "signed": "2026-12-10",
     "issue": 1872
+  },
+  "bedtime_advice_1876_oct12_bedroom_sensor_drives_the_advice": {
+    "sha256": "4f954a353f036f14e421d0379b24390b101ee737764c02bd9b9e509513136c8e",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "bedtime_advice_1876_oct24_close_windows_before_bed": {
+    "sha256": "f2ae5d9893935aad1f235844534e6ec4c6abb91cbe877d7623fb8bedca0d9950",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "bedtime_advice_1876_oct24_no_session_while_advice_holds": {
+    "sha256": "0ec32b4d5555825f2f03382d6339ca0e39b38a06481f30ef32581d649fee69e1",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "bedtime_advice_1876_warm_night_windows_stay_recommended": {
+    "sha256": "d5d47fffea37be95d4134b2420111bf7861bcebd820e3367a6de1901d2b25873",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_idle_start_1876_oct12_fan_waits_below_on_point": {
+    "sha256": "6c64e373e5bbd4c9b2483aa533b95e016c647c2f16026ce5775c8d4bdec7c392",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_idle_start_1876_oct24_fan_starts_at_on_point": {
+    "sha256": "13e2f6fe5d03c7dfe529f27b4171c6c904650029571300edfe804feaefd96ec4",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_start_1876_nov06_refused_after_evening_heat": {
+    "sha256": "d5b21850544aa74fe80599f4f89400a10ff971458bbb024406afc42137dbf6a2",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_start_1876_oct20_bedtime_rearm_refused_after_evening_heat": {
+    "sha256": "d15fdde2f766dabf7ff4bb424fc19f2870a6cb30764fcc74b67de9a6fd9ac8fd",
+    "signed": "2026-12-10",
+    "issue": 1876
   }
 }

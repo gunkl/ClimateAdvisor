@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.37] — 2026-12-11
+
+### Added
+- #1888: the first setup screen now asks what heats the zone: forced air (the default), radiators or underfloor heating. A radiators or underfloor zone starts learning its radiator model from the first day, and Configure > Core Settings shows the choice you made.
+
 ## [1.0.36] — 2026-12-10
 
 ### Fixed

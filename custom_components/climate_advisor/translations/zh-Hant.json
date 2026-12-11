@@ -7,11 +7,13 @@
         "data": {
           "weather_entity": "天氣服務",
           "climate_entity": "溫控器",
+          "heating_system": "暖氣系統",
           "notify_service": "通知服務"
         },
         "data_description": {
           "weather_entity": "Climate Advisor 用於天氣預報與戶外狀況的天氣整合。",
           "climate_entity": "Climate Advisor 將監控並控制的溫控器。",
+          "heating_system": "這個區域靠什麼供暖。請自行選擇，Climate Advisor 絕不猜測。強制送風（透過風管和出風口送出暖風：暖氣爐或熱泵）為預設值，不會改變任何事。選擇暖氣片或地暖後，Climate Advisor 會在背景開始學習熱量抵達房間有多慢的模型，並在除錯分頁顯示其預測效果。之後您可以選擇它作為預測引擎；在您選擇之前，房屋的控制方式不會有任何變化。",
           "notify_service": "用於警示與每日簡報的 Home Assistant 通知服務（例如 notify.mobile_app_yourphone）。"
         }
       },

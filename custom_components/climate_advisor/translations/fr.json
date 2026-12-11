@@ -7,11 +7,13 @@
         "data": {
           "weather_entity": "Service météo",
           "climate_entity": "Thermostat",
+          "heating_system": "Système de chauffage",
           "notify_service": "Service de notification"
         },
         "data_description": {
           "weather_entity": "L’intégration météo que Climate Advisor utilise pour les prévisions et les conditions extérieures.",
           "climate_entity": "Le thermostat que Climate Advisor surveillera et contrôlera.",
+          "heating_system": "Ce qui chauffe cette zone. Choisissez-le vous-même : Climate Advisor ne le devine jamais. L’air pulsé (air chaud soufflé par des conduits et des bouches : générateur d’air chaud ou pompe à chaleur) est le réglage par défaut et ne change rien. Pour des radiateurs ou un chauffage au sol, Climate Advisor commence à apprendre, en arrière-plan, un modèle de la lenteur avec laquelle votre chaleur atteint la pièce, et montre la qualité de ses prévisions dans l’onglet Débogage. Vous pouvez ensuite le choisir comme moteur de prévision ; tant que vous ne le faites pas, rien ne change dans la régulation de la maison.",
           "notify_service": "Le service de notification Home Assistant pour les alertes et les bilans quotidiens (p. ex. notify.mobile_app_yourphone)."
         }
       },

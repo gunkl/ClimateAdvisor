@@ -7,11 +7,13 @@
         "data": {
           "weather_entity": "Servizio meteo",
           "climate_entity": "Termostato",
+          "heating_system": "Sistema di riscaldamento",
           "notify_service": "Servizio di notifica"
         },
         "data_description": {
           "weather_entity": "L’integrazione meteo che Climate Advisor usa per le previsioni e le condizioni esterne.",
           "climate_entity": "Il termostato che Climate Advisor monitorerà e controllerà.",
+          "heating_system": "Ciò che riscalda questa zona. Sceglierlo manualmente: Climate Advisor non lo indovina mai. L’aria forzata (aria calda soffiata da canali e bocchette: generatore di aria calda o pompa di calore) è l’impostazione predefinita e non cambia nulla. Per termosifoni o riscaldamento a pavimento, Climate Advisor inizia a imparare in background un modello di quanto lentamente il calore raggiunge la stanza e mostra quanto bene prevede nella scheda Debug. Puoi poi sceglierlo come motore di previsione; finché non lo fai, non cambia nulla nel controllo della casa.",
           "notify_service": "Il servizio di notifica di Home Assistant per avvisi e riepiloghi giornalieri (ad es. notify.mobile_app_yourphone)."
         }
       },

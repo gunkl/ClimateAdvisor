@@ -853,15 +853,32 @@ def _weather_warning_once(
     return {}
 
 
-def _core_entities_schema() -> vol.Schema:
-    """The setup wizard's first step: weather service, thermostat, notify service (also the reconfigure form)."""
-    return vol.Schema(
-        {
-            vol.Required("weather_entity"): selector.EntitySelector(selector.EntitySelectorConfig(domain="weather")),
-            vol.Required("climate_entity"): selector.EntitySelector(selector.EntitySelectorConfig(domain="climate")),
-            vol.Required("notify_service", default="notify.notify"): selector.TextSelector(),
-        }
+def _heating_system_selector() -> selector.SelectSelector:
+    """The Heating system dropdown (Issue #1775), shared by setup (Issue #1888) and Core Settings."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=list(HEATING_SYSTEM_OPTIONS),
+            translation_key=HEATING_SYSTEM_SELECTOR,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
     )
+
+
+def _core_entities_schema(*, with_heating_system: bool = False) -> vol.Schema:
+    """The setup wizard's first step: weather service, thermostat, notify service (also the reconfigure form).
+
+    Issue #1888: setup also asks for the heating system (``with_heating_system``). The reconfigure form does not: it
+    changes only the thermostat, weather and notify services, and the heating system stays in Core Settings, so a
+    reconfigure never writes it (a zone's radiators or underfloor choice cannot be reset to forced air there).
+    """
+    fields: dict[Any, Any] = {
+        vol.Required("weather_entity"): selector.EntitySelector(selector.EntitySelectorConfig(domain="weather")),
+        vol.Required("climate_entity"): selector.EntitySelector(selector.EntitySelectorConfig(domain="climate")),
+    }
+    if with_heating_system:
+        fields[vol.Optional(CONF_HEATING_SYSTEM, default=DEFAULT_HEATING_SYSTEM)] = _heating_system_selector()
+    fields[vol.Required("notify_service", default="notify.notify")] = selector.TextSelector()
+    return vol.Schema(fields)
 
 
 async def _async_check_github_token(hass: HomeAssistant, token: str, repo: str) -> str | None:
@@ -921,7 +938,7 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._setpoints_acknowledged: dict[str, Any] = {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
-        """Handle the initial setup step — core entities and notify service."""
+        """Handle the initial setup step — core entities, heating system (Issue #1888) and notify service."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -948,7 +965,7 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return await self.async_step_unit()
 
         # A re-shown form (warnings) keeps what the occupant typed, so "Submit again" really resubmits it.
-        schema = self.add_suggested_values_to_schema(_core_entities_schema(), user_input or {})
+        schema = self.add_suggested_values_to_schema(_core_entities_schema(with_heating_system=True), user_input or {})
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     # ---- Reconfigure (Issue #1646) ----
@@ -1535,13 +1552,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_HEATING_SYSTEM,
                         default=current.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM),
-                    ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=list(HEATING_SYSTEM_OPTIONS),
-                            translation_key=HEATING_SYSTEM_SELECTOR,
-                            mode=selector.SelectSelectorMode.DROPDOWN,
-                        )
-                    ),
+                    ): _heating_system_selector(),
                     vol.Required(
                         "notify_service",
                         default=current.get("notify_service", "notify.notify"),

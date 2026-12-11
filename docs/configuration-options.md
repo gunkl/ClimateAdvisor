@@ -12,7 +12,7 @@ Every setting Climate Advisor asks for, in one place: what it does for the house
 
 The wizard asks for these, in order. Each setting is explained in the Configure section named in brackets.
 
-1. **Core:** Weather Service, Thermostat, Notification Service ([Core Settings](#core-settings)).
+1. **Core:** Weather Service, Thermostat, Heating system, Notification Service ([Core Settings](#core-settings)).
 2. **Unit:** Temperature Unit ([Core Settings](#core-settings)).
 3. **Setpoints:** comfort, away and sleep temperatures ([Temperature Setpoints](#temperature-setpoints)). The vacation temperatures are only in Configure.
 4. **Temperature sources:** indoor and outdoor source. If you pick a sensor or an input helper, the next screen asks which entity ([Temperature Sources](#temperature-sources)).
@@ -20,7 +20,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 6. **Occupancy:** home/away, vacation and guest toggles ([Occupancy](#occupancy)).
 7. **Schedule:** Zone Name, wake-up time, bedtime, briefing time and Daily Briefing Notifications ([Schedule](#schedule), [Notifications](#notifications)).
 
-**Change zone setup** (**⋮ → Reconfigure** on the zone) changes only the Weather Service, Thermostat and Notification Service. The zone keeps its learning and settings.
+**Change zone setup** (**⋮ → Reconfigure** on the zone) changes only the Weather Service, Thermostat and Notification Service. The zone keeps its learning and settings, including its Heating system (change that in Core Settings).
 
 **Repairs asking for a new token.** If GitHub refuses the token, a Repairs card asks you for a new one (a GitHub Personal Access Token, see [GitHub Integration](#github-integration)). The new token is tested before it is saved. (Until 0.9.101 the same happened for the built-in Claude API key; built-in Claude is gone.)
 
@@ -32,7 +32,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Weather Service** `weather_entity` | The weather entity whose forecast drives the day type and the plan. Change it if you switch weather integrations. A daily forecast is used when the service has one; otherwise its twice-daily forecast (the National Weather Service), otherwise its hourly forecast. A service with none of these gets a warning here and a Repairs notice, and each day is then planned from the current outdoor temperature. The notice's fix step shows this setting so you can choose another service and save it there. | None (required) | A `weather` entity with a daily, twice-daily or hourly forecast |
 | **Thermostat** `climate_entity` | The thermostat this zone controls. Each thermostat can belong to only one zone. | None (required) | A `climate` entity |
 | **Temperature Unit** `temp_unit` | The unit for every temperature you see and type in Climate Advisor. Changing it needs a reload; Climate Advisor prompts you. Your settings are kept and shown in the new unit. | Fahrenheit | Fahrenheit (°F), Celsius (°C) |
-| **Heating system** `heating_system` | What heats your home (shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, or underfloor heating. For radiators and underfloor, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor |
+| **Heating system** `heating_system` | What heats your home (asked on the first setup screen, and shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, or underfloor heating. For radiators and underfloor, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
 | **Extra thermostat** `second_climate_entity` | A second thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators (Issue #1546). Climate Advisor then adds a **Heat source** selector to the zone. Clearing it removes the selector. Adding or removing it asks for a reload. A thermostat can belong to only one zone, as either thermostat. | None | A `climate` entity, other than the Thermostat |
 | **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor |

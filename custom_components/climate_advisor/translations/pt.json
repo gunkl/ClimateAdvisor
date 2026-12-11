@@ -7,11 +7,13 @@
         "data": {
           "weather_entity": "Serviço meteorológico",
           "climate_entity": "Termóstato",
+          "heating_system": "Sistema de aquecimento",
           "notify_service": "Serviço de notificações"
         },
         "data_description": {
           "weather_entity": "A integração meteorológica que o Climate Advisor usa para previsões e condições exteriores.",
           "climate_entity": "O termóstato que o Climate Advisor vai monitorizar e controlar.",
+          "heating_system": "O que aquece esta zona. Escolha-o você mesmo: o Climate Advisor nunca o adivinha. Ar forçado (ar quente soprado por condutas e grelhas: gerador de ar quente ou bomba de calor) é o valor predefinido e não altera nada. Com radiadores ou piso radiante, o Climate Advisor começa a aprender, em segundo plano, um modelo de quão lentamente o calor chega à divisão e mostra quão bem prevê no separador Depuração. Depois pode escolhê-lo como motor de previsão; até o fazer, nada muda no controlo da casa.",
           "notify_service": "O serviço notify do Home Assistant para alertas e resumos diários (por exemplo, notify.mobile_app_yourphone)."
         }
       },

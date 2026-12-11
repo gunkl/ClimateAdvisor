@@ -390,3 +390,52 @@ class TestHardExitKeepsRuleThree:
         with _at(_NIGHT + timedelta(hours=4, minutes=30)):
             _run(engine.handle_all_doors_windows_closed())
         assert engine._test_state.state == "heat"
+
+
+class TestPlanSimulationStartsIdleAtNight:
+    """The plan's simulated fan session (#1872 fan_session_step) follows the live night start (idle below on)."""
+
+    def _seg(self, asleep: bool):
+        from custom_components.climate_advisor.operation_timeline import Segment
+
+        return Segment(
+            start=_NIGHT,
+            end=_NIGHT + timedelta(hours=8),
+            floor=66.0 if asleep else 68.0,
+            ceiling=74.0,
+            active="floor",
+            context="sleep" if asleep else "comfort",
+            mode="off",
+            asleep=asleep,
+            occupancy="home",
+        )
+
+    def _snap(self):
+        from custom_components.climate_advisor.operation_timeline import TimelineSnapshot
+
+        hourly = [(_NIGHT + timedelta(hours=h), 57.0 if h < 12 else 80.0) for h in range(1, 30)]
+        return TimelineSnapshot(now=_NIGHT, fan_mode="whole_house_fan", comfort_cool=74.0, hourly=hourly)
+
+    def test_night_start_below_the_on_point_opens_idle_then_the_fan_comes_on_at_it(self):
+        from custom_components.climate_advisor.operation_timeline import fan_session_step
+
+        snap, seg = self._snap(), self._seg(asleep=True)
+        at = _NIGHT.timestamp()
+        assert fan_session_step(snap, seg, 57.0, 67.1, session_active=False, fan_was_on=False, at_epoch=at) == (
+            True,
+            False,
+        )
+        assert fan_session_step(snap, seg, 57.0, 68.0, session_active=True, fan_was_on=False, at_epoch=at) == (
+            True,
+            True,
+        )
+
+    def test_day_start_still_runs_the_fan(self):
+        from custom_components.climate_advisor.operation_timeline import fan_session_step
+
+        snap = self._snap()
+        at = _NIGHT.timestamp()
+        session, fan = fan_session_step(
+            snap, self._seg(asleep=False), 57.0, 71.0, session_active=False, fan_was_on=False, at_epoch=at
+        )
+        assert (session, fan) == (True, True)

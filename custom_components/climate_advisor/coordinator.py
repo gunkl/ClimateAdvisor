@@ -6368,11 +6368,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             overnight = [t for d, t in entries if _aware_le(now - timedelta(hours=1), d) and _aware_le(d, wake)]
             low = min(overnight) if overnight else (c.tomorrow_low if wake.date() > now.date() else c.today_low)
             comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-            comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
             bedroom = ae.sleep_comfort_temp_f()
             # Issue #1876 (review A-F2/B-F1): the start gate's ONE cooling-need predicate with the same margin, the band
             # the gate reads at this moment and the same facts forecast, so the advice and a fan start never disagree.
             facts = ae._facts(now)
+            # The gate's own band and cool edge at this moment (#1872: the away/vacation edge while nobody is home).
+            _gate_band, _gate_cool = ae._nat_vent_start_band(now)
             high = facts.forecast_high_24h if facts.forecast_high_24h is not None else facts.day_high_max
             advice = decide_bedtime_window_advice(
                 BedtimeWindowInputs(
@@ -6383,8 +6384,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     rate=resolve_vent_rate(ae._control_model(), mode=VENT_MODE_WINDOW),
                     cooling_needed=nat_vent_cooling_need(
                         indoor=bedroom,
-                        band=ae._nat_vent_start_band(now),
-                        comfort_cool=comfort_cool,
+                        band=_gate_band,
+                        comfort_cool=_gate_cool,
                         forecast_high_24h=facts.forecast_high_24h,
                         day_high_max=facts.day_high_max,
                     ),

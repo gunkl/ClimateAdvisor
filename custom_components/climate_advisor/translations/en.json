@@ -371,7 +371,8 @@
           "outdoor_air_block_entity": "Outdoor Air Not Suitable",
           "fireplace_entity": "Fireplace On Signal",
           "fireplace_room_sensor": "Fireplace Room Sensor",
-          "fireplace_off_when_away": "Turn Fireplace Off When Away"
+          "fireplace_off_when_away": "Turn Fireplace Off When Away",
+          "fireplace_blower_circulation": "Blower Spreads Fire Heat"
         },
         "data_description": {
           "door_window_sensors": "Select any binary sensor entities to monitor, including binary sensor groups that bundle multiple sensors together.",
@@ -393,7 +394,8 @@
           "outdoor_air_block_entity": "Optional. An on/off entity (binary sensor, helper toggle or switch) that is on while the outdoor air is not suitable, for example poor air quality, high pollen or smoke. While it is on, Climate Advisor does not suggest opening windows and does not start window cooling or the fan for outdoor air; a fan or window-cooling session it started is stopped. A fan you started yourself is left alone. Make a template binary sensor to set your own limit.",
           "fireplace_entity": "Optional. A switch, helper toggle or binary sensor that is on while your fireplace or wood stove burns. While it is on, heating holds at the Away temperature and the house is not cooled. For plug power or a temperature rule, make a template binary sensor and choose it here.",
           "fireplace_room_sensor": "Optional temperature sensor in the fireplace room. With it, the furnace blower spreads the fire's heat while that room is well above the main sensor, and the heat notices read that room.",
-          "fireplace_off_when_away": "When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a helper toggle. On by default."
+          "fireplace_off_when_away": "When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a helper toggle. On by default.",
+          "fireplace_blower_circulation": "Run the furnace blower to spread the fire's heat while the fireplace room is well above the main sensor. Needs a Fireplace Room Sensor and forced-air heating. Turn it off if the blower makes the room feel cooler; the whole-house fan still stays off while the fire burns. On by default."
         }
       },
       "occupancy": {

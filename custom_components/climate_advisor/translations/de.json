@@ -371,7 +371,8 @@
           "outdoor_air_block_entity": "Außenluft nicht geeignet",
           "fireplace_entity": "Kamin-An-Signal",
           "fireplace_room_sensor": "Kaminzimmer-Sensor",
-          "fireplace_off_when_away": "Kamin bei Abwesenheit ausschalten"
+          "fireplace_off_when_away": "Kamin bei Abwesenheit ausschalten",
+          "fireplace_blower_circulation": "Gebläse verteilt Feuerwärme"
         },
         "data_description": {
           "door_window_sensors": "Wähle beliebige Binärsensor-Entitäten zur Überwachung aus, auch Binärsensor-Gruppen, die mehrere Sensoren bündeln.",
@@ -393,7 +394,8 @@
           "outdoor_air_block_entity": "Optional. Eine Ein/Aus-Entität (Binärsensor, Schalter-Helfer oder Schalter), die eingeschaltet ist, solange die Außenluft nicht geeignet ist, zum Beispiel schlechte Luftqualität, viel Pollen oder Rauch. Solange sie an ist, rät Climate Advisor nicht zum Fensteröffnen und startet weder Fensterkühlung noch den Ventilator für Außenluft; eine von ihm gestartete Lüftung oder Fensterkühlung wird beendet. Einen Ventilator, den du selbst eingeschaltet hast, lässt es in Ruhe. Lege einen Template-Binärsensor an, um deine eigene Grenze festzulegen.",
           "fireplace_entity": "Optional. Ein Schalter, Helfer-Schalter oder binärer Sensor, der an ist, solange Ihr Kamin oder Holzofen brennt. Solange er an ist, hält die Heizung die Abwesenheitstemperatur und das Haus wird nicht gekühlt. Für Steckdosenleistung oder eine Temperaturregel legen Sie einen binären Template-Sensor an und wählen ihn hier.",
           "fireplace_room_sensor": "Optionaler Temperatursensor im Kaminzimmer. Damit verteilt das Gebläse der Heizung die Wärme des Feuers, solange dieser Raum deutlich wärmer ist als der Hauptsensor, und die Wärmehinweise lesen diesen Raum.",
-          "fireplace_off_when_away": "Wenn alle gehen, den Kamin ausschalten und Sie benachrichtigen. Funktioniert, wenn das Signal ein Schalter oder Helfer-Schalter ist. Standardmäßig an."
+          "fireplace_off_when_away": "Wenn alle gehen, den Kamin ausschalten und Sie benachrichtigen. Funktioniert, wenn das Signal ein Schalter oder Helfer-Schalter ist. Standardmäßig an.",
+          "fireplace_blower_circulation": "Das Gebläse der Heizung verteilt die Wärme des Feuers, solange das Kaminzimmer deutlich wärmer ist als der Hauptsensor. Benötigt einen Kaminzimmer-Sensor und eine Warmluftheizung. Schalten Sie es aus, wenn sich der Raum durch das Gebläse kühler anfühlt; der Hausventilator bleibt trotzdem aus, solange das Feuer brennt. Standardmäßig an."
         }
       },
       "occupancy": {

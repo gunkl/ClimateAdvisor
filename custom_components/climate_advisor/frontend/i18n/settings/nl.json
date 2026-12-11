@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "Ventilatorstatusentiteit",
   "settings.fan_state_feedback.description": "Zet dit AAN als je ventilatorentiteit of statussensor de werkelijke motorstatus meldt (niet alleen de laatst verzonden opdracht). Laat het UIT als je het niet zeker weet – CA stuurt dan elke cyclus de gewenste status zonder de entiteitsstatus terug te lezen. Ingrepen met de wandschakelaar zijn niet te detecteren als dit UIT staat.",
   "settings.fan_state_feedback.label": "Ventilatorstatus betrouwbaar",
+  "settings.fireplace_blower_circulation.description": "Laat de ventilator van de verwarming de warmte van het vuur verspreiden zolang de kamer met de haard duidelijk warmer is dan de hoofdsensor. Vereist een sensor in de kamer met de haard en luchtverwarming. Zet het uit als de kamer door de ventilator koeler aanvoelt; de huisventilator blijft uit zolang het vuur brandt. Standaard aan.",
+  "settings.fireplace_blower_circulation.label": "Ventilator verspreidt haardwarmte",
   "settings.fireplace_entity.description": "Optioneel. Een schakelaar, hulpschakelaar of binaire sensor die aan is zolang je haard of houtkachel brandt. Zolang die aan is, houdt de verwarming de afwezigheidstemperatuur aan en wordt het huis niet gekoeld. Voor het verbruik van een stekker of een temperatuurregel maak je een binaire templatesensor en kies je die hier.",
   "settings.fireplace_entity.label": "Signaal haard aan",
   "settings.fireplace_off_when_away.description": "Als iedereen weggaat, zet de haard uit en laat het je weten. Werkt als het signaal een schakelaar of hulpschakelaar is. Standaard aan.",

@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "Entidade de estado da ventoinha",
   "settings.fan_state_feedback.description": "Ative se a entidade da ventoinha ou o sensor de estado reportar o estado real do motor (e não apenas o último comando enviado). Deixe desativado se não tiver a certeza — o CA comanda a ventoinha para o estado pretendido em cada ciclo, sem ler de volta o estado da entidade. As alterações feitas no interruptor de parede não são detetáveis quando está desativado.",
   "settings.fan_state_feedback.label": "Estado da ventoinha fiável",
+  "settings.fireplace_blower_circulation.description": "Põe a ventoinha do aquecimento a espalhar o calor do fogo enquanto a divisão da lareira está bem mais quente do que o sensor principal. Precisa de um sensor da divisão da lareira e de aquecimento por ar forçado. Desligue se a ventoinha fizer a divisão parecer mais fresca; a ventoinha de toda a casa continua desligada enquanto o fogo arde. Ligado por predefinição.",
+  "settings.fireplace_blower_circulation.label": "Ventoinha espalha o calor",
   "settings.fireplace_entity.description": "Opcional. Um interruptor, interruptor auxiliar ou sensor binário que está ligado enquanto a sua lareira ou salamandra arde. Enquanto está ligado, o aquecimento mantém a temperatura de ausência e a casa não é arrefecida. Para o consumo de uma tomada ou uma regra de temperatura, crie um sensor binário de modelo e escolha-o aqui.",
   "settings.fireplace_entity.label": "Sinal de lareira acesa",
   "settings.fireplace_off_when_away.description": "Quando todos saem, desliga a lareira e avisa-o. Funciona se o sinal for um interruptor ou interruptor auxiliar. Ligado por predefinição.",

@@ -175,6 +175,7 @@ from .const import (
     CONF_FAN_REMOTE_ENTITY,
     CONF_FAN_STATE_ENTITY,
     CONF_FAN_STATE_FEEDBACK,
+    CONF_FIREPLACE_BLOWER_CIRCULATION,
     CONF_FIREPLACE_ENTITY,
     CONF_FIREPLACE_OFF_WHEN_AWAY,
     CONF_FIREPLACE_ROOM_SENSOR,
@@ -218,6 +219,7 @@ from .const import (
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MODE,
+    DEFAULT_FIREPLACE_BLOWER_CIRCULATION,
     DEFAULT_FIREPLACE_OFF_WHEN_AWAY,
     DEFAULT_HEATING_SYSTEM,
     DEFAULT_MANUAL_GRACE_SECONDS,
@@ -4369,6 +4371,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._fireplace = FireplaceSession.from_state(state.get(FIREPLACE_STATE_KEY))
         if self._fireplace_entity() is None:
             self._fireplace_reset_session()  # the fireplace was removed from the options: nothing else to restore
+        elif self._fireplace_session().blower_on and not self._fireplace_blower_enabled():
+            # Issue #1882: the blower option was turned off while Home Assistant was down (or before the restart): the
+            # restored circulation is released, its blower-off is sent by the first step (retried until it is sent).
+            self._fireplace_session().blower_on = False
+            self._fireplace_session().blower_off_pending = True
+            _LOGGER.info("Fireplace blower option is off: the restored circulation is released (blower-off sent next)")
         self._fireplace_push_engine()
         if self._fireplace_session().active or self._fireplace_session().off_at is not None:
             _LOGGER.info(
@@ -8706,9 +8714,48 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - an unreadable sensor reads as no reading
             return None
 
+    def _fireplace_blower_enabled(self) -> bool:
+        """The zone's "run the furnace blower to spread the fire's heat" option (Issue #1882; on by default, so an entry
+        from before the option circulates as before). Only a stored False turns it off."""
+        return (
+            self._fireplace_config().get(CONF_FIREPLACE_BLOWER_CIRCULATION, DEFAULT_FIREPLACE_BLOWER_CIRCULATION)
+            is not False
+        )
+
+    def apply_fireplace_blower_circulation(self, raw: Any) -> bool:
+        """Make a changed fireplace blower option take effect at once (Issue #1882, no reload); False when unchanged.
+
+        Off during a fire: the next fireplace step (run now) stops the blower Climate Advisor started for the fire and
+        leaves one the occupant runs alone. On during a fire: the step may start circulation when the gap allows (the
+        blower dwell still applies). Every other fireplace rule is untouched. Never raises.
+        """
+        new = raw is not False
+        before = self._fireplace_blower_enabled()
+        if new == before:
+            return False
+        config = getattr(self, "config", None)
+        if not isinstance(config, dict):
+            return False
+        config[CONF_FIREPLACE_BLOWER_CIRCULATION] = new
+        session = self._fireplace_session()
+        _LOGGER.info(
+            "Fireplace blower option changed %s -> %s (zone=%s, fire=%s, blower=%s)",
+            "on" if before else "off",
+            "on" if new else "off",
+            self._zone_log_id(),
+            "on" if session.active else "off",
+            "Climate Advisor's" if session.blower_on else ("occupant's" if session.blower_declined else "idle"),
+        )
+        if session.active or session.blower_on:
+            self._spawn(self._async_fireplace_update("setting"))
+        self.async_update_listeners()
+        return True
+
     def _fireplace_circulation_possible(self) -> bool:
-        """Blower circulation needs a fireplace-room sensor and a forced-air thermostat (Issue #1545): the main one, or
-        the zone's second thermostat when that one is the forced-air system (Issue #1546)."""
+        """Blower circulation needs the option on (Issue #1882), a fireplace-room sensor and a forced-air thermostat
+        (Issue #1545): the main one, or the zone's second thermostat when that one is the forced-air system (#1546)."""
+        if not self._fireplace_blower_enabled():
+            return False
         if self._fireplace_room_entity() is None:
             return False
         return self.automation_engine.fireplace_forced_air_thermostat() is not None
@@ -8767,6 +8814,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "unit": unit,
             "whf": self._fireplace_zone_has_whf(),
             "circulating": session.blower_on,
+            "blower_option": self._fireplace_blower_enabled(),  # Issue #1882
             "blower_left_to_occupant": session.blower_declined,
             "learning_masked": session.active or session.off_at is not None,
             "tail_from": session.off_at.isoformat() if session.off_at else None,
@@ -9030,7 +9078,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         a fire hands it to them until the fire ends."""
         session = self._fireplace_session()
         if not self._fireplace_circulation_possible():
-            return await self._fireplace_set_blower(False, now) if session.blower_on else False
+            if not session.blower_on:
+                return False  # never started, or the occupant's own blower (declined): left alone
+            if not self._fireplace_blower_enabled():
+                _LOGGER.info("Fireplace circulation: the blower option is off; stopping Climate Advisor's blower")
+            return await self._fireplace_set_blower(False, now)
         if session.blower_declined or session.blower_off_pending:
             return False  # theirs; or Climate Advisor's own off is still to be sent (retried first, every step)
         live = self._fireplace_blower_live_on()

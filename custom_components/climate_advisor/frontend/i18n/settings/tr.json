@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "Fan durum varlığı",
   "settings.fan_state_feedback.description": "Fan varlığınız veya durum sensörünüz yalnızca son gönderilen komutu değil gerçek motor durumunu bildiriyorsa AÇIN. Emin değilseniz KAPALI bırakın; CA her döngüde varlık durumunu okumadan fanı istenen duruma getirmek için komut gönderir. KAPALIyken duvar anahtarıyla yapılan fiziksel müdahaleler algılanamaz.",
   "settings.fan_state_feedback.label": "Fan durum geri bildirimi güvenilir",
+  "settings.fireplace_blower_circulation.description": "Şömine odası ana sensörden belirgin şekilde sıcakken ateşin ısısını yaymak için ısıtmanın üfleyicisini çalıştırır. Şömine odası sensörü ve sıcak hava üflemeli ısıtma gerekir. Üfleyici odayı daha serin hissettiriyorsa kapatın; ateş yanarken tüm ev fanı yine kapalı kalır. Varsayılan olarak açık.",
+  "settings.fireplace_blower_circulation.label": "Üfleyici Ateş Isısını Yayar",
   "settings.fireplace_entity.description": "İsteğe bağlı. Şömineniz veya odun sobanız yanarken açık olan bir anahtar, yardımcı anahtar ya da ikili sensör. Açıkken ısıtma evde yokken sıcaklığında kalır ve ev soğutulmaz. Priz gücü veya bir sıcaklık kuralı için şablon ikili sensör oluşturup burada seçin.",
   "settings.fireplace_entity.label": "Şömine Açık Sinyali",
   "settings.fireplace_off_when_away.description": "Herkes çıktığında şömineyi kapatır ve size bildirir. Sinyal bir anahtar veya yardımcı anahtar olduğunda çalışır. Varsayılan olarak açık.",

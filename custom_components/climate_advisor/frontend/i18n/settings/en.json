@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "Fan State Entity",
   "settings.fan_state_feedback.description": "Turn ON if your fan entity or state sensor reports actual motor state (not just the last command sent). Leave OFF if you're not sure — CA will command the fan to the desired state on every cycle without reading back the entity state. Physical wall-switch overrides are undetectable when OFF.",
   "settings.fan_state_feedback.label": "Fan State Feedback Reliable",
+  "settings.fireplace_blower_circulation.description": "Run the furnace blower to spread the fire's heat while the fireplace room is well above the main sensor. Needs a Fireplace Room Sensor and forced-air heating. Turn it off if the blower makes the room feel cooler; the whole-house fan still stays off while the fire burns. On by default.",
+  "settings.fireplace_blower_circulation.label": "Blower Spreads Fire Heat",
   "settings.fireplace_entity.description": "Optional. A switch, helper toggle or binary sensor that is on while your fireplace or wood stove burns. While it is on, heating holds at the Away temperature and the house is not cooled. For plug power or a temperature rule, make a template binary sensor and choose it here.",
   "settings.fireplace_entity.label": "Fireplace On Signal",
   "settings.fireplace_off_when_away.description": "When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a helper toggle. On by default.",

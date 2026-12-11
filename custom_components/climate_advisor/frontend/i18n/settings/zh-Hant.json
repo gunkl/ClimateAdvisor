@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "風扇狀態實體",
   "settings.fan_state_feedback.description": "若您的風扇實體或狀態感測器回報的是馬達實際狀態（而不只是最後送出的指令），請開啟。不確定時請保持關閉：CA 會在每個週期把風扇指令設為所需狀態，不回讀實體狀態。關閉時，無法偵測到實體牆面開關的手動操作。",
   "settings.fan_state_feedback.label": "風扇狀態回報可靠",
+  "settings.fireplace_blower_circulation.description": "當壁爐房間明顯比主要感測器熱時，運轉暖氣的鼓風機把爐火的熱送到各處。需要壁爐房間感測器和熱風式暖氣。如果鼓風機讓房間感覺更涼，請關閉；爐火燃燒時全屋風扇仍保持關閉。預設開啟。",
+  "settings.fireplace_blower_circulation.label": "鼓風機散發爐火熱量",
   "settings.fireplace_entity.description": "選用。壁爐或柴爐燃燒時保持開啟的開關、輔助開關或二元感測器。開啟期間，暖氣維持在離家溫度，不為房屋開冷氣。若要依插座耗電或溫度規則判斷，請建立範本二元感測器並在此選擇。",
   "settings.fireplace_entity.label": "壁爐開啟訊號",
   "settings.fireplace_off_when_away.description": "所有人離開時關閉壁爐並通知您。訊號為開關或輔助開關時適用。預設開啟。",

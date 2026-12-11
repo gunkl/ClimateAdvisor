@@ -65,12 +65,17 @@ from .const import (
     COMPANION_PROOF_FINER_RATIO,
     COMPANION_PROOF_MIN_ATTR_VALUES,
     COMPANION_PROOF_MIN_COMP_VALUES,
+    CONF_FIREPLACE_BLOWER_CIRCULATION,
+    CONF_FIREPLACE_ROOM_SENSOR,
     CONF_HEAT_SOURCE,
+    CONF_HEATING_SYSTEM,
     CONF_MAIN_SENSOR_LOCATION,
     CONF_SECOND_CLIMATE_ENTITY,
     CONF_SECOND_HEATING_SYSTEM,
     CONF_SECOND_MAIN_SENSOR_LOCATION,
+    DEFAULT_HEATING_SYSTEM,
     DEFAULT_MAIN_SENSOR_LOCATION,
+    HEATING_SYSTEM_FORCED_AIR,
     INDOOR_SENSOR_STALE_HOURS,
     MAIN_SENSOR_LOCATION_KEYS,
     MAIN_SENSOR_REMOTE,
@@ -670,9 +675,17 @@ def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
 
     The main sensor location settings apply only with a main sensor of its own (``main_sensor_is_separate``, the
     rule ``main_sensor_remote`` reads them by); the second thermostat's settings (its heating system, its sensor
-    location and the heat source) only while a second thermostat is saved (``second_source_of``).
+    location and the heat source) only while a second thermostat is saved (``second_source_of``). The fireplace blower
+    option (Issue #1882) only with a fireplace-room sensor and a forced-air thermostat (the main one, or the saved
+    second one), the same facts ``AutomationEngine.forced_air_thermostat`` reads.
     """
     has_second = second_source_of(config, str(config.get("climate_entity") or ""), CONF_SECOND_CLIMATE_ENTITY)
+    if key == CONF_FIREPLACE_BLOWER_CIRCULATION:
+        if not config.get(CONF_FIREPLACE_ROOM_SENSOR):
+            return False
+        main_fa = config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR
+        second_fa = has_second is not None and config.get(CONF_SECOND_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR
+        return main_fa or second_fa
     if key in (CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE) and has_second is None:
         return False
     if key == CONF_MAIN_SENSOR_LOCATION:

@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.34"
+VERSION = "1.0.35"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -351,6 +351,12 @@ CONF_FIREPLACE_ENTITY = "fireplace_entity"
 CONF_FIREPLACE_ROOM_SENSOR = "fireplace_room_sensor"
 CONF_FIREPLACE_OFF_WHEN_AWAY = "fireplace_off_when_away"
 DEFAULT_FIREPLACE_OFF_WHEN_AWAY = True
+# Issue #1882: whether Climate Advisor runs the furnace blower to spread the fire's heat (it needs the fireplace-room
+# sensor and forced air). Off: never started for the fire; every other fireplace rule stays (the whole-house fan stays
+# off, the hold, the fan lockout, the heat notices, the learning mask). Default on (the behaviour before the option);
+# applies live (``LIVE_SETTING_KEYS``). Read with ``config.get(KEY, DEFAULT)``.
+CONF_FIREPLACE_BLOWER_CIRCULATION = "fireplace_blower_circulation"
+DEFAULT_FIREPLACE_BLOWER_CIRCULATION = True
 
 # Issue #1546 (part 1): an optional second thermostat per zone and the heat source selector. The zone's
 # ``heating_system`` stays the MAIN source's heating system (no stored data moves). All three keys are additive and read
@@ -1327,6 +1333,16 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a"
             " helper toggle. On by default."
+        ),
+        "sensitive": False,
+        "category": "sensors",
+    },
+    CONF_FIREPLACE_BLOWER_CIRCULATION: {
+        "label": "Blower Spreads Fire Heat",
+        "description": (
+            "Run the furnace blower to spread the fire's heat while the fireplace room is well above the main sensor."
+            " Needs a Fireplace Room Sensor and forced-air heating. Turn it off if the blower makes the room feel"
+            " cooler; the whole-house fan still stays off while the fire burns. On by default."
         ),
         "sensitive": False,
         "category": "sensors",
@@ -2771,6 +2787,7 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "ai_investigator_requests_per_day": DEFAULT_AI_INVESTIGATOR_RPD,
     "hvac_season": DEFAULT_HVAC_SEASON,
     CONF_FIREPLACE_OFF_WHEN_AWAY: DEFAULT_FIREPLACE_OFF_WHEN_AWAY,
+    CONF_FIREPLACE_BLOWER_CIRCULATION: DEFAULT_FIREPLACE_BLOWER_CIRCULATION,
 }
 _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
     {

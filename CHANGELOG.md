@@ -3,6 +3,13 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.35] — 2026-12-10
+
+### Added
+- #1882: a new setting in each zone's Configure > Sensors & Fan, **Blower Spreads Fire Heat** (on by default, so nothing changes on upgrade). In some houses the furnace blower that Climate Advisor runs during a fire pulls the fire room's heat into cold ducts and blows cool-feeling air on people. Turn the setting off and Climate Advisor never starts the blower for the fire, and the fan status never says "running (fireplace)". Everything else about the fire stays: the whole-house fan stays off (and is turned off) while the fire burns, heating holds at your Away temperature, nothing cools the house, Climate Advisor's fans wait, the heat notices still read the fire room and thermal learning still pauses. The change applies at once, with no reload: turning it off during a fire stops the blower Climate Advisor started for the fire (a blower you started yourself is left alone); turning it on during a fire lets the blower start within a few minutes when the fire room is 3 °F or more above the main sensor. The setting is shown in the Settings tab only for a zone with a Fireplace Room Sensor and forced-air heating. If Home Assistant restarts during a fire with the setting off, a blower Climate Advisor had started is turned off.
+
+Downgrade note: this version saves one new setting (`fireplace_blower_circulation`) in the zone's options. An older version ignores it and circulates as before.
+
 ## [1.0.34] — 2026-12-10
 
 ### Added

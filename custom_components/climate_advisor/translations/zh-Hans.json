@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "通知偏好",
-        "description": "选择您要接收哪些通知以及通过哪些渠道。推送通知发送到您的手机应用；电子邮件通知通过 send_email 服务发送。",
+        "description": "选择您要接收哪些通知以及通过哪些渠道。推送通知发送到您的手机应用；电子邮件通知通过 send_email 服务发送。安全通知（例如全屋风扇与制热或空调同时运行）始终发送，没有开关。",
         "data": {
           "briefing_notifications_enabled": "每日简报通知",
           "push_briefing": "推送：每日简报",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "推送：手动更改后暂停已结束",
           "automation_grace_notify": "推送：自动更改后暂停已结束",
           "push_entity_health": "推送：未找到实体",
+          "push_grace_expired": "推送：暂停期已结束",
+          "push_grace_repause": "推送：空调再次暂停",
+          "push_fireplace": "推送：壁炉",
+          "push_hvac_output_stall": "推送：室温偏离舒适范围",
+          "push_override_self_resolved": "推送：短暂更改已忽略",
+          "push_indoor_blind_fan": "推送：风扇无室内读数",
           "email_briefing": "邮件：每日简报",
           "email_door_window_pause": "邮件：空调已暂停",
           "email_grace_expired": "邮件：暂停期已结束",
           "email_grace_repause": "邮件：空调再次暂停",
           "email_occupancy_home": "邮件：欢迎回家",
-          "email_entity_health": "邮件：未找到实体"
+          "email_entity_health": "邮件：未找到实体",
+          "email_fireplace": "邮件：壁炉",
+          "email_override_self_resolved": "邮件：短暂更改已忽略",
+          "email_indoor_blind_fan": "邮件：风扇无室内读数"
         },
         "data_description": {
           "briefing_notifications_enabled": "在多区域安装中，只应有一个区域发送定时的每日简报推送/邮件——否则每个区域都会发一份。请恰好为一个区域开启此项。在仪表板的“操作”中手动点击“发送简报”时，即使此项关闭也始终会发送。",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "手动更改后暂停期结束、恢复正常传感器行为时，发送推送通知。",
           "automation_grace_notify": "自动更改后暂停期结束时，发送推送通知。",
           "push_entity_health": "已配置的实体（恒温器、天气来源、传感器、风扇、开关或通知服务）被移除或停止响应时，发送推送通知。",
+          "push_grace_expired": "暂停期结束时发送推送通知。哪些暂停期会通知，由手动和自动暂停结束的设置决定。",
+          "push_grace_repause": "因门窗仍然打开而再次暂停空调时，发送推送通知。",
+          "push_fireplace": "发送有关壁炉的推送通知：房间接近或超过舒适范围上限、非常热、火焰信号丢失或壁炉被关闭。涵盖所有壁炉通知。",
+          "push_hvac_output_stall": "房屋数小时偏离舒适范围而制热或制冷没有运行时，发送推送通知。此通知从不通过电子邮件发送。",
+          "push_override_self_resolved": "温控器的更改在确认时间内自行恢复，因此 Climate Advisor 未将其视为您的更改时，发送推送通知。",
+          "push_indoor_blind_fan": "风扇在无法读取室内温度时运行、Climate Advisor 因此将其停止，以及读数恢复时，发送推送通知。",
           "email_briefing": "通过电子邮件发送包含完整天气预报和计划详情的每日简报。",
           "email_door_window_pause": "因门或窗开着而暂停空调时，发送电子邮件。",
           "email_grace_expired": "暂停期结束、恢复正常传感器行为时，发送电子邮件。",
           "email_grace_repause": "暂停期结束后门/窗仍然开着，空调再次暂停时，发送电子邮件。",
           "email_occupancy_home": "有人到家时，发送电子邮件。",
-          "email_entity_health": "已配置的实体（恒温器、天气来源、传感器、风扇、开关或通知服务）被移除或停止响应时，发送电子邮件。"
+          "email_entity_health": "已配置的实体（恒温器、天气来源、传感器、风扇、开关或通知服务）被移除或停止响应时，发送电子邮件。",
+          "email_fireplace": "每条壁炉通知都发送电子邮件（与推送相同的通知）。",
+          "email_override_self_resolved": "温控器的更改在确认时间内自行恢复时，发送电子邮件。",
+          "email_indoor_blind_fan": "以电子邮件发送与推送相同的风扇无室内读数通知。"
         }
       },
       "advanced": {

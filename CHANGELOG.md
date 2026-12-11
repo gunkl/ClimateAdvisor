@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.34] — 2026-12-10
+
+### Added
+- #1881: you can now turn off each kind of notification in Settings. Before, the fireplace notices (for example "It's 74°F in the fireplace room, the top of your comfort range") and four other kinds arrived by push and email every time, with no way to turn them off. Configure > Notifications now has push and email switches for **Fireplace** (one pair covers all seven fireplace notices), **Brief Change Ignored** (a thermostat change that went back by itself) and **Fan Without Indoor Reading**, a push switch for **House Off Target** (heating or cooling has not run for hours; it is never emailed), and the missing push switches for **Grace Expired** and **HVAC Re-paused**. All start on, so nothing changes until you turn one off. Safety notices, such as the whole-house fan running with the heat or AC, are always sent, and the Settings tab now says so. Every notice and its switch: [Notifications](docs/configuration-options.md#every-notice-and-its-switch-issue-1881).
+
 ## [1.0.33] — 2026-12-10
 
 ### Fixed

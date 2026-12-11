@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "Préférences de notification",
-        "description": "Choisissez les notifications que vous recevez et sur quels canaux. Les notifications push vont vers votre application mobile ; les notifications par e-mail passent par le service send_email.",
+        "description": "Choisissez les notifications que vous recevez et sur quels canaux. Les notifications push vont vers votre application mobile ; les notifications par e-mail passent par le service send_email. Les avis de sécurité (par exemple le ventilateur de maison qui tourne avec le chauffage ou la climatisation) sont toujours envoyés et n’ont pas d’interrupteur.",
         "data": {
           "briefing_notifications_enabled": "Notifications du bilan quotidien",
           "push_briefing": "Push : bilan quotidien",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "Push : pause manuelle terminée",
           "automation_grace_notify": "Push : pause automatique terminée",
           "push_entity_health": "Push : entité introuvable",
+          "push_grace_expired": "Push : pause terminée",
+          "push_grace_repause": "Push : chauffage/clim. suspendus à nouveau",
+          "push_fireplace": "Push : cheminée",
+          "push_hvac_output_stall": "Push : maison hors confort",
+          "push_override_self_resolved": "Push : bref changement ignoré",
+          "push_indoor_blind_fan": "Push : ventilateur sans mesure",
           "email_briefing": "E-mail : bilan quotidien",
           "email_door_window_pause": "E-mail : chauffage/clim. suspendus",
           "email_grace_expired": "E-mail : pause terminée",
           "email_grace_repause": "E-mail : chauffage/clim. suspendus à nouveau",
           "email_occupancy_home": "E-mail : bienvenue à la maison",
-          "email_entity_health": "E-mail : entité introuvable"
+          "email_entity_health": "E-mail : entité introuvable",
+          "email_fireplace": "E-mail : cheminée",
+          "email_override_self_resolved": "E-mail : bref changement ignoré",
+          "email_indoor_blind_fan": "E-mail : ventilateur sans mesure"
         },
         "data_description": {
           "briefing_notifications_enabled": "Dans une installation multizone, une seule zone doit envoyer le bilan quotidien programmé en push/e-mail, sinon vous recevez une copie par zone. Activez cette option pour une seule zone. « Envoyer le bilan » dans « Actions » du tableau de bord envoie toujours, même si ceci est désactivé.",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "Envoie une notification push lorsque la pause après modification manuelle se termine et que le comportement normal des capteurs reprend.",
           "automation_grace_notify": "Envoie une notification push lorsque le délai après modification automatique se termine.",
           "push_entity_health": "Envoie une notification push lorsqu’une entité configurée (thermostat, source météo, capteur, ventilateur, interrupteur ou service de notification) est supprimée ou ne répond plus.",
+          "push_grace_expired": "Envoie une notification push à la fin d’une pause. Les réglages « pause manuelle terminée » et « pause automatique terminée » choisissent quelles pauses notifient.",
+          "push_grace_repause": "Envoie une notification push quand le chauffage/la climatisation est de nouveau suspendu parce qu’une porte ou une fenêtre est encore ouverte.",
+          "push_fireplace": "Envoie une notification push au sujet de la cheminée : pièce proche ou au-dessus du haut de votre plage de confort, très chaude, signal du feu perdu ou cheminée éteinte. Couvre tous les avis de cheminée.",
+          "push_hvac_output_stall": "Envoie une notification push quand la maison est hors de votre plage de confort depuis des heures sans que le chauffage ou la climatisation ait fonctionné. Cet avis n’est jamais envoyé par e-mail.",
+          "push_override_self_resolved": "Envoie une notification push quand un changement du thermostat est revenu de lui-même pendant le délai de confirmation : Climate Advisor ne l’a pas traité comme votre changement.",
+          "push_indoor_blind_fan": "Envoie une notification push quand le ventilateur tourne sans mesure de température intérieure, quand Climate Advisor l’arrête pour cette raison et quand la mesure revient.",
           "email_briefing": "Envoie le bilan quotidien complet par e-mail, avec les prévisions et le plan détaillés.",
           "email_door_window_pause": "Envoie un e-mail lorsque le chauffage et la climatisation sont suspendus à cause d’une porte ou d’une fenêtre ouverte.",
           "email_grace_expired": "Envoie un e-mail lorsqu’une pause se termine et que le comportement normal des capteurs reprend.",
           "email_grace_repause": "Envoie un e-mail lorsque le chauffage et la climatisation sont de nouveau suspendus parce qu’une porte/fenêtre est encore ouverte après la fin de la pause.",
           "email_occupancy_home": "Envoie un e-mail lorsque quelqu’un arrive à la maison.",
-          "email_entity_health": "Envoie un e-mail lorsqu’une entité configurée (thermostat, source météo, capteur, ventilateur, interrupteur ou service de notification) est supprimée ou ne répond plus."
+          "email_entity_health": "Envoie un e-mail lorsqu’une entité configurée (thermostat, source météo, capteur, ventilateur, interrupteur ou service de notification) est supprimée ou ne répond plus.",
+          "email_fireplace": "Envoie un e-mail pour chaque avis de cheminée (les mêmes avis que le push).",
+          "email_override_self_resolved": "Envoie un e-mail quand un changement du thermostat est revenu de lui-même pendant le délai de confirmation.",
+          "email_indoor_blind_fan": "Envoie un e-mail pour les mêmes avis « ventilateur sans mesure intérieure » que le push."
         }
       },
       "advanced": {

@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "알림 환경설정",
-        "description": "받을 알림과 알림 채널을 선택하세요. 푸시 알림은 모바일 앱으로, 이메일 알림은 send_email 서비스를 통해 전송됩니다.",
+        "description": "받을 알림과 알림 채널을 선택하세요. 푸시 알림은 모바일 앱으로, 이메일 알림은 send_email 서비스를 통해 전송됩니다. 안전 알림(예: 난방이나 냉방과 함께 전체 환기 팬이 작동)은 항상 전송되며 스위치가 없습니다.",
         "data": {
           "briefing_notifications_enabled": "일일 브리핑 알림",
           "push_briefing": "푸시: 일일 브리핑",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "푸시: 수동 변경 후 일시 정지 종료",
           "automation_grace_notify": "푸시: 자동 변경 후 일시 정지 종료",
           "push_entity_health": "푸시: 엔터티를 찾을 수 없음",
+          "push_grace_expired": "푸시: 일시 정지 시간 종료",
+          "push_grace_repause": "푸시: 냉난방 다시 일시 중지",
+          "push_fireplace": "푸시: 벽난로",
+          "push_hvac_output_stall": "푸시: 집이 쾌적 범위 밖",
+          "push_override_self_resolved": "푸시: 짧은 변경 무시됨",
+          "push_indoor_blind_fan": "푸시: 실내 온도 없는 송풍기",
           "email_briefing": "이메일: 일일 브리핑",
           "email_door_window_pause": "이메일: 냉난방 일시 중지",
           "email_grace_expired": "이메일: 일시 정지 시간 종료",
           "email_grace_repause": "이메일: 냉난방 다시 일시 중지",
           "email_occupancy_home": "이메일: 귀가 환영",
-          "email_entity_health": "이메일: 엔터티를 찾을 수 없음"
+          "email_entity_health": "이메일: 엔터티를 찾을 수 없음",
+          "email_fireplace": "이메일: 벽난로",
+          "email_override_self_resolved": "이메일: 짧은 변경 무시됨",
+          "email_indoor_blind_fan": "이메일: 실내 온도 없는 송풍기"
         },
         "data_description": {
           "briefing_notifications_enabled": "여러 구역이 있는 설치에서는 예약된 일일 브리핑 푸시/이메일을 보내는 구역을 하나만 두어야 합니다. 그렇지 않으면 구역마다 같은 알림이 옵니다. 정확히 한 구역에서만 켜세요. 대시보드의 '작업'에서 '브리핑 보내기'를 직접 누르면 이 설정이 꺼져 있어도 항상 전송됩니다.",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "수동 변경 후 일시 정지 시간이 끝나고 일반 센서 동작이 재개되면 푸시 알림을 보냅니다.",
           "automation_grace_notify": "자동 변경 후 일시 정지 시간이 끝나면 푸시 알림을 보냅니다.",
           "push_entity_health": "구성된 엔터티(온도 조절기, 날씨 소스, 센서, 송풍기, 토글 또는 알림 서비스)가 제거되거나 응답하지 않으면 푸시 알림을 보냅니다.",
+          "push_grace_expired": "일시 정지 시간이 끝나면 푸시 알림을 보냅니다. 어떤 일시 정지에서 알릴지는 수동 및 자동 일시 정지 종료 설정에서 고릅니다.",
+          "push_grace_repause": "문이나 창문이 아직 열려 있어 냉난방이 다시 일시 중지되면 푸시 알림을 보냅니다.",
+          "push_fireplace": "벽난로에 대한 푸시 알림을 보냅니다: 방이 쾌적 범위 상한 근처이거나 초과, 매우 뜨거움, 불 신호 끊김, 벽난로 꺼짐. 모든 벽난로 알림에 적용됩니다.",
+          "push_hvac_output_stall": "집이 몇 시간째 쾌적 범위를 벗어났는데 난방이나 냉방이 작동하지 않았을 때 푸시 알림을 보냅니다. 이 알림은 이메일로 보내지 않습니다.",
+          "push_override_self_resolved": "온도 조절기 변경이 확인 시간 안에 저절로 되돌아가서 Climate Advisor가 사용자 변경으로 보지 않았을 때 푸시 알림을 보냅니다.",
+          "push_indoor_blind_fan": "실내 온도를 읽지 못한 채 송풍기가 작동할 때, 그 때문에 Climate Advisor가 멈출 때, 온도 값이 돌아올 때 푸시 알림을 보냅니다.",
           "email_briefing": "전체 예보와 계획 세부 정보가 담긴 일일 브리핑을 이메일로 보냅니다.",
           "email_door_window_pause": "문이나 창문이 열려 있어 냉난방이 일시 중지되면 이메일을 보냅니다.",
           "email_grace_expired": "일시 정지 시간이 끝나고 일반 센서 동작이 재개되면 이메일을 보냅니다.",
           "email_grace_repause": "일시 정지 시간이 끝난 후에도 문/창문이 열려 있어 냉난방이 다시 일시 중지되면 이메일을 보냅니다.",
           "email_occupancy_home": "누군가 귀가하면 이메일을 보냅니다.",
-          "email_entity_health": "구성된 엔터티(온도 조절기, 날씨 소스, 센서, 송풍기, 토글 또는 알림 서비스)가 제거되거나 응답하지 않으면 이메일을 보냅니다."
+          "email_entity_health": "구성된 엔터티(온도 조절기, 날씨 소스, 센서, 송풍기, 토글 또는 알림 서비스)가 제거되거나 응답하지 않으면 이메일을 보냅니다.",
+          "email_fireplace": "모든 벽난로 알림을 이메일로 보냅니다(푸시와 같은 알림).",
+          "email_override_self_resolved": "온도 조절기 변경이 확인 시간 안에 저절로 되돌아갔을 때 이메일을 보냅니다.",
+          "email_indoor_blind_fan": "실내 온도 없는 송풍기에 대해 푸시와 같은 알림을 이메일로 보냅니다."
         }
       },
       "advanced": {

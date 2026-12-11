@@ -489,6 +489,35 @@ Push notifications go to the Notification Service. Emails go through Home Assist
 | **Email: HVAC Re-paused** `email_grace_repause` | An email when heating or cooling pauses again because a door or window is still open after the pause ended. | On | On, Off |
 | **Email: Welcome Home** `email_occupancy_home` | An email when someone arrives home. | On | On, Off |
 | **Email: Entity Not Found** `email_entity_health` | An email when an entity you picked is removed or stops responding. | On | On, Off |
+| **Push: Grace Expired** `push_grace_expired` | A push when a pause after a thermostat change ends. The Manual and Automation Grace Expired settings choose which pauses notify at all; this one turns the push off for both (Issue #1881). | On | On, Off |
+| **Push: HVAC Re-paused** `push_grace_repause` | A push when heating or cooling pauses again because a door or window is still open after the pause ended (Issue #1881). | On | On, Off |
+| **Push: Fireplace** `push_fireplace` | A push for every fireplace notice: the room near or above the top of your comfort range, rising, very hot, the fire signal lost, the 6-hour auto-off, and the turn-off when everyone left (Issue #1881). | On | On, Off |
+| **Email: Fireplace** `email_fireplace` | An email for the same fireplace notices. | On | On, Off |
+| **Push: House Off Target** `push_hvac_output_stall` | A push when the house has been outside your comfort range for hours and heating or cooling has not run. Never emailed, so it has no email switch (Issue #1881). | On | On, Off |
+| **Push: Brief Change Ignored** `push_override_self_resolved` | A push when a thermostat change went back by itself within the confirmation time, so it was not treated as your change (Issue #1881). | On | On, Off |
+| **Email: Brief Change Ignored** `email_override_self_resolved` | An email for the same notice. | On | On, Off |
+| **Push: Fan Without Indoor Reading** `push_indoor_blind_fan` | A push when the fan runs with no indoor temperature reading, when Climate Advisor stops it for that, and when the reading returns (Issue #1881). | On | On, Off |
+| **Email: Fan Without Indoor Reading** `email_indoor_blind_fan` | An email for the same notices. | On | On, Off |
+
+All of these start **on**, so upgrading changes nothing; a zone saved before a switch existed reads it as on.
+
+### Every notice and its switch (Issue #1881)
+
+Every notice Climate Advisor sends has a push and/or email switch above, except the safety notices, which are always sent by push and email (Settings says so under Briefing & notifications). The list lives in `const.py` (`NOTIFICATION_SWITCHES`, `NOTIFICATION_ALWAYS_ON`); `tests/test_notification_switches_1881.py` fails when the code sends a notice type that is in neither.
+
+| Notice type | What it is about | Push switch | Email switch |
+|---|---|---|---|
+| `briefing` | The daily briefing (also gated by Daily Briefing Notifications) | `push_briefing` | `email_briefing` |
+| `door_window_pause` | Heating or cooling paused for an open door or window | `push_door_window_pause` | `email_door_window_pause` |
+| `grace_expired` | A pause after a thermostat change ended (also gated by `manual_grace_notify` / `automation_grace_notify`) | `push_grace_expired` | `email_grace_expired` |
+| `grace_repause` | Paused again because a door or window is still open | `push_grace_repause` | `email_grace_repause` |
+| `occupancy_home` | Someone arrived home and comfort was restored | `push_occupancy_home` | `email_occupancy_home` |
+| `entity_health` | An entity you picked is missing or not responding, or the other thermostat took over | `push_entity_health` | `email_entity_health` |
+| `fireplace` | All seven fireplace notices (one switch pair, owner decision) | `push_fireplace` | `email_fireplace` |
+| `hvac_output_stall` | The house is off target and heating or cooling has not run | `push_hvac_output_stall` | none (never emailed) |
+| `override_self_resolved` | A brief thermostat change went back by itself | `push_override_self_resolved` | `email_override_self_resolved` |
+| `indoor_blind_fan` | The fan runs with no indoor reading, was stopped for it, or the reading returned | `push_indoor_blind_fan` | `email_indoor_blind_fan` |
+| `invariant_violation` | Safety: for example the whole-house fan with the heat or AC, or the sealed-house fan | always on | always on |
 
 ## Learning & Behavior
 

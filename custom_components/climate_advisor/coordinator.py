@@ -6438,7 +6438,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         Sent from 60 minutes before the sleep time until it (never inside the sleep window, review A-F1) when the
         bedtime advice holds and a window is open past its delay. One per night (keyed on the wake date; in memory, so a
         restart can send one more), through the ONE close-the-windows sender and gate shared with the humid and blower
-        pushes (``AutomationEngine.close_windows_notice``: one push per session and none within an hour of another).
+        pushes (``automation.close_windows_notice_refusal`` / ``claim_close_windows_notice``: none within an hour of
+        another kind; a humid or blower push earlier in a long session does not mute it).
         Not while away / on vacation (``_bedtime_window_advice``). Called on the 5-minute tick.
         """
         try:
@@ -6454,10 +6455,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ae = self.automation_engine
             if night is None or night == self._bedtime_windows_notice_night or ae is None:
                 return
-            refusal = close_windows_notice_refusal(ae, "bedtime", now)
-            if refusal == "session_advised":
-                self._bedtime_windows_notice_night = night  # the session's close-windows push already asked tonight
-                return
+            refusal = close_windows_notice_refusal(ae, "bedtime", now)  # never "session_advised" for bedtime (C5)
             if refusal is not None:
                 return  # another close-the-windows push went out within the hour; asked again when that runs out
             self._bedtime_windows_notice_night = night

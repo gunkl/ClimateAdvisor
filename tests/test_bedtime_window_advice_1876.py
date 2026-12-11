@@ -448,3 +448,33 @@ class TestTheGatesCoolingNeed:
             session.advance_to(_at(DAY, "20:10"))
             advice = session.coordinator._bedtime_window_advice()
             assert advice is not None and advice.close_before_bed
+
+
+class TestEarlierSessionPushDoesNotMuteBedtime:
+    """Review C5: a humid or blower push earlier in a long-running session must not cost tonight's bedtime push."""
+
+    def test_an_afternoon_push_in_the_same_session_does_not_mute_the_bedtime_push(self):
+        from types import SimpleNamespace
+
+        from custom_components.climate_advisor.automation import (
+            claim_close_windows_notice,
+            close_windows_notice_refusal,
+        )
+
+        eng = SimpleNamespace(_natural_vent_active=True, _close_windows_advised=False)
+        claim_close_windows_notice(eng, "humid", _at(DAY, "14:00"))
+        assert eng._close_windows_advised is True
+        assert close_windows_notice_refusal(eng, "blower", _at(DAY, "20:10")) == "session_advised"
+        assert close_windows_notice_refusal(eng, "bedtime", _at(DAY, "20:10")) is None
+
+    def test_a_push_of_another_kind_minutes_earlier_still_holds_it_back(self):
+        from types import SimpleNamespace
+
+        from custom_components.climate_advisor.automation import (
+            claim_close_windows_notice,
+            close_windows_notice_refusal,
+        )
+
+        eng = SimpleNamespace(_natural_vent_active=True, _close_windows_advised=False)
+        claim_close_windows_notice(eng, "humid", _at(DAY, "19:50"))
+        assert close_windows_notice_refusal(eng, "bedtime", _at(DAY, "20:10")) == "interval"

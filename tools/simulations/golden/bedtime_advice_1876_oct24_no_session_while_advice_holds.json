@@ -1,11 +1,12 @@
 {
   "name": "bedtime_advice_1876_oct24_no_session_while_advice_holds",
-  "description": "10-24-like night: after the before-bed advice, the sleep window starts with the window still open and the bedroom 66.9 F; no window-cooling session (idle or fan) starts while the advice holds, and the open window keeps the heat paused",
-  "source": "replay-derived (2026-10-24, owner's chart_log: bedroom slid to 63.7 F by 06:23 with the window open)",
+  "description": "10-24-shaped synthetic night: after the before-bed advice, the sleep window starts with the window still open and the bedroom 66.9 F; no window-cooling session (idle or fan) starts while the advice holds, and the open window keeps the heat paused",
+  "source": "synthetic (shape from the 2026-10-24 night, owner's chart_log)",
   "issue": 1876,
   "notes": [
     "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: without the start veto the paused re-activation at 21:05 starts an idle session (nat_vent_not_active fails; verified by mutation). (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)', 'No coexistence with the bedtime advice' matches nat_vent_fsm._transition_from_inactive's VETO_BEDTIME_CLOSE_WINDOWS. (c) occupant: Status would say 'window cooling ready' while the phone says 'close the windows before bed'.",
-    "Owner decision 2026-12-10 (coordinator): an idle session and a close-windows push must not coexist."
+    "Owner decision 2026-12-10 (coordinator): an idle session and a close-windows push must not coexist.",
+    "Review C1 (2026-12-10): synthetic, not a replay. The real night as for bedtime_advice_1876_oct24_close_windows_before_bed (next-day max 76.6 F observed); the scenario's 70 F next-day high makes the advice hold, which is what the veto under test needs."
   ],
   "verdict": {
     "type": "positive",

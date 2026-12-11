@@ -233,7 +233,7 @@ UNMAPPED_PRODUCTION_EVENTS: frozenset[str] = frozenset(
         # HVAC/fan decision that night still emits its own mapped event and action_log entry, and the advice itself
         # is pinned by tests/test_bedtime_window_advice_1876.py. One side effect, also advice-only: sending it during a
         # live ventilation session marks the session advised (the shared close-windows gate,
-        # AutomationEngine.close_windows_notice), which mutes that session's later blower "too warm, close the windows"
+        # automation.claim_close_windows_notice), which mutes that session's later blower "too warm, close the windows"
         # push; no HVAC or fan command changes.
         "bedtime_close_windows_advised",
         # Issue #1432: forecast_model_changed announces which v4 model the decisions read after a nightly fit

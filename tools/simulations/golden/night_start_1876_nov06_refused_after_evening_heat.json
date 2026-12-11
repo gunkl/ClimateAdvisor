@@ -1,13 +1,14 @@
 {
   "name": "night_start_1876_nov06_refused_after_evening_heat",
-  "description": "11-06-like evening after the heat ran from 19:00 to bedtime: the window opens at 20:30 with the bedroom 67.1 F and 54 F outside; no window-cooling session starts (the #1872 recent-heating guard applies to night idle starts too) and the open window keeps the heat paused until it closes",
-  "source": "replay-derived (2026-11-06 20:30, owner's chart_log: 6-minute run took the bedroom 67.1 -> 65.3 F)",
+  "description": "11-06-shaped synthetic evening after the heat ran from 19:00 to bedtime: the window opens at 20:30 with the bedroom 67.1 F and 63 F outside; no window-cooling session starts (the #1872 recent-heating guard applies to night idle starts too) and the open window keeps the heat paused until it closes",
+  "source": "synthetic (shape from the 2026-11-06 night, owner's chart_log)",
   "issue": 1876,
   "notes": [
     "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the heat-side guards exempted at night, a session (idle) starts at 20:30 and nat_vent_not_active / paused fail. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)' (heat-side guards apply) and #1872's recent-heating guard (nat_vent_gate.decide_nat_vent_start_veto). (c) occupant: after the evening's heating, a fan or 'window cooling ready' session would only pull the heat out of the house.",
     "#1872 rebase (owner decision 2026-12-10): the heat-side start guards apply to night idle starts too. Hourly forecast covering more than 24 h (the #1872 coverage rule) with a 73 F next-day high (below comfort_cool 74: no cooling need, so the heat-side guards are asked; not 2 F below it, so the no-cooling-day guard does not block).",
     "use_coordinator: the heating runs the recent-heating guard reads are recorded by the coordinator's equipment hook (hvac_action), as in production.",
-    "Overnight low 63 F (outdoor below the 66 F floor, so the recent-heating guard is asked) but warm enough that the bedtime window advice does not hold (67 F toward 63 F at 0.025/h stays above 66 F by 06:30): the refusal here is the heat-side guard's, asserted through its own Activity row."
+    "Overnight low 63 F (outdoor below the 66 F floor, so the recent-heating guard is asked) but warm enough that the bedtime window advice does not hold (67 F toward 63 F at 0.025/h stays above 66 F by 06:30): the refusal here is the heat-side guard's, asserted through its own Activity row.",
+    "Review C1 (2026-12-10): synthetic, not a replay. The real night: hallway ~69.6 F against a 69 F setpoint, thermostat idle all evening (last heating 10:05), bedroom 67.1 F at the 20:30 start, outdoor ~58.6-59.7 F, archived next-day forecast 75.6 F. This scenario instead feeds the room reading to the thermostat so the heat runs 19:00-20:00, sets outdoor 63-64 F and a 73 F next-day high: a synthetic recent-heating night, not the real one (see night_start_1876_nov06_faithful_idle_start for the real night)."
   ],
   "verdict": {
     "type": "positive",

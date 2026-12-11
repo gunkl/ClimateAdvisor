@@ -1,10 +1,11 @@
 {
   "name": "bedtime_advice_1876_oct12_bedroom_sensor_drives_the_advice",
-  "description": "10-12-like evening with a bedroom sensor: the hallway reads 70.5 F but the bedroom 67.1 F; the advice projects the bedroom (the sleep-window comfort sensor), which would pass the 66 F floor before morning",
-  "source": "replay-derived (2026-10-12, owner's chart_log: bedroom 64.6 F at 06:24 with the window open)",
+  "description": "10-12-shaped synthetic evening with a bedroom sensor: the hallway reads 70.5 F but the bedroom 67.1 F; the advice projects the bedroom (the sleep-window comfort sensor), which would pass the 66 F floor before morning",
+  "source": "synthetic (shape from the 2026-10-12 night, owner's chart_log)",
   "issue": 1876,
   "notes": [
-    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: an advice that projected the main (hallway) reading would keep the windows recommended here (70.5 F toward 54 F stays ~66.8 F); deleting the advice removes the notice. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Bedtime window advice (Issue #1876)' states the projection (Newton drift of the sleep-window comfort sensor toward the forecast overnight low at k_vent_window, default 0.025/h, crossing sleep_heat before wake) and the surfaces; production applies it through bedtime_window_advice.decide_bedtime_window_advice + coordinator._bedtime_window_advice. (c) occupant: the bedroom, where the occupant sleeps, is the room that gets cold; the advice follows it."
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: an advice that projected the main (hallway) reading would keep the windows recommended here (70.5 F toward 54 F stays ~66.8 F); deleting the advice removes the notice. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Bedtime window advice (Issue #1876)' states the projection (Newton drift of the sleep-window comfort sensor toward the forecast overnight low at k_vent_window, default 0.025/h, crossing sleep_heat before wake) and the surfaces; production applies it through bedtime_window_advice.decide_bedtime_window_advice + coordinator._bedtime_window_advice. (c) occupant: the bedroom, where the occupant sleeps, is the room that gets cold; the advice follows it.",
+    "Review C1 (2026-12-10): synthetic, not a replay. The real night: bedroom ~67.1-67.5 F at bedtime, hallway ~70 F, observed outdoor low 51.1 F, observed next-24 h max 79 F (forecast 74-75 F); the bedroom reached 64.6 F by 06:24 with the window open. This scenario sets a 70 F next-day high so the shared cooling-need permit (margin 0) is off and the advice fires; on the real night's 74-75 F forecast the advice would stay silent (REPLAY-bedtime-advice-1876 re-run)."
   ],
   "verdict": {
     "type": "positive",

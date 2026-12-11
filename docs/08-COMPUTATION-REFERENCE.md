@@ -4011,8 +4011,9 @@ bedroom would drop to about X by morning." Advice only.
     recommending windows (so the 06:00 briefing on a cold night with everything shut never says "close before bed");
   - one notice per night (`_tick_bedtime_windows_notice`): before the sleep time only, a window open past its delay,
     keyed on the wake date in memory, through the ONE close-the-windows sender and gate shared with the humid (#1692)
-    and blower (#1142 D7) pushes (`AutomationEngine.close_windows_notice` / `close_windows_notice_refusal`: one per
-    ventilation session, none within 60 minutes of another of any kind; `door_window_pause` preference, no email),
+    and blower (#1142 D7) pushes (`automation.close_windows_notice_refusal` / `claim_close_windows_notice`: the humid and
+    blower pushes one per ventilation session; none within 60 minutes of another of a different kind; an earlier humid
+    or blower push in a long session never mutes the bedtime push (review C5); `door_window_pause` preference, no email),
     with an Activity row `bedtime_close_windows_advised`;
   - the start veto above (no session while the advice holds).
 - **Wording:** "the bedroom" when a sleep sensor is configured, else "the house" (ICU `room` select; the timeline's

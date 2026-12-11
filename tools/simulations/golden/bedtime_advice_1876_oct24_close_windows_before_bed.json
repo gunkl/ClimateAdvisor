@@ -1,12 +1,13 @@
 {
   "name": "bedtime_advice_1876_oct24_close_windows_before_bed",
-  "description": "10-24-like evening: windows open, bedroom 67 F, forecast low 48 F; with the windows open the bedroom would pass the 66 F sleep floor long before 06:30, so Climate Advisor asks once to close the windows before bed",
-  "source": "replay-derived (2026-10-24, owner's chart_log: bedroom slid to 63.7 F by 06:23 with the window open)",
+  "description": "10-24-shaped synthetic evening: windows open, bedroom 67 F, forecast low 48 F; with the windows open the bedroom would pass the 66 F sleep floor long before 06:30, so Climate Advisor asks once to close the windows before bed",
+  "source": "synthetic (shape from the 2026-10-24 night, owner's chart_log)",
   "issue": 1876,
   "notes": [
     "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the bedtime advice deleted no bedtime_close_windows_advised row is written and the Next Action card does not say to close the windows. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Bedtime window advice (Issue #1876)' states the projection (Newton drift of the sleep-window comfort sensor toward the forecast overnight low at k_vent_window, default 0.025/h, crossing sleep_heat before wake) and the surfaces; production applies it through bedtime_window_advice.decide_bedtime_window_advice + coordinator._bedtime_window_advice. (c) occupant: the occupant goes to bed with the windows open (still recommended open until ~3 am) and the bedroom sits 1.4-2 F under the sleep floor for hours; the heat runs next morning.",
     "use_coordinator: the advice is the coordinator's (5-minute tick, Next Action card); the classification is mild/heat as classifier.py derives for a 73 F October day.",
-    "Review follow-up: the card and briefing name the house without a bedroom sensor (A-F6); the night veto is its own scenario (bedtime_advice_1876_oct24_no_session_while_advice_holds) because the card is captured at the run's end."
+    "Review follow-up: the card and briefing name the house without a bedroom sensor (A-F6); the night veto is its own scenario (bedtime_advice_1876_oct24_no_session_while_advice_holds) because the card is captured at the run's end.",
+    "Review C1 (2026-12-10): synthetic, not a replay. The real night: bedroom 66.4-67 F at bedtime, observed outdoor low 49.5 F, observed next-24 h max 76.6 F; the bedroom slid to 63.7 F by 06:23 with the window open. This scenario sets a 70 F next-day high so the shared cooling-need permit (margin 0) is off and the advice fires; on the real night's forecast the advice would stay silent."
   ],
   "verdict": {
     "type": "positive",

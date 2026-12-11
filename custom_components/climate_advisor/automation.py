@@ -1801,12 +1801,19 @@ def close_windows_notice_refusal(engine: Any, kind: str, now: datetime) -> str |
     blower too warm (``blower``, #1142 D7) and bedtime (``bedtime``, #1876). Pure read of the engine's record; why this
     push must not go out now, or None. Each kind keeps its own episode / session / night rule on top.
 
-    ``"session_advised"``: a close-the-windows push of any kind already went out during this ventilation session (one
-    per session, re-armed when a session starts). ``"interval"``: a push of ANOTHER kind went out less than
+    ``"session_advised"``: a humid or blower close-the-windows push already went out during this ventilation session
+    (one per session, re-armed when a session starts). Not for the bedtime push (review C5): a session can run from
+    the afternoon, and a humid or blower push hours earlier must not cost tonight's "close before bed" push; the
+    bedtime push has its own once-per-night rule. ``"interval"``: a push of ANOTHER kind went out less than
     ``HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES`` ago, so the occupant never gets two different "close the windows"
-    pushes minutes apart. Module level (and ``getattr``) so the coordinator's senders and the engine share it.
+    pushes minutes apart (this applies to the bedtime push too). Module level (and ``getattr``) so the coordinator's
+    senders and the engine share it.
     """
-    if getattr(engine, "_natural_vent_active", False) and getattr(engine, "_close_windows_advised", False):
+    if (
+        kind != "bedtime"
+        and getattr(engine, "_natural_vent_active", False)
+        and getattr(engine, "_close_windows_advised", False)
+    ):
         return "session_advised"
     last = getattr(engine, "_close_windows_notice_last", None)
     if (
@@ -21681,11 +21688,6 @@ class AutomationEngine:
             _hold = ComfortModeWrite(result=_off_result, family="off")
         await self._advise_close_windows_if_too_warm()
         return _hold
-
-    def note_close_windows_advised(self) -> None:
-        """Issue #1692: the humid-air close notice went out during this ventilation session, so the session's blower
-        close-windows advice does not push again (one close-the-windows push per session; re-armed per session)."""
-        self._close_windows_advised = True
 
     async def _advise_close_windows_if_too_warm(self) -> None:
         """Tell the occupant to close the windows when blower ventilation is not enough (Issue #1142 D7).

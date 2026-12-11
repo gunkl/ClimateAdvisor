@@ -7,11 +7,13 @@
         "data": {
           "weather_entity": "Usługa pogodowa",
           "climate_entity": "Termostat",
+          "heating_system": "System grzewczy",
           "notify_service": "Usługa powiadomień"
         },
         "data_description": {
           "weather_entity": "Integracja pogodowa, z której Climate Advisor korzysta przy prognozach i warunkach na zewnątrz.",
           "climate_entity": "Termostat, który Climate Advisor będzie monitorować i sterować.",
+          "heating_system": "Czym ogrzewana jest ta strefa. Wybierz go sam: Climate Advisor nigdy go nie zgaduje. Nawiew ciepłego powietrza (kanałami i kratkami: nagrzewnica lub pompa ciepła) to ustawienie domyślne i nic nie zmienia. Przy grzejnikach lub ogrzewaniu podłogowym Climate Advisor zaczyna w tle uczyć się modelu tego, jak wolno ciepło dociera do pomieszczenia, i pokazuje na karcie Debugowanie, jak dobrze przewiduje. Możesz go potem wybrać jako silnik prognoz; dopóki tego nie zrobisz, nic się nie zmienia w sterowaniu domem.",
           "notify_service": "Usługa powiadomień Home Assistant dla alertów i codziennych podsumowań (np. notify.mobile_app_yourphone)."
         }
       },

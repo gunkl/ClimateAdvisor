@@ -7,11 +7,13 @@
         "data": {
           "weather_entity": "Wetterdienst",
           "climate_entity": "Thermostat",
+          "heating_system": "Heizsystem",
           "notify_service": "Benachrichtigungsdienst"
         },
         "data_description": {
           "weather_entity": "Die Wetter-Integration, die Climate Advisor für Vorhersagen und die Außenbedingungen nutzt.",
           "climate_entity": "Das Thermostat, das Climate Advisor überwacht und steuert.",
+          "heating_system": "Womit diese Zone geheizt wird. Wähle es selbst aus: Climate Advisor errät es nie. Warmluft (über Kanäle und Auslässe geblasen: Lufterhitzer oder Wärmepumpe) ist die Voreinstellung und ändert nichts. Bei Heizkörpern oder Fußbodenheizung beginnt Climate Advisor im Hintergrund, ein Modell dafür zu lernen, wie langsam die Wärme im Raum ankommt, und zeigt im Debug-Tab, wie gut es vorhersagt. Du kannst es dann als Vorhersage-Engine wählen; bis dahin ändert sich an der Steuerung des Hauses nichts.",
           "notify_service": "Der Home-Assistant-Benachrichtigungsdienst für Hinweise und Tagesbriefings (z. B. notify.mobile_app_yourphone)."
         }
       },

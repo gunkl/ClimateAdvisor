@@ -126,7 +126,7 @@ If you turned off your thermostat's own schedule for Climate Advisor, turn it ba
 
 The setup wizard asks for:
 
-1. The weather entity, the thermostat (`climate` entity) and a notification service for the briefing.
+1. The weather entity, the thermostat (`climate` entity), what heats your home (forced air, radiators or underfloor) and a notification service for the briefing.
 2. °F or °C.
 3. Your comfort, away and sleep temperatures for heating and cooling. If a combination would make heating and cooling fight, a warning appears; press Submit again to keep it anyway.
 4. Where indoor and outdoor temperatures come from: the weather service (outdoor only), a sensor, an input number, or the thermostat (indoor only).

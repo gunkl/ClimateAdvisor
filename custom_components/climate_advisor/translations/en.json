@@ -7,11 +7,13 @@
         "data": {
           "weather_entity": "Weather Service",
           "climate_entity": "Thermostat",
+          "heating_system": "Heating system",
           "notify_service": "Notification Service"
         },
         "data_description": {
           "weather_entity": "The weather integration Climate Advisor uses for forecasts and outdoor conditions.",
           "climate_entity": "The thermostat Climate Advisor will monitor and control.",
+          "heating_system": "What heats this zone. Choose it yourself; Climate Advisor never guesses. Forced air (warm air blown through ducts and vents: furnace or heat pump) is the default and changes nothing. For radiators or underfloor heating, Climate Advisor starts learning a model of how slowly your heat reaches the room, in the background, and shows how well it predicts on the Debug tab. You can then choose it as the prediction engine; until you do, nothing changes in how the house is controlled.",
           "notify_service": "The Home Assistant notify service for alerts and daily briefings (e.g. notify.mobile_app_yourphone)."
         }
       },

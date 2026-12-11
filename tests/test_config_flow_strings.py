@@ -58,7 +58,8 @@ _HELPER_BUILT_KEYS = {
     "config": {
         "setpoints": {"comfort_heat", "comfort_cool", "setback_heat", "setback_cool", "sleep_heat", "sleep_cool"},
         # Issues #1641/#1646: the setup's first step and the reconfigure step share _core_entities_schema().
-        "user": {"weather_entity", "climate_entity", "notify_service"},
+        # Issue #1888: setup's first step also asks for the heating system (_core_entities_schema(with_heating_system)).
+        "user": {"weather_entity", "climate_entity", "heating_system", "notify_service"},
         "reconfigure": {"weather_entity", "climate_entity", "notify_service"},
     },
 }

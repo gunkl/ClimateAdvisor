@@ -186,5 +186,10 @@
   "timeline.weekday.tue": "wt.",
   "timeline.weekday.wed": "śr.",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}: CA utrzymuje gotowość chłodzenia przez okna i uruchomi {fan}, gdy {room} osiągnie {on}.",
+  "timeline.step_short.natvent_start.predicted_idle": "Utrzymuje gotowość chłodzenia przez okna i uruchomi {fan}, gdy {room} osiągnie {on}.",
+  "timeline.next_automation.natvent_start.predicted_idle": "Wentylacja naturalna (wentylator ruszy przy {temp})",
+  "timeline.room.bedroom": "sypialnia",
+  "timeline.room.house": "dom"
 }

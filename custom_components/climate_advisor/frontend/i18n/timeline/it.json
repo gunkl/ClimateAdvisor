@@ -186,5 +186,10 @@
   "timeline.weekday.tue": "mar",
   "timeline.weekday.wed": "mer",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}: CA tiene pronto il raffrescamento dalle finestre e avvia {fan} quando {room} arriva a {on}.",
+  "timeline.step_short.natvent_start.predicted_idle": "Tiene pronto il raffrescamento dalle finestre e avvia {fan} quando {room} arriva a {on}.",
+  "timeline.next_automation.natvent_start.predicted_idle": "Ventilazione naturale (la ventola parte a {temp})",
+  "timeline.room.bedroom": "la camera",
+  "timeline.room.house": "la casa"
 }

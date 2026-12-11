@@ -712,6 +712,20 @@ class RealHASession:
         if etype == "external_fan_state_change":
             hass.states.async_set(event.get("entity", cfg.get("fan_entity", "fan.whf")), event.get("state", "off"), {})
             return "state-write"
+        if etype == "remote_sensor_report":
+            # Issue #1876 (review C1): the remote (bedroom) sensor REPORTS a value, as FakeHass's handler does
+            # (run_production): a real state write in the install's unit, stamped by HA's own (time-travelled) clock,
+            # so the coordinator's real sleep-sensor listener and the freshness rule see it. Before, this event type was
+            # ignored on real HA and every bedroom-sensor scenario ran on the main reading there.
+            if event.get("entity") and event.get("value_f") is not None:
+                hass.states.async_set(
+                    event["entity"],
+                    str(event["value_f"]),
+                    {"unit_of_measurement": event.get("unit", "\u00b0F")},
+                    force_update=True,
+                )
+                await self._drain()
+            return "state-write"
         if etype == "external_entity_state_change":
             if event.get("entity"):
                 hass.states.async_set(event["entity"], event.get("state", "unknown"), event.get("attributes", {}))

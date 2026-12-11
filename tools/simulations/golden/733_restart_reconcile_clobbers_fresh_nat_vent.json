@@ -10,13 +10,16 @@
     "This scenario uses fan_state_feedback=false (command-only WHF) specifically because it reproduces the exact defect deterministically within this harness's fidelity model -- FakeHass's fan.turn_on writes through to entity state synchronously, so a fan_state_feedback=true archetype's physical read cannot model real hardware's reporting lag here. The command-only archetype's thermostat-attribute fallback is genuinely, structurally blind to a WHF command by construction (not a timing artifact), so it reproduces the same code defect without depending on any timing simulation the harness doesn't have.",
     "(a) Scenario effectiveness: reverting the automation.py guard (removing the _is_recent_fan_command_callback check) makes _reconcile_fan_on_startup_locked() take the not-thermostat_fan_running branch unconditionally whenever the WHF is command-only, forcing _natural_vent_active=False moments after handle_door_window_open() set it True in the same startup_coalesce call -- nat_vent_still_active fails. The scenario fails without the fix.",
     "(b) Docs-production alignment: docs/08-COMPUTATION-REFERENCE.md's coalescing/reconcile section is updated in this same PR to document this guard alongside the existing Issue #627 write-up, reviewed against current code before this scenario was authored.",
-    "(c) User outcome if this scenario's assertions fail in the future: any command-only whole-house-fan install would silently lose nat-vent thermostatic control on every restart that happens to coincide with an open window and nat-vent-eligible conditions -- the exact overnight comfort-floor breach this issue reports."
+    "(c) User outcome if this scenario's assertions fail in the future: any command-only whole-house-fan install would silently lose nat-vent thermostatic control on every restart that happens to coincide with an open window and nat-vent-eligible conditions -- the exact overnight comfort-floor breach this issue reports.",
+    "Issue #1879 re-verdict (2026-12-10): indoor raised from 70 F to 71 F. With 68/74 the day cycle-off point is 70 F, and since #1879 a fresh start at or below it opens the session idle (no fan command), so there is no fresh CA fan command for reconcile to clobber and the scenario would stop testing #733's same-pass race. At 71 F the start commands the fan as in the incident; the assertion is unchanged."
   ],
   "config": {
     "comfort_heat": 68,
     "comfort_cool": 74,
     "natural_vent_delta": 3.0,
-    "door_window_sensors": ["binary_sensor.window"],
+    "door_window_sensors": [
+      "binary_sensor.window"
+    ],
     "fan_mode": "whole_house_fan",
     "fan_entity": "fan.whf",
     "fan_state_feedback": false
@@ -34,9 +37,9 @@
     {
       "time": "2026-08-21T23:15:00",
       "type": "temp_update",
-      "indoor_f": 70.0,
+      "indoor_f": 71.0,
       "outdoor_f": 62.0,
-      "note": "Matches the incident's real 23:19 numbers -- indoor 70F, outdoor 62F, well past the 3F natural_vent_delta gate."
+      "note": "Matches the incident's real 23:19 numbers -- indoor 70F, outdoor 62F, well past the 3F natural_vent_delta gate. Issue #1879 re-verdict: indoor 71 F (was the incident's 70 F)."
     },
     {
       "time": "2026-08-21T23:15:00",

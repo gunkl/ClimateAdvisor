@@ -828,6 +828,9 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "nat_vent_target": _nat_vent_target_display,
                 "nat_vent_on_threshold": _nat_vent_on_threshold_display,
                 "nat_vent_off_threshold": _nat_vent_off_threshold_display,
+                # Issue #1876 A-F4: why a window-cooling session's fan is off although the room is at its switch-on
+                # point (None = the cycling rule itself keeps it off: "fan starts at X" is true)
+                "nat_vent_fan_held": coordinator.nat_vent_fan_held(),
                 **_text_fields("pre_cool_status", data.get("pre_cool_status"), _lang),
                 # Issue #1699: "Cooling off: outdoor 3 °C (below 16 °C)" while a lockout / the season takes a side away.
                 **_text_fields("zone_lockout_status", data.get("zone_lockout_status"), _lang),

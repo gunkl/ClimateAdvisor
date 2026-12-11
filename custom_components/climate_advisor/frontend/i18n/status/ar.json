@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "التبريد متوقف: الخارج {outdoor} (أقل من {threshold})",
   "status.zone_lockout.cool_season": "التبريد متوقف: التدفئة فقط مسموح بها",
   "status.zone_lockout.heat_outdoor": "التدفئة متوقفة: الخارج {outdoor} (أعلى من {threshold})",
-  "status.zone_lockout.heat_season": "التدفئة متوقفة: التبريد فقط مسموح به"
+  "status.zone_lockout.heat_season": "التدفئة متوقفة: التبريد فقط مسموح به",
+  "status.next_action.close_windows_before_bed": "{room, select, house {أغلق النوافذ قبل النوم — ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح.} other {أغلق النوافذ قبل النوم — ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح.}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {أبقِ النوافذ مغلقة الليلة — إن فُتحت ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح.} other {أبقِ النوافذ مغلقة الليلة — إن فُتحت ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح.}}",
+  "status.next_automation.natural_ventilation_idle": "تهوية طبيعية (تبدأ المروحة عند {temp})"
 }

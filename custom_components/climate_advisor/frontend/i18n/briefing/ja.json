@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "今日はサーモスタットが{band}を維持します。",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "今夜は就寝中に家を{target}まで冷やし、明日の暑さに備えて冷気を蓄えておきます。これにより、エアコンが作動するまで家の涼しさが長く続きます。",
-  "briefing.warm.windows_open_morning": "涼しい朝の空気を取り込むため窓が開いています。エアコンなしでも、風通しで快適に過ごせます。"
+  "briefing.warm.windows_open_morning": "涼しい朝の空気を取り込むため窓が開いています。エアコンなしでも、風通しで快適に過ごせます。",
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {窓：就寝前に閉める — 朝には家が約{temp}まで下がります} other {窓：就寝前に閉める — 朝には寝室が約{temp}まで下がります}}"
 }

@@ -362,6 +362,14 @@ SENTENCES: dict[str, Sentence] = dict(
             "the start is the engine's own gate answer as of that hour, never promised without an open window",
         ),
         _s(
+            "natvent_start.predicted_idle",
+            "{t}: CA keeps window cooling ready and starts the {fan} when {room} reaches {on}.",
+            {"t": "time", "fan": "text", "on": "temp", "room": "text"},
+            "the engine's nat-vent start prediction in the sleep window, below the cycling on-point (Issue #1876)",
+            "only with a fan configured, a window already open and a predicted start the engine would make idle",
+            "the session starts with the fan off; the in-session cycling rule starts the fan at the on-point",
+        ),
+        _s(
             "windows_open.free_cooling",
             "{t}: open the windows. Outdoor is {delta} cooler than the house until about {end}.",
             {"t": "time", "delta": "delta", "end": "time"},
@@ -554,6 +562,8 @@ _TEXT_CODES: dict[str, dict[str, str]] = {
     "old": {m: f"timeline.mode.{m}" for m in ("heat", "cool", "off")},
     "new": {m: f"timeline.mode.{m}" for m in ("heat", "cool", "off")},
     "occupancy": {"away": "timeline.occupancy.away", "vacation": "timeline.occupancy.vacation"},
+    # Issue #1876 A-F6: the room a night start reads (the bedroom with a sleep sensor configured, else the house)
+    "room": {"the bedroom": "timeline.room.bedroom", "the house": "timeline.room.house"},
 }
 
 
@@ -798,6 +808,11 @@ class TimelineSnapshot:
         None  # R3b: nat_vent_plan ceiling_breach_time (AC switches on to hold the ceiling)
     )
     nat_vent_predicted_start: datetime | None = None  # R3b: the engine's own nat-vent start prediction (Issue #528)
+    # Issue #1876: the cycling on-point (internal F) when that predicted start would begin idle (a night start below the
+    # on-point: the session starts with the fan off); None when the fan would start with it.
+    nat_vent_predicted_fan_starts_at: float | None = None
+    # Issue #1876 A-F6: the room the night start reads ("bedroom" with a sleep sensor configured, else "house").
+    sleep_room: str = "bedroom"
     # R3b: the classification facts per local day (today, tomorrow), the one place the Analysis "Tomorrow (plan)" column
     # and the window plan for tomorrow come from. Each: date, day_type, hvac_mode, trend_direction, windows_recommended,
     # window_open_time, window_close_time, pre_condition, expected_high, expected_low (internal degrees F).
@@ -1426,14 +1441,18 @@ def fan_session_step(
 ) -> tuple[bool, bool]:
     """One window-open step of a simulated fan session: ``(session active, fan on)`` (Issue #1872, review C N1).
 
-    No session yet: the start question (``fan_would_run``); a start opens a session with the fan on. A live session
+    No session yet: the start question (``fan_would_run``); a start opens a session with the fan on, except in the
+    sleep window below the cycle-on point and by day at or below the cycle-off point, where it opens idle (Issues
+    #1876 / #1879, the live start). A live session
     cycles as ``decide_nat_vent_cycling`` does: a running fan stops at the cycle-off point (``band.off``) and an idle
     one starts again only at the cycle-on point (``band.on``); the session ends at its hard exit or when outdoor is no
     longer cooler than indoor. So the plan never runs the fan below the cycle-off point, like the live fan."""
+    band, _cool = _segment_band(snap, seg)
     if not session_active:
         started = fan_would_run(snap, seg, outdoor, indoor, at_epoch=at_epoch)
-        return started, started
-    band, _cool = _segment_band(snap, seg)
+        # Issue #1876 / #1879: the live engine's start rule: at night below the cycle-on point, by day at or below the
+        # cycle-off point, the session opens idle and the fan comes on only at ``band.on``.
+        return started, started and (indoor >= band.on if seg.asleep else indoor > band.off)
     if indoor <= band.hard_exit or outdoor >= indoor:
         return False, False
     if fan_was_on:
@@ -2535,13 +2554,30 @@ def build_timeline(
         and snap.nat_vent_predicted_start is not None
         and snap.nat_vent_predicted_start > now
     ):
-        add(
-            snap.nat_vent_predicted_start,
-            StepKind.NAT_VENT_START,
-            "natvent_start.predicted",
-            "medium",
-            {"t": snap.nat_vent_predicted_start, "fan": fan, "cause": "engine_prediction"},
-        )
+        _idle_on = snap.nat_vent_predicted_fan_starts_at  # Issue #1876: the night start that begins idle
+        if _idle_on is None:
+            add(
+                snap.nat_vent_predicted_start,
+                StepKind.NAT_VENT_START,
+                "natvent_start.predicted",
+                "medium",
+                {"t": snap.nat_vent_predicted_start, "fan": fan, "cause": "engine_prediction"},
+            )
+        else:
+            add(
+                snap.nat_vent_predicted_start,
+                StepKind.NAT_VENT_START,
+                "natvent_start.predicted_idle",
+                "medium",
+                {
+                    "t": snap.nat_vent_predicted_start,
+                    "fan": fan,
+                    "on": _idle_on,
+                    "room": "the house" if snap.sleep_room == "house" else "the bedroom",
+                    "cause": "engine_prediction",
+                },
+                target_f=_idle_on,
+            )
 
     # window periods (you) and the fan session they allow (ca)
     for cand in candidates:
@@ -2996,7 +3032,12 @@ LIVE_KINDS = frozenset(
 # Issue #1404 (mirror): the away/vacation high-cost widening follows the live TOU resolution, which can appear after the
 # plan was latched (an occupancy change regenerates the plan before the next resolution names the window).
 _LIVE_REASONS = frozenset(
-    {"natvent_start.predicted", "setpoint_change.tou_expansion_start", "setpoint_change.tou_expansion_end"}
+    {
+        "natvent_start.predicted",
+        "natvent_start.predicted_idle",
+        "setpoint_change.tou_expansion_start",
+        "setpoint_change.tou_expansion_end",
+    }
 )
 
 

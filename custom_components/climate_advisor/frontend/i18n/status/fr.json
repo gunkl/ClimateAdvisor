@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "Climatisation coupée : extérieur {outdoor} (sous {threshold})",
   "status.zone_lockout.cool_season": "Climatisation coupée : chauffage seul autorisé",
   "status.zone_lockout.heat_outdoor": "Chauffage coupé : extérieur {outdoor} (au-dessus de {threshold})",
-  "status.zone_lockout.heat_season": "Chauffage coupé : climatisation seule autorisée"
+  "status.zone_lockout.heat_season": "Chauffage coupé : climatisation seule autorisée",
+  "status.next_action.close_windows_before_bed": "{room, select, house {Fermez les fenêtres avant de vous coucher — la maison descendrait à environ {temp} au matin.} other {Fermez les fenêtres avant de vous coucher — la chambre descendrait à environ {temp} au matin.}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {Gardez les fenêtres fermées cette nuit — ouvertes, la maison descendrait à environ {temp} au matin.} other {Gardez les fenêtres fermées cette nuit — ouvertes, la chambre descendrait à environ {temp} au matin.}}",
+  "status.next_automation.natural_ventilation_idle": "Ventilation naturelle (le ventilateur démarre à {temp})"
 }

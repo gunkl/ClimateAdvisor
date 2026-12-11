@@ -186,5 +186,10 @@
   "timeline.weekday.tue": "화",
   "timeline.weekday.wed": "수",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}: CA가 창문 냉방을 준비해 두고 {room} 온도가 {on}에 도달하면 {fan}을(를) 켭니다.",
+  "timeline.step_short.natvent_start.predicted_idle": "창문 냉방을 준비해 두고 {room} 온도가 {on}에 도달하면 {fan}을(를) 켭니다.",
+  "timeline.next_automation.natvent_start.predicted_idle": "자연 환기 (팬은 {temp}에서 시작)",
+  "timeline.room.bedroom": "침실",
+  "timeline.room.house": "집"
 }

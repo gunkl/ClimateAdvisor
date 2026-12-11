@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "Testmodus, nichts gesendet",
   "activity.write_outcome_failed": "Befehl fehlgeschlagen",
   "activity.write_outcome_not_sent": "kein Befehl gesendet",
-  "activity.write_outcome_superseded": "durch einen neueren Befehl ersetzt"
+  "activity.write_outcome_superseded": "durch einen neueren Befehl ersetzt",
+  "activity.fact_window_cooling_ready": "Fensterkühlung bereit, Ventilator startet bei {temp}",
+  "activity.bedtime_close_windows_advised": "Hat Sie gebeten, die Fenster vor dem Schlafengehen zu schließen",
+  "activity.fact_bedroom_by_morning": "{room, select, house {Haus jetzt {now}, bei offenen Fenstern morgens etwa {wake}} other {Schlafzimmer jetzt {now}, bei offenen Fenstern morgens etwa {wake}}}"
 }

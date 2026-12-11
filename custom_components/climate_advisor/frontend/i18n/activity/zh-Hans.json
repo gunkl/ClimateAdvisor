@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "测试模式，未发送任何内容",
   "activity.write_outcome_failed": "指令失败",
   "activity.write_outcome_not_sent": "未发送指令",
-  "activity.write_outcome_superseded": "已被更新的指令取代"
+  "activity.write_outcome_superseded": "已被更新的指令取代",
+  "activity.fact_window_cooling_ready": "开窗降温已就绪，风扇在{temp}时启动",
+  "activity.bedtime_close_windows_advised": "已提醒您睡前关窗",
+  "activity.fact_bedroom_by_morning": "{room, select, house {室内现在{now}，开着窗到早上约{wake}} other {卧室现在{now}，开着窗到早上约{wake}}}"
 }

@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "Der Thermostat hält heute {band}.",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Heute Nacht kühle ich das Haus auf {target}, während du schläfst, um vor der Hitze von morgen Kälte zu speichern – so hält das Haus länger durch, bevor die Klimaanlage anspringen muss.",
-  "briefing.warm.windows_open_morning": "Die Fenster sind offen, um die kühle Morgenluft einzufangen – Querlüftung sorgt ohne Klimaanlage für Behaglichkeit."
+  "briefing.warm.windows_open_morning": "Die Fenster sind offen, um die kühle Morgenluft einzufangen – Querlüftung sorgt ohne Klimaanlage für Behaglichkeit.",
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Fenster: Vor dem Schlafengehen schließen — das Haus würde bis morgen auf etwa {temp} abkühlen} other {Fenster: Vor dem Schlafengehen schließen — das Schlafzimmer würde bis morgen auf etwa {temp} abkühlen}}"
 }

@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "يحافظ الثرموستات على {band} اليوم.",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "الليلة سأبرّد المنزل إلى {target} أثناء نومك لتخزين البرودة قبل حرّ الغد — فيظل المنزل باردًا لفترة أطول قبل أن يحتاج المكيّف إلى العمل.",
-  "briefing.warm.windows_open_morning": "النوافذ مفتوحة لالتقاط هواء الصباح البارد — التهوية المتقاطعة تُبقي الأجواء مريحة دون المكيّف."
+  "briefing.warm.windows_open_morning": "النوافذ مفتوحة لالتقاط هواء الصباح البارد — التهوية المتقاطعة تُبقي الأجواء مريحة دون المكيّف.",
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {النوافذ: أغلقها قبل النوم — ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح} other {النوافذ: أغلقها قبل النوم — ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح}}"
 }

@@ -186,5 +186,10 @@
   "timeline.weekday.tue": "الثلاثاء",
   "timeline.weekday.wed": "الأربعاء",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}: يُبقي CA التبريد عبر النوافذ جاهزًا ويشغّل {fan} عندما تصل حرارة {room} إلى {on}.",
+  "timeline.step_short.natvent_start.predicted_idle": "يُبقي التبريد عبر النوافذ جاهزًا ويشغّل {fan} عندما تصل حرارة {room} إلى {on}.",
+  "timeline.next_automation.natvent_start.predicted_idle": "تهوية طبيعية (تبدأ المروحة عند {temp})",
+  "timeline.room.bedroom": "غرفة النوم",
+  "timeline.room.house": "المنزل"
 }

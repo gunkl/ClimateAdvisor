@@ -94,10 +94,11 @@ enabled.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
 
+from .bedtime_window_advice import VETO_BEDTIME_CLOSE_WINDOWS
 from .nat_vent_cycling import NatVentCyclingInputs, decide_nat_vent_cycling
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
 from .nat_vent_gate import (
@@ -210,6 +211,18 @@ class NatVentFsmInputs:
     # site. ``CONF_NAT_VENT_SOFT_START_ENABLED`` and the per-site profile resolve it in the shell; the FSM only
     # honors it. Default True keeps every caller that never set it (exit chain, startup adoption) unchanged.
     soft_start_enabled: bool = True
+    # Issue #1876 (owner decision 2026-12-10) / #1879: a NEW session may start idle (session on, fan off) and the fan
+    # follows the in-session cycling rule from the first tick. The start sites fill this with the cycling inputs for
+    # the live band (the configured hysteresis, the real edges and sleep window, NOT the profile-adjusted floor above)
+    # and the real fan state; ``decide_nat_vent_cycling()`` then answers whether the fan starts with the session (at
+    # night: only at the on-point; by day: unless at or below the off-point). ``None`` (every non-start caller): no
+    # fan answer.
+    start_idle_cycling: NatVentCyclingInputs | None = None
+    # Issue #1876 (owner decision 2026-12-10): the bedtime window advice holds for this moment (open windows would take
+    # the sleep-window sensor below the sleep floor before wake, no cooling need): a start is vetoed
+    # (``VETO_BEDTIME_CLOSE_WINDOWS``) so no session says "window cooling ready" while the advice says close up. Only
+    # the start questions set it (``start_guards``).
+    bedtime_advice_holds: bool = False
 
 
 @dataclass(frozen=True)
@@ -229,7 +242,10 @@ class NatVentTransition:
     at: datetime | None = None
     # Issue #698 (Phase 2d): populated ONLY when the exit chain returned NONE and
     # to_state is one of the two ACTIVE_* states (see _transition_from_active()) --
-    # None in every other case (inactive states, any exit reason firing). Callers
+    # None in every other case (inactive states, any exit reason firing).
+    # Issue #1876: also set on a START from inactive when ``start_idle_cycling`` was given (sleep window): False
+    # means the session starts idle (fan off until the cycling on-point). None on a start = run the fan (by day).
+    # Callers
     # that don't care about mid-session cycling (every call site wired before
     # Phase 2d) simply never read this field.
     fan_should_be_active: bool | None = None
@@ -476,6 +492,8 @@ def _transition_from_inactive(current_state: NatVentLifecycleState, event: NatVe
             veto = NatVentStartVeto(NO_WORKING_FAN)
         elif inputs.start_veto is not None:
             veto = decide_nat_vent_start_veto(inputs.start_veto)
+        if veto is None and inputs.bedtime_advice_holds:
+            veto = NatVentStartVeto(VETO_BEDTIME_CLOSE_WINDOWS)  # Issue #1876
     if veto is not None:
         return NatVentTransition(
             from_state=current_state,
@@ -486,7 +504,25 @@ def _transition_from_inactive(current_state: NatVentLifecycleState, event: NatVe
             vetoed_state=next_state,
         )
 
-    return NatVentTransition(from_state=current_state, to_state=next_state, event_kind=event.kind, at=inputs.now)
+    # Issue #1876 / #1879: a start asks the in-session cycling rule whether the fan runs now (``fan_should_be_active``
+    # False = the session starts idle and the next cycling check switches the fan on at the on-point). The same
+    # pure function a live session cycles with, so "start fan" and "cycling fan-on" cannot disagree:
+    # - at night the start is judged as an idle fan (on only at ``band.on``: the bedroom's headroom, #1876);
+    # - by day as a running fan (on unless at or below ``band.off``: a start never runs the fan where the session
+    #   would switch it off at once, #1879; above the off-point the day start is unchanged).
+    fan_on: bool | None = None
+    if next_state != NatVentLifecycleState.INACTIVE and inputs.start_idle_cycling is not None:
+        _c = inputs.start_idle_cycling
+        if not _c.in_sleep_window:
+            _c = replace(_c, fan_hardware_active=True)
+        fan_on = decide_nat_vent_cycling(_c).fan_should_be_active
+    return NatVentTransition(
+        from_state=current_state,
+        to_state=next_state,
+        event_kind=event.kind,
+        at=inputs.now,
+        fan_should_be_active=fan_on,
+    )
 
 
 def transition(current_state: NatVentLifecycleState, event: NatVentFsmEvent) -> NatVentTransition:

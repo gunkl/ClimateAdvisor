@@ -314,7 +314,7 @@
     "issue": 411
   },
   "issue-427-natvent-sleep-floor-churn": {
-    "sha256": "7547e6d4f5c27afecd6e922c313855bda5ac4b09693b0f287945c3337d7eaa56",
+    "sha256": "a74c2f9750eb429f19d50b5bcfa1584852110aadcb166582ca51295d08054913",
     "signed": "2026-12-10",
     "issue": 427
   },
@@ -394,8 +394,8 @@
     "issue": 748
   },
   "733_restart_reconcile_clobbers_fresh_nat_vent": {
-    "sha256": "e3807262d4d298d9c09f5e7e5f5c65ed8f78d119c7da11a309637b7677d1bca5",
-    "signed": "2026-08-22",
+    "sha256": "17ac8c780e33538a0c61ce410fdb4ac3f173ac920d9359159c75e169bfe00029",
+    "signed": "2026-12-10",
     "issue": 733
   },
   "bedtime_skipped_manual_override_active": {
@@ -942,5 +942,60 @@
     "sha256": "b394e51aecba383b4733ad15ec277aea2013d0869d8b9408a415bed59b88901d",
     "signed": "2026-12-10",
     "issue": 1872
+  },
+  "bedtime_advice_1876_oct12_bedroom_sensor_drives_the_advice": {
+    "sha256": "6316a81fcf35ee4037696b41819a87da9236cf150803fc759a6738b4b21449bd",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "bedtime_advice_1876_oct24_close_windows_before_bed": {
+    "sha256": "f53f08c2ffb0d83ea2f67fc2f5532173572c842cd84efdcca8e1110f61041467",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "bedtime_advice_1876_oct24_no_session_while_advice_holds": {
+    "sha256": "8afe4460f00570f038295d8593162dccc6e09387737e0bc18c115cd385e604d3",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "bedtime_advice_1876_warm_night_windows_stay_recommended": {
+    "sha256": "d5d47fffea37be95d4134b2420111bf7861bcebd820e3367a6de1901d2b25873",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_idle_start_1876_oct12_fan_waits_below_on_point": {
+    "sha256": "db79f7e2fd79113515b6942e9b1d205fcca617f2b025f1895c79c0f41c0a0fac",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_idle_start_1876_oct24_fan_starts_at_on_point": {
+    "sha256": "14aa171b722a27e65170ab1ecb816f72bad3cae5a5a9fe9ce1d97e4def378e34",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_start_1876_nov06_refused_after_evening_heat": {
+    "sha256": "559cd5ab633c13cc1df935a522b13515fa6c82e9b0e55a4740ddf0dfb0f3fb27",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_start_1876_oct20_bedtime_rearm_refused_after_evening_heat": {
+    "sha256": "84738108483589af514cc66c9b0ee4f93ee4e16476ee3da1f06dae3134ab21ab",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_start_1876_nov06_faithful_idle_start": {
+    "sha256": "ca3e04079a3bbb8939f624f4024fa8bf8b29658d1b26defbb69bf8c6bf72ba24",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_start_1876_oct20_faithful_advice_veto": {
+    "sha256": "b07c5760d36c7f658e1c599929043eda17328397a604a1c6411e70c55914a9e9",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "day_start_1879_nov06_window_at_19_starts_idle": {
+    "sha256": "e6d8e1181cb22a286ad3861f832ebf6a915de30a8c44bc402ee4138bcbe9df0a",
+    "signed": "2026-12-10",
+    "issue": 1879
   }
 }

@@ -463,4 +463,4 @@ class TestReviewFixes:
                 patch.object(coord_mod, "find_temperature_crossing", lambda *a, _c=calls, **k: _c.append(1) or "at"),
             ):
                 result = coord_mod.ClimateAdvisorCoordinator._predict_nat_vent_start(fake, datetime.now(UTC), None)
-            assert (result == "at") is scanned and bool(calls) is scanned
+            assert (result[0] == "at") is scanned and bool(calls) is scanned  # Issue #1876: (start, fan_starts_at)

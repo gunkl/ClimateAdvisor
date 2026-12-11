@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "Dziś termostat utrzymuje {band}.",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Dziś wieczorem schłodzę dom do {target}, gdy śpisz, aby zgromadzić chłód przed jutrzejszym upałem — dzięki temu dom dłużej wytrzyma, zanim włączy się klimatyzacja.",
-  "briefing.warm.windows_open_morning": "Okna są otwarte, by wpuścić chłodne poranne powietrze — przewiew zapewnia komfort bez klimatyzacji."
+  "briefing.warm.windows_open_morning": "Okna są otwarte, by wpuścić chłodne poranne powietrze — przewiew zapewnia komfort bez klimatyzacji.",
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Okna: Zamknąć przed snem — do rana dom spadłby do ok. {temp}} other {Okna: Zamknąć przed snem — do rana sypialnia spadłaby do ok. {temp}}}"
 }

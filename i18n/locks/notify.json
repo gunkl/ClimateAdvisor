@@ -1,5 +1,6 @@
 {
   "ar": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -66,6 +67,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -117,6 +119,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "de": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -183,6 +186,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -234,6 +238,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "es": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -300,6 +305,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -351,6 +357,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "fr": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -417,6 +424,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -468,6 +476,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "hi": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -534,6 +543,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -585,6 +595,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "it": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -651,6 +662,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -702,6 +714,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "ja": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -768,6 +781,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -819,6 +833,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "ko": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -885,6 +900,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -936,6 +952,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "nl": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -1002,6 +1019,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -1053,6 +1071,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "pl": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -1119,6 +1138,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -1170,6 +1190,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "pt": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -1236,6 +1257,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -1287,6 +1309,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "ru": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -1353,6 +1376,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -1404,6 +1428,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "tr": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -1470,6 +1495,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -1521,6 +1547,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "uk": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -1587,6 +1614,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -1638,6 +1666,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "zh-Hans": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -1704,6 +1733,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",
@@ -1755,6 +1785,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "zh-Hant": {
+    "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
     "notify.blind_stopped": "f8dd2dc8da57",
@@ -1821,6 +1852,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
     "notify.title.blind_stopped": "9cbb49b656d4",

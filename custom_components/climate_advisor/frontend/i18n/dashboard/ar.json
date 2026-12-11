@@ -1005,5 +1005,13 @@
   "dashboard.rooms.top_title": "ابدأ بهذه",
   "dashboard.rooms.top_item": "{room}، {season}: {advice}؛ الفارق {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "يزداد الفرق في دورات التشغيل الطويلة: الغرفة على الأرجح بعيدة عن وحدة مناولة الهواء، أو قريبة جدًا منها.",
-  "dashboard.rooms.pattern.steady": "الفرق نفسه في الدورات القصيرة والطويلة: افحص فتحة التهوية أو ابحث عن شيء يسدّها."
+  "dashboard.rooms.pattern.steady": "الفرق نفسه في الدورات القصيرة والطويلة: افحص فتحة التهوية أو ابحث عن شيء يسدّها.",
+  "dashboard.status.fan_ready": "{name}: التبريد عبر النوافذ جاهز، يبدأ عند {on}",
+  "dashboard.status.fan_held_humid_air": "{name} متوقفة: الهواء الخارجي رطب",
+  "dashboard.status.fan_held_outdoor_air": "{name} متوقفة: الهواء الخارجي مُعلَّم بأنه غير مناسب",
+  "dashboard.status.fan_held_fireplace": "{name} متوقفة أثناء تشغيل المدفأة",
+  "dashboard.status.fan_held_fan_off_hold": "{name} متوقفة: أوقفتها بنفسك (متوقفة مؤقتًا)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} متوقفة: الخارج ليس أبرد من الداخل",
+  "dashboard.status.fan_held_toggle_floor": "تبدأ {name} خلال دقائق (5 دقائق على الأقل بين التبديلات)",
+  "dashboard.status.fan_held_other": "{name} متوقفة حاليًا"
 }

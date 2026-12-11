@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "Kühlung aus: außen {outdoor} (unter {threshold})",
   "status.zone_lockout.cool_season": "Kühlung aus: nur Heizen erlaubt",
   "status.zone_lockout.heat_outdoor": "Heizung aus: außen {outdoor} (über {threshold})",
-  "status.zone_lockout.heat_season": "Heizung aus: nur Kühlen erlaubt"
+  "status.zone_lockout.heat_season": "Heizung aus: nur Kühlen erlaubt",
+  "status.next_action.close_windows_before_bed": "{room, select, house {Schließen Sie die Fenster vor dem Schlafengehen — das Haus würde bis morgen auf etwa {temp} abkühlen.} other {Schließen Sie die Fenster vor dem Schlafengehen — das Schlafzimmer würde bis morgen auf etwa {temp} abkühlen.}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {Lassen Sie die Fenster heute Nacht geschlossen — offen würde das Haus bis morgen auf etwa {temp} abkühlen.} other {Lassen Sie die Fenster heute Nacht geschlossen — offen würde das Schlafzimmer bis morgen auf etwa {temp} abkühlen.}}",
+  "status.next_automation.natural_ventilation_idle": "Natürliche Lüftung (Ventilator startet bei {temp})"
 }

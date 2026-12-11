@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "tryb testowy, nic nie wysłano",
   "activity.write_outcome_failed": "polecenie nie powiodło się",
   "activity.write_outcome_not_sent": "nie wysłano polecenia",
-  "activity.write_outcome_superseded": "zastąpione nowszym poleceniem"
+  "activity.write_outcome_superseded": "zastąpione nowszym poleceniem",
+  "activity.fact_window_cooling_ready": "chłodzenie przez okna gotowe, wentylator ruszy przy {temp}",
+  "activity.bedtime_close_windows_advised": "Poproszono o zamknięcie okien przed snem",
+  "activity.fact_bedroom_by_morning": "{room, select, house {dom teraz {now}, rano ok. {wake} przy otwartych oknach} other {sypialnia teraz {now}, rano ok. {wake} przy otwartych oknach}}"
 }

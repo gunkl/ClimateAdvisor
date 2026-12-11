@@ -79,7 +79,9 @@ from .automation import (
     _refuse_if_shut_down,
     awake_comfort_edges,
     band_resolver_for,
+    claim_close_windows_notice,
     close_windows_advice_deferred,
+    close_windows_notice_refusal,
     compute_bedtime_setback,
     compute_pre_cool_target,
     fallback_edges_without_classification,
@@ -94,6 +96,11 @@ from .automation import (
     resolve_pre_cool_modifier_for_night,
     sleep_sensor_counts,
     tou_bank_band,
+)
+from .bedtime_window_advice import (
+    BedtimeWindowAdvice,
+    BedtimeWindowInputs,
+    decide_bedtime_window_advice,
 )
 from .briefing import BriefingHumidity, BriefingText, generate_briefing
 from .chart_log import ChartStateLog
@@ -144,6 +151,7 @@ from .const import (
     ATTR_TREND,
     ATTR_TREND_MAGNITUDE,
     ATTR_WHF_STATUS,
+    BEDTIME_WINDOW_ADVICE_LEAD_MINUTES,
     BLOWER_LEAD_IN_DEFER_S,
     BLOWER_OVERRUN_LINK_S,
     BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES,
@@ -507,7 +515,13 @@ from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
 from .learning_exclusion import resolve as resolve_learning_exclusion
 from .nat_vent_cycling import NatVentBand, compute_nat_vent_target, nat_vent_band
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
-from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
+from .nat_vent_gate import (
+    VENT_MODE_WINDOW,
+    NatVentGateInputs,
+    decide_nat_vent_gate,
+    nat_vent_cooling_need,
+    resolve_vent_rate,
+)
 from .nat_vent_lifecycle import NatVentLifecycleState
 from .nat_vent_plan import (
     compute_nat_vent_plan,
@@ -550,6 +564,7 @@ from .schedule_times import (
     DEFAULT_SCHEDULE_TIMES,
     HELD_KEY,
     RELEASED_BY,
+    _next_at,
     apply_schedule_time,
     held_to_state,
     holds_until,
@@ -1734,6 +1749,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1230 R6b: the engine reads the primary engine's thermal-model scalars through this live provider (it
         # never names an engine); None on a bare engine (headless tools) = its own ``_thermal_model``.
         self.automation_engine._control_model_provider = self.control_thermal_model
+        self.automation_engine.set_bedtime_advice_provider(self._bedtime_advice_holds_at)  # Issue #1876
         # Issue #1517: and the primary's house model (engine-neutral stepper) for the lead times; None on a v3 zone.
         self.automation_engine._control_stepper_provider = self.control_house_stepper
         # Issue #1556/#1566: and this zone's learned thermostat fan profile for every fan_mode read/write.
@@ -1828,6 +1844,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1692: the close-the-windows notice's episode and spacing (memory only: a restart can send one more)
         self._humid_notice_episode: bool = False
         self._humid_notice_last_at: datetime | None = None
+        # Issue #1876: the wake date of the night whose "close the windows before bed" notice already went out (in
+        # memory: a restart can send one more), and the last logged advice outcome (log on change only).
+        self._bedtime_windows_notice_night: str | None = None
+        self._bedtime_advice_logged: tuple[str, float | None] | None = None
         self._door_open_timers: dict[str, Any] = {}
         self._door_open_timer_expiry: dict[str, str] = {}
         # Issue #645: last_changed timestamps known to be a reconnect/availability blip
@@ -4020,6 +4040,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a humidity sample must never break thermal sampling
             _LOGGER.debug("dew point sample failed", exc_info=True)
         self._tick_humid_windows_notice(dt_util.now())  # Issue #1692: after the sample (never raises)
+        self._tick_bedtime_windows_notice(dt_util.now())  # Issue #1876 (never raises)
         if (getattr(self, "config", None) or {}).get(CONF_OUTDOOR_AIR_BLOCK_ENTITY):
             self._spawn(self._async_outdoor_air_update("tick"))  # Issue #1867: the stop's backstop (never raises)
         if humid_overcool_enabled(getattr(self, "config", None)):
@@ -6088,6 +6109,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._schedule_planned_window_exit_check()
             return
 
+        _bed = self._bedtime_window_advice()
+        if _bed is not None and _bed.close_before_bed:
+            # Issue #1876: with the windows open the bedroom would reach the sleep floor before morning, so tonight is
+            # not a window night. Like the guards above it only clears; the next classification restores it.
+            _LOGGER.info(
+                "Window advice withdrawn: open windows would take the bedroom to about %.1f°F by morning (zone=%s)",
+                _bed.projected_wake_f or 0.0,
+                self._zone_log_id(),
+            )
+            c.windows_recommended = False
+            self._schedule_planned_window_exit_check()
+            return
+
         outdoor = self._last_outdoor_temp
         if outdoor is None:
             return  # No current data — keep classifier's recommendation
@@ -6256,14 +6290,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if self._startup_coalesce_active or close_windows_advice_deferred(self._occupancy_mode):
                 return
             ae = self.automation_engine
-            session = ae is not None and bool(getattr(ae, "_natural_vent_active", False))
-            if session and getattr(ae, "_close_windows_advised", False):
-                self._humid_notice_episode = True  # the blower advice already asked this episode to close up
+            # Issue #1876 (B-F4): the one close-the-windows gate shared with the blower and bedtime pushes.
+            refusal = close_windows_notice_refusal(ae, "humid", now) if ae is not None else None
+            if refusal == "session_advised":
+                self._humid_notice_episode = True  # the session's close-windows push already asked this episode
                 _LOGGER.info(
                     "Humid-window notice skipped: close-windows advice already sent outdoor_dp=%s",
                     fmt_dp_log(humid.outdoor_dp_f),
                 )
                 return
+            if refusal is not None:
+                return  # another close-the-windows push went out within the hour; sent when that runs out
             last = self._humid_notice_last_at
             if (
                 isinstance(last, datetime)
@@ -6272,8 +6309,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return
             self._humid_notice_episode = True
             self._humid_notice_last_at = now
-            if session:
-                ae.note_close_windows_advised()  # the running session's blower advice will not push again
             unit = self.config.get("temp_unit", "fahrenheit")
             cools = self._humid_notice_cools()
             _LOGGER.info(
@@ -6284,9 +6319,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 fmt_dp_log(humid.ceiling_f),
                 cools,
             )
-            self._emit_event(
-                "humid_windows_close_notice",
-                {
+            self._send_close_windows_notice(
+                "humid",
+                now,
+                title=i18n.Msg("notify.title.humid_windows_close"),
+                message=i18n.Msg(
+                    "notify.humid_windows_close" if cools else "notify.humid_windows_close_neutral",
+                    dew_point=i18n.Temp(float(humid.outdoor_dp_f), unit),
+                ),
+                event_type="humid_windows_close_notice",
+                payload={
                     "reason": humid.reason,
                     # Issue #1691's field names (internal °F, 0.1 °F like ``nat_vent_humid_skip``)
                     "outdoor_dew_point": round(float(humid.outdoor_dp_f), 1),
@@ -6295,17 +6337,178 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     "ac_takes_over": cools,
                 },
             )
-            self._notify_in_background(
-                i18n.Msg("notify.title.humid_windows_close"),
-                i18n.Msg(
-                    "notify.humid_windows_close" if cools else "notify.humid_windows_close_neutral",
-                    dew_point=i18n.Temp(float(humid.outdoor_dp_f), unit),
-                ),
-                "door_window_pause",
-                email=False,
-            )
         except Exception:  # noqa: BLE001 - a notice must never break the tick
             _LOGGER.debug("humid-window notice check failed", exc_info=True)
+
+    def _bedtime_window_advice(self, now: datetime | None = None, *, log: bool = True) -> BedtimeWindowAdvice | None:
+        """Will open windows take the bedroom below the sleep floor before morning? (Issue #1876). Never raises.
+
+        None outside the bedtime period (``BEDTIME_WINDOW_ADVICE_LEAD_MINUTES`` before the sleep time until wake),
+        while away / on vacation, and with no engine or no wake time. Computed whether or not windows are recommended
+        or open (the surfaces decide what to say: withdraw an invitation to open, or ask to close). Otherwise
+        ``bedtime_window_advice.decide_bedtime_window_advice`` on: the sleep-window
+        comfort sensor (the bedroom when configured), the forecast low between now and wake, the learned open-window
+        rate (``k_vent_window``, else the slow default), the sleep floor and the cooling-need permit. Advice only.
+        """
+        try:
+            ae = self.automation_engine
+            c = self._current_classification
+            if ae is None or c is None or close_windows_advice_deferred(self._occupancy_mode):
+                return None
+            now = now or dt_util.now()
+            wake = _next_at(schedule_time(self.config, CONF_WAKE_TIME), now)
+            bed = _next_at(schedule_time(self.config, CONF_SLEEP_TIME), now)
+            if wake is None or bed is None:
+                return None
+            asleep = _in_sleep_window(now, self.config)
+            if not asleep and (bed - now).total_seconds() > BEDTIME_WINDOW_ADVICE_LEAD_MINUTES * 60:
+                return None
+            hours_to_wake = (wake - now).total_seconds() / 3600.0
+            entries = _parse_forecast_entries(getattr(self, "_hourly_forecast_temps", None))
+            overnight = [t for d, t in entries if _aware_le(now - timedelta(hours=1), d) and _aware_le(d, wake)]
+            low = min(overnight) if overnight else (c.tomorrow_low if wake.date() > now.date() else c.today_low)
+            comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+            bedroom = ae.sleep_comfort_temp_f()
+            # Issue #1876 (review A-F2/B-F1): the start gate's ONE cooling-need predicate with the same margin, the band
+            # the gate reads at this moment and the same facts forecast, so the advice and a fan start never disagree.
+            facts = ae._facts(now)
+            # The gate's own band and cool edge at this moment (#1872: the away/vacation edge while nobody is home).
+            _gate_band, _gate_cool = ae._nat_vent_start_band(now)
+            high = facts.forecast_high_24h if facts.forecast_high_24h is not None else facts.day_high_max
+            advice = decide_bedtime_window_advice(
+                BedtimeWindowInputs(
+                    bedroom_f=bedroom,
+                    overnight_low_f=float(low) if low is not None else None,
+                    hours_to_wake=hours_to_wake,
+                    sleep_floor_f=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
+                    rate=resolve_vent_rate(ae._control_model(), mode=VENT_MODE_WINDOW),
+                    cooling_needed=nat_vent_cooling_need(
+                        indoor=bedroom,
+                        band=_gate_band,
+                        comfort_cool=_gate_cool,
+                        forecast_high_24h=facts.forecast_high_24h,
+                        day_high_max=facts.day_high_max,
+                    ),
+                )
+            )
+            _key = (advice.outcome, round(advice.projected_wake_f, 1) if advice.projected_wake_f is not None else None)
+            if log and _key != self._bedtime_advice_logged:
+                self._bedtime_advice_logged = _key
+                _LOGGER.info(
+                    "Bedtime window advice: outcome=%s bedroom=%s overnight_low=%s hours_to_wake=%.2f "
+                    "projected_wake=%s hours_to_floor=%s forecast_high=%s (zone=%s)",
+                    advice.outcome,
+                    bedroom,
+                    low,
+                    hours_to_wake,
+                    f"{advice.projected_wake_f:.2f}" if advice.projected_wake_f is not None else None,
+                    f"{advice.hours_to_floor:.2f}" if advice.hours_to_floor is not None else None,
+                    high,
+                    self._zone_log_id(),
+                )
+            return advice
+        except Exception:  # noqa: BLE001 - advice never breaks a surface or the tick
+            _LOGGER.debug("bedtime window advice unavailable", exc_info=True)
+            return None
+
+    def _bedtime_advice_holds_at(self, now: datetime) -> bool:
+        """The engine's start veto (Issue #1876): the projection says close up at ``now`` (no logging)."""
+        advice = self._bedtime_window_advice(now, log=False)
+        return advice is not None and advice.close_before_bed
+
+    def _bedtime_close_windows_f(self) -> float | None:
+        """The sleep-window room by morning when "close the windows before bed" is the advice now, else None (#1876).
+
+        Review A-F1: only BEFORE bed (never inside the sleep window: a 06:00 briefing on a cold night must not say
+        "close before bed") and only when a window is open or the day's forecast would otherwise recommend open windows
+        tonight (never on a cold night with everything shut). Inside the night the withdrawal still holds (the
+        windows gate, and the Next Action card's "keep the windows closed tonight" when it would invite opening).
+        """
+        if _in_sleep_window(dt_util.now(), self.config):
+            return None
+        c = self._current_classification
+        if not self._any_sensor_open() and not (c is not None and getattr(c, "forecast_windows_recommended", False)):
+            return None
+        advice = self._bedtime_window_advice()
+        return advice.projected_wake_f if advice is not None and advice.close_before_bed else None
+
+    def _tick_bedtime_windows_notice(self, now: datetime) -> None:
+        """Tell the occupant once per night to close the windows before bed (Issue #1876). Never raises.
+
+        Sent from 60 minutes before the sleep time until it (never inside the sleep window, review A-F1) when the
+        bedtime advice holds and a window is open past its delay. One per night (keyed on the wake date; in memory, so a
+        restart can send one more), through the ONE close-the-windows sender and gate shared with the humid and blower
+        pushes (``automation.close_windows_notice_refusal`` / ``claim_close_windows_notice``: none within an hour of
+        another kind; a humid or blower push earlier in a long session does not mute it).
+        Not while away / on vacation (``_bedtime_window_advice``). Called on the 5-minute tick.
+        """
+        try:
+            if self._startup_coalesce_active or not self._any_sensor_open_and_settled():
+                return
+            if _in_sleep_window(now, self.config):
+                return
+            advice = self._bedtime_window_advice(now)
+            if advice is None or not advice.close_before_bed or advice.projected_wake_f is None:
+                return
+            wake = _next_at(schedule_time(self.config, CONF_WAKE_TIME), now)
+            night = wake.date().isoformat() if wake is not None else None
+            ae = self.automation_engine
+            if night is None or night == self._bedtime_windows_notice_night or ae is None:
+                return
+            refusal = close_windows_notice_refusal(ae, "bedtime", now)  # never "session_advised" for bedtime (C5)
+            if refusal is not None:
+                return  # another close-the-windows push went out within the hour; asked again when that runs out
+            self._bedtime_windows_notice_night = night
+            unit = self.config.get("temp_unit", "fahrenheit")
+            room = self._bedtime_room()
+            _LOGGER.info(
+                "Bedtime close-windows notice sent: projected_wake=%.2f hours_to_floor=%s night=%s (zone=%s)",
+                advice.projected_wake_f,
+                f"{advice.hours_to_floor:.2f}" if advice.hours_to_floor is not None else None,
+                night,
+                self._zone_log_id(),
+            )
+            self._send_close_windows_notice(
+                "bedtime",
+                now,
+                title=i18n.Msg("notify.title.bedtime_close_windows"),
+                message=i18n.Msg(
+                    "notify.bedtime_close_windows", room=room, temp=i18n.Temp(float(advice.projected_wake_f), unit)
+                ),
+                event_type="bedtime_close_windows_advised",
+                payload={
+                    "bedroom": ae.sleep_comfort_temp_f(),
+                    "projected_wake": round(float(advice.projected_wake_f), 1),
+                    "sleep_floor": float(self.config.get(CONF_SLEEP_HEAT, self.config.get("comfort_heat", 0.0))),
+                    "room": room,
+                },
+            )
+        except Exception:  # noqa: BLE001 - a notice must never break the tick
+            _LOGGER.debug("bedtime close-windows notice check failed", exc_info=True)
+
+    def _send_close_windows_notice(
+        self,
+        kind: str,
+        now: datetime,
+        *,
+        title: i18n.Msg,
+        message: i18n.Msg,
+        event_type: str,
+        payload: dict[str, Any],
+    ) -> None:
+        """The coordinator's ONE close-the-windows sender (Issue #1876 B-F4), for the humid and bedtime pushes: records
+        the push in the shared gate (``automation.claim_close_windows_notice``, read by the engine's blower advice
+        too), writes the Activity row and sends the push (``door_window_pause`` preference, no email)."""
+        ae = self.automation_engine
+        if ae is not None:
+            claim_close_windows_notice(ae, kind, now)
+        self._emit_event(event_type, payload)
+        self._notify_in_background(title, message, "door_window_pause", email=False)
+
+    def _bedtime_room(self) -> str:
+        """Which room the bedtime advice names (Issue #1876 A-F6): "bedroom" when a sleep sensor is configured (the
+        projection reads it), else "house" (the main reading)."""
+        return "bedroom" if self.config.get("sleep_indoor_temp_entity") else "house"
 
     def _humid_notice_cools(self) -> bool:
         """Whether "the AC will take over" is true once the windows close (Issue #1692): the thermostat can cool and the
@@ -11367,6 +11570,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1542: the plan simulates and promises only the families this zone serves now (equipment, lockouts
         # and season through the zone capability resolver); operation_timeline.zone_masked() applies it.
         service = _zone_service_of(self)
+        _nv_predicted = self._predict_nat_vent_start(now, c)  # Issue #1876 B-F7: (start, fan_starts_at)
         return TimelineSnapshot(
             now=now,
             zone=self._entry_id,
@@ -11408,7 +11612,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             tou_av_end=_tou_av[1],
             tou_av_expansion_f=_tou_av[2],
             ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
-            nat_vent_predicted_start=self._predict_nat_vent_start(now, c),
+            nat_vent_predicted_start=_nv_predicted[0],
+            nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
+            # Issue #1876 A-F6 / #1879: the room the predicted start reads (the sleep sensor only inside the night)
+            sleep_room=self._bedtime_room()
+            if _nv_predicted[0] is not None and _in_sleep_window(_nv_predicted[0], self.config)
+            else "house",
             plan_days=plan_days,
             indoor=reading.value,
             indoor_primary=reading.primary_value,
@@ -13753,6 +13962,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             zone_service=service,
             # Issue #1867: the zone's "Outdoor air not suitable" entity is on (no window plan; the Windows row says why)
             outdoor_air_blocked=self._outdoor_air_blocked(),
+            # Issue #1876: the bedtime window advice, when it holds as the briefing is written
+            bedtime_close_windows_f=self._bedtime_close_windows_f(),
+            bedtime_room=self._bedtime_room(),
         )
         return generate_briefing(**briefing_kwargs), generate_briefing(**briefing_kwargs, verbosity="tldr_only")
 
@@ -21837,6 +22049,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _humid_dp = _humid.outdoor_dp_f if _humid is not None else None
         # Issue #1867: the same while the user's "Outdoor air not suitable" entity is on (worded first).
         _outdoor_air = self._outdoor_air_blocked()
+        # Issue #1876: open windows would take the bedroom below the sleep floor before morning (bedtime advice).
+        _bed = self._bedtime_window_advice()
+        _bed_wake_f = _bed.projected_wake_f if _bed is not None and _bed.close_before_bed else None
+        _bed_room = self._bedtime_room()
 
         def _decide(code: str, msg: i18n.Msg | str, *, warn: bool = False, **ctx: Any) -> CodedText:
             # ``msg`` is a catalog message, or plain text another module still produces (the timeline card).
@@ -21852,6 +22068,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 ctx = {**ctx, "withdrawn": code}
                 code = "keep_closed_outdoor_air"
                 result = CodedText(code, i18n.Msg("status.next_action.keep_closed_outdoor_air"))
+            elif _bed_wake_f is not None and advises_opening(result):
+                ctx = {**ctx, "withdrawn": code, "projected_wake": f"{_bed_wake_f:.2f}"}
+                code = "keep_closed_tonight"
+                result = CodedText(
+                    code, i18n.Msg("status.next_action.keep_closed_tonight", room=_bed_room, temp=_tmp(_bed_wake_f))
+                )
             elif _humid_dp is not None and advises_opening(result):
                 ctx = {**ctx, "withdrawn": code, "outdoor_dp": f"{_humid_dp:.2f}"}
                 code = "keep_closed_humid"
@@ -21936,6 +22158,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "close_windows_humid",
                 i18n.Msg("status.next_action.close_windows_humid", dew_point=_tmp(_humid_dp)),
                 outdoor_dp=f"{_humid_dp:.2f}",
+            )
+
+        if _bed_wake_f is not None and windows_physically_open and not _in_sleep_window(dt_util.now(), self.config):
+            # Issue #1876: advice only -- Climate Advisor cannot close windows. One sentence with the notice; before
+            # bed only (review A-F1: inside the night the card never says "before bed").
+            return _decide(
+                "close_windows_before_bed",
+                i18n.Msg("status.next_action.close_windows_before_bed", room=_bed_room, temp=_tmp(_bed_wake_f)),
+                projected_wake=f"{_bed_wake_f:.2f}",
             )
 
         # Issue #817: prefer the ODE-adjusted cutoff (self._nat_vent_plan, the same
@@ -24173,9 +24404,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # mechanism state is "deferred, not different"; the grace itself is on the Status
         # card. If the end time is unknowable the candidate is withheld. `is True`: tests stub
         # the engine as a bare MagicMock whose unset attributes are truthy.
-        _nat_vent_dt = self._predict_nat_vent_start(now, c)
+        _nat_vent_dt, _idle_on = self._predict_nat_vent_start(now, c)  # Issue #1876: _idle_on = fan_starts_at
         if _nat_vent_dt:
-            candidates.append((_nat_vent_dt, i18n.Msg("status.next_automation.natural_ventilation")))
+            candidates.append(
+                (
+                    _nat_vent_dt,
+                    i18n.Msg("status.next_automation.natural_ventilation")
+                    if _idle_on is None
+                    else i18n.Msg(
+                        "status.next_automation.natural_ventilation_idle",
+                        temp=i18n.Temp(float(_idle_on), self.config.get("temp_unit", "fahrenheit")),
+                    ),
+                )
+            )
 
         # Phase 3e (Issue #786 follow-up): TOU pre-conditioning start. Per CLAUDE.md's
         # Status Card Ontology, "Next Automation" answers "what will the automation do
@@ -24221,7 +24462,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _LOGGER.info("Next-automation: %s at %s", _label_text(next_desc), time_text)
         return (_label_text(next_desc), time_text)
 
-    def _predict_nat_vent_start(self, now: datetime, c: DayClassification | None) -> datetime | None:
+    def _predict_nat_vent_start(
+        self, now: datetime, c: DayClassification | None
+    ) -> tuple[datetime | None, float | None]:
         """The engine's own prediction of when a nat-vent / whole-house-fan session would start (Issue #528).
 
         Extracted unchanged from ``_compute_next_automation_action`` (Issue #1230 R3b): the operation timeline carries
@@ -24267,14 +24510,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1867: no fan start promised while the "Outdoor air not suitable" entity is on (the engine's read)
             and getattr(ae, "outdoor_air_blocked", lambda: False)() is not True
         ):
+            # Issue #1876 A-F6: in the sleep window the live start reads the sleep-window sensor (the bedroom when
+            # one is configured), so the predicted curve is read there too: shifted by the bedroom-vs-main difference.
+            _sleep_offset = 0.0
+            if self.config.get("sleep_indoor_temp_entity"):
+                _bed_now = ae.sleep_comfort_temp_f()
+                _main_now = self._get_indoor_temp_with_provenance().primary_value
+                if _bed_now is not None and _main_now is not None:
+                    _sleep_offset = float(_bed_now) - float(_main_now)
 
             def _nat_vent_gate_comparator(ts: datetime, outdoor: float, indoor: float) -> bool:
+                if _sleep_offset and _in_sleep_window(ts, self.config):
+                    indoor = indoor + _sleep_offset
                 # Issue #1142 (step 7): the engine's own "may a fan session start?" question, asked as of ``ts`` on
                 # the forecast temperatures -- the same nat-vent FSM answer the engine acts on (full gate, soft start,
                 # a fan exists, forecast-peak / thermal-floor guards, lockout, override), so this card never promises
                 # a start the engine will veto and does not miss a soft start. The humid-air guard is the exception:
                 # it is not asked per future hour (no forecast humidity) but as the live verdict above (Issue #1691).
-                return decide_sync(
+                _t = decide_sync(
                     self,
                     ae._nat_vent_start_decision,
                     NAT_VENT_START_PREDICTION,
@@ -24282,14 +24535,28 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     outdoor=outdoor,
                     at=ts,
                     facts_at=ts,
-                ).to_state in (NatVentLifecycleState.ACTIVE_FULL_GATE, NatVentLifecycleState.ACTIVE_SOFT_START)
+                )
+                _starts = _t.to_state in (
+                    NatVentLifecycleState.ACTIVE_FULL_GATE,
+                    NatVentLifecycleState.ACTIVE_SOFT_START,
+                )
+                if _starts:
+                    # Issue #1876: the engine would start this session idle (sleep window, below the on-point)
+                    _idle_starts[ts] = _t.fan_should_be_active is False
+                return _starts
 
+            _idle_starts: dict[datetime, bool] = {}
             _nat_vent_outdoor_curve = _build_future_forecast_outdoor(self._hourly_forecast_temps, c)
             _nat_vent_dt = find_temperature_crossing(
                 _predicted_indoor, _nat_vent_outdoor_curve, _nat_vent_gate_comparator, after=_nv_after
             )
-            return _nat_vent_dt
-        return None
+            _fan_starts_at = (
+                ae._nat_vent_band_now(_nat_vent_dt).on  # the band at that start (night or day, #1879)
+                if _nat_vent_dt is not None and _idle_starts.get(_nat_vent_dt)
+                else None
+            )
+            return _nat_vent_dt, _fan_starts_at
+        return None, None
 
     @property
     def current_classification(self) -> DayClassification | None:
@@ -25016,6 +25283,39 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "nat_vent_on_threshold": band.on,
             "nat_vent_off_threshold": band.off,
         }
+
+    def nat_vent_fan_held(self) -> str | None:
+        """Why a live window-cooling session's fan is off although the room is at or above the cycling on-point, or
+        None when the cycling rule itself is what keeps it off (Issue #1876 review A-F4). Pure read, never raises.
+
+        The Status fan line says "window cooling ready, fan starts at X" only when that is true (None); otherwise it
+        names the block: ``humid_air`` (#1691), ``outdoor_air`` (#1867), ``fireplace`` (#1545), ``fan_off_hold``
+        (#1205), ``outdoor_warmer`` (outdoor at or above indoor), ``toggle_floor`` (the 5-minute switch floor), or
+        ``other``.
+        """
+        try:
+            ae = self.automation_engine
+            if ae is None or not ae._natural_vent_active or ae._fan_active:
+                return None
+            indoor = ae._get_indoor_temp_f()
+            if indoor is None or indoor < ae._nat_vent_band_now().on:
+                return None
+            if getattr(ae, "_fireplace_lock", False):
+                return "fireplace"
+            if ae._fan_off_hold_active():
+                return "fan_off_hold"
+            if ae.outdoor_air_blocked():
+                return "outdoor_air"
+            if getattr(decide_sync(self, ae.humid_air_verdict), "blocks", False):
+                return "humid_air"
+            outdoor = self._last_outdoor_temp
+            if outdoor is not None and outdoor >= indoor:
+                return "outdoor_warmer"
+            if isinstance(ae._fan_rate_limited_until, datetime):
+                return "toggle_floor"
+            return "other"
+        except Exception:  # noqa: BLE001 - a display read
+            return None
 
     def _compute_fan_remote_status_fields(self) -> dict[str, Any]:
         """Return the QuietCool RF remote's timer/speed status-display fields (Issue #519).

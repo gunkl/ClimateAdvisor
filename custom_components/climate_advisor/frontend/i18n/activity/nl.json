@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "testmodus, niets verzonden",
   "activity.write_outcome_failed": "commando mislukt",
   "activity.write_outcome_not_sent": "geen commando verzonden",
-  "activity.write_outcome_superseded": "vervangen door een nieuwer commando"
+  "activity.write_outcome_superseded": "vervangen door een nieuwer commando",
+  "activity.fact_window_cooling_ready": "raamkoeling klaar, ventilator start bij {temp}",
+  "activity.bedtime_close_windows_advised": "Heeft u gevraagd de ramen voor het slapengaan te sluiten",
+  "activity.fact_bedroom_by_morning": "{room, select, house {huis nu {now}, met open ramen 's ochtends ongeveer {wake}} other {slaapkamer nu {now}, met open ramen 's ochtends ongeveer {wake}}}"
 }

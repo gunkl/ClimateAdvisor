@@ -145,5 +145,6 @@
   "briefing.warm.holds_band": "今天溫控器會維持在 {band}。",
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "今晚您睡覺時，我會把家裡降溫到 {target}，先讓屋子「蓄冷」，迎接明天的炎熱，這樣冷氣就能晚一點才需要啟動。",
-  "briefing.warm.windows_open_morning": "窗戶已打開，迎接早晨的涼爽空氣，靠空氣對流就能保持舒適，不必開冷氣。"
+  "briefing.warm.windows_open_morning": "窗戶已打開，迎接早晨的涼爽空氣，靠空氣對流就能保持舒適，不必開冷氣。",
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {窗戶：睡前關上——否則到早上室內會降到約{temp}} other {窗戶：睡前關上——否則到早上臥室會降到約{temp}}}"
 }

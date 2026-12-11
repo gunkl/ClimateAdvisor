@@ -186,5 +186,10 @@
   "timeline.weekday.tue": "вт",
   "timeline.weekday.wed": "ср",
   "timeline.when.at": "{t}",
-  "timeline.when.other_day": "{weekday} {t}"
+  "timeline.when.other_day": "{weekday} {t}",
+  "timeline.step.natvent_start.predicted_idle": "{t}: CA тримає охолодження через вікна напоготові й запустить {fan}, коли {room} досягне {on}.",
+  "timeline.step_short.natvent_start.predicted_idle": "Тримає охолодження через вікна напоготові й запустить {fan}, коли {room} досягне {on}.",
+  "timeline.next_automation.natvent_start.predicted_idle": "Природна вентиляція (вентилятор запуститься при {temp})",
+  "timeline.room.bedroom": "спальня",
+  "timeline.room.house": "будинок"
 }

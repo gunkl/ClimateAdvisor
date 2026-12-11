@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "冷氣關閉：室外 {outdoor}（低於 {threshold}）",
   "status.zone_lockout.cool_season": "冷氣關閉：僅允許暖氣",
   "status.zone_lockout.heat_outdoor": "暖氣關閉：室外 {outdoor}（高於 {threshold}）",
-  "status.zone_lockout.heat_season": "暖氣關閉：僅允許冷氣"
+  "status.zone_lockout.heat_season": "暖氣關閉：僅允許冷氣",
+  "status.next_action.close_windows_before_bed": "{room, select, house {睡前請關窗——否則到早上室內會降到約{temp}。} other {睡前請關窗——否則到早上臥室會降到約{temp}。}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {今晚請保持關窗——開著窗到早上室內會降到約{temp}。} other {今晚請保持關窗——開著窗到早上臥室會降到約{temp}。}}",
+  "status.next_automation.natural_ventilation_idle": "自然通風（風扇在{temp}時啟動）"
 }

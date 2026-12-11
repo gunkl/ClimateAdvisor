@@ -113,5 +113,7 @@
   "notify.whf_stopped_fireplace": "أوقف Climate Advisor مروحة المنزل بالكامل لأن المدفأة مشتعلة. حفاظًا على السلامة، تبقى مروحة المنزل بالكامل متوقفة ما دامت النار مشتعلة.",
   "notify.whf_stopped_rule2": "أوقف Climate Advisor مروحة المنزل بالكامل لأن التدفئة/التبريد شُغّلت بعدها. لا تعمل المروحة والتدفئة/التبريد معًا أبدًا، والأولوية لأحدث تغيير.",
   "notify.whf_stopped_sealed": "أوقف Climate Advisor مروحة المنزل بالكامل لأن جميع الأبواب والنوافذ المراقَبة مغلقة. لن يعيد تشغيلها حتى تُفتح نافذة.",
-  "notify.heat_source_takeover": "{source} غير متاح، لذا يتولى {other} تدفئة هذه المنطقة وتبريدها حتى يعود."
+  "notify.heat_source_takeover": "{source} غير متاح، لذا يتولى {other} تدفئة هذه المنطقة وتبريدها حتى يعود.",
+  "notify.bedtime_close_windows": "{room, select, house {أغلق النوافذ قبل النوم — ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح.} other {أغلق النوافذ قبل النوم — ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح.}}",
+  "notify.title.bedtime_close_windows": "Climate Advisor — أغلق النوافذ قبل النوم"
 }

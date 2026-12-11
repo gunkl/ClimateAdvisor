@@ -113,5 +113,7 @@
   "notify.whf_stopped_fireplace": "壁炉正在燃烧，Climate Advisor 已关闭全屋换气扇。为安全起见，火燃烧期间全屋换气扇保持关闭。",
   "notify.whf_stopped_rule2": "由于供暖/制冷在其之后开启，Climate Advisor关闭了全屋换气扇。风扇与供暖/制冷从不同时运行，以最近的操作为准。",
   "notify.whf_stopped_sealed": "由于所有受监测的门窗都已关闭，Climate Advisor关闭了全屋换气扇。在有窗户打开之前，它不会重新启动风扇。",
-  "notify.heat_source_takeover": "{source}不可用，因此在它恢复之前由{other}为此区域供暖和制冷。"
+  "notify.heat_source_takeover": "{source}不可用，因此在它恢复之前由{other}为此区域供暖和制冷。",
+  "notify.bedtime_close_windows": "{room, select, house {睡前请关窗——否则到早上室内会降到约{temp}。} other {睡前请关窗——否则到早上卧室会降到约{temp}。}}",
+  "notify.title.bedtime_close_windows": "Climate Advisor — 睡前请关窗"
 }

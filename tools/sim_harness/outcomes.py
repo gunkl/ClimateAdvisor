@@ -224,6 +224,18 @@ UNMAPPED_PRODUCTION_EVENTS: frozenset[str] = frozenset(
         # decision on a humid night still shows in the mapped events and the action_log; the notice itself is pinned
         # by tests/test_humid_window_advice_1692.py.
         "humid_windows_close_notice",
+        # Issue #1876: bedtime_close_windows_advised (the coordinator's 5-minute tick, once per night) is advice only:
+        # a push and an Activity row asking the occupant to close the windows before bed because the bedroom would
+        # reach the sleep floor by morning. Registered unmapped by the same rule-8 reasoning as the humid notice above:
+        # it is a NEW event type, so no previous semantics were wrong; it commands nothing (the open window's
+        # door/window pause or the night session holds the thermostat), so mapping it would only let an advice row
+        # shadow a real decision under last-decision-wins. Could this let a real failure pass silently? No: every
+        # HVAC/fan decision that night still emits its own mapped event and action_log entry, and the advice itself
+        # is pinned by tests/test_bedtime_window_advice_1876.py. One side effect, also advice-only: sending it during a
+        # live ventilation session marks the session advised (the shared close-windows gate,
+        # automation.claim_close_windows_notice), which mutes that session's later blower "too warm, close the windows"
+        # push; no HVAC or fan command changes.
+        "bedtime_close_windows_advised",
         # Issue #1432: forecast_model_changed announces which v4 model the decisions read after a nightly fit
         # (stitched CA reading or each room separately). It commands nothing itself; the decisions that read the new
         # model still emit their own deciding events, so leaving it unmapped cannot hide a real failure, while mapping

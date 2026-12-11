@@ -125,6 +125,7 @@ from .const import (
     GRACE_TRIGGERS_PROTECTING_OVERRIDE,
     HEATING_SYSTEM_FORCED_AIR,
     HOT_DAY_PRE_COOL_MODIFIER,
+    HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES,
     HVAC_FAN_RESTRICT_BOTH,
     HVAC_FAN_RESTRICT_COOL,
     HVAC_FAN_RESTRICT_HEAT,
@@ -214,6 +215,7 @@ if TYPE_CHECKING:
     from .override_grace_fsm import OverrideGraceFsmEventKind, OverrideGraceFsmInputs
 
 from . import zone_capability as zc
+from .bedtime_window_advice import VETO_BEDTIME_CLOSE_WINDOWS
 from .classification_fsm import (
     ClassificationFsmEvent,
     ClassificationFsmEventKind,
@@ -619,6 +621,10 @@ class FanCommandResult(Enum):
     # economizer / min-runtime session starts or ends, no session or escalation Activity row (mirror of
     # ``HvacCommandResult.DRY_RUN``, #1293/#1295/#1301). Before, dry-run reported EXECUTED.
     DRY_RUN = "dry_run"
+    # Issue #1876: a night nat-vent session started IDLE -- no fan command was sent on purpose (the bedroom is below
+    # the cycling on-point); the session is recorded and the in-session cycling rule switches the fan on at the
+    # on-point. Never returned by ``_activate_fan()`` itself, only by ``_start_nat_vent_fan()``.
+    SESSION_IDLE = "session_idle"
 
 
 # Issue #1132: the FanCommandResult values meaning "the fan-ON command did NOT take effect, so the
@@ -1788,6 +1794,43 @@ def close_windows_advice_deferred(occupancy_mode: str | None) -> bool:
     and it is the occupancy-setback rule itself (``should_defer_to_occupancy_setback``).
     """
     return should_defer_to_occupancy_setback(str(occupancy_mode or ""))
+
+
+def close_windows_notice_refusal(engine: Any, kind: str, now: datetime) -> str | None:
+    """The ONE dedup gate of every close-the-windows push (Issue #1876 review B-F4): humid air (``humid``, #1692),
+    blower too warm (``blower``, #1142 D7) and bedtime (``bedtime``, #1876). Pure read of the engine's record; why this
+    push must not go out now, or None. Each kind keeps its own episode / session / night rule on top.
+
+    ``"session_advised"``: a humid or blower close-the-windows push already went out during this ventilation session
+    (one per session, re-armed when a session starts). Not for the bedtime push (review C5): a session can run from
+    the afternoon, and a humid or blower push hours earlier must not cost tonight's "close before bed" push; the
+    bedtime push has its own once-per-night rule. ``"interval"``: a push of ANOTHER kind went out less than
+    ``HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES`` ago, so the occupant never gets two different "close the windows"
+    pushes minutes apart (this applies to the bedtime push too). Module level (and ``getattr``) so the coordinator's
+    senders and the engine share it.
+    """
+    if (
+        kind != "bedtime"
+        and getattr(engine, "_natural_vent_active", False)
+        and getattr(engine, "_close_windows_advised", False)
+    ):
+        return "session_advised"
+    last = getattr(engine, "_close_windows_notice_last", None)
+    if (
+        isinstance(last, tuple)
+        and last[0] != kind
+        and seconds_since(last[1], now=now) < HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES * 60
+    ):
+        return "interval"
+    return None
+
+
+def claim_close_windows_notice(engine: Any, kind: str, now: datetime) -> None:
+    """Record a close-the-windows push in the one gate (Issue #1876 B-F4): its kind and time, and, during a ventilation
+    session, ``_close_windows_advised`` so the session's other close-the-windows advice does not push again."""
+    engine._close_windows_notice_last = (kind, now)
+    if getattr(engine, "_natural_vent_active", False):
+        engine._close_windows_advised = True
 
 
 def _fan_device_label(config: dict) -> str:
@@ -3424,6 +3467,11 @@ class AutomationEngine:
         # prediction-dependent decisions read (the primary prediction engine's; see ``_control_model``). None on a bare
         # engine: the decisions then read the provider's ``thermal_model()`` itself.
         self._control_model_provider: Callable[[dict | None], dict | None] | None = None
+        # Issue #1876: does the bedtime window advice hold at a moment? Installed by the coordinator (it owns the
+        # forecast and the projection); None on a bare engine (never holds).
+        self._bedtime_advice_provider: Callable[[datetime], bool] | None = None
+        # Issue #1876 (B-F4): the last close-the-windows push of any kind, (kind, when): the shared dedup gate.
+        self._close_windows_notice_last: tuple[str, datetime] | None = None
         # Issue #1517: likewise the primary engine's house model (an engine-neutral ``HouseStepper``) for the ceiling
         # guard's lead time; None on a bare engine or while the primary is still learning.
         self._control_stepper_provider: Callable[[], Any] | None = None
@@ -10769,7 +10817,10 @@ class AutomationEngine:
                 # main for RATE_LIMITED/OVERRIDDEN). Captured BEFORE the await: an override arriving
                 # mid-await is the start path's own business (#706).
                 _session_was_live = self._natural_vent_active
-                _activation_result = await self._activate_fan(reason=nat_vent_reason)
+                # Issue #1876: a night start below the cycling on-point starts the session idle (fan off).
+                _activation_result = await self._start_nat_vent_fan(
+                    reason=nat_vent_reason, start_idle=_fsm_result.fan_should_be_active is False
+                )
                 # Project onto the FSM state that matches legacy's writes at this
                 # site exactly: legacy only ever set _natural_vent_active = True
                 # here, leaving _nat_vent_soft_start unchanged and _paused_by_door
@@ -10831,10 +10882,13 @@ class AutomationEngine:
                 else:
                     _LOGGER.info(
                         "Natural ventilation mode: outdoor %.1f°F < indoor %.1f°F,"
-                        " outdoor ≤ target %.1f°F — fan on, applying nat-vent HVAC state",
+                        " outdoor ≤ target %.1f°F — %s, applying nat-vent HVAC state",
                         outdoor,
                         indoor,
                         nat_vent_threshold,
+                        "session idle (fan waits for the on-point)"
+                        if _activation_result is FanCommandResult.SESSION_IDLE
+                        else "fan on",
                     )
                     _nv_hold = await self._apply_nat_vent_hvac_state()
                     if _is_soft_start and not _session_was_live and self._emit_event_callback:
@@ -10856,6 +10910,7 @@ class AutomationEngine:
                         "entity": entity_id,
                         "result": "natural_ventilation",
                         **nat_vent_start_fields(_old_mode_nv, _nv_hold),
+                        **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
                     }
                     # Issue #1140: claim a fan transition only when the fan command really ran. A deferred
                     # (rate-limited) or overridden command still reports the window hand-off as before -- the
@@ -11285,7 +11340,8 @@ class AutomationEngine:
                 if _to_state == NatVentLifecycleState.ACTIVE_FULL_GATE:
                     # Issue #1606: the mode the thermostat held when ventilation restarted (for the row below).
                     _reeval_mode_before = self._thermostat_mode_now()
-                    _activation_result = await self._activate_fan(
+                    _activation_result = await self._start_nat_vent_fan(
+                        start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                         reason=_R(
                             "reason_nv_reengaged",
                             outdoor=self._tp(outdoor),
@@ -11293,7 +11349,7 @@ class AutomationEngine:
                             hysteresis=self._tdp(_hysteresis),
                             heat=self._tp(_comfort_heat),
                             threshold=self._tp(threshold),
-                        )
+                        ),
                     )
                     # Preserve _paused_by_door across the apply: legacy's
                     # `self._natural_vent_active = True` write at this site never
@@ -11326,6 +11382,7 @@ class AutomationEngine:
                                     "result": "natural_ventilation",
                                     "trigger": "open_door_reeval",
                                     **nat_vent_start_fields(_reeval_mode_before, _reeval_hold),
+                                    **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
                                 },
                             )
                 elif _to_state == NatVentLifecycleState.ACTIVE_SOFT_START:
@@ -11338,8 +11395,9 @@ class AutomationEngine:
                         PEAK_DECLINE_MARGIN_F,
                         _comfort_heat,
                     )
-                    _activation_result = await self._activate_fan(
-                        reason=_R("reason_nv_soft_start", outdoor=self._tp(outdoor), indoor=self._tp(_indoor))
+                    _activation_result = await self._start_nat_vent_fan(
+                        reason=_R("reason_nv_soft_start", outdoor=self._tp(outdoor), indoor=self._tp(_indoor)),
+                        start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                     )
                     # Preserve _paused_by_door across the apply — see the matching
                     # comment on the ACTIVE_FULL_GATE branch above for the rationale.
@@ -11775,6 +11833,7 @@ class AutomationEngine:
                         ),
                         outdoor=outdoor,
                         indoor=indoor,
+                        start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                     )
                     if not _applied:
                         return
@@ -11785,7 +11844,12 @@ class AutomationEngine:
                     if self._emit_event_callback:
                         self._emit_event_callback(
                             "nat_vent_reactivated_while_paused",
-                            {"outdoor": outdoor, "indoor": indoor, "threshold": threshold},
+                            {
+                                "outdoor": outdoor,
+                                "indoor": indoor,
+                                "threshold": threshold,
+                                **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
+                            },
                         )
                     self._paused_entity = None
                     self._paused_since = None
@@ -11806,6 +11870,7 @@ class AutomationEngine:
                         reason=_R("reason_nv_soft_start_paused", outdoor=self._tp(outdoor), indoor=self._tp(indoor)),
                         outdoor=outdoor,
                         indoor=indoor,
+                        start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                     )
                     if not _applied:
                         return
@@ -11816,7 +11881,12 @@ class AutomationEngine:
                     if self._emit_event_callback:
                         self._emit_event_callback(
                             "nat_vent_reactivated_while_paused",
-                            {"outdoor": outdoor, "indoor": indoor, "threshold": threshold},
+                            {
+                                "outdoor": outdoor,
+                                "indoor": indoor,
+                                "threshold": threshold,
+                                **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
+                            },
                         )
                     self._paused_entity = None
                     self._paused_since = None
@@ -14460,6 +14530,7 @@ class AutomationEngine:
                     reason=nat_vent_reason,
                     outdoor=outdoor,
                     indoor=indoor,
+                    start_idle=_fsm_result.fan_should_be_active is False,  # Issue #1876
                 )
                 if not _applied:
                     _reactivates = False
@@ -14504,7 +14575,10 @@ class AutomationEngine:
                 _marker_is_this_run = (
                     self._fan_manual_origin_unclosed and self._fan_manual_origin_run == self._fan_on_since
                 )
-                if _activation_result is not FanCommandResult.ALREADY_IN_STATE or not _marker_is_this_run:
+                # Issue #1876: a session started idle ran no fan, so there is no run to label.
+                if _activation_result is FanCommandResult.SESSION_IDLE:
+                    pass
+                elif _activation_result is not FanCommandResult.ALREADY_IN_STATE or not _marker_is_this_run:
                     self._arm_fan_manual_origin("re_pause_for_open_sensor", "reactivation_applied", kind="restart")
                 # Issue #821: same fresh-session reset as the other activation site.
                 self._nat_vent_exit_candidate_reason = None
@@ -14582,6 +14656,7 @@ class AutomationEngine:
                             "entity": "re-check",
                             "result": "natural_ventilation",
                             **nat_vent_start_fields(_repause_mode_before, _repause_hold),  # Issue #1606
+                            **self._nat_vent_idle_start_fields(_activation_result),  # Issue #1876
                             "outdoor_temp": outdoor,
                             "indoor_temp": indoor,
                             "threshold": nat_vent_threshold,
@@ -17458,16 +17533,21 @@ class AutomationEngine:
         """
         return self._nat_vent_band_now().off
 
-    def _nat_vent_band_now(self, at: datetime | None = None) -> NatVentBand:
+    def _nat_vent_band_now(self, at: datetime | None = None, *, in_sleep_window: bool | None = None) -> NatVentBand:
         """The nat-vent band points in force at ``at`` (default now; Issue #1872): the config edges and the sleep
         window, through the one pure ``nat_vent_band()`` every floor reads (start floor, cycling, hard exit,
-        dashboard, timeline). The engine arms the flat sleep band at bedtime (#1610), so there is no ramp here."""
+        dashboard, timeline). The engine arms the flat sleep band at bedtime (#1610), so there is no ramp here.
+
+        ``in_sleep_window`` (Issue #1876): ask for the night (True) or day (False) band instead of the one in force
+        (the night on-point a predicted or idle night start waits for)."""
         comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
         return nat_vent_band(
             comfort_heat_raw=comfort_heat,
             comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
             sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
-            in_sleep_window=_in_sleep_window(at if at is not None else dt_util.now(), self.config),
+            in_sleep_window=_in_sleep_window(at if at is not None else dt_util.now(), self.config)
+            if in_sleep_window is None
+            else in_sleep_window,
             hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
             sleep_cool=float(self.config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL)),
         )
@@ -17646,7 +17726,28 @@ class AutomationEngine:
             _override_active = bool(self._fan_override_active)
             _grace_active = False
         _sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat_raw))
+        _comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
         _in_sleep_window_val = _in_sleep_window(now, self.config)
+        # Issue #1876 / #1879: every START question carries the live band's cycling inputs (the real edges, the sleep
+        # window and the configured hysteresis, read before the profile adjustments below), so a new session never
+        # runs its fan where the session's own cycling would not: idle at night below the on-point, idle by day at or
+        # below the off-point (``NatVentFsmInputs.start_idle_cycling``).
+        # The real fan state: a fan already running (a second window, an adopted or min-runtime run) keeps running
+        # under the cycling hysteresis instead of being reported as an idle start (#1876 review).
+        _start_idle_cycling = (
+            NatVentCyclingInputs(
+                indoor=indoor,
+                outdoor=outdoor,
+                comfort_heat_raw=comfort_heat_raw,
+                sleep_heat=_sleep_heat,
+                in_sleep_window=_in_sleep_window_val,
+                comfort_cool=_comfort_cool,
+                hysteresis=_configured_hysteresis,
+                fan_hardware_active=_fan_hardware_active,
+            )
+            if start_guards
+            else None
+        )
         if apply_reactivation_floor:
             # Issue #775: pre-resolve through the same daytime cycling-off-threshold
             # formula _nat_vent_reactivation_floor() already applies for every other
@@ -17701,7 +17802,26 @@ class AutomationEngine:
             if start_guards
             else None,
             soft_start_enabled=soft_start_enabled,
+            start_idle_cycling=_start_idle_cycling,
+            bedtime_advice_holds=self._bedtime_advice_holds(now) if start_guards else False,
         )
+
+    def set_bedtime_advice_provider(self, provider: Callable[[datetime], bool] | None) -> None:
+        """Install the coordinator's "does the bedtime window advice hold at this moment?" answer (Issue #1876): the
+        coordinator owns the forecast and the projection; the engine only asks it at a start decision."""
+        self._bedtime_advice_provider = provider
+
+    def _bedtime_advice_holds(self, now: datetime) -> bool:
+        """Whether the bedtime window advice holds at ``now`` (Issue #1876): the coordinator's projection says open
+        windows would take the sleep-window sensor below the sleep floor before wake (and nothing still needs cooling).
+        A start is then vetoed. False on a bare engine or when the provider fails."""
+        provider = getattr(self, "_bedtime_advice_provider", None)  # getattr: tests build engines via __new__
+        if provider is None:
+            return False
+        try:
+            return bool(provider(now))
+        except Exception:  # noqa: BLE001 - advice never breaks a start decision
+            return False
 
     def _fan_session_about_to_take_over(self, *, caller: str) -> bool:
         """Whether the paused-by-door reactivation will start a fan session on its next check (Issue #1142).
@@ -17750,29 +17870,13 @@ class AutomationEngine:
     def _fan_start_runtime_refusal(self) -> str | None:
         """Why ``_activate_fan()`` would refuse a CA start right now, or None (Issue #1225 item 1).
 
-        The runtime refusals the nat-vent FSM cannot see (its fan-available check is config-only). Pure read of
-        the same state ``_activate_fan()`` consults, in its order: a fan override, the occupant's fan-off hold
-        (#1205), a pending occupant fan press (whole-house fan, #1215), the occupant's protected thermostat change
-        (#714/#1133), a fan switch that gave up (#1050) and the blower's heat/cool restriction (#1196).
+        A pure read of the one refusal list (``_fan_start_refusal``, Issue #1876 B-F2); a fan already running is no
+        refusal here (the session takes it over).
         """
-        fan_mode = self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
-        if fan_mode == FAN_MODE_DISABLED:
-            return "fan disabled"
-        if getattr(self, "_fireplace_lock", False):
-            return "fireplace on"  # Issue #1545
-        if self._fan_override_active:
-            return "fan override active"
-        if self._fan_off_hold_active():
-            return "occupant fan-off hold"
-        if self._occupant_fan_press_blocks_start(fan_mode):
-            return "occupant fan press settling"
-        if self._protected_active_mode() is not None:
-            return "occupant's thermostat change protected"
-        if self._fan_readback_gave_up:
-            return "fan switch ignored the on-command"
-        if fan_mode == FAN_MODE_HVAC:
-            return self._hvac_fan_restriction_block_reason() or None
-        return None
+        refusal = self._fan_start_refusal(str(self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)))
+        if refusal is None or refusal[0] is FanCommandResult.ALREADY_IN_STATE:
+            return None
+        return refusal[1]
 
     def _nat_vent_start_decision(
         self,
@@ -18083,6 +18187,13 @@ class AutomationEngine:
                         "fan_device": _fan_device_label(self.config),
                     },
                 )
+        elif veto.reason == VETO_BEDTIME_CLOSE_WINDOWS:
+            # Issue #1876: the occupant is told to close the windows before bed (one notice per night); no row here.
+            _LOGGER.info(
+                "Nat vent skipped: bedtime window advice holds -- open windows would take the sleep-window sensor "
+                "below the sleep floor before wake (%s)",
+                entity_id,
+            )
         elif veto.reason == OUTDOOR_AIR:
             self._report_outdoor_air_skip("nat_vent")  # Issue #1867
         elif veto.reason == HUMID_AIR:
@@ -18271,6 +18382,54 @@ class AutomationEngine:
             caller="_apply_nat_vent_fsm_state",
         )
 
+    async def _start_nat_vent_fan(self, *, reason: str | i18n.Msg, start_idle: bool) -> FanCommandResult:
+        """The fan half of a nat-vent session START, for every start site (Issue #1876).
+
+        Occupant view: on a cool night with the windows open the whole-house fan no longer runs straight away when
+        the bedroom is only just above the sleep floor (its 5-minute minimum run took the bedroom 1-2 degrees under
+        the floor). The session starts idle and the fan comes on when the bedroom reaches the cycling on-point.
+
+        ``start_idle`` is the nat-vent FSM's answer (``NatVentTransition.fan_should_be_active is False``). By day, or
+        when the bedroom is already at the on-point, this is plain ``_activate_fan()``. Idle: the same runtime
+        refusals ``_activate_fan()`` applies (a fan the occupant owns, the fan-off hold, a protected thermostat
+        change, a fireplace, a fan switch that gave up, the blower restriction) give the same results, so a start
+        the fan could not make is not recorded either; observe-only gives ``DRY_RUN`` ("no paper sessions", #1304).
+        The refusals are the one list (``_fan_start_refusal``); a fan already running goes to ``_activate_fan()``
+        (``ALREADY_IN_STATE``). Otherwise the whole-house fan takes the thermostat as it would at a fan start
+        (``_suppress_hvac_for_whf``:
+        rule 2/3, the state a session holds after its fan cycles off) and ``SESSION_IDLE`` is returned.
+        """
+        if not start_idle:
+            return await self._activate_fan(reason=reason)
+        reason = msg_text(reason)
+        refusal = self._fan_start_refusal(str(self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)))
+        if refusal is not None and refusal[0] is FanCommandResult.ALREADY_IN_STATE:
+            # A fan already running is never reported as an idle start (#1876 review A-F5 / B-F6).
+            return await self._activate_fan(reason=reason)
+        if refusal is not None:
+            _LOGGER.info("Nat-vent idle start refused: %s (%s)", refusal[1], reason)
+            return refusal[0]
+        if _refuse_if_shut_down(self, f"start nat-vent session idle ({reason})"):
+            return FanCommandResult.DISABLED
+        if self.dry_run:
+            _LOGGER.info("[DRY RUN] Would start a natural-ventilation session idle (%s) role=%s", reason, self.role)
+            return FanCommandResult.DRY_RUN
+        await self._suppress_hvac_for_whf(reason=_R("reason_whf_active_suppress"))
+        _LOGGER.info(
+            "Nat-vent session started idle: fan off until indoor reaches the cycling on-point %.1f°F (%s) role=%s",
+            self._nat_vent_band_now().on,
+            reason,
+            self.role,
+        )
+        return FanCommandResult.SESSION_IDLE
+
+    def _nat_vent_idle_start_fields(self, result: FanCommandResult) -> dict[str, Any]:
+        """The start-row field of a session that started idle (Issue #1876): ``fan_starts_at`` = the cycling on-point
+        (internal degrees F) the fan waits for. Empty for a fan that started (the row then reads as before)."""
+        if result is not FanCommandResult.SESSION_IDLE:
+            return {}
+        return {"fan_starts_at": round(self._nat_vent_band_now().on, 2)}
+
     async def _activate_fan_for_paused_reactivation(
         self,
         to_state: NatVentLifecycleState,
@@ -18278,6 +18437,7 @@ class AutomationEngine:
         reason: str | i18n.Msg,
         outdoor: float | None,
         indoor: float | None,
+        start_idle: bool = False,
     ) -> tuple[bool, FanCommandResult]:
         """Issue #1132: fan-ON for a nat-vent reactivation while a door/window pause may be recorded.
 
@@ -18287,7 +18447,7 @@ class AutomationEngine:
         -- keeps the pause. Returns ``(applied, result)``; callers clear the pause only if ``applied``.
         """
         reason = msg_text(reason)  # Issue #1341: a Msg reason becomes its English text plus the message
-        result = await self._activate_fan(reason=reason)
+        result = await self._start_nat_vent_fan(reason=reason, start_idle=start_idle)  # Issue #1876
         applied = self._nat_vent_activation_applied(result)
         self._apply_nat_vent_fsm_state_after_activation(to_state, result, keep_door_pause=True)
         if not applied:
@@ -21529,11 +21689,6 @@ class AutomationEngine:
         await self._advise_close_windows_if_too_warm()
         return _hold
 
-    def note_close_windows_advised(self) -> None:
-        """Issue #1692: the humid-air close notice went out during this ventilation session, so the session's blower
-        close-windows advice does not push again (one close-the-windows push per session; re-armed per session)."""
-        self._close_windows_advised = True
-
     async def _advise_close_windows_if_too_warm(self) -> None:
         """Tell the occupant to close the windows when blower ventilation is not enough (Issue #1142 D7).
 
@@ -21555,7 +21710,10 @@ class AutomationEngine:
         comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
         if indoor is None or indoor <= comfort_cool:
             return
-        self._close_windows_advised = True
+        _now = dt_util.now()
+        if close_windows_notice_refusal(self, "blower", _now) is not None:
+            return  # Issue #1876 B-F4: the one close-the-windows gate (another kind went out within the hour)
+        claim_close_windows_notice(self, "blower", _now)
         _LOGGER.info(
             "Close-windows advice: blower ventilation active but indoor %.1f°F > comfort ceiling %.1f°F "
             "-- the AC stays off with the windows open",
@@ -22327,6 +22485,125 @@ class AutomationEngine:
         """
         return self._get_indoor_temp_f() is None
 
+    def _fan_start_refusal(
+        self,
+        fan_mode: str,
+        *,
+        reason: str | None = None,
+        restriction: HvacFanRestriction | None = None,
+    ) -> tuple[FanCommandResult, str] | None:
+        """Why a Climate Advisor fan START would be refused right now, as ``(result, why)``, or None (Issue #1876 B-F2).
+
+        The ONE list, in ``_activate_fan()``'s order, read by ``_activate_fan()`` itself, the idle night start
+        (``_start_nat_vent_fan``) and the pause's take-over check (``_fan_start_runtime_refusal``), so they cannot
+        disagree. ``ALREADY_IN_STATE`` ("already running") is the #392 no-op, not a refusal: each caller decides what a
+        running fan means. ``reason`` (only ``_activate_fan()``): log each refusal as before and clear a moot deferral;
+        without it this is a pure read. ``restriction``: the blower restriction verdict the caller already read.
+
+        Order: no fan, fireplace (#1545), the occupant's fan override, the fan-off hold (#1205), an occupant fan press
+        settling (#1215), the occupant's protected thermostat change (#714/#1133), already running (#392), indoor
+        unreadable (#1370), fan switch gave up (#1050), a sealed house for a whole-house-fan-only install (#1144; with
+        BOTH only the whole-house leg is skipped), the blower restriction (#835/#1196/#1693).
+        """
+        acting = reason is not None
+        if fan_mode == FAN_MODE_DISABLED:
+            return FanCommandResult.DISABLED, "fan disabled"
+        if getattr(self, "_fireplace_lock", False):
+            if acting:
+                _log = (
+                    _LOGGER.debug
+                    if self._recent_duplicate("fireplace_fan_start_refused", (fan_mode,), window_seconds=600)
+                    else _LOGGER.info
+                )
+                _log("Fan activation refused: a fireplace is on reason=%s role=%s", reason, self.role)
+            return FanCommandResult.SUPPRESSED, "fireplace on"
+        if self._fan_override_active:
+            if acting:
+                _LOGGER.info("Fan override active — skipping fan activation")
+            return FanCommandResult.OVERRIDDEN, "fan override active"
+        # Issue #1205 (defense in depth): the occupant's fan-off hold (#1006) forbids EVERY CA-initiated start. Starts
+        # only: a stop is never refused, and the occupant's own fan-on never comes through here.
+        if self._fan_off_hold_active():
+            if acting:
+                assert reason is not None  # narrowing for mypy: acting means a reason was given
+                # One INFO per hold per caller: key on the reason up to its first " — " or ":".
+                _caller = reason.split(" — ")[0].split(":")[0].strip()
+                _hold_key = self._fan_off_hold_until.isoformat() if self._fan_off_hold_until else None
+                _logged_end, _logged_callers = self._last_fan_off_hold_refusal or (None, frozenset())
+                if _logged_end != _hold_key:
+                    _logged_callers = frozenset()
+                _log = _LOGGER.debug if _caller in _logged_callers else _LOGGER.info
+                self._last_fan_off_hold_refusal = (_hold_key, _logged_callers | {_caller})
+                _log(
+                    "Fan activation refused: occupant's fan-off hold active reason=%s hold_until=%s",
+                    reason,
+                    dt_util.as_local(self._fan_off_hold_until).isoformat() if self._fan_off_hold_until else None,
+                )
+            return FanCommandResult.SUPPRESSED, "occupant fan-off hold"
+        # Issue #1215: the occupant just pressed the remote; the fan is on its way up. SUPPRESSED, not OVERRIDDEN: no
+        # override keeps heat/cool off here, so an open window must still pause it.
+        if self._occupant_fan_press_blocks_start(fan_mode):
+            if acting:
+                _LOGGER.info(
+                    "Fan activation skipped: occupant fan press still settling pending_s=%.0f reason=%s role=%s",
+                    WHF_OCCUPANT_PRESS_PENDING_S,
+                    reason,
+                    self.role,
+                )
+            return FanCommandResult.SUPPRESSED, "occupant fan press settling"
+        # Issue #714 / #1133 F-D: the occupant's protected thermostat change (override or pending confirmation).
+        if self._protected_active_mode() is not None:
+            if acting:
+                _LOGGER.info(
+                    "Fan activation skipped: occupant's manual change protected mode=%s override_active=%s "
+                    "confirm_pending=%s reason=%s",
+                    self._protected_active_mode(),
+                    self._manual_override_active,
+                    self._override_confirm_pending,
+                    reason,
+                )
+            return FanCommandResult.OVERRIDDEN, "occupant's thermostat change protected"
+        # Issue #392 Fix 1c: idempotency -- collapse redundant re-decisions into one real transition.
+        if self._fan_active:
+            if acting:
+                _LOGGER.debug("_activate_fan: already active — no-op (%s)", reason)
+            return FanCommandResult.ALREADY_IN_STATE, "already running"
+        # Issue #1370 (P5): never START a fan while the indoor temperature is unreadable (after the running no-op: a
+        # running fan is left to the blind-fan stop, #1037).
+        if self._fan_start_blind():
+            if acting:
+                _LOGGER.info(
+                    "Fan activation refused: indoor temperature unreadable reason=%s role=%s", reason, self.role
+                )
+            return FanCommandResult.SUPPRESSED, "indoor temperature unreadable"
+        # Issue #1050: the fan switch ignored CA's on-command twice; stay off it until it reads ON.
+        if self._fan_readback_gave_up:
+            if acting:
+                _LOGGER.debug("_activate_fan: skipped -- fan switch ignored CA's on-command twice (%s)", reason)
+            return FanCommandResult.SUPPRESSED, "fan switch ignored the on-command"
+        # Issue #1144 rule 1 (entry gate): never START the whole-house fan on a sealed house. Zero configured sensors ->
+        # the rule does not apply. With BOTH the blower leg still runs (``_activate_fan`` skips the WHF leg only).
+        if fan_mode == FAN_MODE_WHOLE_HOUSE and self._whf_start_blocked_by_sealed_house():
+            if acting:
+                _LOGGER.info(
+                    "Fan activation refused: house sealed, whole-house fan never starts with every door/window "
+                    "closed (%s) role=%s",
+                    reason,
+                    self.role,
+                )
+            return FanCommandResult.SUPPRESSED, "house sealed"
+        # Issue #1196/#1693: a start the blower restriction refuses sends nothing (hvac_fan; with BOTH the restriction
+        # is applied to the blower leg at its write).
+        if fan_mode == FAN_MODE_HVAC:
+            _block = restriction.reason if restriction is not None else self._hvac_fan_restriction_block_reason()
+            if _block:
+                if acting:
+                    _LOGGER.info("Feature suppressed: HVAC fan not activated — %s (%s)", _block, reason)
+                    # A deferral recorded by an earlier attempt is moot (the start is refused, nothing is pending).
+                    self._clear_fan_deferral_record("activate", "hvac_fan_restriction")
+                return FanCommandResult.SUPPRESSED, str(_block)
+        return None
+
     async def _activate_fan(self, *, reason: str | i18n.Msg, emit_event: bool = True) -> FanCommandResult:
         """Activate fan based on configured fan_mode.
 
@@ -22353,136 +22630,22 @@ class AutomationEngine:
         # whether or not this start goes out. After DISABLED only: with no fan configured no record can exist.
         self._clear_fan_deferral_record("deactivate", "activation_requested")
 
-        # Issue #1545: no Climate Advisor fan start while a fireplace burns (a whole-house fan would pull the fire's
-        # heat out, or smoke in; ventilation through the blower cools the house). Starts only: a stop is never refused.
-        if getattr(self, "_fireplace_lock", False):
-            _log = (
-                _LOGGER.debug
-                if self._recent_duplicate("fireplace_fan_start_refused", fan_mode, window_seconds=600)
-                else _LOGGER.info
-            )
-            _log("Fan activation refused: a fireplace is on reason=%s role=%s", reason, self.role)
-            return FanCommandResult.SUPPRESSED
-
-        if self._fan_override_active:
-            _LOGGER.info("Fan override active — skipping fan activation")
-            return FanCommandResult.OVERRIDDEN
-
-        # Issue #1205 (defense in depth): the occupant's fan-off hold (#1006) forbids EVERY CA-initiated start,
-        # whatever path asked (nat-vent, economizer, min-runtime cycle, cycling-on, reactivation). The path-level
-        # guards decide earlier and say why; this is the backstop for a path that has none (the economizer's
-        # window-cooling start had no grace check at all). Starts only: a stop is never refused, and the
-        # occupant's own fan-on never comes through here (handle_fan_manual_override).
-        if self._fan_off_hold_active():
-            # One INFO per hold per caller. The reason text embeds live temperatures, so key on the caller: the
-            # reason up to its first " — " or ":" ("economizer maintain", "natural ventilation", "min_runtime_cycle").
-            _caller = reason.split(" — ")[0].split(":")[0].strip()
-            _hold_key = self._fan_off_hold_until.isoformat() if self._fan_off_hold_until else None
-            _logged_end, _logged_callers = self._last_fan_off_hold_refusal or (None, frozenset())
-            if _logged_end != _hold_key:
-                _logged_callers = frozenset()
-            _log = _LOGGER.debug if _caller in _logged_callers else _LOGGER.info
-            self._last_fan_off_hold_refusal = (_hold_key, _logged_callers | {_caller})
-            _log(
-                "Fan activation refused: occupant's fan-off hold active reason=%s hold_until=%s",
-                reason,
-                dt_util.as_local(self._fan_off_hold_until).isoformat() if self._fan_off_hold_until else None,
-            )
-            return FanCommandResult.SUPPRESSED
-
-        # Issue #1215: the occupant just pressed the remote (the RF event is seen at once, the power reading follows
-        # 5-20 s later) -- the fan is on its way up, and a start here would send off then on to a fan that is starting.
-        if self._occupant_fan_press_blocks_start(fan_mode):
-            _LOGGER.info(
-                "Fan activation skipped: occupant fan press still settling pending_s=%.0f reason=%s role=%s",
-                WHF_OCCUPANT_PRESS_PENDING_S,
-                reason,
-                self.role,
-            )
-            # SUPPRESSED, not OVERRIDDEN: no override keeps heat/cool off here, so an open window must still pause it.
-            return FanCommandResult.SUPPRESSED
-
-        # Issue #714: a manual override to an active HVAC mode (heat/cool/heat_cool)
-        # structurally conflicts with WHF — starting the fan would call
-        # _suppress_hvac_for_whf() below and force the thermostat straight back to "off",
-        # silently reverting the user's manual choice with no override check at all (the
-        # entry-side half of the #705 bug; the exit-side half is handled by the new
-        # MANUAL_OVERRIDE_CONFLICT checks in nat_vent_exit.py/fan_thermostat_decision.py).
-        # Mirrors the _fan_override_active guard immediately above.
-        # Issue #1133 F-D (entry/exit symmetry with the exit-side protection): also while the change is only
-        # PENDING confirmation -- CA's own min-runtime / economizer start must not suppress it either.
-        if self._protected_active_mode() is not None:
-            _LOGGER.info(
-                "Fan activation skipped: occupant's manual change protected mode=%s override_active=%s "
-                "confirm_pending=%s reason=%s",
-                self._protected_active_mode(),
-                self._manual_override_active,
-                self._override_confirm_pending,
-                reason,
-            )
-            return FanCommandResult.OVERRIDDEN
-
-        # Issue #392 Fix 1c: idempotency guard — collapse redundant re-decisions from
-        # multiple gate sites into a single real state transition.
-        if self._fan_active:
-            _LOGGER.debug("_activate_fan: already active — no-op (%s)", reason)
-            return FanCommandResult.ALREADY_IN_STATE
-
-        # Issue #1370 (household promise P5): Climate Advisor never STARTS a fan while it cannot read the indoor
-        # temperature -- it could not tell whether the house is getting too cold. Same single choke point as the
-        # #1205 hold and #1144 sealed-house refusals, so the min-runtime cycle and the economizer (which never
-        # looked at indoor) are covered with nat-vent and cycling-on. After the already-running no-op: a fan
-        # that is already on is left to the blind-fan stop (#1037). Starts only: a stop is never refused.
-        if self._fan_start_blind():
-            _LOGGER.info("Fan activation refused: indoor temperature unreadable reason=%s role=%s", reason, self.role)
-            return FanCommandResult.SUPPRESSED
-
-        # Issue #1050 (#1048 change 21): the fan switch ignored CA's on-command twice. Without
-        # this gate every grace expiry re-activated it and the whole ignored -> give-up cycle
-        # repeated indefinitely (one fan_cancel row per cycle). Stay off the fan until it reads ON
-        # or the occupant turns it on (_note_fan_readback_recovered()).
-        if self._fan_readback_gave_up:
-            _LOGGER.debug("_activate_fan: skipped -- fan switch ignored CA's on-command twice (%s)", reason)
-            return FanCommandResult.SUPPRESSED
-
-        # Issue #1144 rule 1 (entry gate): Climate Advisor never STARTS the whole-house fan on a sealed
-        # house. Single choke point for every CA start path (nat-vent, economizer, min-runtime cycle,
-        # reconcile adopt, cycling-on). Zero configured sensors -> the rule does not apply; the HVAC
-        # blower (FAN_MODE_HVAC, and the blower leg of FAN_MODE_BOTH) is unaffected.
-        _skip_whf_leg = False
-        if fan_mode in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH) and self._whf_start_blocked_by_sealed_house():
-            if fan_mode == FAN_MODE_WHOLE_HOUSE:
-                _LOGGER.info(
-                    "Fan activation refused: house sealed, whole-house fan never starts with every door/window "
-                    "closed (%s) role=%s",
-                    reason,
-                    self.role,
-                )
-                return FanCommandResult.SUPPRESSED
-            _skip_whf_leg = True
+        # Issue #1876 (review B-F2): the ONE refusal list, in one order, shared with the idle night start and the
+        # pause's "a fan session is about to take over" check. Here it also logs (``reason``) and clears a moot
+        # deferral, exactly as the inline checks did.
+        _restriction = self._hvac_fan_restriction_verdict() if fan_mode == FAN_MODE_HVAC else HvacFanRestriction(None)
+        _refusal = self._fan_start_refusal(fan_mode, reason=reason, restriction=_restriction)
+        if _refusal is not None:
+            return _refusal[0]
+        # Issue #1144 rule 1 with BOTH: the sealed house refuses only the whole-house leg; the blower leg runs.
+        _skip_whf_leg = fan_mode == FAN_MODE_BOTH and self._whf_start_blocked_by_sealed_house()
+        if _skip_whf_leg:
             _LOGGER.info(
                 "WHF leg skipped: house sealed, whole-house fan never starts with every door/window closed "
                 "(%s) role=%s -- HVAC blower leg unaffected",
                 reason,
                 self.role,
             )
-
-        # Issue #1196: a start the restriction refuses sends nothing, so it must not reach the toggle floor at
-        # all -- it used to be judged by the floor first, which deferred it (recording an activation that would
-        # never run) or, once stamped, made the NEXT attempt look rate-limited. hvac_fan only: with BOTH the WHF
-        # leg still runs, so the restriction is applied to the blower leg further down.
-        # Issue #1693: hvac_fan takes one restriction verdict per activation (the humid clause reads the facts once),
-        # reused by the blower write below (no await runs in between that could change the thermostat). With BOTH the
-        # blower leg is judged at its write, after the WHF leg turned the thermostat off (review W2C A1/B1).
-        _restriction = self._hvac_fan_restriction_verdict() if fan_mode == FAN_MODE_HVAC else HvacFanRestriction(None)
-        if fan_mode == FAN_MODE_HVAC:
-            _early_restrict_reason = _restriction.reason
-            if _early_restrict_reason:
-                _LOGGER.info("Feature suppressed: HVAC fan not activated — %s (%s)", _early_restrict_reason, reason)
-                # A deferral recorded by an earlier attempt is moot (the start is refused, nothing is pending);
-                # clear it as the normal path does so the FSM stops reporting DEFERRED_ACTIVATE.
-                self._clear_fan_deferral_record("activate", "hvac_fan_restriction")
-                return FanCommandResult.SUPPRESSED
 
         # Issue #1247: a record long past its applies_at is neither pending nor applied (before the FSM reads it).
         self._expire_stale_fan_deferral_record("activate")
@@ -24283,6 +24446,14 @@ class AutomationEngine:
         ``self.config``/``self.hass`` fresh on every call — no caching.
         """
         return resolve_indoor_temp_f(**self._indoor_resolver_kwargs())
+
+    def sleep_comfort_temp_f(self) -> float | None:
+        """The sleep-window comfort reading now (internal F, Issue #1876): the bedroom sensor when one is configured and
+        counts tonight, else the main reading -- the same resolver the night decisions read, asked as if asleep, so the
+        bedtime window advice can project the bedroom before the sleep window starts."""
+        kwargs = self._indoor_resolver_kwargs()
+        kwargs["in_sleep_window"] = True
+        return resolve_indoor_temp_f(**kwargs)
 
     def _indoor_resolver_kwargs(self) -> dict[str, Any]:
         """The one set of arguments the indoor-temperature resolver is called with (Issue #1194).

@@ -1005,5 +1005,13 @@
   "dashboard.rooms.top_title": "Fang hiermit an",
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; Abweichung {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "Die Abweichung wächst bei langen Laufzeiten: Der Raum liegt wohl weit vom Lüftungsgerät entfernt oder sehr nah daran.",
-  "dashboard.rooms.pattern.steady": "Die Abweichung ist bei kurzen und langen Laufzeiten gleich: Prüfe das Lüftungsgitter oder suche nach etwas, das es blockiert."
+  "dashboard.rooms.pattern.steady": "Die Abweichung ist bei kurzen und langen Laufzeiten gleich: Prüfe das Lüftungsgitter oder suche nach etwas, das es blockiert.",
+  "dashboard.status.fan_ready": "{name}: Fensterkühlung bereit, startet bei {on}",
+  "dashboard.status.fan_held_humid_air": "{name} ist aus: die Außenluft ist feucht",
+  "dashboard.status.fan_held_outdoor_air": "{name} ist aus: die Außenluft ist als ungeeignet markiert",
+  "dashboard.status.fan_held_fireplace": "{name} ist aus, solange der Kamin brennt",
+  "dashboard.status.fan_held_fan_off_hold": "{name} ist aus: Sie haben ihn ausgeschaltet (vorerst pausiert)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} ist aus: draußen ist es nicht kühler als drinnen",
+  "dashboard.status.fan_held_toggle_floor": "{name} startet in wenigen Minuten (mindestens 5 Minuten zwischen Schaltvorgängen)",
+  "dashboard.status.fan_held_other": "{name} ist vorerst aus"
 }

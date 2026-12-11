@@ -1005,5 +1005,13 @@
   "dashboard.rooms.top_title": "Почніть із цих",
   "dashboard.rooms.top_item": "{room}, {season}: {advice}; різниця {offset}",
   "dashboard.rooms.pattern.grows_on_long_runs": "Різниця зростає на довгих циклах: кімната, ймовірно, далеко від вентиляційного агрегату або дуже близько до нього.",
-  "dashboard.rooms.pattern.steady": "Різниця однакова на коротких і довгих циклах: перевірте решітку або пошукайте, що її блокує."
+  "dashboard.rooms.pattern.steady": "Різниця однакова на коротких і довгих циклах: перевірте решітку або пошукайте, що її блокує.",
+  "dashboard.status.fan_ready": "{name}: охолодження через вікна готове, запуск при {on}",
+  "dashboard.status.fan_held_humid_air": "{name} вимкнено: зовнішнє повітря вологе",
+  "dashboard.status.fan_held_outdoor_air": "{name} вимкнено: зовнішнє повітря позначено як непридатне",
+  "dashboard.status.fan_held_fireplace": "{name} вимкнено, поки горить камін",
+  "dashboard.status.fan_held_fan_off_hold": "{name} вимкнено: ви його вимкнули (поки на паузі)",
+  "dashboard.status.fan_held_outdoor_warmer": "{name} вимкнено: надворі не прохолодніше, ніж усередині",
+  "dashboard.status.fan_held_toggle_floor": "{name} запуститься за кілька хвилин (щонайменше 5 хвилин між перемиканнями)",
+  "dashboard.status.fan_held_other": "{name} поки вимкнено"
 }

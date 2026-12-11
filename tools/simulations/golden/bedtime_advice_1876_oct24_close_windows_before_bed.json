@@ -1,0 +1,169 @@
+{
+  "name": "bedtime_advice_1876_oct24_close_windows_before_bed",
+  "description": "10-24-shaped synthetic evening: windows open, bedroom 67 F, forecast low 48 F; with the windows open the bedroom would pass the 66 F sleep floor long before 06:30, so Climate Advisor asks once to close the windows before bed",
+  "source": "synthetic (shape from the 2026-10-24 night, owner's chart_log)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with the bedtime advice deleted no bedtime_close_windows_advised row is written and the Next Action card does not say to close the windows. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Bedtime window advice (Issue #1876)' states the projection (Newton drift of the sleep-window comfort sensor toward the forecast overnight low at k_vent_window, default 0.025/h, crossing sleep_heat before wake) and the surfaces; production applies it through bedtime_window_advice.decide_bedtime_window_advice + coordinator._bedtime_window_advice. (c) occupant: the occupant goes to bed with the windows open (still recommended open until ~3 am) and the bedroom sits 1.4-2 F under the sleep floor for hours; the heat runs next morning.",
+    "use_coordinator: the advice is the coordinator's (5-minute tick, Next Action card); the classification is mild/heat as classifier.py derives for a 73 F October day.",
+    "Review follow-up: the card and briefing name the house without a bedroom sensor (A-F6); the night veto is its own scenario (bedtime_advice_1876_oct24_no_session_while_advice_holds) because the card is captured at the run's end.",
+    "Review C1 (2026-12-10): synthetic, not a replay. The real night: bedroom 66.4-67 F at bedtime, observed outdoor low 49.5 F, observed next-24 h max 76.6 F; the bedroom slid to 63.7 F by 06:23 with the window open. This scenario sets a 70 F next-day high so the shared cooling-need permit (margin 0) is off and the advice fires; on the real night's forecast the advice would stay silent."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Close the windows before bed",
+    "observed_behavior": "One notice, card says close before bed",
+    "expected_behavior": "Advice before bed"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "sleep_time": "21:00",
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ],
+    "outdoor_temp_source": "sensor",
+    "outdoor_temp_entity": "sensor.outdoor_temp",
+    "initial_thermostat_mode": "heat"
+  },
+  "hourly_forecast": [
+    {
+      "datetime": "2026-10-24T19:00:00+00:00",
+      "temperature": 58
+    },
+    {
+      "datetime": "2026-10-24T20:00:00+00:00",
+      "temperature": 56
+    },
+    {
+      "datetime": "2026-10-24T21:00:00+00:00",
+      "temperature": 55
+    },
+    {
+      "datetime": "2026-10-24T22:00:00+00:00",
+      "temperature": 54
+    },
+    {
+      "datetime": "2026-10-24T23:00:00+00:00",
+      "temperature": 53
+    },
+    {
+      "datetime": "2026-10-25T00:00:00+00:00",
+      "temperature": 52
+    },
+    {
+      "datetime": "2026-10-25T01:00:00+00:00",
+      "temperature": 51
+    },
+    {
+      "datetime": "2026-10-25T02:00:00+00:00",
+      "temperature": 50
+    },
+    {
+      "datetime": "2026-10-25T03:00:00+00:00",
+      "temperature": 49
+    },
+    {
+      "datetime": "2026-10-25T04:00:00+00:00",
+      "temperature": 49
+    },
+    {
+      "datetime": "2026-10-25T05:00:00+00:00",
+      "temperature": 48
+    },
+    {
+      "datetime": "2026-10-25T06:00:00+00:00",
+      "temperature": 48
+    },
+    {
+      "datetime": "2026-10-25T07:00:00+00:00",
+      "temperature": 48
+    },
+    {
+      "datetime": "2026-10-25T08:00:00+00:00",
+      "temperature": 49
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-10-24T19:00:00",
+      "type": "temp_update",
+      "indoor_f": 67.0,
+      "outdoor_f": 58.0,
+      "note": "Evening, bedroom/house 67 F."
+    },
+    {
+      "time": "2026-10-24T19:01:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 73,
+      "today_low": 52,
+      "tomorrow_low": 48,
+      "tomorrow_high": 70,
+      "note": "Mild October day."
+    },
+    {
+      "time": "2026-10-24T19:30:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "The window is open for the evening."
+    },
+    {
+      "time": "2026-10-24T20:15:00",
+      "type": "temp_update",
+      "indoor_f": 67.0,
+      "outdoor_f": 56.0,
+      "note": "45 min before bed (advice period from 20:00)."
+    },
+    {
+      "time": "2026-10-24T20:40:00",
+      "type": "temp_update",
+      "indoor_f": 66.9,
+      "outdoor_f": 55.0,
+      "note": "Still open."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-10-24T20:40:00",
+      "expect": "event_emitted",
+      "event": "bedtime_close_windows_advised",
+      "reason": "The projected bedroom at 06:30 with the windows open is well under the 66 F sleep floor (crossing ~2 h in), so the occupant is told once to close them before bed."
+    },
+    {
+      "at": "2026-10-24T20:40:00",
+      "expect": "field_equals",
+      "field": "engine_state._next_action.advises_opening_windows",
+      "value": false,
+      "reason": "No invitation to keep or open windows tonight."
+    },
+    {
+      "at": "2026-10-24T20:40:00",
+      "expect": "field_equals",
+      "field": "engine_state._next_action.text",
+      "value": "Close the windows before bed — the house would drop to about 63°F by morning.",
+      "track": "logic",
+      "reason": "The Next Action card: advice only (Climate Advisor cannot close windows); 67 F drifting toward the 48 F low at the default open-window rate 0.025/h gives ~62.6 F at 06:30. No bedroom sensor here, so the card names the house (review A-F6)."
+    },
+    {
+      "at": "2026-10-24T20:40:00",
+      "expect": "field_equals",
+      "field": "engine_state._next_action.briefing_windows_row",
+      "value": "Windows: Close before bed — the house would drop to about 63°F by morning",
+      "track": "logic",
+      "reason": "The briefing Windows row says the same."
+    }
+  ]
+}

@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "тестовый режим, ничего не отправлено",
   "activity.write_outcome_failed": "команда не выполнена",
   "activity.write_outcome_not_sent": "команда не отправлена",
-  "activity.write_outcome_superseded": "заменено более новой командой"
+  "activity.write_outcome_superseded": "заменено более новой командой",
+  "activity.fact_window_cooling_ready": "охлаждение через окна готово, вентилятор включится при {temp}",
+  "activity.bedtime_close_windows_advised": "Попросил вас закрыть окна перед сном",
+  "activity.fact_bedroom_by_morning": "{room, select, house {дом сейчас {now}, к утру около {wake} с открытыми окнами} other {спальня сейчас {now}, к утру около {wake} с открытыми окнами}}"
 }

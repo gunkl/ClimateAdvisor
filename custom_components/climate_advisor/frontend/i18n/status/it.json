@@ -284,5 +284,8 @@
   "status.zone_lockout.cool_outdoor": "Raffrescamento spento: esterno {outdoor} (sotto {threshold})",
   "status.zone_lockout.cool_season": "Raffrescamento spento: consentito solo riscaldamento",
   "status.zone_lockout.heat_outdoor": "Riscaldamento spento: esterno {outdoor} (sopra {threshold})",
-  "status.zone_lockout.heat_season": "Riscaldamento spento: consentito solo raffrescamento"
+  "status.zone_lockout.heat_season": "Riscaldamento spento: consentito solo raffrescamento",
+  "status.next_action.close_windows_before_bed": "{room, select, house {Chiudi le finestre prima di dormire — la casa scenderebbe a circa {temp} entro il mattino.} other {Chiudi le finestre prima di dormire — la camera scenderebbe a circa {temp} entro il mattino.}}",
+  "status.next_action.keep_closed_tonight": "{room, select, house {Tieni le finestre chiuse stanotte — aperte, la casa scenderebbe a circa {temp} entro il mattino.} other {Tieni le finestre chiuse stanotte — aperte, la camera scenderebbe a circa {temp} entro il mattino.}}",
+  "status.next_automation.natural_ventilation_idle": "Ventilazione naturale (la ventola parte a {temp})"
 }

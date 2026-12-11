@@ -1,0 +1,266 @@
+{
+  "name": "night_start_1876_oct20_faithful_advice_veto",
+  "description": "The real 10-20 evening (owner's chart_log): window open, next-day high only 66.9 F, outdoor 63-64 F, bedroom 67.3 F at the 21:00 bedtime. Open windows would take the bedroom below the 66 F floor before 06:30, so the merged code asks once to close the windows before bed and starts no window cooling at bedtime (the real night restarted the fan at 67.28 F and ran it 34 min)",
+  "source": "replay-faithful (2026-10-20, owner's chart_log; no forecast archive before 11-06, so the observed outdoor stands in for the hourly forecast)",
+  "issue": 1876,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: without the bedtime advice no notice is written and the 21:00 re-check starts a session; without the veto the session starts idle beside the notice. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)' and 'Bedtime window advice (Issue #1876)'. (c) occupant: on the real night the fan ran from 21:00 to 21:34 on a bedroom barely above the floor while the windows were still recommended open.",
+    "Faithful inputs: chart_log readings (hallway 70.0 / 68.5 F before bed, outdoor 63.1-65 F), the bedroom at 67.28 F (the CA sleep-window reading at 21:00; no bedroom sensor history before 11-06, so the same value is reported from 20:00), observed outdoor as the hourly forecast (next-day max 66.9 F), thermostat idle all evening (no recent heating), sleep floor 66 F flat (the real band ramped 67 -> 66 F), no learned model (default rates: 0.025/h windows).",
+    "Review C1 (2026-12-10): added as the faithful counterpart of the synthetic night_start_1876_oct20_bedtime_rearm_refused_after_evening_heat.",
+    "Observed in this run: before bed (19:35) the #1872 floor-imminent guard already refused the daytime start (hallway 70 F, the fan rate would reach the 68 F floor within an hour); the real night started the fan at 20:31 at 68.54 F."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Real 10-20: close-before-bed advice, no bedtime session",
+    "observed_behavior": "Notice, no session",
+    "expected_behavior": "Advice and veto"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ],
+    "sleep_indoor_temp_entity": "sensor.bedroom_temp",
+    "outdoor_temp_source": "sensor",
+    "outdoor_temp_entity": "sensor.outdoor_temp",
+    "initial_thermostat_mode": "heat",
+    "sleep_time": "21:00"
+  },
+  "hourly_forecast": [
+    {
+      "datetime": "2026-10-20T20:00:00+00:00",
+      "temperature": 63.86
+    },
+    {
+      "datetime": "2026-10-20T21:00:00+00:00",
+      "temperature": 63.68
+    },
+    {
+      "datetime": "2026-10-20T22:00:00+00:00",
+      "temperature": 62.78
+    },
+    {
+      "datetime": "2026-10-20T23:00:00+00:00",
+      "temperature": 63.68
+    },
+    {
+      "datetime": "2026-10-21T00:00:00+00:00",
+      "temperature": 61.7
+    },
+    {
+      "datetime": "2026-10-21T01:00:00+00:00",
+      "temperature": 60.62
+    },
+    {
+      "datetime": "2026-10-21T02:00:00+00:00",
+      "temperature": 60.26
+    },
+    {
+      "datetime": "2026-10-21T03:00:00+00:00",
+      "temperature": 60.26
+    },
+    {
+      "datetime": "2026-10-21T04:00:00+00:00",
+      "temperature": 59.72
+    },
+    {
+      "datetime": "2026-10-21T05:00:00+00:00",
+      "temperature": 59.54
+    },
+    {
+      "datetime": "2026-10-21T06:00:00+00:00",
+      "temperature": 59.54
+    },
+    {
+      "datetime": "2026-10-21T07:00:00+00:00",
+      "temperature": 58.82
+    },
+    {
+      "datetime": "2026-10-21T08:00:00+00:00",
+      "temperature": 58.46
+    },
+    {
+      "datetime": "2026-10-21T09:00:00+00:00",
+      "temperature": 59.18
+    },
+    {
+      "datetime": "2026-10-21T10:00:00+00:00",
+      "temperature": 60.44
+    },
+    {
+      "datetime": "2026-10-21T11:00:00+00:00",
+      "temperature": 61.88
+    },
+    {
+      "datetime": "2026-10-21T12:00:00+00:00",
+      "temperature": 62.96
+    },
+    {
+      "datetime": "2026-10-21T13:00:00+00:00",
+      "temperature": 63.86
+    },
+    {
+      "datetime": "2026-10-21T14:00:00+00:00",
+      "temperature": 64.76
+    },
+    {
+      "datetime": "2026-10-21T15:00:00+00:00",
+      "temperature": 65.84
+    },
+    {
+      "datetime": "2026-10-21T16:00:00+00:00",
+      "temperature": 66.74
+    },
+    {
+      "datetime": "2026-10-21T17:00:00+00:00",
+      "temperature": 66.92
+    },
+    {
+      "datetime": "2026-10-21T18:00:00+00:00",
+      "temperature": 65.66
+    },
+    {
+      "datetime": "2026-10-21T19:00:00+00:00",
+      "temperature": 63.32
+    },
+    {
+      "datetime": "2026-10-21T20:00:00+00:00",
+      "temperature": 60.98
+    },
+    {
+      "datetime": "2026-10-21T21:00:00+00:00",
+      "temperature": 60.26
+    },
+    {
+      "datetime": "2026-10-21T22:00:00+00:00",
+      "temperature": 59.36
+    },
+    {
+      "datetime": "2026-10-21T23:00:00+00:00",
+      "temperature": 58.82
+    },
+    {
+      "datetime": "2026-10-22T00:00:00+00:00",
+      "temperature": 58.5
+    },
+    {
+      "datetime": "2026-10-22T01:00:00+00:00",
+      "temperature": 58.2
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-10-20T19:31:00",
+      "type": "temp_update",
+      "indoor_f": 70.0,
+      "outdoor_f": 64.94,
+      "note": "Hallway 70.0 F."
+    },
+    {
+      "time": "2026-10-20T19:31:20",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.28
+    },
+    {
+      "time": "2026-10-20T19:32:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 67,
+      "today_low": 59,
+      "tomorrow_high": 67,
+      "tomorrow_low": 58,
+      "note": "Mild October day; next-day high 66.9 F observed."
+    },
+    {
+      "time": "2026-10-20T19:35:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window open for the evening."
+    },
+    {
+      "time": "2026-10-20T20:01:00",
+      "type": "temp_update",
+      "indoor_f": 70.0,
+      "outdoor_f": 63.86
+    },
+    {
+      "time": "2026-10-20T20:01:20",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.28
+    },
+    {
+      "time": "2026-10-20T20:31:00",
+      "type": "temp_update",
+      "indoor_f": 68.54,
+      "outdoor_f": 63.14
+    },
+    {
+      "time": "2026-10-20T20:31:20",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.28
+    },
+    {
+      "time": "2026-10-20T21:00:30",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 63.68,
+      "note": "Bedtime: the real fan restart moment."
+    },
+    {
+      "time": "2026-10-20T21:00:40",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.28
+    },
+    {
+      "time": "2026-10-20T21:30:00",
+      "type": "temp_update",
+      "indoor_f": 67.8,
+      "outdoor_f": 64.4
+    },
+    {
+      "time": "2026-10-20T21:30:20",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.1
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-10-20T20:31:00",
+      "expect": "event_emitted",
+      "event": "bedtime_close_windows_advised",
+      "reason": "Before bed: the bedroom (67.3 F) drifting toward the ~58.5 F overnight low at 0.025/h projects ~65.6 F at 06:30, under the 66 F floor, and the 66.9 F next-day high is no cooling need: one 'close the windows before bed' push."
+    },
+    {
+      "at": "2026-10-20T21:30:00",
+      "expect": "nat_vent_not_active",
+      "reason": "While the advice holds no window-cooling session starts at bedtime (the real night restarted the fan at 67.28 F)."
+    },
+    {
+      "at": "2026-10-20T21:30:00",
+      "expect": "paused_by_door",
+      "reason": "The open window keeps the heat paused (rule 3) until it is closed."
+    },
+    {
+      "at": "2026-10-20T21:30:00",
+      "expect": "fan_not_active",
+      "reason": "No fan run."
+    }
+  ]
+}

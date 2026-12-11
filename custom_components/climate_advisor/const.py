@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.32"
+VERSION = "1.0.33"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -547,6 +547,8 @@ NAT_VENT_RECENT_HEAT_WINDOW_H = 3.0
 NAT_VENT_RECENT_HEAT_MIN_MINUTES = 10.0
 # How long one heat-side refusal reason stays one Activity row (repeats inside it log at DEBUG).
 NAT_VENT_HEAT_VETO_REPORT_INTERVAL_S = 3600
+# Issue #1876: the bedtime window advice (Next Action, the notice) starts this long before the sleep time.
+BEDTIME_WINDOW_ADVICE_LEAD_MINUTES = 60
 
 # Issue #821: sustain-confirmation windows for confirmed_transition.py's shared
 # primitive. Sized from real thermal-response data (Zone 1's real k_active_heat =

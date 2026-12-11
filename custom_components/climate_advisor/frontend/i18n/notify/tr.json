@@ -113,5 +113,7 @@
   "notify.whf_stopped_fireplace": "Şömine yandığı için Climate Advisor tüm ev fanını kapattı. Güvenlik için, ateş yandığı sürece tüm ev fanı kapalı kalır.",
   "notify.whf_stopped_rule2": "Ardından ısıtma/soğutma açıldığı için Climate Advisor tüm ev fanını kapattı. Fan ile ısıtma/soğutma asla birlikte çalıştırılmaz; en son yapılan değişiklik geçerlidir.",
   "notify.whf_stopped_sealed": "İzlenen tüm kapı ve pencereler kapalı olduğu için Climate Advisor tüm ev fanını kapattı. Bir pencere açılana kadar fanı yeniden başlatmayacak.",
-  "notify.heat_source_takeover": "{source} kullanılamıyor, bu yüzden o geri gelene kadar bu bölgeyi {other} ısıtıp soğutuyor."
+  "notify.heat_source_takeover": "{source} kullanılamıyor, bu yüzden o geri gelene kadar bu bölgeyi {other} ısıtıp soğutuyor.",
+  "notify.bedtime_close_windows": "{room, select, house {Yatmadan önce pencereleri kapatın — ev sabaha kadar yaklaşık {temp} sıcaklığa düşer.} other {Yatmadan önce pencereleri kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer.}}",
+  "notify.title.bedtime_close_windows": "Climate Advisor — yatmadan önce pencereleri kapatın"
 }

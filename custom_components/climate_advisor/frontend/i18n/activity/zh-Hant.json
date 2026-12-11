@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "測試模式，未傳送任何指令",
   "activity.write_outcome_failed": "指令失敗",
   "activity.write_outcome_not_sent": "未傳送指令",
-  "activity.write_outcome_superseded": "已由較新的指令取代"
+  "activity.write_outcome_superseded": "已由較新的指令取代",
+  "activity.fact_window_cooling_ready": "開窗降溫已就緒，風扇在{temp}時啟動",
+  "activity.bedtime_close_windows_advised": "已提醒您睡前關窗",
+  "activity.fact_bedroom_by_morning": "{room, select, house {室內現在{now}，開著窗到早上約{wake}} other {臥室現在{now}，開著窗到早上約{wake}}}"
 }

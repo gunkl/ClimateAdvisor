@@ -27,5 +27,7 @@
   "timeline.v4.by_mode": "Two mode summaries separated by a middle dot; keep the separator.",
   "timeline.v4.node.headline_rooms": "{changed} selects 'now forecasts' (the model just switched) or 'forecasts'.",
   "timeline.v4.node.score_room": "{b} and {a} are average forecast errors (temperature differences); {more} is 'none' or 'some'; {others} is a parenthesised list of other lead times.",
-  "timeline.v4.node.others_two": "Average forecast error at two other lead times (hours ahead): '1 h 0.4°F vs 0.5°F, 12 h 0.8°F vs 0.9°F'."
+  "timeline.v4.node.others_two": "Average forecast error at two other lead times (hours ahead): '1 h 0.4°F vs 0.5°F, 12 h 0.8°F vs 0.9°F'.",
+  "timeline.room.bedroom": "Issue #1876: the room a night window-cooling start reads, used after 'when' in 'starts the fan when {room} reaches 68°F'. With the article if the language uses one.",
+  "timeline.room.house": "Issue #1876: same as timeline.room.bedroom when no bedroom sensor is configured (the main indoor reading)."
 }

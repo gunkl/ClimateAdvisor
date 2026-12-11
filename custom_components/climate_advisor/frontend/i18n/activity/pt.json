@@ -595,5 +595,8 @@
   "activity.write_outcome_dry_run": "modo de teste, nada enviado",
   "activity.write_outcome_failed": "comando falhou",
   "activity.write_outcome_not_sent": "nenhum comando enviado",
-  "activity.write_outcome_superseded": "substituído por um comando mais recente"
+  "activity.write_outcome_superseded": "substituído por um comando mais recente",
+  "activity.fact_window_cooling_ready": "arrefecimento pelas janelas pronto, a ventoinha arranca a {temp}",
+  "activity.bedtime_close_windows_advised": "Pediu-lhe para fechar as janelas antes de dormir",
+  "activity.fact_bedroom_by_morning": "{room, select, house {casa a {now} agora, cerca de {wake} de manhã com as janelas abertas} other {quarto a {now} agora, cerca de {wake} de manhã com as janelas abertas}}"
 }

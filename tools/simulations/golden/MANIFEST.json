@@ -944,17 +944,17 @@
     "issue": 1872
   },
   "bedtime_advice_1876_oct12_bedroom_sensor_drives_the_advice": {
-    "sha256": "4f954a353f036f14e421d0379b24390b101ee737764c02bd9b9e509513136c8e",
+    "sha256": "6316a81fcf35ee4037696b41819a87da9236cf150803fc759a6738b4b21449bd",
     "signed": "2026-12-10",
     "issue": 1876
   },
   "bedtime_advice_1876_oct24_close_windows_before_bed": {
-    "sha256": "f2ae5d9893935aad1f235844534e6ec4c6abb91cbe877d7623fb8bedca0d9950",
+    "sha256": "f53f08c2ffb0d83ea2f67fc2f5532173572c842cd84efdcca8e1110f61041467",
     "signed": "2026-12-10",
     "issue": 1876
   },
   "bedtime_advice_1876_oct24_no_session_while_advice_holds": {
-    "sha256": "0ec32b4d5555825f2f03382d6339ca0e39b38a06481f30ef32581d649fee69e1",
+    "sha256": "8afe4460f00570f038295d8593162dccc6e09387737e0bc18c115cd385e604d3",
     "signed": "2026-12-10",
     "issue": 1876
   },
@@ -964,22 +964,32 @@
     "issue": 1876
   },
   "night_idle_start_1876_oct12_fan_waits_below_on_point": {
-    "sha256": "6c64e373e5bbd4c9b2483aa533b95e016c647c2f16026ce5775c8d4bdec7c392",
+    "sha256": "1c87f4a7e936bf3d1903ef0af3936990ec25bec2a10d1d9fe889a5af02fb42ba",
     "signed": "2026-12-10",
     "issue": 1876
   },
   "night_idle_start_1876_oct24_fan_starts_at_on_point": {
-    "sha256": "13e2f6fe5d03c7dfe529f27b4171c6c904650029571300edfe804feaefd96ec4",
+    "sha256": "ab49d57c7000919ab8a627603b91e1376ac1e438aa74f70ba1be4fa6e9123562",
     "signed": "2026-12-10",
     "issue": 1876
   },
   "night_start_1876_nov06_refused_after_evening_heat": {
-    "sha256": "d5b21850544aa74fe80599f4f89400a10ff971458bbb024406afc42137dbf6a2",
+    "sha256": "559cd5ab633c13cc1df935a522b13515fa6c82e9b0e55a4740ddf0dfb0f3fb27",
     "signed": "2026-12-10",
     "issue": 1876
   },
   "night_start_1876_oct20_bedtime_rearm_refused_after_evening_heat": {
-    "sha256": "d15fdde2f766dabf7ff4bb424fc19f2870a6cb30764fcc74b67de9a6fd9ac8fd",
+    "sha256": "84738108483589af514cc66c9b0ee4f93ee4e16476ee3da1f06dae3134ab21ab",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_start_1876_nov06_faithful_idle_start": {
+    "sha256": "ca3e04079a3bbb8939f624f4024fa8bf8b29658d1b26defbb69bf8c6bf72ba24",
+    "signed": "2026-12-10",
+    "issue": 1876
+  },
+  "night_start_1876_oct20_faithful_advice_veto": {
+    "sha256": "b07c5760d36c7f658e1c599929043eda17328397a604a1c6411e70c55914a9e9",
     "signed": "2026-12-10",
     "issue": 1876
   }

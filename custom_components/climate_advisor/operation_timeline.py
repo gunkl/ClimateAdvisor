@@ -1442,16 +1442,17 @@ def fan_session_step(
     """One window-open step of a simulated fan session: ``(session active, fan on)`` (Issue #1872, review C N1).
 
     No session yet: the start question (``fan_would_run``); a start opens a session with the fan on, except in the
-    sleep window below the cycle-on point, where it opens idle (Issue #1876, the live night start). A live session
+    sleep window below the cycle-on point and by day at or below the cycle-off point, where it opens idle (Issues
+    #1876 / #1879, the live start). A live session
     cycles as ``decide_nat_vent_cycling`` does: a running fan stops at the cycle-off point (``band.off``) and an idle
     one starts again only at the cycle-on point (``band.on``); the session ends at its hard exit or when outdoor is no
     longer cooler than indoor. So the plan never runs the fan below the cycle-off point, like the live fan."""
     band, _cool = _segment_band(snap, seg)
     if not session_active:
         started = fan_would_run(snap, seg, outdoor, indoor, at_epoch=at_epoch)
-        # Issue #1876: a night start below the cycle-on point opens the session idle (the live engine's rule): the fan
-        # comes on only at ``band.on``, the same cycling answer a live session gives.
-        return started, started and (not seg.asleep or indoor >= band.on)
+        # Issue #1876 / #1879: the live engine's start rule: at night below the cycle-on point, by day at or below the
+        # cycle-off point, the session opens idle and the fan comes on only at ``band.on``.
+        return started, started and (indoor >= band.on if seg.asleep else indoor > band.off)
     if indoor <= band.hard_exit or outdoor >= indoor:
         return False, False
     if fan_was_on:

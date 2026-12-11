@@ -11614,7 +11614,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
             nat_vent_predicted_start=_nv_predicted[0],
             nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
-            sleep_room=self._bedtime_room(),
+            # Issue #1876 A-F6 / #1879: the room the predicted start reads (the sleep sensor only inside the night)
+            sleep_room=self._bedtime_room()
+            if _nv_predicted[0] is not None and _in_sleep_window(_nv_predicted[0], self.config)
+            else "house",
             plan_days=plan_days,
             indoor=reading.value,
             indoor_primary=reading.primary_value,
@@ -24548,7 +24551,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _predicted_indoor, _nat_vent_outdoor_curve, _nat_vent_gate_comparator, after=_nv_after
             )
             _fan_starts_at = (
-                ae._nat_vent_band_now(in_sleep_window=True).on
+                ae._nat_vent_band_now(_nat_vent_dt).on  # the band at that start (night or day, #1879)
                 if _nat_vent_dt is not None and _idle_starts.get(_nat_vent_dt)
                 else None
             )

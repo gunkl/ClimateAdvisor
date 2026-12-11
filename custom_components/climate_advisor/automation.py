@@ -17728,9 +17728,10 @@ class AutomationEngine:
         _sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat_raw))
         _comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
         _in_sleep_window_val = _in_sleep_window(now, self.config)
-        # Issue #1876: a START question asked in the sleep window carries the live band's cycling inputs (the real
-        # sleep edges and the configured hysteresis, read before the profile adjustments below), so a new night
-        # session starts idle unless the bedroom is already at the cycling on-point (``NatVentFsmInputs``).
+        # Issue #1876 / #1879: every START question carries the live band's cycling inputs (the real edges, the sleep
+        # window and the configured hysteresis, read before the profile adjustments below), so a new session never
+        # runs its fan where the session's own cycling would not: idle at night below the on-point, idle by day at or
+        # below the off-point (``NatVentFsmInputs.start_idle_cycling``).
         # The real fan state: a fan already running (a second window, an adopted or min-runtime run) keeps running
         # under the cycling hysteresis instead of being reported as an idle start (#1876 review).
         _start_idle_cycling = (
@@ -17739,12 +17740,12 @@ class AutomationEngine:
                 outdoor=outdoor,
                 comfort_heat_raw=comfort_heat_raw,
                 sleep_heat=_sleep_heat,
-                in_sleep_window=True,
+                in_sleep_window=_in_sleep_window_val,
                 comfort_cool=_comfort_cool,
                 hysteresis=_configured_hysteresis,
                 fan_hardware_active=_fan_hardware_active,
             )
-            if start_guards and _in_sleep_window_val
+            if start_guards
             else None
         )
         if apply_reactivation_floor:
@@ -18415,8 +18416,7 @@ class AutomationEngine:
             return FanCommandResult.DRY_RUN
         await self._suppress_hvac_for_whf(reason=_R("reason_whf_active_suppress"))
         _LOGGER.info(
-            "Nat-vent session started idle (sleep window): fan off until the bedroom reaches the cycling on-point "
-            "%.1f°F (%s) role=%s",
+            "Nat-vent session started idle: fan off until indoor reaches the cycling on-point %.1f°F (%s) role=%s",
             self._nat_vent_band_now().on,
             reason,
             self.role,

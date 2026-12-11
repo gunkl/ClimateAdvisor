@@ -1,0 +1,266 @@
+{
+  "name": "day_start_1879_nov06_window_at_19_starts_idle",
+  "description": "The real 11-06 evening with the window opened at 19:00 (hallway 69.6 F, the day cycle-off point 70 F, outdoor 62.8 F, 75 F forecast = a cooling need): the fresh daytime start opens window cooling with the fan off instead of switching the fan on below its own cycle-off point and off again at once; the session stays ready through bedtime and the fan never runs",
+  "source": "replay-faithful (2026-11-06, owner's chart_log + forecast_archive snapshot issued 19:30); window opened at 19:00",
+  "issue": 1879,
+  "notes": [
+    "Three-exercise protocol (CLAUDE.md Sec 10): (a) effectiveness: with #1879 removed the 19:00 start commands the fan at 69.6 F (the start row carries a fan_mode_change and no fan_starts_at) and the next cycling check switches it off at once. (b) docs-production: docs/08-COMPUTATION-REFERENCE.md 'Night sessions start idle (Issue #1876)' -> the #1879 day row (a fresh start at or below band.off opens idle); production applies it through nat_vent_fsm._transition_from_inactive (start_idle_cycling, judged as a running fan by day). (c) occupant: no pointless fan blip (a whole-house fan start, a 5-minute minimum run) into a house already at the point where the fan stops.",
+    "Faithful inputs as night_start_1876_nov06_faithful_idle_start (chart_log hallway/bedroom/outdoor, archived forecast, sleep_time 20:30, sleep floor 66 F flat, no recent heating, default rates); only the window opens at 19:00, the real evening's state.",
+    "Issue #1879 (2026-12-10): filed from the C1 faithful-scenario work; mirror of #1876's night idle start for the day band."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Day start at the off-point opens idle",
+    "observed_behavior": "Session ready, fan never on",
+    "expected_behavior": "No fan below the cycle-off point"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 74,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 66,
+    "sleep_cool": 74,
+    "wake_time": "06:30",
+    "natural_vent_delta": 3.0,
+    "nat_vent_hysteresis_f": 1.0,
+    "fan_mode": "whole_house_fan",
+    "door_window_sensors": [
+      "binary_sensor.bedroom_window"
+    ],
+    "sleep_indoor_temp_entity": "sensor.bedroom_temp",
+    "outdoor_temp_source": "sensor",
+    "outdoor_temp_entity": "sensor.outdoor_temp",
+    "initial_thermostat_mode": "heat",
+    "sleep_time": "20:30"
+  },
+  "hourly_forecast": [
+    {
+      "datetime": "2026-11-06T20:00:00+00:00",
+      "temperature": 60.0
+    },
+    {
+      "datetime": "2026-11-06T21:00:00+00:00",
+      "temperature": 59.0
+    },
+    {
+      "datetime": "2026-11-06T22:00:00+00:00",
+      "temperature": 57.0
+    },
+    {
+      "datetime": "2026-11-06T23:00:00+00:00",
+      "temperature": 56.0
+    },
+    {
+      "datetime": "2026-11-07T00:00:00+00:00",
+      "temperature": 54.0
+    },
+    {
+      "datetime": "2026-11-07T01:00:00+00:00",
+      "temperature": 53.0
+    },
+    {
+      "datetime": "2026-11-07T02:00:00+00:00",
+      "temperature": 53.0
+    },
+    {
+      "datetime": "2026-11-07T03:00:00+00:00",
+      "temperature": 53.0
+    },
+    {
+      "datetime": "2026-11-07T04:00:00+00:00",
+      "temperature": 53.0
+    },
+    {
+      "datetime": "2026-11-07T05:00:00+00:00",
+      "temperature": 53.0
+    },
+    {
+      "datetime": "2026-11-07T06:00:00+00:00",
+      "temperature": 54.0
+    },
+    {
+      "datetime": "2026-11-07T07:00:00+00:00",
+      "temperature": 58.0
+    },
+    {
+      "datetime": "2026-11-07T08:00:00+00:00",
+      "temperature": 62.0
+    },
+    {
+      "datetime": "2026-11-07T09:00:00+00:00",
+      "temperature": 66.0
+    },
+    {
+      "datetime": "2026-11-07T10:00:00+00:00",
+      "temperature": 71.0
+    },
+    {
+      "datetime": "2026-11-07T11:00:00+00:00",
+      "temperature": 74.0
+    },
+    {
+      "datetime": "2026-11-07T12:00:00+00:00",
+      "temperature": 75.0
+    },
+    {
+      "datetime": "2026-11-07T13:00:00+00:00",
+      "temperature": 75.0
+    },
+    {
+      "datetime": "2026-11-07T14:00:00+00:00",
+      "temperature": 74.0
+    },
+    {
+      "datetime": "2026-11-07T15:00:00+00:00",
+      "temperature": 71.0
+    },
+    {
+      "datetime": "2026-11-07T16:00:00+00:00",
+      "temperature": 66.0
+    },
+    {
+      "datetime": "2026-11-07T17:00:00+00:00",
+      "temperature": 64.0
+    },
+    {
+      "datetime": "2026-11-07T18:00:00+00:00",
+      "temperature": 63.0
+    },
+    {
+      "datetime": "2026-11-07T19:00:00+00:00",
+      "temperature": 62.0
+    },
+    {
+      "datetime": "2026-11-07T20:00:00+00:00",
+      "temperature": 60.0
+    },
+    {
+      "datetime": "2026-11-07T21:00:00+00:00",
+      "temperature": 58.0
+    },
+    {
+      "datetime": "2026-11-07T22:00:00+00:00",
+      "temperature": 57.0
+    },
+    {
+      "datetime": "2026-11-07T23:00:00+00:00",
+      "temperature": 55.0
+    },
+    {
+      "datetime": "2026-11-08T00:00:00+00:00",
+      "temperature": 55.0
+    },
+    {
+      "datetime": "2026-11-08T01:00:00+00:00",
+      "temperature": 54.0
+    }
+  ],
+  "events": [
+    {
+      "time": "2026-11-06T19:00:00",
+      "type": "temp_update",
+      "indoor_f": 69.62,
+      "outdoor_f": 62.78,
+      "note": "Hallway 69.6 F, outdoor 62.8 F."
+    },
+    {
+      "time": "2026-11-06T19:00:20",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 68.0,
+      "note": "Bedroom 68.0 F."
+    },
+    {
+      "time": "2026-11-06T19:00:40",
+      "type": "sensor_open",
+      "entity": "binary_sensor.bedroom_window",
+      "note": "Window opens: hallway 69.6 F at the day cycle-off point region (70 F)."
+    },
+    {
+      "time": "2026-11-06T19:01:00",
+      "type": "classification",
+      "day_type": "mild",
+      "hvac_mode": "heat",
+      "today_high": 70,
+      "today_low": 53,
+      "tomorrow_high": 75,
+      "tomorrow_low": 53,
+      "note": "November day; archived next-day high 75 F."
+    },
+    {
+      "time": "2026-11-06T19:30:00",
+      "type": "temp_update",
+      "indoor_f": 69.8,
+      "outdoor_f": 61.7
+    },
+    {
+      "time": "2026-11-06T19:30:20",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.64
+    },
+    {
+      "time": "2026-11-06T20:00:00",
+      "type": "temp_update",
+      "indoor_f": 69.62,
+      "outdoor_f": 60.26
+    },
+    {
+      "time": "2026-11-06T20:00:20",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.28
+    },
+    {
+      "time": "2026-11-06T20:30:20",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.1,
+      "note": "Bedtime: the bedroom is the comfort sensor now."
+    },
+    {
+      "time": "2026-11-06T20:30:30",
+      "type": "temp_update",
+      "indoor_f": 69.5,
+      "outdoor_f": 59.72,
+      "note": "The real start moment."
+    },
+    {
+      "time": "2026-11-06T20:45:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 67.0
+    },
+    {
+      "time": "2026-11-06T21:00:00",
+      "type": "temp_update",
+      "indoor_f": 69.3,
+      "outdoor_f": 59.2
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-06T19:00:40",
+      "expect": "event_emitted",
+      "event": "sensor_opened",
+      "payload_subset": {
+        "result": "natural_ventilation",
+        "fan_starts_at": 72.0
+      },
+      "reason": "The fresh day start is idle: 69.6 F is at or below the 70 F cycle-off point ((68+74)/2 - 1), so the fan waits for the 72 F on-point."
+    },
+    {
+      "at": "2026-11-06T21:00:00",
+      "expect": "nat_vent_still_active",
+      "reason": "The session stays ready into the night (no cooling-need veto: 75 F forecast)."
+    },
+    {
+      "at": "2026-11-06T21:00:00",
+      "expect": "fan_not_active",
+      "reason": "The fan never runs: by day the hallway stays under 72 F, at night the bedroom under the 68 F on-point."
+    }
+  ]
+}

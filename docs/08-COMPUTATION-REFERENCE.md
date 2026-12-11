@@ -3938,17 +3938,19 @@ the fan stays off, and the in-session cycling rule above switches it on at the o
 
 | Start in force | Bedroom vs night on-point (`sleep_heat + 2h`, 68 °F for 66/1) | Session | Fan |
 |---|---|---|---|
-| Daytime (any site) | any | starts | on (unchanged) |
+| Daytime (any site), indoor above the day cycle-off point (`band.off`) | any | starts | on (unchanged) |
+| Daytime (any site), indoor at or below `band.off` (Issue #1879) | at or below the off-point (70 °F for 68/74) | starts **idle** | off until the day on-point (`band.on`, 72 °F): a start never runs the fan where the session would stop it at once |
 | Sleep window, any start site (window open, idle-open re-entry, paused re-activation, grace-expiry re-check, soft start) | below | starts **idle** (`FanCommandResult.SESSION_IDLE`) | off until the cycling on-point |
 | Sleep window | at or above | starts | on |
 | Sleep window, runtime refusal (occupant fan override or protected thermostat change, fan-off hold, fireplace, fan switch gave up, blower restriction, indoor unreadable) | below | not recorded (same results as `_activate_fan()`), the window pauses HVAC as before | off |
 | Sleep window, observe-only | below | not recorded (`DRY_RUN`, no paper sessions #1304) | off |
 | A day session still running at bedtime | — | continues | follows cycling (not a new session) |
 
-- **One rule, no copy:** the start sites build their FSM inputs with `start_idle_cycling` (sleep window only: the
-  live band's cycling inputs, the configured hysteresis and the real sleep edges, `fan_hardware_active=False`);
+- **One rule, no copy:** every start question carries `start_idle_cycling` (the live band's cycling inputs: the
+  configured hysteresis, the real edges and sleep window, the real fan state);
   `nat_vent_fsm._transition_from_inactive()` asks `nat_vent_cycling.decide_nat_vent_cycling()` (the same pure
-  function the live session cycles with) and returns `fan_should_be_active`. `AutomationEngine._start_nat_vent_fan()`
+  function the live session cycles with: at night as an idle fan, so on only at `band.on`; by day as a running fan,
+  so off at or below `band.off`, Issue #1879) and returns `fan_should_be_active`. `AutomationEngine._start_nat_vent_fan()`
   then either calls `_activate_fan()` or starts idle (`_suppress_hvac_for_whf()` for a whole-house fan; the blower's
   `_apply_nat_vent_hvac_state()` holds the thermostat Off for the open window as for any blower session).
 - **Exits are unchanged** and apply to an idle session as to one whose fan cycled off: window close (heat restored),

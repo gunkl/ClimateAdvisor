@@ -439,3 +439,68 @@ class TestPlanSimulationStartsIdleAtNight:
             snap, self._seg(asleep=False), 57.0, 71.0, session_active=False, fan_was_on=False, at_epoch=at
         )
         assert (session, fan) == (True, True)
+
+
+class TestDayStartAtTheOffPointStartsIdle1879:
+    """Issue #1879 (mirror of #1876 by day): a fresh start never switches the fan on at or below the cycle-off point.
+
+    Occupant view: with the house already at the point where the session's fan would stop (70 F in a 68-74 band), a
+    window opening no longer starts the whole-house fan only to stop it again at once; window cooling waits and the fan
+    starts at the 72 F on-point. Above the off-point the day start is unchanged."""
+
+    def test_fsm_day_start_at_the_off_point_is_idle_and_above_it_runs_the_fan(self):
+        def _inp(indoor: float) -> NatVentFsmInputs:
+            base = _fsm_inputs(indoor=indoor, idle=True)
+            from dataclasses import replace
+
+            assert base.start_idle_cycling is not None
+            return replace(
+                base,
+                comfort_heat_raw=68.0,
+                start_idle_cycling=replace(base.start_idle_cycling, in_sleep_window=False),
+            )
+
+        at_off = transition(NatVentLifecycleState.INACTIVE, NatVentFsmEvent(NatVentFsmEventKind.TICK, _inp(70.0)))
+        above = transition(NatVentLifecycleState.INACTIVE, NatVentFsmEvent(NatVentFsmEventKind.TICK, _inp(70.5)))
+        assert at_off.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE and at_off.fan_should_be_active is False
+        assert above.fan_should_be_active is True
+
+    @staticmethod
+    def _hot_tomorrow(engine: AutomationEngine) -> AutomationEngine:
+        """A cooling-need forecast (80 F later, nothing hot within 2 h), so #1872's no-need guards do not refuse."""
+        engine.inputs.hourly_forecast = [
+            {"datetime": (_DAY + timedelta(hours=h)).isoformat(), "temperature": 62.0 if h <= 3 else 80.0}
+            for h in range(1, 31)
+        ]
+        return engine
+
+    def test_window_open_by_day_at_the_off_point_starts_idle(self):
+        engine = self._hot_tomorrow(_engine(indoor=70.0, outdoor=62.0))
+        events = _events(engine)
+        _open(engine, at=_DAY)
+        assert engine._natural_vent_active is True
+        assert engine._fan_active is False, "no fan blip at the cycle-off point"
+        with _at(_DAY):
+            assert _start_row(events)["fan_starts_at"] == pytest.approx(72.0)
+
+    def test_window_open_by_day_just_above_the_off_point_runs_the_fan_as_before(self):
+        engine = self._hot_tomorrow(_engine(indoor=70.4, outdoor=62.0))
+        _open(engine, at=_DAY)
+        assert engine._natural_vent_active is True and engine._fan_active is True
+
+    def test_day_idle_session_turns_the_fan_on_at_the_on_point(self):
+        engine = self._hot_tomorrow(_engine(indoor=70.0, outdoor=62.0))
+        _open(engine, at=_DAY)
+        _tick_temp(engine, 72.0, 63.0, _DAY + timedelta(minutes=30))
+        assert engine._fan_active is True
+
+    def test_plan_simulation_day_start_at_the_off_point_opens_idle(self):
+        from custom_components.climate_advisor.operation_timeline import fan_session_step
+
+        plan = TestPlanSimulationStartsIdleAtNight()
+        snap, seg = plan._snap(), plan._seg(asleep=False)
+        at = _NIGHT.timestamp()
+        assert fan_session_step(snap, seg, 57.0, 70.0, session_active=False, fan_was_on=False, at_epoch=at) == (
+            True,
+            False,
+        )

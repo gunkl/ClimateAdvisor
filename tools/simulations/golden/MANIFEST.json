@@ -394,8 +394,8 @@
     "issue": 748
   },
   "733_restart_reconcile_clobbers_fresh_nat_vent": {
-    "sha256": "e3807262d4d298d9c09f5e7e5f5c65ed8f78d119c7da11a309637b7677d1bca5",
-    "signed": "2026-08-22",
+    "sha256": "17ac8c780e33538a0c61ce410fdb4ac3f173ac920d9359159c75e169bfe00029",
+    "signed": "2026-12-10",
     "issue": 733
   },
   "bedtime_skipped_manual_override_active": {
@@ -964,12 +964,12 @@
     "issue": 1876
   },
   "night_idle_start_1876_oct12_fan_waits_below_on_point": {
-    "sha256": "1c87f4a7e936bf3d1903ef0af3936990ec25bec2a10d1d9fe889a5af02fb42ba",
+    "sha256": "db79f7e2fd79113515b6942e9b1d205fcca617f2b025f1895c79c0f41c0a0fac",
     "signed": "2026-12-10",
     "issue": 1876
   },
   "night_idle_start_1876_oct24_fan_starts_at_on_point": {
-    "sha256": "ab49d57c7000919ab8a627603b91e1376ac1e438aa74f70ba1be4fa6e9123562",
+    "sha256": "14aa171b722a27e65170ab1ecb816f72bad3cae5a5a9fe9ce1d97e4def378e34",
     "signed": "2026-12-10",
     "issue": 1876
   },
@@ -992,5 +992,10 @@
     "sha256": "b07c5760d36c7f658e1c599929043eda17328397a604a1c6411e70c55914a9e9",
     "signed": "2026-12-10",
     "issue": 1876
+  },
+  "day_start_1879_nov06_window_at_19_starts_idle": {
+    "sha256": "e6d8e1181cb22a286ad3861f832ebf6a915de30a8c44bc402ee4138bcbe9df0a",
+    "signed": "2026-12-10",
+    "issue": 1879
   }
 }

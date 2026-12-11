@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "Preferencje powiadomień",
-        "description": "Wybierz, jakie powiadomienia otrzymujesz i jakimi kanałami. Powiadomienia push trafiają do aplikacji mobilnej; powiadomienia e-mail są wysyłane przez usługę send_email.",
+        "description": "Wybierz, jakie powiadomienia otrzymujesz i jakimi kanałami. Powiadomienia push trafiają do aplikacji mobilnej; powiadomienia e-mail są wysyłane przez usługę send_email. Powiadomienia bezpieczeństwa (np. wentylator domowy działający razem z ogrzewaniem lub klimatyzacją) są wysyłane zawsze i nie mają przełącznika.",
         "data": {
           "briefing_notifications_enabled": "Powiadomienia o codziennym podsumowaniu",
           "push_briefing": "Push: codzienne podsumowanie",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "Push: koniec wstrzymania po ręcznej zmianie",
           "automation_grace_notify": "Push: koniec przerwy po automatyzacji",
           "push_entity_health": "Push: nie znaleziono encji",
+          "push_grace_expired": "Push: koniec wstrzymania",
+          "push_grace_repause": "Push: HVAC ponownie wstrzymany",
+          "push_fireplace": "Push: kominek",
+          "push_hvac_output_stall": "Push: dom poza komfortem",
+          "push_override_self_resolved": "Push: krótka zmiana pominięta",
+          "push_indoor_blind_fan": "Push: wentylator bez odczytu",
           "email_briefing": "E-mail: codzienne podsumowanie",
           "email_door_window_pause": "E-mail: HVAC wstrzymany",
           "email_grace_expired": "E-mail: koniec wstrzymania",
           "email_grace_repause": "E-mail: HVAC ponownie wstrzymany",
           "email_occupancy_home": "E-mail: witaj w domu",
-          "email_entity_health": "E-mail: nie znaleziono encji"
+          "email_entity_health": "E-mail: nie znaleziono encji",
+          "email_fireplace": "E-mail: kominek",
+          "email_override_self_resolved": "E-mail: krótka zmiana pominięta",
+          "email_indoor_blind_fan": "E-mail: wentylator bez odczytu"
         },
         "data_description": {
           "briefing_notifications_enabled": "W instalacji z wieloma strefami tylko jedna strefa powinna wysyłać zaplanowane codzienne podsumowanie jako push/e-mail — w przeciwnym razie dostaniesz po jednej kopii na strefę. Włącz to dla dokładnie jednej strefy. Ręczne użycie „Wyślij podsumowanie” w menu „Akcje” na panelu zawsze wysyła, nawet gdy ta opcja jest wyłączona.",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "Wyślij powiadomienie push, gdy wstrzymanie po ręcznej zmianie dobiegnie końca i wznowione zostanie normalne działanie czujników.",
           "automation_grace_notify": "Wyślij powiadomienie push, gdy dobiegnie końca przerwa po automatycznej zmianie.",
           "push_entity_health": "Wyślij powiadomienie push, gdy skonfigurowana encja (termostat, źródło pogody, czujnik, wentylator, przełącznik lub usługa powiadomień) zostanie usunięta lub przestanie odpowiadać.",
+          "push_grace_expired": "Wyślij powiadomienie push, gdy kończy się wstrzymanie. Ustawienia końca wstrzymania ręcznego i automatycznego wybierają, które wstrzymania powiadamiają.",
+          "push_grace_repause": "Wyślij powiadomienie push, gdy HVAC zostaje ponownie wstrzymany, bo drzwi lub okno są nadal otwarte.",
+          "push_fireplace": "Wyślij powiadomienie push o kominku: pokój blisko lub powyżej górnej granicy zakresu komfortu, bardzo gorąco, utracony sygnał ognia lub wyłączony kominek. Dotyczy każdego powiadomienia o kominku.",
+          "push_hvac_output_stall": "Wyślij powiadomienie push, gdy dom od godzin jest poza zakresem komfortu, a ogrzewanie lub chłodzenie nie działało. To powiadomienie nigdy nie idzie e-mailem.",
+          "push_override_self_resolved": "Wyślij powiadomienie push, gdy zmiana na termostacie sama się cofnęła w czasie potwierdzenia, więc Climate Advisor nie uznał jej za Twoją zmianę.",
+          "push_indoor_blind_fan": "Wyślij powiadomienie push, gdy wentylator działa bez odczytu temperatury wewnątrz, gdy Climate Advisor go z tego powodu zatrzymuje i gdy odczyt wraca.",
           "email_briefing": "Wyślij pełne codzienne podsumowanie e-mailem ze wszystkimi szczegółami prognozy i planu.",
           "email_door_window_pause": "Wyślij e-mail, gdy HVAC zostanie wstrzymany z powodu otwartych drzwi lub okna.",
           "email_grace_expired": "Wyślij e-mail, gdy wstrzymanie dobiegnie końca i wznowione zostanie normalne działanie czujników.",
           "email_grace_repause": "Wyślij e-mail, gdy HVAC zostanie ponownie wstrzymany, bo po zakończeniu wstrzymania drzwi/okno nadal są otwarte.",
           "email_occupancy_home": "Wyślij e-mail, gdy ktoś wróci do domu.",
-          "email_entity_health": "Wyślij e-mail, gdy skonfigurowana encja (termostat, źródło pogody, czujnik, wentylator, przełącznik lub usługa powiadomień) zostanie usunięta lub przestanie odpowiadać."
+          "email_entity_health": "Wyślij e-mail, gdy skonfigurowana encja (termostat, źródło pogody, czujnik, wentylator, przełącznik lub usługa powiadomień) zostanie usunięta lub przestanie odpowiadać.",
+          "email_fireplace": "Wyślij e-mail przy każdym powiadomieniu o kominku (te same co push).",
+          "email_override_self_resolved": "Wyślij e-mail, gdy zmiana na termostacie sama się cofnęła w czasie potwierdzenia.",
+          "email_indoor_blind_fan": "Wyślij e-mail z tymi samymi powiadomieniami o wentylatorze bez odczytu co push."
         }
       },
       "advanced": {

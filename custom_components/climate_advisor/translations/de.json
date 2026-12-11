@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "Benachrichtigungseinstellungen",
-        "description": "Wähle, welche Benachrichtigungen du auf welchen Kanälen erhältst. Push-Benachrichtigungen gehen an deine mobile App; E-Mail-Benachrichtigungen laufen über den Dienst send_email.",
+        "description": "Wähle, welche Benachrichtigungen du auf welchen Kanälen erhältst. Push-Benachrichtigungen gehen an deine mobile App; E-Mail-Benachrichtigungen laufen über den Dienst send_email. Sicherheitsmeldungen (etwa der Hauslüfter läuft zusammen mit Heizung oder Klimaanlage) werden immer gesendet und haben keinen Schalter.",
         "data": {
           "briefing_notifications_enabled": "Benachrichtigungen zum Tagesbriefing",
           "push_briefing": "Push: Tagesbriefing",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "Push: Pause nach manueller Änderung beendet",
           "automation_grace_notify": "Push: Wartezeit nach Automatik beendet",
           "push_entity_health": "Push: Entität nicht gefunden",
+          "push_grace_expired": "Push: Pause beendet",
+          "push_grace_repause": "Push: Heizung/Klima erneut pausiert",
+          "push_fireplace": "Push: Kamin",
+          "push_hvac_output_stall": "Push: Haus außer Komfort",
+          "push_override_self_resolved": "Push: kurze Änderung ignoriert",
+          "push_indoor_blind_fan": "Push: Ventilator ohne Messwert",
           "email_briefing": "E-Mail: Tagesbriefing",
           "email_door_window_pause": "E-Mail: Heizung/Klima pausiert",
           "email_grace_expired": "E-Mail: Pause beendet",
           "email_grace_repause": "E-Mail: Heizung/Klima erneut pausiert",
           "email_occupancy_home": "E-Mail: Willkommen zuhause",
-          "email_entity_health": "E-Mail: Entität nicht gefunden"
+          "email_entity_health": "E-Mail: Entität nicht gefunden",
+          "email_fireplace": "E-Mail: Kamin",
+          "email_override_self_resolved": "E-Mail: kurze Änderung ignoriert",
+          "email_indoor_blind_fan": "E-Mail: Ventilator ohne Messwert"
         },
         "data_description": {
           "briefing_notifications_enabled": "Bei mehreren Zonen sollte nur eine Zone das geplante Tagesbriefing per Push/E-Mail senden — sonst erhältst du eine Kopie pro Zone. Aktiviere dies für genau eine Zone. „Briefing senden“ unter „Aktionen“ im Dashboard sendet immer, auch wenn dies aus ist.",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "Eine Push-Benachrichtigung senden, wenn die Pause nach einer manuellen Änderung endet und das normale Sensorverhalten wieder einsetzt.",
           "automation_grace_notify": "Eine Push-Benachrichtigung senden, wenn die Wartezeit nach einer automatischen Änderung endet.",
           "push_entity_health": "Eine Push-Benachrichtigung senden, wenn eine konfigurierte Entität (Thermostat, Wetterquelle, Sensor, Lüfter, Schalter oder Benachrichtigungsdienst) entfernt wird oder nicht mehr reagiert.",
+          "push_grace_expired": "Sendet eine Push-Benachrichtigung, wenn eine Pause endet. Die Einstellungen zur manuellen und automatischen Pause wählen, welche Pausen überhaupt melden.",
+          "push_grace_repause": "Sendet eine Push-Benachrichtigung, wenn Heizung/Klima erneut pausiert, weil eine Tür oder ein Fenster noch offen ist.",
+          "push_fireplace": "Sendet eine Push-Benachrichtigung zum Kamin: Raum nahe oder über der Obergrenze deines Komfortbereichs, sehr heiß, Feuersignal verloren oder Kamin ausgeschaltet. Gilt für jede Kamin-Meldung.",
+          "push_hvac_output_stall": "Sendet eine Push-Benachrichtigung, wenn das Haus seit Stunden außerhalb deines Komfortbereichs ist und Heizung oder Kühlung nicht gelaufen ist. Diese Meldung kommt nie per E-Mail.",
+          "push_override_self_resolved": "Sendet eine Push-Benachrichtigung, wenn eine Thermostat-Änderung innerhalb der Bestätigungszeit von selbst zurückging und Climate Advisor sie daher nicht als deine Änderung behandelt hat.",
+          "push_indoor_blind_fan": "Sendet eine Push-Benachrichtigung, wenn der Ventilator ohne Innentemperatur läuft, wenn Climate Advisor ihn deshalb stoppt und wenn der Messwert zurückkommt.",
           "email_briefing": "Das vollständige Tagesbriefing per E-Mail mit allen Details zu Vorhersage und Plan senden.",
           "email_door_window_pause": "Eine E-Mail senden, wenn die Heizung/Klimaanlage wegen einer offenen Tür oder eines offenen Fensters pausiert wird.",
           "email_grace_expired": "Eine E-Mail senden, wenn eine Pause endet und das normale Sensorverhalten wieder einsetzt.",
           "email_grace_repause": "Eine E-Mail senden, wenn die Heizung/Klimaanlage erneut pausiert wird, weil nach Ablauf der Pause eine Tür/ein Fenster noch offen ist.",
           "email_occupancy_home": "Eine E-Mail senden, wenn jemand nach Hause kommt.",
-          "email_entity_health": "Eine E-Mail senden, wenn eine konfigurierte Entität (Thermostat, Wetterquelle, Sensor, Lüfter, Schalter oder Benachrichtigungsdienst) entfernt wird oder nicht mehr reagiert."
+          "email_entity_health": "Eine E-Mail senden, wenn eine konfigurierte Entität (Thermostat, Wetterquelle, Sensor, Lüfter, Schalter oder Benachrichtigungsdienst) entfernt wird oder nicht mehr reagiert.",
+          "email_fireplace": "Sendet eine E-Mail für jede Kamin-Meldung (dieselben Meldungen wie per Push).",
+          "email_override_self_resolved": "Sendet eine E-Mail, wenn eine Thermostat-Änderung innerhalb der Bestätigungszeit von selbst zurückging.",
+          "email_indoor_blind_fan": "Sendet eine E-Mail für dieselben Meldungen zum Ventilator ohne Innentemperatur wie per Push."
         }
       },
       "advanced": {

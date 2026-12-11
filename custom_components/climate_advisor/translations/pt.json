@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "Preferências de notificação",
-        "description": "Escolha as notificações que recebe e em que canais. As notificações push vão para a aplicação móvel; as notificações por email seguem pelo serviço send_email.",
+        "description": "Escolha as notificações que recebe e em que canais. As notificações push vão para a aplicação móvel; as notificações por email seguem pelo serviço send_email. Os avisos de segurança (por exemplo, a ventoinha da casa a funcionar com o aquecimento ou o ar condicionado) são sempre enviados e não têm interruptor.",
         "data": {
           "briefing_notifications_enabled": "Notificações do resumo diário",
           "push_briefing": "Push: resumo diário",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "Push: pausa manual terminada",
           "automation_grace_notify": "Push: pausa da automatização terminada",
           "push_entity_health": "Push: entidade não encontrada",
+          "push_grace_expired": "Push: pausa terminada",
+          "push_grace_repause": "Push: AVAC pausado novamente",
+          "push_fireplace": "Push: lareira",
+          "push_hvac_output_stall": "Push: casa fora do conforto",
+          "push_override_self_resolved": "Push: alteração breve ignorada",
+          "push_indoor_blind_fan": "Push: ventoinha sem leitura",
           "email_briefing": "Email: resumo diário",
           "email_door_window_pause": "Email: AVAC pausado",
           "email_grace_expired": "Email: pausa terminada",
           "email_grace_repause": "Email: AVAC pausado novamente",
           "email_occupancy_home": "Email: boas-vindas",
-          "email_entity_health": "Email: entidade não encontrada"
+          "email_entity_health": "Email: entidade não encontrada",
+          "email_fireplace": "Email: lareira",
+          "email_override_self_resolved": "Email: alteração breve ignorada",
+          "email_indoor_blind_fan": "Email: ventoinha sem leitura"
         },
         "data_description": {
           "briefing_notifications_enabled": "Numa instalação com várias zonas, apenas uma zona deve enviar o push/email do resumo diário agendado — caso contrário recebe uma cópia por zona. Ative isto em exatamente uma zona. Usar «Enviar resumo» em «Ações» no painel envia sempre, mesmo com esta opção desativada.",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "Enviar uma notificação push quando a pausa manual termina e o comportamento normal dos sensores é retomado.",
           "automation_grace_notify": "Enviar uma notificação push quando a pausa da automatização termina.",
           "push_entity_health": "Enviar uma notificação push quando uma entidade configurada (termóstato, fonte meteorológica, sensor, ventoinha, alternância ou serviço de notificações) é removida ou deixa de responder.",
+          "push_grace_expired": "Envia uma notificação push quando uma pausa termina. As definições de pausa manual e automática terminada escolhem que pausas notificam.",
+          "push_grace_repause": "Envia uma notificação push quando o AVAC volta a ser pausado porque uma porta ou janela continua aberta.",
+          "push_fireplace": "Envia uma notificação push sobre a lareira: a divisão perto ou acima do limite superior do seu intervalo de conforto, muito quente, o sinal do fogo perdido ou a lareira desligada. Abrange todos os avisos da lareira.",
+          "push_hvac_output_stall": "Envia uma notificação push quando a casa está há horas fora do seu intervalo de conforto e o aquecimento ou arrefecimento não funcionou. Este aviso nunca é enviado por email.",
+          "push_override_self_resolved": "Envia uma notificação push quando uma alteração do termóstato voltou atrás sozinha dentro do tempo de confirmação, pelo que o Climate Advisor não a tratou como sua.",
+          "push_indoor_blind_fan": "Envia uma notificação push quando a ventoinha funciona sem leitura de temperatura interior, quando o Climate Advisor a para por isso e quando a leitura regressa.",
           "email_briefing": "Enviar o resumo diário completo por email, com a previsão e o plano em pormenor.",
           "email_door_window_pause": "Enviar um email quando o AVAC é pausado devido a uma porta ou janela aberta.",
           "email_grace_expired": "Enviar um email quando uma pausa termina e o comportamento normal dos sensores é retomado.",
           "email_grace_repause": "Enviar um email quando o AVAC é pausado novamente porque uma porta/janela continua aberta depois de a pausa terminar.",
           "email_occupancy_home": "Enviar um email quando alguém chega a casa.",
-          "email_entity_health": "Enviar um email quando uma entidade configurada (termóstato, fonte meteorológica, sensor, ventoinha, alternância ou serviço de notificações) é removida ou deixa de responder."
+          "email_entity_health": "Enviar um email quando uma entidade configurada (termóstato, fonte meteorológica, sensor, ventoinha, alternância ou serviço de notificações) é removida ou deixa de responder.",
+          "email_fireplace": "Envia um email para cada aviso da lareira (os mesmos avisos do push).",
+          "email_override_self_resolved": "Envia um email quando uma alteração do termóstato voltou atrás sozinha dentro do tempo de confirmação.",
+          "email_indoor_blind_fan": "Envia um email com os mesmos avisos de ventoinha sem leitura interior do push."
         }
       },
       "advanced": {

@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "Bildirim tercihleri",
-        "description": "Hangi bildirimleri ve hangi kanallardan alacağınızı seçin. Anlık bildirimler mobil uygulamanıza gider; e-posta bildirimleri send_email hizmeti üzerinden gider.",
+        "description": "Hangi bildirimleri ve hangi kanallardan alacağınızı seçin. Anlık bildirimler mobil uygulamanıza gider; e-posta bildirimleri send_email hizmeti üzerinden gider. Güvenlik bildirimleri (örneğin ev fanının ısıtma veya klimayla birlikte çalışması) her zaman gönderilir ve anahtarları yoktur.",
         "data": {
           "briefing_notifications_enabled": "Günlük özet bildirimleri",
           "push_briefing": "Anlık: günlük özet",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "Anlık: manuel duraklatma bitti",
           "automation_grace_notify": "Anlık: otomasyon duraklatması bitti",
           "push_entity_health": "Anlık: varlık bulunamadı",
+          "push_grace_expired": "Anlık: duraklatma bitti",
+          "push_grace_repause": "Anlık: HVAC yeniden duraklatıldı",
+          "push_fireplace": "Anlık: şömine",
+          "push_hvac_output_stall": "Anlık: ev konfor dışında",
+          "push_override_self_resolved": "Anlık: kısa değişiklik yok sayıldı",
+          "push_indoor_blind_fan": "Anlık: okumasız fan",
           "email_briefing": "E-posta: günlük özet",
           "email_door_window_pause": "E-posta: HVAC duraklatıldı",
           "email_grace_expired": "E-posta: duraklatma bitti",
           "email_grace_repause": "E-posta: HVAC yeniden duraklatıldı",
           "email_occupancy_home": "E-posta: eve hoş geldiniz",
-          "email_entity_health": "E-posta: varlık bulunamadı"
+          "email_entity_health": "E-posta: varlık bulunamadı",
+          "email_fireplace": "E-posta: şömine",
+          "email_override_self_resolved": "E-posta: kısa değişiklik yok sayıldı",
+          "email_indoor_blind_fan": "E-posta: okumasız fan"
         },
         "data_description": {
           "briefing_notifications_enabled": "Çok bölgeli bir kurulumda zamanlanmış günlük özet anlık bildirimini/e-postasını yalnızca bir bölge göndermelidir; aksi halde her bölge için bir kopya alırsınız. Bunu tam olarak bir bölge için AÇIN. Panodaki “Eylemler” altında “Özeti gönder”i kullanmak, bu kapalı olsa bile her zaman gönderir.",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "Manuel duraklatma süresi bittiğinde ve normal sensör davranışı sürdürüldüğünde anlık bildirim gönderin.",
           "automation_grace_notify": "Otomasyon duraklatma süresi bittiğinde anlık bildirim gönderin.",
           "push_entity_health": "Yapılandırılmış bir varlık (termostat, hava durumu kaynağı, sensör, fan, anahtar veya bildirim hizmeti) kaldırıldığında veya yanıt vermeyi bıraktığında anlık bildirim gönderin.",
+          "push_grace_expired": "Bir duraklatma süresi bittiğinde anlık bildirim gönderir. Hangi duraklatmaların bildirim göndereceğini manuel ve otomatik duraklatma bitti ayarları seçer.",
+          "push_grace_repause": "Bir kapı veya pencere hâlâ açık olduğu için HVAC yeniden duraklatıldığında anlık bildirim gönderir.",
+          "push_fireplace": "Şömine hakkında anlık bildirim gönderir: oda konfor aralığınızın üst sınırına yakın ya da üstünde, çok sıcak, ateş sinyali kayıp veya şömine kapatıldı. Tüm şömine bildirimlerini kapsar.",
+          "push_hvac_output_stall": "Ev saatlerdir konfor aralığınızın dışındaysa ve ısıtma ya da soğutma çalışmadıysa anlık bildirim gönderir. Bu bildirim asla e-postayla gönderilmez.",
+          "push_override_self_resolved": "Bir termostat değişikliği onay süresi içinde kendiliğinden geri döndüğü için Climate Advisor onu sizin değişikliğiniz saymadığında anlık bildirim gönderir.",
+          "push_indoor_blind_fan": "Fan iç sıcaklık okunamadan çalıştığında, Climate Advisor bu yüzden onu durdurduğunda ve okuma geri geldiğinde anlık bildirim gönderir.",
           "email_briefing": "Tam günlük özeti tüm tahmin ve plan ayrıntılarıyla e-posta ile gönderin.",
           "email_door_window_pause": "Açık bir kapı veya pencere nedeniyle HVAC duraklatıldığında e-posta gönderin.",
           "email_grace_expired": "Bir duraklatma süresi bittiğinde ve normal sensör davranışı sürdürüldüğünde e-posta gönderin.",
           "email_grace_repause": "Duraklatma bittikten sonra bir kapı/pencere hâlâ açık olduğu için HVAC yeniden duraklatıldığında e-posta gönderin.",
           "email_occupancy_home": "Biri eve geldiğinde e-posta gönderin.",
-          "email_entity_health": "Yapılandırılmış bir varlık (termostat, hava durumu kaynağı, sensör, fan, anahtar veya bildirim hizmeti) kaldırıldığında veya yanıt vermeyi bıraktığında e-posta gönderin."
+          "email_entity_health": "Yapılandırılmış bir varlık (termostat, hava durumu kaynağı, sensör, fan, anahtar veya bildirim hizmeti) kaldırıldığında veya yanıt vermeyi bıraktığında e-posta gönderin.",
+          "email_fireplace": "Her şömine bildirimi için e-posta gönderir (anlık bildirimle aynı bildirimler).",
+          "email_override_self_resolved": "Bir termostat değişikliği onay süresi içinde kendiliğinden geri döndüğünde e-posta gönderir.",
+          "email_indoor_blind_fan": "İç okuması olmayan fan için anlık bildirimle aynı bildirimleri e-postayla gönderir."
         }
       },
       "advanced": {

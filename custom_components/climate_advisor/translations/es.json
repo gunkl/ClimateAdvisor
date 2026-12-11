@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "Preferencias de notificaciones",
-        "description": "Elige qué notificaciones recibes y por qué canales. Las notificaciones push van a tu aplicación móvil; las de correo se envían mediante el servicio send_email.",
+        "description": "Elige qué notificaciones recibes y por qué canales. Las notificaciones push van a tu aplicación móvil; las de correo se envían mediante el servicio send_email. Los avisos de seguridad (por ejemplo, el ventilador de toda la casa funcionando con la calefacción o el aire) siempre se envían y no tienen interruptor.",
         "data": {
           "briefing_notifications_enabled": "Notificaciones del resumen diario",
           "push_briefing": "Push: resumen diario",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "Push: terminó la pausa manual",
           "automation_grace_notify": "Push: terminó la pausa automática",
           "push_entity_health": "Push: entidad no encontrada",
+          "push_grace_expired": "Push: terminó la pausa",
+          "push_grace_repause": "Push: climatización en pausa de nuevo",
+          "push_fireplace": "Push: chimenea",
+          "push_hvac_output_stall": "Push: casa fuera de confort",
+          "push_override_self_resolved": "Push: cambio breve ignorado",
+          "push_indoor_blind_fan": "Push: ventilador sin lectura",
           "email_briefing": "Correo: resumen diario",
           "email_door_window_pause": "Correo: climatización en pausa",
           "email_grace_expired": "Correo: terminó la pausa",
           "email_grace_repause": "Correo: climatización en pausa de nuevo",
           "email_occupancy_home": "Correo: bienvenido a casa",
-          "email_entity_health": "Correo: entidad no encontrada"
+          "email_entity_health": "Correo: entidad no encontrada",
+          "email_fireplace": "Correo: chimenea",
+          "email_override_self_resolved": "Correo: cambio breve ignorado",
+          "email_indoor_blind_fan": "Correo: ventilador sin lectura"
         },
         "data_description": {
           "briefing_notifications_enabled": "En una instalación con varias zonas, solo una zona debe enviar el resumen diario programado por push/correo; si no, recibes una copia por zona. Activa esta opción en una sola zona. Usar «Enviar resumen» en «Acciones» del panel siempre envía, aunque esto esté desactivado.",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "Envía una notificación push cuando termina la pausa tras un cambio manual y se reanuda el comportamiento normal de los sensores.",
           "automation_grace_notify": "Envía una notificación push cuando termina la espera tras un cambio automático.",
           "push_entity_health": "Envía una notificación push cuando una entidad configurada (termostato, fuente meteorológica, sensor, ventilador, interruptor o servicio de notificaciones) se elimina o deja de responder.",
+          "push_grace_expired": "Envía una notificación push cuando termina una pausa. Los ajustes de pausa manual y automática terminada eligen qué pausas avisan.",
+          "push_grace_repause": "Envía una notificación push cuando la climatización vuelve a pausarse porque una puerta o ventana sigue abierta.",
+          "push_fireplace": "Envía una notificación push sobre la chimenea: la habitación cerca o por encima del límite superior de tu rango de confort, muy caliente, la señal del fuego perdida o la chimenea apagada. Cubre todos los avisos de la chimenea.",
+          "push_hvac_output_stall": "Envía una notificación push cuando la casa lleva horas fuera de tu rango de confort y la calefacción o el aire no han funcionado. Este aviso nunca se envía por correo.",
+          "push_override_self_resolved": "Envía una notificación push cuando un cambio del termostato volvió atrás por sí solo dentro del tiempo de confirmación, así que Climate Advisor no lo trató como tu cambio.",
+          "push_indoor_blind_fan": "Envía una notificación push cuando el ventilador funciona sin lectura de temperatura interior, cuando Climate Advisor lo detiene por eso y cuando vuelve la lectura.",
           "email_briefing": "Envía el resumen diario completo por correo, con todos los detalles de la previsión y del plan.",
           "email_door_window_pause": "Envía un correo cuando la climatización se pausa por una puerta o ventana abierta.",
           "email_grace_expired": "Envía un correo cuando termina una pausa y se reanuda el comportamiento normal de los sensores.",
           "email_grace_repause": "Envía un correo cuando la climatización vuelve a pausarse porque una puerta/ventana sigue abierta tras terminar la pausa.",
           "email_occupancy_home": "Envía un correo cuando alguien llega a casa.",
-          "email_entity_health": "Envía un correo cuando una entidad configurada (termostato, fuente meteorológica, sensor, ventilador, interruptor o servicio de notificaciones) se elimina o deja de responder."
+          "email_entity_health": "Envía un correo cuando una entidad configurada (termostato, fuente meteorológica, sensor, ventilador, interruptor o servicio de notificaciones) se elimina o deja de responder.",
+          "email_fireplace": "Envía un correo con cada aviso de la chimenea (los mismos avisos que el push).",
+          "email_override_self_resolved": "Envía un correo cuando un cambio del termostato volvió atrás por sí solo dentro del tiempo de confirmación.",
+          "email_indoor_blind_fan": "Envía un correo con los mismos avisos de ventilador sin lectura interior que el push."
         }
       },
       "advanced": {

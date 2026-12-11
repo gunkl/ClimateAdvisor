@@ -138,6 +138,7 @@ from .const import (
     NAT_VENT_HYSTERESIS_F,
     NAT_VENT_REACTIVATION_LOCKOUT_S,
     NAT_VENT_RECENT_HEAT_WINDOW_H,
+    NOTIFICATION_ALWAYS_ON,
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
@@ -3700,14 +3701,17 @@ class AutomationEngine:
         lang = i18n.hass_language(self.hass)
         title = i18n.render(title, lang)
         message = i18n.render(message, lang)
-        push_key = f"push_{notification_type}"
-        email_key = f"email_{notification_type}"
+        # Issue #1881: the per-type switches (const.NOTIFICATION_SWITCHES), missing = on. Safety notices
+        # (NOTIFICATION_ALWAYS_ON) have no switch and are always sent.
+        always_on = notification_type in NOTIFICATION_ALWAYS_ON
+        push_on = always_on or bool(self.config.get(f"push_{notification_type}", True))
+        email_on = always_on or bool(self.config.get(f"email_{notification_type}", True))
         service_name = self.notify_service.split(".")[-1] if "." in self.notify_service else self.notify_service
         # Issue #1133 M3: a notification is never load-bearing. A failing notify service used to raise out of
         # _pause_for_door_window_action() AFTER set_hvac_mode(off) and BEFORE the pause was recorded, leaving
         # HVAC off with no pause (closing the window then restored nothing). Each channel is isolated and a
         # failure is a WARNING, never an exception (CancelledError is not an Exception and still propagates).
-        if self.config.get(push_key, True):
+        if push_on:
             try:
                 await self.hass.services.async_call("notify", service_name, {"message": message, "title": title})
                 _LOGGER.info(
@@ -3725,7 +3729,7 @@ class AutomationEngine:
                     type(err).__name__,
                     self.role,
                 )
-        if email and self.config.get(email_key, True):
+        if email and email_on:
             try:
                 await self.hass.services.async_call("notify", "send_email", {"message": message, "title": title})
                 _LOGGER.info("Email notification sent: %s — %s role=%s", title, message, self.role)

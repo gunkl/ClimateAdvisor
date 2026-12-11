@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "通知偏好設定",
-        "description": "選擇要接收哪些通知，以及透過哪些管道接收。推播通知會傳送到您的行動 App；電子郵件通知則透過 send_email 服務傳送。",
+        "description": "選擇要接收哪些通知，以及透過哪些管道接收。推播通知會傳送到您的行動 App；電子郵件通知則透過 send_email 服務傳送。安全通知（例如全屋風扇與暖氣或冷氣同時運轉）一律會傳送，沒有開關。",
         "data": {
           "briefing_notifications_enabled": "每日簡報通知",
           "push_briefing": "推播：每日簡報",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "推播：手動變更寬限期結束",
           "automation_grace_notify": "推播：自動化寬限期結束",
           "push_entity_health": "推播：找不到實體",
+          "push_grace_expired": "推播：寬限期結束",
+          "push_grace_repause": "推播：空調再次暫停",
+          "push_fireplace": "推播：壁爐",
+          "push_hvac_output_stall": "推播：室溫超出舒適範圍",
+          "push_override_self_resolved": "推播：短暫變更已忽略",
+          "push_indoor_blind_fan": "推播：風扇無室內讀數",
           "email_briefing": "電子郵件：每日簡報",
           "email_door_window_pause": "電子郵件：空調已暫停",
           "email_grace_expired": "電子郵件：寬限期結束",
           "email_grace_repause": "電子郵件：空調再次暫停",
           "email_occupancy_home": "電子郵件：歡迎回家",
-          "email_entity_health": "電子郵件：找不到實體"
+          "email_entity_health": "電子郵件：找不到實體",
+          "email_fireplace": "電子郵件：壁爐",
+          "email_override_self_resolved": "電子郵件：短暫變更已忽略",
+          "email_indoor_blind_fan": "電子郵件：風扇無室內讀數"
         },
         "data_description": {
           "briefing_notifications_enabled": "在多區域的安裝中，應該只有一個區域傳送定時的每日簡報推播或電子郵件，否則每個區域都會各傳一份給您。請只為其中一個區域開啟此選項。在儀表板的「操作」中手動點選「傳送簡報」時一律會傳送，即使此選項關閉也一樣。",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "當手動變更寬限期結束、感測器恢復正常運作時，傳送推播通知。",
           "automation_grace_notify": "當自動化寬限期結束時，傳送推播通知。",
           "push_entity_health": "當已設定的實體（溫控器、氣象來源、感測器、風扇、開關或通知服務）被移除或停止回應時，傳送推播通知。",
+          "push_grace_expired": "寬限期結束時傳送推播通知。哪些寬限期會通知，由手動與自動寬限期結束的設定決定。",
+          "push_grace_repause": "因門窗仍然開著而再次暫停空調時，傳送推播通知。",
+          "push_fireplace": "傳送有關壁爐的推播通知：房間接近或超過舒適範圍上限、非常熱、火焰訊號遺失或壁爐被關閉。涵蓋所有壁爐通知。",
+          "push_hvac_output_stall": "房屋數小時超出舒適範圍，而暖氣或冷氣沒有運轉時，傳送推播通知。此通知一律不以電子郵件傳送。",
+          "push_override_self_resolved": "溫控器的變更在確認時間內自行恢復，因此 Climate Advisor 未將其視為您的變更時，傳送推播通知。",
+          "push_indoor_blind_fan": "風扇在無法讀取室內溫度時運轉、Climate Advisor 因此將其停止，以及讀數恢復時，傳送推播通知。",
           "email_briefing": "透過電子郵件傳送完整的每日簡報，包含完整的天氣預報與計畫細節。",
           "email_door_window_pause": "當門或窗戶打開而暫停空調系統時，傳送電子郵件。",
           "email_grace_expired": "當寬限期結束、感測器恢復正常運作時，傳送電子郵件。",
           "email_grace_repause": "當寬限期結束後門窗仍然打開，因而再次暫停空調系統時，傳送電子郵件。",
           "email_occupancy_home": "當有人回到家時，傳送電子郵件。",
-          "email_entity_health": "當已設定的實體（溫控器、氣象來源、感測器、風扇、開關或通知服務）被移除或停止回應時，傳送電子郵件。"
+          "email_entity_health": "當已設定的實體（溫控器、氣象來源、感測器、風扇、開關或通知服務）被移除或停止回應時，傳送電子郵件。",
+          "email_fireplace": "每則壁爐通知都傳送電子郵件（與推播相同的通知）。",
+          "email_override_self_resolved": "溫控器的變更在確認時間內自行恢復時，傳送電子郵件。",
+          "email_indoor_blind_fan": "以電子郵件傳送與推播相同的風扇無室內讀數通知。"
         }
       },
       "advanced": {

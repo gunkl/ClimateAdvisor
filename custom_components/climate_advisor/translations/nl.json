@@ -466,7 +466,7 @@
       },
       "notifications": {
         "title": "Notificatievoorkeuren",
-        "description": "Kies welke notificaties je ontvangt en via welke kanalen. Pushnotificaties gaan naar je mobiele app; e-mailnotificaties lopen via de service send_email.",
+        "description": "Kies welke notificaties je ontvangt en via welke kanalen. Pushnotificaties gaan naar je mobiele app; e-mailnotificaties lopen via de service send_email. Veiligheidsmeldingen (bijvoorbeeld de huisventilator die draait terwijl verwarming of airco aan is) worden altijd gestuurd en hebben geen schakelaar.",
         "data": {
           "briefing_notifications_enabled": "Notificaties dagelijkse briefing",
           "push_briefing": "Push: dagelijkse briefing",
@@ -475,12 +475,21 @@
           "manual_grace_notify": "Push: pauze na handmatige wijziging verlopen",
           "automation_grace_notify": "Push: wachttijd na automatisering verlopen",
           "push_entity_health": "Push: entiteit niet gevonden",
+          "push_grace_expired": "Push: pauze verlopen",
+          "push_grace_repause": "Push: HVAC opnieuw gepauzeerd",
+          "push_fireplace": "Push: haard",
+          "push_hvac_output_stall": "Push: huis buiten comfort",
+          "push_override_self_resolved": "Push: korte wijziging genegeerd",
+          "push_indoor_blind_fan": "Push: ventilator zonder meting",
           "email_briefing": "E-mail: dagelijkse briefing",
           "email_door_window_pause": "E-mail: HVAC gepauzeerd",
           "email_grace_expired": "E-mail: pauze verlopen",
           "email_grace_repause": "E-mail: HVAC opnieuw gepauzeerd",
           "email_occupancy_home": "E-mail: welkom thuis",
-          "email_entity_health": "E-mail: entiteit niet gevonden"
+          "email_entity_health": "E-mail: entiteit niet gevonden",
+          "email_fireplace": "E-mail: haard",
+          "email_override_self_resolved": "E-mail: korte wijziging genegeerd",
+          "email_indoor_blind_fan": "E-mail: ventilator zonder meting"
         },
         "data_description": {
           "briefing_notifications_enabled": "Bij een installatie met meerdere zones moet slechts één zone de geplande dagelijkse briefing als push/e-mail versturen — anders ontvang je een kopie per zone. Zet dit AAN voor precies één zone. „Briefing versturen” onder „Acties” op het dashboard verstuurt altijd, ook als dit uit staat.",
@@ -490,12 +499,21 @@
           "manual_grace_notify": "Stuur een pushnotificatie als de pauze na een handmatige wijziging verloopt en het normale sensorgedrag hervat wordt.",
           "automation_grace_notify": "Stuur een pushnotificatie als de wachttijd na een automatische wijziging verloopt.",
           "push_entity_health": "Stuur een pushnotificatie als een geconfigureerde entiteit (thermostaat, weerbron, sensor, ventilator, schakelaar of notificatieservice) wordt verwijderd of niet meer reageert.",
+          "push_grace_expired": "Stuur een pushnotificatie als een pauze afloopt. De instellingen voor handmatige en automatische pauze kiezen welke pauzes überhaupt melden.",
+          "push_grace_repause": "Stuur een pushnotificatie als de HVAC opnieuw pauzeert omdat een deur of raam nog open is.",
+          "push_fireplace": "Stuur een pushnotificatie over de haard: de kamer bij of boven de bovengrens van je comfortbereik, erg warm, het vuursignaal kwijt of de haard uitgezet. Geldt voor elke haardmelding.",
+          "push_hvac_output_stall": "Stuur een pushnotificatie als het huis al uren buiten je comfortbereik is en verwarming of koeling niet heeft gedraaid. Deze melding wordt nooit gemaild.",
+          "push_override_self_resolved": "Stuur een pushnotificatie als een thermostaatwijziging binnen de bevestigingstijd vanzelf terugging, zodat Climate Advisor die niet als jouw wijziging zag.",
+          "push_indoor_blind_fan": "Stuur een pushnotificatie als de ventilator draait zonder binnentemperatuur, als Climate Advisor hem daarom stopt en als de meting terugkomt.",
           "email_briefing": "Stuur de volledige dagelijkse briefing per e-mail, met alle details van verwachting en plan.",
           "email_door_window_pause": "Stuur een e-mail als de HVAC wordt gepauzeerd door een open deur of raam.",
           "email_grace_expired": "Stuur een e-mail als een pauze verloopt en het normale sensorgedrag hervat wordt.",
           "email_grace_repause": "Stuur een e-mail als de HVAC opnieuw wordt gepauzeerd omdat een deur/raam na afloop van de pauze nog open staat.",
           "email_occupancy_home": "Stuur een e-mail als iemand thuiskomt.",
-          "email_entity_health": "Stuur een e-mail als een geconfigureerde entiteit (thermostaat, weerbron, sensor, ventilator, schakelaar of notificatieservice) wordt verwijderd of niet meer reageert."
+          "email_entity_health": "Stuur een e-mail als een geconfigureerde entiteit (thermostaat, weerbron, sensor, ventilator, schakelaar of notificatieservice) wordt verwijderd of niet meer reageert.",
+          "email_fireplace": "Stuur een e-mail bij elke haardmelding (dezelfde meldingen als de push).",
+          "email_override_self_resolved": "Stuur een e-mail als een thermostaatwijziging binnen de bevestigingstijd vanzelf terugging.",
+          "email_indoor_blind_fan": "Stuur een e-mail bij dezelfde meldingen over de ventilator zonder binnenmeting als de push."
         }
       },
       "advanced": {

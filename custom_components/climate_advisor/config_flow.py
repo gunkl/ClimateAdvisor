@@ -43,9 +43,12 @@ from .const import (
     CONF_EMAIL_BRIEFING,
     CONF_EMAIL_DOOR_WINDOW_PAUSE,
     CONF_EMAIL_ENTITY_HEALTH,
+    CONF_EMAIL_FIREPLACE,
     CONF_EMAIL_GRACE_EXPIRED,
     CONF_EMAIL_GRACE_REPAUSE,
+    CONF_EMAIL_INDOOR_BLIND_FAN,
     CONF_EMAIL_OCCUPANCY_HOME,
+    CONF_EMAIL_OVERRIDE_SELF_RESOLVED,
     CONF_ENERGY_RATE,
     CONF_FAN_ENTITY,
     CONF_FAN_MIN_RUNTIME_PER_HOUR,
@@ -83,7 +86,13 @@ from .const import (
     CONF_PUSH_BRIEFING,
     CONF_PUSH_DOOR_WINDOW_PAUSE,
     CONF_PUSH_ENTITY_HEALTH,
+    CONF_PUSH_FIREPLACE,
+    CONF_PUSH_GRACE_EXPIRED,
+    CONF_PUSH_GRACE_REPAUSE,
+    CONF_PUSH_HVAC_OUTPUT_STALL,
+    CONF_PUSH_INDOOR_BLIND_FAN,
     CONF_PUSH_OCCUPANCY_HOME,
+    CONF_PUSH_OVERRIDE_SELF_RESOLVED,
     CONF_SECOND_CLIMATE_ENTITY,
     CONF_SECOND_HEATING_SYSTEM,
     CONF_SECOND_MAIN_SENSOR_LOCATION,
@@ -2635,6 +2644,31 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         CONF_PUSH_ENTITY_HEALTH,
                         default=current.get(CONF_PUSH_ENTITY_HEALTH, True),
                     ): selector.BooleanSelector(),
+                    # Issue #1881: switches for the notices that had none (default on).
+                    vol.Optional(
+                        CONF_PUSH_GRACE_EXPIRED,
+                        default=current.get(CONF_PUSH_GRACE_EXPIRED, True),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_PUSH_GRACE_REPAUSE,
+                        default=current.get(CONF_PUSH_GRACE_REPAUSE, True),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_PUSH_FIREPLACE,
+                        default=current.get(CONF_PUSH_FIREPLACE, True),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_PUSH_HVAC_OUTPUT_STALL,
+                        default=current.get(CONF_PUSH_HVAC_OUTPUT_STALL, True),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_PUSH_OVERRIDE_SELF_RESOLVED,
+                        default=current.get(CONF_PUSH_OVERRIDE_SELF_RESOLVED, True),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_PUSH_INDOOR_BLIND_FAN,
+                        default=current.get(CONF_PUSH_INDOOR_BLIND_FAN, True),
+                    ): selector.BooleanSelector(),
                     # Email notification toggles
                     vol.Optional(
                         CONF_EMAIL_BRIEFING,
@@ -2659,6 +2693,18 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_EMAIL_ENTITY_HEALTH,
                         default=current.get(CONF_EMAIL_ENTITY_HEALTH, True),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_EMAIL_FIREPLACE,
+                        default=current.get(CONF_EMAIL_FIREPLACE, True),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_EMAIL_OVERRIDE_SELF_RESOLVED,
+                        default=current.get(CONF_EMAIL_OVERRIDE_SELF_RESOLVED, True),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_EMAIL_INDOOR_BLIND_FAN,
+                        default=current.get(CONF_EMAIL_INDOOR_BLIND_FAN, True),
                     ): selector.BooleanSelector(),
                 }
             ),

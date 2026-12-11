@@ -2356,6 +2356,18 @@ class TestNotificationsStep:
         "email_occupancy_home",
         "email_entity_health",
     ]
+    # Issue #1881: the new switches are not in FULL_CONFIG on purpose (an upgraded entry lacks them; missing = on).
+    NEW_1881_KEYS = [
+        "push_grace_expired",
+        "push_grace_repause",
+        "push_fireplace",
+        "email_fireplace",
+        "push_hvac_output_stall",
+        "push_override_self_resolved",
+        "email_override_self_resolved",
+        "push_indoor_blind_fan",
+        "email_indoor_blind_fan",
+    ]
 
     def test_all_notification_keys_in_full_config(self):
         """FULL_CONFIG includes all notification toggle keys."""
@@ -2401,6 +2413,22 @@ class TestNotificationsStep:
         )
         assert data["push_entity_health"] is False
         assert data["email_entity_health"] is False
+
+    def test_1881_switches_default_on_for_an_entry_without_them_and_save(self):
+        """Issue #1881: an upgraded entry (keys missing) shows every new switch on, and a submitted Off persists."""
+        flow, _ = _make_options_flow(dict(FULL_CONFIG))
+        flow.hass.config_entries.async_entries.return_value = []
+        result = asyncio.run(flow.async_step_notifications(None))
+        defaults = {str(k): k.default() for k in result["data_schema"].schema if hasattr(k, "default")}
+        for key in self.NEW_1881_KEYS:
+            assert key not in FULL_CONFIG
+            assert defaults[key] is True, key
+        data = _run_options_flow(
+            dict(FULL_CONFIG),
+            [("async_step_notifications", dict.fromkeys(self.NEW_1881_KEYS, False))],
+        )
+        for key in self.NEW_1881_KEYS:
+            assert data[key] is False, key
 
     def test_briefing_notifications_field_defaults_true_when_only_zone(self):
         """Issue #817 Part 3: sole zone defaults to notifying when the key isn't set yet."""

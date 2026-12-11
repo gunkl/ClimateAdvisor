@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.33"
+VERSION = "1.0.34"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -168,6 +168,35 @@ CONF_EMAIL_GRACE_EXPIRED = "email_grace_expired"
 CONF_EMAIL_GRACE_REPAUSE = "email_grace_repause"
 CONF_EMAIL_OCCUPANCY_HOME = "email_occupancy_home"
 CONF_EMAIL_ENTITY_HEALTH = "email_entity_health"  # Issue #805
+
+# Issue #1881: switches for the notice types that had none (all default on, so a missing key = on; no migration).
+CONF_PUSH_FIREPLACE = "push_fireplace"
+CONF_EMAIL_FIREPLACE = "email_fireplace"
+CONF_PUSH_HVAC_OUTPUT_STALL = "push_hvac_output_stall"  # push only: the stall alert is never emailed
+CONF_PUSH_OVERRIDE_SELF_RESOLVED = "push_override_self_resolved"
+CONF_EMAIL_OVERRIDE_SELF_RESOLVED = "email_override_self_resolved"
+CONF_PUSH_INDOOR_BLIND_FAN = "push_indoor_blind_fan"
+CONF_EMAIL_INDOOR_BLIND_FAN = "email_indoor_blind_fan"
+CONF_PUSH_GRACE_EXPIRED = "push_grace_expired"
+CONF_PUSH_GRACE_REPAUSE = "push_grace_repause"
+
+# Issue #1881: every ``notification_type`` the code sends, with its (push, email) Settings switch keys. ``None`` = that
+# channel is never used for the type, so it has no switch. ``AutomationEngine._notify`` reads ``push_<type>`` /
+# ``email_<type>`` (missing = on). Types in NOTIFICATION_ALWAYS_ON have no switch on purpose: safety notices are always
+# sent. tests/test_notification_switches_1881.py fails when code sends a type listed in neither.
+NOTIFICATION_SWITCHES: dict[str, tuple[str | None, str | None]] = {
+    "briefing": (CONF_PUSH_BRIEFING, CONF_EMAIL_BRIEFING),
+    "door_window_pause": (CONF_PUSH_DOOR_WINDOW_PAUSE, CONF_EMAIL_DOOR_WINDOW_PAUSE),
+    "grace_expired": (CONF_PUSH_GRACE_EXPIRED, CONF_EMAIL_GRACE_EXPIRED),
+    "grace_repause": (CONF_PUSH_GRACE_REPAUSE, CONF_EMAIL_GRACE_REPAUSE),
+    "occupancy_home": (CONF_PUSH_OCCUPANCY_HOME, CONF_EMAIL_OCCUPANCY_HOME),
+    "entity_health": (CONF_PUSH_ENTITY_HEALTH, CONF_EMAIL_ENTITY_HEALTH),
+    "fireplace": (CONF_PUSH_FIREPLACE, CONF_EMAIL_FIREPLACE),  # one pair for all seven fireplace notices (owner)
+    "hvac_output_stall": (CONF_PUSH_HVAC_OUTPUT_STALL, None),
+    "override_self_resolved": (CONF_PUSH_OVERRIDE_SELF_RESOLVED, CONF_EMAIL_OVERRIDE_SELF_RESOLVED),
+    "indoor_blind_fan": (CONF_PUSH_INDOOR_BLIND_FAN, CONF_EMAIL_INDOOR_BLIND_FAN),
+}
+NOTIFICATION_ALWAYS_ON: frozenset[str] = frozenset({"invariant_violation"})
 
 # Issue #817 Part 3: on a multi-zone install, only one zone should send the scheduled daily
 # briefing push/email — otherwise the same person gets one copy per zone. Gates only the
@@ -1908,6 +1937,67 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "notifications",
     },
+    # Issue #1881: switches for notices that had none.
+    "push_grace_expired": {
+        "label": "Push: Grace Expired",
+        "description": (
+            "Send a push notification when a grace period ends. The Manual and Automation Grace Expired"
+            " settings choose which grace periods notify at all."
+        ),
+        "category": "notifications",
+    },
+    "push_grace_repause": {
+        "label": "Push: HVAC Re-paused",
+        "description": "Send a push notification when HVAC is paused again because a door or window is still open.",
+        "category": "notifications",
+    },
+    "push_fireplace": {
+        "label": "Push: Fireplace",
+        "description": (
+            "Send a push notification about the fireplace: the room near or above the top of your comfort range,"
+            " very hot, the fire signal lost, or the fireplace turned off. Covers every fireplace notice."
+        ),
+        "category": "notifications",
+    },
+    "email_fireplace": {
+        "label": "Email: Fireplace",
+        "description": "Send an email for every fireplace notice (the same notices as the push).",
+        "category": "notifications",
+    },
+    "push_hvac_output_stall": {
+        "label": "Push: House Off Target",
+        "description": (
+            "Send a push notification when the house has been outside your comfort range for hours and"
+            " heating or cooling has not run. This notice is never emailed."
+        ),
+        "category": "notifications",
+    },
+    "push_override_self_resolved": {
+        "label": "Push: Brief Change Ignored",
+        "description": (
+            "Send a push notification when a thermostat change went back by itself within the confirmation"
+            " time, so Climate Advisor did not treat it as your change."
+        ),
+        "category": "notifications",
+    },
+    "email_override_self_resolved": {
+        "label": "Email: Brief Change Ignored",
+        "description": "Send an email when a thermostat change went back by itself within the confirmation time.",
+        "category": "notifications",
+    },
+    "push_indoor_blind_fan": {
+        "label": "Push: Fan Without Indoor Reading",
+        "description": (
+            "Send a push notification when the fan runs while no indoor temperature can be read, when"
+            " Climate Advisor stops it for that, and when the reading returns."
+        ),
+        "category": "notifications",
+    },
+    "email_indoor_blind_fan": {
+        "label": "Email: Fan Without Indoor Reading",
+        "description": "Send an email for the same fan-without-indoor-reading notices as the push.",
+        "category": "notifications",
+    },
     "ai_enabled": {
         "label": "Enable AI Features",
         "description": (
@@ -2665,6 +2755,15 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "email_grace_repause": True,
     "email_occupancy_home": True,
     "email_entity_health": True,
+    "push_grace_expired": True,  # Issue #1881
+    "push_grace_repause": True,
+    "push_fireplace": True,
+    "email_fireplace": True,
+    "push_hvac_output_stall": True,
+    "push_override_self_resolved": True,
+    "email_override_self_resolved": True,
+    "push_indoor_blind_fan": True,
+    "email_indoor_blind_fan": True,
     "ai_enabled": DEFAULT_AI_ENABLED,
     "ai_auto_requests_per_day": DEFAULT_AI_AUTO_REQUESTS_PER_DAY,
     "ai_manual_requests_per_day": DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,

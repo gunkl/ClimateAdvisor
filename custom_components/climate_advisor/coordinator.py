@@ -42,6 +42,7 @@ from homeassistant.helpers.event import (
     async_track_time_change,
     async_track_time_interval,
 )
+from homeassistant.helpers.issue_registry import EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, EventIssueRegistryUpdatedData
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -281,6 +282,7 @@ from .const import (
     OUTDOOR_SENSOR_STALE_HOURS,
     PLAN_DAYS_AHEAD,
     PRED_ARCHIVE_HORIZON_HOURS,
+    RECAL_ISSUE_QUIET_DAYS,
     REJECT_ABANDONED,
     REJECT_AC_INSUFFICIENT_MIDDAY_ACTIVITY,
     REJECT_AC_NO_COOL_SETPOINTS,
@@ -554,6 +556,8 @@ from .promise_journal import (
 from .promise_journal import (
     Reading as _PromiseReading,
 )
+from .recal_notice import STATE_KEY as RECAL_NOTICE_STATE_KEY
+from .recal_notice import RecalNotice
 from .record_text import msg_text, split_msg_fields
 from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolerates_deviation
 from .room_balance import LiveRoom
@@ -1937,6 +1941,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._fireplace = FireplaceSession()
         self._fireplace_circ_refused_at: datetime | None = None
         self._thermal_learning_reminded = False  # the 7-day Repairs reminder is raised (in memory; re-derived at start)
+        # Issue #1880: the recalibration notice's last trip and "Ignore forever" flag (saved, RECAL_NOTICE_STATE_KEY)
+        self._recal_notice = RecalNotice()
 
         # HVAC runtime tracking
         self._hvac_on_since: datetime | None = None
@@ -3728,6 +3734,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         self._unsub_listeners.append(self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _on_homeassistant_stop))
 
+        # Issue #1880: the occupant's Unignore of the recalibration notice drops "Ignore forever"; a deleted notice
+        # drops it too (the next trip is a new notice).
+        @callback
+        def _on_issue_registry_updated(event: Event[EventIssueRegistryUpdatedData]) -> None:
+            self._on_recal_issue_updated(event.data)
+
+        self._unsub_listeners.append(
+            self.hass.bus.async_listen(EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, _on_issue_registry_updated)
+        )
+
         self._perf_start()
         self._log_narrow_setpoint_bands()
         _LOGGER.info("Climate Advisor v%s coordinator setup complete", VERSION)
@@ -4030,6 +4046,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._cycle_tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
         self._source_observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
+        self._tick_recal_notice(dt_util.now())  # Issue #1880: delete the recalibration notice after a quiet week
+        try:  # Issue #1880: the install-wide "Ambiguous zone selection" notice, deleted after a quiet week
+            from .zone_registry import expire_ambiguous_issue  # noqa: PLC0415 - local, like the other zone_registry uses here
+
+            expire_ambiguous_issue(self.hass)
+        except Exception:  # noqa: BLE001 - a notice must never break thermal sampling
+            _LOGGER.debug("ambiguous-zone notice expiry failed", exc_info=True)
         if (
             self._fireplace_entity()
             or self._fireplace_session().active
@@ -4356,6 +4379,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1545: the Thermal learning switch and its after-heat tail are the occupant's own setting, restored
         # regardless of date like the flag above (an overnight outage must not turn learning back on early).
         self._thermal_learning = ThermalLearningPause.from_state(state.get(THERMAL_LEARNING_STATE_KEY))
+        self._restore_recal_notice(state.get(RECAL_NOTICE_STATE_KEY))  # Issue #1880, regardless of date
         if self._thermal_learning.enabled:
             self._clear_thermal_learning_reminder()  # a notice left by an earlier run is stale
         else:
@@ -4754,6 +4778,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             },
             "automation_enabled": self._automation_enabled,
             THERMAL_LEARNING_STATE_KEY: self._thermal_learning.to_state(),  # Issue #1545 (additive key)
+            RECAL_NOTICE_STATE_KEY: self._recal_notice_state().to_state(),  # Issue #1880 (additive key)
             FIREPLACE_STATE_KEY: self._fireplace_state_for_save(),  # Issue #1545 Release 2 (additive key)
             "occupancy_mode": self._occupancy_mode,
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
@@ -9270,21 +9295,37 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
 
     def _raise_thermostat_recal_issue(self, alt_name: str | None, since: datetime) -> None:
-        """Create or refresh the zone's ignorable Repairs notice for a recalibration (Issue #1676).
+        """Create or refresh the zone's Repairs notice for a recalibration (Issues #1676, #1880).
 
-        One issue per zone (``thermostat_recalibration_<entry_id>``), persistent so it survives a restart, never fixable
-        (nothing in Climate Advisor to change; the cause is the furnace). Re-creating it refreshes the wording and the
-        time of the latest episode; an issue the occupant ignored stays ignored (HA keeps its dismissal), which is how
-        the note is silenced. Removed with the zone (``async_remove_entry``). Never raises.
+        One issue per zone (``thermostat_recalibration_<entry_id>``), persistent so it survives a restart. Issue #1880
+        (Home Assistant's Repairs pattern): while trips keep coming the notice is only refreshed (wording and time of
+        the latest trip), so one the occupant ignored stays ignored; after ``RECAL_ISSUE_QUIET_DAYS`` without a trip
+        ``_tick_recal_notice`` deletes it, so the next trip is a NEW notice that shows. Fixable: the Fix step offers
+        "It's been fixed", "Ignore until it stops and comes back" and "Ignore forever" (``repairs.py``); ``data``
+        carries the zone. The trip time is saved at once. Removed with the zone (``async_remove_entry``), never on a
+        reload. Never raises.
         """
         entry_id = getattr(self, "_entry_id", None) or "default"
         try:
+            notice = self._recal_notice_state()
+            notice.note_trip(since)
+            issue_id = self._recal_issue_id()
+            existing = ir.async_get(self.hass).async_get_issue(DOMAIN, issue_id)
+            if existing is None or getattr(existing, "issue_id", None) != issue_id:
+                _LOGGER.info("Thermostat recalibration Repairs notice raised: zone=%s", self._zone_log_id())
+            elif existing.dismissed_version is not None:
+                _LOGGER.info(
+                    "Thermostat recalibration Repairs notice refreshed, still ignored by the occupant: zone=%s%s",
+                    self._zone_log_id(),
+                    " (ignored forever)" if notice.ignore_forever else "",
+                )
             local = dt_util.as_local(since)
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
-                f"{ISSUE_THERMOSTAT_RECALIBRATION}_{entry_id}",
-                is_fixable=False,
+                issue_id,
+                data={"entry_id": entry_id},
+                is_fixable=True,
                 is_persistent=True,
                 severity=ir.IssueSeverity.WARNING,
                 translation_key=(
@@ -9300,8 +9341,100 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     ),
                 },
             )
+            self._spawn(self._async_save_state())
         except Exception:  # noqa: BLE001 - a notice must never break the funnel
             _LOGGER.debug("Thermostat recalibration Repairs notice failed", exc_info=True)
+
+    # ---- Issue #1880: the recalibration notice follows Home Assistant's Repairs pattern ---------------------------
+
+    def _recal_issue_id(self) -> str:
+        return f"{ISSUE_THERMOSTAT_RECALIBRATION}_{getattr(self, '_entry_id', None) or 'default'}"
+
+    def _recal_notice_state(self) -> RecalNotice:
+        """The zone's notice state (created on first use for a coordinator built without ``__init__``)."""
+        notice = getattr(self, "_recal_notice", None)
+        if not isinstance(notice, RecalNotice):
+            notice = RecalNotice()
+            self._recal_notice = notice
+        return notice
+
+    def _restore_recal_notice(self, raw: object) -> None:
+        """Restore the last trip and the "Ignore forever" flag (a state file without the key reads as none)."""
+        self._recal_notice = RecalNotice.from_state(raw)
+
+    def _tick_recal_notice(self, now: datetime) -> None:
+        """5-minute tick: delete the recalibration notice when its problem is gone (Issue #1880). Never raises.
+
+        Gone = the guard is switched off (nothing is detected any more), or no trip for ``RECAL_ISSUE_QUIET_DAYS``
+        unless the occupant chose "Ignore forever". A notice with no known trip time (raised by a version before
+        #1880, or the state file was lost) starts its quiet spell now rather than being deleted at once.
+        """
+        try:
+            issue_id = self._recal_issue_id()
+            issue = ir.async_get(self.hass).async_get_issue(DOMAIN, issue_id)
+            if issue is None or getattr(issue, "issue_id", None) != issue_id:  # none (or a registry stand-in)
+                return
+            notice = self._recal_notice_state()
+            if self.config.get(CONF_THERMOSTAT_RECAL_GUARD, DEFAULT_THERMOSTAT_RECAL_GUARD) is False:
+                _LOGGER.info(
+                    "Thermostat recalibration Repairs notice removed: zone=%s (the recalibration guard is off)",
+                    self._zone_log_id(),
+                )
+                notice.ignore_forever = False
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+                self._spawn(self._async_save_state())
+                return
+            if notice.last_trip is None:
+                notice.note_trip(now)
+                _LOGGER.info(
+                    "Thermostat recalibration Repairs notice has no known trip time: zone=%s; its quiet spell starts"
+                    " now",
+                    self._zone_log_id(),
+                )
+                self._spawn(self._async_save_state())
+                return
+            if notice.ignore_forever or not notice.quiet_spell_over(now):
+                return
+            _LOGGER.info(
+                "Thermostat recalibration Repairs notice removed: zone=%s (no trip since %s, %d days); the next trip"
+                " raises a new notice",
+                self._zone_log_id(),
+                notice.last_trip.isoformat(),
+                RECAL_ISSUE_QUIET_DAYS,
+            )
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        except Exception:  # noqa: BLE001 - a notice must never break the tick
+            _LOGGER.debug("Thermostat recalibration notice tick failed", exc_info=True)
+
+    def set_recal_notice_ignore_forever(self, forever: bool) -> None:
+        """The Fix step's choice (Issue #1880): True = "Ignore forever" (never deleted after a quiet spell), False =
+        "Ignore until it stops and comes back" / "It's been fixed". Saved at once."""
+        notice = self._recal_notice_state()
+        if notice.ignore_forever == forever:
+            return
+        notice.ignore_forever = forever
+        _LOGGER.info("Thermostat recalibration Repairs notice: zone=%s ignore_forever=%s", self._zone_log_id(), forever)
+        self._spawn(self._async_save_state())
+
+    def _on_recal_issue_updated(self, data: Mapping[str, Any]) -> None:
+        """Issue registry change (Issue #1880): the occupant's Unignore of this zone's recalibration notice, or its
+        deletion, drops "Ignore forever". Never raises."""
+        try:
+            if data.get("domain") != DOMAIN or data.get("issue_id") != self._recal_issue_id():
+                return
+            if not self._recal_notice_state().ignore_forever:
+                return
+            if data.get("action") == "remove":
+                self.set_recal_notice_ignore_forever(False)
+                return
+            issue = ir.async_get(self.hass).async_get_issue(DOMAIN, self._recal_issue_id())
+            if issue is not None and issue.dismissed_version is None:
+                _LOGGER.info(
+                    "Thermostat recalibration Repairs notice un-ignored by the occupant: zone=%s", self._zone_log_id()
+                )
+                self.set_recal_notice_ignore_forever(False)
+        except Exception:  # noqa: BLE001 - a listener must never raise
+            _LOGGER.debug("Thermostat recalibration notice update failed", exc_info=True)
 
     def _recal_close_learning_windows(self) -> None:
         """Close the learning windows open at the jump so the false reading never enters them (Issue #1676).

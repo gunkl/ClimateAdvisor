@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "区域选择不明确",
-      "description": "Climate Advisor 有多个区域，而一个请求没有说明针对哪个区域：{request}。结果是 {outcome}。发送该请求的程序（脚本、自动化、命令行工具或旧的浏览器标签页）可能正在显示另一个区域的信息。\n\n要修复此问题，请在该请求中添加 `?zone=ENTRY_ID`，其中 ENTRY_ID 是 `GET /api/climate_advisor/status` 所列出的该区域的 `entry_id`。Climate Advisor 仪表板已经这样做了。此通知将在 Climate Advisor 下次启动时清除。"
+      "description": "Climate Advisor 有多个区域，而一个请求没有说明针对哪个区域：{request}。结果是 {outcome}。发送该请求的程序（脚本、自动化、命令行工具或旧的浏览器标签页）可能正在显示另一个区域的信息。\n\n要修复此问题，请在该请求中添加 `?zone=ENTRY_ID`，其中 ENTRY_ID 是 `GET /api/climate_advisor/status` 所列出的该区域的 `entry_id`。Climate Advisor 仪表板已经这样做了。连续 7 天没有此类请求后，此通知会被移除；再次发生时会显示新的通知。"
     },
     "ai_settings_unified": {
       "title": "AI 设置现在适用于所有区域",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "暖气停止后温控器读数过高",
-      "description": "{time}，{zone} 的暖气在房间达到设定温度之前停止，{thermostat} 的读数跳高了几度。这通常表示炉子过热，过热安全保护将其关闭；随后温控器会重新校准 10 到 40 分钟。在其稳定之前，Climate Advisor 改用 {sensor} 读取房间温度，并把错误读数排除在学习之外。\n\n如果经常发生，请检修炉子：滤网脏堵或出风口被挡住是常见原因。忽略此通知即可不再看到；Climate Advisor 会继续以同样方式处理。"
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "暖气停止后温控器读数过高",
+            "description": "{time}，{zone} 的暖气在房间达到设定温度之前停止，{thermostat} 的读数跳高了几度。这通常表示炉子过热，过热安全保护将其关闭；随后温控器会重新校准 10 到 40 分钟。在其稳定之前，Climate Advisor 改用 {sensor} 读取房间温度，并把错误读数排除在学习之外。\n\n如果经常发生，请检修炉子：滤网脏堵或出风口被挡住是常见原因。连续 7 天没有再次这样停机后，此通知会被移除；再次发生时会显示新的通知。",
+            "menu_options": {
+              "fixed": "已修好",
+              "ignore_until_back": "忽略，直到停止后再次出现",
+              "ignore_forever": "永久忽略"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "已忽略通知。可以在已忽略的修复中重新显示。"
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "暖气停止后温控器读数过高",
-      "description": "{time}，{zone} 的暖气在房间达到设定温度之前停止，{thermostat} 的读数跳高了几度。这通常表示炉子过热，过热安全保护将其关闭；随后温控器会重新校准 10 到 40 分钟。Climate Advisor 会把错误读数排除在学习之外，但此区域没有其他温度传感器可在此期间读取房间温度：请在 温度来源 中添加睡眠传感器或专用室内传感器。\n\n如果经常发生，请检修炉子：滤网脏堵或出风口被挡住是常见原因。忽略此通知即可不再看到。"
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "暖气停止后温控器读数过高",
+            "description": "{time}，{zone} 的暖气在房间达到设定温度之前停止，{thermostat} 的读数跳高了几度。这通常表示炉子过热，过热安全保护将其关闭；随后温控器会重新校准 10 到 40 分钟。Climate Advisor 会把错误读数排除在学习之外，但此区域没有其他温度传感器可在此期间读取房间温度：请在 温度来源 中添加睡眠传感器或专用室内传感器。\n\n如果经常发生，请检修炉子：滤网脏堵或出风口被挡住是常见原因。连续 7 天没有再次这样停机后，此通知会被移除；再次发生时会显示新的通知。",
+            "menu_options": {
+              "fixed": "已修好",
+              "ignore_until_back": "忽略，直到停止后再次出现",
+              "ignore_forever": "永久忽略"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "已忽略通知。可以在已忽略的修复中重新显示。"
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "热学习已暂停超过一周",

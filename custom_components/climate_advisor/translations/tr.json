@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "Belirsiz bölge seçimi",
-      "description": "Climate Advisor'ın birden fazla bölgesi var ve bir istek hangi bölge için olduğunu belirtmedi: {request}. Sonuç: {outcome}. İsteği gönderen şey (bir betik, bir otomasyon, bir komut satırı aracı veya eski bir tarayıcı sekmesi) başka bir bölgenin bilgilerini gösteriyor olabilir.\n\nDüzeltmek için o isteğe `?zone=ENTRY_ID` ekleyin; ENTRY_ID, `GET /api/climate_advisor/status` ile listelenen bölgenin `entry_id` değeridir. Climate Advisor panoları bunu zaten yapar. Bu bildirim Climate Advisor'ın bir sonraki başlatılışında kaybolur."
+      "description": "Climate Advisor'ın birden fazla bölgesi var ve bir istek hangi bölge için olduğunu belirtmedi: {request}. Sonuç: {outcome}. İsteği gönderen şey (bir betik, bir otomasyon, bir komut satırı aracı veya eski bir tarayıcı sekmesi) başka bir bölgenin bilgilerini gösteriyor olabilir.\n\nDüzeltmek için o isteğe `?zone=ENTRY_ID` ekleyin; ENTRY_ID, `GET /api/climate_advisor/status` ile listelenen bölgenin `entry_id` değeridir. Climate Advisor panoları bunu zaten yapar. Bu bildirim 7 gün boyunca böyle bir istek gelmezse kaldırılır ve yeniden olursa yeni bir bildirim gösterilir."
     },
     "ai_settings_unified": {
       "title": "Yapay zekâ ayarları artık tüm bölgeler için geçerli",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "Isıtma durduktan sonra termostat değeri çok yüksek",
-      "description": "{time} saatinde {zone} bölgesindeki ısıtma oda ayar noktasına ulaşmadan durdu ve {thermostat} birkaç derece yüksek bir değere sıçradı. Bu genellikle kombinin aşırı ısındığı ve aşırı ısınma emniyetinin onu kapattığı anlamına gelir; ardından termostat 10 ila 40 dakika kendini yeniden kalibre eder. Oturana kadar Climate Advisor odayı {sensor} üzerinden okur ve yanlış değerleri öğrendiklerinin dışında tutar.\n\nBu sık oluyorsa kombiyi kontrol ettirin: kirli filtre veya kapanmış menfezler yaygın nedenlerdir. Artık görmemek için bu bildirimi yok sayın; Climate Advisor durumu aynı şekilde yönetmeye devam eder."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Isıtma durduktan sonra termostat değeri çok yüksek",
+            "description": "{time} saatinde {zone} bölgesindeki ısıtma oda ayar noktasına ulaşmadan durdu ve {thermostat} birkaç derece yüksek bir değere sıçradı. Bu genellikle kombinin aşırı ısındığı ve aşırı ısınma emniyetinin onu kapattığı anlamına gelir; ardından termostat 10 ila 40 dakika kendini yeniden kalibre eder. Oturana kadar Climate Advisor odayı {sensor} üzerinden okur ve yanlış değerleri öğrendiklerinin dışında tutar.\n\nBu sık oluyorsa kombiyi kontrol ettirin: kirli filtre veya kapanmış menfezler yaygın nedenlerdir. Bu bildirim 7 gün boyunca böyle bir kapanma olmazsa kaldırılır ve yeniden olursa yeni bir bildirim gösterilir.",
+            "menu_options": {
+              "fixed": "Onarıldı",
+              "ignore_until_back": "Durup yeniden başlayana kadar yok say",
+              "ignore_forever": "Her zaman yok say"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Bildirim yok sayıldı. Yok sayılan onarımlardan yeniden gösterebilirsiniz."
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "Isıtma durduktan sonra termostat değeri çok yüksek",
-      "description": "{time} saatinde {zone} bölgesindeki ısıtma oda ayar noktasına ulaşmadan durdu ve {thermostat} birkaç derece yüksek bir değere sıçradı. Bu genellikle kombinin aşırı ısındığı ve aşırı ısınma emniyetinin onu kapattığı anlamına gelir; ardından termostat 10 ila 40 dakika kendini yeniden kalibre eder. Climate Advisor yanlış değerleri öğrendiklerinin dışında tutar, ancak bu bölgede bu arada odayı okuyacak başka bir sıcaklık sensörü yok: Sıcaklık kaynakları bölümünden bir uyku sensörü veya ayrı bir iç mekân sensörü ekleyin.\n\nBu sık oluyorsa kombiyi kontrol ettirin: kirli filtre veya kapanmış menfezler yaygın nedenlerdir. Artık görmemek için bu bildirimi yok sayın."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Isıtma durduktan sonra termostat değeri çok yüksek",
+            "description": "{time} saatinde {zone} bölgesindeki ısıtma oda ayar noktasına ulaşmadan durdu ve {thermostat} birkaç derece yüksek bir değere sıçradı. Bu genellikle kombinin aşırı ısındığı ve aşırı ısınma emniyetinin onu kapattığı anlamına gelir; ardından termostat 10 ila 40 dakika kendini yeniden kalibre eder. Climate Advisor yanlış değerleri öğrendiklerinin dışında tutar, ancak bu bölgede bu arada odayı okuyacak başka bir sıcaklık sensörü yok: Sıcaklık kaynakları bölümünden bir uyku sensörü veya ayrı bir iç mekân sensörü ekleyin.\n\nBu sık oluyorsa kombiyi kontrol ettirin: kirli filtre veya kapanmış menfezler yaygın nedenlerdir. Bu bildirim 7 gün boyunca böyle bir kapanma olmazsa kaldırılır ve yeniden olursa yeni bir bildirim gösterilir.",
+            "menu_options": {
+              "fixed": "Onarıldı",
+              "ignore_until_back": "Durup yeniden başlayana kadar yok say",
+              "ignore_forever": "Her zaman yok say"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Bildirim yok sayıldı. Yok sayılan onarımlardan yeniden gösterebilirsiniz."
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "Isıl öğrenme bir haftadan uzun süredir duraklatılmış durumda",

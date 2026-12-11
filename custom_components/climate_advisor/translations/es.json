@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "Selección de zona ambigua",
-      "description": "Climate Advisor tiene más de una zona y una solicitud no indicó para qué zona era: {request}. Se resolvió así: {outcome}. Lo que la envió (un script, una automatización, una herramienta de línea de comandos o una pestaña antigua del navegador) puede estar mostrando la información de otra zona.\n\nPara solucionarlo, añade `?zone=ENTRY_ID` a esa solicitud, donde ENTRY_ID es el `entry_id` de la zona tal como lo lista `GET /api/climate_advisor/status`. Los paneles de Climate Advisor ya lo hacen. Este aviso desaparece la próxima vez que se inicie Climate Advisor."
+      "description": "Climate Advisor tiene más de una zona y una solicitud no indicó para qué zona era: {request}. Se resolvió así: {outcome}. Lo que la envió (un script, una automatización, una herramienta de línea de comandos o una pestaña antigua del navegador) puede estar mostrando la información de otra zona.\n\nPara solucionarlo, añade `?zone=ENTRY_ID` a esa solicitud, donde ENTRY_ID es el `entry_id` de la zona tal como lo lista `GET /api/climate_advisor/status`. Los paneles de Climate Advisor ya lo hacen. Este aviso se retira tras 7 días sin solicitudes de este tipo, y aparece uno nuevo si vuelve a ocurrir."
     },
     "ai_settings_unified": {
       "title": "Los ajustes de IA ahora se aplican a todas las zonas",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "Lectura del termostato demasiado alta tras parar la calefacción",
-      "description": "A las {time} la calefacción de {zone} se paró antes de que la habitación llegara a la consigna, y {thermostat} saltó a una lectura varios grados demasiado alta. Esto suele significar que la caldera se sobrecalentó y su seguridad por sobretemperatura la apagó; después, el termostato se recalibra durante 10 a 40 minutos. Hasta que se estabilice, Climate Advisor lee la habitación desde {sensor} y deja las lecturas falsas fuera de lo que aprende.\n\nSi ocurre a menudo, haz revisar la caldera: un filtro sucio o rejillas tapadas son causas habituales. Ignora este aviso para dejar de verlo; Climate Advisor lo seguirá gestionando igual."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Lectura del termostato demasiado alta tras parar la calefacción",
+            "description": "A las {time} la calefacción de {zone} se paró antes de que la habitación llegara a la consigna, y {thermostat} saltó a una lectura varios grados demasiado alta. Esto suele significar que la caldera se sobrecalentó y su seguridad por sobretemperatura la apagó; después, el termostato se recalibra durante 10 a 40 minutos. Hasta que se estabilice, Climate Advisor lee la habitación desde {sensor} y deja las lecturas falsas fuera de lo que aprende.\n\nSi ocurre a menudo, haz revisar la caldera: un filtro sucio o rejillas tapadas son causas habituales. Este aviso se retira tras 7 días sin otro corte así, y aparece uno nuevo si vuelve a ocurrir.",
+            "menu_options": {
+              "fixed": "Ya está arreglado",
+              "ignore_until_back": "Ignorar hasta que pare y vuelva",
+              "ignore_forever": "Ignorar para siempre"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Aviso ignorado. Puedes volver a mostrarlo desde las reparaciones ignoradas."
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "Lectura del termostato demasiado alta tras parar la calefacción",
-      "description": "A las {time} la calefacción de {zone} se paró antes de que la habitación llegara a la consigna, y {thermostat} saltó a una lectura varios grados demasiado alta. Esto suele significar que la caldera se sobrecalentó y su seguridad por sobretemperatura la apagó; después, el termostato se recalibra durante 10 a 40 minutos. Climate Advisor deja las lecturas falsas fuera de lo que aprende, pero esta zona no tiene otro sensor de temperatura para leer la habitación mientras tanto: añade un sensor de noche o un sensor interior dedicado en Fuentes de temperatura.\n\nSi ocurre a menudo, haz revisar la caldera: un filtro sucio o rejillas tapadas son causas habituales. Ignora este aviso para dejar de verlo."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Lectura del termostato demasiado alta tras parar la calefacción",
+            "description": "A las {time} la calefacción de {zone} se paró antes de que la habitación llegara a la consigna, y {thermostat} saltó a una lectura varios grados demasiado alta. Esto suele significar que la caldera se sobrecalentó y su seguridad por sobretemperatura la apagó; después, el termostato se recalibra durante 10 a 40 minutos. Climate Advisor deja las lecturas falsas fuera de lo que aprende, pero esta zona no tiene otro sensor de temperatura para leer la habitación mientras tanto: añade un sensor de noche o un sensor interior dedicado en Fuentes de temperatura.\n\nSi ocurre a menudo, haz revisar la caldera: un filtro sucio o rejillas tapadas son causas habituales. Este aviso se retira tras 7 días sin otro corte así, y aparece uno nuevo si vuelve a ocurrir.",
+            "menu_options": {
+              "fixed": "Ya está arreglado",
+              "ignore_until_back": "Ignorar hasta que pare y vuelva",
+              "ignore_forever": "Ignorar para siempre"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Aviso ignorado. Puedes volver a mostrarlo desde las reparaciones ignoradas."
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "El aprendizaje térmico lleva en pausa más de una semana",

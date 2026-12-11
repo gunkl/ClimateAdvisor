@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "Selezione della zona ambigua",
-      "description": "Climate Advisor ha più di una zona e una richiesta non indicava per quale zona fosse: {request}. È stata {outcome}. Ciò che l’ha inviata (uno script, un’automazione, uno strumento da riga di comando o una vecchia scheda del browser) potrebbe mostrare le informazioni di un’altra zona.\n\nPer risolvere, aggiungi `?zone=ENTRY_ID` a quella richiesta, dove ENTRY_ID è l’`entry_id` della zona come elencato da `GET /api/climate_advisor/status`. Le dashboard di Climate Advisor lo fanno già. Questo avviso scompare al prossimo avvio di Climate Advisor."
+      "description": "Climate Advisor ha più di una zona e una richiesta non indicava per quale zona fosse: {request}. È stata {outcome}. Ciò che l’ha inviata (uno script, un’automazione, uno strumento da riga di comando o una vecchia scheda del browser) potrebbe mostrare le informazioni di un’altra zona.\n\nPer risolvere, aggiungi `?zone=ENTRY_ID` a quella richiesta, dove ENTRY_ID è l’`entry_id` della zona come elencato da `GET /api/climate_advisor/status`. Le dashboard di Climate Advisor lo fanno già. Questo avviso viene rimosso dopo 7 giorni senza richieste di questo tipo, e ne compare uno nuovo se succede di nuovo."
     },
     "ai_settings_unified": {
       "title": "Le impostazioni IA ora valgono per tutte le zone",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "Lettura del termostato troppo alta dopo lo stop del riscaldamento",
-      "description": "Alle {time} il riscaldamento in {zone} si è fermato prima che la stanza raggiungesse il setpoint, e {thermostat} è salito a un valore di diversi gradi troppo alto. Di solito significa che la caldaia si è surriscaldata e la sicurezza di sovratemperatura l’ha spenta; poi il termostato si ricalibra per 10-40 minuti. Finché non si stabilizza, Climate Advisor legge la stanza da {sensor} ed esclude le letture false da ciò che impara.\n\nSe succede spesso, fai controllare la caldaia: un filtro sporco o bocchette ostruite sono cause frequenti. Ignora questo avviso per non vederlo più; Climate Advisor continua a gestirlo allo stesso modo."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Lettura del termostato troppo alta dopo lo stop del riscaldamento",
+            "description": "Alle {time} il riscaldamento in {zone} si è fermato prima che la stanza raggiungesse il setpoint, e {thermostat} è salito a un valore di diversi gradi troppo alto. Di solito significa che la caldaia si è surriscaldata e la sicurezza di sovratemperatura l’ha spenta; poi il termostato si ricalibra per 10-40 minuti. Finché non si stabilizza, Climate Advisor legge la stanza da {sensor} ed esclude le letture false da ciò che impara.\n\nSe succede spesso, fai controllare la caldaia: un filtro sporco o bocchette ostruite sono cause frequenti. Questo avviso viene rimosso dopo 7 giorni senza un altro arresto simile, e ne compare uno nuovo se succede di nuovo.",
+            "menu_options": {
+              "fixed": "È stato riparato",
+              "ignore_until_back": "Ignora finché non smette e ricompare",
+              "ignore_forever": "Ignora per sempre"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Avviso ignorato. Puoi mostrarlo di nuovo dalle riparazioni ignorate."
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "Lettura del termostato troppo alta dopo lo stop del riscaldamento",
-      "description": "Alle {time} il riscaldamento in {zone} si è fermato prima che la stanza raggiungesse il setpoint, e {thermostat} è salito a un valore di diversi gradi troppo alto. Di solito significa che la caldaia si è surriscaldata e la sicurezza di sovratemperatura l’ha spenta; poi il termostato si ricalibra per 10-40 minuti. Climate Advisor esclude le letture false da ciò che impara, ma questa zona non ha un altro sensore di temperatura per leggere la stanza nel frattempo: aggiungi un sensore notturno o un sensore interno dedicato in Sorgenti di temperatura.\n\nSe succede spesso, fai controllare la caldaia: un filtro sporco o bocchette ostruite sono cause frequenti. Ignora questo avviso per non vederlo più."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Lettura del termostato troppo alta dopo lo stop del riscaldamento",
+            "description": "Alle {time} il riscaldamento in {zone} si è fermato prima che la stanza raggiungesse il setpoint, e {thermostat} è salito a un valore di diversi gradi troppo alto. Di solito significa che la caldaia si è surriscaldata e la sicurezza di sovratemperatura l’ha spenta; poi il termostato si ricalibra per 10-40 minuti. Climate Advisor esclude le letture false da ciò che impara, ma questa zona non ha un altro sensore di temperatura per leggere la stanza nel frattempo: aggiungi un sensore notturno o un sensore interno dedicato in Sorgenti di temperatura.\n\nSe succede spesso, fai controllare la caldaia: un filtro sporco o bocchette ostruite sono cause frequenti. Questo avviso viene rimosso dopo 7 giorni senza un altro arresto simile, e ne compare uno nuovo se succede di nuovo.",
+            "menu_options": {
+              "fixed": "È stato riparato",
+              "ignore_until_back": "Ignora finché non smette e ricompare",
+              "ignore_forever": "Ignora per sempre"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Avviso ignorato. Puoi mostrarlo di nuovo dalle riparazioni ignorate."
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "L’apprendimento termico è in pausa da più di una settimana",

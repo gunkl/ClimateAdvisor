@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "Sélection de zone ambiguë",
-      "description": "Climate Advisor a plusieurs zones, et une requête n’indiquait pas la zone concernée : {request}. Elle a été {outcome}. L’émetteur (un script, une automatisation, un outil en ligne de commande ou un ancien onglet de navigateur) affiche peut-être les informations d’une autre zone.\n\nPour corriger, ajoutez `?zone=ENTRY_ID` à cette requête, où ENTRY_ID est l’`entry_id` de la zone, tel que listé par `GET /api/climate_advisor/status`. Les tableaux de bord Climate Advisor le font déjà. Cet avis disparaît au prochain démarrage de Climate Advisor."
+      "description": "Climate Advisor a plusieurs zones, et une requête n’indiquait pas la zone concernée : {request}. Elle a été {outcome}. L’émetteur (un script, une automatisation, un outil en ligne de commande ou un ancien onglet de navigateur) affiche peut-être les informations d’une autre zone.\n\nPour corriger, ajoutez `?zone=ENTRY_ID` à cette requête, où ENTRY_ID est l’`entry_id` de la zone, tel que listé par `GET /api/climate_advisor/status`. Les tableaux de bord Climate Advisor le font déjà. Cet avis est retiré après 7 jours sans requête de ce type, et un nouvel avis s’affiche si cela se reproduit."
     },
     "ai_settings_unified": {
       "title": "Les paramètres d’IA s’appliquent désormais à toutes les zones",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "Thermostat trop élevé après l’arrêt du chauffage",
-      "description": "À {time}, le chauffage de {zone} s’est arrêté avant que la pièce atteigne la consigne, et {thermostat} a sauté à une valeur trop élevée de plusieurs degrés. Cela signifie généralement que la chaudière a surchauffé et que sa sécurité de surchauffe l’a coupée ; le thermostat se recalibre ensuite pendant 10 à 40 minutes. Jusqu’à ce qu’il se stabilise, Climate Advisor lit la pièce depuis {sensor} et exclut les fausses valeurs de ce qu’il apprend.\n\nSi cela arrive souvent, faites vérifier la chaudière : un filtre encrassé ou des bouches obstruées en sont des causes fréquentes. Ignorez cet avis pour ne plus le voir ; Climate Advisor continue à gérer la situation de la même façon."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Thermostat trop élevé après l’arrêt du chauffage",
+            "description": "À {time}, le chauffage de {zone} s’est arrêté avant que la pièce atteigne la consigne, et {thermostat} a sauté à une valeur trop élevée de plusieurs degrés. Cela signifie généralement que la chaudière a surchauffé et que sa sécurité de surchauffe l’a coupée ; le thermostat se recalibre ensuite pendant 10 à 40 minutes. Jusqu’à ce qu’il se stabilise, Climate Advisor lit la pièce depuis {sensor} et exclut les fausses valeurs de ce qu’il apprend.\n\nSi cela arrive souvent, faites vérifier la chaudière : un filtre encrassé ou des bouches obstruées en sont des causes fréquentes. Cet avis est retiré après 7 jours sans nouvelle coupure, et un nouvel avis s’affiche si cela se reproduit.",
+            "menu_options": {
+              "fixed": "C’est réparé",
+              "ignore_until_back": "Ignorer jusqu’à ce que ça cesse puis revienne",
+              "ignore_forever": "Ignorer définitivement"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Avis ignoré. Vous pouvez l’afficher à nouveau depuis les réparations ignorées."
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostat trop élevé après l’arrêt du chauffage",
-      "description": "À {time}, le chauffage de {zone} s’est arrêté avant que la pièce atteigne la consigne, et {thermostat} a sauté à une valeur trop élevée de plusieurs degrés. Cela signifie généralement que la chaudière a surchauffé et que sa sécurité de surchauffe l’a coupée ; le thermostat se recalibre ensuite pendant 10 à 40 minutes. Climate Advisor exclut les fausses valeurs de ce qu’il apprend, mais cette zone n’a pas d’autre capteur de température pour lire la pièce entre-temps : ajoutez un capteur de nuit ou un capteur intérieur dédié dans Sources de température.\n\nSi cela arrive souvent, faites vérifier la chaudière : un filtre encrassé ou des bouches obstruées en sont des causes fréquentes. Ignorez cet avis pour ne plus le voir."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Thermostat trop élevé après l’arrêt du chauffage",
+            "description": "À {time}, le chauffage de {zone} s’est arrêté avant que la pièce atteigne la consigne, et {thermostat} a sauté à une valeur trop élevée de plusieurs degrés. Cela signifie généralement que la chaudière a surchauffé et que sa sécurité de surchauffe l’a coupée ; le thermostat se recalibre ensuite pendant 10 à 40 minutes. Climate Advisor exclut les fausses valeurs de ce qu’il apprend, mais cette zone n’a pas d’autre capteur de température pour lire la pièce entre-temps : ajoutez un capteur de nuit ou un capteur intérieur dédié dans Sources de température.\n\nSi cela arrive souvent, faites vérifier la chaudière : un filtre encrassé ou des bouches obstruées en sont des causes fréquentes. Cet avis est retiré après 7 jours sans nouvelle coupure, et un nouvel avis s’affiche si cela se reproduit.",
+            "menu_options": {
+              "fixed": "C’est réparé",
+              "ignore_until_back": "Ignorer jusqu’à ce que ça cesse puis revienne",
+              "ignore_forever": "Ignorer définitivement"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Avis ignoré. Vous pouvez l’afficher à nouveau depuis les réparations ignorées."
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "L’apprentissage thermique est en pause depuis plus d’une semaine",

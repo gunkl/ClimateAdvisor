@@ -750,20 +750,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
     ir.async_delete_issue(hass, DOMAIN, "weather_entity_not_found")
     ir.async_delete_issue(hass, DOMAIN, "reload_needed")
 
-    # Issue #813: zone_resolution_ambiguous is_persistent=True, so it survives
-    # an HA restart in .storage/repairs.issue_registry — an install that had
-    # it raised under the OLD unconditional-at-setup logic (any 2+ zone
-    # install, regardless of whether ambiguity ever actually occurred) would
-    # otherwise keep showing that stale card forever after upgrading to this
-    # fix, since the new code only ever CREATES it when get_default_coordinator()
-    # actually takes the ambiguous fallback (see zone_registry.py) and never
-    # explicitly clears a pre-existing one. Clear unconditionally on every
-    # setup — safe/idempotent (no-op if absent, same as the two deletes
-    # above) — and let it be re-raised only if this session's requests
-    # actually hit the ambiguous path again. This also gives the card correct
-    # "fresh start each restart" semantics going forward, not just a one-time
-    # migration.
-    ir.async_delete_issue(hass, DOMAIN, "zone_resolution_ambiguous")
+    # Issue #1880 (Home Assistant's Repairs pattern): the "Ambiguous zone selection" card is no longer deleted at
+    # every setup (Issue #813 did that, so a reload brought back a card the occupant had ignored). It is deleted
+    # when its problem is gone: no request without a zone for ZONE_AMBIGUOUS_QUIET_DAYS (each zone's 5-minute tick,
+    # zone_registry.expire_ambiguous_issue) or the install is down to one zone, checked here too so a card left on
+    # a single-zone install clears at the next start.
+    if zone_registry.active_zone_count(hass) <= 1:
+        zone_registry.clear_ambiguous_issue(hass)
 
     # Issue #573: any setup (reload or HA restart) means whatever was saved via
     # the options flow is now the active config — clear the "reload needed"
@@ -974,6 +967,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650
+    # Issue #1880: the install is down to one zone: the "Ambiguous zone selection" card's problem is gone.
+    if zone_registry.active_zone_count(hass, excluding=entry.entry_id) <= 1:
+        zone_registry.clear_ambiguous_issue(hass)
     # Issue #1546: the zone's manual-change grace deadlines (kept across a reload) go with it.
     grace_stores = hass.data.get(f"{DOMAIN}_source_grace")
     if isinstance(grace_stores, dict):
@@ -995,18 +991,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEnt
     # not depend on that ordering.
     remaining = [eid for eid in zone_registry.loaded_zones(hass) if eid != entry.entry_id]
 
-    # Issue #796 Transitional Safety Window: clear side of the
-    # zone_resolution_ambiguous Repairs issue raised in async_setup_entry()
-    # above. Its own standalone check against the <= 1 threshold — NOT nested
-    # inside the "if not remaining:" block below, which only fires at
-    # exactly 0 remaining zones (a different threshold, used for the
-    # domain-wide service/panel teardown that block owns). Going from 2 zones
-    # to 1 must clear this issue even though that block doesn't fire yet.
-    if len(remaining) <= 1:
-        ir.async_delete_issue(hass, DOMAIN, "zone_resolution_ambiguous")
-        # Clear zone_registry's WARNING throttle state in lockstep with the
-        # Repairs issue above — see reset_warning_state()'s docstring.
-        zone_registry.reset_warning_state(hass)
+    # Issue #796 Transitional Safety Window: clear side of the zone_resolution_ambiguous Repairs issue once the
+    # install is down to one zone. Issue #1880: counted from the configured, not-disabled zones (this one included),
+    # not from the zones still loaded, so reloading one zone of a two-zone install (remaining loaded = 1) does not
+    # delete a card the occupant ignored. Disabling a zone counts it out (disabled_by is set before the unload); a
+    # deletion is handled in async_remove_entry, where the deleted zone is already out of the list.
+    if zone_registry.active_zone_count(hass) <= 1:
+        zone_registry.clear_ambiguous_issue(hass)
 
     # The log-capture handler is process-wide, not per-entry — only detach it
     # once no other config entries (this integration is effectively single-

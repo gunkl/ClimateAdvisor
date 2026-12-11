@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "Niejednoznaczny wybór strefy",
-      "description": "Climate Advisor ma więcej niż jedną strefę, a żądanie nie wskazało, której strefy dotyczy: {request}. Wynik: {outcome}. Cokolwiek je wysłało (skrypt, automatyzacja, narzędzie wiersza poleceń lub stara karta przeglądarki), może pokazywać informacje innej strefy.\n\nAby to naprawić, dodaj do tego żądania `?zone=ENTRY_ID`, gdzie ENTRY_ID to `entry_id` strefy wymienione przez `GET /api/climate_advisor/status`. Pulpity Climate Advisor już to robią. To powiadomienie zniknie przy następnym uruchomieniu Climate Advisor."
+      "description": "Climate Advisor ma więcej niż jedną strefę, a żądanie nie wskazało, której strefy dotyczy: {request}. Wynik: {outcome}. Cokolwiek je wysłało (skrypt, automatyzacja, narzędzie wiersza poleceń lub stara karta przeglądarki), może pokazywać informacje innej strefy.\n\nAby to naprawić, dodaj do tego żądania `?zone=ENTRY_ID`, gdzie ENTRY_ID to `entry_id` strefy wymienione przez `GET /api/climate_advisor/status`. Pulpity Climate Advisor już to robią. To powiadomienie zostanie usunięte po 7 dniach bez takiego żądania, a jeśli to się powtórzy, pojawi się nowe."
     },
     "ai_settings_unified": {
       "title": "Ustawienia AI dotyczą teraz wszystkich stref",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "Termostat pokazuje za dużo po zatrzymaniu ogrzewania",
-      "description": "O {time} ogrzewanie w strefie {zone} zatrzymało się, zanim pomieszczenie osiągnęło nastawę, a {thermostat} skoczył do wartości zawyżonej o kilka stopni. Zwykle oznacza to, że piec się przegrzał i zabezpieczenie przed przegrzaniem go wyłączyło; potem termostat kalibruje się przez 10–40 minut. Do czasu stabilizacji Climate Advisor odczytuje pomieszczenie z {sensor} i pomija fałszywe odczyty w nauce.\n\nJeśli zdarza się to często, zleć przegląd pieca: brudny filtr lub zasłonięte kratki to częste przyczyny. Zignoruj to powiadomienie, aby przestać je widzieć; Climate Advisor nadal postępuje tak samo."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Termostat pokazuje za dużo po zatrzymaniu ogrzewania",
+            "description": "O {time} ogrzewanie w strefie {zone} zatrzymało się, zanim pomieszczenie osiągnęło nastawę, a {thermostat} skoczył do wartości zawyżonej o kilka stopni. Zwykle oznacza to, że piec się przegrzał i zabezpieczenie przed przegrzaniem go wyłączyło; potem termostat kalibruje się przez 10–40 minut. Do czasu stabilizacji Climate Advisor odczytuje pomieszczenie z {sensor} i pomija fałszywe odczyty w nauce.\n\nJeśli zdarza się to często, zleć przegląd pieca: brudny filtr lub zasłonięte kratki to częste przyczyny. To powiadomienie zostanie usunięte po 7 dniach bez kolejnego takiego wyłączenia, a jeśli to się powtórzy, pojawi się nowe.",
+            "menu_options": {
+              "fixed": "Zostało naprawione",
+              "ignore_until_back": "Ignoruj, aż ustanie i wróci",
+              "ignore_forever": "Ignoruj na zawsze"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Powiadomienie zignorowane. Możesz je znowu pokazać w zignorowanych naprawach."
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "Termostat pokazuje za dużo po zatrzymaniu ogrzewania",
-      "description": "O {time} ogrzewanie w strefie {zone} zatrzymało się, zanim pomieszczenie osiągnęło nastawę, a {thermostat} skoczył do wartości zawyżonej o kilka stopni. Zwykle oznacza to, że piec się przegrzał i zabezpieczenie przed przegrzaniem go wyłączyło; potem termostat kalibruje się przez 10–40 minut. Climate Advisor pomija fałszywe odczyty w nauce, ale ta strefa nie ma innego czujnika temperatury, z którego można w tym czasie odczytać pomieszczenie: dodaj czujnik snu lub osobny czujnik wewnętrzny w sekcji Źródła temperatury.\n\nJeśli zdarza się to często, zleć przegląd pieca: brudny filtr lub zasłonięte kratki to częste przyczyny. Zignoruj to powiadomienie, aby przestać je widzieć."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Termostat pokazuje za dużo po zatrzymaniu ogrzewania",
+            "description": "O {time} ogrzewanie w strefie {zone} zatrzymało się, zanim pomieszczenie osiągnęło nastawę, a {thermostat} skoczył do wartości zawyżonej o kilka stopni. Zwykle oznacza to, że piec się przegrzał i zabezpieczenie przed przegrzaniem go wyłączyło; potem termostat kalibruje się przez 10–40 minut. Climate Advisor pomija fałszywe odczyty w nauce, ale ta strefa nie ma innego czujnika temperatury, z którego można w tym czasie odczytać pomieszczenie: dodaj czujnik snu lub osobny czujnik wewnętrzny w sekcji Źródła temperatury.\n\nJeśli zdarza się to często, zleć przegląd pieca: brudny filtr lub zasłonięte kratki to częste przyczyny. To powiadomienie zostanie usunięte po 7 dniach bez kolejnego takiego wyłączenia, a jeśli to się powtórzy, pojawi się nowe.",
+            "menu_options": {
+              "fixed": "Zostało naprawione",
+              "ignore_until_back": "Ignoruj, aż ustanie i wróci",
+              "ignore_forever": "Ignoruj na zawsze"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Powiadomienie zignorowane. Możesz je znowu pokazać w zignorowanych naprawach."
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "Uczenie termiczne jest wstrzymane od ponad tygodnia",

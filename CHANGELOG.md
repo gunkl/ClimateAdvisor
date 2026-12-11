@@ -3,6 +3,17 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.36] — 2026-12-10
+
+### Fixed
+- #1880: a Repairs notice you ignored no longer stays hidden forever. Before, if you ignored the "Thermostat reading too high after the heating stopped" notice once, you never heard about another furnace high-limit trip, even when the furnace started tripping several times a day. Now the notice follows Home Assistant's own rule: it is removed once there has been no trip for 7 days, and the next trip after that shows a new notice. While trips keep coming, an ignored notice stays ignored. Switching the Recalibration Guard off removes it.
+- #1880: the "Ambiguous zone selection" notice (several zones, and a script or tool asked for data without naming a zone) can now really be ignored. Before, an ignored notice came back with the very next such request, and every restart or reload of a zone removed it. Now it stays ignored while such requests keep coming, is removed after 7 days without one (or when only one zone is left), and shows again when the problem returns. A notice you have not ignored is still updated at every such request.
+
+### Added
+- #1880: the furnace-trip notice has a Fix step with three choices: "It's been fixed" (removes it now; the next trip shows a new notice), "Ignore until it stops and comes back" (the same as Home Assistant's Ignore) and "Ignore forever" (it stays hidden through quiet weeks; Home Assistant's Unignore undoes it).
+
+Downgrade note: this version saves the time of the last furnace trip and the "Ignore forever" choice in the zone's state file. An older version ignores them; an ignored notice then stays ignored for good again.
+
 ## [1.0.35] — 2026-12-10
 
 ### Added

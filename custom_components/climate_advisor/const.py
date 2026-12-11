@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.35"
+VERSION = "1.0.36"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -920,6 +920,10 @@ DEFAULT_THERMOSTAT_RECAL_GUARD = True
 ISSUE_THERMOSTAT_RECALIBRATION = "thermostat_recalibration"
 ISSUE_THERMAL_LEARNING_PAUSED = "thermal_learning_paused"  # Issue #1545: the 7-day reminder (id + _<entry_id>)
 ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE = "thermostat_recalibration_no_alternate"
+# Issue #1880 (Home Assistant's Repairs pattern): the notice is deleted once there has been no trip for this many days
+# (the problem is gone), so the next trip raises a new notice that shows even if the old one was ignored. While trips
+# keep coming it is only refreshed, so an ignored notice stays ignored. "Ignore forever" (Fix step) skips the delete.
+RECAL_ISSUE_QUIET_DAYS = 7
 # Issue #1860: per-zone Repairs notice (``<this>_<entry_id>``) when the weather service offers no daily, twice-daily
 # or hourly forecast.
 ISSUE_WEATHER_NO_FORECAST = "weather_no_forecast"
@@ -2679,6 +2683,12 @@ AI_REQUIRED_COMBINED_TOKENS = AI_REQUIRED_CONTEXT_TOKENS + AI_REQUIRED_OUTPUT_TO
 # kept only when they differed from the values chosen for the whole install, so no key or
 # setting is lost (the v22 migration then removes the retired keys, the Claude key included, from it).
 AI_SETTINGS_BACKUP_KEY = "ai_settings_backup_1336"
+
+# Issue #1880: the install-wide "Ambiguous zone selection" notice (Issue #1418) is deleted once no request has named
+# no zone for this many days (or the install is down to one zone), so the next such request shows a new notice even
+# if the old one was ignored. While such requests keep coming it is only refreshed (an ignored one stays ignored).
+ISSUE_ZONE_RESOLUTION_AMBIGUOUS = "zone_resolution_ambiguous"
+ZONE_AMBIGUOUS_QUIET_DAYS = 7
 
 # Install-wide Repairs issues (fixed ids, like zone_resolution_ambiguous)
 ISSUE_BUILTIN_CLAUDE_REMOVED = "builtin_claude_removed"

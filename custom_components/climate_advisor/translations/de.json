@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "Zone nicht eindeutig",
-      "description": "Climate Advisor hat mehr als eine Zone, und eine Anfrage hat nicht angegeben, für welche Zone sie gilt: {request}. Ergebnis: {outcome}. Was auch immer sie gesendet hat (ein Skript, eine Automatisierung, ein Kommandozeilenwerkzeug oder ein alter Browser-Tab), zeigt möglicherweise Informationen einer anderen Zone an.\n\nZur Behebung füge dieser Anfrage `?zone=ENTRY_ID` hinzu, wobei ENTRY_ID die `entry_id` der Zone ist, wie sie `GET /api/climate_advisor/status` auflistet. Die Climate-Advisor-Dashboards tun das bereits. Dieser Hinweis verschwindet beim nächsten Start von Climate Advisor."
+      "description": "Climate Advisor hat mehr als eine Zone, und eine Anfrage hat nicht angegeben, für welche Zone sie gilt: {request}. Ergebnis: {outcome}. Was auch immer sie gesendet hat (ein Skript, eine Automatisierung, ein Kommandozeilenwerkzeug oder ein alter Browser-Tab), zeigt möglicherweise Informationen einer anderen Zone an.\n\nZur Behebung füge dieser Anfrage `?zone=ENTRY_ID` hinzu, wobei ENTRY_ID die `entry_id` der Zone ist, wie sie `GET /api/climate_advisor/status` auflistet. Die Climate-Advisor-Dashboards tun das bereits. Dieser Hinweis wird nach 7 Tagen ohne eine solche Anfrage entfernt, und ein neuer erscheint, wenn es wieder passiert."
     },
     "ai_settings_unified": {
       "title": "KI-Einstellungen gelten jetzt für alle Zonen",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "Thermostat zeigt nach dem Heizstopp zu viel an",
-      "description": "Um {time} hat die Heizung in {zone} gestoppt, bevor der Raum den Sollwert erreicht hat, und {thermostat} ist auf einen Wert gesprungen, der mehrere Grad zu hoch ist. Meist bedeutet das, dass die Heizung überhitzt ist und ihr Überhitzungsschutz sie abgeschaltet hat; danach kalibriert sich das Thermostat 10 bis 40 Minuten lang neu. Bis es sich beruhigt hat, liest Climate Advisor den Raum von {sensor} und lässt die falschen Werte bei dem weg, was es lernt.\n\nWenn das oft passiert, lass die Heizung prüfen: ein verschmutzter Filter oder verdeckte Lüftungsgitter sind häufige Ursachen. Ignoriere diesen Hinweis, um ihn nicht mehr zu sehen; Climate Advisor behandelt den Fall weiter genauso."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Thermostat zeigt nach dem Heizstopp zu viel an",
+            "description": "Um {time} hat die Heizung in {zone} gestoppt, bevor der Raum den Sollwert erreicht hat, und {thermostat} ist auf einen Wert gesprungen, der mehrere Grad zu hoch ist. Meist bedeutet das, dass die Heizung überhitzt ist und ihr Überhitzungsschutz sie abgeschaltet hat; danach kalibriert sich das Thermostat 10 bis 40 Minuten lang neu. Bis es sich beruhigt hat, liest Climate Advisor den Raum von {sensor} und lässt die falschen Werte bei dem weg, was es lernt.\n\nWenn das oft passiert, lass die Heizung prüfen: ein verschmutzter Filter oder verdeckte Lüftungsgitter sind häufige Ursachen. Dieser Hinweis wird nach 7 Tagen ohne eine weitere solche Abschaltung entfernt, und ein neuer erscheint, wenn es wieder passiert.",
+            "menu_options": {
+              "fixed": "Es wurde behoben",
+              "ignore_until_back": "Ignorieren, bis es aufhört und wiederkommt",
+              "ignore_forever": "Für immer ignorieren"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Hinweis ignoriert. Du kannst ihn bei den ignorierten Reparaturen wieder anzeigen."
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostat zeigt nach dem Heizstopp zu viel an",
-      "description": "Um {time} hat die Heizung in {zone} gestoppt, bevor der Raum den Sollwert erreicht hat, und {thermostat} ist auf einen Wert gesprungen, der mehrere Grad zu hoch ist. Meist bedeutet das, dass die Heizung überhitzt ist und ihr Überhitzungsschutz sie abgeschaltet hat; danach kalibriert sich das Thermostat 10 bis 40 Minuten lang neu. Climate Advisor lässt die falschen Werte bei dem weg, was es lernt, aber diese Zone hat keinen anderen Temperatursensor, um den Raum in der Zwischenzeit zu lesen: Füge unter Temperaturquellen einen Schlafsensor oder einen eigenen Innensensor hinzu.\n\nWenn das oft passiert, lass die Heizung prüfen: ein verschmutzter Filter oder verdeckte Lüftungsgitter sind häufige Ursachen. Ignoriere diesen Hinweis, um ihn nicht mehr zu sehen."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Thermostat zeigt nach dem Heizstopp zu viel an",
+            "description": "Um {time} hat die Heizung in {zone} gestoppt, bevor der Raum den Sollwert erreicht hat, und {thermostat} ist auf einen Wert gesprungen, der mehrere Grad zu hoch ist. Meist bedeutet das, dass die Heizung überhitzt ist und ihr Überhitzungsschutz sie abgeschaltet hat; danach kalibriert sich das Thermostat 10 bis 40 Minuten lang neu. Climate Advisor lässt die falschen Werte bei dem weg, was es lernt, aber diese Zone hat keinen anderen Temperatursensor, um den Raum in der Zwischenzeit zu lesen: Füge unter Temperaturquellen einen Schlafsensor oder einen eigenen Innensensor hinzu.\n\nWenn das oft passiert, lass die Heizung prüfen: ein verschmutzter Filter oder verdeckte Lüftungsgitter sind häufige Ursachen. Dieser Hinweis wird nach 7 Tagen ohne eine weitere solche Abschaltung entfernt, und ein neuer erscheint, wenn es wieder passiert.",
+            "menu_options": {
+              "fixed": "Es wurde behoben",
+              "ignore_until_back": "Ignorieren, bis es aufhört und wiederkommt",
+              "ignore_forever": "Für immer ignorieren"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Hinweis ignoriert. Du kannst ihn bei den ignorierten Reparaturen wieder anzeigen."
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "Thermisches Lernen ist seit über einer Woche pausiert",

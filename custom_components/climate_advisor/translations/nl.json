@@ -713,7 +713,7 @@
     },
     "zone_resolution_ambiguous": {
       "title": "Zone niet eenduidig",
-      "description": "Climate Advisor heeft meer dan één zone en een verzoek gaf niet aan voor welke zone het bedoeld was: {request}. Resultaat: {outcome}. Wat het ook verstuurde (een script, een automatisering, een opdrachtregelprogramma of een oud browsertabblad), het toont mogelijk de gegevens van een andere zone.\n\nVoeg om dit op te lossen `?zone=ENTRY_ID` toe aan dat verzoek, waarbij ENTRY_ID de `entry_id` van de zone is zoals vermeld door `GET /api/climate_advisor/status`. De Climate Advisor-dashboards doen dit al. Deze melding verdwijnt zodra Climate Advisor opnieuw start."
+      "description": "Climate Advisor heeft meer dan één zone en een verzoek gaf niet aan voor welke zone het bedoeld was: {request}. Resultaat: {outcome}. Wat het ook verstuurde (een script, een automatisering, een opdrachtregelprogramma of een oud browsertabblad), het toont mogelijk de gegevens van een andere zone.\n\nVoeg om dit op te lossen `?zone=ENTRY_ID` toe aan dat verzoek, waarbij ENTRY_ID de `entry_id` van de zone is zoals vermeld door `GET /api/climate_advisor/status`. De Climate Advisor-dashboards doen dit al. Deze melding verdwijnt na 7 dagen zonder zo'n verzoek, en er verschijnt een nieuwe als het opnieuw gebeurt."
     },
     "ai_settings_unified": {
       "title": "AI-instellingen gelden nu voor alle zones",
@@ -721,11 +721,41 @@
     },
     "thermostat_recalibration": {
       "title": "Thermostaat te hoog na het stoppen van de verwarming",
-      "description": "Om {time} stopte de verwarming in {zone} voordat de kamer het setpoint bereikte, en {thermostat} sprong naar een waarde die enkele graden te hoog is. Meestal betekent dit dat de ketel oververhit raakte en de oververhittingsbeveiliging hem uitschakelde; daarna kalibreert de thermostaat zich 10 tot 40 minuten opnieuw. Tot hij tot rust komt, leest Climate Advisor de kamer van {sensor} en houdt het de valse metingen buiten wat het leert.\n\nAls dit vaak gebeurt, laat de ketel nakijken: een vuil filter of afgedekte roosters zijn veelvoorkomende oorzaken. Negeer deze melding om hem niet meer te zien; Climate Advisor blijft het op dezelfde manier afhandelen."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Thermostaat te hoog na het stoppen van de verwarming",
+            "description": "Om {time} stopte de verwarming in {zone} voordat de kamer het setpoint bereikte, en {thermostat} sprong naar een waarde die enkele graden te hoog is. Meestal betekent dit dat de ketel oververhit raakte en de oververhittingsbeveiliging hem uitschakelde; daarna kalibreert de thermostaat zich 10 tot 40 minuten opnieuw. Tot hij tot rust komt, leest Climate Advisor de kamer van {sensor} en houdt het de valse metingen buiten wat het leert.\n\nAls dit vaak gebeurt, laat de ketel nakijken: een vuil filter of afgedekte roosters zijn veelvoorkomende oorzaken. Deze melding verdwijnt na 7 dagen zonder zo'n uitschakeling, en er verschijnt een nieuwe als het opnieuw gebeurt.",
+            "menu_options": {
+              "fixed": "Het is verholpen",
+              "ignore_until_back": "Negeren tot het stopt en terugkomt",
+              "ignore_forever": "Voorgoed negeren"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Melding genegeerd. Je kunt hem weer tonen via de genegeerde reparaties."
+        }
+      }
     },
     "thermostat_recalibration_no_alternate": {
       "title": "Thermostaat te hoog na het stoppen van de verwarming",
-      "description": "Om {time} stopte de verwarming in {zone} voordat de kamer het setpoint bereikte, en {thermostat} sprong naar een waarde die enkele graden te hoog is. Meestal betekent dit dat de ketel oververhit raakte en de oververhittingsbeveiliging hem uitschakelde; daarna kalibreert de thermostaat zich 10 tot 40 minuten opnieuw. Climate Advisor houdt de valse metingen buiten wat het leert, maar deze zone heeft geen andere temperatuursensor om de kamer intussen te lezen: voeg een slaapsensor of eigen binnensensor toe bij Temperatuurbronnen.\n\nAls dit vaak gebeurt, laat de ketel nakijken: een vuil filter of afgedekte roosters zijn veelvoorkomende oorzaken. Negeer deze melding om hem niet meer te zien."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Thermostaat te hoog na het stoppen van de verwarming",
+            "description": "Om {time} stopte de verwarming in {zone} voordat de kamer het setpoint bereikte, en {thermostat} sprong naar een waarde die enkele graden te hoog is. Meestal betekent dit dat de ketel oververhit raakte en de oververhittingsbeveiliging hem uitschakelde; daarna kalibreert de thermostaat zich 10 tot 40 minuten opnieuw. Climate Advisor houdt de valse metingen buiten wat het leert, maar deze zone heeft geen andere temperatuursensor om de kamer intussen te lezen: voeg een slaapsensor of eigen binnensensor toe bij Temperatuurbronnen.\n\nAls dit vaak gebeurt, laat de ketel nakijken: een vuil filter of afgedekte roosters zijn veelvoorkomende oorzaken. Deze melding verdwijnt na 7 dagen zonder zo'n uitschakeling, en er verschijnt een nieuwe als het opnieuw gebeurt.",
+            "menu_options": {
+              "fixed": "Het is verholpen",
+              "ignore_until_back": "Negeren tot het stopt en terugkomt",
+              "ignore_forever": "Voorgoed negeren"
+            }
+          }
+        },
+        "abort": {
+          "issue_ignored": "Melding genegeerd. Je kunt hem weer tonen via de genegeerde reparaties."
+        }
+      }
     },
     "thermal_learning_paused": {
       "title": "Thermisch leren staat al meer dan een week gepauzeerd",

@@ -351,3 +351,27 @@ def test_active_zone_count_skips_disabled_and_excluded_zones() -> None:
     hass.config_entries.async_entries.return_value = entries
     assert zone_registry.active_zone_count(hass) == 2
     assert zone_registry.active_zone_count(hass, excluding="a") == 1
+
+
+def test_expiry_never_raises_and_reads_only_an_aware_time() -> None:
+    hass = MagicMock()
+    broken = MagicMock()
+    broken.async_get.side_effect = RuntimeError("registry gone")
+    with patch("custom_components.climate_advisor.zone_registry.ir", broken):
+        assert zone_registry.expire_ambiguous_issue(hass, T0) is False
+    for stored in ({"last_request": "2026-12-01T08:00:00"}, {"last_request": 5}, None):
+        assert zone_registry._last_unscoped_request(_Issue(AMB, data=stored)) is None
+    assert zone_registry._last_unscoped_request(_Issue(AMB, data={"last_request": T0.isoformat()})) == T0
+
+
+def test_fix_flow_built_outside_the_flow_manager_targets_the_zone_issue() -> None:
+    registry = _Registry()
+    registry.create(None, "", RECAL_ID)
+    registry.create(None, "", "thermostat_recalibration_default")
+    for entry_id, issue_id in ((ENTRY, RECAL_ID), (None, "thermostat_recalibration_default")):
+        flow = ThermostatRecalRepairFlow(entry_id)
+        flow.hass = MagicMock()
+        flow.hass.config_entries.async_entries.return_value = []
+        with patch("custom_components.climate_advisor.repairs.ir", registry.module()):
+            asyncio.run(flow.async_step_ignore_until_back())
+        assert registry.issues[issue_id].dismissed_version is not None

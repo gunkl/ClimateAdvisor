@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "Lüfterstatus-Entität",
   "settings.fan_state_feedback.description": "Aktiviere dies, wenn deine Ventilator-Entität oder dein Zustandssensor den tatsächlichen Motorzustand meldet (nicht nur den zuletzt gesendeten Befehl). Lass es aus, wenn du unsicher bist – CA schickt dann in jedem Zyklus den gewünschten Zustand, ohne den Entitätszustand zurückzulesen. Bei „aus“ sind Eingriffe am Wandschalter nicht erkennbar.",
   "settings.fan_state_feedback.label": "Lüfterstatus zuverlässig",
+  "settings.fireplace_blower_circulation.description": "Das Gebläse der Heizung verteilt die Wärme des Feuers, solange das Kaminzimmer deutlich wärmer ist als der Hauptsensor. Benötigt einen Kaminzimmer-Sensor und eine Warmluftheizung. Schalten Sie es aus, wenn sich der Raum durch das Gebläse kühler anfühlt; der Hausventilator bleibt trotzdem aus, solange das Feuer brennt. Standardmäßig an.",
+  "settings.fireplace_blower_circulation.label": "Gebläse verteilt Feuerwärme",
   "settings.fireplace_entity.description": "Optional. Ein Schalter, Helfer-Schalter oder binärer Sensor, der an ist, solange Ihr Kamin oder Holzofen brennt. Solange er an ist, hält die Heizung die Abwesenheitstemperatur und das Haus wird nicht gekühlt. Für Steckdosenleistung oder eine Temperaturregel legen Sie einen binären Template-Sensor an und wählen ihn hier.",
   "settings.fireplace_entity.label": "Kamin-An-Signal",
   "settings.fireplace_off_when_away.description": "Wenn alle gehen, den Kamin ausschalten und Sie benachrichtigen. Funktioniert, wenn das Signal ein Schalter oder Helfer-Schalter ist. Standardmäßig an.",

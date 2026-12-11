@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "Entidad de estado del ventilador",
   "settings.fan_state_feedback.description": "Actívalo si la entidad del ventilador o el sensor de estado informa del estado real del motor (no solo del último comando enviado). Déjalo desactivado si no estás seguro: CA ordena el estado deseado en cada ciclo sin leer el estado de la entidad. Con esto desactivado, no se detectan los cambios hechos en el interruptor de pared.",
   "settings.fan_state_feedback.label": "Estado del ventilador fiable",
+  "settings.fireplace_blower_circulation.description": "Usa el ventilador de la calefacción para repartir el calor del fuego mientras la habitación de la chimenea está bastante más caliente que el sensor principal. Necesita un sensor de la habitación de la chimenea y calefacción por aire forzado. Desactívalo si el ventilador hace que la habitación se sienta más fresca; el ventilador de toda la casa sigue apagado mientras arde el fuego. Activado de forma predeterminada.",
+  "settings.fireplace_blower_circulation.label": "El ventilador reparte el calor",
   "settings.fireplace_entity.description": "Opcional. Un interruptor, un interruptor auxiliar o un sensor binario que está encendido mientras tu chimenea o estufa de leña arde. Mientras está encendido, la calefacción se mantiene en la temperatura de ausencia y la casa no se enfría. Para el consumo de un enchufe o una regla de temperatura, crea un sensor binario de plantilla y elígelo aquí.",
   "settings.fireplace_entity.label": "Señal de chimenea encendida",
   "settings.fireplace_off_when_away.description": "Cuando todos salen, apaga la chimenea y te avisa. Funciona si la señal es un interruptor o un interruptor auxiliar. Activado de forma predeterminada.",

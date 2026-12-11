@@ -1555,6 +1555,8 @@ def _fireplace_line(coordinator: Any) -> str:
             parts.append(f", nobody home: setback applies; no cooling{no_fan}")
         if status.get("circulating"):
             parts.append(", blower circulating the fire's heat")
+        if status.get("on") and status.get("blower_option") is False:
+            parts.append(", blower circulation turned off in settings")
         if status.get("blower_left_to_occupant"):
             parts.append(", blower left to the occupant")
         if status.get("signal_unavailable"):

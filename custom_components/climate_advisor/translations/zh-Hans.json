@@ -371,7 +371,8 @@
           "outdoor_air_block_entity": "室外空气不适宜",
           "fireplace_entity": "壁炉开启信号",
           "fireplace_room_sensor": "壁炉房间传感器",
-          "fireplace_off_when_away": "离家时关闭壁炉"
+          "fireplace_off_when_away": "离家时关闭壁炉",
+          "fireplace_blower_circulation": "风机散发炉火热量"
         },
         "data_description": {
           "door_window_sensors": "选择要监控的二元传感器实体，包括将多个传感器合并在一起的二元传感器组。",
@@ -393,7 +394,8 @@
           "outdoor_air_block_entity": "可选。一个开/关实体（二元传感器、辅助开关或开关），在室外空气不适宜时（例如空气质量差、花粉多或有烟）为开。开启期间，Climate Advisor 不建议开窗，也不启动开窗降温或引入室外空气的风扇；它自己启动的通风或开窗降温会被停止。您自己开的风扇不受影响。可创建模板二元传感器来设定您自己的标准。",
           "fireplace_entity": "可选。壁炉或柴炉燃烧时处于开启状态的开关、辅助开关或二元传感器。开启期间，供暖保持在离家温度，不为房屋制冷。若要根据插座功率或温度规则判断，请创建一个模板二元传感器并在此选择。",
           "fireplace_room_sensor": "壁炉房间中的可选温度传感器。有了它，当该房间明显比主传感器热时，暖气风机会把炉火的热量送到各处，高温通知也会读取该房间。",
-          "fireplace_off_when_away": "所有人离开时关闭壁炉并通知你。信号为开关或辅助开关时可用。默认开启。"
+          "fireplace_off_when_away": "所有人离开时关闭壁炉并通知你。信号为开关或辅助开关时可用。默认开启。",
+          "fireplace_blower_circulation": "当壁炉房间明显比主传感器热时，运行暖气风机把炉火的热量送到各处。需要壁炉房间传感器和热风暖气。如果风机让房间感觉更凉，请关闭；炉火燃烧时全屋风扇仍保持关闭。默认开启。"
         }
       },
       "occupancy": {

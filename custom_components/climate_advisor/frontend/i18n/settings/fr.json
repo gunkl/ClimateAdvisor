@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "Entité d’état du ventilateur",
   "settings.fan_state_feedback.description": "Activez si l’entité du ventilateur ou le capteur d’état indique l’état réel du moteur (pas seulement la dernière commande envoyée). Laissez désactivé si vous n’êtes pas sûr : CA commande l’état voulu à chaque cycle sans relire l’état de l’entité. Désactivé, les actions sur l’interrupteur mural sont indétectables.",
   "settings.fan_state_feedback.label": "Retour d’état du ventilateur fiable",
+  "settings.fireplace_blower_circulation.description": "Faire tourner le ventilateur de la chaudière pour répartir la chaleur du feu tant que la pièce de la cheminée est nettement plus chaude que le capteur principal. Nécessite un capteur de la pièce de la cheminée et un chauffage à air pulsé. Désactivez-le si le ventilateur rend la pièce plus fraîche ; le ventilateur de toute la maison reste arrêté tant que le feu brûle. Activé par défaut.",
+  "settings.fireplace_blower_circulation.label": "Ventilateur répartit la chaleur",
   "settings.fireplace_entity.description": "Facultatif. Un interrupteur, un interrupteur d'entrée ou un capteur binaire qui est allumé pendant que votre cheminée ou poêle à bois brûle. Tant qu'il est allumé, le chauffage reste à la température d'absence et la maison n'est pas rafraîchie. Pour la consommation d'une prise ou une règle de température, créez un capteur binaire modèle et choisissez-le ici.",
   "settings.fireplace_entity.label": "Signal de cheminée allumée",
   "settings.fireplace_off_when_away.description": "Quand tout le monde part, éteindre la cheminée et vous prévenir. Fonctionne si le signal est un interrupteur ou un interrupteur d'entrée. Activé par défaut.",

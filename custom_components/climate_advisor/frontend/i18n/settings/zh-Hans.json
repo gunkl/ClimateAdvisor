@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "风扇状态实体",
   "settings.fan_state_feedback.description": "如果风扇实体或状态传感器报告的是电机的实际状态（而不仅是最后发送的指令），请开启。不确定时请保持关闭——CA 会在每个周期向风扇发送期望状态的指令，而不回读实体状态。关闭时无法检测到墙壁开关的手动操作。",
   "settings.fan_state_feedback.label": "风扇状态反馈可靠",
+  "settings.fireplace_blower_circulation.description": "当壁炉房间明显比主传感器热时，运行暖气风机把炉火的热量送到各处。需要壁炉房间传感器和热风暖气。如果风机让房间感觉更凉，请关闭；炉火燃烧时全屋风扇仍保持关闭。默认开启。",
+  "settings.fireplace_blower_circulation.label": "风机散发炉火热量",
   "settings.fireplace_entity.description": "可选。壁炉或柴炉燃烧时处于开启状态的开关、辅助开关或二元传感器。开启期间，供暖保持在离家温度，不为房屋制冷。若要根据插座功率或温度规则判断，请创建一个模板二元传感器并在此选择。",
   "settings.fireplace_entity.label": "壁炉开启信号",
   "settings.fireplace_off_when_away.description": "所有人离开时关闭壁炉并通知你。信号为开关或辅助开关时可用。默认开启。",

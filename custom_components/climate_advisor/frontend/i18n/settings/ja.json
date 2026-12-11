@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "ファン状態エンティティ",
   "settings.fan_state_feedback.description": "ファンのエンティティまたは状態センサーが、最後に送ったコマンドではなく実際のモーターの状態を報告する場合にオンにします。よくわからない場合はオフのままにしてください。CA はエンティティの状態を読み戻さず、毎サイクル目的の状態になるようファンにコマンドを送ります。オフの場合、壁スイッチによる手動操作は検出できません。",
   "settings.fan_state_feedback.label": "ファン状態フィードバックが信頼できる",
+  "settings.fireplace_blower_circulation.description": "暖炉の部屋がメインのセンサーよりかなり暖かい間、暖房の送風ファンを回して火の熱を家中に広げます。暖炉の部屋のセンサーと温風式暖房が必要です。送風で部屋が涼しく感じる場合はオフにしてください。火が燃えている間、全館換気扇は引き続き止まったままです。既定でオン。",
+  "settings.fireplace_blower_circulation.label": "送風ファンで火の熱を広げる",
   "settings.fireplace_entity.description": "任意。暖炉や薪ストーブが燃えている間オンになるスイッチ、ヘルパーのトグル、またはバイナリセンサー。オンの間、暖房は外出時の温度に保たれ、冷房はしません。プラグの電力や温度ルールで判断するには、テンプレートのバイナリセンサーを作成してここで選んでください。",
   "settings.fireplace_entity.label": "暖炉オン信号",
   "settings.fireplace_off_when_away.description": "全員が外出したら暖炉をオフにしてお知らせします。信号がスイッチまたはヘルパーのトグルの場合に使えます。既定でオン。",

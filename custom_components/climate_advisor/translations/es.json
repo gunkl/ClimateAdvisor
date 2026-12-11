@@ -371,7 +371,8 @@
           "outdoor_air_block_entity": "Aire exterior no adecuado",
           "fireplace_entity": "Señal de chimenea encendida",
           "fireplace_room_sensor": "Sensor de la habitación de la chimenea",
-          "fireplace_off_when_away": "Apagar la chimenea al salir"
+          "fireplace_off_when_away": "Apagar la chimenea al salir",
+          "fireplace_blower_circulation": "El ventilador reparte el calor"
         },
         "data_description": {
           "door_window_sensors": "Selecciona las entidades de sensores binarios que quieras supervisar, incluidos los grupos de sensores binarios que agrupan varios sensores.",
@@ -393,7 +394,8 @@
           "outdoor_air_block_entity": "Opcional. Una entidad de encendido/apagado (sensor binario, interruptor auxiliar o interruptor) que está encendida mientras el aire exterior no es adecuado, por ejemplo mala calidad del aire, mucho polen o humo. Mientras está encendida, Climate Advisor no sugiere abrir ventanas ni inicia el enfriamiento por ventanas ni el ventilador para el aire exterior; detiene la ventilación o el enfriamiento por ventanas que haya iniciado. Un ventilador que encendiste tú no se toca. Crea un sensor binario de plantilla para fijar tu propio límite.",
           "fireplace_entity": "Opcional. Un interruptor, un interruptor auxiliar o un sensor binario que está encendido mientras tu chimenea o estufa de leña arde. Mientras está encendido, la calefacción se mantiene en la temperatura de ausencia y la casa no se enfría. Para el consumo de un enchufe o una regla de temperatura, crea un sensor binario de plantilla y elígelo aquí.",
           "fireplace_room_sensor": "Sensor de temperatura opcional en la habitación de la chimenea. Con él, el ventilador de la calefacción reparte el calor del fuego mientras esa habitación está bastante más caliente que el sensor principal, y los avisos de calor leen esa habitación.",
-          "fireplace_off_when_away": "Cuando todos salen, apaga la chimenea y te avisa. Funciona si la señal es un interruptor o un interruptor auxiliar. Activado de forma predeterminada."
+          "fireplace_off_when_away": "Cuando todos salen, apaga la chimenea y te avisa. Funciona si la señal es un interruptor o un interruptor auxiliar. Activado de forma predeterminada.",
+          "fireplace_blower_circulation": "Usa el ventilador de la calefacción para repartir el calor del fuego mientras la habitación de la chimenea está bastante más caliente que el sensor principal. Necesita un sensor de la habitación de la chimenea y calefacción por aire forzado. Desactívalo si el ventilador hace que la habitación se sienta más fresca; el ventilador de toda la casa sigue apagado mientras arde el fuego. Activado de forma predeterminada."
         }
       },
       "occupancy": {

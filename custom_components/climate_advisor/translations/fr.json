@@ -371,7 +371,8 @@
           "outdoor_air_block_entity": "Air extérieur inadapté",
           "fireplace_entity": "Signal de cheminée allumée",
           "fireplace_room_sensor": "Capteur de la pièce de la cheminée",
-          "fireplace_off_when_away": "Éteindre la cheminée en cas d'absence"
+          "fireplace_off_when_away": "Éteindre la cheminée en cas d'absence",
+          "fireplace_blower_circulation": "Ventilateur répartit la chaleur"
         },
         "data_description": {
           "door_window_sensors": "Sélectionnez les entités de capteurs binaires à surveiller, y compris les groupes de capteurs binaires qui en réunissent plusieurs.",
@@ -393,7 +394,8 @@
           "outdoor_air_block_entity": "Facultatif. Une entité marche/arrêt (capteur binaire, interrupteur d’entrée ou interrupteur) qui est active quand l’air extérieur ne convient pas, par exemple mauvaise qualité de l’air, pollen élevé ou fumée. Tant qu’elle est active, Climate Advisor ne conseille pas d’ouvrir les fenêtres et ne lance ni le rafraîchissement par les fenêtres ni le ventilateur pour l’air extérieur ; une ventilation ou un rafraîchissement par les fenêtres qu’il a lancé est arrêté. Un ventilateur que vous avez allumé vous-même n’est pas touché. Créez un capteur binaire modèle pour fixer votre propre limite.",
           "fireplace_entity": "Facultatif. Un interrupteur, un interrupteur d'entrée ou un capteur binaire qui est allumé pendant que votre cheminée ou poêle à bois brûle. Tant qu'il est allumé, le chauffage reste à la température d'absence et la maison n'est pas rafraîchie. Pour la consommation d'une prise ou une règle de température, créez un capteur binaire modèle et choisissez-le ici.",
           "fireplace_room_sensor": "Capteur de température facultatif dans la pièce de la cheminée. Avec lui, le ventilateur de la chaudière répartit la chaleur du feu tant que cette pièce est nettement plus chaude que le capteur principal, et les alertes de chaleur lisent cette pièce.",
-          "fireplace_off_when_away": "Quand tout le monde part, éteindre la cheminée et vous prévenir. Fonctionne si le signal est un interrupteur ou un interrupteur d'entrée. Activé par défaut."
+          "fireplace_off_when_away": "Quand tout le monde part, éteindre la cheminée et vous prévenir. Fonctionne si le signal est un interrupteur ou un interrupteur d'entrée. Activé par défaut.",
+          "fireplace_blower_circulation": "Faire tourner le ventilateur de la chaudière pour répartir la chaleur du feu tant que la pièce de la cheminée est nettement plus chaude que le capteur principal. Nécessite un capteur de la pièce de la cheminée et un chauffage à air pulsé. Désactivez-le si le ventilateur rend la pièce plus fraîche ; le ventilateur de toute la maison reste arrêté tant que le feu brûle. Activé par défaut."
         }
       },
       "occupancy": {

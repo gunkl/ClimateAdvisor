@@ -371,7 +371,8 @@
           "outdoor_air_block_entity": "Powietrze nieodpowiednie",
           "fireplace_entity": "Sygnał włączonego kominka",
           "fireplace_room_sensor": "Czujnik pokoju z kominkiem",
-          "fireplace_off_when_away": "Wyłącz kominek podczas nieobecności"
+          "fireplace_off_when_away": "Wyłącz kominek podczas nieobecności",
+          "fireplace_blower_circulation": "Dmuchawa rozprowadza ciepło ognia"
         },
         "data_description": {
           "door_window_sensors": "Wybierz dowolne encje czujników binarnych do monitorowania, także grupy czujników binarnych łączące kilka czujników.",
@@ -393,7 +394,8 @@
           "outdoor_air_block_entity": "Opcjonalne. Encja wł./wył. (czujnik binarny, przełącznik pomocniczy lub przełącznik), która jest włączona, gdy powietrze na zewnątrz się nie nadaje, na przykład zła jakość powietrza, dużo pyłków lub dym. Dopóki jest włączona, Climate Advisor nie radzi otwierać okien i nie uruchamia chłodzenia przez okna ani wentylatora dla powietrza z zewnątrz; zatrzymuje wentylację lub chłodzenie przez okna, które sam uruchomił. Wentylatora włączonego przez ciebie nie rusza. Utwórz czujnik binarny z szablonu, aby ustalić własny próg.",
           "fireplace_entity": "Opcjonalnie. Przełącznik, pomocnik przełącznika lub czujnik binarny, który jest włączony, gdy pali się kominek lub piec na drewno. Gdy jest włączony, ogrzewanie utrzymuje temperaturę podczas nieobecności, a dom nie jest chłodzony. Dla poboru mocy z gniazdka lub reguły temperatury utwórz czujnik binarny z szablonu i wybierz go tutaj.",
           "fireplace_room_sensor": "Opcjonalny czujnik temperatury w pokoju z kominkiem. Dzięki niemu dmuchawa ogrzewania rozprowadza ciepło ognia, gdy ten pokój jest wyraźnie cieplejszy niż główny czujnik, a powiadomienia o cieple odczytują ten pokój.",
-          "fireplace_off_when_away": "Gdy wszyscy wyjdą, wyłącz kominek i powiadom. Działa, gdy sygnał jest przełącznikiem lub pomocnikiem przełącznika. Domyślnie włączone."
+          "fireplace_off_when_away": "Gdy wszyscy wyjdą, wyłącz kominek i powiadom. Działa, gdy sygnał jest przełącznikiem lub pomocnikiem przełącznika. Domyślnie włączone.",
+          "fireplace_blower_circulation": "Włącza dmuchawę ogrzewania, by rozprowadzać ciepło ognia, gdy pokój z kominkiem jest wyraźnie cieplejszy niż główny czujnik. Wymaga czujnika pokoju z kominkiem i ogrzewania nadmuchowego. Wyłącz, jeśli przez dmuchawę w pokoju jest chłodniej; wentylator całego domu i tak pozostaje wyłączony, gdy pali się ogień. Domyślnie włączone."
         }
       },
       "occupancy": {

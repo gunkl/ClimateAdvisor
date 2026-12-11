@@ -371,7 +371,8 @@
           "outdoor_air_block_entity": "Buitenlucht niet geschikt",
           "fireplace_entity": "Signaal haard aan",
           "fireplace_room_sensor": "Sensor kamer met haard",
-          "fireplace_off_when_away": "Haard uitzetten bij afwezigheid"
+          "fireplace_off_when_away": "Haard uitzetten bij afwezigheid",
+          "fireplace_blower_circulation": "Ventilator verspreidt haardwarmte"
         },
         "data_description": {
           "door_window_sensors": "Selecteer de binaire-sensorentiteiten die je wilt bewaken, ook binaire-sensorgroepen die meerdere sensoren bundelen.",
@@ -393,7 +394,8 @@
           "outdoor_air_block_entity": "Optioneel. Een aan/uit-entiteit (binaire sensor, schakelhelper of schakelaar) die aan staat zolang de buitenlucht niet geschikt is, bijvoorbeeld slechte luchtkwaliteit, veel pollen of rook. Zolang die aan staat, raadt Climate Advisor niet aan de ramen te openen en start het geen raamkoeling of ventilator voor buitenlucht; ventilatie of raamkoeling die het zelf startte, wordt gestopt. Een ventilator die je zelf aanzette, blijft ongemoeid. Maak een template-binaire sensor om je eigen grens te bepalen.",
           "fireplace_entity": "Optioneel. Een schakelaar, hulpschakelaar of binaire sensor die aan is zolang je haard of houtkachel brandt. Zolang die aan is, houdt de verwarming de afwezigheidstemperatuur aan en wordt het huis niet gekoeld. Voor het verbruik van een stekker of een temperatuurregel maak je een binaire templatesensor en kies je die hier.",
           "fireplace_room_sensor": "Optionele temperatuursensor in de kamer met de haard. Daarmee verspreidt de ventilator van de verwarming de warmte van het vuur zolang die kamer duidelijk warmer is dan de hoofdsensor, en lezen de warmtemeldingen die kamer.",
-          "fireplace_off_when_away": "Als iedereen weggaat, zet de haard uit en laat het je weten. Werkt als het signaal een schakelaar of hulpschakelaar is. Standaard aan."
+          "fireplace_off_when_away": "Als iedereen weggaat, zet de haard uit en laat het je weten. Werkt als het signaal een schakelaar of hulpschakelaar is. Standaard aan.",
+          "fireplace_blower_circulation": "Laat de ventilator van de verwarming de warmte van het vuur verspreiden zolang de kamer met de haard duidelijk warmer is dan de hoofdsensor. Vereist een sensor in de kamer met de haard en luchtverwarming. Zet het uit als de kamer door de ventilator koeler aanvoelt; de huisventilator blijft uit zolang het vuur brandt. Standaard aan."
         }
       },
       "occupancy": {

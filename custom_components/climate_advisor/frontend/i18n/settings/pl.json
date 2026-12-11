@@ -125,6 +125,8 @@
   "settings.fan_state_entity.label": "Encja stanu wentylatora",
   "settings.fan_state_feedback.description": "Włącz, jeśli encja wentylatora lub czujnik stanu zgłasza rzeczywisty stan silnika (a nie tylko ostatnie wysłane polecenie). Pozostaw WYŁĄCZONE, jeśli nie masz pewności — CA będzie w każdym cyklu wysyłać wentylatorowi żądany stan bez odczytu stanu encji. Gdy wyłączone, ręcznych zmian przełącznikiem ściennym nie da się wykryć.",
   "settings.fan_state_feedback.label": "Wiarygodny stan wentylatora",
+  "settings.fireplace_blower_circulation.description": "Włącza dmuchawę ogrzewania, by rozprowadzać ciepło ognia, gdy pokój z kominkiem jest wyraźnie cieplejszy niż główny czujnik. Wymaga czujnika pokoju z kominkiem i ogrzewania nadmuchowego. Wyłącz, jeśli przez dmuchawę w pokoju jest chłodniej; wentylator całego domu i tak pozostaje wyłączony, gdy pali się ogień. Domyślnie włączone.",
+  "settings.fireplace_blower_circulation.label": "Dmuchawa rozprowadza ciepło ognia",
   "settings.fireplace_entity.description": "Opcjonalnie. Przełącznik, pomocnik przełącznika lub czujnik binarny, który jest włączony, gdy pali się kominek lub piec na drewno. Gdy jest włączony, ogrzewanie utrzymuje temperaturę podczas nieobecności, a dom nie jest chłodzony. Dla poboru mocy z gniazdka lub reguły temperatury utwórz czujnik binarny z szablonu i wybierz go tutaj.",
   "settings.fireplace_entity.label": "Sygnał włączonego kominka",
   "settings.fireplace_off_when_away.description": "Gdy wszyscy wyjdą, wyłącz kominek i powiadom. Działa, gdy sygnał jest przełącznikiem lub pomocnikiem przełącznika. Domyślnie włączone.",

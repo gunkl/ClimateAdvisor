@@ -24740,7 +24740,8 @@ class AutomationEngine:
         if family not in (zc.FAMILY_HEAT, zc.FAMILY_COOL):
             return True
         if getattr(self, "_fireplace_lock", False):
-            return False  # Issue #1545: no pre-heat or pre-cool bank while a fireplace burns (#1892: either hold option)
+            # Issue #1545: no pre-heat or pre-cool bank while a fireplace burns (#1892: with either hold option).
+            return False
         return self._zone_capability().bank_allowed(family)
 
     # ---- Issue #1545: the fireplace -----------------------------------------------------------------------------

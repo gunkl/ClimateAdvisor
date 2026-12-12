@@ -24,6 +24,7 @@
       "on"
     ],
     "fireplace_entity": "switch.fireplace",
+    "fireplace_heat_hold": true,
     "fireplace_room_sensor": "sensor.fireplace_room_temp"
   },
   "use_coordinator": true,

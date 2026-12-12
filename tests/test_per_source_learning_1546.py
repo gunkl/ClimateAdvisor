@@ -667,7 +667,8 @@ def test_the_learning_cycle_starts_the_first_fit_and_saves(monkeypatch):
 
 def _fire_reroute(*, sleep: bool) -> tuple[list[float], float]:
     engine, hass, scheduler = _steer_engine(selection="main", main_loc="thermostat", second_loc="thermostat")
-    engine.config.update({"setback_heat": 62.0, "sleep_heat": 60.0, "comfort_heat": 68.0})
+    # Issue #1892: the fire hold is a per-zone option (default off); this test covers the hold
+    engine.config.update({"setback_heat": 62.0, "sleep_heat": 60.0, "comfort_heat": 68.0, "fireplace_heat_hold": True})
     if sleep:
         engine.config.update({"sleep_time": "09:00", "wake_time": "11:00"})  # NOW (10:00) is inside the sleep window
     _run(scheduler, engine._set_temperature(69.0, reason="t", mode="heat"))  # the main leads the heating job

@@ -253,6 +253,9 @@ def _config(**extra: Any) -> dict[str, Any]:
         "thermostat_fan_modes": ["auto", "on"],
         "fireplace_entity": SIGNAL,
         "fireplace_room_sensor": ROOM,
+        # Issue #1892: these tests cover the #1545 hold, which is now a per-zone option (default off); the option off is
+        # covered in tests/test_fireplace_heat_hold_option_1892.py
+        "fireplace_heat_hold": True,
     }
     cfg.update(extra)
     return {k: v for k, v in cfg.items() if v is not None}
@@ -1051,7 +1054,9 @@ def test_a_remote_main_sensor_never_lifts_the_fire_hold_above_the_away_temperatu
     """Issue #1838 x #1545: the remote-sensor loop stands down while the fire hold is on (the hold is a ceiling)."""
     from tests.test_remote_main_sensor_1838 import REMOTE_CFG, Zone
 
-    z = Zone(config={**REMOTE_CFG, "setback_heat": 62.0, "setback_cool": 80.0}, room_f=59.0)  # main sensor reads cold
+    z = Zone(
+        config={**REMOTE_CFG, "setback_heat": 62.0, "setback_cool": 80.0, "fireplace_heat_hold": True}, room_f=59.0
+    )  # main sensor reads cold
     z.engine.set_fireplace_state(lock=True, circulating=False)
     assert z.engine.fireplace_hold_active()
     gate, reason = z.engine._remote_offset_gate_and_reason()

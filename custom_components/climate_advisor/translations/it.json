@@ -374,7 +374,8 @@
           "fireplace_entity": "Segnale camino acceso",
           "fireplace_room_sensor": "Sensore della stanza del camino",
           "fireplace_off_when_away": "Spegni il camino quando sei fuori casa",
-          "fireplace_blower_circulation": "Ventola distribuisce il calore"
+          "fireplace_blower_circulation": "Ventola distribuisce il calore",
+          "fireplace_heat_hold": "Riscaldamento in assenza durante il fuoco"
         },
         "data_description": {
           "door_window_sensors": "Seleziona le entità dei sensori binari da monitorare, inclusi i gruppi di sensori binari che ne raccolgono diversi.",
@@ -394,10 +395,11 @@
           "humid_air_guard_enabled": "Se attivo, la ventola di tutta la casa e la ventilazione naturale non partono finché l’aria esterna è troppo umida: il suo punto di rugiada è pari o superiore al limite, oppure l’aria esterna è umida e nettamente più umida di quella della casa. Una sessione in corso non viene interrotta. Senza una lettura dell’umidità esterna non cambia nulla. Attivo per impostazione predefinita.",
           "humid_air_guard_ceiling_f": "Punto di rugiada esterno a partire dal quale la protezione dall’aria umida non avvia mai la ventola, qualunque sia l’umidità della casa. Più basso blocca più notti. La protezione si rilascia appena sotto.",
           "outdoor_air_block_entity": "Facoltativo. Un’entità on/off (sensore binario, interruttore ausiliario o interruttore) che è accesa mentre l’aria esterna non è adatta, per esempio cattiva qualità dell’aria, molto polline o fumo. Mentre è accesa, Climate Advisor non suggerisce di aprire le finestre e non avvia il raffrescamento dalle finestre né la ventola per l’aria esterna; ferma la ventilazione o il raffrescamento dalle finestre che ha avviato. Una ventola accesa da te non viene toccata. Crea un sensore binario modello per impostare il tuo limite.",
-          "fireplace_entity": "Facoltativo. Un interruttore, un interruttore di supporto o un sensore binario acceso mentre il camino o la stufa a legna brucia. Finché è acceso, il riscaldamento resta alla temperatura di assenza e la casa non viene raffrescata. Per l'assorbimento di una presa o una regola di temperatura, crea un sensore binario template e sceglilo qui.",
+          "fireplace_entity": "Facoltativo. Un interruttore, un interruttore di supporto o un sensore binario acceso mentre il camino o la stufa a legna brucia. Finché è acceso, la casa non viene raffrescata; il riscaldamento può anche restare alla temperatura di assenza (un'opzione più sotto). Per l'assorbimento di una presa o una regola di temperatura, crea un sensore binario template e sceglilo qui.",
           "fireplace_room_sensor": "Sensore di temperatura facoltativo nella stanza del camino. Con esso, la ventola della caldaia distribuisce il calore del fuoco finché quella stanza è molto più calda del sensore principale, e gli avvisi di calore leggono quella stanza.",
           "fireplace_off_when_away": "Quando tutti escono, spegne il camino e ti avvisa. Funziona se il segnale è un interruttore o un interruttore di supporto. Attivo per impostazione predefinita.",
-          "fireplace_blower_circulation": "Fa girare la ventola della caldaia per distribuire il calore del fuoco finché la stanza del camino è molto più calda del sensore principale. Richiede un sensore della stanza del camino e un riscaldamento ad aria forzata. Disattivalo se la ventola fa sentire la stanza più fresca; il ventilatore per tutta la casa resta comunque spento mentre il fuoco arde. Attivo per impostazione predefinita."
+          "fireplace_blower_circulation": "Fa girare la ventola della caldaia per distribuire il calore del fuoco finché la stanza del camino è molto più calda del sensore principale. Richiede un sensore della stanza del camino e un riscaldamento ad aria forzata. Disattivalo se la ventola fa sentire la stanza più fresca; il ventilatore per tutta la casa resta comunque spento mentre il fuoco arde. Attivo per impostazione predefinita.",
+          "fireplace_heat_hold": "Mentre il fuoco brucia e qualcuno è in casa, tiene il riscaldamento alla temperatura di assenza e lascia che il fuoco scaldi la casa. Spento: il riscaldamento segue come sempre il tuo intervallo di comfort. In entrambi i casi la casa non viene raffrescata mentre il fuoco brucia. Spento per impostazione predefinita."
         }
       },
       "occupancy": {

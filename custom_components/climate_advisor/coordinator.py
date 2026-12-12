@@ -178,6 +178,7 @@ from .const import (
     CONF_FAN_STATE_FEEDBACK,
     CONF_FIREPLACE_BLOWER_CIRCULATION,
     CONF_FIREPLACE_ENTITY,
+    CONF_FIREPLACE_HEAT_HOLD,
     CONF_FIREPLACE_OFF_WHEN_AWAY,
     CONF_FIREPLACE_ROOM_SENSOR,
     CONF_GUEST_TOGGLE,
@@ -221,6 +222,7 @@ from .const import (
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MODE,
     DEFAULT_FIREPLACE_BLOWER_CIRCULATION,
+    DEFAULT_FIREPLACE_HEAT_HOLD,
     DEFAULT_FIREPLACE_OFF_WHEN_AWAY,
     DEFAULT_HEATING_SYSTEM,
     DEFAULT_MANUAL_GRACE_SECONDS,
@@ -8664,7 +8666,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # ---- Issue #1545 Release 2: the fireplace -------------------------------------------------------------------
     #
     # One FireplaceSession per zone (fireplace.py holds the rules; this is the glue). While the signal is on: heating
-    # holds at the Away range (the engine's band, ``_fireplace_band``), cooling and the fans are locked out (zone
+    # holds at the Away range when the zone's heat-hold option is on (Issue #1892, off by default; the engine's band,
+    # ``_fireplace_band``, which widens the ceiling either way), cooling and the fans are locked out (zone
     # capability and ``_activate_fan``), the blower may circulate the fire's heat (forced air with a room sensor),
     # learning is masked until the tail ends, and the heat notices run. Climate Advisor never turns a fireplace on.
 
@@ -8778,6 +8781,50 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.async_update_listeners()
         return True
 
+    def _fireplace_heat_hold_enabled(self) -> bool:
+        """The zone's "hold heating at Away while the fire burns" option (Issue #1892; off by default, existing zones
+        included). Only a stored True turns it on."""
+        return self._fireplace_config().get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD) is True
+
+    def apply_fireplace_heat_hold(self, raw: Any) -> bool:
+        """Make a changed heat-hold option take effect at once (Issue #1892, no reload); False when unchanged.
+
+        The engine reads the option live from the shared config (``fireplace_heat_hold_enabled``). During a fire the
+        band is re-planned now (``_fireplace_reapply``): switched on, heating is held at the Away floor; switched off,
+        heating returns to the normal comfort floor (cooling still waits). No fire: nothing is written now; the option
+        applies at the next fire. Every other fireplace rule is untouched. Never raises.
+        """
+        new = raw is True
+        before = self._fireplace_heat_hold_enabled()
+        if new == before:
+            return False
+        config = getattr(self, "config", None)
+        if not isinstance(config, dict):
+            return False
+        config[CONF_FIREPLACE_HEAT_HOLD] = new
+        session = self._fireplace_session()
+        _LOGGER.info(
+            "Fireplace heat-hold option changed %s -> %s (zone=%s, fire=%s, occupancy=%s)",
+            "on" if before else "off",
+            "on" if new else "off",
+            self._zone_log_id(),
+            "on" if session.active else "off",
+            getattr(self, "_occupancy_mode", None),
+        )
+        if session.active:
+            self._spawn(self._async_fireplace_heat_hold_replan())
+        self.async_update_listeners()
+        return True
+
+    async def _async_fireplace_heat_hold_replan(self) -> None:
+        """Write the band now after the heat-hold option changed mid-fire (Issue #1892), then refresh so Status, Next
+        Action and the other surfaces show (or drop) the hold at once. Never raises."""
+        try:
+            await self._fireplace_reapply()
+        except Exception:  # noqa: BLE001 - a setting change must never break the update listener
+            _LOGGER.warning("Fireplace heat-hold re-plan failed", exc_info=True)
+        self._spawn(self.async_request_refresh())
+
     def _fireplace_circulation_possible(self) -> bool:
         """Blower circulation needs the option on (Issue #1882), a fireplace-room sensor and a forced-air thermostat
         (Issue #1545): the main one, or the zone's second thermostat when that one is the forced-air system (#1546)."""
@@ -8842,6 +8889,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "whf": self._fireplace_zone_has_whf(),
             "circulating": session.blower_on,
             "blower_option": self._fireplace_blower_enabled(),  # Issue #1882
+            "heat_hold_option": self._fireplace_heat_hold_enabled(),  # Issue #1892
+            "home": self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION),
             "blower_left_to_occupant": session.blower_declined,
             "learning_masked": session.active or session.off_at is not None,
             "tail_from": session.off_at.isoformat() if session.off_at else None,
@@ -8923,7 +8972,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 session.signal_lost_notified = True
                 changed = True
                 if self._fireplace_claim_shared(entity, "signal_lost"):  # one notice for zones sharing the signal
-                    await self._fireplace_notify("signal_lost", entity=entity, locked="yes" if session.active else "no")
+                    # Issue #1892: the Away-temperature clause only while the heat-hold option is on
+                    locked = ("yes" if self._fireplace_heat_hold_enabled() else "burning") if session.active else "no"
+                    await self._fireplace_notify("signal_lost", entity=entity, locked=locked)
             if session.auto_off_due(signal_domain(entity), now):
                 session.auto_off_sent = True
                 changed = True
@@ -8950,6 +9001,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "fan_stopped": stopped,
                 "since": now.isoformat(),
                 "held_f": self._fireplace_held_f(),
+                "home": self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION),  # Issue #1892
                 "whf": self._fireplace_zone_has_whf(),
             },
         )
@@ -9002,6 +9054,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 temp=i18n.Temp(temp_f, unit),
                 ceiling=i18n.Temp(ceiling_f, unit) if ceiling_f is not None else i18n.Temp(temp_f, unit),
                 where="room" if has_room else "house",
+                # Issue #1892: the ceiling notice says "Heating stays at the Away temperature" only while the hold is
+                # in force
+                **(
+                    {"hold": "yes" if self.automation_engine.fireplace_hold_active() is True else "no"}
+                    if kind == "ceiling"
+                    else {}
+                ),
             )
         return bool(due)
 

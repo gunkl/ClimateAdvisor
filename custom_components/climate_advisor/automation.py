@@ -59,6 +59,7 @@ from .const import (
     CONF_FAN_ENTITY,
     CONF_FAN_MIN_RUNTIME_PER_HOUR,
     CONF_FAN_MODE,
+    CONF_FIREPLACE_HEAT_HOLD,
     CONF_HEAT_LOCKOUT_OUTDOOR_TEMP,
     CONF_HEAT_SOURCE,
     CONF_HEATING_SYSTEM,
@@ -96,6 +97,7 @@ from .const import (
     DEFAULT_COMFORT_FAMILY_RECENCY_WINDOW_MIN,
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MIN_RUNTIME_PER_HOUR,
+    DEFAULT_FIREPLACE_HEAT_HOLD,
     DEFAULT_HEATING_SYSTEM,
     DEFAULT_HVAC_FAN_RESTRICT_MODE,
     DEFAULT_HVAC_SEASON,
@@ -6739,8 +6741,9 @@ class AutomationEngine:
         *not* own HVAC yet the window is still open.
         """
         # Issue #1545: while a fireplace burns and someone is home, every band write holds heating at the Away range
-        # (the one choke point all writers funnel through: the 30-minute cycle, bedtime, wake-up, restores).
-        if self.fireplace_hold_active() is True:
+        # (the one choke point all writers funnel through: the 30-minute cycle, bedtime, wake-up, restores). Issue
+        # #1892: only with the zone's heat-hold option on; off, only the ceiling widens (cooling waits).
+        if self.fireplace_burning_with_someone_home() is True:
             band = self._fireplace_band(band, getattr(self, "_current_classification", None))
         self._note_applied_comfort_band(band)
         if (
@@ -9956,7 +9959,7 @@ class AutomationEngine:
             )
             held = self._hold_pre_cool_band(band)
             band = held if isinstance(held, ComfortBand) else band
-            if self.fireplace_hold_active() is True:  # Issue #1545: consulted only while a fire burns, someone home
+            if self.fireplace_burning_with_someone_home() is True:  # Issue #1545: only while a fire burns, someone home
                 band = self._fireplace_band(band, c)
             return band
         except Exception:  # noqa: BLE001 - a resolver fault must not strand a restore
@@ -24737,7 +24740,7 @@ class AutomationEngine:
         if family not in (zc.FAMILY_HEAT, zc.FAMILY_COOL):
             return True
         if getattr(self, "_fireplace_lock", False):
-            return False  # Issue #1545: no pre-heat or pre-cool bank while a fireplace burns (the hold owns heating)
+            return False  # Issue #1545: no pre-heat or pre-cool bank while a fireplace burns (#1892: either hold option)
         return self._zone_capability().bank_allowed(family)
 
     # ---- Issue #1545: the fireplace -----------------------------------------------------------------------------
@@ -24747,29 +24750,53 @@ class AutomationEngine:
         self._fireplace_lock = bool(lock)
         self._fireplace_circulating = bool(circulating)
 
-    def fireplace_hold_active(self) -> bool:
-        """True while a fireplace burns and someone is home: heating is held at the Away range.
+    def fireplace_burning_with_someone_home(self) -> bool:
+        """True while a fireplace burns and someone is home (Issue #1545): the band's ceiling widens to the Away
+        ceiling (cooling waits), and, with the heat-hold option on (Issue #1892), heating is held at the Away floor.
 
-        Away / Vacation: the hold ends (owner ruling 2026-11-13: it ends when everyone leaves); the setback applies as
-        usual, and the cooling and fan lockouts stay on while the fire burns.
+        Away / Vacation: False (owner ruling 2026-11-13: the fire's band ends when everyone leaves); the setback applies
+        as usual, and the cooling and fan lockouts stay on while the fire burns.
         """
         return bool(getattr(self, "_fireplace_lock", False)) and self._occupancy_mode not in (
             OCCUPANCY_AWAY,
             OCCUPANCY_VACATION,
         )
 
-    def _fireplace_band(self, band: ComfortBand, c: DayClassification | None) -> ComfortBand:
-        """The band in force while a fireplace burns: the Away range, heating its active edge (Issue #1545).
+    def fireplace_heat_hold_enabled(self) -> bool:
+        """The zone's "hold heating at Away while the fire burns" option (Issue #1892; off by default, existing zones
+        included, owner decision 2026-12-11). Only a stored True turns it on; read live from the zone's config."""
+        config = getattr(self, "config", None)
+        if not isinstance(config, dict):
+            return DEFAULT_FIREPLACE_HEAT_HOLD
+        return config.get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD) is True
 
-        The floor is the Away floor, or the band's own floor when that is already lower (a fire never makes Climate
-        Advisor heat more). ``band`` unchanged when no hold applies.
+    def fireplace_hold_active(self) -> bool:
+        """True while the fire hold is in force: a fireplace burns, someone is home and the zone's heat-hold option is
+        on (Issues #1545, #1892): heating is held at the Away range.
+
+        Every hold surface reads this (Status, Next Action, the briefing, the chart, ``current_hold_payload``, the AI
+        context, the heat-notice wording), as do the heating cap and the remote-offset gate. Option off: False, so
+        heating follows the normal comfort range and none of them show a hold (cooling still waits, see
+        ``fireplace_burning_with_someone_home``).
         """
-        if not self.fireplace_hold_active():
+        return self.fireplace_burning_with_someone_home() and self.fireplace_heat_hold_enabled()
+
+    def _fireplace_band(self, band: ComfortBand, c: DayClassification | None) -> ComfortBand:
+        """The band in force while a fireplace burns and someone is home (Issue #1545).
+
+        Heat-hold option on (Issue #1892): the Away range, heating its active edge; the floor is the Away floor, or the
+        band's own floor when that is already lower (a fire never makes Climate Advisor heat more). Option off: the
+        band's own floor, active edge, reason and context, with only the ceiling widened to the Away ceiling (cooling
+        waits while the fire burns). ``band`` unchanged when the fire does not apply.
+        """
+        if not self.fireplace_burning_with_someone_home():
             return band
         edges = self._fireplace_away_edges(c)
         if edges is None:
             return band
         floor, ceiling = edges
+        if not self.fireplace_heat_hold_enabled():
+            return band if ceiling <= band.ceiling else replace(band, ceiling=ceiling)
         return ComfortBand(
             floor=min(floor, band.floor),
             ceiling=max(ceiling, band.ceiling),

@@ -72,6 +72,7 @@ EXPECTED_KEYS = {
     "fireplace_entity",  # Issue #1545
     "fireplace_off_when_away",  # Issue #1545
     "fireplace_blower_circulation",  # Issue #1882
+    "fireplace_heat_hold",  # Issue #1892
     "fireplace_room_sensor",  # Issue #1545
     "outdoor_air_block_entity",  # Issue #1867
     "fan_state_entity",

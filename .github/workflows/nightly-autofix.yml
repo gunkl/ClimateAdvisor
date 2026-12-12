@@ -188,7 +188,7 @@ jobs:
 
       - name: Set up uv (uv reads the Python version from .python-version)
         if: ${{ steps.find.outputs.issue }}
-        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install the test environment
         if: ${{ steps.find.outputs.issue }}
@@ -197,7 +197,7 @@ jobs:
       - name: Diagnose and propose a fix
         id: claude
         if: ${{ steps.find.outputs.issue }}
-        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           # Workload identity federation (see claude.yml): no stored Claude credential.
           anthropic_federation_rule_id: fdrl_01P4ZqjLfXnfTiQVQihCUZAd

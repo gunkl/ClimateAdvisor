@@ -476,6 +476,8 @@ Time-of-use schedules mark when electricity is expensive. Before a high-cost per
 
 Push notifications go to the Notification Service. Emails go through Home Assistant's `send_email` service.
 
+**Notifications need the zone's Automation switch on.** While it is off (observe-only), Climate Advisor sends none of the notifications below, whatever their switches say. The daily briefing is still written and shown on the dashboard, but not pushed or emailed. Two kinds are still sent, because they are about something you may need to act on yourself: the fireplace notices, and the whole-house fan safety notices (the fan running on a sealed house, or with the heat or AC).
+
 | Setting | What it does | Default | Values |
 |---|---|---|---|
 | **Daily Briefing Notifications** `briefing_notifications_enabled` | Whether this zone sends its scheduled daily briefing at all (push and email). Only the first zone starts with it on, so a home with several zones does not get one copy per zone. | On for the first zone, off for others | On, Off |

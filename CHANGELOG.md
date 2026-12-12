@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.39] — 2026-12-12
+
+### Changed
+- #1895: the docs now say that turning a zone's **Automation** switch off also stops its notifications, including the daily briefing (the briefing is still written and shown on the dashboard). Only the fireplace notices and the whole-house fan safety notices are still sent. The README's Troubleshooting section has a new "No notifications arrive" entry. Docs only; nothing changes in how Climate Advisor behaves.
+
 ## [1.0.38] — 2026-12-11
 
 ### Changed

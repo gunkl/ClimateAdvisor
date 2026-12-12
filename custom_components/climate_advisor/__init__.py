@@ -54,6 +54,7 @@ from .const import (
     CONF_EMAIL_OCCUPANCY_HOME,
     CONF_FAN_MODE,
     CONF_FIREPLACE_BLOWER_CIRCULATION,
+    CONF_FIREPLACE_HEAT_HOLD,
     CONF_GUEST_TOGGLE,
     CONF_GUEST_TOGGLE_INVERT,
     CONF_HEAT_SOURCE,
@@ -84,6 +85,7 @@ from .const import (
     DEFAULT_AI_TASK_ENTITY,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_FIREPLACE_BLOWER_CIRCULATION,
+    DEFAULT_FIREPLACE_HEAT_HOLD,
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
     DEFAULT_SETBACK_DEPTH_COOL_F,
@@ -948,6 +950,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
     coordinator.apply_fireplace_blower_circulation(
         entry.data.get(CONF_FIREPLACE_BLOWER_CIRCULATION, DEFAULT_FIREPLACE_BLOWER_CIRCULATION)
     )
+    # Issue #1892: the fireplace heat-hold option applies live too (re-planned at once mid-fire).
+    coordinator.apply_fireplace_heat_hold(entry.data.get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD))
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

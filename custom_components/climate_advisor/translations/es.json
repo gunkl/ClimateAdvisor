@@ -374,7 +374,8 @@
           "fireplace_entity": "Señal de chimenea encendida",
           "fireplace_room_sensor": "Sensor de la habitación de la chimenea",
           "fireplace_off_when_away": "Apagar la chimenea al salir",
-          "fireplace_blower_circulation": "El ventilador reparte el calor"
+          "fireplace_blower_circulation": "El ventilador reparte el calor",
+          "fireplace_heat_hold": "Mantener la calefacción en ausencia durante el fuego"
         },
         "data_description": {
           "door_window_sensors": "Selecciona las entidades de sensores binarios que quieras supervisar, incluidos los grupos de sensores binarios que agrupan varios sensores.",
@@ -394,10 +395,11 @@
           "humid_air_guard_enabled": "Activado, el ventilador de toda la casa y la ventilación natural no arrancan mientras el aire exterior esté demasiado húmedo: su punto de rocío está en el límite o por encima, o el aire exterior es húmedo y claramente más húmedo que el de la casa. Una sesión en curso no se detiene. Sin una lectura de humedad exterior no cambia nada. Activado de forma predeterminada.",
           "humid_air_guard_ceiling_f": "Punto de rocío exterior a partir del cual la protección contra aire húmedo nunca arranca el ventilador, sea cual sea la humedad de la casa. Más bajo bloquea más noches. La protección se libera justo por debajo.",
           "outdoor_air_block_entity": "Opcional. Una entidad de encendido/apagado (sensor binario, interruptor auxiliar o interruptor) que está encendida mientras el aire exterior no es adecuado, por ejemplo mala calidad del aire, mucho polen o humo. Mientras está encendida, Climate Advisor no sugiere abrir ventanas ni inicia el enfriamiento por ventanas ni el ventilador para el aire exterior; detiene la ventilación o el enfriamiento por ventanas que haya iniciado. Un ventilador que encendiste tú no se toca. Crea un sensor binario de plantilla para fijar tu propio límite.",
-          "fireplace_entity": "Opcional. Un interruptor, un interruptor auxiliar o un sensor binario que está encendido mientras tu chimenea o estufa de leña arde. Mientras está encendido, la calefacción se mantiene en la temperatura de ausencia y la casa no se enfría. Para el consumo de un enchufe o una regla de temperatura, crea un sensor binario de plantilla y elígelo aquí.",
+          "fireplace_entity": "Opcional. Un interruptor, un interruptor auxiliar o un sensor binario que está encendido mientras tu chimenea o estufa de leña arde. Mientras está encendido, la casa no se enfría; la calefacción también puede mantenerse en la temperatura de ausencia (una opción más abajo). Para el consumo de un enchufe o una regla de temperatura, crea un sensor binario de plantilla y elígelo aquí.",
           "fireplace_room_sensor": "Sensor de temperatura opcional en la habitación de la chimenea. Con él, el ventilador de la calefacción reparte el calor del fuego mientras esa habitación está bastante más caliente que el sensor principal, y los avisos de calor leen esa habitación.",
           "fireplace_off_when_away": "Cuando todos salen, apaga la chimenea y te avisa. Funciona si la señal es un interruptor o un interruptor auxiliar. Activado de forma predeterminada.",
-          "fireplace_blower_circulation": "Usa el ventilador de la calefacción para repartir el calor del fuego mientras la habitación de la chimenea está bastante más caliente que el sensor principal. Necesita un sensor de la habitación de la chimenea y calefacción por aire forzado. Desactívalo si el ventilador hace que la habitación se sienta más fresca; el ventilador de toda la casa sigue apagado mientras arde el fuego. Activado de forma predeterminada."
+          "fireplace_blower_circulation": "Usa el ventilador de la calefacción para repartir el calor del fuego mientras la habitación de la chimenea está bastante más caliente que el sensor principal. Necesita un sensor de la habitación de la chimenea y calefacción por aire forzado. Desactívalo si el ventilador hace que la habitación se sienta más fresca; el ventilador de toda la casa sigue apagado mientras arde el fuego. Activado de forma predeterminada.",
+          "fireplace_heat_hold": "Mientras arde el fuego y hay alguien en casa, mantiene la calefacción en la temperatura de ausencia y deja que el fuego caliente la casa. Desactivado: la calefacción sigue tu rango de confort como siempre. En ambos casos la casa no se enfría mientras arde el fuego. Desactivado por defecto."
         }
       },
       "occupancy": {

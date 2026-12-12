@@ -1454,6 +1454,7 @@ def test_removing_a_zone_drops_its_grace_store():
 
 
 def _fire(engine) -> float:
+    engine.config["fireplace_heat_hold"] = True  # Issue #1892: the hold is a per-zone option (default off)
     engine.set_fireplace_state(lock=True, circulating=False)
     cap = engine._fireplace_heat_cap_f()
     assert cap is not None and cap < 68.0

@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.38] — 2026-12-11
+
+### Changed
+- #1892: holding the heating at your Away temperature while a fire burns is now a setting in each zone, **Fire Holds Heating at Away** (Configure > Sensors & Fan, and the Settings tab, next to Blower Spreads Fire Heat), and it is **off by default**. Before, whenever the fireplace burned and someone was home, Climate Advisor turned the heating down to the Away temperature for the whole house, so rooms the fire does not reach (a bedroom, an office) cooled to, say, 63 °F. Now, with the setting off, heating keeps your comfort range during a fire, and nothing says the heating is held. Everything else about the fire is unchanged: the house is not cooled while the fire burns, the whole-house fan stays off (and is turned off), Climate Advisor's fans wait, the blower still spreads the fire's heat (Blower Spreads Fire Heat), the heat notices still read the fire room, thermal learning still pauses, and the fireplace is still turned off when everyone leaves or after 6 hours on a helper. Turn the setting on to get the hold back exactly as before: heating at the Away temperature, and Status, Next Action, the briefing, the chart and the heat notices say so. The setting applies at once, with no reload: switched during a fire, the heating changes straight away.
+
+**Upgrade note: this changes what happens in your house.** The setting is off for every zone after the upgrade, including zones that held the heating during a fire before. If you want the heating held at the Away temperature while the fire burns, turn **Fire Holds Heating at Away** on for that zone.
+
+Downgrade note: this version saves one new setting (`fireplace_heat_hold`) in the zone's options. An older version ignores it and always holds the heating at Away during a fire.
+
 ## [1.0.37] — 2026-12-11
 
 ### Added

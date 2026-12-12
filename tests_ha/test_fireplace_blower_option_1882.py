@@ -43,14 +43,15 @@ async def test_turning_the_blower_off_mid_fire_stops_climate_advisors_blower_wit
         initial_hvac_mode="heat",
         startup="settled",
         fan="hvac_fan",
-        ca_config={"fireplace_entity": SIGNAL, "fireplace_room_sensor": ROOM},
+        # Issue #1892: the heat hold is a per-zone option (default off); this test asserts the hold stays
+        ca_config={"fireplace_entity": SIGNAL, "fireplace_room_sensor": ROOM, "fireplace_heat_hold": True},
         extra_states={SIGNAL: "off"},
     )
     hass, entry = house.hass, house.ca_entry
     hass.states.async_set(ROOM, "68.0", {"unit_of_measurement": "°F", "device_class": "temperature"})
     await house._drain()
     # a first save of the section as it is (stores the section's defaults), so the second save changes one key only
-    fields = {"fireplace_entity": SIGNAL, "fireplace_room_sensor": ROOM}
+    fields = {"fireplace_entity": SIGNAL, "fireplace_room_sensor": ROOM, "fireplace_heat_hold": True}
     await _sensors_step(house, fields)
     assert entry.data["fireplace_blower_circulation"] is True  # on by default
     ir.async_delete_issue(hass, CA_DOMAIN, f"reload_needed_{entry.entry_id}")

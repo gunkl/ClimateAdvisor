@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.37"
+VERSION = "1.0.38"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -357,6 +357,13 @@ DEFAULT_FIREPLACE_OFF_WHEN_AWAY = True
 # applies live (``LIVE_SETTING_KEYS``). Read with ``config.get(KEY, DEFAULT)``.
 CONF_FIREPLACE_BLOWER_CIRCULATION = "fireplace_blower_circulation"
 DEFAULT_FIREPLACE_BLOWER_CIRCULATION = True
+# Issue #1892: whether heating is held at the Away temperature while the fire burns and someone is home (the #1545
+# hold). Default OFF (owner decision 2026-12-11, existing zones included): off, heating follows the normal comfort range
+# during a fire; cooling still waits (the ceiling stays widened) and every other fireplace rule stays (the whole-house
+# fan off, the fan lockout, the blower option, the heat notices, the learning mask, the turn-offs). Applies live
+# (``LIVE_SETTING_KEYS``). Read with ``config.get(KEY, DEFAULT) is True``.
+CONF_FIREPLACE_HEAT_HOLD = "fireplace_heat_hold"
+DEFAULT_FIREPLACE_HEAT_HOLD = False
 
 # Issue #1546 (part 1): an optional second thermostat per zone and the heat source selector. The zone's
 # ``heating_system`` stays the MAIN source's heating system (no stored data moves). All three keys are additive and read
@@ -1317,8 +1324,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "label": "Fireplace On Signal",
         "description": (
             "Optional. A switch, helper toggle or binary sensor that is on while your fireplace or wood stove burns."
-            " While it is on, heating holds at the Away temperature and the house is not cooled. For plug power or a"
-            " temperature rule, make a template binary sensor and choose it here."
+            " While it is on, the house is not cooled; heating can also hold at the Away temperature (an option"
+            " below). For plug power or a temperature rule, make a template binary sensor and choose it here."
         ),
         "sensitive": False,
         "category": "sensors",
@@ -1347,6 +1354,16 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "Run the furnace blower to spread the fire's heat while the fireplace room is well above the main sensor."
             " Needs a Fireplace Room Sensor and forced-air heating. Turn it off if the blower makes the room feel"
             " cooler; the whole-house fan still stays off while the fire burns. On by default."
+        ),
+        "sensitive": False,
+        "category": "sensors",
+    },
+    CONF_FIREPLACE_HEAT_HOLD: {
+        "label": "Fire Holds Heating at Away",
+        "description": (
+            "While the fire burns and someone is home, keep heating at the Away temperature and let the fire warm the"
+            " house. Off: heating follows your comfort range as usual. Either way the house is not cooled while the"
+            " fire burns. Off by default."
         ),
         "sensitive": False,
         "category": "sensors",
@@ -2798,6 +2815,7 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "hvac_season": DEFAULT_HVAC_SEASON,
     CONF_FIREPLACE_OFF_WHEN_AWAY: DEFAULT_FIREPLACE_OFF_WHEN_AWAY,
     CONF_FIREPLACE_BLOWER_CIRCULATION: DEFAULT_FIREPLACE_BLOWER_CIRCULATION,
+    CONF_FIREPLACE_HEAT_HOLD: DEFAULT_FIREPLACE_HEAT_HOLD,
 }
 _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
     {

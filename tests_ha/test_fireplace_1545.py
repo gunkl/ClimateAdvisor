@@ -73,7 +73,8 @@ async def test_the_sensors_settings_save_and_clear_the_fireplace(make_house):
 
 
 async def test_the_fire_hold_on_every_surface_and_across_a_restart(make_house):
-    house = await _house(make_house, fireplace_entity=SIGNAL)
+    # Issue #1892: the hold is a per-zone option (default off); this test covers the hold
+    house = await _house(make_house, fireplace_entity=SIGNAL, fireplace_heat_hold=True)
     co = house.coordinator
     away_heat = float(co.config.get("setback_heat"))
     await _signal(house, "off")

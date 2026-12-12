@@ -288,6 +288,8 @@ def fire_config(spec: FireNightSpec) -> dict[str, Any]:
         "thermostat_hvac_modes": ["off", "heat", "cool"],
         "thermostat_fan_modes": ["auto", "on"],
         "fireplace_entity": spec.signal_entity,
+        # Issue #1892: these evenings assert the #1545 hold (heating at Away), now a per-zone option (default off)
+        "fireplace_heat_hold": True,
     }
     if spec.room_sensor:
         cfg["fireplace_room_sensor"] = ROOM_ENTITY

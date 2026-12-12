@@ -1,8 +1,9 @@
 """A fireplace or wood stove on the zone, driven by the user's "fireplace on" signal (Issue #1545).
 
-Occupant view: while the fire burns, Climate Advisor holds heating at the Away range (the fire heats the house), runs
-no cooling and no whole-house fan, spreads the fire room's heat with the furnace blower when a fireplace-room sensor is
-set, keeps the fire out of every thermal model's learning, and says when a room gets too warm. Climate Advisor never
+Occupant view: while the fire burns, Climate Advisor holds heating at the Away range when the zone's heat-hold option is
+on (Issue #1892, off by default; off, heating follows the comfort range), runs no cooling and no whole-house fan,
+spreads the fire room's heat with the furnace blower when a fireplace-room sensor is set, keeps the fire out of every
+thermal model's learning, and says when a room gets too warm. Climate Advisor never
 turns a fireplace on and never regulates it; it only turns a switch or helper off when everyone leaves (on by default)
 or when a manual helper has been left on for six hours.
 

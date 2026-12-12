@@ -23,7 +23,8 @@
       "auto",
       "on"
     ],
-    "fireplace_entity": "switch.fireplace"
+    "fireplace_entity": "switch.fireplace",
+    "fireplace_heat_hold": true
   },
   "use_coordinator": true,
   "skip_startup_coalesce": true,

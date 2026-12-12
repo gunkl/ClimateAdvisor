@@ -1539,7 +1539,8 @@ def _thermal_learning_line(coordinator: Any) -> str:
 
 def _fireplace_line(coordinator: Any) -> str:
     """Issue #1545: the zone's fireplace for the AI: whether it burns, the hold (heating at the Away range, the same
-    hold Status quotes), Climate Advisor's blower circulation and the learning mask (the fire plus its tail)."""
+    hold Status quotes; only with the heat-hold option on, Issue #1892), Climate Advisor's blower circulation and the
+    learning mask (the fire plus its tail)."""
     try:
         status = coordinator.fireplace_status()
         if not isinstance(status, dict):
@@ -1551,6 +1552,9 @@ def _fireplace_line(coordinator: Any) -> str:
             sym = UNIT_SYMBOL.get(str(status.get("unit")), "")
             at = f" ({float(held):g}{sym})" if isinstance(held, (int, float)) else ""
             parts.append(f", heating held at the Away range{at}; no cooling{no_fan}")
+        elif status.get("on") and status.get("home") is True:
+            # Issue #1892: someone home with the heat-hold option off: heating follows the comfort range
+            parts.append(f", heating follows the comfort range (hold at Away is off in settings); no cooling{no_fan}")
         elif status.get("on"):
             parts.append(f", nobody home: setback applies; no cooling{no_fan}")
         if status.get("circulating"):
@@ -3041,11 +3045,13 @@ def _render_thermostat_recalibration_ended(p: dict, unit: str) -> tuple[Cell, Ce
 
 @_msg_renderer
 def _render_fireplace_on(p: dict, unit: str) -> tuple[Cell, Cell]:
-    """Issue #1545: the fireplace signal turned on: heating held at the Away range (when someone is home), no cooling,
-    no whole-house fan (in a zone that has one)."""
+    """Issue #1545: the fireplace signal turned on: heating held at the Away range (when someone is home and the
+    heat-hold option is on, Issue #1892; someone home with it off: heating as usual), no cooling, no whole-house fan (in
+    a zone that has one). An event from before #1892 carries no ``home``: no held temperature reads as nobody home."""
     held = p.get("held_f")
+    held_now = isinstance(held, (int, float))
     params: dict[str, Any] = {
-        "home": "yes" if isinstance(held, (int, float)) else "no",
+        "home": "yes" if held_now else ("heats" if p.get("home") is True else "no"),
         "heat": _tp(held if isinstance(held, (int, float)) else 0.0, unit),
         "whf": "yes" if p.get("whf") else "no",
     }

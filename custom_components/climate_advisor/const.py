@@ -1359,7 +1359,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "category": "sensors",
     },
     CONF_FIREPLACE_HEAT_HOLD: {
-        "label": "Hold Heating at Away While the Fire Burns",
+        "label": "Fire Holds Heating at Away",
         "description": (
             "While the fire burns and someone is home, keep heating at the Away temperature and let the fire warm the"
             " house. Off: heating follows your comfort range as usual. Either way the house is not cooled while the"

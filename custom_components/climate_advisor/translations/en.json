@@ -375,7 +375,7 @@
           "fireplace_room_sensor": "Fireplace Room Sensor",
           "fireplace_off_when_away": "Turn Fireplace Off When Away",
           "fireplace_blower_circulation": "Blower Spreads Fire Heat",
-          "fireplace_heat_hold": "Hold Heating at Away While the Fire Burns"
+          "fireplace_heat_hold": "Fire Holds Heating at Away"
         },
         "data_description": {
           "door_window_sensors": "Select any binary sensor entities to monitor, including binary sensor groups that bundle multiple sensors together.",

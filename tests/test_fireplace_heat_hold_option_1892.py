@@ -1,7 +1,7 @@
 """Issue #1892: holding heating at the Away temperature while the fire burns is a per-zone option, default off.
 
 Occupant story: the fire warms only the living room, but while it burns Climate Advisor held the whole house at the Away
-temperature, so the bedrooms cooled to 62 °F. Now "Hold Heating at Away While the Fire Burns" decides it, per zone,
+temperature, so the bedrooms cooled to 62 °F. Now "Fire Holds Heating at Away" decides it, per zone,
 off by default (owner decision 2026-12-11, existing zones included). Off: heating follows the normal comfort range
 during the fire; the house is still not cooled (cooling waits), the whole-house fan stays off, Climate Advisor's fans
 wait, the blower, the heat notices, the learning mask and the turn-offs are unchanged, and no surface says heating is

@@ -36,7 +36,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 - It works with a fireplace or wood stove: while the fire burns it holds heating at your Away range, keeps cooling and its own fans off, and spreads the fire's heat with the furnace blower.
 - A zone can have two thermostats, for example a boiler and a heat-pump split. You choose which one runs, or both.
 - It warns you when the thermostat, weather source or a sensor stops responding.
-- Turn its Automation switch off and it keeps planning and reporting without sending any commands (observe-only).
+- Turn its Automation switch off and it keeps planning and reporting without sending any commands (observe-only). It also stops sending notifications, apart from fireplace and safety notices.
 
 Optional: away, vacation and guest modes, a bedroom sensor for the night, a main sensor away from the thermostat, per-room temperature sensors that can also steer the thermostat, time-of-use pre-conditioning, a daily energy cost estimate, and an AI Investigator that writes reports through the AI provider you already use in Home Assistant.
 
@@ -212,7 +212,7 @@ Each zone creates 21 sensors, 1 binary sensor, 2 switches and 2 time entities on
 | Indoor Temperature, Outdoor Temperature, Forecast High, Forecast Low | Current readings and today's forecast |
 | AI Status | AI state and request counts |
 | `<Room> comfort demand`, `<Room> comfort delta` | Per room: needs heat, needs cooling or satisfied, and how far outside the comfort range it is |
-| Automation (switch) | Off means observe-only: no commands are sent |
+| Automation (switch) | Off means observe-only: no commands are sent, and no notifications except fireplace and safety notices |
 | Wake-up time, Bedtime (time) | The zone's wake-up time and bedtime, the same values as in Settings. Automations, dashboards and voice assistants can set them. See [Wake-up time and Bedtime as entities](docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890) |
 | Heat source (select) | Zones with two thermostats: Main, Second or Both |
 | Heating group demand, Cooling group demand, Room steering active (binary sensors); Steering priority, Normal comfort target (sensors) | Zones with rooms that steer: signals a damper or vent automation can follow. See [Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353) |
@@ -366,6 +366,8 @@ Start with the zone's **Status** and **Last Action Reason** sensors, or the dash
 **The thermostat ignores Climate Advisor or goes back to its own setpoint.** Check that the thermostat's schedules and smart features are off and holds last until changed ([Thermostat requirements](#thermostat-requirements)). If Status shows a grace period, someone or something changed the thermostat and Climate Advisor is waiting before it resumes. If Status shows paused for a door or window, one has been open too long.
 
 **Nothing is being changed.** The zone's **Automation** switch is off (observe-only). Turn it on.
+
+**No notifications arrive, not even the daily briefing.** Check the zone's **Automation** switch first. While it is off, Climate Advisor sends no notifications except the fireplace and safety notices. The briefing is still written and shown on the dashboard, but not pushed or emailed. If Automation is on, check the zone's notification switches under **Configure → Notifications**, and that the Notification Service is right. On a home with several zones, only the first zone sends the daily briefing.
 
 **A "Weather entity not found" card in Settings → System → Repairs.** The weather entity you chose is gone. With exactly one weather entity left, Climate Advisor switches to it by itself; otherwise click **Fix** and choose one.
 

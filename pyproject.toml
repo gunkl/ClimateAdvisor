@@ -18,7 +18,7 @@ test = [
     "tzdata>=2024.1",
     "voluptuous>=0.14",
     # property-based random-day generator (Issue #1128 Step 3, I3)
-    "hypothesis>=6.170.27",
+    "hypothesis>=6.170.35",
     # JSON store reads/writes one element per line (store_json.py, Issue #1730). Home Assistant core pins orjson, so
     # production always has it; the stubbed unit tier needs it named here.
     "orjson>=3.10",

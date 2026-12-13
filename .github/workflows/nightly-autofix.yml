@@ -269,7 +269,8 @@ jobs:
             is then "cancelled", and `--log-failed` may show nothing), the diagnosis is about RUNTIME, not a test:
             - which job and which shard (the generated-days job is 4 shards, "generated-days (shard N/4)", each with
               its own 120-minute cap; the per-seed timing lines `master_seed=...: N days in S s` and `peak_rss` are in
-              its log: `gh run view ${{ steps.find.outputs.run_id }} --log --job <job id>`);
+              its log: `gh run view ${{ steps.find.outputs.run_id }} --log --job <job id>`. The surfaces job is 4
+              shards of the same seeds, "surfaces (shard N/4)", each with its own 60-minute cap; Issue #1894);
             - how long it ran and how that compares with earlier runs: `.autofix/recent_runs.tsv` lists this
               repository's last 14 nightly runs (schedule and manual only) with each job's name, conclusion, start
               and end (you may not list or view other runs); say whether it is a slow runner (the same seeds took longer than before), a shard that drew

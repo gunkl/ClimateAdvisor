@@ -293,7 +293,7 @@ def test_shutdowns_share_a_signature_of_their_own(tmp_path):
     assert night1 == night2  # the same job's machine lost on another night comments on the same issue
     plain = _sig(_report(tmp_path / "c", [(43, "ha-lifecycle", "failure", 100)], {43: "no test line\n"}))
     timeout = _sig(_report(tmp_path / "d", [(44, "ha-lifecycle", "cancelled", 3600)], {44: "slow\n"}))
-    other = _sig(_report(tmp_path / "e", [(45, "surfaces", "failure", 100)], {45: _SHUTDOWN_LOG}))
+    other = _sig(_report(tmp_path / "e", [(45, "surfaces (shard 2/4)", "failure", 100)], {45: _SHUTDOWN_LOG}))
     assert len({night1, plain, timeout, other}) == 4
 
 

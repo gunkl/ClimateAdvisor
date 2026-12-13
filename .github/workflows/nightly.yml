@@ -26,7 +26,7 @@ jobs:
       list: ${{ steps.seeds.outputs.list }}
       days: ${{ steps.seeds.outputs.days }}
       # Issue #1740: the same seeds dealt round-robin into the 4 generated-days shards (a partition: every seed in
-      # exactly one shard; a shard with no seed is empty and its job does nothing).
+      # exactly one shard; a shard with no seed is empty and its job does nothing). Issue #1894: surfaces uses them too.
       shard_1: ${{ steps.seeds.outputs.shard_1 }}
       shard_2: ${{ steps.seeds.outputs.shard_2 }}
       shard_3: ${{ steps.seeds.outputs.shard_3 }}
@@ -211,10 +211,20 @@ jobs:
             --waiver-ledger tools/sim_harness/nightly_waivers.json \
             --issue-state github
 
+  # Issue #1894: P8 over 12 seeds x 50 days took 30-54 min and was cancelled at its 60-minute cap on 2026-12-12 (that
+  # night's seeds were ~35% heavier; no code had slowed down), so it is split into the same 4 seed shards as
+  # generated-days, each with its own 60-minute cap. Each shard also judges the 195 goldens and the golden ledger
+  # (about 3 min; deterministic, so every shard gives the same golden verdict). Generated-day ledger staleness is
+  # only judged on the fixed unit-test sample, never on nightly seeds, so splitting the seeds changes no verdict.
   surfaces:
+    name: surfaces (shard ${{ matrix.shard }}/4)
     needs: seeds
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
 
@@ -231,10 +241,19 @@ jobs:
         run: uv sync --locked --only-group test
 
       - name: Generated days judged by surfaces_agree (P8, ratcheted)
-        run: >
-          uv run --locked --only-group test python tools/simulate.py
-          --surfaces --generate 50
-          --seeds ${{ needs.seeds.outputs.list }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_SEEDS: ${{ needs.seeds.outputs[format('shard_{0}', matrix.shard)] }}
+        run: |
+          if [ -z "$SHARD_SEEDS" ]; then
+            echo "No master seed falls in shard $SHARD/4 (fewer seeds than shards); nothing to run here."
+            exit 0
+          fi
+          echo "Shard $SHARD/4: master seeds $SHARD_SEEDS x 50 days"
+          # shellcheck disable=SC2086  # SHARD_SEEDS is a validated list of integers; it must split into arguments
+          uv run --locked --only-group test python tools/simulate.py \
+            --surfaces --generate 50 \
+            --seeds $SHARD_SEEDS
 
   ha-lifecycle:
     runs-on: ubuntu-latest
@@ -412,7 +431,7 @@ jobs:
           LIMITS: |
             generated-days (shard */4)=120
             waiver-ledger=15
-            surfaces=60
+            surfaces (shard */4)=60
             ha-lifecycle=60
 
   # Issue #1740: nothing used to close a nightly-failure issue when a later run was green, so a fixed or flaky

@@ -296,7 +296,7 @@ def test_a_test_failure_keeps_listing_its_failing_test_and_a_plain_failure_keeps
         tmp_path / "a", [(21, "ha-lifecycle", "failure", 100)], {21: "FAILED tests_ha/test_x.py::test_y - boom\n"}
     )
     assert "- `tests_ha/test_x.py::test_y`" in text and "timed out" not in text
-    text = _report(tmp_path / "b", [(22, "surfaces", "failure", 100)], {22: "no test line\n"})
+    text = _report(tmp_path / "b", [(22, "surfaces (shard 1/4)", "failure", 100)], {22: "no test line\n"})
     assert "no failing test line found; see the failed jobs: surfaces" in text
 
 
@@ -329,11 +329,17 @@ def test_the_jobs_query_yields_the_duration_the_script_reads():
                 "completed_at": None,
             },
             # a job with no timestamps must not make jq fail (set -o pipefail would then file no issue at all)
-            {"id": 8, "name": "surfaces", "conclusion": "cancelled", "started_at": None, "completed_at": None},
+            {
+                "id": 8,
+                "name": "surfaces (shard 3/4)",
+                "conclusion": "cancelled",
+                "started_at": None,
+                "completed_at": None,
+            },
         ]
     }
     out = subprocess.run(["jq", "-r", m.group(1)], input=json.dumps(sample), capture_output=True, text=True, check=True)
-    assert out.stdout == "5\tgenerated-days (shard 1/4)\tcancelled\t7203\n8\tsurfaces\tcancelled\t0\n"
+    assert out.stdout == "5\tgenerated-days (shard 1/4)\tcancelled\t7203\n8\tsurfaces (shard 3/4)\tcancelled\t0\n"
 
 
 # ── (3) auto-diagnosis accepts a cancelled run ───────────────────────────────────────────────────────────────────

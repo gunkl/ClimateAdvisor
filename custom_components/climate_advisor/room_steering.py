@@ -62,6 +62,8 @@ WHEN_OPTIONS = (WHEN_ALWAYS, WHEN_SCHEDULE, WHEN_SLEEP, WHEN_OCCUPANCY)
 
 # The states an occupancy entity reads as "the room is in use" (a binary sensor or an input_boolean).
 OCCUPIED_STATES = frozenset({"on"})
+# The states an on/off entity has when it cannot be read (Issue #1587: such an in-use entity counts as in use).
+UNREADABLE_STATES = frozenset({"unavailable", "unknown", ""})
 
 MODE_HEAT = "heat"
 MODE_COOL = "cool"
@@ -154,8 +156,11 @@ def room_when_active(room: Mapping[str, Any], *, now: time, in_sleep_window: boo
     """Whether the room's ``when`` lets it steer right now.
 
     ``now``: local wall-clock time; ``in_sleep_window``: the zone's sleep window by the clock; ``occupancy_state``: the
-    room's occupancy entity's state (None when it has none or it does not exist). A schedule without both times, or
-    an occupancy entity that is unavailable or unknown, does not steer.
+    room's in-use entity's state (None when it has none or it does not exist). A schedule without both times does not
+    steer. "While in use" follows the one in-use rule of ``room_targets.room_in_use`` (Issue #1587, steps 2-3): the
+    room steers while its entity is on, and also while the entity cannot be read (missing, unknown, unavailable), so a
+    dead motion-sensor battery never stops an occupied room from being served. (1.0.17 to 1.0.40 did not steer on an
+    unreadable entity.)
     """
     when = room_when(room)
     if when == WHEN_ALWAYS:
@@ -163,7 +168,7 @@ def room_when_active(room: Mapping[str, Any], *, now: time, in_sleep_window: boo
     if when == WHEN_SLEEP:
         return in_sleep_window
     if when == WHEN_OCCUPANCY:
-        return occupancy_state in OCCUPIED_STATES
+        return occupancy_state is None or occupancy_state in UNREADABLE_STATES or occupancy_state in OCCUPIED_STATES
     start = parse_clock(room.get(CONF_SCHEDULE_START))
     end = parse_clock(room.get(CONF_SCHEDULE_END))
     if start is None or end is None:
@@ -173,10 +178,12 @@ def room_when_active(room: Mapping[str, Any], *, now: time, in_sleep_window: boo
 
 @dataclass(frozen=True)
 class GroupReading:
-    """One steering group right now: the rooms that are active and the average of those that read (internal F).
+    """One steering group right now: the rooms that are active and the average of those that count (internal F).
 
-    ``active_ids``: rooms of the group whose ``when`` lets them steer now; ``used_ids``: those of them with a fresh,
-    plausible reading (the average is over these); ``average_f``: None when none reads.
+    ``active_ids``: rooms of the group whose ``when`` lets them steer now; ``used_ids``: those of them whose value the
+    average is over (a fresh, plausible reading that counts now and is of the highest priority present, Issue #1587);
+    ``average_f``: None when none is used. Each room's value is its reading less its own target offset, so the group
+    is judged against the zone's band (a bedroom kept 2 F cooler counts as on target 2 F below the zone's target).
     """
 
     mode: str
@@ -189,32 +196,51 @@ class GroupReading:
         return GROUP_OF_MODE.get(self.mode, GROUP_NONE)
 
 
+def _as_is(_room: Mapping[str, Any], value_f: float) -> float:
+    return value_f
+
+
+def _always(_room: Mapping[str, Any], _value_f: float) -> bool:
+    return True
+
+
+def _all(candidates: Sequence[tuple[Mapping[str, Any], float]]) -> Sequence[tuple[Mapping[str, Any], float]]:
+    return candidates
+
+
 def group_reading(
     rooms: Sequence[Mapping[str, Any]],
     mode: str,
     *,
     is_active: Callable[[Mapping[str, Any]], bool],
     read_f: Callable[[Mapping[str, Any]], float | None],
+    value_of: Callable[[Mapping[str, Any], float], float] = _as_is,
+    counts: Callable[[Mapping[str, Any], float], bool] = _always,
+    pick: Callable[[Sequence[tuple[Mapping[str, Any], float]]], Sequence[tuple[Mapping[str, Any], float]]] = _all,
 ) -> GroupReading:
-    """The ``mode`` group of ``rooms`` (already ``steering_rooms``): active members and their average.
+    """The ``mode`` group of ``rooms`` (already ``steering_rooms``): active members and the average of those used.
 
     ``is_active(room)`` answers the room's ``when``; ``read_f(room)`` its fresh reading in F, or None.
+    Issue #1587 (steps 2 and 3), each with a default that keeps the 1.0.17 rule: ``value_of(room, reading)`` is the
+    value the room steers with (its reading less its target offset); ``counts(room, value)`` whether it counts now (a
+    room in use always does; an idle room only once it drifted past its idle margin); ``pick(candidates)`` keeps the
+    ``(room, value)`` pairs that win (the highest priority present; equal ones are averaged here).
     """
     active: list[str] = []
-    used: list[str] = []
-    values: list[float] = []
+    candidates: list[tuple[Mapping[str, Any], float]] = []
     for room in rooms:
         if not drives_mode(room, mode) or not is_active(room):
             continue
-        room_id = str(room.get("id"))
-        active.append(room_id)
-        value = read_f(room)
-        if value is None or not math.isfinite(value):
+        active.append(str(room.get("id")))
+        reading = read_f(room)
+        if reading is None or not math.isfinite(reading):
             continue
-        used.append(room_id)
-        values.append(value)
-    average = sum(values) / len(values) if values else None
-    return GroupReading(mode, tuple(active), tuple(used), average)
+        value = value_of(room, reading)
+        if math.isfinite(value) and counts(room, value):
+            candidates.append((room, value))
+    used = list(pick(candidates)) if candidates else []
+    average = sum(value for _room, value in used) / len(used) if used else None
+    return GroupReading(mode, tuple(active), tuple(str(room.get("id")) for room, _value in used), average)
 
 
 def combine_with_main(mode: str, group_f: float, main_f: float | None) -> float:

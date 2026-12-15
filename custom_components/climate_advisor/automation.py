@@ -8623,30 +8623,53 @@ class AutomationEngine:
             return None
         return value_f if remote_reading_fresh(state, sensor, now_utc) else None
 
+    def _room_in_use_state(self, room: Mapping[str, Any]) -> str | None:
+        """The state of the room's one in-use entity, or None (it has none, or the entity does not exist)."""
+        # Issue #1587: a room saved before 1.0.40 holds it as ``occupancy_entity``; room_in_use_entity reads both.
+        entity_id = room_targets.room_in_use_entity(room)
+        if not entity_id:
+            return None
+        live = self.hass.states.get(entity_id)
+        return getattr(live, "state", None) if live is not None else None
+
     def _room_is_active(self, room: Mapping[str, Any], now_local: datetime) -> bool:
         """Whether the room's ``when`` lets it steer now (its schedule, the sleep window or its in-use entity)."""
-        # Issue #1587: "While in use" reads the room's one in-use entity (a room saved before 1.0.40 holds it as
-        # ``occupancy_entity``; room_targets.room_in_use_entity reads both).
-        occupancy = room_targets.room_in_use_entity(room)
-        occupancy_state: str | None = None
-        if occupancy:
-            live = self.hass.states.get(occupancy)
-            occupancy_state = getattr(live, "state", None) if live is not None else None
         return room_steering.room_when_active(
             room,
             now=now_local.time(),
             in_sleep_window=_in_sleep_window(now_local, self.config),
-            occupancy_state=occupancy_state,
+            occupancy_state=self._room_in_use_state(room),
         )
 
     def room_group_reading(self, mode: str) -> room_steering.GroupReading:
-        """The ``mode`` steering group now: its active rooms and the average of those that read."""
+        """The ``mode`` steering group now: its active rooms and the average of those that count.
+
+        Issue #1587 (steps 2 and 3): each room steers with its reading less its own target offset; a room not in use
+        counts only once it drifted past the zone's Empty Room Margin on the side the mode defends; of the rooms that
+        count, the highest priority present wins and equal ones are averaged.
+        """
         now_local, now_utc = dt_util.now(), dt_util.utcnow()
+        target = getattr(self, "_remote_target_f", None)
+        target_f = (
+            float(target)
+            if getattr(self, "_remote_target_mode", None) == mode and isinstance(target, (int, float))
+            else None
+        )
+        margin = room_targets.room_idle_margin_f(self.config)
         return room_steering.group_reading(
             self._steering_room_list(),
             mode,
             is_active=lambda room: self._room_is_active(room, now_local),
             read_f=lambda room: self._room_read_f(room, now_utc),
+            value_of=room_targets.steering_value_f,
+            counts=lambda room, value: room_targets.steering_counts(
+                in_use=room_targets.room_in_use(room, self._room_in_use_state(room)),
+                value_f=value,
+                mode=mode,
+                target_f=target_f,
+                idle_margin_f=margin,
+            ),
+            pick=room_targets.pick_by_priority,
         )
 
     def _room_steering_context(self, main: SteeringSensor | None) -> RemoteContext | None:

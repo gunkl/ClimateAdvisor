@@ -12268,7 +12268,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         for room in zone_rooms:
             reading = tracker.reading(str(room["id"])) if tracker is not None else None
             if reading is not None:
-                live[str(room["id"])] = LiveRoom(state=reading.state, temp_f=reading.temp_f)
+                live[str(room["id"])] = LiveRoom(
+                    state=reading.state,
+                    temp_f=reading.temp_f,
+                    target_low_f=reading.own_low_f,
+                    target_high_f=reading.own_high_f,
+                    in_use=reading.in_use,
+                    minutes_outside_target=reading.minutes_outside,
+                )
         return {
             "rooms": zone_rooms,
             "main_entity": main_indoor_entity(self.config),

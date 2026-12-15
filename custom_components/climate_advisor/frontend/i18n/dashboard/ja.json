@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "冷房が必要",
   "dashboard.rooms.demand.satisfied": "快適",
   "dashboard.rooms.demand.unavailable": "測定値なし",
+  "dashboard.rooms.not_in_use": "使用されていません",
+  "dashboard.rooms.outside_today": "今日、目標から外れていた時間: {duration}",
   "dashboard.rooms.season.heating": "暖房",
   "dashboard.rooms.season.cooling": "冷房",
   "dashboard.rooms.cell": "{offset}（観測 {duration}）",

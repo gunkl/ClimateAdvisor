@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "التبريد مطلوب",
   "dashboard.rooms.demand.satisfied": "مُلبّى",
   "dashboard.rooms.demand.unavailable": "لا توجد قراءة",
+  "dashboard.rooms.not_in_use": "غير مستخدمة",
+  "dashboard.rooms.outside_today": "{duration} خارج هدفها اليوم",
   "dashboard.rooms.season.heating": "التدفئة",
   "dashboard.rooms.season.cooling": "التبريد",
   "dashboard.rooms.cell": "{offset} (تمت ملاحظة {duration})",

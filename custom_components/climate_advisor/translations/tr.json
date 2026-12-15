@@ -296,7 +296,7 @@
       },
       "rooms": {
         "title": "Odalar",
-        "description": "Her biri kendi sıcaklık sensörüne sahip en fazla {max} oda ekleyin ({count} eklendi). Her oda bir \"konfor ihtiyacı\" sensörü (ısıtma gerekli / soğutma gerekli / yeterli) ve bir \"konfor sapması\" sensörü (varsayılan olarak devre dışı) alır. Değişiklikleri uygulamak için kaydettikten sonra Climate Advisor'ı yeniden yükleyin. Odalar bu bölgenin nasıl kontrol edildiğini asla değiştirmez.{notice}",
+        "description": "Her biri kendi sıcaklık sensörüne sahip en fazla {max} oda ekleyin ({count} eklendi). Her oda bir \"konfor ihtiyacı\" sensörü (ısıtma gerekli / soğutma gerekli / yeterli) ve bir \"konfor sapması\" sensörü (varsayılan olarak devre dışı) alır. Değişiklikleri uygulamak için kaydettikten sonra Climate Advisor'ı yeniden yükleyin. Her oda kendi hedefine göre değerlendirilir. Yönlendirmeye ayarlanan odalar termostatı ayarlar; diğerleri yalnızca bilgi verir.{notice}",
         "data": {
           "room_manage": "Odayı yönet"
         },
@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Oda ekle",
-        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir. Hedef kayması, öncelik ve dengeleme şimdiden kaydedilir; Climate Advisor bunları gelecek bir sürümde kullanmaya başlar.",
+        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir. Dengeleme şimdiden kaydedilir; Climate Advisor bunu gelecek bir sürümde kullanmaya başlar.",
         "data": {
           "room_name": "Oda adı",
           "room_sensor": "Sıcaklık sensörü",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Odayı düzenle",
-        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir. Hedef kayması, öncelik ve dengeleme şimdiden kaydedilir; Climate Advisor bunları gelecek bir sürümde kullanmaya başlar.",
+        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir. Dengeleme şimdiden kaydedilir; Climate Advisor bunu gelecek bir sürümde kullanmaya başlar.",
         "data": {
           "room_name": "Oda adı",
           "room_sensor": "Sıcaklık sensörü",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Oda ayarları",
-        "description": "Bu bölgedeki tüm odalar için ayarlar. Climate Advisor bunları şimdiden kaydeder ve gelecek bir sürümde kullanmaya başlar. Üfleyici ayarları, bölgede sıcak hava üflemeli ısıtma veya soğutma varsa ve termostat fanını tek başına çalıştırabiliyorsa görünür.",
+        "description": "Bu bölgedeki tüm odalar için ayarlar. Boş oda payı şimdiden uygulanır; üfleyici ayarları şimdiden kaydedilir ve gelecek bir sürümde kullanılır. Üfleyici ayarları, bölgede sıcak hava üflemeli ısıtma veya soğutma varsa ve termostat fanını tek başına çalıştırabiliyorsa görünür.",
         "data": {
           "room_idle_margin_f": "Boş oda payı",
           "blower_balance_learning": "Üfleyiciyle dengeleme öğrenimi",

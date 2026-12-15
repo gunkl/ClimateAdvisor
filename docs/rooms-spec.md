@@ -31,8 +31,8 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 
 | # | Default | Door |
 |---|---|---|
-| Q3 | Room band = the zone band in force, exactly; per-room ranges come with Release 5 (#1587) | two-way |
-| Q4 | Away / vacation: keep computing against the setback band; a `band_context` attribute says which | two-way-ish |
+| Q3 | Room band = the zone band in force, exactly; per-room ranges come with Release 5 (#1587). **Since 1.0.41** the zone band moved by the room's target offset, widened while not in use ([steps 2 and 3](#steps-2-and-3-as-built-in-1041)) | two-way |
+| Q4 | Away / vacation: keep computing against the setback band; a `band_context` attribute says which. Still so since 1.0.41: away and vacation ignore the room's own target | two-way-ish |
 | Q5 | Room readings go into chart_log, so they get chart lines (about 7 MB/year per zone at 10 rooms) | two-way |
 | Q6 | Storage `entry.data["rooms"]` = list of `{id: uuid, name, sensor}`, max 10; Configure → Rooms list and edit (the TOU scheduler pattern) | one-way-ish |
 | Q8 | Hysteresis: enter 0.5 °F (0.3 °C) past the edge, release 0.5 °F (0.3 °C) back inside, 10-minute minimum hold; tuned in simulation | two-way |
@@ -336,8 +336,8 @@ Owner approved the plan on 2026-12-15. Delivered in five steps, one PR each, eve
 | Step | Scope | State |
 |---|---|---|
 | 1 | Settings and storage: the five room fields, the five zone settings, the steering occupancy sensor read as the room's in-use entity, the large-offset warning, the pure rules (`room_targets.py`), the fields in the Rooms panel payload. No behaviour change | **built in 1.0.40** |
-| 2 | Room targets: each room's target is the zone band plus its offset; the demand sensors judge against it (plus a `target` attribute), the idle band applies, away and vacation ignore rooms, a per-room comfort score | planned |
-| 3 | Priority steering: higher-priority in-use rooms win, equal ones are averaged | planned |
+| 2 | Room targets: each room's target is the zone band plus its offset; the demand sensors judge against it (plus a `target` attribute), the idle band applies, away and vacation ignore rooms, a per-room comfort score | **built in 1.0.41** |
+| 3 | Priority steering: higher-priority in-use rooms win, equal ones are averaged | **built in 1.0.41** |
 | 4 | Blower learning: from blower-only runs that happen anyway plus trial runs; verdicts on the Rooms panel and as attributes | planned |
 | 5 | Blower balancing: runs the blower where the learning says it helps; `binary_sensor.<zone>_blower_would_help_balance`; docs, assistant checks, simulation scenarios | planned |
 
@@ -393,7 +393,8 @@ and `rooms.build_room` keeps the room fields when an older release saves a room.
   for a value the reader already finds, and gain nothing.
 - **Unreadable entities.** `room_in_use`: an in-use entity that is missing, `unknown` or `unavailable` counts as in use (a
   wrong "not in use" would let an occupied room drift by the whole idle margin). Steering "while in use" keeps its 1.0.17
-  rule (an unreadable entity does not steer). `balance_active`: an unreadable balance entity counts as on (owner decision).
+  rule (an unreadable entity does not steer) in 1.0.40; since 1.0.41 (step 3) it follows `room_in_use` too. `balance_active`: an
+  unreadable balance entity counts as on (owner decision).
 - **Large offset warning.** From 4 °F, or 2 °C as shown in a Celsius zone (`room_targets.offset_is_large`), the form
   shows `room_offset_large_warning` once for that room and value; submitting again saves it (the `_setpoints_acknowledged`
   pattern). Only a new or changed offset warns. `climate_advisor__check_setup` re-checks saved rooms.
@@ -421,11 +422,67 @@ and `rooms.build_room` keeps the room fields when an older release saves a room.
 Tests: `tests/test_room_targets_1587.py` (the rules, the form, the settings, metadata), `tests_ha/test_room_targets_1587.py`
 (real Home Assistant: the forms, the unit conversion, the warning, the migration and downgrade, the payload).
 
+### Steps 2 and 3, as built in 1.0.41
+
+**Each room's band (`room_tracker.RoomDemandTracker._room_band`).** From the zone's band in force
+(`active_thresholds_for()`: schedule, sleep, Prefer Savings, time-of-use bank or expansion, fireplace hold):
+
+| Zone occupancy | Room in use (`room_in_use`) | Band the room is judged against | `target` attribute |
+|---|---|---|---|
+| home, guest | yes (no entity, on, or unreadable) | `room_target_band(zone, target_offset)` | that band |
+| home, guest | no (entity off) | that band widened by `room_idle_margin_f` on both sides (`idle_band`) | the unwidened band |
+| away, vacation (`rooms_ignored`) | not read | the zone's band itself (the setback; no offset, no margin) | None |
+
+The demand rule itself (`room_demand.decide_room_demand`: 0.5 °F entry and release, 10-minute hold, dropout grace) is
+unchanged; it is fed this band. `delta`, `target_low` and `target_high` are against the band judged; `band_context` stays the
+zone's context. The tracker follows each room's in-use entity (`async_track_state_change_event`), so a room is re-judged the
+moment its signal changes; occupancy changes arrive through the coordinator update, as before. No usable zone band: the room
+shows unavailable, as before.
+
+**Per-room comfort score.** `room_targets.ComfortTally` / `tally_after`, kept per room by the tracker, in memory: at each
+judgement the time since the previous one is counted when that judgement was `heat_needed` or `cool_needed` against the
+room's own target (piecewise constant, like the zone's Comfort Score), at most `COMFORT_MAX_STEP_MINUTES` (30) per judgement
+(a longer gap is a restart or an outage). Local midnight starts a new day (the part after midnight counts). Nothing counts
+while the room is unavailable or while away / vacation. A restart starts the day's count again from that moment: storing it
+would add a stored format (owner decision needed). Shown as the demand sensor's `minutes_outside_target` (whole minutes) and
+in the Rooms panel payload.
+
+**Demand sensor attributes** (constants `room_tracker.ATTR_TARGET`, `ATTR_MINUTES_OUTSIDE_TARGET`): `target` =
+`{low, high}` in the zone's display unit, or None; `minutes_outside_target` = int. **Rooms panel payload:** each room adds
+`target` (`{low, high}` or `null`), `in_use` (bool, `null` while ignored or with no reading) and `minutes_outside_target`
+(`null` with no reading); the panel shows "Not in use" and "N outside its target today" under the Comfort state
+(`dashboard.rooms.not_in_use`, `dashboard.rooms.outside_today`).
+
+**Steering (step 3, `AutomationEngine.room_group_reading`).** `room_steering.group_reading` gained three hooks with
+defaults that keep the 1.0.17 rule:
+
+- `value_of`: the room steers with `room_targets.steering_value_f` = its reading less its target offset, so the group is
+  compared with the zone's target as before (the group demand entities' `temperature` is that value);
+- `counts`: `room_targets.steering_counts`: a room in use always counts; a room not in use counts only once its value is
+  more than `room_idle_margin_f` past the loop's comfort target (`_remote_target_f`) on the side the mode defends (heat:
+  below, cool: above). With no target yet, or for the group of the other mode, an empty room does not count;
+- `pick`: `room_targets.pick_by_priority`: the highest priority among the rooms that count wins; equal ones are averaged.
+
+`used_ids` (the entities' `reading_rooms`) lists the rooms averaged. **"While in use" moved to `room_in_use`**: an in-use
+entity that is missing, `unknown` or `unavailable` now counts as in use (1.0.17 to 1.0.40: did not steer), so steering, the
+idle band and the comfort score read one rule; the worst a wrong "in use" does is steer within the loop's caps (+4 °F,
+never past the opposite edge), while a wrong "not in use" leaves an occupied room unserved. The steering publisher now
+follows every steering room's in-use entity. Away and vacation stand steering down through the step-1 gate (`away`), as
+before.
+
+Tests: `tests/test_room_targets_steps23_1587.py` (the rules, the tally, the group rule, the engine, the tracker and the
+entity, the payload, and a week-long simulation with jsnyder's measured offsets from #1587: short-cycle and long-cycle
+offsets of the five rooms, before and after targets, an in-use signal and a wider margin, and which room steers by
+priority), `tests_ha/test_room_targets_steps23_1587.py` (real Home Assistant: own target, the empty-room margin and its
+helper, the comfort minutes, away, the panel payload, priority, own-target and empty-room steering) and
+`tests/rooms_panel_1353.mjs`. The control-engine scenarios in `tools/simulations` do not model rooms (a room's readings are
+not part of their format), so the simulation lives in the unit tier, as the R3a no-chatter simulation does.
+
 ## Not in R3a
 
 - Room readings in control, learning, the sleep offset loop or recalibration.
-- Per-room targets, priority and scores (R5, #1587: settings stored since 1.0.40, behaviour in later steps). (Steering,
-  the bedroom migration and the balancing split shipped in 1.0.17, above.)
+- Per-room targets, priority and scores (R5, #1587: settings stored since 1.0.40, targets, priority and scores since
+  1.0.41, above). (Steering, the bedroom migration and the balancing split shipped in 1.0.17, above.)
 
 ## Roadmap after R3a
 

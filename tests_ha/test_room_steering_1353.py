@@ -215,9 +215,13 @@ async def test_while_in_use_follows_the_occupancy_sensor(make_house) -> None:
     house.hass.states.async_set(OCC, "on", {"device_class": "occupancy"})
     await house.advance(minutes=12)
     assert _raises(house, first, plain), "the room is in use: it steers"
+    house.hass.states.async_set(OCC, "off", {"device_class": "occupancy"})
+    await house.advance(seconds=75)
+    assert engine.room_steering_view().heating.active_ids == (), "the room left: it stops steering"
+    # Issue #1587 (steps 2-3): one in-use rule everywhere: an occupancy sensor that cannot be read counts as in use.
     house.hass.states.async_set(OCC, "unavailable", {})
     await house.advance(seconds=75)
-    assert engine.room_steering_view().heating.active_ids == (), "an unavailable occupancy sensor does not steer"
+    assert engine.room_steering_view().heating.active_ids == ("a" * 32,), "an unreadable in-use sensor counts as in use"
 
 
 async def test_during_sleep_steers_only_in_the_sleep_window(make_house) -> None:

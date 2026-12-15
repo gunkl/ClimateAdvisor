@@ -2,7 +2,8 @@
 
 Occupant view: a zone whose rooms steer gets five entities a damper automation can follow (brodybuster, #1353):
 
-* **Heating group demand** / **Cooling group demand** (on/off): the group's average is outside the comfort band in
+* **Heating group demand** / **Cooling group demand** (on/off): the group's value (the average of the rooms that count,
+  each reading less its own target offset, the highest priority present; Issue #1587) is outside the comfort band in
   force, on its side, by the per-room demand rule (``room_demand``: 0.5 F past the edge to turn on, 0.5 F back inside
   to turn off, 10-minute minimum hold). Off while the group has no active room that reads.
 * **Steering priority** (none / heating / cooling): the group the thermostat is being steered for right now.
@@ -44,10 +45,8 @@ from .room_steering import (
     GROUP_NONE,
     MODE_COOL,
     MODE_HEAT,
-    WHEN_OCCUPANCY,
     GroupReading,
     RoomSteeringView,
-    room_when,
     steering_rooms,
 )
 from .room_targets import room_in_use_entity
@@ -170,10 +169,9 @@ class RoomSteeringPublisher:
         config = self._coordinator.config
         watched: set[str] = set()
         for room in steering_rooms(stored_rooms(config)):
-            # Issue #1587: a "while in use" room's one in-use entity (also a room saved before 1.0.40, which holds it
-            # as occupancy_entity).
-            in_use = room_in_use_entity(room) if room_when(room) == WHEN_OCCUPANCY else None
-            for value in (room.get("sensor"), in_use):
+            # Issue #1587: every steering room's one in-use entity (also a room saved before 1.0.40, which holds it as
+            # occupancy_entity): "while in use" follows it, and since steps 2-3 an idle room counts only once it drifts.
+            for value in (room.get("sensor"), room_in_use_entity(room)):
                 if isinstance(value, str) and value:
                     watched.add(value)
         for key in ("climate_entity", CONF_SECOND_CLIMATE_ENTITY):  # either thermostat can be the one steered

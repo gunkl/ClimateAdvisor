@@ -38,7 +38,12 @@
   function demandCell(room) {
     var known = ['heat_needed', 'cool_needed', 'satisfied'].indexOf(room.state) >= 0;
     var cls = room.state === 'heat_needed' ? 'st-heat' : room.state === 'cool_needed' ? 'st-cool' : room.state === 'satisfied' ? 'st-ok' : 'st-na';
-    return '<span class="' + cls + '">' + esc(T('demand.' + (known ? room.state : 'unavailable'))) + '</span>';
+    var out = '<span class="' + cls + '">' + esc(T('demand.' + (known ? room.state : 'unavailable'))) + '</span>';
+    // Issue #1587 (step 2): a room not in use is judged with the wider empty-room margin; the comfort score is the
+    // time outside its own target today (shown only when there is some).
+    if (room.in_use === false) out += '<div class="why">' + esc(T('not_in_use')) + '</div>';
+    if (room.minutes_outside_target > 0) out += '<div class="why">' + esc(T('outside_today', { duration: I.fmt.duration(room.minutes_outside_target * 60) })) + '</div>';
+    return out;
   }
   // the room's temperature series as a small line; gaps (null) break it. Time runs left to right in every language.
   function sparkline(room, p) {

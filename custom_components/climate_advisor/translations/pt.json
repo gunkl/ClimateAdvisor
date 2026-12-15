@@ -296,7 +296,7 @@
       },
       "rooms": {
         "title": "Divisões",
-        "description": "Adicione até {max} divisões, cada uma com o seu próprio sensor de temperatura ({count} adicionadas). Cada divisão recebe um sensor de «necessidade de conforto» (precisa de aquecimento / precisa de arrefecimento / satisfeito) e um sensor de «desvio de conforto» (desativado por predefinição). Recarregue o Climate Advisor depois de guardar para aplicar as alterações. As divisões nunca alteram a forma como esta zona é controlada.{notice}",
+        "description": "Adicione até {max} divisões, cada uma com o seu próprio sensor de temperatura ({count} adicionadas). Cada divisão recebe um sensor de «necessidade de conforto» (precisa de aquecimento / precisa de arrefecimento / satisfeito) e um sensor de «desvio de conforto» (desativado por predefinição). Recarregue o Climate Advisor depois de guardar para aplicar as alterações. Cada divisão é avaliada face ao seu próprio alvo. As divisões que comandam ajustam o termóstato; as outras apenas informam.{notice}",
         "data": {
           "room_manage": "Gerir divisão"
         },
@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Adicionar uma divisão",
-        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode. O desvio do alvo, a prioridade e o equilíbrio são guardados já; o Climate Advisor começa a usá-los numa próxima versão.",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode. O equilíbrio é guardado já; o Climate Advisor começa a usá-lo numa próxima versão.",
         "data": {
           "room_name": "Nome da divisão",
           "room_sensor": "Sensor de temperatura",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Editar divisão",
-        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode. O desvio do alvo, a prioridade e o equilíbrio são guardados já; o Climate Advisor começa a usá-los numa próxima versão.",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode. O equilíbrio é guardado já; o Climate Advisor começa a usá-lo numa próxima versão.",
         "data": {
           "room_name": "Nome da divisão",
           "room_sensor": "Sensor de temperatura",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Definições das divisões",
-        "description": "Definições para todas as divisões desta zona. O Climate Advisor guarda-as já e começa a usá-las numa próxima versão. As definições da ventoinha aparecem quando a zona tem aquecimento ou arrefecimento por ar forçado e o termóstato consegue pôr a ventoinha a funcionar sozinha.",
+        "description": "Definições para todas as divisões desta zona. A margem de divisão vazia aplica-se já; as definições da ventoinha são guardadas já e usadas numa próxima versão. As definições da ventoinha aparecem quando a zona tem aquecimento ou arrefecimento por ar forçado e o termóstato consegue pôr a ventoinha a funcionar sozinha.",
         "data": {
           "room_idle_margin_f": "Margem de divisão vazia",
           "blower_balance_learning": "Aprendizagem do equilíbrio com ventoinha",

@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "Потрібне охолодження",
   "dashboard.rooms.demand.satisfied": "Задовільно",
   "dashboard.rooms.demand.unavailable": "Немає показань",
+  "dashboard.rooms.not_in_use": "Не використовується",
+  "dashboard.rooms.outside_today": "Сьогодні {duration} поза своєю ціллю",
   "dashboard.rooms.season.heating": "Опалення",
   "dashboard.rooms.season.cooling": "Охолодження",
   "dashboard.rooms.cell": "{offset} (спостерігали {duration})",

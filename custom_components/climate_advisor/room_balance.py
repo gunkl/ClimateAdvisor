@@ -85,6 +85,19 @@ class LiveRoom:
 
     state: str
     temp_f: float | None
+    # Issue #1587 (step 2): the room's own target (None while away or on vacation), whether it is in use (None then
+    # too) and its comfort score, whole minutes outside its own target today.
+    target_low_f: float | None = None
+    target_high_f: float | None = None
+    in_use: bool | None = None
+    minutes_outside_target: int | None = None
+
+
+def _target_block(reading: LiveRoom | None, unit: str) -> dict[str, float | None] | None:
+    """The room's own target in the display unit, or None (no reading, or rooms ignored while away)."""
+    if reading is None or reading.target_low_f is None or reading.target_high_f is None:
+        return None
+    return {"low": display_temp(reading.target_low_f, unit), "high": display_temp(reading.target_high_f, unit)}
 
 
 @dataclass
@@ -343,6 +356,10 @@ def build_room_balance(
                 "name": str(room.get("name") or room_id),
                 "state": state,
                 "temperature": display_temp(reading.temp_f, unit) if reading is not None else None,
+                # Issue #1587 (step 2): its own target, in use, and minutes outside its own target today.
+                "target": _target_block(reading, unit),
+                "in_use": reading.in_use if reading is not None else None,
+                "minutes_outside_target": reading.minutes_outside_target if reading is not None else None,
                 SEASON_HEATING: _season_block(seasons[room_id], SEASON_HEATING, unit),
                 SEASON_COOLING: _season_block(seasons[room_id], SEASON_COOLING, unit),
                 "trend": _trend(points[room_id], lo, buckets, step_s, unit),

@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "Нужно охлаждение",
   "dashboard.rooms.demand.satisfied": "Норма",
   "dashboard.rooms.demand.unavailable": "Нет показаний",
+  "dashboard.rooms.not_in_use": "Не используется",
+  "dashboard.rooms.outside_today": "Сегодня {duration} вне своей цели",
   "dashboard.rooms.season.heating": "Обогрев",
   "dashboard.rooms.season.cooling": "Охлаждение",
   "dashboard.rooms.cell": "{offset} (наблюдалось {duration})",

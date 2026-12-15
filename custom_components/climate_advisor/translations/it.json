@@ -296,7 +296,7 @@
       },
       "rooms": {
         "title": "Stanze",
-        "description": "Aggiungi fino a {max} stanze, ognuna con il proprio sensore di temperatura ({count} aggiunte). Ogni stanza riceve un sensore «richiesta di comfort» (serve riscaldamento / serve raffrescamento / soddisfatto) e un sensore «scostamento di comfort» (disattivato per impostazione predefinita). Ricarica Climate Advisor dopo il salvataggio per applicare le modifiche. Le stanze non cambiano mai il modo in cui questa zona viene controllata.{notice}",
+        "description": "Aggiungi fino a {max} stanze, ognuna con il proprio sensore di temperatura ({count} aggiunte). Ogni stanza riceve un sensore «richiesta di comfort» (serve riscaldamento / serve raffrescamento / soddisfatto) e un sensore «scostamento di comfort» (disattivato per impostazione predefinita). Ricarica Climate Advisor dopo il salvataggio per applicare le modifiche. Ogni stanza viene valutata rispetto al proprio obiettivo. Le stanze impostate per guidare regolano il termostato; le altre si limitano a segnalare.{notice}",
         "data": {
           "room_manage": "Gestisci stanza"
         },
@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Aggiungi una stanza",
-        "description": "Dai un nome alla stanza e scegli il suo sensore di temperatura. Il sensore interno principale della zona, il suo sensore esterno e i sensori del termostato stesso non possono essere usati; il sensore della camera da letto sì. Scostamento dell’obiettivo, priorità e bilanciamento vengono salvati già ora; Climate Advisor inizierà a usarli in una prossima versione.",
+        "description": "Dai un nome alla stanza e scegli il suo sensore di temperatura. Il sensore interno principale della zona, il suo sensore esterno e i sensori del termostato stesso non possono essere usati; il sensore della camera da letto sì. Il bilanciamento viene salvato già ora; Climate Advisor inizierà a usarlo in una prossima versione.",
         "data": {
           "room_name": "Nome della stanza",
           "room_sensor": "Sensore di temperatura",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Modifica stanza",
-        "description": "Dai un nome alla stanza e scegli il suo sensore di temperatura. Il sensore interno principale della zona, il suo sensore esterno e i sensori del termostato stesso non possono essere usati; il sensore della camera da letto sì. Scostamento dell’obiettivo, priorità e bilanciamento vengono salvati già ora; Climate Advisor inizierà a usarli in una prossima versione.",
+        "description": "Dai un nome alla stanza e scegli il suo sensore di temperatura. Il sensore interno principale della zona, il suo sensore esterno e i sensori del termostato stesso non possono essere usati; il sensore della camera da letto sì. Il bilanciamento viene salvato già ora; Climate Advisor inizierà a usarlo in una prossima versione.",
         "data": {
           "room_name": "Nome della stanza",
           "room_sensor": "Sensore di temperatura",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Impostazioni stanze",
-        "description": "Impostazioni per tutte le stanze di questa zona. Climate Advisor le salva già ora e inizierà a usarle in una prossima versione. Le impostazioni della ventola compaiono quando la zona ha riscaldamento o raffrescamento ad aria forzata e il termostato può far girare la ventola da sola.",
+        "description": "Impostazioni per tutte le stanze di questa zona. Il margine stanza vuota si applica già ora; le impostazioni della ventola vengono salvate già ora e usate in una prossima versione. Le impostazioni della ventola compaiono quando la zona ha riscaldamento o raffrescamento ad aria forzata e il termostato può far girare la ventola da sola.",
         "data": {
           "room_idle_margin_f": "Margine stanza vuota",
           "blower_balance_learning": "Apprendimento bilanciamento con ventola",

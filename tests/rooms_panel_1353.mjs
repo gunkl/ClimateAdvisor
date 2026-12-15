@@ -249,4 +249,18 @@ await check('#1353 step 4: the changes to make first are listed above the table,
   assert.doesNotMatch(noWhy, /class="why"/);
 });
 
+await check('#1587 step 2: an empty room says so, and the minutes outside its own target today show when there are some', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(payload([
+    room({ id: 'a', name: 'Guest', state: 'satisfied', in_use: false, minutes_outside_target: 0 }),
+    room({ id: 'b', name: 'Kids', state: 'heat_needed', in_use: true, minutes_outside_target: 95 }),
+    room({ id: 'c', name: 'Hall' }),
+  ])));
+  assert.match(text, /Guest .*Satisfied Not in use/, text);
+  assert.match(text, /Kids .*Heat needed 1\.6\s?h outside its target today/, text);
+  assert.doesNotMatch(text, /Hall .*outside its target/, text);
+  const de = await boot({ lang: 'de' });
+  assert.match(plain(de.rooms.html(payload([room({ in_use: false, minutes_outside_target: 30 })]))), /Nicht in Benutzung Heute 30\s?Min\. außerhalb seines Ziels/);
+});
+
 console.log('rooms_panel_1353: ' + n + ' checks passed');

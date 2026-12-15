@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.41] — 2026-12-15
+
+### Changed
+- #1587 (second and third steps): rooms now have their own targets. Each room's **comfort demand** sensor judges the room against the zone's comfort range plus the room's **Target offset**, so a bedroom kept 2 °F cooler reads "satisfied" when it is 2 °F below the rest of the zone. A room whose **In use signal** is off is judged with the zone's **Empty Room Margin** (2 °F by default) on both sides. A signal that cannot be read counts as in use.
+- #1587: while the zone is Away or on Vacation, rooms are ignored for comfort: each room is judged against the zone's setback range only, with no offset and no margin.
+- #1587: rooms that steer the thermostat now steer for their own targets. A room that is not in use steers only once it is further than the Empty Room Margin from its target. When the rooms disagree, the highest **Priority** wins; rooms of the same priority are still averaged. A room set to steer "while in use" now also steers while its In use signal cannot be read.
+
+### Added
+- #1587: each room's comfort demand sensor has two new attributes: `target` (the room's own range, `low` and `high`; empty while Away or on Vacation) and `minutes_outside_target` (minutes today the room needed heat or cooling against its own target; it starts again at midnight and after a restart). The dashboard's Rooms panel shows the minutes, and "Not in use" for an empty room.
+
 ## [1.0.40] — 2026-12-15
 
 ### Added

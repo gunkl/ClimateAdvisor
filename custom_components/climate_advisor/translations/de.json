@@ -296,7 +296,7 @@
       },
       "rooms": {
         "title": "Räume",
-        "description": "Füge bis zu {max} Räume hinzu, jeden mit eigenem Temperatursensor ({count} hinzugefügt). Jeder Raum erhält einen Sensor „Komfortbedarf“ (Heizbedarf / Kühlbedarf / erfüllt) und einen Sensor „Komfortabweichung“ (standardmäßig deaktiviert). Lade Climate Advisor nach dem Speichern neu, um die Änderungen zu übernehmen. Die Räume ändern nie, wie diese Zone geregelt wird.{notice}",
+        "description": "Füge bis zu {max} Räume hinzu, jeden mit eigenem Temperatursensor ({count} hinzugefügt). Jeder Raum erhält einen Sensor „Komfortbedarf“ (Heizbedarf / Kühlbedarf / erfüllt) und einen Sensor „Komfortabweichung“ (standardmäßig deaktiviert). Lade Climate Advisor nach dem Speichern neu, um die Änderungen zu übernehmen. Jeder Raum wird an seinem eigenen Ziel gemessen. Räume, die steuern, passen das Thermostat an; die anderen melden nur.{notice}",
         "data": {
           "room_manage": "Raum verwalten"
         },
@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Raum hinzufügen",
-        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon. Zielversatz, Priorität und Ausgleich werden schon jetzt gespeichert; Climate Advisor nutzt sie ab einer kommenden Version.",
+        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon. Der Ausgleich wird schon jetzt gespeichert; Climate Advisor nutzt ihn ab einer kommenden Version.",
         "data": {
           "room_name": "Raumname",
           "room_sensor": "Temperatursensor",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Raum bearbeiten",
-        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon. Zielversatz, Priorität und Ausgleich werden schon jetzt gespeichert; Climate Advisor nutzt sie ab einer kommenden Version.",
+        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon. Der Ausgleich wird schon jetzt gespeichert; Climate Advisor nutzt ihn ab einer kommenden Version.",
         "data": {
           "room_name": "Raumname",
           "room_sensor": "Temperatursensor",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Raumeinstellungen",
-        "description": "Einstellungen für alle Räume dieser Zone. Climate Advisor speichert sie schon jetzt und nutzt sie ab einer kommenden Version. Die Gebläse-Einstellungen erscheinen, wenn die Zone mit Luftheizung oder -kühlung arbeitet und das Thermostat sein Gebläse allein laufen lassen kann.",
+        "description": "Einstellungen für alle Räume dieser Zone. Der Spielraum leerer Räume gilt schon jetzt; die Gebläse-Einstellungen werden schon jetzt gespeichert und ab einer kommenden Version genutzt. Die Gebläse-Einstellungen erscheinen, wenn die Zone mit Luftheizung oder -kühlung arbeitet und das Thermostat sein Gebläse allein laufen lassen kann.",
         "data": {
           "room_idle_margin_f": "Spielraum leerer Räume",
           "blower_balance_learning": "Gebläseausgleich lernen",

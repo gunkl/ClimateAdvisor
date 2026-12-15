@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "Kühlbedarf",
   "dashboard.rooms.demand.satisfied": "Erfüllt",
   "dashboard.rooms.demand.unavailable": "Kein Messwert",
+  "dashboard.rooms.not_in_use": "Nicht in Benutzung",
+  "dashboard.rooms.outside_today": "Heute {duration} außerhalb seines Ziels",
   "dashboard.rooms.season.heating": "Heizen",
   "dashboard.rooms.season.cooling": "Kühlen",
   "dashboard.rooms.cell": "{offset} ({duration} beobachtet)",

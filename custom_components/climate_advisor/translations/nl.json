@@ -296,7 +296,7 @@
       },
       "rooms": {
         "title": "Kamers",
-        "description": "Voeg tot {max} kamers toe, elk met een eigen temperatuursensor ({count} toegevoegd). Elke kamer krijgt een sensor 'comfortvraag' (verwarming nodig / koeling nodig / voldaan) en een sensor 'comfortafwijking' (standaard uitgeschakeld). Laad Climate Advisor na het opslaan opnieuw om de wijzigingen toe te passen. De kamers veranderen nooit hoe deze zone wordt geregeld.{notice}",
+        "description": "Voeg tot {max} kamers toe, elk met een eigen temperatuursensor ({count} toegevoegd). Elke kamer krijgt een sensor 'comfortvraag' (verwarming nodig / koeling nodig / voldaan) en een sensor 'comfortafwijking' (standaard uitgeschakeld). Laad Climate Advisor na het opslaan opnieuw om de wijzigingen toe te passen. Elke kamer wordt beoordeeld op haar eigen doel. Kamers die sturen, passen de thermostaat aan; de andere melden alleen.{notice}",
         "data": {
           "room_manage": "Kamer beheren"
         },
@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Kamer toevoegen",
-        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel. Doelverschuiving, prioriteit en balanceren worden nu al opgeslagen; Climate Advisor gaat ze in een volgende versie gebruiken.",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel. Balanceren wordt nu al opgeslagen; Climate Advisor gaat het in een volgende versie gebruiken.",
         "data": {
           "room_name": "Kamernaam",
           "room_sensor": "Temperatuursensor",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Kamer bewerken",
-        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel. Doelverschuiving, prioriteit en balanceren worden nu al opgeslagen; Climate Advisor gaat ze in een volgende versie gebruiken.",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel. Balanceren wordt nu al opgeslagen; Climate Advisor gaat het in een volgende versie gebruiken.",
         "data": {
           "room_name": "Kamernaam",
           "room_sensor": "Temperatuursensor",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Kamerinstellingen",
-        "description": "Instellingen voor alle kamers van deze zone. Climate Advisor slaat ze nu al op en gaat ze in een volgende versie gebruiken. De ventilatorinstellingen verschijnen als de zone luchtverwarming of -koeling heeft en de thermostaat zijn ventilator los kan laten draaien.",
+        "description": "Instellingen voor alle kamers van deze zone. De marge lege kamer geldt nu al; de ventilatorinstellingen worden nu al opgeslagen en in een volgende versie gebruikt. De ventilatorinstellingen verschijnen als de zone luchtverwarming of -koeling heeft en de thermostaat zijn ventilator los kan laten draaien.",
         "data": {
           "room_idle_margin_f": "Marge lege kamer",
           "blower_balance_learning": "Ventilatorbalanceren leren",

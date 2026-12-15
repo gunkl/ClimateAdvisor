@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "कूलिंग आवश्यक",
   "dashboard.rooms.demand.satisfied": "संतुष्ट",
   "dashboard.rooms.demand.unavailable": "कोई रीडिंग नहीं",
+  "dashboard.rooms.not_in_use": "उपयोग में नहीं",
+  "dashboard.rooms.outside_today": "आज {duration} अपने लक्ष्य से बाहर",
   "dashboard.rooms.season.heating": "हीटिंग",
   "dashboard.rooms.season.cooling": "कूलिंग",
   "dashboard.rooms.cell": "{offset} ({duration} देखा गया)",

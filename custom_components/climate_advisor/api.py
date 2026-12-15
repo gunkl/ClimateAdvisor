@@ -1994,7 +1994,8 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
     display unit (``unit``), per room its live demand ``state``, ``temperature``, and per season (``heating`` and
     ``cooling``, each ``null`` until the room has been observed in it) the observed ``hours``, the mean ``offset`` from
     the main sensor and the ``advice`` code (``learning``, ``open_more``, ``close_a_bit``, ``balanced``), plus a small
-    ``trend`` series, the room's ``settings`` (Issue #1587, read-only), and
+    ``trend`` series, the room's ``settings`` (Issue #1587, read-only), its own ``target``, ``in_use`` and
+    ``minutes_outside_target`` (Issue #1587, step 2), and
     ``heating_system`` (the zone's setting: the panel words the heating advice for a valve in
     radiators / underfloor zones, a register otherwise). A zone with no rooms answers ``rooms: []``. Read-only advice:
     the page shows it and Climate Advisor never moves a register, valve or damper. The chart log is walked in the

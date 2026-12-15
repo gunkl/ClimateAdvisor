@@ -217,7 +217,7 @@ def _tracker(monkeypatch, states: dict, *, band=BAND, rooms=(ROOM,), unit="fahre
     clock = _Clock(NOW)
     timers: list = []
     cancelled: list = []
-    monkeypatch.setattr(room_tracker, "dt_util", SimpleNamespace(utcnow=clock.utcnow))
+    monkeypatch.setattr(room_tracker, "dt_util", SimpleNamespace(utcnow=clock.utcnow, as_local=lambda moment: moment))
 
     stale_timers: list = []
     stale_cancelled: list = []
@@ -277,6 +277,10 @@ class TestTracker:
             offset_f=0.0,
             zone_hvac_action="heating",
             automation_enabled=True,
+            own_low_f=70.0,
+            own_high_f=75.0,
+            in_use=True,
+            minutes_outside=0,
         )
 
     def test_start_follows_every_room_sensor_for_changes_and_for_repeated_reports(self, monkeypatch):
@@ -651,6 +655,8 @@ class TestEntities:
             "zone_hvac_action": "heating",
             "automation_enabled": True,
             "heating_system": "forced_air",
+            "target": {"low": 70.0, "high": 75.0},
+            "minutes_outside_target": 0,
         }
         assert entity._attr_options == ["heat_needed", "cool_needed", "satisfied"]
 

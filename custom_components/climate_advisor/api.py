@@ -754,6 +754,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "thermal_learning": _thermal_learning_payload(coordinator),
                 # Issue #1545: {entity, on, since, hold, circulating, ...} when the zone has a fireplace, else None.
                 "fireplace": _fireplace_payload(coordinator),
+                # Issue #1587 step 4: {until} while a blower balancing test runs the blower, else None.
+                "blower_test": _live_status_payload(coordinator, "blower_balance_status"),
                 "outdoor_temp": outdoor_temp_display,
                 "unit": unit,
                 # Issue #1341: the prose in the backend language, ``automation_status_msg`` ({key, params}) for the
@@ -1994,8 +1996,9 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
     display unit (``unit``), per room its live demand ``state``, ``temperature``, and per season (``heating`` and
     ``cooling``, each ``null`` until the room has been observed in it) the observed ``hours``, the mean ``offset`` from
     the main sensor and the ``advice`` code (``learning``, ``open_more``, ``close_a_bit``, ``balanced``), plus a small
-    ``trend`` series, the room's ``settings`` (Issue #1587, read-only), and
-    ``heating_system`` (the zone's setting: the panel words the heating advice for a valve in
+    ``trend`` series, the room's ``settings`` (Issue #1587, read-only), ``blower_balance`` (Issue #1587 step 4: whether
+    running the furnace blower on its own evens out the rooms, per situation; None without a forced-air thermostat),
+    and ``heating_system`` (the zone's setting: the panel words the heating advice for a valve in
     radiators / underfloor zones, a register otherwise). A zone with no rooms answers ``rooms: []``. Read-only advice:
     the page shows it and Climate Advisor never moves a register, valve or damper. The chart log is walked in the
     executor.
@@ -2020,11 +2023,17 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
             # The zone's own setting decides the advice words (valve for radiators / underfloor, register for forced
             # air); never auto-detected. An entry from before the option is forced air.
             heating_system = str(coordinator.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM))
+            # Issue #1587 step 4: the blower balancing verdicts, read on the loop (None when it does not apply)
+            blower_balance = _live_status_payload(coordinator, "blower_balance_view")
 
             def _build() -> dict[str, Any]:
                 # Walks the chart log's last week (a few hundred rows); a short pure-Python pass.
                 rows = room_balance.window_rows(window_fn, raw_fn, inputs["now"])
-                return {**room_balance.build_room_balance(rows=rows, **inputs), "heating_system": heating_system}
+                return {
+                    **room_balance.build_room_balance(rows=rows, **inputs),
+                    "heating_system": heating_system,
+                    "blower_balance": blower_balance,
+                }
 
             return self.json(await hass.async_add_executor_job(log_capture.bind_zone_for_executor(_build)))
 

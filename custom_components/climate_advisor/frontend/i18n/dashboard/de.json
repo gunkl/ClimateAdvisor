@@ -1013,5 +1013,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} ist aus: Sie haben ihn ausgeschaltet (vorerst pausiert)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} ist aus: draußen ist es nicht kühler als drinnen",
   "dashboard.status.fan_held_toggle_floor": "{name} startet in wenigen Minuten (mindestens 5 Minuten zwischen Schaltvorgängen)",
-  "dashboard.status.fan_held_other": "{name} ist vorerst aus"
+  "dashboard.status.fan_held_other": "{name} ist vorerst aus",
+  "dashboard.status.blower_test": "Gebläsetest: Das Gebläse läuft bis {time} allein, um zu lernen, ob es die Räume angleicht",
+  "dashboard.rooms.blower.title": "Gebläse allein laufen lassen",
+  "dashboard.rooms.blower.intro": "Climate Advisor lernt, ob das Gebläse allein, ohne Heizen oder Kühlen, die Temperaturen der Räume angleicht. Es lernt aus jedem Lauf des Gebläses allein und aus kurzen Tests, während du weg bist.",
+  "dashboard.rooms.blower.off": "Das Lernen der Raumangleichung per Gebläse ist aus.",
+  "dashboard.rooms.blower.testing": "Ein Gebläsetest läuft bis {time}.",
+  "dashboard.rooms.blower.now": "Gerade jetzt ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {Kühlsaison} other {Heizsaison}}, {windows, select, open {eine Tür oder ein Fenster offen} other {Türen und Fenster geschlossen}}, {since, select, after_run {Gebläsenachlauf} under_30 {weniger als 30 Minuten nach Heizen oder Kühlen} mid {30 Minuten bis 2 Stunden nach Heizen oder Kühlen} other {mehr als 2 Stunden nach Heizen oder Kühlen}}",
+  "dashboard.rooms.blower.helps": "hilft: Die Räume kommen sich im Schnitt um {change} näher",
+  "dashboard.rooms.blower.no_help": "hilft nicht",
+  "dashboard.rooms.blower.unknown": "noch unbekannt ({runs, number} von {needed, number} gemessen)",
+  "dashboard.rooms.blower.vacation": "{verdict} (nur im Urlaub gelernt)",
+  "dashboard.rooms.blower.none": "Noch kein Gebläselauf gemessen."
 }

@@ -1013,5 +1013,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} est à l’arrêt : vous l’avez éteint (en pause pour l’instant)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} est à l’arrêt : il ne fait pas plus frais dehors que dedans",
   "dashboard.status.fan_held_toggle_floor": "{name} démarre dans quelques minutes (au moins 5 minutes entre deux commutations)",
-  "dashboard.status.fan_held_other": "{name} est à l’arrêt pour l’instant"
+  "dashboard.status.fan_held_other": "{name} est à l’arrêt pour l’instant",
+  "dashboard.status.blower_test": "Test du ventilateur : le ventilateur tourne seul jusqu'à {time} pour savoir s'il équilibre les pièces",
+  "dashboard.rooms.blower.title": "Faire tourner le ventilateur seul",
+  "dashboard.rooms.blower.intro": "Climate Advisor apprend si faire tourner le ventilateur seul, sans chauffage ni climatisation, équilibre les températures des pièces. Il apprend de chaque fonctionnement du ventilateur seul et de courts tests pendant votre absence.",
+  "dashboard.rooms.blower.off": "L'apprentissage de l'équilibrage par le ventilateur est désactivé.",
+  "dashboard.rooms.blower.testing": "Un test du ventilateur est en cours jusqu'à {time}.",
+  "dashboard.rooms.blower.now": "En ce moment ({situation}) : {verdict}",
+  "dashboard.rooms.blower.item": "{situation} : {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {saison de climatisation} other {saison de chauffage}}, {windows, select, open {une porte ou une fenêtre ouverte} other {portes et fenêtres fermées}}, {since, select, after_run {ventilation après le cycle} under_30 {moins de 30 minutes après le chauffage ou la climatisation} mid {30 minutes à 2 heures après le chauffage ou la climatisation} other {plus de 2 heures après le chauffage ou la climatisation}}",
+  "dashboard.rooms.blower.helps": "cela aide : les pièces se rapprochent de {change} en moyenne",
+  "dashboard.rooms.blower.no_help": "cela n'aide pas",
+  "dashboard.rooms.blower.unknown": "pas encore connu ({runs, number} sur {needed, number} mesurés)",
+  "dashboard.rooms.blower.vacation": "{verdict} (appris uniquement pendant les vacances)",
+  "dashboard.rooms.blower.none": "Aucun fonctionnement du ventilateur mesuré pour l'instant."
 }

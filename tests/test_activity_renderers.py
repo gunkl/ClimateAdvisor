@@ -576,7 +576,7 @@ class TestEventRenderersCoverage:
     )
 
     def _extract_emitted_types(self) -> set[str]:
-        """Read automation.py and coordinator.py; return all emitted event type literals.
+        """Read automation.py, coordinator.py and blower_balance_live.py; return all emitted event type literals.
 
         Issue #649: `_exit_nat_vent()` centralizes emission for its callers' nat-vent
         exit events — callers now pass the type as an `event_type="..."` keyword
@@ -589,6 +589,8 @@ class TestEventRenderersCoverage:
         for fname in (
             "custom_components/climate_advisor/automation.py",
             "custom_components/climate_advisor/coordinator.py",
+            # Issue #1587 step 4: the blower balancing tests emit through the coordinator (self._co._emit_event)
+            "custom_components/climate_advisor/blower_balance_live.py",
         ):
             with open(fname, encoding="utf-8") as f:
                 content = f.read()

@@ -1013,5 +1013,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name}已停止：您手動關閉了它（暫時暫停）",
   "dashboard.status.fan_held_outdoor_warmer": "{name}已停止：室外不比室內涼",
   "dashboard.status.fan_held_toggle_floor": "{name}將在幾分鐘後啟動（兩次切換至少間隔5分鐘）",
-  "dashboard.status.fan_held_other": "{name}暫時停止"
+  "dashboard.status.fan_held_other": "{name}暫時停止",
+  "dashboard.status.blower_test": "鼓風機測試：鼓風機單獨運轉到{time}，以了解它能否讓各房間溫度更平均",
+  "dashboard.rooms.blower.title": "鼓風機單獨運轉",
+  "dashboard.rooms.blower.intro": "Climate Advisor 會學習在不開暖氣也不開冷氣時單獨運轉鼓風機，能否讓各房間溫度更平均。它會從每次鼓風機單獨運轉，以及您離家時的短暫測試中學習。",
+  "dashboard.rooms.blower.off": "鼓風機平衡學習已關閉。",
+  "dashboard.rooms.blower.testing": "鼓風機測試進行中，直到{time}。",
+  "dashboard.rooms.blower.now": "目前（{situation}）：{verdict}",
+  "dashboard.rooms.blower.item": "{situation}：{verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {冷氣季} other {暖氣季}}，{windows, select, open {有門或窗戶開著} other {門窗關閉}}，{since, select, after_run {運轉後送風中} under_30 {暖氣或冷氣停止後不到 30 分鐘} mid {暖氣或冷氣停止後 30 分鐘至 2 小時} other {暖氣或冷氣停止後超過 2 小時}}",
+  "dashboard.rooms.blower.helps": "有幫助：各房間溫差平均縮小{change}",
+  "dashboard.rooms.blower.no_help": "沒有幫助",
+  "dashboard.rooms.blower.unknown": "尚不清楚（已測量 {runs, number}/{needed, number} 次）",
+  "dashboard.rooms.blower.vacation": "{verdict}（僅在度假時學到）",
+  "dashboard.rooms.blower.none": "尚未測量到鼓風機運轉。"
 }

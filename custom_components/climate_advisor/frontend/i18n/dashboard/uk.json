@@ -1013,5 +1013,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} вимкнено: ви його вимкнули (поки на паузі)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} вимкнено: надворі не прохолодніше, ніж усередині",
   "dashboard.status.fan_held_toggle_floor": "{name} запуститься за кілька хвилин (щонайменше 5 хвилин між перемиканнями)",
-  "dashboard.status.fan_held_other": "{name} поки вимкнено"
+  "dashboard.status.fan_held_other": "{name} поки вимкнено",
+  "dashboard.status.blower_test": "Тест вентилятора: вентилятор працює сам до {time}, щоб дізнатися, чи вирівнює він температуру в кімнатах",
+  "dashboard.rooms.blower.title": "Робота лише вентилятора",
+  "dashboard.rooms.blower.intro": "Climate Advisor вчиться, чи вирівнює температуру в кімнатах робота лише вентилятора, без опалення чи охолодження. Він вчиться з кожної роботи лише вентилятора та з коротких тестів, поки вас немає вдома.",
+  "dashboard.rooms.blower.off": "Навчання вирівнювання кімнат вентилятором вимкнено.",
+  "dashboard.rooms.blower.testing": "Тест вентилятора триває до {time}.",
+  "dashboard.rooms.blower.now": "Зараз ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {сезон охолодження} other {опалювальний сезон}}, {windows, select, open {відчинені двері або вікно} other {двері та вікна зачинені}}, {since, select, after_run {вентилятор після циклу} under_30 {менше 30 хвилин після опалення чи охолодження} mid {від 30 хвилин до 2 годин після опалення чи охолодження} other {понад 2 години після опалення чи охолодження}}",
+  "dashboard.rooms.blower.helps": "допомагає: кімнати в середньому зближуються на {change}",
+  "dashboard.rooms.blower.no_help": "не допомагає",
+  "dashboard.rooms.blower.unknown": "ще невідомо (виміряно {runs, number} з {needed, number})",
+  "dashboard.rooms.blower.vacation": "{verdict} (вивчено лише у відпустці)",
+  "dashboard.rooms.blower.none": "Ще не виміряно жодної роботи вентилятора."
 }

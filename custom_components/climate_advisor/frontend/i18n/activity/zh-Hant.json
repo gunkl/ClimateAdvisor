@@ -598,5 +598,7 @@
   "activity.write_outcome_superseded": "已由較新的指令取代",
   "activity.fact_window_cooling_ready": "開窗降溫已就緒，風扇在{temp}時啟動",
   "activity.bedtime_close_windows_advised": "已提醒您睡前關窗",
-  "activity.fact_bedroom_by_morning": "{room, select, house {室內現在{now}，開著窗到早上約{wake}} other {臥室現在{now}，開著窗到早上約{wake}}}"
+  "activity.fact_bedroom_by_morning": "{room, select, house {室內現在{now}，開著窗到早上約{wake}} other {臥室現在{now}，開著窗到早上約{wake}}}",
+  "activity.blower_trial_started": "鼓風機測試：鼓風機單獨運轉幾分鐘，以了解它能否讓各房間溫度更平均",
+  "activity.blower_trial_ended": "鼓風機測試已結束"
 }

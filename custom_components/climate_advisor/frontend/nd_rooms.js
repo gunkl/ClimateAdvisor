@@ -75,6 +75,46 @@
     return '<div class="rooms-top"><strong>' + esc(T('top_title')) + '</strong><ol>' + list.join('') + '</ol></div>';
   }
 
+  // Issue #1587 step 4: does running the furnace blower on its own even out the rooms, per situation (learned from every
+  // blower-only run and from short tests while away). Display only; the payload's blower_balance is null for a zone
+  // without a forced-air thermostat. A situation key is "<season>|<closed|open>|<after_run|under_30|30_120|longer>".
+  var SINCE = { after_run: 'after_run', under_30: 'under_30', '30_120': 'mid', longer: 'longer' };
+  function blowerChange(f, p) {
+    if (f == null) return '—';
+    var v = Math.abs(ND.sym(p.unit) === '°C' ? f * 5 / 9 : f);
+    return ND.num(v, 1) + sym(p);
+  }
+  function blowerSituation(key) {
+    var parts = String(key || '').split('|');
+    return T('blower.situation', { season: parts[0] || '', windows: parts[1] || '', since: SINCE[parts[2]] || 'longer' });
+  }
+  function blowerVerdict(v, b, p) {
+    var text = v.verdict === 'helps' ? T('blower.helps', { change: blowerChange(v.mean_f, p) })
+      : v.verdict === 'no_help' ? T('blower.no_help')
+      : T('blower.unknown', { runs: v.runs || 0, needed: b.runs_needed || 5 });
+    return v.vacation_only ? T('blower.vacation', { verdict: text }) : text;
+  }
+  function blower(p) {
+    var b = p.blower_balance;
+    if (!b) return '';
+    var out = '<div class="rooms-blower" id="rooms-blower"><strong>' + esc(T('blower.title')) + '</strong>';
+    if (!b.learning) return out + '<div class="note">' + esc(T('blower.off')) + '</div></div>';
+    out += '<div class="note">' + esc(T('blower.intro')) + '</div>';
+    if (b.trial && b.trial.until) {
+      var until = new Date(b.trial.until);
+      out += '<div class="note" role="status">' + esc(T('blower.testing', { time: isNaN(until) ? '' : I.fmt.time(until) })) + '</div>';
+    }
+    var verdicts = b.verdicts || {};
+    if (b.context && verdicts[b.context]) {
+      out += '<div>' + esc(T('blower.now', { situation: blowerSituation(b.context), verdict: blowerVerdict(verdicts[b.context], b, p) })) + '</div>';
+    }
+    var seen = Object.keys(verdicts).filter(function (k) { return verdicts[k].runs > 0; });
+    if (!seen.length) return out + '<div class="empty">' + esc(T('blower.none')) + '</div></div>';
+    return out + '<ul class="rooms-blower-list">' + seen.map(function (k) {
+      return '<li data-situation="' + esc(k) + '">' + esc(T('blower.item', { situation: blowerSituation(k), verdict: blowerVerdict(verdicts[k], b, p) })) + '</li>';
+    }).join('') + '</ul></div>';
+  }
+
   // The panel's HTML for one payload (also what the node tests read).
   function html(p) {
     var rooms = p.rooms || [];
@@ -93,7 +133,8 @@
     return (anyData ? '' : '<div class="note" role="status">' + esc(T('empty_all', { needed: dur(p.min_hours) })) + '</div>')
       + suggestions(p)
       + '<div class="scroll-x"><table class="rooms-table"><caption class="sr-only">' + esc(T(valveZone(p) ? 'caption_valve' : 'caption')) + '</caption>'
-      + '<thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+      + '<thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + blower(p);
   }
   function render(p) {
     var section = $('analysis-rooms');
@@ -119,7 +160,7 @@
     }
   }
 
-  ND.rooms = { load: load, html: html, render: render, sparkline: sparkline, suggestions: suggestions };
+  ND.rooms = { load: load, html: html, render: render, sparkline: sparkline, suggestions: suggestions, blower: blower };
   ND.on('zone', function () { shown = false; $('analysis-rooms').hidden = true; load(); });
   ND.on('refresh', load);
   ND.on('state-changed', load);

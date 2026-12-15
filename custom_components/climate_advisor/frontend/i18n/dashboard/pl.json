@@ -1013,5 +1013,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} jest wyłączony: wyłączono go ręcznie (na razie wstrzymany)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} jest wyłączony: na zewnątrz nie jest chłodniej niż w środku",
   "dashboard.status.fan_held_toggle_floor": "{name} ruszy za kilka minut (co najmniej 5 minut między przełączeniami)",
-  "dashboard.status.fan_held_other": "{name} jest na razie wyłączony"
+  "dashboard.status.fan_held_other": "{name} jest na razie wyłączony",
+  "dashboard.status.blower_test": "Test dmuchawy: dmuchawa pracuje sama do {time}, aby sprawdzić, czy wyrównuje temperaturę w pokojach",
+  "dashboard.rooms.blower.title": "Praca samej dmuchawy",
+  "dashboard.rooms.blower.intro": "Climate Advisor uczy się, czy praca samej dmuchawy, bez grzania i chłodzenia, wyrównuje temperaturę w pokojach. Uczy się z każdej pracy samej dmuchawy i z krótkich testów podczas nieobecności.",
+  "dashboard.rooms.blower.off": "Uczenie się wyrównywania temperatury dmuchawą jest wyłączone.",
+  "dashboard.rooms.blower.testing": "Test dmuchawy trwa do {time}.",
+  "dashboard.rooms.blower.now": "Teraz ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {sezon chłodzenia} other {sezon grzewczy}}, {windows, select, open {otwarte drzwi lub okno} other {drzwi i okna zamknięte}}, {since, select, after_run {wybieg dmuchawy po cyklu} under_30 {mniej niż 30 minut po grzaniu lub chłodzeniu} mid {od 30 minut do 2 godzin po grzaniu lub chłodzeniu} other {ponad 2 godziny po grzaniu lub chłodzeniu}}",
+  "dashboard.rooms.blower.helps": "pomaga: pokoje zbliżają się średnio o {change}",
+  "dashboard.rooms.blower.no_help": "nie pomaga",
+  "dashboard.rooms.blower.unknown": "jeszcze nieznane (zmierzono {runs, number} z {needed, number})",
+  "dashboard.rooms.blower.vacation": "{verdict} (wyuczone tylko w trybie wakacyjnym)",
+  "dashboard.rooms.blower.none": "Nie zmierzono jeszcze żadnej pracy dmuchawy."
 }

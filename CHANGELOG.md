@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.42] — 2026-12-15
+
+### Added
+- #1587 (step 4): Climate Advisor now learns whether running the furnace blower on its own evens out your rooms. In a zone with rooms and a forced-air thermostat that can run its fan on its own, it watches every time the blower runs without heating or cooling (the thermostat's own fan after a heating run, Fan Minimum Runtime, your own automations), measures how much closer the rooms got, and subtracts how much they would have evened out anyway. It keeps a result for each situation: heating or cooling season, a door or window open, and how long since heating or cooling last ran. After 5 runs a situation says "helps" (the rooms got 0.5 °F or more closer on average) or "doesn't help". The results show in a new section of the Rooms card on the dashboard's Analysis tab and in the new `blower_balance` attribute of the zone's Fan Status sensor. Climate Advisor does not yet run the blower to balance the rooms; that comes in a later release.
+- #1587: **blower tests while you are away.** To learn faster, Climate Advisor now turns the blower on by itself for 15 minutes about 10 minutes after everyone leaves, while heating and cooling are idle and the rooms are at least 1 °F apart, then sets it back to auto. At most one test an hour and 6 a day. With **Blower Tests While Home** on (Configure > Rooms > Room settings), tests also run while people are home: at most 3 a day, only when the rooms are at least 2 °F apart, and never during the sleep schedule. A test never runs in observe-only, while the fireplace burns, or when the Humid-Air Guard, Outdoor Air Not Suitable or HVAC Fan Restriction would keep the blower off, and it stops early when heating or cooling starts, a fire is lit or someone comes home. If you change the blower during a test, Climate Advisor leaves it as you set it. Test minutes count toward Fan Minimum Runtime. The Status card says when a test is running, and the Activity log lists each test. Turn **Blower Balancing Learning** off to stop the tests.
+
+**Upgrade note: this changes what happens in your house.** In a zone with rooms and a forced-air thermostat, the blower may now run on its own for 15 minutes while nobody is home. Turn **Blower Balancing Learning** off for that zone if you do not want this.
+
+Downgrade note: this version saves what it learned under a new key (`blower_balance`) in the zone's state file. An older version ignores it. If you downgrade while a test is running, the older version does not turn the blower back to auto; set it back yourself.
+
 ## [1.0.40] — 2026-12-15
 
 ### Added

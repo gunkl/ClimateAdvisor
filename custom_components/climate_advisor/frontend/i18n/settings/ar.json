@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "تكامل الطقس المستخدم لبيانات التوقعات. يحدد تصنيف نوع اليوم وكل قرارات الأتمتة اللاحقة.",
   "settings.weather_entity.label": "خدمة الطقس",
   "settings.welcome_home_debounce_seconds.description": "أقل مدة بين إشعارات «أهلاً بك في المنزل». إن غادر أحد وعاد خلال هذه النافذة يُكتم الإشعار. اضبطه على 0 للإشعار دائمًا.",
-  "settings.welcome_home_debounce_seconds.label": "فترة الهدوء لإشعار الترحيب بالعودة"
+  "settings.welcome_home_debounce_seconds.label": "فترة الهدوء لإشعار الترحيب بالعودة",
+  "settings.room_idle_margin_f.description": "إلى أي حد يمكن لغرفة غير مستخدمة أن تبتعد عن هدفها قبل أن يأخذها Climate Advisor في الحسبان، كي لا تُلاحَق غرفة ضيوف فارغة لكنها لا تصبح أبدًا باردة جدًا أو حارة جدًا.",
+  "settings.room_idle_margin_f.label": "هامش الغرفة الفارغة",
+  "settings.blower_balance_learning.description": "تعلّم ما إذا كان تشغيل مروحة النفخ في التدفئة وحدها يقرّب الغرف من أهدافها، باختبارات قصيرة أثناء غياب الجميع، ونشر النتيجة لأتمتتك الخاصة. للمناطق ذات الهواء المدفوع التي فيها غرف فقط. مفعّل افتراضيًا.",
+  "settings.blower_balance_learning.label": "تعلّم الموازنة بمروحة النفخ",
+  "settings.blower_balance_runs.description": "السماح لـ Climate Advisor بتشغيل مروحة النفخ في التدفئة عندما تتباعد الغرف ويقول ما تعلّمه إن المروحة تساعد. أطفئه لتبقي التعلّم وحده لأتمتتك الخاصة. مفعّل افتراضيًا.",
+  "settings.blower_balance_runs.label": "تشغيل الموازنة بمروحة النفخ",
+  "settings.blower_balance_start_spread_f.description": "إلى أي حد يجب أن تبتعد الغرف عن أهدافها في المتوسط قبل أن تبدأ الموازنة بمروحة النفخ.",
+  "settings.blower_balance_start_spread_f.label": "بدء الموازنة بمروحة النفخ",
+  "settings.blower_trials_when_home.description": "السماح باختبارات مروحة النفخ أيضًا عندما يكون الناس في المنزل، للمنازل التي نادرًا ما تخلو. معطّل افتراضيًا، لذا لا تُجرى الاختبارات إلا أثناء الغياب.",
+  "settings.blower_trials_when_home.label": "اختبارات المروحة أثناء الوجود"
 }

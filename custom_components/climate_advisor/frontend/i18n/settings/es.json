@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "La integración meteorológica que se usa para el pronóstico. Determina el tipo de día y todas las decisiones de automatización que dependen de él.",
   "settings.weather_entity.label": "Servicio meteorológico",
   "settings.welcome_home_debounce_seconds.description": "Tiempo mínimo entre notificaciones de bienvenida. Si alguien sale y vuelve dentro de esta ventana, la notificación se suprime. Pon 0 para notificar siempre.",
-  "settings.welcome_home_debounce_seconds.label": "Periodo de calma de «Bienvenido a casa»"
+  "settings.welcome_home_debounce_seconds.label": "Periodo de calma de «Bienvenido a casa»",
+  "settings.room_idle_margin_f.description": "Cuánto puede alejarse de su propio objetivo una habitación que no está en uso antes de que Climate Advisor la tenga en cuenta, para no perseguir una habitación de invitados vacía sin que llegue nunca a estar demasiado fría o caliente.",
+  "settings.room_idle_margin_f.label": "Margen de habitación vacía",
+  "settings.blower_balance_learning.description": "Aprender si hacer funcionar solo el ventilador de la calefacción acerca las habitaciones a sus objetivos, con pruebas cortas mientras la casa está vacía, y publicar el resultado para tus propias automatizaciones. Solo zonas de aire forzado con habitaciones. Activado de forma predeterminada.",
+  "settings.blower_balance_learning.label": "Aprendizaje de equilibrado con ventilador",
+  "settings.blower_balance_runs.description": "Dejar que Climate Advisor haga funcionar el ventilador de la calefacción cuando las habitaciones se separan y su aprendizaje dice que el ventilador ayuda. Desactívalo para quedarte solo con el aprendizaje para tus propias automatizaciones. Activado de forma predeterminada.",
+  "settings.blower_balance_runs.label": "Equilibrado con ventilador",
+  "settings.blower_balance_start_spread_f.description": "Cuánto deben alejarse de sus objetivos las habitaciones, de media, antes de que empiece un equilibrado con ventilador.",
+  "settings.blower_balance_start_spread_f.label": "Inicio del equilibrado con ventilador",
+  "settings.blower_trials_when_home.description": "Permitir también las pruebas del ventilador cuando hay gente en casa, para hogares que rara vez están vacíos. Desactivado de forma predeterminada, así que las pruebas solo se hacen mientras la casa está vacía.",
+  "settings.blower_trials_when_home.label": "Pruebas del ventilador en casa"
 }

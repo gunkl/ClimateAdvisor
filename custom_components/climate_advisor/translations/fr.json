@@ -301,53 +301,87 @@
           "room_manage": "Gérer la pièce"
         },
         "data_description": {
-          "room_manage": "Choisissez une pièce à modifier, ou ajoutez-en une nouvelle."
+          "room_manage": "Choisissez une pièce à modifier, ajoutez-en une nouvelle, ou ouvrez Réglages des pièces pour toutes les pièces de cette zone."
         }
       },
       "rooms_add": {
         "title": "Ajouter une pièce",
-        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si.",
+        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si. Le décalage de consigne, la priorité et l’équilibrage sont enregistrés dès maintenant ; Climate Advisor commencera à les utiliser dans une prochaine version.",
         "data": {
           "room_name": "Nom de la pièce",
           "room_sensor": "Capteur de température",
+          "room_target_offset": "Décalage de consigne",
+          "room_priority": "Priorité",
+          "room_in_use": "Signal d’occupation",
+          "room_balance": "Équilibrer cette pièce",
+          "room_balance_entity": "Signal d’équilibrage",
           "room_drives": "Pilote le thermostat",
           "room_when": "Quand il pilote",
           "room_schedule_start": "Début du programme",
-          "room_schedule_end": "Fin du programme",
-          "room_occupancy": "Capteur de présence"
+          "room_schedule_end": "Fin du programme"
         },
         "data_description": {
           "room_name": "Un nom court, par exemple « Bureau », de {max_len} caractères au maximum, différent de vos autres pièces.",
           "room_sensor": "Le capteur de température de cette pièce. Chaque capteur ne peut appartenir qu'à une seule pièce.",
+          "room_target_offset": "L’écart entre la consigne de cette pièce et la plage de confort de la zone, par exemple -2 pour une chambre gardée 2 degrés plus fraîche. Il suit les changements d’horaire, de sommeil, d’absence et de tarif de la zone. Un seul thermostat dessert toutes les pièces : un grand décalage peut laisser d’autres pièces trop chaudes ou trop froides.",
+          "room_priority": "Quand les pièces occupées ne sont pas d’accord, la priorité la plus haute l’emporte ; les pièces de même priorité sont moyennées.",
+          "room_in_use": "Facultatif. Un capteur binaire, un interrupteur auxiliaire ou un interrupteur allumé tant que la pièce est occupée : mouvement, présence ou votre propre automatisation. Vide signifie toujours occupée. Le pilotage « Quand la pièce est occupée » l’utilise aussi.",
+          "room_balance": "Inclure cette pièce quand Climate Advisor équilibre les pièces. Activé par défaut.",
+          "room_balance_entity": "Facultatif. Un capteur binaire, un interrupteur auxiliaire ou un interrupteur : la pièce n’est équilibrée que tant qu’il est allumé. S’il ne peut pas être lu, il compte comme allumé.",
           "room_drives": "Conseils seulement, ou laissez cette pièce piloter le chauffage, la climatisation ou les deux. Le capteur principal de la zone décide toujours quand chauffer ou refroidir.",
-          "room_when": "Toujours, selon un programme, pendant la période de sommeil ou quand le capteur de présence indique que la pièce est occupée. Vide signifie toujours. Une pièce qui pilote le chauffage et la climatisation pendant le sommeil est le capteur de la chambre.",
+          "room_when": "Toujours, selon un programme, pendant la période de sommeil ou quand la pièce est occupée (son signal d’occupation est allumé). Vide signifie toujours. Une pièce qui pilote le chauffage et la climatisation pendant le sommeil est le capteur de la chambre.",
           "room_schedule_start": "Pour « Selon un programme » : quand le pilotage commence.",
-          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit.",
-          "room_occupancy": "Pour « Quand la pièce est occupée » : le capteur de présence ou l’interrupteur de la pièce."
+          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit."
         }
       },
       "rooms_edit": {
         "title": "Modifier la pièce",
-        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si.",
+        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si. Le décalage de consigne, la priorité et l’équilibrage sont enregistrés dès maintenant ; Climate Advisor commencera à les utiliser dans une prochaine version.",
         "data": {
           "room_name": "Nom de la pièce",
           "room_sensor": "Capteur de température",
+          "room_target_offset": "Décalage de consigne",
+          "room_priority": "Priorité",
+          "room_in_use": "Signal d’occupation",
+          "room_balance": "Équilibrer cette pièce",
+          "room_balance_entity": "Signal d’équilibrage",
           "delete_room": "Supprimer cette pièce",
           "room_drives": "Pilote le thermostat",
           "room_when": "Quand il pilote",
           "room_schedule_start": "Début du programme",
-          "room_schedule_end": "Fin du programme",
-          "room_occupancy": "Capteur de présence"
+          "room_schedule_end": "Fin du programme"
         },
         "data_description": {
           "room_name": "Un nom court, par exemple « Bureau », de {max_len} caractères au maximum, différent de vos autres pièces.",
           "room_sensor": "Le capteur de température de cette pièce. Chaque capteur ne peut appartenir qu'à une seule pièce.",
+          "room_target_offset": "L’écart entre la consigne de cette pièce et la plage de confort de la zone, par exemple -2 pour une chambre gardée 2 degrés plus fraîche. Il suit les changements d’horaire, de sommeil, d’absence et de tarif de la zone. Un seul thermostat dessert toutes les pièces : un grand décalage peut laisser d’autres pièces trop chaudes ou trop froides.",
+          "room_priority": "Quand les pièces occupées ne sont pas d’accord, la priorité la plus haute l’emporte ; les pièces de même priorité sont moyennées.",
+          "room_in_use": "Facultatif. Un capteur binaire, un interrupteur auxiliaire ou un interrupteur allumé tant que la pièce est occupée : mouvement, présence ou votre propre automatisation. Vide signifie toujours occupée. Le pilotage « Quand la pièce est occupée » l’utilise aussi.",
+          "room_balance": "Inclure cette pièce quand Climate Advisor équilibre les pièces. Activé par défaut.",
+          "room_balance_entity": "Facultatif. Un capteur binaire, un interrupteur auxiliaire ou un interrupteur : la pièce n’est équilibrée que tant qu’il est allumé. S’il ne peut pas être lu, il compte comme allumé.",
           "delete_room": "Activez et validez pour supprimer cette pièce.",
           "room_drives": "Conseils seulement, ou laissez cette pièce piloter le chauffage, la climatisation ou les deux. Le capteur principal de la zone décide toujours quand chauffer ou refroidir.",
-          "room_when": "Toujours, selon un programme, pendant la période de sommeil ou quand le capteur de présence indique que la pièce est occupée. Vide signifie toujours. Une pièce qui pilote le chauffage et la climatisation pendant le sommeil est le capteur de la chambre.",
+          "room_when": "Toujours, selon un programme, pendant la période de sommeil ou quand la pièce est occupée (son signal d’occupation est allumé). Vide signifie toujours. Une pièce qui pilote le chauffage et la climatisation pendant le sommeil est le capteur de la chambre.",
           "room_schedule_start": "Pour « Selon un programme » : quand le pilotage commence.",
-          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit.",
-          "room_occupancy": "Pour « Quand la pièce est occupée » : le capteur de présence ou l’interrupteur de la pièce."
+          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit."
+        }
+      },
+      "rooms_settings": {
+        "title": "Réglages des pièces",
+        "description": "Réglages communs à toutes les pièces de cette zone. Climate Advisor les enregistre dès maintenant et commencera à les utiliser dans une prochaine version. Les réglages du ventilateur apparaissent quand la zone a un chauffage ou une climatisation à air pulsé et que le thermostat peut faire tourner son ventilateur seul.",
+        "data": {
+          "room_idle_margin_f": "Marge des pièces vides",
+          "blower_balance_learning": "Apprentissage équilibrage par ventilateur",
+          "blower_balance_runs": "Marches d’équilibrage du ventilateur",
+          "blower_balance_start_spread_f": "Seuil d’équilibrage du ventilateur",
+          "blower_trials_when_home": "Essais du ventilateur en présence"
+        },
+        "data_description": {
+          "room_idle_margin_f": "De combien une pièce inoccupée peut s’écarter de sa propre consigne avant que Climate Advisor en tienne compte : une chambre d’amis vide n’est pas poursuivie, mais ne devient jamais trop froide ou trop chaude. 2 °F (1,1 °C) par défaut.",
+          "blower_balance_learning": "Apprendre si faire tourner seul le ventilateur du chauffage rapproche les pièces de leur consigne, avec de courts essais pendant l’absence, et publier le résultat pour vos propres automatisations. Zones à air pulsé avec des pièces uniquement. Activé par défaut.",
+          "blower_balance_runs": "Laisser Climate Advisor faire tourner le ventilateur du chauffage quand les pièces s’écartent et que son apprentissage montre que le ventilateur aide. Désactivez-le pour ne garder que l’apprentissage pour vos propres automatisations. Activé par défaut.",
+          "blower_balance_start_spread_f": "L’écart moyen des pièces par rapport à leur consigne à partir duquel une marche d’équilibrage du ventilateur démarre. 2 °F (1,1 °C) par défaut.",
+          "blower_trials_when_home": "Autoriser aussi les essais du ventilateur quand des personnes sont à la maison, pour les logements rarement vides. Désactivé par défaut : les essais n’ont lieu que pendant l’absence."
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre.",
       "second_source_same_as_main": "Le second thermostat doit être différent du thermostat principal.",
       "room_schedule_invalid": "Choisissez une heure de début et une heure de fin différentes.",
-      "room_occupancy_required": "Choisissez le capteur de présence de la pièce.",
+      "room_occupancy_required": "Choisissez le signal d’occupation de la pièce.",
+      "room_offset_large_warning": "Un seul thermostat chauffe et refroidit toutes les pièces : un décalage aussi grand peut laisser d’autres pièces trop chaudes ou trop froides. Validez à nouveau pour conserver ce choix.",
       "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre."
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration} : la fenêtre de contexte ({setting}) est de {value} jetons. Elle contient à la fois la question et la réponse, il en faut donc au moins {required}.",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ Ajouter une pièce",
-    "rooms_full_notice": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre."
+    "rooms_full_notice": "Cette zone a le nombre maximal de pièces ({max}). Supprimez une pièce pour en ajouter une autre.",
+    "room_zone_settings": "Réglages des pièces"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "Selon un programme",
         "sleep": "Pendant le sommeil",
         "occupancy": "Quand la pièce est occupée"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "Haute",
+        "normal": "Normale",
+        "low": "Basse"
       }
     }
   },

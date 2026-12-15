@@ -301,53 +301,87 @@
           "room_manage": "Raum verwalten"
         },
         "data_description": {
-          "room_manage": "Wähle einen Raum zum Bearbeiten oder füge einen neuen hinzu."
+          "room_manage": "Wähle einen Raum zum Bearbeiten, füge einen neuen hinzu oder öffne die Raumeinstellungen für alle Räume dieser Zone."
         }
       },
       "rooms_add": {
         "title": "Raum hinzufügen",
-        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon.",
+        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon. Zielversatz, Priorität und Ausgleich werden schon jetzt gespeichert; Climate Advisor nutzt sie ab einer kommenden Version.",
         "data": {
           "room_name": "Raumname",
           "room_sensor": "Temperatursensor",
+          "room_target_offset": "Zielversatz",
+          "room_priority": "Priorität",
+          "room_in_use": "Belegt-Signal",
+          "room_balance": "Diesen Raum ausgleichen",
+          "room_balance_entity": "Ausgleichs-Signal",
           "room_drives": "Steuert das Thermostat",
           "room_when": "Wann es steuert",
           "room_schedule_start": "Zeitplan-Beginn",
-          "room_schedule_end": "Zeitplan-Ende",
-          "room_occupancy": "Anwesenheitssensor"
+          "room_schedule_end": "Zeitplan-Ende"
         },
         "data_description": {
           "room_name": "Ein kurzer Name wie „Büro“, höchstens {max_len} Zeichen, verschieden von deinen anderen Räumen.",
           "room_sensor": "Der Temperatursensor in diesem Raum. Jeder Sensor kann nur zu einem Raum gehören.",
+          "room_target_offset": "Wie weit das Ziel dieses Raums vom Komfortbereich der Zone abweicht, zum Beispiel -2 für ein Schlafzimmer, das 2 Grad kühler bleiben soll. Es folgt den Wechseln der Zone bei Zeitplan, Schlaf, Abwesenheit und Tarifzeiten. Ein Thermostat versorgt alle Räume, daher kann ein großer Versatz andere Räume zu warm oder zu kalt lassen.",
+          "room_priority": "Wenn belegte Räume Unterschiedliches brauchen, gewinnt die höhere Priorität; Räume gleicher Priorität werden gemittelt.",
+          "room_in_use": "Optional. Ein Binärsensor, Schalter-Helfer oder Schalter, der an ist, solange der Raum belegt ist: Bewegung, Anwesenheit oder deine eigene Automatisierung. Leer bedeutet immer belegt. Das Steuern „Solange belegt“ nutzt es ebenfalls.",
+          "room_balance": "Diesen Raum einbeziehen, wenn Climate Advisor die Räume ausgleicht. Standardmäßig an.",
+          "room_balance_entity": "Optional. Ein Binärsensor, Schalter-Helfer oder Schalter: Der Raum wird nur ausgeglichen, solange er an ist. Kann er nicht gelesen werden, zählt er als an.",
           "room_drives": "Nur Hinweise, oder lass diesen Raum Heizen, Kühlen oder beides steuern. Der Hauptsensor der Zone entscheidet weiterhin, wann geheizt oder gekühlt wird.",
-          "room_when": "Immer, nach Zeitplan, während der Schlafzeit oder solange der Anwesenheitssensor den Raum als belegt meldet. Leer bedeutet immer. Ein Raum, der während des Schlafs Heizen und Kühlen steuert, ist der Schlafzimmersensor.",
+          "room_when": "Immer, nach Zeitplan, während der Schlafzeit oder solange der Raum belegt ist (sein Belegt-Signal ist an). Leer bedeutet immer. Ein Raum, der während des Schlafs Heizen und Kühlen steuert, ist der Schlafzimmersensor.",
           "room_schedule_start": "Für „Nach Zeitplan“: wann das Steuern beginnt.",
-          "room_schedule_end": "Für „Nach Zeitplan“: wann das Steuern endet. Darf nach Mitternacht liegen.",
-          "room_occupancy": "Für „Solange belegt“: der Anwesenheitssensor oder Schalter des Raums."
+          "room_schedule_end": "Für „Nach Zeitplan“: wann das Steuern endet. Darf nach Mitternacht liegen."
         }
       },
       "rooms_edit": {
         "title": "Raum bearbeiten",
-        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon.",
+        "description": "Gib dem Raum einen Namen und wähle seinen Temperatursensor. Der Haupt-Innensensor der Zone, ihr Außensensor und die Sensoren des Thermostats selbst können nicht verwendet werden, der Schlafzimmersensor schon. Zielversatz, Priorität und Ausgleich werden schon jetzt gespeichert; Climate Advisor nutzt sie ab einer kommenden Version.",
         "data": {
           "room_name": "Raumname",
           "room_sensor": "Temperatursensor",
+          "room_target_offset": "Zielversatz",
+          "room_priority": "Priorität",
+          "room_in_use": "Belegt-Signal",
+          "room_balance": "Diesen Raum ausgleichen",
+          "room_balance_entity": "Ausgleichs-Signal",
           "delete_room": "Diesen Raum löschen",
           "room_drives": "Steuert das Thermostat",
           "room_when": "Wann es steuert",
           "room_schedule_start": "Zeitplan-Beginn",
-          "room_schedule_end": "Zeitplan-Ende",
-          "room_occupancy": "Anwesenheitssensor"
+          "room_schedule_end": "Zeitplan-Ende"
         },
         "data_description": {
           "room_name": "Ein kurzer Name wie „Büro“, höchstens {max_len} Zeichen, verschieden von deinen anderen Räumen.",
           "room_sensor": "Der Temperatursensor in diesem Raum. Jeder Sensor kann nur zu einem Raum gehören.",
+          "room_target_offset": "Wie weit das Ziel dieses Raums vom Komfortbereich der Zone abweicht, zum Beispiel -2 für ein Schlafzimmer, das 2 Grad kühler bleiben soll. Es folgt den Wechseln der Zone bei Zeitplan, Schlaf, Abwesenheit und Tarifzeiten. Ein Thermostat versorgt alle Räume, daher kann ein großer Versatz andere Räume zu warm oder zu kalt lassen.",
+          "room_priority": "Wenn belegte Räume Unterschiedliches brauchen, gewinnt die höhere Priorität; Räume gleicher Priorität werden gemittelt.",
+          "room_in_use": "Optional. Ein Binärsensor, Schalter-Helfer oder Schalter, der an ist, solange der Raum belegt ist: Bewegung, Anwesenheit oder deine eigene Automatisierung. Leer bedeutet immer belegt. Das Steuern „Solange belegt“ nutzt es ebenfalls.",
+          "room_balance": "Diesen Raum einbeziehen, wenn Climate Advisor die Räume ausgleicht. Standardmäßig an.",
+          "room_balance_entity": "Optional. Ein Binärsensor, Schalter-Helfer oder Schalter: Der Raum wird nur ausgeglichen, solange er an ist. Kann er nicht gelesen werden, zählt er als an.",
           "delete_room": "Aktivieren und absenden, um diesen Raum zu löschen.",
           "room_drives": "Nur Hinweise, oder lass diesen Raum Heizen, Kühlen oder beides steuern. Der Hauptsensor der Zone entscheidet weiterhin, wann geheizt oder gekühlt wird.",
-          "room_when": "Immer, nach Zeitplan, während der Schlafzeit oder solange der Anwesenheitssensor den Raum als belegt meldet. Leer bedeutet immer. Ein Raum, der während des Schlafs Heizen und Kühlen steuert, ist der Schlafzimmersensor.",
+          "room_when": "Immer, nach Zeitplan, während der Schlafzeit oder solange der Raum belegt ist (sein Belegt-Signal ist an). Leer bedeutet immer. Ein Raum, der während des Schlafs Heizen und Kühlen steuert, ist der Schlafzimmersensor.",
           "room_schedule_start": "Für „Nach Zeitplan“: wann das Steuern beginnt.",
-          "room_schedule_end": "Für „Nach Zeitplan“: wann das Steuern endet. Darf nach Mitternacht liegen.",
-          "room_occupancy": "Für „Solange belegt“: der Anwesenheitssensor oder Schalter des Raums."
+          "room_schedule_end": "Für „Nach Zeitplan“: wann das Steuern endet. Darf nach Mitternacht liegen."
+        }
+      },
+      "rooms_settings": {
+        "title": "Raumeinstellungen",
+        "description": "Einstellungen für alle Räume dieser Zone. Climate Advisor speichert sie schon jetzt und nutzt sie ab einer kommenden Version. Die Gebläse-Einstellungen erscheinen, wenn die Zone mit Luftheizung oder -kühlung arbeitet und das Thermostat sein Gebläse allein laufen lassen kann.",
+        "data": {
+          "room_idle_margin_f": "Spielraum leerer Räume",
+          "blower_balance_learning": "Gebläseausgleich lernen",
+          "blower_balance_runs": "Gebläseausgleich ausführen",
+          "blower_balance_start_spread_f": "Start des Gebläseausgleichs",
+          "blower_trials_when_home": "Gebläsetests bei Anwesenheit"
+        },
+        "data_description": {
+          "room_idle_margin_f": "Wie weit ein nicht belegter Raum über sein eigenes Ziel hinaus abweichen darf, bevor Climate Advisor ihn berücksichtigt. So wird ein leeres Gästezimmer nicht verfolgt, wird aber nie zu kalt oder zu warm. Standardmäßig 2 °F (1,1 °C).",
+          "blower_balance_learning": "Lernen, ob das Gebläse der Heizung allein die Räume näher an ihre Ziele bringt, mit kurzen Testläufen während der Abwesenheit, und das Ergebnis für deine eigenen Automatisierungen veröffentlichen. Nur Zonen mit Luftheizung und Räumen. Standardmäßig an.",
+          "blower_balance_runs": "Climate Advisor das Gebläse der Heizung laufen lassen, wenn die Räume auseinanderdriften und das Gelernte sagt, dass das Gebläse hilft. Schalte es aus, um nur das Lernen für deine eigenen Automatisierungen zu behalten. Standardmäßig an.",
+          "blower_balance_start_spread_f": "Wie weit die Räume im Mittel von ihren Zielen entfernt sein müssen, bevor ein Gebläseausgleich startet. Standardmäßig 2 °F (1,1 °C).",
+          "blower_trials_when_home": "Die Gebläsetests auch erlauben, wenn Leute zu Hause sind, für Häuser, die selten leer sind. Standardmäßig aus, sodass Tests nur während der Abwesenheit laufen."
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen.",
       "second_source_same_as_main": "Das zweite Thermostat muss ein anderes Thermostat als das Hauptthermostat sein.",
       "room_schedule_invalid": "Wähle eine Start- und eine Endzeit, die sich unterscheiden.",
-      "room_occupancy_required": "Wähle den Anwesenheitssensor des Raums.",
+      "room_occupancy_required": "Wähle das Belegt-Signal des Raums.",
+      "room_offset_large_warning": "Ein Thermostat heizt und kühlt alle Räume, daher kann ein so großer Versatz andere Räume zu warm oder zu kalt lassen. Sende erneut ab, um das beizubehalten.",
       "room_sleep_duplicate": "Ein anderer Raum steuert bereits Heizen und Kühlen während des Schlafs. Nur ein Raum kann der Schlafzimmersensor sein."
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration}: Das Kontextfenster ({setting}) beträgt {value} Tokens. Es enthält Frage und Antwort zusammen, daher sind mindestens {required} nötig.",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ Raum hinzufügen",
-    "rooms_full_notice": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen."
+    "rooms_full_notice": "Diese Zone hat die höchstmögliche Zahl an Räumen ({max}). Lösche einen Raum, um einen weiteren hinzuzufügen.",
+    "room_zone_settings": "Raumeinstellungen"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "Nach Zeitplan",
         "sleep": "Während des Schlafs",
         "occupancy": "Solange belegt"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "Hoch",
+        "normal": "Normal",
+        "low": "Niedrig"
       }
     }
   },

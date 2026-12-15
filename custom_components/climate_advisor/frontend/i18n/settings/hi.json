@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "पूर्वानुमान डेटा के लिए उपयोग होने वाला मौसम इंटीग्रेशन। यह दिन के प्रकार का वर्गीकरण और आगे के सभी ऑटोमेशन निर्णय तय करता है।",
   "settings.weather_entity.label": "मौसम सेवा",
   "settings.welcome_home_debounce_seconds.description": "घर में स्वागत सूचनाओं के बीच न्यूनतम समय। कोई निकलकर इस अवधि में लौटे तो सूचना दबा दी जाती है। हमेशा सूचित करने के लिए 0 रखें।",
-  "settings.welcome_home_debounce_seconds.label": "घर वापसी स्वागत का शांत अंतराल"
+  "settings.welcome_home_debounce_seconds.label": "घर वापसी स्वागत का शांत अंतराल",
+  "settings.room_idle_margin_f.description": "जो कमरा उपयोग में नहीं है, वह Climate Advisor के ध्यान में आने से पहले अपने लक्ष्य से कितना हट सकता है, ताकि खाली मेहमान कमरे के पीछे न भागा जाए, फिर भी वह कभी बहुत ठंडा या बहुत गर्म न हो।",
+  "settings.room_idle_margin_f.label": "खाली कमरे का मार्जिन",
+  "settings.blower_balance_learning.description": "सीखें कि क्या हीटिंग का ब्लोअर अकेले चलाने से कमरे अपने लक्ष्यों के क़रीब आते हैं, घर खाली होने पर छोटे परीक्षणों से, और नतीजा आपके अपने ऑटोमेशन के लिए प्रकाशित करें। केवल कमरों वाले फ़ोर्स्ड-एयर ज़ोन। डिफ़ॉल्ट रूप से चालू।",
+  "settings.blower_balance_learning.label": "ब्लोअर संतुलन सीखना",
+  "settings.blower_balance_runs.description": "जब कमरों के तापमान अलग होने लगें और सीखा हुआ बताए कि ब्लोअर मदद करता है, तो Climate Advisor को हीटिंग का ब्लोअर चलाने दें। केवल सीखने को अपने ऑटोमेशन के लिए रखने हेतु इसे बंद करें। डिफ़ॉल्ट रूप से चालू।",
+  "settings.blower_balance_runs.label": "ब्लोअर संतुलन चलाना",
+  "settings.blower_balance_start_spread_f.description": "ब्लोअर संतुलन शुरू होने से पहले कमरे औसतन अपने लक्ष्यों से कितना दूर होने चाहिए।",
+  "settings.blower_balance_start_spread_f.label": "ब्लोअर संतुलन की शुरुआत",
+  "settings.blower_trials_when_home.description": "जो घर शायद ही कभी खाली होते हैं, उनके लिए लोगों के घर पर रहते हुए भी ब्लोअर परीक्षणों की अनुमति दें। डिफ़ॉल्ट रूप से बंद, इसलिए परीक्षण केवल घर खाली होने पर होते हैं।",
+  "settings.blower_trials_when_home.label": "घर पर रहते ब्लोअर परीक्षण"
 }

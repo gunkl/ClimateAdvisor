@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "L’integrazione meteo usata per le previsioni. Determina il tipo di giornata e tutte le decisioni di automazione che ne derivano.",
   "settings.weather_entity.label": "Servizio meteo",
   "settings.welcome_home_debounce_seconds.description": "Tempo minimo tra due notifiche di bentornato. Se qualcuno esce e rientra in questa finestra, la notifica viene soppressa. Imposta 0 per notificare sempre.",
-  "settings.welcome_home_debounce_seconds.label": "Periodo di quiete per «Bentornato a casa»"
+  "settings.welcome_home_debounce_seconds.label": "Periodo di quiete per «Bentornato a casa»",
+  "settings.room_idle_margin_f.description": "Quanto una stanza non in uso può allontanarsi dal proprio obiettivo prima che Climate Advisor ne tenga conto, così una camera degli ospiti vuota non viene inseguita ma non diventa mai troppo fredda o troppo calda.",
+  "settings.room_idle_margin_f.label": "Margine stanza vuota",
+  "settings.blower_balance_learning.description": "Imparare se far girare da sola la ventola della caldaia avvicina le stanze ai loro obiettivi, con brevi prove mentre la casa è vuota, e pubblicare il risultato per le tue automazioni. Solo zone ad aria forzata con stanze. Attivo per impostazione predefinita.",
+  "settings.blower_balance_learning.label": "Apprendimento bilanciamento con ventola",
+  "settings.blower_balance_runs.description": "Lasciare che Climate Advisor faccia girare la ventola della caldaia quando le stanze si allontanano tra loro e l’apprendimento dice che la ventola aiuta. Disattivalo per tenere solo l’apprendimento per le tue automazioni. Attivo per impostazione predefinita.",
+  "settings.blower_balance_runs.label": "Bilanciamento con ventola",
+  "settings.blower_balance_start_spread_f.description": "Quanto le stanze devono essere lontane in media dai loro obiettivi prima che parta un bilanciamento con ventola.",
+  "settings.blower_balance_start_spread_f.label": "Avvio bilanciamento con ventola",
+  "settings.blower_trials_when_home.description": "Consentire le prove della ventola anche quando ci sono persone in casa, per le case raramente vuote. Disattivo per impostazione predefinita, quindi le prove avvengono solo mentre la casa è vuota.",
+  "settings.blower_trials_when_home.label": "Test della ventola in casa"
 }

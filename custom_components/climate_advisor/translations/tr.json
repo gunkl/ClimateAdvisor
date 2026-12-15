@@ -301,53 +301,87 @@
           "room_manage": "Odayı yönet"
         },
         "data_description": {
-          "room_manage": "Düzenlemek için bir oda seçin veya yeni bir oda ekleyin."
+          "room_manage": "Düzenlemek için bir oda seçin, yeni bir oda ekleyin ya da bu bölgedeki tüm odalar için Oda ayarlarını açın."
         }
       },
       "rooms_add": {
         "title": "Oda ekle",
-        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir.",
+        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir. Hedef kayması, öncelik ve dengeleme şimdiden kaydedilir; Climate Advisor bunları gelecek bir sürümde kullanmaya başlar.",
         "data": {
           "room_name": "Oda adı",
           "room_sensor": "Sıcaklık sensörü",
+          "room_target_offset": "Hedef kayması",
+          "room_priority": "Öncelik",
+          "room_in_use": "Kullanımda sinyali",
+          "room_balance": "Bu odayı dengele",
+          "room_balance_entity": "Dengeleme sinyali",
           "room_drives": "Termostatı yönlendirir",
           "room_when": "Ne zaman yönlendirir",
           "room_schedule_start": "Program başlangıcı",
-          "room_schedule_end": "Program bitişi",
-          "room_occupancy": "Doluluk sensörü"
+          "room_schedule_end": "Program bitişi"
         },
         "data_description": {
           "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
           "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir.",
+          "room_target_offset": "Bu odanın hedefinin bölgenin konfor aralığından ne kadar farklı olduğu; örneğin 2 derece serin tutulan bir yatak odası için -2. Bölgenin program, uyku, evde yok ve tarife saati değişikliklerini kendiliğinden izler. Tek bir termostat tüm odalara hizmet eder; bu yüzden büyük bir kayma diğer odaları fazla sıcak ya da fazla soğuk bırakabilir.",
+          "room_priority": "Kullanımdaki odalar farklı şeyler istediğinde yüksek öncelik kazanır; aynı öncelikteki odaların ortalaması alınır.",
+          "room_in_use": "İsteğe bağlı. Oda kullanımdayken açık olan bir ikili sensör, yardımcı anahtar veya anahtar: hareket, varlık ya da kendi otomasyonunuz. Boş, her zaman kullanımda demektir. \"Kullanımdayken\" yönlendirmesi de bunu kullanır.",
+          "room_balance": "Climate Advisor odaları eşitlerken bu odayı da dahil et. Varsayılan olarak açık.",
+          "room_balance_entity": "İsteğe bağlı. Bir ikili sensör, yardımcı anahtar veya anahtar: oda yalnızca bu açıkken dengelenir. Okunamazsa açık sayılır.",
           "room_drives": "Yalnızca öneri ya da bu oda ısıtmayı, soğutmayı veya ikisini birden yönlendirsin. Ne zaman ısıtılacağına veya soğutulacağına yine bölgenin ana sensörü karar verir.",
-          "room_when": "Her zaman, bir programa göre, uyku saatlerinde ya da doluluk sensörü odanın kullanımda olduğunu söylediği sürece. Boş, her zaman demektir. Uykuda ısıtmayı ve soğutmayı yönlendiren oda yatak odası sensörüdür.",
+          "room_when": "Her zaman, programa göre, uyku saatlerinde ya da oda kullanımdayken (kullanımda sinyali açıkken). Boş, her zaman demektir. Uyku sırasında ısıtmayı ve soğutmayı yönlendiren oda, yatak odası sensörüdür.",
           "room_schedule_start": "\"Programa göre\" için: yönlendirmenin başladığı saat.",
-          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir.",
-          "room_occupancy": "\"Kullanımdayken\" için: odanın doluluk sensörü veya anahtarı."
+          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir."
         }
       },
       "rooms_edit": {
         "title": "Odayı düzenle",
-        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir.",
+        "description": "Odaya bir ad verin ve sıcaklık sensörünü seçin. Bölgenin ana iç sensörü, dış sensörü ve termostatın kendi sensörleri kullanılamaz; yatak odası sensörü kullanılabilir. Hedef kayması, öncelik ve dengeleme şimdiden kaydedilir; Climate Advisor bunları gelecek bir sürümde kullanmaya başlar.",
         "data": {
           "room_name": "Oda adı",
           "room_sensor": "Sıcaklık sensörü",
+          "room_target_offset": "Hedef kayması",
+          "room_priority": "Öncelik",
+          "room_in_use": "Kullanımda sinyali",
+          "room_balance": "Bu odayı dengele",
+          "room_balance_entity": "Dengeleme sinyali",
           "delete_room": "Bu odayı sil",
           "room_drives": "Termostatı yönlendirir",
           "room_when": "Ne zaman yönlendirir",
           "room_schedule_start": "Program başlangıcı",
-          "room_schedule_end": "Program bitişi",
-          "room_occupancy": "Doluluk sensörü"
+          "room_schedule_end": "Program bitişi"
         },
         "data_description": {
           "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
           "room_sensor": "Bu odadaki sıcaklık sensörü. Her sensör yalnızca bir odaya ait olabilir.",
+          "room_target_offset": "Bu odanın hedefinin bölgenin konfor aralığından ne kadar farklı olduğu; örneğin 2 derece serin tutulan bir yatak odası için -2. Bölgenin program, uyku, evde yok ve tarife saati değişikliklerini kendiliğinden izler. Tek bir termostat tüm odalara hizmet eder; bu yüzden büyük bir kayma diğer odaları fazla sıcak ya da fazla soğuk bırakabilir.",
+          "room_priority": "Kullanımdaki odalar farklı şeyler istediğinde yüksek öncelik kazanır; aynı öncelikteki odaların ortalaması alınır.",
+          "room_in_use": "İsteğe bağlı. Oda kullanımdayken açık olan bir ikili sensör, yardımcı anahtar veya anahtar: hareket, varlık ya da kendi otomasyonunuz. Boş, her zaman kullanımda demektir. \"Kullanımdayken\" yönlendirmesi de bunu kullanır.",
+          "room_balance": "Climate Advisor odaları eşitlerken bu odayı da dahil et. Varsayılan olarak açık.",
+          "room_balance_entity": "İsteğe bağlı. Bir ikili sensör, yardımcı anahtar veya anahtar: oda yalnızca bu açıkken dengelenir. Okunamazsa açık sayılır.",
           "delete_room": "Bu odayı silmek için açın ve gönderin.",
           "room_drives": "Yalnızca öneri ya da bu oda ısıtmayı, soğutmayı veya ikisini birden yönlendirsin. Ne zaman ısıtılacağına veya soğutulacağına yine bölgenin ana sensörü karar verir.",
-          "room_when": "Her zaman, bir programa göre, uyku saatlerinde ya da doluluk sensörü odanın kullanımda olduğunu söylediği sürece. Boş, her zaman demektir. Uykuda ısıtmayı ve soğutmayı yönlendiren oda yatak odası sensörüdür.",
+          "room_when": "Her zaman, programa göre, uyku saatlerinde ya da oda kullanımdayken (kullanımda sinyali açıkken). Boş, her zaman demektir. Uyku sırasında ısıtmayı ve soğutmayı yönlendiren oda, yatak odası sensörüdür.",
           "room_schedule_start": "\"Programa göre\" için: yönlendirmenin başladığı saat.",
-          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir.",
-          "room_occupancy": "\"Kullanımdayken\" için: odanın doluluk sensörü veya anahtarı."
+          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir."
+        }
+      },
+      "rooms_settings": {
+        "title": "Oda ayarları",
+        "description": "Bu bölgedeki tüm odalar için ayarlar. Climate Advisor bunları şimdiden kaydeder ve gelecek bir sürümde kullanmaya başlar. Üfleyici ayarları, bölgede sıcak hava üflemeli ısıtma veya soğutma varsa ve termostat fanını tek başına çalıştırabiliyorsa görünür.",
+        "data": {
+          "room_idle_margin_f": "Boş oda payı",
+          "blower_balance_learning": "Üfleyiciyle dengeleme öğrenimi",
+          "blower_balance_runs": "Üfleyiciyle dengeleme çalışmaları",
+          "blower_balance_start_spread_f": "Üfleyiciyle dengeleme başlangıcı",
+          "blower_trials_when_home": "Evdeyken üfleyici testleri"
+        },
+        "data_description": {
+          "room_idle_margin_f": "Kullanımda olmayan bir odanın, Climate Advisor onu hesaba katmadan önce kendi hedefinin ne kadar dışına kayabileceği; böylece boş bir misafir odasının peşine düşülmez ama oda asla fazla soğuk ya da fazla sıcak olmaz. Varsayılan 2 °F (1,1 °C).",
+          "blower_balance_learning": "Isıtmanın üfleyicisini tek başına çalıştırmanın odaları hedeflerine yaklaştırıp yaklaştırmadığını, ev boşken yapılan kısa testlerle öğren ve sonucu kendi otomasyonlarınız için yayınla. Yalnızca odaları olan sıcak hava üflemeli bölgeler. Varsayılan olarak açık.",
+          "blower_balance_runs": "Odalar birbirinden uzaklaştığında ve öğrenilenler üfleyicinin yardımcı olduğunu söylediğinde Climate Advisor'ın ısıtmanın üfleyicisini çalıştırmasına izin ver. Yalnızca öğrenimi kendi otomasyonlarınız için tutmak için kapatın. Varsayılan olarak açık.",
+          "blower_balance_start_spread_f": "Üfleyiciyle dengeleme başlamadan önce odaların ortalamada hedeflerinden ne kadar uzak olması gerektiği. Varsayılan 2 °F (1,1 °C).",
+          "blower_trials_when_home": "Nadiren boş kalan evler için, evde insanlar varken de üfleyici testlerine izin ver. Varsayılan olarak kapalı; testler yalnızca ev boşken yapılır."
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin.",
       "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır.",
       "room_schedule_invalid": "Farklı bir başlangıç ve bitiş saati seçin.",
-      "room_occupancy_required": "Odanın doluluk sensörünü seçin.",
+      "room_occupancy_required": "Odanın kullanımda sinyalini seçin.",
+      "room_offset_large_warning": "Tek bir termostat tüm odaları ısıtır ve soğutur; bu yüzden bu kadar büyük bir kayma diğer odaları fazla sıcak ya da fazla soğuk bırakabilir. Korumak için yeniden gönderin.",
       "room_sleep_duplicate": "Başka bir oda uykuda ısıtmayı ve soğutmayı zaten yönlendiriyor. Yalnızca bir oda yatak odası sensörü olabilir."
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration}: bağlam penceresi ({setting}) {value} token. Hem soruyu hem yanıtı içerdiği için en az {required} gerekiyor.",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ Oda ekle",
-    "rooms_full_notice": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin."
+    "rooms_full_notice": "Bu bölgede izin verilen en fazla oda sayısı ({max}) var. Başka bir oda eklemek için bir odayı silin.",
+    "room_zone_settings": "Oda ayarları"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "Programa göre",
         "sleep": "Uykuda",
         "occupancy": "Kullanımdayken"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "Yüksek",
+        "normal": "Normal",
+        "low": "Düşük"
       }
     }
   },

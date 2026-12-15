@@ -151,6 +151,7 @@ STEP_DOC_SECTIONS: Final[dict[str, str]] = {
     "options.rooms": "rooms",
     "options.rooms_add": "rooms",
     "options.rooms_edit": "rooms",
+    "options.rooms_settings": "rooms",
     "options.sensors": "sensors--fan",
     "options.occupancy": "occupancy",
     "options.schedule": "schedule",
@@ -179,6 +180,7 @@ CATEGORY_DOC_SECTIONS: Final[dict[str, str]] = {
 _MENU_OF_STEP: Final[dict[str, str]] = {
     "rooms_add": "rooms",
     "rooms_edit": "rooms",
+    "rooms_settings": "rooms",
     "scheduler_edit": "scheduler",
     "ai_limits_warning": "ai_settings",
 }
@@ -374,6 +376,7 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     "whf_command_only_warning": "the whole-house fan safety checks are re-run on the saved settings",
     "whf_entity_shared_zone": "the whole-house fan safety checks are re-run on the saved settings",
     "thermostat_shared_zone": "every zone's thermostat is compared",
+    "room_offset_large_warning": "each saved room's target offset is re-checked (room_targets.offset_is_large)",
 }
 _BLOCKS_SAVE = "a form input check that blocks saving, so a saved zone never holds it"
 SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {

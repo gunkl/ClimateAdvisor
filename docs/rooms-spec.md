@@ -328,11 +328,104 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
 - **Tests:** `tests/test_room_steering_1353.py`, `tests/test_room_balance_regimes_1353.py`,
   `tests/rooms_panel_1353.mjs` and `tests_ha/test_room_steering_1353.py` (real Home Assistant).
 
+## Release 5 (#1587): rooms with their own targets, priority, in use and blower balancing
+
+Owner approved the plan on 2026-12-15. Delivered in five steps, one PR each, every step usable on its own. Occupant view:
+[Rooms](configuration-options.md#rooms) and [Room settings](configuration-options.md#room-settings-issue-1587).
+
+| Step | Scope | State |
+|---|---|---|
+| 1 | Settings and storage: the five room fields, the five zone settings, the steering occupancy sensor read as the room's in-use entity, the large-offset warning, the pure rules (`room_targets.py`), the fields in the Rooms panel payload. No behaviour change | **built in 1.0.40** |
+| 2 | Room targets: each room's target is the zone band plus its offset; the demand sensors judge against it (plus a `target` attribute), the idle band applies, away and vacation ignore rooms, a per-room comfort score | planned |
+| 3 | Priority steering: higher-priority in-use rooms win, equal ones are averaged | planned |
+| 4 | Blower learning: from blower-only runs that happen anyway plus trial runs; verdicts on the Rooms panel and as attributes | planned |
+| 5 | Blower balancing: runs the blower where the learning says it helps; `binary_sensor.<zone>_blower_would_help_balance`; docs, assistant checks, simulation scenarios | planned |
+
+### Decisions (owner, 2026-12-15)
+
+| Decision | Choice | Door |
+|---|---|---|
+| Room target | An offset from the zone range replaces the "own range per room" idea. No limits; Settings warns | one-way (stored field) |
+| Blower use | Climate Advisor runs the blower itself when its learning says it helps, and publishes a "blower would help balance" entity | one-way (behaviour, entity) |
+| Trial runs | Yes, limited, never against the Humid-Air Guard, Outdoor Air Not Suitable, fireplace or fan restriction rules | two-way (limits tunable) |
+| When trials run | While the home is away, by default; **Blower Tests While Home** (off by default) also allows them while people are home | one-way (setting key) / two-way (timing) |
+| Idle rooms | Wider band, default target ±2 °F, per-zone setting | two-way (default) / one-way (setting key) |
+| Balance on/off | Room setting AND optional entity; an unreadable entity counts as on | one-way (fields) |
+| Occupancy | One "in use" entity per room, used by balancing, the idle band, priority, steering and the comfort score. Rooms already on "while in use" get their sensor moved into it | one-way (field, migration) |
+| Priority | High, Normal or Low per room | one-way (field) |
+| Also in this release | Per-room comfort score; away and vacation ignore rooms; demand sensors judge against each room's own target | — |
+| Vacation | Counts as away for trials, with the same limits; vacation results tagged and only used for a condition with no home or away result yet | two-way |
+| Which zones | Any forced-air zone whose thermostat has fan modes, whatever Fan Control Mode says. HVAC Fan Restriction and the humidity rule still apply | two-way |
+| Fan Minimum Runtime | Its runs feed the learning; balancing runs count towards its minutes; its own behaviour is unchanged | two-way |
+| Switches | Two per zone, both on by default: **Blower Balancing Learning** (learning, trials and the published signal) and **Blower Balancing Runs** (Climate Advisor runs the blower) | one-way (setting keys) |
+| Thresholds | Only the start spread is a setting (default 2 °F). Stop under 1 °F, 30 minutes per run, 3 trials a day and 5 runs per verdict are fixed and tuned in simulation | one-way (setting key) / two-way (values) |
+
+### Storage (step 1, as built in 1.0.40)
+
+Names approved by the owner 2026-12-15 (one-way). No config-entry version bump; an older release ignores every key below
+and `rooms.build_room` keeps the room fields when an older release saves a room.
+
+- **Room fields** (optional, on a stored room in `entry.data["rooms"]`; `room_targets.py`):
+
+  | Field | Type | Absent reads as |
+  |---|---|---|
+  | `target_offset` | float, °F (a difference: the form shows the zone's unit and converts by scale only; an untouched Celsius value keeps the stored °F exactly) | 0 |
+  | `in_use_entity` | `binary_sensor` / `input_boolean` / `switch` | always in use |
+  | `priority` | `high` / `normal` / `low` (unknown reads as `normal`) | `normal` |
+  | `balance` | bool | on (new and older rooms alike; only a stored `false` is off) |
+  | `balance_entity` | `binary_sensor` / `input_boolean` / `switch` | not used |
+
+  The Rooms form stores each only when it differs from its default (as `when` is stored only when it limits the room),
+  so a room saved with every default is unchanged, and removes it when set back.
+- **Zone settings** (`entry.data`, Configure → Rooms → Room settings; `const.py`, read with `room_targets.room_idle_margin_f`
+  / `blower_settings`): `room_idle_margin_f` (°F difference, default 2.0, form bounds 0.5 to 10), `blower_balance_learning`
+  (default on), `blower_balance_runs` (default on), `blower_balance_start_spread_f` (°F difference, default 2.0, bounds
+  0.5 to 10), `blower_trials_when_home` (default off). The temperature ones use the standard °F-delta form fields
+  (`config_flow._DELTA_FIELDS_F`, no rounding drift). A save raises the usual "reload needed" notice.
+- **One in-use entity, and the migration of "while in use" (read-time, nothing rewritten at setup).**
+  `room_targets.room_in_use_entity(room)` is the one reader: the steering field `occupancy_entity` when present, else
+  `in_use_entity`. Steering "while in use" (`AutomationEngine._room_is_active`, the steering publisher's listeners)
+  reads it. The Rooms form shows it in **In use signal** and writes `in_use_entity`, plus `occupancy_entity` with the same
+  entity while the room steers "while in use", so 1.0.17 to 1.0.39 keep steering on it after a downgrade.
+  `occupancy_entity` is read first because only this release or later writes `in_use_entity`, and it always writes both
+  equal; they differ only when an older release changed the steering sensor after a downgrade, and that newer choice then
+  wins. A setup-time migration (the `reconcile_sleep_room` pattern) was not used: it would write every zone's entry once
+  for a value the reader already finds, and gain nothing.
+- **Unreadable entities.** `room_in_use`: an in-use entity that is missing, `unknown` or `unavailable` counts as in use (a
+  wrong "not in use" would let an occupied room drift by the whole idle margin). Steering "while in use" keeps its 1.0.17
+  rule (an unreadable entity does not steer). `balance_active`: an unreadable balance entity counts as on (owner decision).
+- **Large offset warning.** From 4 °F, or 2 °C as shown in a Celsius zone (`room_targets.offset_is_large`), the form
+  shows `room_offset_large_warning` once for that room and value; submitting again saves it (the `_setpoints_acknowledged`
+  pattern). Only a new or changed offset warns. `climate_advisor__check_setup` re-checks saved rooms.
+- **Where the blower settings show.** The Room settings form shows them for a zone with a forced-air thermostat (main or
+  second, `indoor_temp.forced_air_thermostats`) whose state lists fan modes; hidden fields keep their stored values. The
+  Settings tab shows the five zone settings only for a zone with rooms, the blower ones only with a forced-air thermostat
+  (`indoor_temp.settings_row_applies`; the tab cannot see fan modes).
+- **Diagnostics** replace `in_use_entity` and `balance_entity` by `in_use_N` / `balance_N`, like `occupancy_entity`.
+- **Rooms panel payload** (`GET /api/climate_advisor/rooms`): each room carries `settings` (`target_offset` in the zone's
+  unit, `priority`, `in_use_entity`, `balance`, `balance_entity`), read-only. The panel does not show them yet.
+
+### The rules later steps use (`room_targets.py`, pure, built in step 1)
+
+| Function | Rule |
+|---|---|
+| `room_target_band(zone_band, offset_f)` | The zone's band in force now, both edges moved by the offset |
+| `idle_band(band, margin_f)`, `room_band(zone_band, room, in_use=, idle_margin_f=)` | A room not in use is judged against its target widened by the idle margin on both sides |
+| `distance_from_band(temp_f, band)` | Distance outside the band, 0 inside (edges included) |
+| `room_in_use(room, state)` | No entity: in use. Unreadable: in use. Else the entity is on |
+| `balance_active(room, entity_state)` | The room's setting AND its entity (unreadable counts as on; no entity: the setting alone) |
+| `top_priority(items, priority_of)`, `priority_average(values)` | The highest priority present wins; equal ones are averaged |
+| `balance_spread_f(samples)` | Priority-weighted mean of each balancing room's distance from its own band (weights high 2, normal 1, low 0.5; two-way, tuned in simulation). None when no room reads |
+| `room_idle_margin_f(config)`, `blower_settings(config)` | The zone settings, defaults for anything absent or invalid |
+
+Tests: `tests/test_room_targets_1587.py` (the rules, the form, the settings, metadata), `tests_ha/test_room_targets_1587.py`
+(real Home Assistant: the forms, the unit conversion, the warning, the migration and downgrade, the payload).
+
 ## Not in R3a
 
 - Room readings in control, learning, the sleep offset loop or recalibration.
-- Per-room ranges, priority and scores (R5). (Steering, the bedroom migration and the balancing split shipped in
-  1.0.17, above.)
+- Per-room targets, priority and scores (R5, #1587: settings stored since 1.0.40, behaviour in later steps). (Steering,
+  the bedroom migration and the balancing split shipped in 1.0.17, above.)
 
 ## Roadmap after R3a
 
@@ -341,7 +434,8 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
 - **R3c, steering and the bedroom migration:** per-entry "drives" (heat/cool/both) and "when" (always, schedule,
   sleep window, occupancy); generalises the #1194 outer loop; the bedroom sensor becomes one entry; zone-level
   "steering active" / "dampers fully open" entities and the blueprint.
-- **R5, rooms with their own ranges (#1587):** an optional own range and priority per entry, occupancy in-use/idle
-  (idle = comfort ±2 °F), per-room comfort scores, away/vacation ignore rooms.
+- **R5, rooms with their own targets (#1587):** a target offset and a priority per room, one in-use entity per room
+  (idle rooms judged with a ±2 °F margin), balancing on/off per room, per-room comfort scores, away/vacation ignore rooms,
+  and blower balancing. Plan, decisions and step 1 as built: [Release 5](#release-5-1587-rooms-with-their-own-targets-priority-in-use-and-blower-balancing).
 
 The storage shape above is chosen so each of these adds fields to a room entry without a migration.

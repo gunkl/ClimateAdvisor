@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "L’intégration météo utilisée pour les prévisions. Détermine le type de journée et toutes les décisions d’automatisation qui en découlent.",
   "settings.weather_entity.label": "Service météo",
   "settings.welcome_home_debounce_seconds.description": "Délai minimal entre deux notifications de bienvenue. Si quelqu’un part et revient dans ce délai, la notification est supprimée. Mettez 0 pour toujours notifier.",
-  "settings.welcome_home_debounce_seconds.label": "Délai de calme avant « Bienvenue à la maison »"
+  "settings.welcome_home_debounce_seconds.label": "Délai de calme avant « Bienvenue à la maison »",
+  "settings.room_idle_margin_f.description": "De combien une pièce inoccupée peut s’écarter de sa propre consigne avant que Climate Advisor en tienne compte : une chambre d’amis vide n’est pas poursuivie, mais ne devient jamais trop froide ou trop chaude.",
+  "settings.room_idle_margin_f.label": "Marge des pièces vides",
+  "settings.blower_balance_learning.description": "Apprendre si faire tourner seul le ventilateur du chauffage rapproche les pièces de leur consigne, avec de courts essais pendant l’absence, et publier le résultat pour vos propres automatisations. Zones à air pulsé avec des pièces uniquement. Activé par défaut.",
+  "settings.blower_balance_learning.label": "Apprentissage équilibrage par ventilateur",
+  "settings.blower_balance_runs.description": "Laisser Climate Advisor faire tourner le ventilateur du chauffage quand les pièces s’écartent et que son apprentissage montre que le ventilateur aide. Désactivez-le pour ne garder que l’apprentissage pour vos propres automatisations. Activé par défaut.",
+  "settings.blower_balance_runs.label": "Marches d’équilibrage du ventilateur",
+  "settings.blower_balance_start_spread_f.description": "L’écart moyen des pièces par rapport à leur consigne à partir duquel une marche d’équilibrage du ventilateur démarre.",
+  "settings.blower_balance_start_spread_f.label": "Seuil d’équilibrage du ventilateur",
+  "settings.blower_trials_when_home.description": "Autoriser aussi les essais du ventilateur quand des personnes sont à la maison, pour les logements rarement vides. Désactivé par défaut : les essais n’ont lieu que pendant l’absence.",
+  "settings.blower_trials_when_home.label": "Essais du ventilateur en présence"
 }

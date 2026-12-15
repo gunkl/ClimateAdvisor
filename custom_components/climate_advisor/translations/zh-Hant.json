@@ -301,53 +301,87 @@
           "room_manage": "管理房間"
         },
         "data_description": {
-          "room_manage": "選擇要編輯的房間，或新增房間。"
+          "room_manage": "選擇要編輯的房間、新增房間，或開啟適用於本區域所有房間的「房間設定」。"
         }
       },
       "rooms_add": {
         "title": "新增房間",
-        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。",
+        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。目標偏移、優先順序和平衡現在就會儲存；Climate Advisor 將在之後的版本開始使用。",
         "data": {
           "room_name": "房間名稱",
           "room_sensor": "溫度感測器",
+          "room_target_offset": "目標偏移",
+          "room_priority": "優先順序",
+          "room_in_use": "使用中訊號",
+          "room_balance": "平衡此房間",
+          "room_balance_entity": "平衡訊號",
           "room_drives": "調節溫控器",
           "room_when": "調節時段",
           "room_schedule_start": "排程開始",
-          "room_schedule_end": "排程結束",
-          "room_occupancy": "佔用感測器"
+          "room_schedule_end": "排程結束"
         },
         "data_description": {
           "room_name": "簡短的名稱，例如「書房」，不超過 {max_len} 個字元，且不能與其他房間同名。",
           "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。",
+          "room_target_offset": "此房間的目標與區域舒適範圍相差多少，例如 -2 表示臥室保持低 2 度。它會跟著區域的排程、睡眠、離家和時間電價變化。一台溫控器服務所有房間，因此偏移太大可能讓其他房間太熱或太冷。",
+          "room_priority": "使用中的房間需求不一致時，優先順序高的房間優先；優先順序相同的房間取平均。",
+          "room_in_use": "選填。房間使用中時為開的二元感測器、輔助開關或開關：動作、在場或您自己的自動化。留空表示一律使用中。「使用期間」調節也會使用它。",
+          "room_balance": "Climate Advisor 平衡各房間溫度時包含此房間。預設開啟。",
+          "room_balance_entity": "選填。二元感測器、輔助開關或開關：只有它為開時才平衡此房間。無法讀取時視為開。",
           "room_drives": "僅提供建議，或讓此房間調節暖氣、冷氣或兩者。何時開暖氣或冷氣仍由區域的主感測器決定。",
-          "room_when": "一律、依排程、在睡眠時段，或在佔用感測器顯示房間有人使用時。留空表示一律。睡眠期間同時調節暖氣和冷氣的房間就是臥室感測器。",
+          "room_when": "一律、依排程、睡眠時段內，或房間使用中時（其使用中訊號為開）。留空表示一律。在睡眠時調節暖氣和冷氣的房間就是臥室感測器。",
           "room_schedule_start": "用於「依排程」：開始調節的時間。",
-          "room_schedule_end": "用於「依排程」：停止調節的時間，可以在午夜之後。",
-          "room_occupancy": "用於「使用期間」：房間的佔用感測器或開關。"
+          "room_schedule_end": "用於「依排程」：停止調節的時間，可以在午夜之後。"
         }
       },
       "rooms_edit": {
         "title": "編輯房間",
-        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。",
+        "description": "為房間命名並選擇其溫度感測器。不能使用此區域的主要室內感測器、室外感測器和溫控器本身的感測器；可以使用臥室感測器。目標偏移、優先順序和平衡現在就會儲存；Climate Advisor 將在之後的版本開始使用。",
         "data": {
           "room_name": "房間名稱",
           "room_sensor": "溫度感測器",
+          "room_target_offset": "目標偏移",
+          "room_priority": "優先順序",
+          "room_in_use": "使用中訊號",
+          "room_balance": "平衡此房間",
+          "room_balance_entity": "平衡訊號",
           "delete_room": "刪除此房間",
           "room_drives": "調節溫控器",
           "room_when": "調節時段",
           "room_schedule_start": "排程開始",
-          "room_schedule_end": "排程結束",
-          "room_occupancy": "佔用感測器"
+          "room_schedule_end": "排程結束"
         },
         "data_description": {
           "room_name": "簡短的名稱，例如「書房」，不超過 {max_len} 個字元，且不能與其他房間同名。",
           "room_sensor": "此房間的溫度感測器。每個感測器只能屬於一個房間。",
+          "room_target_offset": "此房間的目標與區域舒適範圍相差多少，例如 -2 表示臥室保持低 2 度。它會跟著區域的排程、睡眠、離家和時間電價變化。一台溫控器服務所有房間，因此偏移太大可能讓其他房間太熱或太冷。",
+          "room_priority": "使用中的房間需求不一致時，優先順序高的房間優先；優先順序相同的房間取平均。",
+          "room_in_use": "選填。房間使用中時為開的二元感測器、輔助開關或開關：動作、在場或您自己的自動化。留空表示一律使用中。「使用期間」調節也會使用它。",
+          "room_balance": "Climate Advisor 平衡各房間溫度時包含此房間。預設開啟。",
+          "room_balance_entity": "選填。二元感測器、輔助開關或開關：只有它為開時才平衡此房間。無法讀取時視為開。",
           "delete_room": "開啟後傳送，即可刪除此房間。",
           "room_drives": "僅提供建議，或讓此房間調節暖氣、冷氣或兩者。何時開暖氣或冷氣仍由區域的主感測器決定。",
-          "room_when": "一律、依排程、在睡眠時段，或在佔用感測器顯示房間有人使用時。留空表示一律。睡眠期間同時調節暖氣和冷氣的房間就是臥室感測器。",
+          "room_when": "一律、依排程、睡眠時段內，或房間使用中時（其使用中訊號為開）。留空表示一律。在睡眠時調節暖氣和冷氣的房間就是臥室感測器。",
           "room_schedule_start": "用於「依排程」：開始調節的時間。",
-          "room_schedule_end": "用於「依排程」：停止調節的時間，可以在午夜之後。",
-          "room_occupancy": "用於「使用期間」：房間的佔用感測器或開關。"
+          "room_schedule_end": "用於「依排程」：停止調節的時間，可以在午夜之後。"
+        }
+      },
+      "rooms_settings": {
+        "title": "房間設定",
+        "description": "本區域所有房間的設定。Climate Advisor 現在就會儲存，並將在之後的版本開始使用。當區域為熱風式暖氣或冷氣，且溫控器能單獨運轉鼓風機時，會顯示鼓風機設定。",
+        "data": {
+          "room_idle_margin_f": "空房間餘裕",
+          "blower_balance_learning": "鼓風機平衡學習",
+          "blower_balance_runs": "鼓風機平衡運轉",
+          "blower_balance_start_spread_f": "鼓風機平衡啟動",
+          "blower_trials_when_home": "在家時鼓風機測試"
+        },
+        "data_description": {
+          "room_idle_margin_f": "未使用的房間可以偏離自身目標多遠，Climate Advisor 才會考慮它：不追著空客房跑，但也絕不讓它太冷或太熱。預設 2 °F（1.1 °C）。",
+          "blower_balance_learning": "透過離家時的短時間測試，學習單獨運轉暖氣的鼓風機能否讓各房間更接近目標，並為您自己的自動化發布結果。僅限有房間的熱風式區域。預設開啟。",
+          "blower_balance_runs": "當各房間溫度拉開、且學習結果顯示鼓風機有幫助時，讓 Climate Advisor 運轉暖氣的鼓風機。關閉後只為您自己的自動化保留學習結果。預設開啟。",
+          "blower_balance_start_spread_f": "各房間平均偏離目標多少時才開始鼓風機平衡運轉。預設 2 °F（1.1 °C）。",
+          "blower_trials_when_home": "對於很少沒人在家的家庭，在有人在家時也允許鼓風機測試。預設關閉，因此測試只在離家時進行。"
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "此區域的房間數已達上限（{max} 個）。請先刪除一個房間再新增。",
       "second_source_same_as_main": "第二個恆溫器必須與主恆溫器不同。",
       "room_schedule_invalid": "請選擇不同的開始時間和結束時間。",
-      "room_occupancy_required": "請選擇房間的佔用感測器。",
+      "room_occupancy_required": "請選擇房間的使用中訊號。",
+      "room_offset_large_warning": "一台溫控器為所有房間提供暖氣和冷氣，因此這麼大的偏移可能讓其他房間太熱或太冷。若要保留此設定，請再次傳送。",
       "room_sleep_duplicate": "已有另一個房間在睡眠期間調節暖氣和冷氣。只有一個房間可以作為臥室感測器。"
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration}：上下文視窗（{setting}）為 {value} 個 token。問題與回答都要放在其中，因此至少需要 {required} 個。",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ 新增房間",
-    "rooms_full_notice": "此區域的房間數已達上限（{max} 個）。請先刪除一個房間再新增。"
+    "rooms_full_notice": "此區域的房間數已達上限（{max} 個）。請先刪除一個房間再新增。",
+    "room_zone_settings": "房間設定"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "依排程",
         "sleep": "睡眠期間",
         "occupancy": "使用期間"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "高",
+        "normal": "一般",
+        "low": "低"
       }
     }
   },

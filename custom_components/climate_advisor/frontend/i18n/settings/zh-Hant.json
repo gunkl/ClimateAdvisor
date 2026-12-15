@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "提供天氣預報資料的天氣整合。決定當日類型分類，以及之後所有的自動化決策。",
   "settings.weather_entity.label": "天氣服務",
   "settings.welcome_home_debounce_seconds.description": "兩次「歡迎回家」通知之間的最短間隔。若有人在此時段內離開又回來，就不會傳送通知。設為 0 則每次都通知。",
-  "settings.welcome_home_debounce_seconds.label": "歡迎回家通知靜默時間"
+  "settings.welcome_home_debounce_seconds.label": "歡迎回家通知靜默時間",
+  "settings.room_idle_margin_f.description": "未使用的房間可以偏離自身目標多遠，Climate Advisor 才會考慮它：不追著空客房跑，但也絕不讓它太冷或太熱。",
+  "settings.room_idle_margin_f.label": "空房間餘裕",
+  "settings.blower_balance_learning.description": "透過離家時的短時間測試，學習單獨運轉暖氣的鼓風機能否讓各房間更接近目標，並為您自己的自動化發布結果。僅限有房間的熱風式區域。預設開啟。",
+  "settings.blower_balance_learning.label": "鼓風機平衡學習",
+  "settings.blower_balance_runs.description": "當各房間溫度拉開、且學習結果顯示鼓風機有幫助時，讓 Climate Advisor 運轉暖氣的鼓風機。關閉後只為您自己的自動化保留學習結果。預設開啟。",
+  "settings.blower_balance_runs.label": "鼓風機平衡運轉",
+  "settings.blower_balance_start_spread_f.description": "各房間平均偏離目標多少時才開始鼓風機平衡運轉。",
+  "settings.blower_balance_start_spread_f.label": "鼓風機平衡啟動",
+  "settings.blower_trials_when_home.description": "對於很少沒人在家的家庭，在有人在家時也允許鼓風機測試。預設關閉，因此測試只在離家時進行。",
+  "settings.blower_trials_when_home.label": "在家時鼓風機測試"
 }

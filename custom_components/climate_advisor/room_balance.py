@@ -56,6 +56,7 @@ from .const import (
     ROOM_BALANCE_WINDOW_DAYS,
 )
 from .room_demand import STATE_UNAVAILABLE, numeric_temperature_f
+from .room_targets import room_settings_view
 from .temperature import CELSIUS, display_delta, display_temp
 
 SEASON_HEATING = "heating"
@@ -345,6 +346,9 @@ def build_room_balance(
                 SEASON_HEATING: _season_block(seasons[room_id], SEASON_HEATING, unit),
                 SEASON_COOLING: _season_block(seasons[room_id], SEASON_COOLING, unit),
                 "trend": _trend(points[room_id], lo, buckets, step_s, unit),
+                # Issue #1587 (step 1): the room's own target offset, priority, in-use and balancing settings, as
+                # stored (read-only; later steps act on them).
+                "settings": room_settings_view(room, unit),
                 "regimes": {
                     season: {
                         REGIME_SHORT: _regime_block(regimes[room_id].get((season, REGIME_SHORT)), unit),

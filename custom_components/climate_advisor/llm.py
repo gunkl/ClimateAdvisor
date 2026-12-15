@@ -29,8 +29,9 @@ from homeassistant.helpers import translation
 from homeassistant.helpers.llm import LLMContext, Tool, ToolAnnotations, ToolInput, ToolResult
 
 from . import assistant_helper as ah
-from . import config_flow, entity_health, forecast_source, zone_registry
+from . import config_flow, entity_health, forecast_source, room_targets, zone_registry
 from .const import DOMAIN
+from .rooms import stored_rooms
 from .setpoint_combinations import SETPOINT_FIELDS
 from .temperature import display_temp
 
@@ -177,7 +178,20 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         raw = texts.get(f"{ah.DOMAIN_PREFIX}options.error.{key}") or texts.get(f"{ah.DOMAIN_PREFIX}config.error.{key}")
         advice = ah.warning_advice(raw or key)
         out.append(ah.problem("setting", advice, advice, setting=field, check=key))
+    out.extend(_room_offset_problems(config, texts))
     return out
+
+
+def _room_offset_problems(config: Mapping[str, Any], texts: Mapping[str, str]) -> list[dict[str, Any]]:
+    """The Rooms form's large target offset warning (Issue #1587), re-run on each saved room."""
+    unit = str(config.get("temp_unit", "fahrenheit"))
+    key = "room_offset_large_warning"
+    advice = ah.warning_advice(texts.get(f"{ah.DOMAIN_PREFIX}options.error.{key}") or key)
+    return [
+        ah.problem("setting", advice, advice, setting="room_target_offset", check=key, room=str(room.get("name", "")))
+        for room in stored_rooms(config)
+        if room_targets.offset_is_large(room_targets.room_target_offset_f(room), unit)
+    ]
 
 
 def _check_zone(

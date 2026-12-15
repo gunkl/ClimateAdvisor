@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "用于获取预报数据的天气集成。决定日类型的分类以及所有后续的自动化决策。",
   "settings.weather_entity.label": "天气服务",
   "settings.welcome_home_debounce_seconds.description": "欢迎回家通知之间的最短间隔。如果有人在此时间内离开又回来，则不会发送通知。设为 0 则始终通知。",
-  "settings.welcome_home_debounce_seconds.label": "欢迎回家静默期"
+  "settings.welcome_home_debounce_seconds.label": "欢迎回家静默期",
+  "settings.room_idle_margin_f.description": "未使用的房间可以偏离自身目标多远之后 Climate Advisor 才会考虑它：不追着空客房跑，但也绝不让它过冷或过热。",
+  "settings.room_idle_margin_f.label": "空房间余量",
+  "settings.blower_balance_learning.description": "通过离家时的短时测试，学习单独运行暖气风机能否让各房间更接近目标，并为您自己的自动化发布结果。仅限有房间的热风式区域。默认开启。",
+  "settings.blower_balance_learning.label": "风机平衡学习",
+  "settings.blower_balance_runs.description": "当各房间温度拉开、且学习结果表明风机有帮助时，让 Climate Advisor 运行暖气风机。关闭后只为您自己的自动化保留学习结果。默认开启。",
+  "settings.blower_balance_runs.label": "风机平衡运行",
+  "settings.blower_balance_start_spread_f.description": "各房间平均偏离目标多少时才开始风机平衡运行。",
+  "settings.blower_balance_start_spread_f.label": "风机平衡启动",
+  "settings.blower_trials_when_home.description": "对于很少无人的家庭，在有人在家时也允许风机测试。默认关闭，因此测试只在离家时进行。",
+  "settings.blower_trials_when_home.label": "在家时风机测试"
 }

@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "Integracja pogodowa używana do danych prognozy. Określa typ dnia i wszystkie późniejsze decyzje automatyzacji.",
   "settings.weather_entity.label": "Usługa pogodowa",
   "settings.welcome_home_debounce_seconds.description": "Minimalny czas między powiadomieniami „witaj w domu”. Jeśli ktoś wyjdzie i wróci w tym oknie, powiadomienie jest pomijane. Ustaw 0, aby zawsze powiadamiać.",
-  "settings.welcome_home_debounce_seconds.label": "Przerwa między powitaniami w domu"
+  "settings.welcome_home_debounce_seconds.label": "Przerwa między powitaniami w domu",
+  "settings.room_idle_margin_f.description": "Jak daleko poza własny cel może odejść nieużywane pomieszczenie, zanim Climate Advisor je uwzględni, tak by pusty pokój gościnny nie był gonionym celem, ale nigdy nie był za zimny ani za ciepły.",
+  "settings.room_idle_margin_f.label": "Margines pustego pomieszczenia",
+  "settings.blower_balance_learning.description": "Uczyć się, czy włączanie samej dmuchawy ogrzewania zbliża pomieszczenia do ich celów, z krótkimi testami podczas nieobecności, i publikować wynik dla Twoich automatyzacji. Tylko strefy nadmuchowe z pomieszczeniami. Domyślnie włączone.",
+  "settings.blower_balance_learning.label": "Nauka wyrównywania dmuchawą",
+  "settings.blower_balance_runs.description": "Pozwolić Climate Advisor włączać dmuchawę ogrzewania, gdy pomieszczenia się rozjeżdżają, a nauka mówi, że dmuchawa pomaga. Wyłącz, by zostawić tylko naukę dla Twoich automatyzacji. Domyślnie włączone.",
+  "settings.blower_balance_runs.label": "Wyrównywanie dmuchawą",
+  "settings.blower_balance_start_spread_f.description": "Jak daleko średnio pomieszczenia muszą być od swoich celów, zanim ruszy wyrównywanie dmuchawą.",
+  "settings.blower_balance_start_spread_f.label": "Próg wyrównywania dmuchawą",
+  "settings.blower_trials_when_home.description": "Pozwalać na testy dmuchawy także wtedy, gdy ktoś jest w domu, dla domów rzadko pustych. Domyślnie wyłączone, więc testy odbywają się tylko podczas nieobecności.",
+  "settings.blower_trials_when_home.label": "Testy dmuchawy przy domownikach"
 }

@@ -338,7 +338,7 @@ Owner approved the plan on 2026-12-15. Delivered in five steps, one PR each, eve
 | 1 | Settings and storage: the five room fields, the five zone settings, the steering occupancy sensor read as the room's in-use entity, the large-offset warning, the pure rules (`room_targets.py`), the fields in the Rooms panel payload. No behaviour change | **built in 1.0.40** |
 | 2 | Room targets: each room's target is the zone band plus its offset; the demand sensors judge against it (plus a `target` attribute), the idle band applies, away and vacation ignore rooms, a per-room comfort score | planned |
 | 3 | Priority steering: higher-priority in-use rooms win, equal ones are averaged | planned |
-| 4 | Blower learning: from blower-only runs that happen anyway plus trial runs; verdicts on the Rooms panel and as attributes | **built in 1.0.42** ([as built](#step-4-blower-learning-as-built-in-1042)) |
+| 4 | Blower learning: from blower-only runs that happen anyway plus trial runs; verdicts on the Rooms panel and as attributes | **built in 1.0.41** ([as built](#step-4-blower-learning-as-built-in-1041)) |
 | 5 | Blower balancing: runs the blower where the learning says it helps; `binary_sensor.<zone>_blower_would_help_balance`; docs, assistant checks, simulation scenarios | planned |
 
 ### Decisions (owner, 2026-12-15)
@@ -358,7 +358,7 @@ Owner approved the plan on 2026-12-15. Delivered in five steps, one PR each, eve
 | Which zones | Any forced-air zone whose thermostat has fan modes, whatever Fan Control Mode says. HVAC Fan Restriction and the humidity rule still apply | two-way |
 | Fan Minimum Runtime | Its runs feed the learning; balancing runs count towards its minutes; its own behaviour is unchanged | two-way |
 | Switches | Two per zone, both on by default: **Blower Balancing Learning** (learning, trials and the published signal) and **Blower Balancing Runs** (Climate Advisor runs the blower) | one-way (setting keys) |
-| Thresholds | Only the start spread is a setting (default 2 °F). Stop under 1 °F, 30 minutes per run, 3 trials a day and 5 runs per verdict are fixed and tuned in simulation | one-way (setting key) / two-way (values) |
+| Thresholds | Only the start spread is a setting (default 2 °F). Stop under 1 °F, 30 minutes per run, 6 tests a day while away (3 a day at home, with Blower Tests While Home) and 5 runs per verdict are fixed and tuned in simulation | one-way (setting key) / two-way (values) |
 
 ### Storage (step 1, as built in 1.0.40)
 
@@ -421,7 +421,7 @@ and `rooms.build_room` keeps the room fields when an older release saves a room.
 Tests: `tests/test_room_targets_1587.py` (the rules, the form, the settings, metadata), `tests_ha/test_room_targets_1587.py`
 (real Home Assistant: the forms, the unit conversion, the warning, the migration and downgrade, the payload).
 
-### Step 4: blower learning (as built in 1.0.42)
+### Step 4: blower learning (as built in 1.0.41)
 
 Occupant view: with **Blower Balancing Learning** on (the default), a zone with rooms and a forced-air thermostat learns
 whether running the furnace blower on its own, with no heating or cooling, evens out the rooms. It learns from every

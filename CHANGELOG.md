@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.42] — 2026-12-15
+## [1.0.41] — 2026-12-15
 
 ### Added
 - #1587 (step 4): Climate Advisor now learns whether running the furnace blower on its own evens out your rooms. In a zone with rooms and a forced-air thermostat that can run its fan on its own, it watches every time the blower runs without heating or cooling (the thermostat's own fan after a heating run, Fan Minimum Runtime, your own automations), measures how much closer the rooms got, and subtracts how much they would have evened out anyway. It keeps a result for each situation: heating or cooling season, a door or window open, and how long since heating or cooling last ran. After 5 runs a situation says "helps" (the rooms got 0.5 °F or more closer on average) or "doesn't help". The results show in a new section of the Rooms card on the dashboard's Analysis tab and in the new `blower_balance` attribute of the zone's Fan Status sensor. Climate Advisor does not yet run the blower to balance the rooms; that comes in a later release.

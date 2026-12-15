@@ -1013,5 +1013,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name}已停止：您手动关闭了它（暂时暂停）",
   "dashboard.status.fan_held_outdoor_warmer": "{name}已停止：室外不比室内凉",
   "dashboard.status.fan_held_toggle_floor": "{name}将在几分钟后启动（两次切换至少间隔5分钟）",
-  "dashboard.status.fan_held_other": "{name}暂时停止"
+  "dashboard.status.fan_held_other": "{name}暂时停止",
+  "dashboard.status.blower_test": "风机测试：风机单独运行到{time}，以了解它能否使各房间温度更均匀",
+  "dashboard.rooms.blower.title": "风机单独运行",
+  "dashboard.rooms.blower.intro": "Climate Advisor 会学习在不制热也不制冷时单独运行风机，能否使各房间温度更均匀。它从每次风机单独运行以及您离家时的短时测试中学习。",
+  "dashboard.rooms.blower.off": "风机平衡学习已关闭。",
+  "dashboard.rooms.blower.testing": "风机测试进行中，直到{time}。",
+  "dashboard.rooms.blower.now": "当前（{situation}）：{verdict}",
+  "dashboard.rooms.blower.item": "{situation}：{verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {制冷季} other {制热季}}，{windows, select, open {有门或窗打开} other {门窗关闭}}，{since, select, after_run {运行后送风中} under_30 {制热或制冷后不到30分钟} mid {制热或制冷后30分钟至2小时} other {制热或制冷后超过2小时}}",
+  "dashboard.rooms.blower.helps": "有帮助：各房间温差平均缩小{change}",
+  "dashboard.rooms.blower.no_help": "没有帮助",
+  "dashboard.rooms.blower.unknown": "尚不清楚（已测量{runs, number}/{needed, number}次）",
+  "dashboard.rooms.blower.vacation": "{verdict}（仅在度假时学习）",
+  "dashboard.rooms.blower.none": "尚未测量到风机运行。"
 }

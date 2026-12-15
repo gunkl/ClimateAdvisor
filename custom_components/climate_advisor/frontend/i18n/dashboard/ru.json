@@ -1013,5 +1013,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} выключен: вы его выключили (пока на паузе)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} выключен: снаружи не прохладнее, чем внутри",
   "dashboard.status.fan_held_toggle_floor": "{name} включится через несколько минут (не менее 5 минут между переключениями)",
-  "dashboard.status.fan_held_other": "{name} пока выключен"
+  "dashboard.status.fan_held_other": "{name} пока выключен",
+  "dashboard.status.blower_test": "Тест вентилятора: вентилятор работает сам до {time}, чтобы узнать, выравнивает ли он температуру в комнатах",
+  "dashboard.rooms.blower.title": "Работа одного вентилятора",
+  "dashboard.rooms.blower.intro": "Climate Advisor учится, выравнивает ли температуру в комнатах работа одного вентилятора, без отопления и охлаждения. Он учится на каждой работе одного вентилятора и на коротких тестах, пока вас нет дома.",
+  "dashboard.rooms.blower.off": "Обучение выравниванию комнат вентилятором выключено.",
+  "dashboard.rooms.blower.testing": "Тест вентилятора идёт до {time}.",
+  "dashboard.rooms.blower.now": "Сейчас ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {сезон охлаждения} other {отопительный сезон}}, {windows, select, open {открыта дверь или окно} other {двери и окна закрыты}}, {since, select, after_run {вентилятор после цикла} under_30 {меньше 30 минут после отопления или охлаждения} mid {от 30 минут до 2 часов после отопления или охлаждения} other {больше 2 часов после отопления или охлаждения}}",
+  "dashboard.rooms.blower.helps": "помогает: комнаты в среднем сближаются на {change}",
+  "dashboard.rooms.blower.no_help": "не помогает",
+  "dashboard.rooms.blower.unknown": "пока неизвестно (измерено {runs, number} из {needed, number})",
+  "dashboard.rooms.blower.vacation": "{verdict} (изучено только в отпуске)",
+  "dashboard.rooms.blower.none": "Работа вентилятора ещё не измерялась."
 }

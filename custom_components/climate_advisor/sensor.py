@@ -609,6 +609,13 @@ class ClimateAdvisorFanStatusSensor(_ProseSensor):
             "fan_override_since": self.coordinator.data.get(ATTR_FAN_OVERRIDE_SINCE),
             "fan_running": self.coordinator.data.get(ATTR_FAN_RUNNING, False),
             **self._code_attrs(self._raw()),
+            # Issue #1587 step 4: does the furnace blower on its own even out the rooms (per situation); only for a
+            # zone with rooms and a forced-air thermostat
+            **(
+                {"blower_balance": self.coordinator.data["blower_balance"]}
+                if self.coordinator.data.get("blower_balance") is not None
+                else {}
+            ),
         }
 
 

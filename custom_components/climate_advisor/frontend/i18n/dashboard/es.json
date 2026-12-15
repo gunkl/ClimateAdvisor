@@ -1013,5 +1013,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} está apagado: usted lo apagó (en pausa por ahora)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} está apagado: fuera no hace más fresco que dentro",
   "dashboard.status.fan_held_toggle_floor": "{name} arranca en unos minutos (al menos 5 minutos entre cambios)",
-  "dashboard.status.fan_held_other": "{name} está apagado por ahora"
+  "dashboard.status.fan_held_other": "{name} está apagado por ahora",
+  "dashboard.status.blower_test": "Prueba del ventilador: el ventilador funciona solo hasta las {time} para saber si iguala las habitaciones",
+  "dashboard.rooms.blower.title": "Ventilador funcionando solo",
+  "dashboard.rooms.blower.intro": "Climate Advisor aprende si hacer funcionar el ventilador solo, sin calefacción ni refrigeración, iguala la temperatura de las habitaciones. Aprende de cada vez que el ventilador funciona solo y de pruebas cortas mientras estás fuera.",
+  "dashboard.rooms.blower.off": "El aprendizaje de equilibrado con el ventilador está desactivado.",
+  "dashboard.rooms.blower.testing": "Hay una prueba del ventilador en curso hasta las {time}.",
+  "dashboard.rooms.blower.now": "Ahora mismo ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {temporada de refrigeración} other {temporada de calefacción}}, {windows, select, open {una puerta o ventana abierta} other {puertas y ventanas cerradas}}, {since, select, after_run {ventilación tras el ciclo} under_30 {menos de 30 minutos después de calentar o enfriar} mid {de 30 minutos a 2 horas después de calentar o enfriar} other {más de 2 horas después de calentar o enfriar}}",
+  "dashboard.rooms.blower.helps": "ayuda: las habitaciones se acercan {change} de media",
+  "dashboard.rooms.blower.no_help": "no ayuda",
+  "dashboard.rooms.blower.unknown": "aún no se sabe ({runs, number} de {needed, number} medidos)",
+  "dashboard.rooms.blower.vacation": "{verdict} (aprendido solo durante vacaciones)",
+  "dashboard.rooms.blower.none": "Aún no se ha medido ningún funcionamiento del ventilador."
 }

@@ -338,7 +338,7 @@ Owner approved the plan on 2026-12-15. Delivered in five steps, one PR each, eve
 | 1 | Settings and storage: the five room fields, the five zone settings, the steering occupancy sensor read as the room's in-use entity, the large-offset warning, the pure rules (`room_targets.py`), the fields in the Rooms panel payload. No behaviour change | **built in 1.0.40** |
 | 2 | Room targets: each room's target is the zone band plus its offset; the demand sensors judge against it (plus a `target` attribute), the idle band applies, away and vacation ignore rooms, a per-room comfort score | planned |
 | 3 | Priority steering: higher-priority in-use rooms win, equal ones are averaged | planned |
-| 4 | Blower learning: from blower-only runs that happen anyway plus trial runs; verdicts on the Rooms panel and as attributes | planned |
+| 4 | Blower learning: from blower-only runs that happen anyway plus trial runs; verdicts on the Rooms panel and as attributes | **built in 1.0.41** ([as built](#step-4-blower-learning-as-built-in-1041)) |
 | 5 | Blower balancing: runs the blower where the learning says it helps; `binary_sensor.<zone>_blower_would_help_balance`; docs, assistant checks, simulation scenarios | planned |
 
 ### Decisions (owner, 2026-12-15)
@@ -358,7 +358,7 @@ Owner approved the plan on 2026-12-15. Delivered in five steps, one PR each, eve
 | Which zones | Any forced-air zone whose thermostat has fan modes, whatever Fan Control Mode says. HVAC Fan Restriction and the humidity rule still apply | two-way |
 | Fan Minimum Runtime | Its runs feed the learning; balancing runs count towards its minutes; its own behaviour is unchanged | two-way |
 | Switches | Two per zone, both on by default: **Blower Balancing Learning** (learning, trials and the published signal) and **Blower Balancing Runs** (Climate Advisor runs the blower) | one-way (setting keys) |
-| Thresholds | Only the start spread is a setting (default 2 °F). Stop under 1 °F, 30 minutes per run, 3 trials a day and 5 runs per verdict are fixed and tuned in simulation | one-way (setting key) / two-way (values) |
+| Thresholds | Only the start spread is a setting (default 2 °F). Stop under 1 °F, 30 minutes per run, 6 tests a day while away (3 a day at home, with Blower Tests While Home) and 5 runs per verdict are fixed and tuned in simulation | one-way (setting key) / two-way (values) |
 
 ### Storage (step 1, as built in 1.0.40)
 
@@ -420,6 +420,71 @@ and `rooms.build_room` keeps the room fields when an older release saves a room.
 
 Tests: `tests/test_room_targets_1587.py` (the rules, the form, the settings, metadata), `tests_ha/test_room_targets_1587.py`
 (real Home Assistant: the forms, the unit conversion, the warning, the migration and downgrade, the payload).
+
+### Step 4: blower learning (as built in 1.0.41)
+
+Occupant view: with **Blower Balancing Learning** on (the default), a zone with rooms and a forced-air thermostat learns
+whether running the furnace blower on its own, with no heating or cooling, evens out the rooms. It learns from every
+time the blower runs on its own (the thermostat's after-run fan, Fan Minimum Runtime, the person's own automations) and
+from short tests it runs while the home is away. It only learns: running the blower to balance the rooms is step 5.
+
+Code: `blower_learning.py` (the pure rules, strict typed), `blower_balance_live.py` (one per zone, owned by the
+coordinator: listeners, the 5-minute tick, the tests), `AutomationEngine.command_blower_trial` (the fan-only command).
+
+- **The spread it measures.** Each balancing room's distance from the main sensor's reading plus the room's offset
+  (`balance_spread_f` with a zero-width band at that target), priority-weighted. While home only rooms in use count;
+  while away or on vacation every balancing room counts. Using the main sensor rather than the comfort band keeps the
+  spread meaningful during an away setback, when every room is inside the wide band.
+- **Situations.** Season (heating / cooling: the thermostat's mode, else the last heating or cooling run), any door or
+  window open, and time since heating or cooling last ran (during the after-run fan, under 30 minutes, 30 minutes to
+  2 hours, longer): 16 situations, keyed `"<heating|cooling>|<closed|open>|<after_run|under_30|30_120|longer>"`.
+- **A run.** It opens when the blower runs with no heating or cooling right after a moment when it did not (never on the
+  first sample after a restart). Heating, cooling, a fire or a window change cut it (not counted). It closes when the
+  blower stops, or is measured at its first sample 30 minutes in (then no new run opens until the blower stops). Runs
+  under 5 minutes, or starting with the rooms already within 0.5 °F, are not counted.
+- **Normal drift is subtracted.** The run's fall in spread minus the fall over a matched quiet stretch (no blower, no
+  heating or cooling, no fire, the same windows) of the same length: the stretch just before the run (a sample 0.5 to 2
+  run lengths back, closest to one length, scaled), else the stretch just after a run that stopped (the after-run fan
+  has no quiet stretch before it). No matched stretch: not counted. The observer is in memory only.
+- **Verdicts** (per situation, from the last 20 home-or-away results and, separately, the last 20 vacation results):
+  helps when at least 5 runs average 0.5 °F or more of improvement, doesn't help when at least 5 runs average less, not
+  known yet otherwise. Vacation results are used only for a situation with no home or away result. All two-way, tuned in
+  simulation.
+- **Tests** (`trial_refusal`, checked in this order): learning on; a forced-air thermostat with fan modes that turn the
+  blower on and back off (with two thermostats, the forced-air one only); not observe-only; away or vacation, or home with
+  **Blower Tests While Home** on and not in the sleep window; at least 10 minutes since the home emptied; no fire; nothing
+  keeping the blower off (start-up, Climate Advisor's own fan session, the occupant's fan override or fan-off hold, the
+  Humid-Air Guard, Outdoor Air Not Suitable, HVAC Fan Restriction); heating and cooling idle on every thermostat of the
+  zone, and idle for at least 2 minutes (so the after-run fan has stopped); the blower not already running; at most 6
+  tests a day (3 at home) and one an hour; the situation's verdict not known yet (a vacation-only verdict is tested again
+  while away); the spread at least 1 °F away, 2 °F at home. A test runs the blower 15 minutes and is measured like any
+  other run (source `trial`).
+- **A test ends early** when heating or cooling starts, a fire is lit, someone comes home (without the home setting),
+  observe-only turns on, the forced-air thermostat changes, learning is turned off, or the Humid-Air Guard, Outdoor Air
+  Not Suitable, HVAC Fan Restriction or a fan override starts blocking. Climate Advisor sends the blower back to its idle
+  value only while it still reads the test's value: a blower the person (or their automation) changed during the test is
+  theirs and is left alone (released). A blower-off that could not be sent is owed (`off_pending`), survives a restart and
+  is sent at the next step, unless the blower no longer reads on.
+- **Fan Minimum Runtime.** While a test runs, its cycle waits (retry in 5 minutes); test minutes of the last hour count:
+  enough of them skip the hour's run (checked again in an hour), fewer shorten it (never under 5 minutes). Its own
+  behaviour is otherwise unchanged. The test's blower is Climate Advisor's own: the untracked-fan backstop, the
+  hvac-off fan assert and the start-up fan reconcile leave it alone, and the Fan Status sensor reads `active`.
+- **Persisted** under one key of the zone's state file, `blower_balance` (version 1): `results` (situation → list of
+  `{at, imp, src, occ}`), `trial_day`, `trials_today`, `home_trials_today`, `last_trial_at`, `last_hvac_mode`,
+  `last_hvac_end`, `off_pending`. An older release ignores the key; junk entries are dropped on load.
+- **Shown.** Rooms panel payload `blower_balance` (`learning`, `context`, `verdict_now`, `verdicts` per situation with
+  `verdict` / `runs` / `mean_f` / `vacation_only`, `trial`, `trials_today`, `runs_needed`; null without rooms or a
+  forced-air thermostat) and a section under the rooms table; Status payload `blower_test` (`{until}` while a test runs)
+  and a Status card line; the `blower_balance` attribute of `sensor.<zone>_fan_status` (`learning`, `context`,
+  `verdict_now`, `verdicts` as situation → `helps` / `no_help` / `unknown`, `testing`); Activity rows
+  `blower_trial_started` / `blower_trial_ended`; INFO logs `Blower run measured`, `Blower run not counted`, `Blower test
+  started`, `Blower test ended`, `Blower test released`.
+
+Tests: `tests/test_blower_learning_1587.py` (the rules), `tests/test_blower_balance_live_1587.py` (the live learning with
+a stand-in coordinator), `tests/test_blower_trial_engine_1587.py` (the command, ownership, Fan Minimum Runtime),
+`tests/rooms_panel_1353.mjs` (the panel section), `tests_ha/test_blower_learning_1587.py` (real Home Assistant: a test
+after everyone leaves, measured and shown; released to the person; observe-only, outdoor air, learning off; home tests;
+the owed blower-off after a restart).
 
 ## Not in R3a
 

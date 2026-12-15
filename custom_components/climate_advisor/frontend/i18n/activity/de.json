@@ -598,5 +598,7 @@
   "activity.write_outcome_superseded": "durch einen neueren Befehl ersetzt",
   "activity.fact_window_cooling_ready": "Fensterkühlung bereit, Ventilator startet bei {temp}",
   "activity.bedtime_close_windows_advised": "Hat Sie gebeten, die Fenster vor dem Schlafengehen zu schließen",
-  "activity.fact_bedroom_by_morning": "{room, select, house {Haus jetzt {now}, bei offenen Fenstern morgens etwa {wake}} other {Schlafzimmer jetzt {now}, bei offenen Fenstern morgens etwa {wake}}}"
+  "activity.fact_bedroom_by_morning": "{room, select, house {Haus jetzt {now}, bei offenen Fenstern morgens etwa {wake}} other {Schlafzimmer jetzt {now}, bei offenen Fenstern morgens etwa {wake}}}",
+  "activity.blower_trial_started": "Gebläsetest: Das Gebläse läuft einige Minuten allein, um zu lernen, ob es die Räume angleicht",
+  "activity.blower_trial_ended": "Gebläsetest beendet"
 }

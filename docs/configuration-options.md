@@ -196,7 +196,7 @@ Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids'
 
 - `target`: the room's own range, `{low, high}` in your unit (the zone's range plus the offset, not widened by the margin); empty while Away or on Vacation;
 - `target_low` / `target_high`: the range it is judged against now (the target, widened by the margin while the room is not in use, or the setback while away);
-- `minutes_outside_target`: the room's comfort score, the minutes today it showed heat or cooling needed against its own target. It starts again at midnight and after a restart, and does not count while Away or on Vacation. The dashboard's Rooms panel shows it too.
+- `minutes_outside_target`: the room's comfort score, the minutes today it showed heat or cooling needed against its own target. It starts again at midnight, is kept across a restart (the time Home Assistant was down does not count), and does not count while Away or on Vacation. The dashboard's Rooms panel shows it too.
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|

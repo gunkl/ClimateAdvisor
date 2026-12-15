@@ -11,7 +11,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 - #1587: rooms that steer the thermostat now steer for their own targets. A room that is not in use steers only once it is further than the Empty Room Margin from its target. When the rooms disagree, the highest **Priority** wins; rooms of the same priority are still averaged. A room set to steer "while in use" now also steers while its In use signal cannot be read.
 
 ### Added
-- #1587: each room's comfort demand sensor has two new attributes: `target` (the room's own range, `low` and `high`; empty while Away or on Vacation) and `minutes_outside_target` (minutes today the room needed heat or cooling against its own target; it starts again at midnight and after a restart). The dashboard's Rooms panel shows the minutes, and "Not in use" for an empty room.
+- #1587: each room's comfort demand sensor has two new attributes: `target` (the room's own range, `low` and `high`; empty while Away or on Vacation) and `minutes_outside_target` (minutes today the room needed heat or cooling against its own target; it starts again at midnight and is kept across a restart; the time Home Assistant was down does not count). The dashboard's Rooms panel shows the minutes, and "Not in use" for an empty room.
+
+Downgrade note: this version saves today's room comfort minutes in the zone's state file (`room_comfort`). An older version ignores them.
 
 ## [1.0.40] — 2026-12-15
 

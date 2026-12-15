@@ -12,11 +12,12 @@ occupancy toggle, the steering loop and its timers, and the Rooms panel's HTTP v
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 pytestmark = pytest.mark.house
 
@@ -251,3 +252,42 @@ async def test_an_empty_room_steers_only_once_it_drifts_past_the_margin(make_hou
     first = len(house.calls)
     await house.advance(minutes=12)
     assert _raises(house, first, plain), "4 F short is past the 2 F margin: it never freezes"
+
+
+async def _cold_bedroom_for_twenty_minutes(house) -> int:
+    low, _high = _band(house)
+    await house.advance(minutes=11)
+    await _set(house, BEDROOM, f"{low - 4.0:.1f}")
+    for _ in range(4):
+        await house.advance(minutes=5)
+        await _set(house, BEDROOM, f"{low - 4.0:.1f}")
+    minutes = int(_demand(house, BEDROOM_ID).attributes["minutes_outside_target"])
+    assert 19 <= minutes <= 21, minutes
+    return minutes
+
+
+async def test_today_s_comfort_minutes_survive_a_restart(make_house) -> None:
+    """Owner decision on #1587: a restart continues today's count; the time Home Assistant was down is not counted."""
+    house = await _house(make_house)
+    before = await _cold_bedroom_for_twenty_minutes(house)
+    await house.restart(settle=False, down_for_seconds=600)
+    after = int(_demand(house, BEDROOM_ID).attributes["minutes_outside_target"])
+    assert before <= after <= before + 1, (before, after)
+    low, _high = _band(house)
+    for _ in range(2):
+        await house.advance(minutes=5)
+        await _set(house, BEDROOM, f"{low - 4.0:.1f}")
+    assert int(_demand(house, BEDROOM_ID).attributes["minutes_outside_target"]) >= before + 9, "it keeps counting"
+    saved = house.coordinator._build_state_dict()["room_comfort"]
+    assert saved["day"] == dt_util.now().date().isoformat() and set(saved["minutes"]) == {BEDROOM_ID, GUEST_ID}
+
+
+async def test_a_restart_on_a_new_day_starts_the_count_at_zero(make_house) -> None:
+    house = await _house(make_house)
+    await _cold_bedroom_for_twenty_minutes(house)
+    now = dt_util.now()
+    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    await house.restart(settle=False, down_for_seconds=(midnight - now).total_seconds() + 120)
+    low, _high = _band(house)
+    await _set(house, BEDROOM, f"{low - 4.0:.1f}")
+    assert int(_demand(house, BEDROOM_ID).attributes["minutes_outside_target"]) <= 1

@@ -287,7 +287,9 @@ class _Clock:
         return self.now
 
 
-def _tracker(monkeypatch, states: dict[str, Any], *, room=None, occupancy="home", config=None, band=BAND):
+def _tracker(
+    monkeypatch, states: dict[str, Any], *, room=None, occupancy="home", config=None, band=BAND, restored=None
+):
     clock = _Clock()
     monkeypatch.setattr(room_tracker, "dt_util", SimpleNamespace(utcnow=clock.utcnow, as_local=lambda moment: moment))
     monkeypatch.setattr(room_tracker, "async_call_later", lambda _h, _d, _a: lambda: None)
@@ -305,6 +307,7 @@ def _tracker(monkeypatch, states: dict[str, Any], *, room=None, occupancy="home"
         _read_chart_hvac_action=lambda: "heating",
         _companion_temp_sensors=lambda: (),
         last_update_success=True,
+        _restored_room_comfort=restored or {},
     )
     states.setdefault("climate.house", SimpleNamespace(state="heat", attributes={"current_temperature": 71.0}))
     hass = SimpleNamespace(states=SimpleNamespace(get=states.get))
@@ -559,3 +562,84 @@ def test_a_week_with_measured_offsets_priority_decides_which_room_steers() -> No
         assert reading.used_ids == ("finlay",) and reading.average_f == pytest.approx(main - 3.0)
         rooms_equal = [_steer_room(rid) for rid in MEASURED]
         assert _group(rooms_equal, values).average_f == pytest.approx(main + (3.4 - 4.3 - 2.7 + 1.3 - 3.0) / 5)
+
+
+# =========================================================================== the comfort score survives a restart
+
+TODAY = NOW.date()
+
+
+class TestRoomComfortState:
+    """Owner decision on #1587: today's comfort minutes are kept in the zone's state file under ``room_comfort``."""
+
+    def test_today_s_minutes_round_trip_and_older_days_are_left_out(self) -> None:
+        tallies = {
+            ROOM_ID: rt.ComfortTally(day=TODAY, minutes=42.5, since=NOW, outside=True),
+            "b" * 32: rt.ComfortTally(day=TODAY - timedelta(days=1), minutes=90.0),
+        }
+        saved = rt.room_comfort_to_state(tallies, TODAY)
+        assert saved == {"version": 1, "day": "2026-12-15", "minutes": {ROOM_ID: 42.5}}
+        assert rt.room_comfort_from_state(saved, today=TODAY, room_ids=[ROOM_ID, "b" * 32]) == {ROOM_ID: 42.5}
+
+    def test_another_day_starts_at_zero_and_a_deleted_room_is_dropped(self) -> None:
+        saved = {"version": 1, "day": "2026-12-15", "minutes": {ROOM_ID: 42.5, "gone": 10.0}}
+        assert rt.room_comfort_from_state(saved, today=TODAY + timedelta(days=1), room_ids=[ROOM_ID]) == {}
+        assert rt.room_comfort_from_state(saved, today=TODAY, room_ids=[ROOM_ID]) == {ROOM_ID: 42.5}
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            None,
+            "garbage",
+            {"version": 2, "day": "2026-12-15", "minutes": {ROOM_ID: 5.0}},
+            {"version": 1, "day": "2026-12-15", "minutes": ["not", "a", "dict"]},
+            {"version": 1, "minutes": {ROOM_ID: 5.0}},
+        ],
+    )
+    def test_a_missing_or_malformed_entry_reads_as_nothing(self, raw: Any) -> None:
+        assert rt.room_comfort_from_state(raw, today=TODAY, room_ids=[ROOM_ID]) == {}
+
+    def test_values_that_are_not_minutes_are_dropped(self) -> None:
+        saved = {
+            "version": 1,
+            "day": "2026-12-15",
+            "minutes": {"a": -1.0, "b": float("nan"), "c": True, "d": "12", "e": 7},
+        }
+        assert rt.room_comfort_from_state(saved, today=TODAY, room_ids="abcde") == {"e": 7.0}
+
+    def test_the_tracker_continues_today_s_count_without_counting_the_restart(self, monkeypatch) -> None:
+        states = {SENSOR: _state(67.0)}
+        restored = {ROOM_ID: rt.restored_tally(40.0, TODAY), "gone": rt.restored_tally(9.0, TODAY)}
+        tracker = _tracker(monkeypatch, states, room=_room(target_offset=-2.0), restored=restored)
+        tracker.async_start()
+        assert tracker.reading(ROOM_ID).minutes_outside == 40, "the restart itself adds nothing"
+        tracker.clock.now += timedelta(minutes=5)
+        states[SENSOR] = _state(67.0, seen=tracker.clock.now)
+        assert tracker.refresh(ROOM_ID).minutes_outside == 45
+        assert set(tracker.comfort_tallies()) == {ROOM_ID}, "a room that no longer exists is not kept"
+
+    def test_the_coordinator_saves_the_live_count_and_reads_back_today_s_only(self, monkeypatch) -> None:
+        from custom_components.climate_advisor import coordinator as coordinator_module
+        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+
+        monkeypatch.setattr(coordinator_module.dt_util, "now", lambda: NOW)
+        coord = SimpleNamespace(config={"rooms": [{"id": ROOM_ID, "name": "Bedroom", "sensor": SENSOR}]})
+        coord.room_tracker = None
+        ClimateAdvisorCoordinator._restore_room_comfort(
+            coord, {"version": 1, "day": "2026-12-15", "minutes": {ROOM_ID: 12.0, "gone": 3.0}}
+        )
+        assert coord._restored_room_comfort == {ROOM_ID: rt.ComfortTally(day=TODAY, minutes=12.0)}
+        # Before the room sensors start, a save keeps what was read back instead of erasing it.
+        assert ClimateAdvisorCoordinator._room_comfort_to_state(coord)["minutes"] == {ROOM_ID: 12.0}
+        coord.room_tracker = SimpleNamespace(
+            comfort_tallies=lambda: {ROOM_ID: rt.ComfortTally(day=TODAY, minutes=20.0, since=NOW)}
+        )
+        assert ClimateAdvisorCoordinator._room_comfort_to_state(coord) == {
+            "version": 1,
+            "day": "2026-12-15",
+            "minutes": {ROOM_ID: 20.0},
+        }
+        ClimateAdvisorCoordinator._restore_room_comfort(
+            coord, {"version": 1, "day": "2026-12-14", "minutes": {ROOM_ID: 12.0}}
+        )
+        assert coord._restored_room_comfort == {}, "yesterday's minutes start again at 0"

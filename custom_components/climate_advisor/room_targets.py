@@ -428,8 +428,9 @@ class ComfortTally:
     """A room's comfort score for today: minutes outside its own target (step 2), and the last judgement.
 
     ``day``: the local day the minutes belong to; ``since``: when the room was last judged; ``outside``: whether that
-    judgement was outside its target (heat or cooling needed, rooms not ignored). In memory only: after a restart the
-    count starts again from that moment (a stored count would be a new stored format).
+    judgement was outside its target (heat or cooling needed, rooms not ignored). Today's minutes are kept across a
+    restart in the zone's state file (``room_comfort_to_state`` / ``room_comfort_from_state``); the time the integration
+    was not running is not counted.
     """
 
     day: date | None = None
@@ -455,3 +456,49 @@ def tally_after(tally: ComfortTally, *, now: datetime, day: date, day_start: dat
         if elapsed > 0:
             minutes += min(elapsed, COMFORT_MAX_STEP_MINUTES)
     return ComfortTally(day=day, minutes=minutes, since=now, outside=outside)
+
+
+# The ``room_comfort`` entry of the zone's state file (owner decision on #1587): today's comfort minutes per room, so a
+# restart keeps them. Additive: older releases ignore it; a file without it starts every room at 0.
+ROOM_COMFORT_VERSION = 1
+
+
+def room_comfort_to_state(tallies: Mapping[str, ComfortTally], today: date) -> dict[str, Any]:
+    """``{"version": 1, "day": "YYYY-MM-DD", "minutes": {room id: minutes}}`` for today's tallies (local ``today``).
+
+    A tally of an earlier day is left out (its minutes no longer count).
+    """
+    minutes = {str(room_id): round(float(tally.minutes), 3) for room_id, tally in tallies.items() if tally.day == today}
+    return {"version": ROOM_COMFORT_VERSION, "day": today.isoformat(), "minutes": minutes}
+
+
+def room_comfort_from_state(raw: Any, *, today: date, room_ids: Iterable[str]) -> dict[str, float]:
+    """Today's saved comfort minutes per room, read back from ``room_comfort_to_state``'s shape.
+
+    Empty when the entry is missing, malformed, from another version or another day; rooms that no longer exist and
+    values that are not a finite, non-negative number are dropped. Never raises.
+    """
+    if (
+        not isinstance(raw, Mapping)
+        or raw.get("version") != ROOM_COMFORT_VERSION
+        or raw.get("day") != today.isoformat()
+    ):
+        return {}
+    saved = raw.get("minutes")
+    if not isinstance(saved, Mapping):
+        return {}
+    known = {str(room_id) for room_id in room_ids}
+    restored: dict[str, float] = {}
+    for room_id, value in saved.items():
+        if room_id not in known or isinstance(value, bool) or not isinstance(value, int | float):
+            continue
+        minutes = float(value)
+        if math.isfinite(minutes) and minutes >= 0:
+            restored[room_id] = minutes
+    return restored
+
+
+def restored_tally(minutes: float, today: date) -> ComfortTally:
+    """The tally a room starts with after a restart: today's saved minutes, and no judgement yet (the time the
+    integration was not running is not counted)."""
+    return ComfortTally(day=today, minutes=minutes)

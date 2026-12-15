@@ -564,6 +564,7 @@ from .record_text import msg_text, split_msg_fields
 from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolerates_deviation
 from .room_balance import LiveRoom
 from .room_steering import uses_room_steering
+from .room_targets import ComfortTally, restored_tally, room_comfort_from_state, room_comfort_to_state
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import main_indoor_entity, stored_rooms
 from .schedule_times import (
@@ -1779,6 +1780,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1353 (R3a PR 5): the zone's room tracker, set by the sensor platform while the zone is loaded; read by
         # the Rooms panel's endpoint for each room's current state. None for a zone with no rooms or while unloaded.
         self.room_tracker: RoomDemandTracker | None = None
+        # Issue #1587: today's per-room comfort minutes read back from the state file; the tracker starts from them.
+        self._restored_room_comfort: dict[str, ComfortTally] = {}
         self.ai_skills: AISkillRegistry | None = None
         self._investigation_report_history: list[dict] = []
         self._ai_client_config: dict[str, Any] | None = None
@@ -4318,6 +4321,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._thermostat_profiles = ThermostatProfileStore()
             self._thermostat_profiles.load(state["thermostat_profiles"])
         self._restore_companion_proven(state.get("companion_proven"))  # Issue #1775
+        self._restore_room_comfort(state.get("room_comfort"))  # Issue #1587: carries its own day; today's only
         if state_date == yesterday_str and state.get("today_record"):
             try:
                 rec_data = state["today_record"]
@@ -4801,6 +4805,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 else None
             ),
             "companion_proven": self._companion_proven_to_dict(),  # Issue #1775
+            # Issue #1587: today's comfort minutes per room. Additive; older versions ignore it.
+            "room_comfort": self._room_comfort_to_state(),
             # Issue #890: additive; older versions ignore it, a state file without it reads as "nothing waiting".
             HELD_KEY: held_to_state(
                 getattr(self, "config", None) or {},
@@ -4856,6 +4862,26 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if restored:
             companion.proven |= restored
             _LOGGER.info("Restored %d proven finer companion sensor(s) from the state file", len(restored))
+
+    def _room_comfort_to_state(self) -> dict[str, Any]:
+        """Today's comfort minutes per room for the state file (Issue #1587).
+
+        From the live room tracker; before the sensor platform has started it (or with no rooms), what was read back
+        at start-up, so a save in between never erases it.
+        """
+        tracker = getattr(self, "room_tracker", None)
+        tallies = (
+            tracker.comfort_tallies() if tracker is not None else (getattr(self, "_restored_room_comfort", None) or {})
+        )
+        return room_comfort_to_state(tallies, dt_util.now().date())
+
+    def _restore_room_comfort(self, raw: Any) -> None:
+        """Read today's saved comfort minutes back (Issue #1587); another day, a malformed entry or a deleted room reads
+        as nothing (that room starts at 0)."""
+        today = dt_util.now().date()
+        room_ids = [str(room["id"]) for room in stored_rooms(getattr(self, "config", None) or {})]
+        restored = room_comfort_from_state(raw, today=today, room_ids=room_ids)
+        self._restored_room_comfort = {room_id: restored_tally(minutes, today) for room_id, minutes in restored.items()}
 
     async def _async_save_state(self) -> None:
         """Persist current operational state to disk."""

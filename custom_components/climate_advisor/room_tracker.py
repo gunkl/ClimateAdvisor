@@ -40,7 +40,8 @@ Issue #1587 (Release 5, step 2): each room is judged against its own target, the
 room's target offset, widened by the zone's Empty Room Margin while the room's in-use entity says it is not in use
 (``room_targets``). While the zone is away or on vacation, rooms are ignored for comfort and only the setback applies:
 the room is judged against the zone's setback band itself. Each room also keeps a comfort score for today, the minutes
-it showed heat or cooling needed against its own target (in memory, from midnight or from the last restart).
+it showed heat or cooling needed against its own target, counted from midnight; the coordinator keeps today's minutes
+in the state file (``room_comfort``), so a restart continues the count (the time it was not running is not counted).
 
 Room readings do not enter learning, the sleep offset loop or recalibration; only steering rooms steer
 (``room_steering``).
@@ -246,7 +247,11 @@ class RoomDemandTracker:
         # room id -> (the sensor timestamp the timer was armed for, cancel): re-armed only when the timestamp moves.
         self._stale_timers: dict[str, tuple[datetime, Callable[[], None]]] = {}
         self._last_seen: dict[str, datetime | None] = {}
-        self._tally: dict[str, ComfortTally] = {}
+        # Issue #1587: today's comfort minutes start from what the coordinator read back from the state file.
+        restored = getattr(coordinator, "_restored_room_comfort", None) or {}
+        self._tally: dict[str, ComfortTally] = {
+            room_id: tally for room_id, tally in restored.items() if room_id in self._rooms
+        }
 
     # --- Lifecycle -------------------------------------------------------------------------------------------
     @callback
@@ -348,6 +353,10 @@ class RoomDemandTracker:
             for listener in list(self._listeners.get(room_id, ())):
                 listener()
         return new
+
+    def comfort_tallies(self) -> dict[str, ComfortTally]:
+        """Each room's comfort tally (a copy), for the state file (Issue #1587)."""
+        return {room_id: tally for room_id, tally in self._tally.items() if room_id in self._rooms}
 
     def _arm_hold_timer(self, room_id: str) -> None:
         """While a state is inside its minimum hold, re-decide the room the moment the hold ends."""

@@ -439,12 +439,17 @@ zone's context. The tracker follows each room's in-use entity (`async_track_stat
 moment its signal changes; occupancy changes arrive through the coordinator update, as before. No usable zone band: the room
 shows unavailable, as before.
 
-**Per-room comfort score.** `room_targets.ComfortTally` / `tally_after`, kept per room by the tracker, in memory: at each
+**Per-room comfort score.** `room_targets.ComfortTally` / `tally_after`, kept per room by the tracker: at each
 judgement the time since the previous one is counted when that judgement was `heat_needed` or `cool_needed` against the
 room's own target (piecewise constant, like the zone's Comfort Score), at most `COMFORT_MAX_STEP_MINUTES` (30) per judgement
 (a longer gap is a restart or an outage). Local midnight starts a new day (the part after midnight counts). Nothing counts
-while the room is unavailable or while away / vacation. A restart starts the day's count again from that moment: storing it
-would add a stored format (owner decision needed). Shown as the demand sensor's `minutes_outside_target` (whole minutes) and
+while the room is unavailable or while away / vacation. **Kept across restarts** (owner decision): the zone's existing
+state file holds one additive key, `room_comfort` = `{"version": 1, "day": "YYYY-MM-DD" (local), "minutes": {room id:
+float}}`, written with every state save (`coordinator._room_comfort_to_state`, from the live tracker, or before the room
+sensors start, from what was read back). At start-up (`_restore_room_comfort`, above the state file's date gate) it is read
+back only when `day` is today's local date; another day, another version, a malformed entry, a negative or non-finite value
+and a room that no longer exists read as nothing (that room starts at 0). The tracker starts from it with no last
+judgement, so the time Home Assistant was down is not counted. Older releases ignore the key. Shown as the demand sensor's `minutes_outside_target` (whole minutes) and
 in the Rooms panel payload.
 
 **Demand sensor attributes** (constants `room_tracker.ATTR_TARGET`, `ATTR_MINUTES_OUTSIDE_TARGET`): `target` =

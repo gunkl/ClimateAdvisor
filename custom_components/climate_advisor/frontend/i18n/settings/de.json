@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "Die Wetter-Integration für die Vorhersagedaten. Bestimmt die Tagestyp-Einstufung und alle nachfolgenden Automatikentscheidungen.",
   "settings.weather_entity.label": "Wetterdienst",
   "settings.welcome_home_debounce_seconds.description": "Mindestzeit zwischen „Willkommen zuhause“-Benachrichtigungen. Geht jemand und kommt innerhalb dieser Zeit zurück, wird die Benachrichtigung unterdrückt. 0 benachrichtigt immer.",
-  "settings.welcome_home_debounce_seconds.label": "Ruhezeit für „Willkommen zuhause“"
+  "settings.welcome_home_debounce_seconds.label": "Ruhezeit für „Willkommen zuhause“",
+  "settings.room_idle_margin_f.description": "Wie weit ein nicht belegter Raum über sein eigenes Ziel hinaus abweichen darf, bevor Climate Advisor ihn berücksichtigt. So wird ein leeres Gästezimmer nicht verfolgt, wird aber nie zu kalt oder zu warm.",
+  "settings.room_idle_margin_f.label": "Spielraum leerer Räume",
+  "settings.blower_balance_learning.description": "Lernen, ob das Gebläse der Heizung allein die Räume näher an ihre Ziele bringt, mit kurzen Testläufen während der Abwesenheit, und das Ergebnis für deine eigenen Automatisierungen veröffentlichen. Nur Zonen mit Luftheizung und Räumen. Standardmäßig an.",
+  "settings.blower_balance_learning.label": "Gebläseausgleich lernen",
+  "settings.blower_balance_runs.description": "Climate Advisor das Gebläse der Heizung laufen lassen, wenn die Räume auseinanderdriften und das Gelernte sagt, dass das Gebläse hilft. Schalte es aus, um nur das Lernen für deine eigenen Automatisierungen zu behalten. Standardmäßig an.",
+  "settings.blower_balance_runs.label": "Gebläseausgleich ausführen",
+  "settings.blower_balance_start_spread_f.description": "Wie weit die Räume im Mittel von ihren Zielen entfernt sein müssen, bevor ein Gebläseausgleich startet.",
+  "settings.blower_balance_start_spread_f.label": "Start des Gebläseausgleichs",
+  "settings.blower_trials_when_home.description": "Die Gebläsetests auch erlauben, wenn Leute zu Hause sind, für Häuser, die selten leer sind. Standardmäßig aus, sodass Tests nur während der Abwesenheit laufen.",
+  "settings.blower_trials_when_home.label": "Gebläsetests bei Anwesenheit"
 }

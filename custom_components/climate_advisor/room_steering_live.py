@@ -41,14 +41,16 @@ from .engine_inputs import decide_sync
 from .room_demand import STATE_COOL_NEEDED, STATE_HEAT_NEEDED, RoomLatch, decide_room_demand, latch_after
 from .room_demand import latch_for_decision as _latch_for_decision
 from .room_steering import (
-    CONF_OCCUPANCY_ENTITY,
     GROUP_NONE,
     MODE_COOL,
     MODE_HEAT,
+    WHEN_OCCUPANCY,
     GroupReading,
     RoomSteeringView,
+    room_when,
     steering_rooms,
 )
+from .room_targets import room_in_use_entity
 from .rooms import stored_rooms
 
 if TYPE_CHECKING:
@@ -168,8 +170,10 @@ class RoomSteeringPublisher:
         config = self._coordinator.config
         watched: set[str] = set()
         for room in steering_rooms(stored_rooms(config)):
-            for key in ("sensor", CONF_OCCUPANCY_ENTITY):
-                value = room.get(key)
+            # Issue #1587: a "while in use" room's one in-use entity (also a room saved before 1.0.40, which holds it
+            # as occupancy_entity).
+            in_use = room_in_use_entity(room) if room_when(room) == WHEN_OCCUPANCY else None
+            for value in (room.get("sensor"), in_use):
                 if isinstance(value, str) and value:
                     watched.add(value)
         for key in ("climate_entity", CONF_SECOND_CLIMATE_ENTITY):  # either thermostat can be the one steered

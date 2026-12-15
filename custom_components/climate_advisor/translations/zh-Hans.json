@@ -301,53 +301,87 @@
           "room_manage": "管理房间"
         },
         "data_description": {
-          "room_manage": "选择要编辑的房间，或添加新房间。"
+          "room_manage": "选择要编辑的房间、添加新房间，或打开适用于本区域所有房间的“房间设置”。"
         }
       },
       "rooms_add": {
         "title": "添加房间",
-        "description": "为房间命名并选择其温度传感器。不能使用此区域的主室内传感器、室外传感器和恒温器自身的传感器；可以使用卧室传感器。",
+        "description": "为房间命名并选择其温度传感器。不能使用此区域的主室内传感器、室外传感器和恒温器自身的传感器；可以使用卧室传感器。目标偏移、优先级和平衡现在就会保存；Climate Advisor 将在后续版本中开始使用它们。",
         "data": {
           "room_name": "房间名称",
           "room_sensor": "温度传感器",
+          "room_target_offset": "目标偏移",
+          "room_priority": "优先级",
+          "room_in_use": "使用中信号",
+          "room_balance": "平衡此房间",
+          "room_balance_entity": "平衡信号",
           "room_drives": "调节温控器",
           "room_when": "调节时段",
           "room_schedule_start": "计划开始",
-          "room_schedule_end": "计划结束",
-          "room_occupancy": "占用传感器"
+          "room_schedule_end": "计划结束"
         },
         "data_description": {
           "room_name": "简短的名称，例如“书房”，不超过 {max_len} 个字符，且不能与其他房间重名。",
           "room_sensor": "此房间的温度传感器。每个传感器只能属于一个房间。",
+          "room_target_offset": "此房间的目标与区域舒适范围相差多少，例如 -2 表示卧室保持低 2 度。它会跟随区域的日程、睡眠、离家和分时电价变化。一台恒温器服务所有房间，因此偏移过大可能让其他房间过热或过冷。",
+          "room_priority": "使用中的房间需求不一致时，优先级高的房间优先；优先级相同的房间取平均。",
+          "room_in_use": "可选。房间使用中时为开的二元传感器、辅助开关或开关：动作、在场或您自己的自动化。留空表示始终使用中。“使用期间”调节也使用它。",
+          "room_balance": "Climate Advisor 平衡各房间温度时包括此房间。默认开启。",
+          "room_balance_entity": "可选。二元传感器、辅助开关或开关：仅在它为开时平衡此房间。无法读取时视为开。",
           "room_drives": "仅提供建议，或让此房间调节制热、制冷或两者。何时制热或制冷仍由区域的主传感器决定。",
-          "room_when": "始终、按计划、在睡眠时段，或在占用传感器显示房间有人使用时。留空表示始终。睡眠期间同时调节制热和制冷的房间就是卧室传感器。",
+          "room_when": "始终、按日程、睡眠时段内，或房间使用中时（其使用中信号为开）。留空表示始终。在睡眠时调节制热和制冷的房间就是卧室传感器。",
           "room_schedule_start": "用于“按计划”：开始调节的时间。",
-          "room_schedule_end": "用于“按计划”：停止调节的时间，可以在午夜之后。",
-          "room_occupancy": "用于“使用期间”：房间的占用传感器或开关。"
+          "room_schedule_end": "用于“按计划”：停止调节的时间，可以在午夜之后。"
         }
       },
       "rooms_edit": {
         "title": "编辑房间",
-        "description": "为房间命名并选择其温度传感器。不能使用此区域的主室内传感器、室外传感器和恒温器自身的传感器；可以使用卧室传感器。",
+        "description": "为房间命名并选择其温度传感器。不能使用此区域的主室内传感器、室外传感器和恒温器自身的传感器；可以使用卧室传感器。目标偏移、优先级和平衡现在就会保存；Climate Advisor 将在后续版本中开始使用它们。",
         "data": {
           "room_name": "房间名称",
           "room_sensor": "温度传感器",
+          "room_target_offset": "目标偏移",
+          "room_priority": "优先级",
+          "room_in_use": "使用中信号",
+          "room_balance": "平衡此房间",
+          "room_balance_entity": "平衡信号",
           "delete_room": "删除此房间",
           "room_drives": "调节温控器",
           "room_when": "调节时段",
           "room_schedule_start": "计划开始",
-          "room_schedule_end": "计划结束",
-          "room_occupancy": "占用传感器"
+          "room_schedule_end": "计划结束"
         },
         "data_description": {
           "room_name": "简短的名称，例如“书房”，不超过 {max_len} 个字符，且不能与其他房间重名。",
           "room_sensor": "此房间的温度传感器。每个传感器只能属于一个房间。",
+          "room_target_offset": "此房间的目标与区域舒适范围相差多少，例如 -2 表示卧室保持低 2 度。它会跟随区域的日程、睡眠、离家和分时电价变化。一台恒温器服务所有房间，因此偏移过大可能让其他房间过热或过冷。",
+          "room_priority": "使用中的房间需求不一致时，优先级高的房间优先；优先级相同的房间取平均。",
+          "room_in_use": "可选。房间使用中时为开的二元传感器、辅助开关或开关：动作、在场或您自己的自动化。留空表示始终使用中。“使用期间”调节也使用它。",
+          "room_balance": "Climate Advisor 平衡各房间温度时包括此房间。默认开启。",
+          "room_balance_entity": "可选。二元传感器、辅助开关或开关：仅在它为开时平衡此房间。无法读取时视为开。",
           "delete_room": "开启并提交即可删除此房间。",
           "room_drives": "仅提供建议，或让此房间调节制热、制冷或两者。何时制热或制冷仍由区域的主传感器决定。",
-          "room_when": "始终、按计划、在睡眠时段，或在占用传感器显示房间有人使用时。留空表示始终。睡眠期间同时调节制热和制冷的房间就是卧室传感器。",
+          "room_when": "始终、按日程、睡眠时段内，或房间使用中时（其使用中信号为开）。留空表示始终。在睡眠时调节制热和制冷的房间就是卧室传感器。",
           "room_schedule_start": "用于“按计划”：开始调节的时间。",
-          "room_schedule_end": "用于“按计划”：停止调节的时间，可以在午夜之后。",
-          "room_occupancy": "用于“使用期间”：房间的占用传感器或开关。"
+          "room_schedule_end": "用于“按计划”：停止调节的时间，可以在午夜之后。"
+        }
+      },
+      "rooms_settings": {
+        "title": "房间设置",
+        "description": "本区域所有房间的设置。Climate Advisor 现在就会保存，并将在后续版本中开始使用。当区域为热风式制热或制冷，且恒温器能单独运行风机时，会显示风机设置。",
+        "data": {
+          "room_idle_margin_f": "空房间余量",
+          "blower_balance_learning": "风机平衡学习",
+          "blower_balance_runs": "风机平衡运行",
+          "blower_balance_start_spread_f": "风机平衡启动",
+          "blower_trials_when_home": "在家时风机测试"
+        },
+        "data_description": {
+          "room_idle_margin_f": "未使用的房间可以偏离自身目标多远之后 Climate Advisor 才会考虑它：不追着空客房跑，但也绝不让它过冷或过热。默认 2 °F（1.1 °C）。",
+          "blower_balance_learning": "通过离家时的短时测试，学习单独运行暖气风机能否让各房间更接近目标，并为您自己的自动化发布结果。仅限有房间的热风式区域。默认开启。",
+          "blower_balance_runs": "当各房间温度拉开、且学习结果表明风机有帮助时，让 Climate Advisor 运行暖气风机。关闭后只为您自己的自动化保留学习结果。默认开启。",
+          "blower_balance_start_spread_f": "各房间平均偏离目标多少时才开始风机平衡运行。默认 2 °F（1.1 °C）。",
+          "blower_trials_when_home": "对于很少无人的家庭，在有人在家时也允许风机测试。默认关闭，因此测试只在离家时进行。"
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。",
       "second_source_same_as_main": "第二个恒温器必须与主恒温器不同。",
       "room_schedule_invalid": "请选择不同的开始时间和结束时间。",
-      "room_occupancy_required": "请选择房间的占用传感器。",
+      "room_occupancy_required": "请选择房间的使用中信号。",
+      "room_offset_large_warning": "一台恒温器为所有房间制热和制冷，因此这么大的偏移可能让其他房间过热或过冷。再次提交可保留此设置。",
       "room_sleep_duplicate": "已有另一个房间在睡眠期间调节制热和制冷。只有一个房间可以作为卧室传感器。"
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration}：上下文窗口（{setting}）为 {value} 词元。它同时容纳问题和回答，因此至少需要 {required}。",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ 添加房间",
-    "rooms_full_notice": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。"
+    "rooms_full_notice": "此区域的房间数已达上限（{max} 个）。请先删除一个房间再添加。",
+    "room_zone_settings": "房间设置"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "按计划",
         "sleep": "睡眠期间",
         "occupancy": "使用期间"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "高",
+        "normal": "普通",
+        "low": "低"
       }
     }
   },

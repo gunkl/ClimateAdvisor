@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant import config_entries
+from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -22,6 +23,7 @@ from . import (
     prediction_engines,
     reauth,
     room_steering,
+    room_targets,
     room_tracker,
     rooms,
     zone_registry,
@@ -37,6 +39,10 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_BLOWER_BALANCE_LEARNING,
+    CONF_BLOWER_BALANCE_RUNS,
+    CONF_BLOWER_BALANCE_START_SPREAD_F,
+    CONF_BLOWER_TRIALS_WHEN_HOME,
     CONF_BRIEFING_NOTIFICATIONS_ENABLED,
     CONF_COOL_LOCKOUT_OUTDOOR_TEMP,
     CONF_COOL_POWER_KW,
@@ -95,6 +101,7 @@ from .const import (
     CONF_PUSH_INDOOR_BLIND_FAN,
     CONF_PUSH_OCCUPANCY_HOME,
     CONF_PUSH_OVERRIDE_SELF_RESOLVED,
+    CONF_ROOM_IDLE_MARGIN_F,
     CONF_SECOND_CLIMATE_ENTITY,
     CONF_SECOND_HEATING_SYSTEM,
     CONF_SECOND_MAIN_SENSOR_LOCATION,
@@ -121,6 +128,9 @@ from .const import (
     DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
     DEFAULT_AI_TASK_ENTITY,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
+    DEFAULT_BLOWER_BALANCE_LEARNING,
+    DEFAULT_BLOWER_BALANCE_RUNS,
+    DEFAULT_BLOWER_TRIALS_WHEN_HOME,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MIN_RUNTIME_PER_HOUR,
@@ -177,7 +187,7 @@ from .const import (
     github_repo_api_path,
     github_repo_valid,
 )
-from .indoor_temp import discover_companion_temp_sensors
+from .indoor_temp import discover_companion_temp_sensors, forced_air_thermostats
 from .schedule_times import SCHEDULE_TIME_KEYS
 from .scheduler import (
     ALL_DAYS,
@@ -389,12 +399,17 @@ WEEKDAY_SELECTOR = "weekday"
 SCHEDULER_ADD = "add_new"
 # The room list's "add a room" choice (Issue #1353). A room id is a 32-character hex uuid, so this cannot collide.
 ROOMS_ADD = "add_new"
-# Issue #1353 step 4: the Rooms form field that shows each steering error (room_steering.steering_form_error).
+# Issue #1587: the room list's "Room settings" choice (the zone's room settings); not a 32-character hex id either.
+ROOMS_SETTINGS = "zone_settings"
+# Issue #1353 step 4: the Rooms form field that shows each steering error (room_steering.steering_form_error). Issue
+# #1587: "While in use" reads the room's one in-use entity, picked in the In use field.
 _ROOM_STEERING_FORM_FIELDS = {
     "schedule_start": "room_schedule_start",
-    "occupancy_entity": "room_occupancy",
+    "occupancy_entity": "room_in_use",
     "when": "room_when",
 }
+# Issue #1587: the Rooms form's warning for a large target offset (warn once, Submit again keeps it).
+_ROOM_OFFSET_WARNING = "room_offset_large_warning"
 
 
 def _suggest_zone_name(hass: HomeAssistant, climate_entity: str | None) -> str:
@@ -537,6 +552,9 @@ _DELTA_FIELDS_F: dict[str, tuple[float, float, float]] = {
     "comfort_deadband_mild_f": (1.0, 5.0, 2.0),
     "comfort_deadband_cool_f": (1.0, 5.0, 2.0),
     "comfort_deadband_cold_f": (2.0, 8.0, 5.0),
+    # Issue #1587: Configure > Rooms > Room settings (stored now, used by later steps).
+    CONF_ROOM_IDLE_MARGIN_F: (0.5, 10.0, 2.0),
+    CONF_BLOWER_BALANCE_START_SPREAD_F: (0.5, 10.0, 2.0),
 }
 _DELTA_STEP_F = 0.5
 _DELTA_STEP_C = 0.1
@@ -1357,6 +1375,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     _ai_limits_text: str = ""
     # Issue #1353: the room async_step_rooms_edit() edits (None: none picked).
     _editing_room_id: str | None = None
+    # Issue #1587: the (room id, offset in degF) whose large-offset warning was last shown; a resubmit saves it.
+    _room_offset_acknowledged: tuple[str | None, float] | None = None
     # Issue #1860: the weather service whose "no forecast" warning was last shown (a resubmit with it is accepted).
     _weather_acknowledged: str | None = None
 
@@ -1886,6 +1906,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
 
         if user_input is not None:
             selection = user_input["room_manage"]
+            if selection == ROOMS_SETTINGS:
+                return await self.async_step_rooms_settings()
             if selection == ROOMS_ADD:
                 self._editing_room_id = None
                 return await self.async_step_rooms_add()
@@ -1911,6 +1933,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         else:
             # At the cap "Add" is not offered; the description says why (a notice, not an error).
             notice = "\n\n" + _text(texts, "rooms_full_notice", max=str(rooms.MAX_ROOMS))
+        # Issue #1587: the zone's room settings (empty room margin, blower balancing), always offered last.
+        options.append(selector.SelectOptionDict(value=ROOMS_SETTINGS, label=_text(texts, "room_zone_settings")))
 
         return self.async_show_form(
             step_id="rooms",
@@ -1923,6 +1947,64 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             ),
             description_placeholders={"count": str(len(room_list)), "max": str(rooms.MAX_ROOMS), "notice": notice},
         )
+
+    def _blower_balancing_offered(self) -> bool:
+        """Whether Room settings shows the blower balancing fields (Issue #1587): the zone has a forced-air thermostat
+        (main or second, ``forced_air_thermostats``) whose state offers fan modes. Radiator and underfloor zones, and a
+        thermostat that cannot run its blower on its own, never see them (their stored values are kept)."""
+        for entity_id in forced_air_thermostats(self.config_entry.data):
+            state = self.hass.states.get(entity_id)
+            fan_modes = state.attributes.get("fan_modes") if state is not None else None
+            if isinstance(fan_modes, (list, tuple)) and fan_modes:
+                return True
+        return False
+
+    async def async_step_rooms_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """The zone's room settings (Issue #1587, step 1): the empty room margin and, for a forced-air zone whose
+        thermostat has fan modes, the blower balancing switches. Stored in degF; shown in the zone's unit. Saved now
+        and acted on by later steps, so a save only raises the usual "reload needed" notice."""
+        current = self.config_entry.data
+        unit = current.get(CONF_TEMP_UNIT, FAHRENHEIT)
+        if user_input is not None:
+            await self._commit_section(delta_fields_to_fahrenheit(user_input, current, unit))
+            _LOGGER.info("Room settings saved: keys=%s", ",".join(sorted(user_input)))
+            return await self.async_step_rooms()
+
+        unit_label = UnitOfTemperature.CELSIUS if unit == CELSIUS else UnitOfTemperature.FAHRENHEIT
+
+        def _delta(key: str) -> tuple[float, selector.NumberSelector]:
+            default, lo, hi, step = delta_field_display(key, current.get(key), unit == CELSIUS)
+            return default, selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=lo, max=hi, step=step, unit_of_measurement=unit_label, mode=selector.NumberSelectorMode.BOX
+                )
+            )
+
+        margin_default, margin_selector = _delta(CONF_ROOM_IDLE_MARGIN_F)
+        fields: dict[Any, Any] = {vol.Required(CONF_ROOM_IDLE_MARGIN_F, default=margin_default): margin_selector}
+        if self._blower_balancing_offered():
+            spread_default, spread_selector = _delta(CONF_BLOWER_BALANCE_START_SPREAD_F)
+            fields[
+                vol.Required(
+                    CONF_BLOWER_BALANCE_LEARNING,
+                    default=current.get(CONF_BLOWER_BALANCE_LEARNING, DEFAULT_BLOWER_BALANCE_LEARNING),
+                )
+            ] = selector.BooleanSelector()
+            fields[
+                vol.Required(
+                    CONF_BLOWER_BALANCE_RUNS, default=current.get(CONF_BLOWER_BALANCE_RUNS, DEFAULT_BLOWER_BALANCE_RUNS)
+                )
+            ] = selector.BooleanSelector()
+            fields[vol.Required(CONF_BLOWER_BALANCE_START_SPREAD_F, default=spread_default)] = spread_selector
+            fields[
+                vol.Required(
+                    CONF_BLOWER_TRIALS_WHEN_HOME,
+                    default=current.get(CONF_BLOWER_TRIALS_WHEN_HOME, DEFAULT_BLOWER_TRIALS_WHEN_HOME),
+                )
+            ] = selector.BooleanSelector()
+        return self.async_show_form(step_id="rooms_settings", data_schema=vol.Schema(fields))
 
     async def async_step_rooms_add(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         """Add one room (a new uuid). Saving raises the "reload needed" repair: the room's outputs appear on reload."""
@@ -1961,8 +2043,23 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             "when": str(user_input.get("room_when") or room_steering.WHEN_ALWAYS),
             "schedule_start": user_input.get("room_schedule_start") or None,
             "schedule_end": user_input.get("room_schedule_end") or None,
-            "occupancy_entity": user_input.get("room_occupancy") or None,
+            # Issue #1587: "While in use" steers on the room's one in-use entity (stored as occupancy_entity too, so an
+            # older release keeps steering on it after a downgrade).
+            "occupancy_entity": user_input.get("room_in_use") or None,
         }
+
+    def _room_offset_warning(self, editing_id: str | None, existing: dict[str, Any] | None, offset_f: float) -> bool:
+        """Whether to show the large-offset warning now (Issue #1587): a large offset that is new or changed, not yet
+        shown for this room and value. Showing it records it, so the identical resubmit saves (warn once)."""
+        unit = self.config_entry.data.get(CONF_TEMP_UNIT, FAHRENHEIT)
+        if not room_targets.offset_is_large(offset_f, unit):
+            return False
+        if existing is not None and offset_f == room_targets.room_target_offset_f(existing):
+            return False
+        if self._room_offset_acknowledged == (editing_id, offset_f):
+            return False
+        self._room_offset_acknowledged = (editing_id, offset_f)
+        return True
 
     async def _commit_rooms(self, before: list[dict[str, Any]], after: list[dict[str, Any]]) -> None:
         """Save the Rooms list; when the bedroom room changed, also write the old sleep-sensor key (Issue #1353 step 4).
@@ -2026,6 +2123,19 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             steering = self._room_steering_answers(existing, user_input)
             if steering_error := room_steering.steering_form_error(**steering, rooms=room_list, editing_id=editing_id):
                 errors[_ROOM_STEERING_FORM_FIELDS[steering_error[0]]] = steering_error[1]
+            # Issue #1587: the form owns the target fields once it shows them (Home Assistant always sends the
+            # priority, which has a default); a submit without it keeps the room's stored answers.
+            owns_targets = "room_priority" in user_input
+            unit = self.config_entry.data.get(CONF_TEMP_UNIT, FAHRENHEIT)
+            stored_offset_f = room_targets.room_target_offset_f(existing or {})
+            offset_f = (
+                room_targets.offset_from_form(user_input.get("room_target_offset"), stored_offset_f, unit)
+                if owns_targets
+                else stored_offset_f
+            )
+            if not errors and owns_targets and self._room_offset_warning(editing_id, existing, offset_f):
+                errors["room_target_offset"] = _ROOM_OFFSET_WARNING
+                _LOGGER.info("Room target offset warning shown: offset_f=%.2f", offset_f)
             if errors:
                 _LOGGER.info("Room rejected: errors=%s", ",".join(sorted(errors.values())))
             else:
@@ -2036,6 +2146,19 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         **{k: v for k, v in room.items() if k not in room_steering.STEERING_FIELDS},
                         **room_steering.steering_fields(**steering),
                     }
+                if owns_targets:
+                    # Issue #1587: each target field is stored only when it differs from its default.
+                    room = {
+                        **{k: v for k, v in room.items() if k not in room_targets.ROOM_TARGET_FIELDS},
+                        **room_targets.target_fields(
+                            offset_f=offset_f,
+                            in_use_entity=user_input.get("room_in_use"),
+                            priority=user_input.get("room_priority"),
+                            balance=user_input.get("room_balance", room_targets.DEFAULT_BALANCE),
+                            balance_entity=user_input.get("room_balance_entity"),
+                        ),
+                    }
+                self._room_offset_acknowledged = None
                 before = room_list
                 if existing is not None:
                     room_list = [room if r["id"] == editing_id else r for r in room_list]
@@ -2048,19 +2171,26 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
 
         # A validation error keeps what the user just typed.
         stored = existing or {}
+        unit = self.config_entry.data.get(CONF_TEMP_UNIT, FAHRENHEIT)
         defaults = (
             user_input
             if user_input is not None
             else {
                 "room_name": stored.get("name", ""),
                 "room_sensor": stored.get("sensor"),
+                "room_target_offset": room_targets.offset_display(room_targets.room_target_offset_f(stored), unit),
+                "room_priority": room_targets.room_priority(stored),
+                # Issue #1587: one in-use entity per room (a room saved before reads its steering occupancy sensor).
+                "room_in_use": room_targets.room_in_use_entity(stored),
+                "room_balance": room_targets.room_balance_setting(stored),
+                "room_balance_entity": room_targets.room_balance_entity(stored),
                 "room_drives": room_steering.room_drives(stored) or room_steering.DRIVES_NONE,
                 "room_when": stored.get(room_steering.CONF_WHEN),
                 "room_schedule_start": stored.get(room_steering.CONF_SCHEDULE_START),
                 "room_schedule_end": stored.get(room_steering.CONF_SCHEDULE_END),
-                "room_occupancy": stored.get(room_steering.CONF_OCCUPANCY_ENTITY),
             }
         )
+        on_off = selector.EntitySelectorConfig(domain=list(room_targets.ON_OFF_DOMAINS))
         schema_dict: dict[Any, Any] = {
             vol.Required("room_name", default=defaults.get("room_name") or ""): selector.TextSelector(),
             # Domain only: the server rules decide what reads temperature (a device class, or a numeric reading in a
@@ -2068,6 +2198,37 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             vol.Required(
                 "room_sensor", description={"suggested_value": defaults.get("room_sensor")}
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+            # Issue #1587: the room's own target (an offset from the zone's range, in the zone's unit, a difference; no
+            # limits, a large one warns), its priority, its one in-use entity and balancing.
+            vol.Optional("room_target_offset", default=defaults.get("room_target_offset") or 0.0): (
+                selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        step=0.1 if unit == CELSIUS else 0.5,
+                        unit_of_measurement=UnitOfTemperature.CELSIUS
+                        if unit == CELSIUS
+                        else UnitOfTemperature.FAHRENHEIT,
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                )
+            ),
+            vol.Optional(
+                "room_priority", default=defaults.get("room_priority") or room_targets.DEFAULT_PRIORITY
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(room_targets.PRIORITY_OPTIONS),
+                    translation_key="room_priority",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional("room_in_use", description={"suggested_value": defaults.get("room_in_use")}): (
+                selector.EntitySelector(on_off)
+            ),
+            vol.Optional(
+                "room_balance", default=defaults.get("room_balance", room_targets.DEFAULT_BALANCE) is not False
+            ): selector.BooleanSelector(),
+            vol.Optional("room_balance_entity", description={"suggested_value": defaults.get("room_balance_entity")}): (
+                selector.EntitySelector(on_off)
+            ),
             # Issue #1353 step 4: whether the room steers the thermostat (drives) and when. Advice only by default.
             vol.Required(
                 "room_drives", default=defaults.get("room_drives") or room_steering.DRIVES_NONE
@@ -2093,9 +2254,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(
                 "room_schedule_end", description={"suggested_value": defaults.get("room_schedule_end")}
             ): selector.TimeSelector(),
-            vol.Optional("room_occupancy", description={"suggested_value": defaults.get("room_occupancy")}): (
-                selector.EntitySelector(selector.EntitySelectorConfig(domain=["binary_sensor", "input_boolean"]))
-            ),
         }
         if existing is not None:
             schema_dict[vol.Optional("delete_room", default=False)] = selector.BooleanSelector()

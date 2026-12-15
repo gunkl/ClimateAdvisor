@@ -301,53 +301,87 @@
           "room_manage": "Zarządzaj pomieszczeniem"
         },
         "data_description": {
-          "room_manage": "Wybierz pomieszczenie do edycji lub dodaj nowe."
+          "room_manage": "Wybierz pomieszczenie do edycji, dodaj nowe albo otwórz Ustawienia pomieszczeń dla wszystkich pomieszczeń tej strefy."
         }
       },
       "rooms_add": {
         "title": "Dodaj pomieszczenie",
-        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można. Przesunięcie celu, priorytet i wyrównywanie są zapisywane już teraz; Climate Advisor zacznie ich używać w jednej z kolejnych wersji.",
         "data": {
           "room_name": "Nazwa pomieszczenia",
           "room_sensor": "Czujnik temperatury",
+          "room_target_offset": "Przesunięcie celu",
+          "room_priority": "Priorytet",
+          "room_in_use": "Sygnał używania",
+          "room_balance": "Wyrównuj to pomieszczenie",
+          "room_balance_entity": "Sygnał wyrównywania",
           "room_drives": "Steruje termostatem",
           "room_when": "Kiedy steruje",
           "room_schedule_start": "Początek harmonogramu",
-          "room_schedule_end": "Koniec harmonogramu",
-          "room_occupancy": "Czujnik obecności"
+          "room_schedule_end": "Koniec harmonogramu"
         },
         "data_description": {
           "room_name": "Krótka nazwa, np. „Gabinet”, do {max_len} znaków, inna niż nazwy pozostałych pomieszczeń.",
           "room_sensor": "Czujnik temperatury w tym pomieszczeniu. Każdy czujnik może należeć tylko do jednego pomieszczenia.",
+          "room_target_offset": "O ile cel tego pomieszczenia różni się od zakresu komfortu strefy, na przykład -2 dla sypialni utrzymywanej o 2 stopnie chłodniej. Podąża za zmianami harmonogramu, snu, nieobecności i taryf strefy. Jeden termostat obsługuje wszystkie pomieszczenia, więc duże przesunięcie może zostawić inne pomieszczenia zbyt ciepłe lub zbyt zimne.",
+          "room_priority": "Gdy używane pomieszczenia potrzebują czego innego, wygrywa wyższy priorytet; pomieszczenia o tym samym priorytecie są uśredniane.",
+          "room_in_use": "Opcjonalne. Czujnik binarny, przełącznik pomocniczy lub przełącznik, który jest włączony, gdy pomieszczenie jest używane: ruch, obecność lub Twoja własna automatyzacja. Puste oznacza zawsze używane. Sterowanie „Gdy używany” też z niego korzysta.",
+          "room_balance": "Uwzględniaj to pomieszczenie, gdy Climate Advisor wyrównuje pomieszczenia. Domyślnie włączone.",
+          "room_balance_entity": "Opcjonalne. Czujnik binarny, przełącznik pomocniczy lub przełącznik: pomieszczenie jest wyrównywane tylko, gdy jest włączony. Jeśli nie da się go odczytać, liczy się jako włączony.",
           "room_drives": "Tylko porady albo pozwól temu pokojowi sterować ogrzewaniem, chłodzeniem lub obydwoma. O tym, kiedy grzać lub chłodzić, nadal decyduje główny czujnik strefy.",
-          "room_when": "Zawsze, według harmonogramu, w czasie snu lub gdy czujnik obecności wskazuje, że pokój jest używany. Puste oznacza zawsze. Pokój, który w czasie snu steruje ogrzewaniem i chłodzeniem, jest czujnikiem sypialni.",
+          "room_when": "Zawsze, według harmonogramu, w czasie snu albo gdy pomieszczenie jest używane (jego sygnał używania jest włączony). Puste oznacza zawsze. Pomieszczenie, które w czasie snu steruje ogrzewaniem i chłodzeniem, jest czujnikiem sypialni.",
           "room_schedule_start": "Dla „Według harmonogramu”: kiedy zaczyna sterować.",
-          "room_schedule_end": "Dla „Według harmonogramu”: kiedy przestaje sterować. Może być po północy.",
-          "room_occupancy": "Dla „Gdy używany”: czujnik obecności lub przełącznik pokoju."
+          "room_schedule_end": "Dla „Według harmonogramu”: kiedy przestaje sterować. Może być po północy."
         }
       },
       "rooms_edit": {
         "title": "Edytuj pomieszczenie",
-        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można. Przesunięcie celu, priorytet i wyrównywanie są zapisywane już teraz; Climate Advisor zacznie ich używać w jednej z kolejnych wersji.",
         "data": {
           "room_name": "Nazwa pomieszczenia",
           "room_sensor": "Czujnik temperatury",
+          "room_target_offset": "Przesunięcie celu",
+          "room_priority": "Priorytet",
+          "room_in_use": "Sygnał używania",
+          "room_balance": "Wyrównuj to pomieszczenie",
+          "room_balance_entity": "Sygnał wyrównywania",
           "delete_room": "Usuń to pomieszczenie",
           "room_drives": "Steruje termostatem",
           "room_when": "Kiedy steruje",
           "room_schedule_start": "Początek harmonogramu",
-          "room_schedule_end": "Koniec harmonogramu",
-          "room_occupancy": "Czujnik obecności"
+          "room_schedule_end": "Koniec harmonogramu"
         },
         "data_description": {
           "room_name": "Krótka nazwa, np. „Gabinet”, do {max_len} znaków, inna niż nazwy pozostałych pomieszczeń.",
           "room_sensor": "Czujnik temperatury w tym pomieszczeniu. Każdy czujnik może należeć tylko do jednego pomieszczenia.",
+          "room_target_offset": "O ile cel tego pomieszczenia różni się od zakresu komfortu strefy, na przykład -2 dla sypialni utrzymywanej o 2 stopnie chłodniej. Podąża za zmianami harmonogramu, snu, nieobecności i taryf strefy. Jeden termostat obsługuje wszystkie pomieszczenia, więc duże przesunięcie może zostawić inne pomieszczenia zbyt ciepłe lub zbyt zimne.",
+          "room_priority": "Gdy używane pomieszczenia potrzebują czego innego, wygrywa wyższy priorytet; pomieszczenia o tym samym priorytecie są uśredniane.",
+          "room_in_use": "Opcjonalne. Czujnik binarny, przełącznik pomocniczy lub przełącznik, który jest włączony, gdy pomieszczenie jest używane: ruch, obecność lub Twoja własna automatyzacja. Puste oznacza zawsze używane. Sterowanie „Gdy używany” też z niego korzysta.",
+          "room_balance": "Uwzględniaj to pomieszczenie, gdy Climate Advisor wyrównuje pomieszczenia. Domyślnie włączone.",
+          "room_balance_entity": "Opcjonalne. Czujnik binarny, przełącznik pomocniczy lub przełącznik: pomieszczenie jest wyrównywane tylko, gdy jest włączony. Jeśli nie da się go odczytać, liczy się jako włączony.",
           "delete_room": "Włącz i zatwierdź, aby usunąć to pomieszczenie.",
           "room_drives": "Tylko porady albo pozwól temu pokojowi sterować ogrzewaniem, chłodzeniem lub obydwoma. O tym, kiedy grzać lub chłodzić, nadal decyduje główny czujnik strefy.",
-          "room_when": "Zawsze, według harmonogramu, w czasie snu lub gdy czujnik obecności wskazuje, że pokój jest używany. Puste oznacza zawsze. Pokój, który w czasie snu steruje ogrzewaniem i chłodzeniem, jest czujnikiem sypialni.",
+          "room_when": "Zawsze, według harmonogramu, w czasie snu albo gdy pomieszczenie jest używane (jego sygnał używania jest włączony). Puste oznacza zawsze. Pomieszczenie, które w czasie snu steruje ogrzewaniem i chłodzeniem, jest czujnikiem sypialni.",
           "room_schedule_start": "Dla „Według harmonogramu”: kiedy zaczyna sterować.",
-          "room_schedule_end": "Dla „Według harmonogramu”: kiedy przestaje sterować. Może być po północy.",
-          "room_occupancy": "Dla „Gdy używany”: czujnik obecności lub przełącznik pokoju."
+          "room_schedule_end": "Dla „Według harmonogramu”: kiedy przestaje sterować. Może być po północy."
+        }
+      },
+      "rooms_settings": {
+        "title": "Ustawienia pomieszczeń",
+        "description": "Ustawienia wszystkich pomieszczeń tej strefy. Climate Advisor zapisuje je już teraz i zacznie ich używać w jednej z kolejnych wersji. Ustawienia dmuchawy pojawiają się, gdy strefa ma ogrzewanie lub chłodzenie nadmuchowe, a termostat potrafi uruchomić samą dmuchawę.",
+        "data": {
+          "room_idle_margin_f": "Margines pustego pomieszczenia",
+          "blower_balance_learning": "Nauka wyrównywania dmuchawą",
+          "blower_balance_runs": "Wyrównywanie dmuchawą",
+          "blower_balance_start_spread_f": "Próg wyrównywania dmuchawą",
+          "blower_trials_when_home": "Testy dmuchawy przy domownikach"
+        },
+        "data_description": {
+          "room_idle_margin_f": "Jak daleko poza własny cel może odejść nieużywane pomieszczenie, zanim Climate Advisor je uwzględni, tak by pusty pokój gościnny nie był gonionym celem, ale nigdy nie był za zimny ani za ciepły. Domyślnie 2 °F (1,1 °C).",
+          "blower_balance_learning": "Uczyć się, czy włączanie samej dmuchawy ogrzewania zbliża pomieszczenia do ich celów, z krótkimi testami podczas nieobecności, i publikować wynik dla Twoich automatyzacji. Tylko strefy nadmuchowe z pomieszczeniami. Domyślnie włączone.",
+          "blower_balance_runs": "Pozwolić Climate Advisor włączać dmuchawę ogrzewania, gdy pomieszczenia się rozjeżdżają, a nauka mówi, że dmuchawa pomaga. Wyłącz, by zostawić tylko naukę dla Twoich automatyzacji. Domyślnie włączone.",
+          "blower_balance_start_spread_f": "Jak daleko średnio pomieszczenia muszą być od swoich celów, zanim ruszy wyrównywanie dmuchawą. Domyślnie 2 °F (1,1 °C).",
+          "blower_trials_when_home": "Pozwalać na testy dmuchawy także wtedy, gdy ktoś jest w domu, dla domów rzadko pustych. Domyślnie wyłączone, więc testy odbywają się tylko podczas nieobecności."
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne.",
       "second_source_same_as_main": "Drugi termostat musi być innym termostatem niż główny.",
       "room_schedule_invalid": "Wybierz różne godziny rozpoczęcia i zakończenia.",
-      "room_occupancy_required": "Wybierz czujnik obecności pokoju.",
+      "room_occupancy_required": "Wybierz sygnał używania pomieszczenia.",
+      "room_offset_large_warning": "Jeden termostat grzeje i chłodzi wszystkie pomieszczenia, więc tak duże przesunięcie może zostawić inne pomieszczenia zbyt ciepłe lub zbyt zimne. Zatwierdź ponownie, aby to zachować.",
       "room_sleep_duplicate": "Inny pokój już steruje ogrzewaniem i chłodzeniem w czasie snu. Tylko jeden pokój może być czujnikiem sypialni."
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration}: okno kontekstu ({setting}) wynosi {value} tokenów. Mieści zarówno pytanie, jak i odpowiedź, więc potrzeba co najmniej {required}.",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ Dodaj pomieszczenie",
-    "rooms_full_notice": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne."
+    "rooms_full_notice": "Ta strefa ma już maksymalną liczbę pomieszczeń ({max}). Usuń pomieszczenie, aby dodać kolejne.",
+    "room_zone_settings": "Ustawienia pomieszczeń"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "Według harmonogramu",
         "sleep": "W czasie snu",
         "occupancy": "Gdy używany"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "Wysoki",
+        "normal": "Normalny",
+        "low": "Niski"
       }
     }
   },

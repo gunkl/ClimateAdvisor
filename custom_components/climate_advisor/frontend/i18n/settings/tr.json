@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "Tahmin verileri için kullanılan hava durumu entegrasyonu. Gün tipi sınıflandırmasını ve sonraki tüm otomasyon kararlarını belirler.",
   "settings.weather_entity.label": "Hava durumu hizmeti",
   "settings.welcome_home_debounce_seconds.description": "Eve hoş geldiniz bildirimleri arasındaki en kısa süre. Biri çıkıp bu süre içinde dönerse bildirim bastırılır. Her zaman bildirmek için 0 yapın.",
-  "settings.welcome_home_debounce_seconds.label": "Eve hoş geldiniz sessiz süresi"
+  "settings.welcome_home_debounce_seconds.label": "Eve hoş geldiniz sessiz süresi",
+  "settings.room_idle_margin_f.description": "Kullanımda olmayan bir odanın, Climate Advisor onu hesaba katmadan önce kendi hedefinin ne kadar dışına kayabileceği; böylece boş bir misafir odasının peşine düşülmez ama oda asla fazla soğuk ya da fazla sıcak olmaz.",
+  "settings.room_idle_margin_f.label": "Boş oda payı",
+  "settings.blower_balance_learning.description": "Isıtmanın üfleyicisini tek başına çalıştırmanın odaları hedeflerine yaklaştırıp yaklaştırmadığını, ev boşken yapılan kısa testlerle öğren ve sonucu kendi otomasyonlarınız için yayınla. Yalnızca odaları olan sıcak hava üflemeli bölgeler. Varsayılan olarak açık.",
+  "settings.blower_balance_learning.label": "Üfleyiciyle dengeleme öğrenimi",
+  "settings.blower_balance_runs.description": "Odalar birbirinden uzaklaştığında ve öğrenilenler üfleyicinin yardımcı olduğunu söylediğinde Climate Advisor'ın ısıtmanın üfleyicisini çalıştırmasına izin ver. Yalnızca öğrenimi kendi otomasyonlarınız için tutmak için kapatın. Varsayılan olarak açık.",
+  "settings.blower_balance_runs.label": "Üfleyiciyle dengeleme çalışmaları",
+  "settings.blower_balance_start_spread_f.description": "Üfleyiciyle dengeleme başlamadan önce odaların ortalamada hedeflerinden ne kadar uzak olması gerektiği.",
+  "settings.blower_balance_start_spread_f.label": "Üfleyiciyle dengeleme başlangıcı",
+  "settings.blower_trials_when_home.description": "Nadiren boş kalan evler için, evde insanlar varken de üfleyici testlerine izin ver. Varsayılan olarak kapalı; testler yalnızca ev boşken yapılır.",
+  "settings.blower_trials_when_home.label": "Evdeyken üfleyici testleri"
 }

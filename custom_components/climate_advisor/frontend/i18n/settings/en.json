@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "The weather integration used for forecast data. Determines day type classification and all downstream automation decisions.",
   "settings.weather_entity.label": "Weather Service",
   "settings.welcome_home_debounce_seconds.description": "Minimum time between welcome home notifications. If someone leaves and returns within this window, the notification is suppressed. Set to 0 to always notify.",
-  "settings.welcome_home_debounce_seconds.label": "Welcome Home Quiet Period"
+  "settings.welcome_home_debounce_seconds.label": "Welcome Home Quiet Period",
+  "settings.room_idle_margin_f.description": "How far past its own target a room that is not in use may drift before Climate Advisor counts it, so an empty guest room is not chased but never gets too cold or too hot.",
+  "settings.room_idle_margin_f.label": "Empty Room Margin",
+  "settings.blower_balance_learning.description": "Learn whether running the furnace blower on its own brings the rooms closer to their targets, with short test runs while the home is away, and publish the result for your own automations. Forced-air zones with rooms only. On by default.",
+  "settings.blower_balance_learning.label": "Blower Balancing Learning",
+  "settings.blower_balance_runs.description": "Let Climate Advisor run the furnace blower when the rooms drift apart and its learning says the blower helps. Turn it off to keep only the learning for your own automations. On by default.",
+  "settings.blower_balance_runs.label": "Blower Balancing Runs",
+  "settings.blower_balance_start_spread_f.description": "How far the rooms must be from their targets, on average, before a blower balancing run starts.",
+  "settings.blower_balance_start_spread_f.label": "Blower Balancing Start",
+  "settings.blower_trials_when_home.description": "Also allow the blower test runs while people are home, for homes that are rarely empty. Off by default, so tests run only while the home is away.",
+  "settings.blower_trials_when_home.label": "Blower Tests While Home"
 }

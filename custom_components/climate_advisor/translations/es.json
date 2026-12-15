@@ -301,53 +301,87 @@
           "room_manage": "Gestionar habitación"
         },
         "data_description": {
-          "room_manage": "Elige una habitación para editarla o añade una nueva."
+          "room_manage": "Elige una habitación para editarla, añade una nueva o abre Ajustes de habitaciones para todas las habitaciones de esta zona."
         }
       },
       "rooms_add": {
         "title": "Añadir una habitación",
-        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí. El desfase del objetivo, la prioridad y el equilibrado se guardan ya; Climate Advisor empezará a usarlos en una próxima versión.",
         "data": {
           "room_name": "Nombre de la habitación",
           "room_sensor": "Sensor de temperatura",
+          "room_target_offset": "Desfase del objetivo",
+          "room_priority": "Prioridad",
+          "room_in_use": "Señal de uso",
+          "room_balance": "Equilibrar esta habitación",
+          "room_balance_entity": "Señal de equilibrado",
           "room_drives": "Dirige el termostato",
           "room_when": "Cuándo dirige",
           "room_schedule_start": "Inicio del horario",
-          "room_schedule_end": "Fin del horario",
-          "room_occupancy": "Sensor de presencia"
+          "room_schedule_end": "Fin del horario"
         },
         "data_description": {
           "room_name": "Un nombre corto, como «Despacho», de hasta {max_len} caracteres y distinto de tus otras habitaciones.",
           "room_sensor": "El sensor de temperatura de esta habitación. Cada sensor solo puede pertenecer a una habitación.",
+          "room_target_offset": "Cuánto se separa el objetivo de esta habitación del rango de confort de la zona, por ejemplo -2 para un dormitorio 2 grados más fresco. Sigue los cambios de horario, sueño, ausencia y tarifa por franjas de la zona. Un solo termostato atiende todas las habitaciones, así que un desfase grande puede dejar otras habitaciones demasiado calientes o demasiado frías.",
+          "room_priority": "Cuando las habitaciones en uso no coinciden, gana la prioridad más alta; las habitaciones con la misma prioridad se promedian.",
+          "room_in_use": "Opcional. Un sensor binario, interruptor auxiliar o interruptor que está encendido mientras la habitación está en uso: movimiento, presencia o tu propia automatización. Vacío significa siempre en uso. La opción «Mientras está en uso» también lo usa.",
+          "room_balance": "Incluir esta habitación cuando Climate Advisor iguala las habitaciones. Activado de forma predeterminada.",
+          "room_balance_entity": "Opcional. Un sensor binario, interruptor auxiliar o interruptor: la habitación solo se equilibra mientras está encendido. Si no se puede leer, cuenta como encendido.",
           "room_drives": "Solo consejos, o deja que esta habitación dirija la calefacción, la refrigeración o ambas. El sensor principal de la zona sigue decidiendo cuándo calentar o enfriar.",
-          "room_when": "Siempre, con un horario, durante el periodo de sueño o mientras el sensor de presencia indique que la habitación está en uso. Vacío significa siempre. Una habitación que dirige la calefacción y la refrigeración durante el sueño es el sensor del dormitorio.",
+          "room_when": "Siempre, según un horario, durante el periodo de sueño o mientras la habitación está en uso (su señal de uso está encendida). Vacío significa siempre. Una habitación que dirige la calefacción y la refrigeración durante el sueño es el sensor del dormitorio.",
           "room_schedule_start": "Para «Con un horario»: cuándo empieza a dirigir.",
-          "room_schedule_end": "Para «Con un horario»: cuándo deja de dirigir. Puede ser después de medianoche.",
-          "room_occupancy": "Para «Mientras está en uso»: el sensor de presencia o el interruptor de la habitación."
+          "room_schedule_end": "Para «Con un horario»: cuándo deja de dirigir. Puede ser después de medianoche."
         }
       },
       "rooms_edit": {
         "title": "Editar habitación",
-        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí. El desfase del objetivo, la prioridad y el equilibrado se guardan ya; Climate Advisor empezará a usarlos en una próxima versión.",
         "data": {
           "room_name": "Nombre de la habitación",
           "room_sensor": "Sensor de temperatura",
+          "room_target_offset": "Desfase del objetivo",
+          "room_priority": "Prioridad",
+          "room_in_use": "Señal de uso",
+          "room_balance": "Equilibrar esta habitación",
+          "room_balance_entity": "Señal de equilibrado",
           "delete_room": "Eliminar esta habitación",
           "room_drives": "Dirige el termostato",
           "room_when": "Cuándo dirige",
           "room_schedule_start": "Inicio del horario",
-          "room_schedule_end": "Fin del horario",
-          "room_occupancy": "Sensor de presencia"
+          "room_schedule_end": "Fin del horario"
         },
         "data_description": {
           "room_name": "Un nombre corto, como «Despacho», de hasta {max_len} caracteres y distinto de tus otras habitaciones.",
           "room_sensor": "El sensor de temperatura de esta habitación. Cada sensor solo puede pertenecer a una habitación.",
+          "room_target_offset": "Cuánto se separa el objetivo de esta habitación del rango de confort de la zona, por ejemplo -2 para un dormitorio 2 grados más fresco. Sigue los cambios de horario, sueño, ausencia y tarifa por franjas de la zona. Un solo termostato atiende todas las habitaciones, así que un desfase grande puede dejar otras habitaciones demasiado calientes o demasiado frías.",
+          "room_priority": "Cuando las habitaciones en uso no coinciden, gana la prioridad más alta; las habitaciones con la misma prioridad se promedian.",
+          "room_in_use": "Opcional. Un sensor binario, interruptor auxiliar o interruptor que está encendido mientras la habitación está en uso: movimiento, presencia o tu propia automatización. Vacío significa siempre en uso. La opción «Mientras está en uso» también lo usa.",
+          "room_balance": "Incluir esta habitación cuando Climate Advisor iguala las habitaciones. Activado de forma predeterminada.",
+          "room_balance_entity": "Opcional. Un sensor binario, interruptor auxiliar o interruptor: la habitación solo se equilibra mientras está encendido. Si no se puede leer, cuenta como encendido.",
           "delete_room": "Actívalo y envía para eliminar esta habitación.",
           "room_drives": "Solo consejos, o deja que esta habitación dirija la calefacción, la refrigeración o ambas. El sensor principal de la zona sigue decidiendo cuándo calentar o enfriar.",
-          "room_when": "Siempre, con un horario, durante el periodo de sueño o mientras el sensor de presencia indique que la habitación está en uso. Vacío significa siempre. Una habitación que dirige la calefacción y la refrigeración durante el sueño es el sensor del dormitorio.",
+          "room_when": "Siempre, según un horario, durante el periodo de sueño o mientras la habitación está en uso (su señal de uso está encendida). Vacío significa siempre. Una habitación que dirige la calefacción y la refrigeración durante el sueño es el sensor del dormitorio.",
           "room_schedule_start": "Para «Con un horario»: cuándo empieza a dirigir.",
-          "room_schedule_end": "Para «Con un horario»: cuándo deja de dirigir. Puede ser después de medianoche.",
-          "room_occupancy": "Para «Mientras está en uso»: el sensor de presencia o el interruptor de la habitación."
+          "room_schedule_end": "Para «Con un horario»: cuándo deja de dirigir. Puede ser después de medianoche."
+        }
+      },
+      "rooms_settings": {
+        "title": "Ajustes de habitaciones",
+        "description": "Ajustes para todas las habitaciones de esta zona. Climate Advisor los guarda ya y empezará a usarlos en una próxima versión. Los ajustes del ventilador aparecen cuando la zona tiene calefacción o refrigeración por aire forzado y el termostato puede hacer funcionar su ventilador por sí solo.",
+        "data": {
+          "room_idle_margin_f": "Margen de habitación vacía",
+          "blower_balance_learning": "Aprendizaje de equilibrado con ventilador",
+          "blower_balance_runs": "Equilibrado con ventilador",
+          "blower_balance_start_spread_f": "Inicio del equilibrado con ventilador",
+          "blower_trials_when_home": "Pruebas del ventilador en casa"
+        },
+        "data_description": {
+          "room_idle_margin_f": "Cuánto puede alejarse de su propio objetivo una habitación que no está en uso antes de que Climate Advisor la tenga en cuenta, para no perseguir una habitación de invitados vacía sin que llegue nunca a estar demasiado fría o caliente. 2 °F (1,1 °C) de forma predeterminada.",
+          "blower_balance_learning": "Aprender si hacer funcionar solo el ventilador de la calefacción acerca las habitaciones a sus objetivos, con pruebas cortas mientras la casa está vacía, y publicar el resultado para tus propias automatizaciones. Solo zonas de aire forzado con habitaciones. Activado de forma predeterminada.",
+          "blower_balance_runs": "Dejar que Climate Advisor haga funcionar el ventilador de la calefacción cuando las habitaciones se separan y su aprendizaje dice que el ventilador ayuda. Desactívalo para quedarte solo con el aprendizaje para tus propias automatizaciones. Activado de forma predeterminada.",
+          "blower_balance_start_spread_f": "Cuánto deben alejarse de sus objetivos las habitaciones, de media, antes de que empiece un equilibrado con ventilador. 2 °F (1,1 °C) de forma predeterminada.",
+          "blower_trials_when_home": "Permitir también las pruebas del ventilador cuando hay gente en casa, para hogares que rara vez están vacíos. Desactivado de forma predeterminada, así que las pruebas solo se hacen mientras la casa está vacía."
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra.",
       "second_source_same_as_main": "El segundo termostato debe ser distinto del termostato principal.",
       "room_schedule_invalid": "Elige una hora de inicio y una de fin distintas.",
-      "room_occupancy_required": "Elige el sensor de presencia de la habitación.",
+      "room_occupancy_required": "Elige la señal de uso de la habitación.",
+      "room_offset_large_warning": "Un solo termostato calienta y enfría todas las habitaciones, así que un desfase tan grande puede dejar otras habitaciones demasiado calientes o demasiado frías. Envía de nuevo para conservarlo.",
       "room_sleep_duplicate": "Otra habitación ya dirige la calefacción y la refrigeración durante el sueño. Solo una habitación puede ser el sensor del dormitorio."
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration}: la ventana de contexto ({setting}) es de {value} tokens. Contiene tanto la pregunta como la respuesta, así que necesita al menos {required}.",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ Añadir una habitación",
-    "rooms_full_notice": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra."
+    "rooms_full_notice": "Esta zona tiene el máximo de habitaciones permitido ({max}). Elimina una habitación para añadir otra.",
+    "room_zone_settings": "Ajustes de habitaciones"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "Con un horario",
         "sleep": "Durante el sueño",
         "occupancy": "Mientras está en uso"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "Alta",
+        "normal": "Normal",
+        "low": "Baja"
       }
     }
   },

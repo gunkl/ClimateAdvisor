@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.39"
+VERSION = "1.0.40"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -364,6 +364,26 @@ DEFAULT_FIREPLACE_BLOWER_CIRCULATION = True
 # (``LIVE_SETTING_KEYS``). Read with ``config.get(KEY, DEFAULT) is True``.
 CONF_FIREPLACE_HEAT_HOLD = "fireplace_heat_hold"
 DEFAULT_FIREPLACE_HEAT_HOLD = False
+
+# Issue #1587 (Release 5, step 1): zone settings for rooms with their own targets and blower balancing. Stored now,
+# read by later steps (step 1 changes no behaviour). Options only; read with ``config.get(KEY, DEFAULT)`` (the readers
+# are in ``room_targets.py``). Names approved by the owner 2026-12-15 (one-way).
+# How far past its own target band a room that is not in use may drift before it counts (a degF difference).
+CONF_ROOM_IDLE_MARGIN_F = "room_idle_margin_f"
+DEFAULT_ROOM_IDLE_MARGIN_F = 2.0
+# Blower balancing learning: learn whether a fan-only blower run evens out the rooms (trials and the published signal).
+CONF_BLOWER_BALANCE_LEARNING = "blower_balance_learning"
+DEFAULT_BLOWER_BALANCE_LEARNING = True
+# Blower balancing runs: Climate Advisor runs the blower itself where its learning says it helps.
+CONF_BLOWER_BALANCE_RUNS = "blower_balance_runs"
+DEFAULT_BLOWER_BALANCE_RUNS = True
+# The rooms' spread (priority-weighted distance from their own targets) at which a balancing run starts (a degF
+# difference).
+CONF_BLOWER_BALANCE_START_SPREAD_F = "blower_balance_start_spread_f"
+DEFAULT_BLOWER_BALANCE_START_SPREAD_F = 2.0
+# Blower trials while people are home (off: trials only while the home is away or on vacation).
+CONF_BLOWER_TRIALS_WHEN_HOME = "blower_trials_when_home"
+DEFAULT_BLOWER_TRIALS_WHEN_HOME = False
 
 # Issue #1546 (part 1): an optional second thermostat per zone and the heat source selector. The zone's
 # ``heating_system`` stays the MAIN source's heating system (no stored data moves). All three keys are additive and read
@@ -1366,6 +1386,50 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             " fire burns. Off by default."
         ),
         "sensitive": False,
+        "category": "sensors",
+    },
+    # Issue #1587 (Release 5, step 1): zone settings for rooms and blower balancing (Configure > Rooms > Room
+    # settings). Stored now; later releases act on them.
+    CONF_ROOM_IDLE_MARGIN_F: {
+        "label": "Empty Room Margin",
+        "description": (
+            "How far past its own target a room that is not in use may drift before Climate Advisor counts it, so an"
+            " empty guest room is not chased but never gets too cold or too hot."
+        ),
+        "category": "sensors",
+        "display_transform": "temp_delta",
+    },
+    CONF_BLOWER_BALANCE_LEARNING: {
+        "label": "Blower Balancing Learning",
+        "description": (
+            "Learn whether running the furnace blower on its own brings the rooms closer to their targets, with short"
+            " test runs while the home is away, and publish the result for your own automations. Forced-air zones"
+            " with rooms only. On by default."
+        ),
+        "category": "sensors",
+    },
+    CONF_BLOWER_BALANCE_RUNS: {
+        "label": "Blower Balancing Runs",
+        "description": (
+            "Let Climate Advisor run the furnace blower when the rooms drift apart and its learning says the blower"
+            " helps. Turn it off to keep only the learning for your own automations. On by default."
+        ),
+        "category": "sensors",
+    },
+    CONF_BLOWER_BALANCE_START_SPREAD_F: {
+        "label": "Blower Balancing Start",
+        "description": (
+            "How far the rooms must be from their targets, on average, before a blower balancing run starts."
+        ),
+        "category": "sensors",
+        "display_transform": "temp_delta",
+    },
+    CONF_BLOWER_TRIALS_WHEN_HOME: {
+        "label": "Blower Tests While Home",
+        "description": (
+            "Also allow the blower test runs while people are home, for homes that are rarely empty. Off by default,"
+            " so tests run only while the home is away."
+        ),
         "category": "sensors",
     },
     CONF_INDOOR_HUMIDITY_ENTITY: {
@@ -2816,6 +2880,11 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     CONF_FIREPLACE_OFF_WHEN_AWAY: DEFAULT_FIREPLACE_OFF_WHEN_AWAY,
     CONF_FIREPLACE_BLOWER_CIRCULATION: DEFAULT_FIREPLACE_BLOWER_CIRCULATION,
     CONF_FIREPLACE_HEAT_HOLD: DEFAULT_FIREPLACE_HEAT_HOLD,
+    CONF_ROOM_IDLE_MARGIN_F: DEFAULT_ROOM_IDLE_MARGIN_F,  # config_flow._DELTA_FIELDS_F (a degF delta; test-guarded)
+    CONF_BLOWER_BALANCE_LEARNING: DEFAULT_BLOWER_BALANCE_LEARNING,
+    CONF_BLOWER_BALANCE_RUNS: DEFAULT_BLOWER_BALANCE_RUNS,
+    CONF_BLOWER_BALANCE_START_SPREAD_F: DEFAULT_BLOWER_BALANCE_START_SPREAD_F,  # config_flow._DELTA_FIELDS_F
+    CONF_BLOWER_TRIALS_WHEN_HOME: DEFAULT_BLOWER_TRIALS_WHEN_HOME,
 }
 _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
     {

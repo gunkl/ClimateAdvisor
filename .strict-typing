@@ -114,6 +114,7 @@ custom_components.climate_advisor.room_balance
 custom_components.climate_advisor.room_demand
 custom_components.climate_advisor.room_steering
 custom_components.climate_advisor.room_steering_live
+custom_components.climate_advisor.room_targets
 custom_components.climate_advisor.room_tracker
 custom_components.climate_advisor.rooms
 custom_components.climate_advisor.schedule_times

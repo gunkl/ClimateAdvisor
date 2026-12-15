@@ -27,6 +27,7 @@ from . import zone_registry
 from .const import CONFIG_METADATA, DOMAIN, REDACTED_CONFIG_KEYS, VERSION
 from .diagnostic_snapshot import async_build_diagnostic_snapshot, recent_hvac_events
 from .room_steering import CONF_OCCUPANCY_ENTITY
+from .room_targets import CONF_BALANCE_ENTITY, CONF_IN_USE_ENTITY
 from .rooms import CONF_ROOMS
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,13 +62,19 @@ def _config_for_diagnostics(config: Any) -> dict[str, Any]:
 
 def _room_for_diagnostics(room: Any, index: int) -> Any:
     """One room with its name replaced by ``room_N`` and its occupancy entity (Issue #1353 step 4: an entity id
-    named after a person, ``binary_sensor.emma_bedroom_occupancy``) by ``occupancy_N``. The steering fields
+    named after a person, ``binary_sensor.emma_bedroom_occupancy``) by ``occupancy_N``, its in-use and balance entities
+    (Issue #1587) by ``in_use_N`` and ``balance_N``. The steering fields
     (``drives``, ``when``, the schedule times) are kept: they hold nothing personal."""
     if not isinstance(room, dict):
         return room
     out = {**room, "name": f"room_{index}"}
     if out.get(CONF_OCCUPANCY_ENTITY):
         out[CONF_OCCUPANCY_ENTITY] = f"occupancy_{index}"
+    # Issue #1587: the in-use and balance entities can be named after a person too.
+    if out.get(CONF_IN_USE_ENTITY):
+        out[CONF_IN_USE_ENTITY] = f"in_use_{index}"
+    if out.get(CONF_BALANCE_ENTITY):
+        out[CONF_BALANCE_ENTITY] = f"balance_{index}"
     return out
 
 

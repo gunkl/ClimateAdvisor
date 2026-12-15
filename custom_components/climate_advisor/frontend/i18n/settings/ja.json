@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "予報データに使う天気連携です。日のタイプの分類と、それに続くすべての自動制御の判断に影響します。",
   "settings.weather_entity.label": "天気サービス",
   "settings.welcome_home_debounce_seconds.description": "おかえりなさい通知の最小間隔です。この間に誰かが外出して戻った場合、通知は抑制されます。0 にすると常に通知します。",
-  "settings.welcome_home_debounce_seconds.label": "おかえり通知の待機時間"
+  "settings.welcome_home_debounce_seconds.label": "おかえり通知の待機時間",
+  "settings.room_idle_margin_f.description": "使用中でない部屋が自分の目標からどこまで外れたら Climate Advisor が考慮するか。空いている客室を追いかけず、それでも寒すぎたり暑すぎたりはさせません。",
+  "settings.room_idle_margin_f.label": "空き部屋の余裕幅",
+  "settings.blower_balance_learning.description": "暖房の送風ファンだけを回すと部屋が目標に近づくかを、外出中の短いテスト運転で学習し、結果をご自身の自動化のために公開します。部屋のある温風式のゾーンのみ。既定でオン。",
+  "settings.blower_balance_learning.label": "送風によるバランス調整の学習",
+  "settings.blower_balance_runs.description": "部屋どうしの温度がばらつき、学習で送風が効くとわかっているとき、Climate Advisor が暖房の送風ファンを回します。オフにすると学習だけをご自身の自動化のために残します。既定でオン。",
+  "settings.blower_balance_runs.label": "送風によるバランス調整の運転",
+  "settings.blower_balance_start_spread_f.description": "送風によるバランス調整を始める前に、部屋が目標から平均でどれだけ離れている必要があるか。",
+  "settings.blower_balance_start_spread_f.label": "送風バランス調整の開始",
+  "settings.blower_trials_when_home.description": "めったに無人にならない家のために、人が在宅中でも送風テストを許可します。既定でオフなので、テストは外出中だけ行われます。",
+  "settings.blower_trials_when_home.label": "在宅中の送風テスト"
 }

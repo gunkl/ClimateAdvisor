@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.40] — 2026-12-15
+
+### Added
+- #1587 (first step): new settings for rooms. In Configure > Rooms, each room now has a **Target offset** (for example, keep the bedroom 2 °F cooler than the rest of the zone), a **Priority** (high, normal or low), an **In use signal** (a motion sensor, switch or helper that says someone is using the room; leave it empty if the room is always in use), **Balance this room** (on by default) and an optional **Balance signal** that pauses balancing while it is off. A new **Room settings** choice at the end of the rooms list holds the zone's **Empty Room Margin** and, for a forced-air thermostat with fan modes, four blower balancing switches. The same settings appear on the dashboard's Settings tab. These settings are saved now and used in later releases: **nothing changes in how Climate Advisor runs your house in this version.** A target offset of 4 °F (2 °C) or more shows a warning, because one thermostat serves every room and a big offset can leave the other rooms too warm or too cold; press Submit again to keep it.
+
+### Changed
+- #1587: a room that steers the thermostat "while in use" now uses the room's **In use signal**, which replaces the separate occupancy sensor picker in the room form. Rooms you set up before keep their occupancy sensor as their In use signal, and steering works as before.
+
+Downgrade note: this version saves new room fields (`target_offset`, `in_use_entity`, `priority`, `balance`, `balance_entity`) and new zone settings (`room_idle_margin_f`, `blower_balance_learning`, `blower_balance_runs`, `blower_balance_start_spread_f`, `blower_trials_when_home`). An older version ignores them. A room that steers "while in use" also keeps its occupancy sensor in the old field, so an older version keeps steering on it.
+
 ## [1.0.39] — 2026-12-12
 
 ### Changed

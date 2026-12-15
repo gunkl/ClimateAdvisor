@@ -65,11 +65,16 @@ from .const import (
     COMPANION_PROOF_FINER_RATIO,
     COMPANION_PROOF_MIN_ATTR_VALUES,
     COMPANION_PROOF_MIN_COMP_VALUES,
+    CONF_BLOWER_BALANCE_LEARNING,
+    CONF_BLOWER_BALANCE_RUNS,
+    CONF_BLOWER_BALANCE_START_SPREAD_F,
+    CONF_BLOWER_TRIALS_WHEN_HOME,
     CONF_FIREPLACE_BLOWER_CIRCULATION,
     CONF_FIREPLACE_ROOM_SENSOR,
     CONF_HEAT_SOURCE,
     CONF_HEATING_SYSTEM,
     CONF_MAIN_SENSOR_LOCATION,
+    CONF_ROOM_IDLE_MARGIN_F,
     CONF_SECOND_CLIMATE_ENTITY,
     CONF_SECOND_HEATING_SYSTEM,
     CONF_SECOND_MAIN_SENSOR_LOCATION,
@@ -87,6 +92,7 @@ from .const import (
     THERMOSTAT_SOURCE_MAIN,
     is_unavailable_state,
 )
+from .rooms import stored_rooms
 from .source_router import second_source_of
 from .temperature import is_sensor_stale, read_attribute_temp_f, read_sensor_state_f, stale_check_applies
 from .thermostat_recal import ThermostatRecal
@@ -669,6 +675,32 @@ def main_sensor_is_separate(config: Mapping[str, Any]) -> bool:
     )
 
 
+# Issue #1587: the zone settings of Configure > Rooms > Room settings, and the blower balancing ones among them.
+BLOWER_BALANCE_KEYS: frozenset[str] = frozenset(
+    {
+        CONF_BLOWER_BALANCE_LEARNING,
+        CONF_BLOWER_BALANCE_RUNS,
+        CONF_BLOWER_BALANCE_START_SPREAD_F,
+        CONF_BLOWER_TRIALS_WHEN_HOME,
+    }
+)
+ROOM_ZONE_SETTING_KEYS: frozenset[str] = frozenset({CONF_ROOM_IDLE_MARGIN_F, *BLOWER_BALANCE_KEYS})
+
+
+def forced_air_thermostats(config: Mapping[str, Any]) -> list[str]:
+    """The zone's forced-air thermostats from its settings: the main one when its heating system is forced air (the
+    default), then the saved second one when its heating system is. The facts ``AutomationEngine.forced_air_thermostat``
+    reads; empty for a radiators or underfloor zone."""
+    main = str(config.get("climate_entity") or "")
+    second = second_source_of(config, main, CONF_SECOND_CLIMATE_ENTITY)
+    out: list[str] = []
+    if main and config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR:
+        out.append(main)
+    if second is not None and config.get(CONF_SECOND_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR:
+        out.append(second)
+    return out
+
+
 def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
     """Whether the setting ``key`` means anything for the zone ``config`` (the Settings tab hides it otherwise; the
     settings payload sends this as ``applies``, so the dashboard keeps no copy of the rule).
@@ -677,7 +709,8 @@ def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
     rule ``main_sensor_remote`` reads them by); the second thermostat's settings (its heating system, its sensor
     location and the heat source) only while a second thermostat is saved (``second_source_of``). The fireplace blower
     option (Issue #1882) only with a fireplace-room sensor and a forced-air thermostat (the main one, or the saved
-    second one), the same facts ``AutomationEngine.forced_air_thermostat`` reads.
+    second one), the same facts ``AutomationEngine.forced_air_thermostat`` reads. The rooms' zone settings (Issue #1587)
+    only for a zone with rooms, the blower balancing ones only with a forced-air thermostat too.
     """
     has_second = second_source_of(config, str(config.get("climate_entity") or ""), CONF_SECOND_CLIMATE_ENTITY)
     if key == CONF_FIREPLACE_BLOWER_CIRCULATION:
@@ -686,6 +719,12 @@ def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
         main_fa = config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR
         second_fa = has_second is not None and config.get(CONF_SECOND_HEATING_SYSTEM) == HEATING_SYSTEM_FORCED_AIR
         return main_fa or second_fa
+    if key in ROOM_ZONE_SETTING_KEYS:
+        # Issue #1587: the rooms' zone settings mean something only for a zone with rooms; the blower ones only with
+        # a forced-air thermostat too (the options form also asks the thermostat for fan modes).
+        if not stored_rooms(config):
+            return False
+        return key not in BLOWER_BALANCE_KEYS or bool(forced_air_thermostats(config))
     if key in (CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE) and has_second is None:
         return False
     if key == CONF_MAIN_SENSOR_LOCATION:

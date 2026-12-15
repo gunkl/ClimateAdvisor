@@ -301,53 +301,87 @@
           "room_manage": "Gerir divisão"
         },
         "data_description": {
-          "room_manage": "Escolha uma divisão para editar ou adicione uma nova."
+          "room_manage": "Escolha uma divisão para editar, adicione uma nova ou abra Definições das divisões para todas as divisões desta zona."
         }
       },
       "rooms_add": {
         "title": "Adicionar uma divisão",
-        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode. O desvio do alvo, a prioridade e o equilíbrio são guardados já; o Climate Advisor começa a usá-los numa próxima versão.",
         "data": {
           "room_name": "Nome da divisão",
           "room_sensor": "Sensor de temperatura",
+          "room_target_offset": "Desvio do alvo",
+          "room_priority": "Prioridade",
+          "room_in_use": "Sinal de utilização",
+          "room_balance": "Equilibrar esta divisão",
+          "room_balance_entity": "Sinal de equilíbrio",
           "room_drives": "Orienta o termóstato",
           "room_when": "Quando orienta",
           "room_schedule_start": "Início do horário",
-          "room_schedule_end": "Fim do horário",
-          "room_occupancy": "Sensor de presença"
+          "room_schedule_end": "Fim do horário"
         },
         "data_description": {
           "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
           "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão.",
+          "room_target_offset": "Quanto o alvo desta divisão se afasta da faixa de conforto da zona, por exemplo -2 para um quarto mantido 2 graus mais fresco. Acompanha as mudanças de horário, sono, ausência e tarifa da zona. Um só termóstato serve todas as divisões, por isso um desvio grande pode deixar outras divisões demasiado quentes ou demasiado frias.",
+          "room_priority": "Quando as divisões em utilização não concordam, ganha a prioridade mais alta; as divisões com a mesma prioridade são calculadas em média.",
+          "room_in_use": "Opcional. Um sensor binário, interruptor auxiliar ou interruptor que está ligado enquanto a divisão está em utilização: movimento, presença ou a sua própria automação. Vazio significa sempre em utilização. A opção «Enquanto em uso» também o usa.",
+          "room_balance": "Incluir esta divisão quando o Climate Advisor iguala as divisões. Ligado por predefinição.",
+          "room_balance_entity": "Opcional. Um sensor binário, interruptor auxiliar ou interruptor: a divisão só é equilibrada enquanto ele está ligado. Se não puder ser lido, conta como ligado.",
           "room_drives": "Apenas conselhos, ou deixe esta divisão orientar o aquecimento, o arrefecimento ou ambos. O sensor principal da zona continua a decidir quando aquecer ou arrefecer.",
-          "room_when": "Sempre, segundo um horário, durante o período de sono ou enquanto o sensor de presença indicar que a divisão está em uso. Vazio significa sempre. Uma divisão que orienta o aquecimento e o arrefecimento durante o sono é o sensor do quarto.",
+          "room_when": "Sempre, segundo um horário, durante o período de sono ou enquanto a divisão está em utilização (o seu sinal de utilização está ligado). Vazio significa sempre. Uma divisão que orienta o aquecimento e o arrefecimento durante o sono é o sensor do quarto.",
           "room_schedule_start": "Para «Segundo um horário»: quando começa a orientar.",
-          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite.",
-          "room_occupancy": "Para «Enquanto em uso»: o sensor de presença ou interruptor da divisão."
+          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite."
         }
       },
       "rooms_edit": {
         "title": "Editar divisão",
-        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode. O desvio do alvo, a prioridade e o equilíbrio são guardados já; o Climate Advisor começa a usá-los numa próxima versão.",
         "data": {
           "room_name": "Nome da divisão",
           "room_sensor": "Sensor de temperatura",
+          "room_target_offset": "Desvio do alvo",
+          "room_priority": "Prioridade",
+          "room_in_use": "Sinal de utilização",
+          "room_balance": "Equilibrar esta divisão",
+          "room_balance_entity": "Sinal de equilíbrio",
           "delete_room": "Eliminar esta divisão",
           "room_drives": "Orienta o termóstato",
           "room_when": "Quando orienta",
           "room_schedule_start": "Início do horário",
-          "room_schedule_end": "Fim do horário",
-          "room_occupancy": "Sensor de presença"
+          "room_schedule_end": "Fim do horário"
         },
         "data_description": {
           "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
           "room_sensor": "O sensor de temperatura desta divisão. Cada sensor só pode pertencer a uma divisão.",
+          "room_target_offset": "Quanto o alvo desta divisão se afasta da faixa de conforto da zona, por exemplo -2 para um quarto mantido 2 graus mais fresco. Acompanha as mudanças de horário, sono, ausência e tarifa da zona. Um só termóstato serve todas as divisões, por isso um desvio grande pode deixar outras divisões demasiado quentes ou demasiado frias.",
+          "room_priority": "Quando as divisões em utilização não concordam, ganha a prioridade mais alta; as divisões com a mesma prioridade são calculadas em média.",
+          "room_in_use": "Opcional. Um sensor binário, interruptor auxiliar ou interruptor que está ligado enquanto a divisão está em utilização: movimento, presença ou a sua própria automação. Vazio significa sempre em utilização. A opção «Enquanto em uso» também o usa.",
+          "room_balance": "Incluir esta divisão quando o Climate Advisor iguala as divisões. Ligado por predefinição.",
+          "room_balance_entity": "Opcional. Um sensor binário, interruptor auxiliar ou interruptor: a divisão só é equilibrada enquanto ele está ligado. Se não puder ser lido, conta como ligado.",
           "delete_room": "Ative e envie para eliminar esta divisão.",
           "room_drives": "Apenas conselhos, ou deixe esta divisão orientar o aquecimento, o arrefecimento ou ambos. O sensor principal da zona continua a decidir quando aquecer ou arrefecer.",
-          "room_when": "Sempre, segundo um horário, durante o período de sono ou enquanto o sensor de presença indicar que a divisão está em uso. Vazio significa sempre. Uma divisão que orienta o aquecimento e o arrefecimento durante o sono é o sensor do quarto.",
+          "room_when": "Sempre, segundo um horário, durante o período de sono ou enquanto a divisão está em utilização (o seu sinal de utilização está ligado). Vazio significa sempre. Uma divisão que orienta o aquecimento e o arrefecimento durante o sono é o sensor do quarto.",
           "room_schedule_start": "Para «Segundo um horário»: quando começa a orientar.",
-          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite.",
-          "room_occupancy": "Para «Enquanto em uso»: o sensor de presença ou interruptor da divisão."
+          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite."
+        }
+      },
+      "rooms_settings": {
+        "title": "Definições das divisões",
+        "description": "Definições para todas as divisões desta zona. O Climate Advisor guarda-as já e começa a usá-las numa próxima versão. As definições da ventoinha aparecem quando a zona tem aquecimento ou arrefecimento por ar forçado e o termóstato consegue pôr a ventoinha a funcionar sozinha.",
+        "data": {
+          "room_idle_margin_f": "Margem de divisão vazia",
+          "blower_balance_learning": "Aprendizagem do equilíbrio com ventoinha",
+          "blower_balance_runs": "Equilíbrio com ventoinha",
+          "blower_balance_start_spread_f": "Início do equilíbrio com ventoinha",
+          "blower_trials_when_home": "Testes da ventoinha em casa"
+        },
+        "data_description": {
+          "room_idle_margin_f": "Quanto uma divisão que não está em utilização se pode afastar do seu próprio alvo antes de o Climate Advisor a ter em conta, para que um quarto de hóspedes vazio não seja perseguido mas nunca fique demasiado frio ou quente. 2 °F (1,1 °C) por predefinição.",
+          "blower_balance_learning": "Aprender se pôr só a ventoinha do aquecimento a funcionar aproxima as divisões dos seus alvos, com testes curtos enquanto a casa está vazia, e publicar o resultado para as suas próprias automações. Só zonas de ar forçado com divisões. Ligado por predefinição.",
+          "blower_balance_runs": "Deixar o Climate Advisor pôr a ventoinha do aquecimento a funcionar quando as divisões se afastam e a aprendizagem diz que a ventoinha ajuda. Desligue para manter só a aprendizagem para as suas próprias automações. Ligado por predefinição.",
+          "blower_balance_start_spread_f": "Quanto as divisões têm de estar, em média, afastadas dos seus alvos antes de começar um equilíbrio com ventoinha. 2 °F (1,1 °C) por predefinição.",
+          "blower_trials_when_home": "Permitir também os testes da ventoinha quando há pessoas em casa, para casas raramente vazias. Desligado por predefinição, por isso os testes só correm enquanto a casa está vazia."
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra.",
       "second_source_same_as_main": "O segundo termóstato tem de ser diferente do termóstato principal.",
       "room_schedule_invalid": "Escolha uma hora de início e uma de fim diferentes.",
-      "room_occupancy_required": "Escolha o sensor de presença da divisão.",
+      "room_occupancy_required": "Escolha o sinal de utilização da divisão.",
+      "room_offset_large_warning": "Um só termóstato aquece e arrefece todas as divisões, por isso um desvio tão grande pode deixar outras divisões demasiado quentes ou demasiado frias. Envie novamente para manter.",
       "room_sleep_duplicate": "Outra divisão já orienta o aquecimento e o arrefecimento durante o sono. Só uma divisão pode ser o sensor do quarto."
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration}: a janela de contexto ({setting}) é de {value} tokens. Contém a pergunta e a resposta, por isso precisa de pelo menos {required}.",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ Adicionar uma divisão",
-    "rooms_full_notice": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra."
+    "rooms_full_notice": "Esta zona tem o máximo de divisões permitido ({max}). Elimine uma divisão para adicionar outra.",
+    "room_zone_settings": "Definições das divisões"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "Segundo um horário",
         "sleep": "Durante o sono",
         "occupancy": "Enquanto em uso"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "Alta",
+        "normal": "Normal",
+        "low": "Baixa"
       }
     }
   },

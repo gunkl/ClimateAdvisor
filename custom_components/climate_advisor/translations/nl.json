@@ -301,53 +301,87 @@
           "room_manage": "Kamer beheren"
         },
         "data_description": {
-          "room_manage": "Kies een kamer om te bewerken, of voeg een nieuwe toe."
+          "room_manage": "Kies een kamer om te bewerken, voeg een nieuwe toe of open Kamerinstellingen voor alle kamers van deze zone."
         }
       },
       "rooms_add": {
         "title": "Kamer toevoegen",
-        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel.",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel. Doelverschuiving, prioriteit en balanceren worden nu al opgeslagen; Climate Advisor gaat ze in een volgende versie gebruiken.",
         "data": {
           "room_name": "Kamernaam",
           "room_sensor": "Temperatuursensor",
+          "room_target_offset": "Doelverschuiving",
+          "room_priority": "Prioriteit",
+          "room_in_use": "In-gebruik-signaal",
+          "room_balance": "Deze kamer balanceren",
+          "room_balance_entity": "Balanceersignaal",
           "room_drives": "Stuurt de thermostaat",
           "room_when": "Wanneer het stuurt",
           "room_schedule_start": "Begin van het schema",
-          "room_schedule_end": "Einde van het schema",
-          "room_occupancy": "Aanwezigheidssensor"
+          "room_schedule_end": "Einde van het schema"
         },
         "data_description": {
           "room_name": "Een korte naam zoals 'Kantoor', maximaal {max_len} tekens, anders dan je andere kamers.",
           "room_sensor": "De temperatuursensor in deze kamer. Elke sensor kan maar bij één kamer horen.",
+          "room_target_offset": "Hoe ver het doel van deze kamer van het comfortbereik van de zone ligt, bijvoorbeeld -2 voor een slaapkamer die 2 graden koeler blijft. Het volgt de wisselingen van de zone voor schema, slapen, afwezigheid en tariefperiodes. Eén thermostaat bedient alle kamers, dus een grote verschuiving kan andere kamers te warm of te koud laten.",
+          "room_priority": "Als kamers in gebruik iets anders nodig hebben, wint de hoogste prioriteit; kamers met dezelfde prioriteit worden gemiddeld.",
+          "room_in_use": "Optioneel. Een binaire sensor, schakelhelper of schakelaar die aan staat zolang de kamer in gebruik is: beweging, aanwezigheid of je eigen automatisering. Leeg betekent altijd in gebruik. Sturen „Zolang in gebruik” gebruikt het ook.",
+          "room_balance": "Deze kamer meenemen als Climate Advisor de kamers gelijk trekt. Standaard aan.",
+          "room_balance_entity": "Optioneel. Een binaire sensor, schakelhelper of schakelaar: de kamer wordt alleen gebalanceerd zolang die aan staat. Als hij niet te lezen is, telt hij als aan.",
           "room_drives": "Alleen advies, of laat deze kamer verwarmen, koelen of beide sturen. De hoofdsensor van de zone beslist nog steeds wanneer er verwarmd of gekoeld wordt.",
-          "room_when": "Altijd, volgens een schema, tijdens de slaapperiode of zolang de aanwezigheidssensor zegt dat de kamer in gebruik is. Leeg betekent altijd. Een kamer die tijdens het slapen verwarmen en koelen stuurt, is de slaapkamersensor.",
+          "room_when": "Altijd, volgens een schema, tijdens de slaapperiode of zolang de kamer in gebruik is (het in-gebruik-signaal staat aan). Leeg betekent altijd. Een kamer die tijdens het slapen verwarmen en koelen stuurt, is de slaapkamersensor.",
           "room_schedule_start": "Voor \"Volgens een schema\": wanneer het sturen begint.",
-          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn.",
-          "room_occupancy": "Voor \"Zolang in gebruik\": de aanwezigheidssensor of schakelaar van de kamer."
+          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn."
         }
       },
       "rooms_edit": {
         "title": "Kamer bewerken",
-        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel.",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel. Doelverschuiving, prioriteit en balanceren worden nu al opgeslagen; Climate Advisor gaat ze in een volgende versie gebruiken.",
         "data": {
           "room_name": "Kamernaam",
           "room_sensor": "Temperatuursensor",
+          "room_target_offset": "Doelverschuiving",
+          "room_priority": "Prioriteit",
+          "room_in_use": "In-gebruik-signaal",
+          "room_balance": "Deze kamer balanceren",
+          "room_balance_entity": "Balanceersignaal",
           "delete_room": "Deze kamer verwijderen",
           "room_drives": "Stuurt de thermostaat",
           "room_when": "Wanneer het stuurt",
           "room_schedule_start": "Begin van het schema",
-          "room_schedule_end": "Einde van het schema",
-          "room_occupancy": "Aanwezigheidssensor"
+          "room_schedule_end": "Einde van het schema"
         },
         "data_description": {
           "room_name": "Een korte naam zoals 'Kantoor', maximaal {max_len} tekens, anders dan je andere kamers.",
           "room_sensor": "De temperatuursensor in deze kamer. Elke sensor kan maar bij één kamer horen.",
+          "room_target_offset": "Hoe ver het doel van deze kamer van het comfortbereik van de zone ligt, bijvoorbeeld -2 voor een slaapkamer die 2 graden koeler blijft. Het volgt de wisselingen van de zone voor schema, slapen, afwezigheid en tariefperiodes. Eén thermostaat bedient alle kamers, dus een grote verschuiving kan andere kamers te warm of te koud laten.",
+          "room_priority": "Als kamers in gebruik iets anders nodig hebben, wint de hoogste prioriteit; kamers met dezelfde prioriteit worden gemiddeld.",
+          "room_in_use": "Optioneel. Een binaire sensor, schakelhelper of schakelaar die aan staat zolang de kamer in gebruik is: beweging, aanwezigheid of je eigen automatisering. Leeg betekent altijd in gebruik. Sturen „Zolang in gebruik” gebruikt het ook.",
+          "room_balance": "Deze kamer meenemen als Climate Advisor de kamers gelijk trekt. Standaard aan.",
+          "room_balance_entity": "Optioneel. Een binaire sensor, schakelhelper of schakelaar: de kamer wordt alleen gebalanceerd zolang die aan staat. Als hij niet te lezen is, telt hij als aan.",
           "delete_room": "Schakel in en verstuur om deze kamer te verwijderen.",
           "room_drives": "Alleen advies, of laat deze kamer verwarmen, koelen of beide sturen. De hoofdsensor van de zone beslist nog steeds wanneer er verwarmd of gekoeld wordt.",
-          "room_when": "Altijd, volgens een schema, tijdens de slaapperiode of zolang de aanwezigheidssensor zegt dat de kamer in gebruik is. Leeg betekent altijd. Een kamer die tijdens het slapen verwarmen en koelen stuurt, is de slaapkamersensor.",
+          "room_when": "Altijd, volgens een schema, tijdens de slaapperiode of zolang de kamer in gebruik is (het in-gebruik-signaal staat aan). Leeg betekent altijd. Een kamer die tijdens het slapen verwarmen en koelen stuurt, is de slaapkamersensor.",
           "room_schedule_start": "Voor \"Volgens een schema\": wanneer het sturen begint.",
-          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn.",
-          "room_occupancy": "Voor \"Zolang in gebruik\": de aanwezigheidssensor of schakelaar van de kamer."
+          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn."
+        }
+      },
+      "rooms_settings": {
+        "title": "Kamerinstellingen",
+        "description": "Instellingen voor alle kamers van deze zone. Climate Advisor slaat ze nu al op en gaat ze in een volgende versie gebruiken. De ventilatorinstellingen verschijnen als de zone luchtverwarming of -koeling heeft en de thermostaat zijn ventilator los kan laten draaien.",
+        "data": {
+          "room_idle_margin_f": "Marge lege kamer",
+          "blower_balance_learning": "Ventilatorbalanceren leren",
+          "blower_balance_runs": "Ventilatorbalanceren uitvoeren",
+          "blower_balance_start_spread_f": "Start ventilatorbalanceren",
+          "blower_trials_when_home": "Ventilatortests als je thuis bent"
+        },
+        "data_description": {
+          "room_idle_margin_f": "Hoe ver een kamer die niet in gebruik is voorbij haar eigen doel mag afdrijven voordat Climate Advisor haar meetelt, zodat een lege logeerkamer niet wordt nagejaagd maar nooit te koud of te warm wordt. Standaard 2 °F (1,1 °C).",
+          "blower_balance_learning": "Leren of de ventilator van de verwarming los laten draaien de kamers dichter bij hun doel brengt, met korte testrondes zolang het huis leeg is, en de uitkomst publiceren voor je eigen automatiseringen. Alleen zones met luchtverwarming en kamers. Standaard aan.",
+          "blower_balance_runs": "Climate Advisor de ventilator van de verwarming laten draaien als de kamers uit elkaar lopen en het geleerde zegt dat de ventilator helpt. Zet het uit om alleen het leren te houden voor je eigen automatiseringen. Standaard aan.",
+          "blower_balance_start_spread_f": "Hoe ver de kamers gemiddeld van hun doel moeten liggen voordat ventilatorbalanceren start. Standaard 2 °F (1,1 °C).",
+          "blower_trials_when_home": "De ventilatortests ook toestaan als er mensen thuis zijn, voor huizen die zelden leeg zijn. Standaard uit, dus tests draaien alleen als het huis leeg is."
         }
       },
       "sensors": {
@@ -662,7 +696,8 @@
       "rooms_max_reached": "Deze zone heeft het maximale aantal kamers ({max}). Verwijder een kamer om er een toe te voegen.",
       "second_source_same_as_main": "De tweede thermostaat moet een andere thermostaat zijn dan de hoofdthermostaat.",
       "room_schedule_invalid": "Kies een begin- en eindtijd die verschillen.",
-      "room_occupancy_required": "Kies de aanwezigheidssensor van de kamer.",
+      "room_occupancy_required": "Kies het in-gebruik-signaal van de kamer.",
+      "room_offset_large_warning": "Eén thermostaat verwarmt en koelt alle kamers, dus zo’n grote verschuiving kan andere kamers te warm of te koud laten. Verstuur opnieuw om dit te behouden.",
       "room_sleep_duplicate": "Een andere kamer stuurt al verwarmen en koelen tijdens het slapen. Maar één kamer kan de slaapkamersensor zijn."
     }
   },
@@ -789,7 +824,8 @@
     "ai_limit_combined": "{integration}: het contextvenster ({setting}) is {value} tokens. Het bevat zowel de vraag als het antwoord, dus er zijn minstens {required} nodig.",
     "room_summary": "{name} — {sensor}",
     "room_add_new": "+ Kamer toevoegen",
-    "rooms_full_notice": "Deze zone heeft het maximale aantal kamers ({max}). Verwijder een kamer om er een toe te voegen."
+    "rooms_full_notice": "Deze zone heeft het maximale aantal kamers ({max}). Verwijder een kamer om er een toe te voegen.",
+    "room_zone_settings": "Kamerinstellingen"
   },
   "entity": {
     "binary_sensor": {
@@ -1101,6 +1137,13 @@
         "schedule": "Volgens een schema",
         "sleep": "Tijdens het slapen",
         "occupancy": "Zolang in gebruik"
+      }
+    },
+    "room_priority": {
+      "options": {
+        "high": "Hoog",
+        "normal": "Normaal",
+        "low": "Laag"
       }
     }
   },

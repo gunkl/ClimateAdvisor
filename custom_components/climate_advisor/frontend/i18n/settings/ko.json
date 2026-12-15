@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "예보 데이터에 사용하는 날씨 통합입니다. 날씨 유형 분류와 이후의 모든 자동화 판단에 영향을 줍니다.",
   "settings.weather_entity.label": "날씨 서비스",
   "settings.welcome_home_debounce_seconds.description": "귀가 환영 알림 사이의 최소 간격입니다. 이 시간 안에 누군가 나갔다가 돌아오면 알림이 억제됩니다. 0으로 설정하면 항상 알립니다.",
-  "settings.welcome_home_debounce_seconds.label": "귀가 환영 알림 대기 시간"
+  "settings.welcome_home_debounce_seconds.label": "귀가 환영 알림 대기 시간",
+  "settings.room_idle_margin_f.description": "사용 중이 아닌 방이 자기 목표에서 얼마나 벗어나야 Climate Advisor가 고려하는지입니다. 빈 손님방을 쫓아다니지는 않지만 너무 춥거나 덥게 두지도 않습니다.",
+  "settings.room_idle_margin_f.label": "빈 방 여유 폭",
+  "settings.blower_balance_learning.description": "난방 송풍기만 돌리면 방들이 목표에 가까워지는지 외출 중 짧은 시험 운전으로 학습하고, 결과를 직접 만든 자동화용으로 게시합니다. 방이 있는 온풍식 구역만 해당합니다. 기본값은 켜짐입니다.",
+  "settings.blower_balance_learning.label": "송풍기 균형 조절 학습",
+  "settings.blower_balance_runs.description": "방들의 온도가 벌어지고 학습 결과 송풍기가 도움이 될 때 Climate Advisor가 난방 송풍기를 돌립니다. 끄면 학습만 직접 만든 자동화용으로 남습니다. 기본값은 켜짐입니다.",
+  "settings.blower_balance_runs.label": "송풍기 균형 조절 운전",
+  "settings.blower_balance_start_spread_f.description": "송풍기 균형 조절 운전을 시작하기 전에 방들이 목표에서 평균 얼마나 벗어나 있어야 하는지입니다.",
+  "settings.blower_balance_start_spread_f.label": "송풍기 균형 조절 시작",
+  "settings.blower_trials_when_home.description": "집이 비는 일이 드문 가정을 위해 사람이 집에 있을 때도 송풍기 시험을 허용합니다. 기본값은 꺼짐이므로 시험은 외출 중에만 합니다.",
+  "settings.blower_trials_when_home.label": "재실 중 송풍기 시험"
 }

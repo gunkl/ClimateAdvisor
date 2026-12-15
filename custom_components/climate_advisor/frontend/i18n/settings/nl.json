@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "De weerintegratie die voor verwachtingsgegevens wordt gebruikt. Bepaalt de indeling van het dagtype en alle daaropvolgende automatiseringsbeslissingen.",
   "settings.weather_entity.label": "Weerdienst",
   "settings.welcome_home_debounce_seconds.description": "Minimale tijd tussen welkom-thuismeldingen. Als iemand weggaat en binnen dit venster terugkomt, wordt de melding onderdrukt. Stel in op 0 om altijd te melden.",
-  "settings.welcome_home_debounce_seconds.label": "Rustperiode ‘Welkom thuis’"
+  "settings.welcome_home_debounce_seconds.label": "Rustperiode ‘Welkom thuis’",
+  "settings.room_idle_margin_f.description": "Hoe ver een kamer die niet in gebruik is voorbij haar eigen doel mag afdrijven voordat Climate Advisor haar meetelt, zodat een lege logeerkamer niet wordt nagejaagd maar nooit te koud of te warm wordt.",
+  "settings.room_idle_margin_f.label": "Marge lege kamer",
+  "settings.blower_balance_learning.description": "Leren of de ventilator van de verwarming los laten draaien de kamers dichter bij hun doel brengt, met korte testrondes zolang het huis leeg is, en de uitkomst publiceren voor je eigen automatiseringen. Alleen zones met luchtverwarming en kamers. Standaard aan.",
+  "settings.blower_balance_learning.label": "Ventilatorbalanceren leren",
+  "settings.blower_balance_runs.description": "Climate Advisor de ventilator van de verwarming laten draaien als de kamers uit elkaar lopen en het geleerde zegt dat de ventilator helpt. Zet het uit om alleen het leren te houden voor je eigen automatiseringen. Standaard aan.",
+  "settings.blower_balance_runs.label": "Ventilatorbalanceren uitvoeren",
+  "settings.blower_balance_start_spread_f.description": "Hoe ver de kamers gemiddeld van hun doel moeten liggen voordat ventilatorbalanceren start.",
+  "settings.blower_balance_start_spread_f.label": "Start ventilatorbalanceren",
+  "settings.blower_trials_when_home.description": "De ventilatortests ook toestaan als er mensen thuis zijn, voor huizen die zelden leeg zijn. Standaard uit, dus tests draaien alleen als het huis leeg is.",
+  "settings.blower_trials_when_home.label": "Ventilatortests als je thuis bent"
 }

@@ -23,7 +23,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from . import i18n, room_steering
+from . import i18n, room_steering, room_targets
 from .classifier import DayClassification
 from .code_words import band_w, day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
 from .const import (
@@ -8624,10 +8624,12 @@ class AutomationEngine:
         return value_f if remote_reading_fresh(state, sensor, now_utc) else None
 
     def _room_is_active(self, room: Mapping[str, Any], now_local: datetime) -> bool:
-        """Whether the room's ``when`` lets it steer now (its schedule, the sleep window or its occupancy entity)."""
-        occupancy = room.get(room_steering.CONF_OCCUPANCY_ENTITY)
+        """Whether the room's ``when`` lets it steer now (its schedule, the sleep window or its in-use entity)."""
+        # Issue #1587: "While in use" reads the room's one in-use entity (a room saved before 1.0.40 holds it as
+        # ``occupancy_entity``; room_targets.room_in_use_entity reads both).
+        occupancy = room_targets.room_in_use_entity(room)
         occupancy_state: str | None = None
-        if isinstance(occupancy, str) and occupancy:
+        if occupancy:
             live = self.hass.states.get(occupancy)
             occupancy_state = getattr(live, "state", None) if live is not None else None
         return room_steering.room_when_active(

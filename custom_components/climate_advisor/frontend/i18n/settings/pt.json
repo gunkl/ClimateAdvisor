@@ -333,5 +333,15 @@
   "settings.weather_entity.description": "A integração meteorológica usada para os dados de previsão. Determina a classificação do tipo de dia e todas as decisões de automatização seguintes.",
   "settings.weather_entity.label": "Serviço meteorológico",
   "settings.welcome_home_debounce_seconds.description": "Tempo mínimo entre notificações de boas-vindas a casa. Se alguém sair e regressar dentro desta janela, a notificação é suprimida. Defina 0 para notificar sempre.",
-  "settings.welcome_home_debounce_seconds.label": "Período de silêncio de boas-vindas"
+  "settings.welcome_home_debounce_seconds.label": "Período de silêncio de boas-vindas",
+  "settings.room_idle_margin_f.description": "Quanto uma divisão que não está em utilização se pode afastar do seu próprio alvo antes de o Climate Advisor a ter em conta, para que um quarto de hóspedes vazio não seja perseguido mas nunca fique demasiado frio ou quente.",
+  "settings.room_idle_margin_f.label": "Margem de divisão vazia",
+  "settings.blower_balance_learning.description": "Aprender se pôr só a ventoinha do aquecimento a funcionar aproxima as divisões dos seus alvos, com testes curtos enquanto a casa está vazia, e publicar o resultado para as suas próprias automações. Só zonas de ar forçado com divisões. Ligado por predefinição.",
+  "settings.blower_balance_learning.label": "Aprendizagem do equilíbrio com ventoinha",
+  "settings.blower_balance_runs.description": "Deixar o Climate Advisor pôr a ventoinha do aquecimento a funcionar quando as divisões se afastam e a aprendizagem diz que a ventoinha ajuda. Desligue para manter só a aprendizagem para as suas próprias automações. Ligado por predefinição.",
+  "settings.blower_balance_runs.label": "Equilíbrio com ventoinha",
+  "settings.blower_balance_start_spread_f.description": "Quanto as divisões têm de estar, em média, afastadas dos seus alvos antes de começar um equilíbrio com ventoinha.",
+  "settings.blower_balance_start_spread_f.label": "Início do equilíbrio com ventoinha",
+  "settings.blower_trials_when_home.description": "Permitir também os testes da ventoinha quando há pessoas em casa, para casas raramente vazias. Desligado por predefinição, por isso os testes só correm enquanto a casa está vazia.",
+  "settings.blower_trials_when_home.label": "Testes da ventoinha em casa"
 }

@@ -367,7 +367,7 @@ async def test_the_rooms_form_writes_the_old_key_with_the_bedroom_room(make_hous
     result = await options.async_configure(
         result["flow_id"], {"room_name": "Den", "room_sensor": DOWN_A, "room_drives": "heat", "room_when": "occupancy"}
     )
-    assert result["errors"] == {"room_occupancy": "room_occupancy_required"}
+    assert result["errors"] == {"room_in_use": "room_occupancy_required"}  # #1587: the one In use signal
     result = await options.async_configure(
         result["flow_id"],
         {

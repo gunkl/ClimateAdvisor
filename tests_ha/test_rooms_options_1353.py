@@ -120,7 +120,7 @@ async def test_add_edit_delete_a_room_asks_for_a_reload_but_does_not_reload(make
     coordinator = house.ca_entry.runtime_data
 
     result = await _open_rooms(house)
-    assert _choices(result) == ["add_new"]
+    assert _choices(result) == ["add_new", "zone_settings"]  # #1587: Room settings is always last
     assert result["description_placeholders"] == {"count": "0", "max": str(MAX_ROOMS), "notice": ""}
     result = await _submit_room(house, result, "add_new", {"room_name": "  Office ", "room_sensor": OFFICE})
     _form(result, "rooms")  # back at the list
@@ -128,7 +128,7 @@ async def test_add_edit_delete_a_room_asks_for_a_reload_but_does_not_reload(make
     assert set(room) == {"id", "name", "sensor"}
     assert room["name"] == "Office" and room["sensor"] == OFFICE
     assert len(room["id"]) == 32 and int(room["id"], 16) >= 0
-    assert _choices(result) == [room["id"], "add_new"]
+    assert _choices(result) == [room["id"], "add_new", "zone_settings"]
     assert _labels(result)[0] == "Office — Office temperature", "the sensor's friendly name, not its entity id"
 
     # A later release stored a field this form does not show; an edit keeps it and keeps the id.
@@ -145,7 +145,7 @@ async def test_add_edit_delete_a_room_asks_for_a_reload_but_does_not_reload(make
     )
     _form(result, "rooms")
     assert house.ca_entry.data["rooms"] == []
-    assert _choices(result) == ["add_new"]
+    assert _choices(result) == ["add_new", "zone_settings"]  # #1587: Room settings is always last
 
     # The zone reads the rooms (R3a PR 3): the save raises the "reload needed" repair and leaves the running zone as it
     # was (no reload by itself; the room outputs appear with the reload).
@@ -230,7 +230,7 @@ async def test_a_zone_with_rooms_from_a_later_release_loads(make_house) -> None:
     house = await _house(make_house, rooms=rooms)
     assert house.ca_entry.state is ConfigEntryState.LOADED
     result = await _open_rooms(house)
-    assert _choices(result) == ["a" * 32, "add_new"]
+    assert _choices(result) == ["a" * 32, "add_new", "zone_settings"]
     assert house.ca_entry.data["rooms"] == rooms
 
 

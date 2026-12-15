@@ -194,15 +194,31 @@ Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids'
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Manage room** `room_manage` | Pick a room to edit, or add a new one. Rooms are listed as "name — sensor name". Add is not offered once the zone has 10 rooms; the screen says so. | None | One of your rooms, or Add a room |
+| **Manage room** `room_manage` | Pick a room to edit, add a new one, or open **Room settings** (below) for all of the zone's rooms. Rooms are listed as "name — sensor name". Add is not offered once the zone has 10 rooms; the screen says so. | None | One of your rooms, Add a room, or Room settings |
 | **Room name** `room_name` | A short name for the room, shown with its outputs. Surrounding spaces are removed. | Blank (required) | Up to 40 characters, one line, no invisible or control characters, different from the zone's other rooms (ignoring case) |
 | **Temperature sensor** `room_sensor` | The temperature sensor in this room. It cannot be the zone's main indoor sensor, its outdoor sensor or one of the thermostat's own sensors (the zone already reads those). A sensor with no device class is accepted when it reports a number in °F, °C or K, and each sensor can belong to one room only. The bedroom sensor (Sleep Indoor Temp Sensor) can also be a room. | None (required) | A temperature `sensor` |
+| **Target offset** `room_target_offset` | How far this room's target is from the zone's comfort range, in your unit: for example -2 for a bedroom kept 2 degrees cooler. It follows the zone's schedule, sleep, away and time-of-use changes. Any value is allowed; from 4 °F (2 °C) on the form warns once that one thermostat serves every room, so other rooms can end up too warm or too cold, and submitting again keeps it. Saved now; used from a coming release (Issue #1587). | 0 | Any number (a temperature difference) |
+| **Priority** `room_priority` | When rooms in use disagree, the higher priority wins; rooms of the same priority are averaged. Saved now; used from a coming release (Issue #1587). | Normal | High, Normal, Low |
+| **In use signal** `room_in_use` | The room's one "in use" on/off entity: motion, presence or a helper your own automations set. Empty means always in use. "While in use" steering (below) uses it: the room steers while it is on, and not while it is unavailable. A room that already steered "while in use" before 1.0.40 shows its occupancy sensor here. | Blank: always in use | A `binary_sensor`, `input_boolean` or `switch` |
+| **Balance this room** `room_balance` | Include this room when Climate Advisor evens out the rooms. Saved now; used from a coming release (Issue #1587). | On | On, Off |
+| **Balance signal** `room_balance_entity` | Optional on/off entity: the room balances only while this setting and the entity are both on. An entity that cannot be read counts as on. Saved now; used from a coming release (Issue #1587). | Blank: not used | A `binary_sensor`, `input_boolean` or `switch` |
 | **Steers the thermostat** `room_drives` | Advice only, or let this room steer heating, cooling or both. See [Rooms that steer the thermostat](#rooms-that-steer-the-thermostat-issue-1353). | Advice only | Advice only, Heating, Cooling, Heating and cooling |
-| **When it steers** `room_when` | When a steering room counts. Empty means always. A room set to steer heating and cooling during sleep is the zone's bedroom sensor. | Always | Always, On a schedule, During sleep, While in use |
+| **When it steers** `room_when` | When a steering room counts. Empty means always. "While in use" needs the room's **In use signal**. A room set to steer heating and cooling during sleep is the zone's bedroom sensor. | Always | Always, On a schedule, During sleep, While in use |
 | **Schedule start** `room_schedule_start` | For "On a schedule": the local time steering starts. | Blank | A time |
 | **Schedule end** `room_schedule_end` | For "On a schedule": the local time steering stops. It can be after midnight, and must differ from the start. | Blank | A time |
-| **Occupancy sensor** `room_occupancy` | For "While in use": the room counts while this is on. Unavailable counts as not in use. | Blank | A `binary_sensor` or `input_boolean` |
 | **Delete this room** `delete_room` | Turn on and submit to delete the room you are editing. Shown only when editing. | Off | On, Off |
+
+### Room settings (Issue #1587)
+
+**Room settings**, the last choice in the Rooms list, holds the settings for all of the zone's rooms. Climate Advisor saves them now (1.0.40) and starts using them in a coming release. Temperatures are shown in your unit and saved in °F. The blower settings appear only for a zone with forced-air heating or cooling whose thermostat can run its fan on its own (it lists fan modes); the Settings tab shows the room settings only for a zone with rooms. Design: [Release 5 in rooms-spec.md](rooms-spec.md#release-5-1587-rooms-with-their-own-targets-priority-in-use-and-blower-balancing).
+
+| Setting | What it does | Default | Values |
+|---|---|---|---|
+| **Empty Room Margin** `room_idle_margin_f` | How far past its own target a room that is not in use may drift before it counts, so an empty guest room is not chased but never gets too cold or too hot. | 2 °F (1.1 °C) | 0.5 to 10 °F (about 0.3 to 5.6 °C) |
+| **Blower Balancing Learning** `blower_balance_learning` | Learn whether running the furnace blower on its own brings the rooms closer to their targets, with short test runs while the home is away, and publish the result for your own automations. | On | On, Off |
+| **Blower Balancing Runs** `blower_balance_runs` | Let Climate Advisor run the furnace blower when the rooms drift apart and its learning says the blower helps. Off keeps only the learning, for your own automations. | On | On, Off |
+| **Blower Balancing Start** `blower_balance_start_spread_f` | How far the rooms must be from their targets, on average, before a blower balancing run starts. | 2 °F (1.1 °C) | 0.5 to 10 °F (about 0.3 to 5.6 °C) |
+| **Blower Tests While Home** `blower_trials_when_home` | Also allow the blower test runs while people are home, for homes that are rarely empty. Off: tests run only while the home is away. | Off | On, Off |
 
 ### Rooms that steer the thermostat (Issue #1353)
 

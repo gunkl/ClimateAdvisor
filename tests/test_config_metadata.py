@@ -74,6 +74,11 @@ EXPECTED_KEYS = {
     "fireplace_blower_circulation",  # Issue #1882
     "fireplace_heat_hold",  # Issue #1892
     "fireplace_room_sensor",  # Issue #1545
+    "room_idle_margin_f",  # Issue #1587 (step 1)
+    "blower_balance_learning",
+    "blower_balance_runs",
+    "blower_balance_start_spread_f",
+    "blower_trials_when_home",
     "outdoor_air_block_entity",  # Issue #1867
     "fan_state_entity",
     "fan_state_feedback",
@@ -174,7 +179,12 @@ _NOT_SETTINGS = {
     "room_when",
     "room_schedule_start",
     "room_schedule_end",
-    "room_occupancy",
+    # Issue #1587: a room's own target, priority, in-use and balancing fields (inside "rooms"), not zone settings
+    "room_target_offset",
+    "room_priority",
+    "room_in_use",
+    "room_balance",
+    "room_balance_entity",
 }
 _UNREGISTERED_NO_DEFAULT = {"github_repo", "github_token", "indoor_temp_entity", "outdoor_temp_entity"}
 
@@ -235,6 +245,8 @@ class TestDefaultsRegistry:
             "comfort_deadband_mild_f",
             "comfort_deadband_cool_f",
             "comfort_deadband_cold_f",
+            "room_idle_margin_f",  # Issue #1587
+            "blower_balance_start_spread_f",
         ):
             assert CONFIG_METADATA[key]["default"] == config_flow._DELTA_FIELDS_F[key][2], key
 

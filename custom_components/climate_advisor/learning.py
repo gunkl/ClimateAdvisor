@@ -2678,20 +2678,23 @@ class LearningEngine:
                         except ValueError, IndexError:
                             pass
 
+                    # The message leads with the action: raise or lower the comfort temperature by the usual
+                    # change. ``direction`` picks "raising"/"lowering"; ``has_hour`` adds the peak hour when known.
                     direction_word = "up" if up_count >= down_count else "down"
                     delta = i18n.TempDelta(avg_mag, self._temp_unit)
-                    if hour_counts:
-                        peak_hour = max(hour_counts, key=hour_counts.get)  # type: ignore[arg-type]
-                        detail = i18n.Msg(
-                            "learning.override_detail_peak", direction=direction_word, delta=delta, hour=peak_hour
-                        )
-                    else:
-                        detail = i18n.Msg("learning.override_detail", direction=direction_word, delta=delta)
+                    peak_hour = max(hour_counts, key=hour_counts.get) if hour_counts else None  # type: ignore[arg-type]
 
                     pairs.append(
                         (
                             suggestion_key,
-                            i18n.Msg("learning.suggestion.frequent_overrides", count=total_overrides, detail=detail),
+                            i18n.Msg(
+                                "learning.suggestion.frequent_overrides",
+                                count=total_overrides,
+                                direction=direction_word,
+                                delta=delta,
+                                hour="" if peak_hour is None else peak_hour,
+                                has_hour="no" if peak_hour is None else "yes",
+                            ),
                         )
                     )
                 else:

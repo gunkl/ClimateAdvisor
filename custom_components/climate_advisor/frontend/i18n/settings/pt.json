@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Quanto as divisões têm de estar, em média, afastadas dos seus alvos antes de começar um equilíbrio com ventoinha.",
   "settings.blower_balance_start_spread_f.label": "Início do equilíbrio com ventoinha",
   "settings.blower_trials_when_home.description": "Permitir também os testes da ventoinha quando há pessoas em casa, para casas raramente vazias. Desligado por predefinição, por isso os testes só correm enquanto a casa está vazia.",
-  "settings.blower_trials_when_home.label": "Testes da ventoinha em casa"
+  "settings.blower_trials_when_home.label": "Testes da ventoinha em casa",
+  "settings.group.rooms.title": "Divisões e equilíbrio",
+  "settings.group.rooms.blurb": "Quanto uma divisão vazia pode desviar-se, o equilíbrio com ventoinha e as definições próprias de cada divisão.",
+  "settings.rooms.heading": "Divisões desta zona",
+  "settings.rooms.sensor": "Sensor de temperatura",
+  "settings.rooms.steers": "Orienta o termóstato",
+  "settings.rooms.advice_only": "Não, apenas conselhos",
+  "settings.rooms.steers_value": "{drives, select, heat {Aquecimento} cool {Arrefecimento} other {Aquecimento e arrefecimento}}, {when, select, schedule {das {start} às {end}} sleep {durante o sono} occupancy {enquanto a divisão está em uso} other {sempre}}",
+  "settings.rooms.offset_none": "Nenhum, o objetivo da zona",
+  "settings.rooms.offset_value": "{dir, select, warmer {{offset} acima do objetivo da zona} other {{offset} abaixo do objetivo da zona}}",
+  "settings.rooms.in_use": "Sinal de uso",
+  "settings.rooms.in_use_always": "Nenhum, sempre em uso",
+  "settings.rooms.balance": "Equilíbrio",
+  "settings.rooms.balance_entity": "Sinal de ligar/desligar do equilíbrio",
+  "settings.rooms.not_used": "Não usado"
 }

@@ -1,8 +1,9 @@
 """Read-only REST views for the new dashboard (Issue #1230 R5).
 
 ``GET /api/climate_advisor/settings_extra`` carries what the new dashboard shows that no other endpoint
-does: which settings differ from their defaults, the time-of-use cost schedules, whether the GitHub issue
-integration is set up, and whether saved settings are waiting for a reload (the shell's banner).
+does: which settings differ from their defaults, the time-of-use cost schedules, each room's own settings (Issue
+#1911), whether the GitHub issue integration is set up, and whether saved settings are waiting for a reload (the
+shell's banner).
 
 Registration is deliberately NOT done here (R5 does not touch ``api.py`` / ``__init__.py``); at merge
 time add ``DASHBOARD_VIEWS`` next to ``API_VIEWS`` where the views are registered
@@ -22,6 +23,9 @@ from homeassistant.components.http import HomeAssistantView
 from . import log_capture
 from .api import _ambiguous_zone_payload, _error_body, _get_coordinator
 from .const import CONF_GITHUB_REPO, CONF_GITHUB_TOKEN, CONFIG_METADATA, DOMAIN
+from .room_steering import CONF_SCHEDULE_END, CONF_SCHEDULE_START, WHEN_SCHEDULE, parse_clock, room_drives, room_when
+from .room_targets import room_settings_view
+from .rooms import stored_rooms
 from .scheduler import schedule_from_dict, schedule_to_dict
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 
@@ -57,6 +61,35 @@ def _display(value: Any, meta: dict[str, Any], unit: str) -> tuple[Any, str | No
     return value, None
 
 
+def _clock(value: object) -> str | None:
+    """A stored ``HH:MM[:SS]`` as ``HH:MM``; None when it is missing or not a time."""
+    parsed = parse_clock(value)
+    return f"{parsed.hour:02d}:{parsed.minute:02d}" if parsed is not None else None
+
+
+def room_settings_entry(room: dict[str, Any], unit: str) -> dict[str, Any]:
+    """One room's settings as the Settings tab shows them (Issue #1911): read-only, each field already resolved to
+    the value in force (a missing field is its default), the target offset in ``unit`` (a difference).
+
+    ``drives`` is None for an advice-only room (then ``when`` and the schedule are None too). The in-use signal is
+    ``room_targets.room_in_use_entity``, so a room saved before 1.0.40 shows its steering ``occupancy_entity``.
+    """
+    drives = room_drives(room)
+    when = room_when(room) if drives is not None else None
+    on_schedule = when == WHEN_SCHEDULE
+    sensor = room.get("sensor")
+    return {
+        "name": str(room.get("name") or ""),
+        "sensor": sensor if isinstance(sensor, str) and sensor else None,
+        "drives": drives,
+        "when": when,
+        "schedule_start": _clock(room.get(CONF_SCHEDULE_START)) if on_schedule else None,
+        "schedule_end": _clock(room.get(CONF_SCHEDULE_END)) if on_schedule else None,
+        **room_settings_view(room, unit),
+        "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+    }
+
+
 def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
     """Pure builder (unit-testable without a coordinator)."""
     unit = config.get("temp_unit", FAHRENHEIT)
@@ -86,6 +119,7 @@ def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
     return {
         "changed": changed,
         "schedules": schedules,
+        "rooms": [room_settings_entry(room, unit) for room in stored_rooms(config)],
         "github": {
             "repo": repo,
             "token_set": bool(config.get(CONF_GITHUB_TOKEN)),
@@ -107,7 +141,7 @@ def _reload_needed(hass: Any, entry_id: str) -> bool:
 
 
 class ClimateAdvisorSettingsExtraView(HomeAssistantView):
-    """GET /api/climate_advisor/settings_extra - changed-from-default, TOU schedules, GitHub status."""
+    """GET /api/climate_advisor/settings_extra - changed-from-default, TOU schedules, rooms, GitHub status."""
 
     url = API_SETTINGS_EXTRA
     name = "api:climate_advisor:settings_extra"

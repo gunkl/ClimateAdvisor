@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Cuánto deben alejarse de sus objetivos las habitaciones, de media, antes de que empiece un equilibrado con ventilador.",
   "settings.blower_balance_start_spread_f.label": "Inicio del equilibrado con ventilador",
   "settings.blower_trials_when_home.description": "Permitir también las pruebas del ventilador cuando hay gente en casa, para hogares que rara vez están vacíos. Desactivado de forma predeterminada, así que las pruebas solo se hacen mientras la casa está vacía.",
-  "settings.blower_trials_when_home.label": "Pruebas del ventilador en casa"
+  "settings.blower_trials_when_home.label": "Pruebas del ventilador en casa",
+  "settings.group.rooms.title": "Habitaciones y equilibrado",
+  "settings.group.rooms.blurb": "Cuánto puede desviarse una habitación vacía, el equilibrado con ventilador y los ajustes propios de cada habitación.",
+  "settings.rooms.heading": "Habitaciones de esta zona",
+  "settings.rooms.sensor": "Sensor de temperatura",
+  "settings.rooms.steers": "Dirige el termostato",
+  "settings.rooms.advice_only": "No, solo consejos",
+  "settings.rooms.steers_value": "{drives, select, heat {Calefacción} cool {Refrigeración} other {Calefacción y refrigeración}}, {when, select, schedule {de {start} a {end}} sleep {durante el sueño} occupancy {mientras la habitación está en uso} other {siempre}}",
+  "settings.rooms.offset_none": "Ninguno, el objetivo de la zona",
+  "settings.rooms.offset_value": "{dir, select, warmer {{offset} más que el objetivo de la zona} other {{offset} menos que el objetivo de la zona}}",
+  "settings.rooms.in_use": "Señal de uso",
+  "settings.rooms.in_use_always": "Ninguna, siempre en uso",
+  "settings.rooms.balance": "Equilibrado",
+  "settings.rooms.balance_entity": "Señal de encendido/apagado del equilibrado",
+  "settings.rooms.not_used": "No se usa"
 }

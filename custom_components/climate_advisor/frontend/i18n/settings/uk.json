@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Наскільки в середньому кімнати мають відхилитися від своїх цілей, щоб почалося вирівнювання вентилятором.",
   "settings.blower_balance_start_spread_f.label": "Поріг вирівнювання вентилятором",
   "settings.blower_trials_when_home.description": "Дозволити тести вентилятора й тоді, коли вдома є люди, для домівок, що рідко бувають порожніми. Типово вимкнено, тож тести відбуваються лише під час відсутності.",
-  "settings.blower_trials_when_home.label": "Тести вентилятора, коли вдома"
+  "settings.blower_trials_when_home.label": "Тести вентилятора, коли вдома",
+  "settings.group.rooms.title": "Кімнати та вирівнювання",
+  "settings.group.rooms.blurb": "Наскільки може відхилятися порожня кімната, вирівнювання вентилятором і власні налаштування кожної кімнати.",
+  "settings.rooms.heading": "Кімнати цієї зони",
+  "settings.rooms.sensor": "Датчик температури",
+  "settings.rooms.steers": "Керує термостатом",
+  "settings.rooms.advice_only": "Ні, лише поради",
+  "settings.rooms.steers_value": "{drives, select, heat {Опалення} cool {Охолодження} other {Опалення й охолодження}}, {when, select, schedule {з {start} до {end}} sleep {під час сну} occupancy {поки кімната використовується} other {завжди}}",
+  "settings.rooms.offset_none": "Немає, ціль зони",
+  "settings.rooms.offset_value": "{dir, select, warmer {на {offset} тепліше за ціль зони} other {на {offset} прохолодніше за ціль зони}}",
+  "settings.rooms.in_use": "Сигнал використання",
+  "settings.rooms.in_use_always": "Немає, завжди використовується",
+  "settings.rooms.balance": "Вирівнювання",
+  "settings.rooms.balance_entity": "Сигнал увімк./вимк. вирівнювання",
+  "settings.rooms.not_used": "Не використовується"
 }

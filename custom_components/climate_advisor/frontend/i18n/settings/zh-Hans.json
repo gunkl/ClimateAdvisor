@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "各房间平均偏离目标多少时才开始风机平衡运行。",
   "settings.blower_balance_start_spread_f.label": "风机平衡启动",
   "settings.blower_trials_when_home.description": "对于很少无人的家庭，在有人在家时也允许风机测试。默认关闭，因此测试只在离家时进行。",
-  "settings.blower_trials_when_home.label": "在家时风机测试"
+  "settings.blower_trials_when_home.label": "在家时风机测试",
+  "settings.group.rooms.title": "房间与平衡",
+  "settings.group.rooms.blurb": "空房间可偏离多少、风机平衡，以及每个房间自己的设置。",
+  "settings.rooms.heading": "本区域的房间",
+  "settings.rooms.sensor": "温度传感器",
+  "settings.rooms.steers": "调节温控器",
+  "settings.rooms.advice_only": "否，仅提供建议",
+  "settings.rooms.steers_value": "{drives, select, heat {制热} cool {制冷} other {制热和制冷}}, {when, select, schedule {{start} 至 {end}} sleep {睡眠期间} occupancy {房间使用时} other {始终}}",
+  "settings.rooms.offset_none": "无，即区域目标",
+  "settings.rooms.offset_value": "{dir, select, warmer {比区域目标高 {offset}} other {比区域目标低 {offset}}}",
+  "settings.rooms.in_use": "使用信号",
+  "settings.rooms.in_use_always": "无，始终视为使用中",
+  "settings.rooms.balance": "平衡",
+  "settings.rooms.balance_entity": "平衡开关信号",
+  "settings.rooms.not_used": "未使用"
 }

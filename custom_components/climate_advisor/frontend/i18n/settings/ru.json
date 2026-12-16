@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Насколько в среднем комнаты должны отойти от своих целей, чтобы началось выравнивание вентилятором.",
   "settings.blower_balance_start_spread_f.label": "Порог выравнивания вентилятором",
   "settings.blower_trials_when_home.description": "Разрешить тесты вентилятора и тогда, когда люди дома, для домов, которые редко пустуют. По умолчанию выключено, поэтому тесты идут только во время отсутствия.",
-  "settings.blower_trials_when_home.label": "Тесты вентилятора, когда дома"
+  "settings.blower_trials_when_home.label": "Тесты вентилятора, когда дома",
+  "settings.group.rooms.title": "Комнаты и выравнивание",
+  "settings.group.rooms.blurb": "Насколько может отклоняться пустая комната, выравнивание вентилятором и собственные настройки каждой комнаты.",
+  "settings.rooms.heading": "Комнаты этой зоны",
+  "settings.rooms.sensor": "Датчик температуры",
+  "settings.rooms.steers": "Управляет термостатом",
+  "settings.rooms.advice_only": "Нет, только советы",
+  "settings.rooms.steers_value": "{drives, select, heat {Обогрев} cool {Охлаждение} other {Обогрев и охлаждение}}, {when, select, schedule {с {start} до {end}} sleep {во время сна} occupancy {пока комната используется} other {всегда}}",
+  "settings.rooms.offset_none": "Нет, цель зоны",
+  "settings.rooms.offset_value": "{dir, select, warmer {на {offset} теплее цели зоны} other {на {offset} прохладнее цели зоны}}",
+  "settings.rooms.in_use": "Сигнал использования",
+  "settings.rooms.in_use_always": "Нет, всегда используется",
+  "settings.rooms.balance": "Выравнивание",
+  "settings.rooms.balance_entity": "Сигнал вкл./выкл. выравнивания",
+  "settings.rooms.not_used": "Не используется"
 }

@@ -401,7 +401,11 @@ and `rooms.build_room` keeps the room fields when an older release saves a room.
 - **Where the blower settings show.** The Room settings form shows them for a zone with a forced-air thermostat (main or
   second, `indoor_temp.forced_air_thermostats`) whose state lists fan modes; hidden fields keep their stored values. The
   Settings tab shows the five zone settings only for a zone with rooms, the blower ones only with a forced-air thermostat
-  (`indoor_temp.settings_row_applies`; the tab cannot see fan modes).
+  (`indoor_temp.settings_row_applies`; the tab cannot see fan modes). They sit in the tab's "Rooms and balancing"
+  group, followed in the same card by one block per room (Issue #1911): sensor, what it steers and when (with the
+  schedule times), target offset, priority, in-use signal, balancing and its entity, each field resolved to the value
+  in force (`dashboard_api.room_settings_entry`, sent in `settings_extra.rooms`). `tests/test_settings_tab_rooms_1911.py`
+  fails when a stored room field is not shown there.
 - **Diagnostics** replace `in_use_entity` and `balance_entity` by `in_use_N` / `balance_N`, like `occupancy_entity`.
 - **Rooms panel payload** (`GET /api/climate_advisor/rooms`): each room carries `settings` (`target_offset` in the zone's
   unit, `priority`, `in_use_entity`, `balance`, `balance_entity`), read-only. The panel does not show them yet.

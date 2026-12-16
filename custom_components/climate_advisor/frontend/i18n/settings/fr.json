@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "L’écart moyen des pièces par rapport à leur consigne à partir duquel une marche d’équilibrage du ventilateur démarre.",
   "settings.blower_balance_start_spread_f.label": "Seuil d’équilibrage du ventilateur",
   "settings.blower_trials_when_home.description": "Autoriser aussi les essais du ventilateur quand des personnes sont à la maison, pour les logements rarement vides. Désactivé par défaut : les essais n’ont lieu que pendant l’absence.",
-  "settings.blower_trials_when_home.label": "Essais du ventilateur en présence"
+  "settings.blower_trials_when_home.label": "Essais du ventilateur en présence",
+  "settings.group.rooms.title": "Pièces et équilibrage",
+  "settings.group.rooms.blurb": "Jusqu'où une pièce vide peut dériver, l'équilibrage par ventilateur et les réglages propres à chaque pièce.",
+  "settings.rooms.heading": "Pièces de cette zone",
+  "settings.rooms.sensor": "Capteur de température",
+  "settings.rooms.steers": "Pilote le thermostat",
+  "settings.rooms.advice_only": "Non, conseils seulement",
+  "settings.rooms.steers_value": "{drives, select, heat {Chauffage} cool {Refroidissement} other {Chauffage et refroidissement}}, {when, select, schedule {de {start} à {end}} sleep {pendant le sommeil} occupancy {quand la pièce est occupée} other {toujours}}",
+  "settings.rooms.offset_none": "Aucun, la cible de la zone",
+  "settings.rooms.offset_value": "{dir, select, warmer {{offset} de plus que la cible de la zone} other {{offset} de moins que la cible de la zone}}",
+  "settings.rooms.in_use": "Signal d'occupation",
+  "settings.rooms.in_use_always": "Aucun, toujours occupée",
+  "settings.rooms.balance": "Équilibrage",
+  "settings.rooms.balance_entity": "Signal marche/arrêt de l'équilibrage",
+  "settings.rooms.not_used": "Non utilisé"
 }

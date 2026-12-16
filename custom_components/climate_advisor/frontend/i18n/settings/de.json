@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Wie weit die Räume im Mittel von ihren Zielen entfernt sein müssen, bevor ein Gebläseausgleich startet.",
   "settings.blower_balance_start_spread_f.label": "Start des Gebläseausgleichs",
   "settings.blower_trials_when_home.description": "Die Gebläsetests auch erlauben, wenn Leute zu Hause sind, für Häuser, die selten leer sind. Standardmäßig aus, sodass Tests nur während der Abwesenheit laufen.",
-  "settings.blower_trials_when_home.label": "Gebläsetests bei Anwesenheit"
+  "settings.blower_trials_when_home.label": "Gebläsetests bei Anwesenheit",
+  "settings.group.rooms.title": "Räume und Ausgleich",
+  "settings.group.rooms.blurb": "Wie weit ein leerer Raum abweichen darf, der Gebläseausgleich und die eigenen Einstellungen jedes Raums.",
+  "settings.rooms.heading": "Räume in dieser Zone",
+  "settings.rooms.sensor": "Temperatursensor",
+  "settings.rooms.steers": "Steuert das Thermostat",
+  "settings.rooms.advice_only": "Nein, nur Hinweise",
+  "settings.rooms.steers_value": "{drives, select, heat {Heizen} cool {Kühlen} other {Heizen und Kühlen}}, {when, select, schedule {von {start} bis {end}} sleep {während des Schlafs} occupancy {solange der Raum benutzt wird} other {immer}}",
+  "settings.rooms.offset_none": "Keiner, das Ziel der Zone",
+  "settings.rooms.offset_value": "{dir, select, warmer {{offset} wärmer als das Ziel der Zone} other {{offset} kühler als das Ziel der Zone}}",
+  "settings.rooms.in_use": "Benutzungssignal",
+  "settings.rooms.in_use_always": "Keines, immer in Benutzung",
+  "settings.rooms.balance": "Ausgleich",
+  "settings.rooms.balance_entity": "Ein/Aus-Signal für den Ausgleich",
+  "settings.rooms.not_used": "Nicht verwendet"
 }

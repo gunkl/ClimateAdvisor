@@ -3,6 +3,13 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.46] — 2026-12-16
+
+### Changed
+- #1903: **the Rooms card's push line now shows only the rooms' steering.** The 24-hour "Push" line in the Steering section shows how far the rooms themselves pushed the thermostat. The bedroom sensor's night adjustment, a remote main sensor and the lower setting on humid days no longer appear on it; they still show on the thermostat setting line next to it. Climate Advisor starts recording the rooms' push when you update, so for the first 24 hours the earlier part of the line is left blank, and the card says so.
+
+Downgrade note: an older version ignores the newly recorded push, and its Rooms card goes back to showing every adjustment on the push line.
+
 ## [1.0.44] — 2026-12-16
 
 ### Added

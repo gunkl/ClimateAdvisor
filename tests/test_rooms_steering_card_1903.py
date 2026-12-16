@@ -106,27 +106,28 @@ def test_every_reason_has_words_on_the_card() -> None:
 
 
 # ------------------------------------------------------------------------------------------------------ the history
-def _row(minutes_ago: float, setpoint: Any, comfort: Any = None, **extra: Any) -> dict[str, Any]:
+def _row(minutes_ago: float, setpoint: Any, steer: Any = None, **extra: Any) -> dict[str, Any]:
+    """A chart-log row; ``steer`` is its ``steer_f`` (the rooms' offset then, since the #1903 follow-up)."""
     row: dict[str, Any] = {"ts": (NOW - timedelta(minutes=minutes_ago)).isoformat(), "setpoint": setpoint, **extra}
-    if comfort is not None:
-        row["comfort_target"] = comfort
+    if steer is not None:
+        row["steer_f"] = steer
     return row
 
 
 def test_the_history_is_the_last_24_hours_of_setpoints_and_their_push() -> None:
     rows = [
-        _row(30, 72.0, 68.0),  # the rooms hold +4
-        _row(25 * 60, 70.0, 68.0),  # older than 24 h: left out
-        _row(600, 68.0),  # no offset held: push 0
-        _row(60, 70.0, 68.0),
+        _row(30, 72.0, 4.0),  # the rooms hold +4
+        _row(25 * 60, 70.0, 2.0),  # older than 24 h: left out
+        _row(600, 68.0, 0.0),  # no offset held: push 0
+        _row(60, 70.0, 2.0),
         _row(90, None),  # the thermostat off: no setting, left out
         _row(120, "71"),  # not a number: left out
         _row(150, True),  # a bool is not a number
-        _row(-5, 74.0, 68.0),  # in the future: left out
+        _row(-5, 74.0, 6.0),  # in the future: left out
         {"ts": "garbage", "setpoint": 70.0},
         {"setpoint": 70.0},
         _row(200, float("nan")),
-        _row(300, 67.0, 70.0),  # cooling: the setting below the target, a negative push
+        _row(300, 67.0, -3.0),  # cooling: the setting below the target, a negative push
     ]
     points = live.push_history(rows, NOW, "fahrenheit")
     assert [p["setpoint"] for p in points] == [68.0, 67.0, 70.0, 72.0]  # oldest first
@@ -135,7 +136,7 @@ def test_the_history_is_the_last_24_hours_of_setpoints_and_their_push() -> None:
 
 
 def test_the_history_is_in_the_zones_unit_with_the_push_a_difference() -> None:
-    points = live.push_history([_row(30, 71.6, 68.0)], NOW, "celsius")
+    points = live.push_history([_row(30, 71.6, 3.6)], NOW, "celsius")
     assert points == [{"ts": (NOW - timedelta(minutes=30)).isoformat(), "setpoint": 22.0, "push": 2.0}]
 
 
@@ -147,7 +148,7 @@ def test_the_history_takes_a_naive_timestamp_as_utc() -> None:
 # --------------------------------------------------------------------------------------------------------- the shape
 def test_the_card_shape_on_and_in_fahrenheit() -> None:
     inputs = live.SteeringCardInputs(snapshot=_snap(), rooms=(("a", "heat"), ("b", "heat"), ("c", "cool")))
-    card = live.steering_card(inputs, [_row(30, 72.0, 68.0)], NOW, "fahrenheit")
+    card = live.steering_card(inputs, [_row(30, 72.0, 4.0)], NOW, "fahrenheit")
     assert card == {
         "active": True,
         "reason": None,
@@ -267,7 +268,7 @@ def _patch_zone(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_the_endpoint_carries_the_steering_section(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_zone(monkeypatch)
-    coordinator = _coord(rows=[_row(30, 72.0, 68.0, hvac="heating")])
+    coordinator = _coord(rows=[_row(30, 72.0, 4.0, hvac="heating")])
     coordinator.room_balance_inputs.return_value["now"] = NOW
     coordinator.__dict__["room_steering_publisher"] = _publisher(_snap())
     coordinator.config = {"rooms": STEER_ROOMS}

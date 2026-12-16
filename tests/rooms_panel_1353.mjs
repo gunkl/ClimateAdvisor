@@ -388,7 +388,48 @@ await check('steering on: the group, the rooms that count, the combined reading,
   assert.match(text, /Thermostat setting, last 24 hours 68\.0°F to 72\.0°F/, text);
   assert.match(html, /id="rooms-steer-push-line"[\s\S]*aria-label="How far the thermostat was pushed from the normal target over the last 24 hours, from 0\.0°F to \+4\.0°F"/);
   assert.match(html, /<path [^>]*d="M0\.0 [\d.]+ H220\.0 V[\d.]+ H225\.0 V[\d.]+ H240"/, 'a stepped line placed by time: ' + html);
-  assert.match(text, /The push includes every move away from the normal target/, text);
+  assert.match(text.replace(/&#39;/g, "'"), /The push shows only the rooms' steering, not the bedroom sensor's at night/, text);
+  assert.doesNotMatch(html, /rooms-steer-history-gap/, 'every point recorded: no gap note ' + html);
+});
+
+// Issue #1903 follow-up: points from before the rooms' push was recorded (push null) are a gap, never 0.
+await check("steering: the rooms' push before it was recorded is a gap with a note; none yet keeps the setting line", async () => {
+  const b = await boot();
+  const html = b.rooms.html(payload(steerRooms, { steering: steer({ history: history([
+    { ts: '2026-01-14T14:00:00+00:00', setpoint: 70.0, push: null },
+    { ts: '2026-01-15T12:00:00+00:00', setpoint: 70.0, push: 2.0 },
+    { ts: '2026-01-15T12:30:00+00:00', setpoint: 72.0, push: 4.0 },
+  ]) }) }));
+  const text = plain(html).replace(/&#39;/g, "'");
+  assert.match(html, /id="rooms-steer-push-line"[\s\S]*?<path [^>]*d="M220\.0 [\d.]+ H225\.0 V[\d.]+ H240"/, 'the push starts at its first recorded point: ' + html);
+  assert.match(text, /Push, last 24 hours 0\.0°F to \+4\.0°F/, "the range is the recorded values and 0: " + text);
+  assert.match(html, /id="rooms-steer-setpoint-line"[\s\S]*?d="M0\.0 /, 'the setting line still starts at the window start: ' + html);
+  assert.match(text, /Times before the rooms' push was recorded are left blank\./, text);
+  // a gap in the middle ends the line and starts it again
+  const mid = b.rooms.html(payload(steerRooms, { steering: steer({ history: history([
+    { ts: '2026-01-14T14:00:00+00:00', setpoint: 68.0, push: 0 },
+    { ts: '2026-01-15T12:00:00+00:00', setpoint: 70.0, push: null },
+    { ts: '2026-01-15T12:30:00+00:00', setpoint: 72.0, push: 4.0 },
+  ]) }) }));
+  assert.match(mid, /id="rooms-steer-push-line"[\s\S]*?d="M0\.0 [\d.]+ H220\.0 M225\.0 [\d.]+ H240"/, mid);
+  // nothing recorded yet: the push figure says so, the setting line is still drawn
+  const none = b.rooms.html(payload(steerRooms, { steering: steer({ history: history([
+    { ts: '2026-01-14T14:00:00+00:00', setpoint: 68.0, push: null },
+    { ts: '2026-01-15T12:30:00+00:00', setpoint: 72.0, push: null },
+  ]) }) }));
+  const noneText = plain(none).replace(/&#39;/g, "'");
+  assert.match(noneText, /The rooms' push has not been recorded yet\./, noneText);
+  assert.match(noneText, /Thermostat setting, last 24 hours 68\.0°F to 72\.0°F/, noneText);
+  assert.doesNotMatch(noneText, /No thermostat settings were recorded/, noneText);
+  for (const lang of ['de', 'ar', 'ja', 'zh-Hant']) {
+    const t = await boot({ lang });
+    const out = t.rooms.html(payload(steerRooms, { steering: steer({ history: history([
+      { ts: '2026-01-14T14:00:00+00:00', setpoint: 68.0, push: null },
+      { ts: '2026-01-15T12:30:00+00:00', setpoint: 72.0, push: null },
+    ]) }) }));
+    assert.doesNotMatch(out, /dashboard\.rooms/, lang + ': ' + out);
+    assert.doesNotMatch(plain(out), /has not been recorded|left blank|shows only the rooms/, lang + ' is translated');
+  }
 });
 
 await check('steering off: every reason reads as a plain sentence, never a code', async () => {

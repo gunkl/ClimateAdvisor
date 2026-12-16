@@ -413,16 +413,18 @@ def _number(value: object) -> float | None:
 
 
 def push_history(rows: Sequence[Mapping[str, Any]], now: datetime, unit: str) -> list[dict[str, Any]]:
-    """The thermostat setting and its push over the last ``STEERING_HISTORY_HOURS``, from chart-log rows, oldest first.
+    """The thermostat setting and the rooms' push over the last ``STEERING_HISTORY_HOURS``, from chart-log rows,
+    oldest first.
 
-    A row's ``setpoint`` is what Climate Advisor last told the thermostat (target plus any offset); ``comfort_target``
-    is written only while an offset is held (the rooms, the bedroom sensor, a remote main sensor or the humid-air
-    lowering), so the push is ``setpoint - comfort_target`` on such a row and 0 on every other. A row without a
-    setpoint (the thermostat off, an older log) is left out. Temperatures in ``unit``; the push is a difference.
+    A row's ``setpoint`` is what Climate Advisor last told the thermostat (target plus any offset). Its ``steer_f``
+    is the rooms' own steering offset then (0 while they held none), so the push line shows only the rooms' steering,
+    never the bedroom sensor at night, a remote main sensor or the humid-day lowering. A row written before
+    ``steer_f`` was recorded has ``push`` None (unknown, a gap in the line; never read as 0). A row without a setpoint
+    (the thermostat off, an older log) is left out. Temperatures in ``unit``; the push is a difference.
     """
     end = now.timestamp()
     lo = end - STEERING_HISTORY_HOURS * 3600.0
-    timed: list[tuple[float, float, float]] = []
+    timed: list[tuple[float, float, float | None]] = []
     for row in rows:
         parsed = _parse_ts(str(row.get("ts", "")))
         setpoint = _number(row.get("setpoint"))
@@ -431,8 +433,7 @@ def push_history(rows: Sequence[Mapping[str, Any]], now: datetime, unit: str) ->
         t = parsed.timestamp()
         if not lo <= t <= end:
             continue
-        target = _number(row.get("comfort_target"))
-        timed.append((t, setpoint, setpoint - target if target is not None else 0.0))
+        timed.append((t, setpoint, _number(row.get("steer_f"))))
     timed.sort(key=lambda item: item[0])
     return [
         {
@@ -451,9 +452,10 @@ def steering_card(
 
     ``{active, reason, loop_state, group, comfort_target, setpoint, offset, groups: {heating, cooling}, rooms,
     history: {hours, start, end, points}}``; temperatures in ``unit``, ``offset`` and each point's ``push`` are
-    differences. ``setpoint`` is the comfort target plus the offset the rooms hold (the comfort target itself while
-    they hold none). ``rooms``: the steering rooms ``[{id, drives}]``; each one's name, priority, in-use state and
-    target offset are in the payload's ``rooms`` list.
+    differences (a point's ``push`` is None where the rooms' offset was not recorded yet). ``setpoint`` is the
+    comfort target plus the offset the rooms hold (the comfort target itself while they hold none). ``rooms``: the
+    steering rooms ``[{id, drives}]``; each one's name, priority, in-use state and target offset are in the payload's
+    ``rooms`` list.
     """
     snap = inputs.snapshot
     comfort = snap.comfort_target_f

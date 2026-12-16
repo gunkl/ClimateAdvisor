@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Quanto le stanze devono essere lontane in media dai loro obiettivi prima che parta un bilanciamento con ventola.",
   "settings.blower_balance_start_spread_f.label": "Avvio bilanciamento con ventola",
   "settings.blower_trials_when_home.description": "Consentire le prove della ventola anche quando ci sono persone in casa, per le case raramente vuote. Disattivo per impostazione predefinita, quindi le prove avvengono solo mentre la casa è vuota.",
-  "settings.blower_trials_when_home.label": "Test della ventola in casa"
+  "settings.blower_trials_when_home.label": "Test della ventola in casa",
+  "settings.group.rooms.title": "Stanze e bilanciamento",
+  "settings.group.rooms.blurb": "Quanto può scostarsi una stanza vuota, il bilanciamento con ventola e le impostazioni proprie di ogni stanza.",
+  "settings.rooms.heading": "Stanze di questa zona",
+  "settings.rooms.sensor": "Sensore di temperatura",
+  "settings.rooms.steers": "Guida il termostato",
+  "settings.rooms.advice_only": "No, solo consigli",
+  "settings.rooms.steers_value": "{drives, select, heat {Riscaldamento} cool {Raffrescamento} other {Riscaldamento e raffrescamento}}, {when, select, schedule {dalle {start} alle {end}} sleep {durante il sonno} occupancy {mentre la stanza è in uso} other {sempre}}",
+  "settings.rooms.offset_none": "Nessuno, l'obiettivo della zona",
+  "settings.rooms.offset_value": "{dir, select, warmer {{offset} in più dell'obiettivo della zona} other {{offset} in meno dell'obiettivo della zona}}",
+  "settings.rooms.in_use": "Segnale di utilizzo",
+  "settings.rooms.in_use_always": "Nessuno, sempre in uso",
+  "settings.rooms.balance": "Bilanciamento",
+  "settings.rooms.balance_entity": "Segnale acceso/spento del bilanciamento",
+  "settings.rooms.not_used": "Non usato"
 }

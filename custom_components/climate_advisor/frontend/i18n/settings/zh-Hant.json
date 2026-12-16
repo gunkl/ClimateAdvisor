@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "各房間平均偏離目標多少時才開始鼓風機平衡運轉。",
   "settings.blower_balance_start_spread_f.label": "鼓風機平衡啟動",
   "settings.blower_trials_when_home.description": "對於很少沒人在家的家庭，在有人在家時也允許鼓風機測試。預設關閉，因此測試只在離家時進行。",
-  "settings.blower_trials_when_home.label": "在家時鼓風機測試"
+  "settings.blower_trials_when_home.label": "在家時鼓風機測試",
+  "settings.group.rooms.title": "房間與平衡",
+  "settings.group.rooms.blurb": "空房間可偏離多少、鼓風機平衡，以及每個房間自己的設定。",
+  "settings.rooms.heading": "此區域的房間",
+  "settings.rooms.sensor": "溫度感測器",
+  "settings.rooms.steers": "調節溫控器",
+  "settings.rooms.advice_only": "否，僅提供建議",
+  "settings.rooms.steers_value": "{drives, select, heat {暖氣} cool {冷氣} other {暖氣和冷氣}}, {when, select, schedule {{start} 至 {end}} sleep {睡眠期間} occupancy {房間使用時} other {一律}}",
+  "settings.rooms.offset_none": "無，即區域目標",
+  "settings.rooms.offset_value": "{dir, select, warmer {比區域目標高 {offset}} other {比區域目標低 {offset}}}",
+  "settings.rooms.in_use": "使用訊號",
+  "settings.rooms.in_use_always": "無，一律視為使用中",
+  "settings.rooms.balance": "平衡",
+  "settings.rooms.balance_entity": "平衡開關訊號",
+  "settings.rooms.not_used": "未使用"
 }

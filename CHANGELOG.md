@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.50] — 2026-12-16
+
+### Added
+- #1911: the dashboard's Settings tab now shows each room's settings, in a new "Rooms and balancing" group: its temperature sensor, whether it steers the thermostat (heating, cooling or both) and when (always, on a schedule with its times, during sleep or while the room is in use), its target offset, priority, in-use signal, and balancing with its on/off signal. A setting that is not set shows what is used instead. The empty room margin and the blower balancing settings move from "Sensors" into the same group.
+
+### Fixed
+- #1911: "AI Task Entity" is now listed with the other AI settings instead of under "Other".
+
 ## [1.0.47] — 2026-12-16
 
 ### Fixed

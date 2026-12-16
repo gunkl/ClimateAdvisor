@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Jak daleko średnio pomieszczenia muszą być od swoich celów, zanim ruszy wyrównywanie dmuchawą.",
   "settings.blower_balance_start_spread_f.label": "Próg wyrównywania dmuchawą",
   "settings.blower_trials_when_home.description": "Pozwalać na testy dmuchawy także wtedy, gdy ktoś jest w domu, dla domów rzadko pustych. Domyślnie wyłączone, więc testy odbywają się tylko podczas nieobecności.",
-  "settings.blower_trials_when_home.label": "Testy dmuchawy przy domownikach"
+  "settings.blower_trials_when_home.label": "Testy dmuchawy przy domownikach",
+  "settings.group.rooms.title": "Pomieszczenia i wyrównywanie",
+  "settings.group.rooms.blurb": "Jak daleko może odejść puste pomieszczenie, wyrównywanie dmuchawą i własne ustawienia każdego pomieszczenia.",
+  "settings.rooms.heading": "Pomieszczenia w tej strefie",
+  "settings.rooms.sensor": "Czujnik temperatury",
+  "settings.rooms.steers": "Steruje termostatem",
+  "settings.rooms.advice_only": "Nie, tylko porady",
+  "settings.rooms.steers_value": "{drives, select, heat {Ogrzewanie} cool {Chłodzenie} other {Ogrzewanie i chłodzenie}}, {when, select, schedule {od {start} do {end}} sleep {podczas snu} occupancy {gdy pomieszczenie jest w użyciu} other {zawsze}}",
+  "settings.rooms.offset_none": "Brak, cel strefy",
+  "settings.rooms.offset_value": "{dir, select, warmer {{offset} cieplej niż cel strefy} other {{offset} chłodniej niż cel strefy}}",
+  "settings.rooms.in_use": "Sygnał użycia",
+  "settings.rooms.in_use_always": "Brak, zawsze w użyciu",
+  "settings.rooms.balance": "Wyrównywanie",
+  "settings.rooms.balance_entity": "Sygnał wł./wył. wyrównywania",
+  "settings.rooms.not_used": "Nieużywany"
 }

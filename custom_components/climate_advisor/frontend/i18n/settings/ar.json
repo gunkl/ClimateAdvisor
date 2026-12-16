@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "إلى أي حد يجب أن تبتعد الغرف عن أهدافها في المتوسط قبل أن تبدأ الموازنة بمروحة النفخ.",
   "settings.blower_balance_start_spread_f.label": "بدء الموازنة بمروحة النفخ",
   "settings.blower_trials_when_home.description": "السماح باختبارات مروحة النفخ أيضًا عندما يكون الناس في المنزل، للمنازل التي نادرًا ما تخلو. معطّل افتراضيًا، لذا لا تُجرى الاختبارات إلا أثناء الغياب.",
-  "settings.blower_trials_when_home.label": "اختبارات المروحة أثناء الوجود"
+  "settings.blower_trials_when_home.label": "اختبارات المروحة أثناء الوجود",
+  "settings.group.rooms.title": "الغرف والموازنة",
+  "settings.group.rooms.blurb": "إلى أي حد يمكن أن تنحرف غرفة فارغة، والموازنة بمروحة النفخ، وإعدادات كل غرفة الخاصة.",
+  "settings.rooms.heading": "الغرف في هذه المنطقة",
+  "settings.rooms.sensor": "مستشعر الحرارة",
+  "settings.rooms.steers": "يوجّه منظم الحرارة",
+  "settings.rooms.advice_only": "لا، نصائح فقط",
+  "settings.rooms.steers_value": "{drives, select, heat {التدفئة} cool {التبريد} other {التدفئة والتبريد}}, {when, select, schedule {من {start} إلى {end}} sleep {أثناء النوم} occupancy {أثناء استخدام الغرفة} other {دائمًا}}",
+  "settings.rooms.offset_none": "لا شيء، هدف المنطقة نفسه",
+  "settings.rooms.offset_value": "{dir, select, warmer {أدفأ بمقدار {offset} من هدف المنطقة} other {أبرد بمقدار {offset} من هدف المنطقة}}",
+  "settings.rooms.in_use": "إشارة الاستخدام",
+  "settings.rooms.in_use_always": "لا شيء، قيد الاستخدام دائمًا",
+  "settings.rooms.balance": "الموازنة",
+  "settings.rooms.balance_entity": "إشارة تشغيل/إيقاف الموازنة",
+  "settings.rooms.not_used": "غير مستخدم"
 }

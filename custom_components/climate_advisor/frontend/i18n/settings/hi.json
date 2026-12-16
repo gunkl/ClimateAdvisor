@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "ब्लोअर संतुलन शुरू होने से पहले कमरे औसतन अपने लक्ष्यों से कितना दूर होने चाहिए।",
   "settings.blower_balance_start_spread_f.label": "ब्लोअर संतुलन की शुरुआत",
   "settings.blower_trials_when_home.description": "जो घर शायद ही कभी खाली होते हैं, उनके लिए लोगों के घर पर रहते हुए भी ब्लोअर परीक्षणों की अनुमति दें। डिफ़ॉल्ट रूप से बंद, इसलिए परीक्षण केवल घर खाली होने पर होते हैं।",
-  "settings.blower_trials_when_home.label": "घर पर रहते ब्लोअर परीक्षण"
+  "settings.blower_trials_when_home.label": "घर पर रहते ब्लोअर परीक्षण",
+  "settings.group.rooms.title": "कमरे और संतुलन",
+  "settings.group.rooms.blurb": "खाली कमरा कितना हट सकता है, ब्लोअर संतुलन, और हर कमरे की अपनी सेटिंग।",
+  "settings.rooms.heading": "इस ज़ोन के कमरे",
+  "settings.rooms.sensor": "तापमान सेंसर",
+  "settings.rooms.steers": "थर्मोस्टैट को नियंत्रित करता है",
+  "settings.rooms.advice_only": "नहीं, केवल सलाह",
+  "settings.rooms.steers_value": "{drives, select, heat {हीटिंग} cool {कूलिंग} other {हीटिंग और कूलिंग}}, {when, select, schedule {{start} से {end} तक} sleep {नींद के दौरान} occupancy {जब कमरा उपयोग में हो} other {हमेशा}}",
+  "settings.rooms.offset_none": "कोई नहीं, ज़ोन का अपना लक्ष्य",
+  "settings.rooms.offset_value": "{dir, select, warmer {ज़ोन के लक्ष्य से {offset} गर्म} other {ज़ोन के लक्ष्य से {offset} ठंडा}}",
+  "settings.rooms.in_use": "उपयोग का संकेत",
+  "settings.rooms.in_use_always": "कोई नहीं, हमेशा उपयोग में",
+  "settings.rooms.balance": "संतुलन",
+  "settings.rooms.balance_entity": "संतुलन चालू/बंद संकेत",
+  "settings.rooms.not_used": "उपयोग नहीं"
 }

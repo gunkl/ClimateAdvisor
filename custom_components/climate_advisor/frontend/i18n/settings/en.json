@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "How far the rooms must be from their targets, on average, before a blower balancing run starts.",
   "settings.blower_balance_start_spread_f.label": "Blower Balancing Start",
   "settings.blower_trials_when_home.description": "Also allow the blower test runs while people are home, for homes that are rarely empty. Off by default, so tests run only while the home is away.",
-  "settings.blower_trials_when_home.label": "Blower Tests While Home"
+  "settings.blower_trials_when_home.label": "Blower Tests While Home",
+  "settings.group.rooms.title": "Rooms and balancing",
+  "settings.group.rooms.blurb": "How far an empty room may drift, blower balancing, and each room's own settings.",
+  "settings.rooms.heading": "Rooms in this zone",
+  "settings.rooms.sensor": "Temperature sensor",
+  "settings.rooms.steers": "Steers the thermostat",
+  "settings.rooms.advice_only": "No, advice only",
+  "settings.rooms.steers_value": "{drives, select, heat {Heating} cool {Cooling} other {Heating and cooling}}, {when, select, schedule {from {start} to {end}} sleep {during sleep} occupancy {while the room is in use} other {always}}",
+  "settings.rooms.offset_none": "None, the zone's own target",
+  "settings.rooms.offset_value": "{dir, select, warmer {{offset} warmer than the zone's target} other {{offset} cooler than the zone's target}}",
+  "settings.rooms.in_use": "In-use signal",
+  "settings.rooms.in_use_always": "None, always in use",
+  "settings.rooms.balance": "Balancing",
+  "settings.rooms.balance_entity": "Balancing on/off signal",
+  "settings.rooms.not_used": "Not used"
 }

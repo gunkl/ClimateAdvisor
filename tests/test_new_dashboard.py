@@ -1092,7 +1092,7 @@ def test_settings_groups_use_real_keys_and_leave_few_in_other():
     js = JS["nd_settings.js"]
     block = js[js.index("var G = [") : js.index("function fmt(")]
     keys = re.findall(r"'([a-z_0-9]+)'", block)
-    names = {"comfort", "equipment", "sensors", "occupancy", "timing", "notify", "learning", "daytypes", "ai"}
+    names = {"comfort", "equipment", "sensors", "rooms", "occupancy", "timing", "notify", "learning", "daytypes", "ai"}
     keys = [
         k
         for k in keys
@@ -1102,7 +1102,7 @@ def test_settings_groups_use_real_keys_and_leave_few_in_other():
     assert not unknown, f"settings groups name keys that do not exist: {unknown}"
     assert len(keys) == len(set(keys)), "a setting is in two groups"
     unplaced = [k for k in CONFIG_METADATA if k not in keys]
-    assert len(unplaced) <= 3, f"{len(unplaced)} settings would land in Other: {unplaced}"
+    assert not unplaced, f"{len(unplaced)} settings would land in Other: {unplaced}"  # Issue #1911: none
 
 
 # ---------------------------------------------------------------------------------------------

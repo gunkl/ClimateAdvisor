@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Hoe ver de kamers gemiddeld van hun doel moeten liggen voordat ventilatorbalanceren start.",
   "settings.blower_balance_start_spread_f.label": "Start ventilatorbalanceren",
   "settings.blower_trials_when_home.description": "De ventilatortests ook toestaan als er mensen thuis zijn, voor huizen die zelden leeg zijn. Standaard uit, dus tests draaien alleen als het huis leeg is.",
-  "settings.blower_trials_when_home.label": "Ventilatortests als je thuis bent"
+  "settings.blower_trials_when_home.label": "Ventilatortests als je thuis bent",
+  "settings.group.rooms.title": "Kamers en balanceren",
+  "settings.group.rooms.blurb": "Hoe ver een lege kamer mag afwijken, ventilatorbalanceren en de eigen instellingen van elke kamer.",
+  "settings.rooms.heading": "Kamers in deze zone",
+  "settings.rooms.sensor": "Temperatuursensor",
+  "settings.rooms.steers": "Stuurt de thermostaat",
+  "settings.rooms.advice_only": "Nee, alleen advies",
+  "settings.rooms.steers_value": "{drives, select, heat {Verwarmen} cool {Koelen} other {Verwarmen en koelen}}, {when, select, schedule {van {start} tot {end}} sleep {tijdens het slapen} occupancy {zolang de kamer in gebruik is} other {altijd}}",
+  "settings.rooms.offset_none": "Geen, het doel van de zone",
+  "settings.rooms.offset_value": "{dir, select, warmer {{offset} warmer dan het doel van de zone} other {{offset} koeler dan het doel van de zone}}",
+  "settings.rooms.in_use": "Gebruikssignaal",
+  "settings.rooms.in_use_always": "Geen, altijd in gebruik",
+  "settings.rooms.balance": "Balanceren",
+  "settings.rooms.balance_entity": "Aan/uit-signaal voor balanceren",
+  "settings.rooms.not_used": "Niet gebruikt"
 }

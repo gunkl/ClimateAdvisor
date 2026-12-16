@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "it doesn't help",
   "dashboard.rooms.blower.unknown": "not known yet ({runs, number} of {needed, number} runs measured)",
   "dashboard.rooms.blower.vacation": "{verdict} (learned on vacation only)",
-  "dashboard.rooms.blower.none": "No blower runs measured yet."
+  "dashboard.rooms.blower.none": "No blower runs measured yet.",
+  "dashboard.status.blower_balancing": "Blower balancing: the blower runs on its own to even out the rooms, until {time} at the latest",
+  "dashboard.rooms.blower.runs_on": "Where it helps, Climate Advisor runs the blower while you are home when the rooms drift apart.",
+  "dashboard.rooms.blower.runs_off": "Blower balancing runs are off: Climate Advisor only learns.",
+  "dashboard.rooms.blower.balancing": "The blower is running to even out the rooms, until {time} at the latest.",
+  "dashboard.rooms.blower.would_help": "Running the blower now would even out the rooms."
 }

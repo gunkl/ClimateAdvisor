@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Sturing per kamer actief"
+      },
+      "blower_would_help_balance": {
+        "name": "Ventilator zou kamers gelijktrekken"
       }
     },
     "sensor": {

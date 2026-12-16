@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "no ayuda",
   "dashboard.rooms.blower.unknown": "aún no se sabe ({runs, number} de {needed, number} medidos)",
   "dashboard.rooms.blower.vacation": "{verdict} (aprendido solo durante vacaciones)",
-  "dashboard.rooms.blower.none": "Aún no se ha medido ningún funcionamiento del ventilador."
+  "dashboard.rooms.blower.none": "Aún no se ha medido ningún funcionamiento del ventilador.",
+  "dashboard.status.blower_balancing": "Equilibrado: el ventilador funciona solo para igualar las habitaciones, como máximo hasta las {time}",
+  "dashboard.rooms.blower.runs_on": "Donde ayuda, Climate Advisor enciende el ventilador mientras estás en casa cuando las habitaciones se separan.",
+  "dashboard.rooms.blower.runs_off": "El equilibrado con el ventilador está desactivado: Climate Advisor solo aprende.",
+  "dashboard.rooms.blower.balancing": "El ventilador funciona para igualar las habitaciones, como máximo hasta las {time}.",
+  "dashboard.rooms.blower.would_help": "Encender ahora el ventilador igualaría las habitaciones."
 }

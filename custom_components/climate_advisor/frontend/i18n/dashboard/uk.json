@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "не допомагає",
   "dashboard.rooms.blower.unknown": "ще невідомо (виміряно {runs, number} з {needed, number})",
   "dashboard.rooms.blower.vacation": "{verdict} (вивчено лише у відпустці)",
-  "dashboard.rooms.blower.none": "Ще не виміряно жодної роботи вентилятора."
+  "dashboard.rooms.blower.none": "Ще не виміряно жодної роботи вентилятора.",
+  "dashboard.status.blower_balancing": "Вирівнювання: вентилятор працює сам, щоб вирівняти температуру в кімнатах, щонайпізніше до {time}",
+  "dashboard.rooms.blower.runs_on": "Там, де це допомагає, Climate Advisor вмикає вентилятор, поки ви вдома, коли температура в кімнатах розходиться.",
+  "dashboard.rooms.blower.runs_off": "Вирівнювання вентилятором вимкнено: Climate Advisor лише навчається.",
+  "dashboard.rooms.blower.balancing": "Вентилятор працює, щоб вирівняти температуру в кімнатах, щонайпізніше до {time}.",
+  "dashboard.rooms.blower.would_help": "Якщо ввімкнути вентилятор зараз, температура в кімнатах вирівняється."
 }

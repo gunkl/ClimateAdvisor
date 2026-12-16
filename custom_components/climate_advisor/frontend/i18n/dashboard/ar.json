@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "لا تساعد",
   "dashboard.rooms.blower.unknown": "غير معروف بعد (تم قياس {runs, number} من {needed, number})",
   "dashboard.rooms.blower.vacation": "{verdict} (تم تعلّمه أثناء الإجازة فقط)",
-  "dashboard.rooms.blower.none": "لم يُقَس أي تشغيل لمروحة النفخ بعد."
+  "dashboard.rooms.blower.none": "لم يُقَس أي تشغيل لمروحة النفخ بعد.",
+  "dashboard.status.blower_balancing": "موازنة الغرف: تعمل مروحة النفخ وحدها لتقارب حرارة الغرف، حتى {time} على الأكثر",
+  "dashboard.rooms.blower.runs_on": "حيث يفيد ذلك، يشغّل Climate Advisor مروحة النفخ أثناء وجودك في المنزل عندما تتباعد حرارة الغرف.",
+  "dashboard.rooms.blower.runs_off": "تشغيل مروحة النفخ لموازنة الغرف متوقف: Climate Advisor يتعلم فقط.",
+  "dashboard.rooms.blower.balancing": "تعمل مروحة النفخ لتقارب حرارة الغرف، حتى {time} على الأكثر.",
+  "dashboard.rooms.blower.would_help": "تشغيل مروحة النفخ الآن سيقارب حرارة الغرف."
 }

@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Guida per stanze attiva"
+      },
+      "blower_would_help_balance": {
+        "name": "La ventola uniformerebbe le stanze"
       }
     },
     "sensor": {

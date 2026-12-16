@@ -59,8 +59,8 @@ def test_every_rooms_word_is_translated_with_the_same_arguments_in_every_languag
     langs = json.loads((FRONTEND / "i18n" / "index.json").read_text(encoding="utf-8"))["languages"]
     en = {k: v for k, v in _catalog("en").items() if k.startswith("dashboard.rooms.")}
     # #1353 step 4: + top_title, top_item, pattern.grows_on_long_runs, pattern.steady; #1587 steps 2-3: + 2;
-    # #1587 step 4: + 12 blower.*
-    assert len(en) == 52
+    # #1587 step 4: + 12 blower.*; #1587 step 5: + blower.runs_on, runs_off, balancing, would_help
+    assert len(en) == 56
     for lang in langs:
         cat = _catalog(lang)
         for key, english in en.items():

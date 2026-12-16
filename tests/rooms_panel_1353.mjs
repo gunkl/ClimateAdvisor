@@ -322,4 +322,32 @@ await check('blower section renders in German, Arabic and Japanese with no raw k
   }
 });
 
+// Issue #1587 step 5: Climate Advisor's balancing runs on the panel.
+await check('blower section: balancing runs on or off, a balancing run running, the blower would help now', async () => {
+  const b = await boot();
+  const base = { learning: true, context: 'heating|closed|longer', trial: null, trials_today: 0, runs_needed: 5, verdicts: verdicts({}) };
+  let text = plain(b.rooms.html(blowerPayload(Object.assign({}, base, {
+    runs: true, would_help: true,
+    balancing: { since: '2026-01-15T12:00:00+00:00', until: '2026-01-15T12:30:00+00:00', context: 'heating|closed|longer' },
+  }))));
+  assert.match(text, /Where it helps, Climate Advisor runs the blower while you are home when the rooms drift apart\./, text);
+  assert.match(text, /The blower is running to even out the rooms, until \S+.* at the latest\./, text);
+  assert.doesNotMatch(text, /would even out/, 'the running line replaces the would-help line: ' + text);
+  text = plain(b.rooms.html(blowerPayload(Object.assign({}, base, { runs: false, would_help: true, balancing: null }))));
+  assert.match(text, /Blower balancing runs are off: Climate Advisor only learns\./, text);
+  assert.match(text, /Running the blower now would even out the rooms\./, text);
+  text = plain(b.rooms.html(blowerPayload(Object.assign({}, base, { runs: true, would_help: false, balancing: null }))));
+  assert.doesNotMatch(text, /would even out|is running to even/, text);
+  text = plain(b.rooms.html(blowerPayload(base)));  // a step 4 payload: no runs line
+  assert.doesNotMatch(text, /Blower balancing runs|Where it helps/, text);
+  for (const lang of ['de', 'ar', 'ja']) {
+    const t = await boot({ lang });
+    const html = t.rooms.html(blowerPayload(Object.assign({}, base, {
+      runs: false, would_help: true, balancing: null,
+    })));
+    assert.doesNotMatch(html, /dashboard\.rooms/, lang + ': ' + html);
+    assert.doesNotMatch(plain(html), /would even out|only learns/, lang + ' is translated');
+  }
+});
+
 console.log('rooms_panel_1353: ' + n + ' checks passed');

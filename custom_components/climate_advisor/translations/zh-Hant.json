@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "依房間調節中"
+      },
+      "blower_would_help_balance": {
+        "name": "鼓風機可讓房間更平均"
       }
     },
     "sensor": {

@@ -238,6 +238,12 @@
       var btUntil = new Date(bt.until);
       statusLine += '<div class="n" id="status-blower-test">' + esc(t('blower_test', { time: isNaN(btUntil) ? '' : CAI18N.fmt.time(btUntil) })) + '</div>';
     }
+    // Issue #1587 step 5: Climate Advisor runs the blower on its own to even out the rooms (30 minutes at most)
+    var bb = d.blower_balancing || null;
+    if (bb && bb.until) {
+      var bbUntil = new Date(bb.until);
+      statusLine += '<div class="n" id="status-blower-balancing">' + esc(t('blower_balancing', { time: isNaN(bbUntil) ? '' : CAI18N.fmt.time(bbUntil) })) + '</div>';
+    }
     var cards = [];
     var metas = sensorMetas(d, cd);
     if (!metas.length) {

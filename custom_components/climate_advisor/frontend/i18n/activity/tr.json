@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "Yatmadan önce pencereleri kapatmanız istendi",
   "activity.fact_bedroom_by_morning": "{room, select, house {ev şu an {now}, pencereler açıkken sabaha yaklaşık {wake}} other {yatak odası şu an {now}, pencereler açıkken sabaha yaklaşık {wake}}}",
   "activity.blower_trial_started": "Üfleyici testi: odaları eşitleyip eşitlemediğini öğrenmek için üfleyici birkaç dakika tek başına çalışıyor",
-  "activity.blower_trial_ended": "Üfleyici testi sona erdi"
+  "activity.blower_trial_ended": "Üfleyici testi sona erdi",
+  "activity.blower_balance_started": "Odaları eşitlemek için üfleyici tek başına çalışıyor",
+  "activity.blower_balance_ended": "Üfleyiciyle dengeleme sona erdi"
 }

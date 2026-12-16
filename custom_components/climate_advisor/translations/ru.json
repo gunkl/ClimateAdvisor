@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Управление по комнатам активно"
+      },
+      "blower_would_help_balance": {
+        "name": "Вентилятор выровняет комнаты"
       }
     },
     "sensor": {

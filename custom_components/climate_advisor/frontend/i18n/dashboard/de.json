@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "hilft nicht",
   "dashboard.rooms.blower.unknown": "noch unbekannt ({runs, number} von {needed, number} gemessen)",
   "dashboard.rooms.blower.vacation": "{verdict} (nur im Urlaub gelernt)",
-  "dashboard.rooms.blower.none": "Noch kein Gebläselauf gemessen."
+  "dashboard.rooms.blower.none": "Noch kein Gebläselauf gemessen.",
+  "dashboard.status.blower_balancing": "Raumangleichung: Das Gebläse läuft allein, um die Räume anzugleichen, spätestens bis {time}",
+  "dashboard.rooms.blower.runs_on": "Wo es hilft, lässt Climate Advisor das Gebläse laufen, während du zu Hause bist und die Räume auseinanderdriften.",
+  "dashboard.rooms.blower.runs_off": "Die Gebläseläufe zur Raumangleichung sind aus: Climate Advisor lernt nur.",
+  "dashboard.rooms.blower.balancing": "Das Gebläse läuft, um die Räume anzugleichen, spätestens bis {time}.",
+  "dashboard.rooms.blower.would_help": "Das Gebläse jetzt laufen zu lassen, würde die Räume angleichen."
 }

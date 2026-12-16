@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Sterowanie pokojami aktywne"
+      },
+      "blower_would_help_balance": {
+        "name": "Dmuchawa wyrównałaby pokoje"
       }
     },
     "sensor": {

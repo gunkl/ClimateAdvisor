@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Керування кімнатами активне"
+      },
+      "blower_would_help_balance": {
+        "name": "Вентилятор вирівняє кімнати"
       }
     },
     "sensor": {

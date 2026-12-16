@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.43] — 2026-12-16
+
+### Added
+- #1587 (step 5): **the blower now evens out your rooms while you are home.** In a zone with rooms and a forced-air thermostat, when the rooms are at least **Blower Balancing Start** (2 °F by default) away from their targets and Climate Advisor has learned that the blower helps in the current situation, it runs the blower on its own (no heating or cooling) until the rooms are within 1 °F, for at most 30 minutes, then waits at least 30 minutes before running it again. It only does this while someone is home, with heating and cooling idle and the thermostat's own after-run fan finished. It never runs in observe-only, while the fireplace burns, or when the Humid-Air Guard, Outdoor Air Not Suitable, HVAC Fan Restriction or your own fan override would keep the blower off. It may run during the sleep schedule. It stops early when heating or cooling starts, a fire is lit or everyone leaves. If you change the blower during a run, Climate Advisor leaves it as you set it. Run minutes count toward Fan Minimum Runtime and also teach the learning. The Status card and the Rooms card say when a run is on, and the Activity log lists each run.
+- #1587: new entity **Blower would help balance** (`binary_sensor.<zone>_blower_would_help_balance`). It is on when Climate Advisor would run the blower to even out the rooms, even with **Blower Balancing Runs** off, so you can use it in your own automations. It is unavailable while **Blower Balancing Learning** is off. The assistant's zone description and setup check now cover the blower balancing too.
+
+**Upgrade note: this changes what happens in your house.** In a zone with rooms and a forced-air thermostat, once Climate Advisor has learned that the blower helps, the blower may now run on its own for up to 30 minutes while you are home. Turn **Blower Balancing Runs** off for that zone (Configure > Rooms > Room settings) to keep only the learning and the new entity.
+
+Downgrade note: results learned from balancing runs are saved with a new source tag (`balance`); version 1.0.41 or 1.0.42 drops those results when it loads them, and keeps the rest. If you downgrade while a balancing run is on, the older version may not turn the blower back to auto; set it back yourself.
+
 ## [1.0.42] — 2026-12-16
 
 ### Changed

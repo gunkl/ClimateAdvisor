@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Dirección por habitaciones activa"
+      },
+      "blower_would_help_balance": {
+        "name": "El ventilador igualaría las habitaciones"
       }
     },
     "sensor": {

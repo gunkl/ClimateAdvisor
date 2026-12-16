@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "सोने से पहले खिड़कियाँ बंद करने को कहा",
   "activity.fact_bedroom_by_morning": "{room, select, house {घर अभी {now}, खिड़कियाँ खुली रहें तो सुबह तक लगभग {wake}} other {शयनकक्ष अभी {now}, खिड़कियाँ खुली रहें तो सुबह तक लगभग {wake}}}",
   "activity.blower_trial_started": "ब्लोअर परीक्षण: यह जानने के लिए कि क्या इससे कमरों का तापमान बराबर होता है, ब्लोअर कुछ मिनट अकेले चलता है",
-  "activity.blower_trial_ended": "ब्लोअर परीक्षण समाप्त"
+  "activity.blower_trial_ended": "ब्लोअर परीक्षण समाप्त",
+  "activity.blower_balance_started": "कमरों का तापमान बराबर करने के लिए ब्लोअर अकेले चालू",
+  "activity.blower_balance_ended": "ब्लोअर से संतुलन समाप्त"
 }

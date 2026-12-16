@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Room steering active"
+      },
+      "blower_would_help_balance": {
+        "name": "Blower would help balance"
       }
     },
     "sensor": {

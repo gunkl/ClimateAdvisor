@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "non aiuta",
   "dashboard.rooms.blower.unknown": "non ancora noto ({runs, number} su {needed, number} misurati)",
   "dashboard.rooms.blower.vacation": "{verdict} (appreso solo in vacanza)",
-  "dashboard.rooms.blower.none": "Nessun funzionamento della ventola ancora misurato."
+  "dashboard.rooms.blower.none": "Nessun funzionamento della ventola ancora misurato.",
+  "dashboard.status.blower_balancing": "Uniformazione: la ventola funziona da sola per uniformare le stanze, al massimo fino alle {time}",
+  "dashboard.rooms.blower.runs_on": "Dove aiuta, Climate Advisor accende la ventola mentre sei in casa quando le stanze si allontanano.",
+  "dashboard.rooms.blower.runs_off": "L'uniformazione con la ventola è disattivata: Climate Advisor si limita a imparare.",
+  "dashboard.rooms.blower.balancing": "La ventola funziona per uniformare le stanze, al massimo fino alle {time}.",
+  "dashboard.rooms.blower.would_help": "Accendere ora la ventola uniformerebbe le stanze."
 }

@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "Pediu-lhe para fechar as janelas antes de dormir",
   "activity.fact_bedroom_by_morning": "{room, select, house {casa a {now} agora, cerca de {wake} de manhã com as janelas abertas} other {quarto a {now} agora, cerca de {wake} de manhã com as janelas abertas}}",
   "activity.blower_trial_started": "Teste da ventoinha: funciona sozinha alguns minutos para saber se equilibra as divisões",
-  "activity.blower_trial_ended": "Terminou o teste da ventoinha"
+  "activity.blower_trial_ended": "Terminou o teste da ventoinha",
+  "activity.blower_balance_started": "Ventoinha ligada sozinha para equilibrar as divisões",
+  "activity.blower_balance_ended": "Terminou o equilíbrio com a ventoinha"
 }

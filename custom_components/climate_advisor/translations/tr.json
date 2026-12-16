@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Oda yönlendirmesi etkin"
+      },
+      "blower_would_help_balance": {
+        "name": "Üfleyici odaları eşitler"
       }
     },
     "sensor": {

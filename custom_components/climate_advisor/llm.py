@@ -24,13 +24,17 @@ from homeassistant.components.homeassistant import async_should_expose
 from homeassistant.components.llm import LLMTools
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import translation
 from homeassistant.helpers.llm import LLMContext, Tool, ToolAnnotations, ToolInput, ToolResult
 
 from . import assistant_helper as ah
 from . import config_flow, entity_health, forecast_source, room_targets, zone_registry
+from .blower_learning import WOULD_HELP_KEY
 from .const import DOMAIN
+from .fan_mode_resolver import resolve_fan_mode_command
+from .indoor_temp import forced_air_thermostats
 from .rooms import stored_rooms
 from .setpoint_combinations import SETPOINT_FIELDS
 from .temperature import display_temp
@@ -179,7 +183,30 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         advice = ah.warning_advice(raw or key)
         out.append(ah.problem("setting", advice, advice, setting=field, check=key))
     out.extend(_room_offset_problems(config, texts))
+    out.extend(_blower_problems(hass, entry))
     return out
+
+
+def _blower_problems(hass: HomeAssistant, entry: ConfigEntry) -> list[dict[str, Any]]:
+    """Issue #1587 step 5: a zone that learns blower balancing whose forced-air thermostat cannot run its blower on its
+    own and back (the learning, the balancing runs and the "blower would help balance" entity cannot work)."""
+    config = entry.data
+    thermostats = forced_air_thermostats(config)
+    if not stored_rooms(config) or not thermostats or not room_targets.blower_settings(config).learning:
+        return []
+    thermostat = thermostats[0]
+    state = hass.states.get(thermostat)
+    if state is None or state.state in ("unavailable", "unknown"):
+        return []  # the entity health sweep reports it
+    coordinator = getattr(entry, "runtime_data", None) if entry.state is ConfigEntryState.LOADED else None
+    engine = getattr(coordinator, "automation_engine", None)
+    profile = engine._fan_profile_for(thermostat) if engine is not None else None
+    modes = list(state.attributes.get("fan_modes") or [])
+    if resolve_fan_mode_command(modes, "on", profile=profile) and resolve_fan_mode_command(
+        modes, "off", profile=profile
+    ):
+        return []
+    return [ah.blower_fan_modes_problem(thermostat)]
 
 
 def _room_offset_problems(config: Mapping[str, Any], texts: Mapping[str, str]) -> list[dict[str, Any]]:
@@ -386,9 +413,26 @@ def _describe(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
         holds.append(hold["text"])
     if holds:
         out["holds"] = holds
+    blower = _blower_balancing(hass, entry, coordinator)
+    if blower is not None:
+        out["blower_balancing"] = blower
     if data.get("entity_health_issues"):
         out["note"] = "Some configured entities are missing or unavailable; an admin can ask to check the setup."
     return out
+
+
+def _blower_balancing(hass: HomeAssistant, entry: ConfigEntry, coordinator: Any) -> dict[str, Any] | None:
+    """Issue #1587 step 5: what the blower balancing does now (learning, a test, a balancing run, whether the blower
+    would help); None for a zone without rooms or a forced-air thermostat."""
+    view_fn = getattr(coordinator, "blower_balance_view", None)
+    try:
+        view = view_fn() if callable(view_fn) else None
+    except Exception:  # noqa: BLE001 - a description never fails on one field
+        view = None
+    if not isinstance(view, dict):
+        return None
+    signal = er.async_get(hass).async_get_entity_id("binary_sensor", DOMAIN, f"{entry.entry_id}_{WOULD_HELP_KEY}")
+    return ah.blower_balancing_summary(view, signal)
 
 
 class DescribeZoneTool(Tool):
@@ -398,8 +442,9 @@ class DescribeZoneTool(Tool):
     title = "Describe a Climate Advisor zone"
     description = (
         "Describe what a Climate Advisor zone is doing now and why: its status, heating or cooling mode, the "
-        "temperature it is aiming for, the indoor and outdoor temperature, the day type, occupancy, and any pause, "
-        "hold or manual override with its reason. Changes nothing."
+        "temperature it is aiming for, the indoor and outdoor temperature, the day type, occupancy, any pause, "
+        "hold or manual override with its reason, and whether it runs the furnace blower to even out the rooms. "
+        "Changes nothing."
     )
     annotations = READ_ONLY
     integration = DOMAIN

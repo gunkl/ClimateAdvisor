@@ -1,19 +1,23 @@
-"""Blower balancing learning, live: watches the blower, measures each blower-only run, runs the tests (Issue #1587).
+"""Blower balancing, live: watches the blower, measures each blower-only run, runs the tests and the balancing runs
+(Issue #1587, steps 4 and 5).
 
 Occupant view: with **Blower Balancing Learning** on (the default) and rooms that balance, Climate Advisor learns
 whether running the furnace blower on its own evens out the rooms, from every blower-only run (the thermostat's own
-after-run fan, Fan Minimum Runtime, your own automations) and from short tests it runs while the home is away (or also
-at home with **Blower Tests While Home** on). The verdicts show on the Rooms panel and in the ``blower_balance``
-attribute of the zone's Fan Status sensor. This step only learns: running the blower to balance the rooms is step 5.
-Rules and numbers: ``blower_learning.py``; spec: ``docs/rooms-spec.md`` (Release 5, step 4).
+after-run fan, Fan Minimum Runtime, your own automations, its own balancing runs) and from short tests it runs while
+the home is away (or also at home with **Blower Tests While Home** on). The verdicts show on the Rooms panel and in the
+``blower_balance`` attribute of the zone's Fan Status sensor. With **Blower Balancing Runs** on too (the default), while
+someone is home and the verdict for the situation now is "helps", it runs the blower when the rooms drift apart (step
+5), and ``binary_sensor.<zone>_blower_would_help_balance`` says when that would help, whatever the runs switch says.
+Rules and numbers: ``blower_learning.py``; spec: ``docs/rooms-spec.md`` (Release 5, steps 4 and 5).
 
 One ``BlowerBalanceLive`` per zone, owned by the coordinator (``coordinator._blower_balance_live()``). It steps on the
 coordinator's 5-minute tick and on every change of the zone's thermostats; each step samples the zone (the spread, the
-blower, heating/cooling, a window, the fireplace), feeds ``RunObserver`` and decides about a test. A test commands the
-forced-air thermostat's blower through ``AutomationEngine.command_blower_trial`` (a fan-only command, like the
-fireplace circulation) and ends after ``TRIAL_LENGTH_S`` or earlier when heating or cooling starts, a fire is lit,
-someone comes home, a fan rule starts blocking the blower or the person changes the blower themselves (then it is
-theirs and is left alone). Never raises into Home Assistant.
+blower, heating/cooling, a window, the fireplace), feeds ``RunObserver`` and decides about a balancing run or a test
+(one blower run at a time, ``self.run``). Either commands the forced-air thermostat's blower through
+``AutomationEngine.command_blower_trial`` (a fan-only command, like the fireplace circulation). A test ends after
+``TRIAL_LENGTH_S``, a balancing run once the spread is under ``balance_stop_f`` or after ``BALANCE_MAX_S``; both end
+earlier when heating or cooling starts, a fire is lit, a fan rule starts blocking the blower or the person changes the
+blower themselves (then it is theirs and is left alone). Never raises into Home Assistant.
 """
 
 from __future__ import annotations
@@ -32,20 +36,30 @@ from . import room_targets
 from .automation import _in_sleep_window
 from .blower_learning import (
     AFTER_RUN_WINDOW_S,
+    BALANCE_MAX_S,
+    BLOCK_FAN_RESTRICTION,
+    BLOCK_FIREPLACE,
+    BLOCK_HUMID_AIR,
+    BLOCK_OUTDOOR_AIR,
     OCC_AWAY,
     OCC_HOME,
     OCC_VACATION,
     SOURCE_AFTER_RUN,
+    SOURCE_BALANCE,
     SOURCE_MIN_RUNTIME,
     SOURCE_OTHER,
     SOURCE_TRIAL,
     TRIAL_LENGTH_S,
     VERDICT_MIN_RUNS,
+    BalanceInputs,
     BlowerBalanceStore,
     RoomInput,
     RunObserver,
     Sample,
     TrialInputs,
+    WouldHelp,
+    balance_refusal,
+    balance_stop_f,
     context_key,
     parse_context_key,
     relative_spread_f,
@@ -53,6 +67,7 @@ from .blower_learning import (
     since_bucket,
     trial_refusal,
     verdict_summary,
+    would_help,
 )
 from .const import OCCUPANCY_AWAY, OCCUPANCY_VACATION
 from .engine_inputs import decide, decide_sync
@@ -72,15 +87,28 @@ _HVAC_RUNNING = frozenset({"heating", "cooling", "preheating", "defrosting"})
 _TRIAL_ECHO_S = 30.0
 
 
+KIND_TRIAL = "trial"
+KIND_BALANCE = "balance"
+
+
 @dataclass
-class _Trial:
-    """A blower test in progress."""
+class _BlowerRun:
+    """Climate Advisor's own blower run in progress: a test (``KIND_TRIAL``) or a balancing run (``KIND_BALANCE``)."""
 
     entity: str
     on_value: str
     started: datetime
     home: bool
     context: str
+    kind: str = KIND_TRIAL
+
+    @property
+    def length_s(self) -> float:
+        return BALANCE_MAX_S if self.kind == KIND_BALANCE else TRIAL_LENGTH_S
+
+    @property
+    def until(self) -> datetime:
+        return self.started + timedelta(seconds=self.length_s)
 
 
 class BlowerBalanceLive:
@@ -90,13 +118,31 @@ class BlowerBalanceLive:
         self._co = coordinator
         self.store = BlowerBalanceStore()
         self.observer = RunObserver()
-        self.trial: _Trial | None = None
+        self.run: _BlowerRun | None = None
         self._end_cancel: Callable[[], None] | None = None
         self._hvac_was_running: bool | None = None
         self._last_refusal: str | None = None
         self._last_trial_result: str | None = None
         self._stepping = False
         self._again: str | None = None
+        # step 5: when the last balancing run ended (in memory: after a restart the next run may start straight away),
+        # whether the "would help" signal was on, and the entities listening to it
+        self._last_balance_end: datetime | None = None
+        self._help_on = False
+        self._help_listeners: list[Callable[[], None]] = []
+        self._balance_refusal: str | None = None
+
+    @property
+    def trial(self) -> _BlowerRun | None:
+        """The blower test in progress (None while none runs, or while a balancing run runs)."""
+        run = self.run
+        return run if run is not None and run.kind == KIND_TRIAL else None
+
+    @property
+    def balancing(self) -> _BlowerRun | None:
+        """The balancing run in progress, or None."""
+        run = self.run
+        return run if run is not None and run.kind == KIND_BALANCE else None
 
     # ------------------------------------------------------------------ settings and facts
 
@@ -255,6 +301,19 @@ class BlowerBalanceLive:
             return f"HVAC fan restriction ({restriction})"
         return None
 
+    def _safety_block(self) -> str | None:
+        """A rule that keeps the blower off now, as a ``BLOCKS`` code (the "would help" signal's ``blocked_by``)."""
+        ae = self._co.automation_engine
+        if self._fire():
+            return BLOCK_FIREPLACE
+        if decide_sync(self._co, ae.humid_air_verdict).blocks:
+            return BLOCK_HUMID_AIR
+        if ae.outdoor_air_blocked():
+            return BLOCK_OUTDOOR_AIR
+        if decide_sync(self._co, ae._hvac_fan_restriction_block_reason):
+            return BLOCK_FAN_RESTRICTION
+        return None
+
     # ------------------------------------------------------------------ lifecycle
 
     def restore(self, raw: object) -> None:
@@ -279,8 +338,8 @@ class BlowerBalanceLive:
         self._co._unsub_listeners.append(self.cancel_timers)
 
     def wanted(self) -> bool:
-        """Whether the 5-minute tick should step (learning applies, a test runs or a blower-off is owed)."""
-        return self.applies() or self.trial is not None or bool(self.store.off_pending)
+        """Whether the 5-minute tick should step (learning applies, a blower run runs or a blower-off is owed)."""
+        return self.applies() or self.run is not None or bool(self.store.off_pending)
 
     def cancel_timers(self) -> None:
         if self._end_cancel is not None:
@@ -316,10 +375,11 @@ class BlowerBalanceLive:
             changed = await self._retry_off() or changed
         blower = self.blower_thermostat()
         if blower is None or not self.applies():
-            if self.trial is not None:
-                changed = await self._end_trial(now, "learning no longer applies") or changed
+            if self.run is not None:
+                changed = await self._end_run(now, "learning no longer applies") or changed
             if changed:
                 self._save()
+            self._notify_help()
             return
         hvac_now, hvac_mode = self._hvac_running()
         if hvac_now:
@@ -365,18 +425,21 @@ class BlowerBalanceLive:
                 self._last_trial_result = measured.context
         for why in self.observer.dropped:
             _LOGGER.info("Blower run not counted: %s (trigger=%s)", why, trigger)
-        if self.trial is not None:
-            changed = await self._check_trial(now, blower, hvac_now, occupancy) or changed
+        if self.run is not None:
+            changed = await self._check_run(now, blower, hvac_now, occupancy, spread) or changed
         else:
-            started = await self._maybe_start_trial(now, blower, hvac_now, blower_on, occupancy, spread, context)
+            started = await self._maybe_start_balance(now, blower, hvac_now, blower_on, occupancy, spread, context)
+            if not started:
+                started = await self._maybe_start_trial(now, blower, hvac_now, blower_on, occupancy, spread, context)
             changed = started or changed
         if changed:
             self._save()
+        self._notify_help()
 
     def _run_source(self, context: str | None) -> str:
         """Who runs the blower, for a run starting now."""
-        if self.trial is not None:
-            return SOURCE_TRIAL
+        if self.run is not None:
+            return SOURCE_BALANCE if self.run.kind == KIND_BALANCE else SOURCE_TRIAL
         if getattr(self._co.automation_engine, "_fan_min_runtime_active", False):
             return SOURCE_MIN_RUNTIME
         parsed = parse_context_key(context)
@@ -442,7 +505,7 @@ class BlowerBalanceLive:
         if not await decide(self._co, self._co.automation_engine.command_blower_trial, blower, True):
             return False
         home = occupancy == OCC_HOME
-        self.trial = _Trial(entity=blower, on_value=on_value, started=now, home=home, context=context)
+        self.run = _BlowerRun(entity=blower, on_value=on_value, started=now, home=home, context=context)
         self.store.trials_today += 1
         if home:
             self.store.home_trials_today += 1
@@ -462,6 +525,11 @@ class BlowerBalanceLive:
             "blower_trial_started",
             {"context": context, "occupancy": occupancy, "spread_f": round(spread, 2) if spread is not None else None},
         )
+        self._arm_end(TRIAL_LENGTH_S)
+        return True
+
+    def _arm_end(self, delay_s: float) -> None:
+        """The run's end timer (a test's 15 minutes, a balancing run's 30 at most)."""
 
         @callback
         def _end(_now: Any) -> None:
@@ -469,48 +537,127 @@ class BlowerBalanceLive:
             self._co._spawn(self._async_end("finished"))
 
         self.cancel_timers()
-        self._end_cancel = async_call_later(self._co.hass, TRIAL_LENGTH_S, self._co._zone_scoped_sync(_end))
+        self._end_cancel = async_call_later(self._co.hass, delay_s, self._co._zone_scoped_sync(_end))
+
+    # ------------------------------------------------------------------ balancing runs (step 5)
+
+    async def _maybe_start_balance(
+        self,
+        now: datetime,
+        blower: str,
+        hvac_now: bool,
+        blower_on: bool,
+        occupancy: str,
+        spread: float | None,
+        context: str | None,
+    ) -> bool:
+        """Start a balancing run when ``balance_refusal`` allows one (see ``blower_learning``)."""
+        settings = self.settings()
+        on_value, off_value = self._fan_values(blower)
+        end = self.store.last_hvac_end
+        inputs = BalanceInputs(
+            now=now,
+            learning_on=settings.learning,
+            runs_on=settings.runs,
+            blower_usable=on_value is not None and off_value is not None,
+            automation_on=self._co.automation_engine.dry_run is not True,
+            occupancy=occupancy,
+            fire=self._fire(),
+            blocked=self._blocked(),
+            hvac_running=hvac_now,
+            blower_on=blower_on,
+            hvac_idle_s=seconds_since(end, now=now) if end is not None and not hvac_now else None,
+            spread_f=spread,
+            start_spread_f=settings.start_spread_f,
+            context=context,
+            context_verdict=self.store.verdict(context) if context is not None else None,
+            last_balance_end=self._last_balance_end,
+        )
+        refusal = balance_refusal(inputs)
+        if refusal is not None:
+            if refusal != self._balance_refusal:
+                _LOGGER.debug("Blower balancing run not started: %s (context=%s spread_f=%s)", refusal, context, spread)
+            self._balance_refusal = refusal
+            return False
+        self._balance_refusal = None
+        assert on_value is not None and context is not None and spread is not None  # balance_refusal checked them
+        if not await decide(self._co, self._co.automation_engine.command_blower_trial, blower, True):
+            return False
+        self.run = _BlowerRun(
+            entity=blower, on_value=on_value, started=now, home=True, context=context, kind=KIND_BALANCE
+        )
+        self.store.off_pending = blower  # until the run's blower-off is sent (survives a restart)
+        self._co.automation_engine.set_blower_trial_state(running=True)
+        _LOGGER.info(
+            "Blower balancing run started: context=%s spread_f=%.2f start_spread_f=%.2f stop_under_f=%.2f"
+            " thermostat=%s (at most %d min)",
+            context,
+            spread,
+            settings.start_spread_f,
+            balance_stop_f(settings.start_spread_f),
+            blower,
+            round(BALANCE_MAX_S / 60),
+        )
+        self._co._emit_event("blower_balance_started", {"context": context, "spread_f": round(spread, 2)})
+        self._arm_end(BALANCE_MAX_S)
         return True
 
     async def _async_end(self, why: str) -> None:
         try:
-            if await self._end_trial(dt_util.utcnow(), why):
+            if await self._end_run(dt_util.utcnow(), why):
                 self._save()
             await self.async_step("trial_end")
         except Exception:  # noqa: BLE001 - never breaks the timer
-            _LOGGER.warning("Blower test end failed", exc_info=True)
+            _LOGGER.warning("Blower run end failed", exc_info=True)
 
-    async def _check_trial(self, now: datetime, blower: str, hvac_now: bool, occupancy: str) -> bool:
-        """End the test early when it may no longer run; release it when the person took the blower."""
-        trial = self.trial
-        if trial is None:
+    async def _check_run(
+        self, now: datetime, blower: str, hvac_now: bool, occupancy: str, spread: float | None = None
+    ) -> bool:
+        """End the run early when it may no longer run (a balancing run also once the rooms evened out); release it
+        when the person took the blower."""
+        run = self.run
+        if run is None:
             return False
-        state = self._co.hass.states.get(trial.entity)
+        balance = run.kind == KIND_BALANCE
+        state = self._co.hass.states.get(run.entity)
         fan_mode = str(state.attributes.get("fan_mode") or "") if state is not None else ""
-        settled = seconds_since(trial.started, now=now) >= _TRIAL_ECHO_S
-        if state is not None and settled and fan_mode != trial.on_value:
+        settled = seconds_since(run.started, now=now) >= _TRIAL_ECHO_S
+        if state is not None and settled and fan_mode != run.on_value:
             # the person (or their automation) changed the blower: theirs now, never stopped by Climate Advisor
-            _LOGGER.info("Blower test released: the blower was changed outside Climate Advisor (fan_mode=%s)", fan_mode)
+            _LOGGER.info(
+                "%s released: the blower was changed outside Climate Advisor (fan_mode=%s)",
+                "Blower balancing run" if balance else "Blower test",
+                fan_mode,
+            )
             self._finish(now, sent_off=True)
+            if balance:
+                self._co._emit_event("blower_balance_ended", {"context": run.context, "why": "released"})
             return True
+        settings = self.settings()
         why: str | None = None
-        if blower != trial.entity:
+        if blower != run.entity:
             why = "the forced-air thermostat changed"
         elif hvac_now:
             why = "heating or cooling started"
         elif self._fire():
             why = "a fire was lit"
-        elif occupancy == OCC_HOME and not trial.home and not self.settings().trials_when_home:
+        elif balance and occupancy != OCC_HOME:
+            why = "everyone left"
+        elif not balance and occupancy == OCC_HOME and not run.home and not settings.trials_when_home:
             why = "someone came home"
         elif self._co.automation_engine.dry_run is True:
             why = "observe only"
+        elif balance and not settings.runs:
+            why = "balancing runs turned off"
+        elif balance and spread is not None and spread < balance_stop_f(settings.start_spread_f):
+            why = "the rooms evened out"
         else:
             blocked = self._blocked_for_running()
             if blocked:
                 why = blocked
         if why is None:
             return False
-        return await self._end_trial(now, why)
+        return await self._end_run(now, why)
 
     def _blocked_for_running(self) -> str | None:
         ae = self._co.automation_engine
@@ -525,43 +672,50 @@ class BlowerBalanceLive:
             return "the occupant's fan override"
         return None
 
-    async def _end_trial(self, now: datetime, why: str) -> bool:
-        """Stop the test's blower (only while it still reads the test's value) and record its minutes."""
-        trial = self.trial
-        if trial is None:
+    async def _end_run(self, now: datetime, why: str) -> bool:
+        """Stop the run's blower (only while it still reads the run's value) and record its minutes."""
+        run = self.run
+        if run is None:
             return False
+        balance = run.kind == KIND_BALANCE
         self.cancel_timers()
-        state = self._co.hass.states.get(trial.entity)
+        state = self._co.hass.states.get(run.entity)
         fan_mode = str(state.attributes.get("fan_mode") or "") if state is not None else ""
         sent = True
-        if fan_mode == trial.on_value:
-            sent = bool(await decide(self._co, self._co.automation_engine.command_blower_trial, trial.entity, False))
+        if fan_mode == run.on_value:
+            sent = bool(await decide(self._co, self._co.automation_engine.command_blower_trial, run.entity, False))
         _LOGGER.info(
-            "Blower test ended: %s (context=%s, %.0f min)%s",
+            "%s ended: %s (context=%s, %.0f min)%s",
+            "Blower balancing run" if balance else "Blower test",
             why,
-            trial.context,
-            seconds_since(trial.started, now=now) / 60.0,
+            run.context,
+            seconds_since(run.started, now=now) / 60.0,
             "" if sent else " -- the blower-off could not be sent yet and is retried",
         )
         self._finish(now, sent_off=sent)
-        self._co._emit_event("blower_trial_ended", {"context": trial.context, "why": why})
+        if balance:
+            self._co._emit_event("blower_balance_ended", {"context": run.context, "why": why})
+        else:
+            self._co._emit_event("blower_trial_ended", {"context": run.context, "why": why})
         return True
 
     def _finish(self, now: datetime, *, sent_off: bool) -> None:
-        trial = self.trial
-        if trial is None:
+        run = self.run
+        if run is None:
             return
-        self.trial = None
+        self.run = None
         self.cancel_timers()
-        self.store.off_pending = None if sent_off else trial.entity
+        self.store.off_pending = None if sent_off else run.entity
+        if run.kind == KIND_BALANCE:
+            self._last_balance_end = now
         engine = self._co.automation_engine
         engine.set_blower_trial_state(running=False)
-        engine.note_blower_trial_run(trial.started, now)
+        engine.note_blower_trial_run(run.started, now)  # test and balancing minutes count toward Fan Minimum Runtime
 
     async def _retry_off(self) -> bool:
         """Send the blower-off a test still owes (after a restart, or a refused off). True when it cleared."""
         entity = self.store.off_pending
-        if entity is None or self.trial is not None:
+        if entity is None or self.run is not None:
             return False
         state = self._co.hass.states.get(entity)
         if state is None or state.state in ("unavailable", "unknown"):
@@ -584,7 +738,9 @@ class BlowerBalanceLive:
 
         ``learning``: the switch. With it on: ``context`` (the situation now, or None), ``verdict_now`` (its verdict),
         ``verdicts`` (every situation: ``verdict``, ``runs``, ``mean_f``, ``vacation_only``), ``trial`` (the test
-        running now, or None), ``trials_today``, ``runs_needed`` (runs before a verdict)."""
+        running now, or None), ``trials_today``, ``runs_needed`` (runs before a verdict); step 5: ``runs`` (the
+        **Blower Balancing Runs** switch), ``balancing`` (the balancing run now, ``{since, until, context}``, or None)
+        and ``would_help`` (the "blower would help balance" signal, or None when it cannot be worked out)."""
         if not self._rooms() or self.blower_thermostat() is None:
             return None
         if not self.settings().learning:
@@ -594,6 +750,8 @@ class BlowerBalanceLive:
         context = self._context(now, hvac_now)
         summary = verdict_summary(self.store)
         trial = self.trial
+        balancing = self.balancing
+        helped = self.would_help()
         return {
             "learning": True,
             "context": context,
@@ -602,7 +760,7 @@ class BlowerBalanceLive:
             "trial": (
                 {
                     "since": trial.started.isoformat(),
-                    "until": (trial.started + timedelta(seconds=TRIAL_LENGTH_S)).isoformat(),
+                    "until": trial.until.isoformat(),
                     "context": trial.context,
                 }
                 if trial is not None
@@ -610,6 +768,17 @@ class BlowerBalanceLive:
             ),
             "trials_today": self.store.trials_today,
             "runs_needed": VERDICT_MIN_RUNS,
+            "runs": self.settings().runs,
+            "balancing": (
+                {
+                    "since": balancing.started.isoformat(),
+                    "until": balancing.until.isoformat(),
+                    "context": balancing.context,
+                }
+                if balancing is not None
+                else None
+            ),
+            "would_help": helped.on if helped is not None else None,
         }
 
     def attribute(self) -> dict[str, Any] | None:
@@ -625,6 +794,7 @@ class BlowerBalanceLive:
             "verdict_now": view["verdict_now"],
             "verdicts": {key: item["verdict"] for key, item in view["verdicts"].items()},
             "testing": view["trial"] is not None,
+            "balancing": view["balancing"] is not None,
         }
 
     def status(self) -> dict[str, Any] | None:
@@ -632,4 +802,69 @@ class BlowerBalanceLive:
         trial = self.trial
         if trial is None:
             return None
-        return {"until": (trial.started + timedelta(seconds=TRIAL_LENGTH_S)).isoformat()}
+        return {"until": trial.until.isoformat()}
+
+    def balance_status(self) -> dict[str, Any] | None:
+        """The Status card line while a balancing run runs: ``{since, until}`` (until: the 30 minutes at most); None
+        otherwise."""
+        run = self.balancing
+        if run is None:
+            return None
+        return {"since": run.started.isoformat(), "until": run.until.isoformat()}
+
+    # ------------------------------------------------------------------ the "blower would help balance" signal
+
+    def would_help(self) -> WouldHelp | None:
+        """The signal now; None (the entity is unavailable) when learning does not apply or the forced-air thermostat
+        cannot turn its blower on and back off. Pure reads."""
+        if not self.applies():
+            return None
+        blower = self.blower_thermostat()
+        if blower is None:
+            return None
+        on_value, off_value = self._fan_values(blower)
+        if on_value is None or off_value is None:
+            return None
+        now = dt_util.utcnow()
+        hvac_now, _mode = self._hvac_running()
+        context = self._context(now, hvac_now)
+        return would_help(
+            occupancy=self._occupancy(),
+            context=context,
+            verdict=self.store.verdict(context) if context is not None else None,
+            spread_f=self.spread_f(OCC_HOME),
+            start_spread_f=self.settings().start_spread_f,
+            blocked_by=self._safety_block(),
+            running=self.balancing is not None,
+            was_on=self._help_on,
+        )
+
+    def add_help_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` after each step (the entity re-reads and writes only a change); returns the remover."""
+        self._help_listeners.append(listener)
+
+        def _remove() -> None:
+            if listener in self._help_listeners:
+                self._help_listeners.remove(listener)
+
+        return _remove
+
+    def _notify_help(self) -> None:
+        """Remember whether the signal is on (its hysteresis) and tell the listening entities."""
+        try:
+            helped = self.would_help()
+        except Exception:  # noqa: BLE001 - a display signal never breaks the step
+            _LOGGER.debug("blower would-help signal unavailable", exc_info=True)
+            helped = None
+        on = bool(helped is not None and helped.on)
+        if on != self._help_on:
+            _LOGGER.info(
+                "Blower would help balance: %s (context=%s spread_f=%s blocked_by=%s)",
+                "on" if on else "off",
+                helped.context if helped is not None else None,
+                round(helped.spread_f, 2) if helped is not None and helped.spread_f is not None else None,
+                helped.blocked_by if helped is not None else None,
+            )
+        self._help_on = on
+        for listener in list(self._help_listeners):
+            listener()

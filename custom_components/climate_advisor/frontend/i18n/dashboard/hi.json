@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "मदद नहीं करता",
   "dashboard.rooms.blower.unknown": "अभी पता नहीं ({needed, number} में से {runs, number} मापे गए)",
   "dashboard.rooms.blower.vacation": "{verdict} (केवल छुट्टी के दौरान सीखा गया)",
-  "dashboard.rooms.blower.none": "अभी तक ब्लोअर का कोई चलना मापा नहीं गया।"
+  "dashboard.rooms.blower.none": "अभी तक ब्लोअर का कोई चलना मापा नहीं गया।",
+  "dashboard.status.blower_balancing": "कमरों का संतुलन: कमरों का तापमान बराबर करने के लिए ब्लोअर अकेले चल रहा है, अधिकतम {time} तक",
+  "dashboard.rooms.blower.runs_on": "जहाँ इससे मदद मिलती है, वहाँ आपके घर पर रहते हुए कमरों का तापमान अलग होने पर Climate Advisor ब्लोअर चलाता है।",
+  "dashboard.rooms.blower.runs_off": "ब्लोअर से संतुलन बंद है: Climate Advisor केवल सीखता है।",
+  "dashboard.rooms.blower.balancing": "कमरों का तापमान बराबर करने के लिए ब्लोअर चल रहा है, अधिकतम {time} तक।",
+  "dashboard.rooms.blower.would_help": "अभी ब्लोअर चलाने से कमरों का तापमान बराबर होगा।"
 }

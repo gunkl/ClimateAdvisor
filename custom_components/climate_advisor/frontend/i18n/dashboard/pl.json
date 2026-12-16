@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "nie pomaga",
   "dashboard.rooms.blower.unknown": "jeszcze nieznane (zmierzono {runs, number} z {needed, number})",
   "dashboard.rooms.blower.vacation": "{verdict} (wyuczone tylko w trybie wakacyjnym)",
-  "dashboard.rooms.blower.none": "Nie zmierzono jeszcze żadnej pracy dmuchawy."
+  "dashboard.rooms.blower.none": "Nie zmierzono jeszcze żadnej pracy dmuchawy.",
+  "dashboard.status.blower_balancing": "Wyrównywanie: dmuchawa pracuje sama, aby wyrównać temperaturę w pokojach, najdłużej do {time}",
+  "dashboard.rooms.blower.runs_on": "Tam, gdzie to pomaga, Climate Advisor włącza dmuchawę, gdy jesteś w domu, a temperatury w pokojach się rozjeżdżają.",
+  "dashboard.rooms.blower.runs_off": "Wyrównywanie dmuchawą jest wyłączone: Climate Advisor tylko się uczy.",
+  "dashboard.rooms.blower.balancing": "Dmuchawa pracuje, aby wyrównać temperaturę w pokojach, najdłużej do {time}.",
+  "dashboard.rooms.blower.would_help": "Włączenie teraz dmuchawy wyrównałoby temperaturę w pokojach."
 }

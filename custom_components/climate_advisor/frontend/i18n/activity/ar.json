@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "طلب منك إغلاق النوافذ قبل النوم",
   "activity.fact_bedroom_by_morning": "{room, select, house {المنزل الآن {now}، ونحو {wake} صباحًا مع فتح النوافذ} other {غرفة النوم الآن {now}، ونحو {wake} صباحًا مع فتح النوافذ}}",
   "activity.blower_trial_started": "اختبار مروحة النفخ: تعمل المروحة وحدها بضع دقائق لمعرفة ما إذا كانت تُقارب حرارة الغرف",
-  "activity.blower_trial_ended": "انتهى اختبار مروحة النفخ"
+  "activity.blower_trial_ended": "انتهى اختبار مروحة النفخ",
+  "activity.blower_balance_started": "تشغيل مروحة النفخ وحدها لموازنة حرارة الغرف",
+  "activity.blower_balance_ended": "انتهت موازنة الغرف بمروحة النفخ"
 }

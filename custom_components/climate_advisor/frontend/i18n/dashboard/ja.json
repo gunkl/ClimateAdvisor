@@ -1028,5 +1028,10 @@
   "dashboard.rooms.blower.no_help": "効果なし",
   "dashboard.rooms.blower.unknown": "まだ不明（{needed, number}回中{runs, number}回測定）",
   "dashboard.rooms.blower.vacation": "{verdict}（バケーション中のみの学習）",
-  "dashboard.rooms.blower.none": "送風ファンの運転はまだ測定されていません。"
+  "dashboard.rooms.blower.none": "送風ファンの運転はまだ測定されていません。",
+  "dashboard.status.blower_balancing": "部屋のバランス運転：部屋の温度差をそろえるため送風ファンだけを動かしています（遅くとも{time}まで）",
+  "dashboard.rooms.blower.runs_on": "効果がある状況では、在宅中に部屋の温度差が広がると、Climate Advisorが送風ファンを動かします。",
+  "dashboard.rooms.blower.runs_off": "送風ファンによるバランス運転はオフです。Climate Advisorは学習だけを行います。",
+  "dashboard.rooms.blower.balancing": "部屋の温度差をそろえるため送風ファンを動かしています（遅くとも{time}まで）。",
+  "dashboard.rooms.blower.would_help": "今送風ファンを動かすと部屋の温度差がそろいます。"
 }

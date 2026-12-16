@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Pilotage par pièces actif"
+      },
+      "blower_would_help_balance": {
+        "name": "Le ventilateur équilibrerait les pièces"
       }
     },
     "sensor": {

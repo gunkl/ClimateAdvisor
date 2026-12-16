@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "部屋による調整中"
+      },
+      "blower_would_help_balance": {
+        "name": "送風ファンで部屋の差が縮まる"
       }
     },
     "sensor": {

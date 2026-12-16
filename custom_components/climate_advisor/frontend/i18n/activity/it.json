@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "Ti ha chiesto di chiudere le finestre prima di dormire",
   "activity.fact_bedroom_by_morning": "{room, select, house {casa ora {now}, circa {wake} al mattino con le finestre aperte} other {camera ora {now}, circa {wake} al mattino con le finestre aperte}}",
   "activity.blower_trial_started": "Test della ventola: funziona da sola per qualche minuto per capire se uniforma le stanze",
-  "activity.blower_trial_ended": "Test della ventola terminato"
+  "activity.blower_trial_ended": "Test della ventola terminato",
+  "activity.blower_balance_started": "Ventola da sola per uniformare le stanze",
+  "activity.blower_balance_ended": "Uniformazione con la ventola terminata"
 }

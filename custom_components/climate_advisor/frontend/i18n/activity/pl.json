@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "Poproszono o zamknięcie okien przed snem",
   "activity.fact_bedroom_by_morning": "{room, select, house {dom teraz {now}, rano ok. {wake} przy otwartych oknach} other {sypialnia teraz {now}, rano ok. {wake} przy otwartych oknach}}",
   "activity.blower_trial_started": "Test dmuchawy: dmuchawa pracuje sama przez kilka minut, aby sprawdzić, czy wyrównuje temperaturę w pokojach",
-  "activity.blower_trial_ended": "Zakończono test dmuchawy"
+  "activity.blower_trial_ended": "Zakończono test dmuchawy",
+  "activity.blower_balance_started": "Dmuchawa pracuje sama, aby wyrównać pokoje",
+  "activity.blower_balance_ended": "Zakończono wyrównywanie dmuchawą"
 }

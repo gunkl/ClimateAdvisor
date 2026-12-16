@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "التوجيه حسب الغرف نشط"
+      },
+      "blower_would_help_balance": {
+        "name": "مروحة النفخ ستوازن الغرف"
       }
     },
     "sensor": {

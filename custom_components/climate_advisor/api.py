@@ -756,6 +756,9 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "fireplace": _fireplace_payload(coordinator),
                 # Issue #1587 step 4: {until} while a blower balancing test runs the blower, else None.
                 "blower_test": _live_status_payload(coordinator, "blower_balance_status"),
+                # Issue #1587 step 5: {since, until} while Climate Advisor runs the blower to even out the rooms, else
+                # None.
+                "blower_balancing": _live_status_payload(coordinator, "blower_balancing_status"),
                 "outdoor_temp": outdoor_temp_display,
                 "unit": unit,
                 # Issue #1341: the prose in the backend language, ``automation_status_msg`` ({key, params}) for the

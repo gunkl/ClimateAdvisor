@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "कमरे से नियंत्रण सक्रिय"
+      },
+      "blower_would_help_balance": {
+        "name": "ब्लोअर कमरों को बराबर करेगा"
       }
     },
     "sensor": {

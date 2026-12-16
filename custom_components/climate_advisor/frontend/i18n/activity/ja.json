@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "就寝前に窓を閉めるようお知らせしました",
   "activity.fact_bedroom_by_morning": "{room, select, house {家は現在{now}、窓を開けたままだと朝には約{wake}} other {寝室は現在{now}、窓を開けたままだと朝には約{wake}}}",
   "activity.blower_trial_started": "送風ファンのテスト：部屋の温度差がそろうかを確かめるため、数分間送風ファンだけを動かします",
-  "activity.blower_trial_ended": "送風ファンのテストを終了しました"
+  "activity.blower_trial_ended": "送風ファンのテストを終了しました",
+  "activity.blower_balance_started": "部屋の温度差をそろえるため送風ファンだけを運転",
+  "activity.blower_balance_ended": "送風ファンによるバランス運転を終了"
 }

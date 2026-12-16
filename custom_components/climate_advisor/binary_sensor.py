@@ -9,6 +9,13 @@ It reads the one plan the other surfaces read (``coordinator.windows_recommendat
 ``timeline_surfaces.windows_recommendation``: the chart strip's "Win plan" row, with the Next Action card's live rule on
 top); nothing is planned or decided here, and it is the plan's recommendation, not the door/window contact sensors'
 state (Contact Sensors says what is open; this says what the plan wants).
+
+Blower would help balance (Issue #1587 step 5): ``on`` while running the furnace blower on its own would even out the
+rooms now (someone is home, Climate Advisor's blower learning says it helps in this situation, the in-use rooms are at
+least the zone's start spread apart and no fan rule keeps the blower off). It follows the learning, not the **Blower
+Balancing Runs** switch, so a zone with Climate Advisor's runs off keeps the signal for its own automations. Created
+for a zone with rooms and a forced-air thermostat; unavailable while the learning is off or the thermostat cannot run
+its blower on its own.
 """
 
 from __future__ import annotations
@@ -19,12 +26,25 @@ from typing import Any, cast
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 
 from .automation import active_thresholds_for
+from .blower_learning import (
+    ATTR_BALANCING,
+    ATTR_BLOCKED_BY,
+    ATTR_CONTEXT,
+    ATTR_SPREAD,
+    ATTR_START_SPREAD,
+    ATTR_VERDICT,
+    WOULD_HELP_KEY,
+    WouldHelp,
+)
+from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
+from .indoor_temp import forced_air_thermostats
 from .room_steering import uses_room_steering
 from .room_steering_live import (
     KEY_ACTIVE,
@@ -64,7 +84,25 @@ async def async_setup_entry(
                 ClimateAdvisorSteeringActiveBinarySensor(coordinator, entry, publisher),
             ]
         )
+    # Issue #1587 step 5: "blower would help balance", for a zone with rooms and a forced-air thermostat
+    blower = bool(stored_rooms(coordinator.config)) and bool(forced_air_thermostats(coordinator.config))
+    remove_stale_would_help_entity(hass, entry.entry_id, keep=blower)
+    if blower:
+        entities.append(ClimateAdvisorBlowerWouldHelpBinarySensor(coordinator, entry))
     async_add_entities(entities)
+
+
+def remove_stale_would_help_entity(hass: HomeAssistant, entry_id: str, *, keep: bool) -> bool:
+    """Remove the zone's "blower would help balance" entity from the registry when the zone no longer has rooms or a
+    forced-air thermostat (Issue #1587 step 5). True when one was removed."""
+    if keep:
+        return False
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry_id}_{WOULD_HELP_KEY}")
+    if entity_id is None:
+        return False
+    registry.async_remove(entity_id)
+    return True
 
 
 class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinarySensorEntity):
@@ -290,3 +328,73 @@ class ClimateAdvisorSteeringActiveBinarySensor(_ClimateAdvisorSteeringBinarySens
             "gate_reason": snap.gate_reason,
             "automation_enabled": snap.automation_enabled,
         }
+
+
+class ClimateAdvisorBlowerWouldHelpBinarySensor(ClimateAdvisorEntity, BinarySensorEntity):
+    """``on`` while running the furnace blower on its own would even out the rooms now (Issue #1587 step 5).
+
+    Reads ``coordinator.blower_would_help()`` (``blower_learning.would_help``); re-read after every step of the zone's
+    blower balancing (its 5-minute tick and every thermostat change) and with every zone update, written only when what
+    it shows changed. Attributes: ``context`` and ``verdict`` (the situation now and what the learning says about it),
+    ``spread`` and ``start_spread`` (the in-use rooms' spread and the zone's start spread, in the zone's unit),
+    ``blocked_by`` (a rule keeping the blower off: ``fireplace``, ``humid_air_guard``, ``outdoor_air``,
+    ``fan_restriction``, or None) and ``balancing`` (Climate Advisor is running the blower to balance the rooms now).
+    """
+
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
+        """Initialize the sensor (unique id ``<entry_id>_blower_would_help_balance``, name from strings.json)."""
+        super().__init__(coordinator, entry, WOULD_HELP_KEY)
+        self._written: tuple[Any, ...] | None = None
+
+    @property
+    def _ca(self) -> ClimateAdvisorCoordinator:
+        return cast(ClimateAdvisorCoordinator, self.coordinator)
+
+    def _answer(self) -> WouldHelp | None:
+        return self._ca.blower_would_help()
+
+    @property
+    def available(self) -> bool:
+        """Unavailable while the learning does not apply or the blower cannot run on its own, and after a failed
+        update."""
+        return bool(super().available) and self._answer() is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        answer = self._answer()
+        return None if answer is None else answer.on
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        answer = self._answer()
+        if answer is None:
+            return {}
+        unit = str(self._ca.config.get("temp_unit", FAHRENHEIT))
+        return {
+            ATTR_CONTEXT: answer.context,
+            ATTR_VERDICT: answer.verdict,
+            ATTR_SPREAD: display_delta(answer.spread_f, unit),
+            ATTR_START_SPREAD: display_delta(answer.start_spread_f, unit),
+            ATTR_BLOCKED_BY: answer.blocked_by,
+            ATTR_BALANCING: answer.running,
+        }
+
+    def _shown(self) -> tuple[Any, ...]:
+        return (self.available, self.is_on, tuple(sorted(self.extra_state_attributes.items())))
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._ca.async_add_blower_would_help_listener(self._write_if_changed))
+        self._written = self._shown()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._written = self._shown()
+        super()._handle_coordinator_update()
+
+    @callback
+    def _write_if_changed(self) -> None:
+        shown = self._shown()
+        if shown != self._written:
+            self._written = shown
+            self.async_write_ha_state()

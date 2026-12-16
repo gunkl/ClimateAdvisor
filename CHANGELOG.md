@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.47] — 2026-12-16
+
+### Fixed
+- #1904: with v3 turned off (neither the prediction engine nor the comparison engine), the "How each model has scored" table and the Debug tab's line no longer compare the Standard model with v3 at all. Before, v3's older predictions from earlier in the 30 days still counted, so the v3 column and "beats both v3 and \"no change\"" kept showing after v3 was turned off.
+
 ## [1.0.46] — 2026-12-16
 
 ### Changed

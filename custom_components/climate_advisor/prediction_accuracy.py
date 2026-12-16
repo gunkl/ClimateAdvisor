@@ -546,7 +546,8 @@ def live_scorecard(
 
     v4 and "no change" are scored over the SAME points (both present, ``n``); ``coverage`` is the share of the row's
     points v4 answered. Issue #1904: v3 is compared with v4 only over the points that have a v3 prediction
-    (``n_v3``), and only with at least ``SCORECARD_MIN_N`` of them; otherwise ``beats_v3`` is ``None`` and the row is
+    (``n_v3``), and only with at least ``SCORECARD_MIN_N`` of them, and never while v3 is turned off now (its older
+    predictions in the window are then left out); otherwise ``beats_v3`` is ``None`` and the row is
     judged against "no change" only. ``pass`` = scored AND v4 < v3 (where judged) AND v4 < "no change" AND |bias| <=
     ``SCORECARD_BIAS_LIMIT_F`` AND coverage >= ``SCORECARD_MIN_COVERAGE``; ``scored`` needs n >= ``SCORECARD_MIN_N``
     and both MAEs. ``reasons`` says why a row is not scored or fails, plus a note while v3 is collecting or off (a
@@ -598,9 +599,11 @@ def live_scorecard(
             flat = actual.nearest(t - lead_s)
             if a is None or flat is None:
                 continue
-            v3 = logged_v3.nearest(t) if lead == "4h" else None
-            if v3 is None:
-                v3 = v3_line.get(t)
+            v3: float | None = None
+            if v3_running:  # Issue #1904: v3 turned off now = no v3 comparison, even over its older predictions
+                v3 = logged_v3.nearest(t) if lead == "4h" else None
+                if v3 is None:
+                    v3 = v3_line.get(t)
             by_key[key].append((a, flat, v4_line.get(t), v3))
     rows = [_score_row(zone, season, lead, by_key[(season, lead)], v3_running) for season, lead in by_key]
 

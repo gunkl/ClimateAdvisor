@@ -9,6 +9,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 - #1904: the "How each model has scored" table no longer compares the Standard model (v4) with v3 when v3 has made no predictions. With v3 turned off, or before it has recorded anything, each row is judged against "no change" only, the v3 columns are left out, and the verdict reads "The Standard model beats \"no change\" in N of M scored rows". Where v3 ran for only part of the last 30 days, a row is compared with v3 only over the times v3 made predictions, and the verdict says how many rows had them. The Debug tab's backtest line uses the same wording.
 - #1904: the verdict no longer reads as a contradiction such as "0 of 4 scored rows (4 not scored yet)". Rows not scored yet are now added as "4 more rows not scored yet", and when nothing is scored yet the verdict only says how many rows are not scored yet.
 
+## [1.0.44] — 2026-12-16
+
+### Added
+- #1903: **the Rooms card shows room steering.** For a zone with rooms that steer the thermostat, the Rooms card on the Analysis tab has a new Steering section: whether steering is on now and, if not, why; which group is steering (heating or cooling) and which rooms count now, with each room's priority, whether it is in use and its target offset; the group's combined reading against its target; how far the thermostat is set from the normal comfort target; and a 24-hour line of that push next to the thermostat setting. Temperatures are in your zone's unit.
+
 ## [1.0.43] — 2026-12-16
 
 ### Added

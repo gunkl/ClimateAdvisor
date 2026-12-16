@@ -23,6 +23,7 @@ from . import (
     log_capture,
     prediction_accuracy,
     room_balance,
+    room_steering_live,
     status_text,
     zone_registry,
 )
@@ -528,6 +529,15 @@ def _live_status_payload(coordinator: Any, method: str) -> dict | None:
         _LOGGER.debug("%s payload unavailable", method, exc_info=True)
         return None
     return out if isinstance(out, dict) else None
+
+
+def _steering_card_inputs(coordinator: Any) -> room_steering_live.SteeringCardInputs | None:
+    """The Rooms card's steering snapshot (Issue #1903), or None (no steering room, or unavailable)."""
+    try:
+        return room_steering_live.steering_card_inputs(coordinator)
+    except Exception:  # noqa: BLE001 - a display section never breaks the Rooms body
+        _LOGGER.debug("steering card inputs unavailable", exc_info=True)
+        return None
 
 
 def _thermal_learning_payload(coordinator: Any) -> dict | None:
@@ -2003,7 +2013,9 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
     ``minutes_outside_target`` (Issue #1587, step 2), ``blower_balance`` (Issue #1587 step 4: whether running the
     furnace blower on its own evens out the rooms, per situation; None without a forced-air thermostat), and
     ``heating_system`` (the zone's setting: the panel words the heating advice for a valve in
-    radiators / underfloor zones, a register otherwise). A zone with no rooms answers ``rooms: []``. Read-only advice:
+    radiators / underfloor zones, a register otherwise), and ``steering`` (Issue #1903: room steering now and the
+    thermostat's push over the last 24 hours, ``room_steering_live.steering_card``; None without a steering room).
+    A zone with no rooms answers ``rooms: []``. Read-only advice:
     the page shows it and Climate Advisor never moves a register, valve or damper. The chart log is walked in the
     executor.
     """
@@ -2029,6 +2041,8 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
             heating_system = str(coordinator.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM))
             # Issue #1587 step 4: the blower balancing verdicts, read on the loop (None when it does not apply)
             blower_balance = _live_status_payload(coordinator, "blower_balance_view")
+            # Issue #1903: the steering snapshot, read on the loop (None without a steering room)
+            steering = _steering_card_inputs(coordinator)
 
             def _build() -> dict[str, Any]:
                 # Walks the chart log's last week (a few hundred rows); a short pure-Python pass.
@@ -2037,6 +2051,11 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
                     **room_balance.build_room_balance(rows=rows, **inputs),
                     "heating_system": heating_system,
                     "blower_balance": blower_balance,
+                    "steering": (
+                        room_steering_live.steering_card(steering, rows, inputs["now"], inputs["unit"])
+                        if steering is not None
+                        else None
+                    ),
                 }
 
             return self.json(await hass.async_add_executor_job(log_capture.bind_zone_for_executor(_build)))

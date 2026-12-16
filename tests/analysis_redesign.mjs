@@ -81,8 +81,8 @@ const PS = {
   promises: [{ promise: 'comfort_kept', hits: 3, last_hit: '2026-11-02T00:17:00' }, { promise: 'whf_sealed', hits: 1, last_hit: '2026-11-01T15:04:00' }],
   misses: [
     { promise: 'comfort_kept', ts: '2026-11-02T00:17:00', date: '2026-11-02', count: 1,
-      msg: { key: 'notify.promise_p7_comfort_kept', params: { worst: '2°F', minutes: 52 } } },
-    { promise: 'whf_sealed', ts: '2026-11-01T15:04:00', date: '2026-11-01', count: 1, msg: { key: 'notify.promise_p9_whf_sealed', params: { seconds: 177 } } },
+      msg: { key: 'notify.promise_p7_comfort_kept', params: { worst: '2°F', minutes: 52 } } },  // gitleaks:allow (i18n message key, not a secret)
+    { promise: 'whf_sealed', ts: '2026-11-01T15:04:00', date: '2026-11-01', count: 1, msg: { key: 'notify.promise_p9_whf_sealed', params: { seconds: 177 } } },  // gitleaks:allow (i18n message key, not a secret)
     { promise: 'comfort_kept', ts: '2026-10-30T06:00:00', date: '2026-10-30', count: 1, msg: null },
     { promise: 'comfort_kept', ts: null, date: '2026-10-20', count: 1, msg: null },
   ],
@@ -132,7 +132,7 @@ await check('Promises missed lists every miss of the last 30 days with its time,
 await check('a miss of a promise that is Climate Advisor\'s own mistake says there is nothing to change', async () => {
   const ps = { total_hits: 1, promises: [{ promise: 'override_respected', hits: 1 }],
     misses: [{ promise: 'override_respected', ts: '2026-11-02T08:00:00', date: '2026-11-02', count: 1,
-      msg: { key: 'notify.promise_p4_early_end', params: { target: 'thermostat', minutes: 20 } } }], misses_not_listed: 2 };
+      msg: { key: 'notify.promise_p4_early_end', params: { target: 'thermostat', minutes: 20 } } }], misses_not_listed: 2 };  // gitleaks:allow (i18n message key, not a secret)
   const { els } = await bootAnalysis({ learning: LEARNING }, { promise_summary: ps });
   const text = plain(els['an-promises'].innerHTML);
   assert.match(text, /Your manual change is not undone before its grace time ends/, text);

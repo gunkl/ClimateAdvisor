@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Kamer toevoegen",
-        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel. Balanceren wordt nu al opgeslagen; Climate Advisor gaat het in een volgende versie gebruiken.",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel.",
         "data": {
           "room_name": "Kamernaam",
           "room_sensor": "Temperatuursensor",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Kamer bewerken",
-        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel. Balanceren wordt nu al opgeslagen; Climate Advisor gaat het in een volgende versie gebruiken.",
+        "description": "Geef de kamer een naam en kies de temperatuursensor. De hoofdbinnensensor van de zone, de buitensensor en de sensoren van de thermostaat zelf kunnen niet worden gebruikt; de slaapkamersensor wel.",
         "data": {
           "room_name": "Kamernaam",
           "room_sensor": "Temperatuursensor",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Kamerinstellingen",
-        "description": "Instellingen voor alle kamers van deze zone. De marge lege kamer geldt nu al; de ventilatorinstellingen worden nu al opgeslagen en in een volgende versie gebruikt. De ventilatorinstellingen verschijnen als de zone luchtverwarming of -koeling heeft en de thermostaat zijn ventilator los kan laten draaien.",
+        "description": "Instellingen voor alle kamers van deze zone. De ventilatorinstellingen verschijnen als de zone luchtverwarming of -koeling heeft en de thermostaat zijn ventilator los kan laten draaien.",
         "data": {
           "room_idle_margin_f": "Marge lege kamer",
           "blower_balance_learning": "Ventilatorbalanceren leren",

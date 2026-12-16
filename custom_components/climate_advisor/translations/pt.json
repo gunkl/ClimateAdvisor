@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Adicionar uma divisão",
-        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode. O equilíbrio é guardado já; o Climate Advisor começa a usá-lo numa próxima versão.",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
         "data": {
           "room_name": "Nome da divisão",
           "room_sensor": "Sensor de temperatura",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Editar divisão",
-        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode. O equilíbrio é guardado já; o Climate Advisor começa a usá-lo numa próxima versão.",
+        "description": "Dê um nome à divisão e escolha o seu sensor de temperatura. O sensor interior principal da zona, o seu sensor exterior e os sensores do próprio termóstato não podem ser usados; o sensor do quarto pode.",
         "data": {
           "room_name": "Nome da divisão",
           "room_sensor": "Sensor de temperatura",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Definições das divisões",
-        "description": "Definições para todas as divisões desta zona. A margem de divisão vazia aplica-se já; as definições da ventoinha são guardadas já e usadas numa próxima versão. As definições da ventoinha aparecem quando a zona tem aquecimento ou arrefecimento por ar forçado e o termóstato consegue pôr a ventoinha a funcionar sozinha.",
+        "description": "Definições para todas as divisões desta zona. As definições da ventoinha aparecem quando a zona tem aquecimento ou arrefecimento por ar forçado e o termóstato consegue pôr a ventoinha a funcionar sozinha.",
         "data": {
           "room_idle_margin_f": "Margem de divisão vazia",
           "blower_balance_learning": "Aprendizagem do equilíbrio com ventoinha",

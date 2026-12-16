@@ -3090,6 +3090,18 @@ def _render_fireplace_circulation_released(p: dict, unit: str) -> tuple[Cell, Ce
 
 
 @_msg_renderer
+def _render_blower_trial_started(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1587 step 4: a blower balancing test started (the blower runs on its own while the home is away)."""
+    return _m("blower_trial_started"), _join([])
+
+
+@_msg_renderer
+def _render_blower_trial_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1587 step 4: a blower balancing test ended."""
+    return _m("blower_trial_ended"), _join([])
+
+
+@_msg_renderer
 def _render_thermal_learning_paused(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1545: the zone's Thermal learning switch was turned off; the thermal models stop learning."""
     return _m("thermal_learning_paused"), _join([])
@@ -4541,6 +4553,8 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "fireplace_circulation_started": _render_fireplace_circulation_started,
     "fireplace_circulation_stopped": _render_fireplace_circulation_stopped,
     "fireplace_circulation_released": _render_fireplace_circulation_released,
+    "blower_trial_started": _render_blower_trial_started,
+    "blower_trial_ended": _render_blower_trial_ended,
     "thermal_learning_resumed": _render_thermal_learning_resumed,
     "thermal_learning_pause_ended": _render_thermal_learning_pause_ended,
     "humidity_source_changed": _render_humidity_source_changed,
@@ -4686,6 +4700,8 @@ _NO_DEDUP: frozenset[str] = frozenset(
         "fireplace_circulation_started",
         "fireplace_circulation_stopped",
         "fireplace_circulation_released",
+        "blower_trial_started",
+        "blower_trial_ended",
         "humidity_source_changed",
         "forecast_model_changed",
         "entity_unavailable",

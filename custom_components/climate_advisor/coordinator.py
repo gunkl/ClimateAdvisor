@@ -103,6 +103,8 @@ from .bedtime_window_advice import (
     BedtimeWindowInputs,
     decide_bedtime_window_advice,
 )
+from .blower_balance_live import BlowerBalanceLive
+from .blower_learning import STATE_KEY as BLOWER_BALANCE_STATE_KEY
 from .briefing import BriefingHumidity, BriefingText, generate_briefing
 from .chart_log import ChartStateLog
 from .classifier import DayClassification, ForecastSnapshot, classify_day
@@ -3484,6 +3486,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Listeners: the fireplace signal and the fireplace-room sensor (Issue #1545)
         self._subscribe_fireplace_listeners()
+        # Listener: the zone's thermostats for the blower balancing learning (Issue #1587 step 4)
+        self._blower_balance_live().subscribe()
         # Listener: the "Outdoor air not suitable" entity (Issue #1867)
         self._subscribe_outdoor_air_listener()
 
@@ -4067,6 +4071,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             or self._fireplace_session().blower_off_pending
         ):
             self._spawn(self._async_fireplace_update("tick"))  # Issue #1545: notices, the blower, the tail, 6 h rule
+        try:  # Issue #1587 step 4: the blower balancing learning's sample, its tests (the step itself never raises)
+            _blower_live = self._blower_balance_live()
+            if _blower_live.wanted():
+                self._spawn(_blower_live.async_step("tick"))
+        except Exception:  # noqa: BLE001 - the learning must never break thermal sampling
+            _LOGGER.debug("blower balancing tick failed", exc_info=True)
         try:  # Issue #1690: the decision dew point's 5-minute sample (nothing is decided here)
             self._sample_humidity_facts(dt_util.now())
         except Exception:  # noqa: BLE001 - a humidity sample must never break thermal sampling
@@ -4418,6 +4428,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._fireplace_session().blower_on,
                 state.get("last_saved"),
             )
+
+        # Issue #1587 step 4: the blower balancing learning (verdicts, trial counts, a blower-off still owed), whatever
+        # the date
+        self._blower_balance_live().restore(state.get(BLOWER_BALANCE_STATE_KEY))
 
         # Issue #1015: nothing is converted on restore — history is stored in internal °F.
         # What is wrong are samples taken while the configured unit disagreed with the
@@ -4788,6 +4802,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             THERMAL_LEARNING_STATE_KEY: self._thermal_learning.to_state(),  # Issue #1545 (additive key)
             RECAL_NOTICE_STATE_KEY: self._recal_notice_state().to_state(),  # Issue #1880 (additive key)
             FIREPLACE_STATE_KEY: self._fireplace_state_for_save(),  # Issue #1545 Release 2 (additive key)
+            BLOWER_BALANCE_STATE_KEY: self._blower_balance_state_for_save(),  # Issue #1587 step 4 (additive key)
             "occupancy_mode": self._occupancy_mode,
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
             "ai_stats": self.claude_client.get_persistent_stats() if self.claude_client else {},
@@ -8109,6 +8124,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ATTR_HVAC_FAN_STATUS: self._append_indoor_blind_suffix(self._compute_hvac_fan_status(), card="hvac"),
             ATTR_FAN_RUNTIME: self.automation_engine._get_fan_runtime_minutes(),
             ATTR_FAN_OVERRIDE_SINCE: self.automation_engine._fan_override_time,
+            "blower_balance": self._blower_balance_attribute(),  # Issue #1587 step 4: the Fan Status attribute
             ATTR_FAN_RUNNING: fan_running,
             ATTR_HVAC_ACTION: hvac_action,
             "invariant_violations": _invariant_rows(_invariant_violations),
@@ -8731,6 +8747,47 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _fireplace_state_for_save(self) -> dict[str, Any]:
         return self._fireplace_session().to_state()
+
+    def _blower_balance_live(self) -> BlowerBalanceLive:
+        """The zone's blower balancing learning (Issue #1587 step 4), built on first use (bare test coordinators)."""
+        live = getattr(self, "_blower_balance", None)
+        if not isinstance(live, BlowerBalanceLive):
+            live = self._blower_balance = BlowerBalanceLive(self)
+        return live
+
+    def _blower_balance_state_for_save(self) -> dict[str, Any]:
+        return self._blower_balance_live().to_state()
+
+    def blower_balance_view(self) -> dict[str, Any] | None:
+        """The Rooms panel's blower balancing section (Issue #1587 step 4), None for a zone it does not apply to."""
+        return self._blower_balance_live().view()
+
+    def blower_balance_status(self) -> dict[str, Any] | None:
+        """The Status card's blower test line (Issue #1587 step 4): ``{until}`` while a test runs, else None."""
+        return self._blower_balance_live().status()
+
+    def _blower_balance_attribute(self) -> dict[str, Any] | None:
+        try:
+            return self._blower_balance_live().attribute()
+        except Exception:  # noqa: BLE001 - a display attribute never breaks the update
+            _LOGGER.debug("blower balancing attribute unavailable", exc_info=True)
+            return None
+
+    def push_blower_balance_status(self) -> None:
+        """Re-render the Fan Status and blower fields in ``self.data`` after the blower balancing learning changed (a
+        test started or ended, a run was measured) and notify the entities (Issue #1587 step 4; the
+        ``_push_override_card_status`` pattern: display only, no automation cycle)."""
+        data = getattr(self, "data", None)
+        if isinstance(data, dict) and getattr(self, "automation_engine", None) is not None:
+            data["blower_balance"] = self._blower_balance_attribute()
+            data[ATTR_FAN_STATUS] = self._compute_fan_status()
+            data[ATTR_HVAC_FAN_STATUS] = self._append_indoor_blind_suffix(self._compute_hvac_fan_status(), card="hvac")
+        self.async_update_listeners()
+
+    def blower_balance_trial_running(self) -> bool:
+        """True while Climate Advisor's blower balancing test runs the blower (Issue #1587 step 4)."""
+        live = getattr(self, "_blower_balance", None)
+        return isinstance(live, BlowerBalanceLive) and live.trial is not None
 
     def _fireplace_push_engine(self) -> None:
         """Mirror the session into the engine (the lockout, Climate Advisor's blower circulation)."""
@@ -19546,8 +19603,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             and not self._startup_coalesce_active
             and not self.automation_engine._fan_override_active
             and not self.automation_engine._grace_active
-            # Issue #1545: the running blower is Climate Advisor's own fireplace circulation
-            and self.automation_engine._fireplace_circulation_owns_blower() is not True
+            # Issue #1545: the running blower is Climate Advisor's own fireplace circulation (Issue #1587: or a blower
+            # balancing test)
+            and self.automation_engine._ca_circulation_owns_blower() is not True
         )
 
     def _should_run_regular_cycle_nat_vent_check(self) -> bool:
@@ -24110,6 +24168,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if is_thermostat_fan_physically_active(
                     thermostat_fan_mode, thermostat_hvac_action, profile=self._fan_profile()
                 ):
+                    if self.blower_balance_trial_running():
+                        return "active"  # Issue #1587 step 4: Climate Advisor's blower balancing test
                     if ae.is_thermostat_schedule_blower():
                         return FAN_STATUS_THERMOSTAT
                     return resolve_untracked_fan_status(
@@ -24321,6 +24381,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if _thermostat_fan_on() is True:
             if self._fireplace_session().blower_on:
                 return FAN_STATUS_FIREPLACE  # Issue #1545: Climate Advisor's fireplace circulation
+            if self.blower_balance_trial_running():
+                return "active"  # Issue #1587 step 4: Climate Advisor's blower balancing test
             if ae.is_thermostat_schedule_blower():
                 return FAN_STATUS_THERMOSTAT
             return resolve_untracked_fan_status(recent_fan_command=self._is_recent_fan_command(threshold_seconds=30.0))

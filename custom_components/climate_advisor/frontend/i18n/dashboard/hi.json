@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} बंद है: आपने इसे बंद किया (अभी रुका हुआ)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} बंद है: बाहर अंदर से ठंडा नहीं है",
   "dashboard.status.fan_held_toggle_floor": "{name} कुछ मिनटों में चलेगा (दो बदलावों के बीच कम से कम 5 मिनट)",
-  "dashboard.status.fan_held_other": "{name} अभी बंद है"
+  "dashboard.status.fan_held_other": "{name} अभी बंद है",
+  "dashboard.status.blower_test": "ब्लोअर परीक्षण: यह जानने के लिए कि क्या इससे कमरों का तापमान बराबर होता है, ब्लोअर {time} तक अकेले चल रहा है",
+  "dashboard.rooms.blower.title": "ब्लोअर को अकेले चलाना",
+  "dashboard.rooms.blower.intro": "Climate Advisor सीखता है कि क्या हीटिंग या कूलिंग के बिना केवल ब्लोअर चलाने से कमरों का तापमान बराबर होता है। यह हर उस बार से सीखता है जब ब्लोअर अकेले चलता है, और आपके बाहर होने पर छोटे परीक्षणों से।",
+  "dashboard.rooms.blower.off": "ब्लोअर से कमरों को संतुलित करना सीखना बंद है।",
+  "dashboard.rooms.blower.testing": "{time} तक ब्लोअर परीक्षण चल रहा है।",
+  "dashboard.rooms.blower.now": "अभी ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {कूलिंग का मौसम} other {हीटिंग का मौसम}}, {windows, select, open {कोई दरवाज़ा या खिड़की खुली} other {दरवाज़े और खिड़कियाँ बंद}}, {since, select, after_run {चक्र के बाद ब्लोअर चल रहा} under_30 {हीटिंग या कूलिंग के 30 मिनट से कम बाद} mid {हीटिंग या कूलिंग के 30 मिनट से 2 घंटे बाद} other {हीटिंग या कूलिंग के 2 घंटे से अधिक बाद}}",
+  "dashboard.rooms.blower.helps": "मदद करता है: कमरे औसतन {change} पास आ जाते हैं",
+  "dashboard.rooms.blower.no_help": "मदद नहीं करता",
+  "dashboard.rooms.blower.unknown": "अभी पता नहीं ({needed, number} में से {runs, number} मापे गए)",
+  "dashboard.rooms.blower.vacation": "{verdict} (केवल छुट्टी के दौरान सीखा गया)",
+  "dashboard.rooms.blower.none": "अभी तक ब्लोअर का कोई चलना मापा नहीं गया।"
 }

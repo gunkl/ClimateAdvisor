@@ -263,4 +263,63 @@ await check('#1587 step 2: an empty room says so, and the minutes outside its ow
   assert.match(plain(de.rooms.html(payload([room({ in_use: false, minutes_outside_target: 30 })]))), /Nicht in Benutzung Heute 30\s?Min\. außerhalb seines Ziels/);
 });
 
+// Issue #1587 step 4: the blower balancing section (whether running the blower on its own evens out the rooms).
+const verdicts = (over) => {
+  const out = {};
+  for (const season of ['heating', 'cooling']) for (const w of ['closed', 'open']) for (const since of ['after_run', 'under_30', '30_120', 'longer']) {
+    out[season + '|' + w + '|' + since] = { verdict: 'unknown', runs: 0, mean_f: null, vacation_only: false };
+  }
+  return Object.assign(out, over);
+};
+const blowerPayload = (bb) => payload([room({})], { blower_balance: bb });
+
+await check('blower section: the situation now, each measured situation and its verdict', async () => {
+  const b = await boot();
+  const text = plain(b.rooms.html(blowerPayload({
+    learning: true, context: 'heating|closed|longer', trial: null, trials_today: 0, runs_needed: 5,
+    verdicts: verdicts({
+      'heating|closed|longer': { verdict: 'helps', runs: 6, mean_f: 0.9, vacation_only: false },
+      'heating|open|after_run': { verdict: 'no_help', runs: 5, mean_f: 0.1, vacation_only: false },
+      'cooling|closed|30_120': { verdict: 'unknown', runs: 2, mean_f: 0.4, vacation_only: true },
+    }),
+  })));
+  assert.match(text, /Running the blower on its own/, text);
+  assert.match(text, /Right now \(heating season, doors and windows closed, over 2 hours after heating or cooling\): it helps: the rooms come 0\.9°F closer on average/, text);
+  assert.match(text, /heating season, a door or window open, after-run fan: it doesn(&#39;|')t help/, text);
+  assert.match(text, /cooling season, doors and windows closed, 30 minutes to 2 hours after heating or cooling: not known yet \(2 of 5 runs measured\) \(learned on vacation only\)/, text);
+  assert.doesNotMatch(text, /under 30 minutes/, 'situations never measured are not listed: ' + text);
+});
+
+await check('blower section: a test running, nothing measured, learning off, no forced-air thermostat, Celsius', async () => {
+  const b = await boot();
+  let text = plain(b.rooms.html(blowerPayload({
+    learning: true, context: null, trial: { since: '2026-01-15T12:00:00+00:00', until: '2026-01-15T12:15:00+00:00', context: 'heating|closed|longer' },
+    trials_today: 1, runs_needed: 5, verdicts: verdicts({}),
+  })));
+  assert.match(text, /A blower test is running until \S/, text);
+  assert.match(text, /No blower runs measured yet\./, text);
+  assert.doesNotMatch(text, /Right now/, text);
+  text = plain(b.rooms.html(blowerPayload({ learning: false })));
+  assert.match(text, /Blower balancing learning is off\./, text);
+  text = plain(b.rooms.html(blowerPayload(null)));
+  assert.doesNotMatch(text, /blower/i, text);
+  const html = b.rooms.html(payload([room({})], { unit: 'celsius', blower_balance: {
+    learning: true, context: 'heating|closed|longer', trial: null, trials_today: 0, runs_needed: 5,
+    verdicts: verdicts({ 'heating|closed|longer': { verdict: 'helps', runs: 5, mean_f: 1.8, vacation_only: false } }),
+  } }));
+  assert.match(plain(html), /1\.0°C closer/, html);
+});
+
+await check('blower section renders in German, Arabic and Japanese with no raw key', async () => {
+  for (const lang of ['de', 'ar', 'ja']) {
+    const b = await boot({ lang });
+    const html = b.rooms.html(blowerPayload({
+      learning: true, context: 'cooling|open|under_30', trial: null, trials_today: 0, runs_needed: 5,
+      verdicts: verdicts({ 'cooling|open|under_30': { verdict: 'unknown', runs: 1, mean_f: 0.2, vacation_only: false } }),
+    }));
+    assert.doesNotMatch(html, /dashboard\.rooms/, lang + ': ' + html);
+    assert.doesNotMatch(plain(html), /Running the blower/, lang + ' is translated');
+  }
+});
+
 console.log('rooms_panel_1353: ' + n + ' checks passed');

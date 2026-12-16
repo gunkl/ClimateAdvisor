@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name}は停止中：手動でオフにされました（一時停止中）",
   "dashboard.status.fan_held_outdoor_warmer": "{name}は停止中：外気が室内より涼しくありません",
   "dashboard.status.fan_held_toggle_floor": "{name}は数分後に始動します（切り替えの間隔は最低5分）",
-  "dashboard.status.fan_held_other": "{name}は現在停止中"
+  "dashboard.status.fan_held_other": "{name}は現在停止中",
+  "dashboard.status.blower_test": "送風ファンのテスト：部屋の温度差がそろうかを確かめるため、{time}まで送風ファンだけを動かしています",
+  "dashboard.rooms.blower.title": "送風ファンだけの運転",
+  "dashboard.rooms.blower.intro": "Climate Advisorは、暖房も冷房もせずに送風ファンだけを動かすと部屋の温度差がそろうかを学習します。送風ファンだけが動いたすべての運転と、外出中の短いテストから学習します。",
+  "dashboard.rooms.blower.off": "送風ファンによる部屋のバランス学習はオフです。",
+  "dashboard.rooms.blower.testing": "{time}まで送風ファンのテスト中です。",
+  "dashboard.rooms.blower.now": "現在（{situation}）：{verdict}",
+  "dashboard.rooms.blower.item": "{situation}：{verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {冷房シーズン} other {暖房シーズン}}、{windows, select, open {ドアか窓が開いている} other {ドアと窓が閉まっている}}、{since, select, after_run {運転後の送風中} under_30 {暖房・冷房の停止から30分未満} mid {暖房・冷房の停止から30分〜2時間} other {暖房・冷房の停止から2時間超}}",
+  "dashboard.rooms.blower.helps": "効果あり：部屋の温度差が平均{change}縮まります",
+  "dashboard.rooms.blower.no_help": "効果なし",
+  "dashboard.rooms.blower.unknown": "まだ不明（{needed, number}回中{runs, number}回測定）",
+  "dashboard.rooms.blower.vacation": "{verdict}（バケーション中のみの学習）",
+  "dashboard.rooms.blower.none": "送風ファンの運転はまだ測定されていません。"
 }

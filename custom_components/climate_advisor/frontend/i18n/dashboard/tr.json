@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} kapalı: siz kapattınız (şimdilik duraklatıldı)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} kapalı: dışarısı içeriden serin değil",
   "dashboard.status.fan_held_toggle_floor": "{name} birkaç dakika içinde başlar (geçişler arasında en az 5 dakika)",
-  "dashboard.status.fan_held_other": "{name} şimdilik kapalı"
+  "dashboard.status.fan_held_other": "{name} şimdilik kapalı",
+  "dashboard.status.blower_test": "Üfleyici testi: odaları eşitleyip eşitlemediğini öğrenmek için üfleyici {time} saatine kadar tek başına çalışıyor",
+  "dashboard.rooms.blower.title": "Üfleyicinin tek başına çalışması",
+  "dashboard.rooms.blower.intro": "Climate Advisor, ısıtma veya soğutma olmadan yalnızca üfleyiciyi çalıştırmanın odaların sıcaklığını eşitleyip eşitlemediğini öğrenir. Üfleyicinin tek başına çalıştığı her seferden ve siz evde yokken yapılan kısa testlerden öğrenir.",
+  "dashboard.rooms.blower.off": "Üfleyiciyle oda dengeleme öğrenimi kapalı.",
+  "dashboard.rooms.blower.testing": "{time} saatine kadar bir üfleyici testi sürüyor.",
+  "dashboard.rooms.blower.now": "Şu anda ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {soğutma mevsimi} other {ısıtma mevsimi}}, {windows, select, open {bir kapı veya pencere açık} other {kapılar ve pencereler kapalı}}, {since, select, after_run {döngü sonrası üfleme} under_30 {ısıtma veya soğutmadan 30 dakikadan az sonra} mid {ısıtma veya soğutmadan 30 dakika ile 2 saat sonra} other {ısıtma veya soğutmadan 2 saatten fazla sonra}}",
+  "dashboard.rooms.blower.helps": "yardımcı oluyor: odalar ortalama {change} yaklaşıyor",
+  "dashboard.rooms.blower.no_help": "yardımcı olmuyor",
+  "dashboard.rooms.blower.unknown": "henüz bilinmiyor ({needed, number} çalışmadan {runs, number} tanesi ölçüldü)",
+  "dashboard.rooms.blower.vacation": "{verdict} (yalnızca tatilde öğrenildi)",
+  "dashboard.rooms.blower.none": "Henüz ölçülen bir üfleyici çalışması yok."
 }

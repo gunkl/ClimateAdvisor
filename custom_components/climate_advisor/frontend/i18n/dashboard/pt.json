@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} está desligada: desligou-a (em pausa por agora)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} está desligada: lá fora não está mais fresco do que dentro",
   "dashboard.status.fan_held_toggle_floor": "{name} arranca dentro de alguns minutos (pelo menos 5 minutos entre comutações)",
-  "dashboard.status.fan_held_other": "{name} está desligada por agora"
+  "dashboard.status.fan_held_other": "{name} está desligada por agora",
+  "dashboard.status.blower_test": "Teste da ventoinha: a ventoinha funciona sozinha até às {time} para saber se equilibra as divisões",
+  "dashboard.rooms.blower.title": "Ventoinha a funcionar sozinha",
+  "dashboard.rooms.blower.intro": "O Climate Advisor aprende se pôr a ventoinha a funcionar sozinha, sem aquecimento nem arrefecimento, equilibra as divisões. Aprende com cada vez que a ventoinha funciona sozinha e com testes curtos durante a ausência.",
+  "dashboard.rooms.blower.off": "A aprendizagem do equilíbrio com a ventoinha está desligada.",
+  "dashboard.rooms.blower.testing": "Está a decorrer um teste da ventoinha até às {time}.",
+  "dashboard.rooms.blower.now": "Neste momento ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {época de arrefecimento} other {época de aquecimento}}, {windows, select, open {uma porta ou janela aberta} other {portas e janelas fechadas}}, {since, select, after_run {ventilação após o ciclo} under_30 {menos de 30 minutos depois de aquecer ou arrefecer} mid {30 minutos a 2 horas depois de aquecer ou arrefecer} other {mais de 2 horas depois de aquecer ou arrefecer}}",
+  "dashboard.rooms.blower.helps": "ajuda: as divisões aproximam-se {change} em média",
+  "dashboard.rooms.blower.no_help": "não ajuda",
+  "dashboard.rooms.blower.unknown": "ainda desconhecido ({runs, number} de {needed, number} medidos)",
+  "dashboard.rooms.blower.vacation": "{verdict} (aprendido só em férias)",
+  "dashboard.rooms.blower.none": "Ainda não foi medido nenhum funcionamento da ventoinha."
 }

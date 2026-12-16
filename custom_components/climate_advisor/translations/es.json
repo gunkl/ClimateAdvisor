@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Añadir una habitación",
-        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí. El equilibrado se guarda ya; Climate Advisor empezará a usarlo en una próxima versión.",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
         "data": {
           "room_name": "Nombre de la habitación",
           "room_sensor": "Sensor de temperatura",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Editar habitación",
-        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí. El equilibrado se guarda ya; Climate Advisor empezará a usarlo en una próxima versión.",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
         "data": {
           "room_name": "Nombre de la habitación",
           "room_sensor": "Sensor de temperatura",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Ajustes de habitaciones",
-        "description": "Ajustes para todas las habitaciones de esta zona. El margen de habitación vacía se aplica ya; los ajustes del ventilador se guardan ya y se usarán en una próxima versión. Los ajustes del ventilador aparecen cuando la zona tiene calefacción o refrigeración por aire forzado y el termostato puede hacer funcionar su ventilador por sí solo.",
+        "description": "Ajustes para todas las habitaciones de esta zona. Los ajustes del ventilador aparecen cuando la zona tiene calefacción o refrigeración por aire forzado y el termostato puede hacer funcionar su ventilador por sí solo.",
         "data": {
           "room_idle_margin_f": "Margen de habitación vacía",
           "blower_balance_learning": "Aprendizaje de equilibrado con ventilador",

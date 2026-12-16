@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} è spenta: l’hai spenta tu (in pausa per ora)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} è spenta: fuori non è più fresco che dentro",
   "dashboard.status.fan_held_toggle_floor": "{name} parte tra qualche minuto (almeno 5 minuti tra un cambio e l’altro)",
-  "dashboard.status.fan_held_other": "{name} è spenta per ora"
+  "dashboard.status.fan_held_other": "{name} è spenta per ora",
+  "dashboard.status.blower_test": "Test della ventola: la ventola funziona da sola fino alle {time} per capire se uniforma le stanze",
+  "dashboard.rooms.blower.title": "Ventola in funzione da sola",
+  "dashboard.rooms.blower.intro": "Climate Advisor impara se far funzionare la ventola da sola, senza riscaldamento né raffrescamento, uniforma le temperature delle stanze. Impara da ogni funzionamento della ventola da sola e da brevi test mentre si è fuori casa.",
+  "dashboard.rooms.blower.off": "L'apprendimento del bilanciamento con la ventola è disattivato.",
+  "dashboard.rooms.blower.testing": "Test della ventola in corso fino alle {time}.",
+  "dashboard.rooms.blower.now": "In questo momento ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {stagione di raffrescamento} other {stagione di riscaldamento}}, {windows, select, open {una porta o finestra aperta} other {porte e finestre chiuse}}, {since, select, after_run {ventilazione dopo il ciclo} under_30 {meno di 30 minuti dopo riscaldamento o raffrescamento} mid {da 30 minuti a 2 ore dopo riscaldamento o raffrescamento} other {più di 2 ore dopo riscaldamento o raffrescamento}}",
+  "dashboard.rooms.blower.helps": "aiuta: le stanze si avvicinano in media di {change}",
+  "dashboard.rooms.blower.no_help": "non aiuta",
+  "dashboard.rooms.blower.unknown": "non ancora noto ({runs, number} su {needed, number} misurati)",
+  "dashboard.rooms.blower.vacation": "{verdict} (appreso solo in vacanza)",
+  "dashboard.rooms.blower.none": "Nessun funzionamento della ventola ancora misurato."
 }

@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} 꺼짐: 직접 끄셨습니다(일시 중지 중)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} 꺼짐: 바깥이 실내보다 시원하지 않음",
   "dashboard.status.fan_held_toggle_floor": "{name}은(는) 몇 분 후 시작(전환 간격 최소 5분)",
-  "dashboard.status.fan_held_other": "{name} 현재 꺼짐"
+  "dashboard.status.fan_held_other": "{name} 현재 꺼짐",
+  "dashboard.status.blower_test": "송풍기 테스트: 방 온도가 고르게 되는지 알아보기 위해 {time}까지 송풍기만 작동합니다",
+  "dashboard.rooms.blower.title": "송풍기만 작동",
+  "dashboard.rooms.blower.intro": "Climate Advisor는 난방이나 냉방 없이 송풍기만 작동하면 방 온도가 고르게 되는지 학습합니다. 송풍기만 작동한 모든 경우와 외출 중의 짧은 테스트에서 학습합니다.",
+  "dashboard.rooms.blower.off": "송풍기를 이용한 방 균형 학습이 꺼져 있습니다.",
+  "dashboard.rooms.blower.testing": "{time}까지 송풍기 테스트가 진행 중입니다.",
+  "dashboard.rooms.blower.now": "현재({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {냉방 시즌} other {난방 시즌}}, {windows, select, open {문이나 창문 열림} other {문과 창문 닫힘}}, {since, select, after_run {운전 후 송풍 중} under_30 {난방·냉방 후 30분 미만} mid {난방·냉방 후 30분~2시간} other {난방·냉방 후 2시간 초과}}",
+  "dashboard.rooms.blower.helps": "도움이 됨: 방 온도 차이가 평균 {change} 줄어듭니다",
+  "dashboard.rooms.blower.no_help": "도움이 되지 않음",
+  "dashboard.rooms.blower.unknown": "아직 알 수 없음({needed, number}회 중 {runs, number}회 측정)",
+  "dashboard.rooms.blower.vacation": "{verdict}(휴가 중에만 학습)",
+  "dashboard.rooms.blower.none": "아직 측정된 송풍기 작동이 없습니다."
 }

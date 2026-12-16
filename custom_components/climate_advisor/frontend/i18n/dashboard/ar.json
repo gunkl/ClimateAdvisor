@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} متوقفة: أوقفتها بنفسك (متوقفة مؤقتًا)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} متوقفة: الخارج ليس أبرد من الداخل",
   "dashboard.status.fan_held_toggle_floor": "تبدأ {name} خلال دقائق (5 دقائق على الأقل بين التبديلات)",
-  "dashboard.status.fan_held_other": "{name} متوقفة حاليًا"
+  "dashboard.status.fan_held_other": "{name} متوقفة حاليًا",
+  "dashboard.status.blower_test": "اختبار مروحة النفخ: تعمل مروحة النفخ وحدها حتى {time} لمعرفة ما إذا كانت تُقارب حرارة الغرف",
+  "dashboard.rooms.blower.title": "تشغيل مروحة النفخ وحدها",
+  "dashboard.rooms.blower.intro": "يتعلم Climate Advisor ما إذا كان تشغيل مروحة النفخ وحدها، دون تدفئة أو تبريد، يُقارب درجات حرارة الغرف. ويتعلم من كل مرة تعمل فيها المروحة وحدها ومن اختبارات قصيرة أثناء غيابك.",
+  "dashboard.rooms.blower.off": "تعلّم موازنة الغرف بمروحة النفخ متوقف.",
+  "dashboard.rooms.blower.testing": "يجري اختبار لمروحة النفخ حتى {time}.",
+  "dashboard.rooms.blower.now": "الآن ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {موسم التبريد} other {موسم التدفئة}}، {windows, select, open {باب أو نافذة مفتوحة} other {الأبواب والنوافذ مغلقة}}، {since, select, after_run {تشغيل المروحة بعد الدورة} under_30 {أقل من 30 دقيقة بعد التدفئة أو التبريد} mid {من 30 دقيقة إلى ساعتين بعد التدفئة أو التبريد} other {أكثر من ساعتين بعد التدفئة أو التبريد}}",
+  "dashboard.rooms.blower.helps": "تساعد: تتقارب الغرف بمقدار {change} في المتوسط",
+  "dashboard.rooms.blower.no_help": "لا تساعد",
+  "dashboard.rooms.blower.unknown": "غير معروف بعد (تم قياس {runs, number} من {needed, number})",
+  "dashboard.rooms.blower.vacation": "{verdict} (تم تعلّمه أثناء الإجازة فقط)",
+  "dashboard.rooms.blower.none": "لم يُقَس أي تشغيل لمروحة النفخ بعد."
 }

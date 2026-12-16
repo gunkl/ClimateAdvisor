@@ -598,5 +598,7 @@
   "activity.write_outcome_superseded": "vervangen door een nieuwer commando",
   "activity.fact_window_cooling_ready": "raamkoeling klaar, ventilator start bij {temp}",
   "activity.bedtime_close_windows_advised": "Heeft u gevraagd de ramen voor het slapengaan te sluiten",
-  "activity.fact_bedroom_by_morning": "{room, select, house {huis nu {now}, met open ramen 's ochtends ongeveer {wake}} other {slaapkamer nu {now}, met open ramen 's ochtends ongeveer {wake}}}"
+  "activity.fact_bedroom_by_morning": "{room, select, house {huis nu {now}, met open ramen 's ochtends ongeveer {wake}} other {slaapkamer nu {now}, met open ramen 's ochtends ongeveer {wake}}}",
+  "activity.blower_trial_started": "Ventilatortest: de ventilator draait een paar minuten alleen om te leren of hij de kamers gelijk trekt",
+  "activity.blower_trial_ended": "Ventilatortest beëindigd"
 }

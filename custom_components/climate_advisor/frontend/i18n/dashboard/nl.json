@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} staat uit: u heeft hem uitgezet (voorlopig gepauzeerd)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} staat uit: buiten is het niet koeler dan binnen",
   "dashboard.status.fan_held_toggle_floor": "{name} start over enkele minuten (minstens 5 minuten tussen schakelingen)",
-  "dashboard.status.fan_held_other": "{name} staat voorlopig uit"
+  "dashboard.status.fan_held_other": "{name} staat voorlopig uit",
+  "dashboard.status.blower_test": "Ventilatortest: de ventilator draait tot {time} alleen om te leren of hij de kamers gelijk trekt",
+  "dashboard.rooms.blower.title": "De ventilator alleen laten draaien",
+  "dashboard.rooms.blower.intro": "Climate Advisor leert of de ventilator alleen laten draaien, zonder verwarmen of koelen, de kamers gelijk trekt. Het leert van elke keer dat de ventilator alleen draait en van korte tests terwijl je weg bent.",
+  "dashboard.rooms.blower.off": "Het leren van kamerbalans met de ventilator staat uit.",
+  "dashboard.rooms.blower.testing": "Er loopt een ventilatortest tot {time}.",
+  "dashboard.rooms.blower.now": "Nu ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {koelseizoen} other {stookseizoen}}, {windows, select, open {een deur of raam open} other {deuren en ramen dicht}}, {since, select, after_run {nadraaien van de ventilator} under_30 {minder dan 30 minuten na verwarmen of koelen} mid {30 minuten tot 2 uur na verwarmen of koelen} other {meer dan 2 uur na verwarmen of koelen}}",
+  "dashboard.rooms.blower.helps": "het helpt: de kamers komen gemiddeld {change} dichter bij elkaar",
+  "dashboard.rooms.blower.no_help": "het helpt niet",
+  "dashboard.rooms.blower.unknown": "nog niet bekend ({runs, number} van {needed, number} gemeten)",
+  "dashboard.rooms.blower.vacation": "{verdict} (alleen tijdens vakantie geleerd)",
+  "dashboard.rooms.blower.none": "Nog geen ventilatorrun gemeten."
 }

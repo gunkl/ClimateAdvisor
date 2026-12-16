@@ -232,6 +232,12 @@
     } else if (fp && fp.learning_masked) {
       statusLine += '<div class="n" id="status-fireplace-tail">' + esc(t('fireplace_tail')) + '</div>';
     }
+    // Issue #1587 step 4: a blower balancing test runs the furnace blower on its own for a few minutes
+    var bt = d.blower_test || null;
+    if (bt && bt.until) {
+      var btUntil = new Date(bt.until);
+      statusLine += '<div class="n" id="status-blower-test">' + esc(t('blower_test', { time: isNaN(btUntil) ? '' : CAI18N.fmt.time(btUntil) })) + '</div>';
+    }
     var cards = [];
     var metas = sensorMetas(d, cd);
     if (!metas.length) {

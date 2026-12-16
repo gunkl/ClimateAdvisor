@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.41] — 2026-12-15
+## [1.0.42] — 2026-12-16
 
 ### Changed
 - #1587 (second and third steps): rooms now have their own targets. Each room's **comfort demand** sensor judges the room against the zone's comfort range plus the room's **Target offset**, so a bedroom kept 2 °F cooler reads "satisfied" when it is 2 °F below the rest of the zone. A room whose **In use signal** is off is judged with the zone's **Empty Room Margin** (2 °F by default) on both sides. A signal that cannot be read counts as in use.
@@ -14,6 +14,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 - #1587: each room's comfort demand sensor has two new attributes: `target` (the room's own range, `low` and `high`; empty while Away or on Vacation) and `minutes_outside_target` (minutes today the room needed heat or cooling against its own target; it starts again at midnight and is kept across a restart; the time Home Assistant was down does not count). The dashboard's Rooms panel shows the minutes, and "Not in use" for an empty room.
 
 Downgrade note: this version saves today's room comfort minutes in the zone's state file (`room_comfort`). An older version ignores them.
+
+## [1.0.41] — 2026-12-15
+
+### Added
+- #1587 (step 4): Climate Advisor now learns whether running the furnace blower on its own evens out your rooms. In a zone with rooms and a forced-air thermostat that can run its fan on its own, it watches every time the blower runs without heating or cooling (the thermostat's own fan after a heating run, Fan Minimum Runtime, your own automations), measures how much closer the rooms got, and subtracts how much they would have evened out anyway. It keeps a result for each situation: heating or cooling season, a door or window open, and how long since heating or cooling last ran. After 5 runs a situation says "helps" (the rooms got 0.5 °F or more closer on average) or "doesn't help". The results show in a new section of the Rooms card on the dashboard's Analysis tab and in the new `blower_balance` attribute of the zone's Fan Status sensor. Climate Advisor does not yet run the blower to balance the rooms; that comes in a later release.
+- #1587: **blower tests while you are away.** To learn faster, Climate Advisor now turns the blower on by itself for 15 minutes about 10 minutes after everyone leaves, while heating and cooling are idle and the rooms are at least 1 °F apart, then sets it back to auto. At most one test an hour and 6 a day. With **Blower Tests While Home** on (Configure > Rooms > Room settings), tests also run while people are home: at most 3 a day, only when the rooms are at least 2 °F apart, and never during the sleep schedule. A test never runs in observe-only, while the fireplace burns, or when the Humid-Air Guard, Outdoor Air Not Suitable or HVAC Fan Restriction would keep the blower off, and it stops early when heating or cooling starts, a fire is lit or someone comes home. If you change the blower during a test, Climate Advisor leaves it as you set it. Test minutes count toward Fan Minimum Runtime. The Status card says when a test is running, and the Activity log lists each test. Turn **Blower Balancing Learning** off to stop the tests.
+
+**Upgrade note: this changes what happens in your house.** In a zone with rooms and a forced-air thermostat, the blower may now run on its own for 15 minutes while nobody is home. Turn **Blower Balancing Learning** off for that zone if you do not want this.
+
+Downgrade note: this version saves what it learned under a new key (`blower_balance`) in the zone's state file. An older version ignores it. If you downgrade while a test is running, the older version does not turn the blower back to auto; set it back yourself.
 
 ## [1.0.40] — 2026-12-15
 

@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Dodaj pomieszczenie",
-        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można. Wyrównywanie jest zapisywane już teraz; Climate Advisor zacznie go używać w jednej z kolejnych wersji.",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
         "data": {
           "room_name": "Nazwa pomieszczenia",
           "room_sensor": "Czujnik temperatury",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Edytuj pomieszczenie",
-        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można. Wyrównywanie jest zapisywane już teraz; Climate Advisor zacznie go używać w jednej z kolejnych wersji.",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
         "data": {
           "room_name": "Nazwa pomieszczenia",
           "room_sensor": "Czujnik temperatury",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Ustawienia pomieszczeń",
-        "description": "Ustawienia wszystkich pomieszczeń tej strefy. Margines pustego pomieszczenia działa już teraz; ustawienia dmuchawy są zapisywane już teraz i zostaną użyte w jednej z kolejnych wersji. Ustawienia dmuchawy pojawiają się, gdy strefa ma ogrzewanie lub chłodzenie nadmuchowe, a termostat potrafi uruchomić samą dmuchawę.",
+        "description": "Ustawienia wszystkich pomieszczeń tej strefy. Ustawienia dmuchawy pojawiają się, gdy strefa ma ogrzewanie lub chłodzenie nadmuchowe, a termostat potrafi uruchomić samą dmuchawę.",
         "data": {
           "room_idle_margin_f": "Margines pustego pomieszczenia",
           "blower_balance_learning": "Nauka wyrównywania dmuchawą",

@@ -1015,5 +1015,18 @@
   "dashboard.status.fan_held_fan_off_hold": "{name} is off: you switched it off (paused for now)",
   "dashboard.status.fan_held_outdoor_warmer": "{name} is off: outside is not cooler than inside",
   "dashboard.status.fan_held_toggle_floor": "{name} starts in a few minutes (at least 5 minutes between switches)",
-  "dashboard.status.fan_held_other": "{name} is off for now"
+  "dashboard.status.fan_held_other": "{name} is off for now",
+  "dashboard.status.blower_test": "Blower test: the blower runs on its own until {time} to learn whether it evens out the rooms",
+  "dashboard.rooms.blower.title": "Running the blower on its own",
+  "dashboard.rooms.blower.intro": "Climate Advisor learns whether running the blower on its own, with no heating or cooling, evens out the rooms. It learns from every time the blower runs on its own and from short tests while you are away.",
+  "dashboard.rooms.blower.off": "Blower balancing learning is off.",
+  "dashboard.rooms.blower.testing": "A blower test is running until {time}.",
+  "dashboard.rooms.blower.now": "Right now ({situation}): {verdict}",
+  "dashboard.rooms.blower.item": "{situation}: {verdict}",
+  "dashboard.rooms.blower.situation": "{season, select, cooling {cooling season} other {heating season}}, {windows, select, open {a door or window open} other {doors and windows closed}}, {since, select, after_run {after-run fan} under_30 {under 30 minutes after heating or cooling} mid {30 minutes to 2 hours after heating or cooling} other {over 2 hours after heating or cooling}}",
+  "dashboard.rooms.blower.helps": "it helps: the rooms come {change} closer on average",
+  "dashboard.rooms.blower.no_help": "it doesn't help",
+  "dashboard.rooms.blower.unknown": "not known yet ({runs, number} of {needed, number} runs measured)",
+  "dashboard.rooms.blower.vacation": "{verdict} (learned on vacation only)",
+  "dashboard.rooms.blower.none": "No blower runs measured yet."
 }

@@ -598,5 +598,7 @@
   "activity.write_outcome_superseded": "sostituito da un comando più recente",
   "activity.fact_window_cooling_ready": "raffrescamento dalle finestre pronto, la ventola parte a {temp}",
   "activity.bedtime_close_windows_advised": "Ti ha chiesto di chiudere le finestre prima di dormire",
-  "activity.fact_bedroom_by_morning": "{room, select, house {casa ora {now}, circa {wake} al mattino con le finestre aperte} other {camera ora {now}, circa {wake} al mattino con le finestre aperte}}"
+  "activity.fact_bedroom_by_morning": "{room, select, house {casa ora {now}, circa {wake} al mattino con le finestre aperte} other {camera ora {now}, circa {wake} al mattino con le finestre aperte}}",
+  "activity.blower_trial_started": "Test della ventola: funziona da sola per qualche minuto per capire se uniforma le stanze",
+  "activity.blower_trial_ended": "Test della ventola terminato"
 }

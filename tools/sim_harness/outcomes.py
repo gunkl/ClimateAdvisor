@@ -342,6 +342,10 @@ UNMAPPED_PRODUCTION_EVENTS: frozenset[str] = frozenset(
         "fireplace_circulation_started",
         "fireplace_circulation_stopped",
         "fireplace_circulation_released",
+        # Issue #1587 step 4: a blower balancing test's start / end rows record a learning test, asserted through the
+        # thermostat's fan_mode; never a deciding event.
+        "blower_trial_started",
+        "blower_trial_ended",
     }
 )
 

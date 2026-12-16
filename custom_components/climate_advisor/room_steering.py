@@ -159,7 +159,7 @@ def room_when_active(room: Mapping[str, Any], *, now: time, in_sleep_window: boo
     room's in-use entity's state (None when it has none or it does not exist). A schedule without both times does not
     steer. "While in use" follows the one in-use rule of ``room_targets.room_in_use`` (Issue #1587, steps 2-3): the
     room steers while its entity is on, and also while the entity cannot be read (missing, unknown, unavailable), so a
-    dead motion-sensor battery never stops an occupied room from being served. (1.0.17 to 1.0.40 did not steer on an
+    dead motion-sensor battery never stops an occupied room from being served. (1.0.17 to 1.0.41 did not steer on an
     unreadable entity.)
     """
     when = room_when(room)

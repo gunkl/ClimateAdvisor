@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Ajouter une pièce",
-        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si. L’équilibrage est enregistré dès maintenant ; Climate Advisor commencera à l’utiliser dans une prochaine version.",
+        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si.",
         "data": {
           "room_name": "Nom de la pièce",
           "room_sensor": "Capteur de température",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Modifier la pièce",
-        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si. L’équilibrage est enregistré dès maintenant ; Climate Advisor commencera à l’utiliser dans une prochaine version.",
+        "description": "Donnez un nom à la pièce et choisissez son capteur de température. Le capteur intérieur principal de la zone, son capteur extérieur et les capteurs du thermostat lui-même ne peuvent pas être utilisés ; le capteur de la chambre, si.",
         "data": {
           "room_name": "Nom de la pièce",
           "room_sensor": "Capteur de température",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Réglages des pièces",
-        "description": "Réglages communs à toutes les pièces de cette zone. La marge des pièces vides s’applique dès maintenant ; les réglages du ventilateur sont enregistrés et serviront dans une prochaine version. Les réglages du ventilateur apparaissent quand la zone a un chauffage ou une climatisation à air pulsé et que le thermostat peut faire tourner son ventilateur seul.",
+        "description": "Réglages communs à toutes les pièces de cette zone. Les réglages du ventilateur apparaissent quand la zone a un chauffage ou une climatisation à air pulsé et que le thermostat peut faire tourner son ventilateur seul.",
         "data": {
           "room_idle_margin_f": "Marge des pièces vides",
           "blower_balance_learning": "Apprentissage équilibrage par ventilateur",

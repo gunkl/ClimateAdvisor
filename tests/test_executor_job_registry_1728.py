@@ -306,11 +306,13 @@ REGISTRY: dict[str, dict[str, Any]] = {
         calls=("dt_util.now", "prediction_accuracy.build_prediction_accuracy", "prediction_accuracy.load_backtest"),
     ),
     "api.py:ClimateAdvisorRoomsView.get._build": short_cpu(
-        18,
-        f"10 rooms x 1,000 rows in the 7-day window, and the full-scan fallback over a {_MAX_LOG} (both 18 ms)",
+        31,
+        f"10 rooms x 1,000 rows in the 7-day window (19 ms), and the full-scan fallback over a {_MAX_LOG} (31 ms: the "
+        "steering line parses every row's ts again, 12 ms)",
         "Rooms panel advice (Issue #1353): one pass over the chart log's last week; the window is found by bisection "
-        "(ChartStateLog.rows_between), else every row's ts is parsed once",
-        calls=("room_balance.build_room_balance", "room_balance.window_rows"),
+        "(ChartStateLog.rows_between), else every row's ts is parsed once. Issue #1903: a second short pass for the "
+        "Steering section's 24-hour line (room_steering_live.push_history), only for a zone with steering rooms",
+        calls=("room_balance.build_room_balance", "room_balance.window_rows", "room_steering_live.steering_card"),
     ),
     # ---- coordinator.py: persistence ---------------------------------------------------------------------------
     "coordinator.py:self._chart_log.load": io("chart log JSON read", cpu_ms=45, at=_MAX_LOG),

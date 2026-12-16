@@ -8781,6 +8781,7 @@ class AutomationEngine:
             gate_reason=st.gate_reason if in_rooms and st is not None else None,
             comfort_target_f=float(target) if mode is not None and isinstance(target, (int, float)) else None,
             offset_f=offset,
+            context=st.context if st is not None else None,
         )
 
     def _steering_thermostat(self) -> str:

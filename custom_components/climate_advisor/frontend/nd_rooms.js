@@ -129,6 +129,114 @@
     }).join('') + '</ul></div>';
   }
 
+  // Issue #1903: the Steering section, for a zone with at least one room that steers the thermostat (the payload's
+  // steering is null otherwise). Display only: whether steering is on and, if not, why; the group steering and the rooms
+  // that count; the combined reading against its target; how far the thermostat is pushed; the push over 24 hours.
+  // Literal keys, so the catalog checker sees them used.
+  var STEER_REASON_KEYS = {
+    automation_off: 'steer.reason.automation_off', observe_only: 'steer.reason.observe_only',
+    thermostat_mode: 'steer.reason.thermostat_mode', occupant_change: 'steer.reason.occupant_change',
+    override: 'steer.reason.override', away: 'steer.reason.away', door_window_pause: 'steer.reason.door_window_pause',
+    fan: 'steer.reason.fan', window_open: 'steer.reason.window_open', debounce: 'steer.reason.debounce',
+    fireplace: 'steer.reason.fireplace', stand_down: 'steer.reason.stand_down', no_reading: 'steer.reason.no_reading',
+    ending: 'steer.reason.ending', bedroom_sensor: 'steer.reason.bedroom_sensor', no_room_now: 'steer.reason.no_room_now',
+    no_room_counts: 'steer.reason.no_room_counts', starting: 'steer.reason.starting'
+  };
+  var STEER_NOTE_KEYS = { frozen: 'steer.note.frozen', waiting: 'steer.note.waiting', clamped: 'steer.note.clamped' };
+  var DRIVES_KEYS = { heat: 'steer.drives.heat', cool: 'steer.drives.cool', both: 'steer.drives.both' };
+  var PRIORITY_KEYS = { high: 'steer.priority.high', normal: 'steer.priority.normal', low: 'steer.priority.low' };
+  var STATUS_KEYS = { counts: 'steer.status.counts', not_counted: 'steer.status.not_counted', not_now: 'steer.status.not_now', other_group: 'steer.status.other_group' };
+  var GROUP_OF_DRIVES = { heat: ['heating'], cool: ['cooling'], both: ['heating', 'cooling'] };
+  // where a room stands in the group in view (the one steering, or the loop's mode); with none, in any group it steers
+  function roomStatus(room, s) {
+    var mine = GROUP_OF_DRIVES[room.drives] || [];
+    var groups = s.group ? [s.group] : mine;
+    if (s.group && mine.indexOf(s.group) < 0) return 'other_group';
+    var g = s.groups || {};
+    if (groups.some(function (k) { return g[k] && (g[k].used_ids || []).indexOf(room.id) >= 0; })) return 'counts';
+    if (groups.some(function (k) { return g[k] && (g[k].active_ids || []).indexOf(room.id) >= 0; })) return 'not_counted';
+    return 'not_now';
+  }
+  // one small line over the history window, held flat from each point to the next (a setting changes in steps)
+  function stepLine(points, key, start, end, zero) {
+    var W = 240, H = 48, vals = points.map(function (pt) { return pt[key]; }).filter(function (v) { return v != null; });
+    if (!vals.length) return null;
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    var span = hi - lo || 1, t0 = Date.parse(start), t1 = Date.parse(end), dt = (t1 - t0) || 1;
+    function X(ts) { return Math.max(0, Math.min(W, (Date.parse(ts) - t0) / dt * W)); }
+    function Y(v) { return H - 3 - (v - lo) / span * (H - 6); }
+    var d = '', prev = null;
+    points.forEach(function (pt) {
+      var v = pt[key]; if (v == null) return;
+      var x = X(pt.ts).toFixed(1), y = Y(v).toFixed(1);
+      d += prev == null ? 'M' + x + ' ' + y : ' H' + x + ' V' + y;
+      prev = y;
+    });
+    d += ' H' + W;
+    var base = zero ? '<line x1="0" x2="' + W + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>' : '';
+    return { lo: lo, hi: hi, svg: '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" preserveAspectRatio="none" style="direction:ltr" role="img" aria-label="__LABEL__">' + base
+      + '<path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="' + d + '"/></svg>' };
+  }
+  function steerHistory(s, p) {
+    var h = s.history || {}, points = h.points || [], hours = h.hours || 24;
+    var push = stepLine(points, 'push', h.start, h.end, true), set = stepLine(points, 'setpoint', h.start, h.end, false);
+    if (!push || !set) return '<div class="empty" id="rooms-steer-history">' + esc(T('steer.history_none', { hours: hours })) + '</div>';
+    function fig(id, title, label, line, fmt) {
+      var aria = T(label, { hours: hours, low: fmt(line.lo, p), high: fmt(line.hi, p) });
+      return '<figure id="' + id + '"><figcaption>' + esc(T(title, { hours: hours })) + ' <span class="why">' + esc(T('steer.range', { low: fmt(line.lo, p), high: fmt(line.hi, p) })) + '</span></figcaption>'
+        + line.svg.replace('__LABEL__', esc(aria)) + '</figure>';
+    }
+    return '<div class="rooms-steer-charts" id="rooms-steer-history">'
+      + fig('rooms-steer-push-line', 'steer.chart_push_title', 'steer.chart_push_label', push, signed)
+      + fig('rooms-steer-setpoint-line', 'steer.chart_setpoint_title', 'steer.chart_setpoint_label', set, temp)
+      + '</div><div class="note">' + esc(T('steer.history_note')) + '</div>';
+  }
+  function steering(p) {
+    var s = p.steering;
+    if (!s) return '';
+    var out = '<div class="rooms-steer" id="rooms-steering"><strong>' + esc(T('steer.title')) + '</strong>';
+    if (s.active) {
+      out += '<div class="note" role="status" id="rooms-steer-state">' + esc(T('steer.on', { group: s.group || 'heating' })) + '</div>';
+      var noteKey = STEER_NOTE_KEYS[s.loop_state];
+      if (noteKey) out += '<div class="note">' + esc(T(noteKey)) + '</div>';
+    } else {
+      var why = T(STEER_REASON_KEYS[s.reason] || 'steer.reason.stand_down');
+      out += '<div class="note" role="status" id="rooms-steer-state">' + esc(T('steer.off', { reason: why })) + '</div>';
+    }
+    var g = s.groups || {};
+    var shownGroups = s.group ? [s.group] : ['heating', 'cooling'].filter(function (k) {
+      return (s.rooms || []).some(function (r) { return (GROUP_OF_DRIVES[r.drives] || []).indexOf(k) >= 0; });
+    });
+    shownGroups.forEach(function (k) {
+      var grp = g[k] || {};
+      var key = grp.average == null ? 'steer.reading_none' : 'steer.reading';
+      out += '<div class="rooms-steer-reading" data-group="' + esc(k) + '">' + esc(T(key, { group: k, reading: temp(grp.average, p), target: temp(grp.target, p) })) + '</div>';
+    });
+    if (s.comfort_target != null) {
+      var pushed = s.offset != null && Math.round(s.offset * 10) !== 0;
+      out += '<div id="rooms-steer-push">' + esc(pushed
+        ? T('steer.push', { setpoint: temp(s.setpoint, p), target: temp(s.comfort_target, p), offset: signed(s.offset, p) })
+        : T('steer.push_none', { target: temp(s.comfort_target, p) })) + '</div>';
+    }
+    var byId = {};
+    (p.rooms || []).forEach(function (r) { byId[r.id] = r; });
+    var head = ['room', 'steers', 'priority', 'in_use', 'offset', 'counts'].map(function (c) { return '<th scope="col">' + esc(T('steer.col.' + c)) + '</th>'; }).join('');
+    var rows = (s.rooms || []).map(function (r) {
+      var room = byId[r.id] || {}, set = room.settings || {};
+      var inUse = room.in_use === true ? T('steer.in_use.yes') : room.in_use === false ? T('steer.in_use.no') : '—';
+      var status = roomStatus(r, s);
+      return '<tr data-room="' + esc(r.id) + '" data-status="' + status + '"><th scope="row">' + esc(room.name || r.id) + '</th>'
+        + '<td>' + esc(DRIVES_KEYS[r.drives] ? T(DRIVES_KEYS[r.drives]) : '—') + '</td>'
+        + '<td>' + esc(T(PRIORITY_KEYS[set.priority] || 'steer.priority.normal')) + '</td>'
+        + '<td>' + esc(inUse) + '</td><td>' + bdi(signed(set.target_offset == null ? 0 : set.target_offset, p)) + '</td>'
+        + '<td' + (status === 'counts' ? ' class="st-ok"' : '') + '>' + esc(T(STATUS_KEYS[status])) + '</td></tr>';
+    }).join('');
+    out += '<div class="scroll-x"><table class="rooms-table rooms-steer-table"><caption class="sr-only">' + esc(T('steer.caption')) + '</caption>'
+      + '<thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    return out + steerHistory(s, p) + '</div>';
+  }
+
   // The panel's HTML for one payload (also what the node tests read).
   function html(p) {
     var rooms = p.rooms || [];
@@ -148,6 +256,7 @@
       + suggestions(p)
       + '<div class="scroll-x"><table class="rooms-table"><caption class="sr-only">' + esc(T(valveZone(p) ? 'caption_valve' : 'caption')) + '</caption>'
       + '<thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + steering(p)
       + blower(p);
   }
   function render(p) {
@@ -174,7 +283,7 @@
     }
   }
 
-  ND.rooms = { load: load, html: html, render: render, sparkline: sparkline, suggestions: suggestions, blower: blower };
+  ND.rooms = { load: load, html: html, render: render, sparkline: sparkline, suggestions: suggestions, blower: blower, steering: steering };
   ND.on('zone', function () { shown = false; $('analysis-rooms').hidden = true; load(); });
   ND.on('refresh', load);
   ND.on('state-changed', load);

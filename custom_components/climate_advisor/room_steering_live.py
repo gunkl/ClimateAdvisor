@@ -27,9 +27,10 @@ a room sensor, an occupancy entity or either thermostat changes. Entities are to
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+import math
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import Event, HomeAssistant, callback
@@ -37,12 +38,16 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_SECOND_CLIMATE_ENTITY, REMOTE_OFFSET_CHECK_INTERVAL_S
+from .chart_log import _parse_ts
+from .const import CONF_SECOND_CLIMATE_ENTITY, REMOTE_CONTEXT_SLEEP, REMOTE_OFFSET_CHECK_INTERVAL_S
 from .engine_inputs import decide_sync
 from .room_demand import STATE_COOL_NEEDED, STATE_HEAT_NEEDED, RoomLatch, decide_room_demand, latch_after
 from .room_demand import latch_for_decision as _latch_for_decision
 from .room_steering import (
+    GROUP_COOLING,
+    GROUP_HEATING,
     GROUP_NONE,
+    GROUP_OF_MODE,
     MODE_COOL,
     MODE_HEAT,
     GroupReading,
@@ -51,6 +56,7 @@ from .room_steering import (
 )
 from .room_targets import room_in_use_entity
 from .rooms import stored_rooms
+from .temperature import display_delta, display_temp
 
 if TYPE_CHECKING:
     from .coordinator import ClimateAdvisorCoordinator
@@ -86,6 +92,11 @@ class SteeringSnapshot:
     target_cool_f: float | None
     offset_f: float
     automation_enabled: bool
+    # Issue #1903 (display only, for the Rooms card's "why"): the loop's context now, the steered thermostat's mode and
+    # observe only.
+    context: str | None = None
+    thermostat_mode: str | None = None
+    observe_only: bool = False
 
 
 def comfort_target_f(
@@ -265,6 +276,9 @@ class RoomSteeringPublisher:
             target_cool_f=float(cool_edge) if isinstance(cool_edge, (int, float)) else None,
             offset_f=view.offset_f,
             automation_enabled=bool(coordinator.automation_enabled),
+            context=view.context,
+            thermostat_mode=str(thermostat_mode) if thermostat_mode is not None else None,
+            observe_only=getattr(coordinator.automation_engine, "dry_run", False) is True,
         )
 
 
@@ -287,3 +301,180 @@ def publisher_for(
 
     on_unload(_forget)
     return publisher
+
+
+# ---------------------------------------------------------------------------
+# Issue #1903: the Steering section of the dashboard's Rooms card (display only)
+# ---------------------------------------------------------------------------
+
+# How far back the card's line of the thermostat push reaches.
+STEERING_HISTORY_HOURS = 24
+# The step-1 loop's stand-down reasons (``AutomationEngine._remote_offset_gate_and_reason``) the card names one by one;
+# any other gate reason reads as ``stand_down``.
+_GATE_REASONS = frozenset(
+    {"occupant_change", "override", "away", "door_window_pause", "fan", "window_open", "debounce", "fireplace"}
+)
+# Why steering is off now (``steering_reason``): the payload's ``reason`` codes, each a catalog message on the card.
+STEERING_REASONS = (
+    "automation_off",
+    "observe_only",
+    "thermostat_mode",
+    *sorted(_GATE_REASONS),
+    "stand_down",
+    "no_reading",
+    "ending",
+    "bedroom_sensor",
+    "no_room_now",
+    "no_room_counts",
+    "starting",
+)
+
+
+@dataclass(frozen=True)
+class SteeringCardInputs:
+    """What the Rooms card's Steering section needs, read on the event loop (the history is added in the executor)."""
+
+    snapshot: SteeringSnapshot
+    rooms: tuple[tuple[str, str], ...]  # the steering rooms, in list order: (id, drives)
+
+
+def steering_card_inputs(coordinator: Any) -> SteeringCardInputs | None:
+    """The zone's steering snapshot for the Rooms card, or None (no steering room, or the entities are not loaded).
+
+    Read on the event loop: the zone's one ``RoomSteeringPublisher`` is asked to re-read (its entities are told only
+    when something changed), so the card and the five entities always show the same answer.
+    """
+    rooms = steering_rooms(stored_rooms(getattr(coordinator, "config", None) or {}))
+    publisher = coordinator.__dict__.get(_PUBLISHER_ATTR)
+    if not rooms or not isinstance(publisher, RoomSteeringPublisher):
+        return None
+    snapshot = publisher.refresh()
+    if snapshot is None:
+        return None
+    return SteeringCardInputs(
+        snapshot=snapshot,
+        rooms=tuple((str(room.get("id")), str(room.get("drives"))) for room in rooms),
+    )
+
+
+def _group_in_view(snap: SteeringSnapshot) -> str | None:
+    """The group steering now; standing down, the group of the loop's mode (None before the loop has one)."""
+    if snap.active and snap.priority != GROUP_NONE:
+        return snap.priority
+    return GROUP_OF_MODE.get(str(snap.mode or ""))
+
+
+def steering_reason(snap: SteeringSnapshot) -> str | None:
+    """Why the rooms are not steering now (a ``STEERING_REASONS`` code), or None while they are.
+
+    Checked in the order a person would look: Climate Advisor's own switches first, then the thermostat, then the
+    loop's stand-downs (its own words), then the rooms themselves.
+    """
+    if snap.active:
+        return None
+    if not snap.automation_enabled:
+        return "automation_off"
+    if snap.observe_only:
+        return "observe_only"
+    if snap.thermostat_mode not in (MODE_HEAT, MODE_COOL):
+        return "thermostat_mode"
+    if snap.loop_state in ("gated", "frozen"):
+        reason = snap.gate_reason
+        return reason if reason in _GATE_REASONS else "stand_down"
+    if snap.loop_state == "stale":
+        return "no_reading"
+    if snap.loop_state == "clearing":
+        return "ending"
+    if snap.context == REMOTE_CONTEXT_SLEEP:
+        return "bedroom_sensor"
+    group = _group_in_view(snap)
+    groups = [snap.heating if group == GROUP_HEATING else snap.cooling] if group else [snap.heating, snap.cooling]
+    if not any(g.active_ids for g in groups):
+        return "no_room_now"
+    if not any(g.used_ids for g in groups):
+        return "no_room_counts"
+    return "starting"
+
+
+def _group_block(group: GroupReading, target_f: float | None, unit: str) -> dict[str, Any]:
+    return {
+        "average": display_temp(group.average_f, unit),
+        "target": display_temp(target_f, unit),
+        "active_ids": list(group.active_ids),
+        "used_ids": list(group.used_ids),
+    }
+
+
+def _number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    out = float(value)
+    return out if math.isfinite(out) else None
+
+
+def push_history(rows: Sequence[Mapping[str, Any]], now: datetime, unit: str) -> list[dict[str, Any]]:
+    """The thermostat setting and its push over the last ``STEERING_HISTORY_HOURS``, from chart-log rows, oldest first.
+
+    A row's ``setpoint`` is what Climate Advisor last told the thermostat (target plus any offset); ``comfort_target``
+    is written only while an offset is held (the rooms, the bedroom sensor, a remote main sensor or the humid-air
+    lowering), so the push is ``setpoint - comfort_target`` on such a row and 0 on every other. A row without a
+    setpoint (the thermostat off, an older log) is left out. Temperatures in ``unit``; the push is a difference.
+    """
+    end = now.timestamp()
+    lo = end - STEERING_HISTORY_HOURS * 3600.0
+    timed: list[tuple[float, float, float]] = []
+    for row in rows:
+        parsed = _parse_ts(str(row.get("ts", "")))
+        setpoint = _number(row.get("setpoint"))
+        if parsed is None or setpoint is None:
+            continue
+        t = parsed.timestamp()
+        if not lo <= t <= end:
+            continue
+        target = _number(row.get("comfort_target"))
+        timed.append((t, setpoint, setpoint - target if target is not None else 0.0))
+    timed.sort(key=lambda item: item[0])
+    return [
+        {
+            "ts": datetime.fromtimestamp(t, tz=UTC).isoformat(),
+            "setpoint": display_temp(setpoint, unit),
+            "push": display_delta(push, unit),
+        }
+        for t, setpoint, push in timed
+    ]
+
+
+def steering_card(
+    inputs: SteeringCardInputs, rows: Sequence[Mapping[str, Any]], now: datetime, unit: str
+) -> dict[str, Any]:
+    """The Rooms payload's ``steering`` section (Issue #1903): the one place its shape is defined.
+
+    ``{active, reason, loop_state, group, comfort_target, setpoint, offset, groups: {heating, cooling}, rooms,
+    history: {hours, start, end, points}}``; temperatures in ``unit``, ``offset`` and each point's ``push`` are
+    differences. ``setpoint`` is the comfort target plus the offset the rooms hold (the comfort target itself while
+    they hold none). ``rooms``: the steering rooms ``[{id, drives}]``; each one's name, priority, in-use state and
+    target offset are in the payload's ``rooms`` list.
+    """
+    snap = inputs.snapshot
+    comfort = snap.comfort_target_f
+    end = now.timestamp()
+    return {
+        "active": snap.active,
+        "reason": steering_reason(snap),
+        "loop_state": snap.loop_state,
+        "group": _group_in_view(snap),
+        "comfort_target": display_temp(comfort, unit),
+        "setpoint": display_temp(comfort + snap.offset_f, unit) if comfort is not None else None,
+        "offset": display_delta(snap.offset_f, unit),
+        "groups": {
+            GROUP_HEATING: _group_block(snap.heating, snap.target_heat_f, unit),
+            GROUP_COOLING: _group_block(snap.cooling, snap.target_cool_f, unit),
+        },
+        "rooms": [{"id": room_id, "drives": drives} for room_id, drives in inputs.rooms],
+        "history": {
+            "hours": STEERING_HISTORY_HOURS,
+            "start": datetime.fromtimestamp(end - STEERING_HISTORY_HOURS * 3600.0, tz=UTC).isoformat(),
+            "end": datetime.fromtimestamp(end, tz=UTC).isoformat(),
+            "points": push_history(rows, now, unit),
+        },
+    }

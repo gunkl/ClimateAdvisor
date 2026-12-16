@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.44] — 2026-12-16
+
+### Added
+- #1903: **the Rooms card shows room steering.** For a zone with rooms that steer the thermostat, the Rooms card on the Analysis tab has a new Steering section: whether steering is on now and, if not, why; which group is steering (heating or cooling) and which rooms count now, with each room's priority, whether it is in use and its target offset; the group's combined reading against its target; how far the thermostat is set from the normal comfort target; and a 24-hour line of that push next to the thermostat setting. Temperatures are in your zone's unit.
+
 ## [1.0.43] — 2026-12-16
 
 ### Added

@@ -227,7 +227,8 @@
     }
     var byId = {};
     (p.rooms || []).forEach(function (r) { byId[r.id] = r; });
-    var head = ['room', 'steers', 'priority', 'in_use', 'offset', 'counts'].map(function (c) { return '<th scope="col">' + esc(T('steer.col.' + c)) + '</th>'; }).join('');
+    var head = [T('steer.col.room'), T('steer.col.steers'), T('steer.col.priority'), T('steer.col.in_use'), T('steer.col.offset'), T('steer.col.counts')]
+      .map(function (label) { return '<th scope="col">' + esc(label) + '</th>'; }).join('');
     var rows = (s.rooms || []).map(function (r) {
       var room = byId[r.id] || {}, set = room.settings || {};
       var inUse = room.in_use === true ? T('steer.in_use.yes') : room.in_use === false ? T('steer.in_use.no') : '—';

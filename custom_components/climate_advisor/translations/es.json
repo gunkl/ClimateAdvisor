@@ -296,7 +296,7 @@
       },
       "rooms": {
         "title": "Habitaciones",
-        "description": "Añade hasta {max} habitaciones, cada una con su propio sensor de temperatura ({count} añadidas). Cada habitación recibe un sensor de «demanda de confort» (necesita calefacción / necesita refrigeración / satisfecho) y un sensor de «desviación de confort» (desactivado por defecto). Recarga Climate Advisor tras guardar para aplicar los cambios. Las habitaciones nunca cambian cómo se controla esta zona.{notice}",
+        "description": "Añade hasta {max} habitaciones, cada una con su propio sensor de temperatura ({count} añadidas). Cada habitación recibe un sensor de «demanda de confort» (necesita calefacción / necesita refrigeración / satisfecho) y un sensor de «desviación de confort» (desactivado por defecto). Recarga Climate Advisor tras guardar para aplicar los cambios. Cada habitación se juzga según su propio objetivo. Las habitaciones que dirigen ajustan el termostato; las demás solo informan.{notice}",
         "data": {
           "room_manage": "Gestionar habitación"
         },
@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Añadir una habitación",
-        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí. El desfase del objetivo, la prioridad y el equilibrado se guardan ya; Climate Advisor empezará a usarlos en una próxima versión.",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
         "data": {
           "room_name": "Nombre de la habitación",
           "room_sensor": "Sensor de temperatura",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Editar habitación",
-        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí. El desfase del objetivo, la prioridad y el equilibrado se guardan ya; Climate Advisor empezará a usarlos en una próxima versión.",
+        "description": "Pon un nombre a la habitación y elige su sensor de temperatura. No se pueden usar el sensor interior principal de la zona, su sensor exterior ni los sensores del propio termostato; el sensor del dormitorio sí.",
         "data": {
           "room_name": "Nombre de la habitación",
           "room_sensor": "Sensor de temperatura",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Ajustes de habitaciones",
-        "description": "Ajustes para todas las habitaciones de esta zona. Climate Advisor los guarda ya y empezará a usarlos en una próxima versión. Los ajustes del ventilador aparecen cuando la zona tiene calefacción o refrigeración por aire forzado y el termostato puede hacer funcionar su ventilador por sí solo.",
+        "description": "Ajustes para todas las habitaciones de esta zona. Los ajustes del ventilador aparecen cuando la zona tiene calefacción o refrigeración por aire forzado y el termostato puede hacer funcionar su ventilador por sí solo.",
         "data": {
           "room_idle_margin_f": "Margen de habitación vacía",
           "blower_balance_learning": "Aprendizaje de equilibrado con ventilador",

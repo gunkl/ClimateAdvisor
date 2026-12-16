@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "Potrzebne chłodzenie",
   "dashboard.rooms.demand.satisfied": "W normie",
   "dashboard.rooms.demand.unavailable": "Brak odczytu",
+  "dashboard.rooms.not_in_use": "Nieużywane",
+  "dashboard.rooms.outside_today": "Dziś {duration} poza swoim celem",
   "dashboard.rooms.season.heating": "Ogrzewanie",
   "dashboard.rooms.season.cooling": "Chłodzenie",
   "dashboard.rooms.cell": "{offset} (zaobserwowano {duration})",

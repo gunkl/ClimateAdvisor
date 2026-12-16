@@ -296,7 +296,7 @@
       },
       "rooms": {
         "title": "Rooms",
-        "description": "Add up to {max} rooms, each with its own temperature sensor ({count} added). Each room gets a \"comfort demand\" sensor (heat needed / cool needed / satisfied) and a \"comfort delta\" sensor (disabled by default). Reload Climate Advisor after saving to apply changes. Rooms never change how this zone is controlled.{notice}",
+        "description": "Add up to {max} rooms, each with its own temperature sensor ({count} added). Each room gets a \"comfort demand\" sensor (heat needed / cool needed / satisfied) and a \"comfort delta\" sensor (disabled by default). Reload Climate Advisor after saving to apply changes. Each room is judged against its own target. Rooms set to steer adjust the thermostat; the others only report.{notice}",
         "data": {
           "room_manage": "Manage room"
         },
@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Add a room",
-        "description": "Give the room a name and pick its temperature sensor. The zone's main indoor sensor, its outdoor sensor and the thermostat's own sensors cannot be used; the bedroom sensor can. Target offset, priority and balancing are saved now; Climate Advisor starts using them in a coming release.",
+        "description": "Give the room a name and pick its temperature sensor. The zone's main indoor sensor, its outdoor sensor and the thermostat's own sensors cannot be used; the bedroom sensor can.",
         "data": {
           "room_name": "Room name",
           "room_sensor": "Temperature sensor",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Edit room",
-        "description": "Give the room a name and pick its temperature sensor. The zone's main indoor sensor, its outdoor sensor and the thermostat's own sensors cannot be used; the bedroom sensor can. Target offset, priority and balancing are saved now; Climate Advisor starts using them in a coming release.",
+        "description": "Give the room a name and pick its temperature sensor. The zone's main indoor sensor, its outdoor sensor and the thermostat's own sensors cannot be used; the bedroom sensor can.",
         "data": {
           "room_name": "Room name",
           "room_sensor": "Temperature sensor",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Room settings",
-        "description": "Settings for all of this zone's rooms. Climate Advisor saves them now and starts using them in a coming release. The blower settings appear when the zone has forced-air heating or cooling and the thermostat can run its fan on its own.",
+        "description": "Settings for all of this zone's rooms. The blower settings appear when the zone has forced-air heating or cooling and the thermostat can run its fan on its own.",
         "data": {
           "room_idle_margin_f": "Empty Room Margin",
           "blower_balance_learning": "Blower Balancing Learning",

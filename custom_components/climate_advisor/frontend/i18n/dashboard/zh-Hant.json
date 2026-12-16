@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "需要冷氣",
   "dashboard.rooms.demand.satisfied": "已滿足",
   "dashboard.rooms.demand.unavailable": "無讀數",
+  "dashboard.rooms.not_in_use": "未在使用",
+  "dashboard.rooms.outside_today": "今天有 {duration} 不在其目標範圍內",
   "dashboard.rooms.season.heating": "暖氣",
   "dashboard.rooms.season.cooling": "冷氣",
   "dashboard.rooms.cell": "{offset}（已觀測 {duration}）",

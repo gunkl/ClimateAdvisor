@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.43] — 2026-12-15
+## [1.0.43] — 2026-12-16
 
 ### Added
 - #1587 (step 5): **the blower now evens out your rooms while you are home.** In a zone with rooms and a forced-air thermostat, when the rooms are at least **Blower Balancing Start** (2 °F by default) away from their targets and Climate Advisor has learned that the blower helps in the current situation, it runs the blower on its own (no heating or cooling) until the rooms are within 1 °F, for at most 30 minutes, then waits at least 30 minutes before running it again. It only does this while someone is home, with heating and cooling idle and the thermostat's own after-run fan finished. It never runs in observe-only, while the fireplace burns, or when the Humid-Air Guard, Outdoor Air Not Suitable, HVAC Fan Restriction or your own fan override would keep the blower off. It may run during the sleep schedule. It stops early when heating or cooling starts, a fire is lit or everyone leaves. If you change the blower during a run, Climate Advisor leaves it as you set it. Run minutes count toward Fan Minimum Runtime and also teach the learning. The Status card and the Rooms card say when a run is on, and the Activity log lists each run.
@@ -12,6 +12,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 **Upgrade note: this changes what happens in your house.** In a zone with rooms and a forced-air thermostat, once Climate Advisor has learned that the blower helps, the blower may now run on its own for up to 30 minutes while you are home. Turn **Blower Balancing Runs** off for that zone (Configure > Rooms > Room settings) to keep only the learning and the new entity.
 
 Downgrade note: results learned from balancing runs are saved with a new source tag (`balance`); version 1.0.41 or 1.0.42 drops those results when it loads them, and keeps the rest. If you downgrade while a balancing run is on, the older version may not turn the blower back to auto; set it back yourself.
+
+## [1.0.42] — 2026-12-16
+
+### Changed
+- #1587 (second and third steps): rooms now have their own targets. Each room's **comfort demand** sensor judges the room against the zone's comfort range plus the room's **Target offset**, so a bedroom kept 2 °F cooler reads "satisfied" when it is 2 °F below the rest of the zone. A room whose **In use signal** is off is judged with the zone's **Empty Room Margin** (2 °F by default) on both sides. A signal that cannot be read counts as in use.
+- #1587: while the zone is Away or on Vacation, rooms are ignored for comfort: each room is judged against the zone's setback range only, with no offset and no margin.
+- #1587: rooms that steer the thermostat now steer for their own targets. A room that is not in use steers only once it is further than the Empty Room Margin from its target. When the rooms disagree, the highest **Priority** wins; rooms of the same priority are still averaged. A room set to steer "while in use" now also steers while its In use signal cannot be read.
+
+### Added
+- #1587: each room's comfort demand sensor has two new attributes: `target` (the room's own range, `low` and `high`; empty while Away or on Vacation) and `minutes_outside_target` (minutes today the room needed heat or cooling against its own target; it starts again at midnight and is kept across a restart; the time Home Assistant was down does not count). The dashboard's Rooms panel shows the minutes, and "Not in use" for an empty room.
+
+Downgrade note: this version saves today's room comfort minutes in the zone's state file (`room_comfort`). An older version ignores them.
 
 ## [1.0.41] — 2026-12-15
 

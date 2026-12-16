@@ -33,6 +33,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
 
 from .const import (
@@ -46,8 +47,11 @@ from .const import (
     DEFAULT_BLOWER_BALANCE_START_SPREAD_F,
     DEFAULT_BLOWER_TRIALS_WHEN_HOME,
     DEFAULT_ROOM_IDLE_MARGIN_F,
+    OCCUPANCY_AWAY,
+    OCCUPANCY_VACATION,
 )
-from .room_steering import CONF_OCCUPANCY_ENTITY
+from .room_steering import CONF_OCCUPANCY_ENTITY, MODE_COOL, MODE_HEAT, UNREADABLE_STATES
+from .time_utils import seconds_since
 
 CONF_TARGET_OFFSET = "target_offset"
 CONF_IN_USE_ENTITY = "in_use_entity"
@@ -70,8 +74,8 @@ PRIORITY_WEIGHT = {PRIORITY_HIGH: 2.0, PRIORITY_NORMAL: 1.0, PRIORITY_LOW: 0.5}
 DEFAULT_BALANCE = True
 # The entity domains the in-use and balance pickers offer (on/off entities).
 ON_OFF_DOMAINS = ("binary_sensor", "input_boolean", "switch")
-# The states an on/off entity has when it cannot be read.
-UNREADABLE_STATES = frozenset({"unavailable", "unknown", ""})
+# The states an on/off entity has when it cannot be read: ``UNREADABLE_STATES`` (imported from ``room_steering``, whose
+# "while in use" option follows the same rule since steps 2-3).
 ON_STATES = frozenset({"on"})
 
 # Settings warns (warn once, Submit again keeps it) from this offset on, in the zone's unit: one thermostat serves
@@ -143,8 +147,8 @@ def room_in_use(room: Mapping[str, Any], state: str | None) -> bool:
 
     No entity: always in use. An entity that cannot be read counts as in use: the worst a wrong "in use" does is keep
     the room at its own target instead of the wider idle band, while a wrong "not in use" would let an occupied room
-    (a bedroom with a flat motion-sensor battery) drift by the whole idle margin. Note the steering "while in use"
-    option keeps its own rule for an unreadable entity (it does not steer; ``room_steering.room_when_active``).
+    (a bedroom with a flat motion-sensor battery) drift by the whole idle margin. Since steps 2-3 the steering "while
+    in use" option follows the same rule (``room_steering.room_when_active``).
     """
     if room_in_use_entity(room) is None:
         return True
@@ -361,3 +365,140 @@ def balance_spread_f(samples: Iterable[SpreadSample]) -> float | None:
         total += weight * distance_from_band(sample.temp_f, sample.band)
         weights += weight
     return total / weights if weights else None
+
+
+# ---------------------------------------------------------------------------
+# Steps 2 and 3: away and vacation, steering values, and the per-room comfort tally
+# ---------------------------------------------------------------------------
+
+# While the zone is away or on vacation, rooms are ignored for comfort (owner decision 2026-12-15): only the zone's
+# setback applies. A room is then judged against the zone's setback band itself (no offset, no idle margin), its
+# comfort minutes stop counting, and steering stands down (the step-1 loop's "away" stand-down).
+ROOMS_IGNORED_OCCUPANCY = frozenset({OCCUPANCY_AWAY, OCCUPANCY_VACATION})
+
+
+def rooms_ignored(occupancy_mode: object) -> bool:
+    """True while the zone is away or on vacation: rooms are ignored for comfort and only the setback applies."""
+    return occupancy_mode in ROOMS_IGNORED_OCCUPANCY
+
+
+def steering_value_f(room: Mapping[str, Any], temp_f: float) -> float:
+    """The value a steering room steers with: its reading less its target offset, on the zone's scale.
+
+    A bedroom kept 2 F cooler (offset -2) reading 66 F when the zone aims at 68 F is on target, so it steers as 68 F.
+    """
+    return temp_f - room_target_offset_f(room)
+
+
+def steering_counts(*, in_use: bool, value_f: float, mode: str, target_f: float | None, idle_margin_f: float) -> bool:
+    """Whether a steering room counts now (step 3). ``value_f``: ``steering_value_f``; ``target_f``: the loop's comfort
+    target for ``mode`` (None before Climate Advisor's first write).
+
+    A room in use always counts. A room not in use counts only once it has drifted more than the idle margin past the
+    target on the side the mode defends (heat: colder, cool: warmer), so an empty guest room is not chased, but it
+    never freezes or bakes. With no target yet an idle room does not count.
+    """
+    if in_use:
+        return True
+    if target_f is None:
+        return False
+    margin = max(0.0, idle_margin_f)
+    if mode == MODE_HEAT:
+        return value_f < target_f - margin
+    if mode == MODE_COOL:
+        return value_f > target_f + margin
+    return False
+
+
+def pick_by_priority(
+    candidates: Sequence[tuple[Mapping[str, Any], float]],
+) -> list[tuple[Mapping[str, Any], float]]:
+    """Step 3: of the ``(room, value)`` pairs that count, the highest priority present wins (equal ones are averaged by
+    the caller)."""
+    return top_priority(candidates, lambda pair: room_priority(pair[0]))
+
+
+# How much time one judgement may carry at most (minutes): the tracker judges a room at least on every zone update
+# (30 minutes) and on every sensor report, so a longer gap is a restart or an outage and is not counted.
+COMFORT_MAX_STEP_MINUTES = 30.0
+
+
+@dataclass(frozen=True)
+class ComfortTally:
+    """A room's comfort score for today: minutes outside its own target (step 2), and the last judgement.
+
+    ``day``: the local day the minutes belong to; ``since``: when the room was last judged; ``outside``: whether that
+    judgement was outside its target (heat or cooling needed, rooms not ignored). Today's minutes are kept across a
+    restart in the zone's state file (``room_comfort_to_state`` / ``room_comfort_from_state``); the time the integration
+    was not running is not counted.
+    """
+
+    day: date | None = None
+    minutes: float = 0.0
+    since: datetime | None = None
+    outside: bool = False
+
+
+def tally_after(tally: ComfortTally, *, now: datetime, day: date, day_start: datetime, outside: bool) -> ComfortTally:
+    """The tally after judging the room at ``now`` (local ``day``, which started at ``day_start``).
+
+    The time since the last judgement is counted when that judgement was outside (piecewise constant, like the zone's
+    comfort score), at most ``COMFORT_MAX_STEP_MINUTES``; a new day starts from 0 and counts only from its start. A
+    clock that moved back, or times that cannot be compared, count nothing.
+    """
+    minutes = tally.minutes if tally.day == day else 0.0
+    if tally.since is not None and tally.outside:
+        try:
+            start = tally.since if tally.day == day else max(tally.since, day_start)
+            elapsed = seconds_since(start, now=now) / 60.0
+        except TypeError:
+            elapsed = 0.0
+        if elapsed > 0:
+            minutes += min(elapsed, COMFORT_MAX_STEP_MINUTES)
+    return ComfortTally(day=day, minutes=minutes, since=now, outside=outside)
+
+
+# The ``room_comfort`` entry of the zone's state file (owner decision on #1587): today's comfort minutes per room, so a
+# restart keeps them. Additive: older releases ignore it; a file without it starts every room at 0.
+ROOM_COMFORT_VERSION = 1
+
+
+def room_comfort_to_state(tallies: Mapping[str, ComfortTally], today: date) -> dict[str, Any]:
+    """``{"version": 1, "day": "YYYY-MM-DD", "minutes": {room id: minutes}}`` for today's tallies (local ``today``).
+
+    A tally of an earlier day is left out (its minutes no longer count).
+    """
+    minutes = {str(room_id): round(float(tally.minutes), 3) for room_id, tally in tallies.items() if tally.day == today}
+    return {"version": ROOM_COMFORT_VERSION, "day": today.isoformat(), "minutes": minutes}
+
+
+def room_comfort_from_state(raw: Any, *, today: date, room_ids: Iterable[str]) -> dict[str, float]:
+    """Today's saved comfort minutes per room, read back from ``room_comfort_to_state``'s shape.
+
+    Empty when the entry is missing, malformed, from another version or another day; rooms that no longer exist and
+    values that are not a finite, non-negative number are dropped. Never raises.
+    """
+    if (
+        not isinstance(raw, Mapping)
+        or raw.get("version") != ROOM_COMFORT_VERSION
+        or raw.get("day") != today.isoformat()
+    ):
+        return {}
+    saved = raw.get("minutes")
+    if not isinstance(saved, Mapping):
+        return {}
+    known = {str(room_id) for room_id in room_ids}
+    restored: dict[str, float] = {}
+    for room_id, value in saved.items():
+        if room_id not in known or isinstance(value, bool) or not isinstance(value, int | float):
+            continue
+        minutes = float(value)
+        if math.isfinite(minutes) and minutes >= 0:
+            restored[room_id] = minutes
+    return restored
+
+
+def restored_tally(minutes: float, today: date) -> ComfortTally:
+    """The tally a room starts with after a restart: today's saved minutes, and no judgement yet (the time the
+    integration was not running is not counted)."""
+    return ComfortTally(day=today, minutes=minutes)

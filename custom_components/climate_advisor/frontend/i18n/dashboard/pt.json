@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "Precisa de arrefecimento",
   "dashboard.rooms.demand.satisfied": "Satisfeito",
   "dashboard.rooms.demand.unavailable": "Sem leitura",
+  "dashboard.rooms.not_in_use": "Sem uso",
+  "dashboard.rooms.outside_today": "{duration} fora do seu alvo hoje",
   "dashboard.rooms.season.heating": "Aquecimento",
   "dashboard.rooms.season.cooling": "Arrefecimento",
   "dashboard.rooms.cell": "{offset} ({duration} observadas)",

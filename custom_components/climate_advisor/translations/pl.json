@@ -296,7 +296,7 @@
       },
       "rooms": {
         "title": "Pomieszczenia",
-        "description": "Dodaj do {max} pomieszczeń, każde z własnym czujnikiem temperatury (dodano: {count}). Każde pomieszczenie dostaje czujnik „zapotrzebowanie na komfort” (potrzebne ogrzewanie / potrzebne chłodzenie / w normie) i czujnik „odchylenie komfortu” (domyślnie wyłączony). Po zapisaniu przeładuj Climate Advisor, aby zastosować zmiany. Pomieszczenia nigdy nie zmieniają sposobu sterowania tą strefą.{notice}",
+        "description": "Dodaj do {max} pomieszczeń, każde z własnym czujnikiem temperatury (dodano: {count}). Każde pomieszczenie dostaje czujnik „zapotrzebowanie na komfort” (potrzebne ogrzewanie / potrzebne chłodzenie / w normie) i czujnik „odchylenie komfortu” (domyślnie wyłączony). Po zapisaniu przeładuj Climate Advisor, aby zastosować zmiany. Każde pomieszczenie jest oceniane względem własnego celu. Pomieszczenia ustawione do sterowania regulują termostat; pozostałe tylko informują.{notice}",
         "data": {
           "room_manage": "Zarządzaj pomieszczeniem"
         },
@@ -306,7 +306,7 @@
       },
       "rooms_add": {
         "title": "Dodaj pomieszczenie",
-        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można. Przesunięcie celu, priorytet i wyrównywanie są zapisywane już teraz; Climate Advisor zacznie ich używać w jednej z kolejnych wersji.",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
         "data": {
           "room_name": "Nazwa pomieszczenia",
           "room_sensor": "Czujnik temperatury",
@@ -336,7 +336,7 @@
       },
       "rooms_edit": {
         "title": "Edytuj pomieszczenie",
-        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można. Przesunięcie celu, priorytet i wyrównywanie są zapisywane już teraz; Climate Advisor zacznie ich używać w jednej z kolejnych wersji.",
+        "description": "Nadaj pomieszczeniu nazwę i wybierz jego czujnik temperatury. Nie można użyć głównego czujnika wewnętrznego strefy, jej czujnika zewnętrznego ani czujników samego termostatu; czujnika sypialni można.",
         "data": {
           "room_name": "Nazwa pomieszczenia",
           "room_sensor": "Czujnik temperatury",
@@ -368,7 +368,7 @@
       },
       "rooms_settings": {
         "title": "Ustawienia pomieszczeń",
-        "description": "Ustawienia wszystkich pomieszczeń tej strefy. Climate Advisor zapisuje je już teraz i zacznie ich używać w jednej z kolejnych wersji. Ustawienia dmuchawy pojawiają się, gdy strefa ma ogrzewanie lub chłodzenie nadmuchowe, a termostat potrafi uruchomić samą dmuchawę.",
+        "description": "Ustawienia wszystkich pomieszczeń tej strefy. Ustawienia dmuchawy pojawiają się, gdy strefa ma ogrzewanie lub chłodzenie nadmuchowe, a termostat potrafi uruchomić samą dmuchawę.",
         "data": {
           "room_idle_margin_f": "Margines pustego pomieszczenia",
           "blower_balance_learning": "Nauka wyrównywania dmuchawą",

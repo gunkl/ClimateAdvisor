@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "냉방 필요",
   "dashboard.rooms.demand.satisfied": "충족",
   "dashboard.rooms.demand.unavailable": "측정값 없음",
+  "dashboard.rooms.not_in_use": "사용 중 아님",
+  "dashboard.rooms.outside_today": "오늘 목표를 벗어난 시간: {duration}",
   "dashboard.rooms.season.heating": "난방",
   "dashboard.rooms.season.cooling": "냉방",
   "dashboard.rooms.cell": "{offset} ({duration} 관측)",

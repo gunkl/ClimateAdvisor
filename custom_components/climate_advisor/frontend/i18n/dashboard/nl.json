@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "Koeling nodig",
   "dashboard.rooms.demand.satisfied": "Voldaan",
   "dashboard.rooms.demand.unavailable": "Geen meting",
+  "dashboard.rooms.not_in_use": "Niet in gebruik",
+  "dashboard.rooms.outside_today": "Vandaag {duration} buiten haar doel",
   "dashboard.rooms.season.heating": "Verwarmen",
   "dashboard.rooms.season.cooling": "Koelen",
   "dashboard.rooms.cell": "{offset} ({duration} waargenomen)",

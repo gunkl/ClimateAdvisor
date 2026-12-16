@@ -36,7 +36,15 @@ thermostat companion, or lost its temperature class (the options form only check
 evaluates normally, or shows unavailable when its sensor does not read; the overlap is logged once. Nothing here
 raises into Home Assistant: a failed evaluation logs once and shows the room unavailable.
 
-Room readings do not enter control, learning, the sleep offset loop or recalibration.
+Issue #1587 (Release 5, step 2): each room is judged against its own target, the zone's band in force moved by the
+room's target offset, widened by the zone's Empty Room Margin while the room's in-use entity says it is not in use
+(``room_targets``). While the zone is away or on vacation, rooms are ignored for comfort and only the setback applies:
+the room is judged against the zone's setback band itself. Each room also keeps a comfort score for today, the minutes
+it showed heat or cooling needed against its own target, counted from midnight; the coordinator keeps today's minutes
+in the state file (``room_comfort``), so a restart continues the count (the time it was not running is not counted).
+
+Room readings do not enter learning, the sleep offset loop or recalibration; only steering rooms steer
+(``room_steering``).
 """
 
 from __future__ import annotations
@@ -69,6 +77,8 @@ from .const import (
 )
 from .indoor_temp import plausible_indoor_f
 from .room_demand import (
+    STATE_COOL_NEEDED,
+    STATE_HEAT_NEEDED,
     STATE_UNAVAILABLE,
     RoomLatch,
     band_edges,
@@ -76,6 +86,18 @@ from .room_demand import (
     latch_after,
     latch_for_decision,
     offset_from_main,
+)
+from .room_targets import (
+    Band,
+    ComfortTally,
+    room_band,
+    room_idle_margin_f,
+    room_in_use,
+    room_in_use_entity,
+    room_target_band,
+    room_target_offset_f,
+    rooms_ignored,
+    tally_after,
 )
 from .rooms import main_indoor_entity
 from .source_router import second_source_of
@@ -94,6 +116,11 @@ if TYPE_CHECKING:
     from .coordinator import ClimateAdvisorCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+# Issue #1587 (step 2): the demand sensor's attributes for the room's own target (approved name) and its comfort
+# score (minutes outside its own target today). One constant each: the sensor, the docs and the tests read these.
+ATTR_TARGET = "target"
+ATTR_MINUTES_OUTSIDE_TARGET = "minutes_outside_target"
 
 KIND_DEMAND = "demand"
 KIND_DELTA = "delta"
@@ -182,6 +209,14 @@ class RoomReading:
     offset_f: float | None
     zone_hvac_action: str | None
     automation_enabled: bool
+    # Issue #1587 (step 2): the room's own target (the zone band in force plus its offset; None while away or on
+    # vacation, when rooms are ignored and only the setback applies), whether it is in use (None while ignored), and
+    # its comfort score: whole minutes outside its own target today. ``target_low_f`` / ``target_high_f`` above are the
+    # edges it is judged against now (its own target, widened by the Empty Room Margin while not in use).
+    own_low_f: float | None = None
+    own_high_f: float | None = None
+    in_use: bool | None = None
+    minutes_outside: int = 0
 
     @property
     def available(self) -> bool:
@@ -212,6 +247,11 @@ class RoomDemandTracker:
         # room id -> (the sensor timestamp the timer was armed for, cancel): re-armed only when the timestamp moves.
         self._stale_timers: dict[str, tuple[datetime, Callable[[], None]]] = {}
         self._last_seen: dict[str, datetime | None] = {}
+        # Issue #1587: today's comfort minutes start from what the coordinator read back from the state file.
+        restored = getattr(coordinator, "_restored_room_comfort", None) or {}
+        self._tally: dict[str, ComfortTally] = {
+            room_id: tally for room_id, tally in restored.items() if room_id in self._rooms
+        }
 
     # --- Lifecycle -------------------------------------------------------------------------------------------
     @callback
@@ -233,6 +273,10 @@ class RoomDemandTracker:
         thermostats = self._thermostats()
         if thermostats:
             unsubs.append(async_track_state_change_event(self._hass, list(thermostats), self._async_sensor_changed))
+        # Issue #1587 (step 2): a room's in-use entity decides its band (its own target, or widened while not in use).
+        in_use = sorted({room_in_use_entity(room) or "" for room in self._rooms.values()} - {""})
+        if in_use:
+            unsubs.append(async_track_state_change_event(self._hass, in_use, self._async_sensor_changed))
         for room_id in self._rooms:
             self.refresh(room_id)
 
@@ -263,7 +307,7 @@ class RoomDemandTracker:
         entity_id = event.data["entity_id"]
         thermostat = entity_id in self._thermostats()
         for room_id, room in self._rooms.items():
-            if thermostat or self._sensor_of(room) == entity_id:
+            if thermostat or entity_id in (self._sensor_of(room), room_in_use_entity(room)):
                 self.refresh(room_id)
 
     # --- Reading ---------------------------------------------------------------------------------------------
@@ -298,7 +342,10 @@ class RoomDemandTracker:
             )
             self._latch.pop(room_id, None)
             self._last_seen[room_id] = None
-            new = RoomReading(STATE_UNAVAILABLE, None, None, None, None, None, None, None, False)
+            tally = self._tally.get(room_id, ComfortTally())
+            new = RoomReading(
+                STATE_UNAVAILABLE, None, None, None, None, None, None, None, False, minutes_outside=int(tally.minutes)
+            )
         self._arm_hold_timer(room_id)
         self._arm_stale_timer(room_id)
         if new != self._readings.get(room_id):
@@ -306,6 +353,10 @@ class RoomDemandTracker:
             for listener in list(self._listeners.get(room_id, ())):
                 listener()
         return new
+
+    def comfort_tallies(self) -> dict[str, ComfortTally]:
+        """Each room's comfort tally (a copy), for the state file (Issue #1587)."""
+        return {room_id: tally for room_id, tally in self._tally.items() if room_id in self._rooms}
 
     def _arm_hold_timer(self, room_id: str) -> None:
         """While a state is inside its minimum hold, re-decide the room the moment the hold ends."""
@@ -369,7 +420,8 @@ class RoomDemandTracker:
         unit = coordinator.config.get(CONF_TEMP_UNIT, FAHRENHEIT)
         state = self._hass.states.get(self._sensor_of(room))
         temp_f, _reason = read_room_temp_f(state, unit)
-        band = self._band()
+        zone_band = self._band()
+        band, own, in_use = self._room_band(room, zone_band)
         now = dt_util.utcnow()
         held = self._latch.get(room_id, RoomLatch())
         latch_state, latch_since = latch_for_decision(held, now)
@@ -385,8 +437,12 @@ class RoomDemandTracker:
             now=now,
         )
         self._latch[room_id] = latch_after(held, decision, now)
+        # Issue #1587 (step 2): the comfort score counts the time the room shows heat or cooling needed against its own
+        # target; nothing counts while the zone is away or on vacation (``own`` is None then: rooms are ignored).
+        outside = own is not None and decision.state in (STATE_HEAT_NEEDED, STATE_COOL_NEEDED)
+        tally = self._tally_after(room_id, now, outside)
         edges = band_edges(band)
-        context = band.get("context") if band else None
+        context = zone_band.get("context") if zone_band else None
         return RoomReading(
             state=decision.state,
             temp_f=temp_f,
@@ -397,7 +453,42 @@ class RoomDemandTracker:
             offset_f=offset_from_main(temp_f, self._safe_main_temp_f(room_id)),
             zone_hvac_action=coordinator._read_chart_hvac_action() or None,
             automation_enabled=bool(coordinator.automation_enabled),
+            own_low_f=own.low_f if own is not None else None,
+            own_high_f=own.high_f if own is not None else None,
+            in_use=in_use,
+            minutes_outside=int(tally.minutes),
         )
+
+    def _room_band(
+        self, room: Mapping[str, Any], zone_band: Mapping[str, Any] | None
+    ) -> tuple[Mapping[str, Any] | None, Band | None, bool | None]:
+        """``(band judged against, the room's own target, in use)`` for the zone's band in force (Issue #1587).
+
+        The room's own target is the zone's band moved by its target offset; while the room is not in use it is
+        judged against that target widened by the zone's Empty Room Margin. While the zone is away or on vacation,
+        rooms are ignored for comfort: the room is judged against the zone's setback band itself, and the target and
+        in use are None. No usable zone band: the zone's (unusable) band, so the room shows unavailable as before.
+        """
+        edges = band_edges(zone_band)
+        if edges is None or zone_band is None or rooms_ignored(getattr(self._coordinator, "_occupancy_mode", None)):
+            return zone_band, None, None
+        zone = Band(*edges)
+        entity_id = room_in_use_entity(room)
+        live = self._hass.states.get(entity_id) if entity_id else None
+        in_use = room_in_use(room, getattr(live, "state", None) if live is not None else None)
+        own = room_target_band(zone, room_target_offset_f(room))
+        judged = room_band(zone, room, in_use=in_use, idle_margin_f=room_idle_margin_f(self._coordinator.config))
+        return {**zone_band, "heat": judged.low_f, "cool": judged.high_f}, own, in_use
+
+    def _tally_after(self, room_id: str, now: datetime, outside: bool) -> ComfortTally:
+        """The room's comfort tally after this judgement; today is the local day (Home Assistant's time zone)."""
+        local = dt_util.as_local(now)
+        day_start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+        tally = tally_after(
+            self._tally.get(room_id, ComfortTally()), now=now, day=local.date(), day_start=day_start, outside=outside
+        )
+        self._tally[room_id] = tally
+        return tally
 
     def _safe_main_temp_f(self, room_id: str) -> float | None:
         """The main reading for the offset, or None when it cannot be read or is implausible; never raises.

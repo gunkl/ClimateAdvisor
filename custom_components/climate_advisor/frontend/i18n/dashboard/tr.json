@@ -987,6 +987,8 @@
   "dashboard.rooms.demand.cool_needed": "Soğutma gerekli",
   "dashboard.rooms.demand.satisfied": "Yeterli",
   "dashboard.rooms.demand.unavailable": "Okuma yok",
+  "dashboard.rooms.not_in_use": "Kullanımda değil",
+  "dashboard.rooms.outside_today": "Bugün {duration} hedefinin dışında",
   "dashboard.rooms.season.heating": "Isıtma",
   "dashboard.rooms.season.cooling": "Soğutma",
   "dashboard.rooms.cell": "{offset} ({duration} gözlendi)",

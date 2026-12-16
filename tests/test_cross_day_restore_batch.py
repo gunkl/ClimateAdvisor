@@ -73,6 +73,7 @@ ANY_RESTART_KEYS = frozenset(
         "hvac_action_report",  # owner decision 2026-11-13: the per-entity heating/cooling report watch
         "thermostat_profiles",  # Issue #1568: what each thermostat's fan modes do; never re-learned from scratch
         "companion_proven",  # Issue #1775: which finer companion sensors were proven; restored on every restart
+        "room_comfort",  # Issue #1587: today's per-room comfort minutes; carries its own day, read back on that day
     }
 )
 SAME_DAY_KEYS = frozenset(

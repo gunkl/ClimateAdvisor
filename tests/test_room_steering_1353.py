@@ -92,7 +92,10 @@ def test_each_when_option_steers_only_when_it_says() -> None:
     assert active({"when": "sleep"}, sleep=True) and not active({"when": "sleep"})
     occ = {"when": "occupancy", "occupancy_entity": "binary_sensor.x"}
     assert active(occ, occ="on")
-    assert not active(occ, occ="off") and not active(occ, occ="unavailable") and not active(occ)
+    assert not active(occ, occ="off")
+    # Issue #1587 (steps 2-3): the one in-use rule (room_targets.room_in_use): an entity that cannot be read, or that
+    # does not exist, counts as in use, so a dead motion-sensor battery never stops an occupied room being served.
+    assert active(occ, occ="unavailable") and active(occ, occ="unknown") and active(occ)
     sched = {"when": "schedule", "schedule_start": "16:00", "schedule_end": "22:00:00"}
     assert active(sched, now=time(17)) and not active(sched, now=time(9))
     assert not active({"when": "schedule", "schedule_start": "16:00"}, now=time(17)), "a half schedule never steers"

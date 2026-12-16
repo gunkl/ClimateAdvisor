@@ -123,7 +123,10 @@ def test_a_zone_without_rooms_answers_an_empty_list(monkeypatch: pytest.MonkeyPa
 
 def test_coordinator_inputs_read_the_tracker_and_the_config() -> None:
     tracker = MagicMock()
-    tracker.reading.side_effect = lambda rid: SimpleNamespace(state="satisfied", temp_f=70.5) if rid == "r1" else None
+    reading = SimpleNamespace(
+        state="satisfied", temp_f=70.5, own_low_f=68.0, own_high_f=74.0, in_use=False, minutes_outside=12
+    )
+    tracker.reading.side_effect = lambda rid: reading if rid == "r1" else None
     log = MagicMock()
     fake = SimpleNamespace(
         room_tracker=tracker,
@@ -138,7 +141,8 @@ def test_coordinator_inputs_read_the_tracker_and_the_config() -> None:
     )
     out = ClimateAdvisorCoordinator.room_balance_inputs(fake)  # type: ignore[arg-type]
     assert out["main_entity"] == "sensor.hall" and out["unit"] == "celsius"
-    assert out["live"] == {"r1": room_balance.LiveRoom("satisfied", 70.5)}  # r2 has no reading yet
+    # r2 has no reading yet; #1587 step 2: the room's own target, in use and its minutes outside it today
+    assert out["live"] == {"r1": room_balance.LiveRoom("satisfied", 70.5, 68.0, 74.0, False, 12)}
     assert out["zone_hvac_action"] is None
     assert out["window_fn"] is log.rows_between and out["raw_fn"] is log.raw_entries
     fake.room_tracker = None  # unloaded or no rooms

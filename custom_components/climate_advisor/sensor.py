@@ -85,6 +85,8 @@ from .room_steering_live import (
     remove_stale_steering_entities,
 )
 from .room_tracker import (
+    ATTR_MINUTES_OUTSIDE_TARGET,
+    ATTR_TARGET,
     KIND_DELTA,
     KIND_DEMAND,
     RoomDemandTracker,
@@ -957,12 +959,14 @@ class _ClimateAdvisorRoomSensor(ClimateAdvisorEntity, SensorEntity):
 
 
 class ClimateAdvisorRoomDemandSensor(_ClimateAdvisorRoomSensor):
-    """A room's comfort demand: ``heat_needed`` / ``cool_needed`` / ``satisfied`` against the zone's band (#1353).
+    """A room's comfort demand: ``heat_needed`` / ``cool_needed`` / ``satisfied`` against its own target (#1353, #1587).
 
-    "Needed" = the room is outside the comfort band in force now (the same edges as the Heat / Cool Threshold sensors),
-    by more than the entry margin and with the hysteresis and minimum hold of ``room_demand.py``. Observe-only keeps
-    publishing: ``automation_enabled`` says whether Climate Advisor is controlling. ``heating_system`` is the zone's own
-    setting (forced_air / radiators / underfloor) so one automation can branch. It never moves a damper or valve.
+    "Needed" = the room is outside its own target now: the comfort band in force (the same edges as the Heat / Cool
+    Threshold sensors) moved by the room's target offset, widened by the Empty Room Margin while the room is not in use,
+    and the zone's setback band itself while away or on vacation (Issue #1587, step 2), by more than the entry margin
+    and with the hysteresis and minimum hold of ``room_demand.py``. Observe-only keeps publishing:
+    ``automation_enabled`` says whether Climate Advisor is controlling. ``heating_system`` is the zone's own setting
+    (forced_air / radiators / underfloor) so one automation can branch. It never moves a damper or valve.
     """
 
     _kind = KIND_DEMAND
@@ -994,6 +998,14 @@ class ClimateAdvisorRoomDemandSensor(_ClimateAdvisorRoomSensor):
             "zone_hvac_action": reading.zone_hvac_action,
             "automation_enabled": reading.automation_enabled,
             "heating_system": self._heating_system,
+            # Issue #1587 (step 2): the room's own target (the zone's range plus its offset; None while away or on
+            # vacation, when only the setback applies) and its comfort score, minutes outside that target today.
+            ATTR_TARGET: (
+                {"low": display_temp(reading.own_low_f, unit), "high": display_temp(reading.own_high_f, unit)}
+                if reading.own_low_f is not None and reading.own_high_f is not None
+                else None
+            ),
+            ATTR_MINUTES_OUTSIDE_TARGET: reading.minutes_outside,
         }
 
 

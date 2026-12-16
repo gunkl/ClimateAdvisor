@@ -446,6 +446,14 @@
   }
 
   // ---------- backtest lab ----------
+  // Issue #1904: the live scorecard line, worded against "no change" only when no scored row had v3 predictions, saying
+  // how many had them when only some did, and "nothing scored yet" instead of "0 of 0".
+  function btScored(g) {
+    if (g.scored == null || !g.scored) return T('bt_not_scored');
+    var p = { passed: g.passed, scored: g.scored, days: g.window_days || 30, total: g.total, with_v3: g.with_v3 };
+    if (g.with_v3 == null || g.with_v3 >= g.scored) return T('bt_scored', p);
+    return T(g.with_v3 ? 'bt_scored_partial_v3' : 'bt_scored_flat', p);
+  }
   async function loadBacktest(lead, range) {
     var host = $('dbg-bt');
     lead = lead || (host.getAttribute('data-lead') || '4h'); range = range || (host.getAttribute('data-range') || '7d');
@@ -457,7 +465,7 @@
       var d = await ND.api('prediction_accuracy?lead=' + lead + '&range=' + range), s = d.stats || {}, u = d.unit || ND.sym(ND.unit), g = d.gate_summary || {}, m = d.model || {};
       var tile = function (l, v) { return '<div class="tile"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div></div>'; };
       var f = function (x) { return x == null ? '—' : CAI18N.fmt.number(Number(x), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }) + ' ' + u; };
-      host.innerHTML = head + '<div class="note" style="margin:8px 0">' + esc(g.scored != null ? T('bt_scored', { passed: g.passed, scored: g.scored, days: g.window_days || 30, total: g.total }) : T('bt_not_scored')) +
+      host.innerHTML = head + '<div class="note" style="margin:8px 0">' + esc(btScored(g)) +
         ' ' + esc(T('bt_main', { engine: iso(CAI18N.engineName(d.primary_engine || 'v4')) })) +
         ' ' + esc(T('bt_model', { confidence: iso(m.confidence || 'n/a'), span: m.span_days != null ? 'yes' : 'no', days: m.span_days, fitted: m.fitted_at ? 'yes' : 'no', at: m.fitted_at ? ND.fmtDateTime(m.fitted_at) : '' })) + '</div>' +
         '<div class="tiles">' + tile(T('bt_points'), s.n != null ? String(s.n) : '—') + (d.primary_engine !== 'v3' ? tile(T('bt_v4_miss'), f(s.v4_mae)) + tile(T('bt_v3_miss'), f(s.v3_mae)) : tile(T('bt_v3_miss'), f(s.v3_mae)) + tile(T('bt_v4_miss'), f(s.v4_mae))) + tile(T('bt_flat_miss'), f(s.flat_mae)) + (d.primary_engine !== 'v3' ? tile(T('bt_v4_bias'), f(s.v4_bias)) + tile(T('bt_v3_bias'), f(s.v3_bias)) : tile(T('bt_v3_bias'), f(s.v3_bias)) + tile(T('bt_v4_bias'), f(s.v4_bias))) + '</div>';

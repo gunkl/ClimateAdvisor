@@ -198,7 +198,7 @@ def test_the_analysis_card_shows_the_numbers_python_computed(tmp_path):
     assert f"ended normally: {passive['ended']} · skipped: {passive['skipped']} · last skipped: " in text, text
     heat = h[OBS_TYPE_HVAC_HEAT]
     assert f"{heat['committed']} kept, {heat['skipped']} skipped" in text, text
-    assert "Outcome by type" in text or "How measurements ended" in text
+    assert "Measurements by type" in text
 
 
 def test_the_investigator_context_reads_the_servers_numbers():

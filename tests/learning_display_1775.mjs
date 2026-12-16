@@ -83,9 +83,11 @@ async function analysisCard(engines, health, unit = 'celsius') {
 await check('learned rates stored in F per hour show in the install unit (C install: 7.498 F/h is 4.2 C/h)', async () => {
   const text = await analysisCard(ENGINES(), null);
   assert.match(text, /Heating adds about 4\.2°C an hour; cooling removes 3\.3°C/, text);
-  assert.match(text, /k_active heat 4\.17 · cool -3\.33 °C\/h/, text);
+  // the measured detail is in plain words too (no field names on the Analysis page)
+  assert.match(text, /Measured: heating 4\.17°C an hour, cooling 3\.33°C an hour/, text);
+  assert.doesNotMatch(text, /k_active|k_solar|k_passive/, text);
   assert.doesNotMatch(text, /7\.5\s?°C/, text);
-  assert.match(text, /k_solar 2\.000 °C\/h/, text); // 3.6 F/h
+  assert.match(text, /2\.000°C an hour at its strongest/, text); // 3.6 F/h
   assert.match(text, /Sun adds up to 2\.0°C an hour/, text);
 });
 
@@ -113,7 +115,7 @@ await check('stretch ends read "ended normally", not skipped; genuine rejections
   assert.match(text, /Passive windows\s+ended normally: 100/, text);
   assert.doesNotMatch(text, /Passive windows[^A-Z]*skipped/, text);
   assert.match(text, /Heating cycles\s+1 kept, 2 skipped/, text);
-  assert.match(text, /How measurements ended, by type|Outcome by type \(2 skipped\)/, text);
+  assert.match(text, /Measurements by type · 2 skipped/, text);
 });
 
 await check('an old stored "abandoned" end on a passive type is an end too, and an old payload without ended still renders', async () => {

@@ -246,7 +246,8 @@ def test_text_contrast_at_least_4_5():
 
 
 def test_dashboard_links_to_page_in_analysis_tab():
-    assert "$('prediction-accuracy-link').href = 'prediction_accuracy.html'" in ND_ANALYSIS
+    # Analysis redesign: the Analysis tab draws the view in its "Prediction accuracy" row and links to no other page
+    assert "prediction-accuracy-link" not in ND_ANALYSIS and "prediction_accuracy.html" not in ND_ANALYSIS
     assert "(preview)" not in PAGE and "today’s line" not in PAGE and "v4 (new)" not in PAGE  # Issue #1431
     assert 'href="prediction_accuracy.html"' in CHART_JS  # the chart key's "How each engine has scored" link
     assert "from=classic" not in PAGE_HTML + CHART_JS  # Issue #1762: no classic dashboard to go back to

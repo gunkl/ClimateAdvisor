@@ -1145,6 +1145,31 @@ _PROMISE_LABEL_KEYS: Final[dict[str, str]] = {
 }
 
 
+# The Analysis tab's list of misses (status payload ``promise_summary.misses``) is capped: the status is polled.
+PROMISE_SUMMARY_MAX_MISSES: Final[int] = 200
+
+
+def _promise_miss_rows(promise: str, entry: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every miss of one promise's (pruned) stats entry, for the Analysis tab's list (display-safe: times, counts and
+    the ``notify.promise_*`` sentence only). A day with more misses than records is listed once, without a time."""
+    out: list[dict[str, Any]] = []
+    recorded: dict[str, int] = {}
+    for item in entry.get("misses") or []:
+        ts = item.get("ts") if isinstance(item, dict) else None
+        if not isinstance(ts, str):
+            continue
+        day = ts[:10]
+        with contextlib.suppress(ValueError, TypeError):
+            day = datetime.fromisoformat(ts).astimezone(dt_util.now().tzinfo).date().isoformat()
+        recorded[day] = recorded.get(day, 0) + 1
+        out.append({"promise": promise, "ts": ts, "date": day, "count": 1, "msg": item.get("msg")})
+    for day, count in (entry.get("days") or {}).items():
+        untimed = count - recorded.get(day, 0) if isinstance(count, int) else 0
+        if untimed > 0:
+            out.append({"promise": promise, "ts": None, "date": day, "count": untimed, "msg": None})
+    return out
+
+
 def _aware_tz(moment: datetime) -> tzinfo:
     """The tzinfo of a timezone-aware datetime (``dt_util.now()`` and ``astimezone()`` always give one).
 
@@ -19247,12 +19272,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         Counts per promise and the last-hit time only -- no evidence, entity ids or settings.
         Issue #1490: counts cover the last ``PROMISE_STATS_WINDOW_DAYS`` (30) days; the stats are pruned
         here first. ``None`` when nothing missed in that window, so the Debug tab shows nothing.
+
+        ``misses`` lists every miss in the window for the Analysis tab, newest first: ``{promise, ts, msg}`` where
+        ``msg`` is the occupant sentence (a ``notify.promise_*`` message wire, or None). A miss counted before each
+        miss was recorded (an older version) is listed by day: ``{promise, date, count, ts: None, msg: None}``.
         """
         stats = getattr(self, "_promise_stats", None)
         if not isinstance(stats, dict) or not stats:
             return None
         prune_promise_stats(stats, dt_util.now())
         rows = []
+        misses: list[dict[str, Any]] = []
         for spec in PROMISES:
             entry = stats.get(spec.key)
             if not isinstance(entry, dict):
@@ -19260,6 +19290,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             hits = entry.get("hits")
             if not isinstance(hits, int) or isinstance(hits, bool) or hits <= 0:
                 continue
+            misses.extend(_promise_miss_rows(spec.key, entry))
             last = entry.get("last_ts")
             _label_key = _PROMISE_LABEL_KEYS.get(spec.key)
             _label_msg = (
@@ -19278,10 +19309,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         if not rows:
             return None
+        misses.sort(key=lambda m: (m["date"], m["ts"] or ""), reverse=True)
         return {
             "promises": rows,
             "total_hits": sum(r["hits"] for r in rows),
             "window_days": PROMISE_STATS_WINDOW_DAYS,
+            # the newest PROMISE_SUMMARY_MAX_MISSES; an older one is counted in ``misses_not_listed``
+            "misses": misses[:PROMISE_SUMMARY_MAX_MISSES],
+            "misses_not_listed": sum(m["count"] for m in misses[PROMISE_SUMMARY_MAX_MISSES:]),
         }
 
     def _tick_household_promises(self) -> None:
@@ -19348,7 +19383,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 hit.promise,
                 evidence,
             )
-            bump_promise_stats(self._promise_stats, hit.promise, hit.ts, now)
+            bump_promise_stats(
+                self._promise_stats, hit.promise, hit.ts, now, hit.msg.to_wire() if hit.msg is not None else None
+            )
             self._emit_event(
                 "invariant_violation",
                 {

@@ -1,7 +1,10 @@
-/* Issue #1230 R5: Analysis tab - is it working, and what can improve?
+/* Issue #1230 R5: Analysis tab - is it working, and what should you do? A weekly check-in with detail on demand:
+   the headline tiles, Suggestions and Rooms are open; Days, Promises missed, How it ran, Your house, Prediction
+   accuracy and Reports are rows of one "More detail" card that start closed, each with a one-line summary.
    Reads only existing endpoints: learning, engines, event_log (diagnostics.control_quality), chart_data
-   (thermal_model), ai_status, investigation_reports. Writes only respond_suggestion,
-   activity_record / ai_investigate (report generation), delete_report, submit_github_issue. */
+   (thermal_model), ai_status, investigation_reports, prediction_accuracy, and the status payload's promise_summary.
+   Writes only respond_suggestion, activity_record / ai_investigate (report generation), delete_report,
+   submit_github_issue. */
 (function () {
   'use strict';
   var $ = ND.$, esc = ND.esc;
@@ -77,7 +80,14 @@
   }
 
   function renderAll() {
-    renderKpis(); renderDays(); renderModel(); renderControl(); renderSuggestions(); renderAiLine(); loadHistory();
+    renderKpis(); renderDays(); renderModel(); renderControl(); renderPromises(); renderAccSummary(); renderSuggestions(); renderAiLine(); loadHistory();
+  }
+  // a row of the More detail card: its one-line summary (plain text)
+  function setSum(id, text) { var el = $(id); if (el) el.textContent = text || ''; }
+  function openRow(id) {
+    var d = $(id); if (!d) return;
+    d.open = true;
+    if (d.scrollIntoView) d.scrollIntoView({ block: 'start' });
   }
 
   // ---------- headline numbers ----------
@@ -92,26 +102,23 @@
     var ps = ND.status && ND.status.promise_summary;
     var today = L.today_record ? L.today_record.manual_overrides || 0 : 0;
     // Issue #1475: every score is over the most recent window_days records (14), not every recorded day
-    var wd = c.window_days || Math.min(14, c.days_recorded || 0);
-    var pe = primaryMiss(), lastHit = promiseLastHit(ps);
+    // never "last 0 days": before any day is recorded the tiles name the 14-day window they will cover
+    var wd = c.window_days || Math.min(14, c.days_recorded || 0) || 14;
     var tiles = [
-      { l: T('kpi.comfort_score'), v: active ? pct(c.comfort_score) : '—', n: T('kpi.comfort_note', { wd: wd, recorded: c.days_recorded || 0 }),
-        t: T('kpi.comfort_tip', { wd: wd }) },
+      { l: T('kpi.comfort_score_days', { wd: wd }), v: active ? pct(c.comfort_score) : '—', n: T('kpi.comfort_note_share', { recorded: c.days_recorded || 0 }), t: T('kpi.comfort_tip', { wd: wd }) },
       { l: T('kpi.window_advice'), v: active ? pct(c.window_compliance) : '—', n: c.window_compliance_denominator != null ? T('kpi.window_note', { n: c.window_compliance_denominator, wd: wd }) : '' },
       { l: T('kpi.runtime'), v: active ? mins(c.avg_daily_hvac_runtime_minutes || 0) : '—',
         n: active && c.avg_daily_thermostat_fan_only_runtime_minutes ? T('kpi.runtime_note_fan', { wd: wd, fan: Math.round(c.avg_daily_thermostat_fan_only_runtime_minutes) }) : T('kpi.runtime_note', { wd: wd }) },
       { l: T('kpi.manual'), v: active ? ni(c.total_manual_overrides || 0) : '—', n: T('kpi.manual_note', { wd: wd, today: today }) },
-      // Issue #1490: misses over the last 30 days only (older misses age out), not a lifetime total
-      { l: T('kpi.promises'), v: ps ? ni(ps.total_hits || 0) : '0',
-        n: ps && ps.total_hits ? (lastHit ? T('kpi.promises_note_last', { when: ND.fmtDateTime(lastHit) }) : T('kpi.promises_note')) : T('kpi.promises_none'),
-        t: T('kpi.promises_tip') },
-      { l: T('kpi.pred_error'), v: pe ? nf(pe.mae, 1) + '°' : '—',
-        // the bias is shown as a size plus a direction word ("0.4° cool"), never with a sign or a negative zero
-        n: pe ? T(pe.span === 'all' ? 'kpi.pred_note_all' : 'kpi.pred_note', { engine: iso(engLabel(pe.engine)), bias: nf(Math.abs(pe.bias), 1), dir: pe.bias > 0 ? 'warm' : 'cool' }) : T('kpi.pred_none'),
-        t: T(pe && pe.span === 'all' ? 'kpi.pred_tip_all' : 'kpi.pred_tip') }
+      // Issue #1490: misses over the last 30 days only (older misses age out), not a lifetime total. The tile opens
+      // the Promises missed row, which lists each one.
+      { l: T('kpi.promises'), v: ps ? ni(ps.total_hits || 0) : '0', n: ps && ps.total_hits ? T('kpi.promises_see') : T('kpi.promises_none'),
+        t: T('kpi.promises_tip'), open: 'an-d-prom' }
     ];
     host.innerHTML = tiles.map(function (t) {
-      return '<div class="tile"' + (t.t ? ' title="' + esc(t.t) + '"' : '') + '><div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="n">' + esc(t.n) + '</div></div>';
+      var inner = '<div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="n">' + esc(t.n) + '</div>';
+      return t.open ? '<a class="tile" href="#' + t.open + '" data-open="' + t.open + '"' + (t.t ? ' title="' + esc(t.t) + '"' : '') + '>' + inner + '</a>'
+        : '<div class="tile"' + (t.t ? ' title="' + esc(t.t) + '"' : '') + '>' + inner + '</div>';
     }).join('');
   }
 
@@ -130,9 +137,14 @@
     var mae = s[eng + '_mae'], bias = s[eng + '_bias'];
     return mae == null ? null : { engine: eng, mae: mae, bias: bias || 0, span: '24h' };
   }
-  function promiseLastHit(ps) {
-    var t = ((ps && ps.promises) || []).map(function (p) { return p.last_hit; }).filter(Boolean).sort();
-    return t.length ? t[t.length - 1] : null;
+  // The Prediction accuracy row's summary: the main model's 4 h miss (the old headline tile, moved here).
+  function renderAccSummary() {
+    var pe = primaryMiss(), el = $('an-acc-sum');
+    if (!el) return;
+    // the bias is shown as a size plus a direction word ("0.4° cool"), never with a sign or a negative zero
+    el.textContent = pe ? T('acc.sum', { mae: nf(pe.mae, 1) + '°' }) + ' · ' + T(pe.span === 'all' ? 'kpi.pred_note_all' : 'kpi.pred_note', { engine: iso(engLabel(pe.engine)), bias: nf(Math.abs(pe.bias), 1), dir: pe.bias > 0 ? 'warm' : 'cool' })
+      : T('kpi.pred_none');
+    el.title = T(pe && pe.span === 'all' ? 'kpi.pred_tip_all' : 'kpi.pred_tip');
   }
 
   // ---------- days table: yesterday / today / tomorrow (plan) ----------
@@ -215,17 +227,28 @@
       var mm = r && r.date ? /^(\d{4})-(\d\d)-(\d\d)/.exec(String(r.date)) : null;
       return mm ? ' ' + CAI18N.fmt.calendarDay(+mm[1], +mm[2], +mm[3], CAI18N.lang) : p || '';
     };
-    var h = '<table style="min-width:640px"><thead><tr><th scope="col"><span class="sr-only">' + esc(T('days.col.measure')) + '</span></th><th scope="col">' + esc(T('days.col.yesterday')) + esc(dt(y)) +
-      '</th><th scope="col">' + esc(T('days.col.today')) + esc(dt(t)) + '</th><th scope="col">' + esc(T('days.col.tomorrow')) + esc(dt(n)) + '</th></tr></thead><tbody>';
-    rows.forEach(function (r) {
-      h += '<tr><th scope="row" class="k" style="font-weight:400"' + (r[3] ? ' title="' + esc(r[3]) + '"' : '') + '>' + esc(r[0]) + '</th><td class="num">' + esc(r[1](y)) +
-        '</td><td class="num">' + esc(r[1](t) === '—' && !t ? T('days.no_record_today') : r[1](t)) + '</td><td class="num">' + esc(r[2](n)) + '</td></tr>';
+    // Every row's three values; a row is left out only when it is empty on all three days ('' or a dash).
+    var empty = function (v) { return v === '' || v === '\u2014'; };
+    var table = rows.map(function (r) { return { label: r[0], tip: r[3], vals: [r[1](y), r[1](t), r[2](n)] }; })
+      .filter(function (r) { return !r.vals.every(empty); });
+    table.forEach(function (r) { if (!t && r.vals[1] === '\u2014') r.vals[1] = T('days.no_record_today'); });
+    var heads = [[T('days.col.yesterday'), dt(y)], [T('days.col.today'), dt(t)], [T('days.col.tomorrow'), dt(n)]];
+    // desktop: one table, the three days side by side; phone (CSS): one short list per day, never a sideways scroll
+    var h = '<div class="days-desk"><table class="days3"><thead><tr><th scope="col"><span class="sr-only">' + esc(T('days.col.measure')) + '</span></th>' +
+      heads.map(function (d) { return '<th scope="col">' + esc(d[0]) + (d[1] ? ' <span class="sub">' + esc(d[1].trim()) + '</span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>';
+    table.forEach(function (r) {
+      h += '<tr><th scope="row" class="k"' + (r.tip ? ' title="' + esc(r.tip) + '"' : '') + '>' + esc(r.label) + '</th>' + r.vals.map(function (v) { return '<td class="num">' + esc(v || '\u2014') + '</td>'; }).join('') + '</tr>';
     });
-    host.innerHTML = h + '</tbody></table>';
+    h += '</tbody></table></div><div class="days-phone">' + heads.map(function (d, i) {
+      var items = table.filter(function (r) { return !empty(r.vals[i]); });
+      return '<section class="day4"><h4>' + esc(d[0]) + (d[1] ? ' <span class="sub">' + esc(d[1].trim()) + '</span>' : '') + '</h4><dl>' +
+        items.map(function (r) { return '<dt>' + esc(r.label) + '</dt><dd>' + esc(r.vals[i]) + '</dd>'; }).join('') + '</dl></section>';
+    }).join('') + '</div>';
+    host.innerHTML = h;
     $('an-days-sub').textContent = T('days.sub');
-    var c = L.compliance || {};
-    $('an-compliance').textContent = c.status === 'active' ? T('days.compliance', { wd: c.window_days || Math.min(14, c.days_recorded), recorded: c.days_recorded, window: pct(c.window_compliance),
-      hvac: Math.round(c.avg_daily_hvac_runtime_minutes || 0), fan: Math.round(c.avg_daily_thermostat_fan_only_runtime_minutes || 0), comfort: pct(c.comfort_score), overrides: c.total_manual_overrides || 0 }) : T('days.compliance_wait');
+    var ym = y ? Math.round(y.comfort_violations_minutes || 0) : 0;
+    setSum('an-days-sum', T('days.sum', { has_y: y ? 'yes' : 'no', min: y ? Math.round(y.hvac_runtime_minutes || 0) : 0, pct: Math.round(ym / 1440 * 100),
+      plan: n && n.pre_condition ? 'yes' : 'no' }));
   }
 
   // Issues #1512/#1516: the cycle model's rows (engines payload ``decisions`` entries with source "cycle"), by mode.
@@ -246,32 +269,41 @@
   function renderModel() {
     var E = D.engines, tm = D.chart && D.chart.thermal_model, host = $('an-model');
     if (!E && !tm) { err(host, D.errs[1] || T('no_data')); return; }
-    var rows = [], eu = E ? ND.sym(E.unit) : ND.sym(ND.unit);
+    var rows = [], sum = [], sumRate = false, eu = E ? ND.sym(E.unit) : ND.sym(ND.unit);
     // Issue #1775: learned rates are stored in degrees F per hour whatever the install's unit; show them in it
     function rateDisp(f) { return f == null ? null : (eu === '\u00b0C' ? f * 5 / 9 : f); }
+    // plain line · how sure · the measured detail behind it (in plain words too: no field names on this page)
     function row(plain, raw, conf) { rows.push('<div class="kv"><div>' + esc(plain) + '</div><div class="conf">' + esc(conf || '') + '</div><div class="raw">' + esc(raw) + '</div></div>'); }
+    // a learned rate per hour as a share of the indoor-outdoor gap ("2.35%")
+    function gapPct(v) { return CAI18N.fmt.number(Math.abs(Number(v)), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 2 }); }
+    function d2(v) { return nf(v, 2); }
     if (E) {
       var dr = {};
       (E.decisions || []).forEach(function (r) { if (r && typeof r.value === 'number') dr[r.key] = r; });
       var kp = E.k_passive && E.k_passive.active ? E.k_passive : null, hv = E.k_active_hvac && E.k_active_hvac.active ? E.k_active_hvac : null;
       var ks = E.k_solar && E.k_solar.active ? E.k_solar : null, kw = E.k_vent_window && E.k_vent_window.active ? E.k_vent_window : null, kf = E.k_vent_fan && E.k_vent_fan.active ? E.k_vent_fan : null;
-      // The raw column ("k_passive 0.0123 /h ...") names model fields, so it stays English like Debug's field names.
       var calib = function (c) { return T('model.calibration', { value: iso(CAI18N.word('dashboard.analysis.level.', c || 'na')) }); };
-      if (kp) row(T('model.holds_heat', { how: Math.abs(kp.value) < 0.05 ? 'well' : 'moderately', hours: Math.round(Math.log(2) / Math.abs(kp.value)) }),
-        'k_passive ' + Number(kp.value).toFixed(4) + ' /h · time constant ' + Math.round(1 / Math.abs(kp.value)) + ' h', calib(kp.confidence));
+      if (kp) {
+        var how = Math.abs(kp.value) < 0.05 ? 'well' : 'moderately';
+        row(T('model.holds_heat', { how: how, hours: Math.round(Math.log(2) / Math.abs(kp.value)) }), T('model.raw_passive', { pct: gapPct(kp.value) }), calib(kp.confidence));
+        sum.push(T('model.sum_hold', { how: how }));
+      }
       // Issue #1775: k_active_heat/cool are only kept current while the legacy engine is primary; on another primary
       // they are frozen, so the line is hidden there (the cycle line below and the decisions rows carry the live rate)
       var srcOf = {}; (E.decisions || []).forEach(function (r) { if (r && r.key) srcOf[r.key] = r.source; });
       // 'none' means that mode has nothing learned yet (e.g. a v3 zone that has only learned cooling): it does not decide
       var legacyActive = [srcOf.k_active_heat, srcOf.k_active_cool].every(function (s) { return !s || s === 'v3' || s === 'none'; });
-      if (hv && hv.value && legacyActive) row(T('model.hvac_rates', { heat: nf(rateDisp(hv.value.heat), 1) + eu, cool: nf(Math.abs(rateDisp(hv.value.cool)), 1) + eu }),
-        'k_active heat ' + Number(rateDisp(hv.value.heat)).toFixed(2) + ' · cool ' + Number(rateDisp(hv.value.cool)).toFixed(2) + ' ' + eu + '/h', calib(hv.confidence));
+      if (hv && hv.value && legacyActive) {
+        row(T('model.hvac_rates', { heat: nf(rateDisp(hv.value.heat), 1) + eu, cool: nf(Math.abs(rateDisp(hv.value.cool)), 1) + eu }),
+          T('model.raw_rates', { heat: d2(rateDisp(hv.value.heat)) + eu, cool: d2(Math.abs(rateDisp(hv.value.cool))) + eu }), calib(hv.confidence));
+        sum.push(T('model.sum_heat', { q: nf(rateDisp(hv.value.heat), 1) + eu })); sumRate = true;
+      }
       // Issues #1512/#1516: the cycle model's measured heating and cooling rate, how sure it is, and the coast after a run.
       // Rows come from the engines payload (``decisions`` rows with source "cycle"); on a v4 zone decisions keep v4's rate.
       var cyc = cycleRows(E.decisions);
       // owner decision 2026-11-13: a thermostat that never reports heating/cooling: no runtime, no rates measured
       // r.text is a backend sentence (notice); it arrives in the backend language
-      (E.decisions || []).forEach(function (r) { if (r && r.source === 'notice' && r.text) row(r.text, 'rate in use: ' + (r.rate_in_use || 'n/a'), ''); });
+      (E.decisions || []).forEach(function (r) { if (r && r.source === 'notice' && r.text) row(r.text, r.rate_in_use ? T('model.raw_rate_in_use', { rate: iso(String(r.rate_in_use)) }) : '', ''); });
       ['heat', 'cool'].forEach(function (m) {
         var c = cyc[m]; if (!c || typeof c.q !== 'number') return;
         var cd = dr['k_active_' + m], onV4 = cd && cd.source && cd.source !== 'v3' && cd.source !== 'cycle' && typeof cd.value === 'number';
@@ -280,16 +312,17 @@
         var line = T('model.cycle_line', { mode: m, q: nf(Math.abs(c.q), 1) + eu, grade: gradeWord(c.grade || 'none'),
           coast: hasCoast ? (c.coast_area_f * c.q > 0 ? 'keeps' : 'gives_back') : 'none', amount: hasCoast ? nf(Math.abs(ND.dFToDisp(c.coast_area_f)), 1) + eu : '',
           v4: onV4 ? 'yes' : 'no', source: onV4 ? iso(cd.source) : '', used: onV4 ? nf(Math.abs(cd.value), 1) + eu : '' });
-        row(line, 'cycle q ' + Number(c.q).toFixed(2) + (typeof c.sd_q === 'number' ? ' \u00b1 ' + Number(c.sd_q).toFixed(2) : '') + ' ' + eu + '/h \u00b7 coast ' +
-          (typeof c.coast_area_f === 'number' ? Number(ND.dFToDisp(c.coast_area_f)).toFixed(2) : '\u2014') + ' ' + eu + ' \u00b7 ' + (c.ne != null ? c.ne : 0) + ' informative cycles', T('model.sure', { grade: iso(CAI18N.word('dashboard.analysis.level.', c.grade || 'none')) }));
+        row(line, T('model.raw_cycle', { q: d2(Math.abs(c.q)) + eu, has_sd: typeof c.sd_q === 'number' ? 'yes' : 'no', sd: typeof c.sd_q === 'number' ? d2(c.sd_q) + eu : '', n: c.ne != null ? c.ne : 0 }), T('model.sure', { grade: iso(CAI18N.word('dashboard.analysis.level.', c.grade || 'none')) }));
+        if (!sumRate) { sumRate = true; sum.push(T(m === 'heat' ? 'model.sum_heat' : 'model.sum_cool', { q: nf(Math.abs(c.q), 1) + eu })); }
         // Issue #1512 reopened: a whole- or half-degree sensor cannot learn the rate from normal cycles; say so plainly.
-        if (c.coarse_sensor && c.coarse_sensor.text) row(c.coarse_sensor.text, 'sensor reports ' + (c.coarse_sensor.label || 'coarse steps') + ' \u00b7 rate in use: ' + (c.coarse_sensor.rate_in_use || 'n/a'), '');
+        if (c.coarse_sensor && c.coarse_sensor.text) row(c.coarse_sensor.text, c.coarse_sensor.rate_in_use ? T('model.raw_rate_in_use', { rate: iso(String(c.coarse_sensor.rate_in_use)) }) : '', '');
       });
       if (ks) {
         var ph = E.solar_phase_offset_h && E.solar_phase_offset_h.active ? E.solar_phase_offset_h.value : 0;
         // solar noon is 13:00 plus the learned phase offset; formatted as a locale time (12/24 h per the viewer's HA setting)
         var peak = CAI18N.fmt.time(new Date(2000, 0, 1, 13 + Math.floor(ph), Math.round((ph % 1) * 60)));
-        row(T('model.sun', { gain: nf(rateDisp(ks.value), 1) + eu, peak: peak }), 'k_solar ' + Number(rateDisp(ks.value)).toFixed(3) + ' ' + eu + '/h · phase +' + Number(ph).toFixed(2) + ' h', calib(ks.confidence));
+        row(T('model.sun', { gain: nf(rateDisp(ks.value), 1) + eu, peak: peak }), T('model.raw_sun', { gain: nf(rateDisp(ks.value), 3) + eu }), calib(ks.confidence));
+        sum.push(T('model.sum_sun', { gain: nf(rateDisp(ks.value), 1) + eu }));
       }
       // Issue #1505: the window and fan line uses the rates the decisions and the timeline read (``decisions``: v4's own
       // on a v4 zone, v3's learner otherwise), all three from that one source so the ratios compare like with like.
@@ -298,8 +331,8 @@
       if (dp && dp.value && (dw || df)) {
         var x = function (r) { return nf(Math.abs(r.value) / Math.abs(dp.value), 1) + '×'; };
         row(T('model.vent', { windows: dw ? 'yes' : 'no', fan: df ? 'yes' : 'no', wx: dw ? x(dw) : '', fx: df ? x(df) : '' }),
-          (dw ? 'k_vent_window ' + Number(dw.value).toFixed(3) : 'k_vent_window not learned') + ' · ' + (df ? 'k_vent_fan ' + Number(df.value).toFixed(3) : 'k_vent_fan not learned') +
-          ' · closed ' + Number(dp.value).toFixed(3) + ' /h', T('model.from', { source: iso((dw || df).source) }));
+          T('model.raw_vent', { windows: dw ? 'yes' : 'no', fan: df ? 'yes' : 'no', w: dw ? gapPct(dw.value) : '', f: df ? gapPct(df.value) : '', closed: gapPct(dp.value) }),
+          T('model.from', { source: iso(engLabel((dw || df).source)) }));
       }
       var s = $('an-model-status');
       s.textContent = T(E.physics_eligible ? 'model.status_physics' : 'model.status_fallback');
@@ -313,7 +346,7 @@
         return measured && raw != null && Math.abs(raw - v) > 0.004 ? T('model.swing_measured', { value: s, raw: nf(raw, 2) + ' ' + swSym }) : s;
       };
       if (sh != null || sc != null) row(T('model.swing', { heat: swTxt(sh, tm.swing_heat_raw, tm.swing_heat_measured), cool: swTxt(sc, tm.swing_cool_raw, tm.swing_cool_measured),
-        est: tm.swing_heat_measured && tm.swing_cool_measured ? 'no' : 'yes' }), 'swing_heat ' + nf(sh, 2) + ' · swing_cool ' + nf(sc, 2) + ' ' + ND.sym(tm.unit || ND.unit), '');
+        est: tm.swing_heat_measured && tm.swing_cool_measured ? 'no' : 'yes' }), '', '');
       var envN = (tm.observation_count_passive || 0) + (tm.observation_count_vent_window || 0) + (tm.observation_count_vent_fan || 0) + (tm.observation_count_solar || 0);
       var hvN = (tm.observation_count_heat || 0) + (tm.observation_count_cool || 0);
       // Issue #1512: hvN is the evidence behind the heating/cooling rates (older measurements give way to new cycles,
@@ -322,6 +355,7 @@
         tm.last_observation_date ? T('model.last_obs', { date: CAI18N.fmt.dateYear(new Date(tm.last_observation_date)) }) : T('model.none_yet'));
     }
     if (!rows.length) rows.push('<div class="empty">' + esc(T('model.nothing')) + '</div>');
+    setSum('an-model-sum', sum.length ? sum.join(' \u00b7 ') : T('model.sum_none'));
     var health = tm && tm.learning_health, html = rows.join('');
     if (health) {
       var tot = 0, lines = [];
@@ -337,45 +371,98 @@
           : T('model.obs_line', { kept: h.committed, skipped: rej, has_last: last ? 'yes' : 'no', last: last });
         lines.push('<div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(T('obs.' + k)) + '</span><span>' + esc(txt) + '</span></div>');
       });
-      if (lines.length) html += '<details><summary>' + esc(T('model.outcomes_by_type', { n: tot })) + '</summary><div class="small" style="display:grid;gap:4px;margin-top:6px">' + lines.join('') + '</div></details>';
+      if (lines.length) html += '<details class="sub-d"><summary>' + esc(T('model.outcomes_by_type', { n: tot })) + '</summary><div class="small" style="display:grid;gap:4px;margin-top:6px">' + lines.join('') + '</div></details>';
     }
     host.innerHTML = html;
   }
 
-  // ---------- control quality, prediction error, promises ----------
+  // ---------- how it ran (control quality) and the short look-ahead bars ----------
   function renderControl() {
     var q = cq24(), host = $('an-cq'), pe = $('an-pe');
     if (!q) {
       host.innerHTML = '<div class="empty">' + (D.errs[2] ? esc(D.errs[2]) : esc(T('cq.not_enough'))) + '</div>'; pe.innerHTML = '<div class="empty">' + esc(T('cq.not_available')) + '</div>';
+      setSum('an-cq-sum', T('cq.not_enough'));
     } else {
       var hr = q.runtime.heating, cl = q.runtime.cooling;
+      // [label, value, why]: each row says what it counts in plain words
       var items = [
         [T('cq.heating'), T('cq.heating_v', { min: Math.round(hr.minutes), runs: hr.runs })],
         [T('cq.median'), T('cq.median_v', { med: hr.median_run_minutes != null ? 'yes' : 'no', n: hr.median_run_minutes, short: hr.short_runs_lt_10m })],
-        [T('cq.cooling'), mins(cl.minutes)], [T('cq.mode_changes'), ni(q.mode_changes.count)], [T('cq.wrong_edge'), mins(q.misarmed.minutes)],
-        [T('cq.heat_losing'), mins(q.run_context.heating_minutes_house_losing_heat)], [T('cq.deferred'), T('cq.deferred_v', { n: q.would_have_deferred.heating_minutes })],
+        [T('cq.cooling'), mins(cl.minutes)], [T('cq.mode_changes'), ni(q.mode_changes.count)],
+        [T('cq.wrong_edge'), mins(q.misarmed.minutes), T('cq.why.wrong_edge')],
+        [T('cq.heat_losing'), mins(q.run_context.heating_minutes_house_losing_heat), T('cq.why.heat_losing')],
+        [T('cq.deferred'), T('cq.deferred_v', { n: q.would_have_deferred.heating_minutes }), T('cq.why.deferred')],
         [T('cq.guard'), ni(q.settling_guard.hold_episodes)]
       ];
-      host.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 16px;font-size:13px">' + items.map(function (i) {
-        return '<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--rule);padding-top:5px"><span style="color:var(--ink2)">' + esc(i[0]) + '</span><span class="num">' + esc(i[1]) + '</span></div>';
+      host.innerHTML = '<div class="plain-list">' + items.map(function (i) {
+        return '<div>' + esc(i[0]) + (i[2] ? '<span class="why">' + esc(i[2]) + '</span>' : '') + '</div><div class="v">' + esc(i[1]) + '</div>';
       }).join('') + '</div>';
+      var wrong = Math.round(q.misarmed.minutes || 0);
+      setSum('an-cq-sum', T('cq.sum', { min: Math.round(hr.minutes), runs: hr.runs, short: hr.short_runs_lt_10m || 0, wrong: wrong }));
       // Issue #1475: these bars score the forecast v3 logs (pred_indoor); say so when v3 is not the main engine
       var prim = (D.acc && D.acc.primary_engine) || (D.engines && D.engines.v4 && D.engines.v4.prediction_engines && D.engines.v4.prediction_engines.primary);
       $('an-pe-src').textContent = prim && prim !== 'v3' ? T('cq.pe_src', { engine: iso(engLabel(prim)) }) : '';
       var H = q.prediction_error.horizons, rowsPe = [[T('cq.h30'), H['30m']], [T('cq.h60'), H['60m']], [T('cq.h2'), H['120m']], [T('cq.h4'), q.prediction_error.archive_lead]].filter(function (r) { return r[1]; });
       var mx = Math.max.apply(null, rowsPe.map(function (r) { return r[1].mean_abs_f; }).concat([1]));
-      pe.innerHTML = rowsPe.map(function (r) {
-        var v = r[1];
-        return '<div style="display:grid;grid-template-columns:70px minmax(0,1fr) 110px;gap:8px;align-items:center;font-size:12px;margin-bottom:4px"><span style="color:var(--ink2)">' + esc(r[0]) +
-          '</span><div style="height:10px;background:var(--chip);border-radius:3px"><div style="height:10px;border-radius:3px;background:var(--s2);width:' + Math.min(100, v.mean_abs_f / mx * 100) + '%"></div></div><span class="num">' +
-          nf(ND.dFToDisp(v.mean_abs_f), 1) + '° (' + (v.mean_signed_f > 0 ? '+' : '') + nf(ND.dFToDisp(v.mean_signed_f), 1) + ')</span></div>';
-      }).join('');
+      // the bias is a size plus a direction word ("0.4° warm"), never a sign
+      pe.innerHTML = rowsPe.length ? '<div class="pe-bars">' + rowsPe.map(function (r) {
+        var v = r[1], b = ND.dFToDisp(v.mean_signed_f);
+        return '<span class="sub">' + esc(r[0]) + '</span><div class="track"><div class="bar" style="width:' + Math.min(100, v.mean_abs_f / mx * 100) + '%"></div></div><span class="num">' +
+          esc(T('cq.pe_v', { miss: nf(ND.dFToDisp(v.mean_abs_f), 1) + '°', bias: nf(Math.abs(b), 1), dir: b > 0 ? 'warm' : 'cool' })) + '</span>';
+      }).join('') + '</div>' : '<div class="empty">' + esc(T('cq.not_available')) + '</div>';
     }
-    var ps = ND.status && ND.status.promise_summary, pr = $('an-promises');
-    pr.innerHTML = ps && ps.promises && ps.promises.length ? ps.promises.map(function (p) {
-      return '<div style="font-size:13px;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--rule);padding-top:5px;margin-bottom:5px"><span>' +
-        esc(String(p.label || p.promise).replace(/^(\d+): /, '#$1 ')) + '</span><span style="color:var(--ink2)">' + esc(p.last_hit ? T('promises.hits_last', { n: p.hits, when: ND.fmtDateTime(p.last_hit) }) : T('promises.hits', { n: p.hits })) + '</span></div>';
-    }).join('') : '<div class="empty">' + esc(T('promises.none')) + '</div>';
+  }
+
+  // ---------- promises missed: every miss in the last 30 days, newest first ----------
+  // Literal keys (the unused-key check reads them). ac_whf_mutex has its own alert path and is not counted here.
+  var PROM_NAME = {
+    comfort_kept: 'prom.name.comfort_kept', whf_sealed: 'prom.name.whf_sealed', settling_flip: 'prom.name.settling_flip',
+    heat_cool_settles: 'prom.name.heat_cool_settles', mode_flip_rate: 'prom.name.mode_flip_rate', override_respected: 'prom.name.override_respected',
+    observe_only_silence: 'prom.name.observe_only_silence', no_blind_fan_start: 'prom.name.no_blind_fan_start', blind_fan_continue: 'prom.name.blind_fan_continue'
+  };
+  // What the household can do about a miss; the rest are Climate Advisor's own mistakes, so the advice is to report it.
+  var PROM_DO = {
+    comfort_kept: 'prom.do.comfort_kept', whf_sealed: 'prom.do.whf_sealed', no_blind_fan_start: 'prom.do.blind_fan',
+    blind_fan_continue: 'prom.do.blind_fan', mode_flip_rate: 'prom.do.mode_flip_rate'
+  };
+  function promName(k) { return PROM_NAME[k] ? T(PROM_NAME[k]) : iso(String(k)); }
+  function missLine(m) {
+    if (!m.ts) {
+      var d = String(m.date || '').split('-').map(Number);
+      return '<li>' + esc(T('prom.untimed', { date: d.length === 3 ? CAI18N.fmt.calendarDay(d[0], d[1], d[2]) : String(m.date || ''), count: m.count || 1 })) + '</li>';
+    }
+    var what = m.msg ? CAI18N.tw(m.msg) : '';
+    return '<li><span class="when">' + esc(ND.fmtDateTime(m.ts)) + '</span> — ' + esc(what || T('prom.no_detail')) + '</li>';
+  }
+  function renderPromises() {
+    var ps = ND.status && ND.status.promise_summary, host = $('an-promises');
+    if (!host) return;
+    var misses = (ps && Array.isArray(ps.misses)) ? ps.misses : [];
+    var byKey = {}, order = [];
+    misses.forEach(function (m) {
+      if (!m || !m.promise) return;
+      if (!byKey[m.promise]) { byKey[m.promise] = []; order.push(m.promise); }
+      byKey[m.promise].push(m);
+    });
+    // a promise with a count but no listed miss (older data): still named, with its count
+    ((ps && ps.promises) || []).forEach(function (p) { if (p && p.hits && !byKey[p.promise]) { byKey[p.promise] = []; order.push(p.promise); } });
+    var hitsOf = {}; ((ps && ps.promises) || []).forEach(function (p) { if (p) hitsOf[p.promise] = p.hits || 0; });
+    var total = ps ? ps.total_hits || 0 : 0;
+    var h = '<p class="small">' + esc(T('prom.intro')) + '</p>';
+    if (!order.length) h += '<div class="empty">' + esc(T('promises.none')) + '</div>';
+    order.forEach(function (k) {
+      var list = byKey[k], n = hitsOf[k] || list.reduce(function (a, m) { return a + (m.count || 1); }, 0);
+      h += '<div class="prom" data-promise="' + esc(k) + '"><div><span class="t">' + esc(promName(k)) + '</span> <span class="sub">' + esc(T('prom.count', { n: n })) + '</span></div>' +
+        (list.length ? '<ul>' + list.map(missLine).join('') + '</ul>' : '') +
+        '<div class="do">' + esc(T(PROM_DO[k] || 'prom.do.report')) + '</div></div>';
+    });
+    if (ps && ps.misses_not_listed) h += '<p class="small">' + esc(T('prom.not_listed', { n: ps.misses_not_listed })) + '</p>';
+    var kept = Object.keys(PROM_NAME).filter(function (k) { return !byKey[k]; });
+    if (kept.length) h += '<details class="sub-d"><summary>' + esc(T('prom.kept', { n: kept.length })) + '</summary><ul class="small">' +
+      kept.map(function (k) { return '<li>' + esc(T(PROM_NAME[k])) + '</li>'; }).join('') + '</ul></details>';
+    host.innerHTML = h;
+    var last = misses.filter(function (m) { return m && m.ts; })[0];
+    setSum('an-prom-sum', total ? T('prom.sum', { n: total, has_last: last ? 'yes' : 'no', when: last ? ND.fmtDateTime(last.ts) : '' }) : T('kpi.promises_none'));
   }
 
   // ---------- suggestions (respond_suggestion) ----------
@@ -716,6 +803,8 @@
         .sort(function (a, b) { return new Date(b.timestamp) - new Date(a.timestamp); });
       D.reports = null; // later calls refetch
       renderHistory();
+      var last = allHistory[0];
+      setSum('an-rep-sum', T('rep.sum', { n: allHistory.length, has_last: last && last.timestamp ? 'yes' : 'no', last: last && last.timestamp ? CAI18N.fmt.date(new Date(last.timestamp)) : '' }));
     } catch (e) { host.innerHTML = '<div class="empty">' + esc(T('hist.load_failed')) + '</div>'; }
   }
   function renderHistory() {
@@ -756,11 +845,12 @@
   // ---------- prediction accuracy (Issue #1497: the full view, drawn here, never in a frame) ----------
   // The dashboard already sits in Home Assistant's panel frame; a page framed inside it could not reach HA's login
   // (Issue #1491: no token in the iOS app -> 401). The view is the shared pa_view.js, the same code the stand-alone
-  // page mounts, drawn straight into this card on first show and kept on the dashboard's zone. The link still opens
-  // the stand-alone page in this same frame.
+  // page mounts, drawn into the Prediction accuracy row the first time it is opened (it starts closed) and kept on the
+  // dashboard's zone.
   var paMounted = false;
   function loadAccuracy() {
-    $('prediction-accuracy-link').href = 'prediction_accuracy.html' + (ND.zone ? '?zone=' + encodeURIComponent(ND.zone) : '');
+    var d = $('an-d-acc');
+    if (!d || !d.open) return;   // closed: nothing to draw yet
     var PA = window.CAPredictionAccuracy;
     if (!PA) { $('an-pa-view').innerHTML = '<div class="err">' + esc(T('pa.load_failed')) + '</div>'; return; }
     if (!paMounted) { paMounted = true; PA.mount($('an-pa-view'), { zone: ND.zone, embedded: true }); }
@@ -769,7 +859,12 @@
 
   // ---------- wiring ----------
   function init() {
-    $('prediction-accuracy-link').addEventListener('click', function () { loadAccuracy(); ND.rememberReturnTab('analysis'); });
+    $('an-d-acc').addEventListener('toggle', loadAccuracy);
+    // the Promises missed tile opens its row (no page change)
+    $('an-kpis').addEventListener('click', function (e) {
+      var a = e.target.closest('a[data-open]'); if (!a) return;
+      e.preventDefault(); openRow(a.getAttribute('data-open'));
+    });
     $('report-type').addEventListener('change', updateReportType);
     $('run-report-btn').addEventListener('click', function () { return $('report-type').value === 'activity_record' ? runActivity() : runInvestigation(); });
     $('rep-copy').addEventListener('click', function () { var t = repText(); if (t) ND.copy(t); });
@@ -816,5 +911,5 @@
   ND.on('zone', function () { if (ND.active === 'analysis') { ND._anZone = ND.zone; load(); loadAccuracy(); } else loaded = false; });
   ND.on('refresh', function () { if (ND.active === 'analysis') load(); });
   ND.on('state-changed', function () { if (ND.active === 'analysis') load(); });
-  ND.on('status', function () { if (loaded) { renderKpis(); renderControl(); } });
+  ND.on('status', function () { if (loaded) { renderKpis(); renderPromises(); } });
 })();

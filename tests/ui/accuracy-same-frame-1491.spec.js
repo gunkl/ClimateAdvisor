@@ -47,12 +47,22 @@ test.describe('Issue #1491: the accuracy page is never framed and never opened i
   test('Analysis card: the scores show with no frame (Issue #1497 draws the full view in the card)', async ({ page }) => {
     await mockAccuracy(page);
     await page.goto('/new_dashboard.html#analysis');
-    const card = page.locator('#panel-analysis section[aria-labelledby="an-pa-h"]');
+    // Analysis redesign: the view is drawn the first time its "Prediction accuracy" row is opened
+    await page.locator('#an-d-acc > summary').click();
+    const card = page.locator('#an-d-acc');
     await expect(card.locator('#tiles')).toContainText('average miss', { timeout: 15000 });
     expect(await page.locator('iframe').count()).toBe(0);
   });
 
-  for (const [tab, linkId] of [['analysis', '#prediction-accuracy-link'], ['debug', '#dbg-bt-link']]) {
+  // Analysis redesign: the Analysis tab draws the view in place and links to no other page; Debug keeps its link
+  test('analysis: no link to the stand-alone page', async ({ page }) => {
+    await mockAccuracy(page);
+    await page.goto('/new_dashboard.html#analysis');
+    await expect(page.locator('#an-d-acc')).toHaveCount(1);
+    await expect(page.locator('#panel-analysis a[href*="prediction_accuracy.html"]')).toHaveCount(0);
+  });
+
+  for (const [tab, linkId] of [['debug', '#dbg-bt-link']]) {
     test(`${tab}: the link opens the page in the same frame and Back returns to ${tab}`, async ({ page, context }) => {
       await mockAccuracy(page);
       let newTabs = 0;

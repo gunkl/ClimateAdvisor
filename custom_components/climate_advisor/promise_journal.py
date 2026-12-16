@@ -14,6 +14,7 @@ window of at most ``JOURNAL_MAX_AGE`` and never a false alarm).
 
 from __future__ import annotations
 
+import contextlib
 from collections import OrderedDict, deque
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -34,6 +35,7 @@ MAX_OPEN_EPISODES = 8
 MAX_SEEN_KEYS = 256
 MAX_EXCUSED_REASONS = 4  # excused_by reasons kept per promise in the persisted stats
 PROMISE_STATS_WINDOW_DAYS = 30  # Issue #1490: misses and excused time count over the last 30 days only
+MAX_PROMISE_MISSES = 50  # per-miss records kept per promise in the persisted stats (the day counts stay exact)
 # A reading is stored when a discrete field changed, indoor moved this far, or this long passed.
 READING_STORE_DELTA_F = 0.5
 READING_STORE_INTERVAL = timedelta(minutes=5)
@@ -686,7 +688,11 @@ class PromiseJournal:
 
 # ── persisted per-promise counters (Issue #1490: last 30 days, per local-date bucket) ─────────────
 # Shape: {key: {"days": {"YYYY-MM-DD": count}, "hits": <30-day sum>, "last_ts": iso|None,
+#               "misses": [{"ts": iso, "msg": {key, params}|None}, ...],
 #               "excused": {by: {"days": {"YYYY-MM-DD": {"runs", "minutes"}}, "runs", "minutes", "last_ts"}}}}
+# ``misses`` (the Analysis tab's list of every miss) holds the time and the occupant sentence of each miss, oldest
+# first, at most MAX_PROMISE_MISSES per promise; the day buckets stay the count. A miss recorded before the list
+# existed has a day bucket and no record: the tab shows its date and count. Older releases drop the field on load.
 # ``hits``/``runs``/``minutes`` are derived from the buckets every time the stats are pruned (bump, load,
 # summary) and never trusted from disk. A bucket counts while (today - its date) <= PROMISE_STATS_WINDOW_DAYS,
 # so a miss counts for 30 full days after the day it happened. Pre-#1490 lifetime totals (no ``days``) are
@@ -753,12 +759,74 @@ def sanitize_promise_stats(
             "hits": sum(days.values()),
             "last_ts": _ts_in_window(val.get("last_ts"), now) if days else None,
         }
+        misses = _sanitize_misses(val.get("misses"), now, days)
+        if misses:
+            entry["misses"] = misses
         excused = _sanitize_excused(val.get("excused"), now)
         if excused:
             entry["excused"] = excused
         if days or excused:
             out[key] = entry
     return out
+
+
+# The occupant sentence of a miss is a ``notify.promise_*`` catalog message (``Hit.msg``). Its parameters are numbers,
+# select words and temperature differences or durations; anything else (an entity id, a free text) is refused, so a
+# stored record can only ever say what the catalog sentence says.
+_MISS_MSG_PREFIX = "notify.promise_"
+_MISS_PARAM_TYPES = frozenset({"tdelta", "temp", "dur"})
+
+
+def _is_word(v: Any, limit: int = 40) -> bool:
+    return isinstance(v, str) and 0 < len(v) <= limit and all(c.isalnum() or c == "_" for c in v)
+
+
+def _is_finite_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) < 1e9  # noqa: PLR0124 - NaN
+
+
+def _safe_miss_msg(raw: Any) -> dict[str, Any] | None:
+    """``raw`` when it is a ``notify.promise_*`` message wire with only safe parameters, else None."""
+    if not isinstance(raw, dict):
+        return None
+    key, params = raw.get("key"), raw.get("params", {})
+    if not isinstance(key, str) or not key.startswith(_MISS_MSG_PREFIX) or not _is_word(key[len(_MISS_MSG_PREFIX) :]):
+        return None
+    if not isinstance(params, dict) or len(params) > 8:
+        return None
+    out: dict[str, Any] = {}
+    for name, value in params.items():
+        if not _is_word(name, 24):
+            return None
+        if _is_finite_number(value) or _is_word(value, 24):
+            out[name] = value
+        elif (
+            isinstance(value, dict)
+            and value.get("$t") in _MISS_PARAM_TYPES
+            and all(_is_finite_number(v) or _is_word(v, 12) for k, v in value.items() if k != "$t")
+            and set(value) <= {"$t", "f", "unit", "d", "s"}
+        ):
+            out[name] = dict(value)
+        else:
+            return None
+    return {"key": key, "params": out}
+
+
+def _sanitize_misses(raw: Any, now: datetime, days: dict[str, int]) -> list[dict[str, Any]]:
+    """Type-validate the per-miss records: inside the window, on a day that still counts, oldest first, capped."""
+    if not isinstance(raw, list) or not days:
+        return []
+    rows: list[tuple[datetime, dict[str, Any]]] = []
+    for item in raw[-(MAX_PROMISE_MISSES * 2) :]:
+        if not isinstance(item, dict) or _ts_in_window(item.get("ts"), now) is None:
+            continue
+        ts = datetime.fromisoformat(item["ts"])
+        if _local_date(ts, now).isoformat() not in days:
+            continue
+        rows.append((ts, {"ts": item["ts"], "msg": _safe_miss_msg(item.get("msg"))}))
+    with contextlib.suppress(TypeError):  # an aware and a naive time cannot be compared: keep the stored order
+        rows.sort(key=lambda r: r[0])
+    return [r for _ts, r in rows[-MAX_PROMISE_MISSES:]]
 
 
 def _sanitize_excused(raw: Any, now: datetime) -> dict[str, dict[str, Any]]:
@@ -802,13 +870,27 @@ def prune_promise_stats(stats: dict[str, dict[str, Any]], now: datetime) -> dict
     return stats
 
 
-def bump_promise_stats(stats: dict[str, dict[str, Any]], key: str, ts: datetime, now: datetime) -> None:
-    """Count one hit for ``key`` on ``ts``'s local date (in place), then prune to the window."""
+def bump_promise_stats(
+    stats: dict[str, dict[str, Any]],
+    key: str,
+    ts: datetime,
+    now: datetime,
+    msg: dict[str, Any] | None = None,
+) -> None:
+    """Count one hit for ``key`` on ``ts``'s local date (in place), then prune to the window.
+
+    ``msg`` is the miss's occupant sentence as a message wire (``Hit.msg.to_wire()``); the time and the sentence are
+    kept as one record of the ``misses`` list (the Analysis tab lists every miss).
+    """
     entry = stats.setdefault(key, {"days": {}, "hits": 0, "last_ts": None})
     days = entry.setdefault("days", {})
     day = _local_date(ts, now).isoformat()
     days[day] = int(days.get(day, 0)) + 1
     entry["last_ts"] = ts.isoformat()
+    misses = entry.get("misses")
+    if not isinstance(misses, list):
+        misses = entry["misses"] = []
+    misses.append({"ts": ts.isoformat(), "msg": _safe_miss_msg(msg)})
     prune_promise_stats(stats, now)
 
 

@@ -203,23 +203,106 @@
      "man- / ual". */
   td, th { overflow-wrap: break-word; hyphens: manual; }
   /* Issue #1353 PR 5: the Rooms panel (Analysis tab) */
-  .rooms-table th, .rooms-table td { text-align: start; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+  .rooms-table th, .rooms-table td { text-align: start; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--rule); border-top: 0; }
   .rooms-table thead th { color: var(--ink2); font-weight: 600; }
-  .rooms-advice { margin: 0; padding-inline-start: 16px; }
-  .rooms-top { margin: 0 0 8px; } .rooms-top ol { margin: 4px 0 0; padding-inline-start: 20px; } .rooms-top .why, .rooms-table .why { opacity: .8; font-size: .92em; }
+  .rooms-table .why { display: block; font-size: 12px; color: var(--ink2); }
   .rooms-table .advice-cell { overflow-wrap: anywhere; hyphens: auto; min-width: 7.5em; }
   .rooms-table .st-heat { color: var(--heat); font-weight: 600; }
   .rooms-table .st-cool { color: var(--s1); font-weight: 600; }
   .rooms-table .st-ok { color: var(--ok); }
   .rooms-table .st-na { color: var(--muted); }
   .rooms-table .spark { color: var(--ink2); display: block; }
-  .rooms-steer { margin: 12px 0 0; } .rooms-steer .note { margin: 4px 0; } .rooms-steer-reading, #rooms-steer-push { margin: 4px 0; }
-  .rooms-steer-table { margin-block-start: 8px; }
-  .rooms-steer-charts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-block-start: 8px; }
-  .rooms-steer-charts figure { margin: 0; flex: 1 1 220px; max-width: 320px; } .rooms-steer-charts figcaption { font-size: .92em; color: var(--ink2); } .rooms-steer-charts figcaption .why { display: block; }
-  .rooms-steer-charts .spark { color: var(--s1); display: block; width: 100%; height: 48px; }
-  .rooms-blower { margin: 12px 0 0; } .rooms-blower .note { margin: 4px 0; } .rooms-blower-list { margin: 4px 0 0; padding-inline-start: 20px; }
-  @media (max-width: 520px) { .rooms-table .trend-cell, .rooms-table thead th:last-child { display: none; } }
+  .rooms-table .rn { white-space: nowrap; }
+  .rooms-table tr.in-charge > :first-child { box-shadow: inset 3px 0 0 var(--c5); }
+  .rooms-table tr.steering-now > :first-child { box-shadow: inset 3px 0 0 var(--s1); }
+  [dir="rtl"] .rooms-table tr.in-charge > :first-child { box-shadow: inset -3px 0 0 var(--c5); }
+  [dir="rtl"] .rooms-table tr.steering-now > :first-child { box-shadow: inset -3px 0 0 var(--s1); }
+  .tag { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--s1); color: var(--s1); background: var(--infobg); white-space: nowrap; font-weight: 500; }
+  .tag.bed { color: var(--c5); border-color: var(--c5); background: transparent; }
+  .steer-now { background: var(--infobg); border-radius: 10px; padding: 8px 12px; font-size: 14px; line-height: 1.45; }
+  .steer-now.off { background: var(--chip); }
+  .steer-now .lab { font-weight: 650; }
+  .steer-now .why { display: block; font-size: 12px; color: var(--ink2); }
+  .rooms-blower .note { margin: 4px 0; } .rooms-blower-list { margin: 4px 0 0; padding-inline-start: 20px; }
+  .blower-line { margin: 0; font-size: 13px; } .blower-line strong { font-weight: 600; }
+  .rooms-steer-table { margin-block-start: 4px; max-width: 820px; }
+  .steer-chart { max-width: 640px; } .steer-chart svg { display: block; width: 100%; height: 84px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; background: var(--c1); opacity: .45; }
+  details.sub-d { border-top: 1px solid var(--rule); padding-top: 8px; }
+  details.sub-d > summary { font-size: 13px; color: var(--ink2); }
+  details.sub-d > summary .cnt { color: var(--muted); }
+  details.sub-d[open] > summary { margin-bottom: 6px; }
+  /* the Analysis tab: one "More detail" card, each section a row that starts closed */
+  .more { gap: 0; padding-block: 4px; }
+  .more > .more-h { font-size: 12px; font-weight: 400; color: var(--muted); padding: 6px 0 2px; }
+  .more > details { border-top: 1px solid var(--rule); padding: 10px 0; }
+  .more > details:first-of-type { border-top: 0; }
+  .more > details > summary { list-style: none; display: grid; grid-template-columns: 14px minmax(150px, auto) 1fr; gap: 2px 10px; align-items: baseline; font-size: 14px; color: var(--ink); }
+  .more > details > summary::-webkit-details-marker { display: none; }
+  .more > details > summary::before { content: "\25B8"; color: var(--muted); }
+  [dir="rtl"] .more > details > summary::before { content: "\25C2"; }
+  .more > details[open] > summary::before { content: "\25BE"; }
+  .more > details > summary h3 { font-size: 15px; }
+  .more > details > summary .sum { color: var(--ink2); font-size: 13px; min-width: 0; }
+  .more > details > summary .sum b { color: var(--ink); font-weight: 600; }
+  .more > details > .body { padding-block: 8px 2px; padding-inline: 24px 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .sub-h { font-size: 13px; font-weight: 600; margin: 4px 0 0; }
+  .tiles.kpi a.tile { color: inherit; text-decoration: none; display: block; }
+  .tiles.kpi a.tile:hover { border-color: var(--s1); }
+  .tiles.kpi a.tile .go { color: var(--s1); }
+  .plain-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; font-size: 13px; max-width: 760px; }
+  .plain-list > div { padding: 6px 0; border-top: 1px solid var(--rule); }
+  .plain-list > div:nth-child(-n+2) { border-top: 0; }
+  .plain-list .v { text-align: end; font-variant-numeric: tabular-nums; }
+  .plain-list .why { display: block; font-size: 12px; color: var(--muted); }
+  .prom { border-top: 1px solid var(--rule); padding: 8px 0; }
+  .prom:first-child { border-top: 0; padding-top: 0; }
+  .prom .t { font-weight: 600; }
+  .prom .do { font-size: 12px; color: var(--ink2); margin-top: 2px; }
+  .prom ul { margin: 4px 0 0; padding-inline-start: 18px; font-size: 13px; }
+  .prom .when { color: var(--bad); font-variant-numeric: tabular-nums; }
+  .pe-bars { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 12px; max-width: 520px; }
+  .pe-bars .track { height: 8px; border-radius: 4px; background: var(--chip); }
+  .pe-bars .bar { height: 8px; border-radius: 4px; background: var(--s2); }
+  table.days3 td:not(.k) { font-variant-numeric: tabular-nums; }
+  table.days3 th.k { width: 28%; font-weight: 400; color: var(--ink2); }
+  .days-phone { display: none; }
+  .day4 { border-top: 1px solid var(--rule); padding: 8px 0 4px; } .day4:first-child { border-top: 0; padding-top: 0; }
+  .day4 dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 3px 10px; margin: 4px 0 0; font-size: 13px; }
+  .day4 dt { color: var(--ink2); } .day4 dd { margin: 0; }
+  @media (max-width: 700px) {
+    .more > details > summary { grid-template-columns: 14px 1fr; }
+    .more > details > summary .sum { grid-column: 2; }
+    .more > details > .body { padding-inline-start: 0; }
+  }
+  @media (max-width: 640px) {
+    .days-desk { display: none; } .days-phone { display: block; }
+    .plain-list { grid-template-columns: 1fr; }
+    .plain-list > div:nth-child(2) { border-top: 0; }
+    .plain-list .v { text-align: start; border-top: 0; padding-top: 0; }
+  }
+  @media (max-width: 520px) {
+    .tiles.kpi { grid-template-columns: 1fr 1fr; }
+    .tiles.kpi .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .tiles.kpi .tile .v { font-size: 19px; }
+    .rooms-table.rooms-main thead { display: none; }
+    .rooms-table.rooms-main, .rooms-table.rooms-main tbody { display: block; }
+    .rooms-table.rooms-main tr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; border-bottom: 1px solid var(--rule); padding-block: 7px; padding-inline: 8px 0; }
+    .rooms-table.rooms-main th, .rooms-table.rooms-main td { display: block; border: 0; padding: 0; }
+    .rooms-table.rooms-main .rn { grid-column: 1; grid-row: 1; }
+    .rooms-table.rooms-main .now { grid-column: 3; grid-row: 1; }
+    .rooms-table.rooms-main .today { grid-column: 2; grid-row: 1; }
+    .rooms-table.rooms-main .today .why { display: inline; }
+    .rooms-table.rooms-main .today .why::before { content: " \00b7\00a0"; } /* the escape eats one space */
+    .rooms-table.rooms-main tr.has-tag .today { grid-row: 2; grid-column: 1 / -1; }
+    .rooms-table.rooms-main .advice-cell { grid-column: 1 / -1; }
+    .rooms-table.rooms-main .trend-cell { display: none; }
+    .rooms-table.rooms-main tr.in-charge > :first-child, .rooms-table.rooms-main tr.steering-now > :first-child { box-shadow: none; }
+    .rooms-table.rooms-main tr.in-charge { box-shadow: inset 3px 0 0 var(--c5); }
+    .rooms-table.rooms-main tr.steering-now { box-shadow: inset 3px 0 0 var(--s1); }
+    [dir="rtl"] .rooms-table.rooms-main tr.in-charge { box-shadow: inset -3px 0 0 var(--c5); }
+    [dir="rtl"] .rooms-table.rooms-main tr.steering-now { box-shadow: inset -3px 0 0 var(--s1); }
+  }
   button, .btn, .pill, .chip-link, .badge, nav.tabs button, .menu button, summary, th, .tile .l { hyphens: manual; }
   :lang(ja), :lang(zh), :lang(ko) { line-break: strict; }
   [dir="rtl"] .dir-arrow { display: inline-block; transform: scaleX(-1); }
@@ -351,87 +434,100 @@
   </div>
 
   <!-- ============ Analysis ============ -->
+  <!-- A weekly check-in with detail on demand: the headline numbers, what to do (Suggestions, Rooms), then one
+       "More detail" card whose rows start closed. Everything the tab shows lives here; nothing links out. -->
   <div id="panel-analysis" class="panel-tab" role="tabpanel" aria-labelledby="tab-btn-analysis" tabindex="0" hidden>
-    <div class="sub" data-i18n="dashboard.core.analysis_intro">How well it is working, and what to improve</div>
-    <div class="tiles" id="an-kpis" aria-label="Headline numbers" data-i18n-attr="aria-label:dashboard.core.analysis_kpis_label"></div>
-
-    <section class="card" aria-labelledby="an-days-h">
-      <div class="card-head"><h2 id="an-days-h" data-i18n="dashboard.core.analysis_days">Days</h2><span class="sub" id="an-days-sub"></span></div>
-      <div class="scroll-x" id="an-days"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
-      <div id="an-compliance" class="small"></div>
-    </section>
-
-    <div class="grid2">
-      <section class="card" aria-labelledby="an-model-h">
-        <div class="card-head"><h2 id="an-model-h" data-i18n="dashboard.core.analysis_model">Your house, as CA has learned it</h2><span class="sub" id="an-model-status"></span></div>
-        <div id="an-model"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
-      </section>
-      <section class="card" aria-labelledby="an-cq-h">
-        <h2 id="an-cq-h" data-i18n="dashboard.core.analysis_control">Last 24 hours of control</h2>
-        <div id="an-cq"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
-        <h3><span data-i18n="dashboard.core.analysis_pe">Prediction error by look-ahead</span> <span class="sub" id="an-pe-src"></span></h3>
-        <div id="an-pe"></div>
-        <h3><span data-i18n="dashboard.core.analysis_promises">Household promises missed</span> <span class="sub" data-i18n="dashboard.core.analysis_last_30">last 30 days</span></h3>
-        <div id="an-promises"></div>
-      </section>
-    </div>
-
-    <section class="card" id="analysis-rooms" aria-labelledby="an-rooms-h" hidden>
-      <div class="card-head"><h2 id="an-rooms-h" data-i18n="dashboard.rooms.title">Rooms</h2><span class="sub" id="an-rooms-sub"></span></div>
-      <p class="note" id="an-rooms-note" data-i18n="dashboard.rooms.advice_note">Advice only. Climate Advisor never moves a register, vent or damper; you adjust them yourself. Change one or two at a time, never close one all the way, and give it a week before you judge the result.</p>
-      <div id="an-rooms"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
-      <details class="small"><summary data-i18n="dashboard.rooms.how_summary">How this is worked out</summary><p id="an-rooms-how" class="note"></p></details>
-    </section>
+    <div class="sub" data-i18n="dashboard.core.analysis_intro">Is it working, and what should you do?</div>
+    <div class="tiles kpi" id="an-kpis" aria-label="Headline numbers" data-i18n-attr="aria-label:dashboard.core.analysis_kpis_label"></div>
 
     <section class="card" aria-labelledby="an-sug-h">
       <h2 id="an-sug-h" data-i18n="dashboard.core.analysis_suggestions">Suggestions</h2>
       <div id="an-suggestions"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
     </section>
 
-    <section class="card" aria-labelledby="an-rep-h">
-      <div class="card-head"><h2 id="an-rep-h" data-i18n="dashboard.core.analysis_reports">Reports</h2><span class="sub" id="an-ai-line" role="status"></span></div>
-      <div class="row">
-        <label class="small"><span data-i18n="dashboard.core.report_type">Type</span> <select id="report-type" class="ctl"><option value="activity_record" data-i18n="dashboard.core.report_type_activity">Activity record (no AI)</option><option value="investigation" data-i18n="dashboard.core.report_type_investigation">AI investigation</option></select></label>
-        <label class="small"><span data-i18n="dashboard.core.report_window">Window</span> <select id="report-time-window" class="ctl"></select></label>
-        <button type="button" class="btn primary" id="run-report-btn" data-i18n="dashboard.core.report_generate">Generate</button>
-        <span class="small" id="report-status" role="status"></span>
-      </div>
-      <div id="investigation-focus-controls" hidden>
-        <label class="small" for="investigation-focus" data-i18n="dashboard.core.report_focus_label">What should it look into? (optional)</label>
-        <textarea id="investigation-focus" rows="2" placeholder="e.g. why is window compliance 0%" data-i18n-attr="placeholder:dashboard.core.report_focus_placeholder"></textarea>
-        <label class="small"><input type="checkbox" id="investigation-deep"> <span data-i18n="dashboard.core.report_deep">Deep investigation (also include config, known fixes, version history, GitHub issues)</span></label>
-      </div>
-      <div id="ai-admin-notice" class="note" hidden data-i18n="dashboard.core.report_admin_only">Only a Home Assistant administrator can run AI reports.</div>
-      <div id="ai-disabled-notice" class="note" hidden data-i18n="dashboard.core.report_ai_disabled">AI features are not configured. Enable them in Settings &#8594; AI.</div>
-      <div id="report-loading" class="small" hidden data-i18n="dashboard.core.report_generating">Generating...</div>
-      <div id="report-content" class="report-md scroll-x" aria-live="polite"><div class="empty" data-i18n="dashboard.core.report_choose">Choose a report type and press Generate.</div></div>
-      <div id="report-actions" class="row" hidden>
-        <button type="button" class="btn small" id="rep-copy" data-i18n="dashboard.core.report_copy">Copy</button>
-        <button type="button" class="btn small" id="rep-download" data-i18n="dashboard.core.report_download_md">Download .md</button>
-        <button type="button" class="btn small" id="rep-fulllogs" data-i18n="dashboard.core.report_download_logs">Download full logs</button>
-        <button type="button" class="btn small" id="rep-issue" data-i18n="dashboard.core.report_submit_issue">Submit GitHub issue</button>
-      </div>
-      <h3 data-i18n="dashboard.core.report_history">Report history</h3>
-      <div class="row">
-        <span class="row" role="group" aria-label="Report type filter" data-i18n-attr="aria-label:dashboard.core.report_filter_label">
-          <button type="button" class="pill" id="hist-filter-all" aria-pressed="true" data-i18n="dashboard.core.report_filter_all">All</button>
-          <button type="button" class="pill" id="hist-filter-investigation" aria-pressed="false" data-i18n="dashboard.core.report_filter_investigation">Investigation</button>
-        </span>
-        <label class="small"><span data-i18n="dashboard.core.report_from">From</span> <input type="date" id="hist-from-date"></label>
-        <label class="small"><span data-i18n="dashboard.core.report_to">to</span> <input type="date" id="hist-to-date"></label>
-        <button type="button" class="btn small" id="hist-clear" aria-label="Clear date range" data-i18n-attr="aria-label:dashboard.core.report_clear_label" data-i18n="dashboard.core.report_clear">Clear dates</button>
-      </div>
-      <div id="unified-history-list"><div class="empty" data-i18n="dashboard.core.report_loading_history">Loading history...</div></div>
+    <section class="card" id="analysis-rooms" aria-labelledby="an-rooms-h" hidden>
+      <div class="card-head"><h2 id="an-rooms-h" data-i18n="dashboard.rooms.title">Rooms</h2><span class="sub" id="an-rooms-sub"></span></div>
+      <div id="an-rooms"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+      <details class="sub-d"><summary data-i18n="dashboard.rooms.how_summary">How this is worked out</summary>
+        <p class="note" id="an-rooms-how"></p>
+        <p class="note" id="an-rooms-note" data-i18n="dashboard.rooms.advice_note">Advice only. Climate Advisor never moves a register, vent or damper; you adjust them yourself. Change one or two at a time, never close one all the way, and give it a week before you judge the result.</p>
+      </details>
     </section>
 
-    <section class="card" aria-labelledby="an-pa-h">
-      <!-- Issue #1497: the full accuracy view (shared pa_view.js, as on prediction_accuracy.html) is drawn right here.
-           Never in a frame (Issue #1491: the dashboard is already inside Home Assistant's panel frame, and a page one
-           frame deeper could not reach HA's login on a phone). The link opens the stand-alone page in this same frame
-           ("Back to dashboard" returns to this tab). -->
-      <div class="card-head"><h2 id="an-pa-h" data-i18n="dashboard.core.analysis_pa">Prediction accuracy</h2><a id="prediction-accuracy-link" href="prediction_accuracy.html" data-i18n="dashboard.core.analysis_pa_link">Open on its own page</a></div>
-      <div class="sub" data-i18n="dashboard.core.analysis_pa_sub">How well each prediction engine guessed this home: its past predictions next to what the sensor then read. The main engine (Settings, Prediction engine) times Climate Advisor&#8217;s decisions; the comparison engine only draws a line.</div>
-      <div id="an-pa-view"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+    <section class="card more" id="an-more" aria-labelledby="an-more-h">
+      <h2 class="more-h" id="an-more-h" data-i18n="dashboard.core.analysis_more">More detail</h2>
+
+      <details id="an-d-days"><summary><h3 data-i18n="dashboard.core.analysis_days">Days</h3><span class="sum" id="an-days-sum"></span></summary>
+        <div class="body">
+          <div id="an-days"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+          <p class="small" id="an-days-sub"></p>
+        </div>
+      </details>
+
+      <details id="an-d-prom"><summary><h3 data-i18n="dashboard.core.analysis_promises">Promises missed</h3><span class="sum" id="an-prom-sum"></span></summary>
+        <div class="body"><div id="an-promises"></div></div>
+      </details>
+
+      <details id="an-d-ran"><summary><h3 data-i18n="dashboard.core.analysis_control">How it ran, last 24 hours</h3><span class="sum" id="an-cq-sum"></span></summary>
+        <div class="body"><div id="an-cq"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div></div>
+      </details>
+
+      <details id="an-d-house"><summary><h3 data-i18n="dashboard.core.analysis_model">Your house</h3><span class="sum" id="an-model-sum"></span></summary>
+        <div class="body">
+          <div class="small" id="an-model-status"></div>
+          <div id="an-model"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+        </div>
+      </details>
+
+      <!-- Issue #1497: the full accuracy view (shared pa_view.js, as on prediction_accuracy.html) is drawn right here,
+           on the first opening of the row. Never in a frame (Issue #1491: the dashboard is already inside Home
+           Assistant's panel frame, and a page one frame deeper could not reach HA's login on a phone). -->
+      <details id="an-d-acc"><summary><h3 data-i18n="dashboard.core.analysis_pa">Prediction accuracy</h3><span class="sum" id="an-acc-sum"></span></summary>
+        <div class="body">
+          <p class="small" data-i18n="dashboard.core.analysis_pa_sub">How well each prediction engine guessed this home: its past predictions next to what the sensor then read. The main engine (Settings, Prediction engine) times Climate Advisor’s decisions; the comparison engine only draws a line.</p>
+          <div id="an-pa-view"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+          <h4 class="sub-h"><span data-i18n="dashboard.core.analysis_pe">Last 24 hours, short look-ahead</span> <span class="sub" id="an-pe-src"></span></h4>
+          <div id="an-pe"></div>
+        </div>
+      </details>
+
+      <details id="an-d-rep"><summary><h3 data-i18n="dashboard.core.analysis_reports">Reports</h3><span class="sum" id="an-rep-sum"></span></summary>
+        <div class="body">
+          <div class="small" id="an-ai-line" role="status"></div>
+          <div class="row">
+            <label class="small"><span data-i18n="dashboard.core.report_type">Type</span> <select id="report-type" class="ctl"><option value="activity_record" data-i18n="dashboard.core.report_type_activity">Activity record (no AI)</option><option value="investigation" data-i18n="dashboard.core.report_type_investigation">AI investigation</option></select></label>
+            <label class="small"><span data-i18n="dashboard.core.report_window">Window</span> <select id="report-time-window" class="ctl"></select></label>
+            <button type="button" class="btn primary" id="run-report-btn" data-i18n="dashboard.core.report_generate">Generate</button>
+            <span class="small" id="report-status" role="status"></span>
+          </div>
+          <div id="investigation-focus-controls" hidden>
+            <label class="small" for="investigation-focus" data-i18n="dashboard.core.report_focus_label">What should it look into? (optional)</label>
+            <textarea id="investigation-focus" rows="2" placeholder="e.g. why is window compliance 0%" data-i18n-attr="placeholder:dashboard.core.report_focus_placeholder"></textarea>
+            <label class="small"><input type="checkbox" id="investigation-deep"> <span data-i18n="dashboard.core.report_deep">Deep investigation (also include config, known fixes, version history, GitHub issues)</span></label>
+          </div>
+          <div id="ai-admin-notice" class="note" hidden data-i18n="dashboard.core.report_admin_only">Only a Home Assistant administrator can run AI reports.</div>
+          <div id="ai-disabled-notice" class="note" hidden data-i18n="dashboard.core.report_ai_disabled">AI features are not configured. Enable them in Settings &#8594; AI.</div>
+          <div id="report-loading" class="small" hidden data-i18n="dashboard.core.report_generating">Generating...</div>
+          <div id="report-content" class="report-md scroll-x" aria-live="polite"><div class="empty" data-i18n="dashboard.core.report_choose">Choose a report type and press Generate.</div></div>
+          <div id="report-actions" class="row" hidden>
+            <button type="button" class="btn small" id="rep-copy" data-i18n="dashboard.core.report_copy">Copy</button>
+            <button type="button" class="btn small" id="rep-download" data-i18n="dashboard.core.report_download_md">Download .md</button>
+            <button type="button" class="btn small" id="rep-fulllogs" data-i18n="dashboard.core.report_download_logs">Download full logs</button>
+            <button type="button" class="btn small" id="rep-issue" data-i18n="dashboard.core.report_submit_issue">Submit GitHub issue</button>
+          </div>
+          <h4 class="sub-h" data-i18n="dashboard.core.report_history">Report history</h4>
+          <div class="row">
+            <span class="row" role="group" aria-label="Report type filter" data-i18n-attr="aria-label:dashboard.core.report_filter_label">
+              <button type="button" class="pill" id="hist-filter-all" aria-pressed="true" data-i18n="dashboard.core.report_filter_all">All</button>
+              <button type="button" class="pill" id="hist-filter-investigation" aria-pressed="false" data-i18n="dashboard.core.report_filter_investigation">Investigation</button>
+            </span>
+            <label class="small"><span data-i18n="dashboard.core.report_from">From</span> <input type="date" id="hist-from-date"></label>
+            <label class="small"><span data-i18n="dashboard.core.report_to">to</span> <input type="date" id="hist-to-date"></label>
+            <button type="button" class="btn small" id="hist-clear" aria-label="Clear date range" data-i18n-attr="aria-label:dashboard.core.report_clear_label" data-i18n="dashboard.core.report_clear">Clear dates</button>
+          </div>
+          <div id="unified-history-list"><div class="empty" data-i18n="dashboard.core.report_loading_history">Loading history...</div></div>
+        </div>
+      </details>
     </section>
   </div>
 

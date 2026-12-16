@@ -77,6 +77,7 @@ REFERENCES: dict[str, list[str]] = {
     "fe:dashboard.chart.engines.settings_link": [TAB_SETTINGS, ENGINE],
     "fe:dashboard.chart.series.why_v4_off": [TAB_SETTINGS, ENGINE],
     "fe:dashboard.core.analysis_pa_sub": [TAB_SETTINGS, ENGINE],
+    "fe:dashboard.analysis.prom.do.comfort_kept": [TAB_SETTINGS],
     "fe:dashboard.pa.gate.footer": [TAB_SETTINGS, ENGINE],
     "fe:dashboard.pa.gate.sub": [TAB_SETTINGS, ENGINE],
     "fe:dashboard.pa.nov4.not_running": [TAB_SETTINGS, ENGINE],

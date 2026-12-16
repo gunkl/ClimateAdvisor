@@ -220,7 +220,8 @@ def test_v3_cells_read_collecting_until_its_archive_has_points(tmp_path: Path) -
     assert card[("heating", "4h")]["v3_state"] == "ok" and card[("heating", "4h")]["v3"] == pytest.approx(1.0)
     for lead in ("1h", "12h", "24h"):
         row = card[("heating", lead)]
-        assert row["v3_state"] == "collecting" and row["v3"] is None and row["scored"] is False
+        # Issue #1904: with no v3 prediction the row is judged against "no change" only (no longer held unscored)
+        assert row["v3_state"] == "collecting" and row["v3"] is None and row["scored"] is True
         assert row["beats_v3"] is None and row["beats_flat"] is not None  # v4 vs "no change" still shown
         assert "v3 predictions at this look-ahead are still being collected" in row["reasons"]
     filled, _ = _card(tmp_path, v3_archive=_v3(tmp_path / "v3"))

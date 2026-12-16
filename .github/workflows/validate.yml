@@ -73,6 +73,7 @@ jobs:
           node tests/engine_views_1775.mjs
           node tests/engine_name_f6.mjs
           node tests/rooms_panel_1353.mjs
+          node tests/scorecard_without_v3_1904.mjs
 
   # The unit tier in round-robin slices (CA_UNIT_SHARD, tests/conftest.py): one serial job took 8-14 min.
   # 8 slices x 4 workers (each runner has 4 CPUs): twice the workers of the first 4 x 4 layout (3.5 min, one slice

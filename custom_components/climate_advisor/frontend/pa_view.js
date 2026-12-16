@@ -145,7 +145,7 @@
       '    <div class="sub" id="gate-sub">' + e('gate.sub', { n: GATE_MIN_N }) + '</div>',
       '    <div class="scroll-x">',
       '      <table id="gate-table">',
-      '        <thead><tr><th>' + e('gate.th.zone') + '</th><th>' + e('gate.th.season') + '</th><th>' + e('gate.th.lead') + '</th><th>' + e('gate.th.v4') + '</th><th>' + e('gate.th.v3') + '</th><th>' + e('legend.flat') + '</th><th>' + e('gate.th.bias') + '</th><th>' + e('gate.th.points') + '</th><th>' + e('gate.th.beats_v3') + '</th><th>' + e('gate.th.beats_flat') + '</th><th id="th-bias">' + e('gate.th.within') + '</th></tr></thead>',
+      '        <thead><tr><th>' + e('gate.th.zone') + '</th><th>' + e('gate.th.season') + '</th><th>' + e('gate.th.lead') + '</th><th>' + e('gate.th.v4') + '</th><th id="th-v3">' + e('gate.th.v3') + '</th><th>' + e('legend.flat') + '</th><th>' + e('gate.th.bias') + '</th><th>' + e('gate.th.points') + '</th><th id="th-beats-v3">' + e('gate.th.beats_v3') + '</th><th>' + e('gate.th.beats_flat') + '</th><th id="th-bias">' + e('gate.th.within') + '</th></tr></thead>',
       '        <tbody id="gate-body"></tbody>',
       '      </table>',
       '    </div>',
@@ -828,8 +828,14 @@
     }
     $('gate-window').textContent = win;
     var body = $('gate-body');
+    // Issue #1904: with no v3 prediction in any row (v3 off, or nothing recorded yet) the v3 columns are left out.
+    var showV3 = rows.some(function (r) { return r.v3 != null; });
+    $('th-v3').hidden = !showV3;
+    $('th-beats-v3').hidden = !showV3;
+    var cols = showV3 ? 11 : 9;
+    var fullRow = '<tr><td class="na" colspan="' + cols + '">';
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="11" class="na">' + esc(T('gate.none')) + '</td></tr>';
+      body.innerHTML = fullRow + esc(T('gate.none')) + '</td></tr>';
       $('gate-verdict').textContent = T('gate.verdict_none');
       $('gate-verdict').className = 'verdict';
       return;
@@ -848,27 +854,31 @@
       var n = r.n == null ? 0 : r.n;
       if (r.scored === false) unscored++;
       if (r.scored === false && n < minN) {
-        return '<tr' + why + '>' + head + '<td class="na" colspan="8">' + esc(T('gate.not_enough', { n: n, min: minN })) + '</td></tr>';
+        return '<tr' + why + '>' + head + '<td class="na" colspan="' + (cols - 3) + '">' + esc(T('gate.not_enough', { n: n, min: minN })) + '</td></tr>';
       }
       var v3 = r.v3_state === 'collecting' ? '<td class="na">' + esc(T('gate.collecting')) + '</td>'
         : r.v3_state === 'off' ? '<td class="na">' + esc(T('gate.v3_off')) + '</td>' : '<td>' + fnum(r.v3) + '</td>';
       if (r.scored === false && r.v3_state !== 'collecting' && r.v3_state !== 'off') {
-        return '<tr' + why + '>' + head + '<td>—</td><td>—</td><td>—</td><td>—</td><td>' + esc(nf(n, 0)) + '</td><td class="na" colspan="3">' + esc(T('gate.not_scored')) + '</td></tr>';
+        return '<tr' + why + '>' + head + '<td>—</td>' + (showV3 ? '<td>—</td>' : '') + '<td>—</td><td>—</td><td>' + esc(nf(n, 0)) + '</td><td class="na" colspan="' + (showV3 ? 3 : 2) + '">' + esc(T('gate.not_scored')) + '</td></tr>';
       }
       // The server's judgement (beats_v3 / beats_flat / bias_ok) is authoritative; an older payload falls back here.
       var c1 = r.beats_v3 !== undefined ? r.beats_v3 : (r.v3 == null ? null : r.v4 < r.v3);
       var c2 = r.beats_flat !== undefined ? r.beats_flat : r.v4 < r.flat;
       var c3 = r.bias_ok !== undefined ? r.bias_ok : Math.abs(r.bias) <= lim;
-      return '<tr' + why + '>' + head + '<td style="font-weight:600">' + fnum(r.v4) + '</td>' + v3 + '<td>' + fnum(r.flat) + '</td><td>' + fbias(r.bias).replace(' ' + unit(), '') + '</td><td>' + esc(nf(n, 0)) + '</td>' + cell(c1) + cell(c2) + cell(c3) + '</tr>';
+      return '<tr' + why + '>' + head + '<td style="font-weight:600">' + fnum(r.v4) + '</td>' + (showV3 ? v3 : '') + '<td>' + fnum(r.flat) + '</td><td>' + fbias(r.bias).replace(' ' + unit(), '') + '</td><td>' + esc(nf(n, 0)) + '</td>' + (showV3 ? cell(c1) : '') + cell(c2) + cell(c3) + '</tr>';
     }).join('');
-    // Descriptive only: how many scored rows v4 beats both v3 and "no change" on. No ready / not-ready language.
     var v = $('gate-verdict');
     v.className = 'verdict';
-    if (gateSummary && gateSummary.scored != null) {
-      v.textContent = T('gate.verdict', { passed: gateSummary.passed, scored: gateSummary.scored, unscored: unscored });
-    } else {
-      v.textContent = unscored ? T('gate.verdict_unscored', { n: unscored }) : '';
-    }
+    v.textContent = gateVerdict(gateSummary, unscored);
+  }
+  // Descriptive only: how many scored rows v4 beats "no change" (and v3, where v3 was judged) on. No ready / not-ready
+  // language. Issue #1904: worded against "no change" only when no scored row had v3 predictions, says how many had
+  // them when only some did, and with nothing scored just says how many rows are not scored yet (never "0 of 0").
+  function gateVerdict(g, unscored) {
+    if (!g || g.scored == null || !g.scored) return unscored ? T('gate.verdict_unscored', { n: unscored }) : '';
+    var p = { passed: g.passed, scored: g.scored, unscored: unscored, with_v3: g.with_v3 };
+    if (g.with_v3 == null || g.with_v3 >= g.scored) return T('gate.verdict', p);
+    return T(g.with_v3 ? 'gate.verdict_partial_v3' : 'gate.verdict_flat', p);
   }
 
 
@@ -909,5 +919,5 @@
     S.zone = z; S.before = null; S.zoom = null; S.sensors = []; S.sensor = CA_SENSOR; S.data = null;
     load();
   }
-  window.CAPredictionAccuracy = { mount: mount, setZone: setZone, zone: function () { return S.zone; } };
+  window.CAPredictionAccuracy = { mount: mount, setZone: setZone, zone: function () { return S.zone; }, gateVerdict: gateVerdict };
 })();

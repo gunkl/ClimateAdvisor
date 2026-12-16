@@ -541,15 +541,18 @@ def live_scorecard(
 
     * v4: the live archive (``archive``), value written ``lead`` ahead;
     * v3: at 4 h the chart log's ``pred_indoor`` (its first-write-wins 4 h archive), else / at other leads its own
-      look-ahead archive (``v3_archive``). With no v3 point at all in the row the row is scored on v4 and "no change"
-      only and v3 reads ``collecting`` (``off`` when v3 is neither the main nor the comparison engine).
+      look-ahead archive (``v3_archive``). With no v3 point at all in the row v3 reads ``collecting`` (``off`` when
+      v3 is neither the main nor the comparison engine).
 
-    As in the backtest, a row's MAEs are taken over the SAME points (v4, v3 and "no change" all present, or v4 and
-    "no change" while v3 is collecting); ``coverage`` is the share of the row's points v4 answered. ``pass`` =
-    scored AND v4 < v3 AND v4 < "no change" AND |bias| <= ``SCORECARD_BIAS_LIMIT_F`` AND coverage >=
-    ``SCORECARD_MIN_COVERAGE``; ``scored`` needs n >= ``SCORECARD_MIN_N`` and all three MAEs, else ``reasons`` says
-    why ("not enough data yet", "v3 still collecting"). Errors are predicted - actual (positive = too warm); the
-    row values are converted to ``unit`` here, the pass rule is judged in degrees F. Pure; never reads a file.
+    v4 and "no change" are scored over the SAME points (both present, ``n``); ``coverage`` is the share of the row's
+    points v4 answered. Issue #1904: v3 is compared with v4 only over the points that have a v3 prediction
+    (``n_v3``), and only with at least ``SCORECARD_MIN_N`` of them; otherwise ``beats_v3`` is ``None`` and the row is
+    judged against "no change" only. ``pass`` = scored AND v4 < v3 (where judged) AND v4 < "no change" AND |bias| <=
+    ``SCORECARD_BIAS_LIMIT_F`` AND coverage >= ``SCORECARD_MIN_COVERAGE``; ``scored`` needs n >= ``SCORECARD_MIN_N``
+    and both MAEs. ``reasons`` says why a row is not scored or fails, plus a note while v3 is collecting or off (a
+    note, never a failure). The summary's ``with_v3`` counts the scored rows judged against v3. Errors are predicted
+    - actual (positive = too warm); the row values are converted to ``unit`` here, the pass rule is judged in degrees
+    F. Pure; never reads a file.
 
     ``chart`` (Issue #1730, optional) is the page's ``_ChartRows``: the reads below then cover only their window of the
     log, found by bisection; without it every row is read, with the same answer.
@@ -616,6 +619,8 @@ def live_scorecard(
         "min_n": SCORECARD_MIN_N,
         "passed": sum(1 for r in rows if r["pass"]),
         "scored": sum(1 for r in rows if r["scored"]),
+        # Issue #1904: how many scored rows were also judged against v3 (0 = against "no change" only)
+        "with_v3": sum(1 for r in rows if r["scored"] and r["beats_v3"] is not None),
         "total": len(rows),
     }
     return out, summary
@@ -628,28 +633,39 @@ def _score_row(
     points: list[tuple[float, float, float | None, float | None]],
     v3_running: bool,
 ) -> dict[str, Any]:
-    """One DP-8 row from ``(actual, flat, v4, v3)`` points (degrees F); see ``live_scorecard``."""
-    with_v3 = [p for p in points if p[3] is not None]
-    v3_state = "ok" if with_v3 else ("collecting" if v3_running else "off")
-    base = with_v3 if with_v3 else points
-    common = [p for p in base if p[2] is not None]
-    n = len(common)
-    coverage = round(n / len(base), 3) if base else None
+    """One DP-8 row from ``(actual, flat, v4, v3)`` points (degrees F); see ``live_scorecard``.
 
-    def mae(idx: int) -> float | None:
-        errs = [abs(v - p[0]) for p in common if (v := p[idx]) is not None]
+    Issue #1904: v4 and "no change" are scored over every point v4 answered (``n``); v3 is compared only over the
+    points that have a v3 prediction (``n_v3``), and only when there are at least ``SCORECARD_MIN_N`` of them. A row
+    without that (v3 off, still collecting, or too few v3 points) is judged against "no change" only: ``beats_v3`` is
+    ``None`` and v3 never blocks ``scored`` or ``pass``.
+    """
+    has_v3_point = any(p[3] is not None for p in points)
+    v3_state = "ok" if has_v3_point else ("collecting" if v3_running else "off")
+    common = [p for p in points if p[2] is not None]
+    n = len(common)
+    coverage = round(n / len(points), 3) if points else None
+    with_v3 = [p for p in common if p[3] is not None]
+    n_v3 = len(with_v3)
+
+    def mae(pts: list[tuple[float, float, float | None, float | None]], idx: int) -> float | None:
+        errs = [abs(v - p[0]) for p in pts if (v := p[idx]) is not None]
         return round(sum(errs) / len(errs), 3) if errs else None
 
-    v4, flat = mae(2), mae(1)
-    v3 = mae(3) if with_v3 else None
+    v4, flat = mae(common, 2), mae(common, 1)
+    v3 = mae(with_v3, 3)
+    v3_judged = n_v3 >= SCORECARD_MIN_N and v3 is not None
+    v4_on_v3 = mae(with_v3, 2) if v3_judged else None
     bias = round(sum(cast(float, p[2]) - p[0] for p in common) / n, 3) if n else None
-    beats_v3 = (v4 < v3) if v4 is not None and v3 is not None else None
+    beats_v3 = (v4_on_v3 < v3) if v3_judged and v4_on_v3 is not None and v3 is not None else None
     beats_flat = (v4 < flat) if v4 is not None and flat is not None else None
     bias_ok = abs(bias) <= SCORECARD_BIAS_LIMIT_F if bias is not None else None
-    scored = n >= SCORECARD_MIN_N and v4 is not None and flat is not None and v3 is not None
+    scored = n >= SCORECARD_MIN_N and v4 is not None and flat is not None
     # Issue #1341: each reason is a catalog message (status.pa_reason.*); `reasons` stays the English text of the same
-    # messages and `reasons_msg` carries them for the dashboard to render in the viewer's language.
+    # messages and `reasons_msg` carries them for the dashboard to render in the viewer's language. Issue #1904: the
+    # v3 notes (collecting / off) explain an empty v3 cell; they never fail the row.
     reason_msgs: list[i18n.Msg] = []
+    fails = False
     if n < SCORECARD_MIN_N:
         reason_msgs.append(i18n.Msg("status.pa_reason.not_enough_data", n=n, need=SCORECARD_MIN_N))
     if v3_state == "collecting":
@@ -657,15 +673,19 @@ def _score_row(
     elif v3_state == "off":
         reason_msgs.append(i18n.Msg("status.pa_reason.v3_off"))
     if scored:
-        if not beats_v3:
+        if beats_v3 is False:
+            fails = True
             reason_msgs.append(i18n.Msg("status.pa_reason.v4_not_better_v3"))
         if not beats_flat:
+            fails = True
             reason_msgs.append(i18n.Msg("status.pa_reason.v4_not_better_flat"))
         if not bias_ok:
+            fails = True
             reason_msgs.append(
                 i18n.Msg("status.pa_reason.bias_over", bias=abs(bias or 0.0), limit=SCORECARD_BIAS_LIMIT_F)
             )
         if coverage is not None and coverage < SCORECARD_MIN_COVERAGE:
+            fails = True
             reason_msgs.append(i18n.Msg("status.pa_reason.coverage_low", coverage=coverage, min=SCORECARD_MIN_COVERAGE))
     reasons: list[str] = [i18n.render_en(m) for m in reason_msgs]
     return {
@@ -678,13 +698,14 @@ def _score_row(
         "flat": flat,
         "bias": bias,
         "n": n,
+        "n_v3": n_v3,
         "coverage": coverage,
         "v3_state": v3_state,
         "beats_v3": beats_v3,
         "beats_flat": beats_flat,
         "bias_ok": bias_ok,
         "scored": scored,
-        "pass": scored and not reasons,
+        "pass": scored and not fails,
         "reasons": reasons,
         "reasons_msg": [m.to_wire() for m in reason_msgs],
     }

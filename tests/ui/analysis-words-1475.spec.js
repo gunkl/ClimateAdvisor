@@ -51,23 +51,28 @@ async function openAnalysis(page, opts) {
     await route.fulfill({ response: resp, body: JSON.stringify(body) });
   });
   await page.goto('/new_dashboard.html#analysis');
-  await page.waitForSelector('#an-days table', { timeout: 8000 });
+  await page.waitForSelector('#an-days table.days3', { state: 'attached', timeout: 8000 });
+  // Analysis redesign: Days and the other detail rows start closed; open the ones these checks read
+  for (const id of opts.open || ['an-d-days']) await page.locator('#' + id + ' > summary').click();
 }
 const tile = (page, label) => page.locator('#an-kpis .tile').filter({ has: page.locator('.l', { hasText: new RegExp('^' + label + '$') }) });
-const cells = (page, label) => page.locator('#an-days tr').filter({ has: page.locator('th', { hasText: new RegExp('^' + label + '$') }) }).locator('td');
+const cells = (page, label) => page.locator('#an-days .days-desk tr').filter({ has: page.locator('th', { hasText: new RegExp('^' + label + '$') }) }).locator('td');
 
 test.describe('Analysis tab in words (#1475)', () => {
-  test('headline tiles: the 14-day window, 30-day promises (#1490), and the main engine\'s own 4 h miss', async ({ page }) => {
+  test('headline tiles: the 14-day window, 30-day promises (#1490); the main engine\'s own 4 h miss heads Prediction accuracy', async ({ page }) => {
     await openAnalysis(page);
-    await expect(tile(page, 'Comfort score').locator('.n')).toHaveText('last 14 days (91 recorded)');
+    await expect(page.locator('#an-kpis .tile')).toHaveCount(5);
+    await expect(tile(page, 'Comfort score, last 14 days').locator('.n')).toHaveText('of the time in your comfort range · 91 days recorded');
     await expect(tile(page, 'Window advice followed').locator('.n')).toHaveText('13 days with advice, last 14 days');
     await expect(tile(page, 'Manual changes').locator('.n')).toHaveText('last 14 days · 0 today');
-    await expect(tile(page, 'Promises missed').locator('.n')).toHaveText(/^last 30 days · last /);
+    await expect(tile(page, 'Promises missed').locator('.n')).toHaveText('last 30 days · see which');
     await expect(tile(page, 'Promises missed').locator('.n')).not.toContainText('24 h');
-    await expect(tile(page, 'Prediction error, 4 h').locator('.v')).toHaveText('0.5°');
-    await expect(tile(page, 'Prediction error, 4 h').locator('.n')).toHaveText('Standard model (v4), last 24 h · runs +0.2° warm');
-    await expect(page.locator('#an-compliance')).toContainText('Over the last 14 of 91 recorded days');
-    await expect(page.locator('#an-compliance')).not.toContainText('in total');
+    await expect(page.locator('#an-acc-sum')).toHaveText('Misses by 0.5° on average, 4 hours ahead · Standard model (v4), last 24 h · runs 0.2° warm');
+    // the tile opens the Promises missed row, on this page
+    await tile(page, 'Promises missed').click();
+    await expect(page.locator('#an-d-prom')).toHaveAttribute('open', '');
+    await expect(page.locator('#an-promises')).toContainText('Keep the house in your comfort range');
+    await expect(page).toHaveURL(/new_dashboard\.html#analysis$/);
   });
 
   test('today\'s window advice says what holds now; the opened row says whether it counted', async ({ page }) => {
@@ -88,7 +93,7 @@ test.describe('Analysis tab in words (#1475)', () => {
 
   test('days table: recommended mode, the runtime split, today so far, and why a cell is empty', async ({ page }) => {
     await openAnalysis(page);
-    await expect(cells(page, 'Recommended HVAC mode').nth(0)).toHaveText('off');
+    await expect(cells(page, 'Plan for the system').nth(0)).toHaveText('off');
     await expect(cells(page, 'HVAC runtime').nth(0)).toHaveText('43 min (heat/cool split not recorded for the whole day)');
     await expect(cells(page, 'HVAC runtime').nth(1)).toHaveText('0 min (heat 0 · cool 0)');
     await expect(cells(page, 'High / low \\(forecast → observed\\)').nth(1)).toHaveText('68 / 49 · so far 67 / 52');
@@ -96,8 +101,8 @@ test.describe('Analysis tab in words (#1475)', () => {
     await expect(cells(page, 'Avg indoor · minutes outside comfort').nth(1)).toHaveText('67.1°F so far · 22 min (2% of day)');
     await expect(cells(page, 'Night setback').nth(0)).toHaveText('not recorded');
     await expect(cells(page, 'Night setback').nth(1)).toHaveText('after bedtime');
-    await expect(cells(page, 'Pre-conditioning').nth(0)).toHaveText('not recorded');
-    await expect(cells(page, 'Pre-conditioning').nth(2)).toHaveText('no');
+    await expect(cells(page, 'Warm-up or cool-down ahead of time').nth(0)).toHaveText('not recorded');
+    await expect(cells(page, 'Warm-up or cool-down ahead of time').nth(2)).toHaveText('no');
     await expect(cells(page, 'Estimated cost').nth(0)).toHaveText('set an energy rate in Settings');
   });
 
@@ -113,9 +118,9 @@ test.describe('Analysis tab in words (#1475)', () => {
   });
 
   test('the look-ahead bars say they are v3\'s log when v4 is the main engine; promises are the last 30 days (#1490)', async ({ page }) => {
-    await openAnalysis(page, { promises: null });
-    await expect(page.locator('#an-promises')).toHaveText('None missed in the last 30 days.');
-    await expect(page.locator('h3', { hasText: 'Household promises missed' })).toContainText('last 30 days');
+    await openAnalysis(page, { promises: null, open: ['an-d-prom'] });
+    await expect(page.locator('#an-promises .empty')).toHaveText('None missed in the last 30 days.');
+    await expect(page.locator('#an-prom-sum')).toHaveText('none in the last 30 days');
     await expect(tile(page, 'Promises missed').locator('.n')).toHaveText('none in the last 30 days');
   });
 });

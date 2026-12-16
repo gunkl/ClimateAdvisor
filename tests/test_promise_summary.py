@@ -121,10 +121,12 @@ class TestDashboardLine:
         assert "ND.th(B + 'promise_item'" in block and "ND.text(p, 'label')" in block
 
     def test_analysis_lists_the_promises_escaped_with_an_empty_state(self):
-        i = _ND_ANALYSIS.index("pr.innerHTML = ps && ps.promises && ps.promises.length")
-        block = _ND_ANALYSIS[i : i + 900]
-        assert "esc(String(p.label || p.promise)" in block
-        assert "esc(p.last_hit ?" in block
+        # Analysis redesign: every miss of the last 30 days, each line escaped; behaviour in
+        # tests/analysis_redesign.mjs
+        i = _ND_ANALYSIS.index("function renderPromises()")
+        block = _ND_ANALYSIS[i : _ND_ANALYSIS.index("// ---------- suggestions", i)]
+        assert "esc(promName(k))" in block
+        assert "esc(what || T('prom.no_detail'))" in _ND_ANALYSIS
         assert "T('promises.none')" in block  # nothing at all missed: one empty line
 
     def test_coordinator_data_dict_exposes_the_summary(self):

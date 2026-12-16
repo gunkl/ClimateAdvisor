@@ -10,6 +10,7 @@ async function open(page, hash) {
   await page.waitForLoadState('networkidle');
 }
 const section = (page) => page.locator('#analysis-rooms');
+const howToggle = (page) => section(page).locator('details:has(#an-rooms-how) > summary');
 
 test.describe('Rooms panel', () => {
   test('lists each room with its numbers and register advice, both seasons apart', async ({ page }) => {
@@ -21,7 +22,7 @@ test.describe('Rooms panel', () => {
     const office = rows.nth(0);
     await expect(office).toContainText('66.4°F');
     await expect(office).toContainText('Heat needed');
-    await expect(office).toContainText('-2.3°F');
+    await expect(office).toContainText('2.3°F cooler than the main sensor while heating');
     await expect(office).toContainText('Heating: Open the register more (more airflow)');
     await expect(office).toContainText('Cooling: Still learning');
     await expect(rows.nth(1)).toContainText('Heating: Close the register a bit (less airflow)');
@@ -34,15 +35,15 @@ test.describe('Rooms panel', () => {
   test('says it is advice and that Climate Advisor never moves registers', async ({ page }) => {
     await open(page);
     await expect(section(page)).toContainText('Advice only. Climate Advisor never moves a register, vent or damper');
-    await section(page).locator('summary').click();
+    await howToggle(page).click();
     await expect(section(page).locator('#an-rooms-how')).toContainText('1.5°F or more away from the main sensor');
   });
 
   test('is accessible: a captioned table with column and row headers and labelled sparklines', async ({ page }) => {
     await open(page);
-    await expect(section(page).locator('caption')).toHaveText(/Rooms in this zone/);
-    await expect(section(page).locator('thead th[scope="col"]')).toHaveCount(7);
-    await expect(section(page).locator('tbody th[scope="row"]')).toHaveCount(4);
+    await expect(section(page).locator('table.rooms-main caption')).toHaveText(/Rooms in this zone/);
+    await expect(section(page).locator('table.rooms-main thead th[scope="col"]')).toHaveCount(5);
+    await expect(section(page).locator('table.rooms-main tbody th[scope="row"]')).toHaveCount(4);
     await expect(section(page).locator('svg.spark').first()).toHaveAttribute('role', 'img');
     await expect(section(page).locator('svg.spark').first()).toHaveAttribute('aria-label', /Office: temperature over the last 7 days/);
     await expect(section(page).locator('#an-rooms-h')).toBeVisible();
@@ -78,9 +79,9 @@ test.describe('Rooms panel', () => {
       await route.fulfill({ response: resp, body: JSON.stringify(body) });
     });
     await open(page);
-    await expect(section(page).locator('tbody tr').nth(0)).toContainText('19.1°C');
-    await expect(section(page).locator('tbody tr').nth(0)).toContainText('-1.3°C');
-    await section(page).locator('summary').click();
+    await expect(section(page).locator('table.rooms-main tbody tr').nth(0)).toContainText('19.1°C');
+    await expect(section(page).locator('table.rooms-main tbody tr').nth(0)).toContainText('1.3°C cooler than the main sensor');
+    await howToggle(page).click();
     await expect(section(page).locator('#an-rooms-how')).toContainText('0.8°C or more');
   });
 
@@ -98,7 +99,7 @@ test.describe('Rooms panel', () => {
   test('is translated: German words, and right to left for Arabic', async ({ page }) => {
     await open(page, '?lang=de#analysis');
     await expect(section(page).locator('h2')).toHaveText('Räume');
-    await expect(section(page).locator('tbody tr').nth(0)).toContainText('Heizen: Auslass weiter öffnen');
+    await expect(section(page).locator('table.rooms-main tbody tr').nth(0)).toContainText('Heizen: Auslass weiter öffnen');
     await page.goto('/new_dashboard.html?lang=ar#analysis');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(section(page).locator('h2')).toHaveText('الغرف');
@@ -106,7 +107,7 @@ test.describe('Rooms panel', () => {
 
   test('keyboard: the table is reachable by tabbing and the details toggle opens with Enter', async ({ page }) => {
     await open(page);
-    await section(page).locator('summary').focus();
+    await howToggle(page).focus();
     await page.keyboard.press('Enter');
     await expect(section(page).locator('#an-rooms-how')).toBeVisible();
   });

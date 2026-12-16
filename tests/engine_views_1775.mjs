@@ -70,7 +70,8 @@ async function kpis(acc, engines) {
   const b = await boot('nd_analysis.js', { learning: LEARNING, engines, prediction_accuracy: acc }, 'celsius');
   b.mods.analysis.refresh();
   await tick();
-  return plain(b.els['an-kpis'].innerHTML);
+  // the main model's 4 h miss is the summary line of the Prediction accuracy row (it used to be a headline tile)
+  return b.els['an-acc-sum'].textContent;
 }
 const SCORES = { leads: { '4h': { n: 40, emitter_mae: 0.42, emitter_bias: 0.1, v4_mae: 0.5, v4_bias: -0.2 } } };
 
@@ -85,7 +86,7 @@ await check('an emitter primary with nothing scored yet says so instead of showi
   for (const eng of [{}, { emitter: { scores: null } }, { emitter: { scores: { leads: { '4h': { n: 0, emitter_mae: null } } } } }]) {
     const text = await kpis({ primary_engine: 'emitter', stats: { v4_mae: 0.9, v4_bias: 0.3 } }, eng);
     assert.doesNotMatch(text, /0\.9°/, text);
-    assert.match(text, /Prediction error, 4 h\W+—/, text);
+    assert.match(text, /^not enough data yet$/, text);
   }
 });
 

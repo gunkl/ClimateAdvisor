@@ -49,8 +49,11 @@ await check('the advice words match the guide: open the register more, close it 
   assert.match(text, /Heating: Open the register more \(more airflow\)/, text);
   assert.match(text, /Heating: Close the register a bit \(less airflow\)/, text);
   assert.match(text, /Heating: Balanced, leave it as it is/, text);
-  assert.match(text, /-2\.1°F \(12\.3\s?h observed\)/, text);
-  assert.match(text, /\+2\.0°F/, text);
+  // the gap to the main sensor is said in words (cooler / warmer), never as a signed "offset"
+  assert.match(text, /2\.1°F cooler than the main sensor while heating \(12\.3\s?h seen\)/, text);
+  assert.match(text, /2\.0°F warmer than the main sensor while heating/, text);
+  assert.match(text, /About the same as the main sensor while heating/, text);
+  assert.doesNotMatch(text, /offset/i, text);
 });
 
 await check('heating and cooling are shown separately, each with its own advice', async () => {
@@ -86,15 +89,15 @@ await check('Celsius zones show the unit the API sent', async () => {
   const b = await boot();
   const text = plain(b.rooms.html(payload([room({ temperature: 20.5, heating: block(9, -0.9, 'open_more') })], { unit: 'celsius', limit: 0.8 })));
   assert.match(text, /20\.5°C/, text);
-  assert.match(text, /-0\.9°C \(9\s?h observed\)/, text);
+  assert.match(text, /0\.9°C cooler than the main sensor while heating \(9\s?h seen\)/, text);
 });
 
 await check('table is accessible: caption, column and row headers, an aria-labelled sparkline', async () => {
   const b = await boot();
   const html = b.rooms.html(payload([room({ name: 'Office', trend: [60, 61, null, 63, 64] })]));
   assert.match(html, /<caption class="sr-only">Rooms in this zone/, html);
-  assert.equal((html.match(/<th scope="col">/g) || []).length, 7);
-  assert.match(html, /<th scope="row">Office<\/th>/, html);
+  assert.equal((html.match(/<th scope="col"/g) || []).length, 5);
+  assert.match(html, /<th scope="row" class="rn">Office<\/th>/, html);
   assert.match(html, /<svg class="spark"[^>]*role="img" aria-label="Office: temperature over the last 7 days, from 60\.0°F to 64\.0°F"/, html);
   assert.equal((html.match(/<polyline/g) || []).length, 2, 'a gap breaks the line');
 });
@@ -210,43 +213,47 @@ await check('the valve wording is translated (no English left in German)', async
 
 await check('the table caption names valve advice for radiators / underfloor and register advice otherwise', async () => {
   const b = await boot();
-  assert.match(b.rooms.html(payload([room({})], { heating_system: 'radiators' })), /<caption class="sr-only">[^<]*valve advice</);
-  assert.match(b.rooms.html(payload([room({})], { heating_system: 'forced_air' })), /<caption class="sr-only">[^<]*register advice</);
+  assert.match(b.rooms.html(payload([room({})], { heating_system: 'radiators' })), /<caption class="sr-only">[^<]*valve advice/);
+  assert.match(b.rooms.html(payload([room({})], { heating_system: 'forced_air' })), /<caption class="sr-only">[^<]*register advice/);
 });
 
-await check('the offset columns say what they are, and Advice comes right after Comfort', async () => {
+await check('the columns: Room, Now, Today, Advice (with the gap to the main sensor inside), Trend', async () => {
   const b = await boot();
   const html = b.rooms.html(payload([room({})]));
-  const heads = [...html.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1]);
-  assert.deepEqual(heads, ['Room', 'Now', 'Comfort', 'Advice', 'Offset while heating', 'Offset while cooling', 'Trend']);
+  const heads = [...html.matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+  assert.deepEqual(heads, ['Room', 'Now', 'Today', 'Advice', 'Trend']);
 });
 
 await check('a zero offset never shows a minus sign or a plus sign', async () => {
   const b = await boot();
   const text = plain(b.rooms.html(payload([room({ heating: block(8, -0.04, 'balanced'), cooling: block(8, 0.02, 'balanced') })])));
-  assert.match(text, /0\.0°F \(8\s?h observed\)/, text);
+  assert.match(text, /About the same as the main sensor while heating \(8\s?h seen\)/, text);
   assert.doesNotMatch(text, /[-+]0\.0/, text);
 });
 
-await check('#1353 step 4: the changes to make first are listed above the table, with why when the runs tell', async () => {
+await check('#1353 step 4: rooms to change come first, each with why when the runs tell', async () => {
   const b = await boot();
-  const html = b.rooms.html(payload([room({ heating: block(12, -3.2, 'open_more') })], {
+  const html = b.rooms.html(payload([
+    room({ id: 'h', name: 'Hall', heating: block(12, 0.2, 'balanced') }),
+    room({ id: 'r1', name: 'Office <b>', heating: block(12, -3.2, 'open_more') }),
+    room({ id: 'r2', name: 'Den', cooling: block(12, -2.0, 'close_a_bit') }),
+  ], {
     suggestions: [
       { room_id: 'r1', room: 'Office <b>', season: 'heating', advice: 'open_more', offset: -3.2, pattern: 'grows_on_long_runs' },
       { room_id: 'r2', room: 'Den', season: 'cooling', advice: 'close_a_bit', offset: -2.0, pattern: 'steady' },
     ],
   }));
   const text = plain(html);
-  assert.ok(html.indexOf('rooms-top') < html.indexOf('<table'), 'the list comes first');
-  assert.match(text, /Start with these/, text);
-  assert.match(text, /Office &lt;b&gt;, Heating: Open the register more \(more airflow\); offset -3\.2°F/, text);
+  assert.doesNotMatch(html, /rooms-top|Start with these/, 'no separate list: the table leads with the rooms to change');
+  assert.ok(html.indexOf('Office &lt;b&gt;') < html.indexOf('>Hall<'), 'a room to change is ranked above a balanced one');
+  assert.ok(html.indexOf('>Den<') < html.indexOf('>Hall<'), text);
+  assert.match(text, /Heating: Open the register more \(more airflow\)/, text);
+  assert.match(text, /3\.2°F cooler than the main sensor while heating/, text);
   assert.match(text, /The gap grows on long runs/, text);
-  assert.match(text, /Den, Cooling: Close the register a bit/, text);
+  assert.match(text, /Cooling: Close the register a bit/, text);
   assert.match(text, /check the register, or look for something blocking it/, text);
-  const none = b.rooms.html(payload([room({ heating: block(12, 0.2, 'balanced') })], { suggestions: [] }));
-  assert.doesNotMatch(none, /rooms-top/);
-  const noWhy = b.rooms.html(payload([room({})], { suggestions: [{ room: 'Hall', season: 'heating', advice: 'open_more', offset: -2, pattern: null }] }));
-  assert.doesNotMatch(noWhy, /class="why"/);
+  const noWhy = b.rooms.html(payload([room({ heating: block(12, -2, 'open_more') })], { suggestions: [{ room: 'Office', season: 'heating', advice: 'open_more', offset: -2, pattern: null }] }));
+  assert.doesNotMatch(noWhy, /The gap grows|check the register/);
 });
 
 await check('#1587 step 2: an empty room says so, and the minutes outside its own target today show when there are some', async () => {
@@ -370,30 +377,31 @@ const steer = (over) => Object.assign({
   ]),
 }, over);
 
-await check('steering on: the group, the rooms that count, the combined reading, the push and the 24-hour lines', async () => {
+await check('steering on: one sentence says who steers, the setup table marks who steers now, one shaded 24-hour chart', async () => {
   const b = await boot();
   const html = b.rooms.html(payload(steerRooms, { steering: steer() }));
   const text = plain(html);
-  assert.match(text, /Steering the thermostat/, text);
-  assert.match(text, /On: the heating group is steering the thermostat\./, text);
-  assert.match(text, /Pushed as far as it is allowed to go\./, text);
-  assert.match(text, /Heating group: 64\.0°F combined, target 68\.0°F/, text);
-  assert.doesNotMatch(text, /Cooling group:/, 'only the group steering is shown: ' + text);
-  assert.match(text, /Thermostat set to 72\.0°F, normal comfort target 68\.0°F: pushed \+4\.0°F/, text);
-  assert.match(text, /Living Heating High Yes 0\.0°F Counts/, text);
+  assert.ok(html.indexOf('rooms-steer-now') < html.indexOf('<table'), 'the steering sentence leads the card');
+  assert.match(text, /Steering: Living — thermostat set to 72\.0°F, pushed 4\.0°F above the normal target of 68\.0°F \(the most allowed\)\./, text);
+  assert.match(text, /Their combined reading is 64\.0°F, below their target of 68\.0°F\./, text);
+  assert.match(html, /<tr data-room="a" class="steering-now has-tag"><th scope="row" class="rn">Living<br><span class="tag">Steering now<\/span>/, html);
+  assert.match(text, /Steering setup and last 24 hours 3 rooms/, text);
+  assert.match(text, /Living Heating High Yes 0\.0°F Steering/, text);
   assert.match(text, /Kitchen Heating Normal No -2\.0°F Not counted now/, text);
   assert.match(text, /Upstairs Cooling Low — \+1\.5°F In the other group/, text);
   assert.match(html, /data-room="a" data-status="counts"/);
-  assert.match(text, /Push, last 24 hours 0\.0°F to \+4\.0°F/, text);
-  assert.match(text, /Thermostat setting, last 24 hours 68\.0°F to 72\.0°F/, text);
-  assert.match(html, /id="rooms-steer-push-line"[\s\S]*aria-label="How far the thermostat was pushed from the normal target over the last 24 hours, from 0\.0°F to \+4\.0°F"/);
-  assert.match(html, /<path [^>]*d="M0\.0 [\d.]+ H220\.0 V[\d.]+ H225\.0 V[\d.]+ H240"/, 'a stepped line placed by time: ' + html);
-  assert.match(text.replace(/&#39;/g, "'"), /The push shows only the rooms' steering, not the bedroom sensor's at night/, text);
+  assert.match(text, /Target offset: how much warmer or cooler/, text);
+  assert.doesNotMatch(html, /rooms-steer-off/, 'steering is on: no off note');
+  assert.match(text, /Thermostat setting, last 24 hours · 68\.0°F to 72\.0°F/, text);
+  assert.match(html, /d="M34\.0 [\d.]+ H552\.8 V[\d.]+ H564\.6 V[\d.]+ H600\.0"/, 'a stepped line placed by time: ' + html);
+  assert.equal((html.match(/<rect /g) || []).length, 2, 'shaded where the rooms pushed');
+  assert.match(text, /Shaded: the rooms were pushing the thermostat\./, text);
   assert.doesNotMatch(html, /rooms-steer-history-gap/, 'every point recorded: no gap note ' + html);
+  assert.equal((html.match(/<svg[^>]*role="img"[^>]*aria-label="The thermostat setting/g) || []).length, 1, 'one chart');
 });
 
-// Issue #1903 follow-up: points from before the rooms' push was recorded (push null) are a gap, never 0.
-await check("steering: the rooms' push before it was recorded is a gap with a note; none yet keeps the setting line", async () => {
+// Issue #1903 follow-up: points from before the rooms' push was recorded (push null) are never read as "not pushed".
+await check("steering: a point with no recorded push is left unshaded with a note; the setting line is still drawn", async () => {
   const b = await boot();
   const html = b.rooms.html(payload(steerRooms, { steering: steer({ history: history([
     { ts: '2026-01-14T14:00:00+00:00', setpoint: 70.0, push: null },
@@ -401,25 +409,17 @@ await check("steering: the rooms' push before it was recorded is a gap with a no
     { ts: '2026-01-15T12:30:00+00:00', setpoint: 72.0, push: 4.0 },
   ]) }) }));
   const text = plain(html).replace(/&#39;/g, "'");
-  assert.match(html, /id="rooms-steer-push-line"[\s\S]*?<path [^>]*d="M220\.0 [\d.]+ H225\.0 V[\d.]+ H240"/, 'the push starts at its first recorded point: ' + html);
-  assert.match(text, /Push, last 24 hours 0\.0°F to \+4\.0°F/, "the range is the recorded values and 0: " + text);
-  assert.match(html, /id="rooms-steer-setpoint-line"[\s\S]*?d="M0\.0 /, 'the setting line still starts at the window start: ' + html);
+  assert.equal((html.match(/<rect /g) || []).length, 2, html);
+  assert.match(html, /d="M34\.0 /, 'the setting line still starts at the window start: ' + html);
   assert.match(text, /Times before the rooms' push was recorded are left blank\./, text);
-  // a gap in the middle ends the line and starts it again
-  const mid = b.rooms.html(payload(steerRooms, { steering: steer({ history: history([
-    { ts: '2026-01-14T14:00:00+00:00', setpoint: 68.0, push: 0 },
-    { ts: '2026-01-15T12:00:00+00:00', setpoint: 70.0, push: null },
-    { ts: '2026-01-15T12:30:00+00:00', setpoint: 72.0, push: 4.0 },
-  ]) }) }));
-  assert.match(mid, /id="rooms-steer-push-line"[\s\S]*?d="M0\.0 [\d.]+ H220\.0 M225\.0 [\d.]+ H240"/, mid);
-  // nothing recorded yet: the push figure says so, the setting line is still drawn
   const none = b.rooms.html(payload(steerRooms, { steering: steer({ history: history([
     { ts: '2026-01-14T14:00:00+00:00', setpoint: 68.0, push: null },
     { ts: '2026-01-15T12:30:00+00:00', setpoint: 72.0, push: null },
   ]) }) }));
   const noneText = plain(none).replace(/&#39;/g, "'");
-  assert.match(noneText, /The rooms' push has not been recorded yet\./, noneText);
-  assert.match(noneText, /Thermostat setting, last 24 hours 68\.0°F to 72\.0°F/, noneText);
+  assert.equal((none.match(/<rect /g) || []).length, 0, none);
+  assert.match(noneText, /Thermostat setting, last 24 hours · 68\.0°F to 72\.0°F/, noneText);
+  assert.match(noneText, /left blank/, noneText);
   assert.doesNotMatch(noneText, /No thermostat settings were recorded/, noneText);
   for (const lang of ['de', 'ar', 'ja', 'zh-Hant']) {
     const t = await boot({ lang });
@@ -428,16 +428,16 @@ await check("steering: the rooms' push before it was recorded is a gap with a no
       { ts: '2026-01-15T12:30:00+00:00', setpoint: 72.0, push: null },
     ]) }) }));
     assert.doesNotMatch(out, /dashboard\.rooms/, lang + ': ' + out);
-    assert.doesNotMatch(plain(out), /has not been recorded|left blank|shows only the rooms/, lang + ' is translated');
+    assert.doesNotMatch(plain(out), /left blank|Shaded:|Steering:/, lang + ' is translated');
   }
 });
 
-await check('steering off: every reason reads as a plain sentence, never a code', async () => {
+await check('steering off: every reason reads as a plain sentence, never a code, and no room is marked as steering', async () => {
   const b = await boot();
   const expected = {
-    automation_off: /Off now: Climate Advisor's automation is turned off\./,
-    observe_only: /Off now: this zone is set to observe only\./,
-    thermostat_mode: /Off now: the thermostat is not set to heat or cool\./,
+    automation_off: /Room steering is off: Climate Advisor's automation is turned off\./,
+    observe_only: /Room steering is off: this zone is set to observe only\./,
+    thermostat_mode: /Room steering is off: the thermostat is not set to heat or cool\./,
     occupant_change: /you changed the thermostat/, override: /a manual override is on/, away: /away or vacation/,
     door_window_pause: /paused for an open window or door/, fan: /a fan or open windows/, window_open: /a window or door is open/,
     debounce: /has just opened/, fireplace: /the fireplace is burning/, stand_down: /something else has the thermostat/,
@@ -447,24 +447,30 @@ await check('steering off: every reason reads as a plain sentence, never a code'
     some_new_code: /something else has the thermostat/,
   };
   for (const [reason, re] of Object.entries(expected)) {
-    const text = plain(b.rooms.html(payload(steerRooms, { steering: steer({ active: false, reason, loop_state: null, offset: 0, setpoint: 68.0 }) })));
+    const html = b.rooms.html(payload(steerRooms, { steering: steer({ active: false, reason, loop_state: null, offset: 0, setpoint: 68.0 }) }));
+    const text = plain(html);
     assert.match(text.replace(/&#39;/g, "'"), re, reason + ': ' + text);
-    assert.doesNotMatch(text, /On: the/, text);
+    assert.match(html, /id="rooms-steer-off"/, reason);
+    assert.doesNotMatch(html, /data-status=|Steering now/, reason + ': no room reads as steering ' + html);
+    // the steering line reads as "off" unless the bedroom sensor is the one in charge
+    if (reason === 'bedroom_sensor') assert.match(html, /data-who="bedroom"[^>]*>[\s\S]*bedroom sensor \(sleep\)[\s\S]*Room steering is off while you sleep\./, html);
+    else assert.match(html, /class="steer-now off"/, reason);
+    assert.doesNotMatch(text, /Not counted now|In the other group|Not steering at this time/, reason + ': ' + text);
   }
-  const text = plain(b.rooms.html(payload(steerRooms, { steering: steer({ active: false, reason: 'away', loop_state: 'gated', offset: 0, setpoint: 68.0 }) })));
-  assert.match(text, /Thermostat at the normal comfort target, 68\.0°F: not pushed/, text);
+  const away = plain(b.rooms.html(payload(steerRooms, { steering: steer({ active: false, reason: 'away', loop_state: 'gated', offset: 0, setpoint: 68.0 }) })));
+  assert.match(away, /Steering: the main thermostat, set to 68\.0°F\. Room steering is off while the home is set to away\./, away);
 });
 
-await check('steering off with no mode yet shows both groups; a room outside its hours is "not steering"', async () => {
+await check('steering off with no mode yet shows both groups as plain lines and no "right now" column', async () => {
   const b = await boot();
   const s = steer({ active: false, reason: 'starting', loop_state: null, group: null, comfort_target: null, setpoint: null, offset: 0,
     groups: { heating: group(null, 68.0, [], []), cooling: group(74.0, 76.0, ['c'], ['c']) } });
-  const text = plain(b.rooms.html(payload(steerRooms, { steering: s })));
+  const html = b.rooms.html(payload(steerRooms, { steering: s }));
+  const text = plain(html);
   assert.match(text, /Heating group: no combined reading now, target 68\.0°F/, text);
   assert.match(text, /Cooling group: 74\.0°F combined, target 76\.0°F/, text);
-  assert.match(text, /Living Heating High Yes 0\.0°F Not steering at this time/, text);
-  assert.match(text, /Upstairs Cooling Low — \+1\.5°F Counts/, text);
-  assert.doesNotMatch(text, /Thermostat set to|normal comfort target,/, 'no comfort target yet: no push line ' + text);
+  assert.match(text, /Living Heating High Yes 0\.0°F Kitchen/, text);
+  assert.equal((html.match(/rooms-steer-table[\s\S]*?<\/thead>/)[0].match(/<th scope="col"/g) || []).length, 5, html);
 });
 
 await check('steering: no history, Celsius, no section without steering, translated with no raw key', async () => {
@@ -473,18 +479,18 @@ await check('steering: no history, Celsius, no section without steering, transla
   assert.match(text, /No thermostat settings were recorded in the last 24 hours\./, text);
   const html = b.rooms.html(payload(steerRooms, { unit: 'celsius', steering: steer({ comfort_target: 20.0, setpoint: 22.0, offset: 2.0,
     groups: { heating: group(18.0, 20.0, ['a'], ['a']), cooling: group(null, 24.0, [], []) } }) }));
-  assert.match(plain(html), /Heating group: 18\.0°C combined, target 20\.0°C/, html);
-  assert.match(plain(html), /Thermostat set to 22\.0°C, normal comfort target 20\.0°C: pushed \+2\.0°C/, html);
+  assert.match(plain(html), /Living — thermostat set to 22\.0°C, pushed 2\.0°C above the normal target of 20\.0°C/, html);
+  assert.match(plain(html), /Their combined reading is 18\.0°C, below their target of 20\.0°C\./, html);
   text = plain(b.rooms.html(payload(steerRooms, { steering: null })));
-  assert.doesNotMatch(text, /Steering the thermostat/, text);
+  assert.doesNotMatch(text, /Steering setup|Steering:/, text);
   text = plain(b.rooms.html(payload(steerRooms)));
-  assert.doesNotMatch(text, /Steering the thermostat/, 'an older backend without the field: ' + text);
+  assert.doesNotMatch(text, /Steering setup|Steering:/, 'an older backend without the field: ' + text);
   for (const lang of ['de', 'ar', 'ja', 'zh-Hant']) {
     const t = await boot({ lang });
     for (const s of [steer(), steer({ active: false, reason: 'fireplace', loop_state: 'gated', offset: 0 }), steer({ history: history([]) })]) {
       const out = t.rooms.html(payload(steerRooms, { steering: s }));
       assert.doesNotMatch(out, /dashboard\.rooms/, lang + ': ' + out);
-      assert.doesNotMatch(plain(out), /Steering the thermostat|Off now|Thermostat set to/, lang + ' is translated');
+      assert.doesNotMatch(plain(out), /Steering setup|Room steering is off|thermostat set to/, lang + ' is translated');
     }
   }
 });

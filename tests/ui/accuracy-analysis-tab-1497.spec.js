@@ -55,11 +55,13 @@ const storeZone = (page, z) => page.addInitScript((zone) => { localStorage.setIt
 test.describe('Issue #1497: the full accuracy view on the Analysis tab, no frame', () => {
   test.describe.configure({ timeout: 30000 });
 
-  test('the chart, the score tiles and "How each model has scored" are drawn in the card', async ({ page }) => {
+  test('the chart, the score tiles and "How each model has scored" are drawn in the Prediction accuracy row', async ({ page }) => {
     await storeZone(page, 'zone-a');
     await mockCA(page);
     await page.goto('/new_dashboard.html#analysis');
-    const card = page.locator('#panel-analysis section[aria-labelledby="an-pa-h"]');
+    // Analysis redesign: the view is drawn the first time its "Prediction accuracy" row is opened
+    await page.locator('#an-d-acc > summary').click();
+    const card = page.locator('#an-d-acc');
     await expect(card.locator('#tiles')).toContainText('Standard model (v4) average miss', { timeout: 15000 });
     await expect(card.locator('#tiles')).toContainText('0.40 °F');
     await expect(card.locator('#pa-chart')).toBeVisible();
@@ -77,7 +79,9 @@ test.describe('Issue #1497: the full accuracy view on the Analysis tab, no frame
     await storeZone(page, 'zone-a');
     const ca = await mockCA(page);
     await page.goto('/new_dashboard.html#analysis');
-    const card = page.locator('#panel-analysis section[aria-labelledby="an-pa-h"]');
+    // Analysis redesign: the view is drawn the first time its "Prediction accuracy" row is opened
+    await page.locator('#an-d-acc > summary').click();
+    const card = page.locator('#an-d-acc');
     await expect(card.locator('#tiles')).toContainText('average miss', { timeout: 15000 });
     await card.locator('#grp-range button[data-value="24h"]').click();
     await expect(card.locator('#grp-range button[data-value="24h"]')).toHaveAttribute('aria-pressed', 'true');
@@ -89,7 +93,9 @@ test.describe('Issue #1497: the full accuracy view on the Analysis tab, no frame
     await storeZone(page, 'zone-a');
     const ca = await mockCA(page);
     await page.goto('/new_dashboard.html#analysis');
-    const card = page.locator('#panel-analysis section[aria-labelledby="an-pa-h"]');
+    // Analysis redesign: the view is drawn the first time its "Prediction accuracy" row is opened
+    await page.locator('#an-d-acc > summary').click();
+    const card = page.locator('#an-d-acc');
     await expect(card.locator('#tiles')).toContainText('0.40 °F', { timeout: 15000 });
     await page.locator('#zone-select').selectOption('zone-b');
     await expect(card.locator('#tiles')).toContainText('0.70 °F');
@@ -100,7 +106,9 @@ test.describe('Issue #1497: the full accuracy view on the Analysis tab, no frame
     await storeZone(page, 'zone-a');
     const ca = await mockCA(page);
     await page.goto('/new_dashboard.html#analysis');
-    const card = page.locator('#panel-analysis section[aria-labelledby="an-pa-h"]');
+    // Analysis redesign: the view is drawn the first time its "Prediction accuracy" row is opened
+    await page.locator('#an-d-acc > summary').click();
+    const card = page.locator('#an-d-acc');
     await expect(card.locator('#tiles')).toContainText('0.40 °F', { timeout: 15000 });
     await page.locator('#tab-btn-status').click();
     await page.locator('#zone-select').selectOption('zone-b');
@@ -120,6 +128,7 @@ test.describe('Issue #1497: the full accuracy view on the Analysis tab, no frame
     }));
     await page.goto('/ha-top-1497.html');
     const dash = page.frameLocator('iframe');
+    await dash.locator('#an-d-acc > summary').click();
     await expect(dash.locator('#an-pa-view #tiles')).toContainText('average miss', { timeout: 15000 });
     expect(await dash.locator('iframe').count()).toBe(0);
     const pa = ca.view();
@@ -145,6 +154,7 @@ test.describe('Issue #1497: the full accuracy view on the Analysis tab, no frame
     await storeZone(page, 'zone-a');
     await mockCA(page);
     await page.goto('/new_dashboard.html#analysis');
+    await page.locator('#an-d-acc > summary').click();
     await expect(page.locator('#an-pa-view #tiles')).toContainText('average miss', { timeout: 15000 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);

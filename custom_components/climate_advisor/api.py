@@ -6,6 +6,7 @@ import functools
 import json
 import logging
 import math
+from collections.abc import Mapping
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -100,7 +101,16 @@ from .humidity_facts import humid_overcool_enabled
 from .indoor_temp import settings_row_applies
 from .learning import SUGGESTION_KEYS
 from .remote_offset import remote_offset_view_for
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, SCHEDULE_TIME_KEYS, saved_schedule_time, schedule_time
+from .rooms import stored_rooms
+from .schedule_times import (
+    CONF_SLEEP_TIME,
+    CONF_WAKE_TIME,
+    DEFAULT_SCHEDULE_TIMES,
+    SCHEDULE_TIME_KEYS,
+    normalize_schedule_time,
+    saved_schedule_time,
+    schedule_time,
+)
 from .status_text import code_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 
@@ -2001,6 +2011,14 @@ class ClimateAdvisorNightStrategyView(HomeAssistantView):
             return self.json(payload)
 
 
+def _bedroom_room_id(config: Mapping[str, Any]) -> str | None:
+    """The id of the room whose sensor is the zone's bedroom (sleep) sensor, or None (no such room or no sensor)."""
+    sensor = config.get("sleep_indoor_temp_entity")
+    if not isinstance(sensor, str) or not sensor:
+        return None
+    return next((str(r["id"]) for r in stored_rooms(config) if r.get("sensor") == sensor), None)
+
+
 class ClimateAdvisorRoomsView(HomeAssistantView):
     """GET /api/climate_advisor/rooms - the Rooms panel: each room's numbers and register advice (Issue #1353, PR 5).
 
@@ -2014,7 +2032,9 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
     furnace blower on its own evens out the rooms, per situation; None without a forced-air thermostat), and
     ``heating_system`` (the zone's setting: the panel words the heating advice for a valve in
     radiators / underfloor zones, a register otherwise), and ``steering`` (Issue #1903: room steering now and the
-    thermostat's push over the last 24 hours, ``room_steering_live.steering_card``; None without a steering room).
+    thermostat's push over the last 24 hours, ``room_steering_live.steering_card``; None without a steering room),
+    ``bedroom_room_id`` (the room whose sensor is the zone's bedroom sensor, or None) and ``wake_time`` (the wake-up
+    time in force, ``"HH:MM:00"``): the Analysis tab's steering sentence says when room steering comes back.
     A zone with no rooms answers ``rooms: []``. Read-only advice:
     the page shows it and Climate Advisor never moves a register, valve or damper. The chart log is walked in the
     executor.
@@ -2043,6 +2063,14 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
             blower_balance = _live_status_payload(coordinator, "blower_balance_view")
             # Issue #1903: the steering snapshot, read on the loop (None without a steering room)
             steering = _steering_card_inputs(coordinator)
+            # The Analysis tab's steering sentence: which room holds the bedroom (sleep) sensor, if any, and the
+            # wake-up time at which room steering comes back after the night.
+            _cfg = coordinator.config if isinstance(coordinator.config, Mapping) else {}
+            bedroom_room_id = _bedroom_room_id(_cfg)
+            # the wake-up time in force (a change held for the next bedtime does not count yet)
+            wake_time = normalize_schedule_time(
+                schedule_time(_cfg, CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES[CONF_WAKE_TIME])
+            )
 
             def _build() -> dict[str, Any]:
                 # Walks the chart log's last week (a few hundred rows); a short pure-Python pass.
@@ -2050,6 +2078,8 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
                 return {
                     **room_balance.build_room_balance(rows=rows, **inputs),
                     "heating_system": heating_system,
+                    "bedroom_room_id": bedroom_room_id,
+                    "wake_time": wake_time,
                     "blower_balance": blower_balance,
                     "steering": (
                         room_steering_live.steering_card(steering, rows, inputs["now"], inputs["unit"])

@@ -3,6 +3,19 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.50] — 2026-12-16
+
+### Changed
+- **The Analysis tab is now a weekly check-in.** It starts with five tiles (comfort score for the last 14 days, window advice followed, heating and cooling time per day, manual changes, promises missed), then the suggestions, then the Rooms card. Everything else is in a "More detail" card, in rows you open when you want them: Days, Promises missed, How it ran in the last 24 hours, Your house, Prediction accuracy and Reports. Nothing was removed from the tab, and nothing moved to the Debug tab.
+- **The Rooms card starts with one sentence saying what is steering the thermostat now,** for example the bedroom sensor while you sleep, with the thermostat setting and when room steering comes back. The bedroom row is marked "In charge now (sleep)", rooms are not marked as counting while room steering is off, and the 24-hour push is one chart. The blower is one summary line; its details open on request.
+- **Days** keeps all three days and every row. On a phone each day is its own list. A row is hidden only when it is empty on all three days.
+- **Prediction accuracy** is now shown in full inside its row on the Analysis tab (chart and table). The stand-alone page and the Debug tab's link to it are unchanged.
+
+### Added
+- **Promises missed lists every miss in the last 30 days.** Each miss shows the date and time, which promise it was, what happened, and what you can do about it (or that it is Climate Advisor's own mistake to report). Climate Advisor starts recording the time of each miss when you update; misses from before the update are listed by day as "time not recorded". At most 50 misses are kept per promise; the counts stay exact.
+
+Downgrade note: an older version ignores the recorded times of misses and keeps the counts.
+
 ## [1.0.49] — 2026-12-16
 
 ### Added

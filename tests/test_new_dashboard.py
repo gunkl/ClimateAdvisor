@@ -539,8 +539,8 @@ PARITY = [
     (
         [],
         "Compliance Summary",
-        "Analysis days-table footnote and headline numbers",
-        ['id="an-compliance"'],
+        "Analysis headline tiles (comfort over the last 14 days, with the days recorded)",
+        ['id="an-kpis"', "kpi.comfort_note_share"],
         "placed",
         "",
     ),
@@ -589,8 +589,8 @@ PARITY = [
     (
         ["prediction-accuracy-link"],
         "prediction-accuracy-link",
-        "Analysis 'Prediction accuracy': R1's view drawn in the card (shared pa_view.js, Issue #1497) and a same-frame link (Issue #1491: never framed)",
-        ['id="an-pa-view"', "CAPredictionAccuracy", 'id="prediction-accuracy-link"'],
+        "Analysis 'More detail' > 'Prediction accuracy': R1's view drawn in the row (shared pa_view.js, Issue #1497; never framed, Issue #1491); no link to another page",
+        ['id="an-pa-view"', "CAPredictionAccuracy", 'id="an-d-acc"'],
         "placed",
         "",
     ),
@@ -890,8 +890,12 @@ def test_analysis_sections_exist():
         "an-pe",
         "an-promises",
         "an-suggestions",
-        "an-rep-h",
-        "an-pa-h",
+        "an-d-rep",
+        "an-d-acc",
+        "an-d-days",
+        "an-d-prom",
+        "an-d-ran",
+        "an-d-house",
         "an-ai-line",
         "Tomorrow (plan)",
     ):
@@ -903,11 +907,10 @@ def test_analysis_sections_exist():
         "Runtime per day",
         "Manual changes",
         "Promises missed",
-        "Prediction error, 4 h",
     ):
         assert in_catalog(tile), tile
     assert "fToDisp" in js and "dFToDisp" in js  # records are internal degF; shown in the install's unit
-    assert "prediction_accuracy.html" in js and "?zone=" in js  # R1's page, reused
+    assert "window.CAPredictionAccuracy" in js  # R1's view, reused (drawn in the Prediction accuracy row)
 
 
 def test_accuracy_page_is_never_framed_or_opened_in_a_new_tab_1491():
@@ -919,14 +922,16 @@ def test_accuracy_page_is_never_framed_or_opened_in_a_new_tab_1491():
     corpus = HTML + "\n".join(JS.values())
     assert "<iframe" not in HTML
     assert "pa-frame" not in corpus and "contentDocument" not in corpus
-    for link_id in ("prediction-accuracy-link", "dbg-bt-link"):
+    # the Analysis tab no longer links to the stand-alone page: the view is drawn in its "Prediction accuracy" row
+    assert "prediction-accuracy-link" not in HTML
+    for link_id in ("dbg-bt-link",):
         tag = re.search(r"<a[^>]*\bid=\"" + link_id + r"\"[^>]*>", HTML)
         assert tag, link_id
         assert "target=" not in tag.group(0), link_id
         assert 'href="prediction_accuracy.html"' in tag.group(0), link_id
     js = JS["nd_analysis.js"]
-    # each link remembers the tab it left, so "Back to dashboard" (entry.html, no #tab) returns to it
-    assert "ND.rememberReturnTab('analysis')" in js
+    # the link remembers the tab it left, so "Back to dashboard" (entry.html, no #tab) returns to it
+    assert "ND.rememberReturnTab('analysis')" not in js
     assert "ND.rememberReturnTab('debug')" in JS["nd_debug.js"]
     assert "takeReturnTab()" in JS["nd_core.js"]
 
@@ -952,13 +957,14 @@ def test_analysis_draws_the_shared_accuracy_view_in_the_card_1497():
     tests/ui/accuracy-analysis-tab-1497.spec.js."""
     assert HTML.index('<script src="chartjs-plugin-zoom.min.js">') < HTML.index('<script src="pa_view.js">')
     assert HTML.index('<script src="pa_view.js">') < HTML.index('<script src="nd_analysis.js">')
-    card = HTML[
-        HTML.index('aria-labelledby="an-pa-h"') : HTML.index("</section>", HTML.index('aria-labelledby="an-pa-h"'))
-    ]
+    card = HTML[HTML.index('<details id="an-d-acc">') : HTML.index("</details>", HTML.index('<details id="an-d-acc">'))]
     assert 'id="an-pa-view"' in card and "<iframe" not in card
     js = JS["nd_analysis.js"]
     fn = js[js.index("function loadAccuracy()") : js.index("// ---------- wiring")]
-    # mounted once (lazily, on first show) on the dashboard's zone; later shows / zone changes switch its zone
+    # mounted once (lazily, the first time the row is opened) on the dashboard's zone; later shows / zone changes
+    # switch its zone
+    assert "if (!d || !d.open) return;" in fn
+    assert "$('an-d-acc').addEventListener('toggle', loadAccuracy)" in js
     assert "PA.mount($('an-pa-view'), { zone: ND.zone, embedded: true })" in fn
     assert "PA.setZone(ND.zone)" in fn
     assert "loadAccuracy();" in js[js.index("ND.register('analysis'") :]

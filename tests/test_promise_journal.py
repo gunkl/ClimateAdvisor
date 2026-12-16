@@ -357,7 +357,13 @@ class TestPromiseStats:
         stats: dict = {}
         bump_promise_stats(stats, "settling_flip", at(0), at(0))
         bump_promise_stats(stats, "settling_flip", at(5), at(5))
-        assert stats["settling_flip"] == {"days": {self.D: 2}, "hits": 2, "last_ts": at(5).isoformat()}
+        assert stats["settling_flip"] == {
+            "days": {self.D: 2},
+            "hits": 2,
+            "last_ts": at(5).isoformat(),
+            # each miss is listed with its time; no message was given here
+            "misses": [{"ts": at(0).isoformat(), "msg": None}, {"ts": at(5).isoformat(), "msg": None}],
+        }
 
 
 class TestExcusedStatsRoundTrip:

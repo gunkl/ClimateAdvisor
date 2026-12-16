@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.48] — 2026-12-16
+
+### Changed
+- **Clearer suggestions on the Analysis tab.** Four suggestions now start with what you can do, and no longer repeat a number that a tile above them already shows:
+  - Many manual thermostat changes: suggests changing your comfort temperatures in Settings so Climate Advisor holds them for you. When your changes follow a pattern, it says to try raising (or lowering) the comfort temperature by your usual change, and at what time of day you usually make it.
+  - Windows rarely opened when advised: says opening them is optional, that Status shows the times and sends a reminder, and that with them closed the heating or AC keeps the house comfortable using slightly more energy.
+  - Long heating or cooling runs on mild days: suggests checking for a door or window left open without a sensor, or widening your comfort range in Settings, then gives the mild-day average.
+
 ## [1.0.47] — 2026-12-16
 
 ### Fixed

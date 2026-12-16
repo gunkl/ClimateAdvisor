@@ -99,15 +99,15 @@ def test_source_note_constant_equals_the_catalog_entry() -> None:
 
 
 # ---------------------------------------------------------------------------------------------- learning
-def test_low_window_compliance_english_is_unchanged_and_the_wire_round_trips(tmp_path: Path) -> None:
+def test_low_window_compliance_english_leads_with_the_action_and_the_wire_round_trips(tmp_path: Path) -> None:
     e = _engine(tmp_path)
     _seed_window_compliance_records(e, 14)
     (text,) = e.generate_suggestions()
-    # Issue #1652: the text no longer offers to stop window tips (no setting does that); it is advice now.
+    # Issue #1652: advice, not an offer to stop window tips. The rate and day count are left out: the "Window advice
+    # followed" tile on the Analysis tab already shows the rate.
     assert text == (
-        "Over the past 14 days where opening windows was recommended, they were opened only 0% of the time. "
-        "Opening them is optional: with the windows closed, Climate Advisor keeps the house comfortable with the "
-        "HVAC, which uses slightly more energy."
+        "Optional: open the windows when Status asks. It shows the times and sends a reminder. With them closed, "
+        "Climate Advisor keeps the house comfortable with the heating or AC, which uses slightly more energy."
     )
     (msg,) = e.get_last_suggestion_msgs()
     assert e.get_last_suggestion_keys() == ["low_window_compliance"]
@@ -129,28 +129,76 @@ def test_low_window_compliance_in_another_language_substitutes_every_param(tmp_p
     assert "Over the past" not in text and "{" not in text
 
 
-def test_frequent_overrides_detail_with_and_without_peak_hour(tmp_path: Path) -> None:
+def _override_engine(tmp_path: Path, direction: str, time: str = "07:15") -> LearningEngine:
     e = _engine(tmp_path)
-    details = [{"direction": "up", "magnitude": 2.0, "time": "07:15"} for _ in range(11)]
+    details = [{"direction": direction, "magnitude": 2.0, "time": time} for _ in range(11)]
     e._state.records.extend(_rec(date=f"2026-03-{i + 1:02d}", manual_overrides=11 if i == 0 else 0) for i in range(14))
     e._state.records[0]["override_details"] = details
+    return e
+
+
+def test_frequent_overrides_leads_with_raising_when_changes_go_up(tmp_path: Path) -> None:
+    e = _override_engine(tmp_path, "up")
     (text,) = e.generate_suggestions()
     assert text == (
-        "You've manually adjusted the thermostat 11 times in the past two weeks "
-        "(mostly up by about 2°F, often around 7:00). If the comfort temperatures don't suit you, change them in "
-        "Settings and Climate Advisor will hold the new ones."
+        "Try raising your comfort temperature by about 2°F in Settings. Your changes mostly go up by that much, "
+        "often around 7:00. Climate Advisor will then hold the new setting."
     )
+    # the count is on the "Manual changes" tile; the sentence does not repeat it
+    assert "11" not in text
     # celsius engine: the delta is a scale-only TempDelta in the engine's unit
     e._temp_unit = "celsius"
     (text_c,) = e.generate_suggestions()
-    assert "mostly up by about 1°C, often around 7:00" in text_c
-    # no granular data
+    assert text_c.startswith("Try raising your comfort temperature by about 1°C in Settings.")
+
+
+def test_frequent_overrides_leads_with_lowering_when_changes_go_down(tmp_path: Path) -> None:
+    e = _override_engine(tmp_path, "down")
+    (text,) = e.generate_suggestions()
+    assert text == (
+        "Try lowering your comfort temperature by about 2°F in Settings. Your changes mostly go down by that much, "
+        "often around 7:00. Climate Advisor will then hold the new setting."
+    )
+
+
+def test_frequent_overrides_without_a_readable_hour_leaves_the_hour_out(tmp_path: Path) -> None:
+    e = _override_engine(tmp_path, "down", time="x")
+    (text,) = e.generate_suggestions()
+    assert text == (
+        "Try lowering your comfort temperature by about 2°F in Settings. Your changes mostly go down by that much. "
+        "Climate Advisor will then hold the new setting."
+    )
+
+
+def test_frequent_overrides_direction_reaches_every_language(tmp_path: Path) -> None:
+    """Each translation picks its own raise/lower wording from ``direction`` (the select is in every catalog)."""
+    up = _override_engine(tmp_path / "up", "up")
+    down = _override_engine(tmp_path / "down", "down")
+    for lang in json.loads((CATALOG / "index.json").read_text(encoding="utf-8"))["languages"]:
+        (t_up,) = up.generate_suggestions(lang)
+        (t_down,) = down.generate_suggestions(lang)
+        assert t_up != t_down, lang
+        assert "{" not in t_up and "{" not in t_down, lang
+
+
+def test_frequent_overrides_without_detail_does_not_repeat_the_count(tmp_path: Path) -> None:
+    e = _override_engine(tmp_path, "up")
     e._state.records[0]["override_details"] = []
     (bare,) = e.generate_suggestions()
     assert bare == (
-        "You've manually adjusted the thermostat 11 times in the past two weeks. This may mean the comfort "
-        "temperatures don't match your preferences; you can change them in Settings."
+        "If the house often feels too warm or too cool, change your comfort temperatures in Settings. Climate "
+        "Advisor will then hold them for you, so you don't have to keep adjusting the thermostat."
     )
+
+
+@pytest.mark.parametrize("lang", json.loads((CATALOG / "index.json").read_text(encoding="utf-8"))["languages"])
+def test_low_window_compliance_names_the_status_tab_as_shown(lang: str) -> None:
+    """The window suggestion sends the occupant to Status; every language names the tab as the dashboard shows it."""
+    tab = json.loads((CATALOG / "dashboard" / f"{lang}.json").read_text(encoding="utf-8"))["dashboard.core.tab_status"]
+    text = json.loads((CATALOG / "learning" / f"{lang}.json").read_text(encoding="utf-8"))[
+        "learning.suggestion.low_window_compliance"
+    ]
+    assert tab.casefold() in text.casefold(), (lang, tab, text)
 
 
 def test_pause_and_runtime_and_static_suggestions_english(tmp_path: Path) -> None:
@@ -167,12 +215,10 @@ def test_pause_and_runtime_and_static_suggestions_english(tmp_path: Path) -> Non
         for i in range(14)
     )
     got = dict(zip(e.generate_suggestions() and e.get_last_suggestion_keys(), e.generate_suggestions(), strict=True))
-    assert got["high_runtime_mild_days"].startswith(
-        "On mild and warm days, the HVAC has been running an average of 130 minutes"
-    )
-    # Issue #1652: advice now; there are no mild-day setpoints for Accept to adjust
-    assert got["high_runtime_mild_days"].endswith(
-        "Adding door/window sensors or widening the comfort range in Settings can help."
+    # Issue #1652: advice now; leads with what to check, then the mild-day average (the runtime tile averages all days)
+    assert got["high_runtime_mild_days"] == (
+        "Check for a door or window left open without a sensor, or widen your comfort range in Settings. On mild "
+        "and warm days the heating and cooling ran 130 minutes a day on average, more than expected."
     )
     # Issue #1652 (owner decision): frequent door pauses and comfort misses no longer produce a suggestion.
     assert "frequent_door_pauses" not in got and "comfort_violations" not in got
@@ -183,7 +229,7 @@ def test_suggestion_text_is_never_persisted(tmp_path: Path) -> None:
     e = _engine(tmp_path)
     _seed_window_compliance_records(e, 14)
     e.generate_suggestions()
-    assert "Over the past" not in json.dumps(e._state.__dict__, default=str)
+    assert "open the windows when Status asks" not in json.dumps(e._state.__dict__, default=str)
 
 
 # ---------------------------------------------------------------------------------------------- night strategy

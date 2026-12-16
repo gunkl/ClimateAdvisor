@@ -1,12 +1,10 @@
 {
-  "learning.override_detail": "主に{direction, select, up {上げる} other {下げる}}方向に約{delta}",
-  "learning.override_detail_peak": "主に{direction, select, up {上げる} other {下げる}}方向に約{delta}、{hour}:00頃が多め",
   "learning.suggestion.forecast_bias_significant": "お使いの天気サービスは、お住まいの場所での最高気温を実際より常に約{delta}{direction, select, higher {高く} other {低く}}予報していることに気付きました。予報の精度を高めるため、補正を適用しています。これにより、予熱や予冷の判断にお住まいの地域の状況が反映されます。",
-  "learning.suggestion.frequent_overrides": "過去2週間に、サーモスタットを{count, plural, other {#回}}手動で変更しました（{detail}）。快適温度が合わない場合は、設定で変更してください。Climate Advisorは新しい温度を保ちます。",
-  "learning.suggestion.frequent_overrides_no_detail": "過去2週間に、サーモスタットを{count, plural, other {#回}}手動で変更しました。快適温度の設定がお好みに合っていない可能性があります。設定で変更できます。",
-  "learning.suggestion.high_runtime_mild_days": "穏やかな日や暖かい日に、空調の平均運転時間が{minutes, plural, other {#分}}で、想定より長くなっています。センサーのないドアや窓が開いているか、快適温度範囲が家に必要な幅より狭い可能性があります。ドア/窓センサーを追加するか、設定で快適温度範囲を広げると改善する場合があります。",
+  "learning.suggestion.frequent_overrides": "設定で快適温度を約{delta}{direction, select, up {上げて} other {下げて}}みてください。手動での変更は、主にその程度{direction, select, up {上げる} other {下げる}}ものです{has_hour, select, yes {（{hour}:00頃が多め）} other {}}。その後はClimate Advisorが新しい設定を保ちます。",
+  "learning.suggestion.frequent_overrides_no_detail": "家が暑すぎる・寒すぎると感じることが多い場合は、設定で快適温度を変更してください。その後はClimate Advisorがその温度を保つので、サーモスタットを何度も調整する必要がなくなります。",
+  "learning.suggestion.high_runtime_mild_days": "センサーのないドアや窓が開いたままになっていないか確認するか、設定で快適温度範囲を広げてください。穏やかな日や暖かい日に、冷暖房が1日平均{minutes, plural, other {#分}}運転しており、想定より長くなっています。",
   "learning.suggestion.humid_overcool": "過去2週間、室内の空気が湿っている間（露点{dew_point}以上）にエアコンが約{hours, plural, other {#時間}}運転しました。除湿のための追加冷房（初期設定はオフ）をオンにすると、こうした蒸し暑い日にエアコンを少し長く運転し、サーモスタットを冷房温度より最大{lowering}低く設定して（快適温度範囲内のまま）、空気中の湿気をより多く取り除きます。家がじめじめすると感じる場合は、設定でオンにできます。オンにしない限り何も変わりません。",
-  "learning.suggestion.low_window_compliance": "窓を開けることが推奨された過去{days, plural, other {#日}}のうち、実際に開けたのは全体の{compliance, number, ::percent}にとどまりました。窓を開けるかどうかは任意です。窓を閉めたままでも、Climate Advisorが空調で快適さを保ちます（消費エネルギーはやや増えます）。",
+  "learning.suggestion.low_window_compliance": "任意：ステータスで案内があったら窓を開けてください。ステータスには時間が表示され、リマインダーも届きます。窓を閉めたままでも、Climate Advisorが暖房またはエアコンで快適さを保ちます（消費エネルギーはやや増えます）。",
   "learning.suggestion.short_departures": "30～45分ほどの短い外出が頻繁にあり、省エネ設定が効く前に帰宅している状況です。帰宅時に家が涼しすぎる・暖かすぎると感じる場合は、設定で外出時の温度を穏やかにしてください。",
   "learning.suggestion.thermal_model_ready": "住宅の断熱性能と空調の性能を推定できるだけの熱的な観測データが集まりました。予熱のタイミングと就寝時の省エネ設定は、お住まいの実際の挙動に基づいて自動的に調整されます。操作は不要です。"
 }

@@ -800,7 +800,9 @@ _CHART_LOG_CONVERTED_TEMP_KEYS: Final[tuple[str, ...]] = (
 # post-conversion reader uses it, so stripping (not converting) guarantees a Celsius state_log can never carry a stray F
 # value and keeps the 24h/3d raw payload small. Issue #1353: ``room_temps`` ({room_id: degrees F}) is the same kind of
 # field. tests/test_chart_celsius.py requires every dict kwarg here.
-_CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = ("indoor_sensors", "room_temps")
+# Issue #1903 follow-up: ``steer_f`` (the rooms' steering offset, an F difference) is read only by the Rooms card from
+# the raw rows, so it is stripped too and a Celsius state_log never carries it.
+_CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = ("indoor_sensors", "room_temps", "steer_f")
 
 # The occupancy toggles a zone can configure (home / vacation / guest): the listeners and the chart capability block.
 _OCCUPANCY_TOGGLE_KEYS: Final[tuple[str, ...]] = (CONF_HOME_TOGGLE, CONF_VACATION_TOGGLE, CONF_GUEST_TOGGLE)
@@ -7503,6 +7505,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         nat_vent_target=self._nat_vent_target_now(),
                         indoor_sensors=self._read_chart_indoor_sensors(),
                         room_temps=self._read_chart_room_temps(),
+                        steer_f=self._read_chart_steer_f(),
                         recal_false=self._chart_recal_false(),
                         learn_excl=self._chart_learn_excl(),
                         **self._read_chart_context(
@@ -8227,6 +8230,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     nat_vent_target=self._nat_vent_target_now(),
                     indoor_sensors=self._read_chart_indoor_sensors(),
                     room_temps=self._read_chart_room_temps(),
+                    steer_f=self._read_chart_steer_f(),
                     recal_false=self._chart_recal_false(),
                     learn_excl=self._chart_learn_excl(),
                     **self._read_chart_context(indoor=indoor_temp, outdoor=outdoor_temp),
@@ -10475,6 +10479,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never fail on the room snapshot
             _LOGGER.debug("chart_log: room temperature snapshot failed", exc_info=True)
             return None
+
+    def _read_chart_steer_f(self) -> float | None:
+        """The rooms' steering offset in force for chart_log's ``steer_f`` (Issue #1903 follow-up), internal F.
+
+        ``AutomationEngine.room_steering_offset_in_force_f``: 0.0 while the rooms hold no offset, None (no key on the
+        row) for a zone with no steering room or when the engine cannot say. Never raises into a chart row.
+        """
+        getter = getattr(getattr(self, "automation_engine", None), "room_steering_offset_in_force_f", None)
+        if not callable(getter):
+            return None
+        try:
+            value = getter()
+        except Exception:  # noqa: BLE001 - a chart row must never fail on the steering read
+            _LOGGER.debug("chart_log: room steering offset read failed", exc_info=True)
+            return None
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return None
+        return float(value)
 
     def _zone_log_id(self) -> str:
         """Zone identifier for log lines: the config entry id, else the climate entity (Issue #1233)."""
@@ -15141,6 +15163,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 nat_vent_target=self._nat_vent_target_now(),
                 indoor_sensors=self._read_chart_indoor_sensors(),
                 room_temps=self._read_chart_room_temps(),
+                steer_f=self._read_chart_steer_f(),
                 recal_false=self._chart_recal_false(),
                 learn_excl=self._chart_learn_excl(),
                 **self._read_chart_context(indoor=_indoor_occ, outdoor=_outdoor_occ),
@@ -17402,6 +17425,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     nat_vent_target=self._nat_vent_target_now(),
                     indoor_sensors=self._read_chart_indoor_sensors(),
                     room_temps=self._read_chart_room_temps(),
+                    steer_f=self._read_chart_steer_f(),
                     recal_false=self._chart_recal_false(),
                     learn_excl=self._chart_learn_excl(),
                     **self._read_chart_context(indoor=_indoor, outdoor=_outdoor_val),
@@ -27086,6 +27110,7 @@ async def _append_thermostat_chart_row(self: Any, new_action: Any, *, event: str
             nat_vent_target=self._nat_vent_target_now(),
             indoor_sensors=self._read_chart_indoor_sensors(),
             room_temps=self._read_chart_room_temps(),
+            steer_f=self._read_chart_steer_f(),
             recal_false=self._chart_recal_false(),
             learn_excl=self._chart_learn_excl(),
             # outdoor=None on this row, so no outdoor feels-like (same value the row stores)

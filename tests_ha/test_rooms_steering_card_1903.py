@@ -52,7 +52,7 @@ async def test_steering_on_the_card_matches_the_thermostat_and_the_entities(
     # the per-room facts the card shows next to each steering room come from the same body
     by_id = {room["id"]: room for room in body["rooms"]}
     assert by_id["a" * 32]["settings"]["priority"] == "normal" and by_id["a" * 32]["name"] == "Living"
-    # the 24-hour line: what the chart log recorded, the push being the setting less the comfort target
+    # the 24-hour lines: what the chart log recorded, the push being the rooms' recorded offset (steer_f)
     history = steering["history"]
     assert history["hours"] == 24 and history["points"], "the chart log holds rows for the last minutes"
     for point in history["points"]:

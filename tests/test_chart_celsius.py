@@ -221,7 +221,9 @@ def test_every_chart_log_temperature_field_is_classified(tmp_path):
         hourly = log._bucket_hourly(log._entries)[0]
         daily = log._bucket_daily(log._entries)[0]
 
-    classified = converted | _RAW_F_ALLOWLIST
+    # A key get_chart_data() strips from state_log never reaches a Celsius frontend (Issue #1903 follow-up: steer_f).
+    stripped = set(coord_mod._CHART_LOG_STATE_LOG_STRIPPED_KEYS)
+    classified = converted | _RAW_F_ALLOWLIST | stripped
     for shape_name, shape in (("raw", raw_entry), ("hourly", hourly), ("daily", daily)):
         unclassified = _numeric_temperature_keys(shape) - classified
         assert not unclassified, (

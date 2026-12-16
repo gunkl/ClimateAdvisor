@@ -267,7 +267,7 @@ performance and a register/airflow recommendation to even out heating (and cooli
   rule used. Heating and cooling are shown separately; a season with no observation is empty.
 - **Sparkline:** the room's temperature as 3-hour means over the window (56 points, `null` where nothing was read).
 - **Off the loop:** the chart log is walked in an executor job (`api.py:ClimateAdvisorRoomsView.get._build`, a
-  `short_cpu` entry of the executor registry: about 18 ms for 10 rooms and 1,000 rows, up to about 31 ms with the Steering section's 24-hour line on a full-scan fallback, Issue #1903); the coordinator reads its inputs on
+  `short_cpu` entry of the executor registry: about 18 ms for 10 rooms and 1,000 rows, up to about 31 ms with the Steering section's 24-hour lines on a full-scan fallback, Issue #1903); the coordinator reads its inputs on
   the loop first (`room_balance_inputs`).
 - **Valve wording for radiators / underfloor (0.9.140, UX review):** the payload carries the zone's `heating_system`
   (`api.py`, read from the zone's own config: forced air when the option is absent; never auto-detected). For
@@ -622,17 +622,34 @@ Display only: nothing here changes how the rooms steer, and the card has no writ
   `RoomSteeringView.context`, `remote_offset_state().context`), the steered thermostat's mode and observe only; the
   entities' states and attributes are unchanged. `steering_reason` turns the snapshot into one `reason` code
   (`STEERING_REASONS`, each a `dashboard.rooms.steer.reason.*` message).
-- **The 24-hour line** reads the chart log rows the card already walks: each row's `setpoint` (what Climate Advisor
-  last told the thermostat) and, while an offset is held, `comfort_target`; the push is their difference, 0 on a row
-  without `comfort_target`. No new stored key. The line therefore shows every offset, not only the rooms' (the
-  bedroom sensor at night, a remote main sensor, the humid-air lowering); the card says so under the lines. Rows hold
-  about every 30 minutes plus every heating/cooling change and setpoint echo; the line is held flat between rows.
+- **The 24-hour lines** read the chart log rows the card already walks. The setting line is each row's `setpoint`
+  (what Climate Advisor last told the thermostat). The push line is each row's `steer_f` (since 1.0.46, below): the
+  rooms' own offset then, so the bedroom sensor at night, a remote main sensor and the humid-air lowering are not on
+  it (they still move the setting line); the card says so under the lines. Rows hold about every 30 minutes plus every
+  heating/cooling change and setpoint echo; each line is held flat between rows.
+- **`steer_f` on the chart log (1.0.46, owner approved: one optional field on the existing rows).** Every chart log
+  row of a zone with at least one steering room carries `steer_f`: the rooms' steering offset on the thermostat when
+  the row was written, a signed difference in internal °F (heat +, cool -), 0 while the rooms hold none. It is
+  `AutomationEngine.room_steering_offset_in_force_f`: the loop's offset while the rooms' context is the one in force
+  (also while it is held for a window or door, or eased off after the rooms' context ended), 0 in observe only and
+  in any other context (`sleep`, `main`). A zone with no steering room writes no key, so its rows are unchanged. All
+  five row writers in the coordinator pass it (`_read_chart_steer_f`, which never raises into a row). Same retention
+  as the rest of the row. `get_chart_data()` strips it from `state_log` (`_CHART_LOG_STATE_LOG_STRIPPED_KEYS`); the
+  hourly and daily summaries do not carry it. **Older rows:** a row without `steer_f` is unknown, never 0: its point
+  has `push: null` and the push line has a gap there (the setting line is unaffected), with a note on the card while
+  any point in the window is unknown; with no recorded push at all the push figure says it has not been recorded yet.
+  After an upgrade the gap fills within 24 hours. **Downgrade:** an older version ignores the field (its card goes
+  back to the setting less the comfort target).
 - **Units.** Temperatures in the zone's display unit; the offset and the push are differences (scale only).
 - **Layout.** The section sits under the room table and above the blower section. On a phone the two lines stack and
   the steering table scrolls sideways like the room table.
 - **Tests:** `tests/test_rooms_steering_card_1903.py` (each reason, the history window and units, the shape, the
-  endpoint, the reason codes against the card's catalog keys), `tests/rooms_panel_1353.mjs` (the section on and off,
-  each reason, both groups, Celsius, no history, translations, escaping) and
+  endpoint, the reason codes against the card's catalog keys), `tests/test_steering_push_log_1903.py` (`steer_f`:
+  only the rooms' context counts, every row writer passes it, written only when given, stripped from `state_log`,
+  old rows unknown), `tests/rooms_panel_1353.mjs` (the section on and off, each reason, both groups, Celsius, no
+  history, gaps for old rows, translations, escaping), `tests_ha/test_steering_push_log_1903.py` (real Home
+  Assistant: the bedroom sensor's night raise is on the setting line but not the push line, the rooms' steps are, an
+  old row is a gap, advice-only rooms write no `steer_f`) and
   `tests_ha/test_rooms_steering_card_1903.py` (real Home Assistant: steering at the cap matches the thermostat and the
   entities, the line shows the 2 °F step and the cap, away and observe only named, rooms with no reading, advice-only
   rooms with no section).

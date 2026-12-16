@@ -157,7 +157,8 @@
     if (groups.some(function (k) { return g[k] && (g[k].active_ids || []).indexOf(room.id) >= 0; })) return 'not_counted';
     return 'not_now';
   }
-  // one small line over the history window, held flat from each point to the next (a setting changes in steps)
+  // one small line over the history window, held flat from each point to the next (a setting changes in steps); a
+  // point with no value (the rooms' push before it was recorded) ends the line there, so unknown is a gap, never 0
   function stepLine(points, key, start, end, zero) {
     var W = 240, H = 48, vals = points.map(function (pt) { return pt[key]; }).filter(function (v) { return v != null; });
     if (!vals.length) return null;
@@ -168,12 +169,13 @@
     function Y(v) { return H - 3 - (v - lo) / span * (H - 6); }
     var d = '', prev = null;
     points.forEach(function (pt) {
-      var v = pt[key]; if (v == null) return;
-      var x = X(pt.ts).toFixed(1), y = Y(v).toFixed(1);
-      d += prev == null ? 'M' + x + ' ' + y : ' H' + x + ' V' + y;
+      var v = pt[key], x = X(pt.ts).toFixed(1);
+      if (v == null) { if (prev != null) d += ' H' + x; prev = null; return; }
+      var y = Y(v).toFixed(1);
+      d += prev == null ? (d ? ' M' : 'M') + x + ' ' + y : ' H' + x + ' V' + y;
       prev = y;
     });
-    d += ' H' + W;
+    if (prev != null) d += ' H' + W;
     var base = zero ? '<line x1="0" x2="' + W + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>' : '';
     return { lo: lo, hi: hi, svg: '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" preserveAspectRatio="none" style="direction:ltr" role="img" aria-label="__LABEL__">' + base
       + '<path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="' + d + '"/></svg>' };
@@ -181,16 +183,20 @@
   function steerHistory(s, p) {
     var h = s.history || {}, points = h.points || [], hours = h.hours || 24;
     var push = stepLine(points, 'push', h.start, h.end, true), set = stepLine(points, 'setpoint', h.start, h.end, false);
-    if (!push || !set) return '<div class="empty" id="rooms-steer-history">' + esc(T('steer.history_none', { hours: hours })) + '</div>';
+    if (!set) return '<div class="empty" id="rooms-steer-history">' + esc(T('steer.history_none', { hours: hours })) + '</div>';
+    // the rooms' push is recorded since 1.0.46: older points have none (a gap), never read as "not pushed"
+    var gap = points.some(function (pt) { return pt.setpoint != null && pt.push == null; });
     function fig(id, title, label, line, fmt) {
       var aria = T(label, { hours: hours, low: fmt(line.lo, p), high: fmt(line.hi, p) });
       return '<figure id="' + id + '"><figcaption>' + esc(T(title, { hours: hours })) + ' <span class="why">' + esc(T('steer.range', { low: fmt(line.lo, p), high: fmt(line.hi, p) })) + '</span></figcaption>'
         + line.svg.replace('__LABEL__', esc(aria)) + '</figure>';
     }
     return '<div class="rooms-steer-charts" id="rooms-steer-history">'
-      + fig('rooms-steer-push-line', 'steer.chart_push_title', 'steer.chart_push_label', push, signed)
+      + (push ? fig('rooms-steer-push-line', 'steer.chart_push_title', 'steer.chart_push_label', push, signed)
+        : '<figure id="rooms-steer-push-line"><figcaption>' + esc(T('steer.chart_push_title', { hours: hours })) + '</figcaption><div class="empty">' + esc(T('steer.history_push_none')) + '</div></figure>')
       + fig('rooms-steer-setpoint-line', 'steer.chart_setpoint_title', 'steer.chart_setpoint_label', set, temp)
-      + '</div><div class="note">' + esc(T('steer.history_note')) + '</div>';
+      + '</div><div class="note" id="rooms-steer-history-note">' + esc(T('steer.history_note')) + '</div>'
+      + (gap ? '<div class="note" id="rooms-steer-history-gap">' + esc(T('steer.history_gap')) + '</div>' : '');
   }
   function steering(p) {
     var s = p.steering;

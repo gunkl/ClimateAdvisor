@@ -60,8 +60,8 @@ def test_every_rooms_word_is_translated_with_the_same_arguments_in_every_languag
     en = {k: v for k, v in _catalog("en").items() if k.startswith("dashboard.rooms.")}
     # #1353 step 4: + top_title, top_item, pattern.grows_on_long_runs, pattern.steady; #1587 steps 2-3: + 2;
     # #1587 step 4: + 12 blower.*; #1587 step 5: + blower.runs_on, runs_off, balancing, would_help;
-    # #1903: + 54 steer.* (the Steering section)
-    assert len(en) == 110
+    # #1903: + 54 steer.* (the Steering section); #1903 follow-up: + steer.history_gap, steer.history_push_none
+    assert len(en) == 112
     for lang in langs:
         cat = _catalog(lang)
         for key, english in en.items():

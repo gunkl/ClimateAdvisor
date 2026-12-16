@@ -8784,6 +8784,23 @@ class AutomationEngine:
             context=st.context if st is not None else None,
         )
 
+    def room_steering_offset_in_force_f(self) -> float | None:
+        """The rooms' steering offset on the thermostat now (F, signed: heat +, cool -), for the chart log's
+        ``steer_f`` (Issue #1903 follow-up); 0.0 when the rooms hold none, None for a zone with no steering room.
+
+        Only the offset the loop holds while the rooms' context is the one in force (so also while it is held for a
+        window or door, or eased off after the rooms' context ended); never the bedroom sensor's, a remote main
+        sensor's or the humid-day lowering. Observe only commands nothing, so 0.0. A pure read.
+        """
+        if not self._steering_room_list():
+            return None
+        if self.dry_run is True:
+            return 0.0
+        st = self.remote_offset_state()
+        if st is None or st.context != REMOTE_CONTEXT_ROOMS or st.offset_f is None:
+            return 0.0
+        return round(float(st.offset_f), 2)
+
     def _steering_thermostat(self) -> str:
         """The thermostat the steering loop commands right now (Issue #1838; #1546 makes it follow the source router).
 

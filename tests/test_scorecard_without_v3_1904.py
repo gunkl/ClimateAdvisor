@@ -45,6 +45,18 @@ def test_partial_v3_is_compared_only_over_its_own_points(tmp_path: Path) -> None
     assert summary["with_v3"] == sum(1 for r in card.values() if r["scored"] and r["beats_v3"] is not None) > 0
 
 
+def test_v3_turned_off_ignores_its_older_predictions(tmp_path: Path) -> None:
+    """The owner turned v3 off part-way through the 30 days: the table must not keep comparing against it."""
+    card, summary = _card(
+        tmp_path, chart_rows=_rows(pred_offset=None), v3_archive=_v3(tmp_path / "v3", days=10.0), v3_running=False
+    )
+    row = card[("heating", "12h")]
+    assert row["v3_state"] == "off" and row["v3"] is None and row["n_v3"] == 0 and row["beats_v3"] is None
+    assert row["scored"] is True and row["pass"] is True
+    assert summary["with_v3"] == 0
+    assert all(r["beats_v3"] is None and r["n_v3"] == 0 for r in card.values())
+
+
 def test_too_few_v3_points_leave_v3_out_of_the_judgement(tmp_path: Path) -> None:
     # v3 left only one day of predictions in the window, fewer than a row needs: judged against "no change" only.
     card, summary = _card(tmp_path, chart_rows=_rows(pred_offset=None), v3_archive=_v3(tmp_path / "v3", days=1.0))

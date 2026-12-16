@@ -402,6 +402,8 @@ class RoomSteeringView:
     reason) when the rooms' context is the one in force, else None. ``comfort_target_f``: the comfort target of the
     loop's last heat/cool write (what the thermostat would hold without the offset), None until the first write.
     ``offset_f``: the signed offset the thermostat holds for the rooms (heat +, cool -), 0 when not steering.
+    ``context``: the context the loop steers on now (``rooms``, ``sleep`` for the bedroom sensor, ``main``), None when
+    the thermostat's own sensor is in use; display only (Issue #1903: the Rooms card says why the rooms wait).
     """
 
     heating: GroupReading
@@ -413,3 +415,4 @@ class RoomSteeringView:
     gate_reason: str | None
     comfort_target_f: float | None
     offset_f: float
+    context: str | None = None

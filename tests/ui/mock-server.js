@@ -74,7 +74,33 @@ function makeRoomsFixture() {
       { id: 'r2', name: 'Den', state: 'satisfied', temperature: 71.2, heating: { hours: 18.5, offset: 1.9, advice: 'close_a_bit' }, cooling: null, trend: trend(70, 1.5) },
       { id: 'r3', name: 'Bedroom', state: 'satisfied', temperature: 69.8, heating: { hours: 18.5, offset: 0.2, advice: 'balanced' }, cooling: { hours: 9.0, offset: 0.4, advice: 'balanced' }, trend: trend(69, 1) },
       { id: 'r4', name: 'Guest room', state: 'unavailable', temperature: null, heating: null, cooling: null, trend: [] },
-    ],
+    ].map((r, i) => Object.assign(r, {
+      in_use: [true, false, true, null][i],
+      settings: { target_offset: [0, 0, -2, 0][i], priority: ['high', 'normal', 'normal', 'low'][i], in_use_entity: null, balance: true, balance_entity: null },
+    })),
+    steering: makeSteeringFixture(process.env.MOCK_STEERING || 'on'),
+  };
+}
+
+// The Rooms payload's steering section (Issue #1903, room_steering_live.steering_card). MOCK_STEERING: on | off | none.
+function makeSteeringFixture(mode) {
+  if (mode === 'none') return null;
+  const now = Date.now(), on = mode !== 'off';
+  const points = [];
+  for (let i = 48; i >= 0; i--) {
+    const h = i / 2;  // hours ago: pushed during the last 3 hours and overnight, a 2 F step then the 4 F cap
+    const push = h < 1.5 ? 4 : h < 3 ? 2 : (h > 14 && h < 18) ? 2 : 0;
+    points.push({ ts: new Date(now - i * 1800000).toISOString(), setpoint: 68 + (on || h > 0.5 ? push : 0), push: on || h > 0.5 ? push : 0 });
+  }
+  return {
+    active: on, reason: on ? null : 'away', loop_state: on ? 'clamped' : 'gated', group: 'heating',
+    comfort_target: 68.0, setpoint: on ? 72.0 : 68.0, offset: on ? 4.0 : 0.0,
+    groups: {
+      heating: { average: 65.1, target: 68.0, active_ids: ['r1', 'r2', 'r3'], used_ids: ['r1'] },
+      cooling: { average: null, target: 76.0, active_ids: [], used_ids: [] },
+    },
+    rooms: [{ id: 'r1', drives: 'heat' }, { id: 'r2', drives: 'heat' }, { id: 'r3', drives: 'both' }, { id: 'r4', drives: 'cool' }],
+    history: { hours: 24, start: new Date(now - 86400000).toISOString(), end: new Date(now).toISOString(), points },
   };
 }
 

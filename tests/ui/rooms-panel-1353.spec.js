@@ -16,7 +16,7 @@ test.describe('Rooms panel', () => {
     await open(page);
     await expect(section(page)).toBeVisible();
     await expect(section(page).getByRole('heading', { name: 'Rooms', level: 2 })).toBeVisible();
-    const rows = section(page).locator('tbody tr');
+    const rows = section(page).locator('table.rooms-table:not(.rooms-steer-table) tbody tr');
     await expect(rows).toHaveCount(4);
     const office = rows.nth(0);
     await expect(office).toContainText('66.4°F');

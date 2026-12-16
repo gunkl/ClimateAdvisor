@@ -253,6 +253,8 @@ A room set to steer makes Climate Advisor adjust the thermostat for that room, t
 | **Normal comfort target** (`sensor`) | What the thermostat would hold without the room adjustment. |
 | **Room steering active** (`binary_sensor`) | On while Climate Advisor is steering on the rooms. Off whenever it is not: observe only, no room counting or reading, a pause, the bedroom's night, or just after a restart. Off is your signal to put the dampers back to normal. |
 
+**On the dashboard (since 1.0.44).** The Rooms card on the Analysis tab has a Steering section for such a zone: whether steering is on and, if not, why; the group steering and the rooms that count now, with each one's priority, in-use state and target offset; the group's combined reading against its target; the thermostat setting against the normal comfort target; and a 24-hour line of the push next to the thermostat setting. Details: [rooms-spec](rooms-spec.md#rooms-card-steering-section-issue-1903).
+
 After a restart or with the room sensors unavailable these read off and `none`, never unavailable. Turning steering off for every room removes them at the next reload. Climate Advisor never moves a damper itself; an automation like this one does (replace the entity ids with yours):
 
 ```yaml

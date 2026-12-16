@@ -4,6 +4,10 @@
       "windows_recommended": {
         "default": "mdi:window-closed-variant",
         "state": { "on": "mdi:window-open-variant" }
+      },
+      "blower_would_help_balance": {
+        "default": "mdi:fan-off",
+        "state": { "on": "mdi:fan" }
       }
     },
     "sensor": {

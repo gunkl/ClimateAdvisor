@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "Le pidió cerrar las ventanas antes de dormir",
   "activity.fact_bedroom_by_morning": "{room, select, house {casa a {now} ahora, unos {wake} por la mañana con las ventanas abiertas} other {dormitorio a {now} ahora, unos {wake} por la mañana con las ventanas abiertas}}",
   "activity.blower_trial_started": "Prueba del ventilador: funciona solo unos minutos para saber si iguala las habitaciones",
-  "activity.blower_trial_ended": "Terminó la prueba del ventilador"
+  "activity.blower_trial_ended": "Terminó la prueba del ventilador",
+  "activity.blower_balance_started": "Ventilador encendido solo para igualar las habitaciones",
+  "activity.blower_balance_ended": "Terminó el equilibrado con el ventilador"
 }

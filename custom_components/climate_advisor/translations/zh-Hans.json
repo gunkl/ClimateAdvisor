@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "按房间调节中"
+      },
+      "blower_would_help_balance": {
+        "name": "风机可使房间更均匀"
       }
     },
     "sensor": {

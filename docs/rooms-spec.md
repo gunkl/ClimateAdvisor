@@ -339,7 +339,7 @@ Owner approved the plan on 2026-12-15. Delivered in five steps, one PR each, eve
 | 2 | Room targets: each room's target is the zone band plus its offset; the demand sensors judge against it (plus a `target` attribute), the idle band applies, away and vacation ignore rooms, a per-room comfort score | planned |
 | 3 | Priority steering: higher-priority in-use rooms win, equal ones are averaged | planned |
 | 4 | Blower learning: from blower-only runs that happen anyway plus trial runs; verdicts on the Rooms panel and as attributes | **built in 1.0.41** ([as built](#step-4-blower-learning-as-built-in-1041)) |
-| 5 | Blower balancing: runs the blower where the learning says it helps; `binary_sensor.<zone>_blower_would_help_balance`; docs, assistant checks, simulation scenarios | planned |
+| 5 | Blower balancing: runs the blower where the learning says it helps; `binary_sensor.<zone>_blower_would_help_balance`; docs, assistant checks | **built in 1.0.43** ([as built](#step-5-blower-balancing-runs-as-built-in-1043)) |
 
 ### Decisions (owner, 2026-12-15)
 
@@ -426,7 +426,7 @@ Tests: `tests/test_room_targets_1587.py` (the rules, the form, the settings, met
 Occupant view: with **Blower Balancing Learning** on (the default), a zone with rooms and a forced-air thermostat learns
 whether running the furnace blower on its own, with no heating or cooling, evens out the rooms. It learns from every
 time the blower runs on its own (the thermostat's after-run fan, Fan Minimum Runtime, the person's own automations) and
-from short tests it runs while the home is away. It only learns: running the blower to balance the rooms is step 5.
+from short tests it runs while the home is away. Running the blower to balance the rooms is step 5 (below).
 
 Code: `blower_learning.py` (the pure rules, strict typed), `blower_balance_live.py` (one per zone, owned by the
 coordinator: listeners, the 5-minute tick, the tests), `AutomationEngine.command_blower_trial` (the fan-only command).
@@ -485,6 +485,56 @@ a stand-in coordinator), `tests/test_blower_trial_engine_1587.py` (the command, 
 `tests/rooms_panel_1353.mjs` (the panel section), `tests_ha/test_blower_learning_1587.py` (real Home Assistant: a test
 after everyone leaves, measured and shown; released to the person; observe-only, outdoor air, learning off; home tests;
 the owed blower-off after a restart).
+
+### Step 5: blower balancing runs (as built in 1.0.43)
+
+Occupant view: while people are home, when the rooms drift at least **Blower Balancing Start** (default 2 °F) apart and
+the learning says the blower helps in the current situation, Climate Advisor runs the furnace blower on its own (no
+heating or cooling) until the rooms are within 1 °F, for at most 30 minutes, then waits at least 30 minutes before
+another run. With **Blower Balancing Runs** off it never runs the blower for this, but the new entity still says when it
+would.
+
+Code: `blower_learning.py` (`balance_refusal`, `would_help`, `balance_stop_f`, the constants), `blower_balance_live.py`
+(one blower-run slot shared by tests and balancing runs, kind `trial` or `balance`), `binary_sensor.py`
+(`ClimateAdvisorBlowerWouldHelpBinarySensor`), the existing `AutomationEngine.command_blower_trial` for the command.
+
+- **The spread** is the same one the learning uses: the priority-weighted average distance of the in-use balancing rooms
+  from their targets (`room_targets`).
+- **A run starts** (checked at each step, before tests) when: Blower Balancing Learning and Blower Balancing Runs are on;
+  the forced-air thermostat (with two thermostats, the forced-air one only) has fan modes that can turn the blower on and
+  back off; not observe-only; someone is home (not away or vacation); no fire; nothing keeping the blower off (Humid-Air
+  Guard, Outdoor Air Not Suitable, HVAC Fan Restriction, start-up, Climate Advisor's own fan session, the occupant's fan
+  override or fan-off hold); heating and cooling idle for at least 2 minutes, so the after-run fan has finished; the
+  blower not already running; at least 30 minutes since the last balancing run ended; a known season; the verdict for
+  the current situation is "helps"; the spread at least the start spread. The sleep window does not block runs (a run is
+  the blower alone, the quietest thing the system does, and a sleeper may be in a room that drifted).
+- **A run stops** when the spread falls under the stop spread (1 °F, or half the start spread if that is smaller), after
+  30 minutes, or early on the same events that stop a test (heating or cooling starts, a fire is lit, a fan rule starts
+  blocking, a fan override) and also when everyone leaves, Blower Balancing Runs is turned off, or the zone is unloaded.
+  The blower goes back to its idle value only while it still reads the run's value; one the person changed is theirs
+  (released, never adopted or stopped). An owed blower-off uses the same `off_pending` flag as a test.
+- **Learning.** A balancing run is a blower-only run like any other, so it is measured and stored with `src` `balance`.
+  Its minutes count toward Fan Minimum Runtime. The 30-minute gap is kept in memory only, so a restart may allow a run
+  straight away.
+- **The entity** `binary_sensor.<zone>_blower_would_help_balance` (unique id `<entry_id>_blower_would_help_balance`) is
+  created for a zone with rooms and a forced-air thermostat (removed from the registry otherwise). It is unavailable
+  while Blower Balancing Learning is off or the fan modes cannot turn the blower on and off. It is on when the verdict
+  for the current situation is "helps", the spread is at least the start spread, someone is home, and no fire or fan rule
+  blocks the blower; once on it stays on until the spread falls under the stop spread. It ignores Blower Balancing Runs,
+  observe-only, whether heating or cooling is running and the occupant's own fan holds, so it can drive the person's own
+  automations. Attributes: `context`, `verdict`, `spread`, `start_spread`, `blocked_by` (`fireplace`,
+  `humid_air_guard`, `outdoor_air`, `fan_restriction`), `balancing`.
+- **Shown.** Status payload `blower_balancing` (`{since, until}` while a run is on) and a Status card line; Rooms panel
+  payload `blower_balance` adds `runs`, `balancing` and `would_help`, shown under the rooms table; the Fan Status sensor's
+  `blower_balance` attribute adds `balancing`; Activity events `blower_balance_started` (`context`, `spread_f`) and
+  `blower_balance_ended` (`why`); INFO logs `Blower balancing run started`, `Blower balancing run ended`, `Blower
+  balancing run released`, `Blower would help balance: on/off`. The assistant's `describe_zone` adds `blower_balancing`
+  and `check_setup` reports a forced-air thermostat whose fan modes cannot turn the blower on and off.
+
+Tests: `tests/test_blower_balancing_runs_1587.py` (the rules, the live runs with a stand-in coordinator, the entity, the
+assistant summary), `tests_ha/test_blower_balancing_1587.py` (real Home Assistant: a run at home until the rooms even
+out, runs off with the signal kept, nobody home, observe-only, released to the person, the owed blower-off after a
+restart, the entity's availability, the assistant).
 
 ## Not in R3a
 

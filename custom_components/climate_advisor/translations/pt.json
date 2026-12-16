@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Orientação por divisões ativa"
+      },
+      "blower_would_help_balance": {
+        "name": "A ventoinha equilibraria as divisões"
       }
     },
     "sensor": {

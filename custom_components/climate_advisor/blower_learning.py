@@ -1,11 +1,11 @@
-"""Blower balancing learning: does running the furnace blower on its own even out the rooms? (Issue #1587, step 4).
+"""Blower balancing learning: does running the furnace blower on its own even out the rooms? (Issue #1587, steps 4-5).
 
 Occupant view: with **Blower Balancing Learning** on (the default), Climate Advisor watches every time the furnace
 blower runs on its own (the thermostat's after-run fan, Fan Minimum Runtime, your own automations) and, while the home
 is away, runs short blower tests. For each situation it learns whether the blower brings the rooms closer to their own
 targets: "helps", "doesn't help" or "not known yet". The verdicts show on the Rooms panel and on the zone's Fan Status
-sensor. This step only learns; running the blower to balance the rooms is the next step. Spec: ``docs/rooms-spec.md``
-("Release 5", step 4).
+sensor. With **Blower Balancing Runs** on too, it runs the blower to even out the rooms where it helps (step 5).
+Spec: ``docs/rooms-spec.md`` ("Release 5", steps 4 and 5).
 
 How a run is judged (all two-way: tuned in simulation):
 
@@ -28,6 +28,13 @@ Trial runs (``trial_refusal``): only while the home is away or on vacation, unle
 first one about ``TRIAL_AWAY_DELAY_S`` after the home went away, at most one every ``TRIAL_GAP_S`` and
 ``TRIAL_MAX_PER_DAY`` a day, ``TRIAL_LENGTH_S`` each, only for a situation with no verdict yet, with heating and
 cooling idle and the blower (the after-run fan included) off.
+
+Balancing runs (step 5, ``balance_refusal``): with **Blower Balancing Runs** on too, while someone is home, when the
+situation's verdict is "helps" and the in-use rooms are at least the zone's start spread apart, Climate Advisor runs the
+blower on its own until the spread is under ``balance_stop_f`` (1 degF), at most ``BALANCE_MAX_S``, then waits
+``BALANCE_GAP_S``. The same "helps and spread" rule, without the runs switch, drives the published
+``binary_sensor.<zone>_blower_would_help_balance`` (``would_help``). A balancing run is measured like any other run
+(source ``balance``).
 
 Pure and hass-free: no Home Assistant imports, no I/O. Internal degrees F. The persisted shape is ``BlowerBalanceStore``
 (state file key ``STATE_KEY``, versioned).
@@ -75,7 +82,8 @@ SOURCE_AFTER_RUN = "after_run"  # the thermostat's own fan after a heating or co
 SOURCE_MIN_RUNTIME = "min_runtime"  # Climate Advisor's Fan Minimum Runtime cycle
 SOURCE_TRIAL = "trial"  # Climate Advisor's own blower test
 SOURCE_OTHER = "other"  # anything else: the occupant, their automations, the thermostat's schedule
-SOURCES = (SOURCE_AFTER_RUN, SOURCE_MIN_RUNTIME, SOURCE_TRIAL, SOURCE_OTHER)
+SOURCE_BALANCE = "balance"  # Climate Advisor's own balancing run (step 5)
+SOURCES = (SOURCE_AFTER_RUN, SOURCE_MIN_RUNTIME, SOURCE_TRIAL, SOURCE_OTHER, SOURCE_BALANCE)
 
 OCC_HOME = "home"
 OCC_AWAY = "away"
@@ -105,6 +113,11 @@ TRIAL_MAX_HOME_PER_DAY = 3
 TRIAL_SPREAD_AWAY_F = 1.0
 TRIAL_SPREAD_HOME_F = 2.0
 TRIAL_HVAC_IDLE_S = AFTER_RUN_WINDOW_S  # heating/cooling idle this long, so the after-run fan has had its chance
+
+# Balancing runs (step 5): the start spread is the zone setting ``blower_balance_start_spread_f``
+BALANCE_STOP_F = 1.0  # a run stops once the spread is under this (or under half the start spread, if smaller)
+BALANCE_MAX_S = 1800.0  # at most 30 minutes per run
+BALANCE_GAP_S = 1800.0  # then at least 30 minutes before the next one
 
 _CONTEXT_SEP = "|"
 
@@ -671,3 +684,143 @@ def verdict_summary(store: BlowerBalanceStore) -> dict[str, dict[str, Any]]:
             "vacation_only": verdict.vacation_only,
         }
     return out
+
+
+# ---------------------------------------------------------------------------
+# Balancing runs and the "blower would help balance" signal (step 5)
+# ---------------------------------------------------------------------------
+
+# Why the signal is off although the rooms would even out (``WouldHelp.blocked_by``): the rules that keep the blower off
+BLOCK_FIREPLACE = "fireplace"
+BLOCK_HUMID_AIR = "humid_air_guard"
+BLOCK_OUTDOOR_AIR = "outdoor_air"
+BLOCK_FAN_RESTRICTION = "fan_restriction"
+BLOCKS = (BLOCK_FIREPLACE, BLOCK_HUMID_AIR, BLOCK_OUTDOOR_AIR, BLOCK_FAN_RESTRICTION)
+
+# ``binary_sensor.<zone>_blower_would_help_balance`` (unique id ``<entry_id>_blower_would_help_balance``; owner
+# approved)
+WOULD_HELP_KEY = "blower_would_help_balance"
+# its attributes: the situation now, its verdict, the in-use rooms' spread and the start spread (both in the zone's
+# unit, a difference), the rule keeping the blower off (a ``BLOCKS`` code) and whether Climate Advisor's own balancing
+# run is running the blower now
+ATTR_CONTEXT = "context"
+ATTR_VERDICT = "verdict"
+ATTR_SPREAD = "spread"
+ATTR_START_SPREAD = "start_spread"
+ATTR_BLOCKED_BY = "blocked_by"
+ATTR_BALANCING = "balancing"
+
+
+def balance_stop_f(start_spread_f: float) -> float:
+    """The spread a balancing run stops under: ``BALANCE_STOP_F``, or half the start spread when that is smaller (a
+    start spread set under 2 degF still leaves room to run)."""
+    return min(BALANCE_STOP_F, start_spread_f / 2.0)
+
+
+@dataclass(frozen=True)
+class BalanceInputs:
+    """Everything the balancing-run rule reads, gathered by the coordinator on the loop."""
+
+    now: datetime
+    learning_on: bool
+    runs_on: bool
+    blower_usable: bool  # a forced-air thermostat with fan modes Climate Advisor can turn on and back off
+    automation_on: bool  # not observe-only
+    occupancy: str  # OCC_HOME / OCC_AWAY / OCC_VACATION (guest counts as home)
+    fire: bool
+    blocked: str | None  # a fan rule, the occupant's fan override or hold, or a Climate Advisor fan session
+    hvac_running: bool
+    blower_on: bool
+    hvac_idle_s: float | None  # seconds since heating/cooling last stopped (None: never seen running)
+    spread_f: float | None  # the in-use balancing rooms' spread
+    start_spread_f: float
+    context: str | None
+    context_verdict: Verdict | None
+    last_balance_end: datetime | None
+
+
+def balance_refusal(inputs: BalanceInputs) -> str | None:
+    """Why a balancing run must not start now (a short reason for the log), or None to start one."""
+    if not inputs.learning_on:
+        return "learning off"
+    if not inputs.runs_on:
+        return "balancing runs off"
+    if not inputs.blower_usable:
+        return "no forced-air thermostat with usable fan modes"
+    if not inputs.automation_on:
+        return "observe only"
+    if inputs.occupancy != OCC_HOME:
+        return "nobody home"
+    if inputs.fire:
+        return "fireplace burning"
+    if inputs.blocked:
+        return inputs.blocked
+    if inputs.hvac_running:
+        return "heating or cooling running"
+    if inputs.blower_on:
+        return "blower already running"
+    if inputs.hvac_idle_s is not None and inputs.hvac_idle_s < TRIAL_HVAC_IDLE_S:
+        return "heating or cooling just stopped"
+    if inputs.last_balance_end is not None and seconds_since(inputs.last_balance_end, now=inputs.now) < BALANCE_GAP_S:
+        return "a balancing run ended within 30 minutes"
+    if inputs.context is None:
+        return "season not known"
+    if inputs.context_verdict is None or inputs.context_verdict.code != VERDICT_HELPS:
+        return "the blower is not known to help here"
+    if inputs.spread_f is None:
+        return "rooms not read"
+    if inputs.spread_f < inputs.start_spread_f:
+        return "rooms even enough"
+    return None
+
+
+@dataclass(frozen=True)
+class WouldHelp:
+    """The "blower would help balance" signal: ``on``, plus what it rests on (shown as the entity's attributes).
+
+    ``verdict``: the situation's verdict code (None while the season is unknown); ``spread_f`` / ``start_spread_f``:
+    the in-use rooms' spread and the zone's start spread (degF); ``blocked_by``: a ``BLOCKS`` code when a rule keeps
+    the blower off, else None; ``running``: Climate Advisor's own balancing run is running the blower now."""
+
+    on: bool
+    context: str | None
+    verdict: str | None
+    spread_f: float | None
+    start_spread_f: float
+    blocked_by: str | None
+    running: bool
+
+
+def would_help(
+    *,
+    occupancy: str,
+    context: str | None,
+    verdict: Verdict | None,
+    spread_f: float | None,
+    start_spread_f: float,
+    blocked_by: str | None,
+    running: bool,
+    was_on: bool,
+) -> WouldHelp:
+    """On while someone is home, the situation's verdict is "helps", no rule keeps the blower off and the in-use rooms
+    are at least the start spread apart; once on it stays on until the spread is under ``balance_stop_f`` (the same
+    rule a balancing run follows). Whether Climate Advisor's own runs are switched on does not matter."""
+    helps = verdict is not None and verdict.code == VERDICT_HELPS
+    threshold = balance_stop_f(start_spread_f) if (was_on or running) else start_spread_f
+    on = (
+        occupancy == OCC_HOME
+        and helps
+        and blocked_by is None
+        and spread_f is not None
+        and math.isfinite(spread_f)
+        and spread_f >= threshold
+    )
+    return WouldHelp(
+        on=on,
+        context=context,
+        verdict=verdict.code if verdict is not None else None,
+        spread_f=spread_f,
+        start_spread_f=start_spread_f,
+        blocked_by=blocked_by,
+        running=running,
+    )

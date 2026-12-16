@@ -447,3 +447,71 @@ def entity_problem(config_key: str, entity_id: str, name: str, criticality: str,
     return problem(
         "entity", summary, todo, setting=config_key, entity_id=entity_id, status=status, importance=criticality
     )
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Blower balancing (Issue #1587 step 5): describe_zone's account and check_setup's fan-mode check
+# --------------------------------------------------------------------------------------------------------------------
+
+
+def blower_fan_modes_problem(thermostat: str) -> dict[str, Any]:
+    """The zone learns blower balancing, but its forced-air thermostat cannot turn the blower on by itself and back."""
+    return problem(
+        "setting",
+        f"The forced-air thermostat ({thermostat}) has no fan setting that runs the blower on its own and then back to "
+        "auto, so Climate Advisor cannot learn whether the blower evens out the rooms or run it to balance them, and "
+        "the Blower would help balance entity stays unavailable.",
+        "Check that the thermostat lists fan modes such as on and auto in Home Assistant (its integration may need an "
+        "update), or turn Blower Balancing Learning off in Configure > Rooms > Room settings.",
+        setting="blower_balance_learning",
+        check="blower_fan_modes",
+        entity_id=thermostat,
+    )
+
+
+def blower_balancing_summary(view: Mapping[str, Any], signal_entity: str | None) -> dict[str, Any]:
+    """describe_zone's ``blower_balancing``: what the blower balancing does now, from the Rooms panel's view
+    (``BlowerBalanceLive.view``) and the "blower would help balance" entity id (None when it is not registered)."""
+    if not view.get("learning"):
+        return {
+            "learning": False,
+            "summary": "Blower Balancing Learning is off: Climate Advisor does not test the blower or run it to even "
+            "out the rooms.",
+        }
+    runs = view.get("runs") is not False
+    testing = view.get("trial") is not None
+    balancing = view.get("balancing") is not None
+    would_help = view.get("would_help")
+    out: dict[str, Any] = {
+        "learning": True,
+        "runs_enabled": runs,
+        "verdict_now": view.get("verdict_now"),
+        "testing": testing,
+        "running_to_balance": balancing,
+        "would_help_now": would_help,
+    }
+    if signal_entity:
+        out["signal_entity"] = signal_entity
+    if balancing:
+        summary = (
+            "Climate Advisor is running the furnace blower on its own to even out the rooms, until they are close to "
+            "their targets again, for 30 minutes at most."
+        )
+    elif testing:
+        summary = "Climate Advisor is running a short blower test to learn whether the blower evens out the rooms."
+    elif would_help and not runs:
+        summary = (
+            "Running the blower on its own would even out the rooms now, but Blower Balancing Runs is off, so Climate "
+            "Advisor leaves that to the user's own automations (the Blower would help balance entity is on)."
+        )
+    elif would_help:
+        summary = "Running the blower on its own would even out the rooms now; Climate Advisor starts it when it can."
+    elif runs:
+        summary = (
+            "Climate Advisor runs the blower on its own while someone is home when its learning says that evens out "
+            "the rooms and the rooms drift apart; it is not needed now."
+        )
+    else:
+        summary = "Blower Balancing Runs is off: Climate Advisor only learns whether the blower evens out the rooms."
+    out["summary"] = summary
+    return out

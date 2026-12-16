@@ -73,6 +73,12 @@ ANY_RESTART_KEYS = frozenset(
         "hvac_action_report",  # owner decision 2026-11-13: the per-entity heating/cooling report watch
         "thermostat_profiles",  # Issue #1568: what each thermostat's fan modes do; never re-learned from scratch
         "companion_proven",  # Issue #1775: which finer companion sensors were proven; restored on every restart
+        "blower_balance",  # Issue #1587: blower learning results and the owed blower-off (BLOWER_BALANCE_STATE_KEY)
+        # Keys written through a module constant (the guard below resolves the constant's value):
+        "thermal_learning",  # THERMAL_LEARNING_STATE_KEY
+        "thermostat_recal_notice",  # RECAL_NOTICE_STATE_KEY
+        "fireplace",  # FIREPLACE_STATE_KEY
+        "held_schedule_times",  # HELD_KEY
     }
 )
 SAME_DAY_KEYS = frozenset(
@@ -426,12 +432,27 @@ class TestSameDayOnlyFieldsStayGated:
         coord.learning.record_day.assert_not_called()
 
 
-def _returned_state_keys() -> set[str]:
+def _returned_state_key_sources() -> dict[str, str]:
+    """Each key _build_state_dict writes, mapped to how the source spells it: ``"key"`` for a string literal, the
+    constant's name for a key written through a module constant (such as BLOWER_BALANCE_STATE_KEY)."""
     src = textwrap.dedent(inspect.getsource(ClimateAdvisorCoordinator._build_state_dict))
+    module = sys.modules[ClimateAdvisorCoordinator.__module__]
     for node in ast.walk(ast.parse(src)):
         if isinstance(node, ast.Return) and isinstance(node.value, ast.Dict):
-            return {k.value for k in node.value.keys if isinstance(k, ast.Constant)}
+            out: dict[str, str] = {}
+            for k in node.value.keys:
+                if isinstance(k, ast.Constant):
+                    out[k.value] = f'"{k.value}"'
+                elif isinstance(k, ast.Name):
+                    value = getattr(module, k.id, None)
+                    assert isinstance(value, str), f"state key {k.id} is not a string constant of the coordinator"
+                    out[value] = k.id
+            return out
     raise AssertionError("_build_state_dict no longer returns a dict literal; update this guard")
+
+
+def _returned_state_keys() -> set[str]:
+    return set(_returned_state_key_sources())
 
 
 class TestEveryStateKeyIsClassified:
@@ -452,7 +473,8 @@ class TestEveryStateKeyIsClassified:
         src = inspect.getsource(ClimateAdvisorCoordinator.async_restore_state)
         gate = src.index("if state_date != today_str:")
         before, after = src[:gate], src[gate:]
+        spelled = _returned_state_key_sources()
         for key in ANY_RESTART_KEYS:
-            assert f'"{key}"' in before, f"{key} is not read above the date gate"
+            assert spelled.get(key, f'"{key}"') in before, f"{key} is not read above the date gate"
         for key in SAME_DAY_KEYS:  # the behaviour tests above prove they are NOT restored across days
-            assert f'"{key}"' in after, f"{key} is not restored at all"
+            assert spelled.get(key, f'"{key}"') in after, f"{key} is not restored at all"

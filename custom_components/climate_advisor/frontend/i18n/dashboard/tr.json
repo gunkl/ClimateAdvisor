@@ -1026,5 +1026,10 @@
   "dashboard.rooms.blower.no_help": "yardımcı olmuyor",
   "dashboard.rooms.blower.unknown": "henüz bilinmiyor ({needed, number} çalışmadan {runs, number} tanesi ölçüldü)",
   "dashboard.rooms.blower.vacation": "{verdict} (yalnızca tatilde öğrenildi)",
-  "dashboard.rooms.blower.none": "Henüz ölçülen bir üfleyici çalışması yok."
+  "dashboard.rooms.blower.none": "Henüz ölçülen bir üfleyici çalışması yok.",
+  "dashboard.status.blower_balancing": "Dengeleme: odaları eşitlemek için üfleyici tek başına çalışıyor, en geç {time} saatine kadar",
+  "dashboard.rooms.blower.runs_on": "Yararlı olduğu durumlarda, evdeyken odaların sıcaklığı birbirinden uzaklaşınca Climate Advisor üfleyiciyi çalıştırır.",
+  "dashboard.rooms.blower.runs_off": "Üfleyiciyle dengeleme kapalı: Climate Advisor yalnızca öğrenir.",
+  "dashboard.rooms.blower.balancing": "Üfleyici odaları eşitlemek için çalışıyor, en geç {time} saatine kadar.",
+  "dashboard.rooms.blower.would_help": "Üfleyiciyi şimdi çalıştırmak odaları eşitler."
 }

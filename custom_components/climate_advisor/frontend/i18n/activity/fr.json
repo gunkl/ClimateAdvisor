@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "Vous a demandé de fermer les fenêtres avant le coucher",
   "activity.fact_bedroom_by_morning": "{room, select, house {maison à {now} maintenant, environ {wake} au matin fenêtres ouvertes} other {chambre à {now} maintenant, environ {wake} au matin fenêtres ouvertes}}",
   "activity.blower_trial_started": "Test du ventilateur : il tourne seul quelques minutes pour savoir s'il équilibre les pièces",
-  "activity.blower_trial_ended": "Test du ventilateur terminé"
+  "activity.blower_trial_ended": "Test du ventilateur terminé",
+  "activity.blower_balance_started": "Ventilateur seul pour équilibrer les pièces",
+  "activity.blower_balance_ended": "Équilibrage par le ventilateur terminé"
 }

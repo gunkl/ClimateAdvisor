@@ -566,15 +566,15 @@ def test_a_failing_end_is_logged(co, clock, caplog, monkeypatch):
     async def _boom(_now, _why):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(live, "_end_trial", _boom)
+    monkeypatch.setattr(live, "_end_run", _boom)
     asyncio.run(live._async_end("finished"))
-    assert "Blower test end failed" in caplog.text
+    assert "Blower run end failed" in caplog.text
 
 
 def test_noop_paths(co, clock):
     live = bbl.BlowerBalanceLive(co)
-    assert asyncio.run(live._check_trial(T0, TSTAT, False, bl.OCC_AWAY)) is False
-    assert asyncio.run(live._end_trial(T0, "x")) is False
+    assert asyncio.run(live._check_run(T0, TSTAT, False, bl.OCC_AWAY)) is False
+    assert asyncio.run(live._end_run(T0, "x")) is False
     live._finish(T0, sent_off=True)
     assert asyncio.run(live._retry_off()) is False
     live.cancel_timers()

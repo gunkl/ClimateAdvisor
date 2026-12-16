@@ -1026,5 +1026,10 @@
   "dashboard.rooms.blower.no_help": "没有帮助",
   "dashboard.rooms.blower.unknown": "尚不清楚（已测量{runs, number}/{needed, number}次）",
   "dashboard.rooms.blower.vacation": "{verdict}（仅在度假时学习）",
-  "dashboard.rooms.blower.none": "尚未测量到风机运行。"
+  "dashboard.rooms.blower.none": "尚未测量到风机运行。",
+  "dashboard.status.blower_balancing": "房间平衡：风机单独运行，使各房间温度更均匀，最晚到{time}",
+  "dashboard.rooms.blower.runs_on": "在有帮助的情况下，您在家时如果各房间温度拉开，Climate Advisor 会运行风机。",
+  "dashboard.rooms.blower.runs_off": "风机平衡运行已关闭：Climate Advisor 只进行学习。",
+  "dashboard.rooms.blower.balancing": "风机正在运行，使各房间温度更均匀，最晚到{time}。",
+  "dashboard.rooms.blower.would_help": "现在运行风机会使各房间温度更均匀。"
 }

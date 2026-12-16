@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "已提醒您睡前關窗",
   "activity.fact_bedroom_by_morning": "{room, select, house {室內現在{now}，開著窗到早上約{wake}} other {臥室現在{now}，開著窗到早上約{wake}}}",
   "activity.blower_trial_started": "鼓風機測試：鼓風機單獨運轉幾分鐘，以了解它能否讓各房間溫度更平均",
-  "activity.blower_trial_ended": "鼓風機測試已結束"
+  "activity.blower_trial_ended": "鼓風機測試已結束",
+  "activity.blower_balance_started": "鼓風機單獨運轉，讓各房間溫度更平均",
+  "activity.blower_balance_ended": "鼓風機平衡運轉已結束"
 }

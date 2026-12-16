@@ -1026,5 +1026,10 @@
   "dashboard.rooms.blower.no_help": "도움이 되지 않음",
   "dashboard.rooms.blower.unknown": "아직 알 수 없음({needed, number}회 중 {runs, number}회 측정)",
   "dashboard.rooms.blower.vacation": "{verdict}(휴가 중에만 학습)",
-  "dashboard.rooms.blower.none": "아직 측정된 송풍기 작동이 없습니다."
+  "dashboard.rooms.blower.none": "아직 측정된 송풍기 작동이 없습니다.",
+  "dashboard.status.blower_balancing": "방 균형 운전: 방 온도를 고르게 하려고 송풍기만 작동합니다(늦어도 {time}까지)",
+  "dashboard.rooms.blower.runs_on": "도움이 되는 상황에서는 집에 있는 동안 방 온도 차이가 벌어지면 Climate Advisor가 송풍기를 작동합니다.",
+  "dashboard.rooms.blower.runs_off": "송풍기 균형 운전이 꺼져 있습니다. Climate Advisor는 학습만 합니다.",
+  "dashboard.rooms.blower.balancing": "방 온도를 고르게 하려고 송풍기가 작동 중입니다(늦어도 {time}까지).",
+  "dashboard.rooms.blower.would_help": "지금 송풍기를 작동하면 방 온도가 고르게 됩니다."
 }

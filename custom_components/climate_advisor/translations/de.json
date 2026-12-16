@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "Raumsteuerung aktiv"
+      },
+      "blower_would_help_balance": {
+        "name": "Gebläse würde Räume angleichen"
       }
     },
     "sensor": {

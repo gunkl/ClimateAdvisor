@@ -1026,5 +1026,10 @@
   "dashboard.rooms.blower.no_help": "het helpt niet",
   "dashboard.rooms.blower.unknown": "nog niet bekend ({runs, number} van {needed, number} gemeten)",
   "dashboard.rooms.blower.vacation": "{verdict} (alleen tijdens vakantie geleerd)",
-  "dashboard.rooms.blower.none": "Nog geen ventilatorrun gemeten."
+  "dashboard.rooms.blower.none": "Nog geen ventilatorrun gemeten.",
+  "dashboard.status.blower_balancing": "Gelijktrekken: de ventilator draait alleen om de kamers gelijk te trekken, uiterlijk tot {time}",
+  "dashboard.rooms.blower.runs_on": "Waar het helpt, laat Climate Advisor de ventilator draaien terwijl je thuis bent en de kamers uit elkaar lopen.",
+  "dashboard.rooms.blower.runs_off": "Gelijktrekken met de ventilator staat uit: Climate Advisor leert alleen.",
+  "dashboard.rooms.blower.balancing": "De ventilator draait om de kamers gelijk te trekken, uiterlijk tot {time}.",
+  "dashboard.rooms.blower.would_help": "De ventilator nu laten draaien zou de kamers gelijktrekken."
 }

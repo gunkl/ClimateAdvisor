@@ -600,5 +600,7 @@
   "activity.bedtime_close_windows_advised": "Попросив вас зачинити вікна перед сном",
   "activity.fact_bedroom_by_morning": "{room, select, house {будинок зараз {now}, зранку близько {wake} з відчиненими вікнами} other {спальня зараз {now}, зранку близько {wake} з відчиненими вікнами}}",
   "activity.blower_trial_started": "Тест вентилятора: вентилятор кілька хвилин працює сам, щоб дізнатися, чи вирівнює він температуру в кімнатах",
-  "activity.blower_trial_ended": "Тест вентилятора завершено"
+  "activity.blower_trial_ended": "Тест вентилятора завершено",
+  "activity.blower_balance_started": "Вентилятор працює сам, щоб вирівняти кімнати",
+  "activity.blower_balance_ended": "Вирівнювання вентилятором завершено"
 }

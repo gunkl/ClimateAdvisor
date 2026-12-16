@@ -3192,8 +3192,8 @@ class AutomationEngine:
         # thermostat's fan.
         self._fireplace_lock: bool = False
         self._fireplace_circulating: bool = False
-        # Issue #1587 step 4: a blower balancing test runs the forced-air thermostat's blower (the coordinator's
-        # BlowerBalanceLive owns it); its runs of the last hour count toward Fan Minimum Runtime.
+        # Issue #1587 steps 4 and 5: a blower balancing test or balancing run runs the forced-air thermostat's blower
+        # (the coordinator's BlowerBalanceLive owns it); its runs of the last hour count toward Fan Minimum Runtime.
         self._blower_trial_running: bool = False
         self._blower_trial_spans: list[tuple[datetime, datetime]] = []
         self._zone_policy_since: dict[str, datetime | None] = {zc.FAMILY_HEAT: None, zc.FAMILY_COOL: None}
@@ -5467,14 +5467,15 @@ class AutomationEngine:
             self._fan_min_cycle_cancel = _call_later(self, _retry_s, _hold_retry)
             return
 
-        # Issue #1587 step 4: a blower balancing test runs the blower: the cycle waits for it (its minutes count, below)
+        # Issue #1587: a blower balancing test or balancing run runs the blower: the cycle waits for it (its minutes
+        # count, below)
         if outcome in (FanCycleOutcome.ACTIVATE_ALWAYS_ON, FanCycleOutcome.ACTIVATE_WITH_OFF_TIMER) and getattr(
             self, "_blower_trial_running", False
         ):
-            self._defer_min_runtime_cycle("a blower balancing test is running")
+            self._defer_min_runtime_cycle("a blower balancing test or run is running")
             return
         if outcome is FanCycleOutcome.ACTIVATE_WITH_OFF_TIMER and delay is not None:
-            # Issue #1587 step 4: blower test minutes of the last hour count toward the minimum runtime
+            # Issue #1587: blower test and balancing minutes of the last hour count toward the minimum runtime
             _credit_s = self.blower_trial_credit_s(dt_util.now()) if getattr(self, "_blower_trial_spans", None) else 0.0
             if _credit_s >= delay:
                 _LOGGER.info(
@@ -7823,7 +7824,7 @@ class AutomationEngine:
                     )
                 ):
                     # Issue #1545: the blower spreads the fire's heat; turning the job off must not stop it (Issue
-                    # #1587: nor a blower balancing test, on the same forced-air thermostat)
+                    # #1587: nor a blower balancing test or run, on the same forced-air thermostat)
                     _LOGGER.info(
                         "Fan auto-assert skipped with hvac_mode=off: the blower circulates the fireplace's heat — %s",
                         reason,
@@ -25055,20 +25056,23 @@ class AutomationEngine:
         _LOGGER.info("Fireplace circulation %s (fan_mode=%s) role=%s", "started" if on else "stopped", value, self.role)
         return True
 
-    # ---- Issue #1587 step 4: blower balancing tests ---------------------------------------------------------------
+    # ---- Issue #1587 steps 4 and 5: blower balancing tests and balancing runs -------------------------------------
 
     def set_blower_trial_state(self, *, running: bool) -> None:
-        """The coordinator's blower test, mirrored here: while it runs, the blower is Climate Advisor's own."""
+        """The coordinator's blower test or balancing run, mirrored here: while it runs, the blower is Climate
+        Advisor's own."""
         self._blower_trial_running = bool(running)
 
     def note_blower_trial_run(self, start: datetime, end: datetime) -> None:
-        """A blower test ran from ``start`` to ``end``: its minutes count toward Fan Minimum Runtime (the last hour)."""
+        """A blower test or balancing run ran from ``start`` to ``end``: its minutes count toward Fan Minimum Runtime
+        (the last hour)."""
         if end <= start:
             return
         self._blower_trial_spans = [*self._blower_trial_spans, (start, end)][-12:]
 
     def blower_trial_credit_s(self, now: datetime) -> float:
-        """Seconds of blower test in the hour before ``now`` (Fan Minimum Runtime counts them as run time)."""
+        """Seconds of blower tests and balancing runs in the hour before ``now`` (Fan Minimum Runtime counts them as run
+        time)."""
         hour_ago = now - timedelta(hours=1)
         total = 0.0
         for start, end in self._blower_trial_spans:
@@ -25078,8 +25082,9 @@ class AutomationEngine:
         return total
 
     def _ca_circulation_owns_blower(self) -> bool:
-        """True while one of Climate Advisor's own circulations (the fireplace's, or a blower balancing test) runs the
-        blower in a zone whose blower is its fan: the running blower is not an untracked fan or an occupant's."""
+        """True while one of Climate Advisor's own circulations (the fireplace's, or a blower balancing test or run)
+        runs the blower in a zone whose blower is its fan: the running blower is not an untracked fan or an
+        occupant's."""
         if self._fireplace_circulation_owns_blower():
             return True
         return bool(getattr(self, "_blower_trial_running", False)) and self.config.get(
@@ -25088,29 +25093,34 @@ class AutomationEngine:
 
     async def command_blower_trial(self, entity: str, on: bool) -> bool:
         """Turn the forced-air thermostat's blower on (``fan_mode`` on) or back to its idle value for a blower
-        balancing test (Issue #1587 step 4). A fan-only command on ``entity`` alone, whatever the zone's fan mode, like
-        the fireplace circulation: it recirculates indoor air and never touches the whole-house fan. Refused (False)
-        when the thermostat offers no usable on value or no value that leaves the blower idle, and in observe-only.
-        The command's echo is Climate Advisor's own (the fan command stamp), never an occupant's blower press."""
+        balancing test or balancing run (Issue #1587 steps 4 and 5). A fan-only command on ``entity`` alone, whatever
+        the zone's fan mode, like the fireplace circulation: it recirculates indoor air and never touches the
+        whole-house fan. Refused (False) when the thermostat offers no usable on value or no value that leaves the
+        blower idle, and in observe-only. The command's echo is Climate Advisor's own (the fan command stamp), never an
+        occupant's blower press."""
         cs = self.hass.states.get(entity)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
         profile = self._fan_profile_for(entity)
         value = resolve_fan_mode_command(modes, "on" if on else "off", profile=profile)
         if value is None or (on and resolve_fan_mode_command(modes, "off", profile=profile) is None):
             _LOGGER.info(
-                "Blower test not commanded: the thermostat offers no usable fan mode (fan_modes=%s, want=%s)",
+                "Blower balancing not commanded: the thermostat offers no usable fan mode (fan_modes=%s, want=%s)",
                 modes,
                 "on" if on else "off",
             )
             return False
         if self.dry_run:
-            _LOGGER.info("[DRY RUN] Would set the blower to %s for a blower balancing test role=%s", value, self.role)
+            _LOGGER.info(
+                "[DRY RUN] Would set the blower to %s for blower balancing (test or run) role=%s", value, self.role
+            )
             return False
         self._fan_command_time = dt_util.now()
         await self._call_service_with_context(
             "climate", "set_fan_mode", {"entity_id": entity, "fan_mode": value}, kind="climate", routed=True
         )
-        _LOGGER.info("Blower test %s (fan_mode=%s) role=%s", "started" if on else "stopped", value, self.role)
+        _LOGGER.info(
+            "Blower balancing blower %s (fan_mode=%s) role=%s", "started" if on else "stopped", value, self.role
+        )
         return True
 
     def zone_service(self) -> zc.ZoneService:

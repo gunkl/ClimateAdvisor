@@ -100,9 +100,18 @@
     var out = '<div class="rooms-blower" id="rooms-blower"><strong>' + esc(T('blower.title')) + '</strong>';
     if (!b.learning) return out + '<div class="note">' + esc(T('blower.off')) + '</div></div>';
     out += '<div class="note">' + esc(T('blower.intro')) + '</div>';
+    // Issue #1587 step 5: Climate Advisor's balancing runs (on by default; off: it only learns)
+    if (b.runs === false) out += '<div class="note" id="rooms-blower-runs">' + esc(T('blower.runs_off')) + '</div>';
+    else if (b.runs === true) out += '<div class="note" id="rooms-blower-runs">' + esc(T('blower.runs_on')) + '</div>';
     if (b.trial && b.trial.until) {
       var until = new Date(b.trial.until);
       out += '<div class="note" role="status">' + esc(T('blower.testing', { time: isNaN(until) ? '' : I.fmt.time(until) })) + '</div>';
+    }
+    if (b.balancing && b.balancing.until) {
+      var bUntil = new Date(b.balancing.until);
+      out += '<div class="note" role="status" id="rooms-blower-balancing">' + esc(T('blower.balancing', { time: isNaN(bUntil) ? '' : I.fmt.time(bUntil) })) + '</div>';
+    } else if (b.would_help === true) {
+      out += '<div class="note" role="status" id="rooms-blower-would-help">' + esc(T('blower.would_help')) + '</div>';
     }
     var verdicts = b.verdicts || {};
     if (b.context && verdicts[b.context]) {

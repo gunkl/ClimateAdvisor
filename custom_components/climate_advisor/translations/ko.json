@@ -867,6 +867,9 @@
       },
       "steering_active": {
         "name": "방 기준 조정 중"
+      },
+      "blower_would_help_balance": {
+        "name": "송풍기로 방 온도가 고르게 됨"
       }
     },
     "sensor": {

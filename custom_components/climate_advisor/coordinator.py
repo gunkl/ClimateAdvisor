@@ -105,6 +105,7 @@ from .bedtime_window_advice import (
 )
 from .blower_balance_live import BlowerBalanceLive
 from .blower_learning import STATE_KEY as BLOWER_BALANCE_STATE_KEY
+from .blower_learning import WouldHelp
 from .briefing import BriefingHumidity, BriefingText, generate_briefing
 from .chart_log import ChartStateLog
 from .classifier import DayClassification, ForecastSnapshot, classify_day
@@ -8740,6 +8741,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The Status card's blower test line (Issue #1587 step 4): ``{until}`` while a test runs, else None."""
         return self._blower_balance_live().status()
 
+    def blower_balancing_status(self) -> dict[str, Any] | None:
+        """The Status card's blower balancing line (Issue #1587 step 5): ``{since, until}`` while Climate Advisor runs
+        the blower to even out the rooms, else None."""
+        return self._blower_balance_live().balance_status()
+
+    def blower_would_help(self) -> WouldHelp | None:
+        """The "blower would help balance" signal (Issue #1587 step 5); None when it does not apply (the entity is
+        unavailable then)."""
+        try:
+            return self._blower_balance_live().would_help()
+        except Exception:  # noqa: BLE001 - a display signal never breaks the entity
+            _LOGGER.debug("blower would-help signal unavailable", exc_info=True)
+            return None
+
+    def async_add_blower_would_help_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` after each blower balancing step (Issue #1587 step 5); returns the remover."""
+        return self._blower_balance_live().add_help_listener(listener)
+
     def _blower_balance_attribute(self) -> dict[str, Any] | None:
         try:
             return self._blower_balance_live().attribute()
@@ -8759,9 +8778,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.async_update_listeners()
 
     def blower_balance_trial_running(self) -> bool:
-        """True while Climate Advisor's blower balancing test runs the blower (Issue #1587 step 4)."""
+        """True while Climate Advisor's blower balancing test (Issue #1587 step 4) or balancing run (step 5) runs the
+        blower."""
         live = getattr(self, "_blower_balance", None)
-        return isinstance(live, BlowerBalanceLive) and live.trial is not None
+        return isinstance(live, BlowerBalanceLive) and live.run is not None
 
     def _fireplace_push_engine(self) -> None:
         """Mirror the session into the engine (the lockout, Climate Advisor's blower circulation)."""
@@ -24136,7 +24156,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     thermostat_fan_mode, thermostat_hvac_action, profile=self._fan_profile()
                 ):
                     if self.blower_balance_trial_running():
-                        return "active"  # Issue #1587 step 4: Climate Advisor's blower balancing test
+                        return "active"  # Issue #1587: Climate Advisor's blower balancing test or run
                     if ae.is_thermostat_schedule_blower():
                         return FAN_STATUS_THERMOSTAT
                     return resolve_untracked_fan_status(
@@ -24349,7 +24369,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if self._fireplace_session().blower_on:
                 return FAN_STATUS_FIREPLACE  # Issue #1545: Climate Advisor's fireplace circulation
             if self.blower_balance_trial_running():
-                return "active"  # Issue #1587 step 4: Climate Advisor's blower balancing test
+                return "active"  # Issue #1587: Climate Advisor's blower balancing test or run
             if ae.is_thermostat_schedule_blower():
                 return FAN_STATUS_THERMOSTAT
             return resolve_untracked_fan_status(recent_fan_command=self._is_recent_fan_command(threshold_seconds=30.0))

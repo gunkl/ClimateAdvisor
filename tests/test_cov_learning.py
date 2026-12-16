@@ -512,7 +512,7 @@ def _days(n: int, **kw) -> list[dict]:
 
 
 class TestSuggestionMsgs:
-    def test_overrides_with_unreadable_times_get_the_plain_detail(self, tmp_path):
+    def test_overrides_with_unreadable_times_leave_out_the_hour(self, tmp_path):
         eng = _engine(tmp_path)
         eng._state.records = _days(
             14, manual_overrides=1, override_details=[{"direction": "down", "magnitude": 2, "time": "x"}]
@@ -520,9 +520,9 @@ class TestSuggestionMsgs:
         msgs = eng.generate_suggestion_msgs()
         keys = eng.get_last_suggestion_keys()
         assert keys == ["frequent_overrides"]
-        detail = msgs[0].params["detail"]
-        assert detail.key == "learning.override_detail"
-        assert detail.params["direction"] == "down"
+        assert msgs[0].key == "learning.suggestion.frequent_overrides"
+        assert msgs[0].params["direction"] == "down"
+        assert msgs[0].params["has_hour"] == "no"
 
     def test_history_suppression_skips_bad_stamps_and_stops_at_the_cutoff(self, tmp_path):
         eng = _engine(tmp_path)

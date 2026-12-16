@@ -1,5 +1,5 @@
 /* Issue #1230 R5: Settings tab. Read-only: it reads /config (and the new read-only
-   /settings_extra for changed-from-default, TOU schedules and GitHub status) and sends the owner to Home
+   /settings_extra for changed-from-default, TOU schedules, rooms (#1911) and GitHub status) and sends the owner to Home
    Assistant's own options flow to change anything. No write path exists here. */
 (function () {
   'use strict';
@@ -16,14 +16,16 @@
 
   var G = [
     ['comfort', ['comfort_heat', 'comfort_cool', 'sleep_heat', 'sleep_cool', 'setback_heat', 'setback_cool', 'wake_time', 'sleep_time', 'cool_lockout_outdoor_temp', 'heat_lockout_outdoor_temp', 'hvac_season']],
-    ['equipment', ['climate_entity', 'weather_entity', 'temp_unit', 'heating_system', 'second_climate_entity', 'second_heating_system', 'heat_source', 'fan_mode', 'fan_entity', 'fan_remote_entity', 'fan_state_entity', 'fan_state_feedback', 'hvac_fan_restrict_mode', 'nat_vent_soft_start_enabled', 'humid_air_guard_enabled', 'humid_air_guard_ceiling_f', 'outdoor_air_block_entity', 'fan_min_runtime_per_hour']],
-    ['sensors', ['indoor_temp_source', 'main_sensor_location', 'second_main_sensor_location', 'outdoor_temp_source', 'thermostat_companion_sensor', 'thermostat_recalibration_guard', 'sleep_indoor_temp_entity', 'indoor_humidity_entity', 'sleep_indoor_humidity_entity', 'outdoor_humidity_entity', 'door_window_sensors', 'sensor_polarity_inverted', 'fireplace_entity', 'fireplace_room_sensor', 'fireplace_off_when_away', 'fireplace_blower_circulation', 'fireplace_heat_hold', 'room_idle_margin_f', 'blower_balance_learning', 'blower_balance_runs', 'blower_balance_start_spread_f', 'blower_trials_when_home']],
+    ['equipment', ['climate_entity', 'weather_entity', 'temp_unit', 'heating_system', 'second_climate_entity', 'second_heating_system', 'heat_source', 'fan_mode', 'fan_entity', 'fan_remote_entity', 'fan_state_entity', 'fan_state_feedback', 'hvac_fan_restrict_mode', 'fan_min_runtime_per_hour', 'nat_vent_soft_start_enabled', 'humid_air_guard_enabled', 'humid_air_guard_ceiling_f', 'outdoor_air_block_entity']],
+    ['sensors', ['indoor_temp_source', 'main_sensor_location', 'second_main_sensor_location', 'outdoor_temp_source', 'thermostat_companion_sensor', 'thermostat_recalibration_guard', 'sleep_indoor_temp_entity', 'indoor_humidity_entity', 'sleep_indoor_humidity_entity', 'outdoor_humidity_entity', 'door_window_sensors', 'sensor_polarity_inverted', 'fireplace_entity', 'fireplace_room_sensor', 'fireplace_off_when_away', 'fireplace_blower_circulation', 'fireplace_heat_hold']],
+    // Issue #1911: the zone's room settings, followed in the same card by each room's own settings (renderRooms)
+    ['rooms', ['room_idle_margin_f', 'blower_balance_learning', 'blower_balance_runs', 'blower_balance_start_spread_f', 'blower_trials_when_home']],
     ['occupancy', ['home_toggle_entity', 'home_toggle_invert', 'vacation_toggle_entity', 'vacation_toggle_invert', 'vacation_heat', 'vacation_cool', 'guest_toggle_entity', 'guest_toggle_invert']],
     ['timing', ['sensor_debounce_seconds', 'welcome_home_debounce_seconds', 'override_confirm_seconds', 'manual_grace_seconds', 'automation_grace_seconds', 'comfort_mode_switch_min_interval_s', 'comfort_family_recency_window_min']],
     ['notify', ['briefing_time', 'briefing_notifications_enabled', 'notify_service', 'push_briefing', 'email_briefing', 'push_door_window_pause', 'email_door_window_pause', 'push_occupancy_home', 'email_occupancy_home', 'push_entity_health', 'email_entity_health', 'manual_grace_notify', 'automation_grace_notify', 'push_grace_expired', 'email_grace_expired', 'push_grace_repause', 'email_grace_repause', 'push_fireplace', 'email_fireplace', 'push_hvac_output_stall', 'push_override_self_resolved', 'email_override_self_resolved', 'push_indoor_blind_fan', 'email_indoor_blind_fan']],
     ['learning', ['primary_engine', 'shadow_engine', 'learning_enabled', 'weather_bias_enabled', 'adaptive_setback_enabled', 'max_setback_depth_f', 'default_tou_lead_minutes']],
     ['daytypes', ['threshold_hot', 'threshold_warm', 'threshold_mild', 'threshold_cool', 'comfort_deadband_hot_f', 'comfort_deadband_warm_f', 'comfort_deadband_mild_f', 'comfort_deadband_cool_f', 'comfort_deadband_cold_f', 'aggressive_savings', 'humid_overcool_enabled', 'energy_rate', 'heat_power_kw', 'cool_power_kw']],
-    ['ai', ['ai_enabled', 'ai_auto_requests_per_day', 'ai_manual_requests_per_day', 'ai_investigator_enabled', 'ai_investigator_requests_per_day']]
+    ['ai', ['ai_enabled', 'ai_auto_requests_per_day', 'ai_manual_requests_per_day', 'ai_investigator_enabled', 'ai_investigator_requests_per_day', 'ai_task_entity']]
   ];
 
   // A number with its explicit `unit` (the API field `unit` is the temperature symbol, `time_unit` is "min" / "s" for the time settings;
@@ -96,7 +98,9 @@
         if (onlyChanged && !(X && X.changed && X.changed[s.key])) return false;
         return !q || (labelOf(s) + ' ' + fmt(s) + ' ' + descOf(s)).toLocaleLowerCase(CAI18N.lang).indexOf(q) >= 0;
       });
-      if (rows.length) { groups.push({ id: id, title: T('group.' + id + '.title'), blurb: T('group.' + id + '.blurb'), rows: rows }); total += rows.length; }
+      // Issue #1911: the rooms group also carries each room's own settings (not settings rows: never "changed")
+      var rooms = id === 'rooms' && !onlyChanged ? roomBlocks(q) : [];
+      if (rows.length || rooms.length) { groups.push({ id: id, title: T('group.' + id + '.title'), blurb: T('group.' + id + '.blurb'), rows: rows, rooms: rooms }); total += rows.length; }
     }
     G.forEach(function (g) { add(g[0], g[1]); });
     add('other', Object.keys(by).filter(function (k) { return !used[k]; }));
@@ -112,13 +116,51 @@
             (def ? '<div class="sub" style="text-align:end">' + esc(def) + '</div>' : '') +
             (engNote ? '<div class="sub" style="text-align:end">' + esc(engNote) + '</div>' : '') +
             (showDesc && descOf(s) ? '<div class="sub" style="margin-top:2px;line-height:1.4">' + esc(descOf(s)) + '</div>' : '') + '</div>';
-        }).join('') + '</section>';
+        }).join('') +
+        (g.rooms.length ? '<h3 style="font-size:14px;margin:10px 0 0">' + esc(T('rooms.heading')) + '</h3>' + g.rooms.join('') : '') + '</section>';
     }).join('') || '<div class="empty">' + esc(T('no_match')) + '</div>';
-    $('set-jump').innerHTML = groups.map(function (g) { return '<a class="chip-link" href="#settings/' + g.id + '">' + esc(g.title) + '<span class="n">' + g.rows.length + '</span></a>'; }).join('');
+    $('set-jump').innerHTML = groups.map(function (g) { return '<a class="chip-link" href="#settings/' + g.id + '">' + esc(g.title) + '<span class="n">' + (g.rows.length + g.rooms.length) + '</span></a>'; }).join('');
     var nChanged = X && X.changed ? Object.keys(X.changed).length : null;
     $('set-count').textContent = nChanged != null ? T('count_changed', { shown: total, total: C.length, changed: nChanged }) : T('count', { shown: total, total: C.length });
     $('set-changed').disabled = !X;
     renderTou(); renderIntegrations();
+  }
+
+  // Issue #1911: each room's own settings (the stored list `rooms`, sent read-only by settings_extra with every field
+  // already resolved to the value in force), one block per room. Nothing is shown for a zone with no rooms.
+  var PRIORITY_WORD = { high: 'dashboard.rooms.steer.priority.high', normal: 'dashboard.rooms.steer.priority.normal', low: 'dashboard.rooms.steer.priority.low' };
+  function roomLines(r) {
+    var steers = T('rooms.advice_only');
+    if (r.drives) {
+      steers = T('rooms.steers_value', {
+        drives: r.drives, when: r.when || 'always',
+        start: r.schedule_start ? touClock(r.schedule_start) : T('value.not_set'), end: r.schedule_end ? touClock(r.schedule_end) : T('value.not_set')
+      });
+    }
+    var off = Number(r.target_offset) || 0;
+    var offset = off === 0 ? T('rooms.offset_none') : T('rooms.offset_value', { dir: off > 0 ? 'warmer' : 'cooler', offset: withUnit(Math.abs(off), r.unit) });
+    return [
+      [T('rooms.sensor'), r.sensor || T('value.not_set')],
+      [T('rooms.steers'), steers],
+      [CAI18N.t('dashboard.rooms.steer.col.offset'), offset],
+      [CAI18N.t('dashboard.rooms.steer.col.priority'), CAI18N.t(PRIORITY_WORD[r.priority] || PRIORITY_WORD.normal)],
+      [T('rooms.in_use'), r.in_use_entity || T('rooms.in_use_always')],
+      [T('rooms.balance'), T(r.balance === false ? 'value.off' : 'value.on')],
+      [T('rooms.balance_entity'), r.balance_entity || T('rooms.not_used')]
+    ];
+  }
+  function roomBlocks(q) {
+    var list = X && Array.isArray(X.rooms) ? X.rooms : [];
+    return list.map(function (r) {
+      var name = r.name || T('tou.unnamed'), lines = roomLines(r);
+      var text = name + ' ' + lines.map(function (l) { return l[0] + ' ' + l[1]; }).join(' ');
+      if (q && text.toLocaleLowerCase(CAI18N.lang).indexOf(q) < 0) return null;
+      return '<div class="set-room" style="border-top:1px solid var(--rule);padding:6px 0"><div style="font-size:13px;font-weight:600"><bdi>' + esc(name) + '</bdi></div>' +
+        lines.map(function (l) {
+          return '<div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;padding-top:2px"><span>' + esc(l[0]) +
+            '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(l[1]) + '</bdi></span></div>';
+        }).join('') + '</div>';
+    }).filter(function (h) { return h; });
   }
 
   // Weekday names from Intl (2024-01-01 is a Monday); the schedule's own day order is kept. The first weekday of the

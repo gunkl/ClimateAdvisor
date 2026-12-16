@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "송풍기 균형 조절 운전을 시작하기 전에 방들이 목표에서 평균 얼마나 벗어나 있어야 하는지입니다.",
   "settings.blower_balance_start_spread_f.label": "송풍기 균형 조절 시작",
   "settings.blower_trials_when_home.description": "집이 비는 일이 드문 가정을 위해 사람이 집에 있을 때도 송풍기 시험을 허용합니다. 기본값은 꺼짐이므로 시험은 외출 중에만 합니다.",
-  "settings.blower_trials_when_home.label": "재실 중 송풍기 시험"
+  "settings.blower_trials_when_home.label": "재실 중 송풍기 시험",
+  "settings.group.rooms.title": "방과 균형 조절",
+  "settings.group.rooms.blurb": "빈 방이 얼마나 벗어나도 되는지, 송풍기 균형 조절, 각 방의 설정.",
+  "settings.rooms.heading": "이 구역의 방",
+  "settings.rooms.sensor": "온도 센서",
+  "settings.rooms.steers": "온도조절기 조정",
+  "settings.rooms.advice_only": "아니요, 조언만",
+  "settings.rooms.steers_value": "{drives, select, heat {난방} cool {냉방} other {난방 및 냉방}}, {when, select, schedule {{start}부터 {end}까지} sleep {수면 중} occupancy {방을 사용하는 동안} other {항상}}",
+  "settings.rooms.offset_none": "없음, 구역의 목표",
+  "settings.rooms.offset_value": "{dir, select, warmer {구역 목표보다 {offset} 높게} other {구역 목표보다 {offset} 낮게}}",
+  "settings.rooms.in_use": "사용 중 신호",
+  "settings.rooms.in_use_always": "없음, 항상 사용 중",
+  "settings.rooms.balance": "균형 조절",
+  "settings.rooms.balance_entity": "균형 조절 켜기/끄기 신호",
+  "settings.rooms.not_used": "사용 안 함"
 }

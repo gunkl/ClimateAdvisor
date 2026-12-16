@@ -16,6 +16,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 Downgrade note: an older version ignores the recorded times of misses and keeps the counts.
 
+## [1.0.49] — 2026-12-16
+
+### Added
+- #1911: the dashboard's Settings tab now shows each room's settings, in a new "Rooms and balancing" group: its temperature sensor, whether it steers the thermostat (heating, cooling or both) and when (always, on a schedule with its times, during sleep or while the room is in use), its target offset, priority, in-use signal, and balancing with its on/off signal. A setting that is not set shows what is used instead. The empty room margin and the blower balancing settings move from "Sensors" into the same group.
+
+### Fixed
+- #1911: "AI Task Entity" is now listed with the other AI settings instead of under "Other".
+
+## [1.0.48] — 2026-12-16
+
+### Changed
+- **Clearer suggestions on the Analysis tab.** Four suggestions now start with what you can do, and no longer repeat a number that a tile above them already shows:
+  - Many manual thermostat changes: suggests changing your comfort temperatures in Settings so Climate Advisor holds them for you. When your changes follow a pattern, it says to try raising (or lowering) the comfort temperature by your usual change, and at what time of day you usually make it.
+  - Windows rarely opened when advised: says opening them is optional, that Status shows the times and sends a reminder, and that with them closed the heating or AC keeps the house comfortable using slightly more energy.
+  - Long heating or cooling runs on mild days: suggests checking for a door or window left open without a sensor, or widening your comfort range in Settings, then gives the mild-day average.
+
 ## [1.0.47] — 2026-12-16
 
 ### Fixed

@@ -128,12 +128,12 @@ def _suggestion_engine(tmp_path: Path, unit: str, mag_f: float) -> LearningEngin
 class TestLearningSuggestionUnits:
     def test_celsius_override_suggestion_says_celsius(self, tmp_path):
         text = " ".join(_suggestion_engine(tmp_path, "celsius", 1.8).generate_suggestions())
-        assert "up by about 1\u00b0C" in text
+        assert "raising your comfort temperature by about 1\u00b0C" in text
         assert "\u00b0F" not in text
 
     def test_fahrenheit_override_suggestion_unchanged(self, tmp_path):
         text = " ".join(_suggestion_engine(tmp_path, "fahrenheit", 2.0).generate_suggestions())
-        assert "up by about 2\u00b0F" in text
+        assert "raising your comfort temperature by about 2\u00b0F" in text
 
     def test_default_constructor_is_fahrenheit(self, tmp_path):
         engine = LearningEngine(tmp_path)

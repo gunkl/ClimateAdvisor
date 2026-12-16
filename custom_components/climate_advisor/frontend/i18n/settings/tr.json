@@ -343,5 +343,19 @@
   "settings.blower_balance_start_spread_f.description": "Üfleyiciyle dengeleme başlamadan önce odaların ortalamada hedeflerinden ne kadar uzak olması gerektiği.",
   "settings.blower_balance_start_spread_f.label": "Üfleyiciyle dengeleme başlangıcı",
   "settings.blower_trials_when_home.description": "Nadiren boş kalan evler için, evde insanlar varken de üfleyici testlerine izin ver. Varsayılan olarak kapalı; testler yalnızca ev boşken yapılır.",
-  "settings.blower_trials_when_home.label": "Evdeyken üfleyici testleri"
+  "settings.blower_trials_when_home.label": "Evdeyken üfleyici testleri",
+  "settings.group.rooms.title": "Odalar ve dengeleme",
+  "settings.group.rooms.blurb": "Boş bir odanın ne kadar sapabileceği, üfleyiciyle dengeleme ve her odanın kendi ayarları.",
+  "settings.rooms.heading": "Bu bölgedeki odalar",
+  "settings.rooms.sensor": "Sıcaklık sensörü",
+  "settings.rooms.steers": "Termostatı yönlendirir",
+  "settings.rooms.advice_only": "Hayır, yalnızca öneri",
+  "settings.rooms.steers_value": "{drives, select, heat {Isıtma} cool {Soğutma} other {Isıtma ve soğutma}}, {when, select, schedule {{start} ile {end} arası} sleep {uyku sırasında} occupancy {oda kullanımdayken} other {her zaman}}",
+  "settings.rooms.offset_none": "Yok, bölgenin hedefi",
+  "settings.rooms.offset_value": "{dir, select, warmer {bölge hedefinden {offset} daha sıcak} other {bölge hedefinden {offset} daha serin}}",
+  "settings.rooms.in_use": "Kullanım sinyali",
+  "settings.rooms.in_use_always": "Yok, her zaman kullanımda",
+  "settings.rooms.balance": "Dengeleme",
+  "settings.rooms.balance_entity": "Dengeleme açma/kapama sinyali",
+  "settings.rooms.not_used": "Kullanılmıyor"
 }

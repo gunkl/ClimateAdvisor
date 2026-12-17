@@ -305,14 +305,23 @@ REGISTRY: dict[str, dict[str, Any]] = {
         "bisection (ChartStateLog sorted view) and each row's time is parsed once",
         calls=("dt_util.now", "prediction_accuracy.build_prediction_accuracy", "prediction_accuracy.load_backtest"),
     ),
-    "api.py:ClimateAdvisorRoomsView.get._build": short_cpu(
-        31,
-        f"10 rooms x 1,000 rows in the 7-day window (19 ms), and the full-scan fallback over a {_MAX_LOG} (31 ms: the "
-        "steering line parses every row's ts again, 12 ms)",
+    "api.py:async_rooms_payload._build": short_cpu(
+        61,
+        f"10 rooms x 1,000 rows in the 7-day window (49 ms; 19 ms before Issue #1930's timeline pass, measured 2.6x "
+        f"on the same machine), and the full-scan fallback over a {_MAX_LOG} (61 ms: the steering line parses every "
+        "row's ts again, 12 ms)",
         "Rooms panel advice (Issue #1353): one pass over the chart log's last week; the window is found by bisection "
         "(ChartStateLog.rows_between), else every row's ts is parsed once. Issue #1903: a second short pass for the "
-        "Steering section's 24-hour line (room_steering_live.push_history), only for a zone with steering rooms",
-        calls=("room_balance.build_room_balance", "room_balance.window_rows", "room_steering_live.steering_card"),
+        "Steering section's 24-hour line (room_steering_live.push_history), only for a zone with steering rooms. "
+        "Issue #1930: the same rows also give each room's 24-hour strip, between-runs gaps and steered hours "
+        "(room_balance._timeline, one more pass per room); steering_now only formats values read on the loop. Shared "
+        "by the view and the climate_advisor.get_rooms service",
+        calls=(
+            "room_balance.build_room_balance",
+            "room_balance.steering_now",
+            "room_balance.window_rows",
+            "room_steering_live.steering_card",
+        ),
     ),
     # ---- coordinator.py: persistence ---------------------------------------------------------------------------
     "coordinator.py:self._chart_log.load": io("chart log JSON read", cpu_ms=45, at=_MAX_LOG),

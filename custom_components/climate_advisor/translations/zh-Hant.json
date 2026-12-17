@@ -1283,6 +1283,16 @@
           "description": "要重置哪些資料。「所有學習資料」（all）會清除所有資料。「熱模型」（thermal_model）會清除空調運轉的觀察資料。「天氣預報偏差」（weather_bias）會清除天氣預報準確度紀錄。「已忽略的建議」（suggestions）會讓先前忽略的建議可以再次出現。"
         }
       }
+    },
+    "get_rooms": {
+      "name": "取得房間",
+      "description": "傳回某個區域的「房間」部分：每個房間的溫度、相對其自身目標的過去 24 小時、出風口調整建議，以及由誰引導恆溫器。唯讀：不會變更任何內容。",
+      "fields": {
+        "entry_id": {
+          "name": "區域",
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
+        }
+      }
     }
   },
   "exceptions": {

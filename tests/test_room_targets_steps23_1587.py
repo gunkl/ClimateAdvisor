@@ -9,7 +9,7 @@ Occupant view:
   is not chased; a signal that cannot be read counts as in use;
 * while the zone is away or on vacation, rooms are ignored for comfort: a room is judged against the zone's setback
   itself, its ``target`` is empty and its comfort minutes stop counting;
-* each room keeps a comfort score for today, the minutes it showed heat or cooling needed against its own target
+* each room keeps a comfort score for today, the minutes its reading was outside its own target (Issue #1930)
   (``minutes_outside_target``), also on the Rooms panel;
 * rooms that steer: each steers with its reading less its own offset; an empty room counts only once it has drifted
   past the margin; when the rooms that count disagree, the highest priority wins and equal ones are averaged.
@@ -543,7 +543,9 @@ def test_a_week_with_measured_offsets_targets_change_what_counts_as_uncomfortabl
     ]
     night = lambda rid, hour: hour < 7 or hour >= 20  # noqa: E731
     after = _week(monkeypatch, targeted, in_use_by_hour=night)
-    assert after["back_bedroom"] < before["back_bedroom"] / 2 and after["back_porch"] < before["back_porch"] / 2
+    # Issue #1930: every minute just past an edge now counts (no 0.5 F demand latch), so the porch's short dips under
+    # its lowered target still count; its time outside still drops by about half.
+    assert after["back_bedroom"] < before["back_bedroom"] / 2 and after["back_porch"] < before["back_porch"] * 0.6
     assert after["finlay"] == before["finlay"], "3 F short is past the 2 F margin: an empty room still never freezes"
     assert after["basement_bath"] == 0 and after["basement_bedroom"] == 0
     # With a wider Empty Room Margin (Room settings, 4 F) Finlay's empty room by day is no longer chased.

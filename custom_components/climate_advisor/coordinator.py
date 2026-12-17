@@ -825,12 +825,15 @@ _CHART_LOG_CONVERTED_TEMP_KEYS: Final[tuple[str, ...]] = (
 # field. tests/test_chart_celsius.py requires every dict kwarg here.
 # Issue #1903 follow-up: ``steer_f`` (the rooms' steering offset, an F difference) is read only by the Rooms card from
 # the raw rows, so it is stripped too and a Celsius state_log never carries it.
+# Issue #1930: ``steer_by`` (who steered: room ids and the push, an F difference) is read only by the Rooms payload from
+# the raw rows, so it is stripped too.
 # Issue #1914: ``vent_on`` / ``vent_bypass`` (the ventilator's modes, 0..1) are read by the learning and the forecast
 # from the raw rows only, so they stay out of the chart payload too.
 _CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = (
     "indoor_sensors",
     "room_temps",
     "steer_f",
+    "steer_by",
     "vent_on",
     "vent_bypass",
 )
@@ -7644,6 +7647,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         indoor_sensors=self._read_chart_indoor_sensors(),
                         room_temps=self._read_chart_room_temps(),
                         steer_f=self._read_chart_steer_f(),
+                        steer_by=self._read_chart_steer_by(),
                         recal_false=self._chart_recal_false(),
                         learn_excl=self._chart_learn_excl(),
                         **self._read_chart_context(
@@ -8370,6 +8374,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     indoor_sensors=self._read_chart_indoor_sensors(),
                     room_temps=self._read_chart_room_temps(),
                     steer_f=self._read_chart_steer_f(),
+                    steer_by=self._read_chart_steer_by(),
                     recal_false=self._chart_recal_false(),
                     learn_excl=self._chart_learn_excl(),
                     **self._read_chart_context(indoor=indoor_temp, outdoor=outdoor_temp),
@@ -10675,6 +10680,31 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             return None
         return float(value)
+
+    def _read_chart_steer_by(self) -> dict[str, Any] | None:
+        """Who steered at this row for chart_log's ``steer_by`` (Issue #1930): ``{"ids": [...], "push_f": F}``.
+
+        ``AutomationEngine.steer_by_now``: the rooms steering then, or the bedroom sensor's room at night, and the push
+        (internal F, signed). None (no key on the row) when nobody steered or the engine cannot say. Only well-formed
+        values are written. Never raises into a chart row.
+        """
+        getter = getattr(getattr(self, "automation_engine", None), "steer_by_now", None)
+        if not callable(getter):
+            return None
+        try:
+            value = getter()
+        except Exception:  # noqa: BLE001 - a chart row must never fail on the steering read
+            _LOGGER.debug("chart_log: steering read failed", exc_info=True)
+            return None
+        if not isinstance(value, Mapping):
+            return None
+        ids = value.get("ids")
+        push = value.get("push_f")
+        if not isinstance(ids, (list, tuple)) or not ids or not all(isinstance(i, str) and i for i in ids):
+            return None
+        if isinstance(push, bool) or not isinstance(push, (int, float)) or not math.isfinite(push):
+            return None
+        return {"ids": list(ids), "push_f": round(float(push), 2)}
 
     # ---- Issue #1914: mechanical ventilation (ERV / HRV) as an input; Climate Advisor never commands it ----
 
@@ -15531,6 +15561,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 indoor_sensors=self._read_chart_indoor_sensors(),
                 room_temps=self._read_chart_room_temps(),
                 steer_f=self._read_chart_steer_f(),
+                steer_by=self._read_chart_steer_by(),
                 recal_false=self._chart_recal_false(),
                 learn_excl=self._chart_learn_excl(),
                 **self._read_chart_context(indoor=_indoor_occ, outdoor=_outdoor_occ),
@@ -17793,6 +17824,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     indoor_sensors=self._read_chart_indoor_sensors(),
                     room_temps=self._read_chart_room_temps(),
                     steer_f=self._read_chart_steer_f(),
+                    steer_by=self._read_chart_steer_by(),
                     recal_false=self._chart_recal_false(),
                     learn_excl=self._chart_learn_excl(),
                     **self._read_chart_context(indoor=_indoor, outdoor=_outdoor_val),
@@ -27655,6 +27687,7 @@ async def _append_thermostat_chart_row(self: Any, new_action: Any, *, event: str
             indoor_sensors=self._read_chart_indoor_sensors(),
             room_temps=self._read_chart_room_temps(),
             steer_f=self._read_chart_steer_f(),
+            steer_by=self._read_chart_steer_by(),
             recal_false=self._chart_recal_false(),
             learn_excl=self._chart_learn_excl(),
             # outdoor=None on this row, so no outdoor feels-like (same value the row stores)

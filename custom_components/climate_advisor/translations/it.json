@@ -1283,6 +1283,16 @@
           "description": "Quali dati reimpostare. \"all\" cancella tutto. \"thermal_model\" cancella le osservazioni delle sessioni di climatizzazione. \"weather_bias\" cancella i registri di accuratezza delle previsioni. \"suggestions\" permette ai suggerimenti ignorati in precedenza di ricomparire."
         }
       }
+    },
+    "get_rooms": {
+      "name": "Ottieni stanze",
+      "description": "Restituisce la sezione Stanze di una zona: la temperatura di ogni stanza, le ultime 24 ore rispetto al suo obiettivo, i consigli sulle bocchette e chi guida il termostato. Sola lettura: non viene modificato nulla.",
+      "fields": {
+        "entry_id": {
+          "name": "Zona",
+          "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
+        }
+      }
     }
   },
   "exceptions": {

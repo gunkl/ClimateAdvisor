@@ -333,6 +333,18 @@ class RemoteLoopState(StrEnum):
 
 _ACTIVE_REASONS = frozenset({"raised", "stepped_down", "awaiting_startup", "equipment_running"})
 
+# The states in which the loop's context steers the thermostat: the steering entities' "Room steering active", and
+# who steered for the chart log's ``steer_by`` and the Rooms payload's ``steering_now`` (Issue #1930).
+STEERING_LOOP_STATES = frozenset(
+    {
+        RemoteLoopState.ACTIVE,
+        RemoteLoopState.HOLDING,
+        RemoteLoopState.CLAMPED,
+        RemoteLoopState.FROZEN,
+        RemoteLoopState.WAITING,
+    }
+)
+
 # The states in which CA deliberately holds the offset on the thermostat (the commanded value is what it should read).
 _OFFSET_INTENDED = frozenset(
     {RemoteLoopState.ACTIVE, RemoteLoopState.HOLDING, RemoteLoopState.CLAMPED, RemoteLoopState.FROZEN}

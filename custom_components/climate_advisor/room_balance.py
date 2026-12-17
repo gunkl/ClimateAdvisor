@@ -29,6 +29,19 @@ Rules, per room and per season over the last ``ROOM_BALANCE_WINDOW_DAYS`` days:
   is the stable number, the split only explains it;
 * (Issue #1920) the fireplace room's samples on rows written while the fire burned or its heat faded are not counted:
   the fire, not the register, made it warm;
+* (Issue #1930) the advice itself now comes from the time BETWEEN runs: each room's distance from the nearest edge of
+  its own target (the row's band ``lower``/``upper`` moved by the room's target offset; 0 inside it, negative below,
+  positive above), time weighted over the rows where the thermostat was idle (``between_runs``, 24 hours and 7 days).
+  The 7-day mean decides: at or below minus ``ROOM_BALANCE_BETWEEN_LIMIT_F`` (0.3 C in a Celsius zone, as shown)
+  ``open_more``, at or above it ``close_a_bit``, between them ``balanced``, under ``ROOM_BALANCE_MIN_HOURS`` observed
+  ``learning``; the cooling season mirrors it (a room warm between cooling runs needs more air). The heating-time offset
+  above stays in each season block and only adds ``caution`` (``overheat`` / ``overcool``) when the change would push
+  the room further the wrong way while the system runs (its offset at or past the limit on that side);
+* rows written while Away or on Vacation (``occupancy``), rows without a band, a room without a reading and stretches
+  longer than ``ROOM_BALANCE_MAX_GAP_MINUTES`` are "unknown": never counted, drawn as unknown on the room's strip;
+* (Issue #1930) the last ``ROOM_BALANCE_DAY_HOURS`` as a timeline: ``heating_runs``, each room's ``strip`` (below /
+  in / above its own target, or unknown), its ``avg_24h`` and ``steered`` (from the rows' ``steer_by``: hours over
+  24 hours and 7 days, and the 24-hour segments with the push);
 * ``suggestions``: the rooms whose advice asks for a change, the farthest past the limit first, at most
   ``ROOM_BALANCE_MAX_SUGGESTIONS`` (never "fully close").
 
@@ -46,6 +59,10 @@ from typing import Any
 
 from .chart_log import _parse_ts
 from .const import (
+    ROOM_BALANCE_BETWEEN_LIMIT_C,
+    ROOM_BALANCE_BETWEEN_LIMIT_F,
+    ROOM_BALANCE_BETWEEN_MIN_HOURS_24H,
+    ROOM_BALANCE_DAY_HOURS,
     ROOM_BALANCE_GROWTH_RATIO,
     ROOM_BALANCE_LIMIT_C,
     ROOM_BALANCE_LIMIT_F,
@@ -59,7 +76,7 @@ from .const import (
 )
 from .learning_exclusion import REASON_FIREPLACE
 from .room_demand import STATE_UNAVAILABLE, numeric_temperature_f
-from .room_targets import room_settings_view
+from .room_targets import ROOMS_IGNORED_OCCUPANCY, room_settings_view, room_target_offset_f
 from .temperature import CELSIUS, display_delta, display_temp
 
 SEASON_HEATING = "heating"
@@ -80,6 +97,25 @@ REGIMES = (REGIME_SHORT, REGIME_LONG)
 # (the register, or something blocking it); None while either regime has too little time to tell.
 PATTERN_GROWS = "grows_on_long_runs"
 PATTERN_STEADY = "steady"
+
+# Issue #1930: where a room sat against its own target on its 24-hour strip.
+WHERE_BELOW = "below"
+WHERE_IN = "in"
+WHERE_ABOVE = "above"
+WHERE_UNKNOWN = "unknown"
+# A register change that would push the room further the wrong way while the system runs.
+CAUTION_OVERHEAT = "overheat"
+CAUTION_OVERCOOL = "overcool"
+# The thermostat states that count as "between runs" (the system idle). ``""`` (the thermostat unavailable) and the
+# running states (heating, cooling, preheating, defrosting, drying) do not.
+IDLE_ACTIONS = frozenset({"idle", "off", "fan"})
+# Who steers the thermostat now (``steering_now``): the rooms, the bedroom sensor at night, a remote main sensor, nobody
+# while Away or on Vacation, or the main sensor (the thermostat's own, or the plain band).
+WHO_ROOMS = "rooms"
+WHO_BEDROOM = "bedroom"
+WHO_REMOTE = "remote"
+WHO_AWAY = "away"
+WHO_MAIN = "main"
 
 
 @dataclass(frozen=True)
@@ -116,24 +152,57 @@ def limit_for_unit(unit: str) -> float:
     return ROOM_BALANCE_LIMIT_C if unit == CELSIUS else ROOM_BALANCE_LIMIT_F
 
 
-def advice_for(season: str, seconds: float, mean_offset_f: float | None, unit: str) -> str:
-    """The register advice for one room and season: ``learning``, ``open_more``, ``close_a_bit`` or ``balanced``.
+def between_limit_for_unit(unit: str) -> float:
+    """The between-runs advice limit in the zone's display unit (0.5 F or 0.3 C)."""
+    return ROOM_BALANCE_BETWEEN_LIMIT_C if unit == CELSIUS else ROOM_BALANCE_BETWEEN_LIMIT_F
 
-    ``seconds`` is the observed time in the season, ``mean_offset_f`` the time-weighted mean offset from the main
-    sensor in internal F (a difference, never an absolute temperature).
+
+def between_advice(season: str, seconds: float, mean_gap_f: float | None, unit: str) -> str:
+    """The register advice for one room and season from its 7-day between-runs gap (Issue #1930).
+
+    ``seconds``: the observed between-runs time over the window; ``mean_gap_f``: the time-weighted mean distance from
+    the nearest edge of the room's own target in internal F (negative below it, positive above, 0 inside). Heating: a
+    room that sits below its target between runs needs more heat (``open_more``), one above it less
+    (``close_a_bit``); cooling mirrors it. Compared as the panel shows the number (the display unit, one decimal).
     """
-    if seconds < ROOM_BALANCE_MIN_HOURS * 3600 or mean_offset_f is None:
+    if seconds < ROOM_BALANCE_MIN_HOURS * 3600 or mean_gap_f is None:
         return ADVICE_LEARNING
-    offset = display_delta(mean_offset_f, unit)  # the rounded number the panel shows, so the advice agrees with it
-    assert offset is not None  # narrowing: mean_offset_f is not None here
-    limit = limit_for_unit(unit)
-    # Cooling is heating with the sign flipped: a room that runs warm while the system cools needs more air.
-    signed = offset if season == SEASON_HEATING else -offset
+    gap = display_delta(mean_gap_f, unit)
+    assert gap is not None  # narrowing: mean_gap_f is not None here
+    limit = between_limit_for_unit(unit)
+    signed = gap if season == SEASON_HEATING else -gap
     if signed <= -limit:
         return ADVICE_OPEN_MORE
     if signed >= limit:
         return ADVICE_CLOSE_A_BIT
     return ADVICE_BALANCED
+
+
+def caution_for(season: str, advice: str, seconds: float, mean_offset_f: float | None, unit: str) -> str | None:
+    """``overheat`` / ``overcool`` when the advice would push the room further the wrong way while the system runs.
+
+    Opening a register while heating gives the room more heat: a room that already runs ``ROOM_BALANCE_LIMIT_F`` or
+    more warmer than the main sensor while heating is likely to overheat. Closing one gives it less: one already that
+    much cooler is likely to get too cold. Cooling mirrors it (more air cools). None for ``balanced`` / ``learning``,
+    or while the season has under ``ROOM_BALANCE_MIN_HOURS`` (its offset is not known well enough).
+    """
+    if advice not in ACTION_ADVICE or mean_offset_f is None or seconds < ROOM_BALANCE_MIN_HOURS * 3600:
+        return None
+    offset = display_delta(mean_offset_f, unit)
+    assert offset is not None  # narrowing: mean_offset_f is not None here
+    limit = limit_for_unit(unit)
+    more_air = advice == ADVICE_OPEN_MORE
+    if season == SEASON_HEATING:
+        if more_air and offset >= limit:
+            return CAUTION_OVERHEAT
+        if not more_air and offset <= -limit:
+            return CAUTION_OVERCOOL
+        return None
+    if more_air and offset <= -limit:
+        return CAUTION_OVERCOOL
+    if not more_air and offset >= limit:
+        return CAUTION_OVERHEAT
+    return None
 
 
 def _epoch(row: Mapping[str, Any]) -> float | None:
@@ -158,16 +227,23 @@ def _season_of(row: Mapping[str, Any]) -> str | None:
     return action if action in SEASONS else None
 
 
-def _season_block(seasons: Mapping[str, _Season], season: str, unit: str) -> dict[str, Any] | None:
-    """One season's numbers for the payload, or None when the room was never observed in it."""
+def _season_block(seasons: Mapping[str, _Season], season: str, unit: str, between_d7: _Season) -> dict[str, Any] | None:
+    """One season's numbers for the payload, or None when the room was never observed in it.
+
+    ``hours`` and ``offset``: while the system ran, compared with the main sensor. ``advice`` (Issue #1930): from the
+    7-day between-runs gap ``between_d7``; ``caution`` from the offset (``caution_for``).
+    """
     total = seasons.get(season)
     if total is None or total.seconds <= 0:
         return None
     mean_f = total.weighted_offset_f / total.seconds
+    gap_f = between_d7.weighted_offset_f / between_d7.seconds if between_d7.seconds > 0 else None
+    advice = between_advice(season, between_d7.seconds, gap_f, unit)
     return {
         "hours": round(total.seconds / 3600, 1),
         "offset": display_delta(mean_f, unit),
-        "advice": advice_for(season, total.seconds, mean_f, unit),
+        "advice": advice,
+        "caution": caution_for(season, advice, total.seconds, mean_f, unit),
     }
 
 
@@ -202,26 +278,28 @@ def rank_suggestions(
     rooms: Sequence[Mapping[str, Any]], limit: float, current_season: str | None = None
 ) -> list[dict[str, Any]]:
     """The register changes to make first: one per room, the farthest past the limit first (ties: the room's order),
-    at most ``ROOM_BALANCE_MAX_SUGGESTIONS``.
+    at most ``ROOM_BALANCE_MAX_SUGGESTIONS``. Since Issue #1930 "farthest" is the room's 7-day between-runs gap
+    (``between_runs.d7.gap``) and ``limit`` is the between-runs limit (``between_limit_for_unit``).
 
     A room whose heating and cooling advice both ask for a change (spring or fall, often opposite advice) is listed
     once: for ``current_season`` (the season the zone is running now) when that one asks for a change, else for the
-    season farthest past the limit (ties: heating). ``rooms`` are the payload's rooms (offsets in the display unit,
-    ``limit`` in it too).
+    season the system ran longer in over the window (ties: heating). ``rooms`` are the payload's rooms (gaps in the
+    display unit, ``limit`` in it too).
     """
     found: list[tuple[float, int, dict[str, Any]]] = []
     for index, room in enumerate(rooms):
         candidates: list[tuple[bool, float, int, dict[str, Any]]] = []
+        gap = _mapping(_mapping(room.get("between_runs")).get("d7")).get("gap")
         for season_index, season in enumerate(SEASONS):
             block = room.get(season)
             if not isinstance(block, Mapping) or block.get("advice") not in ACTION_ADVICE:
                 continue
-            excess = abs(float(block.get("offset") or 0.0)) - limit
             regimes = _mapping(_mapping(room.get("regimes")).get(season))
+            hours = _finite(block.get("hours")) or 0.0
             candidates.append(
                 (
                     season != current_season,
-                    -excess,
+                    -hours,
                     season_index,
                     {
                         "room_id": room.get("id"),
@@ -229,13 +307,15 @@ def rank_suggestions(
                         "season": season,
                         "advice": block.get("advice"),
                         "offset": block.get("offset"),
+                        "gap": gap,
+                        "caution": block.get("caution"),
                         "pattern": regimes.get("pattern"),
                     },
                 )
             )
         if candidates:
             best = min(candidates, key=lambda item: item[:3])
-            found.append((best[1], index, best[3]))
+            found.append((-(abs(float(gap or 0.0)) - limit), index, best[3]))
     found.sort(key=lambda item: item[:2])
     return [item[2] for item in found[:ROOM_BALANCE_MAX_SUGGESTIONS]]
 
@@ -256,6 +336,168 @@ def _trend(
     if not any(counts):
         return []
     return [display_temp(sums[i] / counts[i], unit) if counts[i] else None for i in range(buckets)]
+
+
+def _iso(t: float) -> str:
+    return datetime.fromtimestamp(t, tz=UTC).isoformat()
+
+
+def _finite(value: object) -> float | None:
+    """A real, finite number as a float; None for anything else (a bool is not a number here)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    out = float(value)
+    return out if math.isfinite(out) else None
+
+
+def own_target_f(row: Mapping[str, Any], offset_f: float) -> tuple[float, float] | None:
+    """The room's own target on a chart row: the row's band (``lower``/``upper``) moved by ``offset_f``.
+
+    None on a row written while Away or on Vacation (rooms are ignored then: only the setback applies) and on a row
+    without a usable band (an older or a partial row).
+    """
+    if row.get("occupancy") in ROOMS_IGNORED_OCCUPANCY:
+        return None
+    low, high = _finite(row.get("lower")), _finite(row.get("upper"))
+    if low is None or high is None or low > high:
+        return None
+    return low + offset_f, high + offset_f
+
+
+def signed_gap_f(temp_f: float, target: tuple[float, float]) -> float:
+    """How far ``temp_f`` is from the nearest edge of ``target`` (F): negative below it, positive above, 0 inside."""
+    if temp_f < target[0]:
+        return temp_f - target[0]
+    if temp_f > target[1]:
+        return temp_f - target[1]
+    return 0.0
+
+
+def _where(gap_f: float) -> str:
+    return WHERE_BELOW if gap_f < 0 else WHERE_ABOVE if gap_f > 0 else WHERE_IN
+
+
+def _steer_ids(row: Mapping[str, Any]) -> tuple[frozenset[str], float | None] | None:
+    """A row's ``steer_by`` as ``(ids, push_f)``, or None (nobody steered, an older row, or a malformed value)."""
+    value = row.get("steer_by")
+    if not isinstance(value, Mapping):
+        return None
+    ids = value.get("ids")
+    if not isinstance(ids, list):
+        return None
+    return frozenset(str(i) for i in ids if isinstance(i, str)), _finite(value.get("push_f"))
+
+
+def _append_segment(out: list[dict[str, Any]], start: float, stop: float, key: str, value: Any) -> None:
+    """Add ``[start, stop)`` with ``{key: value}``, merged into the last segment when it touches it with the same
+    value (so a strip of hundreds of rows becomes a handful of segments)."""
+    if stop <= start:
+        return
+    if out and out[-1][key] == value and out[-1]["_to"] >= start - 1e-6:
+        out[-1]["_to"] = stop
+        return
+    out.append({"_from": start, "_to": stop, key: value})
+
+
+def _segments_iso(segments: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
+    return [{"from": _iso(seg["_from"]), "to": _iso(seg["_to"]), key: seg[key]} for seg in segments]
+
+
+def _between_block(total: _Season, min_hours: float, unit: str) -> dict[str, Any]:
+    """One between-runs window for the payload: the mean gap in the display unit, the hours, and ``learning``."""
+    return {
+        "gap": display_delta(total.weighted_offset_f / total.seconds, unit) if total.seconds > 0 else None,
+        "hours": round(total.seconds / 3600, 1),
+        "learning": total.seconds < min_hours * 3600,
+    }
+
+
+@dataclass
+class _RoomDay:
+    """One room's timeline numbers (Issue #1930), filled by one pass over the rows."""
+
+    strip: list[dict[str, Any]]
+    steer_segments: list[dict[str, Any]]
+    between_24h: _Season
+    between_7d: _Season
+    avg_seconds: float = 0.0
+    avg_weighted_f: float = 0.0
+    steered_24h_s: float = 0.0
+    steered_7d_s: float = 0.0
+
+
+@dataclass(frozen=True)
+class SteeringNowInputs:
+    """What ``steering_now`` needs, read on the event loop (internal F). See ``steering_now``."""
+
+    who: tuple[str, tuple[str, ...], float] | None = None
+    occupancy: str | None = None
+    loop_context: str | None = None
+    loop_comfort_target_f: float | None = None
+    loop_commanded_f: float | None = None
+    loop_offset_f: float | None = None
+    loop_reading_f: float | None = None
+    rooms_reading_f: float | None = None
+    rooms_target_f: float | None = None
+    rooms_comfort_target_f: float | None = None
+    rooms_reason: str | None = None
+    wake_time: str | None = None
+
+
+def steering_now(inputs: SteeringNowInputs, unit: str) -> dict[str, Any]:
+    """Who steers the thermostat now, for the Rooms payload's ``steering_now`` (Issue #1930), in the display unit.
+
+    ``who``: ``away`` while the zone is Away or on Vacation (rooms are ignored, only the setback applies), else
+    ``rooms`` / ``bedroom`` / ``remote`` as the engine says (``AutomationEngine.steering_who_now``), else ``main``.
+    ``room_ids``: the rooms steering (``rooms``), or the room holding the bedroom sensor (``bedroom``;
+    ``bedroom_sensor`` when no room holds it). ``setting``: what the thermostat was told; ``target``: what the
+    steering reading is held to (the group's band edge for the rooms, the comfort target for a sensor); ``push``: the
+    offset (a difference, heat +, cool -); ``reading``: the steering value (the rooms' combined reading, or the
+    sensor's); ``until``: the wake-up time while the bedroom sensor steers. ``reason``: why the rooms are not
+    steering (the steering card's codes, ``room_steering_live.STEERING_REASONS``; ``away`` while Away), None while
+    they are or without steering rooms.
+    """
+    out: dict[str, Any] = {
+        "who": WHO_MAIN,
+        "room_ids": [],
+        "setting": None,
+        "target": None,
+        "push": None,
+        "reading": None,
+        "until": None,
+        "reason": inputs.rooms_reason,
+    }
+    if inputs.occupancy in ROOMS_IGNORED_OCCUPANCY:
+        out.update(who=WHO_AWAY, reason="away")
+        return out
+    who = inputs.who
+    if who is None:
+        return out
+    kind, ids, push_f = who
+    out.update(room_ids=list(ids), push=display_delta(push_f, unit))
+    if kind == WHO_ROOMS:
+        comfort = inputs.rooms_comfort_target_f
+        out.update(
+            who=WHO_ROOMS,
+            setting=display_temp(comfort + push_f, unit) if comfort is not None else None,
+            target=display_temp(inputs.rooms_target_f, unit),
+            reading=display_temp(inputs.rooms_reading_f, unit),
+            reason=None,
+        )
+        return out
+    if kind not in (WHO_BEDROOM, WHO_REMOTE):
+        return out
+    setting = inputs.loop_commanded_f
+    if setting is None and inputs.loop_comfort_target_f is not None:
+        setting = inputs.loop_comfort_target_f + push_f
+    out.update(
+        who=kind,
+        setting=display_temp(setting, unit),
+        target=display_temp(inputs.loop_comfort_target_f, unit),
+        reading=display_temp(inputs.loop_reading_f, unit),
+        until=inputs.wake_time if kind == WHO_BEDROOM else None,
+    )
+    return out
 
 
 def window_rows(
@@ -358,10 +600,21 @@ def build_room_balance(
                 part.seconds += duration
                 part.weighted_offset_f += (temp_f - observed[1]) * duration
 
+    # Issue #1930: the last 24 hours as a timeline, the between-runs gaps and who steered, in one pass over the rows.
+    day_lo = end - ROOM_BALANCE_DAY_HOURS * 3600.0
+    days = _timeline(timed, stops, rooms, day_lo, end, max_gap_s, fire_room_id)
+    heating_runs: list[dict[str, Any]] = []
+    for (t, row), stop in zip(timed, stops, strict=True):
+        season = _season_of(row)
+        if season is not None and 0 < stop - t <= max_gap_s:
+            _append_segment(heating_runs, max(t, day_lo), stop, "season", season)
+    steer_known = next((t for t, row in timed if isinstance(row.get("steer_by"), Mapping)), None)
+
     out_rooms: list[dict[str, Any]] = []
     for room in rooms:
         room_id = str(room["id"])
         reading = live.get(room_id)
+        day = days[room_id]
         state = reading.state if reading is not None else STATE_UNAVAILABLE
         out_rooms.append(
             {
@@ -373,8 +626,24 @@ def build_room_balance(
                 "target": _target_block(reading, unit),
                 "in_use": reading.in_use if reading is not None else None,
                 "minutes_outside_target": reading.minutes_outside_target if reading is not None else None,
-                SEASON_HEATING: _season_block(seasons[room_id], SEASON_HEATING, unit),
-                SEASON_COOLING: _season_block(seasons[room_id], SEASON_COOLING, unit),
+                SEASON_HEATING: _season_block(seasons[room_id], SEASON_HEATING, unit, day.between_7d),
+                SEASON_COOLING: _season_block(seasons[room_id], SEASON_COOLING, unit, day.between_7d),
+                # Issue #1930: the room's last 24 hours against its own target, its 24-hour average, how far it sits
+                # from its target between runs (24 hours and 7 days), and when it steered.
+                "strip": _segments_iso(day.strip, "where"),
+                "avg_24h": (display_temp(day.avg_weighted_f / day.avg_seconds, unit) if day.avg_seconds > 0 else None),
+                "between_runs": {
+                    "h24": _between_block(day.between_24h, ROOM_BALANCE_BETWEEN_MIN_HOURS_24H, unit),
+                    "d7": _between_block(day.between_7d, ROOM_BALANCE_MIN_HOURS, unit),
+                },
+                "steered": {
+                    "h24_hours": round(day.steered_24h_s / 3600, 1),
+                    "d7_hours": round(day.steered_7d_s / 3600, 1),
+                    "segments": [
+                        {"from": _iso(seg["_from"]), "to": _iso(seg["_to"]), "push": display_delta(seg["push"], unit)}
+                        for seg in day.steer_segments
+                    ],
+                },
                 "trend": _trend(points[room_id], lo, buckets, step_s, unit),
                 # Issue #1587 (step 1): the room's own target offset, priority, in-use and balancing settings, as
                 # stored (read-only; later steps act on them).
@@ -401,9 +670,72 @@ def build_room_balance(
         "zone_hvac_action": zone_hvac_action,
         "rooms": out_rooms,
         "long_run_minutes": ROOM_BALANCE_LONG_RUN_MINUTES,
+        # Issue #1930: the timeline's window, the heating (or cooling) runs in it, the between-runs limit and minimum
+        # hours, and the first row that records who steered (null when none does: earlier steering is unknown).
+        "day": {"start": _iso(day_lo), "end": _iso(end)},
+        "heating_runs": _segments_iso(heating_runs, "season"),
+        "between_limit": between_limit_for_unit(unit),
+        "between_min_hours": {"h24": ROOM_BALANCE_BETWEEN_MIN_HOURS_24H, "d7": ROOM_BALANCE_MIN_HOURS},
+        "steer_known_since": _iso(steer_known) if steer_known is not None else None,
         "suggestions": rank_suggestions(
             out_rooms,
-            limit_for_unit(unit),
+            between_limit_for_unit(unit),
             zone_hvac_action if zone_hvac_action in SEASONS else None,
         ),
     }
+
+
+def _timeline(
+    timed: Sequence[tuple[float, Mapping[str, Any]]],
+    stops: Sequence[float],
+    rooms: Sequence[Mapping[str, Any]],
+    day_lo: float,
+    end: float,
+    max_gap_s: float,
+    fire_room_id: str | None,
+) -> dict[str, _RoomDay]:
+    """Each room's timeline numbers (Issue #1930) from the time-sorted rows and where each row's stretch stops.
+
+    A row's stretch counts only up to ``max_gap_s`` long (a longer one is a restart or an outage: unknown). On each
+    counted stretch the room is below / in / above its own target (``own_target_f``; unknown while Away or on
+    Vacation, without a band or without a reading). The strip and the average cover the 24-hour window from
+    ``day_lo``; the between-runs gaps count the stretches where the thermostat was idle (``IDLE_ACTIONS``), less the
+    fireplace room's while the fire burned (Issue #1920); the steered hours count the stretches whose ``steer_by``
+    names the room.
+    """
+    offsets = {str(room["id"]): room_target_offset_f(room) for room in rooms}
+    days = {room_id: _RoomDay([], [], _Season(), _Season()) for room_id in offsets}
+    first = timed[0][0] if timed else end
+    for room_day in days.values():
+        _append_segment(room_day.strip, day_lo, min(max(first, day_lo), end), "where", WHERE_UNKNOWN)
+    for (t, row), stop in zip(timed, stops, strict=True):
+        duration = stop - t
+        counted = 0 < duration <= max_gap_s
+        in_day = max(0.0, stop - max(t, day_lo))
+        room_temps = _mapping(row.get("room_temps"))
+        idle = str(row.get("hvac") or "").lower() in IDLE_ACTIONS
+        fire_out = fire_room_id if _fire_masked(row) else None
+        steer = _steer_ids(row) if counted else None
+        for room_id, offset_f in offsets.items():
+            day = days[room_id]
+            temp_f = numeric_temperature_f(room_temps.get(room_id)) if counted else None
+            target = own_target_f(row, offset_f) if temp_f is not None else None
+            gap_f = signed_gap_f(temp_f, target) if temp_f is not None and target is not None else None
+            if in_day > 0:
+                where = _where(gap_f) if gap_f is not None else WHERE_UNKNOWN
+                _append_segment(day.strip, max(t, day_lo), stop, "where", where)
+                if gap_f is not None and temp_f is not None:
+                    day.avg_seconds += in_day
+                    day.avg_weighted_f += temp_f * in_day
+            if gap_f is not None and idle and room_id != fire_out:
+                day.between_7d.seconds += duration
+                day.between_7d.weighted_offset_f += gap_f * duration
+                if in_day > 0:
+                    day.between_24h.seconds += in_day
+                    day.between_24h.weighted_offset_f += gap_f * in_day
+            if steer is not None and room_id in steer[0]:
+                day.steered_7d_s += duration
+                if in_day > 0:
+                    day.steered_24h_s += in_day
+                    _append_segment(day.steer_segments, max(t, day_lo), stop, "push", steer[1])
+    return days

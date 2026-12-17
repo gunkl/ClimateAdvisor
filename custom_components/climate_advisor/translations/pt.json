@@ -318,7 +318,8 @@
           "room_drives": "Orienta o termóstato",
           "room_when": "Quando orienta",
           "room_schedule_start": "Início do horário",
-          "room_schedule_end": "Fim do horário"
+          "room_schedule_end": "Fim do horário",
+          "room_fireplace": "Tem a lareira"
         },
         "data_description": {
           "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
@@ -331,7 +332,8 @@
           "room_drives": "Apenas conselhos, ou deixe esta divisão orientar o aquecimento, o arrefecimento ou ambos. O sensor principal da zona continua a decidir quando aquecer ou arrefecer.",
           "room_when": "Sempre, segundo um horário, durante o período de sono ou enquanto a divisão está em utilização (o seu sinal de utilização está ligado). Vazio significa sempre. Uma divisão que orienta o aquecimento e o arrefecimento durante o sono é o sensor do quarto.",
           "room_schedule_start": "Para «Segundo um horário»: quando começa a orientar.",
-          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite."
+          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite.",
+          "room_fireplace": "Ative para o cômodo onde fica a sua lareira ou fogão a lenha. Enquanto o fogo arde, e até este cômodo voltar a ficar perto do sensor principal (no máximo 6 horas depois), ele não ajusta o termostato nem conta para o equilíbrio, para que os outros cômodos mantenham a casa confortável. Coloque neste cômodo um sensor de temperatura longe da lareira, fora do calor direto dela. Sem nenhum cômodo marcado, é usado o cômodo cujo sensor é o sensor do cômodo da lareira."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Orienta o termóstato",
           "room_when": "Quando orienta",
           "room_schedule_start": "Início do horário",
-          "room_schedule_end": "Fim do horário"
+          "room_schedule_end": "Fim do horário",
+          "room_fireplace": "Tem a lareira"
         },
         "data_description": {
           "room_name": "Um nome curto, como «Escritório», com até {max_len} carateres e diferente das suas outras divisões.",
@@ -363,7 +366,8 @@
           "room_drives": "Apenas conselhos, ou deixe esta divisão orientar o aquecimento, o arrefecimento ou ambos. O sensor principal da zona continua a decidir quando aquecer ou arrefecer.",
           "room_when": "Sempre, segundo um horário, durante o período de sono ou enquanto a divisão está em utilização (o seu sinal de utilização está ligado). Vazio significa sempre. Uma divisão que orienta o aquecimento e o arrefecimento durante o sono é o sensor do quarto.",
           "room_schedule_start": "Para «Segundo um horário»: quando começa a orientar.",
-          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite."
+          "room_schedule_end": "Para «Segundo um horário»: quando deixa de orientar. Pode ser depois da meia-noite.",
+          "room_fireplace": "Ative para o cômodo onde fica a sua lareira ou fogão a lenha. Enquanto o fogo arde, e até este cômodo voltar a ficar perto do sensor principal (no máximo 6 horas depois), ele não ajusta o termostato nem conta para o equilíbrio, para que os outros cômodos mantenham a casa confortável. Coloque neste cômodo um sensor de temperatura longe da lareira, fora do calor direto dela. Sem nenhum cômodo marcado, é usado o cômodo cujo sensor é o sensor do cômodo da lareira."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Escolha uma hora de início e uma de fim diferentes.",
       "room_occupancy_required": "Escolha o sinal de utilização da divisão.",
       "room_offset_large_warning": "Um só termóstato aquece e arrefece todas as divisões, por isso um desvio tão grande pode deixar outras divisões demasiado quentes ou demasiado frias. Envie novamente para manter.",
-      "room_sleep_duplicate": "Outra divisão já orienta o aquecimento e o arrefecimento durante o sono. Só uma divisão pode ser o sensor do quarto."
+      "room_sleep_duplicate": "Outra divisão já orienta o aquecimento e o arrefecimento durante o sono. Só uma divisão pode ser o sensor do quarto.",
+      "room_fireplace_duplicate": "Outro cômodo já tem a lareira. Só um cômodo pode tê-la."
     }
   },
   "issues": {

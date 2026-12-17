@@ -27,6 +27,8 @@ Rules, per room and per season over the last ``ROOM_BALANCE_WINDOW_DAYS`` days:
   ``offset_pattern`` says whether the gap grows on long runs (the room is far from, or very close to, the air handler)
   or stays the same (the register, or something blocking it). The advice above is unchanged: the mean over all runs
   is the stable number, the split only explains it;
+* (Issue #1920) the fireplace room's samples on rows written while the fire burned or its heat faded are not counted:
+  the fire, not the register, made it warm;
 * ``suggestions``: the rooms whose advice asks for a change, the farthest past the limit first, at most
   ``ROOM_BALANCE_MAX_SUGGESTIONS`` (never "fully close").
 
@@ -55,6 +57,7 @@ from .const import (
     ROOM_BALANCE_TREND_STEP_MINUTES,
     ROOM_BALANCE_WINDOW_DAYS,
 )
+from .learning_exclusion import REASON_FIREPLACE
 from .room_demand import STATE_UNAVAILABLE, numeric_temperature_f
 from .room_targets import room_settings_view
 from .temperature import CELSIUS, display_delta, display_temp
@@ -141,6 +144,12 @@ def _epoch(row: Mapping[str, Any]) -> float | None:
 
 def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
+
+
+def _fire_masked(row: Mapping[str, Any]) -> bool:
+    """True for a row written while the fire burned or its heat faded (its ``learn_excl`` mask holds ``fireplace``)."""
+    mask = row.get("learn_excl")
+    return isinstance(mask, list) and REASON_FIREPLACE in mask
 
 
 def _season_of(row: Mapping[str, Any]) -> str | None:
@@ -274,6 +283,7 @@ def build_room_balance(
     unit: str,
     now: datetime,
     zone_hvac_action: str | None,
+    fire_room_id: str | None = None,
 ) -> dict[str, Any]:
     """The Rooms panel's payload for one zone, in the zone's display unit.
 
@@ -281,7 +291,9 @@ def build_room_balance(
     (``rooms.stored_rooms``: ``id``, ``name``, ``sensor``), in the order to show. ``main_entity``:
     ``rooms.main_indoor_entity``.
     ``live``: each room's current state and temperature by room id; a room missing from it reads as unavailable.
-    ``now``: an aware datetime.
+    ``now``: an aware datetime. ``fire_room_id`` (Issue #1920): the fireplace room; on a row written while the fire
+    burned or its heat faded (``learn_excl`` holds ``fireplace``) that room's offset is not counted (its temperature
+    still draws in the trend).
     """
     window_s = ROOM_BALANCE_WINDOW_DAYS * 86400.0
     end = now.timestamp()
@@ -330,12 +342,13 @@ def build_room_balance(
         duration = stop - t
         # What this row observes: the season and the main reading, only for a counted stretch (no gap, main readable).
         observed = (season, main_f) if season is not None and main_f is not None and 0 < duration <= max_gap_s else None
+        fire_out = fire_room_id if _fire_masked(row) else None
         for room_id in room_ids:
             temp_f = numeric_temperature_f(room_temps.get(room_id))
             if temp_f is None:
                 continue
             points[room_id].append((t, temp_f))
-            if observed is not None:
+            if observed is not None and room_id != fire_out:
                 total = seasons[room_id].setdefault(observed[0], _Season())
                 total.seconds += duration
                 total.weighted_offset_f += (temp_f - observed[1]) * duration

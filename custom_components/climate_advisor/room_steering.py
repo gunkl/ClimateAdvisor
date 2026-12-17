@@ -12,9 +12,12 @@ Which of the two that is never comes from the rooms: the zone's main sensor keep
 main sensor armed wins and the other group waits. The group steers through the step-1 remote-sensor loop (#1194 /
 #1838): 2 F steps (1 C), at most +4 F (2 C) and never past the opposite band edge, hysteresis from the learned swing,
 the same stand-downs (``_remote_offset_gate_and_reason``: occupant change, fireplace hold, away / vacation, override,
-door/window pause, natural ventilation and the whole-house fan, an open window). With a remote main sensor (#1838) the
-coldest of the heating group and the main sensor steers heating, the warmest steers cooling (``combine_with_main``).
-In the sleep window a bedroom sensor that reads keeps steering exactly as before, and the rooms wait.
+door/window pause, natural ventilation and the whole-house fan, an open window). While a fire burns, and until its
+room is back near the main sensor, the fireplace room is left out of both groups (Issue #1920; ``excluded``), so the
+other rooms steer; with no other room counting, the thermostat follows its normal target. With a remote main sensor
+(#1838) the coldest of the heating group and the main sensor steers heating, the warmest steers cooling
+(``combine_with_main``). In the sleep window a bedroom sensor that reads keeps steering exactly as before, and the
+rooms wait.
 
 The bedroom (sleep) sensor (owner decision 2026-12-08): the zone's single sleep sensor (``sleep_indoor_temp_entity``)
 is shown as one Rooms entry, "drives both, during sleep" (``is_sleep_room``). That room is NOT room steering: it is
@@ -184,12 +187,15 @@ class GroupReading:
     average is over (a fresh, plausible reading that counts now and is of the highest priority present, Issue #1587);
     ``average_f``: None when none is used. Each room's value is its reading less its own target offset, so the group
     is judged against the zone's band (a bedroom kept 2 F cooler counts as on target 2 F below the zone's target).
+    ``excluded_ids`` (Issue #1920): rooms of the group whose ``when`` lets them steer now but that are left out (the
+    fireplace room while the fire burns and its heat fades); never in ``active_ids`` or ``used_ids``.
     """
 
     mode: str
     active_ids: tuple[str, ...]
     used_ids: tuple[str, ...]
     average_f: float | None
+    excluded_ids: tuple[str, ...] = ()
 
     @property
     def group(self) -> str:
@@ -202,6 +208,10 @@ def _as_is(_room: Mapping[str, Any], value_f: float) -> float:
 
 def _always(_room: Mapping[str, Any], _value_f: float) -> bool:
     return True
+
+
+def _never(_room: Mapping[str, Any]) -> bool:
+    return False
 
 
 def _all(candidates: Sequence[tuple[Mapping[str, Any], float]]) -> Sequence[tuple[Mapping[str, Any], float]]:
@@ -217,6 +227,7 @@ def group_reading(
     value_of: Callable[[Mapping[str, Any], float], float] = _as_is,
     counts: Callable[[Mapping[str, Any], float], bool] = _always,
     pick: Callable[[Sequence[tuple[Mapping[str, Any], float]]], Sequence[tuple[Mapping[str, Any], float]]] = _all,
+    excluded: Callable[[Mapping[str, Any]], bool] = _never,
 ) -> GroupReading:
     """The ``mode`` group of ``rooms`` (already ``steering_rooms``): active members and the average of those used.
 
@@ -225,11 +236,17 @@ def group_reading(
     value the room steers with (its reading less its target offset); ``counts(room, value)`` whether it counts now (a
     room in use always does; an idle room only once it drifted past its idle margin); ``pick(candidates)`` keeps the
     ``(room, value)`` pairs that win (the highest priority present; equal ones are averaged here).
+    Issue #1920: ``excluded(room)`` leaves an active room out entirely (no reading, priority or average); it is listed
+    in ``excluded_ids`` instead.
     """
     active: list[str] = []
+    left_out: list[str] = []
     candidates: list[tuple[Mapping[str, Any], float]] = []
     for room in rooms:
         if not drives_mode(room, mode) or not is_active(room):
+            continue
+        if excluded(room):
+            left_out.append(str(room.get("id")))
             continue
         active.append(str(room.get("id")))
         reading = read_f(room)
@@ -240,7 +257,9 @@ def group_reading(
             candidates.append((room, value))
     used = list(pick(candidates)) if candidates else []
     average = sum(value for _room, value in used) / len(used) if used else None
-    return GroupReading(mode, tuple(active), tuple(str(room.get("id")) for room, _value in used), average)
+    return GroupReading(
+        mode, tuple(active), tuple(str(room.get("id")) for room, _value in used), average, tuple(left_out)
+    )
 
 
 def combine_with_main(mode: str, group_f: float, main_f: float | None) -> float:

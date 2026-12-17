@@ -8713,7 +8713,14 @@ class AutomationEngine:
                 idle_margin_f=margin,
             ),
             pick=room_targets.pick_by_priority,
+            excluded=self._room_left_out_for_fire,
         )
+
+    def _room_left_out_for_fire(self, room: Mapping[str, Any]) -> bool:
+        """Issue #1920: the fireplace room, while the coordinator says it is left out (the fire burns, or its heat is
+        still fading); it then never steers, and the other rooms do."""
+        fire_room = self.__dict__.get("_fire_room_excluded")
+        return isinstance(fire_room, str) and str(room.get("id")) == fire_room
 
     def _room_steering_context(self, main: SteeringSensor | None) -> RemoteContext | None:
         """The rooms' steering context for the loop's mode, or None (no steering room active and reading now).
@@ -24837,6 +24844,12 @@ class AutomationEngine:
         """The coordinator's fireplace session, mirrored here: the lockout and Climate Advisor's blower circulation."""
         self._fireplace_lock = bool(lock)
         self._fireplace_circulating = bool(circulating)
+
+    def set_fire_room_excluded(self, room_id: str | None) -> None:
+        """Issue #1920: the coordinator's fireplace room while it is left out of room steering (the fire burns, or the
+        room is not yet back within ``fireplace.TAIL_CONVERGED_F`` of the main sensor, at most ``TAIL_MAX_S``), else
+        None. Mirrored like the lockout; read by ``room_group_reading``."""
+        self._fire_room_excluded = room_id if isinstance(room_id, str) and room_id else None
 
     def fireplace_burning_with_someone_home(self) -> bool:
         """True while a fireplace burns and someone is home (Issue #1545): the band's ceiling widens to the Away

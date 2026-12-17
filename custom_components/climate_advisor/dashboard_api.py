@@ -25,7 +25,7 @@ from .api import _ambiguous_zone_payload, _error_body, _get_coordinator
 from .const import CONF_GITHUB_REPO, CONF_GITHUB_TOKEN, CONFIG_METADATA, DOMAIN
 from .room_steering import CONF_SCHEDULE_END, CONF_SCHEDULE_START, WHEN_SCHEDULE, parse_clock, room_drives, room_when
 from .room_targets import room_settings_view
-from .rooms import stored_rooms
+from .rooms import room_has_fireplace, stored_rooms
 from .scheduler import schedule_from_dict, schedule_to_dict
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 
@@ -86,6 +86,7 @@ def room_settings_entry(room: dict[str, Any], unit: str) -> dict[str, Any]:
         "schedule_start": _clock(room.get(CONF_SCHEDULE_START)) if on_schedule else None,
         "schedule_end": _clock(room.get(CONF_SCHEDULE_END)) if on_schedule else None,
         **room_settings_view(room, unit),
+        "fireplace": room_has_fireplace(room),  # Issue #1920
         "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
     }
 

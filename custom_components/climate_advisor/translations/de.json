@@ -318,7 +318,8 @@
           "room_drives": "Steuert das Thermostat",
           "room_when": "Wann es steuert",
           "room_schedule_start": "Zeitplan-Beginn",
-          "room_schedule_end": "Zeitplan-Ende"
+          "room_schedule_end": "Zeitplan-Ende",
+          "room_fireplace": "Hat den Kamin"
         },
         "data_description": {
           "room_name": "Ein kurzer Name wie „Büro“, höchstens {max_len} Zeichen, verschieden von deinen anderen Räumen.",
@@ -331,7 +332,8 @@
           "room_drives": "Nur Hinweise, oder lass diesen Raum Heizen, Kühlen oder beides steuern. Der Hauptsensor der Zone entscheidet weiterhin, wann geheizt oder gekühlt wird.",
           "room_when": "Immer, nach Zeitplan, während der Schlafzeit oder solange der Raum belegt ist (sein Belegt-Signal ist an). Leer bedeutet immer. Ein Raum, der während des Schlafs Heizen und Kühlen steuert, ist der Schlafzimmersensor.",
           "room_schedule_start": "Für „Nach Zeitplan“: wann das Steuern beginnt.",
-          "room_schedule_end": "Für „Nach Zeitplan“: wann das Steuern endet. Darf nach Mitternacht liegen."
+          "room_schedule_end": "Für „Nach Zeitplan“: wann das Steuern endet. Darf nach Mitternacht liegen.",
+          "room_fireplace": "Für den Raum einschalten, in dem Ihr Kamin oder Holzofen steht. Solange das Feuer brennt und bis dieser Raum wieder nahe am Hauptsensor liegt (höchstens 6 Stunden danach), steuert er das Thermostat nicht und zählt nicht für den Ausgleich, damit die anderen Räume das Zuhause behaglich halten. Geben Sie diesem Raum einen Temperatursensor, der weit vom Kamin entfernt und außerhalb seiner direkten Wärme steht. Ist kein Raum gewählt, gilt der Raum, dessen Sensor der Kaminraum-Sensor ist."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Steuert das Thermostat",
           "room_when": "Wann es steuert",
           "room_schedule_start": "Zeitplan-Beginn",
-          "room_schedule_end": "Zeitplan-Ende"
+          "room_schedule_end": "Zeitplan-Ende",
+          "room_fireplace": "Hat den Kamin"
         },
         "data_description": {
           "room_name": "Ein kurzer Name wie „Büro“, höchstens {max_len} Zeichen, verschieden von deinen anderen Räumen.",
@@ -363,7 +366,8 @@
           "room_drives": "Nur Hinweise, oder lass diesen Raum Heizen, Kühlen oder beides steuern. Der Hauptsensor der Zone entscheidet weiterhin, wann geheizt oder gekühlt wird.",
           "room_when": "Immer, nach Zeitplan, während der Schlafzeit oder solange der Raum belegt ist (sein Belegt-Signal ist an). Leer bedeutet immer. Ein Raum, der während des Schlafs Heizen und Kühlen steuert, ist der Schlafzimmersensor.",
           "room_schedule_start": "Für „Nach Zeitplan“: wann das Steuern beginnt.",
-          "room_schedule_end": "Für „Nach Zeitplan“: wann das Steuern endet. Darf nach Mitternacht liegen."
+          "room_schedule_end": "Für „Nach Zeitplan“: wann das Steuern endet. Darf nach Mitternacht liegen.",
+          "room_fireplace": "Für den Raum einschalten, in dem Ihr Kamin oder Holzofen steht. Solange das Feuer brennt und bis dieser Raum wieder nahe am Hauptsensor liegt (höchstens 6 Stunden danach), steuert er das Thermostat nicht und zählt nicht für den Ausgleich, damit die anderen Räume das Zuhause behaglich halten. Geben Sie diesem Raum einen Temperatursensor, der weit vom Kamin entfernt und außerhalb seiner direkten Wärme steht. Ist kein Raum gewählt, gilt der Raum, dessen Sensor der Kaminraum-Sensor ist."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Wähle eine Start- und eine Endzeit, die sich unterscheiden.",
       "room_occupancy_required": "Wähle das Belegt-Signal des Raums.",
       "room_offset_large_warning": "Ein Thermostat heizt und kühlt alle Räume, daher kann ein so großer Versatz andere Räume zu warm oder zu kalt lassen. Sende erneut ab, um das beizubehalten.",
-      "room_sleep_duplicate": "Ein anderer Raum steuert bereits Heizen und Kühlen während des Schlafs. Nur ein Raum kann der Schlafzimmersensor sein."
+      "room_sleep_duplicate": "Ein anderer Raum steuert bereits Heizen und Kühlen während des Schlafs. Nur ein Raum kann der Schlafzimmersensor sein.",
+      "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben."
     }
   },
   "issues": {

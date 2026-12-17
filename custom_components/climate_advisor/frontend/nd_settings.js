@@ -146,7 +146,8 @@
       [CAI18N.t('dashboard.rooms.steer.col.priority'), CAI18N.t(PRIORITY_WORD[r.priority] || PRIORITY_WORD.normal)],
       [T('rooms.in_use'), r.in_use_entity || T('rooms.in_use_always')],
       [T('rooms.balance'), T(r.balance === false ? 'value.off' : 'value.on')],
-      [T('rooms.balance_entity'), r.balance_entity || T('rooms.not_used')]
+      [T('rooms.balance_entity'), r.balance_entity || T('rooms.not_used')],
+      [T('rooms.fireplace'), T('rooms.fireplace_value', { has: r.fireplace === true ? 'yes' : 'no' })]
     ];
   }
   function roomBlocks(q) {

@@ -318,7 +318,8 @@
           "room_drives": "Stuurt de thermostaat",
           "room_when": "Wanneer het stuurt",
           "room_schedule_start": "Begin van het schema",
-          "room_schedule_end": "Einde van het schema"
+          "room_schedule_end": "Einde van het schema",
+          "room_fireplace": "Heeft de open haard"
         },
         "data_description": {
           "room_name": "Een korte naam zoals 'Kantoor', maximaal {max_len} tekens, anders dan je andere kamers.",
@@ -331,7 +332,8 @@
           "room_drives": "Alleen advies, of laat deze kamer verwarmen, koelen of beide sturen. De hoofdsensor van de zone beslist nog steeds wanneer er verwarmd of gekoeld wordt.",
           "room_when": "Altijd, volgens een schema, tijdens de slaapperiode of zolang de kamer in gebruik is (het in-gebruik-signaal staat aan). Leeg betekent altijd. Een kamer die tijdens het slapen verwarmen en koelen stuurt, is de slaapkamersensor.",
           "room_schedule_start": "Voor \"Volgens een schema\": wanneer het sturen begint.",
-          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn."
+          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn.",
+          "room_fireplace": "Zet aan voor de kamer waar je open haard of houtkachel staat. Zolang het vuur brandt, en tot deze kamer weer dicht bij de hoofdsensor zit (hoogstens 6 uur daarna), stuurt deze kamer de thermostaat niet en telt ze niet mee voor het balanceren, zodat de andere kamers het huis comfortabel houden. Geef deze kamer een temperatuursensor die ver van de haard staat, buiten de directe warmte. Is geen kamer gekozen, dan telt de kamer waarvan de sensor de sensor van de haardkamer is."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Stuurt de thermostaat",
           "room_when": "Wanneer het stuurt",
           "room_schedule_start": "Begin van het schema",
-          "room_schedule_end": "Einde van het schema"
+          "room_schedule_end": "Einde van het schema",
+          "room_fireplace": "Heeft de open haard"
         },
         "data_description": {
           "room_name": "Een korte naam zoals 'Kantoor', maximaal {max_len} tekens, anders dan je andere kamers.",
@@ -363,7 +366,8 @@
           "room_drives": "Alleen advies, of laat deze kamer verwarmen, koelen of beide sturen. De hoofdsensor van de zone beslist nog steeds wanneer er verwarmd of gekoeld wordt.",
           "room_when": "Altijd, volgens een schema, tijdens de slaapperiode of zolang de kamer in gebruik is (het in-gebruik-signaal staat aan). Leeg betekent altijd. Een kamer die tijdens het slapen verwarmen en koelen stuurt, is de slaapkamersensor.",
           "room_schedule_start": "Voor \"Volgens een schema\": wanneer het sturen begint.",
-          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn."
+          "room_schedule_end": "Voor \"Volgens een schema\": wanneer het sturen stopt. Mag na middernacht zijn.",
+          "room_fireplace": "Zet aan voor de kamer waar je open haard of houtkachel staat. Zolang het vuur brandt, en tot deze kamer weer dicht bij de hoofdsensor zit (hoogstens 6 uur daarna), stuurt deze kamer de thermostaat niet en telt ze niet mee voor het balanceren, zodat de andere kamers het huis comfortabel houden. Geef deze kamer een temperatuursensor die ver van de haard staat, buiten de directe warmte. Is geen kamer gekozen, dan telt de kamer waarvan de sensor de sensor van de haardkamer is."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Kies een begin- en eindtijd die verschillen.",
       "room_occupancy_required": "Kies het in-gebruik-signaal van de kamer.",
       "room_offset_large_warning": "Eén thermostaat verwarmt en koelt alle kamers, dus zo’n grote verschuiving kan andere kamers te warm of te koud laten. Verstuur opnieuw om dit te behouden.",
-      "room_sleep_duplicate": "Een andere kamer stuurt al verwarmen en koelen tijdens het slapen. Maar één kamer kan de slaapkamersensor zijn."
+      "room_sleep_duplicate": "Een andere kamer stuurt al verwarmen en koelen tijdens het slapen. Maar één kamer kan de slaapkamersensor zijn.",
+      "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben."
     }
   },
   "issues": {

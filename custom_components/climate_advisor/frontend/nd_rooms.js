@@ -145,12 +145,13 @@
     fan: 'steer.reason.fan', window_open: 'steer.reason.window_open', debounce: 'steer.reason.debounce',
     fireplace: 'steer.reason.fireplace', stand_down: 'steer.reason.stand_down', no_reading: 'steer.reason.no_reading',
     ending: 'steer.reason.ending', bedroom_sensor: 'steer.reason.bedroom_sensor', no_room_now: 'steer.reason.no_room_now',
-    no_room_counts: 'steer.reason.no_room_counts', starting: 'steer.reason.starting'
+    no_room_counts: 'steer.reason.no_room_counts', starting: 'steer.reason.starting',
+    fireplace_room: 'steer.reason.fireplace_room'
   };
   var STEER_NOTE_KEYS = { frozen: 'steer.note.frozen', waiting: 'steer.note.waiting' };
   var DRIVES_KEYS = { heat: 'steer.drives.heat', cool: 'steer.drives.cool', both: 'steer.drives.both' };
   var PRIORITY_KEYS = { high: 'steer.priority.high', normal: 'steer.priority.normal', low: 'steer.priority.low' };
-  var STATUS_KEYS = { counts: 'steer.status.counts', not_counted: 'steer.status.not_counted', not_now: 'steer.status.not_now', other_group: 'steer.status.other_group' };
+  var STATUS_KEYS = { counts: 'steer.status.counts', not_counted: 'steer.status.not_counted', not_now: 'steer.status.not_now', other_group: 'steer.status.other_group', fireplace: 'steer.status.fireplace' };
   var GROUP_OF_DRIVES = { heat: ['heating'], cool: ['cooling'], both: ['heating', 'cooling'] };
   // where a room stands in the group in view (the one steering, or the loop's mode); with none, in any group it steers
   function roomStatus(room, s) {
@@ -159,6 +160,8 @@
     if (s.group && mine.indexOf(s.group) < 0) return 'other_group';
     var g = s.groups || {};
     if (groups.some(function (k) { return g[k] && (g[k].used_ids || []).indexOf(room.id) >= 0; })) return 'counts';
+    // Issue #1920: the fireplace room, left out while the fire burns and its heat fades
+    if (groups.some(function (k) { return g[k] && (g[k].excluded_ids || []).indexOf(room.id) >= 0; })) return 'fireplace';
     if (groups.some(function (k) { return g[k] && (g[k].active_ids || []).indexOf(room.id) >= 0; })) return 'not_counted';
     return 'not_now';
   }

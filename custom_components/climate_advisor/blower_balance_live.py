@@ -240,10 +240,21 @@ class BlowerBalanceLive:
             return None
         return float(value) if isinstance(value, (int, float)) else None
 
+    def _fire_room_left_out(self) -> str | None:
+        """Issue #1920: the fireplace room's id while the fire burns and its heat fades, else None."""
+        try:
+            room_id = self._co.fire_room_excluded_id()
+        except Exception:  # noqa: BLE001 - no fireplace room known: every room counts
+            return None
+        return room_id if isinstance(room_id, str) and room_id else None
+
     def spread_f(self, occupancy: str) -> float | None:
-        """The spread now (degF): every balancing room while away or on vacation, the in-use ones while home."""
+        """The spread now (degF): every balancing room while away or on vacation, the in-use ones while home. The
+        fireplace room is left out while the fire burns and its heat fades (Issue #1920), so a run measured then is
+        judged on the other rooms only."""
         hass = self._co.hass
-        rooms = self._rooms()
+        left_out = self._fire_room_left_out()
+        rooms = [room for room in self._rooms() if left_out is None or str(room["id"]) != left_out]
         unit = str(self._config().get("temp_unit", "fahrenheit"))
         temps = read_room_temps_f(hass, rooms, unit, dt_util.utcnow())
 
@@ -390,6 +401,7 @@ class BlowerBalanceLive:
             changed = True
         occupancy = self._occupancy()
         blower_on = self._blower_on(blower)
+        left_out = self._fire_room_left_out()
         spread = self.spread_f(occupancy)
         context = self._context(now, hvac_now)
         self._hvac_was_running = hvac_now
@@ -400,6 +412,7 @@ class BlowerBalanceLive:
             hvac=hvac_now,
             windows_open=self._windows_open(),
             fire=self._fire(),
+            left_out=left_out,
         )
         source = self._run_source(context)
         for measured in self.observer.observe(sample, context=context, source=source, occupancy=occupancy):

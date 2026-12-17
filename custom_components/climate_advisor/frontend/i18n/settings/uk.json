@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Немає, завжди використовується",
   "settings.rooms.balance": "Вирівнювання",
   "settings.rooms.balance_entity": "Сигнал увімк./вимк. вирівнювання",
-  "settings.rooms.not_used": "Не використовується"
+  "settings.rooms.not_used": "Не використовується",
+  "settings.rooms.fireplace": "Має камін",
+  "settings.rooms.fireplace_value": "{has, select, yes {Так} other {Ні}}"
 }

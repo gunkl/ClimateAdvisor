@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Aucun, toujours occupée",
   "settings.rooms.balance": "Équilibrage",
   "settings.rooms.balance_entity": "Signal marche/arrêt de l'équilibrage",
-  "settings.rooms.not_used": "Non utilisé"
+  "settings.rooms.not_used": "Non utilisé",
+  "settings.rooms.fireplace": "Contient la cheminée",
+  "settings.rooms.fireplace_value": "{has, select, yes {Oui} other {Non}}"
 }

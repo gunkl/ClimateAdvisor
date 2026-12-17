@@ -188,6 +188,8 @@ _NOT_SETTINGS = {
     "room_in_use",
     "room_balance",
     "room_balance_entity",
+    # Issue #1920: the room's "Has the fireplace" (inside "rooms"), not a zone setting
+    "room_fireplace",
 }
 _UNREGISTERED_NO_DEFAULT = {"github_repo", "github_token", "indoor_temp_entity", "outdoor_temp_entity"}
 

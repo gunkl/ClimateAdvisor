@@ -387,7 +387,8 @@ class BlowerBalanceStore:
 @dataclass(frozen=True)
 class Sample:
     """The zone at one moment: the spread (None when it cannot be read), the blower, heating/cooling, any window open
-    and a fireplace burning."""
+    and a fireplace burning. ``left_out`` (Issue #1920): the fireplace room left out of the spread while the fire burns
+    and its heat fades, else None; a run and its quiet stretch are compared only over the same rooms."""
 
     at: datetime
     spread_f: float | None
@@ -395,6 +396,7 @@ class Sample:
     hvac: bool
     windows_open: bool
     fire: bool
+    left_out: str | None = None
 
     @property
     def quiet(self) -> bool:
@@ -470,7 +472,7 @@ class RunObserver:
         best: Sample | None = None
         # walk back from the start while every moment is quiet and the windows did not change
         for sample in reversed(before):
-            if not sample.quiet or sample.windows_open != start.windows_open:
+            if not sample.quiet or sample.windows_open != start.windows_open or sample.left_out != start.left_out:
                 break
             if sample.at < earliest:
                 break
@@ -492,7 +494,7 @@ class RunObserver:
         for sample in samples:
             if sample.at <= end.at:
                 continue
-            if not sample.quiet or sample.windows_open != end.windows_open:
+            if not sample.quiet or sample.windows_open != end.windows_open or sample.left_out != end.left_out:
                 return "drop", None
             if sample.at >= target:
                 if sample.at > latest:
@@ -573,6 +575,9 @@ class RunObserver:
             if sample.hvac or sample.fire or sample.windows_open != run.sample.windows_open:
                 self.run = None
                 self.dropped.append("heating, cooling, a fire or a window cut the run")
+            elif sample.left_out != run.sample.left_out:
+                self.run = None  # Issue #1920: the fireplace room left or rejoined the spread mid-run
+                self.dropped.append("the fireplace room left or rejoined the rooms during the run")
             elif not sample.blower:
                 measured = self._close(sample, by_stop=True)
                 if measured is not None:

@@ -30,6 +30,9 @@ MAX_ROOMS = 10
 ROOM_NAME_MAX_LENGTH = 40
 # The fields the options form writes; any other stored field on a room is kept as it is.
 ROOM_FIELDS = ("id", "name", "sensor")
+# Issue #1920 (one-way, owner approved): ``fireplace`` (bool) marks the room the zone's fireplace is in. Stored only as
+# ``True``; absent (every room saved before 1.0.54) reads as False. An older release ignores it.
+CONF_ROOM_FIREPLACE = "fireplace"
 # Unicode categories a name may not contain: control, format (zero-width, bidi overrides), line/paragraph separators.
 FORBIDDEN_NAME_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp"})
 # Units a numeric reading may carry to count as a temperature when the sensor has no device class.
@@ -121,6 +124,39 @@ def room_sensor_error(
     if any(r.get("sensor") == sensor for r in rooms if r.get("id") != editing_id):
         return "room_sensor_duplicate"
     return None
+
+
+def room_has_fireplace(room: Mapping[str, Any]) -> bool:
+    """True when the room is marked "Has the fireplace" (only a stored ``True`` counts)."""
+    return room.get(CONF_ROOM_FIREPLACE) is True
+
+
+def fire_room(rooms: Sequence[Mapping[str, Any]], fireplace_room_sensor: object) -> Mapping[str, Any] | None:
+    """The room the zone's fireplace is in, or None (Issue #1920).
+
+    The first room marked "Has the fireplace"; with none marked, the room whose temperature sensor is the zone's
+    Fireplace Room Sensor (so a zone set up before 1.0.54 needs no change). None when neither applies.
+    """
+    for room in rooms:
+        if room_has_fireplace(room):
+            return room
+    if isinstance(fireplace_room_sensor, str) and fireplace_room_sensor:
+        for room in rooms:
+            if room.get("sensor") == fireplace_room_sensor:
+                return room
+    return None
+
+
+def fireplace_form_error(fireplace: bool, rooms: Sequence[Mapping[str, Any]], editing_id: str | None) -> str | None:
+    """The ``strings.json`` error for the Rooms form's "Has the fireplace", or None: only one room can have it."""
+    if fireplace and any(room_has_fireplace(r) for r in rooms if r.get("id") != editing_id):
+        return "room_fireplace_duplicate"
+    return None
+
+
+def fireplace_fields(fireplace: bool) -> dict[str, Any]:
+    """The field to store for "Has the fireplace": ``{"fireplace": True}`` when ticked, none when not (the default)."""
+    return {CONF_ROOM_FIREPLACE: True} if fireplace else {}
 
 
 def build_room(existing: Mapping[str, Any] | None, name: str, sensor: str) -> dict[str, Any]:

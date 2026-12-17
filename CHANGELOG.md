@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.54] — 2026-12-17
+
+### Fixed
+- **#1920: a fire no longer stops the rest of the home from being heated through room steering.** While the fireplace burns, the fireplace room is left out of room steering, so the other rooms steer and stay at temperature. It comes back once it is within about 1 °F of the main sensor after the fire goes out, 6 hours later at most. If it is the only steering room that counts, the thermostat follows its normal target and the Rooms card says the fireplace room is left out while the fire burns. The fireplace room is also left out of blower balancing and its register advice for that time.
+- New room setting **Has the fireplace** (Configure > Rooms). With no room set, the room whose sensor is the Fireplace Room Sensor counts as the fireplace room. For the best result give that room a temperature sensor placed away from the fireplace, out of its direct heat. See [the fireplace room](docs/configuration-options.md#the-fireplace-room-issue-1920).
+- The time thermal learning waits after a fire now uses the fireplace room's own sensor, and is 4 hours when that sensor gives no reading.
+
+Downgrade note: an older version ignores the room's Has the fireplace setting, and the fireplace room steers during a fire again.
+
 ## [1.0.53] — 2026-12-17
 
 ### Added

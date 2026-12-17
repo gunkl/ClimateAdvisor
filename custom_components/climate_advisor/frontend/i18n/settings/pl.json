@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Brak, zawsze w użyciu",
   "settings.rooms.balance": "Wyrównywanie",
   "settings.rooms.balance_entity": "Sygnał wł./wył. wyrównywania",
-  "settings.rooms.not_used": "Nieużywany"
+  "settings.rooms.not_used": "Nieużywany",
+  "settings.rooms.fireplace": "Ma kominek",
+  "settings.rooms.fireplace_value": "{has, select, yes {Tak} other {Nie}}"
 }

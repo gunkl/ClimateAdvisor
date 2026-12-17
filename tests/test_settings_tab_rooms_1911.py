@@ -92,6 +92,7 @@ def test_room_entry_resolves_defaults() -> None:
         "in_use_entity": None,
         "balance": True,
         "balance_entity": None,
+        "fireplace": False,
         "unit": "°F",
     }
 
@@ -157,6 +158,7 @@ VARIANTS: dict[str, Any] = {
     "priority": "high",
     "balance": False,
     "balance_entity": "switch.office_balance",
+    "fireplace": True,
 }
 
 
@@ -227,7 +229,7 @@ def test_room_block_reads_in_plain_words(tmp_path: Path) -> None:
     assert (
         "Hall | Temperature sensor | Not set | Steers the thermostat | No, advice only | Target offset | "
         "None, the zone's own target | Priority | Normal | In-use signal | None, always in use | Balancing | On | "
-        "Balancing on/off signal | Not used"
+        "Balancing on/off signal | Not used | Has the fireplace | No"
     ) in text
     assert "Rooms and balancing" in text
     assert "Rooms in this zone" not in out["none"], "a zone with no rooms shows no rooms"

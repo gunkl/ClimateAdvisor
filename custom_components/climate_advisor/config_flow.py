@@ -2136,6 +2136,13 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             steering = self._room_steering_answers(existing, user_input)
             if steering_error := room_steering.steering_form_error(**steering, rooms=room_list, editing_id=editing_id):
                 errors[_ROOM_STEERING_FORM_FIELDS[steering_error[0]]] = steering_error[1]
+            # Issue #1920: "Has the fireplace" (a submit without it, an older form, keeps the room's stored answer)
+            owns_fireplace = "room_fireplace" in user_input
+            fireplace = (
+                user_input.get("room_fireplace") is True if owns_fireplace else rooms.room_has_fireplace(existing or {})
+            )
+            if fireplace_error := rooms.fireplace_form_error(fireplace, room_list, editing_id):
+                errors["room_fireplace"] = fireplace_error
             # Issue #1587: the form owns the target fields once it shows them (Home Assistant always sends the
             # priority, which has a default); a submit without it keeps the room's stored answers.
             owns_targets = "room_priority" in user_input
@@ -2171,6 +2178,11 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             balance_entity=user_input.get("room_balance_entity"),
                         ),
                     }
+                if owns_fireplace:
+                    room = {
+                        **{k: v for k, v in room.items() if k != rooms.CONF_ROOM_FIREPLACE},
+                        **rooms.fireplace_fields(fireplace),
+                    }
                 self._room_offset_acknowledged = None
                 before = room_list
                 if existing is not None:
@@ -2201,6 +2213,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 "room_when": stored.get(room_steering.CONF_WHEN),
                 "room_schedule_start": stored.get(room_steering.CONF_SCHEDULE_START),
                 "room_schedule_end": stored.get(room_steering.CONF_SCHEDULE_END),
+                "room_fireplace": rooms.room_has_fireplace(stored),
             }
         )
         on_off = selector.EntitySelectorConfig(domain=list(room_targets.ON_OFF_DOMAINS))
@@ -2267,6 +2280,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(
                 "room_schedule_end", description={"suggested_value": defaults.get("room_schedule_end")}
             ): selector.TimeSelector(),
+            # Issue #1920: the room the fireplace is in (left out of steering and balancing while the fire burns)
+            vol.Optional("room_fireplace", default=defaults.get("room_fireplace") is True): selector.BooleanSelector(),
         }
         if existing is not None:
             schema_dict[vol.Optional("delete_room", default=False)] = selector.BooleanSelector()

@@ -102,7 +102,7 @@ def test_every_reason_has_words_on_the_card() -> None:
     for code in live.STEERING_REASONS:
         assert f"{code}: 'steer.reason.{code}'" in js, code
         assert f"dashboard.rooms.steer.reason.{code}" in en, code
-    assert len(set(live.STEERING_REASONS)) == len(live.STEERING_REASONS) == 18
+    assert len(set(live.STEERING_REASONS)) == len(live.STEERING_REASONS) == 19
 
 
 # ------------------------------------------------------------------------------------------------------ the history
@@ -158,8 +158,14 @@ def test_the_card_shape_on_and_in_fahrenheit() -> None:
         "setpoint": 72.0,
         "offset": 4.0,
         "groups": {
-            "heating": {"average": 64.0, "target": 68.0, "active_ids": ["a", "b"], "used_ids": ["a"]},
-            "cooling": {"average": 76.0, "target": 76.0, "active_ids": ["c"], "used_ids": ["c"]},
+            "heating": {
+                "average": 64.0,
+                "target": 68.0,
+                "active_ids": ["a", "b"],
+                "used_ids": ["a"],
+                "excluded_ids": [],
+            },
+            "cooling": {"average": 76.0, "target": 76.0, "active_ids": ["c"], "used_ids": ["c"], "excluded_ids": []},
         },
         "rooms": [{"id": "a", "drives": "heat"}, {"id": "b", "drives": "heat"}, {"id": "c", "drives": "cool"}],
         "history": {
@@ -176,7 +182,13 @@ def test_the_card_in_celsius_converts_temperatures_and_differences_apart() -> No
     snap = _snap(mode="cool", priority="cooling", comfort_target_f=77.0, offset_f=-3.6, target_cool_f=77.0)
     card = live.steering_card(live.SteeringCardInputs(snapshot=snap, rooms=()), [], NOW, "celsius")
     assert card["comfort_target"] == 25.0 and card["setpoint"] == 23.0 and card["offset"] == -2.0
-    assert card["groups"]["cooling"] == {"average": 24.4, "target": 25.0, "active_ids": ["c"], "used_ids": ["c"]}
+    assert card["groups"]["cooling"] == {
+        "average": 24.4,
+        "target": 25.0,
+        "active_ids": ["c"],
+        "used_ids": ["c"],
+        "excluded_ids": [],
+    }
     assert card["group"] == "cooling" and card["history"]["points"] == []
 
 

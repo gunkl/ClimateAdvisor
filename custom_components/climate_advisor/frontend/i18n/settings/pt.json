@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Nenhum, sempre em uso",
   "settings.rooms.balance": "Equilíbrio",
   "settings.rooms.balance_entity": "Sinal de ligar/desligar do equilíbrio",
-  "settings.rooms.not_used": "Não usado"
+  "settings.rooms.not_used": "Não usado",
+  "settings.rooms.fireplace": "Tem a lareira",
+  "settings.rooms.fireplace_value": "{has, select, yes {Sim} other {Não}}"
 }

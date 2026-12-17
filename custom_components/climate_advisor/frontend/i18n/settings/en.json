@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "None, always in use",
   "settings.rooms.balance": "Balancing",
   "settings.rooms.balance_entity": "Balancing on/off signal",
-  "settings.rooms.not_used": "Not used"
+  "settings.rooms.not_used": "Not used",
+  "settings.rooms.fireplace": "Has the fireplace",
+  "settings.rooms.fireplace_value": "{has, select, yes {Yes} other {No}}"
 }

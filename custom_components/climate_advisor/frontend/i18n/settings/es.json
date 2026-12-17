@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Ninguna, siempre en uso",
   "settings.rooms.balance": "Equilibrado",
   "settings.rooms.balance_entity": "Señal de encendido/apagado del equilibrado",
-  "settings.rooms.not_used": "No se usa"
+  "settings.rooms.not_used": "No se usa",
+  "settings.rooms.fireplace": "Tiene la chimenea",
+  "settings.rooms.fireplace_value": "{has, select, yes {Sí} other {No}}"
 }

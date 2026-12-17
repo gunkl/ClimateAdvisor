@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Yok, her zaman kullanımda",
   "settings.rooms.balance": "Dengeleme",
   "settings.rooms.balance_entity": "Dengeleme açma/kapama sinyali",
-  "settings.rooms.not_used": "Kullanılmıyor"
+  "settings.rooms.not_used": "Kullanılmıyor",
+  "settings.rooms.fireplace": "Şömine bu odada",
+  "settings.rooms.fireplace_value": "{has, select, yes {Evet} other {Hayır}}"
 }

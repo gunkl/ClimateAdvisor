@@ -11,9 +11,9 @@ Environment knobs for the unit tier:
 
 * ``CA_UNIT_WORKERS``: number of pytest-xdist workers (``auto`` for all cores). Unset or ``0`` runs
   serially (the local default).
-* ``CA_UNIT_SHARD``: ``K/N`` runs only the Kth of N round-robin slices of the collected tests (CI runs the
-  N slices as parallel jobs), passed to pytest as ``--ca-shard K/N`` (see ``tools/pytest_shard.py``). Unset runs
-  everything.
+* ``CA_UNIT_SHARD``: ``K/N`` runs only the Kth of N duration-balanced slices of the collected tests (CI runs
+  ten, ``unit (K/10)``, as parallel jobs), passed to pytest as ``--ca-shard K/N`` (see ``tools/pytest_shard.py``).
+  Unset runs everything.
 * ``CA_UNIT_SHARDS``: ``N`` (local) runs all N slices at once as separate pytest processes, each with
   ``CA_UNIT_WORKERS`` workers, prefixes each slice's output with ``[K/N]`` and prints each slice's wall time.
   Total processes = N x workers: on a RAM-limited machine keep that near the ``CA_UNIT_WORKERS`` you use today
@@ -23,8 +23,8 @@ Environment knobs for the ha tier:
 
 * ``CA_HA_WORKERS``: number of pytest-xdist workers (``auto`` for all cores). Unset or ``0``
   runs serially (the local default; CI sets ``4``).
-* ``CA_HA_SHARD``: ``K/N`` runs only the Kth of N round-robin slices of the tier, passed as ``--ca-shard K/N``
-  (CI runs four slices as parallel ``ha-real (K/4)`` jobs; see ``tools/pytest_shard.py``). Unset runs everything.
+* ``CA_HA_SHARD``: ``K/N`` runs only the Kth of N slices of the tier, passed as ``--ca-shard K/N`` (CI runs four
+  slices as parallel ``ha-real (K/4)`` jobs; see ``tools/pytest_shard.py``). Unset runs everything.
 * ``CA_HA_SHARDS``: ``N`` (local, not on Windows) runs all N of those slices at once as separate pytest processes, each
   with ``CA_HA_WORKERS`` workers, prefixed ``[K/N]`` and timed like ``CA_UNIT_SHARDS``. Recommended local run (owner
   decision, #1480): ``CA_HA_SHARDS=4 CA_HA_WORKERS=2`` (CI's four slices, ~90 s on a 24-core / 31 GB machine). More
@@ -111,7 +111,7 @@ def _shard_count(var: str) -> int | None:
 def _run_shards(tier: str, group: str, venv: str, total: int, pytest_args: list[str]) -> int:
     """``CA_UNIT_SHARDS`` / ``CA_HA_SHARDS``: every slice at once, one pytest process each, output prefixed and timed.
 
-    Slice K gets ``--ca-shard K/N``, the same round-robin split as CI's ``CA_*_SHARD=K/N`` jobs
+    Slice K gets ``--ca-shard K/N``, the same split as CI's ``CA_*_SHARD=K/N`` jobs
     (``tools/pytest_shard.py``), so a local slice runs exactly the tests of the matching CI job.
 
     With ``COVERAGE_FILE`` set (a ``--cov`` run), slice K writes ``$COVERAGE_FILE.K`` instead, so the slices do not

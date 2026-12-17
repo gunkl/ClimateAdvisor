@@ -61,13 +61,13 @@ python scripts/test.py unit --cov=custom_components/climate_advisor --cov-report
 - **Parallel runs:** `CA_UNIT_WORKERS` and `CA_HA_WORKERS` set the pytest-xdist worker count, as a number or `auto`.
   Unset or `0` runs serially. CI uses `4` for both.
 - **Fastest local unit run:** `CA_UNIT_SHARDS=4 CA_UNIT_WORKERS=2 python scripts/test.py unit`. It runs four
-  round-robin slices of the unit tier at once, each a pytest process with 2 workers, prefixes each slice's output with
+  duration-balanced slices of the unit tier at once, each a pytest process with 2 workers, prefixes each slice's output with
   `[K/4]` and ends with each slice's time. That is 8 processes, the same memory as `CA_UNIT_WORKERS=8`, but faster:
   4 min 26 s against 7 min 50 s on a 24-core dev container (measured back to back, 2026-11-07), probably because
   one process ends on a long tail of slow `test_sim_generator` tests that four slices share out. Keep slices x workers
   near 8 on a RAM-limited machine (each worker holds about 1.8 GB); `auto` workers can run out of RAM.
 - **Recommended local real-HA run:** `CA_HA_SHARDS=4 CA_HA_WORKERS=2 python scripts/test.py ha` (owner decision,
-  2026-11-08, #1480). It runs CI's four round-robin slices at once, each a pytest process with 2 workers, prefixes each
+  2026-11-08, #1480). It runs CI's four slices at once, each a pytest process with 2 workers, prefixes each
   slice's output with `[K/4]`, ends with each slice's time, and fails if any slice fails, so a failing slice is the same
   as the failing `ha-real (K/4)` job. On a 24-core / 31 GB dev container it took 91 s, against 103-155 s for one
   `CA_HA_WORKERS=auto` process (12 workers there) and 88-89 s for one `CA_HA_WORKERS=8` process. About 8 processes in
@@ -76,8 +76,14 @@ python scripts/test.py unit --cov=custom_components/climate_advisor --cov-report
   sessions' test runs, so run-to-run noise is large (the same `auto` run took 103-155 s, and 232 s under contention).
   RAM is not the limit (at least 19 GB stayed free). Not supported on Windows (WSL): use `CA_HA_WORKERS` or
   `CA_HA_SHARD` there.
-- **One CI slice:** `CA_UNIT_SHARD=K/8` runs only the Kth of the eight slices, exactly as CI's `unit (K/8)` job does,
+- **One CI slice:** `CA_UNIT_SHARD=K/10` runs only the Kth of the ten slices, exactly as CI's `unit (K/10)` job does,
   to reproduce a failure in that job. `CA_HA_SHARD=K/4` does the same for an `ha-real (K/4)` job.
+- **How the slices are dealt:** `tools/pytest_shard.py` spreads the tests listed in `tools/test_durations.json`
+  (measured CI times of the tests that take 2 s or more) longest-first over the slices, then deals the rest to the
+  least-loaded slice, and runs each slice's slow tests first. Tests the file does not list (all of `tests_ha/` today)
+  weigh the same, so with nothing listed the split is plain round-robin. Refresh the file when the slow tests change:
+  `python tools/test_durations.py --from-ci 3` (needs `gh`) or `python tools/test_durations.py <job logs>`. A stale
+  file still runs every test exactly once; it only balances the slices less well.
 - **Order-dependence guard (#1186):** `python scripts/test_changed_isolated.py [--base origin/main] [--all]` runs each
   changed `tests/test_*.py` in its own pytest process. CI runs it with `--strict`.
 
@@ -224,14 +230,14 @@ re-staging files are in [claude.md, Pre-commit Hooks](../claude.md#pre-commit-ho
 
 | Workflow | Job | What it runs | Required on `main` |
 |---|---|---|---|
-| `validate.yml` | `validate-and-test` | The gate: passes only when `lint`, all eight `unit` slices, `isolated`, `coverage` and `typing` pass | yes |
+| `validate.yml` | `validate-and-test` | The gate: passes only when `lint`, all ten `unit` slices, `isolated`, `coverage` and `typing` pass | yes |
 | `validate.yml` | `lint` | `tools/validate.py`, `ruff check .`, `ruff format --check .` | via the gate |
-| `validate.yml` | `unit (K/8)` | One round-robin eighth of the unit tier each (`CA_UNIT_SHARD=K/8`, `CA_UNIT_WORKERS=4`), in parallel, with coverage | via the gate |
+| `validate.yml` | `unit (K/10)` | One tenth of the unit tier each, balanced by measured test times (`CA_UNIT_SHARD=K/10`, `CA_UNIT_WORKERS=4`), in parallel, with coverage | via the gate |
 | `validate.yml` | `coverage` | Combines every unit and real-HA slice's coverage and runs the per-module ratchet (`tools/coverage_ratchet.py check`); table in the job summary | via the gate |
 | `validate.yml` | `typing` | Strict mypy ratchet (`tools/typing_ratchet.py --base <base branch>`) in the real-HA environment; table in the job summary | via the gate |
 | `validate.yml` | `isolated` | Changed unit test files, each alone (`CA_UNIT_WORKERS=4`) | via the gate |
 | `validate.yml` | `ha-real` | The gate: passes only when all four `ha-real (K/4)` slices pass | yes |
-| `validate.yml` | `ha-real (K/4)` | One round-robin quarter of the real-HA tier each (`CA_HA_SHARD=K/4`, `CA_HA_WORKERS=4`, `--durations=15`, 8-minute cap), in parallel, with coverage | via the gate |
+| `validate.yml` | `ha-real (K/4)` | One quarter of the real-HA tier each (`CA_HA_SHARD=K/4`, `CA_HA_WORKERS=4`, `--durations=15`, 8-minute cap), in parallel, with coverage | via the gate |
 | `validate.yml` | `ci-timing` | Warning only (Issue #1745): after every job, `scripts/ci_job_times.sh warn` emits a `::warning::` annotation for any job in the run that finished having used more than 75% of its `timeout-minutes`. Never fails; not required | no |
 | `hassfest.yml` | `validate` | Home Assistant's Hassfest | yes |
 | `hacs.yml` | `hacs` | HACS validation | no |
@@ -411,7 +417,7 @@ Two Home Assistant quality-scale rules are enforced as ratchets: each module may
 recorded state is raised as modules improve. Both run on every PR and push (`validate.yml`) and are part of the
 `validate-and-test` gate.
 
-**Coverage (Silver `test-coverage`, Issue #1644).** Every `unit (K/8)` and `ha-real (K/4)` slice runs with
+**Coverage (Silver `test-coverage`, Issue #1644).** Every `unit (K/10)` and `ha-real (K/4)` slice runs with
 `--cov=custom_components/climate_advisor --cov-branch` and uploads its data file. Job `coverage` combines them (line
 and branch coverage, both tiers, the same measure as the README badge), writes `reports/coverage.json` and runs
 `python tools/coverage_ratchet.py check reports/coverage.json`:

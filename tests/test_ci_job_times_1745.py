@@ -39,7 +39,7 @@ while [ $# -gt 0 ]; do [ "$1" = "--jq" ] && filter="$2"; shift; done
 jq -r ".jobs[] | ${filter#.jobs[] | }" < "$FAKE_DIR/jobs.json"
 """
 
-_VALIDATE_LIMITS = "lint=5\nunit (*/8)=10\nisolated=15\ncoverage=5\ntyping=10\nha-real (*/4)=8\n"
+_VALIDATE_LIMITS = "lint=5\nunit (*/10)=10\nisolated=15\ncoverage=5\ntyping=10\nha-real (*/4)=8\n"
 
 
 def _job(name: str, conclusion: str | None, seconds: int | None, jid: int = 1) -> dict:
@@ -96,7 +96,7 @@ def test_a_cancelled_slice_is_reported_with_its_duration_and_limit(tmp_path):
 @_SHELL
 def test_every_cancelled_job_is_named_and_unknown_or_unfinished_jobs_are_ignored(tmp_path):
     jobs = [
-        _job("unit (3/8)", "cancelled", 600),
+        _job("unit (3/10)", "cancelled", 600),
         _job("typing", "cancelled", 601),
         _job("ha-real", "cancelled", 5),  # the summary job's own name: no slice suffix, no limit known
         _job("some-new-job", "cancelled", 100),  # not in LIMITS: ignored, never an error
@@ -105,7 +105,7 @@ def test_every_cancelled_job_is_named_and_unknown_or_unfinished_jobs_are_ignored
     ]
     run = _run(tmp_path, "timeouts", jobs)
     assert run.stdout.splitlines() == [
-        "::error title=Job timed out::unit (3/8) timed out or was cancelled after 10 min (limit 10 min)",
+        "::error title=Job timed out::unit (3/10) timed out or was cancelled after 10 min (limit 10 min)",
         "::error title=Job timed out::typing timed out or was cancelled after 10 min (limit 10 min)",
     ]
 
@@ -142,12 +142,12 @@ def test_warns_only_above_75_percent_of_the_limit(tmp_path, seconds, warned):
 def test_warn_mode_skips_cancelled_jobs_and_a_failed_job_still_warns_but_never_fails(tmp_path):
     jobs = [
         _job("ha-real (1/4)", "cancelled", 8 * 60),
-        _job("unit (1/8)", "failure", 9 * 60),
+        _job("unit (1/10)", "failure", 9 * 60),
         _job("lint", "success", 10),
     ]
     run = _run(tmp_path, "warn", jobs)
     assert run.returncode == 0
-    assert run.stdout.count("::warning") == 1 and "unit (1/8) ran 9 min of its 10 min limit (90%)" in run.stdout
+    assert run.stdout.count("::warning") == 1 and "unit (1/10) ran 9 min of its 10 min limit (90%)" in run.stdout
 
 
 @_SHELL

@@ -76,14 +76,16 @@ jobs:
           node tests/scorecard_without_v3_1904.mjs
           node tests/analysis_redesign.mjs
 
-  # The unit tier in round-robin slices (CA_UNIT_SHARD, tests/conftest.py): one serial job took 8-14 min.
-  # 8 slices x 4 workers (each runner has 4 CPUs): twice the workers of the first 4 x 4 layout (3.5 min, one slice
-  # ~1 min behind the rest), in smaller slices so a slow test holds up less of the run.
-  # To change the slice count, change the matrix list, the "/8" in the job name and CA_UNIT_SHARD, and the step name.
+  # The unit tier in duration-balanced slices (CA_UNIT_SHARD, tools/pytest_shard.py): one serial job took 8-14 min.
+  # 10 slices x 4 workers (each runner has 4 CPUs). Round-robin 8 x 4 slices took 150-420 s: about 25 tests of
+  # 30-170 s landed unevenly and started late. The slices are now dealt by the measured times in
+  # tools/test_durations.json (refresh: python tools/test_durations.py --from-ci 3), slowest tests first in each.
+  # To change the slice count, change the matrix list, the "/10" in the job name and CA_UNIT_SHARD, the step name and
+  # the three "unit (*/10)" LIMITS lines (tests/test_pytest_shard_balance.py checks they agree).
   # Each slice also collects line and branch coverage for the per-module coverage ratchet (job `coverage`, Issue
   # #1644). Coverage on Python 3.14 uses sys.monitoring, so it adds little to a slice's time.
   unit:
-    name: unit (${{ matrix.shard }}/8)
+    name: unit (${{ matrix.shard }}/10)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -91,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
     steps:
       - name: Checkout code
@@ -102,13 +104,13 @@ jobs:
       - name: Set up uv (uv reads the Python version from .python-version)
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Run unit tests (slice ${{ matrix.shard }} of 8)
+      - name: Run unit tests (slice ${{ matrix.shard }} of 10)
         run: |
           mkdir -p reports
           python3 scripts/test.py unit --cov=custom_components/climate_advisor --cov-branch --cov-report=
         env:
           CA_UNIT_WORKERS: "4"
-          CA_UNIT_SHARD: "${{ matrix.shard }}/8"
+          CA_UNIT_SHARD: "${{ matrix.shard }}/10"
           COVERAGE_FILE: "reports/coverage.unit.${{ matrix.shard }}"
 
       - name: Upload this slice's coverage data
@@ -235,7 +237,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           LIMITS: |
             lint=5
-            unit (*/8)=10
+            unit (*/10)=10
             isolated=15
             coverage=5
             typing=10
@@ -256,7 +258,8 @@ jobs:
   # auto-loads into any pytest run in the environment it is installed in.
   # Budget (02-step2-design.md section 11.2): 5 minutes target, 8 minutes hard cap. If it drifts, read the
   # --durations output below and fix the slowest step; do not raise the cap.
-  # Round-robin slices like the unit tier (CA_HA_SHARD, tools/pytest_shard.py): one job took ~3 min, spread over
+  # Sliced like the unit tier (CA_HA_SHARD, tools/pytest_shard.py; round-robin while tools/test_durations.json lists
+  # no tests_ha test): one job took ~3 min, spread over
   # many ~10 s tests (mostly the golden replays). To change the slice count, change the matrix list, the "/4" in the
   # job name and CA_HA_SHARD, and the step name together.
   # Each slice also collects coverage for the per-module coverage ratchet (job `coverage`, Issue #1644).
@@ -326,7 +329,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           LIMITS: |
             lint=5
-            unit (*/8)=10
+            unit (*/10)=10
             isolated=15
             coverage=5
             typing=10
@@ -364,7 +367,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           LIMITS: |
             lint=5
-            unit (*/8)=10
+            unit (*/10)=10
             isolated=15
             coverage=5
             typing=10

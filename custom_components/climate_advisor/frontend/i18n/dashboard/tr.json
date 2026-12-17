@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n} g",
   "dashboard.core.unit_hours_short": "{n} sa",
   "dashboard.core.unit_years_short": "{n} y",
+  "dashboard.core.warning": "Uyarı",
   "dashboard.core.zone": "Bölge",
   "dashboard.debug.bt_flat_miss": "“Değişiklik yok” sapması",
   "dashboard.debug.bt_lookahead": "İleriye bakış",

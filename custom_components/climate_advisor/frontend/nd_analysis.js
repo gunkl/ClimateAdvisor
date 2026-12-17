@@ -553,10 +553,12 @@
   function activityHtml(resp) {
     function bold(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
     var rows = resp.rows || [], h = '';
-    if (resp.whf_warning_msg) h += '<div class="banner warn">' + esc(CAI18N.tw(resp.whf_warning_msg)) + '</div>';
+    // Issue #1928: the whole-house-fan caution is about the fan events, so its triangle sits on the Event column's
+    // heading (or on the "no events" line when there is no table)
+    var whf = resp.whf_warning_msg ? ' ' + ND.warnIcon(CAI18N.tw(resp.whf_warning_msg)) : '';
     if (resp.limited_msg) h += '<div class="note">' + esc(CAI18N.tw(resp.limited_msg)) + '</div>';
-    if (!rows.length) return h + '<div class="empty">' + esc(resp.no_events_msg ? CAI18N.tw(resp.no_events_msg) : T('rep.no_events')) + '</div>';
-    h += '<table><thead><tr>' + ['time', 'event', 'settings', 'source', 'indoor', 'outdoor'].map(function (c) { return '<th scope="col">' + esc(T('rep.act_col_' + c)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    if (!rows.length) return h + '<div class="empty">' + esc(resp.no_events_msg ? CAI18N.tw(resp.no_events_msg) : T('rep.no_events')) + whf + '</div>';
+    h += '<table><thead><tr>' + ['time', 'event', 'settings', 'source', 'indoor', 'outdoor'].map(function (c) { return '<th scope="col">' + esc(T('rep.act_col_' + c)) + (c === 'event' ? whf : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) {
         // Issue #1674: a 7-day record spans days, so each row shows its date (`ts`, the viewer's language); `time`
         // (the English "Sat 11-21 10:31" stamp) is the fallback for a row whose timestamp could not be read.
@@ -641,8 +643,8 @@
     if (!failed.length) return { go: 'run', note: '' };
     return new Promise(function (resolve) {
       var el = document.createElement('div');
-      el.className = 'banner warn'; el.setAttribute('role', 'alert');
-      el.innerHTML = '<div class="b-text"><strong>' + esc(A('limits.title')) + '</strong><ul>' +
+      el.className = 'banner warn'; el.setAttribute('role', 'alert'); // an action banner (Cancel / Run anyway)
+      el.innerHTML = ND.warnMark() + '<div class="b-text"><strong>' + esc(A('limits.title')) + '</strong><ul>' +
         failed.map(function (c) { return '<li>' + esc(checkLine(l, c)) + '</li>'; }).join('') + '</ul><div>' + esc(A('limits.advice')) + '</div></div>';
       [['cancel', 'btn small', 'limits.cancel'], ['run', 'btn small primary', 'limits.run_anyway']].forEach(function (b) {
         var c = document.createElement('button'); c.type = 'button'; c.className = b[1]; c.textContent = A(b[2]);
@@ -699,23 +701,23 @@
       } else {
         status.textContent = T('rep.error_not_enabled', { error: (e && e.body && (ND.text(e.body, 'error') || ND.text(e.body, 'message'))) || e.message, hint: notEnabled ? 'yes' : 'no' });
       }
-      content.innerHTML = notice ? '<div class="banner warn" role="alert"><div class="b-text">' + esc(notice) + '</div></div>' : '';
+      content.innerHTML = notice ? '<div class="banner warn" role="alert">' + ND.warnMark() + '<div class="b-text">' + esc(notice) + '</div></div>' : '';
     } finally { reset('Investigate'); }
   }
   function renderReport(entry) {
     var content = $('report-content'), res = entry.result || {}, ts = entry.timestamp ? CAI18N.fmt.dateTime(new Date(entry.timestamp)) : '';
     if (!res.success) {
       var fn = aiNotice(res.error_code);
-      content.innerHTML = (fn ? '<div class="banner warn" role="alert"><div class="b-text">' + esc(fn) + '</div></div>' : '') + '<div class="err">' + esc(T('rep.failed_report', { source: iso(CAI18N.word('dashboard.analysis.source.', res.source || 'error')), error: res.error || T('rep.unknown_error') })) + '</div>';
+      content.innerHTML = (fn ? '<div class="banner warn" role="alert">' + ND.warnMark() + '<div class="b-text">' + esc(fn) + '</div></div>' : '') + '<div class="err">' + esc(T('rep.failed_report', { source: iso(CAI18N.word('dashboard.analysis.source.', res.source || 'error')), error: res.error || T('rep.unknown_error') })) + '</div>';
       $('report-actions').hidden = true; return;
     }
-    var data = res.data || {}, h = (ts ? '<div class="sub">' + esc(ts) + (res.is_refined ? ' <span class="badge">' + esc(T('rep.refined')) + '</span>' : '') + '</div>' : '');
-    if (res.truncated_empty) h += '<div class="banner warn">' + esc(T('rep.truncated_empty')) + '</div>';
-    else if (res.truncated) h += '<div class="banner warn">' + esc(T('rep.truncated')) + '</div>';
+    var data = res.data || {};
     // Issue #1336: a reply missing required sections (or stopped at a provider limit) names the setting to raise
     var csn = aiNotice(cutShortCode(res)), ecn = res.error_code && res.error_code !== cutShortCode(res) ? aiNotice(res.error_code) : null;
-    if (csn) h += '<div class="banner warn">' + esc(csn) + '</div>';
-    if (ecn) h += '<div class="banner warn">' + esc(ecn) + '</div>';
+    // Issue #1928: each note about this report is a warning triangle on the report's top line, one per note
+    var warns = [res.truncated_empty ? T('rep.truncated_empty') : res.truncated ? T('rep.truncated') : null, csn, ecn]
+      .filter(Boolean).map(function (x) { return ' ' + ND.warnIcon(x); }).join('');
+    var h = ts || warns ? '<div class="sub rep-top">' + esc(ts) + (res.is_refined ? ' <span class="badge">' + esc(T('rep.refined')) + '</span>' : '') + warns + '</div>' : '';
     h += '<div class="small">' + esc(T(res.source === 'fallback' ? 'rep.fallback' : 'rep.ai_generated')) + '</div>';
     var any = false;
     SECTIONS.forEach(function (d) { var tx = data[d.key] || ''; if (!tx) return; any = true; h += '<details open><summary><strong>' + esc(T('section.' + d.key)) + '</strong></summary><div class="note">' + ND.md(tx) + '</div></details>'; });

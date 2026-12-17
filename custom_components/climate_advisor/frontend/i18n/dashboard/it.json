@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n} g",
   "dashboard.core.unit_hours_short": "{n} h",
   "dashboard.core.unit_years_short": "{n} a",
+  "dashboard.core.warning": "Avviso",
   "dashboard.core.zone": "Zona",
   "dashboard.debug.bt_flat_miss": "Scarto «nessun cambiamento»",
   "dashboard.debug.bt_lookahead": "Anticipo",

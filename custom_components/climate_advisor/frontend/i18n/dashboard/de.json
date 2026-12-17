@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n} T",
   "dashboard.core.unit_hours_short": "{n} Std.",
   "dashboard.core.unit_years_short": "{n} J",
+  "dashboard.core.warning": "Warnung",
   "dashboard.core.zone": "Zone",
   "dashboard.debug.bt_flat_miss": "Fehlprognose „keine Änderung“",
   "dashboard.debug.bt_lookahead": "Vorausschau",

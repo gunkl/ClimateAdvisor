@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n} يوم",
   "dashboard.core.unit_hours_short": "{n} ساعة",
   "dashboard.core.unit_years_short": "{n} سنة",
+  "dashboard.core.warning": "تحذير",
   "dashboard.core.zone": "المنطقة",
   "dashboard.debug.bt_flat_miss": "خطأ «لا تغيير»",
   "dashboard.debug.bt_lookahead": "مدى النظر للأمام",

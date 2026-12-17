@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n} д",
   "dashboard.core.unit_hours_short": "{n} год",
   "dashboard.core.unit_years_short": "{n} р.",
+  "dashboard.core.warning": "Попередження",
   "dashboard.core.zone": "Зона",
   "dashboard.debug.bt_flat_miss": "Похибка «без змін»",
   "dashboard.debug.bt_lookahead": "Горизонт",

@@ -97,6 +97,24 @@
   .banner.bad { background: var(--badbg); border-color: var(--bad); }
   .banner .b-text { flex: 1 1 240px; min-width: 0; }
   .banner .b-text strong { font-weight: 650; }
+  /* Issue #1928: the one warning look (ND.warnIcon / ND.warnMark in nd_core.js). A note about one item is a small triangle
+     beside it whose text shows on hover, focus or tap; an action banner starts with the same triangle. */
+  .wi { display: inline-flex; vertical-align: middle; }
+  .wi-btn {
+    position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+    margin: -2px 0; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: pointer; color: inherit;
+  }
+  .wi-btn::after { content: ""; position: absolute; inset: -12px; } /* a 44px touch target; the triangle stays small */
+  .wi-btn:focus-visible { outline: 2px solid var(--warn); outline-offset: 1px; }
+  .wi-svg { display: block; width: 16px; height: 16px; }
+  .wi-tip {
+    position: fixed; z-index: 60; max-width: min(280px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px;
+    background: var(--panel); color: var(--ink); border: 1px solid var(--warn); box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+    font-size: 13px; font-weight: 400; line-height: 1.45; text-align: start; white-space: normal; overflow-wrap: anywhere;
+  }
+  .wi-tip[hidden] { display: none; }
+  .wi-mark { display: inline-flex; flex: none; align-self: flex-start; margin-block-start: 1px; }
+  .banner.bad .wi-mark { --wi-c: var(--bad); --wi-bg: var(--badbg); }
 
   main { max-width: 1240px; margin: 0 auto; padding: 12px 16px 0; display: flex; flex-direction: column; gap: 12px; }
   .panel-tab { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

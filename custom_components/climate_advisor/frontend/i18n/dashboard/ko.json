@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n}일",
   "dashboard.core.unit_hours_short": "{n}시간",
   "dashboard.core.unit_years_short": "{n}년",
+  "dashboard.core.warning": "경고",
   "dashboard.core.zone": "구역",
   "dashboard.debug.bt_flat_miss": "\"변화 없음\" 오차",
   "dashboard.debug.bt_lookahead": "예측 시간 범위",

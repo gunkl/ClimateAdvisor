@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n}日",
   "dashboard.core.unit_hours_short": "{n}時間",
   "dashboard.core.unit_years_short": "{n}年",
+  "dashboard.core.warning": "警告",
   "dashboard.core.zone": "ゾーン",
   "dashboard.debug.bt_flat_miss": "「変化なし」との誤差",
   "dashboard.debug.bt_lookahead": "先読み時間",

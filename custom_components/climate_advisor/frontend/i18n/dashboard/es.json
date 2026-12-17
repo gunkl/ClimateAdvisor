@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n} d",
   "dashboard.core.unit_hours_short": "{n} h",
   "dashboard.core.unit_years_short": "{n} a",
+  "dashboard.core.warning": "Advertencia",
   "dashboard.core.zone": "Zona",
   "dashboard.debug.bt_flat_miss": "Error de «sin cambio»",
   "dashboard.debug.bt_lookahead": "Antelación",

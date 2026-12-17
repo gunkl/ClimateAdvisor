@@ -8,7 +8,14 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('playwright');
+// Locally: the preinstalled `playwright`. In CI: `playwright-core` with the runner's Chrome (CA_CHROME), see validate.yml.
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch (e) {
+  ({ chromium } = require('playwright-core'));
+}
+const LAUNCH = process.env.CA_CHROME ? { executablePath: process.env.CA_CHROME, args: ['--no-sandbox'] } : {};
 
 const FE = path.join(__dirname, '..', 'custom_components', 'climate_advisor', 'frontend');
 const FIXTURE = fs.readFileSync(path.join(__dirname, 'fixtures', 'rooms_view_1930.json'), 'utf8');
@@ -26,7 +33,7 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 function fail(msg) { console.error('FAIL ' + msg); process.exit(1); }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH);
   let checks = 0;
   try {
     for (const [width, theme] of [[900, 'light'], [390, 'dark'], [360, 'light']]) {

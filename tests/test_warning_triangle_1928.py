@@ -27,6 +27,9 @@ BOX = re.compile(r"banner\s+(?:warn|bad)\b|note-box|--warnbg|--badbg")
 # The only places a warning box may be built, and how many times. Each is an action banner (the viewer must act or be
 # told an action failed) or a reviewed exception. Adding a site here needs a reason.
 ALLOWED_BOXES = {
+    # Issue #1930: the Rooms dashboard card defines the colour names (--warnbg, --badbg, light and dark) for the shared
+    # renderer inside its shadow root; it builds no box
+    "ca_rooms_card.js": 4,
     # the AI limits check before a run (Cancel / Run anyway) and the two AI-failure notices (role="alert")
     "nd_analysis.js": 3,
     # the shared triangle's own fill colour (Issue #1930: the helper moved to ca_warn.js; nd_core.js delegates)

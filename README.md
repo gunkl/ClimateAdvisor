@@ -363,6 +363,17 @@ The **Climate Advisor** panel in the sidebar has four tabs:
 
 The panel is backed by a [REST API](docs/rest-api.md).
 
+### Rooms card for any dashboard
+
+The Rooms section of the Analysis tab is also a card you can put on any Home Assistant dashboard. Climate Advisor loads it for you: there is nothing to download and no resource to add. Edit a dashboard, choose **Add card**, pick **Climate Advisor rooms** and choose the zone. In YAML:
+
+```yaml
+type: custom:climate-advisor-rooms-card
+entry_id: 01JABCDEFGHJKMNPQRSTVWXYZ  # the zone; the card editor fills this in
+```
+
+The card follows your dashboard's theme (light or dark) and your Home Assistant language, and refreshes every 5 minutes and when a room's reading changes (at most once a minute). If the zone is deleted, or Climate Advisor isn't running, the card says so. After updating Climate Advisor, reload the dashboard page so the browser picks up the new card.
+
 ## Troubleshooting
 
 Start with the zone's **Status** and **Last Action Reason** sensors, or the dashboard's Status tab. They usually explain what is going on: a grace period after your own change, an open window, observe-only mode or an away mode.

@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.57"
+VERSION = "1.0.58"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -1113,6 +1113,8 @@ API_ZONES = f"{API_BASE}/zones"  # Issue #1454: the zone list; names no zone by 
 # Panel
 PANEL_URL = "/climate_advisor/frontend"
 PANEL_FRONTEND_PATH = "climate-advisor"
+# Issue #1930: the Rooms card for any dashboard (type custom:climate-advisor-rooms-card), served from PANEL_URL.
+ROOMS_CARD_FILE = "ca_rooms_card.js"
 
 # Configuration metadata for the Settings tab.
 # When adding new config options, update this dict so the Settings tab

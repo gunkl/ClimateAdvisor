@@ -76,6 +76,7 @@ jobs:
           node tests/scorecard_without_v3_1904.mjs
           node tests/analysis_redesign.mjs
           node tests/warn_icon_1928.mjs
+          node tests/rooms_card_1930.mjs
           node tests/rooms_view_1930.mjs
 
       # The Rooms tooltips must float without changing the section's size (Issue #1930). Real layout needs a browser:

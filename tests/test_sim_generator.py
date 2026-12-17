@@ -230,9 +230,34 @@ def test_a_broken_engine_is_found_and_the_finding_shrinks(settling_guard_removed
     assert first.date() == hit.ts.date()
 
 
-def test_the_real_engine_keeps_the_settling_promise_on_the_same_days() -> None:
-    res = run_batch(1, 40)
+# The 40 days are checked in 4 independent pieces of 10 so they spread over CI's workers (each day depends only on
+# its own seed, so the pieces together are exactly run_batch(1, 40)).
+_SETTLING_CHUNK = 10
+
+
+@pytest.mark.parametrize("first_day", range(0, 40, _SETTLING_CHUNK))
+def test_the_real_engine_keeps_the_settling_promise_on_the_same_days(first_day: int) -> None:
+    res = run_batch(1, _SETTLING_CHUNK, first_day=first_day)
     assert not res.hits.get("settling_flip"), [h.detail for _, h in res.hits.get("settling_flip", [])]
+
+
+def test_first_day_runs_the_same_days_as_the_unsplit_batch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The split smoke/settling tests rely on this: pieces starting at first_day cover exactly the full batch."""
+    from tools.sim_harness import generator as gen
+
+    seen: list[int] = []
+
+    def fake_run_day(ds, *a, **k):
+        seen.append(ds)
+        raise RuntimeError("not run")
+
+    monkeypatch.setattr(gen, "run_day", fake_run_day)
+    gen.run_batch(7, 25)
+    whole = list(seen)
+    seen.clear()
+    for first in range(0, 25, 10):
+        gen.run_batch(7, min(10, 25 - first), first_day=first)
+    assert seen == whole == [day_seed_of(7, i) for i in range(25)]
 
 
 def test_run_plan_is_the_same_as_run_day() -> None:
@@ -286,13 +311,19 @@ def test_the_occupants_manual_change_is_respected_on_the_days_that_used_to_break
     assert not broken, f"seed {day_seed} ({_PROTECT_MANUAL_CHANGE_SEEDS[day_seed]}): {broken}"
 
 
+# Each seed's CI_SMOKE_DAYS days run in independent pieces of 10 so they spread over CI's workers; together the
+# pieces are exactly run_batch(master_seed, CI_SMOKE_DAYS).
+_SMOKE_CHUNK = 10
+
+
+@pytest.mark.parametrize("first_day", range(0, CI_SMOKE_DAYS, _SMOKE_CHUNK))
 @pytest.mark.parametrize("master_seed", CI_SMOKE_SEEDS)
-def test_smoke_generated_days_keep_the_household_promises(master_seed: int) -> None:
+def test_smoke_generated_days_keep_the_household_promises(master_seed: int, first_day: int) -> None:
     """The CI-sized random-day run: fixed seeds, no harness faults, no un-triaged hard promise broken.
 
     The same seeds on the pre-fix #1073 tree break ``settling_flip`` (trial gate); on HEAD they must not.
     """
-    res = run_batch(master_seed, CI_SMOKE_DAYS)
+    res = run_batch(master_seed, min(_SMOKE_CHUNK, CI_SMOKE_DAYS - first_day), first_day=first_day)
     assert res.errors == [] and res.callback_error_days == []
     broken = {k: [(d, h.detail) for d, h in v][:2] for k, v in res.hits.items() if k not in _UNTRIAGED_ON_HEAD}
     broken = {k: v for k, v in broken.items() if v}

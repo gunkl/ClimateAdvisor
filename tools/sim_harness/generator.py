@@ -939,11 +939,16 @@ def run_batch(
     save_dir: Path | None = None,
     on_record: Any = None,
     emitter_tau_h: float | None = None,
+    first_day: int = 0,
 ) -> BatchResult:
-    """Run ``days`` generated days for one master seed.  A run that raises is recorded, not fatal."""
+    """Run ``days`` generated days for one master seed.  A run that raises is recorded, not fatal.
+
+    ``first_day`` starts at that day index instead of 0, so a long batch can be split into independent pieces
+    (each day depends only on its own seed) that run in parallel and together cover the same days.
+    """
     out = BatchResult(master_seed=master_seed, days=0, seconds=0.0)
     t0 = time.perf_counter()
-    for index in range(days):
+    for index in range(first_day, first_day + days):
         ds = day_seed_of(master_seed, index)
         try:
             rec = run_day(ds, profile, emitter_tau_h=emitter_tau_h)

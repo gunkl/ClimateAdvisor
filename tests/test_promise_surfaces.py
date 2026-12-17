@@ -185,12 +185,20 @@ def test_golden_surfaces_agree_with_the_armed_band(path: Path) -> None:
     assert not stale, f"{path.stem}: stale surface_divergences.json row(s) {stale} - it no longer diverges; remove it"
 
 
-def test_every_reader_returned_a_value_somewhere_on_the_goldens() -> None:
-    """Effectiveness: a reader that never answers would let P8 pass vacuously."""
+def test_every_reader_answered_and_enough_goldens_were_sampled() -> None:
+    """Effectiveness, both checks in one pass over the goldens (each pass replays every golden):
+
+    - a reader that never answers would let P8 pass vacuously;
+    - a run that never had a classification samples nothing and would pass for the wrong reason.
+    """
     totals: dict[str, int] = {}
+    unsampled: list[str] = []
     for p in _GOLDEN_FILES:
-        for surface, n in _run(p).compared.items():
+        run = _run(p)
+        for surface, n in run.compared.items():
             totals[surface] = totals.get(surface, 0) + n
+        if run.samples == 0:
+            unsampled.append(p.stem)
     for surface in (
         "chart_band",
         "status_api",
@@ -202,11 +210,6 @@ def test_every_reader_returned_a_value_somewhere_on_the_goldens() -> None:
         "fan_cards",
     ):
         assert totals.get(surface, 0) > 0, f"reader '{surface}' never produced a value on any golden"
-
-
-def test_every_golden_reached_a_classified_sample() -> None:
-    """A run that never had a classification samples nothing and would pass for the wrong reason."""
-    unsampled = [p.stem for p in _GOLDEN_FILES if _run(p).samples == 0]
     assert len(unsampled) <= 25, f"too many goldens never sampled (no classification): {unsampled}"
 
 

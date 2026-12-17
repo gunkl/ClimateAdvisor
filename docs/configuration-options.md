@@ -435,6 +435,20 @@ The fireplace signal must be its own switch, helper or sensor. Settings refuses 
 
 Status, the Activity list, the chart and the AI Investigator show the fireplace hold in the same words.
 
+**Using the fireplace signal for another heat source.** The signal can also stand for heat that reaches a zone from
+somewhere else, such as a sunroom with its own heater that the house warms through an open door (Issue #1698). Make a
+template binary sensor that is on while the door is open and the house is at or above this zone's heating target, with a
+few minutes' delay on both edges so a brief open or close does not flip it, and pick it as this zone's fireplace signal.
+Then:
+
+- turn on **Fire Holds Heating at Away** for this zone. Without it the signal only pauses learning, and the zone's own
+  heater keeps following the comfort range;
+- expect learning to stay paused for up to 4 hours after the door closes when no Fireplace Room Sensor is set, so the
+  first hours of each closed-door stretch are not learned;
+- Status and the Activity list call it a fire, and you may get the warm-room notices if the zone gets warm;
+- use a template binary sensor, not an `input_boolean`: Climate Advisor turns helper toggles off after 6 hours and when
+  everyone leaves.
+
 ## Occupancy
 
 All toggles are optional. Leave one blank if you do not use that feature.

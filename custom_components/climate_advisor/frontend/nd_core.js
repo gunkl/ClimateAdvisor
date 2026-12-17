@@ -94,74 +94,10 @@
   // One warning look across the dashboard. A note about one item is ND.warnIcon(text) placed next to that item: a small
   // triangle with "!" in a real button; hovering, focusing or tapping it shows the text in a tooltip (Escape or a tap
   // elsewhere closes it; one open at a time). A banner that needs the viewer to act stays a banner and starts with the
-  // decorative ND.warnMark(). Never add a new warning box (tests/test_warning_triangle_1928.py).
-  var WARN_SVG = '<svg class="wi-svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">' +
-    '<path d="M8 1.6 15 14.2H1Z" stroke-width="1.4" stroke-linejoin="round" style="fill:var(--wi-bg,var(--warnbg));stroke:var(--wi-c,var(--warn))"/>' +
-    '<path d="M8 6v4" stroke-width="1.6" stroke-linecap="round" style="fill:none;stroke:var(--wi-c,var(--warn))"/>' +
-    '<circle cx="8" cy="12.1" r="0.95" style="fill:var(--wi-c,var(--warn))"/></svg>';
-  var wiSeq = 0, wiOpen = null, wiBound = false;
-  ND.warnMark = function () { return '<span class="wi-mark" aria-hidden="true">' + WARN_SVG + '</span>'; };
-  ND.warnIcon = function (text) {
-    bindWarn();
-    var id = 'wi-tip-' + (++wiSeq);
-    return '<span class="wi"><button type="button" class="wi-btn" aria-label="' + I.esc(ND.t('dashboard.core.warning')) +
-      '" aria-describedby="' + id + '">' + WARN_SVG + '</button><span class="wi-tip" role="tooltip" id="' + id + '" hidden>' +
-      I.esc(text == null ? '' : String(text)) + '</span></span>';
-  };
-  function wiPlace(wrap) {
-    var btn = wrap.querySelector('.wi-btn'), tip = wrap.querySelector('.wi-tip');
-    if (!btn || !tip) return;
-    var vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
-    tip.style.maxWidth = Math.max(120, Math.min(280, vw - 16)) + 'px';
-    var r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-    var x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), Math.max(8, vw - w - 8));
-    var y = r.bottom + 6;
-    if (y + h > vh - 8 && r.top - h - 6 >= 8) y = r.top - h - 6;
-    tip.style.insetBlockStart = y + 'px';
-    tip.style.insetInlineStart = (ND.rtl() ? vw - x - w : x) + 'px'; // fixed: measured from the viewport's start edge
-  }
-  function wiShow(wrap, pinned) {
-    if (wiOpen && wiOpen !== wrap) wiHide(wiOpen);
-    var tip = wrap.querySelector('.wi-tip');
-    if (!tip) return;
-    tip.hidden = false;
-    wrap.classList.add('open');
-    if (pinned) wrap.classList.add('pinned');
-    wiOpen = wrap;
-    wiPlace(wrap);
-  }
-  function wiHide(wrap) {
-    var tip = wrap && wrap.querySelector('.wi-tip');
-    if (tip) tip.hidden = true;
-    if (wrap) wrap.classList.remove('open', 'pinned');
-    if (wiOpen === wrap) wiOpen = null;
-  }
-  function wiOf(t) { return t && t.closest ? t.closest('.wi') : null; }
-  function bindWarn() {
-    if (wiBound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
-    wiBound = true;
-    document.addEventListener('mouseover', function (e) { var w = wiOf(e.target); if (w && w !== wiOpen) wiShow(w, false); });
-    document.addEventListener('mouseout', function (e) {
-      var w = wiOf(e.target);
-      if (!w || w !== wiOpen || w.classList.contains('pinned') || w.contains(e.relatedTarget)) return;
-      if (document.activeElement && w.contains(document.activeElement)) return;
-      wiHide(w);
-    });
-    document.addEventListener('focusin', function (e) { var w = wiOf(e.target); if (w && w !== wiOpen) wiShow(w, false); });
-    document.addEventListener('focusout', function (e) {
-      var w = wiOf(e.target);
-      if (w && w === wiOpen && !w.classList.contains('pinned') && !w.contains(e.relatedTarget) && !w.matches(':hover')) wiHide(w);
-    });
-    document.addEventListener('click', function (e) {
-      var w = wiOf(e.target);
-      if (w && e.target.closest('.wi-btn')) { // a tap or click toggles (a phone has no hover)
-        if (w === wiOpen && w.classList.contains('pinned')) wiHide(w); else wiShow(w, true);
-      } else if (wiOpen && !w) wiHide(wiOpen);
-    });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wiOpen) wiHide(wiOpen); });
-    window.addEventListener('resize', function () { if (wiOpen) wiPlace(wiOpen); });
-    window.addEventListener('scroll', function () { if (wiOpen) wiPlace(wiOpen); }, true);
-  }
+  // decorative ND.warnMark(). Never add a new warning box (tests/test_warning_triangle_1928.py). Issue #1930: the
+  // helper lives in ca_warn.js (loaded before this file) so the Rooms view and its Home Assistant card share it.
+  ND.warnMark = function () { return window.CAWarn.mark(); };
+  ND.warnIcon = function (text) { return window.CAWarn.icon(text); };
   ND.md = function (text) { // the report renderer: escaped lines, pipe tables, **bold**
     function esc(s) { return ND.esc(s); }
     function inline(s) { return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }

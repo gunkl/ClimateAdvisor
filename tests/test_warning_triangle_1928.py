@@ -29,8 +29,8 @@ BOX = re.compile(r"banner\s+(?:warn|bad)\b|note-box|--warnbg|--badbg")
 ALLOWED_BOXES = {
     # the AI limits check before a run (Cancel / Run anyway) and the two AI-failure notices (role="alert")
     "nd_analysis.js": 3,
-    # the shared triangle's own fill colour
-    "nd_core.js": 1,
+    # the shared triangle's own fill colour (Issue #1930: the helper moved to ca_warn.js; nd_core.js delegates)
+    "ca_warn.js": 1,
     # the Night card's "Not validated yet" box: shown only on the labelled sample plan; the card runs standalone without
     # nd_core.js (it uses only the page's CSS tokens, which its header comment lists), so it cannot use ND.warnIcon
     "nd_night_card.js": 2,
@@ -70,10 +70,10 @@ def test_every_allowed_analysis_box_is_an_alert_banner_with_the_triangle() -> No
         assert "ND.warnMark()" in src[i] + src[i + 1], src[i]  # the triangle starts the banner (same or next line)
 
 
-def test_the_core_box_hits_are_the_triangle_itself() -> None:
-    core = _js()["nd_core.js"]
-    svg = _between(core, "var WARN_SVG", "var wiSeq")
-    assert len(BOX.findall(svg)) == ALLOWED_BOXES["nd_core.js"]
+def test_the_helper_box_hits_are_the_triangle_itself() -> None:
+    helper = _js()["ca_warn.js"]
+    svg = _between(helper, "var WARN_SVG", "var INFO_SVG")
+    assert len(BOX.findall(svg)) == ALLOWED_BOXES["ca_warn.js"]
 
 
 def test_the_stylesheet_tints_only_the_allowed_selectors() -> None:
@@ -88,20 +88,30 @@ def test_the_stylesheet_tints_only_the_allowed_selectors() -> None:
 
 
 def test_the_shared_helper_exists_and_escapes_its_text() -> None:
+    """Issue #1930: the helper lives in ca_warn.js (shared with the Rooms view and its dashboard card); ND.warnIcon and
+    ND.warnMark delegate to it, and the page loads it before nd_core.js."""
     core = _js()["nd_core.js"]
-    icon = _between(core, "ND.warnIcon = function (text)", "function wiPlace(")
-    assert '<button type="button" class="wi-btn"' in icon
-    assert f"ND.t('{WARNING_KEY}')" in icon and "aria-describedby" in icon
-    assert 'role="tooltip"' in icon and " hidden>" in icon
-    assert "I.esc(text == null ? '' : String(text))" in icon
-    mark = _between(core, "ND.warnMark = function", "ND.warnIcon")
+    assert "ND.warnMark = function () { return window.CAWarn.mark(); };" in core
+    assert "ND.warnIcon = function (text) { return window.CAWarn.icon(text); };" in core
+    html = (FRONTEND / "new_dashboard.html").read_text(encoding="utf-8")
+    assert html.index('<script src="ca_warn.js"></script>') < html.index('<script src="nd_core.js"></script>')
+    helper = _js()["ca_warn.js"]
+    wrap = _between(helper, "function wrap(", "var CAWarn")
+    assert '<button type="button" class="wi-btn"' in wrap and "aria-describedby" in wrap
+    assert 'role="tooltip"' in wrap and " hidden>" in wrap and "esc(text)" in wrap
+    assert f"I().t('{WARNING_KEY}')" in helper
+    assert "I().esc(s == null ? '' : String(s))" in helper
+    mark = _between(helper, "mark: function", "css:")
     assert 'aria-hidden="true"' in mark and "<button" not in mark
-    # tap toggles, Escape and a click elsewhere close, one open at a time, kept inside the viewport
-    bind = _between(core, "function bindWarn()", "ND.md = function")
-    for frag in ("'mouseover'", "'focusin'", "'click'", "e.key === 'Escape'", "wiHide(wiOpen)"):
+    # tap toggles, Escape and a click elsewhere close, one open at a time, events from inside a shadow root
+    bind = _between(helper, "function bind()", "})();")
+    for frag in ("'mouseover'", "'focusin'", "'click'", "e.key === 'Escape'", "hide(open)"):
         assert frag in bind, frag
-    place = _between(core, "function wiPlace(", "function wiShow(")
-    assert "Math.min(280" in place and "vw - w - 8" in place
+    assert "composedPath" in helper
+    # floats above the page, kept inside the viewport
+    place = _between(helper, "function place(", "function show(")
+    assert "Math.min(280" in place and "vw - wd - 8" in place
+    assert ".wi-tip{position:fixed" in helper
 
 
 def test_action_banners_start_with_the_triangle_and_info_banners_do_not() -> None:

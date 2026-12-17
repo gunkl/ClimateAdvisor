@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.57] — 2026-12-17
+
+### Changed
+- **#1930: a new Rooms section on the Analysis tab.** One shared timeline shows the last 24 hours for every room: when the heating ran, a strip per room for in, under or over its target, a line under a room's strip while it was steering the thermostat (red for a warmer push, blue for a cooler one, stronger for a bigger push), and a small meter with the room's target, its reading now and its 24-hour average. A key sits under the chart.
+- A table shows each room between heating and cooling runs (24 hours and 7 days), how it compares with the main sensor while heating or cooling (7 days, colour coded) and how long it steered (24 hours and 7 days). A room still collecting data says "Learning"; point at the info icon to see how much it has seen.
+- What to change is listed room by room, rooms that need a change first, with the reason on a second line. A room steering the thermostat now has a Steering label at the end of its line; point at it to see why. A warning triangle shows when a change would likely overheat or overcool the room while the system runs. Radiators and underfloor heating get valve wording, and both seasons show when both have data. A room that is not in use is greyed.
+- The blower balancing, the damper and valve signals and the steering setup with its 24-hour thermostat chart are now collapsed sections under the suggestions. The blue steering box and the "outside its target today" line are gone.
+- Notes behind a warning triangle or an info icon now float above the page, so opening one never changes the size of a section or adds a scroll bar.
+
 ## [1.0.55] — 2026-12-17
 
 ### Changed

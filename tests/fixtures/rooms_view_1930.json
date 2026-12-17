@@ -1,0 +1,504 @@
+{
+ "unit": "fahrenheit",
+ "window_days": 7,
+ "min_hours": 6,
+ "limit": 1.5,
+ "zone_hvac_action": "heating",
+ "heating_system": "forced_air",
+ "bedroom_room_id": "bed",
+ "wake_time": "06:30:00",
+ "day": {
+  "start": "2026-01-15T00:00:00+00:00",
+  "end": "2026-01-16T00:00:00+00:00"
+ },
+ "heating_runs": [
+  {
+   "from": "2026-01-15T01:30:00+00:00",
+   "to": "2026-01-15T01:54:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T04:00:00+00:00",
+   "to": "2026-01-15T04:30:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T06:12:00+00:00",
+   "to": "2026-01-15T06:48:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T08:30:00+00:00",
+   "to": "2026-01-15T09:00:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T10:36:00+00:00",
+   "to": "2026-01-15T11:00:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T13:00:00+00:00",
+   "to": "2026-01-15T13:48:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T15:30:00+00:00",
+   "to": "2026-01-15T16:00:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T18:00:00+00:00",
+   "to": "2026-01-15T18:36:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T21:00:00+00:00",
+   "to": "2026-01-15T21:24:00+00:00",
+   "season": "heating"
+  },
+  {
+   "from": "2026-01-15T23:00:00+00:00",
+   "to": "2026-01-15T23:30:00+00:00",
+   "season": "heating"
+  }
+ ],
+ "steering_now": {
+  "who": "rooms",
+  "room_ids": [
+   "liv",
+   "kit"
+  ],
+  "setting": 70.0,
+  "target": 68.0,
+  "push": 2.0,
+  "reading": 68.1,
+  "until": null,
+  "reason": null
+ },
+ "steer_known_since": "2026-01-15T00:00:00+00:00",
+ "rooms": [
+  {
+   "id": "liv",
+   "name": "Livingroom",
+   "state": "heat_needed",
+   "temperature": 67.6,
+   "target": {
+    "low": 68.0,
+    "high": 74.0
+   },
+   "avg_24h": 68.2,
+   "in_use": true,
+   "heating": {
+    "hours": 40,
+    "offset": -1.8,
+    "advice": "open_more",
+    "caution": null
+   },
+   "cooling": {
+    "hours": 12,
+    "offset": -0.3,
+    "advice": "balanced",
+    "caution": null
+   },
+   "strip": [
+    {
+     "from": "2026-01-15T00:00:00+00:00",
+     "to": "2026-01-15T06:00:00+00:00",
+     "where": "in"
+    },
+    {
+     "from": "2026-01-15T06:00:00+00:00",
+     "to": "2026-01-15T09:00:00+00:00",
+     "where": "below"
+    },
+    {
+     "from": "2026-01-15T09:00:00+00:00",
+     "to": "2026-01-15T11:00:00+00:00",
+     "where": "in"
+    },
+    {
+     "from": "2026-01-15T11:00:00+00:00",
+     "to": "2026-01-15T17:00:00+00:00",
+     "where": "below"
+    },
+    {
+     "from": "2026-01-15T17:00:00+00:00",
+     "to": "2026-01-16T00:00:00+00:00",
+     "where": "in"
+    }
+   ],
+   "between_runs": {
+    "h24": {
+     "gap": -0.9,
+     "hours": 16,
+     "learning": false
+    },
+    "d7": {
+     "gap": -0.5,
+     "hours": 110,
+     "learning": false
+    }
+   },
+   "steered": {
+    "h24_hours": 15,
+    "d7_hours": 98,
+    "segments": [
+     {
+      "from": "2026-01-15T00:00:00+00:00",
+      "to": "2026-01-15T04:00:00+00:00",
+      "push": 1.0
+     },
+     {
+      "from": "2026-01-15T04:00:00+00:00",
+      "to": "2026-01-15T10:00:00+00:00",
+      "push": 2.0
+     },
+     {
+      "from": "2026-01-15T10:00:00+00:00",
+      "to": "2026-01-15T15:00:00+00:00",
+      "push": -0.5
+     }
+    ]
+   },
+   "settings": {
+    "target_offset": 0,
+    "priority": "high"
+   }
+  },
+  {
+   "id": "kit",
+   "name": "Kitchen",
+   "state": "satisfied",
+   "temperature": 68.5,
+   "target": {
+    "low": 68.0,
+    "high": 74.0
+   },
+   "avg_24h": 69.1,
+   "in_use": true,
+   "heating": {
+    "hours": 40,
+    "offset": 0.2,
+    "advice": "balanced",
+    "caution": null
+   },
+   "cooling": null,
+   "strip": [
+    {
+     "from": "2026-01-15T00:00:00+00:00",
+     "to": "2026-01-15T11:00:00+00:00",
+     "where": "in"
+    },
+    {
+     "from": "2026-01-15T11:00:00+00:00",
+     "to": "2026-01-15T13:00:00+00:00",
+     "where": "below"
+    },
+    {
+     "from": "2026-01-15T13:00:00+00:00",
+     "to": "2026-01-16T00:00:00+00:00",
+     "where": "in"
+    }
+   ],
+   "between_runs": {
+    "h24": {
+     "gap": -0.1,
+     "hours": 16,
+     "learning": false
+    },
+    "d7": {
+     "gap": 0.0,
+     "hours": 110,
+     "learning": false
+    }
+   },
+   "steered": {
+    "h24_hours": 15,
+    "d7_hours": 98,
+    "segments": [
+     {
+      "from": "2026-01-15T00:00:00+00:00",
+      "to": "2026-01-15T04:00:00+00:00",
+      "push": 1.0
+     }
+    ]
+   },
+   "settings": {
+    "target_offset": 0,
+    "priority": "normal"
+   }
+  },
+  {
+   "id": "bed",
+   "name": "Bedroom",
+   "state": "satisfied",
+   "temperature": 71.2,
+   "target": {
+    "low": 66.0,
+    "high": 72.0
+   },
+   "avg_24h": 67.9,
+   "in_use": true,
+   "heating": {
+    "hours": 40,
+    "offset": 1.9,
+    "advice": "open_more",
+    "caution": "overheat"
+   },
+   "cooling": null,
+   "strip": [
+    {
+     "from": "2026-01-15T00:00:00+00:00",
+     "to": "2026-01-15T05:00:00+00:00",
+     "where": "in"
+    },
+    {
+     "from": "2026-01-15T05:00:00+00:00",
+     "to": "2026-01-15T06:00:00+00:00",
+     "where": "above"
+    },
+    {
+     "from": "2026-01-15T06:00:00+00:00",
+     "to": "2026-01-15T17:00:00+00:00",
+     "where": "in"
+    },
+    {
+     "from": "2026-01-15T17:00:00+00:00",
+     "to": "2026-01-16T00:00:00+00:00",
+     "where": "below"
+    }
+   ],
+   "between_runs": {
+    "h24": {
+     "gap": -1.2,
+     "hours": 15,
+     "learning": false
+    },
+    "d7": {
+     "gap": -0.8,
+     "hours": 100,
+     "learning": false
+    }
+   },
+   "steered": {
+    "h24_hours": 7.5,
+    "d7_hours": 52,
+    "segments": [
+     {
+      "from": "2026-01-15T15:00:00+00:00",
+      "to": "2026-01-15T22:30:00+00:00",
+      "push": 1.0
+     }
+    ]
+   },
+   "settings": {
+    "target_offset": -2,
+    "priority": "normal"
+   }
+  },
+  {
+   "id": "gym",
+   "name": "Workout",
+   "state": "satisfied",
+   "temperature": 72.1,
+   "target": {
+    "low": 68.0,
+    "high": 74.0
+   },
+   "avg_24h": 71.0,
+   "in_use": false,
+   "heating": {
+    "hours": 40,
+    "offset": 1.6,
+    "advice": "balanced",
+    "caution": null
+   },
+   "cooling": null,
+   "strip": [
+    {
+     "from": "2026-01-15T00:00:00+00:00",
+     "to": "2026-01-16T00:00:00+00:00",
+     "where": "in"
+    }
+   ],
+   "between_runs": {
+    "h24": {
+     "gap": 0.0,
+     "hours": 16,
+     "learning": false
+    },
+    "d7": {
+     "gap": 0.2,
+     "hours": 110,
+     "learning": false
+    }
+   },
+   "steered": {
+    "h24_hours": 0,
+    "d7_hours": 0,
+    "segments": []
+   },
+   "settings": {
+    "target_offset": 0,
+    "priority": "low"
+   }
+  },
+  {
+   "id": "off",
+   "name": "Office",
+   "state": "satisfied",
+   "temperature": 69.0,
+   "target": {
+    "low": 68.0,
+    "high": 74.0
+   },
+   "avg_24h": 69.3,
+   "in_use": true,
+   "heating": {
+    "hours": 2.67,
+    "offset": null,
+    "advice": "learning",
+    "caution": null
+   },
+   "cooling": null,
+   "strip": [
+    {
+     "from": "2026-01-15T00:00:00+00:00",
+     "to": "2026-01-15T16:00:00+00:00",
+     "where": "unknown"
+    },
+    {
+     "from": "2026-01-15T16:00:00+00:00",
+     "to": "2026-01-16T00:00:00+00:00",
+     "where": "in"
+    }
+   ],
+   "between_runs": {
+    "h24": {
+     "gap": null,
+     "hours": 3.5,
+     "learning": true
+    },
+    "d7": {
+     "gap": null,
+     "hours": 30,
+     "learning": true
+    }
+   },
+   "steered": {
+    "h24_hours": 0,
+    "d7_hours": 0,
+    "segments": []
+   },
+   "settings": {
+    "target_offset": 0,
+    "priority": "normal"
+   }
+  }
+ ],
+ "suggestions": [
+  {
+   "room_id": "liv",
+   "room": "Livingroom",
+   "season": "heating",
+   "advice": "open_more",
+   "offset": -1.8,
+   "pattern": "grows_on_long_runs"
+  }
+ ],
+ "blower_balance": {
+  "learning": true,
+  "context": "heating|closed|30_120",
+  "trial": null,
+  "trials_today": 0,
+  "runs_needed": 5,
+  "runs": true,
+  "would_help": false,
+  "verdicts": {
+   "heating|closed|after_run": {
+    "verdict": "helps",
+    "runs": 6,
+    "mean_f": 0.8,
+    "vacation_only": false
+   },
+   "heating|closed|30_120": {
+    "verdict": "unknown",
+    "runs": 3,
+    "mean_f": 0.3,
+    "vacation_only": false
+   },
+   "heating|closed|longer": {
+    "verdict": "no_help",
+    "runs": 5,
+    "mean_f": 0.1,
+    "vacation_only": false
+   }
+  }
+ },
+ "steering": {
+  "active": true,
+  "reason": null,
+  "loop_state": "tracking",
+  "group": "heating",
+  "comfort_target": 68.0,
+  "setpoint": 70.0,
+  "offset": 2.0,
+  "groups": {
+   "heating": {
+    "average": 68.1,
+    "target": 68.0,
+    "active_ids": [
+     "liv",
+     "kit"
+    ],
+    "used_ids": [
+     "liv",
+     "kit"
+    ]
+   },
+   "cooling": {
+    "average": null,
+    "target": 76.0,
+    "active_ids": [],
+    "used_ids": []
+   }
+  },
+  "rooms": [
+   {
+    "id": "liv",
+    "drives": "heat"
+   },
+   {
+    "id": "kit",
+    "drives": "heat"
+   },
+   {
+    "id": "bed",
+    "drives": "both"
+   }
+  ],
+  "history": {
+   "hours": 24,
+   "start": "2026-01-15T00:00:00+00:00",
+   "end": "2026-01-16T00:00:00+00:00",
+   "points": [
+    {
+     "ts": "2026-01-15T00:00:00+00:00",
+     "setpoint": 68.0,
+     "push": 0
+    },
+    {
+     "ts": "2026-01-15T04:00:00+00:00",
+     "setpoint": 70.0,
+     "push": 2.0
+    },
+    {
+     "ts": "2026-01-15T15:00:00+00:00",
+     "setpoint": 67.5,
+     "push": -0.5
+    }
+   ]
+  }
+ }
+}

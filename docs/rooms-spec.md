@@ -459,8 +459,8 @@ in the Rooms panel payload.
 **Demand sensor attributes** (constants `room_tracker.ATTR_TARGET`, `ATTR_MINUTES_OUTSIDE_TARGET`): `target` =
 `{low, high}` in the zone's display unit, or None; `minutes_outside_target` = int. **Rooms panel payload:** each room adds
 `target` (`{low, high}` or `null`), `in_use` (bool, `null` while ignored or with no reading) and `minutes_outside_target`
-(`null` with no reading); the panel shows "Not in use" and "N outside its target today" under the Comfort state
-(`dashboard.rooms.not_in_use`, `dashboard.rooms.outside_today`).
+(`null` with no reading); the panel shows "Not in use" beside the room's name and greys its strip
+(`dashboard.rooms.not_in_use`; Issue #1930 dropped the "outside its target today" line).
 
 **Steering (step 3, `AutomationEngine.room_group_reading`).** `room_steering.group_reading` gained three hooks with
 defaults that keep the 1.0.17 rule:

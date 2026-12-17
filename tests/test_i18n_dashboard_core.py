@@ -21,7 +21,10 @@ PAGES = {
     "new_dashboard.html": (FE / "new_dashboard.html").read_text(encoding="utf-8"),
     "entry.html": (FE / "entry.html").read_text(encoding="utf-8"),
 }
-CORE_JS = {n: (FE / n).read_text(encoding="utf-8") for n in ("nd_core.js", "nd_status.js", "nd_night_card.js")}
+# Issue #1930: ca_warn.js holds the warning / info tooltip helper the shell uses (dashboard.core.warning, more_info)
+CORE_JS = {
+    n: (FE / n).read_text(encoding="utf-8") for n in ("nd_core.js", "nd_status.js", "nd_night_card.js", "ca_warn.js")
+}
 MINE = re.compile(r"^dashboard\.(core|status|night|banner|entry)\.")
 
 

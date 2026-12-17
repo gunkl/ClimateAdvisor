@@ -70,7 +70,7 @@
       .then(function () { return window.IntlMessageFormat ? null : loadScript('intl-messageformat.iife.js'); })
       .then(function () { return window.CAI18N ? null : loadScript('i18n.js'); })
       .then(function () {
-        return window.CAI18N.init({ base: BASE + 'i18n/', areas: ['dashboard'], language: hassLanguage(hass) });
+        return window.CAI18N.init({ base: BASE + 'i18n/', areas: ['dashboard', 'common'], language: hassLanguage(hass) });
       })
       .then(function () { return window.CAWarn ? null : loadScript('ca_warn.js'); })
       .then(function () { return window.CARoomsView ? null : loadScript('ca_rooms_view.js'); })
@@ -118,6 +118,7 @@
     '  --warn: #8a4600; --warnbg: #fff4e5; --ok: #17703f; --okbg: #e8f5ec; --bad: #a8261e; --badbg: #fdecea;',
     '  --infobg: #eaf2fc; --band: #2a78d614; --primary-light: var(--infobg);',
     '  --c1: #1a64ba; --c2: #b3461a; --c3: #17703f; --c4: #8a6500; --c5: #b03a6b;',
+    '  --cold: #0e8f9e; --warm: #c25e0a;',
     '  color: var(--ink);',
     '  font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, inherit));',
     '}',
@@ -126,6 +127,7 @@
     '  --warn: #f0a63c; --warnbg: #3a2a12; --ok: #4cc38a; --okbg: #14301f; --bad: #f2867f; --badbg: #3a1a18;',
     '  --infobg: #14263d; --band: #3987e51f;',
     '  --c1: #5aa0f0; --c2: #f08a5d; --c3: #4cc38a; --c4: #e0b030; --c5: #e57fa8;',
+    '  --cold: #4cc7d4; --warm: #ff9a4a;',
     '}',
     'ha-card { padding: 16px; overflow: hidden; }',
     '.head { font-size: var(--ha-card-header-font-size, 1.25rem); font-weight: 500; margin-block: 0 12px; }',

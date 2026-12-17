@@ -2,7 +2,9 @@ const { test, expect } = require('@playwright/test');
 
 // Issue #1353 (R3a PR 5): the Rooms panel on the Analysis tab. The mock server's GET rooms serves four rooms: one that
 // needs more airflow while heating, one that needs less, one balanced in both seasons, and one with no reading.
-// Not run in CI (the repo's UI specs need a browser); the node checks in tests/rooms_panel_1353.mjs are.
+// Not run in CI (the repo's UI specs need a browser); the node checks in tests/rooms_panel_1353.mjs and
+// tests/rooms_view_1930.mjs are. Issue #1930: the panel is drawn by the shared renderer (ca_rooms_view.js): a timeline,
+// a table with the rooms as columns, and one suggestion line per room.
 
 async function open(page, hash) {
   await page.goto('/new_dashboard.html' + (hash || '#analysis'));
@@ -10,43 +12,52 @@ async function open(page, hash) {
   await page.waitForLoadState('networkidle');
 }
 const section = (page) => page.locator('#analysis-rooms');
-const howToggle = (page) => section(page).locator('details:has(#an-rooms-how) > summary');
+const howToggle = (page) => section(page).locator('#rooms-how > summary');
+const items = (page) => section(page).locator('ul.car-adj > li.car-ai');
 
 test.describe('Rooms panel', () => {
   test('lists each room with its numbers and register advice, both seasons apart', async ({ page }) => {
     await open(page);
     await expect(section(page)).toBeVisible();
     await expect(section(page).getByRole('heading', { name: 'Rooms', level: 2 })).toBeVisible();
-    const rows = section(page).locator('table.rooms-table:not(.rooms-steer-table) tbody tr');
-    await expect(rows).toHaveCount(4);
-    const office = rows.nth(0);
-    await expect(office).toContainText('66.4°F');
-    await expect(office).toContainText('Heat needed');
-    await expect(office).toContainText('2.3°F cooler than the main sensor while heating');
-    await expect(office).toContainText('Heating: Open the register more (more airflow)');
-    await expect(office).toContainText('Cooling: Still learning');
-    await expect(rows.nth(1)).toContainText('Heating: Close the register a bit (less airflow)');
-    await expect(rows.nth(2)).toContainText('Heating: Balanced, leave it as it is');
-    await expect(rows.nth(2)).toContainText('Cooling: Balanced, leave it as it is');
-    await expect(rows.nth(3)).toContainText('No reading');
-    await expect(rows.nth(3)).toContainText('Still learning: no heating or cooling seen yet');
+    await expect(items(page)).toHaveCount(4);
+    // the rooms that need a change come first
+    await expect(items(page).nth(0)).toContainText('Office');
+    await expect(items(page).nth(0)).toContainText('Heating: Open the register more (more airflow)');
+    await expect(items(page).nth(0)).toContainText('Cooling: Still learning');
+    await expect(items(page).nth(1)).toContainText('Heating: Close the register a bit (less airflow)');
+    await expect(section(page)).toContainText('Heating: Balanced, leave it as it is');
+    await expect(section(page)).toContainText('Cooling: Balanced, leave it as it is');
+    await expect(section(page)).toContainText('2.3°F cooler than the main sensor while heating');
+    await expect(section(page)).toContainText('66.4°F');
+    await expect(section(page)).toContainText('Not in use');
   });
 
   test('says it is advice and that Climate Advisor never moves registers', async ({ page }) => {
     await open(page);
     await expect(section(page)).toContainText('Advice only. Climate Advisor never moves a register, vent or damper');
     await howToggle(page).click();
-    await expect(section(page).locator('#an-rooms-how')).toContainText('1.5°F or more away from the main sensor');
+    await expect(section(page).locator('#rooms-how')).toContainText('1.5°F or more from the main sensor');
   });
 
-  test('is accessible: a captioned table with column and row headers and labelled sparklines', async ({ page }) => {
+  test('is accessible: a captioned table with column and row headers, a labelled strip per room', async ({ page }) => {
     await open(page);
-    await expect(section(page).locator('table.rooms-main caption')).toHaveText(/Rooms in this zone/);
-    await expect(section(page).locator('table.rooms-main thead th[scope="col"]')).toHaveCount(5);
-    await expect(section(page).locator('table.rooms-main tbody th[scope="row"]')).toHaveCount(4);
-    await expect(section(page).locator('svg.spark').first()).toHaveAttribute('role', 'img');
-    await expect(section(page).locator('svg.spark').first()).toHaveAttribute('aria-label', /Office: temperature over the last 7 days/);
+    const table = section(page).locator('table.car-tbl').first();
+    await expect(table.locator('caption')).toHaveText(/Each room between runs/);
+    await expect(table.locator('thead th[scope="col"]')).toHaveCount(4);
+    await expect(table.locator('tbody th[scope="row"]').first()).toBeVisible();
+    await expect(section(page).locator('.car-strip').first()).toHaveAttribute('role', 'img');
     await expect(section(page).locator('#an-rooms-h')).toBeVisible();
+  });
+
+  test('a tooltip floats: hovering the Learning info icon changes no scroll size', async ({ page }) => {
+    await open(page);
+    const scroll = section(page).locator('.car-scroll').first();
+    const before = await scroll.evaluate((el) => [el.scrollWidth, el.scrollHeight, document.documentElement.scrollHeight]);
+    await section(page).locator('.car-tbl .wi-info .wi-btn').first().hover();
+    await expect(section(page).locator('.car-tbl .wi-info .wi-tip').first()).toBeVisible();
+    const after = await scroll.evaluate((el) => [el.scrollWidth, el.scrollHeight, document.documentElement.scrollHeight]);
+    expect(after).toEqual(before);
   });
 
   test('the deep link #analysis/rooms scrolls to the panel and focuses it', async ({ page }) => {
@@ -79,10 +90,10 @@ test.describe('Rooms panel', () => {
       await route.fulfill({ response: resp, body: JSON.stringify(body) });
     });
     await open(page);
-    await expect(section(page).locator('table.rooms-main tbody tr').nth(0)).toContainText('19.1°C');
-    await expect(section(page).locator('table.rooms-main tbody tr').nth(0)).toContainText('1.3°C cooler than the main sensor');
+    await expect(section(page)).toContainText('19.1°C');
+    await expect(items(page).nth(0)).toContainText('1.3°C cooler than the main sensor');
     await howToggle(page).click();
-    await expect(section(page).locator('#an-rooms-how')).toContainText('0.8°C or more');
+    await expect(section(page).locator('#rooms-how')).toContainText('0.8°C or more from the main sensor');
   });
 
   test('works in dark mode and at phone width without sideways page scroll', async ({ page }) => {
@@ -92,14 +103,14 @@ test.describe('Rooms panel', () => {
     await expect(section(page)).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
-    const color = await section(page).locator('.st-heat').first().evaluate((el) => getComputedStyle(el).color);
+    const color = await section(page).locator('.car').first().evaluate((el) => getComputedStyle(el).color);
     expect(color).not.toBe('rgb(0, 0, 0)');
   });
 
   test('is translated: German words, and right to left for Arabic', async ({ page }) => {
     await open(page, '?lang=de#analysis');
     await expect(section(page).locator('h2')).toHaveText('Räume');
-    await expect(section(page).locator('table.rooms-main tbody tr').nth(0)).toContainText('Heizen: Auslass weiter öffnen');
+    await expect(items(page).nth(0)).toContainText('Heizen: Auslass weiter öffnen');
     await page.goto('/new_dashboard.html?lang=ar#analysis');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(section(page).locator('h2')).toHaveText('الغرف');
@@ -109,6 +120,6 @@ test.describe('Rooms panel', () => {
     await open(page);
     await howToggle(page).focus();
     await page.keyboard.press('Enter');
-    await expect(section(page).locator('#an-rooms-how')).toBeVisible();
+    await expect(section(page).locator('#rooms-how')).toBeVisible();
   });
 });

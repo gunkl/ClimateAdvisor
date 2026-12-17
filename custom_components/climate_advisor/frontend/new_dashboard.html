@@ -12,7 +12,7 @@
     --bg: #f6f6f4; --panel: #ffffff; --ink: #0b0b0b; --ink2: #52514e; --muted: #6b6a66;
     --rule: #e4e3df; --chip: #f1f0ec; --s1: #1a64ba; --on-s1: #ffffff; --s2: #b3461a; --heat: #c93a39;
     --warn: #8a4600; --warnbg: #fff4e5; --ok: #17703f; --okbg: #e8f5ec; --bad: #a8261e; --badbg: #fdecea;
-    --infobg: #eaf2fc; --band: #2a78d614;
+    --infobg: #eaf2fc; --band: #2a78d614; --cold: #0e8f9e; --warm: #c25e0a;
     --c1: #1a64ba; --c2: #b3461a; --c3: #17703f; --c4: #8a6500; --c5: #b03a6b;
   }
   @media (prefers-color-scheme: dark) {
@@ -20,7 +20,7 @@
       --bg: #141413; --panel: #1f1f1d; --ink: #f0efec; --ink2: #c3c2b7; --muted: #a3a29b;
       --rule: #3a3936; --chip: #2c2c2a; --s1: #5aa0f0; --on-s1: #08121f; --s2: #f08a5d; --heat: #e66767;
       --warn: #f0a63c; --warnbg: #3a2a12; --ok: #4cc38a; --okbg: #14301f; --bad: #f2867f; --badbg: #3a1a18;
-      --infobg: #14263d; --band: #3987e51f;
+      --infobg: #14263d; --band: #3987e51f; --cold: #4cc7d4; --warm: #ff9a4a;
       --c1: #5aa0f0; --c2: #f08a5d; --c3: #4cc38a; --c4: #e0b030; --c5: #e57fa8;
     }
   }
@@ -28,7 +28,7 @@
     --bg: #141413; --panel: #1f1f1d; --ink: #f0efec; --ink2: #c3c2b7; --muted: #a3a29b;
     --rule: #3a3936; --chip: #2c2c2a; --s1: #5aa0f0; --on-s1: #08121f; --s2: #f08a5d; --heat: #e66767;
     --warn: #f0a63c; --warnbg: #3a2a12; --ok: #4cc38a; --okbg: #14301f; --bad: #f2867f; --badbg: #3a1a18;
-    --infobg: #14263d; --band: #3987e51f;
+    --infobg: #14263d; --band: #3987e51f; --cold: #4cc7d4; --warm: #ff9a4a;
     --c1: #5aa0f0; --c2: #f08a5d; --c3: #4cc38a; --c4: #e0b030; --c5: #e57fa8;
   }
   /* the shared chart (chart_v2.css) reads these names: map them onto this page's tokens */
@@ -220,32 +220,7 @@
      auto-sized column shrink to a character or a syllable, so the Activity record printed "16:3 / 7", "Tim / e" and
      "man- / ual". */
   td, th { overflow-wrap: break-word; hyphens: manual; }
-  /* Issue #1353 PR 5: the Rooms panel (Analysis tab) */
-  .rooms-table th, .rooms-table td { text-align: start; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--rule); border-top: 0; }
-  .rooms-table thead th { color: var(--ink2); font-weight: 600; }
-  .rooms-table .why { display: block; font-size: 12px; color: var(--ink2); }
-  .rooms-table .advice-cell { overflow-wrap: anywhere; hyphens: auto; min-width: 7.5em; }
-  .rooms-table .st-heat { color: var(--heat); font-weight: 600; }
-  .rooms-table .st-cool { color: var(--s1); font-weight: 600; }
-  .rooms-table .st-ok { color: var(--ok); }
-  .rooms-table .st-na { color: var(--muted); }
-  .rooms-table .spark { color: var(--ink2); display: block; }
-  .rooms-table .rn { white-space: nowrap; }
-  .rooms-table tr.in-charge > :first-child { box-shadow: inset 3px 0 0 var(--c5); }
-  .rooms-table tr.steering-now > :first-child { box-shadow: inset 3px 0 0 var(--s1); }
-  [dir="rtl"] .rooms-table tr.in-charge > :first-child { box-shadow: inset -3px 0 0 var(--c5); }
-  [dir="rtl"] .rooms-table tr.steering-now > :first-child { box-shadow: inset -3px 0 0 var(--s1); }
-  .tag { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--s1); color: var(--s1); background: var(--infobg); white-space: nowrap; font-weight: 500; }
-  .tag.bed { color: var(--c5); border-color: var(--c5); background: transparent; }
-  .steer-now { background: var(--infobg); border-radius: 10px; padding: 8px 12px; font-size: 14px; line-height: 1.45; }
-  .steer-now.off { background: var(--chip); }
-  .steer-now .lab { font-weight: 650; }
-  .steer-now .why { display: block; font-size: 12px; color: var(--ink2); }
-  .rooms-blower .note { margin: 4px 0; } .rooms-blower-list { margin: 4px 0 0; padding-inline-start: 20px; }
-  .blower-line { margin: 0; font-size: 13px; } .blower-line strong { font-weight: 600; }
-  .rooms-steer-table { margin-block-start: 4px; max-width: 820px; }
-  .steer-chart { max-width: 640px; } .steer-chart svg { display: block; width: 100%; height: 84px; }
-  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; background: var(--c1); opacity: .45; }
+  /* Issue #1353 / #1930: the Rooms section (Analysis tab) styles itself: ca_rooms_view.js injects them once. */
   details.sub-d { border-top: 1px solid var(--rule); padding-top: 8px; }
   details.sub-d > summary { font-size: 13px; color: var(--ink2); }
   details.sub-d > summary .cnt { color: var(--muted); }
@@ -303,23 +278,6 @@
     .tiles.kpi { grid-template-columns: 1fr 1fr; }
     .tiles.kpi .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .tiles.kpi .tile .v { font-size: 19px; }
-    .rooms-table.rooms-main thead { display: none; }
-    .rooms-table.rooms-main, .rooms-table.rooms-main tbody { display: block; }
-    .rooms-table.rooms-main tr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; border-bottom: 1px solid var(--rule); padding-block: 7px; padding-inline: 8px 0; }
-    .rooms-table.rooms-main th, .rooms-table.rooms-main td { display: block; border: 0; padding: 0; }
-    .rooms-table.rooms-main .rn { grid-column: 1; grid-row: 1; }
-    .rooms-table.rooms-main .now { grid-column: 3; grid-row: 1; }
-    .rooms-table.rooms-main .today { grid-column: 2; grid-row: 1; }
-    .rooms-table.rooms-main .today .why { display: inline; }
-    .rooms-table.rooms-main .today .why::before { content: " \00b7\00a0"; } /* the escape eats one space */
-    .rooms-table.rooms-main tr.has-tag .today { grid-row: 2; grid-column: 1 / -1; }
-    .rooms-table.rooms-main .advice-cell { grid-column: 1 / -1; }
-    .rooms-table.rooms-main .trend-cell { display: none; }
-    .rooms-table.rooms-main tr.in-charge > :first-child, .rooms-table.rooms-main tr.steering-now > :first-child { box-shadow: none; }
-    .rooms-table.rooms-main tr.in-charge { box-shadow: inset 3px 0 0 var(--c5); }
-    .rooms-table.rooms-main tr.steering-now { box-shadow: inset 3px 0 0 var(--s1); }
-    [dir="rtl"] .rooms-table.rooms-main tr.in-charge { box-shadow: inset -3px 0 0 var(--c5); }
-    [dir="rtl"] .rooms-table.rooms-main tr.steering-now { box-shadow: inset -3px 0 0 var(--s1); }
   }
   button, .btn, .pill, .chip-link, .badge, nav.tabs button, .menu button, summary, th, .tile .l { hyphens: manual; }
   :lang(ja), :lang(zh), :lang(ko) { line-break: strict; }
@@ -464,12 +422,8 @@
     </section>
 
     <section class="card" id="analysis-rooms" aria-labelledby="an-rooms-h" hidden>
-      <div class="card-head"><h2 id="an-rooms-h" data-i18n="dashboard.rooms.title">Rooms</h2><span class="sub" id="an-rooms-sub"></span></div>
+      <div class="card-head"><h2 id="an-rooms-h" data-i18n="dashboard.rooms.title">Rooms</h2></div>
       <div id="an-rooms"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
-      <details class="sub-d"><summary data-i18n="dashboard.rooms.how_summary">How this is worked out</summary>
-        <p class="note" id="an-rooms-how"></p>
-        <p class="note" id="an-rooms-note" data-i18n="dashboard.rooms.advice_note">Advice only. Climate Advisor never moves a register, vent or damper; you adjust them yourself. Change one or two at a time, never close one all the way, and give it a week before you judge the result.</p>
-      </details>
     </section>
 
     <section class="card more" id="an-more" aria-labelledby="an-more-h">
@@ -628,10 +582,12 @@
 <script src="chartjs-plugin-zoom.min.js"></script>
 <script src="chart_v2.js"></script>
 <script src="pa_view.js"></script>
+<script src="ca_warn.js"></script>
 <script src="nd_core.js"></script>
 <script src="nd_night_card.js"></script>
 <script src="nd_status.js"></script>
 <script src="nd_analysis.js"></script>
+<script src="ca_rooms_view.js"></script>
 <script src="nd_rooms.js"></script>
 <script src="nd_debug.js"></script>
 <script src="nd_settings.js"></script>

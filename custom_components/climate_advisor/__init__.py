@@ -131,7 +131,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Register the five zone-scoped services once, for the life of Home Assistant (quality scale #1637).
+    """Register the six zone-scoped services once, for the life of Home Assistant (quality scale #1637).
 
     Issue #796 Gap 5/9 made them domain-wide (each call names its zone by ``entry_id``). They used to be
     registered by the first zone's setup and removed with the last zone, so a call made while no zone was
@@ -883,7 +883,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
     # Set up sensor platform
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    # Issue #1637 (quality scale action-setup): the five zone-scoped services are registered once, in
+    # Issue #1637 (quality scale action-setup): the six zone-scoped services are registered once, in
     # async_setup() (services.py), not here.
 
     # Issue #796 Gap 6: register the shared REST API views and dashboard panel
@@ -1039,7 +1039,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEnt
     if not remaining:
         log_capture.uninstall(hass)
 
-        # Issue #1637: the five zone-scoped services are NOT removed here any more. They are registered once
+        # Issue #1637: the six zone-scoped services are NOT removed here any more. They are registered once
         # in async_setup() and live as long as Home Assistant (quality scale action-setup); a call naming an
         # unloaded zone fails with the translated unknown_zone error.
 

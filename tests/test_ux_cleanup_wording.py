@@ -90,11 +90,12 @@ def test_cjk_text_has_no_ascii_space_after_the_full_stop_and_no_mixed_parenthese
 
 
 @pytest.mark.parametrize("lang", LANGS)
-def test_the_rooms_caption_has_a_valve_variant_in_every_language(lang: str) -> None:
+def test_the_rooms_advice_note_has_a_valve_variant_in_every_language(lang: str) -> None:
+    # Issue #1930: the Rooms table caption no longer names register advice; the advice note keeps the valve variant
     dash = json.loads((FRONTEND / "i18n" / "dashboard" / f"{lang}.json").read_text(encoding="utf-8"))
     assert (
-        dash["dashboard.rooms.caption_valve"].strip()
-        and dash["dashboard.rooms.caption_valve"] != dash["dashboard.rooms.caption"]
+        dash["dashboard.rooms.advice_note_valve"].strip()
+        and dash["dashboard.rooms.advice_note_valve"] != dash["dashboard.rooms.advice_note"]
     )
 
 

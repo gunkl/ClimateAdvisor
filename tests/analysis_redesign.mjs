@@ -2,7 +2,7 @@
 // a row hidden only when empty on all three, a stacked list per day for phones), Promises missed listing every miss of
 // the last 30 days with what the household can do, the row summaries, and the Rooms card's one steering sentence that
 // follows the same numbers as the Status tab (sleep, away, rooms steering). Runs the shipped nd_analysis.js and
-// nd_rooms.js in a vm with a stub of the shell (ND) and the real CAI18N.
+// nd_rooms.js (with the shared rooms renderer, ca_rooms_view.js) in a vm with a stub of the shell (ND) and the real CAI18N.
 // Usage: node tests/analysis_redesign.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -197,7 +197,7 @@ async function bootRooms(status) {
   };
   const sb = rt.sandbox;
   sb.ND = ND; sb.window = sb; sb.CAI18N = rt.CAI18N;
-  vm.runInContext(fs.readFileSync(path.join(FRONTEND, 'nd_rooms.js'), 'utf8'), sb, { filename: 'nd_rooms.js' });
+  for (const f of ['ca_warn.js', 'ca_rooms_view.js', 'nd_rooms.js']) vm.runInContext(fs.readFileSync(path.join(FRONTEND, f), 'utf8'), sb, { filename: f });
   return ND.rooms;
 }
 const roomsPayload = (steering) => ({
@@ -214,30 +214,31 @@ const steering = (over) => Object.assign({
   rooms: [{ id: 'liv', drives: 'heat' }], history: { hours: 24, start: '2026-01-14T14:00:00Z', end: '2026-01-15T14:00:00Z', points: [] },
 }, over);
 
-await check('at night the sentence names the bedroom sensor with the same numbers as Status, and Bedroom is in charge', async () => {
-  const rooms = await bootRooms({ sleep_indoor_sensor_active: true, remote_offset: {
-    state: 'clamped', context: 'sleep', comfort_target: 66, commanded: 70, offset_applied: 4, expected_setpoint: 70, clamp_limit: 'cap', mode: 'heat' } });
+// Issue #1930: the blue "Steering:" box is gone. Who steers now is a bar beside the room's name and a Steering pill on
+// its suggestion, whose tooltip carries the reason and the numbers (from the payload's steering_now, or worked out
+// from the steering snapshot on an older backend).
+const tipText = (html) => [...html.matchAll(/<span class="wi-tip"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]).join(' | ');
+await check('at night the bedroom is marked as steering, with the sleep reason in the pill tooltip', async () => {
+  const rooms = await bootRooms({ sleep_indoor_sensor_active: true });
   const html = rooms.html(roomsPayload(steering()));
-  const text = plain(html);
-  assert.match(text, /^Steering: bedroom sensor \(sleep\) — thermostat set to 70\.0°F, pushed 4\.0°F above the bedroom target of 66\.0°F \(the most allowed\)\. Room steering is off while you sleep\. It comes back at 6:04 AM\./, text);
-  assert.match(html, /<tr data-room="bed" class="in-charge has-tag"><th scope="row" class="rn">Bedroom<br><span class="tag bed">In charge now \(sleep\)<\/span>/, html);
-  assert.doesNotMatch(html, /Steering now|data-status=/, 'no room steers while the bedroom sensor is in charge');
-  assert.doesNotMatch(text.replace(/target offset/gi, ''), /offset/i, '"offset" names only the room\'s Target offset: ' + text);
+  assert.doesNotMatch(html, /steer-now|in-charge/, html);
+  assert.match(html, /class="car-nm car-sn" data-room="bed"/, html);
+  assert.doesNotMatch(html, /class="car-nm car-sn" data-room="liv"/, 'no room steers while the bedroom sensor is in charge');
+  assert.match(tipText(html), /bedroom sensor|sleep/i, tipText(html));
+  assert.doesNotMatch(plain(html).replace(/target offset/gi, ''), /offset/i, '"offset" names only the room\'s Target offset');
 });
 
-await check('away: the sentence says the main thermostat steers and room steering is off; nothing counts', async () => {
+await check('away: no room is marked as steering and there is no pill', async () => {
   const rooms = await bootRooms({ current_setpoint: 62 });
   const html = rooms.html(roomsPayload(steering({ reason: 'away', setpoint: 62 })));
-  assert.match(plain(html), /^Steering: the main thermostat, set to 62\.0°F\. Room steering is off while the home is set to away\./);
-  assert.match(html, /class="steer-now off"/);
-  assert.doesNotMatch(html, /class="tag|data-status=/, html);
+  assert.doesNotMatch(html, /steer-now|car-sn|car-pill|data-status=/, html);
 });
 
-await check('rooms steering: the sentence names the rooms, the push and the target; those rooms are tagged', async () => {
+await check('rooms steering: the steering rooms carry the bar and the pill; they count in the setup table', async () => {
   const rooms = await bootRooms({});
   const html = rooms.html(roomsPayload(steering({ active: true, reason: null, loop_state: 'tracking', comfort_target: 68, setpoint: 70, offset: 2 })));
-  assert.match(plain(html), /^Steering: Living — thermostat set to 70\.0°F, pushed 2\.0°F above the normal target of 68\.0°F\. Their combined reading is 67\.0°F, below their target of 68\.0°F\./);
-  assert.match(html, /<tr data-room="liv" class="steering-now has-tag">/, html);
+  assert.match(html, /class="car-nm car-sn" data-room="liv"/, html);
+  assert.match(tipText(html), /Living steers the thermostat now for heating\. Its reading is 67\.0°F, below the target of 68\.0°F\. The thermostat is set to 70\.0°F, 2\.0°F above its normal setting\./, tipText(html));
   assert.match(html, /data-status="counts"/, html);
 });
 

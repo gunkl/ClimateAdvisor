@@ -40,8 +40,9 @@ Issue #1587 (Release 5, step 2): each room is judged against its own target, the
 room's target offset, widened by the zone's Empty Room Margin while the room's in-use entity says it is not in use
 (``room_targets``). While the zone is away or on vacation, rooms are ignored for comfort and only the setback applies:
 the room is judged against the zone's setback band itself. Each room also keeps a comfort score for today, the minutes
-it showed heat or cooling needed against its own target, counted from midnight; the coordinator keeps today's minutes
-in the state file (``room_comfort``), so a restart continues the count (the time it was not running is not counted).
+its reading was outside its own target (Issue #1930: the reading, not the demand state's latch), counted from
+midnight; the coordinator keeps today's minutes in the state file (``room_comfort``), so a restart continues the
+count (the time it was not running is not counted).
 
 Room readings do not enter learning, the sleep offset loop or recalibration; only steering rooms steer
 (``room_steering``).
@@ -77,10 +78,9 @@ from .const import (
 )
 from .indoor_temp import plausible_indoor_f
 from .room_demand import (
-    STATE_COOL_NEEDED,
-    STATE_HEAT_NEEDED,
     STATE_UNAVAILABLE,
     RoomLatch,
+    band_delta_f,
     band_edges,
     decide_room_demand,
     latch_after,
@@ -437,11 +437,19 @@ class RoomDemandTracker:
             now=now,
         )
         self._latch[room_id] = latch_after(held, decision, now)
-        # Issue #1587 (step 2): the comfort score counts the time the room shows heat or cooling needed against its own
-        # target; nothing counts while the zone is away or on vacation (``own`` is None then: rooms are ignored).
-        outside = own is not None and decision.state in (STATE_HEAT_NEEDED, STATE_COOL_NEEDED)
-        tally = self._tally_after(room_id, now, outside)
         edges = band_edges(band)
+        # Issue #1587 (step 2): the comfort score counts the time the room is outside its own target (the band it is
+        # judged against); nothing counts while the zone is away or on vacation (``own`` is None then: rooms are
+        # ignored) or while the room reads nothing usable. Issue #1930: the reading itself decides, not the demand
+        # state, whose hysteresis and minimum hold keep "heat needed" on after the room is back inside its target.
+        outside = (
+            own is not None
+            and decision.state != STATE_UNAVAILABLE
+            and temp_f is not None
+            and edges is not None
+            and band_delta_f(temp_f, *edges) != 0.0
+        )
+        tally = self._tally_after(room_id, now, outside)
         context = zone_band.get("context") if zone_band else None
         return RoomReading(
             state=decision.state,

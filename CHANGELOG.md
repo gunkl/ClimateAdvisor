@@ -7,6 +7,28 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Added
 - **#1930: the Rooms section as a card for any Home Assistant dashboard.** Edit a dashboard, choose Add card, pick **Climate Advisor rooms** and choose the zone (in YAML: `type: custom:climate-advisor-rooms-card` with the zone's `entry_id`). Climate Advisor loads the card for you; there is nothing to download or add as a resource. The card follows your dashboard's theme and your Home Assistant language, refreshes every 5 minutes and when a room's reading changes, and says plainly when the zone is gone or Climate Advisor isn't running. See [Rooms card for any dashboard](README.md#rooms-card-for-any-dashboard).
+## [1.0.57] — 2026-12-17
+
+### Changed
+- **#1930: a new Rooms section on the Analysis tab.** One shared timeline shows the last 24 hours for every room: when the heating ran, a strip per room for in, under or over its target, a line under a room's strip while it was steering the thermostat (red for a warmer push, blue for a cooler one, stronger for a bigger push), and a small meter with the room's target, its reading now and its 24-hour average. A key sits under the chart.
+- A table shows each room between heating and cooling runs (24 hours and 7 days), how it compares with the main sensor while heating or cooling (7 days, colour coded) and how long it steered (24 hours and 7 days). A room still collecting data says "Learning"; point at the info icon to see how much it has seen.
+- What to change is listed room by room, rooms that need a change first, with the reason on a second line. A room steering the thermostat now has a Steering label at the end of its line; point at it to see why. A warning triangle shows when a change would likely overheat or overcool the room while the system runs. Radiators and underfloor heating get valve wording, and both seasons show when both have data. A room that is not in use is greyed.
+- The blower balancing, the damper and valve signals and the steering setup with its 24-hour thermostat chart are now collapsed sections under the suggestions. The blue steering box and the "outside its target today" line are gone.
+- Notes behind a warning triangle or an info icon now float above the page, so opening one never changes the size of a section or adds a scroll bar.
+## [1.0.56] — 2026-12-17
+
+### Changed
+- **#1930: the Rooms register advice now looks at how each room holds its own target between heating and cooling runs.** A room that sits below its target while the system rests is told to open its register more, one that sits above is told to close it a bit (0.5 °F or 0.3 °C over the last 7 days, after 6 hours of observation). Before, the advice compared the room with the main sensor only while the system ran, which missed rooms that cool down or warm up between runs. A warning now appears on the advice when the change could overheat or overcool the room while the system runs.
+- The Rooms data now also has, for each room, the last 24 hours as below, inside or above its own target, its 24-hour average, how far it drifts between runs over 24 hours and 7 days, and the hours it steered the thermostat; and for the zone, the heating and cooling runs of the day and who steers the thermostat right now (the rooms, the bedroom sensor, a remote main sensor, Away, or the main sensor).
+
+### Added
+- New service **`climate_advisor.get_rooms`**: returns a zone's Rooms data as a response, for your own scripts and cards. Read-only.
+- The chart history now records which rooms steered the thermostat, and by how much, each time it is written. Rows written before 1.0.56 do not have it, so the steered hours start counting from the upgrade.
+
+### Fixed
+- A room's **minutes outside its target** (the comfort demand sensor's `minutes_outside_target`, also on the Rooms card) now counts only the time the room was really outside its target. Before, a room that had just come back inside its target still counted until it was well inside.
+
+Downgrade note: an older version ignores the new chart history field (which rooms steered), and the Rooms advice goes back to the offset from the main sensor while the system runs.
 
 ## [1.0.55] — 2026-12-17
 

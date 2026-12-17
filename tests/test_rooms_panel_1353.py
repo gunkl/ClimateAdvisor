@@ -64,7 +64,9 @@ def test_every_rooms_word_is_translated_with_the_same_arguments_in_every_languag
     # Analysis redesign: - 14 (cell, top_title, top_item, the two offset columns, steer.on/off/push/push_none,
     # note.clamped, history_note, history_push_none, chart_push_title/label) + 17 (gap, two row tags, the steering
     # sentence: steer.lab, 5 steer.now.*, 3 steer.why.*; steer.count, off_note, offset_def, legend, blower.learned)
-    assert len(en) == 117
+    # #1930 (shared rooms renderer): - 28 (the steering box and tags, the old columns, caption, trend, sub/how, empty
+    # and learning words) + 58 (timeline, key, table, Learning, pill, caution, signals section, room_line, how_between)
+    assert len(en) == 147
     for lang in langs:
         cat = _catalog(lang)
         for key, english in en.items():
@@ -79,6 +81,9 @@ def test_the_panel_says_it_is_advice_in_the_markup_and_the_catalog() -> None:
     html = (FRONTEND / "new_dashboard.html").read_text(encoding="utf-8")
     assert 'id="analysis-rooms"' in html and 'aria-labelledby="an-rooms-h"' in html
     assert '<script src="nd_rooms.js"></script>' in html
+    # #1930: the shared renderer (and its tooltip helper) load before the panel that uses them
+    assert html.index('<script src="ca_warn.js"></script>') < html.index('<script src="nd_core.js"></script>')
+    assert html.index('<script src="ca_rooms_view.js"></script>') < html.index('<script src="nd_rooms.js"></script>')
     note = _catalog("en")["dashboard.rooms.advice_note"]
     assert "never moves a register" in note and "Advice only" in note
 
@@ -87,3 +92,6 @@ def test_the_panel_only_reads_the_rooms_endpoint() -> None:
     source = (FRONTEND / "nd_rooms.js").read_text(encoding="utf-8")
     assert re.findall(r"ND\.(?:api|post)\('([^']+)'", source) == ["rooms"]
     assert "ND.post" not in source
+    # #1930: the renderer only draws what it is given; it never calls the API
+    view = (FRONTEND / "ca_rooms_view.js").read_text(encoding="utf-8")
+    assert "ND." not in view and "fetch(" not in view

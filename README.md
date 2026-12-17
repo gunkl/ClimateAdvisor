@@ -194,7 +194,7 @@ Up to two thermostats per zone. Registers, dampers and radiator valves are never
 
 ## Entities
 
-Each zone creates 21 sensors, 1 binary sensor, 2 switches and 2 time entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, and a zone with two thermostats adds the Heat source entity. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
+Each zone creates 21 sensors, 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, and a zone with two thermostats adds the Heat source entity. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
 
 | Entity | What it shows |
 |---|---|
@@ -216,6 +216,7 @@ Each zone creates 21 sensors, 1 binary sensor, 2 switches and 2 time entities on
 | `<Room> comfort demand`, `<Room> comfort delta` | Per room: needs heat, needs cooling or satisfied, and how far outside the comfort range it is |
 | Automation (switch) | Off means observe-only: no commands are sent, and no notifications except fireplace and safety notices |
 | Wake-up time, Bedtime (time) | The zone's wake-up time and bedtime, the same values as in Settings. Automations, dashboards and voice assistants can set them. See [Wake-up time and Bedtime as entities](docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890) |
+| Comfortable, Away, Sleep and Vacation heating and cooling temperatures (number) | The zone's eight setpoint temperatures, the same values as in Configure. Automations, dashboards and voice assistants can set them; a change applies at once. See [temperatures as entities](docs/configuration-options.md#comfort-away-sleep-and-vacation-temperatures-as-entities-issue-1915) |
 | Heat source (select) | Zones with two thermostats: Main, Second or Both |
 | Heating group demand, Cooling group demand, Room steering active (binary sensors); Steering priority, Normal comfort target (sensors) | Zones with rooms that steer: signals a damper or vent automation can follow. See [Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353) |
 | Thermal learning (switch) | Off pauses all thermal learning for the zone (control is unchanged); after you turn it back on, learning waits one more hour. See [Configuration Options](docs/configuration-options.md) |

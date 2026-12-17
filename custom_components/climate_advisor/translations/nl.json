@@ -1007,6 +1007,32 @@
         "name": "Bedtijd"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Comfortabele verwarmingstemperatuur"
+      },
+      "comfort_cool": {
+        "name": "Comfortabele koeltemperatuur"
+      },
+      "setback_heat": {
+        "name": "Verwarmingstemperatuur bij afwezigheid"
+      },
+      "setback_cool": {
+        "name": "Koeltemperatuur bij afwezigheid"
+      },
+      "sleep_heat": {
+        "name": "Verwarmingstemperatuur tijdens slapen"
+      },
+      "sleep_cool": {
+        "name": "Koeltemperatuur tijdens slapen"
+      },
+      "vacation_heat": {
+        "name": "Verwarmingstemperatuur tijdens vakantie"
+      },
+      "vacation_cool": {
+        "name": "Koeltemperatuur tijdens vakantie"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Warmtebron",
@@ -1229,6 +1255,12 @@
     },
     "too_frequent": {
       "message": "{service} is zojuist voor deze zone gebruikt. Probeer het over {seconds} s opnieuw."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} valt buiten het bereik dat Climate Advisor accepteert voor een temperatuurinstelling ({minimum} tot {maximum}). Er is niets gewijzigd."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "De verwarmingstemperatuur ({heat}) moet lager zijn dan de koeltemperatuur ({cool}) van dezelfde instelling. Er is niets gewijzigd."
     }
   }
 }

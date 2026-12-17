@@ -123,7 +123,7 @@ from .zone_registry import ClimateAdvisorConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["sensor", "binary_sensor", "switch", "time", "select"]
+PLATFORMS = ["sensor", "binary_sensor", "switch", "time", "select", "number"]
 
 # Set up from the UI only; no YAML configuration (needed now that the integration has async_setup, #1637).
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -952,6 +952,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
     )
     # Issue #1892: the fireplace heat-hold option applies live too (re-planned at once mid-fire).
     coordinator.apply_fireplace_heat_hold(entry.data.get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD))
+    # Issue #1915: the comfort, away, sleep and vacation temperatures (Configure or their number entities) apply live.
+    coordinator.apply_temperature_settings(entry.data)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

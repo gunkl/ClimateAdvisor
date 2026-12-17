@@ -58,6 +58,16 @@
       "wake_time": { "default": "mdi:alarm" },
       "sleep_time": { "default": "mdi:bed-clock" }
     },
+    "number": {
+      "comfort_heat": { "default": "mdi:home-thermometer" },
+      "comfort_cool": { "default": "mdi:home-thermometer-outline" },
+      "setback_heat": { "default": "mdi:home-export-outline" },
+      "setback_cool": { "default": "mdi:home-export-outline" },
+      "sleep_heat": { "default": "mdi:bed" },
+      "sleep_cool": { "default": "mdi:bed-outline" },
+      "vacation_heat": { "default": "mdi:bag-suitcase" },
+      "vacation_cool": { "default": "mdi:bag-suitcase-outline" }
+    },
     "select": {
       "heat_source": {
         "default": "mdi:fire-circle",

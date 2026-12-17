@@ -1007,6 +1007,32 @@
         "name": "Bedtime"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Comfortable heating temperature"
+      },
+      "comfort_cool": {
+        "name": "Comfortable cooling temperature"
+      },
+      "setback_heat": {
+        "name": "Away heating temperature"
+      },
+      "setback_cool": {
+        "name": "Away cooling temperature"
+      },
+      "sleep_heat": {
+        "name": "Sleep heating temperature"
+      },
+      "sleep_cool": {
+        "name": "Sleep cooling temperature"
+      },
+      "vacation_heat": {
+        "name": "Vacation heating temperature"
+      },
+      "vacation_cool": {
+        "name": "Vacation cooling temperature"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Heat source",
@@ -1229,6 +1255,12 @@
     },
     "too_frequent": {
       "message": "{service} was just used for this zone. Try again in {seconds} s."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} is outside the range Climate Advisor accepts for a temperature setting ({minimum} to {maximum}). Nothing was changed."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "The heating temperature ({heat}) must be lower than the cooling temperature ({cool}) of the same setting. Nothing was changed."
     }
   }
 }

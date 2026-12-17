@@ -1007,6 +1007,32 @@
         "name": "सोने का समय"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "आरामदायक हीटिंग तापमान"
+      },
+      "comfort_cool": {
+        "name": "आरामदायक कूलिंग तापमान"
+      },
+      "setback_heat": {
+        "name": "बाहर होने पर हीटिंग तापमान"
+      },
+      "setback_cool": {
+        "name": "बाहर होने पर कूलिंग तापमान"
+      },
+      "sleep_heat": {
+        "name": "सोते समय हीटिंग तापमान"
+      },
+      "sleep_cool": {
+        "name": "सोते समय कूलिंग तापमान"
+      },
+      "vacation_heat": {
+        "name": "छुट्टी में हीटिंग तापमान"
+      },
+      "vacation_cool": {
+        "name": "छुट्टी में कूलिंग तापमान"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "ऊष्मा स्रोत",
@@ -1229,6 +1255,12 @@
     },
     "too_frequent": {
       "message": "इस ज़ोन के लिए {service} अभी-अभी इस्तेमाल हुआ है। {seconds} सेकंड बाद फिर कोशिश करें।"
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} उस सीमा से बाहर है जिसे Climate Advisor तापमान सेटिंग के लिए स्वीकार करता है ({minimum} से {maximum})। कुछ भी नहीं बदला गया।"
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "हीटिंग तापमान ({heat}) उसी सेटिंग के कूलिंग तापमान ({cool}) से कम होना चाहिए। कुछ भी नहीं बदला गया।"
     }
   }
 }

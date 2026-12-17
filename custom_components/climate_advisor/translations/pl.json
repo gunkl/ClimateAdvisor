@@ -1007,6 +1007,32 @@
         "name": "Pora snu"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Komfortowa temperatura ogrzewania"
+      },
+      "comfort_cool": {
+        "name": "Komfortowa temperatura chłodzenia"
+      },
+      "setback_heat": {
+        "name": "Temperatura ogrzewania podczas nieobecności"
+      },
+      "setback_cool": {
+        "name": "Temperatura chłodzenia podczas nieobecności"
+      },
+      "sleep_heat": {
+        "name": "Temperatura ogrzewania podczas snu"
+      },
+      "sleep_cool": {
+        "name": "Temperatura chłodzenia podczas snu"
+      },
+      "vacation_heat": {
+        "name": "Temperatura ogrzewania podczas wakacji"
+      },
+      "vacation_cool": {
+        "name": "Temperatura chłodzenia podczas wakacji"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Źródło ciepła",
@@ -1229,6 +1255,12 @@
     },
     "too_frequent": {
       "message": "{service} został właśnie użyty dla tej strefy. Spróbuj ponownie za {seconds} s."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} jest poza zakresem, który Climate Advisor przyjmuje dla ustawienia temperatury ({minimum}–{maximum}). Nic nie zostało zmienione."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "Temperatura ogrzewania ({heat}) musi być niższa niż temperatura chłodzenia ({cool}) tego samego ustawienia. Nic nie zostało zmienione."
     }
   }
 }

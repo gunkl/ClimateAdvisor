@@ -12996,7 +12996,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             later_windows=self._v4_later_window_plans(now) if week else (),
             horizon_hours=V4_PREDICT_HORIZON_HOURS if week else V4_CONTROL_HORIZON_HOURS,
             step_min=v4_shadow.step_minutes(),
-            # Issue #1914: the ventilator's expected shares per hour (the same plan the v3 forecast uses); none set -> ().
+            # Issue #1914: the ventilator's expected shares per hour (same plan as the v3 forecast); none set -> ().
             ventilation=(
                 self._ventilation_forecast_shares([d for d, _t in hourly], now)
                 if vent_input.ventilation_configured(getattr(self, "config", None))

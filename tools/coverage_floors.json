@@ -147,6 +147,8 @@
     "timeline_surfaces.py": 99.2,
     "v4_archive.py": 99.8,
     "v4_shadow.py": 100.0,
+    "ventilation.py": 100.0,
+    "ventilation_signal.py": 100.0,
     "whf_safety_decision.py": 100.0,
     "window_span.py": 100.0,
     "zone_capability.py": 100.0,

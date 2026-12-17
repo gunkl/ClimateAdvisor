@@ -230,11 +230,17 @@ def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monk
     c._timeline_ventilation_plan(snap)
     assert c._ventilation_plan is not None and c._ventilation_plan.running is True
     c.hass.states.get.assert_called_with(_BYPASS)
-    assert c.planned_ventilation_hours() == c._ventilation_plan.spans() != []
+    plan_spans = c._ventilation_plan.spans()
+    assert plan_spans != []
+    planned = c.planned_ventilation_hours()
+    # the recommendation's periods, plus the hour now because outdoor-air mode is on (it carries on this hour)
+    assert all(span in planned for span in plan_spans) and len(planned) == len(plan_spans) + 1
     assert c.ventilation_recommendation() is not None
-    # an older plan (the planning steps stopped) says nothing rather than guess
-    monkeypatch.setattr(coord_mod.dt_util, "now", lambda: snap.now + timedelta(hours=4))
-    assert c.ventilation_recommendation() is None and c.planned_ventilation_hours() == []
+    # an older plan (the planning steps stopped) says nothing rather than guess; only the live hour is left
+    later = snap.now + timedelta(hours=4)
+    monkeypatch.setattr(coord_mod.dt_util, "now", lambda: later)
+    assert c.ventilation_recommendation() is None
+    assert [a for a, _b in c.planned_ventilation_hours()] == [later.replace(minute=0, second=0, microsecond=0)]
 
 
 def test_coordinator_learning_plan_has_no_hours_and_a_failure_keeps_the_last_plan(monkeypatch) -> None:

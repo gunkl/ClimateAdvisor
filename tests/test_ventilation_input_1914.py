@@ -567,3 +567,27 @@ class TestSettings:
 
         keys = ah.all_setting_keys({})
         assert set(VENT_KEYS) <= set(keys)
+
+
+class TestEdgeReadings:
+    """Odd readings never raise and never count as ventilation."""
+
+    def test_level_not_a_number_or_infinite_is_unreadable(self):
+        for raw in ("nan", "inf", "-inf"):
+            assert vent.level_scale(SimpleNamespace(state=raw)) is None
+
+    def test_a_state_read_that_raises_reads_as_off(self):
+        def boom(_entity_id):
+            raise RuntimeError("state machine gone")
+
+        cfg = {vent.CONF_VENTILATION_ENTITY: "switch.erv", vent.CONF_VENTILATION_OUTDOOR_AIR_ENTITY: "switch.bypass"}
+        assert vent.ventilation_fractions(boom, cfg) == (0.0, 0.0)
+
+    def test_rows_with_bad_or_naive_times_and_non_rows(self):
+        good = TestUsualPattern()._rows(5, {23})
+        naive = [
+            {**r, "ts": datetime.fromisoformat(r["ts"]).astimezone(UTC).replace(tzinfo=None).isoformat()} for r in good
+        ]
+        junk = ["not a row", {"ts": "yesterday", "vent_on": 1.0}, {"vent_on": 1.0}]
+        assert vent.usual_recovery_hours(junk, _NOW) == frozenset()
+        assert vent.usual_recovery_hours(naive + junk, _NOW) == vent.usual_recovery_hours(good, _NOW)

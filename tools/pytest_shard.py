@@ -21,7 +21,8 @@ slice selects the same tests. A stale file only balances less well; it can never
 Order inside a slice (``slice_order``): the slice's measured tests first, slowest first, then the rest in collection
 order. CI runs xdist with ``--maxschedchunk 2``: by default xdist gives each worker an initial block of about a
 sixteenth of the slice, so the slow tests would all land in the first worker's block and run one after another; with
-2 at a time they spread over every worker and start at once instead of becoming the slice's tail. Without ``--ca-shard`` nothing is reordered.
+2 at a time they spread over every worker and start at once instead of becoming the slice's tail.
+Without ``--ca-shard`` nothing is reordered.
 
 An option, not an environment variable: tests that start a nested pytest run (``test_promise_skip_guard``) inherit
 the environment and would slice that run too.

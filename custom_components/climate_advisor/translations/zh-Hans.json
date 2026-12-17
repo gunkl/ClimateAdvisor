@@ -870,6 +870,40 @@
       },
       "blower_would_help_balance": {
         "name": "风机可使房间更均匀"
+      },
+      "ventilation_recommended": {
+        "name": "建议使用室外空气通风",
+        "state": {
+          "on": "立即使用",
+          "off": "暂不需要"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "原因",
+            "state": {
+              "cooler_outside": "室外空气更凉爽",
+              "free_heating": "室外较暖的空气有帮助",
+              "humid_outside": "室外太潮湿",
+              "outdoor_air": "室外空气不适宜",
+              "warming_outside": "室外比室内暖和",
+              "too_cool": "室外太凉",
+              "learning": "仍在学习室外空气模式的效果",
+              "none": "现在不会节省供暖或制冷"
+            }
+          },
+          "next_start": {
+            "name": "下次开始"
+          },
+          "next_stop": {
+            "name": "下次停止"
+          },
+          "heating_minutes_saved": {
+            "name": "节省的供暖分钟数"
+          },
+          "cooling_minutes_saved": {
+            "name": "节省的制冷分钟数"
+          }
+        }
       }
     },
     "sensor": {

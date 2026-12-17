@@ -870,6 +870,40 @@
       },
       "blower_would_help_balance": {
         "name": "مروحة النفخ ستوازن الغرف"
+      },
+      "ventilation_recommended": {
+        "name": "يوصى بالتهوية بالهواء الخارجي",
+        "state": {
+          "on": "استخدمها الآن",
+          "off": "ليس الآن"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "السبب",
+            "state": {
+              "cooler_outside": "الهواء في الخارج أبرد",
+              "free_heating": "الهواء الأدفأ في الخارج يساعد",
+              "humid_outside": "الرطوبة مرتفعة جدًا في الخارج",
+              "outdoor_air": "الهواء الخارجي غير مناسب",
+              "warming_outside": "الجو في الخارج أدفأ منه في الداخل",
+              "too_cool": "الجو في الخارج بارد جدًا",
+              "learning": "لا يزال يتعلم تأثير وضع الهواء الخارجي",
+              "none": "لن يوفر التدفئة أو التبريد الآن"
+            }
+          },
+          "next_start": {
+            "name": "البدء التالي"
+          },
+          "next_stop": {
+            "name": "الإيقاف التالي"
+          },
+          "heating_minutes_saved": {
+            "name": "دقائق التدفئة الموفرة"
+          },
+          "cooling_minutes_saved": {
+            "name": "دقائق التبريد الموفرة"
+          }
+        }
       }
     },
     "sensor": {

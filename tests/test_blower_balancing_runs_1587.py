@@ -459,7 +459,9 @@ def _setup(coordinator: MagicMock, monkeypatch, removed: list[str]) -> list:
     entry = _entry()
     entry.runtime_data = coordinator
     registry = MagicMock()
-    registry.async_get_entity_id.return_value = "binary_sensor.living_room_blower_would_help_balance"
+    registry.async_get_entity_id.side_effect = lambda _platform, _domain, uid: (
+        "binary_sensor.living_room_blower_would_help_balance" if uid.endswith("_blower_would_help_balance") else None
+    )
     registry.async_remove.side_effect = removed.append
     monkeypatch.setattr(binary_sensor_platform.er, "async_get", lambda _hass: registry)
     added: list = []

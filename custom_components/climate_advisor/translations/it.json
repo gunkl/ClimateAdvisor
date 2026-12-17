@@ -870,6 +870,40 @@
       },
       "blower_would_help_balance": {
         "name": "La ventola uniformerebbe le stanze"
+      },
+      "ventilation_recommended": {
+        "name": "Ventilazione con aria esterna consigliata",
+        "state": {
+          "on": "Usa ora",
+          "off": "Non ora"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "cooler_outside": "Aria più fresca fuori",
+              "free_heating": "L'aria più calda fuori aiuta",
+              "humid_outside": "Troppo umido fuori",
+              "outdoor_air": "Aria esterna non adatta",
+              "warming_outside": "Fuori più caldo che dentro",
+              "too_cool": "Troppo fresco fuori",
+              "learning": "Sta ancora imparando cosa fa la modalità aria esterna",
+              "none": "Ora non farebbe risparmiare né riscaldamento né raffrescamento"
+            }
+          },
+          "next_start": {
+            "name": "Prossimo avvio"
+          },
+          "next_stop": {
+            "name": "Prossimo arresto"
+          },
+          "heating_minutes_saved": {
+            "name": "Minuti di riscaldamento risparmiati"
+          },
+          "cooling_minutes_saved": {
+            "name": "Minuti di raffrescamento risparmiati"
+          }
+        }
       }
     },
     "sensor": {

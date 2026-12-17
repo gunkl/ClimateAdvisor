@@ -870,6 +870,40 @@
       },
       "blower_would_help_balance": {
         "name": "Üfleyici odaları eşitler"
+      },
+      "ventilation_recommended": {
+        "name": "Dış hava ile havalandırma önerilir",
+        "state": {
+          "on": "Şimdi kullan",
+          "off": "Şimdi değil"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Neden",
+            "state": {
+              "cooler_outside": "Dışarıdaki hava daha serin",
+              "free_heating": "Dışarıdaki daha sıcak hava yardımcı olur",
+              "humid_outside": "Dışarısı çok nemli",
+              "outdoor_air": "Dış hava uygun değil",
+              "warming_outside": "Dışarısı içeriden daha sıcak",
+              "too_cool": "Dışarısı çok serin",
+              "learning": "Dış hava modunun etkisini hâlâ öğreniyor",
+              "none": "Şu anda ısıtma veya soğutmadan tasarruf sağlamaz"
+            }
+          },
+          "next_start": {
+            "name": "Sonraki başlangıç"
+          },
+          "next_stop": {
+            "name": "Sonraki duruş"
+          },
+          "heating_minutes_saved": {
+            "name": "Tasarruf edilen ısıtma dakikası"
+          },
+          "cooling_minutes_saved": {
+            "name": "Tasarruf edilen soğutma dakikası"
+          }
+        }
       }
     },
     "sensor": {

@@ -353,6 +353,36 @@ Tomorrow.io pollen index 4 or more (0-5 scale):
 
 A helper toggle (`input_boolean`) you switch yourself, for example on a smoky day, works too.
 
+### Mechanical ventilation (ERV/HRV)
+
+#### Outdoor-air ventilation recommended
+
+In a zone with an outdoor-air ventilation entity (your ERV's bypass, a fresh-air damper or a supply fan: outdoor air
+coming in with the house closed), Climate Advisor adds **Outdoor-air ventilation recommended**
+(`binary_sensor.<zone>_outdoor_air_ventilation_recommended`). It is on while bringing outdoor air in that way would save
+heating or cooling now. Climate Advisor never turns your ventilator on or off: use the sensor in your own automation,
+next to your own rules.
+
+How it decides: the same way as the window advice. Climate Advisor plans the next two days with and without the outdoor
+air, using what it learned your bypass does in your house, and recommends a period only when it saves at least 10
+minutes of heating or cooling (or keeps the house noticeably more comfortable). Unlike windows, the house stays closed,
+so your thermostat keeps working as usual, and a period can run at night or while you are away. Once the bypass is
+running, the sensor stays on until outdoor air stops helping.
+
+It is off, with the reason, when:
+
+- **Still learning what outdoor-air mode does**: Climate Advisor has not seen the bypass run often enough yet, or its
+  effect is too small to tell apart from the house itself;
+- **Too humid outside**: the Humid-Air Guard keeps outdoor air out;
+- **Outdoor air not suitable**: your [Outdoor air not suitable](#outdoor-air-not-suitable-issue-1867) entity is on;
+- **Warmer outside than inside** or **Too cool outside**: right now the outdoor air would move the house the wrong way;
+- **Would not save heating or cooling now**: no period is planned for this moment.
+
+Attributes: `reason`, `next_start` and `next_stop` (the next planned start, and the end of the current or next period),
+and `heating_minutes_saved` / `cooling_minutes_saved` (what the current period, or else the next one, is expected to
+save). The forecast counts these periods as outdoor-air ventilation hours, assuming your automation follows the sensor.
+If you remove the outdoor-air ventilation entity from the zone, the sensor is removed too.
+
 ### Fireplace or wood stove (Issue #1545)
 
 Tell Climate Advisor when your fireplace or wood stove burns, and it works with the fire instead of against it.

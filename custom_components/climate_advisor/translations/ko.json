@@ -870,6 +870,40 @@
       },
       "blower_would_help_balance": {
         "name": "송풍기로 방 온도가 고르게 됨"
+      },
+      "ventilation_recommended": {
+        "name": "외기 환기 권장",
+        "state": {
+          "on": "지금 사용",
+          "off": "지금은 아님"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "이유",
+            "state": {
+              "cooler_outside": "바깥 공기가 더 시원함",
+              "free_heating": "바깥의 따뜻한 공기가 도움이 됨",
+              "humid_outside": "바깥이 너무 습함",
+              "outdoor_air": "바깥 공기 부적합",
+              "warming_outside": "바깥이 실내보다 더 따뜻함",
+              "too_cool": "바깥이 너무 서늘함",
+              "learning": "외기 모드의 효과를 아직 학습 중",
+              "none": "지금은 난방이나 냉방을 절약하지 못함"
+            }
+          },
+          "next_start": {
+            "name": "다음 시작"
+          },
+          "next_stop": {
+            "name": "다음 중지"
+          },
+          "heating_minutes_saved": {
+            "name": "절약되는 난방 시간(분)"
+          },
+          "cooling_minutes_saved": {
+            "name": "절약되는 냉방 시간(분)"
+          }
+        }
       }
     },
     "sensor": {

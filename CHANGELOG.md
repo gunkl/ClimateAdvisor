@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.55] — 2026-12-17
+
+### Added
+- #1914: **Outdoor-air ventilation recommended.** In a zone with an outdoor-air ventilation entity (an ERV bypass, a fresh-air damper or a supply fan), a new sensor is on while bringing outdoor air in that way would save heating or cooling now. It decides the same way as the window advice, with the rate Climate Advisor learned for your bypass, but the house stays closed, your thermostat keeps working and a period can run at night. It shows why it is on or off, the next start and stop, and the heating and cooling minutes it expects to save. It is off with "Still learning" until Climate Advisor has seen the bypass run often enough. Climate Advisor never turns your ventilator on or off: use the sensor in your own automation.
+
 ## [1.0.50] — 2026-12-16
 
 ### Changed

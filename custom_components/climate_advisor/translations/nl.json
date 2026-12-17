@@ -870,6 +870,40 @@
       },
       "blower_would_help_balance": {
         "name": "Ventilator zou kamers gelijktrekken"
+      },
+      "ventilation_recommended": {
+        "name": "Ventilatie met buitenlucht aanbevolen",
+        "state": {
+          "on": "Nu gebruiken",
+          "off": "Niet nu"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "cooler_outside": "Koelere lucht buiten",
+              "free_heating": "Warmere lucht buiten helpt",
+              "humid_outside": "Buiten te vochtig",
+              "outdoor_air": "Buitenlucht niet geschikt",
+              "warming_outside": "Buiten warmer dan binnen",
+              "too_cool": "Buiten te koel",
+              "learning": "Leert nog wat de buitenluchtstand doet",
+              "none": "Zou nu geen verwarming of koeling besparen"
+            }
+          },
+          "next_start": {
+            "name": "Volgende start"
+          },
+          "next_stop": {
+            "name": "Volgende stop"
+          },
+          "heating_minutes_saved": {
+            "name": "Bespaarde verwarmingsminuten"
+          },
+          "cooling_minutes_saved": {
+            "name": "Bespaarde koelminuten"
+          }
+        }
       }
     },
     "sensor": {

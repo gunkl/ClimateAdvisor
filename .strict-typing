@@ -146,6 +146,7 @@ custom_components.climate_advisor.time_utils
 custom_components.climate_advisor.timeline_surfaces
 custom_components.climate_advisor.v4_archive
 custom_components.climate_advisor.v4_shadow
+custom_components.climate_advisor.ventilation_signal
 custom_components.climate_advisor.whf_safety_decision
 custom_components.climate_advisor.window_span
 custom_components.climate_advisor.zone_capability

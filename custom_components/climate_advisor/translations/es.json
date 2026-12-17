@@ -870,6 +870,40 @@
       },
       "blower_would_help_balance": {
         "name": "El ventilador igualaría las habitaciones"
+      },
+      "ventilation_recommended": {
+        "name": "Ventilación con aire exterior recomendada",
+        "state": {
+          "on": "Usar ahora",
+          "off": "Ahora no"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "cooler_outside": "Aire más fresco fuera",
+              "free_heating": "El aire más cálido de fuera ayuda",
+              "humid_outside": "Demasiada humedad fuera",
+              "outdoor_air": "Aire exterior no adecuado",
+              "warming_outside": "Más cálido fuera que dentro",
+              "too_cool": "Demasiado fresco fuera",
+              "learning": "Aún aprendiendo qué hace el modo de aire exterior",
+              "none": "No ahorraría calefacción ni refrigeración ahora"
+            }
+          },
+          "next_start": {
+            "name": "Próximo inicio"
+          },
+          "next_stop": {
+            "name": "Próxima parada"
+          },
+          "heating_minutes_saved": {
+            "name": "Minutos de calefacción ahorrados"
+          },
+          "cooling_minutes_saved": {
+            "name": "Minutos de refrigeración ahorrados"
+          }
+        }
       }
     },
     "sensor": {

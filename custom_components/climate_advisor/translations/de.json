@@ -870,6 +870,40 @@
       },
       "blower_would_help_balance": {
         "name": "Gebläse würde Räume angleichen"
+      },
+      "ventilation_recommended": {
+        "name": "Außenluftlüftung empfohlen",
+        "state": {
+          "on": "Jetzt nutzen",
+          "off": "Nicht jetzt"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "cooler_outside": "Kühlere Luft draußen",
+              "free_heating": "Wärmere Luft draußen hilft",
+              "humid_outside": "Draußen zu feucht",
+              "outdoor_air": "Außenluft nicht geeignet",
+              "warming_outside": "Draußen wärmer als drinnen",
+              "too_cool": "Draußen zu kühl",
+              "learning": "Lernt noch, was der Außenluftbetrieb bewirkt",
+              "none": "Würde jetzt weder Heizen noch Kühlen einsparen"
+            }
+          },
+          "next_start": {
+            "name": "Nächster Start"
+          },
+          "next_stop": {
+            "name": "Nächster Stopp"
+          },
+          "heating_minutes_saved": {
+            "name": "Eingesparte Heizminuten"
+          },
+          "cooling_minutes_saved": {
+            "name": "Eingesparte Kühlminuten"
+          }
+        }
       }
     },
     "sensor": {

@@ -298,6 +298,28 @@ def list_settings(translations: Mapping[str, str]) -> list[dict[str, str]]:
     return out
 
 
+# Settings that a zone entity also shows and sets (an automation, a dashboard or a voice assistant can change them;
+# the change is saved like Configure saves it and applies at once): the entity's platform. Issues #890, #1546, #1915.
+SETTING_ENTITIES: Final[dict[str, str]] = {
+    "wake_time": "time",
+    "sleep_time": "time",
+    "heat_source": "select",
+    **{
+        key: "number"
+        for key in (
+            "comfort_heat",
+            "comfort_cool",
+            "setback_heat",
+            "setback_cool",
+            "sleep_heat",
+            "sleep_cool",
+            "vacation_heat",
+            "vacation_cool",
+        )
+    },
+}
+
+
 def explain_setting(
     key: str, translations: Mapping[str, str], config: Mapping[str, Any] | None = None, *, title: str | None = None
 ) -> dict[str, Any]:
@@ -317,6 +339,11 @@ def explain_setting(
     if meta.get("description"):
         out["explanation"] = str(meta["description"])
     out["where_to_change"] = where_to_change(fields, translations)
+    if key in SETTING_ENTITIES:
+        out["also_settable_from"] = (
+            f"The zone's {SETTING_ENTITIES[key]} entity for this setting (unique id <zone entry id>_{key}), for example"
+            " from an automation; a change is saved like Configure saves it and applies at once."
+        )
     if "default" in meta:
         default, default_unit = _display(key, json_value(meta["default"]), unit)
         out["default"] = shown_value(key, default)

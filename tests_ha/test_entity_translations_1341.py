@@ -38,6 +38,15 @@ ENGLISH_BEFORE = {
     "windows_recommended": ("binary_sensor.house_windows_recommended", "House Windows recommended"),
     "wake_time": ("time.house_wake_up_time", "House Wake-up time"),  # Issue #890
     "sleep_time": ("time.house_bedtime", "House Bedtime"),  # Issue #890
+    # Issue #1915: the eight setpoint temperatures
+    "comfort_heat": ("number.house_comfortable_heating_temperature", "House Comfortable heating temperature"),
+    "comfort_cool": ("number.house_comfortable_cooling_temperature", "House Comfortable cooling temperature"),
+    "setback_heat": ("number.house_away_heating_temperature", "House Away heating temperature"),
+    "setback_cool": ("number.house_away_cooling_temperature", "House Away cooling temperature"),
+    "sleep_heat": ("number.house_sleep_heating_temperature", "House Sleep heating temperature"),
+    "sleep_cool": ("number.house_sleep_cooling_temperature", "House Sleep cooling temperature"),
+    "vacation_heat": ("number.house_vacation_heating_temperature", "House Vacation heating temperature"),
+    "vacation_cool": ("number.house_vacation_cooling_temperature", "House Vacation cooling temperature"),
     "compliance_score": ("sensor.house_comfort_score", "House Comfort Score"),
     "contact_status": ("sensor.house_contact_sensors", "House Contact Sensors"),
     "cool_threshold": ("sensor.house_cool_threshold", "House Cool Threshold"),
@@ -96,7 +105,7 @@ async def test_english_install_keeps_its_entity_ids_and_friendly_names(make_hous
     assert {k: v[:2] for k, v in found.items()} == {**ENGLISH_BEFORE, "trend_direction": ("sensor.house_trend", None)}
     # 21 sensors + the two switches (Automation, Thermal learning #1545) + the Windows recommended binary sensor
     # (#1749), every one named by its translation key (no hard-coded name).
-    assert len(found) == 26  # + the Wake-up time and Bedtime entities (#890)
+    assert len(found) == 34  # + the Wake-up time and Bedtime entities (#890) + 8 temperatures (#1915)
     reg = er.async_get(house.hass)
     for entry in er.async_entries_for_config_entry(reg, house.ca_entry.entry_id):
         assert entry.translation_key == entry.unique_id.removeprefix(f"{house.ca_entry.entry_id}_")

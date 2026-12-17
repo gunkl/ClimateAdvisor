@@ -674,7 +674,8 @@ def test_icon_follows_the_icon_translation_scheme_and_the_platform_is_registered
         "switch",
         "time",
         "select",
-    ]  # Issue #1546: select
+        "number",
+    ]  # Issue #1546: select; Issue #1915: number
     manifest = json.loads((_PKG / "manifest.json").read_text(encoding="utf-8"))
     from custom_components.climate_advisor.const import VERSION
 

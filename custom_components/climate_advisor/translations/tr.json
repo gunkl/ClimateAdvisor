@@ -1007,6 +1007,32 @@
         "name": "Yatma saati"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Konforlu ısıtma sıcaklığı"
+      },
+      "comfort_cool": {
+        "name": "Konforlu soğutma sıcaklığı"
+      },
+      "setback_heat": {
+        "name": "Evde yokken ısıtma sıcaklığı"
+      },
+      "setback_cool": {
+        "name": "Evde yokken soğutma sıcaklığı"
+      },
+      "sleep_heat": {
+        "name": "Uyku ısıtma sıcaklığı"
+      },
+      "sleep_cool": {
+        "name": "Uyku soğutma sıcaklığı"
+      },
+      "vacation_heat": {
+        "name": "Tatil ısıtma sıcaklığı"
+      },
+      "vacation_cool": {
+        "name": "Tatil soğutma sıcaklığı"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Isı kaynağı",
@@ -1229,6 +1255,12 @@
     },
     "too_frequent": {
       "message": "{service} bu bölge için az önce kullanıldı. {seconds} sn sonra tekrar deneyin."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value}, Climate Advisor'ın bir sıcaklık ayarı için kabul ettiği aralığın dışında ({minimum} - {maximum}). Hiçbir şey değiştirilmedi."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "Isıtma sıcaklığı ({heat}), aynı ayarın soğutma sıcaklığından ({cool}) düşük olmalıdır. Hiçbir şey değiştirilmedi."
     }
   }
 }

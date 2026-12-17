@@ -1007,6 +1007,32 @@
         "name": "Schlafenszeit"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Komforttemperatur beim Heizen"
+      },
+      "comfort_cool": {
+        "name": "Komforttemperatur beim Kühlen"
+      },
+      "setback_heat": {
+        "name": "Abwesenheitstemperatur beim Heizen"
+      },
+      "setback_cool": {
+        "name": "Abwesenheitstemperatur beim Kühlen"
+      },
+      "sleep_heat": {
+        "name": "Schlaftemperatur beim Heizen"
+      },
+      "sleep_cool": {
+        "name": "Schlaftemperatur beim Kühlen"
+      },
+      "vacation_heat": {
+        "name": "Urlaubstemperatur beim Heizen"
+      },
+      "vacation_cool": {
+        "name": "Urlaubstemperatur beim Kühlen"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Wärmequelle",
@@ -1229,6 +1255,12 @@
     },
     "too_frequent": {
       "message": "{service} wurde für diese Zone gerade erst verwendet. Versuche es in {seconds} s erneut."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} liegt außerhalb des Bereichs, den Climate Advisor für eine Temperatureinstellung akzeptiert ({minimum} bis {maximum}). Es wurde nichts geändert."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "Die Heiztemperatur ({heat}) muss niedriger sein als die Kühltemperatur ({cool}) derselben Einstellung. Es wurde nichts geändert."
     }
   }
 }

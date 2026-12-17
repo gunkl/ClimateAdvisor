@@ -12660,7 +12660,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         plan: VentilationPlan | None = getattr(self, "_ventilation_plan", None)
         if plan is None or outdoor_air_ventilation_entity(self.config) is None:
             return None
-        if dt_util.now() - plan.generated_at > timedelta(hours=3):
+        if seconds_since(plan.generated_at, now=dt_util.now()) > 3 * 3600:
             return None  # the planning steps stopped (no forecast, no classification): say nothing rather than guess
         return plan
 

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import functools
 import json
 import re
 from dataclasses import dataclass
@@ -130,8 +131,12 @@ def _scan() -> tuple[list[Site], list[str], list[str]]:
     return sites, problems, domain_callers
 
 
-SITES, PROBLEMS, DOMAIN_CALLERS = _scan()
-SENT_TYPES = {s.type for s in SITES}
+@functools.cache
+def _scanned() -> tuple[list[Site], list[str], list[str], set[str]]:
+    """The scan, run once on first use instead of at import: it parses every module of the package, which took about a
+    third of the whole suite's collection time in every CI slice even when the slice ran none of these tests."""
+    sites, problems, domain_callers = _scan()
+    return sites, problems, domain_callers, {s.type for s in sites}
 
 
 def test_the_scan_sees_the_known_types() -> None:
@@ -147,22 +152,22 @@ def test_the_scan_sees_the_known_types() -> None:
         "door_window_pause",
         "occupancy_home",
         "entity_health",
-    } <= SENT_TYPES
-    assert len(SITES) >= 15
+    } <= _scanned()[3]
+    assert len(_scanned()[0]) >= 15
 
 
 def test_every_notification_type_is_readable_by_the_guard() -> None:
-    assert not PROBLEMS, PROBLEMS
+    assert not _scanned()[1], _scanned()[1]
 
 
 def test_only_the_filtered_sender_and_the_briefing_call_the_notify_domain() -> None:
     """A notice sent straight to ``notify.*`` would skip every switch."""
-    bad = [c for c in DOMAIN_CALLERS if c.rsplit(" in ", 1)[1] not in _NOTIFY_SENDERS]
+    bad = [c for c in _scanned()[2] if c.rsplit(" in ", 1)[1] not in _NOTIFY_SENDERS]
     assert not bad, bad
 
 
 def test_every_sent_type_has_a_switch_or_is_always_on() -> None:
-    missing = sorted(t for t in SENT_TYPES if t not in NOTIFICATION_SWITCHES and t not in NOTIFICATION_ALWAYS_ON)
+    missing = sorted(t for t in _scanned()[3] if t not in NOTIFICATION_SWITCHES and t not in NOTIFICATION_ALWAYS_ON)
     assert not missing, (
         f"notification types sent with no Settings switch and not in NOTIFICATION_ALWAYS_ON: {missing}."
         " Add a push_/email_ switch (const.NOTIFICATION_SWITCHES, CONFIG_METADATA, config_flow notifications step,"
@@ -171,7 +176,7 @@ def test_every_sent_type_has_a_switch_or_is_always_on() -> None:
 
 
 def test_every_channel_used_has_its_switch() -> None:
-    for site in SITES:
+    for site in _scanned()[0]:
         if site.type in NOTIFICATION_ALWAYS_ON:
             continue
         push_key, email_key = NOTIFICATION_SWITCHES[site.type]
@@ -182,12 +187,13 @@ def test_every_channel_used_has_its_switch() -> None:
 
 def test_no_switch_without_a_sender_and_no_overlap() -> None:
     assert not (set(NOTIFICATION_SWITCHES) & NOTIFICATION_ALWAYS_ON)
-    stale = set(NOTIFICATION_SWITCHES) - SENT_TYPES - _SENT_DIRECTLY
+    stale = set(NOTIFICATION_SWITCHES) - _scanned()[3] - _SENT_DIRECTLY
     assert not stale, f"switches for types nothing sends: {sorted(stale)}"
     # An email switch only where some call actually emails that type (no dead switch in Settings).
     for t, (_, email_key) in NOTIFICATION_SWITCHES.items():
         if email_key is not None and t not in _SENT_DIRECTLY:
-            assert any(s.emails for s in SITES if s.type == t), f"{email_key} switches an email that is never sent"
+            sends_email = any(s.emails for s in _scanned()[0] if s.type == t)
+            assert sends_email, f"{email_key} switches an email that is never sent"
 
 
 def _switch_keys() -> list[str]:

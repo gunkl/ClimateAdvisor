@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "لا شيء، قيد الاستخدام دائمًا",
   "settings.rooms.balance": "الموازنة",
   "settings.rooms.balance_entity": "إشارة تشغيل/إيقاف الموازنة",
-  "settings.rooms.not_used": "غير مستخدم"
+  "settings.rooms.not_used": "غير مستخدم",
+  "settings.rooms.fireplace": "فيها المدفأة",
+  "settings.rooms.fireplace_value": "{has, select, yes {نعم} other {لا}}"
 }

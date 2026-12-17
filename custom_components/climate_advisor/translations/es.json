@@ -318,7 +318,8 @@
           "room_drives": "Dirige el termostato",
           "room_when": "Cuándo dirige",
           "room_schedule_start": "Inicio del horario",
-          "room_schedule_end": "Fin del horario"
+          "room_schedule_end": "Fin del horario",
+          "room_fireplace": "Tiene la chimenea"
         },
         "data_description": {
           "room_name": "Un nombre corto, como «Despacho», de hasta {max_len} caracteres y distinto de tus otras habitaciones.",
@@ -331,7 +332,8 @@
           "room_drives": "Solo consejos, o deja que esta habitación dirija la calefacción, la refrigeración o ambas. El sensor principal de la zona sigue decidiendo cuándo calentar o enfriar.",
           "room_when": "Siempre, según un horario, durante el periodo de sueño o mientras la habitación está en uso (su señal de uso está encendida). Vacío significa siempre. Una habitación que dirige la calefacción y la refrigeración durante el sueño es el sensor del dormitorio.",
           "room_schedule_start": "Para «Con un horario»: cuándo empieza a dirigir.",
-          "room_schedule_end": "Para «Con un horario»: cuándo deja de dirigir. Puede ser después de medianoche."
+          "room_schedule_end": "Para «Con un horario»: cuándo deja de dirigir. Puede ser después de medianoche.",
+          "room_fireplace": "Actívalo para la habitación donde está tu chimenea o estufa de leña. Mientras arde el fuego, y hasta que esta habitación vuelva a estar cerca del sensor principal (como máximo 6 horas después), no dirige el termostato ni cuenta para el equilibrado, para que las demás habitaciones mantengan la casa confortable. Pon en esta habitación un sensor de temperatura lejos de la chimenea, fuera de su calor directo. Si no se marca ninguna habitación, se usa la habitación cuyo sensor es el sensor de la habitación de la chimenea."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Dirige el termostato",
           "room_when": "Cuándo dirige",
           "room_schedule_start": "Inicio del horario",
-          "room_schedule_end": "Fin del horario"
+          "room_schedule_end": "Fin del horario",
+          "room_fireplace": "Tiene la chimenea"
         },
         "data_description": {
           "room_name": "Un nombre corto, como «Despacho», de hasta {max_len} caracteres y distinto de tus otras habitaciones.",
@@ -363,7 +366,8 @@
           "room_drives": "Solo consejos, o deja que esta habitación dirija la calefacción, la refrigeración o ambas. El sensor principal de la zona sigue decidiendo cuándo calentar o enfriar.",
           "room_when": "Siempre, según un horario, durante el periodo de sueño o mientras la habitación está en uso (su señal de uso está encendida). Vacío significa siempre. Una habitación que dirige la calefacción y la refrigeración durante el sueño es el sensor del dormitorio.",
           "room_schedule_start": "Para «Con un horario»: cuándo empieza a dirigir.",
-          "room_schedule_end": "Para «Con un horario»: cuándo deja de dirigir. Puede ser después de medianoche."
+          "room_schedule_end": "Para «Con un horario»: cuándo deja de dirigir. Puede ser después de medianoche.",
+          "room_fireplace": "Actívalo para la habitación donde está tu chimenea o estufa de leña. Mientras arde el fuego, y hasta que esta habitación vuelva a estar cerca del sensor principal (como máximo 6 horas después), no dirige el termostato ni cuenta para el equilibrado, para que las demás habitaciones mantengan la casa confortable. Pon en esta habitación un sensor de temperatura lejos de la chimenea, fuera de su calor directo. Si no se marca ninguna habitación, se usa la habitación cuyo sensor es el sensor de la habitación de la chimenea."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Elige una hora de inicio y una de fin distintas.",
       "room_occupancy_required": "Elige la señal de uso de la habitación.",
       "room_offset_large_warning": "Un solo termostato calienta y enfría todas las habitaciones, así que un desfase tan grande puede dejar otras habitaciones demasiado calientes o demasiado frías. Envía de nuevo para conservarlo.",
-      "room_sleep_duplicate": "Otra habitación ya dirige la calefacción y la refrigeración durante el sueño. Solo una habitación puede ser el sensor del dormitorio."
+      "room_sleep_duplicate": "Otra habitación ya dirige la calefacción y la refrigeración durante el sueño. Solo una habitación puede ser el sensor del dormitorio.",
+      "room_fireplace_duplicate": "Otra habitación ya tiene la chimenea. Solo una habitación puede tenerla."
     }
   },
   "issues": {

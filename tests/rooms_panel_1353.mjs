@@ -432,6 +432,14 @@ await check("steering: a point with no recorded push is left unshaded with a not
   }
 });
 
+await check('steering on with the fireplace room left out (Issue #1920): its row says so', async () => {
+  const b = await boot();
+  const groups = { heating: Object.assign(group(64.0, 68.0, ['a'], ['a']), { excluded_ids: ['b'] }), cooling: group(74.0, 76.0, ['c'], ['c']) };
+  const text = plain(b.rooms.html(payload(steerRooms, { steering: steer({ groups }) })));
+  assert.match(text, /Kitchen Heating Normal No -2\.0°F Left out while the fire burns/, text);
+  assert.match(text, /Living Heating High Yes 0\.0°F Steering/, text);
+});
+
 await check('steering off: every reason reads as a plain sentence, never a code, and no room is marked as steering', async () => {
   const b = await boot();
   const expected = {
@@ -443,6 +451,7 @@ await check('steering off: every reason reads as a plain sentence, never a code,
     debounce: /has just opened/, fireplace: /the fireplace is burning/, stand_down: /something else has the thermostat/,
     no_reading: /the room sensors are not reporting/, ending: /being taken off the thermostat/,
     bedroom_sensor: /the bedroom sensor steers during sleep/, no_room_now: /no room is set to steer at this time/,
+    fireplace_room: /the fireplace room is left out while the fire burns/,
     no_room_counts: /no room counts right now/, starting: /waiting for Climate Advisor's next heating or cooling setting/,
     some_new_code: /something else has the thermostat/,
   };

@@ -318,7 +318,8 @@
           "room_drives": "Guida il termostato",
           "room_when": "Quando guida",
           "room_schedule_start": "Inizio della programmazione",
-          "room_schedule_end": "Fine della programmazione"
+          "room_schedule_end": "Fine della programmazione",
+          "room_fireplace": "Ha il camino"
         },
         "data_description": {
           "room_name": "Un nome breve come «Studio», al massimo {max_len} caratteri, diverso dalle altre stanze.",
@@ -331,7 +332,8 @@
           "room_drives": "Solo consigli, oppure lascia che questa stanza guidi il riscaldamento, il raffrescamento o entrambi. Il sensore principale della zona decide sempre quando riscaldare o raffrescare.",
           "room_when": "Sempre, secondo un programma, durante il periodo di sonno o mentre la stanza è in uso (il suo segnale di utilizzo è acceso). Vuoto significa sempre. Una stanza che guida riscaldamento e raffrescamento durante il sonno è il sensore della camera da letto.",
           "room_schedule_start": "Per «Secondo una programmazione»: quando inizia a guidare.",
-          "room_schedule_end": "Per «Secondo una programmazione»: quando smette di guidare. Può essere dopo mezzanotte."
+          "room_schedule_end": "Per «Secondo una programmazione»: quando smette di guidare. Può essere dopo mezzanotte.",
+          "room_fireplace": "Attiva per la stanza in cui si trova il camino o la stufa a legna. Finché il fuoco arde, e finché questa stanza non torna vicina al sensore principale (al massimo 6 ore dopo), non regola il termostato e non conta per il bilanciamento, così le altre stanze mantengono la casa confortevole. Metti in questa stanza un sensore di temperatura lontano dal camino, fuori dal suo calore diretto. Se nessuna stanza è scelta, vale la stanza il cui sensore è il sensore della stanza del camino."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Guida il termostato",
           "room_when": "Quando guida",
           "room_schedule_start": "Inizio della programmazione",
-          "room_schedule_end": "Fine della programmazione"
+          "room_schedule_end": "Fine della programmazione",
+          "room_fireplace": "Ha il camino"
         },
         "data_description": {
           "room_name": "Un nome breve come «Studio», al massimo {max_len} caratteri, diverso dalle altre stanze.",
@@ -363,7 +366,8 @@
           "room_drives": "Solo consigli, oppure lascia che questa stanza guidi il riscaldamento, il raffrescamento o entrambi. Il sensore principale della zona decide sempre quando riscaldare o raffrescare.",
           "room_when": "Sempre, secondo un programma, durante il periodo di sonno o mentre la stanza è in uso (il suo segnale di utilizzo è acceso). Vuoto significa sempre. Una stanza che guida riscaldamento e raffrescamento durante il sonno è il sensore della camera da letto.",
           "room_schedule_start": "Per «Secondo una programmazione»: quando inizia a guidare.",
-          "room_schedule_end": "Per «Secondo una programmazione»: quando smette di guidare. Può essere dopo mezzanotte."
+          "room_schedule_end": "Per «Secondo una programmazione»: quando smette di guidare. Può essere dopo mezzanotte.",
+          "room_fireplace": "Attiva per la stanza in cui si trova il camino o la stufa a legna. Finché il fuoco arde, e finché questa stanza non torna vicina al sensore principale (al massimo 6 ore dopo), non regola il termostato e non conta per il bilanciamento, così le altre stanze mantengono la casa confortevole. Metti in questa stanza un sensore di temperatura lontano dal camino, fuori dal suo calore diretto. Se nessuna stanza è scelta, vale la stanza il cui sensore è il sensore della stanza del camino."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Scegli un orario di inizio e uno di fine diversi.",
       "room_occupancy_required": "Scegli il segnale di utilizzo della stanza.",
       "room_offset_large_warning": "Un solo termostato scalda e raffresca tutte le stanze, quindi uno scostamento così grande può lasciare altre stanze troppo calde o troppo fredde. Invia di nuovo per mantenerlo.",
-      "room_sleep_duplicate": "Un’altra stanza guida già riscaldamento e raffrescamento durante il sonno. Solo una stanza può essere il sensore della camera da letto."
+      "room_sleep_duplicate": "Un’altra stanza guida già riscaldamento e raffrescamento durante il sonno. Solo una stanza può essere il sensore della camera da letto.",
+      "room_fireplace_duplicate": "Un'altra stanza ha già il camino. Solo una stanza può averlo."
     }
   },
   "issues": {

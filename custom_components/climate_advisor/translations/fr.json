@@ -318,7 +318,8 @@
           "room_drives": "Pilote le thermostat",
           "room_when": "Quand il pilote",
           "room_schedule_start": "Début du programme",
-          "room_schedule_end": "Fin du programme"
+          "room_schedule_end": "Fin du programme",
+          "room_fireplace": "Contient la cheminée"
         },
         "data_description": {
           "room_name": "Un nom court, par exemple « Bureau », de {max_len} caractères au maximum, différent de vos autres pièces.",
@@ -331,7 +332,8 @@
           "room_drives": "Conseils seulement, ou laissez cette pièce piloter le chauffage, la climatisation ou les deux. Le capteur principal de la zone décide toujours quand chauffer ou refroidir.",
           "room_when": "Toujours, selon un programme, pendant la période de sommeil ou quand la pièce est occupée (son signal d’occupation est allumé). Vide signifie toujours. Une pièce qui pilote le chauffage et la climatisation pendant le sommeil est le capteur de la chambre.",
           "room_schedule_start": "Pour « Selon un programme » : quand le pilotage commence.",
-          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit."
+          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit.",
+          "room_fireplace": "Activez pour la pièce où se trouve votre cheminée ou poêle à bois. Pendant que le feu brûle, et jusqu'à ce que cette pièce revienne près du capteur principal (au plus 6 heures après), elle ne pilote pas le thermostat et ne compte pas pour l'équilibrage, afin que les autres pièces gardent la maison confortable. Donnez à cette pièce un capteur de température placé loin de la cheminée, hors de sa chaleur directe. Si aucune pièce n'est choisie, la pièce dont le capteur est le capteur de la pièce de la cheminée est utilisée."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Pilote le thermostat",
           "room_when": "Quand il pilote",
           "room_schedule_start": "Début du programme",
-          "room_schedule_end": "Fin du programme"
+          "room_schedule_end": "Fin du programme",
+          "room_fireplace": "Contient la cheminée"
         },
         "data_description": {
           "room_name": "Un nom court, par exemple « Bureau », de {max_len} caractères au maximum, différent de vos autres pièces.",
@@ -363,7 +366,8 @@
           "room_drives": "Conseils seulement, ou laissez cette pièce piloter le chauffage, la climatisation ou les deux. Le capteur principal de la zone décide toujours quand chauffer ou refroidir.",
           "room_when": "Toujours, selon un programme, pendant la période de sommeil ou quand la pièce est occupée (son signal d’occupation est allumé). Vide signifie toujours. Une pièce qui pilote le chauffage et la climatisation pendant le sommeil est le capteur de la chambre.",
           "room_schedule_start": "Pour « Selon un programme » : quand le pilotage commence.",
-          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit."
+          "room_schedule_end": "Pour « Selon un programme » : quand le pilotage s’arrête. Peut être après minuit.",
+          "room_fireplace": "Activez pour la pièce où se trouve votre cheminée ou poêle à bois. Pendant que le feu brûle, et jusqu'à ce que cette pièce revienne près du capteur principal (au plus 6 heures après), elle ne pilote pas le thermostat et ne compte pas pour l'équilibrage, afin que les autres pièces gardent la maison confortable. Donnez à cette pièce un capteur de température placé loin de la cheminée, hors de sa chaleur directe. Si aucune pièce n'est choisie, la pièce dont le capteur est le capteur de la pièce de la cheminée est utilisée."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Choisissez une heure de début et une heure de fin différentes.",
       "room_occupancy_required": "Choisissez le signal d’occupation de la pièce.",
       "room_offset_large_warning": "Un seul thermostat chauffe et refroidit toutes les pièces : un décalage aussi grand peut laisser d’autres pièces trop chaudes ou trop froides. Validez à nouveau pour conserver ce choix.",
-      "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre."
+      "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre.",
+      "room_fireplace_duplicate": "Une autre pièce contient déjà la cheminée. Une seule pièce peut l'avoir."
     }
   },
   "issues": {

@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "없음, 항상 사용 중",
   "settings.rooms.balance": "균형 조절",
   "settings.rooms.balance_entity": "균형 조절 켜기/끄기 신호",
-  "settings.rooms.not_used": "사용 안 함"
+  "settings.rooms.not_used": "사용 안 함",
+  "settings.rooms.fireplace": "벽난로가 있는 방",
+  "settings.rooms.fireplace_value": "{has, select, yes {예} other {아니요}}"
 }

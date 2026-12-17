@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Nessuno, sempre in uso",
   "settings.rooms.balance": "Bilanciamento",
   "settings.rooms.balance_entity": "Segnale acceso/spento del bilanciamento",
-  "settings.rooms.not_used": "Non usato"
+  "settings.rooms.not_used": "Non usato",
+  "settings.rooms.fireplace": "Ha il camino",
+  "settings.rooms.fireplace_value": "{has, select, yes {Sì} other {No}}"
 }

@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Нет, всегда используется",
   "settings.rooms.balance": "Выравнивание",
   "settings.rooms.balance_entity": "Сигнал вкл./выкл. выравнивания",
-  "settings.rooms.not_used": "Не используется"
+  "settings.rooms.not_used": "Не используется",
+  "settings.rooms.fireplace": "Есть камин",
+  "settings.rooms.fireplace_value": "{has, select, yes {Да} other {Нет}}"
 }

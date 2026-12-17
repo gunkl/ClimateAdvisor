@@ -658,6 +658,32 @@ Display only: nothing here changes how the rooms steer, and the card has no writ
   entities, the line shows the 2 °F step and the cap, away and observe only named, rooms with no reading, advice-only
   rooms with no section).
 
+## The fireplace room (Issue #1920, as built in 1.0.54)
+
+Occupant view: a fire warms its own room far more than the rest of the house; while that room kept steering, its high
+reading held the thermostat back and the other rooms cooled. Now the fireplace room is left out while the fire burns.
+
+- **Which room** (one-way, owner approved): an optional stored room field `fireplace` (bool, stored only as `True`;
+  absent reads as False, so every older room is "no"). The Rooms form shows it as **Has the fireplace**; only one room
+  may have it (`room_fireplace_duplicate`). With none marked, the room whose sensor equals the zone's
+  `fireplace_room_sensor` is the fireplace room (`rooms.fire_room`). An older release ignores the field.
+- **When it is left out** (`ClimateAdvisorCoordinator.fire_room_excluded_id`): while the fireplace session is on and
+  for its after-heat tail, the same rule as the learning mask (`FireplaceSession.masks_learning`): until the room is
+  within `TAIL_CONVERGED_F` (1 °F) of the main sensor, at most `TAIL_MAX_S` (6 h), or `TAIL_FIXED_S` (4 h) when the
+  room reads nothing. The tail is judged on the fireplace room's own sensor (with no fireplace room, on the Fireplace
+  Room Sensor, as before). The coordinator mirrors the id into the engine on every fireplace step
+  (`AutomationEngine.set_fire_room_excluded`).
+- **Steering** (`room_steering.group_reading(excluded=...)`): the room is left out of both groups (no reading,
+  priority or average) and listed in the group's `excluded_ids`. With no other room counting, the rooms' context ends
+  and the thermostat follows its normal target, as with no reading; the Rooms card and the API say
+  `fireplace_room`, and the room's row reads "Left out while the fire burns". With Fire Holds Heating at Away on, the
+  loop's `fireplace` stand-down still applies first.
+- **Balancing**: the blower learning's spread is worked out without the room (`BlowerBalanceLive.spread_f`), and a
+  run whose room set changes mid-run, or whose quiet stretch has another set, is not measured (`Sample.left_out`).
+  The register advice (`room_balance.build_room_balance(fire_room_id=)`) does not count the room's samples on chart
+  rows whose `learn_excl` holds `fireplace`. The fireplace's own blower circulation is unchanged.
+- **Tests:** `tests/test_fire_room_steering_1920.py`.
+
 ## Not in R3a
 
 - Room readings in control, learning, the sleep offset loop or recalibration.

@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "Geen, altijd in gebruik",
   "settings.rooms.balance": "Balanceren",
   "settings.rooms.balance_entity": "Aan/uit-signaal voor balanceren",
-  "settings.rooms.not_used": "Niet gebruikt"
+  "settings.rooms.not_used": "Niet gebruikt",
+  "settings.rooms.fireplace": "Heeft de open haard",
+  "settings.rooms.fireplace_value": "{has, select, yes {Ja} other {Nee}}"
 }

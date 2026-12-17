@@ -10,7 +10,8 @@ Occupant view: a zone whose rooms steer gets five entities a damper automation c
 * **Normal comfort target**: what the thermostat would hold without the steering offset (separate from the raised or
   lowered setpoint the thermostat shows).
 * **Room steering active** (on/off): Climate Advisor is steering on the rooms now. Off whenever it is not: observe
-  only, no room active or reading, a stand-down (occupant change, fireplace, away, door/window, fan ...), the sleep
+  only, no room active or reading (the fireplace room is left out while the fire burns, Issue #1920), a stand-down
+  (occupant change, fireplace, away, door/window, fan ...), the sleep
   window with a bedroom sensor, or after a restart until the loop has the rooms in hand. One safe-state signal: off =
   let the dampers go back to their normal policy.
 
@@ -324,6 +325,7 @@ STEERING_REASONS = (
     "no_reading",
     "ending",
     "bedroom_sensor",
+    "fireplace_room",
     "no_room_now",
     "no_room_counts",
     "starting",
@@ -389,6 +391,9 @@ def steering_reason(snap: SteeringSnapshot) -> str | None:
         return "bedroom_sensor"
     group = _group_in_view(snap)
     groups = [snap.heating if group == GROUP_HEATING else snap.cooling] if group else [snap.heating, snap.cooling]
+    if not any(g.used_ids for g in groups) and any(g.excluded_ids for g in groups):
+        # Issue #1920: the fireplace room is left out while the fire burns, and no other room counts
+        return "fireplace_room"
     if not any(g.active_ids for g in groups):
         return "no_room_now"
     if not any(g.used_ids for g in groups):
@@ -402,6 +407,7 @@ def _group_block(group: GroupReading, target_f: float | None, unit: str) -> dict
         "target": display_temp(target_f, unit),
         "active_ids": list(group.active_ids),
         "used_ids": list(group.used_ids),
+        "excluded_ids": list(group.excluded_ids),  # Issue #1920: the fireplace room while it is left out
     }
 
 

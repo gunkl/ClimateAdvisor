@@ -579,7 +579,7 @@ from .room_balance import LiveRoom
 from .room_steering import uses_room_steering
 from .room_targets import ComfortTally, restored_tally, room_comfort_from_state, room_comfort_to_state
 from .room_tracker import RoomDemandTracker, read_room_temps_f
-from .rooms import main_indoor_entity, stored_rooms
+from .rooms import fire_room, main_indoor_entity, stored_rooms
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -8953,12 +8953,46 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return isinstance(live, BlowerBalanceLive) and live.run is not None
 
     def _fireplace_push_engine(self) -> None:
-        """Mirror the session into the engine (the lockout, Climate Advisor's blower circulation)."""
+        """Mirror the session into the engine (the lockout, Climate Advisor's blower circulation, and the fireplace room
+        left out of room steering, Issue #1920)."""
         engine = getattr(self, "automation_engine", None)
         if engine is not None:
             engine.set_fireplace_state(
                 lock=self._fireplace_session().active, circulating=self._fireplace_session().blower_on
             )
+            setter = getattr(engine, "set_fire_room_excluded", None)
+            if callable(setter):
+                setter(self.fire_room_excluded_id())
+
+    def _fire_room(self) -> Mapping[str, Any] | None:
+        """Issue #1920: the room the fireplace is in (the room marked "Has the fireplace", else the room whose sensor is
+        the Fireplace Room Sensor), or None."""
+        return fire_room(stored_rooms(self._fireplace_config()), self._fireplace_room_entity())
+
+    def _fireplace_tail_entity(self) -> str | None:
+        """The sensor the fire's after-heat is judged on: the fireplace room's own sensor (Issue #1920), else the
+        Fireplace Room Sensor. Unchanged for a zone with no room marked: its fire room is the Fireplace Room
+        Sensor's."""
+        room = self._fire_room()
+        sensor = room.get("sensor") if room is not None else None
+        if isinstance(sensor, str) and sensor:
+            return sensor
+        return self._fireplace_room_entity()
+
+    def fire_room_excluded_id(self, now: datetime | None = None) -> str | None:
+        """Issue #1920: the fireplace room's id while it is left out of room steering and blower balancing, else None.
+
+        Left out while the fire burns and for the after-heat that follows: until the room is back within about 1 °F of
+        the main sensor, at most 6 hours (the learning tail, ``FireplaceSession.masks_learning``, one rule for both).
+        Never raises."""
+        try:
+            room = self._fire_room()
+            if room is None or not self._fireplace_masks_learning(now or dt_util.now()):
+                return None
+            return str(room.get("id"))
+        except Exception:  # noqa: BLE001 - a lookup failure leaves every room in
+            _LOGGER.debug("fireplace room lookup failed", exc_info=True)
+            return None
 
     def _fireplace_read_signal(self) -> bool | None:
         """The signal now: True / False, None when it is missing or unavailable."""
@@ -8970,7 +9004,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _fireplace_room_f(self) -> float | None:
         """The fireplace-room sensor in internal °F, None when unset or unreadable."""
-        entity = self._fireplace_room_entity()
+        return self._fireplace_sensor_f(self._fireplace_room_entity())
+
+    def _fireplace_sensor_f(self, entity: str | None) -> float | None:
+        """A fireplace sensor's reading in internal °F, None when unset or unreadable."""
         if entity is None:
             return None
         st = self.hass.states.get(entity)
@@ -9082,14 +9119,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _fireplace_masks_learning(self, now: datetime) -> bool:
         """True while the fire burns or its learning tail runs (the room back within about 1 °F of the main sensor,
-        or ``TAIL_FIXED_S`` without a room sensor). Never raises."""
+        or ``TAIL_FIXED_S`` without a room reading). The room is the fireplace room (Issue #1920, ``_fire_room``) when
+        the zone has one, else the Fireplace Room Sensor. Never raises."""
         session = getattr(self, "_fireplace", None)
         if not isinstance(session, FireplaceSession) or (not session.active and session.off_at is None):
             return False
-        has_room = self._fireplace_room_entity() is not None
+        tail_entity = self._fireplace_tail_entity()  # Issue #1920: the fireplace room's own sensor when it has one
+        has_room = tail_entity is not None
         return session.masks_learning(
             now,
-            room_f=self._fireplace_room_f() if has_room else None,
+            room_f=self._fireplace_sensor_f(tail_entity) if has_room else None,
             main_f=self._fireplace_main_f() if has_room else None,
             has_room_sensor=has_room,
         )
@@ -12707,6 +12746,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         tracker = self.room_tracker
         zone_rooms = stored_rooms(self.config)
+        fire = fire_room(zone_rooms, self.config.get(CONF_FIREPLACE_ROOM_SENSOR))
         live: dict[str, LiveRoom] = {}
         for room in zone_rooms:
             reading = tracker.reading(str(room["id"])) if tracker is not None else None
@@ -12726,6 +12766,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "unit": self.config.get("temp_unit", "fahrenheit"),
             "zone_hvac_action": self._read_chart_hvac_action() or None,
             "now": dt_util.now(),
+            # Issue #1920: the fireplace room (its samples while the fire burned are not counted in its advice)
+            "fire_room_id": str(fire["id"]) if fire is not None else None,
             "window_fn": self._chart_log.rows_between,
             "raw_fn": self._chart_log.raw_entries,
         }

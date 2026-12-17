@@ -363,5 +363,7 @@
   "settings.rooms.in_use_always": "कोई नहीं, हमेशा उपयोग में",
   "settings.rooms.balance": "संतुलन",
   "settings.rooms.balance_entity": "संतुलन चालू/बंद संकेत",
-  "settings.rooms.not_used": "उपयोग नहीं"
+  "settings.rooms.not_used": "उपयोग नहीं",
+  "settings.rooms.fireplace": "इसमें फ़ायरप्लेस है",
+  "settings.rooms.fireplace_value": "{has, select, yes {हाँ} other {नहीं}}"
 }

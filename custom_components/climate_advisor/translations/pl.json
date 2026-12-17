@@ -318,7 +318,8 @@
           "room_drives": "Steruje termostatem",
           "room_when": "Kiedy steruje",
           "room_schedule_start": "Początek harmonogramu",
-          "room_schedule_end": "Koniec harmonogramu"
+          "room_schedule_end": "Koniec harmonogramu",
+          "room_fireplace": "Ma kominek"
         },
         "data_description": {
           "room_name": "Krótka nazwa, np. „Gabinet”, do {max_len} znaków, inna niż nazwy pozostałych pomieszczeń.",
@@ -331,7 +332,8 @@
           "room_drives": "Tylko porady albo pozwól temu pokojowi sterować ogrzewaniem, chłodzeniem lub obydwoma. O tym, kiedy grzać lub chłodzić, nadal decyduje główny czujnik strefy.",
           "room_when": "Zawsze, według harmonogramu, w czasie snu albo gdy pomieszczenie jest używane (jego sygnał używania jest włączony). Puste oznacza zawsze. Pomieszczenie, które w czasie snu steruje ogrzewaniem i chłodzeniem, jest czujnikiem sypialni.",
           "room_schedule_start": "Dla „Według harmonogramu”: kiedy zaczyna sterować.",
-          "room_schedule_end": "Dla „Według harmonogramu”: kiedy przestaje sterować. Może być po północy."
+          "room_schedule_end": "Dla „Według harmonogramu”: kiedy przestaje sterować. Może być po północy.",
+          "room_fireplace": "Włącz dla pokoju, w którym jest kominek lub piec na drewno. Gdy ogień się pali i dopóki ten pokój nie wróci blisko czujnika głównego (najwyżej 6 godzin później), nie steruje on termostatem i nie liczy się do równoważenia, aby pozostałe pokoje utrzymały komfort w domu. Daj temu pokojowi czujnik temperatury umieszczony z dala od kominka, poza jego bezpośrednim ciepłem. Gdy żaden pokój nie jest zaznaczony, używany jest pokój, którego czujnik jest czujnikiem pokoju z kominkiem."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Steruje termostatem",
           "room_when": "Kiedy steruje",
           "room_schedule_start": "Początek harmonogramu",
-          "room_schedule_end": "Koniec harmonogramu"
+          "room_schedule_end": "Koniec harmonogramu",
+          "room_fireplace": "Ma kominek"
         },
         "data_description": {
           "room_name": "Krótka nazwa, np. „Gabinet”, do {max_len} znaków, inna niż nazwy pozostałych pomieszczeń.",
@@ -363,7 +366,8 @@
           "room_drives": "Tylko porady albo pozwól temu pokojowi sterować ogrzewaniem, chłodzeniem lub obydwoma. O tym, kiedy grzać lub chłodzić, nadal decyduje główny czujnik strefy.",
           "room_when": "Zawsze, według harmonogramu, w czasie snu albo gdy pomieszczenie jest używane (jego sygnał używania jest włączony). Puste oznacza zawsze. Pomieszczenie, które w czasie snu steruje ogrzewaniem i chłodzeniem, jest czujnikiem sypialni.",
           "room_schedule_start": "Dla „Według harmonogramu”: kiedy zaczyna sterować.",
-          "room_schedule_end": "Dla „Według harmonogramu”: kiedy przestaje sterować. Może być po północy."
+          "room_schedule_end": "Dla „Według harmonogramu”: kiedy przestaje sterować. Może być po północy.",
+          "room_fireplace": "Włącz dla pokoju, w którym jest kominek lub piec na drewno. Gdy ogień się pali i dopóki ten pokój nie wróci blisko czujnika głównego (najwyżej 6 godzin później), nie steruje on termostatem i nie liczy się do równoważenia, aby pozostałe pokoje utrzymały komfort w domu. Daj temu pokojowi czujnik temperatury umieszczony z dala od kominka, poza jego bezpośrednim ciepłem. Gdy żaden pokój nie jest zaznaczony, używany jest pokój, którego czujnik jest czujnikiem pokoju z kominkiem."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Wybierz różne godziny rozpoczęcia i zakończenia.",
       "room_occupancy_required": "Wybierz sygnał używania pomieszczenia.",
       "room_offset_large_warning": "Jeden termostat grzeje i chłodzi wszystkie pomieszczenia, więc tak duże przesunięcie może zostawić inne pomieszczenia zbyt ciepłe lub zbyt zimne. Zatwierdź ponownie, aby to zachować.",
-      "room_sleep_duplicate": "Inny pokój już steruje ogrzewaniem i chłodzeniem w czasie snu. Tylko jeden pokój może być czujnikiem sypialni."
+      "room_sleep_duplicate": "Inny pokój już steruje ogrzewaniem i chłodzeniem w czasie snu. Tylko jeden pokój może być czujnikiem sypialni.",
+      "room_fireplace_duplicate": "Inny pokój ma już kominek. Tylko jeden pokój może go mieć."
     }
   },
   "issues": {

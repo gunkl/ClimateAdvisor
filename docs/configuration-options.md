@@ -212,6 +212,7 @@ Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids'
 | **When it steers** `room_when` | When a steering room counts. Empty means always. "While in use" needs the room's **In use signal**. A room set to steer heating and cooling during sleep is the zone's bedroom sensor. | Always | Always, On a schedule, During sleep, While in use |
 | **Schedule start** `room_schedule_start` | For "On a schedule": the local time steering starts. | Blank | A time |
 | **Schedule end** `room_schedule_end` | For "On a schedule": the local time steering stops. It can be after midnight, and must differ from the start. | Blank | A time |
+| **Has the fireplace** `room_fireplace` | Turn on for the room your fireplace or wood stove is in. While the fire burns, and until this room is back within about 1 °F of the main sensor (at most 6 hours after the fire goes out), the room does not steer the thermostat and does not count for blower balancing or its register advice, so the other rooms keep the home comfortable. See [The fireplace room](#the-fireplace-room-issue-1920). Give this room its own temperature sensor placed away from the fireplace, out of its direct heat. With no room set, the room whose temperature sensor is the **Fireplace Room Sensor** counts as the fireplace room. Only one room can have it. | Off | On, Off |
 | **Delete this room** `delete_room` | Turn on and submit to delete the room you are editing. Shown only when editing. | Off | On, Off |
 
 ### Room settings (Issue #1587)
@@ -240,6 +241,21 @@ A room set to steer makes Climate Advisor adjust the thermostat for that room, t
 - **With a main sensor away from the thermostat** ([Main Sensor Location](#main-sensor-location-issue-1838)): heating steers on the colder of the main sensor and the heating group, cooling on the warmer of the main sensor and the cooling group.
 - **At night** a bedroom sensor that reads keeps the sleep window, exactly as before, and the rooms wait.
 - A room sensor that stops reporting is left out; with no room left, the thermostat goes back to the plain comfort temperature.
+- **The fireplace room is left out while the fire burns** (since 1.0.54), so the other rooms steer. See [The fireplace room](#the-fireplace-room-issue-1920).
+
+#### The fireplace room (Issue #1920)
+
+A fire warms its own room far more than the rest of the house. If that room kept steering, its high reading would hold the thermostat back and the other rooms would cool. So while the fireplace signal is on, the fireplace room is left out:
+
+- it does not steer heating or cooling, and does not count for priority or the group's average: the other rooms steer;
+- if it is the only steering room that would count, room steering stands down and the thermostat follows its normal comfort target, as when no room has a reading. The Rooms card says "the fireplace room is left out while the fire burns";
+- it is left out of blower balancing too: the rooms' spread is worked out without it, blower runs are measured on the other rooms, and its register advice ignores the time the fire burned. The blower that spreads the fire's heat (**Blower Spreads Fire Heat**) works as before.
+
+The room comes back once it is within about 1 °F of the main sensor after the fire goes out, or 6 hours after at most. If its sensor gives no reading, it comes back 4 hours after the fire goes out. This is the same after-heat time that keeps the fire out of thermal learning.
+
+The fireplace room is the room with **Has the fireplace** turned on; with none, the room whose sensor is the **Fireplace Room Sensor**. For the best result give that room a temperature sensor of its own placed away from the fireplace, out of its direct heat, so its reading shows how warm the room feels rather than how hot the fire is.
+
+With **Fire Holds Heating at Away** on, room steering stands down entirely while the fire burns, as before.
 
 **The bedroom sensor is a room.** The zone's Sleep Indoor Temp Sensor is shown in the Rooms list as a room that steers heating and cooling during sleep (a room you had already set to steer with that sensor keeps its own settings). Editing that room, or setting another room that way, changes the Sleep Indoor Temp Sensor too, and the other way round. Only one room can be the bedroom sensor.
 
@@ -522,7 +538,8 @@ Checked against seven real evening fires in one house: each was recognised 41-65
 - the house is not cooled, and Climate Advisor starts no fan;
 - the whole-house fan stays off, for safety: Climate Advisor turns it off when the fire is lit and every time it is turned on during the fire, including by you, and tells you each time;
 - with a **Fireplace Room Sensor** and forced-air heating, the furnace blower runs while the fire room is 3 °F or more above the main sensor and stops when it is within 1 °F, to spread the fire's heat; if you change the blower yourself during the fire, Climate Advisor leaves it to you until the fire ends. Without a Fireplace Room Sensor, or with **Blower Spreads Fire Heat** off, the blower is not run for the fire. Turning that setting off during a fire stops the blower Climate Advisor started for it (one you started yourself is left alone); turning it on lets the blower start within a few minutes when the room is warm enough (Issue #1882);
-- thermal learning pauses for the fire and its after-heat (until the fire room is back within about 1 °F of the main sensor, or 4 hours without a room sensor);
+- thermal learning pauses for the fire and its after-heat (until the fire room is back within about 1 °F of the main sensor, at most 6 hours, or 4 hours when the room has no sensor or its sensor gives no reading). Since 1.0.54 the fire room is the room with **Has the fireplace** turned on, read on that room's own sensor; with none, the **Fireplace Room Sensor**;
+- the fireplace room is left out of room steering and blower balancing for the same time, so the rest of the home keeps steering and stays at temperature ([The fireplace room](#the-fireplace-room-issue-1920)). Tip: in Rooms, turn on **Has the fireplace** for that room and give it a temperature sensor placed away from the fireplace, out of its direct heat;
 - you get a notice when the room reaches the top of your comfort range, again 3 °F (1.5 °C) above it, then at most hourly while it keeps rising, and an alert at 85 °F (29.5 °C), repeated every 30 minutes until the room cools. The notices read the fire room sensor when set, else the main sensor.
 
 **Turning the fireplace off.** Climate Advisor never turns a fireplace on and never adjusts it. It turns it off in two cases, and tells you each time:

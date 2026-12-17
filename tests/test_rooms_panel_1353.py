@@ -64,7 +64,7 @@ def test_every_rooms_word_is_translated_with_the_same_arguments_in_every_languag
     # Analysis redesign: - 14 (cell, top_title, top_item, the two offset columns, steer.on/off/push/push_none,
     # note.clamped, history_note, history_push_none, chart_push_title/label) + 17 (gap, two row tags, the steering
     # sentence: steer.lab, 5 steer.now.*, 3 steer.why.*; steer.count, off_note, offset_def, legend, blower.learned)
-    assert len(en) == 115
+    assert len(en) == 117
     for lang in langs:
         cat = _catalog(lang)
         for key, english in en.items():

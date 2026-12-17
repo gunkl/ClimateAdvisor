@@ -418,6 +418,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "source_entity_conflict": _BLOCKS_SAVE,
     "fireplace_signal_is_control_entity": _BLOCKS_SAVE,
     "lockout_overlap": _BLOCKS_SAVE,
+    "room_fireplace_duplicate": _BLOCKS_SAVE,
     "room_name_duplicate": _BLOCKS_SAVE,
     "room_name_invalid": _BLOCKS_SAVE,
     "room_name_required": _BLOCKS_SAVE,

@@ -318,7 +318,8 @@
           "room_drives": "Termostatı yönlendirir",
           "room_when": "Ne zaman yönlendirir",
           "room_schedule_start": "Program başlangıcı",
-          "room_schedule_end": "Program bitişi"
+          "room_schedule_end": "Program bitişi",
+          "room_fireplace": "Şömine bu odada"
         },
         "data_description": {
           "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
@@ -331,7 +332,8 @@
           "room_drives": "Yalnızca öneri ya da bu oda ısıtmayı, soğutmayı veya ikisini birden yönlendirsin. Ne zaman ısıtılacağına veya soğutulacağına yine bölgenin ana sensörü karar verir.",
           "room_when": "Her zaman, programa göre, uyku saatlerinde ya da oda kullanımdayken (kullanımda sinyali açıkken). Boş, her zaman demektir. Uyku sırasında ısıtmayı ve soğutmayı yönlendiren oda, yatak odası sensörüdür.",
           "room_schedule_start": "\"Programa göre\" için: yönlendirmenin başladığı saat.",
-          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir."
+          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir.",
+          "room_fireplace": "Şöminenizin veya odun sobanızın bulunduğu oda için açın. Ateş yanarken ve bu oda yeniden ana sensöre yaklaşana kadar (en fazla 6 saat sonra), termostatı yönlendirmez ve dengelemede sayılmaz; böylece diğer odalar evi konforlu tutar. Bu odaya şömineden uzak, doğrudan ısısının dışında bir sıcaklık sensörü koyun. Hiçbir oda seçilmezse, sensörü şömine odası sensörü olan oda kullanılır."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Termostatı yönlendirir",
           "room_when": "Ne zaman yönlendirir",
           "room_schedule_start": "Program başlangıcı",
-          "room_schedule_end": "Program bitişi"
+          "room_schedule_end": "Program bitişi",
+          "room_fireplace": "Şömine bu odada"
         },
         "data_description": {
           "room_name": "\"Çalışma odası\" gibi kısa bir ad; en fazla {max_len} karakter ve diğer odalarınızdan farklı.",
@@ -363,7 +366,8 @@
           "room_drives": "Yalnızca öneri ya da bu oda ısıtmayı, soğutmayı veya ikisini birden yönlendirsin. Ne zaman ısıtılacağına veya soğutulacağına yine bölgenin ana sensörü karar verir.",
           "room_when": "Her zaman, programa göre, uyku saatlerinde ya da oda kullanımdayken (kullanımda sinyali açıkken). Boş, her zaman demektir. Uyku sırasında ısıtmayı ve soğutmayı yönlendiren oda, yatak odası sensörüdür.",
           "room_schedule_start": "\"Programa göre\" için: yönlendirmenin başladığı saat.",
-          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir."
+          "room_schedule_end": "\"Programa göre\" için: yönlendirmenin bittiği saat. Gece yarısından sonra olabilir.",
+          "room_fireplace": "Şöminenizin veya odun sobanızın bulunduğu oda için açın. Ateş yanarken ve bu oda yeniden ana sensöre yaklaşana kadar (en fazla 6 saat sonra), termostatı yönlendirmez ve dengelemede sayılmaz; böylece diğer odalar evi konforlu tutar. Bu odaya şömineden uzak, doğrudan ısısının dışında bir sıcaklık sensörü koyun. Hiçbir oda seçilmezse, sensörü şömine odası sensörü olan oda kullanılır."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Farklı bir başlangıç ve bitiş saati seçin.",
       "room_occupancy_required": "Odanın kullanımda sinyalini seçin.",
       "room_offset_large_warning": "Tek bir termostat tüm odaları ısıtır ve soğutur; bu yüzden bu kadar büyük bir kayma diğer odaları fazla sıcak ya da fazla soğuk bırakabilir. Korumak için yeniden gönderin.",
-      "room_sleep_duplicate": "Başka bir oda uykuda ısıtmayı ve soğutmayı zaten yönlendiriyor. Yalnızca bir oda yatak odası sensörü olabilir."
+      "room_sleep_duplicate": "Başka bir oda uykuda ısıtmayı ve soğutmayı zaten yönlendiriyor. Yalnızca bir oda yatak odası sensörü olabilir.",
+      "room_fireplace_duplicate": "Başka bir odada zaten şömine var. Şömine yalnızca bir odada olabilir."
     }
   },
   "issues": {

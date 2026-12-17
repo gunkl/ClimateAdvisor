@@ -318,7 +318,8 @@
           "room_drives": "Steers the thermostat",
           "room_when": "When it steers",
           "room_schedule_start": "Schedule start",
-          "room_schedule_end": "Schedule end"
+          "room_schedule_end": "Schedule end",
+          "room_fireplace": "Has the fireplace"
         },
         "data_description": {
           "room_name": "A short name such as \"Office\", up to {max_len} characters, different from your other rooms.",
@@ -331,7 +332,8 @@
           "room_drives": "Advice only, or let this room steer heating, cooling or both. The zone's main sensor still decides when to heat or cool.",
           "room_when": "Always, on a schedule, during the sleep window, or while the room is in use (its In use signal is on). Empty means always. A room that steers heating and cooling during sleep is the bedroom sensor.",
           "room_schedule_start": "For \"On a schedule\": when steering starts.",
-          "room_schedule_end": "For \"On a schedule\": when steering stops. It can be after midnight."
+          "room_schedule_end": "For \"On a schedule\": when steering stops. It can be after midnight.",
+          "room_fireplace": "Turn on for the room your fireplace or wood stove is in. While the fire burns, and until this room is back near the main sensor (at most 6 hours after), it does not steer the thermostat or count for balancing, so the other rooms keep the home comfortable. Give this room a temperature sensor placed away from the fireplace, out of its direct heat. With no room set, the room whose sensor is the Fireplace Room Sensor is used."
         }
       },
       "rooms_edit": {
@@ -349,7 +351,8 @@
           "room_drives": "Steers the thermostat",
           "room_when": "When it steers",
           "room_schedule_start": "Schedule start",
-          "room_schedule_end": "Schedule end"
+          "room_schedule_end": "Schedule end",
+          "room_fireplace": "Has the fireplace"
         },
         "data_description": {
           "room_name": "A short name such as \"Office\", up to {max_len} characters, different from your other rooms.",
@@ -363,7 +366,8 @@
           "room_drives": "Advice only, or let this room steer heating, cooling or both. The zone's main sensor still decides when to heat or cool.",
           "room_when": "Always, on a schedule, during the sleep window, or while the room is in use (its In use signal is on). Empty means always. A room that steers heating and cooling during sleep is the bedroom sensor.",
           "room_schedule_start": "For \"On a schedule\": when steering starts.",
-          "room_schedule_end": "For \"On a schedule\": when steering stops. It can be after midnight."
+          "room_schedule_end": "For \"On a schedule\": when steering stops. It can be after midnight.",
+          "room_fireplace": "Turn on for the room your fireplace or wood stove is in. While the fire burns, and until this room is back near the main sensor (at most 6 hours after), it does not steer the thermostat or count for balancing, so the other rooms keep the home comfortable. Give this room a temperature sensor placed away from the fireplace, out of its direct heat. With no room set, the room whose sensor is the Fireplace Room Sensor is used."
         }
       },
       "rooms_settings": {
@@ -704,7 +708,8 @@
       "room_schedule_invalid": "Pick a start and an end time that differ.",
       "room_occupancy_required": "Pick the room's In use signal.",
       "room_offset_large_warning": "One thermostat heats and cools every room, so an offset this large can leave other rooms too warm or too cold. Submit again to keep it.",
-      "room_sleep_duplicate": "Another room already steers heating and cooling during sleep. Only one room can be the bedroom sensor."
+      "room_sleep_duplicate": "Another room already steers heating and cooling during sleep. Only one room can be the bedroom sensor.",
+      "room_fireplace_duplicate": "Another room already has the fireplace. Only one room can have it."
     }
   },
   "issues": {

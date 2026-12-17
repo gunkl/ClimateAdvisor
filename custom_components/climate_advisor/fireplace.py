@@ -16,7 +16,8 @@ Thresholds (chosen in simulation, ``tools/sim_harness/fire_night.py``; all inter
 * Blower circulation starts when the fire room is ``CIRC_START_GAP_F`` above the main sensor and stops when the gap is
   back to ``CIRC_STOP_GAP_F``, with ``CIRC_MIN_DWELL_S`` between two changes (no short cycling of the blower).
 * The learning mask lasts while the signal is on, then for a tail: until the fire room is back within
-  ``TAIL_CONVERGED_F`` of the main sensor (at most ``TAIL_MAX_S``), or ``TAIL_FIXED_S`` without a room sensor.
+  ``TAIL_CONVERGED_F`` of the main sensor (at most ``TAIL_MAX_S``), or ``TAIL_FIXED_S`` without a room reading. The
+  fireplace room is left out of room steering and blower balancing for the same time (Issue #1920).
 * Heat notices: at the comfort ceiling, at the ceiling plus ``ALERT_MARGIN`` (3 F, 1.5 C), then at most every
   ``RISE_NOTIFY_INTERVAL_S`` while it still rises; an extreme alert at ``EXTREME`` (85 F, 29.5 C), repeated every
   ``EXTREME_REPEAT_S`` until the room falls.
@@ -280,7 +281,9 @@ class FireplaceSession:
     def masks_learning(
         self, now: datetime, *, room_f: float | None, main_f: float | None, has_room_sensor: bool
     ) -> bool:
-        """True while the fire is on, or its tail runs. Ends the tail (``off_at = None``) once it is over."""
+        """True while the fire is on, or its tail runs. Ends the tail (``off_at = None``) once it is over.
+
+        The same tail leaves the fireplace room out of room steering and blower balancing (Issue #1920)."""
         if self.active:
             return True
         if self.off_at is None:
@@ -289,10 +292,12 @@ class FireplaceSession:
             elapsed = seconds_since(self.off_at, now=now)
         except TypeError:
             return True
-        if has_room_sensor:
-            converged = room_f is not None and main_f is not None and room_f - main_f <= TAIL_CONVERGED_F
+        if has_room_sensor and room_f is not None:
+            converged = main_f is not None and room_f - main_f <= TAIL_CONVERGED_F
             over = converged or elapsed >= TAIL_MAX_S
         else:
+            # no room sensor, or it reads nothing now: the fixed tail (Issue #1920; before, an unreadable room sensor
+            # kept the tail to TAIL_MAX_S)
             over = elapsed >= TAIL_FIXED_S
         if over:
             self.off_at = None

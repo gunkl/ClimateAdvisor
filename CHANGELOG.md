@@ -11,6 +11,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 Downgrade note: an older version removes the eight temperature entities, and automations that set them stop working.
 
+## [1.0.51] — 2026-12-17
+
+### Changed
+- #1698: the docs explain how to use a zone's fireplace signal for heat that comes from elsewhere, such as a heated house warming a sunroom through an open door, and that **Fire Holds Heating at Away** must be on for the zone's own heater to be held back.
+
 ## [1.0.50] — 2026-12-16
 
 ### Changed

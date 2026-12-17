@@ -110,7 +110,10 @@ jobs:
           # --maxschedchunk 2: xdist hands each worker 2 tests at a time instead of a ~150-test block, so the slow
           # tests the slice runs first (tools/pytest_shard.py) spread over all 4 workers instead of queuing on one.
           python3 scripts/test.py unit --maxschedchunk 2 --cov=custom_components/climate_advisor --cov-branch --cov-report=
+          echo "=== coverage debug"; grep -h -i -E "^ *(core|CTracer|tracer|sysmon|python)" reports/covdebug* | sort | uniq -c | head -20
         env:
+          COVERAGE_DEBUG: "sys"
+          COVERAGE_DEBUG_FILE: "reports/covdebug.txt"
           CA_UNIT_WORKERS: "4"
           CA_UNIT_SHARD: "${{ matrix.shard }}/10"
           COVERAGE_FILE: "reports/coverage.unit.${{ matrix.shard }}"

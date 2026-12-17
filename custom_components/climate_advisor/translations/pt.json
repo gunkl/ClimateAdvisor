@@ -1047,6 +1047,32 @@
         "name": "Hora de deitar"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Temperatura de conforto (aquecimento)"
+      },
+      "comfort_cool": {
+        "name": "Temperatura de conforto (arrefecimento)"
+      },
+      "setback_heat": {
+        "name": "Temperatura de ausência (aquecimento)"
+      },
+      "setback_cool": {
+        "name": "Temperatura de ausência (arrefecimento)"
+      },
+      "sleep_heat": {
+        "name": "Temperatura de sono (aquecimento)"
+      },
+      "sleep_cool": {
+        "name": "Temperatura de sono (arrefecimento)"
+      },
+      "vacation_heat": {
+        "name": "Temperatura de férias (aquecimento)"
+      },
+      "vacation_cool": {
+        "name": "Temperatura de férias (arrefecimento)"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Fonte de calor",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "{service} acabou de ser usado nesta zona. Tente novamente em {seconds} s."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} está fora do intervalo que o Climate Advisor aceita para uma definição de temperatura ({minimum} a {maximum}). Nada foi alterado."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "A temperatura de aquecimento ({heat}) tem de ser inferior à temperatura de arrefecimento ({cool}) da mesma definição. Nada foi alterado."
     }
   }
 }

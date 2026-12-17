@@ -224,6 +224,7 @@ from .temperature import (
     ha_system_unit,
     to_fahrenheit,
 )
+from .temperature_settings import TEMPERATURE_SETTING_KEYS
 from .zone_capability import lockout_thresholds_overlap
 
 if TYPE_CHECKING:
@@ -626,10 +627,16 @@ _LOCKOUT_KEYS: tuple[str, ...] = (CONF_COOL_LOCKOUT_OUTDOOR_TEMP, CONF_HEAT_LOCK
 HVAC_SEASON_SELECTOR = "hvac_season"
 HEATING_SYSTEM_SELECTOR = "heating_system"  # Issue #1775: forced air / radiators / underfloor
 HEAT_SOURCE_SELECTOR = "heat_source"  # Issue #1546: Main / Second / Both
-# Issue #1546 / #890 / #1882 / #1892: settings that apply to the running zone without a reload (the entry's update
-# listener).
+# Issue #1546 / #890 / #1882 / #1892 / #1915: settings that apply to the running zone without a reload (the entry's
+# update listener).
 LIVE_SETTING_KEYS: frozenset[str] = frozenset(
-    {*SCHEDULE_TIME_KEYS, CONF_HEAT_SOURCE, CONF_FIREPLACE_BLOWER_CIRCULATION, CONF_FIREPLACE_HEAT_HOLD}
+    {
+        *SCHEDULE_TIME_KEYS,
+        CONF_HEAT_SOURCE,
+        CONF_FIREPLACE_BLOWER_CIRCULATION,
+        CONF_FIREPLACE_HEAT_HOLD,
+        *TEMPERATURE_SETTING_KEYS,
+    }
 )
 
 
@@ -639,17 +646,18 @@ def commit_zone_settings(
     """Save a zone's settings the way every options section does (Issues #573, #890, #1864).
 
     Writes ``data`` as the entry's data. A save that changes only settings that apply live (wake-up time, bedtime,
-    heat source, the fireplace blower, the fireplace heat hold) needs no reload; any other change raises the zone's
-    "reload_needed" Repairs notice, so the occupant reloads Climate Advisor when ready. Shared by the options flow and
-    the Repairs fix steps that change a setting (``repairs.py``), so a fix saves exactly as the options screen would.
+    heat source, the fireplace blower, the fireplace heat hold, the eight setpoint temperatures) needs no reload; any
+    other change raises the zone's "reload_needed" Repairs notice, so the occupant reloads Climate Advisor when ready.
+    Shared by the options flow and the Repairs fix steps that change a setting (``repairs.py``), so a fix saves exactly
+    as the options screen would.
     """
     changed = {k for k in {*entry.data, *data} if entry.data.get(k) != data.get(k)}
     live_only = bool(changed) and changed <= LIVE_SETTING_KEYS
     hass.config_entries.async_update_entry(entry, data=data)
     if live_only:
         _LOGGER.info(
-            "Options section saved (wake-up time / bedtime / heat source / fireplace blower / fireplace heat hold only)"
-            " — applied without a reload"
+            "Options section saved (wake-up time / bedtime / heat source / fireplace blower / fireplace heat hold /"
+            " temperatures only) — applied without a reload"
         )
         return
     # Issue #812: entry-scoped issue_id + data={"entry_id": ...} so a multi-zone install's Repairs "Fix" targets THIS

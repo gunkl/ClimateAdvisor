@@ -1047,6 +1047,32 @@
         "name": "就寝时间"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "舒适制热温度"
+      },
+      "comfort_cool": {
+        "name": "舒适制冷温度"
+      },
+      "setback_heat": {
+        "name": "离家制热温度"
+      },
+      "setback_cool": {
+        "name": "离家制冷温度"
+      },
+      "sleep_heat": {
+        "name": "睡眠制热温度"
+      },
+      "sleep_cool": {
+        "name": "睡眠制冷温度"
+      },
+      "vacation_heat": {
+        "name": "度假制热温度"
+      },
+      "vacation_cool": {
+        "name": "度假制冷温度"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "热源",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "此区域刚刚使用过 {service}。请在 {seconds} 秒后重试。"
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} 超出了 Climate Advisor 对温度设置接受的范围（{minimum} 至 {maximum}）。未做任何更改。"
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "制热温度（{heat}）必须低于同一设置的制冷温度（{cool}）。未做任何更改。"
     }
   }
 }

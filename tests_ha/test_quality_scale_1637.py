@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import pytest
 
+from custom_components.climate_advisor.temperature_settings import TEMPERATURE_SETTING_KEYS
 from tests_ha.house.builder import CA_DOMAIN
 
 pytestmark = pytest.mark.house
@@ -40,13 +41,14 @@ async def test_zone_is_a_service_device_with_categorized_entities(make_house) ->
 
     entries = er.async_entries_for_config_entry(er.async_get(hass), entry_id)
     by_key = {e.unique_id.removeprefix(f"{entry_id}_"): e for e in entries}
-    # 21 sensors, 2 switches (+ Thermal learning, #1545), Windows recommended (#1749), 2 times (#890)
-    assert len(by_key) == 26, sorted(by_key)
+    # 21 sensors, 2 switches (+ Thermal learning, #1545), Windows recommended (#1749), 2 times (#890),
+    # 8 temperatures (#1915)
+    assert len(by_key) == 34, sorted(by_key)
     for key, ent in by_key.items():
         assert ent.device_id == device.id, key
         expected_category = EntityCategory.DIAGNOSTIC if key in _DIAGNOSTIC else None
-        if key in ("wake_time", "sleep_time"):
-            expected_category = EntityCategory.CONFIG  # Issue #890: settings the occupant can change
+        if key in ("wake_time", "sleep_time") or key in TEMPERATURE_SETTING_KEYS:
+            expected_category = EntityCategory.CONFIG  # Issues #890, #1915: settings the occupant can change
         assert ent.entity_category == expected_category, key
         if key in _DISABLED_BY_DEFAULT:
             assert ent.disabled_by is er.RegistryEntryDisabler.INTEGRATION, key

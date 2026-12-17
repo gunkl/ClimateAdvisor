@@ -1047,6 +1047,32 @@
         "name": "就寢時間"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "舒適暖氣溫度"
+      },
+      "comfort_cool": {
+        "name": "舒適冷氣溫度"
+      },
+      "setback_heat": {
+        "name": "離家暖氣溫度"
+      },
+      "setback_cool": {
+        "name": "離家冷氣溫度"
+      },
+      "sleep_heat": {
+        "name": "睡眠暖氣溫度"
+      },
+      "sleep_cool": {
+        "name": "睡眠冷氣溫度"
+      },
+      "vacation_heat": {
+        "name": "度假暖氣溫度"
+      },
+      "vacation_cool": {
+        "name": "度假冷氣溫度"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "熱源",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "此區域剛剛使用過 {service}。請在 {seconds} 秒後重試。"
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} 超出 Climate Advisor 對溫度設定接受的範圍（{minimum} 至 {maximum}）。未做任何變更。"
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "暖氣溫度（{heat}）必須低於同一設定的冷氣溫度（{cool}）。未做任何變更。"
     }
   }
 }

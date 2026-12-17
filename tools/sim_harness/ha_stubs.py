@@ -135,6 +135,7 @@ _HA_MODULES = [
     "homeassistant.components.switch",
     "homeassistant.components.time",  # Issue #890
     "homeassistant.components.select",  # Issue #1546
+    "homeassistant.components.number",  # Issue #1915
     "homeassistant.components.weather",
     "homeassistant.components.climate",
     "homeassistant.data_entry_flow",
@@ -370,6 +371,20 @@ class _MockTimeEntity:
 
 class _MockSelectEntity:
     """Minimal stand-in for homeassistant.components.select.SelectEntity (Issue #1546: select.py is importable)."""
+
+
+class _MockNumberEntity:
+    """Minimal stand-in for homeassistant.components.number.NumberEntity (Issue #1915: number.py is importable)."""
+
+
+class _NumberDeviceClass(_enum.StrEnum):
+    TEMPERATURE = "temperature"
+
+
+class _NumberMode(_enum.StrEnum):
+    AUTO = "auto"
+    BOX = "box"
+    SLIDER = "slider"
 
 
 class _MockBinarySensorEntity:
@@ -870,6 +885,10 @@ def install_ha_stubs() -> None:
     sys.modules["homeassistant.components.binary_sensor"].BinarySensorEntity = _MockBinarySensorEntity
     sys.modules["homeassistant.components.time"].TimeEntity = _MockTimeEntity  # Issue #890
     sys.modules["homeassistant.components.select"].SelectEntity = _MockSelectEntity  # Issue #1546
+    _number = sys.modules["homeassistant.components.number"]  # Issue #1915
+    _number.NumberEntity = _MockNumberEntity
+    _number.NumberDeviceClass = _NumberDeviceClass
+    _number.NumberMode = _NumberMode
     sensor.SensorStateClass = _SensorStateClass
     sensor.SensorDeviceClass = _SensorDeviceClass
 

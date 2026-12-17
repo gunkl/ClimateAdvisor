@@ -1047,6 +1047,32 @@
         "name": "就寝時刻"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "快適な暖房温度"
+      },
+      "comfort_cool": {
+        "name": "快適な冷房温度"
+      },
+      "setback_heat": {
+        "name": "外出時の暖房温度"
+      },
+      "setback_cool": {
+        "name": "外出時の冷房温度"
+      },
+      "sleep_heat": {
+        "name": "就寝時の暖房温度"
+      },
+      "sleep_cool": {
+        "name": "就寝時の冷房温度"
+      },
+      "vacation_heat": {
+        "name": "バケーション時の暖房温度"
+      },
+      "vacation_cool": {
+        "name": "バケーション時の冷房温度"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "熱源",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "このゾーンでは {service} がたった今使用されました。{seconds} 秒後にもう一度お試しください。"
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} は Climate Advisor が温度設定として受け付ける範囲（{minimum}〜{maximum}）の外です。何も変更されていません。"
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "暖房温度（{heat}）は同じ設定の冷房温度（{cool}）より低くする必要があります。何も変更されていません。"
     }
   }
 }

@@ -54,6 +54,15 @@ ENGLISH_NAMES = {
     ("switch", "thermal_learning"): "Thermal learning",  # Issue #1545 (new entity, no hard-coded before)
     ("time", "wake_time"): "Wake-up time",  # Issue #890 (new entities, no hard-coded before)
     ("time", "sleep_time"): "Bedtime",
+    # Issue #1915 (new entities, no hard-coded before): the eight setpoint temperatures
+    ("number", "comfort_heat"): "Comfortable heating temperature",
+    ("number", "comfort_cool"): "Comfortable cooling temperature",
+    ("number", "setback_heat"): "Away heating temperature",
+    ("number", "setback_cool"): "Away cooling temperature",
+    ("number", "sleep_heat"): "Sleep heating temperature",
+    ("number", "sleep_cool"): "Sleep cooling temperature",
+    ("number", "vacation_heat"): "Vacation heating temperature",
+    ("number", "vacation_cool"): "Vacation cooling temperature",
 }
 
 # The option labels config_flow.py built in Python before they moved to ``selector`` (the before).
@@ -93,6 +102,7 @@ def _options(key: str) -> dict[str, str]:
 
 def _sensor_entities() -> list:
     from custom_components.climate_advisor import binary_sensor, sensor, switch
+    from custom_components.climate_advisor import number as number_platform
     from custom_components.climate_advisor import time as time_platform
 
     coordinator = MagicMock()
@@ -109,6 +119,7 @@ def _sensor_entities() -> list:
     asyncio.run(switch.async_setup_entry(hass, entry, added.extend))
     asyncio.run(binary_sensor.async_setup_entry(hass, entry, added.extend))  # Issue #1749
     asyncio.run(time_platform.async_setup_entry(hass, entry, added.extend))  # Issue #890
+    asyncio.run(number_platform.async_setup_entry(hass, entry, added.extend))  # Issue #1915
     return added
 
 
@@ -116,7 +127,8 @@ class TestEntityNames:
     def test_every_entity_is_named_by_translation_key_not_attr_name(self):
         entities = _sensor_entities()
         # 21 sensors + 2 switches (automation, thermal learning #1545) + Windows recommended + 2 times (#890)
-        assert len(entities) == 26
+        # + 8 temperatures (#1915)
+        assert len(entities) == 34
         for ent in entities:
             assert not hasattr(ent, "_attr_name"), type(ent).__name__
             assert ent._attr_has_entity_name is True
@@ -133,6 +145,8 @@ class TestEntityNames:
                 if name.endswith("BinarySensor")
                 else "time"
                 if name.endswith("ScheduleTime")
+                else "number"
+                if name.endswith("TemperatureSetting")
                 else "sensor"
             )
         assert {(platform_of[k], k): v for (_p, k), v in ENGLISH_NAMES.items()} == {

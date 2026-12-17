@@ -491,6 +491,20 @@ The fireplace signal must be its own switch, helper or sensor. Settings refuses 
 
 Status, the Activity list, the chart and the AI Investigator show the fireplace hold in the same words.
 
+**Using the fireplace signal for another heat source.** The signal can also stand for heat that reaches a zone from
+somewhere else, such as a sunroom with its own heater that the house warms through an open door (Issue #1698). Make a
+template binary sensor that is on while the door is open and the house is at or above this zone's heating target, with a
+few minutes' delay on both edges so a brief open or close does not flip it, and pick it as this zone's fireplace signal.
+Then:
+
+- turn on **Fire Holds Heating at Away** for this zone. Without it the signal only pauses learning, and the zone's own
+  heater keeps following the comfort range;
+- expect learning to stay paused for up to 4 hours after the door closes when no Fireplace Room Sensor is set, so the
+  first hours of each closed-door stretch are not learned;
+- Status and the Activity list call it a fire, and you may get the warm-room notices if the zone gets warm;
+- use a template binary sensor, not an `input_boolean`: Climate Advisor turns helper toggles off after 6 hours and when
+  everyone leaves.
+
 ## Occupancy
 
 All toggles are optional. Leave one blank if you do not use that feature.
@@ -541,6 +555,34 @@ automation:
 ```
 
 Set it in the early evening (here 18:00, well before a 22:30 bedtime). The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor.
+
+### Comfort, away, sleep and vacation temperatures as entities (Issue #1915)
+
+Each zone's device has eight temperature entities (type `number`, in the device's Configuration section): **Comfortable heating temperature**, **Comfortable cooling temperature**, **Away heating temperature**, **Away cooling temperature**, **Sleep heating temperature**, **Sleep cooling temperature**, **Vacation heating temperature** and **Vacation cooling temperature**. They are the eight temperatures on Configure > Temperature Setpoints, shown in the zone's unit, and can be set from an automation, a dashboard or a voice assistant, for a nap, a warmer hour before bed or a work-from-home day. They are not new settings: a change in either the entity or Configure shows in the other and is kept across restarts.
+
+- **A change applies from the moment it is made, without a reload.** Climate Advisor saves it, re-runs its plan at once and sends the new temperature to the thermostat if it is the one in force now (for example a new comfort temperature while you are home and awake). Climate Advisor sending that temperature is not counted as a manual change. A manual change you made at the thermostat keeps its grace period. A planned overnight pre-cool is re-planned with the new sleep temperatures. Saving only these temperatures in Configure also applies at once and does not ask for a reload.
+- **No pre-heating toward a future value.** Climate Advisor only knows a temperature once it is set, so set it when you want it to start, or a little earlier.
+- **The morning briefing keeps the values it was written with**; the dashboard, Next Action and the thermostat follow the new ones.
+- **Vacation temperatures left blank** use the Away temperatures 3 °F further out (1.7 °C). The vacation entities show that value; setting one saves it as your vacation temperature (to make it blank again, clear it in Configure).
+- **Values that are refused** (the automation gets an error and nothing changes): a temperature outside 40-95 °F (about 4.5-35 °C), or a heating temperature at or above the cooling temperature of the same pair. Other combinations that Configure warns about (a narrow gap, a temperature outside the thermostat's range, Away warmer than home) are saved, and the log names the warning.
+
+Example: a schedule helper (`schedule.nap_time`, on during the child's naps) raises the comfortable heating temperature during naps and puts it back afterwards.
+
+```yaml
+automation:
+  - alias: Warmer during naps
+    triggers:
+      - trigger: state
+        entity_id: schedule.nap_time
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: number.living_room_comfortable_heating_temperature
+        data:
+          value: "{{ 71 if is_state('schedule.nap_time', 'on') else 68 }}"
+```
+
+The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor. The values are in the zone's unit (°F here).
 
 ## TOU Scheduler
 

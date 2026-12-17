@@ -1047,6 +1047,32 @@
         "name": "취침 시간"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "쾌적 난방 온도"
+      },
+      "comfort_cool": {
+        "name": "쾌적 냉방 온도"
+      },
+      "setback_heat": {
+        "name": "외출 난방 온도"
+      },
+      "setback_cool": {
+        "name": "외출 냉방 온도"
+      },
+      "sleep_heat": {
+        "name": "취침 난방 온도"
+      },
+      "sleep_cool": {
+        "name": "취침 냉방 온도"
+      },
+      "vacation_heat": {
+        "name": "휴가 난방 온도"
+      },
+      "vacation_cool": {
+        "name": "휴가 냉방 온도"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "열원",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "이 구역에서 {service}을(를) 방금 사용했습니다. {seconds}초 후에 다시 시도하세요."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value}은(는) Climate Advisor가 온도 설정으로 허용하는 범위({minimum}~{maximum})를 벗어났습니다. 아무것도 변경되지 않았습니다."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "난방 온도({heat})는 같은 설정의 냉방 온도({cool})보다 낮아야 합니다. 아무것도 변경되지 않았습니다."
     }
   }
 }

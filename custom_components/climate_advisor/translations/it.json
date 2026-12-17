@@ -1047,6 +1047,32 @@
         "name": "Ora di andare a letto"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Temperatura di comfort in riscaldamento"
+      },
+      "comfort_cool": {
+        "name": "Temperatura di comfort in raffreddamento"
+      },
+      "setback_heat": {
+        "name": "Temperatura di assenza in riscaldamento"
+      },
+      "setback_cool": {
+        "name": "Temperatura di assenza in raffreddamento"
+      },
+      "sleep_heat": {
+        "name": "Temperatura notturna in riscaldamento"
+      },
+      "sleep_cool": {
+        "name": "Temperatura notturna in raffreddamento"
+      },
+      "vacation_heat": {
+        "name": "Temperatura di vacanza in riscaldamento"
+      },
+      "vacation_cool": {
+        "name": "Temperatura di vacanza in raffreddamento"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Fonte di calore",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "{service} è appena stato usato per questa zona. Riprova tra {seconds} s."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} è fuori dall’intervallo che Climate Advisor accetta per un’impostazione di temperatura ({minimum} - {maximum}). Non è stato modificato nulla."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "La temperatura di riscaldamento ({heat}) deve essere inferiore alla temperatura di raffrescamento ({cool}) della stessa impostazione. Non è stato modificato nulla."
     }
   }
 }

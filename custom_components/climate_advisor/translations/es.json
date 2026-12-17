@@ -1047,6 +1047,32 @@
         "name": "Hora de dormir"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Temperatura de confort en calefacción"
+      },
+      "comfort_cool": {
+        "name": "Temperatura de confort en refrigeración"
+      },
+      "setback_heat": {
+        "name": "Temperatura de ausencia en calefacción"
+      },
+      "setback_cool": {
+        "name": "Temperatura de ausencia en refrigeración"
+      },
+      "sleep_heat": {
+        "name": "Temperatura para dormir en calefacción"
+      },
+      "sleep_cool": {
+        "name": "Temperatura para dormir en refrigeración"
+      },
+      "vacation_heat": {
+        "name": "Temperatura de vacaciones en calefacción"
+      },
+      "vacation_cool": {
+        "name": "Temperatura de vacaciones en refrigeración"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Fuente de calor",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "{service} se acaba de usar para esta zona. Inténtalo de nuevo en {seconds} s."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} está fuera del rango que Climate Advisor acepta para un ajuste de temperatura ({minimum} a {maximum}). No se ha cambiado nada."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "La temperatura de calefacción ({heat}) debe ser inferior a la temperatura de refrigeración ({cool}) del mismo ajuste. No se ha cambiado nada."
     }
   }
 }

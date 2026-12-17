@@ -661,6 +661,8 @@ from .temperature import (
     unit_key_from_attr,
     unit_mismatch,
 )
+from .temperature_settings import changes as temperature_setting_changes
+from .temperature_settings import setting_f as temperature_setting_f
 from .thermal_confidence import physics_eligibility
 from .thermostat_profile import (
     FanProfile,
@@ -1230,6 +1232,11 @@ def _aware_tz(moment: datetime) -> tzinfo:
     typing-only narrowing (no runtime check, same value).
     """
     return cast(tzinfo, moment.tzinfo)
+
+
+def _f_text(value: float | None) -> str:
+    """A temperature setting for a log line (Issue #1915): ``blank`` for an unset vacation temperature."""
+    return "blank" if value is None else f"{value:g}"
 
 
 def _clock_time(value: datetime | time) -> i18n.Time:
@@ -3381,6 +3388,59 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             f"; {'; '.join(decided)}" if decided else "; nothing planned for tonight was affected",
         )
         self._spawn(self.async_request_refresh())
+
+    # ---- Comfort, away, sleep and vacation temperatures as live settings (Issue #1915) ----
+
+    def temperature_setting(self, key: str) -> float:
+        """The temperature in force for ``key`` in °F: what the number entity shows (a blank vacation temperature is
+        the Away temperature -/+ 3 °F, the one vacation uses)."""
+        return temperature_setting_f(getattr(self, "config", None) or {}, key)
+
+    async def async_set_temperature_setting(self, key: str, value_f: float) -> None:
+        """Set one temperature for good (the number entity's setter, Issue #1915): written to this zone's config entry
+        exactly as Configure writes it, then applied to the running zone. Never reloads. ``value_f`` is already checked
+        (``temperature_settings.refusal``)."""
+        entry = self.hass.config_entries.async_get_entry(self._entry_id) if self._entry_id else None
+        if entry is not None and entry.data.get(key) != value_f:
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, key: value_f})
+        self.apply_temperature_settings({**self.config, key: value_f})
+
+    def apply_temperature_settings(self, data: Mapping[str, Any]) -> bool:
+        """Make changed temperature settings take effect at once (Issue #1915, no reload); False when none changed.
+
+        ``data`` is the saved entry (Configure or a number entity). The live config is shared with the automation
+        engine, so every reader sees the new values at once; the plan is then re-run now instead of at the next
+        30-minute cycle (``async_request_refresh``: the day is re-classified with the new band, the band is written to
+        the thermostat through the normal command path, Next Action and the room targets follow), and a pending
+        overnight pre-cool is re-planned against the new sleep temperatures. A manual override keeps its grace.
+        The morning briefing keeps the values it was written with. Never raises.
+        """
+        config = getattr(self, "config", None)
+        if not isinstance(config, dict):
+            return False
+        changed = temperature_setting_changes(config, data)
+        if not changed:
+            return False
+        for key, (_before, after) in changed.items():
+            if after is None:
+                config.pop(key, None)
+            else:
+                config[key] = after
+        decided: list[str] = []
+        try:
+            if any(k in changed for k in ("comfort_heat", "comfort_cool", "sleep_heat", "sleep_cool")):
+                decided.extend(self._replan_pre_cool_for_new_times())
+        except Exception:  # noqa: BLE001 - a plan read must never fail a setting change
+            _LOGGER.debug("Re-planning the pre-cool after a temperature change failed", exc_info=True)
+        _LOGGER.info(
+            "Temperature settings changed (zone=%s): %s -- applied now, the plan is re-run%s",
+            self._zone_log_id(),
+            ", ".join(f"{key} {_f_text(before)} -> {_f_text(after)} F" for key, (before, after) in changed.items()),
+            f"; {'; '.join(decided)}" if decided else "",
+        )
+        self._spawn(self.async_request_refresh())
+        self.async_update_listeners()  # the number entities
+        return True
 
     def _replan_pre_cool_for_new_times(self) -> list[str]:
         """Re-plan a pending overnight pre-cool after a wake-up time or bedtime change; what was already decided."""

@@ -31,6 +31,7 @@ from homeassistant.helpers.entity import EntityCategory  # noqa: E402
 
 from custom_components.climate_advisor import binary_sensor as binary_sensor_platform  # noqa: E402
 from custom_components.climate_advisor import entity as entity_mod  # noqa: E402
+from custom_components.climate_advisor import number as number_platform  # noqa: E402
 from custom_components.climate_advisor import sensor as sensor_platform  # noqa: E402
 from custom_components.climate_advisor import switch as switch_platform  # noqa: E402
 from custom_components.climate_advisor import time as time_platform  # noqa: E402
@@ -95,6 +96,19 @@ def test_unique_ids_are_unchanged():
     (windows,) = _entities(binary_sensor_platform)  # Issue #1749
     assert windows._attr_unique_id == "zone1_windows_recommended"
     assert [t._attr_unique_id for t in _entities(time_platform)] == ["zone1_wake_time", "zone1_sleep_time"]  # #890
+    assert [n._attr_unique_id for n in _entities(number_platform)] == [  # Issue #1915
+        f"zone1_{k}"
+        for k in (
+            "comfort_heat",
+            "comfort_cool",
+            "setback_heat",
+            "setback_cool",
+            "sleep_heat",
+            "sleep_cool",
+            "vacation_heat",
+            "vacation_cool",
+        )
+    ]
 
 
 def test_every_entity_uses_the_shared_base_and_translated_name():
@@ -103,6 +117,7 @@ def test_every_entity_uses_the_shared_base_and_translated_name():
         *_entities(switch_platform),
         *_entities(binary_sensor_platform),
         *_entities(time_platform),
+        *_entities(number_platform),
     ]:
         assert isinstance(ent, ClimateAdvisorEntity)
         assert ent._attr_has_entity_name is True
@@ -118,6 +133,7 @@ def test_one_service_device_per_zone(monkeypatch):
         *_entities(switch_platform),
         *_entities(binary_sensor_platform),
         *_entities(time_platform),
+        *_entities(number_platform),
     ]:
         info = ent._attr_device_info
         assert info["identifiers"] == {(DOMAIN, "zone1")}
@@ -185,7 +201,8 @@ def test_icons_json_covers_every_entity_and_service():
         "ventilation_recommended",
     }
     assert set(icons["entity"]["time"]) == {"wake_time", "sleep_time"}  # Issue #890
-    for platform in ("sensor", "switch", "binary_sensor", "time"):
+    assert set(icons["entity"]["number"]) == {n._attr_translation_key for n in _entities(number_platform)}  # #1915
+    for platform in ("sensor", "switch", "binary_sensor", "time", "number"):
         for key, spec in icons["entity"][platform].items():
             assert spec["default"].startswith("mdi:"), key
     from custom_components.climate_advisor.services import ZONE_SCOPED_SERVICES
@@ -201,6 +218,7 @@ def test_icons_json_covers_every_entity_and_service():
         *_entities(switch_platform),
         *_entities(binary_sensor_platform),
         *_entities(time_platform),
+        *_entities(number_platform),
     ]:
         assert getattr(ent, "_attr_icon", None) is None, ent._attr_translation_key
     # The one code icon left depends on per-sensor detail, not on the state (documented exception).

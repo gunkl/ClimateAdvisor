@@ -88,6 +88,7 @@ custom_components.climate_advisor.nat_vent_plan
 custom_components.climate_advisor.nat_vent_reactivation_lockout
 custom_components.climate_advisor.night_replay
 custom_components.climate_advisor.night_strategy
+custom_components.climate_advisor.number
 custom_components.climate_advisor.occupancy_fsm
 custom_components.climate_advisor.occupancy_priority
 custom_components.climate_advisor.ode_ceiling_guard
@@ -137,6 +138,7 @@ custom_components.climate_advisor.store_json
 custom_components.climate_advisor.swing
 custom_components.climate_advisor.switch
 custom_components.climate_advisor.temperature
+custom_components.climate_advisor.temperature_settings
 custom_components.climate_advisor.thermal_confidence
 custom_components.climate_advisor.thermal_lead_time
 custom_components.climate_advisor.thermostat_profile

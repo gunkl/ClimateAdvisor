@@ -1047,6 +1047,32 @@
         "name": "Heure du coucher"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "Température de confort en chauffage"
+      },
+      "comfort_cool": {
+        "name": "Température de confort en climatisation"
+      },
+      "setback_heat": {
+        "name": "Température d’absence en chauffage"
+      },
+      "setback_cool": {
+        "name": "Température d’absence en climatisation"
+      },
+      "sleep_heat": {
+        "name": "Température de nuit en chauffage"
+      },
+      "sleep_cool": {
+        "name": "Température de nuit en climatisation"
+      },
+      "vacation_heat": {
+        "name": "Température de vacances en chauffage"
+      },
+      "vacation_cool": {
+        "name": "Température de vacances en climatisation"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "Source de chaleur",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "{service} vient d’être utilisé pour cette zone. Réessayez dans {seconds} s."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} est en dehors de la plage acceptée par Climate Advisor pour un réglage de température ({minimum} à {maximum}). Rien n’a été modifié."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "La température de chauffage ({heat}) doit être inférieure à la température de climatisation ({cool}) du même réglage. Rien n’a été modifié."
     }
   }
 }

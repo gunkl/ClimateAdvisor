@@ -17,6 +17,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 Downgrade note: an older version ignores the new ventilator settings, the learned ventilator rates and terms, and the new chart log fields, and keeps everything else; the Outdoor-air ventilation recommended sensor goes away.
 
+## [1.0.52] — 2026-12-17
+
+### Added
+- **The comfort, away, sleep and vacation temperatures are now entities.** Each zone has eight temperature entities (Comfortable, Away, Sleep and Vacation, heating and cooling), the same values as in Configure, in the zone's unit. An automation, a dashboard or a voice assistant can set them, for example a warmer temperature during a nap. A change is saved and applies at once, without a reload; Climate Advisor sending the new temperature to the thermostat is not counted as a manual change. A temperature outside 40-95 °F, or a heating temperature at or above the cooling one of the same pair, is refused with an error. The morning briefing keeps the values it was written with. See [temperatures as entities](docs/configuration-options.md#comfort-away-sleep-and-vacation-temperatures-as-entities-issue-1915).
+- **Saving only these temperatures in Configure no longer asks for a reload.**
+
+Downgrade note: an older version removes the eight temperature entities, and automations that set them stop working.
+
+## [1.0.51] — 2026-12-17
+
+### Changed
+- #1698: the docs explain how to use a zone's fireplace signal for heat that comes from elsewhere, such as a heated house warming a sunroom through an open door, and that **Fire Holds Heating at Away** must be on for the zone's own heater to be held back.
+
 ## [1.0.50] — 2026-12-16
 
 ### Changed

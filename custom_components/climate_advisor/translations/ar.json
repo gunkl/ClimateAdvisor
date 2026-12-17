@@ -1047,6 +1047,32 @@
         "name": "وقت النوم"
       }
     },
+    "number": {
+      "comfort_heat": {
+        "name": "درجة حرارة التدفئة المريحة"
+      },
+      "comfort_cool": {
+        "name": "درجة حرارة التبريد المريحة"
+      },
+      "setback_heat": {
+        "name": "درجة حرارة التدفئة أثناء الغياب"
+      },
+      "setback_cool": {
+        "name": "درجة حرارة التبريد أثناء الغياب"
+      },
+      "sleep_heat": {
+        "name": "درجة حرارة التدفئة أثناء النوم"
+      },
+      "sleep_cool": {
+        "name": "درجة حرارة التبريد أثناء النوم"
+      },
+      "vacation_heat": {
+        "name": "درجة حرارة التدفئة أثناء الإجازة"
+      },
+      "vacation_cool": {
+        "name": "درجة حرارة التبريد أثناء الإجازة"
+      }
+    },
     "select": {
       "heat_source": {
         "name": "مصدر الحرارة",
@@ -1269,6 +1295,12 @@
     },
     "too_frequent": {
       "message": "تم استخدام {service} لهذه المنطقة للتو. حاول مرة أخرى بعد {seconds} ث."
+    },
+    "temperature_setting_out_of_range": {
+      "message": "{value} خارج النطاق الذي يقبله Climate Advisor لإعداد درجة الحرارة ({minimum} إلى {maximum}). لم يتم تغيير أي شيء."
+    },
+    "temperature_setting_heat_not_below_cool": {
+      "message": "يجب أن تكون درجة حرارة التدفئة ({heat}) أقل من درجة حرارة التبريد ({cool}) في الإعداد نفسه. لم يتم تغيير أي شيء."
     }
   }
 }

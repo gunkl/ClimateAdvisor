@@ -567,6 +567,11 @@ def format_engine_status_for_ai(engine_status: dict) -> str:
     lines.append(_engine_line("solar_phase_offset_h", "solar_phase_offset_h", "h"))
     lines.append(_engine_line("k_vent_window", "k_vent_window", " hr^-1"))
     lines.append(_engine_line("k_vent_fan", "k_vent_fan", " hr^-1"))
+    # Issue #1914: the mechanical ventilator's rates, only once learned (a zone without one keeps its lines)
+    for _vent_key in ("k_vent_mech", "k_vent_bypass"):
+        _vent_info = engine_status.get(_vent_key)
+        if isinstance(_vent_info, dict) and _vent_info.get("active"):
+            lines.append(_engine_line(_vent_key, _vent_key, " hr^-1"))
 
     # k_active_hvac has a different shape -- values nested under "value": {"heat": ..., "cool": ...}
     hvac_info = engine_status.get("k_active_hvac", {})

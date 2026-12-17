@@ -189,10 +189,14 @@ The v2 architecture had a single `PendingThermalEvent` state machine — only on
 |---|---|---|---|
 | `hvac_heat` | `hvac_action = "heating"` | `k_active_heat` (the pooled cycle model, refitted from the stored cycles - throttled, see the cycle model; never `k_passive`) | cycle ≥ 3 min and ≥ 3 sensor steps of movement |
 | `hvac_cool` | `hvac_action = "cooling"` | `k_active_cool` (same model) | same gate |
-| `passive_decay` | HVAC off, fan off, windows closed, `\|ΔT\|` ≥ 3°F (indoor vs outdoor) | `k_passive` | 30 |
+| `passive_decay` | HVAC off, fan off, windows closed, no mechanical ventilation and 60 min since it last ran (Issue #1914), `\|ΔT\|` ≥ 3°F (indoor vs outdoor) | `k_passive` | 30 |
+| `vent_mech_decay` | Issue #1914: windows closed, HVAC and fan off, the ERV/HRV running in heat recovery (`ventilation_entity` on, outdoor-air mode off), `\|ΔT\|` ≥ 1°F. Marks the stretch; the chart_log fit (rows with `vent_on` > 0) learns it at its end | `k_vent_mech` | 20 |
+| `vent_bypass_decay` | Issue #1914: the same with outdoor-air mode on (`ventilation_outdoor_air_entity`; rows with `vent_bypass` > 0) | `k_vent_bypass` | 20 |
 | `vent_window_decay` | Window/door sensor open, fan/WHF **off**, HVAC off | `k_vent_window` | 20 |
 | `vent_fan_decay` | Window/door sensor open, fan/WHF **on**, HVAC off | `k_vent_fan` | 20 |
 | `solar_gain` | HVAC off, fan off, windows closed, `T_in > T_out`, daytime (local 8:00–18:00) | `k_solar` (subtracts `k_passive`'s conductive share first — Issue #587 Defect B) | 20 |
+
+**Mechanical ventilation (Issue #1914):** `k_vent_mech` / `k_vent_bypass` are EWMAs like `k_vent_window` (counts = the retained observations of that kind); they never feed `k_passive`. The v3 forecast uses `k_vent_mech` in the hours the ventilator usually runs (the last 14 days of the chart log's `vent_on` by local hour: an hour that ran on at least half of the days with readings, at least 3 days; the hour now follows the live state) and `k_vent_bypass` in `coordinator.planned_ventilation_hours()` (default: the hour now while outdoor-air mode is on), each once learned; windows-open hours keep `k_vent_window`. Code: `ventilation.py`.
 
 **HVAC contamination rule:** When HVAC starts, all non-HVAC observations in progress are committed (if sufficient samples) or abandoned. HVAC operation contaminates passive/vent/solar signals.
 

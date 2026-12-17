@@ -120,6 +120,9 @@ from .const import (
     CONF_VACATION_HEAT,
     CONF_VACATION_TOGGLE,
     CONF_VACATION_TOGGLE_INVERT,
+    CONF_VENTILATION_ENTITY,
+    CONF_VENTILATION_LEVEL_ENTITY,
+    CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
     CONF_WELCOME_HOME_DEBOUNCE,
     DEFAULT_AI_AUTO_REQUESTS_PER_DAY,
     DEFAULT_AI_ENABLED,
@@ -184,6 +187,8 @@ from .const import (
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
     TEMP_SOURCE_WEATHER_SERVICE,
+    VENTILATION_LEVEL_DOMAINS,
+    VENTILATION_SWITCH_DOMAINS,
     github_repo_api_path,
     github_repo_valid,
 )
@@ -2288,6 +2293,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 CONF_FIREPLACE_ENTITY,  # Issue #1545
                 CONF_FIREPLACE_ROOM_SENSOR,
                 CONF_OUTDOOR_AIR_BLOCK_ENTITY,  # Issue #1867
+                CONF_VENTILATION_ENTITY,  # Issue #1914
+                CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
+                CONF_VENTILATION_LEVEL_ENTITY,
             )
             merged = {**self.config_entry.data, **user_input}
             for key in clearable:
@@ -2467,6 +2475,27 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         self.hass,
                         list(OUTDOOR_AIR_BLOCK_DOMAINS),
                         keep=current.get(CONF_OUTDOOR_AIR_BLOCK_ENTITY),
+                    ),
+                    # Issue #1914: the mechanical ventilator (ERV / HRV), read only; Climate Advisor never commands it.
+                    vol.Optional(
+                        CONF_VENTILATION_ENTITY,
+                        description={"suggested_value": current.get(CONF_VENTILATION_ENTITY)},
+                    ): _entity_selector(
+                        self.hass, list(VENTILATION_SWITCH_DOMAINS), keep=current.get(CONF_VENTILATION_ENTITY)
+                    ),
+                    vol.Optional(
+                        CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
+                        description={"suggested_value": current.get(CONF_VENTILATION_OUTDOOR_AIR_ENTITY)},
+                    ): _entity_selector(
+                        self.hass,
+                        list(VENTILATION_SWITCH_DOMAINS),
+                        keep=current.get(CONF_VENTILATION_OUTDOOR_AIR_ENTITY),
+                    ),
+                    vol.Optional(
+                        CONF_VENTILATION_LEVEL_ENTITY,
+                        description={"suggested_value": current.get(CONF_VENTILATION_LEVEL_ENTITY)},
+                    ): _entity_selector(
+                        self.hass, list(VENTILATION_LEVEL_DOMAINS), keep=current.get(CONF_VENTILATION_LEVEL_ENTITY)
                     ),
                     # Issue #1545: the fireplace / wood stove "on" signal, its room's sensor, the turn-off on leaving.
                     vol.Optional(

@@ -3,6 +3,17 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.53] — 2026-12-17
+
+### Added
+- **#1914: a heat-recovery or energy-recovery ventilator (ERV, HRV) as an input.** Three optional settings in Configure > Sensors & Fan: **Ventilator Running** (on while it runs through its heat-recovery core), **Ventilator Outdoor-Air Mode** (on while outdoor air comes in without recovery: bypass, a fresh-air damper, a supply fan) and **Ventilator Level** (0 to 100 for a multi-speed unit). Climate Advisor never turns the ventilator on or off.
+  - The hours it runs, and the hour after it stops, are no longer learned as the house leaking: they stay out of the closed-house rate.
+  - Climate Advisor learns two rates of its own from those hours (windows closed, heating and cooling idle): one for heat recovery and one for outdoor-air mode. Until one is learned, nothing changes for those hours.
+  - The forecast uses them: heat recovery in the hours the ventilator usually runs (its pattern over the last 14 days; the hour now follows what it is doing now), outdoor-air mode while it is on now.
+  - Each chart log row of a zone with a ventilator records its two modes. A ventilator entity that cannot be read is reported like any other entity and counts as off.
+
+Downgrade note: an older version ignores the new settings, the two learned rates and the new chart log fields.
+
 ## [1.0.50] — 2026-12-16
 
 ### Changed

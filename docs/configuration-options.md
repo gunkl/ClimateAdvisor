@@ -307,6 +307,9 @@ Going back to an older version keeps the bedroom sensor working and ignores the 
 | **Humid-Air Guard** `humid_air_guard_enabled` | Keeps humid outdoor air out (Issue #1691): while the outdoor dew point is at or above the ceiling below, or is 55 °F or more and at least 2 °F above the house's, the whole-house fan, the blower and the window-cooling economizer do not start their fan. A session already running is not stopped; a house with no fan is unaffected. Without an outdoor humidity reading (sensor or weather service) nothing changes. Configure only. | On | On, Off |
 | **Humid-Air Dew Point Ceiling** `humid_air_guard_ceiling_f` | The outdoor dew point at or above which the Humid-Air Guard always blocks, even when the house is wetter. Lower blocks more nights. The guard lets go 1 °F below it. Shown and entered in your temperature unit, stored in °F. Configure only. | 65 °F (18.3 °C) | 55–70 °F (12.8–21.1 °C) |
 | **Outdoor Air Not Suitable** `outdoor_air_block_entity` | Something in Home Assistant that is on while the outdoor air is not suitable: poor air quality, high pollen, smoke. While it is on, Climate Advisor does not suggest opening windows and does not start window cooling, the whole-house fan or the blower for outdoor air, and stops a fan or window-cooling session it started. A fan you started yourself is left alone. If it cannot be read (unavailable or unknown), the outdoor air counts as suitable. See [Outdoor air not suitable](#outdoor-air-not-suitable-issue-1867). Configure only. | Blank: not used | A `binary_sensor`, `input_boolean` or `switch` |
+| **Ventilator Running** `ventilation_entity` | Something in Home Assistant that is on while your ERV or HRV runs through its heat-recovery core. See [Mechanical ventilation (ERV/HRV)](#mechanical-ventilation-ervhrv-issue-1914). Configure only. | Blank: no ventilator | A `binary_sensor`, `switch`, `input_boolean` or `fan` |
+| **Ventilator Outdoor-Air Mode** `ventilation_outdoor_air_entity` | Something that is on while outdoor air comes in without heat recovery and the windows shut: ERV/HRV bypass, a fresh-air damper or a supply fan. It counts even without a Ventilator Running entity. Configure only. | Blank: not used | A `binary_sensor`, `switch`, `input_boolean` or `fan` |
+| **Ventilator Level** `ventilation_level_entity` | For a multi-speed ventilator: a number from 0 to 100 (speed or percent). Both modes are scaled by it. Not set or unreadable: a running ventilator counts as full. Configure only. | Blank: full | A `number`, `input_number` or `sensor` |
 | **Fireplace On Signal** `fireplace_entity` | Something in Home Assistant that is on while your fireplace or wood stove burns. See [Fireplace or wood stove](#fireplace-or-wood-stove-issue-1545). | Blank: no fireplace | A `switch`, `input_boolean` or `binary_sensor` |
 | **Fireplace Room Sensor** `fireplace_room_sensor` | A temperature sensor in the fireplace room. With it, the furnace blower spreads the fire's heat and the heat notices read that room; without it the blower is left alone. | Blank | A `sensor` with the temperature device class |
 | **Turn Fireplace Off When Away** `fireplace_off_when_away` | When everyone leaves, turn the fireplace off and tell you. Works when the signal is a switch or a helper toggle. | On | On, Off |
@@ -352,6 +355,30 @@ Tomorrow.io pollen index 4 or more (0-5 scale):
 ```
 
 A helper toggle (`input_boolean`) you switch yourself, for example on a smoky day, works too.
+
+### Mechanical ventilation (ERV/HRV) (Issue #1914)
+
+A heat-recovery or energy-recovery ventilator (ERV, HRV) brings outdoor air into a closed house. Climate Advisor
+cannot see it on the thermostat, so without these settings it reads those hours as the house itself leaking: the
+learned house looks leakier than it is, and the forecast loses heat too fast on nights the ventilator is off.
+
+Climate Advisor never turns the ventilator on or off: your own automations stay in charge. Name up to three entities:
+
+- **Ventilator Running**: on while the ventilator runs through its core (heat recovery).
+- **Ventilator Outdoor-Air Mode**: on while outdoor air comes in without recovery (bypass, a fresh-air damper, a supply
+  fan), with the windows shut. While it is on, the hour counts as outdoor-air mode even if the ventilator entity is on.
+- **Ventilator Level** (optional): 0 to 100 for a multi-speed unit; both modes are scaled by it.
+
+What changes:
+
+- The hours the ventilator runs, and the hour after it stops while the house settles, are kept out of the closed-house
+  rate.
+- Climate Advisor learns two rates of its own from those hours (windows closed, heating and cooling idle): one for heat
+  recovery and one for outdoor-air mode. Until one is learned, the forecast uses the closed-house rate for those hours.
+- The forecast uses them: heat recovery in the hours the ventilator usually runs (its pattern over the last 14 days,
+  by hour of day; the hour now follows what it is doing now), outdoor-air mode while it is on now.
+- Entities that are unavailable or unknown count as off. Changing these settings needs a reload, as Climate Advisor
+  asks.
 
 ### Fireplace or wood stove (Issue #1545)
 

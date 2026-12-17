@@ -80,6 +80,8 @@ def build_engine_status(cache: dict) -> dict:
     # independently reimplements that shape (can't import custom_components/, which pulls
     # in homeassistant) and previously missed this same key (Issue #929).
     k_vent_fan = _engine("k_vent_fan", None)
+    k_vent_mech = _engine("k_vent_mech", None)  # Issue #1914
+    k_vent_bypass = _engine("k_vent_bypass", None)
 
     # HVAC engines (heat + cool)
     k_heat = cache.get("k_active_heat")
@@ -109,6 +111,8 @@ def build_engine_status(cache: dict) -> dict:
         "solar_phase_offset_h": solar_phase,
         "k_vent_window": k_vent_window,
         "k_vent_fan": k_vent_fan,
+        "k_vent_mech": k_vent_mech,
+        "k_vent_bypass": k_vent_bypass,
         "k_active_hvac": k_active_hvac,
         "ode_version": ode_version,
         "physics_eligible": physics_eligible,
@@ -145,6 +149,8 @@ def print_engine_status(status: dict) -> None:
     _row("solar_phase_offset", status["solar_phase_offset_h"], "h")
     _row("k_vent_window", status["k_vent_window"], " hr⁻¹")
     _row("k_vent_fan", status["k_vent_fan"], " hr⁻¹")
+    _row("k_vent_mech", status["k_vent_mech"], " hr⁻¹")
+    _row("k_vent_bypass", status["k_vent_bypass"], " hr⁻¹")
 
     hvac = status["k_active_hvac"]
     if hvac.get("active"):

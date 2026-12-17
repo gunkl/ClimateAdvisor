@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.50"
+VERSION = "1.0.53"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -558,6 +558,8 @@ CONF_OUTDOOR_AIR_BLOCK_ENTITY = "outdoor_air_block_entity"
 CONF_VENTILATION_ENTITY = "ventilation_entity"  # on while the ventilator runs (heat recovery)
 CONF_VENTILATION_OUTDOOR_AIR_ENTITY = "ventilation_outdoor_air_entity"  # on in bypass / fresh-air mode (no recovery)
 CONF_VENTILATION_LEVEL_ENTITY = "ventilation_level_entity"  # optional 0-100 level for multi-speed units
+VENTILATION_SWITCH_DOMAINS = ("binary_sensor", "switch", "input_boolean", "fan")  # the two on/off entities
+VENTILATION_LEVEL_DOMAINS = ("number", "input_number", "sensor")  # the level, 0-100
 OUTDOOR_AIR_BLOCK_DOMAINS = ("binary_sensor", "input_boolean", "switch")
 # Issue #1692: the "humid outside, close the windows" notice goes out once per humid-with-windows-open episode, and a
 # new episode (windows reopened, or the guard engaging again) waits at least this long after the last notice.
@@ -1643,6 +1645,38 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "sensitive": False,
         "category": "fan",
     },
+    # Issue #1914: the mechanical ventilator (ERV / HRV), read only, never commanded
+    "ventilation_entity": {
+        "label": "Ventilator Running",
+        "description": (
+            "Optional. An on/off entity (binary sensor, switch, helper toggle or fan) that is on while your ERV "
+            "or HRV runs through its heat-recovery core. Climate Advisor never turns it on or off. It keeps those"
+            " hours out of the house's own leak rate, learns how the house gains or loses heat while the "
+            "ventilator runs, and forecasts with the ventilator's usual daily pattern."
+        ),
+        "sensitive": False,
+        "category": "fan",
+    },
+    "ventilation_outdoor_air_entity": {
+        "label": "Ventilator Outdoor-Air Mode",
+        "description": (
+            "Optional. An on/off entity that is on while outdoor air comes in without heat recovery and the "
+            "windows are shut: ERV or HRV bypass, a fresh-air damper or a supply fan. It counts even with no "
+            "ventilator entity set. Climate Advisor learns a separate rate for these hours and never turns it on "
+            "or off."
+        ),
+        "sensitive": False,
+        "category": "fan",
+    },
+    "ventilation_level_entity": {
+        "label": "Ventilator Level",
+        "description": (
+            "Optional. A number or sensor from 0 to 100 (fan speed or percent) for a multi-speed ventilator. Both"
+            " modes are scaled by it. When it is not set or cannot be read, a running ventilator counts as full."
+        ),
+        "sensitive": False,
+        "category": "fan",
+    },
     "fan_min_runtime_per_hour": {
         "label": "Fan Minimum Runtime Per Hour",
         "description": (
@@ -2632,11 +2666,15 @@ HOT_DAY_PRE_COOL_MODIFIER: float = -2.0
 # vent_window / vent_fan / solar rates are EWMAs in the cache (their lists are diagnostics and the #1505 re-seed);
 # heat / cool observations are no longer written (the pooled cycle model learns those rates), the stored ones stay.
 # A kind that held more than its share when this rule arrived keeps that many (one in, one out), never cut at once.
-THERMAL_OBS_CAP = 200  # the total of THERMAL_OBS_KIND_CAPS
+# Issue #1914: the mechanical ventilator's two modes (heat recovery, outdoor air) got their own shares (EWMA rates like
+# the window rate, so the lists are diagnostics and their counts); the total grew by those 40.
+THERMAL_OBS_CAP = 240  # the total of THERMAL_OBS_KIND_CAPS
 THERMAL_OBS_KIND_CAPS: dict[str, int] = {
     "passive": 80,
     "vent_window": 40,
     "vent_fan": 30,
+    "vent_mech": 20,
+    "vent_bypass": 20,
     "solar": 20,
     "heat": 10,
     "cool": 10,
@@ -2917,6 +2955,9 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         CONF_FIREPLACE_ENTITY,
         CONF_FIREPLACE_ROOM_SENSOR,
         CONF_OUTDOOR_AIR_BLOCK_ENTITY,
+        CONF_VENTILATION_ENTITY,  # Issue #1914
+        CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
+        CONF_VENTILATION_LEVEL_ENTITY,
     }
 )
 for _key, _default in _METADATA_DEFAULTS.items():

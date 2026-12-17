@@ -86,6 +86,7 @@ from .thermal_confidence import (
 )
 from .thermal_confidence import evidence_keep as _evidence_keep
 from .thermal_confidence import fit_agrees_with_prior as _fit_agrees_with_prior
+from .ventilation import MECH_VENT_TYPES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -325,13 +326,35 @@ def _same_chart_log_fit(a: dict, b: dict) -> bool:
     )
 
 
+# Issue #1914: the mechanical ventilator's modes (observation ``hvac_mode``) and the rate each one writes. Like the
+# window and fan rates they never feed k_passive. Their counts are read from the retained observations
+# (no stored count).
+_MECH_VENT_FIELD: dict[str, str] = {mode: field for _t, _k, mode, field in MECH_VENT_TYPES}
+# Every ventilated mode: none of them is the closed house.
+_VENTILATED_MODES: tuple[str, ...] = ("vent_window", "vent_fan", *_MECH_VENT_FIELD)
+# obs_type -> the observation's ``hvac_mode`` for the decay commits (passive, windows, fan, ventilator).
+_DECAY_TAG_MAP: dict[str, str] = {
+    "passive_decay": "passive",
+    "vent_window_decay": "vent_window",
+    "vent_fan_decay": "vent_fan",
+    **{t: mode for t, _k, mode, _f in MECH_VENT_TYPES},
+}
+# The ventilated decay commits, which try the two-parameter (rate plus sun) fit first.
+_VENT_DECAY_TYPES: tuple[str, ...] = tuple(t for t, mode in _DECAY_TAG_MAP.items() if mode != "passive")
+
+
+def mech_vent_observation_count(observations: list[dict] | None, mode: str) -> int:
+    """How many retained observations of a ventilator mode (``vent_mech`` / ``vent_bypass``) there are (Issue #1914)."""
+    return sum(1 for o in observations or [] if isinstance(o, dict) and o.get("hvac_mode") == mode)
+
+
 def _replay_envelope_k_passive(obs_list: list[dict]) -> float | None:
     """EWMA ``k_passive`` as ``_update_thermal_model_cache`` builds it from these observations, from empty."""
     alpha_map = {"high": 0.3, "medium": 0.15, "low": 0.05}
     cache: dict = {}
     for o in obs_list:
         k = o.get("k_passive")
-        if isinstance(k, (int, float)) and o.get("hvac_mode") not in ("vent_window", "vent_fan"):
+        if isinstance(k, (int, float)) and o.get("hvac_mode") not in _VENTILATED_MODES:
             _ewma_update_field(cache, "k_passive", k, alpha_map.get(o.get("confidence_grade", "low"), 0.05))
     return cache.get("k_passive")
 
@@ -357,6 +380,8 @@ def _new_thermal_cache() -> dict:
         "k_active_cool": None,
         "k_vent_window": None,
         "k_vent_fan": None,
+        "k_vent_mech": None,  # Issue #1914: heat recovery (windows closed, ventilator running)
+        "k_vent_bypass": None,  # Issue #1914: outdoor-air / bypass mode
         "k_solar": None,
         "solar_phase_offset_h": None,
         "solar_phase_offset_last_obs_date": None,
@@ -1877,7 +1902,7 @@ class LearningEngine:
                 cache[count_field] = max(0, cache[count_field] - n)
         old_k = cache.get("k_passive")
         rebuilt = None
-        if any(m not in ("vent_window", "vent_fan") for m in dropped) and isinstance(old_k, (int, float)):
+        if any(m not in _VENTILATED_MODES for m in dropped) and isinstance(old_k, (int, float)):
             as_stored = _replay_envelope_k_passive(obs_list)
             if as_stored is not None and abs(as_stored - old_k) <= 0.02 * abs(old_k):
                 rebuilt = _replay_envelope_k_passive(kept)
@@ -1922,7 +1947,7 @@ class LearningEngine:
         # k_vent_fan). Mixing either into k_passive would bias the envelope rate used for
         # bedtime-setback predictions. (Issue #587: fan_only_decay/"fan_only" retired —
         # it used to write k_vent, a separate now-removed cache field.)
-        _envelope_modes = mode not in ("vent_window", "vent_fan")
+        _envelope_modes = mode not in _VENTILATED_MODES  # Issue #1914: the ventilator's modes too
         # Issue #1512: k_passive / k_active_heat / k_active_cool are no longer EWMA-blended here; they are
         # recomputed as aged weighted medians of the retained observations (_recompute_aged_rates).
 
@@ -1962,6 +1987,15 @@ class LearningEngine:
                     )
             _apply_two_param_solar_update(cache, obs, grade)
             cache[_count_field] = cache.get(_count_field, 0) + 1
+        elif mode in _MECH_VENT_FIELD:
+            # Issue #1914: the ventilator's own rate, EWMA like the window rate (its count is the retained observations)
+            _field = _MECH_VENT_FIELD[mode]
+            if k_p is not None:
+                _was_unset = cache.get(_field) is None
+                _ewma_update_field(cache, _field, k_p, alpha)
+                if _was_unset:
+                    _LOGGER.info("%s: first observation committed (Issue #1914) k=%.4f", _field, k_p)
+            _apply_two_param_solar_update(cache, obs, grade)
         elif mode == "solar":
             k_solar = obs.get("k_solar")
             if k_solar is not None:
@@ -2163,6 +2197,15 @@ class LearningEngine:
                 "active": k_vent_fan_val is not None,
                 "value": k_vent_fan_val,
             },
+            # Issue #1914: the mechanical ventilator's rates (windows closed): heat recovery and outdoor-air mode
+            "k_vent_mech": {
+                "active": cache.get("k_vent_mech") is not None,
+                "value": cache.get("k_vent_mech"),
+            },
+            "k_vent_bypass": {
+                "active": cache.get("k_vent_bypass") is not None,
+                "value": cache.get("k_vent_bypass"),
+            },
             "k_active_hvac": {
                 "active": k_active_heat is not None or k_active_cool is not None,
                 "value": {"heat": k_active_heat, "cool": k_active_cool},
@@ -2206,6 +2249,8 @@ class LearningEngine:
                 Defaults to 0.0 (night or no solar data).
         """
         cache = self._state.thermal_model_cache or {}
+        # Issue #1914: the ventilator counts come from the retained observations (no stored count).
+        _obs_all = getattr(self._state, "thermal_observations", None) or []
         # Issue #1512: the evidence the rates carry now, displaced only by newer cycles (owner decision 2026-11-11; a
         # pre-upgrade cache, with no rate_prior yet, reads its stored counts unchanged).
         count_heat = int(round(hvac_evidence_count(cache, "heat")))
@@ -2239,6 +2284,8 @@ class LearningEngine:
             "k_passive": k_passive,
             "k_vent_window": cache.get("k_vent_window"),
             "k_vent_fan": cache.get("k_vent_fan"),
+            "k_vent_mech": cache.get("k_vent_mech"),  # Issue #1914
+            "k_vent_bypass": cache.get("k_vent_bypass"),
             "k_solar": k_solar,
             "solar_phase_offset_h": _resolve_solar_phase_offset(cache),
             "solar_phase_offset_ac_h": cache.get("solar_phase_offset_ac_h"),
@@ -2253,6 +2300,8 @@ class LearningEngine:
             "observation_count_passive": cache.get("observation_count_passive", 0),
             "observation_count_vent_window": cache.get("observation_count_vent_window", 0),
             "observation_count_vent_fan": cache.get("observation_count_vent_fan", 0),
+            "observation_count_vent_mech": mech_vent_observation_count(_obs_all, "vent_mech"),
+            "observation_count_vent_bypass": mech_vent_observation_count(_obs_all, "vent_bypass"),
             "observation_count_solar": _solar_obs,
             "confidence": confidence,
             "confidence_k_passive": _grade_passive_confidence(cache),
@@ -2314,12 +2363,8 @@ class LearningEngine:
         the channel is window-only or window+fan — so it applies to both new types
         unchanged, just widening this guard.)
         """
-        _decay_tag_map = {
-            "passive_decay": "passive",
-            "vent_window_decay": "vent_window",
-            "vent_fan_decay": "vent_fan",
-        }
-        if obs_type in ("passive_decay", "vent_window_decay", "vent_fan_decay"):
+        _decay_tag_map = _DECAY_TAG_MAP  # Issue #1914: the ventilator's two modes commit the same way
+        if obs_type in _decay_tag_map:
             samples = event.get("samples", event.get("active_samples", []))
             hvac_mode_tag_2p = _decay_tag_map[obs_type]
 
@@ -2329,7 +2374,7 @@ class LearningEngine:
             # though outdoor is cooler than indoor.  1-param OLS sees a positive k and
             # raises ols_wrong_sign — so 2-param must be tried FIRST to separate k_env
             # (ventilation) from k_solar.
-            if obs_type in ("vent_window_decay", "vent_fan_decay"):
+            if obs_type in _VENT_DECAY_TYPES:
                 _sf_vals = [s.get("solar_factor", 0.0) for s in samples]
                 _sf_range = max(_sf_vals) - min(_sf_vals) if len(_sf_vals) >= 2 else 0.0
                 if _sf_range >= THERMAL_SOLAR_FACTOR_MIN_RANGE:
@@ -2419,7 +2464,7 @@ class LearningEngine:
             # For vent_window_decay/vent_fan_decay: attempt adaptive 2-param OLS upgrade
             # when sf_range is below the primary-path threshold (< 0.30) but 1-param
             # succeeded. Falls back silently to 1-param result if bounds checks fail.
-            if obs_type in ("vent_window_decay", "vent_fan_decay"):
+            if obs_type in _VENT_DECAY_TYPES:
                 _k_env_2p, _k_solar_2p, _r2_2p = compute_k_env_solar(samples)
                 if _k_env_2p is not None and _k_solar_2p is not None and _r2_2p is not None:
                     _k_env_in_bounds = THERMAL_K_PASSIVE_MIN <= _k_env_2p <= 0.001

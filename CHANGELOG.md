@@ -3,6 +3,20 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.53] — 2026-12-17
+
+### Added
+- **#1914: a heat-recovery or energy-recovery ventilator (ERV, HRV) as an input.** Three optional settings in Configure > Sensors & Fan: **Ventilator Running** (on while it runs through its heat-recovery core), **Ventilator Outdoor-Air Mode** (on while outdoor air comes in without recovery: bypass, a fresh-air damper, a supply fan) and **Ventilator Level** (0 to 100 for a multi-speed unit). Climate Advisor never turns the ventilator on or off.
+  - The hours it runs, and the hour after it stops, are no longer learned as the house leaking: they stay out of the closed-house rate.
+  - Climate Advisor learns two rates of its own from those hours (windows closed, heating and cooling idle): one for heat recovery and one for outdoor-air mode. Until one is learned, nothing changes for those hours.
+  - The forecast uses them: heat recovery in the hours the ventilator usually runs (its pattern over the last 14 days; the hour now follows what it is doing now), outdoor-air mode while it is on now.
+  - Each chart log row of a zone with a ventilator records its two modes. A ventilator entity that cannot be read is reported like any other entity and counts as off.
+- #1914: the v4 house model now learns what a mechanical ventilator (ERV or HRV) does to the house, separately for heat recovery and for outdoor air brought in around the core (bypass). Until now the hours it ran were learned as the house itself leaking, so a house with a ventilator looked leakier than it is and forecasts ran cold when the ventilator was off. The house's own leak is now learned from the other hours, and the forecast uses the ventilator's effect for the hours it is expected to run. Until Climate Advisor has seen the ventilator run for a while, that part is not used, and a house without a ventilator predicts exactly as before.
+- Models learned before this update keep working unchanged and add the ventilator's effect at the next nightly fit. Nothing they learned is thrown away.
+- #1914: **Outdoor-air ventilation recommended.** In a zone with an outdoor-air ventilation entity (an ERV bypass, a fresh-air damper or a supply fan), a new sensor is on while bringing outdoor air in that way would save heating or cooling now. It decides the same way as the window advice, with the rate Climate Advisor learned for your bypass, but the house stays closed, your thermostat keeps working and a period can run at night. It shows why it is on or off, the next start and stop, and the heating and cooling minutes it expects to save. It is off with "Still learning" until Climate Advisor has seen the bypass run often enough. Climate Advisor never turns your ventilator on or off: use the sensor in your own automation.
+
+Downgrade note: an older version ignores the new ventilator settings, the learned ventilator rates and terms, and the new chart log fields, and keeps everything else; the Outdoor-air ventilation recommended sensor goes away.
+
 ## [1.0.52] — 2026-12-17
 
 ### Added

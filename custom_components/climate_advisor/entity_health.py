@@ -41,6 +41,9 @@ from .const import (
     CONF_HOME_TOGGLE,
     CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     CONF_VACATION_TOGGLE,
+    CONF_VENTILATION_ENTITY,
+    CONF_VENTILATION_LEVEL_ENTITY,
+    CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
     FAN_MODE_BOTH,
     FAN_MODE_DISABLED,
     FAN_MODE_WHOLE_HOUSE,
@@ -276,6 +279,26 @@ ENTITY_HEALTH_REGISTRY: dict[str, dict[str, Any]] = {
     # Issue #1867: unset is never flagged; missing or unavailable reads as "outdoor air suitable" (fails open).
     CONF_OUTDOOR_AIR_BLOCK_ENTITY: {
         "friendly_name": i18n.Msg("notify.entity.outdoor_air_block_entity"),
+        "criticality": "optional",
+        "relevant": _always_relevant,
+        "checker": _check_scalar_entity,
+    },
+    # Issue #1914: the mechanical ventilator's entities. Unset is never flagged; unreadable reads as "not running" (the
+    # learning and the forecast then treat those hours as a closed house).
+    CONF_VENTILATION_ENTITY: {
+        "friendly_name": i18n.Msg("notify.entity.ventilation_entity"),
+        "criticality": "optional",
+        "relevant": _always_relevant,
+        "checker": _check_scalar_entity,
+    },
+    CONF_VENTILATION_OUTDOOR_AIR_ENTITY: {
+        "friendly_name": i18n.Msg("notify.entity.ventilation_outdoor_air_entity"),
+        "criticality": "optional",
+        "relevant": _always_relevant,
+        "checker": _check_scalar_entity,
+    },
+    CONF_VENTILATION_LEVEL_ENTITY: {
+        "friendly_name": i18n.Msg("notify.entity.ventilation_level_entity"),
         "criticality": "optional",
         "relevant": _always_relevant,
         "checker": _check_scalar_entity,

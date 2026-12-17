@@ -8,6 +8,10 @@
       "blower_would_help_balance": {
         "default": "mdi:fan-off",
         "state": { "on": "mdi:fan" }
+      },
+      "ventilation_recommended": {
+        "default": "mdi:air-filter",
+        "state": { "on": "mdi:hvac" }
       }
     },
     "sensor": {

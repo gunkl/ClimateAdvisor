@@ -816,7 +816,7 @@ def _default_model(
     tau_bounds: tuple[float, float],
     tau_starts: tuple[float, float] = TAU_E_STARTS,
 ) -> EmitterModel:
-    house = {**HOUSE_START, "tau_e": min(tau_bounds[1], max(tau_bounds[0], tau_starts[0]))}
+    house = {**{k: HOUSE_START[k] for k in HOUSE_KEYS}, "tau_e": min(tau_bounds[1], max(tau_bounds[0], tau_starts[0]))}
     return EmitterModel(
         schema_version=EMITTER_SCHEMA_VERSION,
         fitted_at=fitted_at,
@@ -929,7 +929,8 @@ def _fit_problem(
     cool_seen = prob.cool_steps >= GATE_MIN_MODE_STEPS
     info["heat_seen"], info["cool_seen"] = heat_seen, cool_seen
     frozen_v4 = _no_data_params(prob, 0, heat_seen, cool_seen)
-    frozen = {p[1] for p in frozen_v4 if p[0] == "h"}
+    # v4's ventilation terms (Issue #1914) are not this model's parameters
+    frozen = {p[1] for p in frozen_v4 if p[0] == "h" and p[1] in EMITTER_KEYS}
     if not heat_seen:
         frozen.add("tau_e")  # no heating recorded: nothing shows how the emitter behaves
     info["frozen"] = sorted(frozen)
@@ -943,7 +944,7 @@ def _fit_problem(
         # the first start is cold; the second keeps the house the first found and only moves tau_e to the other basin
         # (a cold second search would double the cost for the same answer)
         start = {
-            **(HOUSE_START if best is None else best.values),
+            **({k: HOUSE_START[k] for k in HOUSE_KEYS} if best is None else best.values),
             "tau_e": min(tau_bounds[1], max(tau_bounds[0], tau0)),
         }
         cand = _lm(
@@ -1279,7 +1280,8 @@ def from_dict(d: Any) -> EmitterModel | None:
         if not all(_finite(v) for v in house.values()):
             return None
         house["c_mh"] = max(HOUSE_BOUNDS["c_mh"][0], house["c_mh"])
-        for k, (lo, hi) in HOUSE_BOUNDS.items():
+        for k in HOUSE_KEYS:  # v4's nine: this model has no ventilation terms (Issue #1914)
+            lo, hi = HOUSE_BOUNDS[k]
             if not lo - 1e-9 <= house[k] <= hi + 1e-9:
                 return None
         if not tau_bounds[0] - 1e-9 <= house["tau_e"] <= tau_bounds[1] + 1e-9:

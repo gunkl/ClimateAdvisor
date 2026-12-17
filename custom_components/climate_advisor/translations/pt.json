@@ -405,6 +405,9 @@
           "humid_air_guard_enabled": "Proteção contra ar húmido",
           "humid_air_guard_ceiling_f": "Limite do ponto de orvalho",
           "outdoor_air_block_entity": "Ar exterior não adequado",
+          "ventilation_entity": "Ventilador em funcionamento",
+          "ventilation_outdoor_air_entity": "Modo ar exterior",
+          "ventilation_level_entity": "Nível do ventilador",
           "fireplace_entity": "Sinal de lareira acesa",
           "fireplace_room_sensor": "Sensor da divisão da lareira",
           "fireplace_off_when_away": "Desligar a lareira quando sair",
@@ -429,6 +432,9 @@
           "humid_air_guard_enabled": "Se ativado, a ventoinha de toda a casa e a ventilação natural não arrancam enquanto o ar exterior estiver demasiado húmido: o seu ponto de orvalho está no limite ou acima, ou o ar exterior é húmido e claramente mais húmido do que o da casa. Uma sessão em curso não é parada. Sem uma leitura de humidade exterior nada muda. Ativado por predefinição.",
           "humid_air_guard_ceiling_f": "Ponto de orvalho exterior a partir do qual a proteção contra ar húmido nunca arranca a ventoinha, seja qual for a humidade da casa. Mais baixo bloqueia mais noites. A proteção liberta logo abaixo.",
           "outdoor_air_block_entity": "Opcional. Uma entidade ligar/desligar (sensor binário, interruptor auxiliar ou interruptor) que está ligada enquanto o ar exterior não é adequado, por exemplo má qualidade do ar, muito pólen ou fumo. Enquanto está ligada, o Climate Advisor não sugere abrir janelas nem inicia o arrefecimento pelas janelas ou a ventoinha para o ar exterior; para a ventilação ou o arrefecimento pelas janelas que tenha iniciado. Uma ventoinha que ligou por si não é tocada. Crie um sensor binário de modelo para definir o seu próprio limite.",
+          "ventilation_entity": "Opcional. Uma entidade ligar/desligar (sensor binário, interruptor, interruptor auxiliar ou ventilador) que está ligada enquanto o seu ERV ou HRV funciona através do núcleo de recuperação de calor. O Climate Advisor nunca o liga nem desliga. Deixa essas horas fora da taxa de perda própria da casa, aprende como a casa ganha ou perde calor enquanto o ventilador funciona e prevê com o seu padrão diário habitual.",
+          "ventilation_outdoor_air_entity": "Opcional. Uma entidade ligar/desligar que está ligada enquanto entra ar exterior sem recuperação de calor, com as janelas fechadas: bypass do ERV ou HRV, um registo de ar novo ou um ventilador de insuflação. Conta mesmo sem entidade do ventilador. O Climate Advisor aprende uma taxa própria para essas horas e nunca o liga nem desliga.",
+          "ventilation_level_entity": "Opcional. Um número ou sensor de 0 a 100 (velocidade ou percentagem) para um ventilador de várias velocidades. Os dois modos são escalados por ele. Se não estiver definido ou não puder ser lido, um ventilador em funcionamento conta como no máximo.",
           "fireplace_entity": "Opcional. Um interruptor, interruptor auxiliar ou sensor binário que está ligado enquanto a sua lareira ou salamandra arde. Enquanto está ligado, a casa não é arrefecida; o aquecimento também pode manter a temperatura de ausência (uma opção mais abaixo). Para o consumo de uma tomada ou uma regra de temperatura, crie um sensor binário de modelo e escolha-o aqui.",
           "fireplace_room_sensor": "Sensor de temperatura opcional na divisão da lareira. Com ele, a ventoinha do aquecimento espalha o calor do fogo enquanto essa divisão está bem mais quente do que o sensor principal, e os avisos de calor leem essa divisão.",
           "fireplace_off_when_away": "Quando todos saem, desliga a lareira e avisa-o. Funciona se o sinal for um interruptor ou interruptor auxiliar. Ligado por predefinição.",
@@ -870,6 +876,40 @@
       },
       "blower_would_help_balance": {
         "name": "A ventoinha equilibraria as divisões"
+      },
+      "ventilation_recommended": {
+        "name": "Ventilação com ar exterior recomendada",
+        "state": {
+          "on": "Usar agora",
+          "off": "Agora não"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "cooler_outside": "Ar mais fresco lá fora",
+              "free_heating": "O ar mais quente lá fora ajuda",
+              "humid_outside": "Demasiado húmido lá fora",
+              "outdoor_air": "Ar exterior não adequado",
+              "warming_outside": "Mais quente fora do que dentro",
+              "too_cool": "Demasiado fresco lá fora",
+              "learning": "Ainda a aprender o que o modo de ar exterior faz",
+              "none": "Agora não pouparia aquecimento nem arrefecimento"
+            }
+          },
+          "next_start": {
+            "name": "Próximo início"
+          },
+          "next_stop": {
+            "name": "Próxima paragem"
+          },
+          "heating_minutes_saved": {
+            "name": "Minutos de aquecimento poupados"
+          },
+          "cooling_minutes_saved": {
+            "name": "Minutos de arrefecimento poupados"
+          }
+        }
       }
     },
     "sensor": {

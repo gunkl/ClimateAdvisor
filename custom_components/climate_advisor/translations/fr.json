@@ -405,6 +405,9 @@
           "humid_air_guard_enabled": "Protection contre l’air humide",
           "humid_air_guard_ceiling_f": "Plafond de point de rosée",
           "outdoor_air_block_entity": "Air extérieur inadapté",
+          "ventilation_entity": "Ventilateur double flux en marche",
+          "ventilation_outdoor_air_entity": "Mode air extérieur",
+          "ventilation_level_entity": "Niveau de ventilation",
           "fireplace_entity": "Signal de cheminée allumée",
           "fireplace_room_sensor": "Capteur de la pièce de la cheminée",
           "fireplace_off_when_away": "Éteindre la cheminée en cas d'absence",
@@ -429,6 +432,9 @@
           "humid_air_guard_enabled": "Activé, le ventilateur de toute la maison et la ventilation naturelle ne démarrent pas tant que l’air extérieur est trop humide : son point de rosée atteint ou dépasse le plafond, ou l’air extérieur est humide et nettement plus humide que celui de la maison. Une session en cours n’est pas arrêtée. Sans mesure d’humidité extérieure, rien ne change. Activé par défaut.",
           "humid_air_guard_ceiling_f": "Point de rosée extérieur à partir duquel la protection contre l’air humide ne démarre jamais le ventilateur, quelle que soit l’humidité de la maison. Plus bas bloque plus de nuits. La protection se relâche juste en dessous.",
           "outdoor_air_block_entity": "Facultatif. Une entité marche/arrêt (capteur binaire, interrupteur d’entrée ou interrupteur) qui est active quand l’air extérieur ne convient pas, par exemple mauvaise qualité de l’air, pollen élevé ou fumée. Tant qu’elle est active, Climate Advisor ne conseille pas d’ouvrir les fenêtres et ne lance ni le rafraîchissement par les fenêtres ni le ventilateur pour l’air extérieur ; une ventilation ou un rafraîchissement par les fenêtres qu’il a lancé est arrêté. Un ventilateur que vous avez allumé vous-même n’est pas touché. Créez un capteur binaire modèle pour fixer votre propre limite.",
+          "ventilation_entity": "Facultatif. Une entité marche/arrêt (capteur binaire, interrupteur, interrupteur d’entrée ou ventilateur) active tant que votre VMC double flux (ERV ou HRV) fonctionne par son échangeur de récupération de chaleur. Climate Advisor ne l’allume ni ne l’éteint jamais. Il exclut ces heures du taux de fuite propre de la maison, apprend comment la maison gagne ou perd de la chaleur pendant que la ventilation tourne et prévoit avec son horaire quotidien habituel.",
+          "ventilation_outdoor_air_entity": "Facultatif. Une entité marche/arrêt active tant que l’air extérieur entre sans récupération de chaleur, fenêtres fermées : bypass de l’ERV ou HRV, clapet d’air neuf ou ventilateur d’insufflation. Elle compte même sans entité de ventilation. Climate Advisor apprend un taux distinct pour ces heures et ne l’allume ni ne l’éteint jamais.",
+          "ventilation_level_entity": "Facultatif. Un nombre ou capteur de 0 à 100 (vitesse ou pourcentage) pour une ventilation à plusieurs vitesses. Les deux modes sont mis à l’échelle par ce niveau. S’il n’est pas défini ou illisible, une ventilation en marche compte comme à plein régime.",
           "fireplace_entity": "Facultatif. Un interrupteur, un interrupteur d'entrée ou un capteur binaire qui est allumé pendant que votre cheminée ou poêle à bois brûle. Tant qu'il est allumé, la maison n'est pas rafraîchie ; le chauffage peut aussi rester à la température d'absence (une option plus bas). Pour la consommation d'une prise ou une règle de température, créez un capteur binaire modèle et choisissez-le ici.",
           "fireplace_room_sensor": "Capteur de température facultatif dans la pièce de la cheminée. Avec lui, le ventilateur de la chaudière répartit la chaleur du feu tant que cette pièce est nettement plus chaude que le capteur principal, et les alertes de chaleur lisent cette pièce.",
           "fireplace_off_when_away": "Quand tout le monde part, éteindre la cheminée et vous prévenir. Fonctionne si le signal est un interrupteur ou un interrupteur d'entrée. Activé par défaut.",
@@ -870,6 +876,40 @@
       },
       "blower_would_help_balance": {
         "name": "Le ventilateur équilibrerait les pièces"
+      },
+      "ventilation_recommended": {
+        "name": "Ventilation à l'air extérieur recommandée",
+        "state": {
+          "on": "Utiliser maintenant",
+          "off": "Pas maintenant"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Raison",
+            "state": {
+              "cooler_outside": "Air plus frais dehors",
+              "free_heating": "L'air plus chaud dehors aide",
+              "humid_outside": "Trop humide dehors",
+              "outdoor_air": "Air extérieur inadapté",
+              "warming_outside": "Plus chaud dehors que dedans",
+              "too_cool": "Trop frais dehors",
+              "learning": "Apprend encore l'effet du mode air extérieur",
+              "none": "N'économiserait ni chauffage ni climatisation maintenant"
+            }
+          },
+          "next_start": {
+            "name": "Prochain démarrage"
+          },
+          "next_stop": {
+            "name": "Prochain arrêt"
+          },
+          "heating_minutes_saved": {
+            "name": "Minutes de chauffage économisées"
+          },
+          "cooling_minutes_saved": {
+            "name": "Minutes de climatisation économisées"
+          }
+        }
       }
     },
     "sensor": {

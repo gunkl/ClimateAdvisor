@@ -61,6 +61,7 @@ from . import (
     window_span,
 )
 from . import source_learning as srcl
+from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
 from .ai_settings_sync import is_ai_configured
 from .automation import (
@@ -276,7 +277,9 @@ from .const import (
     OBS_TYPE_HVAC_HEAT,
     OBS_TYPE_PASSIVE_DECAY,
     OBS_TYPE_SOLAR_GAIN,
+    OBS_TYPE_VENT_BYPASS_DECAY,
     OBS_TYPE_VENT_FAN_DECAY,
+    OBS_TYPE_VENT_MECH_DECAY,
     OBS_TYPE_VENT_WINDOW_DECAY,
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,
@@ -540,7 +543,14 @@ from .nat_vent_plan import (
 )
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
 from .ode_ceiling_guard import OdeCeilingGuardInputs, OdeCeilingGuardOutcome, decide_ode_ceiling_guard
-from .operation_timeline import TIMELINE_OUTLOOK_MAX_HOURS, TIMELINE_TRIGGER_EVENTS, TimelineLatch, TimelineSnapshot
+from .operation_timeline import (
+    TIMELINE_OUTLOOK_MAX_HOURS,
+    TIMELINE_TRIGGER_EVENTS,
+    TimelineLatch,
+    TimelineSnapshot,
+    VentilationPlan,
+    evaluate_ventilation,
+)
 from .operation_timeline import detail_dict as timeline_detail_dict
 from .operation_timeline import to_dict as timeline_to_dict
 from .override_confirm_split import ca_expected_mode
@@ -684,6 +694,11 @@ from .timeline_surfaces import (
 )
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
 from .v4_archive import V3Archive, V4Archive, V4ModelStore
+from .ventilation_signal import (
+    VentilationRecommendation,
+    outdoor_air_ventilation_entity,
+    ventilation_recommendation,
+)
 from .whf_safety_decision import (
     WHF_ACTIVE_HVAC_MODES,
     WHF_OWN_COMMAND_ECHO_S,
@@ -728,7 +743,13 @@ _WINDOWS_EXTREME_COLD_MARGIN = 15.0
 _REJECTION_LOG_CAP: int = 100
 
 # Issue #1775: observation types whose end is a normal end of a stretch (the chart-log fit runs over it)
-_STRETCH_OBS_TYPES: Final = (OBS_TYPE_PASSIVE_DECAY, OBS_TYPE_VENT_WINDOW_DECAY, OBS_TYPE_VENT_FAN_DECAY)
+_STRETCH_OBS_TYPES: Final = (
+    OBS_TYPE_PASSIVE_DECAY,
+    OBS_TYPE_VENT_WINDOW_DECAY,
+    OBS_TYPE_VENT_FAN_DECAY,
+    OBS_TYPE_VENT_MECH_DECAY,  # Issue #1914
+    OBS_TYPE_VENT_BYPASS_DECAY,
+)
 
 # Issue #805: how often to re-notify about an entity that is still missing/unavailable
 # after the initial ok->missing transition notification. Long enough to never feel like
@@ -804,7 +825,15 @@ _CHART_LOG_CONVERTED_TEMP_KEYS: Final[tuple[str, ...]] = (
 # field. tests/test_chart_celsius.py requires every dict kwarg here.
 # Issue #1903 follow-up: ``steer_f`` (the rooms' steering offset, an F difference) is read only by the Rooms card from
 # the raw rows, so it is stripped too and a Celsius state_log never carries it.
-_CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = ("indoor_sensors", "room_temps", "steer_f")
+# Issue #1914: ``vent_on`` / ``vent_bypass`` (the ventilator's modes, 0..1) are read by the learning and the forecast
+# from the raw rows only, so they stay out of the chart payload too.
+_CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = (
+    "indoor_sensors",
+    "room_temps",
+    "steer_f",
+    "vent_on",
+    "vent_bypass",
+)
 
 # The occupancy toggles a zone can configure (home / vacation / guest): the listeners and the chart capability block.
 _OCCUPANCY_TOGGLE_KEYS: Final[tuple[str, ...]] = (CONF_HOME_TOGGLE, CONF_VACATION_TOGGLE, CONF_GUEST_TOGGLE)
@@ -905,6 +934,11 @@ def _ventilation_row_states(entries: list[dict]) -> list[dict[str, bool]]:
     within ``THERMAL_COAST_MAX_S`` (the coast tracker's own window) after the last heating/cooling row: the furnace or
     compressor has stopped but the house is still coasting, so the row is not a closed-house stretch. A row that is
     itself heating or cooling is never ``settling_hvac`` (otherwise every active interval would look settling).
+
+    Issue #1914: ``vent_recovery`` / ``vent_outdoor_air`` are the mechanical ventilator's modes on the row (chart_log
+    ``vent_on`` / ``vent_bypass`` above 0; a row without them reads not running), and ``settling_vent_recovery`` /
+    ``settling_vent_outdoor_air`` are True within ``ventilation.VENT_SETTLE_MINUTES`` after that mode last ran (a row
+    in that mode is never settling from it).
     """
 
     def _flag(value: Any) -> bool:
@@ -920,6 +954,7 @@ def _ventilation_row_states(entries: list[dict]) -> list[dict[str, bool]]:
     off_edge: datetime | None = None  # ts of the first row after a heating/cooling row (the off edge)
     prev_active = False
     prev_open: bool | None = None
+    last_vent: dict[str, datetime | None] = {vent_input.KIND_RECOVERY: None, vent_input.KIND_OUTDOOR_AIR: None}
     for entry in entries:
         has_physical = "fan_running" in entry
         running = _flag(entry.get("fan_running")) if has_physical else _flag(entry.get("fan"))
@@ -961,6 +996,17 @@ def _ventilation_row_states(entries: list[dict]) -> list[dict[str, bool]]:
             and off_edge is not None
             and (ts - off_edge).total_seconds() < THERMAL_COAST_MAX_S
         )
+        vent_rec, vent_oa = vent_input.row_fractions(entry)
+        vent_now = {vent_input.KIND_RECOVERY: vent_rec > 0.0, vent_input.KIND_OUTDOOR_AIR: vent_oa > 0.0}
+        vent_settling = {
+            kind: (
+                not on
+                and ts is not None
+                and last_vent[kind] is not None
+                and (ts - cast(datetime, last_vent[kind])).total_seconds() < vent_input.VENT_SETTLE_MINUTES * 60
+            )
+            for kind, on in vent_now.items()
+        }
         out.append(
             {
                 "running": running,
@@ -968,8 +1014,15 @@ def _ventilation_row_states(entries: list[dict]) -> list[dict[str, bool]]:
                 "settling_fan": settling_fan,
                 "settling_close": settling_close,
                 "settling_hvac": settling_hvac,
+                "vent_recovery": vent_now[vent_input.KIND_RECOVERY],
+                "vent_outdoor_air": vent_now[vent_input.KIND_OUTDOOR_AIR],
+                "settling_vent_recovery": vent_settling[vent_input.KIND_RECOVERY],
+                "settling_vent_outdoor_air": vent_settling[vent_input.KIND_OUTDOOR_AIR],
             }
         )
+        for kind, on in vent_now.items():
+            if on and ts is not None:
+                last_vent[kind] = ts
         if running and ts is not None:
             last_running = ts
         prev_open = win_open
@@ -7657,6 +7710,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         band_schedule=self._target_band_schedule,
                         tou_precondition_window=self._tou_precondition_window_tuple(),
                         zone_service=_zone_service_of(self),
+                        ventilation=self._ventilation_forecast(),  # Issue #1914
                     )
                 )
             else:
@@ -10583,6 +10637,109 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         return float(value)
 
+    # ---- Issue #1914: mechanical ventilation (ERV / HRV) as an input; Climate Advisor never commands it ----
+
+    def _ventilation_fractions(self, now: datetime | None = None) -> tuple[float, float]:
+        """``(heat_recovery, outdoor_air)``, each 0..1, from the zone's ventilation entities as they read now.
+
+        The one reading the chart columns, the learning, the forecast and the outdoor-air recommendation share
+        (``ventilation.ventilation_fractions``: recovery = ventilator on and outdoor-air mode not on; outdoor air =
+        outdoor-air entity on; both scaled by the level entity / 100 when readable; unknown or unavailable = 0).
+        ``now`` is accepted so callers can pass the cycle's time; the entities' current states are read. Never raises.
+        """
+        del now
+        hass = getattr(self, "hass", None)
+        states = getattr(hass, "states", None)
+        if states is None:
+            return 0.0, 0.0
+        return vent_input.ventilation_fractions(states.get, getattr(self, "config", None))
+
+    def planned_ventilation_hours(self, now: datetime | None = None) -> list[tuple[datetime, datetime]]:
+        """The periods the forecast expects outdoor-air (bypass) ventilation in: a sorted list of ``(start, end)``.
+
+        The single injection point for the outdoor-air plan: the recommendation's own periods
+        (``_recommended_ventilation_hours()``, when the zone has one), plus the hour now while outdoor-air mode is on
+        (the live state carries on for the current hour). Climate Advisor never commands the ventilator, so nothing
+        else is assumed.
+        """
+        local_now = dt_util.as_local(now or dt_util.now())
+        spans: list[tuple[datetime, datetime]] = []
+        recommended = getattr(self, "_recommended_ventilation_hours", None)
+        if callable(recommended):
+            try:
+                spans.extend(
+                    (a, b)
+                    for a, b in (recommended() or [])
+                    if isinstance(a, datetime) and isinstance(b, datetime) and b > a
+                )
+            except Exception:  # noqa: BLE001 - the forecast falls back to the live state
+                _LOGGER.debug("ventilation: recommended periods read failed", exc_info=True)
+        if self._ventilation_fractions(local_now)[1] > 0.0:
+            start = vent_input.hour_start(local_now)
+            spans.append((start, start + timedelta(hours=1)))
+        return sorted(spans)
+
+    def _usual_recovery_hours(self, now: datetime) -> frozenset[int]:
+        """The heat-recovery usual daily pattern (``ventilation.usual_recovery_hours``), recomputed once an hour."""
+        key = vent_input.hour_start(now)
+        cached = getattr(self, "_vent_pattern_cache", None)
+        if isinstance(cached, tuple) and cached[0] == key:
+            return cast(frozenset, cached[1])
+        rows = list(getattr(getattr(self, "_chart_log", None), "_entries", None) or [])
+        try:
+            hours = vent_input.usual_recovery_hours(rows, now)
+        except Exception:  # noqa: BLE001 - a bad row never breaks the forecast
+            _LOGGER.debug("ventilation: usual pattern read failed", exc_info=True)
+            hours = frozenset()
+        self._vent_pattern_cache = (key, hours)
+        return hours
+
+    def _ventilation_forecast(self, now: datetime | None = None) -> vent_input.VentilationForecast | None:
+        """What the v3 forecast assumes about the ventilator (None when no ventilation entity is set).
+
+        Heat recovery: the usual daily pattern of the last 14 days; the hour now follows the live state. Outdoor air:
+        ``planned_ventilation_hours``. Built on the event loop (it reads states), read in the executor (immutable).
+        """
+        if not vent_input.ventilation_configured(getattr(self, "config", None)):
+            return None
+        local_now = dt_util.as_local(now or dt_util.now())
+        try:
+            recovery, outdoor_air = self._ventilation_fractions(local_now)
+            return vent_input.VentilationForecast(
+                recovery_hours=self._usual_recovery_hours(local_now),
+                outdoor_air_hours=vent_input.span_hours(self.planned_ventilation_hours(local_now)),
+                current_hour=vent_input.hour_start(local_now),
+                live_recovery=recovery,
+                live_outdoor_air=outdoor_air,
+            )
+        except Exception:  # noqa: BLE001 - the forecast falls back to the closed-house rate
+            _LOGGER.debug("ventilation: forecast plan failed", exc_info=True)
+            return None
+
+    def _ventilation_forecast_shares(
+        self, hours: Iterable[datetime], now: datetime | None = None
+    ) -> list[tuple[datetime, float, float]]:
+        """Expected ventilator shares per forecast hour (Issue #1914): ``[(local hour start, recovery, outdoor air)]``.
+
+        One entry per given hour, each share 0..1, from the same plan the v3 forecast uses
+        (``_ventilation_forecast``: the usual recovery pattern, ``planned_ventilation_hours`` and the live state for
+        the hour now). All zeros when no ventilation entity is set. Hour starts are timezone-aware local times.
+        """
+        plan = self._ventilation_forecast(now)
+        out: list[tuple[datetime, float, float]] = []
+        for h in hours:
+            start = vent_input.hour_start(dt_util.as_local(h))
+            recovery, outdoor_air = plan.shares_at(start) if plan is not None else (0.0, 0.0)
+            out.append((start, recovery, outdoor_air))
+        return out
+
+    def _read_chart_ventilation(self) -> dict[str, float]:
+        """``vent_on`` / ``vent_bypass`` for a chart row (Issue #1914), only when a ventilation entity is set."""
+        if not vent_input.ventilation_configured(getattr(self, "config", None)):
+            return {}
+        recovery, outdoor_air = self._ventilation_fractions()
+        return {"vent_on": round(recovery, 3), "vent_bypass": round(outdoor_air, 3)}
+
     def _zone_log_id(self) -> str:
         """Zone identifier for log lines: the config entry id, else the climate entity (Issue #1233)."""
         return self.zone_label or self.config.get("climate_entity") or "unknown"
@@ -11834,6 +11991,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         force = trigger if trigger in ("occupancy",) else None
         outcome = latch.update(snap, force=force)
         self._timeline_night_apply(snap, outcome.regenerated)
+        self._timeline_ventilation_plan(snap)  # Issue #1914: outdoor-air ventilation recommended (zones that have it)
         cost_ms = (_perf_counter() - started) * 1000.0
         self._record_timeline_cpu(_thread_time() - cpu_started)
         self._timeline_last = {
@@ -11912,6 +12070,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         config = self.config
         occupancy = self._occupancy_mode
         thermal_model = model
+        ventilation = self._ventilation_forecast(now)  # Issue #1914
 
         def _path_fn(spans: Any) -> list[tuple[datetime, float]] | None:
             """Today's v3 predicted path with these window periods (v3 takes one span: the longest)."""
@@ -11942,6 +12101,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 tou_precondition_window=tou_window,
                 tomorrow_window=tomorrow_w,
                 zone_service=_zone_service_of(self),
+                ventilation=ventilation,
             )
             pts = []
             for entry in out:
@@ -12450,6 +12610,79 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             except Exception:  # noqa: BLE001 - a display refresh must never break the tick
                 _LOGGER.debug("windows recommendation refresh failed", exc_info=True)
 
+    # ------------------------------------------------------------------
+    # Issue #1914 (part C): outdoor-air ventilation recommended
+    # ------------------------------------------------------------------
+
+    def _outdoor_air_ventilation_running(self) -> bool:
+        """Whether the zone's outdoor-air ventilation entity (bypass / fresh-air mode) reads on now. Only ``on`` counts;
+        unset, off, unavailable or a missing entity read as not running. Never raises."""
+        entity = outdoor_air_ventilation_entity(self.config)
+        if entity is None:
+            return False
+        try:
+            state = self.hass.states.get(entity)
+        except Exception:  # noqa: BLE001 - a state read never breaks the plan; unreadable = not running
+            return False
+        return getattr(state, "state", None) == "on"
+
+    def _timeline_ventilation_plan(self, snap: TimelineSnapshot) -> None:
+        """Re-plan outdoor-air ventilation from the timeline's snapshot (Issue #1914). Only in a zone with the
+        outdoor-air ventilation setting; in memory only (nothing stored). A failure keeps the last plan.
+        Never raises."""
+        try:
+            if outdoor_air_ventilation_entity(getattr(self, "config", None) or {}) is None:
+                self._ventilation_plan = None
+                return
+            plan = evaluate_ventilation(snap, running=self._outdoor_air_ventilation_running())
+        except Exception:  # noqa: BLE001 - the signal must never affect the plan or the cycle
+            _LOGGER.debug("outdoor-air ventilation plan failed", exc_info=True)
+            return
+        prev: VentilationPlan | None = getattr(self, "_ventilation_plan", None)
+        self._ventilation_plan = plan
+        changed = prev is None or (prev.ready, prev.spans()) != (plan.ready, plan.spans())
+        if changed:
+            _LOGGER.info(
+                "Outdoor-air ventilation plan %s: grade=%s running=%s periods=%s",
+                "updated" if plan.ready else "learning (bypass rate not learned yet)",
+                plan.grade,
+                plan.running,
+                ", ".join(
+                    f"{p.start:%H:%M}-{p.end:%H:%M} heat_saved={p.heat_saved_min:.0f}min "
+                    f"cool_saved={p.cool_saved_min:.0f}min"
+                    for p in plan.periods
+                )
+                or "none",
+            )
+
+    def _current_ventilation_plan(self) -> VentilationPlan | None:
+        """The last outdoor-air ventilation plan, or None (no setting, no plan yet, or older than 3 hours)."""
+        plan: VentilationPlan | None = getattr(self, "_ventilation_plan", None)
+        if plan is None or outdoor_air_ventilation_entity(self.config) is None:
+            return None
+        if seconds_since(plan.generated_at, now=dt_util.now()) > 3 * 3600:
+            return None  # the planning steps stopped (no forecast, no classification): say nothing rather than guess
+        return plan
+
+    def ventilation_recommendation(self) -> VentilationRecommendation | None:
+        """The Outdoor-air ventilation recommended sensor's answer (Issue #1914), or None while there is no plan
+        (unavailable). The plan's periods with the live vetoes the Windows recommended sensor applies (``_card_live``).
+        Never raises."""
+        plan = self._current_ventilation_plan()
+        if plan is None:
+            return None
+        try:
+            return ventilation_recommendation(plan, dt_util.now(), self._card_live())
+        except Exception:  # noqa: BLE001 - a sensor reads as unavailable rather than fail the state write
+            _LOGGER.debug("ventilation recommendation unavailable", exc_info=True)
+            return None
+
+    def _recommended_ventilation_hours(self) -> list[tuple[datetime, datetime]]:
+        """The (start, end) periods the plan recommends outdoor-air ventilation in (Issue #1914), sorted; empty without
+        the setting, a plan or a learned bypass rate. The forecast's hook (``planned_ventilation_hours``) reads it."""
+        plan = self._current_ventilation_plan()
+        return plan.spans() if plan is not None and plan.ready else []
+
     def timeline_payload(self) -> dict[str, Any] | None:
         """The REST body for ``GET /api/climate_advisor/timeline``: contract dict in the display unit + ``detail``."""
         tl = self._surface_timeline()
@@ -12823,6 +13056,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             later_windows=self._v4_later_window_plans(now) if week else (),
             horizon_hours=V4_PREDICT_HORIZON_HOURS if week else V4_CONTROL_HORIZON_HOURS,
             step_min=v4_shadow.step_minutes(),
+            # Issue #1914: the ventilator's expected shares per hour (same plan as the v3 forecast); none set -> ().
+            ventilation=(
+                self._ventilation_forecast_shares([d for d, _t in hourly], now)
+                if vent_input.ventilation_configured(getattr(self, "config", None))
+                else ()
+            ),
         )
 
         # Hidden thermal-mass node: step it for the time since it was last advanced, or re-seed after a long gap.
@@ -14608,6 +14847,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         classification=classification,
                         tou_precondition_window=self._tou_precondition_window_tuple(),
                         zone_service=_zone_service_of(self),
+                        ventilation=self._ventilation_forecast(),  # Issue #1914
                     )
                 )
             else:
@@ -20390,6 +20630,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         OBS_TYPE_PASSIVE_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
                         OBS_TYPE_VENT_WINDOW_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
                         OBS_TYPE_VENT_FAN_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
+                        OBS_TYPE_VENT_MECH_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,  # Issue #1914
+                        OBS_TYPE_VENT_BYPASS_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
                         OBS_TYPE_SOLAR_GAIN: THERMAL_SOLAR_SAMPLE_INTERVAL_S,
                     }
                     _interval_s = _interval_map.get(obs_type, 0)
@@ -20432,6 +20674,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _fan_running = bool(self._fan_physically_running())
         _vent_paused = _fan_active and not _fan_running
         _sensor_open = self._any_sensor_open()
+        # Issue #1914: the mechanical ventilator's modes now, and whether the house is still settling after it ran
+        _mech = self._mech_vent_live_state(now)
 
         if indoor is not None and outdoor is not None:
             _delta = abs(indoor - outdoor)
@@ -20457,9 +20701,26 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 and not _hvac_active
                 and not _fan_active
                 and not _sensor_open
+                and not _mech["any"]
                 and _delta >= THERMAL_PASSIVE_MIN_DELTA_F
             ):
                 self._start_decay_observation(OBS_TYPE_PASSIVE_DECAY)
+
+            # Issue #1914: windows closed, HVAC idle, no fan, the ventilator running in one mode (and settled after
+            # the other): its own observation kind, never k_passive. One table for both modes.
+            for _mv_type, _mv_kind, _mv_mode, _mv_field in vent_input.MECH_VENT_TYPES:
+                if (
+                    _mv_type not in self._pending_observations
+                    and _mech["on"][_mv_kind]
+                    and not _mech["settling_other"][_mv_kind]
+                    and not _sensor_open
+                    and not _is_heating_cooling
+                    and not _hvac_unreported
+                    and not _hvac_active
+                    and not _fan_active
+                    and _delta >= THERMAL_VENTILATED_MIN_DELTA_F
+                ):
+                    self._start_decay_observation(_mv_type)
 
             # Issue #587: fan_only_decay (fan on, windows closed) is retired outright —
             # it is NOT folded into vent_fan_decay (which requires windows open AND fan
@@ -20486,6 +20747,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 and not _hvac_unreported
                 and not _fan_active
                 and not _sensor_open
+                and not _mech["any"]
                 and THERMAL_SOLAR_DAYTIME_START_H <= _hour < THERMAL_SOLAR_DAYTIME_END_H
             ):
                 self._start_decay_observation(OBS_TYPE_SOLAR_GAIN)
@@ -20519,6 +20781,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 elif _fan_active:
                     self._run_passive_chart_log_fit(backfill=False)
                     self._abandon_observation(obs_type, "fan_activated", reason_code=REJECT_STRETCH_ENDED)
+                elif _mech["running"]:  # Issue #1914
+                    self._run_passive_chart_log_fit(backfill=False)
+                    self._abandon_observation(obs_type, "ventilation_started", reason_code=REJECT_STRETCH_ENDED)
                 elif indoor is not None and outdoor is not None and abs(indoor - outdoor) < THERMAL_PASSIVE_MIN_DELTA_F:
                     recent_temps = [s["indoor_temp_f"] for s in samples_list[-5:]] if len(samples_list) >= 5 else []
                     if recent_temps and (max(recent_temps) - min(recent_temps)) < 0.1:
@@ -20545,6 +20810,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     _hvac_active,
                 )
 
+            elif obs_type in (OBS_TYPE_VENT_MECH_DECAY, OBS_TYPE_VENT_BYPASS_DECAY):
+                self._evaluate_mech_vent_observation(
+                    obs_type,
+                    obs,
+                    now,
+                    _mech,
+                    _sensor_open,
+                    _is_heating_cooling or _hvac_active,
+                    _hvac_unreported,
+                    _fan_active,
+                )
+
             elif obs_type == OBS_TYPE_SOLAR_GAIN:
                 # Two-threshold accumulation (Issue #126): signal = indoor ΔT sufficient
                 _sg_temps = [s["indoor_temp_f"] for s in samples_list if "indoor_temp_f" in s]
@@ -20561,6 +20838,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self._abandon_observation(obs_type, "sensor_opened")
                 elif _fan_active:
                     self._abandon_observation(obs_type, "fan_activated", reason_code=REJECT_FAN_ACTIVATED)
+                elif _mech["running"]:  # Issue #1914: outdoor air through the ventilator is not the sun
+                    self._abandon_observation(obs_type, "ventilation_started")
                 elif not (THERMAL_SOLAR_DAYTIME_START_H <= now.hour < THERMAL_SOLAR_DAYTIME_END_H):
                     self._abandon_observation(obs_type, "outside_daytime")
                 elif len(samples_list) >= 5:
@@ -20581,6 +20860,77 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                             ) / elapsed_h
                             if mean_rate >= THERMAL_SOLAR_MIN_RATE_F_PER_HR:
                                 self._commit_observation_if_sufficient(obs_type, "insufficient_rate")
+
+    def _mech_vent_live_state(self, now: datetime) -> dict[str, Any]:
+        """The ventilator now, for the live learning triggers (Issue #1914).
+
+        ``on[kind]``: that mode is running; ``running``: either is; ``any``: running or still settling (within
+        ``ventilation.VENT_SETTLE_MINUTES`` after either mode last ran: not a closed-house stretch yet);
+        ``settling_other[kind]``: the OTHER mode ran within the settle time. The last-run times are in memory only
+        (after a restart the tail is not known; the chart_log fits apply it from the rows).
+        """
+        recovery, outdoor_air = self._ventilation_fractions(now)
+        on = {vent_input.KIND_RECOVERY: recovery > 0.0, vent_input.KIND_OUTDOOR_AIR: outdoor_air > 0.0}
+        last: dict[str, datetime] = getattr(self, "_mech_vent_last_on", None) or {}
+        for kind, running in on.items():
+            if running:
+                last[kind] = now
+        self._mech_vent_last_on = last
+        settle_s = vent_input.VENT_SETTLE_MINUTES * 60
+
+        def _settling(kind: str) -> bool:
+            t = last.get(kind)
+            return not on[kind] and t is not None and 0 <= seconds_since(t, now=now) < settle_s
+
+        other = {
+            vent_input.KIND_RECOVERY: vent_input.KIND_OUTDOOR_AIR,
+            vent_input.KIND_OUTDOOR_AIR: vent_input.KIND_RECOVERY,
+        }
+        running = any(on.values())
+        return {
+            "on": on,
+            "running": running,
+            "any": running or any(_settling(k) for k in on),
+            "settling_other": {k: _settling(other[k]) for k in on},
+        }
+
+    def _evaluate_mech_vent_observation(
+        self,
+        obs_type: str,
+        obs: dict,
+        now: datetime,
+        mech: dict[str, Any],
+        sensor_open: bool,
+        hvac_running: bool,
+        hvac_unreported: bool,
+        fan_active: bool,
+    ) -> None:
+        """End of a mechanical-ventilation stretch (Issue #1914), like the window split's (``_evaluate_vent_split_
+        observation``): the live observation only marks the stretch; when it ends the chart_log fit learns from it."""
+        kind = next(k for t, k, _m, _f in vent_input.MECH_VENT_TYPES if t == obs_type)
+        reason: str | None = None
+        if hvac_unreported:
+            self._abandon_observation(
+                obs_type, "heating/cooling mode with no run reported", reason_code=REJECT_HVAC_UNREPORTED
+            )
+            return
+        if not mech["on"][kind]:
+            reason = "ventilation_stopped"
+        elif mech["settling_other"][kind]:
+            reason = "ventilation_mode_changed"
+        elif sensor_open:
+            reason = "sensor_opened"
+        elif hvac_running:
+            reason = "hvac_started"
+        elif fan_active:
+            reason = "fan_activated"
+        elif self._obs_elapsed_minutes(obs, now) >= THERMAL_ROLLING_MAX_WINDOW_MINUTES:
+            # still going: a deliberate re-open (no fit yet, the window is still growing), not an outcome
+            self._abandon_observation(obs_type, "max_window_exceeded", record=False)
+            return
+        if reason is not None:
+            self._run_mech_vent_chart_log_fit(kind, backfill=False)
+            self._abandon_observation(obs_type, reason, reason_code=REJECT_STRETCH_ENDED)
 
     @staticmethod
     def _obs_elapsed_minutes(obs: dict, now: datetime) -> float:
@@ -20733,11 +21083,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
         return chosen
 
-    def _extract_passive_windows(self, entries: list[dict], days: int) -> list[list[dict]]:
+    def _extract_passive_windows(
+        self, entries: list[dict], days: int, *, vent_kind: str | None = None
+    ) -> list[list[dict]]:
         """Extract passive decay windows from chart_log entries.
 
-        Regime: HVAC=off/idle, fan=off, windows=closed, and the house settled after the last fan run / window close
-        (``_ventilation_row_states``, Issue #1505).
+        ``vent_kind`` (Issue #1914): ``ventilation.KIND_RECOVERY`` / ``KIND_OUTDOOR_AIR`` extracts the same closed-house
+        regime with the mechanical ventilator running in that mode instead (and the house settled after the other
+        mode), for ``k_vent_mech`` / ``k_vent_bypass``. None = no ventilation (``k_passive``).
+
+        Regime: HVAC=off/idle, fan=off, windows=closed, no mechanical ventilation (Issue #1914), and the house settled
+        after the last fan run / window close / ventilator run (``_ventilation_row_states``, Issues #1505, #1914).
         Solar guard: rejects any window whose start OR end timestamp falls in local hours 08–19.
         """
         cutoff = dt_util.now() - timedelta(days=days)
@@ -20800,8 +21156,24 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             fan_off = not vstate["running"] and not vstate["paused"]
             win_closed = not windows_open
             settled = not vstate["settling_fan"] and not vstate["settling_close"] and not vstate["settling_hvac"]
+            # Issue #1914: mechanical ventilation hours, and its settling tail, are not the closed house; a ventilated
+            # fit wants its own mode running and the house settled after the other one.
+            if vent_kind is None:
+                vent_ok = not (
+                    vstate["vent_recovery"]
+                    or vstate["vent_outdoor_air"]
+                    or vstate["settling_vent_recovery"]
+                    or vstate["settling_vent_outdoor_air"]
+                )
+            else:
+                other = (
+                    vent_input.KIND_OUTDOOR_AIR if vent_kind == vent_input.KIND_RECOVERY else vent_input.KIND_RECOVERY
+                )
+                vent_ok = bool(vstate[f"vent_{vent_kind}"]) and not (
+                    vstate[f"vent_{other}"] or vstate[f"settling_vent_{other}"]
+                )
 
-            if not hvac_idle or not fan_off or not win_closed or not settled:
+            if not hvac_idle or not fan_off or not win_closed or not settled or not vent_ok:
                 _flush()
                 continue
 
@@ -21079,7 +21451,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._run_vent_chart_log_fit_impl(fan_state=True, hvac_mode_tag="vent_fan", backfill=backfill, days=days)
 
     def _run_vent_chart_log_fit_impl(
-        self, *, fan_state: bool, hvac_mode_tag: str, backfill: bool, days: int | None = None
+        self,
+        *,
+        fan_state: bool,
+        hvac_mode_tag: str,
+        backfill: bool,
+        days: int | None = None,
+        vent_kind: str | None = None,
     ) -> None:
         """Estimate k_vent_window/k_vent_fan from ventilated chart_log windows (dual-estimator).
 
@@ -21098,6 +21476,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _run_vent_fan_chart_log_fit) around this impl, not one parameterized method with
         branching log lines, so _LOGGER messages and the committed obs["hvac_mode"] stay
         unambiguous per call site (Issue #587).
+
+        ``vent_kind`` (Issue #1914): the windows-closed mechanical-ventilation regime instead
+        (``_extract_passive_windows(vent_kind=...)``); ``fan_state`` is then unused.
         """
         chart_log = getattr(self, "_chart_log", None)
         if chart_log is None:
@@ -21108,7 +21489,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         if days is None:
             days = 30 if backfill else 2
-        windows = self._extract_ventilated_windows(entries, days, fan_state=fan_state)
+        if vent_kind is not None:
+            windows = self._extract_passive_windows(entries, days, vent_kind=vent_kind)
+        else:
+            windows = self._extract_ventilated_windows(entries, days, fan_state=fan_state)
         if not windows:
             return
 
@@ -21204,6 +21588,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 committed,
                 " (backfill)" if backfill else "",
             )
+
+    def _run_mech_vent_chart_log_fit(self, vent_kind: str, *, backfill: bool = False, days: int | None = None) -> None:
+        """Issue #1914: ``k_vent_mech`` (heat recovery) / ``k_vent_bypass`` (outdoor air) chart_log dual-estimator fit:
+        windows closed, HVAC idle, no whole-house fan, the ventilator running in ``vent_kind``."""
+        tag = next(m for _t, k, m, _f in vent_input.MECH_VENT_TYPES if k == vent_kind)
+        self._run_vent_chart_log_fit_impl(
+            fan_state=False, hvac_mode_tag=tag, backfill=backfill, days=days, vent_kind=vent_kind
+        )
 
     def _run_solar_phase_chart_log_fit(self, *, backfill: bool = False) -> None:
         """Estimate solar_phase_offset_h from daytime passive chart_log windows.
@@ -22231,6 +22623,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             OBS_TYPE_HVAC_HEAT,
             OBS_TYPE_HVAC_COOL,
         ]
+        if vent_input.ventilation_configured(getattr(self, "config", None)):
+            # Issue #1914: only in a zone with a ventilator, so every other zone's shape is unchanged
+            all_obs_types[3:3] = [t for t, _k, _m, _f in vent_input.MECH_VENT_TYPES]
         all_reason_codes = [
             REJECT_TOO_FEW_SAMPLES,
             REJECT_TOO_FEW_BLOCKS,
@@ -22262,6 +22657,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "passive": OBS_TYPE_PASSIVE_DECAY,
             "vent_window": OBS_TYPE_VENT_WINDOW_DECAY,
             "vent_fan": OBS_TYPE_VENT_FAN_DECAY,
+            "vent_mech": OBS_TYPE_VENT_MECH_DECAY,  # Issue #1914
+            "vent_bypass": OBS_TYPE_VENT_BYPASS_DECAY,
             "solar": OBS_TYPE_SOLAR_GAIN,
             "heat": OBS_TYPE_HVAC_HEAT,
             "cool": OBS_TYPE_HVAC_COOL,
@@ -22346,6 +22743,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             OBS_TYPE_PASSIVE_DECAY: THERMAL_PASSIVE_MIN_SAMPLES,
             OBS_TYPE_VENT_WINDOW_DECAY: THERMAL_VENT_MIN_SAMPLES,
             OBS_TYPE_VENT_FAN_DECAY: THERMAL_VENT_MIN_SAMPLES,
+            OBS_TYPE_VENT_MECH_DECAY: THERMAL_VENT_MIN_SAMPLES,  # Issue #1914
+            OBS_TYPE_VENT_BYPASS_DECAY: THERMAL_VENT_MIN_SAMPLES,
             OBS_TYPE_SOLAR_GAIN: THERMAL_SOLAR_MIN_SAMPLES,
         }.get(obs_type, 10)
         if len(samples) >= min_samples:
@@ -24076,6 +24475,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if engine is not None and (bool(engine._manual_override_active) or bool(engine._grace_active)):
                 out["override"] = True
             out.update(self._read_chart_windows_planned())
+            out.update(self._read_chart_ventilation())  # Issue #1914
             reading = self._get_indoor_temp_with_provenance()
             source = reading.source_entity
             if isinstance(source, str) and source:
@@ -25361,6 +25761,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 tomorrow_window=self._tomorrow_window_plan(),
                 zone_service=_zone_service_of(self),
                 observed=self._observe_only_thermostat(),
+                ventilation=self._ventilation_forecast(now),  # Issue #1914
             )
             predicted_indoor = [{"ts": p["ts"], "temp": _conv(p["temp"])} for p in _raw_predicted_indoor]
             _fallback_inputs = (_extended_forecast, now, _ode_band)  # the fallback sees the same command (#1694)
@@ -25613,6 +26014,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "k_passive": thermal_model.get("k_passive"),
                 "k_vent_window": thermal_model.get("k_vent_window"),
                 "k_vent_fan": thermal_model.get("k_vent_fan"),
+                "k_vent_mech": thermal_model.get("k_vent_mech"),  # Issue #1914
+                "k_vent_bypass": thermal_model.get("k_vent_bypass"),
                 "k_solar": (
                     convert_delta(thermal_model["k_solar"], unit) if thermal_model.get("k_solar") is not None else None
                 ),
@@ -25621,6 +26024,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "observation_count_passive": thermal_model.get("observation_count_passive", 0),
                 "observation_count_vent_window": thermal_model.get("observation_count_vent_window", 0),
                 "observation_count_vent_fan": thermal_model.get("observation_count_vent_fan", 0),
+                "observation_count_vent_mech": thermal_model.get("observation_count_vent_mech", 0),
+                "observation_count_vent_bypass": thermal_model.get("observation_count_vent_bypass", 0),
                 "observation_count_solar": thermal_model.get("observation_count_solar", 0),
                 "swing_heat": display_delta(thermal_model.get("swing_heat_f_display", 1.5), unit, 2),
                 "swing_cool": display_delta(thermal_model.get("swing_cool_f_display", 1.5), unit, 2),
@@ -27284,8 +27689,14 @@ def _build_predicted_indoor_future(
     tomorrow_window: tuple[bool, Any, Any] | None = None,
     zone_service: zc.ZoneService | None = None,
     observed: tuple[str, float | None] | None = None,
+    ventilation: vent_input.VentilationForecast | None = None,
 ) -> list[dict]:
     """Build future predicted indoor temps from the automation plan.
+
+    ``ventilation`` (Issue #1914): what the zone's mechanical ventilator is expected to do (``_ventilation_forecast``).
+    With the windows closed, an hour expected in outdoor-air (bypass) mode uses the learned ``k_vent_bypass`` and an
+    hour expected in heat recovery ``k_vent_mech`` in place of ``k_passive`` (each only once learned: until then the
+    closed-house rate). Each step is judged by the hour it starts in. None = no ventilator (unchanged).
 
     ``observed`` (Issue #1775, observe-only display): the thermostat's own ``(mode, setpoint_f)``. heat / cool with a
     setpoint hold that setpoint on that side for every hour, off is passive drift; the plan's day mode and band are
@@ -27399,6 +27810,8 @@ def _build_predicted_indoor_future(
     # its own future dedicated design pass. Its only live use here is the conservative
     # "does *any* solar/vent signal exist" branch condition below.
     _k_vent_fan: float | None = None
+    _k_vent_mech: float | None = None  # Issue #1914
+    _k_vent_bypass: float | None = None
     # _phase_offset: when model has a learned value use it; otherwise 0.0 preserves
     # pre-feature behavior for callers that do not supply solar_phase_offset_h.
     # (THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT=2 is applied by the coordinator's
@@ -27416,6 +27829,8 @@ def _build_predicted_indoor_future(
         # non-negative rate as "not learned".
         _k_vent_window = thermal_model.get("k_vent_window")
         _k_vent_fan = thermal_model.get("k_vent_fan")
+        _k_vent_mech = thermal_model.get("k_vent_mech")
+        _k_vent_bypass = thermal_model.get("k_vent_bypass")
         _raw_phase = thermal_model.get("solar_phase_offset_h")
         _phase_offset = float(_raw_phase) if _raw_phase is not None else 0.0
         # Issue #1512: no gate bridge. A home with no closed-house k_passive is not physics-eligible; the
@@ -27639,6 +28054,20 @@ def _build_predicted_indoor_future(
             # rate) as a replacement for k_passive. k_vent_window is measured as the total
             # effective k during ventilated conditions — replacement semantics, not addition.
             _k_passive_for_hour = _k_vent_window if _hour_windows_open else _k_passive
+            # Issue #1914: windows closed, the ventilator expected to run this hour: its own learned rate, the same
+            # replacement semantics (each rate is the total measured with the ventilator running).
+            _vent_kind = ventilation.kind_at(_prev_ts) if ventilation is not None and not _hour_windows_open else None
+            if _vent_kind == vent_input.KIND_OUTDOOR_AIR and _k_vent_bypass is not None:
+                _k_passive_for_hour = _k_vent_bypass
+            elif _vent_kind == vent_input.KIND_RECOVERY and _k_vent_mech is not None:
+                _k_passive_for_hour = _k_vent_mech
+            if _vent_kind is not None:
+                _LOGGER.debug(
+                    "_build_predicted_indoor_future: hour=%s ventilation=%s k=%s",
+                    local_ts.strftime("%H:%M"),
+                    _vent_kind,
+                    _k_passive_for_hour,
+                )
             if _hour_windows_open:
                 _LOGGER.debug(
                     "_build_predicted_indoor_future: hour=%s using k_vent_window=%.4f (windows open %s–%s)",

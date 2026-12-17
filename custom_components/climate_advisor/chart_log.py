@@ -315,6 +315,8 @@ class ChartStateLog:
         indoor_sensors: dict[str, float | None] | None = None,
         room_temps: dict[str, float | None] | None = None,
         steer_f: float | None = None,
+        vent_on: float | None = None,
+        vent_bypass: float | None = None,
         occupancy: str | None = None,
         override: bool | None = None,
         band_sensor: str | None = None,
@@ -370,6 +372,11 @@ class ChartStateLog:
             lowering. Written only when given (the coordinator gives it only for a zone with steering rooms); absent
             on older rows, which readers treat as unknown, not 0. Read by the Rooms card's 24-hour push line only;
             ``get_chart_data()`` strips it from ``state_log``. An older release reading a newer file ignores it.
+        vent_on / vent_bypass: the mechanical ventilator's heat-recovery and outdoor-air (bypass) fractions on this row
+            (Issue #1914), each 0..1 (the level entity's share when one is set, else 0 or 1). Written only when given
+            (the coordinator gives them only for a zone with a ventilation entity set); absent on older rows, which
+            readers treat as unknown. Read by the thermal learning and the forecast's usual pattern from the raw rows;
+            ``get_chart_data()`` strips them from ``state_log``. An older release reading a newer file ignores them.
         occupancy: the zone occupancy mode on this row (home, away, vacation or guest; Issue #1230 R2),
             so the Status chart can draw an Away / Vacation strip. Written when given; absent on older rows.
         override: True while a manual override or its grace period is active on this row (Issue #1230 R2). Written only
@@ -436,6 +443,10 @@ class ChartStateLog:
             entry["room_temps"] = dict(room_temps)
         if steer_f is not None:
             entry["steer_f"] = steer_f
+        if vent_on is not None:
+            entry["vent_on"] = vent_on
+        if vent_bypass is not None:
+            entry["vent_bypass"] = vent_bypass
         if occupancy is not None:
             entry["occupancy"] = occupancy
         if override:

@@ -283,7 +283,9 @@ class TestLearningCommit:
             )
         assert reject is None and obs["hvac_mode"] == "vent_bypass"
         cache = e._state.thermal_model_cache
-        assert cache["k_vent_bypass"] is not None and cache.get("k_vent_mech") is None
+        assert cache.get("k_vent_mech") is None
+        # the same sign as k_vent_window (and v4's export): the total rate toward outdoor, negative
+        assert cache["k_vent_bypass"] == pytest.approx(-0.2, abs=0.05)
 
     def test_retention_shares(self):
         assert THERMAL_OBS_KIND_CAPS["vent_mech"] and THERMAL_OBS_KIND_CAPS["vent_bypass"]
@@ -430,7 +432,7 @@ class TestForecast:
         assert fast[_at(3)] - fast[_at(2)] == pytest.approx(drift, abs=0.15)  # 14:00 on: closed house again
 
     def test_hour_now_follows_the_live_state(self):
-        plan = vent.VentilationForecast(current_hour=_NOW, live_recovery=True)
+        plan = vent.VentilationForecast(current_hour=_NOW, live_recovery=1.0)
         assert _forecast({**_MODEL, "k_vent_mech": -0.5}, plan)[_at(1)] < _forecast(_MODEL, None)[_at(1)] - 0.5
 
     def test_outdoor_air_hours_use_k_vent_bypass(self):
@@ -488,6 +490,38 @@ class TestUsualPattern:
         assert plan.outdoor_air_hours == frozenset({_NOW + 3 * hour, _NOW + 4 * hour})
         coord.config = {}
         assert coord._ventilation_forecast(now) is None
+
+    def test_shares_per_hour(self):
+        hour = timedelta(hours=1)
+        plan = vent.VentilationForecast(
+            recovery_hours=frozenset({14, 15}),
+            outdoor_air_hours=frozenset({_NOW, _NOW + 3 * hour}),
+            current_hour=_NOW,
+            live_recovery=0.0,
+            live_outdoor_air=0.4,
+        )
+        assert plan.shares_at(_NOW + timedelta(minutes=30)) == (0.0, 0.4)  # the hour now: its live share
+        assert plan.shares_at(_NOW + hour) == (0.0, 0.0)
+        assert plan.shares_at(_NOW + 2 * hour) == (1.0, 0.0)  # 14:00: usual recovery
+        assert plan.shares_at(_NOW + 3 * hour) == (0.0, 1.0)  # 15:00: planned outdoor air wins, never both
+        assert plan.kind_at(_NOW + 3 * hour) == vent.KIND_OUTDOOR_AIR
+        assert plan.kind_at(_NOW + 2 * hour) == vent.KIND_RECOVERY and plan.kind_at(_NOW + hour) is None
+
+    def test_coordinator_shares_for_forecast_hours(self):
+        coord = object.__new__(_coord_cls())
+        coord.config = _cfg(vent=True, level=True)
+        coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter({VENT: "on", LEVEL: "50"})))
+        coord._usual_recovery_hours = lambda now: frozenset({14})
+        hour = timedelta(hours=1)
+        hours = [_NOW + i * hour for i in range(3)]
+        with patch(_DT, _dt(_NOW)):
+            assert coord._ventilation_forecast_shares(hours, _NOW) == [
+                (_NOW, 0.5, 0.0),
+                (_NOW + hour, 0.0, 0.0),
+                (_NOW + 2 * hour, 1.0, 0.0),
+            ]
+            coord.config = {}
+            assert coord._ventilation_forecast_shares(hours[:1], _NOW) == [(_NOW, 0.0, 0.0)]
 
     def test_span_hours_edges(self):
         hour = timedelta(hours=1)

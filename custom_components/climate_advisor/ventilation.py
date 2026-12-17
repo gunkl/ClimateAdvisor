@@ -198,20 +198,35 @@ class VentilationForecast:
     executor).
 
     ``recovery_hours``: the usual local hours of day of heat recovery. ``outdoor_air_hours``: the local hour starts
-    expected in outdoor-air mode (``span_hours`` of ``planned_ventilation_hours``). ``current_hour`` /
-    ``live_recovery``: the hour now follows the live state, never the usual pattern.
+    expected in outdoor-air mode (``span_hours`` of ``planned_ventilation_hours``). ``current_hour`` and the two live
+    shares: the hour now follows the live state (``ventilation_fractions``), never the usual pattern.
     """
 
     recovery_hours: frozenset[int] = frozenset()
     outdoor_air_hours: frozenset[datetime] = frozenset()
     current_hour: datetime | None = None
-    live_recovery: bool = False
+    live_recovery: float = 0.0
+    live_outdoor_air: float = 0.0
+
+    def shares_at(self, start: datetime) -> tuple[float, float]:
+        """(heat-recovery share, outdoor-air share), each 0..1, for the hour starting at ``start`` (any time in it).
+
+        Outdoor air and heat recovery never overlap (``vent_on`` is recovery only). A planned outdoor-air hour is a
+        full hour of outdoor air (the hour now keeps its live share when outdoor air already runs); the hour now
+        otherwise follows the live state; a later hour of the usual recovery pattern is a full hour of recovery.
+        """
+        h = hour_start(start)
+        is_now = self.current_hour is not None and h == self.current_hour
+        if h in self.outdoor_air_hours:
+            live = float(self.live_outdoor_air) if is_now else 0.0
+            return 0.0, live if live > 0.0 else 1.0
+        if is_now:
+            return float(self.live_recovery), float(self.live_outdoor_air)
+        return (1.0 if h.hour in self.recovery_hours else 0.0), 0.0
 
     def kind_at(self, start: datetime) -> str | None:
-        """``KIND_OUTDOOR_AIR`` / ``KIND_RECOVERY`` / None for the hour starting at ``start`` (any time in it)."""
-        h = hour_start(start)
-        if h in self.outdoor_air_hours:
+        """``KIND_OUTDOOR_AIR`` / ``KIND_RECOVERY`` / None for the hour starting at ``start`` (from ``shares_at``)."""
+        recovery, outdoor_air = self.shares_at(start)
+        if outdoor_air > 0.0:
             return KIND_OUTDOOR_AIR
-        if self.current_hour is not None and h == self.current_hour:
-            return KIND_RECOVERY if self.live_recovery else None
-        return KIND_RECOVERY if h.hour in self.recovery_hours else None
+        return KIND_RECOVERY if recovery > 0.0 else None

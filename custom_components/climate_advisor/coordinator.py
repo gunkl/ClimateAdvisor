@@ -10632,16 +10632,34 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         local_now = dt_util.as_local(now or dt_util.now())
         try:
-            recovery, _oa = self._ventilation_fractions(local_now)
+            recovery, outdoor_air = self._ventilation_fractions(local_now)
             return vent_input.VentilationForecast(
                 recovery_hours=self._usual_recovery_hours(local_now),
                 outdoor_air_hours=vent_input.span_hours(self.planned_ventilation_hours(local_now)),
                 current_hour=vent_input.hour_start(local_now),
-                live_recovery=recovery > 0.0,
+                live_recovery=recovery,
+                live_outdoor_air=outdoor_air,
             )
         except Exception:  # noqa: BLE001 - the forecast falls back to the closed-house rate
             _LOGGER.debug("ventilation: forecast plan failed", exc_info=True)
             return None
+
+    def _ventilation_forecast_shares(
+        self, hours: Iterable[datetime], now: datetime | None = None
+    ) -> list[tuple[datetime, float, float]]:
+        """Expected ventilator shares per forecast hour (Issue #1914): ``[(local hour start, recovery, outdoor air)]``.
+
+        One entry per given hour, each share 0..1, from the same plan the v3 forecast uses
+        (``_ventilation_forecast``: the usual recovery pattern, ``planned_ventilation_hours`` and the live state for
+        the hour now). All zeros when no ventilation entity is set. Hour starts are timezone-aware local times.
+        """
+        plan = self._ventilation_forecast(now)
+        out: list[tuple[datetime, float, float]] = []
+        for h in hours:
+            start = vent_input.hour_start(dt_util.as_local(h))
+            recovery, outdoor_air = plan.shares_at(start) if plan is not None else (0.0, 0.0)
+            out.append((start, recovery, outdoor_air))
+        return out
 
     def _read_chart_ventilation(self) -> dict[str, float]:
         """``vent_on`` / ``vent_bypass`` for a chart row (Issue #1914), only when a ventilation entity is set."""

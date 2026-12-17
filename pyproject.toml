@@ -70,6 +70,9 @@ select = ["E", "W", "F", "I", "UP", "B", "SIM", "T20", "ASYNC"]
 [tool.coverage.run]
 # Issue #1343 (badges.yml): relative paths so the unit and real-HA tiers' data combine into one report.
 relative_files = true
+# Python 3.12+'s sys.monitoring tracer: about 3.5x faster than the default C tracer on the simulator-heavy tests,
+# with the same line and branch results, so the coverage floors (tools/coverage_floors.json) are unchanged.
+core = "sysmon"
 
 # Issue #1645 (Platinum strict-typing): Home Assistant core's own mypy settings, its general settings plus the strict
 # set it applies to every module listed in its .strict-typing. Run through `python tools/typing_ratchet.py` (real-HA

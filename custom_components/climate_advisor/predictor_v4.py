@@ -9,7 +9,7 @@ beat "the temperature won't change" at 4 h (the v3 line runs warm and does not).
 
 Model (everything in internal degrees F and hours, integrated on a 15-minute step)::
 
-    leak = a_o + a_w*windows + a_f*fan
+    leak = a_o + a_w*windows + a_f*fan + a_v*vent + a_b*bypass
     dH   = leak*(out - H) + c_hm*(M - H) + s*sun(hour - phase) + q_h*u_heat - q_c*u_cool
     dM   = c_mh*(H - M)                                       # hidden thermal-mass node
     dB_j = b_h*(H - B) + (b_o + b_w*windows)*(out - B) + s_b*sun + q_b*(u_heat - (q_c/q_h)*u_cool)
@@ -18,6 +18,11 @@ Model (everything in internal degrees F and hours, integrated on a 15-minute ste
 extra sensor. Nodes are driven by ``H`` and never feed back, so the fit's Jacobian is cheap for them.
 The thermostat is *emulated* when predicting (learned ``on_below_f`` / ``on_above_f`` / burst length /
 reading quantisation) and *replayed* (the recorded heating / cooling duty) when fitting.
+
+``vent`` / ``bypass`` (Issue #1914) are the share of each step a mechanical ventilator (ERV / HRV) ran recovering
+heat / brought outdoor air in around its core (bypass, a fresh-air damper), 0..1. Without them the hours the ventilator
+ran were learned as the house itself leaking (``a_o``). Models saved before they existed load with both terms at their
+start value and marked as having no data (``fit["frozen"]``), so nothing they learned is thrown away.
 """
 
 from __future__ import annotations
@@ -63,11 +68,23 @@ _CAL_MAX_ANCHORS = 100
 
 CA_NODE = "_ca"  # the reading Climate Advisor itself used (``indoor``): the fallback primary node
 
+#: The nine house parameters every v4 model has carried since R1: the house vector the rollout reads (positions 0-8;
+#: the radiator / underfloor model's house is exactly these plus ``tau_e``).
 HOUSE_KEYS = ("a_o", "a_w", "a_f", "c_hm", "c_mh", "s", "phase", "q_h", "q_c")
+#: Issue #1914: the mechanical-ventilation leak terms. A v4 model stores and fits ``MODEL_HOUSE_KEYS`` (the nine, then
+#: these: positions 0-8 keep their meaning). A nine-value house vector is still a valid rollout input (the terms then
+#: act as zero), and a stored model without them still loads (see :func:`from_dict`).
+VENT_HOUSE_KEYS = ("a_v", "a_b")
+MODEL_HOUSE_KEYS = (*HOUSE_KEYS, *VENT_HOUSE_KEYS)
+_I_AV = MODEL_HOUSE_KEYS.index("a_v")
+_I_AB = MODEL_HOUSE_KEYS.index("a_b")
 NODE_KEYS = ("b_h", "b_o", "b_w", "s_b", "q_b")
 
 #: (low, high) per parameter - physical bounds. ``a_f`` is capped at 2 so explicit Euler at 15 min
-#: stays stable (leak + coupling rates times dt stay well below 2).
+#: stays stable (leak + coupling rates times dt stay well below 2). ``a_v`` / ``a_b`` (Issue #1914) are capped so
+#: that even every leak and coupling term at its bound together (0.5 + 1 + 2 + 0.3 + 0.6 + 3 = 7.4 /h) times dt
+#: (0.25 h) stays below 2. A ventilator is a fraction of a whole-house fan: a balanced ERV recovering heat adds a small
+#: leak, outdoor air around the core (one home measured ~220 CFM) about what an open window does.
 HOUSE_BOUNDS: dict[str, tuple[float, float]] = {
     "a_o": (0.001, 0.5),
     "a_w": (0.0, 1.0),
@@ -78,6 +95,8 @@ HOUSE_BOUNDS: dict[str, tuple[float, float]] = {
     "phase": (0.0, 5.0),
     "q_h": (0.5, 40.0),
     "q_c": (0.5, 40.0),
+    "a_v": (0.0, 0.3),
+    "a_b": (0.0, 0.6),
 }
 NODE_BOUNDS: dict[str, tuple[float, float]] = {
     "b_h": (0.0, 3.0),
@@ -96,6 +115,8 @@ HOUSE_START: dict[str, float] = {
     "phase": 3.0,
     "q_h": 8.0,
     "q_c": 8.0 * _COOL_HEAT_RATIO,
+    "a_v": 0.02,
+    "a_b": 0.10,
 }
 NODE_START: dict[str, float] = {"b_h": 0.4, "b_o": 0.02, "b_w": 0.10, "s_b": 0.1, "q_b": 4.0}
 
@@ -131,7 +152,7 @@ _MODE_GAIN = {"heat": "q_h", "cool": "q_c"}
 # Parameters that stay at the previous model's learned value while the window has no data for them (#1525): the
 # window and fan leaks and, per extra node, the window leak and the HVAC share. They are never blended: once the
 # window has data for them, the window alone fits them (R1b: older rows are not evidence for the fan rate).
-_CARRY_HOUSE_PARAMS = ("a_w", "a_f")
+_CARRY_HOUSE_PARAMS = ("a_w", "a_f", "a_v", "a_b")
 _CARRY_NODE_PARAMS = ("b_w", "q_b")
 
 # Display-only sensor nodes (Issue #1422). A sensor whose per-sensor history began recently (``indoor_sensors``) is
@@ -184,6 +205,10 @@ class V4Sample:
     cool_duty: float | None = None
     #: extension: the whole-house fan itself (``fan_running`` and the nat-vent flag), not the furnace blower.
     whf_running: bool = False
+    #: Issue #1914: share of the step a mechanical ventilator ran recovering heat (``vent``) / brought outdoor air in
+    #: around its core (``bypass``), 0..1 (chart_log ``vent_on`` / ``vent_bypass``; older rows: 0).
+    vent: float = 0.0
+    bypass: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -196,6 +221,9 @@ class V4Input:
     cool_sp_f: float | None
     windows_open: bool = False
     fan_running: bool = False
+    #: Issue #1914: planned share of the step the ventilator recovers heat / brings outdoor air in (0..1).
+    vent: float = 0.0
+    bypass: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -303,6 +331,8 @@ def _rollout_with_sleep_loop(
     target_j: int,
     in_window: Sequence[bool],
     targets: Sequence[int | None] | None = None,
+    vent: Sequence[float] | None = None,
+    bypass: Sequence[float] | None = None,
 ) -> V4Roll:
     """:func:`rollout` one 15-minute step at a time so ``loop`` can move the setpoints between steps (Issue #1553).
 
@@ -348,6 +378,8 @@ def _rollout_with_sleep_loop(
             heat_sp=[hsp],
             cool_sp=[csp],
             init_run=(run_mode, run_min) if run_mode else None,
+            vent=[vent[k]] if vent else None,
+            bypass=[bypass[k]] if bypass else None,
         )
         uh, uc = roll.heat_duty[0], roll.cool_duty[0]
         if uh >= 1.0 - 1e-9:
@@ -398,6 +430,14 @@ def _is_cooling(s: V4Sample) -> bool:
     return (s.hvac_action or "").lower() == _ACTIVE_COOL
 
 
+def _share(x: Any) -> float:
+    """A 0..1 share (a ventilation fraction, Issue #1914); a bool counts as all / nothing, anything else as 0."""
+    if isinstance(x, bool):
+        return 1.0 if x else 0.0
+    v = _num(x)
+    return 0.0 if v is None else min(1.0, max(0.0, v))
+
+
 def _heat_u(s: V4Sample) -> float:
     if s.heat_duty is not None:
         return min(1.0, max(0.0, s.heat_duty))
@@ -446,6 +486,17 @@ def _solve(a: list[list[float]], b: list[float]) -> list[float] | None:
     return x
 
 
+def house_vector(house: Mapping[str, float]) -> list[float]:
+    """A model's house parameters as the rollout's vector (``MODEL_HOUSE_KEYS`` order), read by name.
+
+    Issue #1914: a house without the ventilation terms (built before they existed, or the radiator / underfloor
+    model's) gets their start value; they only act on a step the ventilator runs. The nine base terms are required."""
+    return [
+        *(float(house[k]) for k in HOUSE_KEYS),
+        *(float(house[k]) if k in house else HOUSE_START[k] for k in VENT_HOUSE_KEYS),
+    ]
+
+
 # --------------------------------------------------------------------------------------- the rollout
 def rollout(
     house: Sequence[float],
@@ -464,6 +515,8 @@ def rollout(
     heat_sp: Sequence[float | None] | None = None,
     cool_sp: Sequence[float | None] | None = None,
     init_run: tuple[int, float] | None = None,
+    vent: Sequence[float] | None = None,
+    bypass: Sequence[float] | None = None,
 ) -> V4Roll:
     """Integrate the primary node, the hidden mass and every extra node over ``len(out)`` 15-min steps.
 
@@ -471,10 +524,26 @@ def rollout(
     the local clock hour used by the sun term). With ``thermostat=None`` the recorded ``heat_u`` /
     ``cool_u`` duties are replayed (fitting); otherwise the thermostat is emulated from ``heat_sp`` /
     ``cool_sp`` (predicting) and ``init_run`` = (+1 heating / -1 cooling, minutes already run) carries a
-    run that is in progress at the anchor. Cooling subtracts ``q_c``.
+    run that is in progress at the anchor. Cooling subtracts ``q_c``. ``vent`` / ``bypass`` (Issue #1914, optional:
+    none = the ventilator off) are the step's mechanical-ventilation shares; ``house`` may be the nine
+    ``HOUSE_KEYS`` values alone (no ventilation terms) or all ``MODEL_HOUSE_KEYS``.
     """
     hs, sun, uh, uc, mass_end = _roll_house(
-        tuple(house), h0, m0, out, win, fan, hours, heat_u, cool_u, thermostat, heat_sp, cool_sp, init_run
+        tuple(house),
+        h0,
+        m0,
+        out,
+        win,
+        fan,
+        hours,
+        heat_u,
+        cool_u,
+        thermostat,
+        heat_sp,
+        cool_sp,
+        init_run,
+        vent=vent,
+        bypass=bypass,
     )
     q_h, q_c = house[7], house[8]
     ratio = q_c / q_h if q_h > 1e-9 else 1.0
@@ -483,7 +552,16 @@ def rollout(
 
 
 def free_step(
-    house: Sequence[float], h: float, m: float, *, out: float, win: float, fan: float, hour: float
+    house: Sequence[float],
+    h: float,
+    m: float,
+    *,
+    out: float,
+    win: float,
+    fan: float,
+    hour: float,
+    vent: float = 0.0,
+    bypass: float = 0.0,
 ) -> tuple[float, float]:
     """One 15-min step of the primary node and hidden mass with the equipment off: ``(h_next, m_next)``.
 
@@ -492,7 +570,9 @@ def free_step(
     so the caller adds exactly the duty it needs to hold a band edge. ``hour`` is the local clock hour (fractional) at
     the end of the step, as ``rollout``'s ``hours``.
     """
-    roll = rollout(house, [], h0=h, m0=m, b0=[], out=[out], win=[win], fan=[fan], hours=[hour])
+    roll = rollout(
+        house, [], h0=h, m0=m, b0=[], out=[out], win=[win], fan=[fan], hours=[hour], vent=[vent], bypass=[bypass]
+    )
     return roll.primary[0], roll.mass_end
 
 
@@ -510,9 +590,13 @@ def _roll_house(
     hsp: Sequence[float | None] | None,
     csp: Sequence[float | None] | None,
     init_run: tuple[int, float] | None = None,
+    *,
+    vent: Sequence[float] | None = None,
+    bypass: Sequence[float] | None = None,
 ) -> tuple[list[float], list[float], list[float], list[float], float]:
-    a_o, a_w, a_f, c_hm, c_mh, s_h, ph, q_h, q_c = hp
+    a_o, a_w, a_f, c_hm, c_mh, s_h, ph, q_h, q_c = hp[: len(HOUSE_KEYS)]
     n = len(out)
+    vx = _vent_leak(hp, vent, bypass, n)
     h = h0
     m = m0
     hs = [0.0] * n
@@ -547,6 +631,8 @@ def _roll_house(
         sol = sin((e - 8.0) * 0.3141592653589793) if 8.0 <= e < 18.0 else 0.0
         sun[k] = sol
         leak = a_o + a_w * win[k] + a_f * fan[k]
+        if vx is not None:
+            leak += vx[k]
         base = leak * (out[k] - h) + c_hm * (m - h) + s_h * sol
         u_h = uh_l[k]
         u_c = uc_l[k]
@@ -605,6 +691,22 @@ def _roll_house(
         m += dm * dt
         hs[k] = h
     return hs, sun, uh_l, uc_l, m
+
+
+def _vent_leak(
+    hp: Sequence[float], vent: Sequence[float] | None, bypass: Sequence[float] | None, n: int
+) -> list[float] | None:
+    """Per-step extra leak of the mechanical ventilation, ``a_v*vent + a_b*bypass`` (Issue #1914).
+
+    ``None`` when nothing ran (or the house vector has no ventilation terms): the step then computes exactly what it
+    did before the terms existed, so a home without a ventilator predicts bit for bit as before."""
+    a_v = float(hp[_I_AV]) if len(hp) > _I_AV else 0.0
+    a_b = float(hp[_I_AB]) if len(hp) > _I_AB else 0.0
+    v = vent or ()
+    b = bypass or ()
+    if not any(v) and not any(b):
+        return None
+    return [a_v * (float(v[k]) if k < len(v) else 0.0) + a_b * (float(b[k]) if k < len(b) else 0.0) for k in range(n)]
 
 
 def _run_duty(need: float, min_left: float) -> float:
@@ -879,6 +981,8 @@ def _calibrate_thermostat(
                     hsp if is_heat else None,
                     None if is_heat else csp,
                     init,
+                    vent=a.vent,
+                    bypass=a.bypass,
                 )
                 for k, v, w in a.targets[0]:
                     d = hs[k] - v
@@ -1073,6 +1177,9 @@ class _Anchor:
     uh: list[float]
     uc: list[float]
     targets: list[list[tuple[int, float, float]]]  # per node (primary first): (step index, value, weight)
+    #: Issue #1914: mechanical-ventilation shares of each step (empty: none recorded)
+    vent: list[float] = field(default_factory=list)
+    bypass: list[float] = field(default_factory=list)
 
 
 class _Problem:
@@ -1099,6 +1206,8 @@ class _Problem:
         self.out = out
         self.win = [1.0 if s.windows_open else 0.0 for s in samples]
         self.fan = [1.0 if s.fan_running else 0.0 for s in samples]
+        self.vent = [_share(getattr(s, "vent", 0.0)) for s in samples]
+        self.bypass = [_share(getattr(s, "bypass", 0.0)) for s in samples]
         self.uh = [_heat_u(s) for s in samples]
         self.uc = [_cool_u(s) for s in samples]
         self.reads: list[list[float | None]] = [[s.readings.get(sid) for s in samples] for sid in [primary, *extra]]
@@ -1156,12 +1265,16 @@ class _Problem:
                     uh=self.uh[sl],
                     uc=self.uc[sl],
                     targets=targets,
+                    vent=self.vent[sl],
+                    bypass=self.bypass[sl],
                 )
             )
         self.heat_steps = sum(1 for a in self.anchors for v in a.uh if v > 0)
         self.cool_steps = sum(1 for a in self.anchors for v in a.uc if v > 0)
         self.win_steps = sum(1 for a in self.anchors for v in a.win if v > 0)
         self.fan_steps = sum(1 for a in self.anchors for v in a.fan if v > 0)
+        self.vent_steps = sum(1 for a in self.anchors for v in a.vent if v > 0)
+        self.bypass_steps = sum(1 for a in self.anchors for v in a.bypass if v > 0)
 
     # -- mass filter (matches ``step_mass``) ---------------------------------------------------
     def mass_series(self, c_mh: float) -> list[float]:
@@ -1186,7 +1299,20 @@ class _Problem:
         passes = []
         for a in self.anchors:
             hs, sun, _, _, _ = _roll_house(
-                hp, a.h0, mass[a.i], a.out, a.win, a.fan, a.hours, a.uh, a.uc, None, None, None
+                hp,
+                a.h0,
+                mass[a.i],
+                a.out,
+                a.win,
+                a.fan,
+                a.hours,
+                a.uh,
+                a.uc,
+                None,
+                None,
+                None,
+                vent=a.vent,
+                bypass=a.bypass,
             )
             passes.append((hs, sun))
         return passes
@@ -1682,6 +1808,11 @@ def _no_data_params(prob: _Problem, n_extra: int, heat_seen: bool, cool_seen: bo
             frozen.add(("n", j, "b_w"))
     if prob.fan_steps < GATE_MIN_MODE_STEPS:
         frozen.add(("h", "a_f"))
+    # Issue #1914: a ventilation term the window never saw running stays at its start value (or the previous model's)
+    if getattr(prob, "vent_steps", 0) < GATE_MIN_MODE_STEPS:
+        frozen.add(("h", "a_v"))
+    if getattr(prob, "bypass_steps", 0) < GATE_MIN_MODE_STEPS:
+        frozen.add(("h", "a_b"))
     # heat and cool gains are tied by the production ratio when only one mode is observed
     if not heat_seen:
         frozen.add(("h", "q_h"))
@@ -1948,7 +2079,7 @@ def _fit_problem(
 
     pin_and_tie(hp0, nd0)
 
-    free: list[tuple[Any, ...]] = [("h", k) for k in HOUSE_KEYS if ("h", k) not in frozen]
+    free: list[tuple[Any, ...]] = [("h", k) for k in MODEL_HOUSE_KEYS if ("h", k) not in frozen]
     for j in range(len(extra)):
         free.extend(("n", j, k) for k in NODE_KEYS if ("n", j, k) not in frozen)
     # ``frozen`` (public) = no data behind the value; a pinned value has the previous model's data behind it
@@ -1986,7 +2117,7 @@ def _fit_problem(
             else:
                 ndd[p[1]][p[2]] = v
         pin_and_tie(hd, ndd)
-        return [hd[k] for k in HOUSE_KEYS], [[d[k] for k in NODE_KEYS] for d in ndd]
+        return [hd[k] for k in MODEL_HOUSE_KEYS], [[d[k] for k in NODE_KEYS] for d in ndd]
 
     def run_lm(max_it: int) -> Any:
         z = to_z()
@@ -2101,7 +2232,7 @@ def _fit_problem(
     hp = list(hp)
     carried: dict[str, dict[str, Any]] = {}
     for mode, rec in carries.items():
-        gi = HOUSE_KEYS.index(_MODE_GAIN[mode])
+        gi = MODEL_HOUSE_KEYS.index(_MODE_GAIN[mode])
         keep = float(rec["keep"])
         contradicted = False
         if graded[mode]:
@@ -2113,12 +2244,12 @@ def _fit_problem(
             hp[gi] = keep * rec["q"] + (1.0 - keep) * q_fit
         carried[mode] = {k: v for k, v in {**rec, "keep": round(keep, 6), "contradicted": contradicted}.items()}
     if carried:
-        hd = dict(zip(HOUSE_KEYS, hp, strict=True))
+        hd = dict(zip(MODEL_HOUSE_KEYS, hp, strict=True))
         if not cool_seen and ("h", "q_c") not in pinned:
             hd["q_c"] = min(HOUSE_BOUNDS["q_c"][1], hd["q_h"] * _COOL_HEAT_RATIO)
         elif not heat_seen and ("h", "q_h") not in pinned:
             hd["q_h"] = min(HOUSE_BOUNDS["q_h"][1], max(HOUSE_BOUNDS["q_h"][0], hd["q_c"] / _COOL_HEAT_RATIO))
-        hp = [hd[k] for k in HOUSE_KEYS]
+        hp = [hd[k] for k in MODEL_HOUSE_KEYS]
 
     # Closed-loop thermostat calibration (R1b): choose the start / stop offsets of each mode that the training data
     # shows (enough accepted starts) by rolling the EMULATOR, not the replay, from the training anchors.
@@ -2146,7 +2277,7 @@ def _fit_problem(
     info["thermostat_calibration"] = cal_info
 
     # commit the optimum into the dictionaries
-    house = dict(zip(HOUSE_KEYS, hp, strict=True))
+    house = dict(zip(MODEL_HOUSE_KEYS, hp, strict=True))
     node_params = {sid: dict(zip(NODE_KEYS, nodes[j], strict=True)) for j, sid in enumerate(extra)}
 
     prim, flat, per_node = prob.lead_errors(hp, nodes)
@@ -2315,7 +2446,7 @@ def fit_display_nodes(
     info: dict[str, Any] = {"tried": [], "kept": [], "per_sensor": {}, "rejected": {}}
     if model.confidence == "none" or not samples:
         return out, info
-    hp = [float(model.house[k]) for k in HOUSE_KEYS]
+    hp = house_vector(model.house)
     ratio = hp[8] / hp[7] if hp[7] > 1e-9 else 1.0
     fit_info = model.fit if isinstance(model.fit, Mapping) else {}
     try:
@@ -2472,7 +2603,7 @@ def predict(
     if h0 is None or not math.isfinite(h0):
         return None
     m0 = mass_f if (mass_f is not None and math.isfinite(mass_f)) else h0
-    house = [model.house[k] for k in HOUSE_KEYS]
+    house = house_vector(model.house)
     node_ids: list[str] = []
     node_params: list[list[float]] = []
     b0: list[float] = []
@@ -2507,6 +2638,9 @@ def predict(
     op = model.openness if openness_prior else None
     win = [1.0 if i.windows_open else 0.0 for i in inputs]
     fan = [1.0 if i.fan_running else 0.0 for i in inputs]
+    # Issue #1914: the planned ventilation (none planned: the ventilator off, the rollout exactly as before)
+    vent = [_share(getattr(i, "vent", 0.0)) for i in inputs]
+    bypass = [_share(getattr(i, "bypass", 0.0)) for i in inputs]
     if op is not None:
         for k in range(len(inputs)):
             hr = int((hours[k] - 0.125) % 24.0)
@@ -2567,6 +2701,8 @@ def predict(
             target_j=main_j if main_j is not None else 0,
             in_window=[],
             targets=targets,
+            vent=vent,
+            bypass=bypass,
         )
     elif loop_j is not None and any(in_window):
         roll = _rollout_with_sleep_loop(
@@ -2586,6 +2722,8 @@ def predict(
             loop=sleep_loop,  # type: ignore[arg-type]
             target_j=loop_j,
             in_window=in_window,
+            vent=vent,
+            bypass=bypass,
         )
     else:
         roll = rollout(
@@ -2602,6 +2740,8 @@ def predict(
             heat_sp=heat_sp,
             cool_sp=cool_sp,
             init_run=init_run,
+            vent=vent,
+            bypass=bypass,
         )
     res: dict[str, list[tuple[datetime, float]]] = {
         model.primary: [(inp.ts, roll.primary[k]) for k, inp in enumerate(inputs)]
@@ -2638,7 +2778,7 @@ def to_dict(model: V4Model) -> dict[str, Any]:
         "fitted_at": model.fitted_at,
         "primary": model.primary,
         "sensors": list(model.sensors),
-        "house": {k: float(model.house[k]) for k in HOUSE_KEYS},
+        "house": dict(zip(MODEL_HOUSE_KEYS, house_vector(model.house), strict=True)),
         "nodes": {sid: {k: float(p[k]) for k in NODE_KEYS} for sid, p in model.nodes.items()},
         "thermostat": {
             "on_below_f": th.on_below_f,
@@ -2699,6 +2839,10 @@ def from_dict(d: Any) -> V4Model | None:
             return None
         house_raw = d["house"]
         house = {k: float(house_raw[k]) for k in HOUSE_KEYS}
+        # Issue #1914: models saved before the ventilation terms existed load with them at their start value, named as
+        # having no data behind them (so they are neither shown as learned nor carried into the next fit)
+        missing = [k for k in VENT_HOUSE_KEYS if house_raw.get(k) is None]
+        house.update({k: HOUSE_START[k] if k in missing else float(house_raw[k]) for k in VENT_HOUSE_KEYS})
         nodes_raw = d["nodes"]
         nodes = {sid: {k: float(nodes_raw[sid][k]) for k in NODE_KEYS} for sid in sensors[1:]}
         vals = [*house.values(), *(v for nd in nodes.values() for v in nd.values())]
@@ -2762,6 +2906,10 @@ def from_dict(d: Any) -> V4Model | None:
         fit_info = d.get("fit", {})
         if not isinstance(fit_info, Mapping):
             return None
+        if missing:
+            had = fit_info.get("frozen")
+            had_list = [str(x) for x in had] if isinstance(had, (list, tuple)) else []
+            fit_info = {**fit_info, "frozen": [*had_list, *(f"h/{k}" for k in missing if f"h/{k}" not in had_list)]}
         conf = d["confidence"]
         if conf not in CONFIDENCE_VALUES:
             return None
@@ -3001,6 +3149,12 @@ def samples_from_chart_log(
                 if isinstance(e.get(key), bool):
                     state[key] = (ep, e[key])
             state["override"] = (ep, e.get("override") is True)  # written only when true: every row sets it
+            # Issue #1914: mechanical-ventilation shares (0..1); a row without the column carries nothing (older rows,
+            # no ventilator: off, 0)
+            for key, col in (("vent", "vent_on"), ("bypass", "vent_bypass")):
+                raw = e.get(col)
+                if isinstance(raw, bool) or _num(raw) is not None:
+                    state[key] = (ep, _share(raw))
             fr = e.get("fan_running", e.get("fan"))
             if isinstance(fr, bool):
                 state["fan"] = (ep, fr)
@@ -3079,6 +3233,8 @@ def samples_from_chart_log(
                 heat_duty=heat_d,
                 cool_duty=cool_d,
                 whf_running=bool(fresh("whf")),
+                vent=fresh("vent") or 0.0,
+                bypass=fresh("bypass") or 0.0,
             )
         )
         g += _STEP_S
@@ -3420,7 +3576,7 @@ def score_ca_lines(
         for label, m in models.items():
             pr = probs[label]
             pr.anchors = [a for a in pr.anchors if a.i in keep]
-            hp = [float(m.house[k]) for k in HOUSE_KEYS]
+            hp = house_vector(m.house)
             ratio = hp[8] / hp[7] if hp[7] > 1e-9 else 1.0
             passes = pr.house_pass(hp)
             compose = _ca_composes(m, sleep_node) and sleep_node in pr.extra
@@ -3726,7 +3882,8 @@ def control_rates(model: V4Model) -> dict[str, Any]:
 def rates_from_house(
     house_params: Mapping[str, float], confidence: str, fit: Mapping[str, Any] | None
 ) -> dict[str, Any]:
-    """The thermal-model scalars the rate decisions read, from a fitted house (v4's nine ``HOUSE_KEYS`` values).
+    """The thermal-model scalars the rate decisions read, from a fitted house (v4's ``HOUSE_KEYS`` values, optionally the
+    ventilation terms).
 
     Shared by v4 (``control_rates``) and the radiator / underfloor model (#1775, phase 3), whose house is v4's nine
     parameters plus ``tau_e``: its decisions read the same scalars from the same arithmetic (parity, no emitter-aware
@@ -3748,7 +3905,7 @@ def rates_from_house(
     """
     if confidence == "none":
         return {}
-    house = [float(house_params[k]) for k in HOUSE_KEYS]
+    house = house_vector(house_params)
     leakless = list(house)
     leakless[0] = 0.0  # a_o: the gross heater gain, not net of the leak back to a (here: equal) outdoor
     n = CONTROL_RATE_STEPS
@@ -3793,4 +3950,11 @@ def rates_from_house(
     if "a_f" not in frozen:
         out["k_vent_fan"] = -(a_o + max(float(house_params["a_f"]), 0.0))
         out["confidence_k_vent"] = grade
+    # Issue #1914: the mechanical-ventilation leaks, same sign and sense (the total rate toward outdoor while the
+    # ventilator recovers heat / brings outdoor air in around its core). Only a learned term is exported: a house
+    # without it (an older model, the radiator / underfloor model) or with no data behind it leaves the key out, so
+    # nothing overlays the v3 value with a start value.
+    for key, out_key in (("a_v", "k_vent_mech"), ("a_b", "k_vent_bypass")):
+        if key in house_params and key not in frozen:
+            out[out_key] = -(a_o + max(float(house_params[key]), 0.0))
     return out

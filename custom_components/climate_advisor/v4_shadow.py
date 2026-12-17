@@ -17,6 +17,7 @@ instead of breaking setup.
 
 from __future__ import annotations
 
+import bisect
 import dataclasses
 import inspect
 import logging
@@ -1382,6 +1383,7 @@ def build_inputs(
     later_windows: Sequence[tuple[bool, Any, Any] | None] = (),
     horizon_hours: int = V4_PREDICT_HORIZON_HOURS,
     step_min: int = DEFAULT_STEP_MINUTES,
+    ventilation: Sequence[tuple[datetime, float, float]] = (),
 ) -> list[Any]:
     """The planned future on the model grid: one ``V4Input`` every ``step_min`` minutes after ``now``.
 
@@ -1396,6 +1398,10 @@ def build_inputs(
     last forecast hour, or at ``horizon_hours``, whichever comes first. ``hourly`` may include the hours built from
     the daily highs and lows (the display cycle passes them; the decisions' cycle never does). Returns [] when there
     is not enough forecast to predict from.
+
+    ``ventilation`` (Issue #1914) is the expected mechanical ventilation per clock hour: ``(hour start, share of the
+    hour recovering heat, share of the hour bringing outdoor air in)``, each 0..1. A step takes its hour's shares; an
+    hour not listed (or no list) is the ventilator off, and then the inputs are exactly what they were without it.
     """
     p = _predictor()
     pts = sorted((dt.timestamp(), float(temp)) for dt, temp in hourly if dt.tzinfo is not None)
@@ -1409,6 +1415,7 @@ def build_inputs(
     inputs: list[Any] = []
     _plan_setpoints = getattr(p, "plan_setpoints", None) or _plan_setpoints_fallback
     last_sp: tuple[float | None, float | None] = (None, None)
+    vent_by_hour = _ventilation_by_hour(ventilation)
     for k in range(1, int(horizon_hours * 60 / step_min) + 1):
         # Absolute (UTC) stepping: wall-clock "+ timedelta" on a local datetime repeats or skips a point across DST.
         ts = (now.astimezone(UTC) + timedelta(minutes=step_min * k)).astimezone(now.tzinfo)
@@ -1422,6 +1429,8 @@ def build_inputs(
         )
         last_sp = (heat_sp, cool_sp)
         windows_open = window_open_at(span, ts)
+        # the step ENDING at ts: its hour is the one its middle falls in
+        vent, bypass = _ventilation_at(vent_by_hour, t - step_min * 30)
         inputs.append(
             p.V4Input(
                 ts=ts,
@@ -1430,9 +1439,36 @@ def build_inputs(
                 cool_sp_f=cool_sp,
                 windows_open=windows_open,
                 fan_running=False,
+                **({"vent": vent, "bypass": bypass} if vent or bypass else {}),
             )
         )
     return inputs
+
+
+def _ventilation_by_hour(plan: Sequence[tuple[datetime, float, float]]) -> list[tuple[float, float, float]]:
+    """A per-hour ventilation plan (Issue #1914) as sorted ``(hour start epoch, recovery share, outdoor-air share)``.
+
+    Entries that are not ``(aware datetime, number, number)`` are skipped; shares are clamped to 0..1."""
+    out: dict[float, tuple[float, float, float]] = {}
+    for item in plan or ():
+        try:
+            when, rec, oa = item
+            if not isinstance(when, datetime) or when.tzinfo is None:
+                continue
+            a, b = (min(1.0, max(0.0, float(x))) for x in (rec, oa))
+        except TypeError, ValueError:
+            continue
+        if math.isfinite(a) and math.isfinite(b):
+            out[when.timestamp()] = (when.timestamp(), a, b)
+    return sorted(out.values())
+
+
+def _ventilation_at(plan: Sequence[tuple[float, float, float]], epoch: float) -> tuple[float, float]:
+    """The shares of the planned hour holding ``epoch`` (none: the ventilator off)."""
+    i = bisect.bisect_right(plan, (epoch, math.inf, math.inf)) - 1
+    if i >= 0 and epoch < plan[i][0] + 3600:
+        return plan[i][1], plan[i][2]
+    return 0.0, 0.0
 
 
 def run_cycle(

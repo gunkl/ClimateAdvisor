@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.54] — 2026-12-17
+
+### Added
+- #1914: the v4 house model now learns what a mechanical ventilator (ERV or HRV) does to the house, separately for heat recovery and for outdoor air brought in around the core (bypass). Until now the hours it ran were learned as the house itself leaking, so a house with a ventilator looked leakier than it is and forecasts ran cold when the ventilator was off. The house's own leak is now learned from the other hours, and the forecast uses the ventilator's effect for the hours it is expected to run. Until Climate Advisor has seen the ventilator run for a while, that part is not used, and a house without a ventilator predicts exactly as before.
+- Models learned before this update keep working unchanged and add the ventilator's effect at the next nightly fit. Nothing they learned is thrown away.
+
+Downgrade note: an older version ignores the ventilator terms in a saved model and keeps everything else.
+
 ## [1.0.50] — 2026-12-16
 
 ### Changed

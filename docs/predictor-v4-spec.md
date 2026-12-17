@@ -22,7 +22,7 @@
 
 ## Decision rates (Issue #1230 R6b)
 
-`control_rates(model)` turns a fitted model into the thermal-model scalars the rate decisions read when v4 is the primary engine (`k_active_heat`, `k_active_cool`, `heating_rate_f_per_hour`, `cooling_rate_f_per_hour`, `k_passive`, `confidence`, `confidence_k_passive`, and since Issue #1505 `k_vent_window` = `-(a_o + a_w)`, `k_vent_fan` = `-(a_o + a_f)` and `confidence_k_vent`; a term in `fit["frozen"]` is exported as None, whichever encoding the list uses: v4 writes node-prefixed names (`h/a_w`), the radiator / underfloor model bare ones (`a_w`), and `rates_from_house` strips the `h/` prefix before the check (before 0.9.137 it read only the bare form, so v4 exported start values); a term carried from an earlier window, Issue #1525, is in `fit["carried_params"]` instead and is exported): the net gain of one hour of continuous heat (cool) from a settled room, rolled through this module's own `rollout` with no leak and no sun (so the hidden-mass lag is included, about 0.8 x `q_h` for the fitted Zone 1 house); `k_passive = -a_o`; grade `low` -> `low`, `ok` -> `medium`. `v4_shadow.run_cycle(baseline=True)` predicts the house with no setpoints (planned windows only): the path the ceiling guard and the nat-vent plan scan. Design, sensor choice and fallback: [Prediction Engines Spec: Control feed](prediction-engines-spec.md#control-feed-r6b).
+`control_rates(model)` turns a fitted model into the thermal-model scalars the rate decisions read when v4 is the primary engine (`k_active_heat`, `k_active_cool`, `heating_rate_f_per_hour`, `cooling_rate_f_per_hour`, `k_passive`, `confidence`, `confidence_k_passive`, and since Issue #1505 `k_vent_window` = `-(a_o + a_w)`, `k_vent_fan` = `-(a_o + a_f)` and `confidence_k_vent`, and since Issue #1914 `k_vent_mech` = `-(a_o + a_v)` and `k_vent_bypass` = `-(a_o + a_b)`, exported only when learned (left out, not None, otherwise); a term in `fit["frozen"]` is exported as None, whichever encoding the list uses: v4 writes node-prefixed names (`h/a_w`), the radiator / underfloor model bare ones (`a_w`), and `rates_from_house` strips the `h/` prefix before the check (before 0.9.137 it read only the bare form, so v4 exported start values); a term carried from an earlier window, Issue #1525, is in `fit["carried_params"]` instead and is exported): the net gain of one hour of continuous heat (cool) from a settled room, rolled through this module's own `rollout` with no leak and no sun (so the hidden-mass lag is included, about 0.8 x `q_h` for the fitted Zone 1 house); `k_passive = -a_o`; grade `low` -> `low`, `ok` -> `medium`. `v4_shadow.run_cycle(baseline=True)` predicts the house with no setpoints (planned windows only): the path the ceiling guard and the nat-vent plan scan. Design, sensor choice and fallback: [Prediction Engines Spec: Control feed](prediction-engines-spec.md#control-feed-r6b).
 
 ## Scope
 
@@ -37,7 +37,7 @@ With `dt = 0.25 h`, inputs of the step *ending* at each grid point (explicit Eul
 
 ```
 sun(hour) = sin((e - 8) / 10 * pi)   for e = hour - phase in [8, 18), else 0      (local clock hour)
-leak      = a_o + a_w * windows + a_f * fan
+leak      = a_o + a_w * windows + a_f * fan + a_v * vent + a_b * bypass
 dH        = leak * (out - H) + c_hm * (M - H) + s * sun + q_h * u_heat - q_c * u_cool
 dM        = c_mh * (H - M)                                  # hidden thermal-mass node
 dB_j      = b_h * (H - B_j) + (b_o + b_w * windows) * (out - B_j) + s_b * sun
@@ -48,6 +48,7 @@ dB_j      = b_h * (H - B_j) + (b_o + b_w * windows) * (out - B_j) + s_b * sun
 - Cooling is the symmetric counterpart of heating with its own gain `q_c` (a subtraction); extra sensors receive the same share `q_b` of the cooling as of the heating, scaled by `q_c / q_h`.
 - The primary node is the thermostat's room reading (the finer companion sensor when CA uses it, 0.9.2+). Nodes are driven by `H` only, which is why the Jacobian for node parameters re-rolls only that node.
 - Fan: `fan_running` from chart_log (whole-house fan or blower); the blower and the whole-house fan are not distinguished by chart_log, so `a_f` is the average effect of "fan running".
+- Mechanical ventilation (Issue #1914): `vent` / `bypass` are the share of the step an ERV / HRV ran recovering heat / brought outdoor air in around its core (bypass, a fresh-air damper), 0..1, from chart_log `vent_on` / `vent_bypass` (a row without the column: 0). Without them the hours the ventilator ran were learned as the house itself leaking (`a_o`). Forecast inputs carry them per step (`V4Input.vent` / `bypass`, from `v4_shadow.build_inputs(ventilation=...)`; none planned = 0). The extra sensor nodes have no ventilation term. The radiator / underfloor model does not learn these terms.
 
 ### Parameters and bounds
 
@@ -62,13 +63,15 @@ dB_j      = b_h * (H - B_j) + (b_o + b_w * windows) * (out - B_j) + s_b * sun
 | `phase` | h | 3.0 | 0 | 5 | sun sine shift (peak at 13 + phase) |
 | `q_h` | F/h | 8.0 | 0.5 | 40 | heating gain while on |
 | `q_c` | F/h | 8.8 | 0.5 | 40 | cooling gain while on |
+| `a_v` | 1/h | 0.02 | 0 | 0.3 | extra leak while the ventilator recovers heat (Issue #1914) |
+| `a_b` | 1/h | 0.10 | 0 | 0.6 | extra leak while the ventilator brings outdoor air in around its core (Issue #1914) |
 | `b_h` | 1/h | 0.4 | 0 | 3 | extra node <- house air |
 | `b_o` | 1/h | 0.02 | 0 | 0.5 | extra node <- outdoor |
 | `b_w` | 1/h | 0.10 | 0 | 1 | extra node <- outdoor, windows open |
 | `s_b` | F/h | 0.1 | 0 | 3 | extra node sun gain |
 | `q_b` | F/h | 4.0 | -5 | 40 | share of the HVAC gain reaching the extra node |
 
-Parameters with no data behind them are **frozen** at their start (or warm-start) value and listed in `fit["frozen"]`: `a_w`/`b_w` when no window-open step is in the anchors, `a_f` when the fan never ran, `q_h` when heating was never seen, `q_c` when cooling was never seen (then tied to `q_h * 6.13/5.55`, production's learned cool/heat ratio; if only cooling was seen, `q_h = q_c / (6.13/5.55)`), `q_b` when neither mode was seen. "Seen" = at least 8 anchor steps (2 h) with that duty. The ratio tie applies only to a mode the previous model never learned: a learned mode, and a learned window / fan / node rate, is held at the previous model's value instead and listed in `fit["carried_params"]`, not in `fit["frozen"]` ([Season carry](#season-carry-issue-1525)). `fit["frozen"]` therefore means "no data behind the value", which is what `control_rates` and the night strategy read it as.
+Parameters with no data behind them are **frozen** at their start (or warm-start) value and listed in `fit["frozen"]`: `a_w`/`b_w` when no window-open step is in the anchors, `a_f` when the fan never ran, `a_v` / `a_b` when the ventilator never recovered heat / never brought outdoor air in, `q_h` when heating was never seen, `q_c` when cooling was never seen (then tied to `q_h * 6.13/5.55`, production's learned cool/heat ratio; if only cooling was seen, `q_h = q_c / (6.13/5.55)`), `q_b` when neither mode was seen. "Seen" = at least 8 anchor steps (2 h) with that duty. The ratio tie applies only to a mode the previous model never learned: a learned mode, and a learned window / fan / node rate, is held at the previous model's value instead and listed in `fit["carried_params"]`, not in `fit["frozen"]` ([Season carry](#season-carry-issue-1525)). `fit["frozen"]` therefore means "no data behind the value", which is what `control_rates` and the night strategy read it as.
 
 ### Hidden-mass filter
 
@@ -159,7 +162,7 @@ New runs are the runs of the mode that started after the record's `counted_throu
 
 Confidence: a carried mode counts as observed, and its thermostat as known when the carried one was (the window graded its starts), so the whole-model grade can be `ok` through a single-mode season. Per-mode grade (`fit["modes"]`): while the window cannot grade a carried mode (unseen, or held back by too few starts, anchors or days: the same `_THIN_GRADE_WORDS` test as "graded") it shows the carried grade with reason `CARRY_REASON` ("carried from last season", defined once in `predictor_v4`) and `carried_grade: true`, which the Debug wording and `nd_debug.js` read; a skill failure on the mode's own anchors is new evidence and speaks. Every carried mode's record has `carried: true` and `keep`.
 
-Window / fan / node rates (`a_w`, `a_f`, per-node `b_w`, `q_b`): when the window has no data for one the previous model had learned (not in its `fit["frozen"]`), it is pinned at that value through both LM starts (the cold restart used to put the cold default back) and listed in `fit["carried_params"]`. They are never blended: when the window has data for one, the window alone fits it (#1230 R1b: older rows are not evidence for the fan rate). `control_rates` therefore exports a carried window / fan rate (`k_vent_window` / `k_vent_fan`) through a winter with the windows shut.
+Window / fan / ventilation / node rates (`a_w`, `a_f`, `a_v`, `a_b`, per-node `b_w`, `q_b`): when the window has no data for one the previous model had learned (not in its `fit["frozen"]`), it is pinned at that value through both LM starts (the cold restart used to put the cold default back) and listed in `fit["carried_params"]`. They are never blended: when the window has data for one, the window alone fits it (#1230 R1b: older rows are not evidence for the fan rate). `control_rates` therefore exports a carried window / fan rate (`k_vent_window` / `k_vent_fan`) through a winter with the windows shut.
 
 Not carried: the openness prior and the forecast correction (they describe what the occupant and the forecast do now, deliberately recent), `reading_step_f`, the envelope, mass and sun terms (fitted every night from data every window has), display-only nodes (chart lines). A switch between the stitched and the per-room control model carries the mode and house values (above).
 
@@ -278,7 +281,7 @@ An anchor counts for a mode when that mode had any duty in its first 16 steps (`
 
 ```
 {"schema_version": 1, "fitted_at": iso, "primary": entity_id, "sensors": [primary, ...],
- "house": {a_o, a_w, a_f, c_hm, c_mh, s, phase, q_h, q_c},
+ "house": {a_o, a_w, a_f, c_hm, c_mh, s, phase, q_h, q_c, a_v, a_b},   # a_v / a_b: Issue #1914, see below
  "nodes": {entity_id: {b_h, b_o, b_w, s_b, q_b}},                 # every non-primary sensor
  "display_nodes": {entity_id: {b_h, b_o, b_w, s_b, q_b}},         # Issue #1422: chart-only nodes, never control
  "thermostat": {on_below_f, on_above_f, burst_minutes, reading_step_f, burst_cool_minutes | null,
@@ -288,7 +291,7 @@ An anchor counts for a mode when that mode had any duty in its first 16 steps (`
  "fit": {...see Fit...}, "confidence": "none" | "low" | "ok"}
 ```
 
-`from_dict` returns `None` on a wrong/missing `schema_version`, a non-mapping, non-string or duplicated sensor ids, `sensors[0] != primary`, any missing/non-finite/out-of-bounds parameter, a missing node, a non-positive burst, a bias list that is not 24 finite floats, `nowcast_tau_h <= 0`, an unknown confidence, or a non-string `fitted_at`. R1b added fields without bumping `V4_SCHEMA_VERSION`: `from_dict` reads a model written before R1b (no stop offsets, minimum runs, `calibrated` or `openness`; they default to 0.0 / `None` / false / no prior, and a `c_mh` below the new 0.02 bound is clamped) and a malformed `openness` is rejected. A model without the new fields emulates with its stored start offsets and no stop offset until the next nightly fit replaces it. `display_nodes` (Issue #1422) is optional the same way: absent -> none; a malformed map or node is dropped on its own and never rejects the model (display lines cannot cost the control model a refit); a display id that is also a model sensor or `_ca` is dropped. A future incompatible change bumps `V4_SCHEMA_VERSION`; older files are then refitted, not migrated.
+`from_dict` returns `None` on a wrong/missing `schema_version`, a non-mapping, non-string or duplicated sensor ids, `sensors[0] != primary`, any missing/non-finite/out-of-bounds parameter, a missing node, a non-positive burst, a bias list that is not 24 finite floats, `nowcast_tau_h <= 0`, an unknown confidence, or a non-string `fitted_at`. R1b added fields without bumping `V4_SCHEMA_VERSION`: `from_dict` reads a model written before R1b (no stop offsets, minimum runs, `calibrated` or `openness`; they default to 0.0 / `None` / false / no prior, and a `c_mh` below the new 0.02 bound is clamped) and a malformed `openness` is rejected. A model without the new fields emulates with its stored start offsets and no stop offset until the next nightly fit replaces it. `display_nodes` (Issue #1422) is optional the same way: absent -> none; a malformed map or node is dropped on its own and never rejects the model (display lines cannot cost the control model a refit); a display id that is also a model sensor or `_ca` is dropped. `a_v` / `a_b` (Issue #1914) are optional the same way, with no schema bump: a model without them (or with null) loads with both at their start value and `h/a_v` / `h/a_b` added to `fit["frozen"]`, so they are neither exported nor carried as learned; nothing else in the model changes and the warm start keeps it. A present but non-numeric or out-of-bounds value still rejects the model. `HOUSE_KEYS` stays the nine base terms (the house vector the rollout and the radiator / underfloor model read; a nine-value vector rolls with the ventilation terms at zero); `MODEL_HOUSE_KEYS` is all eleven, which a v4 model stores and fits. A future incompatible change bumps `V4_SCHEMA_VERSION`; older files are then refitted, not migrated.
 
 ## Learning exclusion (Issue #1545)
 
@@ -297,7 +300,7 @@ A chart row marked `learn_excl` (a list of reasons: `paused`, `learning_off`, `r
 ## Deviations From The Contract (additive)
 
 - `V4Sample.heat_duty` / `cool_duty` (default `None`): fraction of the 15 minutes ending at `ts` spent heating / cooling, integrated from the chart_log row timeline. Exact burst accounting; without them the instant `hvac_action` is used.
-- `V4Thermostat.burst_cool_minutes` (default `None`); R1b: `off_above_f`, `off_below_f`, `min_run_heat_min`, `min_run_cool_min`, `calibrated`. `V4Model.openness`, `V4Sample.whf_running`.
+- `V4Thermostat.burst_cool_minutes` (default `None`); R1b: `off_above_f`, `off_below_f`, `min_run_heat_min`, `min_run_cool_min`, `calibrated`. `V4Model.openness`, `V4Sample.whf_running`. Issue #1914: `V4Sample.vent` / `bypass`, `V4Input.vent` / `bypass` (default 0.0).
 - `predict(..., outdoor_now_f=None, forecast_now_f=None)`: needed for the nowcast term. R1b: `hvac_action_now=None`, `run_elapsed_min=None`, `openness_prior=True`, `ca_sleep_node/ca_sleep_time/ca_wake_time=None`.
 - `rollout(..., init_run=None)`; `samples_from_chart_log(..., primary=None, primary_aliases=(), in_sleep=None)`; `fit(..., max_iterations=100)`.
 - Issue #1525: `fit(..., carry_from=None)`, `choose_control_model(..., carry_from=None)`; helpers `runs_after`, `displaced_keep`, `carry_source`; `fit["carried"]`, `fit["carried_params"]`, `fit["carry_source"]`, `fit["modes"][mode]["carried" / "keep"]`.

@@ -120,7 +120,8 @@ class TestUnderThreeDays:
         assert m.fit["span_days"] == pytest.approx(UNDER / SAMPLES_PER_DAY, abs=0.02)
         assert m.fit["modes"]["heat"] == {"grade": "none", "reason": "no usable fit"}
         assert m.fit["modes"]["cool"] == {"grade": "none", "reason": "no usable fit"}
-        assert m.fit["frozen"] == ["h/a_f", "h/a_w", "h/q_c"]  # no data behind them (the Debug tab and night debug)
+        # no data behind them (the Debug tab and night debug); Issue #1914: nor behind the ventilation terms
+        assert m.fit["frozen"] == ["h/a_b", "h/a_f", "h/a_v", "h/a_w", "h/q_c"]
         assert p4.control_rates(m) == {}  # a "none" model exports no rate to the decisions
 
     def test_keeps_the_learned_forecast_openness_and_thermostat_starts(self, history, no_search):

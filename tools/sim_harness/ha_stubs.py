@@ -607,6 +607,14 @@ def _remove_panel(hass: Any, frontend_url_path: str) -> None:
     hass.data.get("_panels", {}).pop(frontend_url_path, None)
 
 
+def _add_extra_js_url(hass: Any, url: str, es5: bool = False) -> None:
+    """Real equivalent of homeassistant.components.frontend.add_extra_js_url (Issue #1930).
+
+    Appends every call to ``hass.data["_extra_js_urls"]`` (a list, so a second registration shows as a duplicate).
+    """
+    hass.data.setdefault("_extra_js_urls", []).append(url)
+
+
 # Issue #1102: HA's config_entries.current_entry ContextVar (set by ConfigEntry.async_setup
 # around the integration's async_setup_entry). build_headless_multi_zone sets it the same way.
 _current_entry: contextvars.ContextVar[Any] = contextvars.ContextVar("current_entry", default=None)
@@ -906,6 +914,7 @@ def install_ha_stubs() -> None:
     frontend = sys.modules["homeassistant.components.frontend"]
     frontend.async_register_built_in_panel = _register_built_in_panel
     frontend.async_remove_panel = _remove_panel
+    frontend.add_extra_js_url = _add_extra_js_url
 
     # Realify the flow base classes so config_flow.py's ConfigFlow/OptionsFlow
     # subclasses become *real* classes (a MagicMock base makes the subclass a

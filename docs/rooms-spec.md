@@ -684,6 +684,16 @@ reading held the thermostat back and the other rooms cooled. Now the fireplace r
   rows whose `learn_excl` holds `fireplace`. The fireplace's own blower circulation is unchanged.
 - **Tests:** `tests/test_fire_room_steering_1920.py`.
 
+## Rooms card for any dashboard (Issue #1930, as built in 1.0.58)
+
+- **What it is:** `frontend/ca_rooms_card.js`, the custom element `climate-advisor-rooms-card` (dashboard type `custom:climate-advisor-rooms-card`, owner-approved name), with an editor (`climate-advisor-rooms-card-editor`) and a card picker entry ("Climate Advisor rooms"). Config: `entry_id` (the zone). Plain JS in a shadow root, no build step, no outside addresses.
+- **Loaded automatically:** the first zone to set up calls `frontend.add_extra_js_url` with `/climate_advisor/frontend/ca_rooms_card.js?v=<version>` once per Home Assistant run (`_register_rooms_card`, flag `climate_advisor_rooms_card_registered` in `hass.data`, never cleared: the static path also lives for the whole run). Without Home Assistant's frontend it only logs a warning.
+- **Its files:** once per page, from its own folder with the same `?v=`: `intl-messageformat.iife.js`, `i18n.js`, then the catalogs (`i18n/index.json`, `i18n/dashboard/en.json` and `i18n/dashboard/<language>.json` for `hass.locale.language`, resolved like the dashboard; English alone for English or an unknown language), then `ca_warn.js` and `ca_rooms_view.js`. The card sets `window.CAI18N_EMBEDDED` first, so `i18n.js` leaves Home Assistant's own `<html lang/dir>` alone.
+- **Data:** `climate_advisor.get_rooms` through the websocket (`call_service`, `return_response: true`): when shown, every 5 minutes, and when one of the zone's room sensors (comfort demand / comfort delta, found through `hass.entities` and `hass.devices`) changes, never more than once a minute (one catch-up fetch at the end of the minute). It draws with `CARoomsView.render(container, payload, {unit, styleRoot})` and later calls `update`.
+- **Theme:** Home Assistant's colours (`--primary-text-color`, `--secondary-text-color`, `--card-background-color` / `--ha-card-background`, `--divider-color`, `--primary-background-color`, `--secondary-background-color`) are mapped onto the dashboard's colour names; the meaning colours keep the dashboard's light and dark palettes, chosen by `hass.themes.darkMode`.
+- **Errors, in the card:** no zone chosen, Climate Advisor not loaded (no `get_rooms` service), zone not found (`unknown_zone`), any other failure with its reason, and the card's files not loading. Words: `dashboard.rooms_card.*`.
+- **Tests:** `tests/test_rooms_card_1930.py` (registration once with the version, through the real `async_setup_entry`; no outside addresses; catalogs) and `tests/rooms_card_1930.mjs` (the element with a fake `hass`, in CI's node step).
+
 ## Not in R3a
 
 - Room readings in control, learning, the sleep offset loop or recalibration.

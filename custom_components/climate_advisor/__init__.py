@@ -107,6 +107,7 @@ from .const import (
     ISSUE_WEATHER_NO_FORECAST,
     PANEL_FRONTEND_PATH,
     PANEL_URL,
+    ROOMS_CARD_FILE,
     TEMP_SOURCE_CLIMATE_FALLBACK,
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
@@ -210,6 +211,30 @@ def _scrub_retired_ai_keys(hass: HomeAssistant) -> None:
 # already-registered — the shared views/panel, so a second-and-later zone's
 # setup never attempts a duplicate registration in the first place.
 _PANEL_HASS_DATA_KEY = "climate_advisor_panel_registered"
+# Issue #1930: the Rooms dashboard card's script is added to every Home Assistant page once per Home Assistant run.
+# Unlike the panel flag it is never cleared: Home Assistant keeps the static path for the whole run too, and with no
+# zone loaded the card says plainly that Climate Advisor isn't running.
+_ROOMS_CARD_HASS_DATA_KEY = "climate_advisor_rooms_card_registered"
+
+
+def _register_rooms_card(hass: HomeAssistant) -> None:
+    """Load the Rooms card script on every dashboard page (Issue #1930), once per Home Assistant run.
+
+    The ``?v=`` version makes browsers fetch the new script after an update. A Home Assistant without its frontend
+    (a test install) only logs it: the integration works without the card.
+    """
+    if hass.data.get(_ROOMS_CARD_HASS_DATA_KEY):
+        return
+    hass.data[_ROOMS_CARD_HASS_DATA_KEY] = True
+    url = f"{PANEL_URL}/{ROOMS_CARD_FILE}?v={VERSION}"
+    try:
+        from homeassistant.components.frontend import add_extra_js_url
+
+        add_extra_js_url(hass, url)
+    except Exception as err:  # noqa: BLE001 — the frontend is not loaded; nothing else depends on the card
+        _LOGGER.warning("Rooms card not registered: the frontend is not loaded url=%s reason=%r", url, err)
+        return
+    _LOGGER.info("Rooms card registered for every dashboard url=%s", url)
 
 
 def _resolve_weather_entity(hass: HomeAssistant, configured: str) -> str | None:
@@ -932,6 +957,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
                 # they're already registered elsewhere — either way, no later
                 # zone's setup should attempt this again.
                 hass.data[_PANEL_HASS_DATA_KEY] = True
+
+    # Issue #1930: after the static path above exists (set up by this zone or an earlier one).
+    _register_rooms_card(hass)
 
     _LOGGER.info("Climate Advisor v%s loaded successfully", VERSION)
     return True

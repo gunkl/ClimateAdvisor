@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.58] — 2026-12-17
+
+### Added
+- **#1930: the Rooms section as a card for any Home Assistant dashboard.** Edit a dashboard, choose Add card, pick **Climate Advisor rooms** and choose the zone (in YAML: `type: custom:climate-advisor-rooms-card` with the zone's `entry_id`). Climate Advisor loads the card for you; there is nothing to download or add as a resource. The card follows your dashboard's theme and your Home Assistant language, refreshes every 5 minutes and when a room's reading changes, and says plainly when the zone is gone or Climate Advisor isn't running. See [Rooms card for any dashboard](README.md#rooms-card-for-any-dashboard).
+
 ## [1.0.55] — 2026-12-17
 
 ### Changed

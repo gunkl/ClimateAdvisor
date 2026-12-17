@@ -81,12 +81,14 @@
   // Order: ?lang= -> parent hass.language -> status payload language -> navigator.language -> en.
   // The first candidate that is a non-empty string wins (an unsupported one resolves to its nearest shipped
   // language, or en: the dashboard never mixes two languages).
-  function pickLanguage(statusLanguage) {
+  // Issue #1930: `preferred` is the language a page already knows (the Rooms dashboard card passes its hass's).
+  function pickLanguage(statusLanguage, preferred) {
     var q = queryLang();
     if (q && String(q).toLowerCase() === 'en-xa') return PSEUDO; // pseudo-locale: only ever from ?lang=
     var hass = getHass();
     var cands = [
       queryLang(),
+      preferred,
       hass && hass.language,
       statusLanguage,
       root.navigator && (root.navigator.language || (root.navigator.languages && root.navigator.languages[0]))
@@ -563,6 +565,8 @@
   }
 
   function applyDocument(lang) {
+    // Issue #1930: inside Home Assistant's own page (the Rooms dashboard card) the page's <html> is not ours to change.
+    if (root.CAI18N_EMBEDDED) return;
     try {
       var el = root.document && root.document.documentElement;
       if (el) {
@@ -640,7 +644,7 @@
       if (opts.base) state.base = opts.base;
       var hass = getHass();
       CAI18N.locale = (hass && hass.locale) || null;
-      setLang(pickLanguage(opts.statusLanguage));
+      setLang(pickLanguage(opts.statusLanguage, opts.language));
       applyDocument(CAI18N.lang);
       CAI18N.ready = fetchJson(state.base + 'index.json').then(function (idx) {
         if (idx && Array.isArray(idx.languages) && idx.languages.length) {

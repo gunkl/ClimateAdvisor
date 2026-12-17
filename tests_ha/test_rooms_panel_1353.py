@@ -1,9 +1,10 @@
 """Issue #1353 (R3a PR 5): the Rooms panel's endpoint, ``GET /api/climate_advisor/rooms``.
 
 Occupant story: the owner lists "Office" and "Bedroom" in Configure -> Rooms. After a few days of heating the
-dashboard's Rooms panel says the Office runs colder than the main sensor while the furnace runs ("open the
-register more") and the Bedroom runs warmer ("close it a bit"), once there are at least 6 hours of heating to
-judge by. It is advice only: nothing here moves a register. A zone with no rooms answers an empty list.
+dashboard's Rooms panel says the Office sits below its own target between furnace runs ("open the register
+more") and the Bedroom sits above it ("close it a bit"), once there are at least 6 hours to judge by (since 1.0.56,
+Issue #1930: the advice comes from the gap between runs; the offset while heating is still shown). It is advice
+only: nothing here moves a register. A zone with no rooms answers an empty list.
 
 Real Home Assistant: the real coordinator and chart log, the sensor platform's live room tracker, real HTTP
 requests with and without a token.
@@ -46,13 +47,17 @@ async def _house(make_house, *, rooms=ROOMS, heating_system=None):
 
 
 def _seed_heating(house, hours: float, office_offset: float, bedroom_offset: float) -> None:
-    """Half-hourly chart rows ending 30 minutes ago: heating, the main sensor at 70, the rooms offset from it."""
+    """Half-hourly chart rows ending 30 minutes ago, heating and idle in turn, the main sensor at 70, the rooms offset
+    from it, the comfort range 69-71 °F (so the Office at 68 is below its target between runs, the Bedroom at 72
+    above)."""
     log = house.coordinator._chart_log
     now = dt_util.now()
     steps = int(hours * 2)
     for i in range(steps, 0, -1):
         log.append(
-            hvac="heating" if i > 1 else "idle",
+            hvac="heating" if i % 2 == 0 else "idle",
+            lower=69.0,
+            upper=71.0,
             fan=False,
             indoor=70.0,
             outdoor=30.0,
@@ -69,7 +74,7 @@ async def _client(house, hass_client, hass_admin_user):
 
 async def test_endpoint_reports_each_rooms_numbers_and_advice(make_house, hass_client, hass_admin_user) -> None:
     house = await _house(make_house)
-    _seed_heating(house, hours=8, office_offset=-2.0, bedroom_offset=2.0)
+    _seed_heating(house, hours=16, office_offset=-2.0, bedroom_offset=2.0)
     client = await _client(house, hass_client, hass_admin_user)
 
     resp = await client.get("/api/climate_advisor/rooms", params={"zone": house.ca_entry.entry_id})
@@ -83,6 +88,9 @@ async def test_endpoint_reports_each_rooms_numbers_and_advice(make_house, hass_c
     assert office["heating"]["advice"] == "open_more" and office["heating"]["offset"] == pytest.approx(-2.0, abs=0.2)
     assert bedroom["heating"]["advice"] == "close_a_bit" and bedroom["heating"]["offset"] == pytest.approx(2.0, abs=0.2)
     assert office["heating"]["hours"] >= 6
+    assert office["between_runs"]["d7"]["gap"] == pytest.approx(-1.0, abs=0.1)
+    assert bedroom["between_runs"]["d7"]["gap"] == pytest.approx(1.0, abs=0.1)
+    assert office["heating"]["caution"] is None and bedroom["heating"]["caution"] is None
     assert office["cooling"] is None
     assert any(v is not None for v in office["trend"]) and len(office["trend"]) == 56
 
@@ -118,7 +126,7 @@ async def test_the_payload_names_the_zones_heating_system(
     the panel reads ``heating_system`` from this payload (the zone's own setting, never auto-detected). The advice
     codes are the same in every zone; only the words differ (tests/rooms_panel_1353.mjs)."""
     house = await _house(make_house, heating_system=heating_system)
-    _seed_heating(house, hours=8, office_offset=-2.0, bedroom_offset=2.0)
+    _seed_heating(house, hours=16, office_offset=-2.0, bedroom_offset=2.0)
     client = await _client(house, hass_client, hass_admin_user)
     body = await (await client.get("/api/climate_advisor/rooms", params={"zone": house.ca_entry.entry_id})).json()
     assert body["heating_system"] == expected

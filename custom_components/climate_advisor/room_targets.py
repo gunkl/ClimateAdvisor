@@ -428,9 +428,9 @@ class ComfortTally:
     """A room's comfort score for today: minutes outside its own target (step 2), and the last judgement.
 
     ``day``: the local day the minutes belong to; ``since``: when the room was last judged; ``outside``: whether that
-    judgement was outside its target (heat or cooling needed, rooms not ignored). Today's minutes are kept across a
-    restart in the zone's state file (``room_comfort_to_state`` / ``room_comfort_from_state``); the time the integration
-    was not running is not counted.
+    judgement was outside its target (the reading itself outside it, rooms not ignored; Issue #1930). Today's
+    minutes are kept across a restart in the zone's state file (``room_comfort_to_state`` /
+    ``room_comfort_from_state``); the time the integration was not running is not counted.
     """
 
     day: date | None = None

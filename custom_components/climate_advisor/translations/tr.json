@@ -1283,6 +1283,16 @@
           "description": "Hangi verilerin sıfırlanacağı. \"all\" her şeyi siler. \"thermal_model\" HVAC oturum gözlemlerini temizler. \"weather_bias\" tahmin doğruluğu kayıtlarını temizler. \"suggestions\" daha önce reddedilen önerilerin yeniden görünmesine izin verir."
         }
       }
+    },
+    "get_rooms": {
+      "name": "Odaları getir",
+      "description": "Bir bölgenin Odalar bölümünü döndürür: her odanın sıcaklığı, kendi hedefine göre son 24 saati, menfez önerileri ve termostatı kimin yönlendirdiği. Salt okunur: hiçbir şey değiştirilmez.",
+      "fields": {
+        "entry_id": {
+          "name": "Bölge",
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+        }
+      }
     }
   },
   "exceptions": {

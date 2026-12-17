@@ -542,6 +542,14 @@ class _MockOptionsFlow:
 REDACTED = "**REDACTED**"
 
 
+class _SupportsResponse(_enum.StrEnum):
+    """Real ``homeassistant.core.SupportsResponse`` values (Issue #1930: the response-only ``get_rooms`` service)."""
+
+    NONE = "none"
+    OPTIONAL = "optional"
+    ONLY = "only"
+
+
 def _callback(func: Any) -> Any:
     """Real ``homeassistant.core.callback``: mark the function and return it unchanged (Issue #1278).
 
@@ -874,6 +882,7 @@ def install_ha_stubs() -> None:
     core = sys.modules["homeassistant.core"]
     core.Context = _MockContext
     core.callback = _callback
+    core.SupportsResponse = _SupportsResponse  # Issue #1930: climate_advisor.get_rooms answers
 
     exceptions_mod = sys.modules["homeassistant.exceptions"]
     exceptions_mod.HomeAssistantError = _MockHomeAssistantError

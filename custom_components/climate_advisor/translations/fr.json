@@ -1283,6 +1283,16 @@
           "description": "Données à réinitialiser. \"all\" efface tout. \"thermal_model\" efface les observations des cycles de chauffage/climatisation. \"weather_bias\" efface les relevés de précision des prévisions. \"suggestions\" permet aux suggestions précédemment ignorées de réapparaître."
         }
       }
+    },
+    "get_rooms": {
+      "name": "Obtenir les pièces",
+      "description": "Renvoie la section Pièces d’une zone : la température de chaque pièce, ses 24 dernières heures par rapport à sa propre cible, les conseils de grille et qui pilote le thermostat. Lecture seule : rien n’est modifié.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+        }
+      }
     }
   },
   "exceptions": {

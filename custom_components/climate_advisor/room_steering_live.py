@@ -366,6 +366,16 @@ def _group_in_view(snap: SteeringSnapshot) -> str | None:
     return GROUP_OF_MODE.get(str(snap.mode or ""))
 
 
+def group_reading_now(snap: SteeringSnapshot) -> tuple[float | None, float | None]:
+    """``(combined reading, target edge)`` of the group in view (``_group_in_view``; heating when there is none), F.
+
+    The Rooms payload's ``steering_now`` (Issue #1930) names these while the rooms steer.
+    """
+    if _group_in_view(snap) == GROUP_COOLING:
+        return snap.cooling.average_f, snap.target_cool_f
+    return snap.heating.average_f, snap.target_heat_f
+
+
 def steering_reason(snap: SteeringSnapshot) -> str | None:
     """Why the rooms are not steering now (a ``STEERING_REASONS`` code), or None while they are.
 

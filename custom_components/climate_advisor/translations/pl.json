@@ -1283,6 +1283,16 @@
           "description": "Jakie dane zresetować. „all” usuwa wszystko. „thermal_model” czyści obserwacje cykli pracy HVAC. „weather_bias” czyści zapisy trafności prognoz. „suggestions” pozwala ponownie pojawić się wcześniej odrzuconym sugestiom."
         }
       }
+    },
+    "get_rooms": {
+      "name": "Pobierz pomieszczenia",
+      "description": "Zwraca sekcję Pomieszczenia strefy: temperaturę każdego pomieszczenia, ostatnie 24 godziny względem jego własnego celu, porady dotyczące kratek i to, kto steruje termostatem. Tylko odczyt: nic nie jest zmieniane.",
+      "fields": {
+        "entry_id": {
+          "name": "Strefa",
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+        }
+      }
     }
   },
   "exceptions": {

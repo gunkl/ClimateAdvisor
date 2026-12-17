@@ -1283,6 +1283,16 @@
           "description": "Os dados a repor. «all» apaga tudo. «thermal_model» limpa as observações de sessões de AVAC. «weather_bias» limpa os registos de precisão da previsão. «suggestions» permite que sugestões anteriormente dispensadas voltem a aparecer."
         }
       }
+    },
+    "get_rooms": {
+      "name": "Obter divisões",
+      "description": "Devolve a secção Divisões de uma zona: a temperatura de cada divisão, as últimas 24 horas face ao seu próprio alvo, conselhos para as grelhas e quem orienta o termóstato. Só leitura: nada é alterado.",
+      "fields": {
+        "entry_id": {
+          "name": "Zona",
+          "description": "A zona do Climate Advisor (entrada de configuração) a que esta chamada se aplica. Obrigatório: com mais do que uma zona configurada, o registo de serviços do HA não tem outra forma de saber a que zona se destina uma chamada."
+        }
+      }
     }
   },
   "exceptions": {

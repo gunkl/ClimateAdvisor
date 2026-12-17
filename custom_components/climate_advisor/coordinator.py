@@ -543,7 +543,14 @@ from .nat_vent_plan import (
 )
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
 from .ode_ceiling_guard import OdeCeilingGuardInputs, OdeCeilingGuardOutcome, decide_ode_ceiling_guard
-from .operation_timeline import TIMELINE_OUTLOOK_MAX_HOURS, TIMELINE_TRIGGER_EVENTS, TimelineLatch, TimelineSnapshot
+from .operation_timeline import (
+    TIMELINE_OUTLOOK_MAX_HOURS,
+    TIMELINE_TRIGGER_EVENTS,
+    TimelineLatch,
+    TimelineSnapshot,
+    VentilationPlan,
+    evaluate_ventilation,
+)
 from .operation_timeline import detail_dict as timeline_detail_dict
 from .operation_timeline import to_dict as timeline_to_dict
 from .override_confirm_split import ca_expected_mode
@@ -685,6 +692,11 @@ from .timeline_surfaces import (
 )
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
 from .v4_archive import V3Archive, V4Archive, V4ModelStore
+from .ventilation_signal import (
+    VentilationRecommendation,
+    outdoor_air_ventilation_entity,
+    ventilation_recommendation,
+)
 from .whf_safety_decision import (
     WHF_ACTIVE_HVAC_MODES,
     WHF_OWN_COMMAND_ECHO_S,
@@ -11919,6 +11931,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         force = trigger if trigger in ("occupancy",) else None
         outcome = latch.update(snap, force=force)
         self._timeline_night_apply(snap, outcome.regenerated)
+        self._timeline_ventilation_plan(snap)  # Issue #1914: outdoor-air ventilation recommended (zones that have it)
         cost_ms = (_perf_counter() - started) * 1000.0
         self._record_timeline_cpu(_thread_time() - cpu_started)
         self._timeline_last = {
@@ -12537,6 +12550,79 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             except Exception:  # noqa: BLE001 - a display refresh must never break the tick
                 _LOGGER.debug("windows recommendation refresh failed", exc_info=True)
 
+    # ------------------------------------------------------------------
+    # Issue #1914 (part C): outdoor-air ventilation recommended
+    # ------------------------------------------------------------------
+
+    def _outdoor_air_ventilation_running(self) -> bool:
+        """Whether the zone's outdoor-air ventilation entity (bypass / fresh-air mode) reads on now. Only ``on`` counts;
+        unset, off, unavailable or a missing entity read as not running. Never raises."""
+        entity = outdoor_air_ventilation_entity(self.config)
+        if entity is None:
+            return False
+        try:
+            state = self.hass.states.get(entity)
+        except Exception:  # noqa: BLE001 - a state read never breaks the plan; unreadable = not running
+            return False
+        return getattr(state, "state", None) == "on"
+
+    def _timeline_ventilation_plan(self, snap: TimelineSnapshot) -> None:
+        """Re-plan outdoor-air ventilation from the timeline's snapshot (Issue #1914). Only in a zone with the
+        outdoor-air ventilation setting; in memory only (nothing stored). A failure keeps the last plan.
+        Never raises."""
+        try:
+            if outdoor_air_ventilation_entity(getattr(self, "config", None) or {}) is None:
+                self._ventilation_plan = None
+                return
+            plan = evaluate_ventilation(snap, running=self._outdoor_air_ventilation_running())
+        except Exception:  # noqa: BLE001 - the signal must never affect the plan or the cycle
+            _LOGGER.debug("outdoor-air ventilation plan failed", exc_info=True)
+            return
+        prev: VentilationPlan | None = getattr(self, "_ventilation_plan", None)
+        self._ventilation_plan = plan
+        changed = prev is None or (prev.ready, prev.spans()) != (plan.ready, plan.spans())
+        if changed:
+            _LOGGER.info(
+                "Outdoor-air ventilation plan %s: grade=%s running=%s periods=%s",
+                "updated" if plan.ready else "learning (bypass rate not learned yet)",
+                plan.grade,
+                plan.running,
+                ", ".join(
+                    f"{p.start:%H:%M}-{p.end:%H:%M} heat_saved={p.heat_saved_min:.0f}min "
+                    f"cool_saved={p.cool_saved_min:.0f}min"
+                    for p in plan.periods
+                )
+                or "none",
+            )
+
+    def _current_ventilation_plan(self) -> VentilationPlan | None:
+        """The last outdoor-air ventilation plan, or None (no setting, no plan yet, or older than 3 hours)."""
+        plan: VentilationPlan | None = getattr(self, "_ventilation_plan", None)
+        if plan is None or outdoor_air_ventilation_entity(self.config) is None:
+            return None
+        if dt_util.now() - plan.generated_at > timedelta(hours=3):
+            return None  # the planning steps stopped (no forecast, no classification): say nothing rather than guess
+        return plan
+
+    def ventilation_recommendation(self) -> VentilationRecommendation | None:
+        """The Outdoor-air ventilation recommended sensor's answer (Issue #1914), or None while there is no plan
+        (unavailable). The plan's periods with the live vetoes the Windows recommended sensor applies (``_card_live``).
+        Never raises."""
+        plan = self._current_ventilation_plan()
+        if plan is None:
+            return None
+        try:
+            return ventilation_recommendation(plan, dt_util.now(), self._card_live())
+        except Exception:  # noqa: BLE001 - a sensor reads as unavailable rather than fail the state write
+            _LOGGER.debug("ventilation recommendation unavailable", exc_info=True)
+            return None
+
+    def _recommended_ventilation_hours(self) -> list[tuple[datetime, datetime]]:
+        """The (start, end) periods the plan recommends outdoor-air ventilation in (Issue #1914), sorted; empty without
+        the setting, a plan or a learned bypass rate. The forecast's hook (``planned_ventilation_hours``) reads it."""
+        plan = self._current_ventilation_plan()
+        return plan.spans() if plan is not None and plan.ready else []
+
     def timeline_payload(self) -> dict[str, Any] | None:
         """The REST body for ``GET /api/climate_advisor/timeline``: contract dict in the display unit + ``detail``."""
         tl = self._surface_timeline()
@@ -12910,6 +12996,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             later_windows=self._v4_later_window_plans(now) if week else (),
             horizon_hours=V4_PREDICT_HORIZON_HOURS if week else V4_CONTROL_HORIZON_HOURS,
             step_min=v4_shadow.step_minutes(),
+            # Issue #1914: the ventilator's expected shares per hour (the same plan the v3 forecast uses); none set -> ().
+            ventilation=(
+                self._ventilation_forecast_shares([d for d, _t in hourly], now)
+                if vent_input.ventilation_configured(getattr(self, "config", None))
+                else ()
+            ),
         )
 
         # Hidden thermal-mass node: step it for the time since it was last advanced, or re-seed after a long gap.

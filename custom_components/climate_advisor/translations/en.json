@@ -876,6 +876,40 @@
       },
       "blower_would_help_balance": {
         "name": "Blower would help balance"
+      },
+      "ventilation_recommended": {
+        "name": "Outdoor-air ventilation recommended",
+        "state": {
+          "on": "Use now",
+          "off": "Not now"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "cooler_outside": "Cooler air outside",
+              "free_heating": "Warmer air outside helps",
+              "humid_outside": "Too humid outside",
+              "outdoor_air": "Outdoor air not suitable",
+              "warming_outside": "Warmer outside than inside",
+              "too_cool": "Too cool outside",
+              "learning": "Still learning what outdoor-air mode does",
+              "none": "Would not save heating or cooling now"
+            }
+          },
+          "next_start": {
+            "name": "Next start"
+          },
+          "next_stop": {
+            "name": "Next stop"
+          },
+          "heating_minutes_saved": {
+            "name": "Heating minutes saved"
+          },
+          "cooling_minutes_saved": {
+            "name": "Cooling minutes saved"
+          }
+        }
       }
     },
     "sensor": {

@@ -876,6 +876,40 @@
       },
       "blower_would_help_balance": {
         "name": "鼓風機可讓房間更平均"
+      },
+      "ventilation_recommended": {
+        "name": "建議使用室外空氣通風",
+        "state": {
+          "on": "立即使用",
+          "off": "暫不需要"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "原因",
+            "state": {
+              "cooler_outside": "室外空氣較涼爽",
+              "free_heating": "室外較暖的空氣有幫助",
+              "humid_outside": "室外太潮濕",
+              "outdoor_air": "戶外空氣不適宜",
+              "warming_outside": "室外比室內暖和",
+              "too_cool": "室外太涼",
+              "learning": "仍在學習室外空氣模式的效果",
+              "none": "現在不會節省暖氣或冷氣"
+            }
+          },
+          "next_start": {
+            "name": "下次開始"
+          },
+          "next_stop": {
+            "name": "下次停止"
+          },
+          "heating_minutes_saved": {
+            "name": "節省的暖氣分鐘數"
+          },
+          "cooling_minutes_saved": {
+            "name": "節省的冷氣分鐘數"
+          }
+        }
       }
     },
     "sensor": {

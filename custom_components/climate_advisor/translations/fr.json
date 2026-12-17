@@ -876,6 +876,40 @@
       },
       "blower_would_help_balance": {
         "name": "Le ventilateur équilibrerait les pièces"
+      },
+      "ventilation_recommended": {
+        "name": "Ventilation à l'air extérieur recommandée",
+        "state": {
+          "on": "Utiliser maintenant",
+          "off": "Pas maintenant"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Raison",
+            "state": {
+              "cooler_outside": "Air plus frais dehors",
+              "free_heating": "L'air plus chaud dehors aide",
+              "humid_outside": "Trop humide dehors",
+              "outdoor_air": "Air extérieur inadapté",
+              "warming_outside": "Plus chaud dehors que dedans",
+              "too_cool": "Trop frais dehors",
+              "learning": "Apprend encore l'effet du mode air extérieur",
+              "none": "N'économiserait ni chauffage ni climatisation maintenant"
+            }
+          },
+          "next_start": {
+            "name": "Prochain démarrage"
+          },
+          "next_stop": {
+            "name": "Prochain arrêt"
+          },
+          "heating_minutes_saved": {
+            "name": "Minutes de chauffage économisées"
+          },
+          "cooling_minutes_saved": {
+            "name": "Minutes de climatisation économisées"
+          }
+        }
       }
     },
     "sensor": {

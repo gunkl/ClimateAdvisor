@@ -876,6 +876,40 @@
       },
       "blower_would_help_balance": {
         "name": "Dmuchawa wyrównałaby pokoje"
+      },
+      "ventilation_recommended": {
+        "name": "Wentylacja powietrzem zewnętrznym zalecana",
+        "state": {
+          "on": "Użyj teraz",
+          "off": "Nie teraz"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Powód",
+            "state": {
+              "cooler_outside": "Chłodniejsze powietrze na zewnątrz",
+              "free_heating": "Cieplejsze powietrze na zewnątrz pomaga",
+              "humid_outside": "Na zewnątrz zbyt wilgotno",
+              "outdoor_air": "Powietrze nieodpowiednie",
+              "warming_outside": "Na zewnątrz cieplej niż w środku",
+              "too_cool": "Na zewnątrz zbyt chłodno",
+              "learning": "Wciąż uczy się, co daje tryb powietrza zewnętrznego",
+              "none": "Teraz nie zaoszczędziłaby ogrzewania ani chłodzenia"
+            }
+          },
+          "next_start": {
+            "name": "Następne uruchomienie"
+          },
+          "next_stop": {
+            "name": "Następne zatrzymanie"
+          },
+          "heating_minutes_saved": {
+            "name": "Zaoszczędzone minuty ogrzewania"
+          },
+          "cooling_minutes_saved": {
+            "name": "Zaoszczędzone minuty chłodzenia"
+          }
+        }
       }
     },
     "sensor": {

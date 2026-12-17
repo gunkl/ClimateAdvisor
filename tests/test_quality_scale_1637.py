@@ -177,8 +177,13 @@ def test_icons_json_covers_every_entity_and_service():
     sensor_keys |= {"room_comfort_demand", "room_comfort_delta"}
     assert set(icons["entity"]["sensor"]) == sensor_keys
     assert set(icons["entity"]["switch"]) == {"automation_enabled", "thermal_learning"}  # Issue #1545
-    # Issue #1749; Issue #1587 step 5: blower_would_help_balance (zones with rooms and a forced-air thermostat)
-    assert set(icons["entity"]["binary_sensor"]) == {"windows_recommended", "blower_would_help_balance"}
+    # Issue #1749; Issue #1587 step 5: blower_would_help_balance (zones with rooms and a forced-air thermostat);
+    # Issue #1914: ventilation_recommended (zones with an outdoor-air ventilation entity)
+    assert set(icons["entity"]["binary_sensor"]) == {
+        "windows_recommended",
+        "blower_would_help_balance",
+        "ventilation_recommended",
+    }
     assert set(icons["entity"]["time"]) == {"wake_time", "sleep_time"}  # Issue #890
     for platform in ("sensor", "switch", "binary_sensor", "time"):
         for key, spec in icons["entity"][platform].items():

@@ -10,6 +10,11 @@ It reads the one plan the other surfaces read (``coordinator.windows_recommendat
 top); nothing is planned or decided here, and it is the plan's recommendation, not the door/window contact sensors'
 state (Contact Sensors says what is open; this says what the plan wants).
 
+Outdoor-air ventilation recommended (Issue #1914): ``on`` while bringing outdoor air in through the ventilator's bypass
+or fresh-air mode would save heating or cooling now (``ventilation_signal``), with the plan's next start and stop and
+the minutes it expects to save. Created only for a zone with the outdoor-air ventilation setting; off with the reason
+``learning`` until Climate Advisor has learned what the bypass does in this house. Climate Advisor never runs it.
+
 Blower would help balance (Issue #1587 step 5): ``on`` while running the furnace blower on its own would even out the
 rooms now (someone is home, Climate Advisor's blower learning says it helps in this situation, the in-use rooms are at
 least the zone's start spread apart and no fan rule keeps the blower off). It follows the learning, not the **Blower
@@ -58,6 +63,7 @@ from .room_steering_live import (
 from .rooms import stored_rooms
 from .temperature import FAHRENHEIT, display_delta, display_temp
 from .timeline_surfaces import WindowsRecommendation
+from .ventilation_signal import VENTILATION_RECOMMENDED_KEY, VentilationRecommendation, outdoor_air_ventilation_entity
 from .zone_registry import ClimateAdvisorConfigEntry
 
 # Coordinator-driven: entities never poll on their own, so no limit on parallel updates (quality scale, #1637).
@@ -89,6 +95,11 @@ async def async_setup_entry(
     remove_stale_would_help_entity(hass, entry.entry_id, keep=blower)
     if blower:
         entities.append(ClimateAdvisorBlowerWouldHelpBinarySensor(coordinator, entry))
+    # Issue #1914: "outdoor-air ventilation recommended", for a zone with an outdoor-air ventilation entity
+    ventilation = outdoor_air_ventilation_entity(coordinator.config) is not None
+    remove_stale_ventilation_entity(hass, entry.entry_id, keep=ventilation)
+    if ventilation:
+        entities.append(ClimateAdvisorVentilationRecommendedBinarySensor(coordinator, entry))
     async_add_entities(entities)
 
 
@@ -99,6 +110,19 @@ def remove_stale_would_help_entity(hass: HomeAssistant, entry_id: str, *, keep: 
         return False
     registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry_id}_{WOULD_HELP_KEY}")
+    if entity_id is None:
+        return False
+    registry.async_remove(entity_id)
+    return True
+
+
+def remove_stale_ventilation_entity(hass: HomeAssistant, entry_id: str, *, keep: bool) -> bool:
+    """Remove the zone's "outdoor-air ventilation recommended" entity from the registry when the zone no longer has an
+    outdoor-air ventilation entity (Issue #1914). True when one was removed."""
+    if keep:
+        return False
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry_id}_{VENTILATION_RECOMMENDED_KEY}")
     if entity_id is None:
         return False
     registry.async_remove(entity_id)
@@ -116,16 +140,19 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
     this says what the plan wants, and its states are translated by this integration ("Open now" / "Keep closed").
     """
 
-    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
+    def __init__(
+        self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry, key: str = "windows_recommended"
+    ) -> None:
         """Initialize the sensor (unique id ``<entry_id>_windows_recommended``, name from strings.json)."""
-        super().__init__(coordinator, entry, "windows_recommended")
+        super().__init__(coordinator, entry, key)
         self._boundary_cancel: Callable[[], None] | None = None
         self._shown: tuple[Any, ...] | None = None
-        self._cached: WindowsRecommendation | None = None
+        self._cached: Any = None
         self._computed = False  # None is a real answer (no plan), so a flag says whether one was computed
 
-    def _answer(self) -> WindowsRecommendation | None:
-        """The plan's answer as of the last write or refresh (computed once per write, with one ``now``).
+    def _answer(self) -> Any:
+        """The plan's answer as of the last write or refresh (computed once per write, with one ``now``): a
+        ``WindowsRecommendation``, or the ventilation subclass's ``VentilationRecommendation``.
 
         Home Assistant reads ``available``, ``is_on`` and the attributes in one state write; they must show the same
         moment, and the plan is read once, not five times."""
@@ -155,7 +182,7 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """The plan's next open and close, the reason code and whether another period is planned later today."""
-        answer = self._answer()
+        answer: WindowsRecommendation | None = self._answer()
         if answer is None:
             return {}
         return {
@@ -229,6 +256,47 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
         """The plan's next open or close step is due: re-read, write the flip and arm the next timer."""
         self._boundary_cancel = None
         self._refresh()
+
+
+class ClimateAdvisorVentilationRecommendedBinarySensor(ClimateAdvisorWindowsRecommendedBinarySensor):
+    """``on`` while outdoor-air ventilation (bypass / fresh-air mode) would save heating or cooling now (Issue #1914).
+
+    Attributes: ``reason`` (a stable code, ``ventilation_signal.VENTILATION_REASONS``; ``learning`` until the bypass's
+    effect is learned), ``next_start`` / ``next_stop`` (ISO timestamps or None: the plan's next period start and the
+    end of the current or next period) and ``heating_minutes_saved`` / ``cooling_minutes_saved`` (what the current
+    period, or else the next one, is expected to save; None without one). Refreshed like Windows recommended: every
+    cycle, between cycles with it, and by a timer at the plan's next start or stop. No ``device_class``.
+    """
+
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
+        """Initialize the sensor (unique id ``<entry_id>_ventilation_recommended``, name from strings.json)."""
+        super().__init__(coordinator, entry, VENTILATION_RECOMMENDED_KEY)
+
+    def _recompute(self) -> None:
+        self._cached = self._ca.ventilation_recommendation()
+        self._computed = True
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The reason code, the next start and stop and the minutes the period is expected to save."""
+        answer: VentilationRecommendation | None = self._answer()
+        if answer is None:
+            return {}
+
+        def minutes(value: float | None) -> int | None:
+            return None if value is None else int(round(value))
+
+        return {
+            "reason": answer.reason,
+            "next_start": answer.next_start.isoformat() if answer.next_start is not None else None,
+            "next_stop": answer.next_stop.isoformat() if answer.next_stop is not None else None,
+            "heating_minutes_saved": minutes(answer.heating_minutes_saved),
+            "cooling_minutes_saved": minutes(answer.cooling_minutes_saved),
+        }
+
+    def _signature(self) -> tuple[Any, ...] | None:
+        answer: VentilationRecommendation | None = self._answer()
+        return None if answer is None else (answer.on, tuple(self.extra_state_attributes.items()))
 
 
 class _ClimateAdvisorSteeringBinarySensor(ClimateAdvisorEntity, BinarySensorEntity):

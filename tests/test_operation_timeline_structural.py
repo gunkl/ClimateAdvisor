@@ -50,6 +50,7 @@ _READERS = {
     "briefing.py",
     "api.py",
     "night_strategy.py",
+    "ventilation_signal.py",  # Issue #1914: the pure outdoor-air ventilation answer, read like timeline_surfaces
 }
 _FORBIDDEN_IMPORTS = {
     "automation",
@@ -155,7 +156,7 @@ def test_no_other_module_mentions_the_timeline() -> None:
 
 def test_the_timeline_modules_import_only_pure_rule_modules() -> None:
     offenders = []
-    for name in ("operation_timeline.py", "timeline_surfaces.py"):
+    for name in ("operation_timeline.py", "timeline_surfaces.py", "ventilation_signal.py"):
         for node in ast.walk(_tree(_PKG / name)):
             if isinstance(node, ast.ImportFrom):
                 if node.level == 0 and (node.module or "").split(".")[0] == "homeassistant":

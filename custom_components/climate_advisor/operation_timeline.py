@@ -1542,9 +1542,20 @@ def _sleep_loop_edges(snap: TimelineSnapshot, seg: Segment) -> tuple[float, floa
 class _Simulator:
     """One horizon, many window plans. ``run(spans)`` is cheap (about 200 steps)."""
 
-    def __init__(self, snap: TimelineSnapshot, rates: ModelRates, index: _SegmentIndex, end: datetime) -> None:
+    def __init__(
+        self,
+        snap: TimelineSnapshot,
+        rates: ModelRates,
+        index: _SegmentIndex,
+        end: datetime,
+        *,
+        hold_while_open: bool = False,
+    ) -> None:
         self.snap = snap
         self.rates = rates
+        # Issue #1914: whether the thermostat keeps holding the band while a span is open. Windows: no (the door/window
+        # pause turns the HVAC off). Mechanical outdoor-air ventilation: yes (the house stays closed).
+        self.hold_while_open = hold_while_open
         self.index = index
         self.end = end
         self.pts = sorted((d.timestamp(), float(v)) for d, v in snap.hourly if d.tzinfo is not None)
@@ -1701,7 +1712,7 @@ class _Simulator:
             nxt = free
             hvac_min = 0.0
             hvac_mode: str | None = None
-            if not open_:
+            if not open_ or self.hold_while_open:
                 # The thermostat holds whichever edge the house would otherwise cross (both armed; an away or
                 # vacation band is just a wider band). The equipment rate is the learned one; the run is the
                 # fraction of the step needed to get back to the edge.
@@ -1751,6 +1762,25 @@ class _Simulator:
 # ---------------------------------------------------------------------------
 
 
+def _outdoor_air_effect_grade(
+    rates_k: Sequence[float | None], k_passive: float, engine_grade: str | None, observations: int
+) -> str:
+    """The one grade of a learned outdoor-air effect (windows, or mechanical outdoor-air ventilation, Issue #1914).
+
+    ``none`` unless a rate is measured and distinguishable from the closed house (the largest at least
+    ``WINDOW_MIN_RATIO`` times ``|k_passive|``); then the primary engine's own grade when it has one, else the
+    observation-count tiers (20 / 50 / 100, as the other learned effects)."""
+    measured = [abs(k) for k in rates_k if k is not None]
+    if not measured:
+        return "none"
+    if max(measured) < WINDOW_MIN_RATIO * abs(k_passive):
+        return "none"
+    if engine_grade is not None:
+        return engine_grade if engine_grade in ("none", "low", "medium", "high") else "low"
+    grade = grade_solar_confidence(observations)  # same 20 / 50 / 100 tiers as the other learned effects
+    return grade if grade in ("none", "low") else ("medium" if grade == "medium" else "high")
+
+
 def window_effect_grade(rates: ModelRates | None, fan_mode: str = FAN_MODE_DISABLED) -> str:
     """Confidence in the learned window effect: ``none`` unless it is both measured and distinguishable (gate).
 
@@ -1762,15 +1792,37 @@ def window_effect_grade(rates: ModelRates | None, fan_mode: str = FAN_MODE_DISAB
     candidates = [rates.k_vent_window]
     if fan_configured(fan_mode):
         candidates.append(rates.k_vent_fan)
-    measured = [abs(k) for k in candidates if k is not None]
-    if not measured:
-        return "none"
-    if max(measured) < WINDOW_MIN_RATIO * abs(rates.k_passive):
-        return "none"
-    if rates.vent_grade is not None:
-        return rates.vent_grade if rates.vent_grade in ("none", "low", "medium", "high") else "low"
-    grade = grade_solar_confidence(rates.window_obs)  # same 20 / 50 / 100 tiers as the other learned effects
-    return grade if grade in ("none", "low") else ("medium" if grade == "medium" else "high")
+    return _outdoor_air_effect_grade(candidates, rates.k_passive, rates.vent_grade, rates.window_obs)
+
+
+def ventilation_effect_grade(k_vent_bypass: float | None, observations: int, k_passive: float) -> str:
+    """Confidence in the learned outdoor-air ventilation effect (ERV bypass / fresh-air mode, Issue #1914).
+
+    The window rule with the bypass rate and its own observation count: ``none`` until the rate is learned and at
+    least ``WINDOW_MIN_RATIO`` times the closed-house rate, then the 20 / 50 / 100 observation tiers. Outdoor-air
+    ventilation is recommended only at ``medium`` or better (``VENTILATION_READY_GRADES``)."""
+    return _outdoor_air_effect_grade([k_vent_bypass], k_passive, None, observations)
+
+
+VENTILATION_READY_GRADES = ("medium", "high")
+
+
+@dataclass(frozen=True)
+class OutdoorAirPath:
+    """How outdoor air reaches the house in a simulated period (Issue #1914).
+
+    ``occupant_operated``: a person opens and closes it (windows), so a period needs someone home and awake (no
+    period through the sleep window, none while away) and free heating is a daytime idea. Mechanical outdoor-air
+    ventilation is run by the home's own automation at any hour, so it has none of those gates.
+    ``engine_periods``: the engine's own recommended periods are candidates (windows only)."""
+
+    name: str
+    occupant_operated: bool
+    engine_periods: bool
+
+
+WINDOWS_PATH = OutdoorAirPath("windows", occupant_operated=True, engine_periods=True)
+VENTILATION_PATH = OutdoorAirPath("ventilation", occupant_operated=False, engine_periods=False)
 
 
 def _direction_ok(snap: TimelineSnapshot, seg: Segment, outdoor: float, indoor: float, rates: ModelRates) -> bool:
@@ -1891,9 +1943,11 @@ def _planned_spans(snap: TimelineSnapshot, end: datetime) -> list[tuple[str, dat
 
 
 def _scan_candidates(
-    snap: TimelineSnapshot, base: Sim, rates: ModelRates, end: datetime
+    snap: TimelineSnapshot, base: Sim, rates: ModelRates, end: datetime, path: OutdoorAirPath = WINDOWS_PATH
 ) -> list[tuple[str, datetime, datetime]]:
-    """Free-cooling / free-heating periods found from the forecast against the baseline plan (plan section 6)."""
+    """Free-cooling / free-heating periods found from the forecast against the baseline plan (plan section 6).
+
+    ``path`` (Issue #1914): windows need someone home and awake and heat only by day; mechanical ventilation not."""
     found: list[tuple[str, datetime, datetime]] = []
     cur_kind: str | None = None
     cur_start: datetime | None = None
@@ -1908,7 +1962,7 @@ def _scan_candidates(
     for st in base.steps:
         kind: str | None = None
         seg = st.seg
-        if seg.occupancy not in ("home", "guest") or seg.asleep:
+        if path.occupant_operated and (seg.occupancy not in ("home", "guest") or seg.asleep):
             kind = None  # nobody to open a window: away, or asleep
         # Issue #1544 (review): no can_cool / can_heat gate here. Window advice is exactly what the side the zone cannot
         # serve gets (a heat-only home on a hot evening is told to open up); the benefit gate counts the discomfort
@@ -1916,7 +1970,7 @@ def _scan_candidates(
         elif st.free > seg.ceiling and st.out <= st.temp - FREE_COOL_MIN_DELTA_F:
             kind = "free_cooling"
         elif (
-            FREE_HEAT_START_H <= st.ts.hour < FREE_HEAT_END_H
+            (not path.occupant_operated or FREE_HEAT_START_H <= st.ts.hour < FREE_HEAT_END_H)
             and st.out >= st.temp + FREE_HEAT_MIN_DELTA_F
             and st.temp < (seg.floor + seg.ceiling) / 2.0
         ):
@@ -1939,6 +1993,7 @@ def _refine_span(
     kind: str,
     start: datetime,
     end: datetime,
+    path: OutdoorAirPath = WINDOWS_PATH,
 ) -> tuple[datetime, datetime, str] | None:
     """Trim a span to the hours where the direction rule holds, and close it before the house drifts to an edge.
 
@@ -1961,7 +2016,7 @@ def _refine_span(
             house = base.steps[i - 1].temp if i > 0 else seed
         else:
             house = win.steps[i - 1].temp if i > 0 else seed
-        if st.seg.asleep:
+        if st.seg.asleep and path.occupant_operated:  # Issue #1914: a ventilator runs through the night
             if first is not None:
                 end_reason = "bedtime"
                 break
@@ -2082,15 +2137,30 @@ def window_judge_end(snap: TimelineSnapshot, close: datetime, end: datetime) -> 
 
 
 def evaluate_windows(
-    snap: TimelineSnapshot, sim: _Simulator, base: Sim, rates: ModelRates, end: datetime
+    snap: TimelineSnapshot,
+    sim: _Simulator,
+    base: Sim,
+    rates: ModelRates,
+    end: datetime,
+    *,
+    path: OutdoorAirPath = WINDOWS_PATH,
+    physically_open: bool | None = None,
+    grade: str | None = None,
 ) -> tuple[list[WindowCandidate], list[Span]]:
     """Candidates (planned + scanned), each judged by simulating the plan with and without it; greedy by benefit.
 
     Every comparison for one candidate (with against without, the accepted periods with and without it) is made over
     the same steps, up to ``window_judge_end`` of its close, so the saved minutes, the saved discomfort and the net
-    score compare like with like. Each run stops there, so it also costs less."""
-    grade = window_effect_grade(rates, snap.fan_mode)
-    raw: list[tuple[str, datetime, datetime]] = [*_planned_spans(snap, end), *_scan_candidates(snap, base, rates, end)]
+    score compare like with like. Each run stops there, so it also costs less.
+
+    Issue #1914: the same judgement for mechanical outdoor-air ventilation (``evaluate_ventilation``): ``path`` drops
+    the occupant gates and the engine's window periods, ``physically_open`` is whether it runs now (default: the
+    windows' contact sensors) and ``grade`` its own effect grade (default: the window effect's)."""
+    if grade is None:
+        grade = window_effect_grade(rates, snap.fan_mode)
+    is_open = snap.windows_physically_open if physically_open is None else physically_open
+    planned = _planned_spans(snap, end) if path.engine_periods else []
+    raw: list[tuple[str, datetime, datetime]] = [*planned, *_scan_candidates(snap, base, rates, end, path)]
     raw.sort(key=lambda c: c[1])
     # drop exact duplicates of a scanned span inside a planned one: planned wins
     merged: list[tuple[str, datetime, datetime]] = []
@@ -2101,10 +2171,10 @@ def evaluate_windows(
     results: list[WindowCandidate] = []
     pending = []
     open_now: tuple[datetime, datetime, str] | None = None
-    if snap.windows_physically_open and grade not in ("none", "low"):
+    if is_open and grade not in ("none", "low"):
         # A window is open right now: no gate on starting it (the occupant already did); the question is only when
         # it should close, judged by the same direction rule and edge-drift simulation.
-        open_now = _refine_span(snap, _until_runner(sim, end), base, rates, "open_now", snap.now, end)
+        open_now = _refine_span(snap, _until_runner(sim, end), base, rates, "open_now", snap.now, end, path)
     planned_adopted: list[tuple[datetime, datetime, WindowCandidate]] = []
     for kind, a, b in merged:
         if kind == "planned":
@@ -2160,7 +2230,7 @@ def evaluate_windows(
                 WindowCandidate(kind, a, b, False, "unvalidated", None, None, None, "planned_end", "low"),
             )
             continue
-        refined = _refine_span(snap, _until_runner(sim, b), base, rates, kind, a, b)
+        refined = _refine_span(snap, _until_runner(sim, b), base, rates, kind, a, b, path)
         if refined is None:
             results.append(WindowCandidate(kind, a, b, False, "direction", None, None, None, "planned_end", grade))
             continue
@@ -2200,6 +2270,123 @@ def evaluate_windows(
         )
     results.sort(key=lambda c: c.start)
     return results, sorted(accepted)
+
+
+# ---------------------------------------------------------------------------
+# Outdoor-air ventilation (Issue #1914): when bringing outdoor air in through an ERV bypass or fresh-air damper helps
+# ---------------------------------------------------------------------------
+
+# The learned rate and its observation count, as the v3 learning stores them next to ``k_vent_window`` (read with
+# ``.get``: a model learned before the bypass rate existed simply has none).
+VENTILATION_RATE_KEY = "k_vent_bypass"
+VENTILATION_OBS_KEY = "observation_count_vent_bypass"
+
+
+@dataclass(frozen=True)
+class VentilationPeriod:
+    """One recommended outdoor-air ventilation period and what the plan expects it to save."""
+
+    start: datetime
+    end: datetime
+    kind: str  # free_cooling | free_heating | open_now (already running)
+    end_reason: str  # outdoor_rise | comfort_edge | horizon
+    heat_saved_min: float  # heating minutes the plan saves with it (can be negative: it costs heating)
+    cool_saved_min: float
+    discomfort_saved_fh: float
+
+
+@dataclass(frozen=True)
+class VentilationPlan:
+    """The outdoor-air ventilation answer for the plan horizon (``evaluate_ventilation``).
+
+    ``grade``: confidence in the learned bypass effect (``ventilation_effect_grade``); ``ready`` is False ("learning")
+    until it is ``medium`` or better, and then ``periods`` is always empty. ``periods`` are the accepted ones, sorted.
+    """
+
+    generated_at: datetime
+    grade: str
+    ready: bool
+    periods: tuple[VentilationPeriod, ...] = ()
+    candidates: tuple[WindowCandidate, ...] = ()
+    running: bool = False  # the outdoor-air entity read on when the plan was made
+
+    def period_at(self, at: datetime) -> VentilationPeriod | None:
+        return next((p for p in self.periods if p.start <= at < p.end), None)
+
+    def spans(self) -> list[Span]:
+        return [(p.start, p.end) for p in self.periods]
+
+
+def ventilation_rate(model: Mapping[str, Any] | None, rates: ModelRates | None = None) -> tuple[float | None, int]:
+    """The learned outdoor-air ventilation rate (negative, 1/h; None = not learned) and its observation count.
+
+    ``rates.k_vent_bypass`` when the rates carry one (the v3 learning, Issue #1914 part A), else the model's own
+    ``k_vent_bypass`` under the one validity rule for a learned venting rate (``learned_vent_rate``)."""
+    k = getattr(rates, "k_vent_bypass", None) if rates is not None else None
+    if not (isinstance(k, (int, float)) and not isinstance(k, bool) and k < 0):
+        k = learned_vent_rate(model, VENTILATION_RATE_KEY)
+    raw = model.get(VENTILATION_OBS_KEY) if model else None
+    obs = int(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) and raw > 0 else 0
+    return (float(k) if k is not None else None), obs
+
+
+def _minutes_by_mode(sim: Sim) -> tuple[float, float]:
+    heat = sum(s.hvac_min for s in sim.steps if s.hvac_mode == "heat")
+    cool = sum(s.hvac_min for s in sim.steps if s.hvac_mode == "cool")
+    return heat, cool
+
+
+def evaluate_ventilation(snap: TimelineSnapshot, *, running: bool) -> VentilationPlan:
+    """When outdoor-air ventilation (ERV bypass, fresh-air damper) would help over the next 48 h (Issue #1914).
+
+    The window judgement (``evaluate_windows``) run for a closed house with the bypass's own learned rate in place of
+    the window rate: free-cooling and free-heating periods found from the forecast, trimmed by the same direction rule
+    (``outdoor_direction_ok_for_thermostat``), and kept only when the plan with them saves real HVAC time (or
+    discomfort) against the plan without them. No occupant gates (the home's automation runs it at any hour, away or
+    asleep) and no fan: the single-node rate model with the bypass rate, the house closed. ``running``: the
+    outdoor-air entity reads on now, so the question is only when it stops helping (as for windows already open).
+
+    The live vetoes (humid outdoor air, the "Outdoor air not suitable" entity, the direction rule on the readings) are
+    applied when the answer is read (``ventilation_signal.ventilation_recommendation``), like the windows'."""
+    snap = zone_masked(snap)
+    rates = model_rates(snap.thermal_model)
+    if rates is None:
+        return VentilationPlan(snap.now, "none", False, running=running)
+    k_bypass, obs = ventilation_rate(snap.thermal_model, rates)
+    grade = ventilation_effect_grade(k_bypass, obs, rates.k_passive)
+    if grade not in VENTILATION_READY_GRADES or k_bypass is None:
+        return VentilationPlan(snap.now, grade, False, running=running)
+    vsnap = replace(snap, fan_mode=FAN_MODE_DISABLED, house_stepper=None, windows_physically_open=running)
+    vrates = replace(rates, k_vent_window=k_bypass, k_vent_fan=None, window_obs=obs, vent_grade=None)
+    end = promise_end(snap.now)
+    index = _SegmentIndex(build_segments(vsnap, end))
+    sim = _Simulator(vsnap, vrates, index, end, hold_while_open=True)
+    base = sim.run([])
+    if base is None:
+        return VentilationPlan(snap.now, grade, True, running=running)
+    candidates, accepted = evaluate_windows(
+        vsnap, sim, base, vrates, end, path=VENTILATION_PATH, physically_open=running, grade=grade
+    )
+    periods: list[VentilationPeriod] = []
+    for span in accepted:
+        cand = next((c for c in candidates if c.accepted and (c.start, c.end) == span), None)
+        judge_end = window_judge_end(vsnap, span[1], end)
+        without = sim.run([s for s in accepted if s != span], until=judge_end)
+        with_it = sim.run(accepted, until=judge_end)
+        assert without is not None and with_it is not None
+        (h0, c0), (h1, c1) = _minutes_by_mode(without), _minutes_by_mode(with_it)
+        periods.append(
+            VentilationPeriod(
+                start=span[0],
+                end=span[1],
+                kind=cand.kind if cand is not None else "free_cooling",
+                end_reason=cand.end_reason if cand is not None else "horizon",
+                heat_saved_min=h0 - h1,
+                cool_saved_min=c0 - c1,
+                discomfort_saved_fh=without.discomfort_fh - with_it.discomfort_fh,
+            )
+        )
+    return VentilationPlan(snap.now, grade, True, tuple(periods), tuple(candidates), running)
 
 
 # ---------------------------------------------------------------------------

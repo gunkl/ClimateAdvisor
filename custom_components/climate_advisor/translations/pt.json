@@ -876,6 +876,40 @@
       },
       "blower_would_help_balance": {
         "name": "A ventoinha equilibraria as divisões"
+      },
+      "ventilation_recommended": {
+        "name": "Ventilação com ar exterior recomendada",
+        "state": {
+          "on": "Usar agora",
+          "off": "Agora não"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "cooler_outside": "Ar mais fresco lá fora",
+              "free_heating": "O ar mais quente lá fora ajuda",
+              "humid_outside": "Demasiado húmido lá fora",
+              "outdoor_air": "Ar exterior não adequado",
+              "warming_outside": "Mais quente fora do que dentro",
+              "too_cool": "Demasiado fresco lá fora",
+              "learning": "Ainda a aprender o que o modo de ar exterior faz",
+              "none": "Agora não pouparia aquecimento nem arrefecimento"
+            }
+          },
+          "next_start": {
+            "name": "Próximo início"
+          },
+          "next_stop": {
+            "name": "Próxima paragem"
+          },
+          "heating_minutes_saved": {
+            "name": "Minutos de aquecimento poupados"
+          },
+          "cooling_minutes_saved": {
+            "name": "Minutos de arrefecimento poupados"
+          }
+        }
       }
     },
     "sensor": {

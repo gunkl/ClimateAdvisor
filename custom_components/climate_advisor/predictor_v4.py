@@ -3882,8 +3882,8 @@ def control_rates(model: V4Model) -> dict[str, Any]:
 def rates_from_house(
     house_params: Mapping[str, float], confidence: str, fit: Mapping[str, Any] | None
 ) -> dict[str, Any]:
-    """The thermal-model scalars the rate decisions read, from a fitted house (v4's ``HOUSE_KEYS`` values, optionally the
-    ventilation terms).
+    """The thermal-model scalars the rate decisions read, from a fitted house (v4's ``HOUSE_KEYS`` values, plus the
+    ventilation terms when the house has them).
 
     Shared by v4 (``control_rates``) and the radiator / underfloor model (#1775, phase 3), whose house is v4's nine
     parameters plus ``tau_e``: its decisions read the same scalars from the same arithmetic (parity, no emitter-aware

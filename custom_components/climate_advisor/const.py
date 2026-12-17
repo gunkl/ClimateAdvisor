@@ -554,6 +554,10 @@ MAX_HUMID_AIR_GUARD_CEILING_F = 70.0
 # session it started is stopped when it turns on. A fan the occupant started is never touched. Only the state "on"
 # blocks: off, unavailable, unknown or a missing entity read as "not blocking". Options only; read with ``config.get``.
 CONF_OUTDOOR_AIR_BLOCK_ENTITY = "outdoor_air_block_entity"
+# Issue #1914: mechanical ventilation (ERV / HRV) as an input. Any on/off entity; Climate Advisor never commands it.
+CONF_VENTILATION_ENTITY = "ventilation_entity"  # on while the ventilator runs (heat recovery)
+CONF_VENTILATION_OUTDOOR_AIR_ENTITY = "ventilation_outdoor_air_entity"  # on in bypass / fresh-air mode (no recovery)
+CONF_VENTILATION_LEVEL_ENTITY = "ventilation_level_entity"  # optional 0-100 level for multi-speed units
 OUTDOOR_AIR_BLOCK_DOMAINS = ("binary_sensor", "input_boolean", "switch")
 # Issue #1692: the "humid outside, close the windows" notice goes out once per humid-with-windows-open episode, and a
 # new episode (windows reopened, or the guard engaging again) waits at least this long after the last notice.
@@ -2198,6 +2202,9 @@ OBS_TYPE_PASSIVE_DECAY = "passive_decay"
 # reused (a silent redefinition under the same string would be undetectable by grep).
 OBS_TYPE_VENT_WINDOW_DECAY = "vent_window_decay"
 OBS_TYPE_VENT_FAN_DECAY = "vent_fan_decay"  # NEW - windows open AND fan/WHF running
+# Issue #1914: windows closed, mechanical ventilation running (heat recovery / outdoor-air bypass).
+OBS_TYPE_VENT_MECH_DECAY = "vent_mech_decay"
+OBS_TYPE_VENT_BYPASS_DECAY = "vent_bypass_decay"
 OBS_TYPE_SOLAR_GAIN = "solar_gain"
 OBS_TYPE_HVAC_HEAT = "hvac_heat"
 OBS_TYPE_HVAC_COOL = "hvac_cool"

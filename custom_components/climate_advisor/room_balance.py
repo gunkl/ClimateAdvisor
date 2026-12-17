@@ -471,8 +471,8 @@ def steering_now(inputs: SteeringNowInputs, unit: str) -> dict[str, Any]:
         out.update(who=WHO_AWAY, reason="away")
         return out
     who = inputs.who
-    if who is None:
-        return out
+    if who is None or who[0] not in (WHO_ROOMS, WHO_BEDROOM, WHO_REMOTE):
+        return out  # nobody steers for a room (or a kind this release does not know: shown as the main sensor)
     kind, ids, push_f = who
     out.update(room_ids=list(ids), push=display_delta(push_f, unit))
     if kind == WHO_ROOMS:
@@ -484,8 +484,6 @@ def steering_now(inputs: SteeringNowInputs, unit: str) -> dict[str, Any]:
             reading=display_temp(inputs.rooms_reading_f, unit),
             reason=None,
         )
-        return out
-    if kind not in (WHO_BEDROOM, WHO_REMOTE):
         return out
     setting = inputs.loop_commanded_f
     if setting is None and inputs.loop_comfort_target_f is not None:
@@ -608,7 +606,7 @@ def build_room_balance(
         season = _season_of(row)
         if season is not None and 0 < stop - t <= max_gap_s:
             _append_segment(heating_runs, max(t, day_lo), stop, "season", season)
-    steer_known = next((t for t, row in timed if isinstance(row.get("steer_by"), Mapping)), None)
+    steer_known = next((t for t, row in timed if _steer_ids(row) is not None), None)
 
     out_rooms: list[dict[str, Any]] = []
     for room in rooms:

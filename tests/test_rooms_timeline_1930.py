@@ -545,6 +545,82 @@ def test_the_endpoint_builds_steering_now_from_the_engine_on_the_loop(monkeypatc
     assert resp.json_data["steering_now"]["who"] == "main", "a malformed read is nobody, never an error"
 
 
+def test_steering_now_shows_a_kind_it_does_not_know_as_the_main_sensor() -> None:
+    out = rb.steering_now(_now_inputs(who=("someone_else", (LIV,), 2.0), rooms_reason="no_room_now"), "fahrenheit")
+    assert out["who"] == "main" and out["room_ids"] == [] and out["push"] is None
+    assert out["reason"] == "no_room_now"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"ids": "not-a-list", "push_f": 1.0},
+        "steered",
+        {"push_f": 1.0},
+    ],
+)
+def test_a_malformed_steer_by_on_a_row_is_nobody(value: Any) -> None:
+    rows = _every(600, 0, 30, "heating", {LIV: 70.0}, steer_by=value)
+    out = _build(rows)
+    assert out["steer_known_since"] is None
+    assert out["rooms"][0]["steered"] == {"h24_hours": 0.0, "d7_hours": 0.0, "segments": []}
+
+
+class _Engine:
+    """An automation engine whose two reads answer, raise or are missing."""
+
+    def __init__(self, who: Any = None, loop: Any = None, *, raises: bool = False) -> None:
+        self._who, self._loop, self._raises = who, loop, raises
+
+    def steering_who_now(self) -> Any:
+        if self._raises:
+            raise RuntimeError("engine not ready")
+        return self._who
+
+    def remote_offset_state(self) -> Any:
+        if self._raises:
+            raise RuntimeError("engine not ready")
+        return self._loop
+
+
+@pytest.mark.parametrize(
+    ("who", "expected"),
+    [
+        (("rooms", (LIV,), 1.5), ("rooms", (LIV,), 1.5)),
+        (("bedroom", (BED,), 1), ("bedroom", (BED,), 1.0)),
+        (None, None),
+        ("rooms", None),
+        (("rooms", (LIV,)), None),
+        ((7, (LIV,), 1.0), None),
+        (("rooms", [LIV], 1.0), None),
+        (("rooms", (LIV,), True), None),
+        (("rooms", (LIV,), "1.5"), None),
+        (("rooms", (LIV,), float("nan")), None),
+        (("rooms", (LIV, 3), 1.0), None),
+    ],
+)
+def test_the_endpoint_reads_who_steers_tolerantly(who: Any, expected: Any) -> None:
+    from custom_components.climate_advisor import api
+
+    assert api._steering_who(_Engine(who)) == expected
+
+
+def test_a_failing_or_missing_engine_is_nobody_and_never_breaks_the_body() -> None:
+    from custom_components.climate_advisor import api
+
+    assert api._steering_who(_Engine(raises=True)) is None
+    assert api._steering_who(None) is None
+    zone = SimpleNamespace(automation_engine=_Engine(raises=True), _occupancy_mode=None)
+    inputs = api._steering_now_inputs(zone, None, "06:30:00")
+    assert inputs.who is None and inputs.loop_context is None and inputs.occupancy is None
+    assert inputs.wake_time == "06:30:00"
+    assert rb.steering_now(inputs, "fahrenheit")["who"] == "main"
+    # a loop state that is not the engine's own type is not read
+    zone = SimpleNamespace(automation_engine=_Engine(("remote", (), 2.0), loop="active"), _occupancy_mode=3)
+    inputs = api._steering_now_inputs(zone, None, None)
+    assert inputs.who == ("remote", (), 2.0) and inputs.loop_comfort_target_f is None and inputs.occupancy is None
+
+
 # ======================================================================================= the corrected minutes
 def test_minutes_outside_count_the_reading_not_the_demand_latch(monkeypatch: pytest.MonkeyPatch) -> None:
     """Before #1930 "heat needed" kept counting after the room was back inside (the 0.5 F hysteresis and the

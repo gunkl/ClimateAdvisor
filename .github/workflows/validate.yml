@@ -107,7 +107,9 @@ jobs:
       - name: Run unit tests (slice ${{ matrix.shard }} of 10)
         run: |
           mkdir -p reports
-          python3 scripts/test.py unit --cov=custom_components/climate_advisor --cov-branch --cov-report=
+          # --maxschedchunk 2: xdist hands each worker 2 tests at a time instead of a ~150-test block, so the slow
+          # tests the slice runs first (tools/pytest_shard.py) spread over all 4 workers instead of queuing on one.
+          python3 scripts/test.py unit --maxschedchunk 2 --cov=custom_components/climate_advisor --cov-branch --cov-report=
         env:
           CA_UNIT_WORKERS: "4"
           CA_UNIT_SHARD: "${{ matrix.shard }}/10"

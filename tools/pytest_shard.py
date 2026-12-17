@@ -18,7 +18,8 @@ test i to slice i % N: exactly the round-robin split this module made before the
 the file are the same in every process, so the N slices partition the tier exactly and every xdist worker of one
 slice selects the same tests. A stale file only balances less well; it can never drop or duplicate a test.
 
-Order inside a slice (``slice_order``): the slice's measured tests first, slowest first, then the rest in collection
+Order inside a slice (``slice_order``) -- CI runs it with xdist ``--maxschedchunk 2`` so those slow tests spread over
+every worker instead of landing in the first worker's initial block: the slice's measured tests first, slowest first, then the rest in collection
 order. xdist hands out the first tests one per worker, so the slow ones start at once instead of becoming the slice's
 tail. Without ``--ca-shard`` nothing is reordered.
 

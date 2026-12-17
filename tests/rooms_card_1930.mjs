@@ -192,7 +192,7 @@ await check('the files load once, in order, from the card\'s own folder with its
   await flush();
   const base = ORIGIN + '/climate_advisor/frontend/';
   assert.deepEqual(page.loads, ['intl-messageformat.iife.js', 'i18n.js', 'ca_warn.js', 'ca_rooms_view.js'].map((f) => base + f + '?v=1.0.58'));
-  assert.deepEqual(page.fetched, [base + 'i18n/index.json', base + 'i18n/dashboard/en.json']);
+  assert.deepEqual(page.fetched, [base + 'i18n/index.json', base + 'i18n/dashboard/en.json', base + 'i18n/common/en.json']);
   assert.deepEqual(page.htmlAttrs, [], 'the card never changes Home Assistant\'s own <html lang/dir>');
   // a second card on the same page loads nothing again
   makeCard(page, { type: 'custom:climate-advisor-rooms-card', entry_id: ZONE }, fakeHass());

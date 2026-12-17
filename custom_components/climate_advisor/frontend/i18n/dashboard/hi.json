@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n} दिन",
   "dashboard.core.unit_hours_short": "{n} घंटे",
   "dashboard.core.unit_years_short": "{n} वर्ष",
+  "dashboard.core.warning": "चेतावनी",
   "dashboard.core.zone": "ज़ोन",
   "dashboard.debug.bt_flat_miss": "“कोई बदलाव नहीं” की चूक",
   "dashboard.debug.bt_lookahead": "आगे देखना",

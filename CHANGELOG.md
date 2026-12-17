@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.55] — 2026-12-17
+
+### Changed
+- **#1928: warnings on the dashboard now look the same everywhere and no longer take over a card.** A note about one item is now a small warning triangle (an exclamation point in a triangle) next to that item instead of a large coloured box. Point at it, tab to it or tap it to read the note; press Escape or tap elsewhere to close it. This covers the notes on a report (a report that was cut short or is missing sections, on the report's top line) and the whole-house fan note on the Activity record (on the Event column heading).
+- Banners that need you to act stay at the top as before (automation is off, a sensor or the weather is not responding, a reload is needed, automation paused by an open door or window, the AI limits check before a run, an AI report that failed), and now start with the same triangle.
+
 ## [1.0.54] — 2026-12-17
 
 ### Fixed

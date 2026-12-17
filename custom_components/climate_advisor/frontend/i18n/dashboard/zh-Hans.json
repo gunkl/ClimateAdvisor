@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n}天",
   "dashboard.core.unit_hours_short": "{n}小时",
   "dashboard.core.unit_years_short": "{n}年",
+  "dashboard.core.warning": "警告",
   "dashboard.core.zone": "区域",
   "dashboard.debug.bt_flat_miss": "“不变”误差",
   "dashboard.debug.bt_lookahead": "预测提前量",

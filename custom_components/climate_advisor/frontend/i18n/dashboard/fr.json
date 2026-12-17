@@ -596,6 +596,7 @@
   "dashboard.core.unit_days_short": "{n} j",
   "dashboard.core.unit_hours_short": "{n} h",
   "dashboard.core.unit_years_short": "{n} a",
+  "dashboard.core.warning": "Avertissement",
   "dashboard.core.zone": "Zone",
   "dashboard.debug.bt_flat_miss": "Écart « sans changement »",
   "dashboard.debug.bt_lookahead": "Horizon",

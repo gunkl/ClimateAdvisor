@@ -33,22 +33,12 @@ def test_the_renderer_node_checks_pass() -> None:
     assert r.returncode == 0, r.stderr + r.stdout
 
 
-def _has_playwright() -> bool:
-    if shutil.which("node") is None:
-        return False
-    r = subprocess.run(  # noqa: S603
-        ["node", "-e", "require('playwright')"],  # noqa: S607
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    return r.returncode == 0
-
-
-@pytest.mark.skipif(not _has_playwright(), reason="Playwright is not installed")
-def test_a_tooltip_in_the_table_changes_no_scroll_size() -> None:
-    r = _node("rooms_tooltip_1930.cjs")
-    assert r.returncode == 0, r.stderr + r.stdout
+def test_the_tooltip_layout_check_runs_in_ci() -> None:
+    """The browser check (tests/rooms_tooltip_1930.cjs) runs in CI with the runner's Chrome, not through pytest:
+    pytest may not skip for a missing dependency, and Playwright is not a Python test dependency."""
+    wf = (ROOT / ".github" / "workflows" / "validate.yml").read_text(encoding="utf-8")
+    assert "node tests/rooms_tooltip_1930.cjs" in wf
+    assert "playwright-core@" in wf
 
 
 def test_the_node_check_is_wired_into_ci() -> None:

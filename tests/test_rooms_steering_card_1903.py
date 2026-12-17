@@ -97,7 +97,7 @@ def test_the_reason_names_why_the_rooms_stand_down(snap: live.SteeringSnapshot, 
 
 def test_every_reason_has_words_on_the_card() -> None:
     """Each code the backend can send is a catalog message the card uses (a literal key, so the checker sees it)."""
-    js = (FRONTEND / "nd_rooms.js").read_text(encoding="utf-8")
+    js = (FRONTEND / "ca_rooms_view.js").read_text(encoding="utf-8")  # Issue #1930: the shared renderer
     en = json.loads((FRONTEND / "i18n" / "dashboard" / "en.json").read_text(encoding="utf-8"))
     for code in live.STEERING_REASONS:
         assert f"{code}: 'steer.reason.{code}'" in js, code

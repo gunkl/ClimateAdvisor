@@ -374,7 +374,7 @@ await check('the editor says so when there are no zones, or the list cannot be r
   ed.setConfig({ type: 'custom:climate-advisor-rooms-card' });
   ed.hass = fakeHass({ answer: () => [] });
   await flush();
-  assert.match(ed.shadowRoot.textContent, new RegExp(EN[K('editor_no_zones')].replace(/\./g, '\\.')));
+  assert.ok(ed.shadowRoot.textContent.includes(EN[K('editor_no_zones')]));
   page = boot();
   ed = page.sb.document.createElement('climate-advisor-rooms-card-editor');
   ed.setConfig({ type: 'custom:climate-advisor-rooms-card' });

@@ -381,6 +381,28 @@ What changes:
 - Entities that are unavailable or unknown count as off. Changing these settings needs a reload, as Climate Advisor
   asks.
 
+#### Setting it up
+
+Pick whatever already tells Home Assistant what your ventilator is doing:
+
+- **A ventilator with its own integration** (a `fan` or `switch`): use it as **Ventilator Running**. If it has a separate
+  bypass, boost-with-bypass or fresh-air switch, use that as **Ventilator Outdoor-Air Mode**, and its speed or
+  percentage sensor as **Ventilator Level**.
+- **A ventilator on a smart plug** with power monitoring: make a template binary sensor that is on while the plug draws
+  power (for example above 10 W), and use it as **Ventilator Running**.
+- **A ventilator controlled by your own automation**: use the `input_boolean` or switch that automation turns on.
+- **A ventilator Home Assistant can't see**: leave the settings blank. Climate Advisor works as before.
+
+Tips:
+
+- **Outdoor-air mode only:** if your unit has no heat-recovery core (a plain supply fan or fresh-air damper), set only
+  **Ventilator Outdoor-Air Mode**.
+- **Give it time:** Climate Advisor needs the ventilator to run, with the windows shut and heating and cooling idle,
+  for a while before it trusts what it learned. Until then, those hours are left out of learning and nothing else
+  changes.
+- **Keep it accurate:** an entity that is on when the ventilator is actually off (or the other way round) teaches
+  Climate Advisor the wrong rate. Use the most direct signal you have.
+
 #### Outdoor-air ventilation recommended
 
 In a zone with an outdoor-air ventilation entity (your ERV's bypass, a fresh-air damper or a supply fan: outdoor air
@@ -408,6 +430,29 @@ Attributes: `reason`, `next_start` and `next_stop` (the next planned start, and 
 and `heating_minutes_saved` / `cooling_minutes_saved` (what the current period, or else the next one, is expected to
 save). The forecast counts these periods as outdoor-air ventilation hours, assuming your automation follows the sensor.
 If you remove the outdoor-air ventilation entity from the zone, the sensor is removed too.
+
+**Using it in an automation.** The sensor only recommends; your automation decides. A simple version turns the bypass on
+when the sensor turns on and off when it turns off:
+
+```yaml
+automation:
+  - alias: Ventilator bypass from Climate Advisor
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.living_room_outdoor_air_ventilation_recommended
+        to: ["on", "off"]
+    actions:
+      - action: "switch.turn_{{ trigger.to_state.state }}"
+        target:
+          entity_id: switch.erv_bypass
+```
+
+The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor.
+Use your own bypass entity in place of `switch.erv_bypass`, and add your own conditions (quiet hours, filter alarms)
+next to it. If your ventilator has no bypass switch but can run at a higher speed, you can raise the speed instead.
+Following the sensor closely keeps the forecast right, because the forecast assumes the bypass runs when the sensor
+says so.
+
 
 ### Fireplace or wood stove (Issue #1545)
 

@@ -95,6 +95,7 @@ async def test_icon_translations_load(make_house) -> None:
         "resend_briefing",
         "dump_diagnostics",
         "reset_learning_data",
+        "get_rooms",
     }
 
 

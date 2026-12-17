@@ -1283,6 +1283,16 @@
           "description": "What data to reset. \"all\" wipes everything. \"thermal_model\" clears HVAC session observations. \"weather_bias\" clears forecast accuracy records. \"suggestions\" allows previously dismissed suggestions to reappear."
         }
       }
+    },
+    "get_rooms": {
+      "name": "Get rooms",
+      "description": "Return a zone's Rooms section: each room's temperature, its last 24 hours against its own target, register advice and who steers the thermostat. Read-only: nothing is changed.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "The Climate Advisor zone (config entry) this call applies to. Required: with more than one zone configured, HA's service registry has no other way to know which zone a call is meant for."
+        }
+      }
     }
   },
   "exceptions": {

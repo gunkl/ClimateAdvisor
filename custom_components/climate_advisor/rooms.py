@@ -50,6 +50,19 @@ def stored_rooms(config: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [dict(room) for room in raw if isinstance(room, dict) and isinstance(room.get("id"), str)]
 
 
+# Issue #1930: the id a chart row's ``steer_by`` (and the Rooms payload's ``steering_now``) gives the bedroom (sleep)
+# sensor when no room holds it.
+BEDROOM_SENSOR_STEER_ID = "bedroom_sensor"
+
+
+def bedroom_room_id(config: Mapping[str, Any]) -> str | None:
+    """The id of the room whose sensor is the zone's bedroom (sleep) sensor, or None (no such room or no sensor)."""
+    sensor = config.get("sleep_indoor_temp_entity")
+    if not isinstance(sensor, str) or not sensor:
+        return None
+    return next((str(r["id"]) for r in stored_rooms(config) if r.get("sensor") == sensor), None)
+
+
 def main_indoor_entity(config: Mapping[str, Any]) -> str:
     """The entity that is the zone's main indoor temperature: the configured indoor sensor (or ``input_number``) when
     that is the source, else the thermostat (its ``current_temperature``). Empty when neither is set. The one copy the

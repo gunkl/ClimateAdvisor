@@ -135,6 +135,7 @@ class _FakeServices:
         self._clock_fn = clock_fn  # callable → current sim datetime
         self._states = states
         self._handlers: dict[tuple[str, str], Any] = {}
+        self._supports_response: dict[tuple[str, str], Any] = {}
         # Issue #1048: entity_id -> set of quirk names (opt-in; empty by default).
         self._quirks: dict[str, set[str]] = {}
         # Issue #1194 (e): entity_id -> seconds a cloud thermostat takes to report a setpoint it was just told (opt-in;
@@ -338,12 +339,24 @@ class _FakeServices:
             entity_id = entity_id[0] if entity_id else None
         return bool(entity_id) and quirk in self._quirks.get(entity_id, ())
 
-    def async_register(self, domain: str, service: str, handler: Any, schema: Any = None) -> None:
-        """Register (or overwrite) a service handler — mirrors real HA's global namespace."""
+    def async_register(
+        self, domain: str, service: str, handler: Any, schema: Any = None, supports_response: Any = None
+    ) -> None:
+        """Register (or overwrite) a service handler — mirrors real HA's global namespace.
+
+        ``supports_response`` (Issue #1930, ``climate_advisor.get_rooms``) is kept so a test can check it; a call
+        with ``return_response=True`` gets the handler's result back, as real HA does.
+        """
         self._handlers[(domain, service)] = handler
+        self._supports_response[(domain, service)] = supports_response
+
+    def supports_response(self, domain: str, service: str) -> Any:
+        """What ``supports_response`` the service was registered with (test-only introspection), or None."""
+        return self._supports_response.get((domain, service))
 
     def async_remove(self, domain: str, service: str) -> None:
         self._handlers.pop((domain, service), None)
+        self._supports_response.pop((domain, service), None)
 
     def has_service(self, domain: str, service: str) -> bool:
         return (domain, service) in self._handlers
@@ -380,9 +393,13 @@ class _FakeServices:
         data: dict | None = None,
         blocking: bool = False,
         context: Any = None,
+        return_response: bool = False,
         **kw: Any,
-    ) -> None:
+    ) -> Any:
         """Record the service call, invoke any registered handler, then apply state-feedback.
+
+        ``return_response`` (Issue #1930): the registered handler's result is returned, as real HA returns a
+        response-only service's answer; otherwise None.
 
         ``context`` (Issue #482): when production passes its own ``Context``
         (see ``automation.py``'s ``_call_fan_service_with_context``), it is
@@ -416,7 +433,9 @@ class _FakeServices:
             call = _FakeServiceCall(domain, service, data, context=context)
             result = handler(call)
             if inspect.iscoroutine(result):
-                await result
+                result = await result
+            if return_response:
+                return result
         if (
             domain == "climate"
             and service == "set_temperature"

@@ -1,7 +1,9 @@
 """Register balance advice per room (Issue #1353, R3a PR 5): ``room_balance.py``, behind the Rooms panel.
 
-The advice table (heating and cooling, the 1.5 F / 0.8 C edges, the 6 h boundary), the time-weighted offsets read from
-chart_log rows, gaps, a room added mid-window, missing data, Celsius, the sparkline and the live fields.
+The advice table (heating and cooling, the 0.5 F / 0.3 C between-runs edges since Issue #1930, the 6 h boundary), the
+time-weighted offsets read from chart_log rows, gaps, a room added mid-window, missing data, Celsius, the sparkline and
+the live fields. Since Issue #1930 the advice comes from the time between runs (``tests/test_rooms_timeline_1930.py``);
+rows here carry no band, so their advice is ``learning``.
 """
 
 from __future__ import annotations
@@ -56,45 +58,41 @@ def _steady(hvac: str, hours: float, main: float, room_offsets: dict[str, float]
 
 # --------------------------------------------------------------------------------------------- the advice table
 @pytest.mark.parametrize(
-    ("season", "offset_f", "expected"),
+    ("season", "gap_f", "expected"),
     [
-        (rb.SEASON_HEATING, -1.5, rb.ADVICE_OPEN_MORE),  # exactly the limit counts
-        (rb.SEASON_HEATING, -1.46, rb.ADVICE_OPEN_MORE),  # shown as -1.5, so it must not read "balanced"
-        (rb.SEASON_HEATING, -1.44, rb.ADVICE_BALANCED),  # shown as -1.4
+        (rb.SEASON_HEATING, -0.5, rb.ADVICE_OPEN_MORE),  # exactly the limit counts
+        (rb.SEASON_HEATING, -0.46, rb.ADVICE_OPEN_MORE),  # shown as -0.5, so it must not read "balanced"
+        (rb.SEASON_HEATING, -0.44, rb.ADVICE_BALANCED),  # shown as -0.4
         (rb.SEASON_HEATING, -4.0, rb.ADVICE_OPEN_MORE),
-        (rb.SEASON_HEATING, 1.5, rb.ADVICE_CLOSE_A_BIT),
-        (rb.SEASON_HEATING, 1.46, rb.ADVICE_CLOSE_A_BIT),
-        (rb.SEASON_HEATING, 1.44, rb.ADVICE_BALANCED),
-        (rb.SEASON_HEATING, 3.0, rb.ADVICE_CLOSE_A_BIT),
+        (rb.SEASON_HEATING, 0.5, rb.ADVICE_CLOSE_A_BIT),
+        (rb.SEASON_HEATING, 0.44, rb.ADVICE_BALANCED),
         (rb.SEASON_HEATING, 0.0, rb.ADVICE_BALANCED),
-        # cooling: the same numbers with the advice reversed (a warm room while cooling needs more air)
-        (rb.SEASON_COOLING, 1.5, rb.ADVICE_OPEN_MORE),
-        (rb.SEASON_COOLING, 1.44, rb.ADVICE_BALANCED),
-        (rb.SEASON_COOLING, -1.5, rb.ADVICE_CLOSE_A_BIT),
-        (rb.SEASON_COOLING, -1.44, rb.ADVICE_BALANCED),
+        # cooling: the same numbers with the advice reversed (a room warm between cooling runs needs more air)
+        (rb.SEASON_COOLING, 0.5, rb.ADVICE_OPEN_MORE),
+        (rb.SEASON_COOLING, 0.44, rb.ADVICE_BALANCED),
+        (rb.SEASON_COOLING, -0.5, rb.ADVICE_CLOSE_A_BIT),
         (rb.SEASON_COOLING, 0.0, rb.ADVICE_BALANCED),
     ],
 )
-def test_advice_table_fahrenheit(season, offset_f, expected):
-    assert rb.advice_for(season, 10 * HOUR, offset_f, "fahrenheit") == expected
+def test_advice_table_fahrenheit(season, gap_f, expected):
+    assert rb.between_advice(season, 10 * HOUR, gap_f, "fahrenheit") == expected
 
 
 @pytest.mark.parametrize(
-    ("season", "offset_c", "expected"),
+    ("season", "gap_c", "expected"),
     [
-        (rb.SEASON_HEATING, -0.8, rb.ADVICE_OPEN_MORE),  # 0.8 C is the Celsius limit, exactly
-        (rb.SEASON_HEATING, -0.79, rb.ADVICE_OPEN_MORE),  # shown as -0.8, so it must not read "balanced"
-        (rb.SEASON_HEATING, -0.74, rb.ADVICE_BALANCED),  # shown as -0.7
-        (rb.SEASON_HEATING, 0.8, rb.ADVICE_CLOSE_A_BIT),
-        (rb.SEASON_HEATING, 0.74, rb.ADVICE_BALANCED),
-        (rb.SEASON_COOLING, 0.8, rb.ADVICE_OPEN_MORE),
-        (rb.SEASON_COOLING, -0.8, rb.ADVICE_CLOSE_A_BIT),
-        (rb.SEASON_COOLING, 0.74, rb.ADVICE_BALANCED),
+        (rb.SEASON_HEATING, -0.3, rb.ADVICE_OPEN_MORE),  # 0.3 C is the Celsius limit, exactly
+        (rb.SEASON_HEATING, -0.27, rb.ADVICE_OPEN_MORE),  # shown as -0.3, so it must not read "balanced"
+        (rb.SEASON_HEATING, -0.24, rb.ADVICE_BALANCED),  # shown as -0.2
+        (rb.SEASON_HEATING, 0.3, rb.ADVICE_CLOSE_A_BIT),
+        (rb.SEASON_COOLING, 0.3, rb.ADVICE_OPEN_MORE),
+        (rb.SEASON_COOLING, -0.3, rb.ADVICE_CLOSE_A_BIT),
+        (rb.SEASON_COOLING, 0.24, rb.ADVICE_BALANCED),
     ],
 )
-def test_advice_table_celsius(season, offset_c, expected):
-    # The offset arrives in internal F deltas: a Celsius zone's 0.8 degrees is 1.44 F, and it must read as the limit.
-    assert rb.advice_for(season, 10 * HOUR, offset_c * 9 / 5, "celsius") == expected
+def test_advice_table_celsius(season, gap_c, expected):
+    # The gap arrives in internal F deltas: a Celsius zone's 0.3 degrees is 0.54 F, and it must read as the limit.
+    assert rb.between_advice(season, 10 * HOUR, gap_c * 9 / 5, "celsius") == expected
 
 
 def test_limits_are_the_documented_numbers():
@@ -102,6 +100,8 @@ def test_limits_are_the_documented_numbers():
     assert ROOM_BALANCE_LIMIT_C == 0.8
     assert rb.limit_for_unit("fahrenheit") == 1.5
     assert rb.limit_for_unit("celsius") == 0.8
+    assert rb.between_limit_for_unit("fahrenheit") == 0.5
+    assert rb.between_limit_for_unit("celsius") == 0.3
     assert ROOM_BALANCE_WINDOW_DAYS == 7
     assert ROOM_BALANCE_MIN_HOURS == 6.0
 
@@ -116,11 +116,11 @@ def test_limits_are_the_documented_numbers():
     ],
 )
 def test_six_hour_boundary(seconds, expected):
-    assert rb.advice_for(rb.SEASON_HEATING, seconds, -3.0, "fahrenheit") == expected
+    assert rb.between_advice(rb.SEASON_HEATING, seconds, -3.0, "fahrenheit") == expected
 
 
 def test_no_mean_is_learning_whatever_the_hours():
-    assert rb.advice_for(rb.SEASON_HEATING, 50 * HOUR, None, "fahrenheit") == rb.ADVICE_LEARNING
+    assert rb.between_advice(rb.SEASON_HEATING, 50 * HOUR, None, "fahrenheit") == rb.ADVICE_LEARNING
 
 
 # ------------------------------------------------------------------------------------------- reading chart rows
@@ -129,8 +129,9 @@ def test_heating_offset_and_hours_from_rows():
     rows = _steady("heating", 7, 70.0, {"r1": -2.0, "r2": 2.0})
     out = _run(rows)
     office, den = out["rooms"]
-    assert office["heating"] == {"hours": 7.0, "offset": -2.0, "advice": rb.ADVICE_OPEN_MORE}
-    assert den["heating"] == {"hours": 7.0, "offset": 2.0, "advice": rb.ADVICE_CLOSE_A_BIT}
+    # no band on these rows, so no between-runs time: the advice waits (Issue #1930)
+    assert office["heating"] == {"hours": 7.0, "offset": -2.0, "advice": rb.ADVICE_LEARNING, "caution": None}
+    assert den["heating"] == {"hours": 7.0, "offset": 2.0, "advice": rb.ADVICE_LEARNING, "caution": None}
     assert office["cooling"] is None
     assert out["unit"] == "fahrenheit"
     assert out["window_days"] == 7
@@ -139,9 +140,7 @@ def test_heating_offset_and_hours_from_rows():
     assert out["zone_hvac_action"] == "heating"
 
 
-def test_balanced_room_and_under_six_hours_learns():
-    rows = _steady("heating", 7, 70.0, {"r1": 0.5, "r2": -3.0})
-    assert _run(rows)["rooms"][0]["heating"]["advice"] == rb.ADVICE_BALANCED
+def test_under_six_hours_learns():
     short = _steady("heating", 5.5, 70.0, {"r1": -3.0, "r2": -3.0})
     block = _run(short)["rooms"][0]["heating"]
     assert block["hours"] == 5.5
@@ -151,8 +150,8 @@ def test_balanced_room_and_under_six_hours_learns():
 def test_cooling_is_its_own_season_with_the_advice_reversed():
     rows = _steady("cooling", 8, 75.0, {"r1": 2.0, "r2": -2.0})
     office, den = _run(rows, action="cooling")["rooms"]
-    assert office["cooling"] == {"hours": 8.0, "offset": 2.0, "advice": rb.ADVICE_OPEN_MORE}  # warm while cooling
-    assert den["cooling"] == {"hours": 8.0, "offset": -2.0, "advice": rb.ADVICE_CLOSE_A_BIT}
+    assert office["cooling"] == {"hours": 8.0, "offset": 2.0, "advice": rb.ADVICE_LEARNING, "caution": None}
+    assert den["cooling"] == {"hours": 8.0, "offset": -2.0, "advice": rb.ADVICE_LEARNING, "caution": None}
     assert office["heating"] is None
 
 
@@ -161,10 +160,8 @@ def test_both_seasons_are_shown_separately():
         "cooling", 7, 76.0, {"r1": 0.0, "r2": 3.0}, start_ago=1000
     )
     office, den = _run(rows)["rooms"]
-    assert office["heating"]["advice"] == rb.ADVICE_OPEN_MORE
-    assert office["cooling"]["advice"] == rb.ADVICE_BALANCED
-    assert den["heating"]["advice"] == rb.ADVICE_BALANCED
-    assert den["cooling"]["advice"] == rb.ADVICE_OPEN_MORE
+    assert (office["heating"]["offset"], office["cooling"]["offset"]) == (-2.0, 0.0)
+    assert (den["heating"]["offset"], den["cooling"]["offset"]) == (0.0, 3.0)
 
 
 def test_offset_is_time_weighted():
@@ -180,6 +177,7 @@ def test_offset_is_time_weighted():
         "hours": 4.0,
         "offset": -1.8,  # -1.75 shown to one decimal
         "advice": rb.ADVICE_LEARNING,
+        "caution": None,
     }
 
 
@@ -247,8 +245,7 @@ def test_a_room_added_mid_window_counts_from_its_first_reading():
     office, den = _run(old + new)["rooms"]
     assert office["heating"]["hours"] == 8.0
     assert den["heating"]["hours"] == 4.0
-    assert den["heating"]["advice"] == rb.ADVICE_LEARNING  # not enough yet
-    assert office["heating"]["advice"] == rb.ADVICE_OPEN_MORE
+    assert office["heating"]["offset"] == den["heating"]["offset"] == -2.0
 
 
 def test_rows_outside_the_window_and_unreadable_timestamps_are_ignored():
@@ -260,7 +257,7 @@ def test_rows_outside_the_window_and_unreadable_timestamps_are_ignored():
     wrong_type = {"ts": 12345, "hvac": "heating", "indoor_sensors": {MAIN: 70.0}, "room_temps": {"r1": 60.0}}
     closing = _row(0, "idle", 70.0, {"r1": 68.0})
     block = _run([old, bad, missing, wrong_type, inside, future, closing], rooms=ROOMS[:1])["rooms"][0]["heating"]
-    assert block == {"hours": 1.0, "offset": -2.0, "advice": rb.ADVICE_LEARNING}
+    assert block == {"hours": 1.0, "offset": -2.0, "advice": rb.ADVICE_LEARNING, "caution": None}
 
 
 def test_rows_in_any_order_and_naive_timestamps():
@@ -282,14 +279,12 @@ def test_no_rooms_or_no_rows():
 
 # ----------------------------------------------------------------------------------------------- celsius, live
 def test_celsius_zone_shows_scale_only_offsets_and_its_own_limit():
-    # 70 F main, Office 68.5 F: -1.5 F = -0.83 C: the Celsius limit (0.8) is passed, so "open".
+    # 70 F main, Office 68.5 F: -1.5 F = -0.83 C.
     rows = _steady("heating", 7, 70.0, {"r1": -1.5, "r2": -1.4})
     office, den = _run(rows, unit="celsius")["rooms"]
     assert office["heating"]["offset"] == -0.8
-    assert office["heating"]["advice"] == rb.ADVICE_OPEN_MORE
-    # -1.4 F is -0.78 C, shown as -0.8: the advice follows the shown number, so it must not read "balanced"
+    # -1.4 F is -0.78 C, shown as -0.8
     assert den["heating"]["offset"] == -0.8
-    assert den["heating"]["advice"] == rb.ADVICE_OPEN_MORE
     assert _run(rows, unit="celsius")["limit"] == 0.8
     # temperatures are converted with the offset, differences without
     assert _run(rows, unit="celsius", live={"r1": rb.LiveRoom("satisfied", 68.0)})["rooms"][0]["temperature"] == 20.0

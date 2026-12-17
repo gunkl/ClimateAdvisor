@@ -100,8 +100,8 @@ from .engine_inputs import decide, decide_sync
 from .humidity_facts import humid_overcool_enabled
 from .indoor_temp import settings_row_applies
 from .learning import SUGGESTION_KEYS
-from .remote_offset import remote_offset_view_for
-from .rooms import stored_rooms
+from .remote_offset import RemoteOffsetState, remote_offset_view_for
+from .rooms import bedroom_room_id
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -2011,30 +2011,135 @@ class ClimateAdvisorNightStrategyView(HomeAssistantView):
             return self.json(payload)
 
 
-def _bedroom_room_id(config: Mapping[str, Any]) -> str | None:
-    """The id of the room whose sensor is the zone's bedroom (sleep) sensor, or None (no such room or no sensor)."""
-    sensor = config.get("sleep_indoor_temp_entity")
-    if not isinstance(sensor, str) or not sensor:
+def _number_f(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return next((str(r["id"]) for r in stored_rooms(config) if r.get("sensor") == sensor), None)
+    out = float(value)
+    return out if math.isfinite(out) else None
+
+
+def _steering_who(engine: Any) -> tuple[str, tuple[str, ...], float] | None:
+    """``AutomationEngine.steering_who_now()`` (Issue #1930) read tolerantly: a well-formed answer, else None."""
+    getter = getattr(engine, "steering_who_now", None)
+    try:
+        value = getter() if callable(getter) else None
+    except Exception:  # noqa: BLE001 - a display field never breaks the Rooms body
+        _LOGGER.debug("steering who-now unavailable", exc_info=True)
+        return None
+    if not isinstance(value, tuple) or len(value) != 3:
+        return None
+    who, ids, push = value
+    push_f = _number_f(push)
+    if not isinstance(who, str) or not isinstance(ids, tuple) or push_f is None:
+        return None
+    if not all(isinstance(i, str) for i in ids):
+        return None
+    return who, ids, push_f
+
+
+def _steering_now_inputs(
+    coordinator: Any, steering: room_steering_live.SteeringCardInputs | None, wake_time: str | None
+) -> room_balance.SteeringNowInputs:
+    """What the Rooms payload's ``steering_now`` needs (Issue #1930), read on the loop from the same sources as the
+    status payload: the engine's steering loop (``remote_offset_state``, the ``remote_offset`` status section) and the
+    zone's steering snapshot (the steering entities), plus the occupancy mode."""
+    engine = getattr(coordinator, "automation_engine", None)
+    getter = getattr(engine, "remote_offset_state", None)
+    try:
+        loop = getter() if callable(getter) else None
+    except Exception:  # noqa: BLE001 - a display field never breaks the Rooms body
+        _LOGGER.debug("remote offset state unavailable", exc_info=True)
+        loop = None
+    st = loop if isinstance(loop, RemoteOffsetState) else None
+    occupancy = getattr(coordinator, "_occupancy_mode", None)
+    rooms_reading = rooms_target = rooms_comfort = None
+    rooms_reason: str | None = None
+    if steering is not None:
+        snap = steering.snapshot
+        rooms_reading, rooms_target = room_steering_live.group_reading_now(snap)
+        rooms_comfort = snap.comfort_target_f
+        rooms_reason = room_steering_live.steering_reason(snap)
+    return room_balance.SteeringNowInputs(
+        who=_steering_who(engine),
+        occupancy=occupancy if isinstance(occupancy, str) else None,
+        loop_context=st.context if st is not None else None,
+        loop_comfort_target_f=st.comfort_target_f if st is not None else None,
+        loop_commanded_f=st.commanded_f if st is not None else None,
+        loop_offset_f=st.offset_f if st is not None else None,
+        loop_reading_f=st.remote_value_f if st is not None else None,
+        rooms_reading_f=rooms_reading,
+        rooms_target_f=rooms_target,
+        rooms_comfort_target_f=rooms_comfort,
+        rooms_reason=rooms_reason,
+        wake_time=wake_time,
+    )
+
+
+async def async_rooms_payload(hass: HomeAssistant, coordinator: Any) -> dict[str, Any]:
+    """The Rooms body for one zone: ``GET /api/climate_advisor/rooms`` and the ``climate_advisor.get_rooms`` service
+    (Issue #1930) both answer with exactly this. Live readings are taken on the loop; the chart log is walked in the
+    executor. The caller holds the zone's log scope."""
+    # the live readings are taken on the loop; the executor gets those values and the chart log's two readers
+    inputs = coordinator.room_balance_inputs()
+    window_fn = inputs.pop("window_fn")
+    raw_fn = inputs.pop("raw_fn")
+    # The zone's own setting decides the advice words (valve for radiators / underfloor, register for forced
+    # air); never auto-detected. An entry from before the option is forced air.
+    heating_system = str(coordinator.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM))
+    # Issue #1587 step 4: the blower balancing verdicts, read on the loop (None when it does not apply)
+    blower_balance = _live_status_payload(coordinator, "blower_balance_view")
+    # Issue #1903: the steering snapshot, read on the loop (None without a steering room)
+    steering = _steering_card_inputs(coordinator)
+    # The Analysis tab's steering sentence: which room holds the bedroom (sleep) sensor, if any, and the
+    # wake-up time at which room steering comes back after the night.
+    _cfg = coordinator.config if isinstance(coordinator.config, Mapping) else {}
+    bedroom_id = bedroom_room_id(_cfg)
+    # the wake-up time in force (a change held for the next bedtime does not count yet)
+    wake_time = normalize_schedule_time(schedule_time(_cfg, CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES[CONF_WAKE_TIME]))
+    # Issue #1930: who steers now, from the same sources as the status payload, so a dashboard card needs no other call
+    now_inputs = _steering_now_inputs(coordinator, steering, wake_time)
+
+    def _build() -> dict[str, Any]:
+        # Walks the chart log's last week (a few hundred rows); a short pure-Python pass.
+        rows = room_balance.window_rows(window_fn, raw_fn, inputs["now"])
+        return {
+            **room_balance.build_room_balance(rows=rows, **inputs),
+            "heating_system": heating_system,
+            "bedroom_room_id": bedroom_id,
+            "wake_time": wake_time,
+            "blower_balance": blower_balance,
+            "steering": (
+                room_steering_live.steering_card(steering, rows, inputs["now"], inputs["unit"])
+                if steering is not None
+                else None
+            ),
+            "steering_now": room_balance.steering_now(now_inputs, inputs["unit"]),
+        }
+
+    out: dict[str, Any] = await hass.async_add_executor_job(log_capture.bind_zone_for_executor(_build))
+    return out
 
 
 class ClimateAdvisorRoomsView(HomeAssistantView):
     """GET /api/climate_advisor/rooms - the Rooms panel: each room's numbers and register advice (Issue #1353, PR 5).
 
     Query: ``zone`` (entry id; ``entry_id`` also accepted); with several zones and no ``zone`` the answer is 400, the
-    same refusal as ``timeline``. The body is ``room_balance.build_room_balance``: temperatures and offsets in the
+    same refusal as ``timeline``. The body is ``async_rooms_payload`` (shared with the ``climate_advisor.get_rooms``
+    service, Issue #1930): ``room_balance.build_room_balance``: temperatures and offsets in the
     display unit (``unit``), per room its live demand ``state``, ``temperature``, and per season (``heating`` and
     ``cooling``, each ``null`` until the room has been observed in it) the observed ``hours``, the mean ``offset`` from
-    the main sensor and the ``advice`` code (``learning``, ``open_more``, ``close_a_bit``, ``balanced``), plus a small
+    the main sensor, the ``advice`` code (``learning``, ``open_more``, ``close_a_bit``, ``balanced``; since Issue #1930
+    from the 7-day between-runs gap) and ``caution``, plus a small
     ``trend`` series, the room's ``settings`` (Issue #1587, read-only), its own ``target``, ``in_use`` and
-    ``minutes_outside_target`` (Issue #1587, step 2), ``blower_balance`` (Issue #1587 step 4: whether running the
+    ``minutes_outside_target`` (Issue #1587, step 2), its ``strip``, ``avg_24h``, ``between_runs`` and ``steered``
+    (Issue #1930), ``blower_balance`` (Issue #1587 step 4: whether running the
     furnace blower on its own evens out the rooms, per situation; None without a forced-air thermostat), and
     ``heating_system`` (the zone's setting: the panel words the heating advice for a valve in
     radiators / underfloor zones, a register otherwise), and ``steering`` (Issue #1903: room steering now and the
     thermostat's push over the last 24 hours, ``room_steering_live.steering_card``; None without a steering room),
     ``bedroom_room_id`` (the room whose sensor is the zone's bedroom sensor, or None) and ``wake_time`` (the wake-up
     time in force, ``"HH:MM:00"``): the Analysis tab's steering sentence says when room steering comes back.
+    Issue #1930 adds ``day``, ``heating_runs``, ``steer_known_since`` and ``steering_now`` (who steers now).
     A zone with no rooms answers ``rooms: []``. Read-only advice:
     the page shows it and Climate Advisor never moves a register, valve or damper. The chart log is walked in the
     executor.
@@ -2052,43 +2157,7 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
         if not coordinator:
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
         with log_capture.zone_scope(coordinator.zone_label):
-            # the live readings are taken on the loop; the executor gets those values and the chart log's two readers
-            inputs = coordinator.room_balance_inputs()
-            window_fn = inputs.pop("window_fn")
-            raw_fn = inputs.pop("raw_fn")
-            # The zone's own setting decides the advice words (valve for radiators / underfloor, register for forced
-            # air); never auto-detected. An entry from before the option is forced air.
-            heating_system = str(coordinator.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM))
-            # Issue #1587 step 4: the blower balancing verdicts, read on the loop (None when it does not apply)
-            blower_balance = _live_status_payload(coordinator, "blower_balance_view")
-            # Issue #1903: the steering snapshot, read on the loop (None without a steering room)
-            steering = _steering_card_inputs(coordinator)
-            # The Analysis tab's steering sentence: which room holds the bedroom (sleep) sensor, if any, and the
-            # wake-up time at which room steering comes back after the night.
-            _cfg = coordinator.config if isinstance(coordinator.config, Mapping) else {}
-            bedroom_room_id = _bedroom_room_id(_cfg)
-            # the wake-up time in force (a change held for the next bedtime does not count yet)
-            wake_time = normalize_schedule_time(
-                schedule_time(_cfg, CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES[CONF_WAKE_TIME])
-            )
-
-            def _build() -> dict[str, Any]:
-                # Walks the chart log's last week (a few hundred rows); a short pure-Python pass.
-                rows = room_balance.window_rows(window_fn, raw_fn, inputs["now"])
-                return {
-                    **room_balance.build_room_balance(rows=rows, **inputs),
-                    "heating_system": heating_system,
-                    "bedroom_room_id": bedroom_room_id,
-                    "wake_time": wake_time,
-                    "blower_balance": blower_balance,
-                    "steering": (
-                        room_steering_live.steering_card(steering, rows, inputs["now"], inputs["unit"])
-                        if steering is not None
-                        else None
-                    ),
-                }
-
-            return self.json(await hass.async_add_executor_job(log_capture.bind_zone_for_executor(_build)))
+            return self.json(await async_rooms_payload(hass, coordinator))
 
 
 class ClimateAdvisorZonesView(HomeAssistantView):

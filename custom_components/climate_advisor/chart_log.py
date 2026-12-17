@@ -315,6 +315,7 @@ class ChartStateLog:
         indoor_sensors: dict[str, float | None] | None = None,
         room_temps: dict[str, float | None] | None = None,
         steer_f: float | None = None,
+        steer_by: dict[str, Any] | None = None,
         vent_on: float | None = None,
         vent_bypass: float | None = None,
         occupancy: str | None = None,
@@ -371,6 +372,12 @@ class ChartStateLog:
             hold none. Only the rooms' own offset, never the bedroom sensor's, a remote main sensor's or the humid-day
             lowering. Written only when given (the coordinator gives it only for a zone with steering rooms); absent
             on older rows, which readers treat as unknown, not 0. Read by the Rooms card's 24-hour push line only;
+            ``get_chart_data()`` strips it from ``state_log``. An older release reading a newer file ignores it.
+        steer_by: who steered the thermostat at this row (Issue #1930, owner-approved name): ``{"ids": [room ids],
+            "push_f": signed F}``, the rooms steering then (or the room holding the bedroom sensor while it steered at
+            night; ``bedroom_sensor`` when no room holds it) and how far the loop pushed (heat +, cool -;
+            ``AutomationEngine.steer_by_now``). Written only when someone steered; absent on older rows, so the time
+            before the first row that carries it is unknown. Read by the Rooms payload's steering line and hours only;
             ``get_chart_data()`` strips it from ``state_log``. An older release reading a newer file ignores it.
         vent_on / vent_bypass: the mechanical ventilator's heat-recovery and outdoor-air (bypass) fractions on this row
             (Issue #1914), each 0..1 (the level entity's share when one is set, else 0 or 1). Written only when given
@@ -443,6 +450,8 @@ class ChartStateLog:
             entry["room_temps"] = dict(room_temps)
         if steer_f is not None:
             entry["steer_f"] = steer_f
+        if steer_by is not None:
+            entry["steer_by"] = {"ids": list(steer_by.get("ids") or []), "push_f": steer_by.get("push_f")}
         if vent_on is not None:
             entry["vent_on"] = vent_on
         if vent_bypass is not None:

@@ -2,7 +2,8 @@
 
 A room whose gap grows on long runs is likely far from (or very close to) the air handler; a room whose gap is the same
 on short and long runs points at the register or something blocking it. The panel lists at most two changes to make
-first, the farthest past the limit first. The existing season advice is unchanged (``test_room_balance_1353.py``).
+first, the farthest past the limit first. Since Issue #1930 the advice comes from the time between runs
+(``test_rooms_timeline_1930.py``).
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ def _row(minutes_ago: float, hvac: str, offsets: dict[str, float], main: float =
         "indoor": main,
         "indoor_sensors": {MAIN: main},
         "room_temps": {rid: main + off for rid, off in offsets.items()},
+        "lower": 68.0,  # the band in force (Issue #1930: the rooms' own target between runs)
+        "upper": 74.0,
     }
 
 
@@ -92,50 +95,69 @@ def test_offset_pattern_needs_both_regimes_on_the_same_side() -> None:
 
 
 def test_the_suggestions_are_the_two_rooms_farthest_past_the_limit() -> None:
-    def room(rid: str, heating: tuple[str, float] | None, cooling: tuple[str, float] | None = None, pattern=None):
-        out: dict = {"id": rid, "name": rid.upper(), "regimes": {"heating": {"pattern": pattern}}}
+    """Since Issue #1930 "farthest" is the 7-day between-runs gap; the heating-time offset and caution ride along."""
+
+    def room(rid: str, gap, heating: tuple[str, float] | None, cooling: tuple[str, float] | None = None, pattern=None):
+        out: dict = {
+            "id": rid,
+            "name": rid.upper(),
+            "regimes": {"heating": {"pattern": pattern}},
+            "between_runs": {"d7": {"gap": gap}},
+        }
         for key, value in (("heating", heating), ("cooling", cooling)):
             if value is not None:
-                out[key] = {"advice": value[0], "offset": value[1]}
+                out[key] = {"advice": value[0], "offset": value[1], "hours": 10.0, "caution": None}
         return out
 
     rooms = [
-        room("a", ("open_more", -2.0), ("close_a_bit", -2.0)),  # both seasons, a tie: once, heating
-        room("b", ("balanced", 0.2)),
-        room("c", ("close_a_bit", 4.0), pattern="steady"),
-        room("d", ("learning", None)),
+        room("a", -1.0, ("open_more", -2.0), ("close_a_bit", -2.0)),  # both seasons, a tie on hours: once, heating
+        room("b", 0.1, ("balanced", 0.2)),
+        room("c", 2.0, ("close_a_bit", 4.0), pattern="steady"),
+        room("d", None, ("learning", None)),
         {"id": "e", "name": "E", "heating": "not a block"},
     ]
-    found = rb.rank_suggestions(rooms, 1.5)
+    found = rb.rank_suggestions(rooms, 0.5)
     assert ROOM_BALANCE_MAX_SUGGESTIONS == 2
+    common = {"caution": None}
     assert found == [
-        {"room_id": "c", "room": "C", "season": "heating", "advice": "close_a_bit", "offset": 4.0, "pattern": "steady"},
-        {"room_id": "a", "room": "A", "season": "heating", "advice": "open_more", "offset": -2.0, "pattern": None},
-    ]
-    assert rb.rank_suggestions([room("b", ("balanced", 0.2))], 1.5) == []
+        {"room_id": "c", "room": "C", "season": "heating", "advice": "close_a_bit", "offset": 4.0, "gap": 2.0,
+         "pattern": "steady", **common},
+        {"room_id": "a", "room": "A", "season": "heating", "advice": "open_more", "offset": -2.0, "gap": -1.0,
+         "pattern": None, **common},
+    ]  # fmt: skip
+    assert rb.rank_suggestions([room("b", 0.1, ("balanced", 0.2))], 0.5) == []
 
 
 def test_a_room_is_suggested_once_for_the_season_the_zone_runs_now() -> None:
-    """Spring or fall: a room can be cold while heating and cold while cooling (opposite advice). One line per room:
-    the season running now, else the season farthest past the limit."""
+    """Spring or fall: a room cold between runs reads "open" for heating and "close" for cooling. One line per room:
+    the season running now, else the season the system ran longer in."""
     spring = {
         "id": "s",
         "name": "Sun room",
-        "heating": {"advice": "open_more", "offset": -2.0},
-        "cooling": {"advice": "close_a_bit", "offset": -3.0},
+        "between_runs": {"d7": {"gap": -1.0}},
+        "heating": {"advice": "open_more", "offset": -2.0, "hours": 7.0},
+        "cooling": {"advice": "close_a_bit", "offset": -3.0, "hours": 9.0},
     }
-    other = {"id": "o", "name": "Office", "heating": {"advice": "open_more", "offset": -1.8}}
-    pick = {(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring, other], 1.5, "heating")}
+    other = {
+        "id": "o",
+        "name": "Office",
+        "between_runs": {"d7": {"gap": -0.8}},
+        "heating": {"advice": "open_more", "offset": -1.8, "hours": 7.0},
+    }
+    pick = {(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring, other], 0.5, "heating")}
     assert pick == {("s", "heating"), ("o", "heating")}
-    assert [(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring], 1.5, "cooling")] == [("s", "cooling")]
-    assert [(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring], 1.5)] == [("s", "cooling")], (
-        "idle: the season farthest past the limit"
+    assert [(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring], 0.5, "cooling")] == [("s", "cooling")]
+    assert [(s["room_id"], s["season"]) for s in rb.rank_suggestions([spring], 0.5)] == [("s", "cooling")], (
+        "idle: the season the system ran longer in"
     )
-    only_heating = rb.rank_suggestions([other], 1.5, "cooling")
+    only_heating = rb.rank_suggestions([other], 0.5, "cooling")
     assert [(s["room_id"], s["season"]) for s in only_heating] == [("o", "heating")]
+    assert [s["room_id"] for s in rb.rank_suggestions([other, spring], 0.5)] == ["s", "o"], "the farther gap first"
 
 
 def test_the_payload_lists_the_suggestions_and_never_fully_close() -> None:
-    rows, _ = _runs(30 * 60, 30, 60, {"r1": -3.0, "r2": 0.0})
+    # Office sits 1 F below its own target between runs (67 F against 68-74 F) for over 6 h: open it a bit more.
+    rows, _ = _runs(50 * 60, 40, 60, {"r1": -3.0, "r2": 0.0})
     payload = _build(rows)
+    assert payload["rooms"][0]["between_runs"]["d7"]["gap"] == -1.0
     assert [(s["room_id"], s["advice"]) for s in payload["suggestions"]] == [("r1", "open_more")]

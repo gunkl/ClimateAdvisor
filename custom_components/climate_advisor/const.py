@@ -3006,3 +3006,14 @@ ROOM_BALANCE_GROWTH_RATIO = 1.5
 ROOM_BALANCE_REGIME_MIN_HOURS = 1.0
 # At most this many register suggestions at a time (change one or two, then give it a week).
 ROOM_BALANCE_MAX_SUGGESTIONS = 2
+# Issue #1930: the register advice comes from how far a room sits from its own target BETWEEN heating (or cooling) runs
+# over the window, time weighted (0 inside the target). A room this far below (or above) it on average gets a hint:
+# 0.5 F internally, 0.3 C as shown in a Celsius zone. Smaller than the heating-time limit because the room's own
+# target already absorbs the normal drift.
+ROOM_BALANCE_BETWEEN_LIMIT_F = 0.5
+ROOM_BALANCE_BETWEEN_LIMIT_C = 0.3
+# The between-runs numbers over the last 24 hours need this many observed hours (the 7-day ones need
+# ROOM_BALANCE_MIN_HOURS) before they are shown as more than "learning".
+ROOM_BALANCE_BETWEEN_MIN_HOURS_24H = 6.0
+# The Rooms timeline (strips, heating runs, steering line) covers the last this many hours.
+ROOM_BALANCE_DAY_HOURS = 24

@@ -1283,6 +1283,16 @@
           "description": "要重置哪些数据。“all”清除所有数据。“thermal_model”清除空调运行会话的观测记录。“weather_bias”清除预报准确度记录。“suggestions”允许之前忽略的建议再次出现。"
         }
       }
+    },
+    "get_rooms": {
+      "name": "获取房间",
+      "description": "返回某个区域的“房间”部分：每个房间的温度、相对其自身目标的过去 24 小时、风口调节建议，以及由谁引导恒温器。只读：不会更改任何内容。",
+      "fields": {
+        "entry_id": {
+          "name": "区域",
+          "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
+        }
+      }
     }
   },
   "exceptions": {

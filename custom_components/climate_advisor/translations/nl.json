@@ -1283,6 +1283,16 @@
           "description": "Welke gegevens worden gereset. ‘all’ wist alles. ‘thermal_model’ wist de waarnemingen van HVAC-runs. ‘weather_bias’ wist de gegevens over voorspellingsnauwkeurigheid. ‘suggestions’ laat eerder genegeerde suggesties weer verschijnen."
         }
       }
+    },
+    "get_rooms": {
+      "name": "Kamers ophalen",
+      "description": "Geeft het onderdeel Kamers van een zone terug: de temperatuur van elke kamer, de laatste 24 uur ten opzichte van het eigen doel, advies voor de roosters en wie de thermostaat stuurt. Alleen lezen: er wordt niets gewijzigd.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
+        }
+      }
     }
   },
   "exceptions": {

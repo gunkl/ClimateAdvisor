@@ -72,3 +72,12 @@ reset_learning_data:
             - "thermal_model"
             - "weather_bias"
             - "suggestions"
+
+get_rooms:
+  fields:
+    entry_id:
+      required: true
+      example: "01JABCDEFGHJKMNPQRSTVWXYZ"
+      selector:
+        config_entry:
+          integration: climate_advisor

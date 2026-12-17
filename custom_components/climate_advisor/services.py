@@ -1,4 +1,4 @@
-"""Climate Advisor's five zone-scoped services.
+"""Climate Advisor's six zone-scoped services.
 
 Home Assistant quality scale (Issue #1637):
 
@@ -11,6 +11,10 @@ Home Assistant quality scale (Issue #1637):
 
 Issue #796 Gap 5: every handler resolves its zone at call time (``_resolve_zone_coordinator``), never a coordinator
 captured when the service was registered.
+
+Issue #1930: ``get_rooms`` is read-only and answers (``SupportsResponse.ONLY``) with exactly the body of
+``GET /api/climate_advisor/rooms`` (``api.async_rooms_payload``), so a dashboard card, an automation or the assistant
+can read a zone's Rooms section without the REST API.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import homeassistant.helpers.config_validation as cv
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.service import async_register_admin_service
 
@@ -44,6 +48,7 @@ ZONE_SCOPED_SERVICES = (
     "resend_briefing",
     "dump_diagnostics",
     "reset_learning_data",
+    "get_rooms",
 )
 
 RESPOND_SUGGESTION_SCHEMA = vol.Schema(
@@ -123,7 +128,7 @@ def _failed(service: str, err: Exception) -> HomeAssistantError:
 
 
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the five zone-scoped services (called once, from ``async_setup``)."""
+    """Register the six zone-scoped services (called once, from ``async_setup``)."""
 
     async def handle_suggestion_response(call: ServiceCall) -> None:
         """Accept or dismiss a learning suggestion."""
@@ -219,6 +224,18 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 raise _failed("reset_learning_data", err) from err
             _LOGGER.info("Learning data reset via service: entry_id=%s scope=%s", call.data.get("entry_id"), scope)
 
+    async def handle_get_rooms(call: ServiceCall) -> ServiceResponse:
+        """Return the zone's Rooms section (Issue #1930): exactly the ``GET /api/climate_advisor/rooms`` body."""
+        from .api import async_rooms_payload
+
+        zone_coordinator = _resolve_zone_coordinator(hass, call)
+        with log_capture.zone_scope(zone_coordinator.zone_label):
+            try:
+                payload: ServiceResponse = await async_rooms_payload(hass, zone_coordinator)
+            except Exception as err:
+                raise _failed("get_rooms", err) from err
+        return payload
+
     hass.services.async_register(
         DOMAIN, "respond_to_suggestion", handle_suggestion_response, schema=RESPOND_SUGGESTION_SCHEMA
     )
@@ -227,4 +244,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, "dump_diagnostics", handle_dump_diagnostics, schema=ENTRY_ID_ONLY_SCHEMA)
     async_register_admin_service(
         hass, DOMAIN, "reset_learning_data", handle_reset_learning_data, schema=RESET_LEARNING_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "get_rooms",
+        handle_get_rooms,
+        schema=ENTRY_ID_ONLY_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )

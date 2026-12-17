@@ -21,13 +21,15 @@ ROOMS = [{"id": "r1", "name": "Office", "sensor": "sensor.office"}]
 
 def _rows():
     out = []
-    for i in range(16):  # 8 h of heating, the Office 2 F under the main sensor
+    for i in range(32):  # 8 h of heating then 8 h idle, the Office 2 F under the main sensor and 1 F under its target
         out.append(
             {
-                "ts": (NOW - timedelta(minutes=30 * (16 - i))).isoformat(),
-                "hvac": "heating",
+                "ts": (NOW - timedelta(minutes=30 * (32 - i))).isoformat(),
+                "hvac": "heating" if i < 16 else "idle",
                 "indoor_sensors": {"climate.z": 70.0},
                 "room_temps": {"r1": 68.0},
+                "lower": 69.0,
+                "upper": 74.0,
             }
         )
     return out

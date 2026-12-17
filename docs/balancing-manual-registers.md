@@ -19,7 +19,7 @@ You need at least one room added under **Configure → Rooms** (see [rooms-spec.
 and how it is checked). The room sensors appear after you reload the zone when Home Assistant asks you to (the
 "reload needed" repair notice). Each zone has its own room list; repeat this for each zone.
 
-If you would rather not build these yourself, the **Rooms** panel on the Climate Advisor dashboard's Analysis tab shows the same offsets (room minus main sensor, only while the system heats or cools, over the last 7 days), the hours observed and the same hints, with the same limits (1.5 °F or 0.8 °C, 6 hours). It appears for any zone with rooms, needs no templates or helpers, and is advice only: Climate Advisor never moves a register or a valve.
+If you would rather not build these yourself, the **Rooms** panel on the Climate Advisor dashboard's Analysis tab shows the same offsets (room minus main sensor, only while the system heats or cools, over the last 7 days) and the hours observed. Since 1.0.56 its hints use a different measure: how far each room sits from its own target between heating and cooling runs over the last 7 days (0.5 °F or 0.3 °C or more below: open the register more; above: close it a bit; 6 hours needed). A room that drifts between runs needs a register change even when its offset while the system runs looks fine. The panel also warns when the change could overheat or overcool the room while the system runs (its offset while heating or cooling is already 1.5 °F or 0.8 °C the other way). It appears for any zone with rooms, needs no templates or helpers, and is advice only: Climate Advisor never moves a register or a valve.
 
 ## What the room sensors tell you
 

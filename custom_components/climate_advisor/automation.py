@@ -152,6 +152,7 @@ from .const import (
     OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F,
     OWN_WRITE_ECHO_WINDOW_S,
     PEAK_DECLINE_MARGIN_F,
+    REMOTE_CONTEXT_MAIN,
     REMOTE_CONTEXT_ROOMS,
     REMOTE_CONTEXT_SLEEP,
     REMOTE_OFFSET_EXIT_GRACE_S,
@@ -364,6 +365,7 @@ from .override_grace_lifecycle import (
 )
 from .record_text import MsgText, msg_of, msg_text
 from .remote_offset import (
+    STEERING_LOOP_STATES,
     ClampLimit,
     RemoteContext,
     RemoteLoopComfortView,
@@ -383,7 +385,7 @@ from .remote_offset import (
     step_f,
 )
 from .room_tracker import read_room_temp_f
-from .rooms import stored_rooms
+from .rooms import BEDROOM_SENSOR_STEER_ID, bedroom_room_id, stored_rooms
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
 from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, vacation_edges
 from .setpoint_verify_decision import (
@@ -438,6 +440,7 @@ from .whf_safety_decision import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
 
 # Issue #1144: seconds between min-runtime cycle retries while the house is sealed (WHF-only installs).
 WHF_SEALED_CYCLE_RETRY_S = 300
@@ -8765,14 +8768,7 @@ class AutomationEngine:
             and in_rooms
             and self.dry_run is not True
             and live_mode in ("heat", "cool")
-            and st.state
-            in (
-                RemoteLoopState.ACTIVE,
-                RemoteLoopState.HOLDING,
-                RemoteLoopState.CLAMPED,
-                RemoteLoopState.FROZEN,
-                RemoteLoopState.WAITING,
-            )
+            and st.state in STEERING_LOOP_STATES
         )
         mode = getattr(self, "_remote_target_mode", None)
         mode = mode if mode in ("heat", "cool") else None
@@ -8790,6 +8786,45 @@ class AutomationEngine:
             offset_f=offset,
             context=st.context if st is not None else None,
         )
+
+    def steering_who_now(self) -> tuple[str, tuple[str, ...], float] | None:
+        """Who steers the thermostat right now (Issue #1930): ``(who, ids, push_f)``, or None (the thermostat's own
+        sensor, or nobody: a stand-down, observe only, a thermostat that is not heating or cooling).
+
+        ``who`` is ``rooms`` while the rooms are the loop's context and steering (the same test as
+        ``room_steering_view``'s ``active``; ``ids``: the rooms that count in the group for the loop's mode),
+        ``bedroom`` while the sleep window's bedroom sensor steers (``ids``: the room holding that sensor,
+        ``bedroom_sensor`` when no room holds it) and ``remote`` while a remote main sensor steers (no ids).
+        ``push_f``: the offset the loop holds (heat +, cool -; 0.0 while it holds none). A pure read.
+        """
+        if self.dry_run is True:
+            return None
+        st = self.remote_offset_state()
+        if st is None or st.state not in STEERING_LOOP_STATES:
+            return None
+        live = self.hass.states.get(self._steering_thermostat())
+        if getattr(live, "state", None) not in ("heat", "cool"):
+            return None
+        push = round(float(st.offset_f or 0.0), 2)
+        if st.context == REMOTE_CONTEXT_ROOMS:
+            mode = getattr(self, "_remote_target_mode", None)
+            if mode not in ("heat", "cool"):
+                return None
+            ids = tuple(str(room_id) for room_id in self.room_group_reading(mode).used_ids)
+            return ("rooms", ids, push) if ids else None
+        if st.context == REMOTE_CONTEXT_SLEEP:
+            return "bedroom", (bedroom_room_id(self.config) or BEDROOM_SENSOR_STEER_ID,), push
+        if st.context == REMOTE_CONTEXT_MAIN:
+            return "remote", (), push
+        return None
+
+    def steer_by_now(self) -> dict[str, Any] | None:
+        """Who steered at this moment for the chart log's ``steer_by`` (Issue #1930): ``{"ids": [...], "push_f": F}``
+        for the rooms or the bedroom sensor (``steering_who_now``), None for anyone else (no room steered)."""
+        who = self.steering_who_now()
+        if who is None or not who[1]:
+            return None
+        return {"ids": list(who[1]), "push_f": who[2]}
 
     def room_steering_offset_in_force_f(self) -> float | None:
         """The rooms' steering offset on the thermostat now (F, signed: heat +, cool -), for the chart log's

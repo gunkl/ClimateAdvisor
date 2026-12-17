@@ -260,7 +260,8 @@ performance and a register/airflow recommendation to even out heating (and cooli
   the time until the next row; a stretch longer than 60 minutes between rows (a restart, an outage) counts for nothing,
   and the newest row counts until now. Hours are those observed with both readings present, so a room added mid-window
   counts from its first reading.
-- **Advice** (the guide's numbers): at least 6 h in the season, else `learning`. Heating: mean offset at or below
+- **Advice** (the guide's numbers, until 1.0.55; since 1.0.56 the advice comes from the between-runs gap, see
+  [Issue #1930](#rooms-card-24-hour-timeline-between-runs-advice-and-who-steers-issue-1930)): at least 6 h in the season, else `learning`. Heating: mean offset at or below
   -1.5 °F (-0.8 °C) `open_more`, at or above +1.5 °F (+0.8 °C) `close_a_bit`, else `balanced`. Cooling is the same with
   the advice reversed. The limit is compared with the mean in the zone's display unit (scale only), constants
   `ROOM_BALANCE_*` in `const.py`; 0.8 °C is the limit as a Celsius zone reads it, so what the person sees is what the
@@ -324,7 +325,8 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
   `grows_on_long_runs` when the long-run offset is at least 1.5 times the short-run one on the same side, `steady`
   otherwise, none until each regime has 1 hour. The payload lists `suggestions`: the rooms whose advice asks for a
   change, one per room (the season the zone runs now when both seasons ask, else the one farthest past the limit),
-  farthest past the limit first, at most two, never "fully close". The season advice itself is unchanged.
+  farthest past the limit first, at most two, never "fully close". Since 1.0.56 (#1930) "past the limit" is the room's
+  7-day between-runs gap against the between-runs limit.
 - **Tests:** `tests/test_room_steering_1353.py`, `tests/test_room_balance_regimes_1353.py`,
   `tests/rooms_panel_1353.mjs` and `tests_ha/test_room_steering_1353.py` (real Home Assistant).
 
@@ -444,8 +446,9 @@ moment its signal changes; occupancy changes arrive through the coordinator upda
 shows unavailable, as before.
 
 **Per-room comfort score.** `room_targets.ComfortTally` / `tally_after`, kept per room by the tracker: at each
-judgement the time since the previous one is counted when that judgement was `heat_needed` or `cool_needed` against the
-room's own target (piecewise constant, like the zone's Comfort Score), at most `COMFORT_MAX_STEP_MINUTES` (30) per judgement
+judgement the time since the previous one is counted when the room's reading was outside the band it is judged against
+(since 1.0.56, #1930: the reading itself, not the demand state, whose 0.5 °F release hysteresis kept a room that had just
+come back inside counted as outside; piecewise constant, like the zone's Comfort Score), at most `COMFORT_MAX_STEP_MINUTES` (30) per judgement
 (a longer gap is a restart or an outage). Local midnight starts a new day (the part after midnight counts). Nothing counts
 while the room is unavailable or while away / vacation. **Kept across restarts** (owner decision): the zone's existing
 state file holds one additive key, `room_comfort` = `{"version": 1, "day": "YYYY-MM-DD" (local), "minutes": {room id:
@@ -683,6 +686,52 @@ reading held the thermostat back and the other rooms cooled. Now the fireplace r
   The register advice (`room_balance.build_room_balance(fire_room_id=)`) does not count the room's samples on chart
   rows whose `learn_excl` holds `fireplace`. The fireplace's own blower circulation is unchanged.
 - **Tests:** `tests/test_fire_room_steering_1920.py`.
+
+## Rooms card: 24-hour timeline, between-runs advice and who steers (Issue #1930)
+
+As built in 1.0.56. Everything below is added to the rooms payload ([rest-api.md](rest-api.md)); nothing stored except
+one additive chart-log field.
+
+- **Chart-log `steer_by` (owner approved).** Each row written while something steers the thermostat for a room records
+  `{"ids": [room ids], "push_f": signed push in °F}`: the rooms of the group in use (`rooms` context), or the bedroom
+  room's id (`rooms.bedroom_room_id`, `"bedroom_sensor"` when no room has the sleep sensor) while the sleep window's
+  bedroom sensor steers. Absent when nobody steered, while a remote main sensor steers, in observe-only mode and while
+  the steered thermostat is not set to heat or cool. Source: `AutomationEngine.steering_who_now` /
+  `steer_by_now`; the coordinator re-checks the value (`_read_chart_steer_by`) and passes it to every
+  `ChartLog.append`. It is left out of the state log's copy of the chart log. Older rows lack it; older releases ignore it.
+- **The day.** `day` = `{start, end}`: the last 24 hours (`ROOM_BALANCE_DAY_HOURS`). `heating_runs` lists the
+  stretches of heating or cooling rows within it (`{from, to, season}`), merged while touching.
+- **Strip.** Per room, `strip` = `[{from, to, where}]` over the day: the reading on each row against the room's own
+  target, the row's `lower`/`upper` band moved by the room's current target offset (`below` / `in` / `above`).
+  `unknown` before the first row, on rows without a band or reading, on Away / Vacation rows (the row's `occupancy`)
+  and across a gap longer than `ROOM_BALANCE_MAX_GAP_MINUTES`. Touching equal pieces are merged. `avg_24h` is the
+  time-weighted mean reading over the known part of the day (`null` with none).
+- **Between runs.** `between_runs` = `{h24, d7}`, each `{gap, hours, learning}`: the time-weighted mean signed distance
+  from the nearest edge of the room's own target (0 inside, negative below, positive above), only on rows where the
+  system was idle (`hvac` empty, `idle`, `off` or `fan`), not Away / Vacation, and not the fireplace room on rows whose
+  `learn_excl` holds `fireplace`. `learning` under `ROOM_BALANCE_BETWEEN_MIN_HOURS_24H` (6 h) for 24 hours and
+  `ROOM_BALANCE_MIN_HOURS` (6 h) for 7 days; `gap` is `null` with no observation.
+- **Advice.** Each season block's `advice` comes from `between_runs.d7`: learning → `learning`; gap at or below
+  -limit → heating `open_more` (cooling `close_a_bit`); at or above +limit → heating `close_a_bit` (cooling
+  `open_more`); else `balanced`. The limit is `ROOM_BALANCE_BETWEEN_LIMIT_F` 0.5 °F / `_C` 0.3 °C, compared in the
+  display unit; it is in the payload as `between_limit`, the hour minimums as `between_min_hours`. A season block still
+  appears only once the room was observed in that season, and its `offset` (while the system runs) is unchanged.
+- **Caution.** `caution` on a season block: `overheat` / `overcool` when the advice asks for a change and the room's
+  offset while the system runs (6 h or more) is already at least the old limit (1.5 °F / 0.8 °C) the other way:
+  heating `open_more` with offset ≥ +limit → `overheat`, `close_a_bit` with offset ≤ -limit → `overcool`; cooling
+  mirrored. Else `null`. Suggestions carry the season block's `caution` and the `gap`.
+- **Steered.** `steered` = `{h24_hours, d7_hours, segments: [{from, to, push}]}` from the rows' `steer_by` naming the
+  room; segments only within the day. `steer_known_since` (zone) is the first row in the 7 days that carries `steer_by`,
+  or `null` (before 1.0.56 nothing was recorded, so a room with no hours may simply predate it).
+- **Steering now.** `steering_now` = `{who, room_ids, setting, target, push, reading, until, reason}`, built on the
+  server from the same sources as the status payload (the steering snapshot and the remote-offset loop state), so a
+  card needs no other call: `away` while Away / Vacation (reason `away`); `rooms` while the rooms steer (setting =
+  comfort target plus the push, target = the group's band edge, reading = the group's value); `bedroom` in the sleep
+  window (`until` = wake time); `remote` for a remote main sensor; else `main`, with the steering snapshot's reason.
+- **Comfort minutes.** `minutes_outside_target` now counts only the time the reading was outside the band judged.
+- **Service.** `climate_advisor.get_rooms` (`entry_id`, response only) returns the same body as the endpoint; both use
+  `api.async_rooms_payload`, which walks the chart log in an executor job.
+- **Tests:** `tests/test_rooms_timeline_1930.py`.
 
 ## Not in R3a
 

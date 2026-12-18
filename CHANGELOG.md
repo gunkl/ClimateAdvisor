@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.64] — 2026-12-18
+
+### Added
+- **#1943: Home Assistant's assistant gives register advice, says what Climate Advisor does and what you have not set up yet.** Ask "What does room steering report, and should I adjust any registers?" and the assistant gets which rooms steer now and why, and each room's advice in the Rooms card's own words (for example "Open the register more"), why, any caution, which to change first, and the card's note to change one or two at a time. Ask "What have I not configured in Climate Advisor?" (with the **Home Assistant** option ticked in the AI agent) and it lists the optional features a zone does not use yet, such as a fireplace, a whole-house fan or time-of-use rates, each with what it would add, next to the setup problems. "What does Climate Advisor do?" gets a short overview.
+- The README's assistant demo now asks five questions, and the assistant has its own section near the top of the README.
+
 ## [1.0.63] — 2026-12-18
 
 ### Added

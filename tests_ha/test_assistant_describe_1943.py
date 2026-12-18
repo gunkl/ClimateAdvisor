@@ -22,6 +22,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import api, i18n, llm
+from custom_components.climate_advisor import assistant_helper as ah
 from custom_components.climate_advisor.ventilation_signal import VentilationRecommendation
 from tests_ha.test_assistant_helper_1864 import DESCRIBE, _call, _house, _ours
 from tests_ha.test_fireplace_1545 import _START as _FIRE_START
@@ -39,6 +40,7 @@ FEATURE_FIELDS = (
     "heat_source",
     "ventilator",
     "bedroom_sensor_in_charge",
+    "register_advice",
 )
 ZONE_BUDGET_BYTES = 4096  # one zone's answer, every feature on (the plan's size check)
 
@@ -285,3 +287,123 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
     monkeypatch.setattr(i18n.Msg, "from_wire", staticmethod(_bad_wire))
     zone = llm._describe(hass, entry, {})
     assert zone["holds"] == ["Held."] and zone["ventilator"] == {"running": False, "outdoor_air_mode": False}
+
+
+# ------------------------------------------------------------------------------------------------ the README demo's
+# Occupant story: the README's assistant demo asks "What does Climate Advisor do?", "What have I not configured in
+# Climate Advisor?" and "What does room steering report, and should I adjust any registers?". The answers come from
+# explain_setting's overview, check_setup's list of the optional features a zone does not use, and describe_zone's
+# register advice: the Rooms card's own words, from the same Rooms payload the card and get_rooms use.
+
+ROOM_A, ROOM_B = "a" * 32, "b" * 32
+
+
+def _rooms_payload(**extra: Any) -> dict[str, Any]:
+    """A Rooms payload in the card's shape: room A needs more air (ranked second), room B less (ranked first, with a
+    caution), room C is balanced, room D still learning, room E has both seasons."""
+    learning = {"gap": None, "hours": 1.0, "learning": True}
+
+    def room(rid: str, name: str, d7_gap: float | None, **seasons: Any) -> dict[str, Any]:
+        return {"id": rid, "name": name, "between_runs": {"d7": {"gap": d7_gap, "hours": 99.0}}, **seasons}
+
+    return {
+        "unit": "fahrenheit",
+        "heating_system": "forced_air",
+        "rooms": [
+            room(ROOM_A, "Living", -0.74, heating={"advice": "open_more", "offset": 0.1, "caution": None}),
+            room(ROOM_B, "Office", 1.2, heating={"advice": "close_a_bit", "offset": -1.66, "caution": "overcool"}),
+            room("c" * 32, "Kitchen", 0.0, heating={"advice": "balanced", "offset": 0.2}, cooling=None),
+            {"id": "d" * 32, "name": "Den", "between_runs": {"d7": learning}, "heating": {"advice": "learning"}},
+            room("e" * 32, "Loft", 0.04, heating={"advice": "open_more"}, cooling={"advice": "close_a_bit"}),
+            {"id": "f" * 32, "name": "Hall", "between_runs": None},
+            "not a room",
+        ],
+        "suggestions": [
+            {"room_id": ROOM_B, "season": "heating"},
+            {"room_id": ROOM_A, "season": "heating"},
+            "not a suggestion",
+        ],
+        **extra,
+    }
+
+
+async def test_register_advice_is_the_rooms_cards_words_in_its_order(make_house) -> None:
+    """The card's advice words, the 7-day between-runs reason, the caution and the advice note; the ranked suggestions
+    first; the valve words for a radiator zone's heating; nothing without rooms."""
+    await _with_llm(await _house(make_house))
+    advice = llm.register_advice(_rooms_payload())
+    assert advice is not None
+    rooms = advice["rooms"]
+    assert [(r["room"], r["season"]) for r in rooms] == [
+        ("Office", "heating"),
+        ("Living", "heating"),
+        ("Kitchen", "heating"),
+        ("Den", "heating"),
+        ("Loft", "heating"),
+        ("Loft", "cooling"),
+    ]
+    office, living, kitchen, den, loft_heat, loft_cool = rooms
+    assert office == {
+        "room": "Office",
+        "season": "heating",
+        "advice": i18n.render_en(i18n.Msg("dashboard.rooms.advice.close_a_bit")),
+        "why": "Above its target between heating runs, by 1.2°F on average over 7 days.",
+        "caution": i18n.render_en(i18n.Msg("dashboard.rooms.caution.overcool", season="heating", gap="1.7°F")),
+        "change_first": True,
+    }
+    assert living["advice"] == "Open the register more (more airflow)" and living["change_first"] is True
+    assert living["why"] == "Below its target between heating runs, by 0.7°F on average over 7 days."
+    assert kitchen == {"room": "Kitchen", "season": "heating", "advice": "Balanced, leave it as it is"}
+    assert den == {"room": "Den", "season": "heating", "advice": "Still learning"}
+    assert loft_heat == {"room": "Loft", "season": "heating", "advice": "Open the register more (more airflow)"}
+    assert loft_cool["advice"] == "Close the register a bit (less airflow)" and "why" not in loft_cool
+    assert advice["note"] == i18n.render_en(i18n.Msg("dashboard.rooms.advice_note"))
+
+    valve = llm.register_advice(_rooms_payload(heating_system="radiators", unit="celsius"))
+    assert valve is not None
+    by_room = {(r["room"], r["season"]): r for r in valve["rooms"]}
+    assert by_room[("Office", "heating")]["advice"] == i18n.render_en(
+        i18n.Msg("dashboard.rooms.advice.close_a_bit_valve")
+    )
+    assert "by 1.2°C" in by_room[("Office", "heating")]["why"]
+    assert by_room[("Loft", "cooling")]["advice"] == "Close the register a bit (less airflow)", "valves: heating only"
+    assert valve["note"] == i18n.render_en(i18n.Msg("dashboard.rooms.advice_note_valve"))
+    assert llm.register_advice({"rooms": []}) is None
+
+
+async def test_describe_zone_gives_the_rooms_payloads_register_advice(make_house, monkeypatch) -> None:
+    """A zone with rooms: describe_zone's register advice is the Rooms payload's (the card's and get_rooms' body); a
+    payload that cannot be read leaves only that field out; a zone without rooms has none."""
+    house, _engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
+    await _with_llm(house)
+    await house.advance(minutes=12)
+    tools, _ = await _ours(house.hass, "homeassistant")
+    assert "register (or valve) advice" in tools[DESCRIBE].description
+    zone = await _describe(house)
+    payload = await api.async_rooms_payload(house.hass, house.coordinator)
+    assert zone["register_advice"] == llm.register_advice(payload)
+    assert [r["room"] for r in zone["register_advice"]["rooms"]] == ["Living", "Kitchen"]
+    (checked,) = (await _call(house.hass, tools["climate_advisor__check_setup"])).data["zones"]
+    assert not {"rooms", "room_steering"} & {f["feature"] for f in checked["features_not_set_up"]}
+
+    async def _fails(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(api, "async_rooms_payload", _fails)
+    zone = await _describe(house)
+    assert "register_advice" not in zone and zone["steering"]["who_steers"] == "rooms"
+
+
+async def test_check_setup_lists_what_is_not_set_up_and_explain_setting_says_what_it_does(make_house) -> None:
+    """check_setup: the optional features each zone does not use, with what each would add; explain_setting without a
+    setting: what Climate Advisor does. The prompt sends both questions to them."""
+    house = await _with_llm(await _house(make_house))
+    tools, prompt = await _ours(house.hass, "homeassistant")
+    assert "what is not configured yet" in prompt and "When asked what Climate Advisor does" in prompt
+    (zone,) = (await _call(house.hass, tools["climate_advisor__check_setup"])).data["zones"]
+    missing = {f["feature"]: f for f in zone["features_not_set_up"]}
+    assert {"fireplace", "rooms", "room_steering", "ventilator", "two_thermostats", "time_of_use"} <= set(missing)
+    assert missing["fireplace"]["what_it_adds"] == ah.FEATURE_GUIDES["fireplace"].summary
+    assert "register_advice" not in await _describe(house), "no rooms: no register advice"
+    listed = (await _call(house.hass, tools["climate_advisor__explain_setting"])).data
+    assert listed["about"] == list(ah.ABOUT) and listed["features"] and listed["settings"]

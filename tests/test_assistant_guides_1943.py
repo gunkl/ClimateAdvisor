@@ -410,3 +410,49 @@ def test_missing_and_unavailable_entities_are_reported_with_where_to_change():
     with_ai = ah.assistant_entity_problems({**config, "ai_enabled": True}, states.get, TEXTS)
     assert "ai_task.gone" in {p["entity_id"] for p in with_ai}
     assert ah.assistant_entity_problems({}, states.get, TEXTS) == []
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# "What does Climate Advisor do?" and "What have I not configured?" (the README's assistant demo)
+# --------------------------------------------------------------------------------------------------------------------
+
+
+def test_the_overview_is_a_few_short_plain_sentences():
+    assert 3 <= len(ah.ABOUT) <= 8
+    for sentence in ah.ABOUT:
+        assert sentence.endswith(".") and len(sentence) <= 200, sentence
+
+
+def test_every_optional_feature_is_a_guide():
+    """Each optional feature check_setup can list as not set up is a feature guide (its title and summary)."""
+    unknown = set(ah.OPTIONAL_FEATURES) - set(ah.FEATURE_GUIDES)
+    assert not unknown, f"OPTIONAL_FEATURES names no guide: {sorted(unknown)}; use a FEATURE_GUIDES id"
+
+
+def test_features_not_set_up_from_the_saved_settings():
+    every = ah.features_not_set_up({})
+    assert [f["feature"] for f in every] == list(ah.OPTIONAL_FEATURES)
+    assert every[0] == {
+        "feature": "occupancy",
+        "title": ah.FEATURE_GUIDES["occupancy"].title,
+        "what_it_adds": ah.FEATURE_GUIDES["occupancy"].summary,
+    }
+    in_use = {
+        "home_toggle_entity": "binary_sensor.home",
+        "door_window_sensors": ["binary_sensor.door"],
+        "fan_mode": "both",
+        "outdoor_air_block_entity": "binary_sensor.smoke",
+        "ventilation_outdoor_air_entity": "switch.bypass",
+        "fireplace_entity": "switch.fire",
+        "rooms": [{"id": "a" * 32, "name": "Den", "sensor": "sensor.den", room_steering.CONF_DRIVES: "heat"}],
+        "sleep_indoor_temp_entity": "sensor.bed",
+        "second_climate_entity": "climate.split",
+        "schedules": [{"name": "Peak"}],
+        "energy_rate": 0.21,
+    }
+    assert ah.features_not_set_up(in_use) == []
+    advice_only = {**in_use, "rooms": [{"id": "a" * 32, "name": "Den", "sensor": "sensor.den"}], "energy_rate": 0}
+    left = [
+        f["feature"] for f in ah.features_not_set_up({**advice_only, "fan_mode": "hvac_fan", "door_window_sensors": []})
+    ]
+    assert left == ["doors_windows", "whole_house_fan", "room_steering", "cost_estimate"]

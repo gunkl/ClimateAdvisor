@@ -7,7 +7,7 @@ const { test, expect } = require('@playwright/test');
 //  - the chart's last point only when the sensor has no reading now (its tooltip says when it was logged);
 //  - the first draw (no chart data yet) and the later draws show the same cards with the same values;
 //  - a status refresh brings a new reading with no new chart row;
-//  - the outdoor card's "the weather service says" is the payload's figure for this hour.
+//  - the outdoor card's "Forecast" line is the payload's figure for this hour.
 
 const SENSORS = [
   { id: 'climate.hall', name: 'Hallway', role: 'thermostat', role_code: 'thermostat', role_msg: { key: 'status.sensor_role.thermostat', params: {} }, primary: true },
@@ -113,6 +113,6 @@ test.describe('Status sensor cards show the reading now (Issue #1870)', () => {
     await route(page, st);
     await page.goto('/new_dashboard.html');
     await chartLoaded(page);
-    await expect(page.locator('#status-outdoor-vs-service')).toContainText('The weather service says 50.0°F, 2.2° warmer than your outdoor sensor');
+    await expect(page.locator('#status-outdoor-forecast')).toContainText('Forecast 50.0°F');
   });
 });

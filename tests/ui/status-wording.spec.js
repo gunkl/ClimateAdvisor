@@ -50,25 +50,19 @@ async function openNew(page, u, sensors) {
   await routeAll(page, u, sensors);
   await page.goto('/new_dashboard.html');
   await page.waitForSelector('#status-card-outdoor');
-  await page.waitForFunction(() => /says/.test((document.querySelector('#status-card-outdoor') || {}).textContent || ''), null, { timeout: 8000 });
+  await page.waitForFunction(() => /Forecast/.test((document.querySelector('#status-card-outdoor') || {}).textContent || ''), null, { timeout: 8000 });
 }
 // A line that is only a state word (or "Name: state") says nothing about what it is.
 const BARE = /^(?:[\w ()]+:\s*)?(active|inactive|idle|off|on|running|disabled|unknown|enabled|low|medium|high|true|false)$/i;
 
 test.describe('Status wording helpers (Issue #1399)', () => {
   for (const pg of [{ name: 'new dashboard', open: openNew, words: 'ND.statusWords' }]) {
-    test(`${pg.name}: a gap is worded warmer / cooler / matches, in °F and °C`, async ({ page }) => {
+    test(`${pg.name}: the forecast line (Issue #1939) and the trend, in °F and °C`, async ({ page }) => {
       await pg.open(page, F);
       const out = await page.evaluate((w) => {
         const W = eval(w);
         return [
-          W.saysVs('Weather service', 54.0, 47.8, '°F', 'your sensor'),
-          W.saysVs('Weather service', 45.0, 47.8, '°F', 'your sensor'),
-          W.saysVs('Weather service', 48.2, 47.8, '°F', 'your sensor'),
-          W.saysVs('Weather service', 12.2, 8.8, '°C', 'your sensor'),
-          W.saysVs('Weather service', 7.2, 8.8, '°C', 'your sensor'),
-          W.saysVs('Weather service', 8.6, 8.8, '°C', 'your sensor'),
-          W.saysVs('Weather service', 48.3, 47.8, '°F', 'your sensor'),
+          W.forecastLine(54.0, null, '°F'), W.forecastLine(54.0, 51.3, '°F'), W.forecastLine(12.2, 11.0, '°C'),
           W.trendWords('warming', 3), W.trendWords('cooling', 1.7), W.trendWords('stable', 1),
           // the new dashboard branches on the payload's codes
           ...(w === 'ND.statusWords' ? [
@@ -87,14 +81,8 @@ test.describe('Status wording helpers (Issue #1399)', () => {
         ];
       }, pg.words);
       expect(out).toEqual([
-        'Weather service says 54.0°F, 6.2° warmer than your sensor',
-        'Weather service says 45.0°F, 2.8° cooler than your sensor',
-        'Weather service says 48.2°F, matches your sensor',
-        'Weather service says 12.2°C, 3.4° warmer than your sensor',
-        'Weather service says 7.2°C, 1.6° cooler than your sensor',
-        'Weather service says 8.6°C, matches your sensor',
-        'Weather service says 48.3°F, 0.5° warmer than your sensor',
-        '↑ Tomorrow 3.0° warmer than today', '↓ Tomorrow 1.7° cooler than today', '→ Tomorrow about the same as today',
+        'Forecast 54.0°F', 'Forecast 54.0°F · corrected 51.3°F', 'Forecast 12.2°C · corrected 11.0°C',
+        '↑ Tomorrow 3.0° warmer', '↓ Tomorrow 1.7° cooler', '→ Tomorrow about the same',
         'following today’s plan', 'following the away plan', 'cooling with outside air (nat-vent)', 'paused, not changing the thermostat',
         'Whole-house fan is off', 'HVAC fan is running (manual override)', 'Whole-house fan should be running (not confirmed yet)',
       ]);
@@ -120,8 +108,8 @@ test.describe('Status wording helpers (Issue #1399)', () => {
 test.describe('Outdoor card and reading cards (Issue #1399)', () => {
   for (const u of [F, C]) {
     const sym = u.unit === 'celsius' ? '°C' : '°F';
-    const want = u.unit === 'celsius' ? 'The weather service says 12.2°C, 3.4° warmer than your outdoor sensor' : 'The weather service says 54.0°F, 6.2° warmer than your outdoor sensor';
-    test(`new dashboard outdoor card, ${sym}: the gap reads as a gap`, async ({ page }) => {
+    const want = u.unit === 'celsius' ? 'Forecast 12.2°C' : 'Forecast 54.0°F';
+    test(`new dashboard outdoor card, ${sym}: one short forecast line (Issue #1939)`, async ({ page }) => {
       await openNew(page, u);
       const card = page.locator('#status-card-outdoor');
       await expect(card.locator('.v')).toHaveText(u.outdoor.toFixed(1) + sym);
@@ -129,7 +117,6 @@ test.describe('Outdoor card and reading cards (Issue #1399)', () => {
       const txt = await card.innerText();
       // No negative number with a degree sign anywhere on the card (the gap is never shown like a reading).
       expect(txt).not.toMatch(/[−-]\s*\d+(\.\d+)?\s*°/);
-      expect(await card.locator('.n', { hasText: 'weather service says' }).getAttribute('title')).toContain('not a temperature');
     });
   }
 
@@ -138,10 +125,10 @@ test.describe('Outdoor card and reading cards (Issue #1399)', () => {
     const lines = await page.$$eval('#status-grid .tile .n, #status-grid .tile .v', (els) => els.map((e) => e.innerText.trim()).filter(Boolean));
     expect(lines.filter((l) => BARE.test(l))).toEqual([]);
     await expect(page.locator('#status-hvac-line')).toHaveText('Heating to 68°F · idle now');
-    await expect(page.locator('#status-automation-line')).toHaveText('Climate Advisor: following today’s plan');
+    await expect(page.locator('#status-automation-line')).toHaveCount(0); // following the plan: CA next says it (Issue #1939)
     await expect(page.locator('#status-card-today .v')).toHaveText('Warm');
     await expect(page.locator('#status-card-today .badge')).toHaveCount(0);
-    await expect(page.locator('#status-card-today')).toContainText('Tomorrow 3.0° warmer than today');
+    await expect(page.locator('#status-card-today')).toContainText('Tomorrow 3.0° warmer');
     await expect(page.locator('#status-card-doors')).toContainText('Whole-house fan is off');
     await expect(page.locator('#status-card-doors')).toContainText('HVAC fan is running');
     await expect(page.locator('#status-card-doors')).toContainText('The remote set the fan speed to low');

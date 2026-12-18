@@ -69,6 +69,7 @@ def test_marker_names_a_real_tag_format():
 def test_workflow_regenerates_all_screenshots_auto_merges_and_files_issues():
     wf = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "docs-refresh.yml").read_text()
     assert "tools/docs_screenshots/payloads.py" in wf and "tools/docs_screenshots/shoot.cjs" in wf
+    assert "tools/docs_screenshots/assistant_demo.py" in wf and "tools/docs_screenshots/assistant_demo.cjs" in wf
     assert "gh pr merge" in wf and "--auto" in wf  # owner rule 2026-12-18: merges itself once CI passes
     assert "gh issue create" in wf and "Bash(gh issue create:*)" in wf  # failures and attention items become issues
     assert "issues: write" in wf

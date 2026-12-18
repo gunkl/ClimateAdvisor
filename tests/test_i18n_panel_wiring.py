@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.climate_advisor import _panel_asset_bytes, i18n
+from custom_components.climate_advisor import _panel_asset_hash, i18n
 from custom_components.climate_advisor.api import ClimateAdvisorStatusView
 from tools.sim_harness.build_coordinator import build_headless_multi_zone
 
@@ -34,26 +34,35 @@ def _frontend_copy(tmp_path: Path) -> Path:
 
 def test_panel_hash_input_changes_when_a_catalog_file_changes(tmp_path):
     fe = _frontend_copy(tmp_path)
-    before = _panel_asset_bytes(fe)
-    assert _panel_asset_bytes(fe) == before  # stable across reads (sorted walk)
+    before = _panel_asset_hash(fe)
+    assert _panel_asset_hash(fe) == before  # stable across reads (sorted walk)
     (fe / "i18n" / "common" / "de.json").write_text('{"common.x":"Ix"}', encoding="utf-8")
-    assert _panel_asset_bytes(fe) != before
+    assert _panel_asset_hash(fe) != before
 
 
 def test_panel_hash_input_changes_when_a_catalog_file_is_added_or_the_runtime_changes(tmp_path):
     fe = _frontend_copy(tmp_path)
-    before = _panel_asset_bytes(fe)
+    before = _panel_asset_hash(fe)
     (fe / "i18n" / "common" / "fr.json").write_text("{}", encoding="utf-8")
-    added = _panel_asset_bytes(fe)
+    added = _panel_asset_hash(fe)
     assert added != before
     (fe / "i18n.js").write_text("// changed", encoding="utf-8")
-    assert _panel_asset_bytes(fe) != added
+    assert _panel_asset_hash(fe) != added
 
 
-def test_panel_hash_covers_the_real_runtime_files():
-    data = _panel_asset_bytes(FE)
-    assert (FE / "i18n.js").read_bytes() in data
-    assert (FE / "intl-messageformat.iife.js").read_bytes() in data
+def test_panel_hash_covers_the_real_runtime_files(tmp_path):
+    """Issue #1934: the hash covers every frontend file, so a changed i18n runtime changes it (real folder copy)."""
+    import shutil
+
+    fe = tmp_path / "frontend"
+    shutil.copytree(FE, fe)
+    before = _panel_asset_hash(fe)
+    assert before == _panel_asset_hash(FE)
+    for name in ("i18n.js", "intl-messageformat.iife.js"):
+        (fe / name).write_bytes((FE / name).read_bytes() + b"\n")
+        assert _panel_asset_hash(fe) != before, name
+        (fe / name).write_bytes((FE / name).read_bytes())
+    assert _panel_asset_hash(fe) == before
 
 
 def test_status_payload_carries_the_backend_language():

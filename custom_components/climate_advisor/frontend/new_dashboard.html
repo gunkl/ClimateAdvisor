@@ -6,7 +6,35 @@
 <title data-i18n="dashboard.core.page_title">Climate Advisor</title>
 <!-- Issue #1230 R5: the dashboard. Every call below is an
      existing read endpoint or a POST the REST API documents. Scripts are plain files in this folder (no CDN). -->
-<link rel="stylesheet" href="chart_v2.css">
+<!-- Issue #1934: every local script and stylesheet carries this page's ?v= (the panel's hash of every frontend file), so an
+     update fetches the new files together and the browser never runs a new page with an older cached script. CAPage.script()
+     and CAPage.style() write an ordinary blocking tag right where they are called, so files still load and run in the order
+     written. Opened without ?v= the files load unversioned. The same loader is on every page (tests/test_page_versions_1934.py). -->
+<script>
+(function () {
+  var m = /[?&]v=([\w.-]{1,64})(?=&|$)/.exec(location.search), v = m ? m[1] : '';
+  // v goes into the written tags unescaped, so only letters, digits, '_', '.' and '-' are taken (else no version).
+  // A page or file address with this page's version added to its query (before any #hash); unchanged without a version
+  function url(path) {
+    if (!v) return path;
+    var i = path.indexOf('#'), h = i < 0 ? '' : path.slice(i);
+    path = i < 0 ? path : path.slice(0, i);
+    return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(v) + h;
+  }
+  // document.write only while the page is still being parsed: called later it would wipe the page, so it refuses
+  function write(tag) {
+    if (document.readyState !== 'loading') throw new Error('CAPage: files load only while the page is parsed');
+    document.write(tag);
+  }
+  window.CAPage = {
+    v: v,
+    url: url,
+    script: function (name) { write('<script src="' + url(name) + '"><\/script>'); },
+    style: function (name) { write('<link rel="stylesheet" href="' + url(name) + '">'); }
+  };
+})();
+</script>
+<script>CAPage.style('chart_v2.css');</script>
 <style>
   :root {
     --bg: #f6f6f4; --panel: #ffffff; --ink: #0b0b0b; --ink2: #52514e; --muted: #6b6a66;
@@ -574,23 +602,23 @@
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
 <!-- Issue #1341: i18n runtime first (FormatJS, then CAI18N). Catalogs: i18n/ (docs/i18n-spec.md). -->
-<script src="intl-messageformat.iife.js"></script>
-<script src="i18n.js"></script>
-<script>CAI18N.init({});</script>
-<script src="hammer.min.js"></script>
-<script src="chart.umd.min.js"></script>
-<script src="chartjs-plugin-zoom.min.js"></script>
-<script src="chart_v2.js"></script>
-<script src="pa_view.js"></script>
-<script src="ca_warn.js"></script>
-<script src="nd_core.js"></script>
-<script src="nd_night_card.js"></script>
-<script src="nd_status.js"></script>
-<script src="nd_analysis.js"></script>
-<script src="ca_rooms_view.js"></script>
-<script src="nd_rooms.js"></script>
-<script src="nd_debug.js"></script>
-<script src="nd_settings.js"></script>
+<script>CAPage.script('intl-messageformat.iife.js');</script>
+<script>CAPage.script('i18n.js');</script>
+<script>CAI18N.init({ version: CAPage.v });</script>
+<script>CAPage.script('hammer.min.js');</script>
+<script>CAPage.script('chart.umd.min.js');</script>
+<script>CAPage.script('chartjs-plugin-zoom.min.js');</script>
+<script>CAPage.script('chart_v2.js');</script>
+<script>CAPage.script('pa_view.js');</script>
+<script>CAPage.script('ca_warn.js');</script>
+<script>CAPage.script('nd_core.js');</script>
+<script>CAPage.script('nd_night_card.js');</script>
+<script>CAPage.script('nd_status.js');</script>
+<script>CAPage.script('nd_analysis.js');</script>
+<script>CAPage.script('ca_rooms_view.js');</script>
+<script>CAPage.script('nd_rooms.js');</script>
+<script>CAPage.script('nd_debug.js');</script>
+<script>CAPage.script('nd_settings.js');</script>
 <script>ND.start();</script>
 </body>
 </html>

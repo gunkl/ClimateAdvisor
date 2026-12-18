@@ -809,8 +809,8 @@ def test_no_external_resources_and_no_chart_library():
     # R6fe: Status carries R2's chart (the bundled Chart.js, hammer and zoom plugin; no CDN); the Night card stays plain SVG
     assert "chart.umd" not in JS["nd_night_card.js"] and "Chart(" not in JS["nd_night_card.js"]
     for lib in ("hammer.min.js", "chart.umd.min.js", "chartjs-plugin-zoom.min.js"):
-        assert f'<script src="{lib}"></script>' in HTML
-    for name in re.findall(r'<script src="([^"]+)"', HTML):
+        assert f"<script>CAPage.script('{lib}');</script>" in HTML
+    for name in re.findall(r"<script>CAPage\.script\('([^']+)'\);</script>", HTML):
         assert (FE / name).exists(), name
 
 
@@ -951,8 +951,10 @@ def test_analysis_draws_the_shared_accuracy_view_in_the_card_1497():
     """Issue #1497: the full Prediction accuracy view (chart, tiles, "How each model has scored") on the Analysis tab,
     drawn by the same pa_view.js the stand-alone page mounts, straight into the card (no frame, Issue #1491). Behaviour:
     tests/ui/accuracy-analysis-tab-1497.spec.js."""
-    assert HTML.index('<script src="chartjs-plugin-zoom.min.js">') < HTML.index('<script src="pa_view.js">')
-    assert HTML.index('<script src="pa_view.js">') < HTML.index('<script src="nd_analysis.js">')
+    assert HTML.index("<script>CAPage.script('chartjs-plugin-zoom.min.js');") < HTML.index(
+        "<script>CAPage.script('pa_view.js');"
+    )
+    assert HTML.index("<script>CAPage.script('pa_view.js');") < HTML.index("<script>CAPage.script('nd_analysis.js');")
     card = HTML[HTML.index('<details id="an-d-acc">') : HTML.index("</details>", HTML.index('<details id="an-d-acc">'))]
     assert 'id="an-pa-view"' in card and "<iframe" not in card
     js = JS["nd_analysis.js"]
@@ -1155,8 +1157,8 @@ def test_status_tab_is_assembled_from_the_shared_parts():
     at = [HTML.index(o) for o in order]
     assert at == sorted(at)
     # the chart is the shared module: one implementation for both pages, no copy of its code here
-    assert '<script src="chart_v2.js"></script>' in HTML
-    assert '<link rel="stylesheet" href="chart_v2.css">' in HTML
+    assert "<script>CAPage.script('chart_v2.js');</script>" in HTML
+    assert "<script>CAPage.style('chart_v2.css');</script>" in HTML
     assert "new Chart(" not in status and "new Chart(" not in HTML and "new Chart(" in CHART_JS
     assert "CAChartV2.init" in status and "CAChartV2.mountPlan" in status and "CAChartV2.loadTimeline" in status
     # the readings and the next lines come from the status payload (the timeline is authoritative for them since R3b)

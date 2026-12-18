@@ -80,7 +80,8 @@ function boot(opts = {}) {
     fetch: async (url) => {
       fetched.push(url);
       const prefix = ORIGIN + '/climate_advisor/frontend/';
-      const file = url.startsWith(prefix) ? path.join(FRONTEND, url.slice(prefix.length)) : '';
+      const rel = url.startsWith(prefix) ? url.slice(prefix.length).split('?')[0] : '';
+      const file = rel ? path.join(FRONTEND, rel) : '';
       if (!file || !fs.existsSync(file)) return { ok: false, status: 404, json: async () => ({}) };
       return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(file, 'utf8')) };
     },
@@ -192,7 +193,8 @@ await check('the files load once, in order, from the card\'s own folder with its
   await flush();
   const base = ORIGIN + '/climate_advisor/frontend/';
   assert.deepEqual(page.loads, ['intl-messageformat.iife.js', 'i18n.js', 'ca_warn.js', 'ca_rooms_view.js'].map((f) => base + f + '?v=1.0.58'));
-  assert.deepEqual(page.fetched, [base + 'i18n/index.json', base + 'i18n/dashboard/en.json', base + 'i18n/common/en.json']);
+  // Issue #1934: the catalogs carry the card's version too, so an update never shows a stale translation
+  assert.deepEqual(page.fetched, ['i18n/index.json', 'i18n/dashboard/en.json', 'i18n/common/en.json'].map((f) => base + f + '?v=1.0.58'));
   assert.deepEqual(page.htmlAttrs, [], 'the card never changes Home Assistant\'s own <html lang/dir>');
   // a second card on the same page loads nothing again
   makeCard(page, { type: 'custom:climate-advisor-rooms-card', entry_id: ZONE }, fakeHass());
@@ -207,7 +209,7 @@ await check('the catalog follows Home Assistant\'s language (de, zh-TW to zh-Han
     const card = makeCard(page, { type: 'custom:climate-advisor-rooms-card', entry_id: ZONE },
       fakeHass({ locale: { language: hassLang }, language: hassLang }));
     await flush();
-    const cats = page.fetched.filter((u) => u.includes('/i18n/dashboard/')).map((u) => u.split('/').pop());
+    const cats = page.fetched.filter((u) => u.includes('/i18n/dashboard/')).map((u) => u.split('?')[0].split('/').pop());
     assert.deepEqual(cats, want ? ['en.json', want + '.json'] : ['en.json'], hassLang);
     assert.equal(page.sb.CAI18N.lang, want || 'en');
     const title = catalog(want || 'en')['dashboard.rooms.title'];

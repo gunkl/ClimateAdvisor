@@ -26,10 +26,10 @@ PLAN = _block("// ---- plan: the operation timeline (R3)", "  function init(host
 
 
 def test_one_chart_module_serves_the_page():
-    assert '<script src="chart_v2.js"></script>' in NEW
-    assert '<link rel="stylesheet" href="chart_v2.css">' in NEW
+    assert "<script>CAPage.script('chart_v2.js');</script>" in NEW
+    assert "<script>CAPage.style('chart_v2.css');</script>" in NEW
     for lib in ("hammer.min.js", "chart.umd.min.js", "chartjs-plugin-zoom.min.js"):
-        assert f'<script src="{lib}"></script>' in NEW
+        assert f"<script>CAPage.script('{lib}');</script>" in NEW
     # the chart code lives in the module only: the page builds no Chart and draws no dataset itself
     assert "new Chart(" not in NEW
     assert MOD.count("new Chart(") == 2  # indoor and outdoor

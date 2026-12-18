@@ -97,7 +97,9 @@ def test_the_shared_helper_exists_and_escapes_its_text() -> None:
     assert "ND.warnMark = function () { return window.CAWarn.mark(); };" in core
     assert "ND.warnIcon = function (text) { return window.CAWarn.icon(text); };" in core
     html = (FRONTEND / "new_dashboard.html").read_text(encoding="utf-8")
-    assert html.index('<script src="ca_warn.js"></script>') < html.index('<script src="nd_core.js"></script>')
+    assert html.index("<script>CAPage.script('ca_warn.js');</script>") < html.index(
+        "<script>CAPage.script('nd_core.js');</script>"
+    )
     helper = _js()["ca_warn.js"]
     wrap = _between(helper, "function wrap(", "var CAWarn")
     assert '<button type="button" class="wi-btn"' in wrap and "aria-describedby" in wrap

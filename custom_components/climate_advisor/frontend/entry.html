@@ -10,11 +10,39 @@
      #settings/... still land). The classic dashboard was removed (Issue #1762): an old '?classic=1' is dropped from the
      query, and the 'climate_advisor_dashboard' choice an older version stored in this browser is ignored. -->
 <style>html,body{margin:0;background:Canvas;color:CanvasText;font:14px system-ui,sans-serif}p{padding:16px}</style>
+<!-- Issue #1934: every local script and stylesheet carries this page's ?v= (the panel's hash of every frontend file), so an
+     update fetches the new files together and the browser never runs a new page with an older cached script. CAPage.script()
+     and CAPage.style() write an ordinary blocking tag right where they are called, so files still load and run in the order
+     written. Opened without ?v= the files load unversioned. The same loader is on every page (tests/test_page_versions_1934.py). -->
+<script>
+(function () {
+  var m = /[?&]v=([\w.-]{1,64})(?=&|$)/.exec(location.search), v = m ? m[1] : '';
+  // v goes into the written tags unescaped, so only letters, digits, '_', '.' and '-' are taken (else no version).
+  // A page or file address with this page's version added to its query (before any #hash); unchanged without a version
+  function url(path) {
+    if (!v) return path;
+    var i = path.indexOf('#'), h = i < 0 ? '' : path.slice(i);
+    path = i < 0 ? path : path.slice(0, i);
+    return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(v) + h;
+  }
+  // document.write only while the page is still being parsed: called later it would wipe the page, so it refuses
+  function write(tag) {
+    if (document.readyState !== 'loading') throw new Error('CAPage: files load only while the page is parsed');
+    document.write(tag);
+  }
+  window.CAPage = {
+    v: v,
+    url: url,
+    script: function (name) { write('<script src="' + url(name) + '"><\/script>'); },
+    style: function (name) { write('<link rel="stylesheet" href="' + url(name) + '">'); }
+  };
+})();
+</script>
 <!-- Issue #1341: i18n runtime first (FormatJS, then CAI18N). This page only redirects, so it sets <html lang>/dir and, only if the
      redirect is still pending after a moment, fetches the dashboard catalog to word the waiting line. The <noscript> line is
      plain English by necessity: with scripts off nothing can translate it. -->
-<script src="intl-messageformat.iife.js"></script>
-<script src="i18n.js"></script>
+<script>CAPage.script('intl-messageformat.iife.js');</script>
+<script>CAPage.script('i18n.js');</script>
 <script>
 (function () {
   // The query without a leftover classic=1 (older bookmarks and links)
@@ -22,17 +50,19 @@
     var q = (search || '').replace(/^\?/, '').split('&').filter(function (p) { return p && p !== 'classic=1'; }).join('&');
     return q ? '?' + q : '';
   }
+  // The query keeps this page's ?v= (Issue #1934), so the dashboard loads its files with the same version
   var target = 'new_dashboard.html' + carryQuery(location.search) + (location.hash || '');
   location.replace(target);
   // the waiting line (normally never seen: replace() leaves this page at once); the timer dies with the page
   setTimeout(function () {
-    if (window.CAI18N) CAI18N.init({ areas: ['dashboard'] }).then(function () { CAI18N.apply(document); });
+    var a = document.getElementById('open-link'); if (a) a.href = target;
+    if (window.CAI18N) CAI18N.init({ areas: ['dashboard'], version: CAPage.v }).then(function () { CAI18N.apply(document); });
   }, 400);
 })();
 </script>
 </head>
 <body>
 <noscript><p><a href="new_dashboard.html">Open Climate Advisor</a></p></noscript>
-<p><span data-i18n="dashboard.entry.opening">Opening Climate Advisor&hellip;</span> <a href="new_dashboard.html" data-i18n="dashboard.entry.new_dashboard">Open Climate Advisor</a></p>
+<p><span data-i18n="dashboard.entry.opening">Opening Climate Advisor&hellip;</span> <a href="new_dashboard.html" id="open-link" data-i18n="dashboard.entry.new_dashboard">Open Climate Advisor</a></p>
 </body>
 </html>

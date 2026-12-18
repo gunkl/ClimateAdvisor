@@ -26,8 +26,15 @@
     cat: {},          // lang -> { key: ICU string }
     compiled: {},     // lang + NUL + key -> IntlMessageFormat instance (or null when it will not parse)
     warned: {},       // one console.warn per missing key
-    base: 'i18n/'
+    base: 'i18n/',
+    version: ''       // Issue #1934: the page's ?v=, added to every catalog address so an update never reads a stale one
   };
+
+  // Issue #1934: a catalog address with the version on it (unchanged without one), so the browser fetches the updated
+  // catalog together with the updated page instead of a copy it cached before the update.
+  function versioned(url) {
+    return state.version ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(state.version) : url;
+  }
 
   function warnOnce(id, msg) {
     if (state.warned[id]) return;
@@ -534,7 +541,7 @@
     if (typeof root.fetch !== 'function') return Promise.resolve(null);
     var ctl = typeof root.AbortController === 'function' ? new root.AbortController() : null;
     var timer = ctl ? root.setTimeout(function () { ctl.abort(); }, FETCH_TIMEOUT_MS) : null;
-    return root.fetch(url, ctl ? { signal: ctl.signal } : undefined).then(function (r) {
+    return root.fetch(versioned(url), ctl ? { signal: ctl.signal } : undefined).then(function (r) {
       if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status));
       return r.json();
     }).then(function (j) {
@@ -642,6 +649,10 @@
     init: function (opts) {
       opts = opts || {};
       if (opts.base) state.base = opts.base;
+      // Issue #1934: the version the catalogs are fetched with. A page passes its own (CAPage.v), the Rooms card the one
+      // on its address; without one, the page's CAPage.v. A later init() (the status language) keeps it.
+      if (opts.version != null) state.version = String(opts.version);
+      else if (!state.version && root.CAPage && root.CAPage.v) state.version = String(root.CAPage.v);
       var hass = getHass();
       CAI18N.locale = (hass && hass.locale) || null;
       setLang(pickLanguage(opts.statusLanguage, opts.language));

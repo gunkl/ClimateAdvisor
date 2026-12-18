@@ -486,8 +486,15 @@
     });
     $('dbg-bt').addEventListener('click', function (e) { if (e.target.id === 'bt-run') loadBacktest($('bt-lead').value, $('bt-range').value); });
     // Issue #1491: same frame, never a new tab (a new tab has no Home Assistant login around it); Back returns here
+    // Issue #1934: the link keeps the dashboard's ?v= (also for a copied or middle-clicked link), so the accuracy page
+    // loads its files with the same version
+    function btHref() {
+      var z = ND.zone, p = 'prediction_accuracy.html' + (z ? '?zone=' + encodeURIComponent(z) : '');
+      return window.CAPage ? window.CAPage.url(p) : p;
+    }
+    $('dbg-bt-link').href = btHref();
     $('dbg-bt-link').addEventListener('click', function () {
-      var z = ND.zone; if (z) this.href = 'prediction_accuracy.html?zone=' + encodeURIComponent(z);
+      this.href = btHref();
       ND.rememberReturnTab('debug');
     });
   }

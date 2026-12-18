@@ -7,7 +7,7 @@ which register to adjust.
 **Radiators and underfloor heating.** This guide is about hand-set registers and vents (forced air). If the zone's
 **Heating system** setting (Configure → Core Settings) is radiators or underfloor, there is no register to open: the
 same offsets mean the room's radiator or floor-loop valve should be turned up or down a little, and the dashboard's
-Rooms panel says so for the heating season ("Turn this room's radiator or floor-loop valve up a little"). The zone's own
+Rooms card says so for the heating season ("Turn this room's radiator or floor-loop valve up a little"). The zone's own
 setting decides this; Climate Advisor never guesses it. Cooling advice keeps the register wording (such homes rarely
 have ducted cooling). The thresholds, the 6-hour minimum and the rule of changing one or two at a time are the same. To have smart radiator valves or floor-loop actuators follow the room sensors automatically, see [Smart radiator valves and floor-loop actuators](room-radiator-valves.md); each demand sensor's `heating_system` attribute (`forced_air`, `radiators` or `underfloor`) says which kind of zone it is.
 
@@ -19,7 +19,11 @@ You need at least one room added under **Configure → Rooms** (see [rooms-spec.
 and how it is checked). The room sensors appear after you reload the zone when Home Assistant asks you to (the
 "reload needed" repair notice). Each zone has its own room list; repeat this for each zone.
 
-If you would rather not build these yourself, the **Rooms** panel on the Climate Advisor dashboard's Analysis tab shows the same offsets (room minus main sensor, only while the system heats or cools, over the last 7 days) and the hours observed. Since 1.0.56 its hints use a different measure: how far each room sits from its own target between heating and cooling runs over the last 7 days (0.5 °F or 0.3 °C or more below: open the register more; above: close it a bit; 6 hours needed). A room that drifts between runs needs a register change even when its offset while the system runs looks fine. The panel also warns when the change could overheat or overcool the room while the system runs (its offset while heating or cooling is already 1.5 °F or 0.8 °C the other way). It appears for any zone with rooms, needs no templates or helpers, and is advice only: Climate Advisor never moves a register or a valve.
+**The easy way: the Rooms card.** The Rooms section on the dashboard's Analysis tab (also a card for any dashboard) does all of this for you, with no templates or helpers. It shows how far each room sits from its own target between heating and cooling runs, over the last 24 hours and 7 days, and suggests the one or two registers to adjust first. It warns when a change would likely make the room too warm or too cold while the system runs.
+
+![The Rooms card: a 24-hour strip per room, the distance from each room's target between heating runs, and which register to adjust first](screenshots/rooms.png)
+
+The rest of this guide builds a similar view yourself from the room sensors. It measures each room against the main sensor *while the system runs*, which is a useful second opinion: a room can drift between runs even when it keeps up while the heat is on.
 
 ## What the room sensors tell you
 

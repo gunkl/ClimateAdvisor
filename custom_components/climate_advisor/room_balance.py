@@ -498,6 +498,50 @@ def steering_now(inputs: SteeringNowInputs, unit: str) -> dict[str, Any]:
     return out
 
 
+# Issue #1939: the Status tab's Room steering card. ``state`` says who steers now in the card's own words: the rooms,
+# the bedroom sensor (sleep), the main sensor (the rooms do not count right now: no room is set for this time, none
+# counts, the fireplace room is left out or the room sensors are not reporting), or paused (something else has the
+# thermostat: automation off, observe only, the thermostat's mode, a window or door, an override, Away, ...).
+STATUS_STEER_ROOMS = "rooms"
+STATUS_STEER_BEDROOM = "bedroom"
+STATUS_STEER_MAIN = "main"
+STATUS_STEER_PAUSED = "paused"
+_STATUS_MAIN_REASONS = frozenset({"no_room_now", "no_room_counts", "fireplace_room", "no_reading"})
+
+
+def status_steering(now: Mapping[str, Any], names: Mapping[str, str], wake_time: str | None) -> dict[str, Any]:
+    """The status payload's ``steering`` (Issue #1939), from ``steering_now`` (already in the display unit).
+
+    ``{state, rooms, push, reading, target, until, reason}``: ``state`` one of ``STATUS_STEER_*``; ``rooms`` the names
+    of the rooms steering (``rooms``), or of the room holding the bedroom sensor (``bedroom``; empty when no room holds
+    it), else empty; ``push`` the thermostat's offset (a difference, + warmer, - cooler) while rooms or the bedroom
+    steer; ``reading`` / ``target`` the steering reading against what it is held to; ``until`` the wake-up time
+    (``"HH:MM:00"``) while the bedroom sensor steers; ``reason`` why the rooms are not steering
+    (``room_steering_live.STEERING_REASONS`` or ``away``), None while they are.
+    """
+    who = now.get("who")
+    reason = now.get("reason")
+    if who == WHO_ROOMS:
+        state = STATUS_STEER_ROOMS
+    elif who == WHO_BEDROOM or reason == "bedroom_sensor":
+        state = STATUS_STEER_BEDROOM
+    elif who != WHO_AWAY and (reason is None or reason in _STATUS_MAIN_REASONS):
+        state = STATUS_STEER_MAIN
+    else:
+        state = STATUS_STEER_PAUSED
+    steering = state in (STATUS_STEER_ROOMS, STATUS_STEER_BEDROOM)
+    ids = [str(i) for i in (now.get("room_ids") or [])] if steering else []
+    return {
+        "state": state,
+        "rooms": [names[i] for i in ids if i in names],
+        "push": now.get("push") if steering else None,
+        "reading": now.get("reading") if steering else None,
+        "target": now.get("target") if steering else None,
+        "until": (now.get("until") or wake_time) if state == STATUS_STEER_BEDROOM else None,
+        "reason": None if steering else (reason or None),
+    }
+
+
 def window_rows(
     window_fn: Callable[[float, float], list[dict[str, Any]] | None],
     raw_fn: Callable[[], list[dict[str, Any]]],

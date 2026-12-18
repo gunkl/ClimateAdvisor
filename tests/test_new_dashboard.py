@@ -76,7 +76,6 @@ DYNAMIC_KEY_FAMILIES = (
     ("dashboard.pa.role.", "pa_view.js", "T('role.' + r)"),
     ("dashboard.status.day_type_", "nd_status.js", "S + group + '_'"),
     ("dashboard.status.occupancy_", "nd_status.js", "S + group + '_'"),
-    ("dashboard.status.treated_", "nd_status.js", "S + group + '_'"),
     # Issue #1665: backend code words looked up with CAI18N.word(prefix, code) / nd_status's word(group, code)
     ("dashboard.analysis.level.", "nd_analysis.js", "CAI18N.word('dashboard.analysis.level.',"),
     ("dashboard.analysis.day_type.", "nd_analysis.js", "CAI18N.word('dashboard.analysis.day_type.',"),

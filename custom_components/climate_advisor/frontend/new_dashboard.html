@@ -163,6 +163,27 @@
   .tile .l { font-size: 12px; color: var(--muted); }
   .tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
   .tile .n { font-size: 12px; color: var(--ink2); }
+  /* Issue #1939: the card is the link (ND.cardLink in nd_core.js). The whole card is one link: a chevron top-right, a
+     hover background and border, the destination's name on hover, the page's focus ring. Never an underlined link. */
+  a.tile-link { position: relative; display: block; color: inherit; text-decoration: none; cursor: pointer; padding-inline-end: 30px;
+    transition: background-color .12s, border-color .12s; }
+  a.tile-link:hover { background: var(--chip); border-color: var(--s1); color: inherit; }
+  a.tile-link:active { transform: translateY(1px); }
+  .go-chev-w { position: absolute; top: 9px; inset-inline-end: 8px; line-height: 0; color: var(--muted); opacity: .65; transition: opacity .12s, color .12s; }
+  a.tile-link:hover .go-chev-w, a.tile-link:focus-visible .go-chev-w { opacity: 1; color: var(--s1); }
+  .go-dest { position: absolute; inset-inline-end: 8px; bottom: 5px; padding: 0 4px; border-radius: 4px; background: var(--chip);
+    font-size: 11px; color: var(--s1); opacity: 0; pointer-events: none; transition: opacity .12s; }
+  a.tile-link:hover .go-dest, a.tile-link:focus-visible .go-dest { opacity: 1; }
+  /* the section a card link opened flashes once */
+  .go-flash { animation: go-flash 1.8s ease-out; }
+  @keyframes go-flash { 0%, 35% { box-shadow: 0 0 0 3px var(--s1); } 100% { box-shadow: 0 0 0 3px transparent; } }
+  /* the Room steering card: the Rooms section's steering bar while rooms or the bedroom steer, and the push arrow */
+  .tile.steer-on::before { content: ""; position: absolute; inset-inline-start: 0; top: 10px; bottom: 10px; width: 4px;
+    border-start-end-radius: 3px; border-end-end-radius: 3px; background: var(--s1); }
+  .push { font-weight: 650; white-space: nowrap; }
+  .push.up { color: var(--heat); }
+  .push.down { color: var(--s1); }
+  #status-grid #status-card-steering .v { font-size: 17px; line-height: 22px; padding-block: 3px; overflow-wrap: anywhere; }
   /* Issue #1399: the Status reading cards' big values share one line per row: every header takes exactly two lines
      (longer names end in an ellipsis; the full name is the header's tooltip). */
   #status-grid .tile .l { line-height: 16px; height: 32px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
@@ -268,9 +289,6 @@
   .more > details > summary .sum b { color: var(--ink); font-weight: 600; }
   .more > details > .body { padding-block: 8px 2px; padding-inline: 24px 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .sub-h { font-size: 13px; font-weight: 600; margin: 4px 0 0; }
-  .tiles.kpi a.tile { color: inherit; text-decoration: none; display: block; }
-  .tiles.kpi a.tile:hover { border-color: var(--s1); }
-  .tiles.kpi a.tile .go { color: var(--s1); }
   .plain-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; font-size: 13px; max-width: 760px; }
   .plain-list > div { padding: 6px 0; border-top: 1px solid var(--rule); }
   .plain-list > div:nth-child(-n+2) { border-top: 0; }
@@ -350,7 +368,7 @@
 <main>
   <!-- ============ Status: what is happening now, and what do I need to do? ============ -->
   <div id="panel-status" class="panel-tab" role="tabpanel" aria-labelledby="tab-btn-status" tabindex="0">
-    <div class="status-next" aria-label="What to do next" data-i18n-attr="aria-label:dashboard.core.next_label">
+    <div class="status-next" id="status-next" aria-label="What to do next" data-i18n-attr="aria-label:dashboard.core.next_label">
       <div class="tile"><div class="l" data-i18n="dashboard.core.for_you">For you</div><div class="v" id="status-for-you">…</div></div>
       <div class="tile"><div class="l" data-i18n="dashboard.core.ca_next">CA next</div><div class="v" id="status-ca-next">…</div><div class="n" id="status-ca-next-time"></div></div>
     </div>
@@ -444,7 +462,7 @@
     <div class="sub" data-i18n="dashboard.core.analysis_intro">Is it working, and what should you do?</div>
     <div class="tiles kpi" id="an-kpis" aria-label="Headline numbers" data-i18n-attr="aria-label:dashboard.core.analysis_kpis_label"></div>
 
-    <section class="card" aria-labelledby="an-sug-h">
+    <section class="card" id="analysis-suggestions" aria-labelledby="an-sug-h">
       <h2 id="an-sug-h" data-i18n="dashboard.core.analysis_suggestions">Suggestions</h2>
       <div id="an-suggestions"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
     </section>
@@ -541,7 +559,7 @@
     </div>
     <div id="dbg-groups" class="cols"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
 
-    <section class="card" aria-labelledby="dbg-ev-h">
+    <section class="card" id="debug-events" aria-labelledby="dbg-ev-h">
       <div class="card-head">
         <h2 id="dbg-ev-h"><span data-i18n="dashboard.core.debug_events">Event log</span> <span class="sub" id="dbg-ev-count"></span></h2>
         <span class="row">

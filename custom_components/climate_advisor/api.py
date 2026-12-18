@@ -101,7 +101,7 @@ from .humidity_facts import humid_overcool_enabled
 from .indoor_temp import settings_row_applies
 from .learning import SUGGESTION_KEYS
 from .remote_offset import RemoteOffsetState, remote_offset_view_for
-from .rooms import bedroom_room_id
+from .rooms import bedroom_room_id, stored_rooms
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -550,6 +550,26 @@ def _steering_card_inputs(coordinator: Any) -> room_steering_live.SteeringCardIn
         return None
 
 
+def _status_steering_payload(coordinator: Any, unit: str) -> dict | None:
+    """The status payload's ``steering`` (Issue #1939): who steers the thermostat now, for the Status tab's Room
+    steering card, or None when the zone has no room that can steer (the card is hidden).
+
+    Built from the same live reads as the Rooms payload's ``steering_now`` (the steering snapshot, the engine's
+    steering loop and who it says steers, the occupancy), all on the loop and cheap: no chart log is read."""
+    steering = _steering_card_inputs(coordinator)
+    if steering is None:
+        return None
+    try:
+        cfg = coordinator.config if isinstance(coordinator.config, Mapping) else {}
+        wake_time = normalize_schedule_time(schedule_time(cfg, CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES[CONF_WAKE_TIME]))
+        now = room_balance.steering_now(_steering_now_inputs(coordinator, steering, wake_time), unit)
+        names = {str(r["id"]): str(r.get("name") or r["id"]) for r in stored_rooms(cfg)}
+        return room_balance.status_steering(now, names, wake_time)
+    except Exception:  # noqa: BLE001 - a display field never breaks the status body
+        _LOGGER.debug("status steering unavailable", exc_info=True)
+        return None
+
+
 def _thermal_learning_payload(coordinator: Any) -> dict | None:
     """``coordinator.thermal_learning_status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
     return _live_status_payload(coordinator, "thermal_learning_status")
@@ -842,6 +862,9 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "ca_target_heat": display_temp(_ca_target_heat, unit),
                 "ca_target_cool": display_temp(_ca_target_cool, unit),
                 "remote_offset": _remote_offset,
+                # Issue #1939: who steers the thermostat now (rooms, the bedroom sensor, the main sensor, or paused
+                # and why), for the Status tab's Room steering card; None when the zone has no room that can steer.
+                "steering": _status_steering_payload(coordinator, unit),
                 # Issue #1691: the humid-air guard's line while it blocks fan starts (None otherwise)
                 "humid_air_guard": humid_air_view(ae, unit, _lang),
                 # Issue #1867: the "Outdoor air not suitable" line while the zone's entity is on (None otherwise)

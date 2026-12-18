@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { loadRuntime, FRONTEND } from './i18n_node_shim.mjs';
+import { loadRuntime, FRONTEND, coreHelpers } from './i18n_node_shim.mjs';
 
 let n = 0;
 async function check(name, fn) {
@@ -56,7 +56,7 @@ async function bootAnalysis(payloads, status, lang) {
     },
   };
   const sb = rt.sandbox;
-  sb.ND = ND; sb.CAI18N = rt.CAI18N;
+  Object.assign(ND, coreHelpers(sb)); sb.ND = ND; sb.CAI18N = rt.CAI18N;
   sb.document = { getElementById: ND.$, querySelectorAll: () => [], createElement: () => sink(), addEventListener() {}, hidden: false,
     documentElement: { getAttribute: () => 'ltr' }, body: sink() };
   sb.window = sb; sb.setInterval = () => 0; sb.clearInterval = () => {}; sb.Blob = function () {}; sb.URL = { createObjectURL: () => '' };
@@ -92,12 +92,18 @@ const PS = {
 await check('five headline tiles; comfort over the last 14 days; the promises tile opens its row on this page', async () => {
   const { els } = await bootAnalysis({ learning: LEARNING }, { promise_summary: PS });
   const html = els['an-kpis'].innerHTML;
-  assert.equal((html.match(/class="tile"/g) || []).length, 5, html);
+  assert.equal((html.match(/class="tile tile-link"/g) || []).length, 5, html);
   const text = plain(html);
   assert.match(text, /Comfort score, last 14 days 70% of the time in your comfort range · 20 days recorded/, text);
   assert.match(text, /Runtime per day 90 min heating and cooling, last 14 days · fan only 12 min/, text);
-  assert.match(html, /<a class="tile" href="#an-d-prom" data-open="an-d-prom"/, html);
-  assert.match(text, /Promises missed 4 last 30 days · see which/, text);
+  // Issue #1939: every tile is one link to its detail (the shared ND.cardLink)
+  assert.match(html, /<a class="tile tile-link" id="an-kpi-promises" href="#analysis\/an-d-prom" data-go-tab="analysis" data-go="an-d-prom"/, html);
+  assert.match(html, /id="an-kpi-comfort" href="#analysis\/an-d-days"/, html);
+  assert.match(html, /id="an-kpi-window" href="#analysis\/an-d-days"/, html);
+  assert.match(html, /id="an-kpi-runtime" href="#analysis\/an-d-ran"/, html);
+  assert.match(html, /id="an-kpi-manual" href="#debug\/debug-events" data-go-tab="debug" data-go="debug-events" data-go-filter="manual"/, html);
+  assert.match(text, /Promises missed 4 last 30 days Promises missed Opens Promises missed on the Analysis tab/, text);
+  assert.doesNotMatch(text, /see which/, 'the whole tile is the link: no link words in it');
   assert.doesNotMatch(text, /Prediction error/, 'the 4 h miss moved to the Prediction accuracy row');
 });
 
@@ -196,7 +202,7 @@ async function bootRooms(status) {
     on() {}, api: async () => ({}),
   };
   const sb = rt.sandbox;
-  sb.ND = ND; sb.window = sb; sb.CAI18N = rt.CAI18N;
+  Object.assign(ND, coreHelpers(sb)); sb.ND = ND; sb.window = sb; sb.CAI18N = rt.CAI18N;
   for (const f of ['ca_warn.js', 'ca_rooms_view.js', 'nd_rooms.js']) vm.runInContext(fs.readFileSync(path.join(FRONTEND, f), 'utf8'), sb, { filename: f });
   return ND.rooms;
 }

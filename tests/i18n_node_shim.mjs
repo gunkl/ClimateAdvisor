@@ -37,3 +37,17 @@ export function loadRuntime(opts = {}) {
   }
   return { CAI18N: sandbox.CAI18N, attrs, warns, sandbox };
 }
+
+// Issue #1939: the shell's shared helpers (ND.cardLink, the card-is-the-link markup, and ND.setHtml) taken from the
+// shipped nd_core.js, for tests that stub the rest of the shell (ND) around one tab's file. Runs ca_warn.js and
+// nd_core.js in the given runtime sandbox and puts back whatever ND the sandbox had.
+export function coreHelpers(sandbox) {
+  const prev = sandbox.ND;
+  if (!sandbox.addEventListener) sandbox.addEventListener = () => {};
+  for (const f of ['ca_warn.js', 'nd_core.js']) {
+    vm.runInContext(fs.readFileSync(path.join(FRONTEND, f), 'utf8'), sandbox, { filename: f });
+  }
+  const core = sandbox.ND;
+  sandbox.ND = prev;
+  return { cardLink: core.cardLink, setHtml: core.setHtml };
+}

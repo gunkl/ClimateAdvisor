@@ -84,11 +84,6 @@
   }
   // a row of the More detail card: its one-line summary (plain text)
   function setSum(id, text) { var el = $(id); if (el) el.textContent = text || ''; }
-  function openRow(id) {
-    var d = $(id); if (!d) return;
-    d.open = true;
-    if (d.scrollIntoView) d.scrollIntoView({ block: 'start' });
-  }
 
   // ---------- headline numbers ----------
   function cq24() {
@@ -97,29 +92,33 @@
   }
   function renderKpis() {
     var L = D.learning, host = $('an-kpis');
-    if (!L) { host.innerHTML = '<div class="tile"><div class="l">' + esc(T('kpi.headline')) + '</div><div class="err">' + esc(D.errs[0] || T('kpi.no_data')) + '</div></div>'; return; }
+    if (!L) { ND.setHtml(host, '<div class="tile"><div class="l">' + esc(T('kpi.headline')) + '</div><div class="err">' + esc(D.errs[0] || T('kpi.no_data')) + '</div></div>'); return; }
     var c = L.compliance || {}, active = c.status === 'active';
     var ps = ND.status && ND.status.promise_summary;
     var today = L.today_record ? L.today_record.manual_overrides || 0 : 0;
     // Issue #1475: every score is over the most recent window_days records (14), not every recorded day
     // never "last 0 days": before any day is recorded the tiles name the 14-day window they will cover
     var wd = c.window_days || Math.min(14, c.days_recorded || 0) || 14;
+    // Issue #1939: each tile is one link to its detail (ND.cardLink): the comfort score and window advice to Days,
+    // runtime to How it ran, manual changes to the Debug tab's event log (showing manual changes), promises missed to
+    // its row, which lists each one.
+    function go(tab, target, placeKey, filter) { return { tab: tab, target: target, place: CAI18N.t(placeKey), filter: filter }; }
+    var days = go('analysis', 'an-d-days', 'dashboard.core.analysis_days');
     var tiles = [
-      { l: T('kpi.comfort_score_days', { wd: wd }), v: active ? pct(c.comfort_score) : '—', n: T('kpi.comfort_note_share', { recorded: c.days_recorded || 0 }), t: T('kpi.comfort_tip', { wd: wd }) },
-      { l: T('kpi.window_advice'), v: active ? pct(c.window_compliance) : '—', n: c.window_compliance_denominator != null ? T('kpi.window_note', { n: c.window_compliance_denominator, wd: wd }) : '' },
-      { l: T('kpi.runtime'), v: active ? mins(c.avg_daily_hvac_runtime_minutes || 0) : '—',
-        n: active && c.avg_daily_thermostat_fan_only_runtime_minutes ? T('kpi.runtime_note_fan', { wd: wd, fan: Math.round(c.avg_daily_thermostat_fan_only_runtime_minutes) }) : T('kpi.runtime_note', { wd: wd }) },
-      { l: T('kpi.manual'), v: active ? ni(c.total_manual_overrides || 0) : '—', n: T('kpi.manual_note', { wd: wd, today: today }) },
-      // Issue #1490: misses over the last 30 days only (older misses age out), not a lifetime total. The tile opens
-      // the Promises missed row, which lists each one.
-      { l: T('kpi.promises'), v: ps ? ni(ps.total_hits || 0) : '0', n: ps && ps.total_hits ? T('kpi.promises_see') : T('kpi.promises_none'),
-        t: T('kpi.promises_tip'), open: 'an-d-prom' }
+      { id: 'an-kpi-comfort', l: T('kpi.comfort_score_days', { wd: wd }), v: active ? pct(c.comfort_score) : '—', n: T('kpi.comfort_note_share', { recorded: c.days_recorded || 0 }), t: T('kpi.comfort_tip', { wd: wd }), go: days },
+      { id: 'an-kpi-window', l: T('kpi.window_advice'), v: active ? pct(c.window_compliance) : '—', n: c.window_compliance_denominator != null ? T('kpi.window_note', { n: c.window_compliance_denominator, wd: wd }) : '', go: days },
+      { id: 'an-kpi-runtime', l: T('kpi.runtime'), v: active ? mins(c.avg_daily_hvac_runtime_minutes || 0) : '—',
+        n: active && c.avg_daily_thermostat_fan_only_runtime_minutes ? T('kpi.runtime_note_fan', { wd: wd, fan: Math.round(c.avg_daily_thermostat_fan_only_runtime_minutes) }) : T('kpi.runtime_note', { wd: wd }),
+        go: go('analysis', 'an-d-ran', 'dashboard.core.analysis_control') },
+      { id: 'an-kpi-manual', l: T('kpi.manual'), v: active ? ni(c.total_manual_overrides || 0) : '—', n: T('kpi.manual_note', { wd: wd, today: today }),
+        go: go('debug', 'debug-events', 'dashboard.core.debug_events', 'manual') },
+      // Issue #1490: misses over the last 30 days only (older misses age out), not a lifetime total.
+      { id: 'an-kpi-promises', l: T('kpi.promises'), v: ps ? ni(ps.total_hits || 0) : '0', n: ps && ps.total_hits ? T('kpi.promises_see') : T('kpi.promises_none'),
+        t: T('kpi.promises_tip'), go: go('analysis', 'an-d-prom', 'dashboard.core.analysis_promises') }
     ];
-    host.innerHTML = tiles.map(function (t) {
-      var inner = '<div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="n">' + esc(t.n) + '</div>';
-      return t.open ? '<a class="tile" href="#' + t.open + '" data-open="' + t.open + '"' + (t.t ? ' title="' + esc(t.t) + '"' : '') + '>' + inner + '</a>'
-        : '<div class="tile"' + (t.t ? ' title="' + esc(t.t) + '"' : '') + '>' + inner + '</div>';
-    }).join('');
+    ND.setHtml(host, tiles.map(function (t) {
+      return ND.cardLink(Object.assign({ id: t.id, title: t.t, html: '<div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="n">' + esc(t.n) + '</div>' }, t.go));
+    }).join(''));
   }
 
   // The primary engine's live 4 h miss (prediction_accuracy over the last 24 h for v4 / v3, already in the user's unit), or null.
@@ -862,11 +861,6 @@
   // ---------- wiring ----------
   function init() {
     $('an-d-acc').addEventListener('toggle', loadAccuracy);
-    // the Promises missed tile opens its row (no page change)
-    $('an-kpis').addEventListener('click', function (e) {
-      var a = e.target.closest('a[data-open]'); if (!a) return;
-      e.preventDefault(); openRow(a.getAttribute('data-open'));
-    });
     $('report-type').addEventListener('change', updateReportType);
     $('run-report-btn').addEventListener('click', function () { return $('report-type').value === 'activity_record' ? runActivity() : runInvestigation(); });
     $('rep-copy').addEventListener('click', function () { var t = repText(); if (t) ND.copy(t); });

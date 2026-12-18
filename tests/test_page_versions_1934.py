@@ -36,7 +36,7 @@ LOADER = """<script>
     if (!v) return path;
     var i = path.indexOf('#'), h = i < 0 ? '' : path.slice(i);
     path = i < 0 ? path : path.slice(0, i);
-    return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + v + h;
+    return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(v) + h;
   }
   // document.write only while the page is still being parsed: called later it would wipe the page, so it refuses
   function write(tag) {
@@ -134,7 +134,8 @@ def test_every_link_to_another_page_carries_the_version(page: Path):
 
 def test_the_loader_refuses_to_write_after_parsing_and_keeps_v_strict():
     assert "if (document.readyState !== 'loading') throw new Error(" in LOADER
-    assert "/[?&]v=([\\w.-]{1,64})(?=&|$)/" in LOADER  # v is written into tags unescaped: no quotes, no '<'
+    assert "/[?&]v=([\\w.-]{1,64})(?=&|$)/" in LOADER  # strict pattern, and encoded again where it is written (CodeQL js/xss)
+    assert "encodeURIComponent(v)" in LOADER
 
 
 def test_local_fetches_and_page_links_in_scripts_carry_the_version():

@@ -63,7 +63,7 @@
     if (!v) return path;
     var i = path.indexOf('#'), h = i < 0 ? '' : path.slice(i);
     path = i < 0 ? path : path.slice(0, i);
-    return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + v + h;
+    return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(v) + h;
   }
   // document.write only while the page is still being parsed: called later it would wipe the page, so it refuses
   function write(tag) {

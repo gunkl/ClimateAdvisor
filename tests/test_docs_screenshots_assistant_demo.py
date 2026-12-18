@@ -4,7 +4,7 @@ tools/docs_screenshots/assistant_demo.py asks the real tools in ``llm.py`` the d
 house and writes the conversation the GIF shows. This runs it into a temporary folder and checks: the five questions in
 order, the tools called are Climate Advisor's own (the right one for each question), every number in a reply is in the
 tools' answers, every fact a reply line names is in them, the replies are short, and the README shows the GIF in its
-own section above "What it does", with the questions.
+own section above "What it does", without repeating the questions.
 """
 
 from __future__ import annotations
@@ -95,6 +95,7 @@ def test_the_readme_shows_the_demo_above_what_it_does() -> None:
     body = readme[section : readme.index("\n## What it does\n")]
     assert "(docs/screenshots/assistant.gif)" in body
     for question in QUESTIONS:
-        assert question in body, f"the README's list of example questions lacks {question!r}"
+        # owner: the GIF shows the questions; a list beside it reads as the only questions it answers
+        assert question not in body, f"the README lists the demo question {question!r} again"
     assert readme.count("(docs/screenshots/assistant.gif)") == 1
     assert (REPO / "docs" / "screenshots" / "assistant.gif").read_bytes()[:6] == b"GIF89a"

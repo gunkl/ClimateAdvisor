@@ -356,7 +356,8 @@ class ExplainSettingTool(Tool):
         query = args.get("setting")
         if not query:
             listed: list[Any] = list(ah.list_settings(texts))
-            return ToolResult(data={"settings": listed, "features": ah.list_guides()})
+            features: list[Any] = list(ah.list_guides())
+            return ToolResult(data={"settings": listed, "features": features})
         found = ah.resolve_query(str(query), texts)
         if found.kind == "none":
             return _error(

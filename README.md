@@ -24,6 +24,10 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 |---|---|
 | ![24-hour temperature chart with the comfort band, the target, the indoor reading and the prediction](docs/screenshots/forecast_24h.png) | ![Analysis tab: comfort score, window advice followed, HVAC runtime, a day-by-day table and what Climate Advisor has learned about the house](docs/screenshots/ai.png) |
 
+**Rooms**
+
+![Rooms: a 24-hour strip per room showing when it was below, in or above its own target, heating runs and which rooms steered the thermostat; how far each room sits from its target between heating runs; and which register to adjust first](docs/screenshots/rooms.png)
+
 ## What it does
 
 - Each morning it classifies the day from the forecast (hot, warm, mild, cool or cold) and sends a short briefing: what it will do, and what you can do, such as opening the windows in the morning.
@@ -34,11 +38,13 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 - Give it an on/off entity that is on while the outdoor air is poor (air quality, pollen, smoke) and it keeps the windows shut and its fan off for outdoor air while it is on. See [Outdoor air not suitable](docs/configuration-options.md#outdoor-air-not-suitable-issue-1867).
 - It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks. After about two weeks it offers suggestions on the Analysis tab.
 - It works with a fireplace or wood stove: while the fire burns it holds heating at your Away range, keeps cooling and its own fans off, and spreads the fire's heat with the furnace blower.
+- It balances your rooms: each room gets its own target, the rooms that matter steer the thermostat, and it tells you which register to open or close. On forced-air systems it learns when running the blower alone evens the house out, and does it for you.
+- It works with a ventilator (ERV or HRV): it learns what the ventilator does to the house and tells you when bringing outdoor air in would save energy.
 - A zone can have two thermostats, for example a boiler and a heat-pump split. You choose which one runs, or both.
 - It warns you when the thermostat, weather source or a sensor stops responding.
 - Turn its Automation switch off and it keeps planning and reporting without sending any commands (observe-only). It also stops sending notifications, apart from fireplace and safety notices.
 
-Optional: away, vacation and guest modes, a bedroom sensor for the night, a main sensor away from the thermostat, per-room temperature sensors that can also steer the thermostat, time-of-use pre-conditioning, a daily energy cost estimate, and an AI Investigator that writes reports through the AI provider you already use in Home Assistant.
+Optional: away, vacation and guest modes, a bedroom sensor for the night, a main sensor away from the thermostat, time-of-use pre-conditioning, a daily energy cost estimate, temperatures and schedules your automations can set, and an AI Investigator that writes reports through the AI provider you already use in Home Assistant.
 
 ### Day types
 
@@ -64,11 +70,19 @@ You can also pick a second engine as a comparison line on the chart; it never co
 
 ### Rooms
 
-Under **Configure → Rooms** you can add up to 10 extra temperature sensors per zone, one per room. After you reload the zone (Home Assistant shows a "reload needed" notice), each room gets a **comfort demand** sensor (`heat_needed`, `cool_needed` or `satisfied`, against the room's own target: the comfort range in force now plus the room's target offset, wider while the room is not in use, and the setback range only while Away or on Vacation; its `target` and `minutes_outside_target` attributes show that target and today's minutes outside it) and a **comfort delta** sensor. Use them to see which rooms are off and to adjust registers by hand or in your own automations. Climate Advisor never moves a register or damper. A room can also be set to steer the thermostat for heating, cooling or both, always, on a schedule, during sleep or while it is in use; it steers for its own target, and when rooms disagree the highest priority wins. The zone then gets entities a damper automation can follow ([Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353)). Each comfort demand sensor also says which heating system the zone has (the `heating_system` attribute: `forced_air`, `radiators` or `underfloor`), so one automation can drive dampers, smart radiator valves or floor-loop actuators. See [rooms-spec](docs/rooms-spec.md), [Balancing manual registers](docs/balancing-manual-registers.md) and [Smart radiator valves and floor-loop actuators](docs/room-radiator-valves.md).
+Add a temperature sensor for each room (up to 10 per zone) under **Configure → Rooms**.
 
-The **Rooms** card on the dashboard's Analysis tab does this comparison for you. For each room it shows the last 24 hours as a strip (below, inside or above the room's own target), the room's 24-hour average, how far it drifts from its own target between heating and cooling runs, and the hours it steered the thermostat. The hint to open a register more or close it a bit (for radiator and underfloor zones, to turn the radiator or floor-loop valve up or down a little) comes from that between-runs gap over the last 7 days: a room that sits below its target while the system rests needs more heat, one that sits above needs less. The hint carries a warning when the change could overheat or overcool the room while the system runs (its offset from the main sensor while heating or cooling is already large the other way). The card lists the one or two changes to make first, says who steers the thermostat right now, and says when a room's gap grows on long runs (the room is likely far from the air handler, or very close to it) or stays the same (check the register). The same data is available to your own automations and cards through the `climate_advisor.get_rooms` service.
+- **Every room, its own target.** Keep the bedroom 2 °F cooler or the office a little warmer. Empty rooms are left alone unless they drift too far.
+- **The right rooms run the house.** Rooms can steer the thermostat always, on a schedule, at night or while they're in use; priorities settle disagreements. A room with a fireplace steps aside while the fire burns.
+- **Know which register to touch.** The Rooms card shows when each room was too cold or too warm over the last day and week, which rooms steered, and the one or two registers to adjust first, with a warning if a change would overshoot while the heat runs.
+- **The blower evens things out.** On forced-air systems Climate Advisor learns, mostly while you're away, whether running the blower alone brings the rooms together, then does it when they drift apart.
+- **Build on it.** Per-room demand sensors, steering signals and a *Blower would help balance* entity let your own automations drive dampers, smart radiator valves or floor-loop actuators. Climate Advisor never moves a register itself.
 
-**Blower tests while you are away, balancing runs at home.** In a zone with rooms and a forced-air furnace or air handler, Climate Advisor learns whether running the blower on its own evens out the rooms. To learn faster it runs short **blower tests**: about 10 minutes after everyone leaves, with heating and cooling idle, the blower runs on its own for 15 minutes and then goes back to auto (at most one an hour and 6 a day). Tests never run in observe-only, while the fireplace burns or when a fan rule (Humid-Air Guard, Outdoor Air Not Suitable, HVAC Fan Restriction) would keep the blower off. The results show on the Rooms card. When it has learned that the blower helps, it may also run the blower on its own while you are home to even out the rooms: until they are within 1 °F, for at most 30 minutes, then not again for at least 30 minutes. The **Blower would help balance** entity shows when it would. Turn **Blower Balancing Runs** off to keep only the learning and the entity, or **Blower Balancing Learning** off to stop the tests and runs too, under Configure → Rooms → Room settings ([Room settings](docs/configuration-options.md#room-settings-issue-1587)).
+See [Room settings](docs/configuration-options.md#room-settings-issue-1587), [Balancing manual registers](docs/balancing-manual-registers.md) and [Smart radiator valves and floor-loop actuators](docs/room-radiator-valves.md).
+
+### Ventilators (ERV/HRV)
+
+Point Climate Advisor at your ventilator's on/off and fresh-air (bypass) entities. Ventilation hours no longer look like a leaky house, the forecast includes the ventilator, and the *Outdoor-air ventilation recommended* entity tells your automation when fresh air would save heating or cooling. Climate Advisor never switches the ventilator itself. See [Mechanical ventilation](docs/configuration-options.md#mechanical-ventilation-ervhrv-issue-1914).
 
 ### Two thermostats in one zone
 
@@ -218,6 +232,8 @@ Each zone creates 21 sensors, 1 binary sensor, 2 switches, 2 time entities and 8
 | Wake-up time, Bedtime (time) | The zone's wake-up time and bedtime, the same values as in Settings. Automations, dashboards and voice assistants can set them. See [Wake-up time and Bedtime as entities](docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890) |
 | Comfortable, Away, Sleep and Vacation heating and cooling temperatures (number) | The zone's eight setpoint temperatures, the same values as in Configure. Automations, dashboards and voice assistants can set them; a change applies at once. See [temperatures as entities](docs/configuration-options.md#comfort-away-sleep-and-vacation-temperatures-as-entities-issue-1915) |
 | Heat source (select) | Zones with two thermostats: Main, Second or Both |
+| Blower would help balance (binary sensor) | Zones with rooms and a forced-air system: `on` when running the blower alone would even out the rooms now |
+| Outdoor-air ventilation recommended (binary sensor) | Zones with a ventilator bypass entity: `on` when bringing outdoor air in would save heating or cooling |
 | Heating group demand, Cooling group demand, Room steering active (binary sensors); Steering priority, Normal comfort target (sensors) | Zones with rooms that steer: signals a damper or vent automation can follow. See [Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353) |
 | Thermal learning (switch) | Off pauses all thermal learning for the zone (control is unchanged); after you turn it back on, learning waits one more hour. See [Configuration Options](docs/configuration-options.md) |
 
@@ -357,7 +373,7 @@ automation:
 The **Climate Advisor** panel in the sidebar has four tabs:
 
 - Status: what Climate Advisor will do next and what you can do, current readings, the temperature chart, the Next 24 hours plan, tonight's bedroom advice and the briefing.
-- Analysis: comfort and runtime numbers, what it has learned about your house, suggestions, AI reports and prediction accuracy.
+- Analysis: comfort and runtime, your rooms, suggestions, what it has learned about your house, AI reports and prediction accuracy.
 - Debug: internal values and an event log, plus diagnostics and log downloads.
 - Settings: a read-only view of the configuration. Changes are made under **Configure**.
 
@@ -372,7 +388,7 @@ type: custom:climate-advisor-rooms-card
 entry_id: 01JABCDEFGHJKMNPQRSTVWXYZ  # the zone; the card editor fills this in
 ```
 
-The card follows your dashboard's theme (light or dark) and your Home Assistant language, and refreshes every 5 minutes and when a room's reading changes (at most once a minute). If the zone is deleted, or Climate Advisor isn't running, the card says so. After updating Climate Advisor, reload the dashboard page so the browser picks up the new card.
+The card follows your dashboard's theme and language and keeps itself up to date.
 
 ## Troubleshooting
 
@@ -414,7 +430,7 @@ The [debugging guide](docs/09-DEBUGGING-GUIDE.md) goes further, for advanced use
 | How decisions are made | [01-STRATEGY-AND-DESIGN](docs/01-STRATEGY-AND-DESIGN.md), [08-COMPUTATION-REFERENCE](docs/08-COMPUTATION-REFERENCE.md) |
 | Debugging | [09-DEBUGGING-GUIDE](docs/09-DEBUGGING-GUIDE.md) |
 | Index of all docs and specs | [00-PROJECT-INSTRUCTIONS](docs/00-PROJECT-INSTRUCTIONS.md) |
-| Release notes | [v1.0.19](https://github.com/gunkl/ClimateAdvisor/releases/tag/v1.0.19), [v1.0.9](https://github.com/gunkl/ClimateAdvisor/releases/tag/v1.0.9) |
+| Release notes | [Releases](https://github.com/gunkl/ClimateAdvisor/releases) |
 | Release history | [CHANGELOG](CHANGELOG.md) |
 
 ## Contributing

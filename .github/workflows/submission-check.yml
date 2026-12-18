@@ -29,6 +29,9 @@ name: Submission check
 # ("about"), which opens the comment; "how_today" is steps a home user can follow, naming only what exists today;
 # a feature request is not asked for measured data, a hypothesis marking, logs or versions unless it changes how
 # Climate Advisor controls the heating, cooling or fans. Tests: tests/test_submission_check_advice_1857.py.
+#
+# Issue #1943: a pull request that adds a feature, entity, service or live state is checked for a feature guide and a
+# describe_zone field in Home Assistant's assistant helper. Tests: tests/test_submission_check_assistant_1864.py.
 
 on:
   issues:
@@ -221,6 +224,11 @@ jobs:
               (check_setup / explain_setting) or lists it as excluded with a reason. When neither, add a
               "for_maintainer" item: "Assistant helper: <what> is not covered by check_setup / explain_setting
               and not excluded (Issue #1864)."
+            - A pull request that adds a feature, an entity (strings.json "entity"), a service (services.yaml)
+              or a live state (something a zone does or holds now): check that it is in FEATURE_GUIDES in
+              assistant_helper.py and, for a live state, in a describe_zone field (llm.py, _feature_states),
+              or excluded with a reason. When not, add a "for_maintainer" item: "Assistant helper: <what> has
+              no feature guide or describe_zone field and is not excluded (Issue #1943)."
             - Evidence for a request. For a feature or enhancement request, do NOT ask for measured data,
               evidence, marking it as a hypothesis, diagnostics, logs or versions. The one exception is a
               request that changes how Climate Advisor controls the heating, cooling or fans (an owned HVAC

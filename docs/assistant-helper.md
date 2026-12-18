@@ -4,7 +4,7 @@ Tier 2 brief. Code: `custom_components/climate_advisor/llm.py` (the Home Assista
 `custom_components/climate_advisor/assistant_helper.py` (Home Assistant-free logic). Tests:
 `tests/test_assistant_helper_1864.py`, `tests/test_repairs_no_forecast_1864.py`,
 `tests/test_submission_check_assistant_1864.py`, `tests_ha/test_assistant_helper_1864.py`,
-`tests/test_assistant_guides_1943.py`, `tests_ha/test_assistant_guides_1943.py`.
+`tests/test_assistant_guides_1943.py`, `tests_ha/test_assistant_guides_1943.py`, `tests_ha/test_assistant_describe_1943.py`.
 
 ## Scope
 
@@ -86,6 +86,8 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 
 | Field | Shape | Source (no second copy of any decision) |
 |---|---|---|
+| `running`, `unit`, `thermostat_name`, `thermostat_mode`, `thermostat_reports`, `automation_enabled`, `status`, `next_automation_action`, `next_automation_time`, `advice_for_you`, `last_action_reason`, `fan`, `pre_cooling`, `lockout`, `day_type`, `trend`, `occupancy`, `indoor_temperature`, `outdoor_temperature`, `aiming_for`, `forecast_high_today`, `forecast_low_today`, `note` | text, number or bool | the fields every zone has (Issue #1864): `coordinator.data`, the thermostat's state, the Automation switch |
+| `blower_balancing` | what the blower balancing does now | `assistant_helper.blower_balancing_summary` on `coordinator.blower_balance_view()` (Issue #1587) |
 | `plan_today` | list of text, at most `PLAN_TODAY_MAX_LINES` (12) | `coordinator.timeline_operations_lines(lang="en")`: the briefing's operations list, bullets removed |
 | `briefing` | text | `coordinator.briefing_short_en()`: today's short daily briefing |
 | `forecast_high_tomorrow`, `forecast_low_tomorrow` | number | `coordinator.data` |
@@ -101,6 +103,32 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 
 Tests: `tests_ha/test_assistant_describe_1943.py`.
 
+## Keeping it complete (Issue #1943)
+
+Every PR: a new feature, setting, entity, service or live state is in a feature guide (`FEATURE_GUIDES`) and, when it
+has a live state, in a `describe_zone` field (the table above), or it is excluded with a reason. The guards in
+`tests/test_assistant_helper_1864.py` and `tests/test_assistant_guides_1943.py` catch settings, entities, services,
+repair notices, setup warnings and entity settings; a missing `describe_zone` field is a review item (PR template,
+submission check).
+
+After each release (`.github/workflows/docs-refresh.yml`, job `assistant`, after the docs job): when a release is newer
+than `docs/assistant-refresh.json`, Claude reads the release notes, the CHANGELOG lines and `git diff --stat` for the
+range, the coverage report of `tools/assistant_coverage.py` (what the range added and which guide, `describe_zone`
+field or exclusion covers it) and the demo answers of `tools/docs_screenshots/assistant_demo.py`. It fixes text in the
+allowed files with the version bump, CHANGELOG and fix_history, opens ONE pull request on `assistant/refresh-<tag>`, and
+one issue per item that needs the owner (a new tool, a tool name, a change to which AI option gets a tool, new kinds
+of data sent to the AI provider).
+
+The PR merges itself only when `.github/scripts/assistant_refresh_gate.py` passes it: every file is in the allowlist
+(`assistant_helper.py`, `llm.py`, this page, the marker, tests under `tests/` or `tests_ha/` whose name contains
+"assistant", `CHANGELOG.md`, `fix_history.jsonl`, and only the version in `const.py` and `manifest.json`), no file is
+deleted or renamed, and it leaves unchanged the tool classes' `name` and `parameters`, the tools' `async_call`, any
+`API_*` or `PROMPT_*` value, `async_get_tools` and the redaction code (`_scrubbed`; `is_secret_setting`, `shown_value`,
+`redact`, `secret_strings`, `scrub` and their constants). Otherwise auto-merge stays off and the job opens an issue
+that says why the PR waits for the owner. Tests: `tests/test_release_refresh_gate_1943.py`,
+`tests/test_release_coverage_report_1943.py`, `tests/test_docs_refresh_check.py` (their names leave out "assistant", so
+a refresh PR that edits them is outside the allowlist).
+
 ## Anchors
 
 | Topic | Where |
@@ -114,3 +142,4 @@ Tests: `tests_ha/test_assistant_describe_1943.py`.
 | Coverage lists | `assistant_helper.py::REPAIR_COVERAGE`, `SETUP_WARNING_COVERAGE` |
 | Fix step | `repairs.py::WeatherNoForecastRepairFlow` |
 | describe_zone feature fields | `llm.py::_plan_today`, `_feature_states` |
+| Release-time refresh | `docs-refresh.yml` job `assistant`, `tools/assistant_coverage.py`, `.github/scripts/assistant_refresh_gate.py` |

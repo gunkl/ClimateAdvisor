@@ -22,6 +22,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Changed
 - **#1943: Home Assistant's assistant can tell you today's plan and what each feature is doing.** Ask "What's my Climate Advisor plan for today?" and the assistant now gets the day's plan (the same list of steps as the daily briefing), the short daily briefing and tomorrow's high and low, not only the next step. It also gets the live state of each feature your zone uses, and only those: the fireplace (burning, holding the heating and at what temperature, its room), room steering (which rooms steer, how far the thermostat is pushed, or why the rooms are not steering now), what keeps outdoor air out (the Humid-Air Guard, "Outdoor air not suitable") and why the whole-house fan is off, the heat source of a zone with two thermostats, the ventilator (running, outdoor-air mode, whether outdoor-air ventilation is recommended now), whether the bedroom sensor is in charge at night, and learning (the Thermal learning switch, why it is not learning now, how many suggestions wait). The answer is in English for the assistant whatever your Home Assistant language, and asking changes nothing.
+## [1.0.60] — 2026-12-18
+
+### Added
+- **#1939: a Room steering card on the Status tab.** When rooms can steer the thermostat, the readings row shows who steers it now: the rooms by name (for example "Living room, Kitchen"), the bedroom during sleep, the main sensor when no room counts right now, or Paused with the reason in plain words. The line under it shows how hard it pushes (red ▲ warmer, blue ▼ cooler) and the rooms' reading against their target, or until when the bedroom steers. A blue bar on the left marks it while rooms or the bedroom steer. Zones without steering rooms do not show the card.
+- **The cards are links.** Click (or tab to and press Enter on) a Status card to open the section with its details: the thermostat card opens How it ran, Outdoor opens Prediction accuracy, Today and Occupancy open Days, Room steering opens Rooms, Doors & windows · Fan opens the Debug event log showing door, window and fan events, CA next opens the plan, and For you opens where its advice comes from. The Analysis summary tiles work the same way (Manual changes opens the event log showing manual changes). The section opens, scrolls into view and flashes briefly; Back returns to the Status tab where you were. A small arrow in each card's corner shows it is a link.
+
+### Changed
+- **Shorter Status cards.** The thermostat card no longer repeats what the Room steering card and CA next show, the Outdoor card says "Forecast 41.7°F · corrected 39.9°F" on one line, and the Today, fan and Promises missed lines are shorter. A sensor that is not responding is told once, in the banner at the top.
 
 ## [1.0.59] — 2026-12-17
 

@@ -34,12 +34,6 @@ Ask about your heating and cooling in plain words, by voice or chat. Home Assist
 
 ![Home Assistant's assistant answering five questions about a simulated house: what Climate Advisor does, today's plan for the Main floor zone, how to set up a fireplace, what is not configured yet, and what room steering reports with which registers to adjust](docs/screenshots/assistant.gif)
 
-- What does Climate Advisor do?
-- What's my Climate Advisor plan for today?
-- How do I configure a fireplace in Climate Advisor?
-- What have I not configured in Climate Advisor?
-- What does room steering report, and should I adjust any registers?
-
 It works with the AI conversation agent you already have; see [Assistant options](#assistant-options).
 
 ## What it does

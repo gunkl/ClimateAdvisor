@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.66] — 2026-12-18
+
+### Changed
+- **#1939: fewer cards on the Status tab.** The readings now fit one row: the thermostat, Room steering, Outdoor · Today, Doors & windows · Fan, and Occupancy · Comfort.
+  - Each thermostat has one card. The zone's other indoor sensors are a short line on it ("Indoor sensor 68.2°F"), shown only when they read differently from the thermostat. "Climate Advisor wants" is on its own line, and a cooling or heating lockout shows only while it matters (not a cooling lockout while the thermostat heats).
+  - The bedroom sensor's reading is a line on the Room steering card ("Bedroom 67.1°F"), or on the thermostat card when the zone has no Room steering card.
+  - The outdoor sensor and Today are one card: the outdoor reading, the forecast, the kind of day with tomorrow, and how long the system ran. It opens Days on the Analysis tab. Prediction accuracy stays on the Analysis tab.
+
 ## [1.0.65] — 2026-12-18
 
 ### Added

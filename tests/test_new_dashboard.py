@@ -193,8 +193,8 @@ PARITY = [
     (
         [],
         'id="status-grid"',
-        "Status reading cards ('Today' / 'Outdoor sensor' cards)",
-        ["status-card-today", "status-card-outdoor", "status-card-occupancy"],
+        "Status reading cards ('Outdoor · Today' card: outdoor sensor, forecast, day type, run time)",
+        ["status-card-outdoor", "status-today-line", "status-ran-today", "status-card-occupancy"],
         "placed",
         "",
     ),
@@ -274,8 +274,8 @@ PARITY = [
     (
         [],
         "sleep_indoor_sensor_active",
-        "Sleep sensor note on the Bedroom card",
-        ['id="status-sleep-sensor"'],
+        "Bedroom sensor line (Room steering card, else the thermostat card); sleep note without sensors",
+        ['id="status-sleep-sensor"', "status-bedroom-line"],
         "placed",
         "",
     ),

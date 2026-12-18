@@ -8,6 +8,7 @@ const { test, expect } = require('@playwright/test');
 //  - the first draw (no chart data yet) and the later draws show the same cards with the same values;
 //  - a status refresh brings a new reading with no new chart row;
 //  - the outdoor card's "Forecast" line is the payload's figure for this hour.
+// The bedroom sensor is a line on the thermostat card (no Room steering card here), not a card of its own.
 
 const SENSORS = [
   { id: 'climate.hall', name: 'Hallway', role: 'thermostat', role_code: 'thermostat', role_msg: { key: 'status.sensor_role.thermostat', params: {} }, primary: true },
@@ -47,7 +48,8 @@ async function route(page, st, gate) {
   });
 }
 const chartLoaded = (page) => page.waitForFunction(() => !!(window.CAChartV2 && CAChartV2.data() && CAChartV2.data().actual_indoor_sensors), null, { timeout: 8000 });
-const cards = (page) => page.$$eval('#status-grid > .tile', (ts) => ts.map((t) => [t.id, t.querySelector('.v').innerText.trim()]));
+const cards = (page) => page.$$eval('#status-grid > .tile', (ts) => ts.map((t) => [t.id, t.querySelector('.v').innerText.trim(),
+  [...t.querySelectorAll('.sensor-line')].map((n) => n.innerText.trim()).join('|')]));
 
 test.describe('Status sensor cards show the reading now (Issue #1870)', () => {
   test('the live reading, not the chart\'s last point; the tooltip is the read time', async ({ page }) => {
@@ -56,7 +58,8 @@ test.describe('Status sensor cards show the reading now (Issue #1870)', () => {
     await page.goto('/new_dashboard.html');
     await chartLoaded(page);
     await expect(page.locator('#status-card-hallway .v')).toHaveText('70.4°F');
-    await expect(page.locator('#status-card-bedroom .v')).toHaveText('66.1°F');
+    await expect(page.locator('#status-bedroom-line')).toHaveText('Bedroom 66.1°F · read during sleep');
+    await expect(page.locator('#status-card-bedroom')).toHaveCount(0);
     const title = await page.locator('#status-card-hallway').getAttribute('title');
     const oldTitle = await page.evaluate((t) => 'Logged ' + ND.fmtTime(t), OLD);
     expect(title).not.toBe(oldTitle);
@@ -67,9 +70,9 @@ test.describe('Status sensor cards show the reading now (Issue #1870)', () => {
     await route(page, st);
     await page.goto('/new_dashboard.html');
     await chartLoaded(page);
-    await expect(page.locator('#status-card-bedroom .v')).toHaveText('65.0°F');
-    const want = await page.evaluate((t) => 'Logged ' + ND.fmtTime(t), OLD);
-    await expect(page.locator('#status-card-bedroom')).toHaveAttribute('title', want);
+    await expect(page.locator('#status-bedroom-line')).toHaveText('Bedroom 65.0°F · read during sleep');
+    const want = await page.evaluate((t) => 'Bedroom · bedroom sensor · Logged ' + ND.fmtTime(t), OLD);
+    await expect(page.locator('#status-bedroom-line')).toHaveAttribute('title', want);
     await expect(page.locator('#status-card-hallway .v')).toHaveText('70.4°F');
   });
 
@@ -81,7 +84,7 @@ test.describe('Status sensor cards show the reading now (Issue #1870)', () => {
     await page.goto('/new_dashboard.html');
     await page.waitForSelector('#status-card-outdoor');
     const before = await cards(page);
-    expect(before.map((c) => c[0])).toContain('status-card-bedroom');
+    expect(before.find((c) => c[0] === 'status-card-hallway')[2]).toBe('Bedroom 66.1°F · read during sleep');
     // every value the hallway card shows from here on
     await page.evaluate(() => {
       window.__hall = [];
@@ -105,7 +108,7 @@ test.describe('Status sensor cards show the reading now (Issue #1870)', () => {
     st.current = status({ indoor_sensors_now: { 'climate.hall': 71.2, 'sensor.bed': 66.3 } });
     await page.evaluate(() => ND.loadStatus());
     await expect(page.locator('#status-card-hallway .v')).toHaveText('71.2°F');
-    await expect(page.locator('#status-card-bedroom .v')).toHaveText('66.3°F');
+    await expect(page.locator('#status-bedroom-line')).toHaveText('Bedroom 66.3°F · read during sleep');
   });
 
   test('the weather service says its figure for now, not the chart\'s newest logged one', async ({ page }) => {

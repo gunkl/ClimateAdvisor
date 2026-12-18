@@ -120,15 +120,15 @@ test.describe('Outdoor card and reading cards (Issue #1399)', () => {
     });
   }
 
-  test('new dashboard: every card line says what it is, Today leads with the day type', async ({ page }) => {
+  test('new dashboard: every card line says what it is, the today line leads with the day type', async ({ page }) => {
     await openNew(page, F);
     const lines = await page.$$eval('#status-grid .tile .n, #status-grid .tile .v', (els) => els.map((e) => e.innerText.trim()).filter(Boolean));
     expect(lines.filter((l) => BARE.test(l))).toEqual([]);
     await expect(page.locator('#status-hvac-line')).toHaveText('Heating to 68°F · idle now');
     await expect(page.locator('#status-automation-line')).toHaveCount(0); // following the plan: CA next says it (Issue #1939)
-    await expect(page.locator('#status-card-today .v')).toHaveText('Warm');
-    await expect(page.locator('#status-card-today .badge')).toHaveCount(0);
-    await expect(page.locator('#status-card-today')).toContainText('Tomorrow 3.0° warmer');
+    // Outdoor · Today: the day type and tomorrow on one line of the outdoor card
+    await expect(page.locator('#status-today-line')).toHaveText('Warm day · ↑ Tomorrow 3.0° warmer');
+    await expect(page.locator('#status-card-outdoor .badge')).toHaveCount(0);
     await expect(page.locator('#status-card-doors')).toContainText('Whole-house fan is off');
     await expect(page.locator('#status-card-doors')).toContainText('HVAC fan is running');
     await expect(page.locator('#status-card-doors')).toContainText('The remote set the fan speed to low');
@@ -140,7 +140,7 @@ test.describe('Outdoor card and reading cards (Issue #1399)', () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.emulateMedia({ colorScheme: vp.scheme });
       await openNew(page, F, true);
-      await page.waitForSelector('#status-card-bedroom');
+      await page.waitForSelector('#status-bedroom-line'); // the bedroom sensor is a line, not a card
       const rows = await page.$$eval('#status-grid > .tile', (tiles) => {
         const by = {};
         tiles.forEach((t) => {

@@ -3,8 +3,11 @@
 // #1930 for /rooms, a small event log) and checks: the Room steering card shows who steers and the push, with the blue
 // bar; it is hidden without steering rooms; paused and bedroom read in plain words; every linking Status card is one
 // focusable <a> with a chevron and an accessible name saying where it goes; clicking the steering card opens the
-// Analysis tab's Rooms section, highlights it, and Back returns to Status at the same scroll position; the Outdoor card
-// opens Prediction accuracy; the Doors & windows card opens the Debug event log showing door, window and fan events.
+// Analysis tab's Rooms section, highlights it, and Back returns to Status at the same scroll position; the Outdoor · Today
+// card opens Analysis › Days; the Doors & windows card opens the Debug event log showing door, window and fan events.
+// Fewer cards (owner feedback after #1939): one card per thermostat with the zone's other indoor sensors as short lines
+// (only when they read differently), the bedroom sensor's reading on the Room steering card (on the thermostat card when
+// there is none), outdoor and today on one card: five cards in one row.
 // Usage: node tests/status_card_links_1939.cjs   (needs the playwright package and its Chromium)
 'use strict';
 const fs = require('fs');
@@ -34,14 +37,14 @@ const ORIGIN = 'http://ca.test';
 
 function fail(msg) { console.error('FAIL ' + msg); process.exit(1); }
 
-async function open(browser, steering, height) {
+async function open(browser, steering, height, over) {
   const page = await browser.newPage({ viewport: { width: 1100, height: height || 520 }, locale: 'en-US' });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e && e.message || e)));
   await page.addInitScript(() => {
     try { localStorage.setItem('hassTokens', JSON.stringify({ access_token: 'mock-token' })); } catch (e) { /* none */ }
   });
-  const status = Object.assign({}, STATUS, { steering });
+  const status = Object.assign({}, STATUS, { steering }, over || {});
   await page.route(ORIGIN + '/**', (route) => {
     const u = new URL(route.request().url());
     const api = (body) => route.fulfill({ contentType: 'application/json', body: typeof body === 'string' ? body : JSON.stringify(body) });
@@ -92,14 +95,17 @@ const card = (page, id) => page.evaluate((id) => {
       if (!/\bsteer-on\b/.test(st.cls) || st.bar !== '4px') fail('no blue bar while the rooms steer: ' + st.cls + ' ' + st.bar);
       if (!/Opens Rooms on the Analysis tab/.test(st.name)) fail('no accessible name saying where it goes: ' + st.name);
       checks++;
-      // every reading card that has a detail elsewhere is one link with a chevron; the Room steering card follows Today
+      // every reading card that has a detail elsewhere is one link with a chevron; the Room steering card follows the
+      // thermostat; five cards, one row
       const tiles = await page.evaluate(() => [...document.querySelectorAll('#status-grid > *')].map((t) => ({
         id: t.id, tag: t.tagName, href: t.getAttribute('href'), chev: !!t.querySelector('.go-chev-w'),
         nested: t.querySelectorAll('a, button').length,
       })));
       const ids = tiles.map((t) => t.id);
-      if (ids.indexOf('status-card-steering') !== ids.indexOf('status-card-today') + 1) fail('Room steering is not after Today: ' + ids);
-      for (const id of ['status-card-outdoor', 'status-card-today', 'status-card-steering', 'status-card-doors', 'status-card-occupancy']) {
+      if (ids.join() !== 'status-card-hallway,status-card-steering,status-card-outdoor,status-card-doors,status-card-occupancy') fail('cards: ' + ids);
+      const tops = await page.evaluate(() => [...new Set([...document.querySelectorAll('#status-grid > *')].map((t) => Math.round(t.getBoundingClientRect().top)))]);
+      if (tops.length !== 1) fail('the five cards are not one row at 1100 px: ' + tops);
+      for (const id of ids) {
         const t = tiles.find((x) => x.id === id);
         if (!t || t.tag !== 'A' || !t.href || !t.chev || t.nested) fail('not a whole-card link: ' + JSON.stringify(t));
       }
@@ -113,7 +119,8 @@ const card = (page, id) => page.evaluate((id) => {
       if (/reads this sensor|following today's plan|Rooms 68/.test(thermo)) fail('thermostat card repeats the steering card: ' + thermo);
       const outdoor = await card(page, 'status-card-outdoor');
       if (!/Forecast 41\.7°F/.test(outdoor.text) || /weather service says/.test(outdoor.text)) fail('outdoor line: ' + outdoor.text);
-      if (outdoor.href !== '#analysis/an-d-acc') fail('outdoor link: ' + outdoor.href);
+      if (!/^Outdoor · Today 39\.7°F Forecast 41\.7°F .*Cold day · ↓ Tomorrow 2\.6° cooler System ran 455 min Days Opens Days on the Analysis tab$/.test(outdoor.text)) fail('Outdoor · Today: ' + outdoor.text);
+      if (outdoor.href !== '#analysis/an-d-days') fail('outdoor link: ' + outdoor.href);
       checks++;
       // keyboard: the card takes focus and Enter follows it
       await page.focus('#status-card-steering');
@@ -137,9 +144,9 @@ const card = (page, id) => page.evaluate((id) => {
       const y1 = await page.evaluate(() => window.scrollY);
       if (Math.abs(y1 - y0) > 2) fail('Back did not return to the same place: ' + y0 + ' -> ' + y1);
       checks++;
-      // Outdoor: Prediction accuracy, opened
+      // Outdoor · Today: Analysis › Days (today's row), opened
       await page.click('#status-card-outdoor');
-      await page.waitForFunction(() => location.hash === '#analysis/an-d-acc' && document.getElementById('an-d-acc').open, null, { timeout: 5000 });
+      await page.waitForFunction(() => location.hash === '#analysis/an-d-days' && document.getElementById('an-d-days').open, null, { timeout: 5000 });
       checks++;
       await page.goBack();
       await page.waitForFunction(() => !document.getElementById('panel-status').hidden, null, { timeout: 5000 });
@@ -177,6 +184,82 @@ const card = (page, id) => page.evaluate((id) => {
       const { page } = await open(browser, { state: 'bedroom', rooms: ['Bedroom'], push: -1.0, reading: 65.8, target: 65.0, until: '06:30:00', reason: null });
       const st = await card(page, 'status-card-steering');
       if (!st || !/Room steering\s*Bedroom/.test(st.text) || !/^▼\s*−1(\.0)?°F( cooler)? · during sleep, until 6:30\sAM$/.test(st.line) || !/steer-on/.test(st.cls)) fail('bedroom: ' + JSON.stringify(st));
+      await page.close();
+      checks++;
+    }
+    // ---- fewer cards: the zone's other sensors fold into the thermostat and Room steering cards ----
+    const THERMO = { id: 'climate.hall', name: 'Hallway', role: 'thermostat', role_code: 'thermostat', primary: false };
+    const INDOOR = { id: 'sensor.hall_temp', name: 'Hallway Current Temperature', role: 'room sensor', role_code: 'room_sensor', primary: true };
+    const BEDROOM = { id: 'sensor.bed', name: 'Primary Bedroom Sensor', role: 'bedroom sensor', role_code: 'bedroom_sensor', primary: false };
+    const sensors = (now, extra) => Object.assign({ indoor_sensors_meta: [THERMO, INDOOR, BEDROOM], indoor_sensors_now: now }, extra || {});
+    const lines = (page, id) => page.evaluate((id) => {
+      const el = document.getElementById(id);
+      return el ? [...el.querySelectorAll('.n')].map((n) => n.innerText.replace(/\s+/g, ' ').trim()) : null;
+    }, id);
+    const gridIds = (page) => page.evaluate(() => [...document.querySelectorAll('#status-grid > *')].map((t) => t.id).join());
+    {
+      // the rooms steer: the indoor sensor reads 0.2° apart (a line on the thermostat card), the bedroom is a line on
+      // the Room steering card; no card of their own
+      const { page, errors } = await open(browser, STATUS.steering, 520,
+        sensors({ 'climate.hall': 69.9, 'sensor.hall_temp': 70.1, 'sensor.bed': 66.8 }));
+      const ids = await gridIds(page);
+      if (ids !== 'status-card-hallway,status-card-steering,status-card-outdoor,status-card-doors,status-card-occupancy') fail('merged cards: ' + ids);
+      const th = await lines(page, 'status-card-hallway');
+      if (th.indexOf('Indoor sensor 70.1°F') < 0 || th.some((l) => /Bedroom|reads/.test(l))) fail('thermostat card lines: ' + JSON.stringify(th));
+      const st = await lines(page, 'status-card-steering');
+      if (st[st.length - 1] !== 'Bedroom 66.8°F') fail('steering card bedroom line: ' + JSON.stringify(st));
+      const tip = await page.getAttribute('#status-bedroom-line', 'title');
+      if (!/^Primary Bedroom Sensor · bedroom sensor/.test(tip || '')) fail('bedroom line tooltip: ' + tip);
+      if (errors.length) fail('page errors: ' + errors.join(' | '));
+      await page.close();
+      checks++;
+    }
+    {
+      // the indoor sensor reads what the thermostat reads: nothing extra
+      const { page } = await open(browser, STATUS.steering, 520, sensors({ 'climate.hall': 69.9, 'sensor.hall_temp': 69.94, 'sensor.bed': 66.8 }));
+      const th = await lines(page, 'status-card-hallway');
+      if (th.some((l) => /Indoor sensor/.test(l))) fail('an indoor sensor line for the same reading: ' + JSON.stringify(th));
+      await page.close();
+      checks++;
+    }
+    {
+      // no Room steering card: the bedroom reading is a line on the thermostat card, saying when Climate Advisor reads it
+      const { page } = await open(browser, null, 520, sensors({ 'climate.hall': 69.9, 'sensor.hall_temp': 70.1, 'sensor.bed': 66.8 }));
+      const ids = await gridIds(page);
+      if (ids !== 'status-card-hallway,status-card-outdoor,status-card-doors,status-card-occupancy') fail('no steering, cards: ' + ids);
+      const th = await lines(page, 'status-card-hallway');
+      if (th.indexOf('Indoor sensor 70.1°F · Climate Advisor reads it') < 0 || th.indexOf('Bedroom 66.8°F · read during sleep') < 0) fail('no steering, thermostat lines: ' + JSON.stringify(th));
+      await page.close();
+      const sleep = await open(browser, null, 520, sensors({ 'climate.hall': 69.9, 'sensor.hall_temp': 70.1, 'sensor.bed': 66.8 }, { sleep_indoor_sensor_active: true }));
+      const th2 = await lines(sleep.page, 'status-card-hallway');
+      if (th2.indexOf('Indoor sensor 70.1°F') < 0 || th2.indexOf('Bedroom 66.8°F · Climate Advisor reads it') < 0) fail('sleep window, thermostat lines: ' + JSON.stringify(th2));
+      await sleep.page.close();
+      checks++;
+    }
+    {
+      // the bedroom steers: the Room steering card already names it, so only its reading
+      const { page } = await open(browser, { state: 'bedroom', rooms: ['Bedroom'], push: -1.0, reading: 65.8, target: 65.0, until: '06:30:00', reason: null }, 520,
+        sensors({ 'climate.hall': 69.9, 'sensor.hall_temp': 70.1, 'sensor.bed': 66.8 }));
+      const st = await lines(page, 'status-card-steering');
+      if (st[st.length - 1] !== 'Now 66.8°F' || st.some((l) => /^Bedroom/.test(l))) fail('bedroom steers, lines: ' + JSON.stringify(st));
+      const th = await lines(page, 'status-card-hallway');
+      if (th.some((l) => /Bedroom/.test(l))) fail('bedroom steers, thermostat card repeats it: ' + JSON.stringify(th));
+      await page.close();
+      checks++;
+    }
+    {
+      // a cooling lock while the thermostat heats does not matter now; a heating lock while it heats does
+      const { page } = await open(browser, STATUS.steering, 520, {
+        zone_lockout_status: 'Cooling off: outdoor 40°F (below 60°F)',
+        zone_lockout_status_msg: { key: 'status.zone_lockout.cool_outdoor', params: {} },
+      });
+      if (await page.$('#status-zone-lockout')) fail('the cooling lock shows while the thermostat heats');
+      const m = await page.evaluate(() => [
+        ND.statusWords.lockoutMatters({ hvac_mode: 'heat', zone_lockout_status_msg: { key: 'status.zone_lockout.heat_outdoor' } }),
+        ND.statusWords.lockoutMatters({ hvac_mode: 'cool', zone_lockout_status_msg: { key: 'status.zone_lockout.heat_season' } }),
+        ND.statusWords.lockoutMatters({ hvac_mode: 'heat_cool', zone_lockout_status_msg: { key: 'status.zone_lockout.cool_outdoor' } }),
+      ]);
+      if (m.join() !== 'true,false,true') fail('lockoutMatters: ' + m);
       await page.close();
       checks++;
     }

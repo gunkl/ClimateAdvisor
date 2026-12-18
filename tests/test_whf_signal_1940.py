@@ -566,6 +566,21 @@ def test_the_entity_state_attributes_and_writes_only_on_change(monkeypatch, capl
     assert ent.available is False and ent.is_on is None and ent.extra_state_attributes == {}
 
 
+def test_the_entity_reads_the_signal_on_first_use_and_does_not_log_a_flip_to_unknown(monkeypatch, caplog) -> None:
+    (ent,) = _setup({CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE}, [], monkeypatch)
+    coord = ent.coordinator
+    coord.whole_house_fan_recommendation.return_value = WhfSignal(True, "window_cooling", None, True)
+    assert ent.is_on is True, "read on first use, before the entity is added"
+    assert coord.whole_house_fan_recommendation.call_count == 1
+    ent._written = ent._shown()
+    coord.whole_house_fan_recommendation.return_value = None
+    ent.async_write_ha_state = MagicMock()
+    with caplog.at_level("INFO", logger=binary_sensor_platform.__name__):
+        ent._refresh()
+    assert ent.async_write_ha_state.called and ent.is_on is None
+    assert "Whole-house fan recommended" not in caplog.text
+
+
 # ---------------------------------------------------------------------------
 # Catalogs and icons
 # ---------------------------------------------------------------------------

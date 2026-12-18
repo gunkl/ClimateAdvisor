@@ -97,9 +97,9 @@ function render(s) {
 }
 
 // How long a finished answer stays up: about 4.5 s plus 0.15 s per line as shown (about 70 characters), at most 8 s;
-// the last answer of the loop 9 s, so the demo pauses at its end before starting again.
+// the last answer of the loop 19 s, so the demo pauses at its end before starting again.
 const READ_MS = lines => Math.min(8000, 4500 + 150 * lines.reduce((n, l) => n + Math.ceil(l.length / 70), 0));
-const TAIL_MS = 9000;
+const TAIL_MS = 19000;
 const TYPE_MS = 85;  // per two characters typed
 const LINE_MS = 500;  // between an answer's lines
 const SCROLL = [0.25, 0.6, 0.85];  // the scroll's in-between frames when a question is sent, as a part of its distance

@@ -3,6 +3,10 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.62] — 2026-12-18
+
+### Changed
+- **#1943: Home Assistant's assistant can tell you today's plan and what each feature is doing.** Ask "What's my Climate Advisor plan for today?" and the assistant now gets the day's plan (the same list of steps as the daily briefing), the short daily briefing and tomorrow's high and low, not only the next step. It also gets the live state of each feature your zone uses, and only those: the fireplace (burning, holding the heating and at what temperature, its room), room steering (which rooms steer, how far the thermostat is pushed, or why the rooms are not steering now), what keeps outdoor air out (the Humid-Air Guard, "Outdoor air not suitable") and why the whole-house fan is off, the heat source of a zone with two thermostats, the ventilator (running, outdoor-air mode, whether outdoor-air ventilation is recommended now), whether the bedroom sensor is in charge at night, and learning (the Thermal learning switch, why it is not learning now, how many suggestions wait). The answer is in English for the assistant whatever your Home Assistant language, and asking changes nothing.
 ## [1.0.60] — 2026-12-18
 
 ### Added

@@ -80,6 +80,14 @@ async def test_the_plan_for_today_the_briefing_and_tomorrow_in_english(make_hous
     german = co.timeline_operations_lines()
     assert german and german != co.timeline_operations_lines(lang="en"), "the default stays Home Assistant's language"
 
+    # what keeps outdoor air out, from the coordinator's own two reads (Humid-Air Guard, "Outdoor air not suitable")
+    assert co.outdoor_air_blocks() == []
+    co._humid_blocks = lambda now=None: object()
+    co._outdoor_air_blocked = lambda: True
+    assert co.outdoor_air_blocks() == ["humid_air", "outdoor_air"]
+    zone = await _describe(house)
+    assert zone["outdoor_air_blocked_by"] == ["Too humid outside", "Outdoor air not suitable"]
+
 
 async def test_room_steering_matches_the_rooms_payload_and_says_why_not(make_house) -> None:
     house, engine, plain = await _winter_house(make_house, DOWNSTAIRS)
@@ -214,3 +222,66 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
     stub.timeline_operations_lines = _boom
     zone = llm._describe(hass, entry, texts)
     assert "outdoor_air_blocked_by" not in zone and "plan_today" not in zone and zone["fan_held"]
+
+
+async def test_partial_views_and_failures_leave_only_their_field_out(make_house, monkeypatch) -> None:
+    """Each view read tolerantly: a fireplace with every detail, a zone with no fire room, a steering read that fails,
+    no ventilation plan, a learning view that is not a dict, an empty plan, a hold message that renders nothing or
+    fails."""
+    house = await _with_llm(await _house(make_house))
+    hass = house.hass
+    stub = SimpleNamespace(
+        data={},
+        fireplace_status=lambda: {
+            "on": True,
+            "whf": True,
+            "hold": False,
+            "circulating": True,
+            "room": 71.5,
+            "signal_unavailable": True,
+        },
+        ventilation_recommendation=lambda: VentilationRecommendation(False, "learning", None, None, None, None),
+        thermal_learning_status=lambda: None,
+        timeline_operations_lines=lambda lang=None: ["  • ", ""],
+        current_hold_payload=lambda: {"text": "Held.", "text_msg": {"key": ""}},
+        briefing_short_en=lambda: "  ",
+    )
+    entry = SimpleNamespace(
+        entry_id="stubzone",
+        title="Stub",
+        state=ConfigEntryState.LOADED,
+        runtime_data=stub,
+        data={"climate_entity": "climate.main", "ventilation_outdoor_air_entity": "switch.bypass"},
+    )
+
+    def _no_steering(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(api, "_steering_now_inputs", _no_steering)
+    zone = llm._describe(hass, entry, await llm._texts(hass, "en", "entity"))
+    assert zone["fireplace"] == {
+        "burning": True,
+        "holds_heating": False,
+        "effect": "Fireplace on: no cooling and no whole-house fan while it burns",
+        "blower_spreading_heat": True,
+        "fire_room_temperature": 71.5,
+        "signal_unavailable": True,
+    }
+    assert "steering" not in zone and "plan_today" not in zone and "briefing" not in zone
+    assert zone["holds"] == ["Held."], "a hold message that renders nothing: the payload's own text"
+    assert zone["ventilator"] == {
+        "running": False,
+        "outdoor_air_mode": False,
+        "outdoor_air_recommended": False,
+        "why": "Still learning what outdoor-air mode does",
+    }
+    assert zone["learning"] == {"pending_suggestions": 0}
+
+    def _bad_wire(_wire: Any) -> Any:
+        raise ValueError("bad wire")
+
+    stub.ventilation_recommendation = lambda: None
+    stub.current_hold_payload = lambda: {"text": "Held.", "text_msg": {"key": "x"}}
+    monkeypatch.setattr(i18n.Msg, "from_wire", staticmethod(_bad_wire))
+    zone = llm._describe(hass, entry, {})
+    assert zone["holds"] == ["Held."] and zone["ventilator"] == {"running": False, "outdoor_air_mode": False}

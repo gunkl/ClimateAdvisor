@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.59] — 2026-12-17
+
+### Fixed
+- **#1934: the dashboard loads its new files together after an update.** After updating to 1.0.58, the Analysis tab's Rooms section could show "Could not load the rooms: Cannot set properties of null (setting 'textContent')", and a hard refresh did not help: the browser ran the new page with an older copy of one of its scripts that it had kept from before the update. Every script, style and translation file of the dashboard and the accuracy page, and every link between them, now carries a version that changes whenever any of those files changes, so the browser fetches the new files together. On HTTPS installs Home Assistant's own offline cache keeps a file by its exact address, so only a new address brings the new file. The Rooms dashboard card also loads its translations with its version.
+
 ## [1.0.58] — 2026-12-17
 
 ### Added

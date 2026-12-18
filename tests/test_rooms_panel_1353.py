@@ -80,10 +80,14 @@ def test_every_rooms_word_is_translated_with_the_same_arguments_in_every_languag
 def test_the_panel_says_it_is_advice_in_the_markup_and_the_catalog() -> None:
     html = (FRONTEND / "new_dashboard.html").read_text(encoding="utf-8")
     assert 'id="analysis-rooms"' in html and 'aria-labelledby="an-rooms-h"' in html
-    assert '<script src="nd_rooms.js"></script>' in html
+    assert "<script>CAPage.script('nd_rooms.js');</script>" in html
     # #1930: the shared renderer (and its tooltip helper) load before the panel that uses them
-    assert html.index('<script src="ca_warn.js"></script>') < html.index('<script src="nd_core.js"></script>')
-    assert html.index('<script src="ca_rooms_view.js"></script>') < html.index('<script src="nd_rooms.js"></script>')
+    assert html.index("<script>CAPage.script('ca_warn.js');</script>") < html.index(
+        "<script>CAPage.script('nd_core.js');</script>"
+    )
+    assert html.index("<script>CAPage.script('ca_rooms_view.js');</script>") < html.index(
+        "<script>CAPage.script('nd_rooms.js');</script>"
+    )
     note = _catalog("en")["dashboard.rooms.advice_note"]
     assert "never moves a register" in note and "Advice only" in note
 

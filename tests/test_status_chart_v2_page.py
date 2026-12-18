@@ -166,7 +166,7 @@ def test_v4_is_drawn_whenever_it_has_data_no_accuracy_gate():
     assert "const v4Lock = _capLock(cd, 'v4_running')" in ser and "disabledReason: v4Lock, note: why" in ser
     assert "accuracy check" not in ser
     key = _func("renderKey")
-    assert '<a href="prediction_accuracy.html' in key and "How each engine has scored" in key
+    assert "pageUrl('prediction_accuracy.html')" in key and "How each engine has scored" in key
     # Issue #1459 (reverses the 0.9.6 Lane F lock): a chip with nothing to draw in the view keeps its reason but stays
     # switchable; only a lock (the home cannot have the line, from capabilities) disables it
     assert "disabled: !!lock" in key and "blockOf(s.id, s)" in key and "disabled: !!why" not in key
@@ -325,7 +325,7 @@ def test_reading_cards_keep_every_old_reading():
 
 
 def test_only_bundled_libraries_load_and_the_old_chart_helpers_are_gone():
-    srcs = re.findall(r'<script src="([^"]+)"', INDEX)
+    srcs = re.findall(r"<script>CAPage\.script\('([^']+)'\);</script>", INDEX)
     assert srcs and all(not s.startswith(("http", "//")) for s in srcs)
     assert "drawActivityTimeline" not in INDEX and "_rangeToWindow" not in INDEX
     assert 'id="overlay-comfort"' not in INDEX

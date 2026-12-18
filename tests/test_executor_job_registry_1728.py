@@ -283,7 +283,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     # ---- __init__.py --------------------------------------------------------------------------------------------
     "__init__.py:i18n.ensure_catalogs": io("reads the JSON translation catalogs once at setup"),
     "__init__.py:remove_entry_scoped_files": io("unlinks a removed zone's storage files"),
-    "__init__.py:_panel_asset_bytes": io("reads the panel pages and catalogs to hash them (5.3 MB, 7.6 ms)"),
+    "__init__.py:_panel_asset_hash": io("reads every panel file to hash it (Issue #1934; about 6 MB)"),
     # ---- api.py -------------------------------------------------------------------------------------------------
     "api.py:coordinator.get_chart_data": short_cpu(
         450,

@@ -17,18 +17,24 @@
 <script>
 (function () {
   var m = /[?&]v=([\w.-]{1,64})(?=&|$)/.exec(location.search), v = m ? m[1] : '';
-  // a page or file address with this page's version added to its query (before any #hash); unchanged without a version
+  // v goes into the written tags unescaped, so only letters, digits, '_', '.' and '-' are taken (else no version).
+  // A page or file address with this page's version added to its query (before any #hash); unchanged without a version
   function url(path) {
     if (!v) return path;
     var i = path.indexOf('#'), h = i < 0 ? '' : path.slice(i);
     path = i < 0 ? path : path.slice(0, i);
     return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + v + h;
   }
+  // document.write only while the page is still being parsed: called later it would wipe the page, so it refuses
+  function write(tag) {
+    if (document.readyState !== 'loading') throw new Error('CAPage: files load only while the page is parsed');
+    document.write(tag);
+  }
   window.CAPage = {
     v: v,
     url: url,
-    script: function (name) { document.write('<script src="' + url(name) + '"><\/script>'); },
-    style: function (name) { document.write('<link rel="stylesheet" href="' + url(name) + '">'); }
+    script: function (name) { write('<script src="' + url(name) + '"><\/script>'); },
+    style: function (name) { write('<link rel="stylesheet" href="' + url(name) + '">'); }
   };
 })();
 </script>
@@ -44,17 +50,19 @@
     var q = (search || '').replace(/^\?/, '').split('&').filter(function (p) { return p && p !== 'classic=1'; }).join('&');
     return q ? '?' + q : '';
   }
+  // The query keeps this page's ?v= (Issue #1934), so the dashboard loads its files with the same version
   var target = 'new_dashboard.html' + carryQuery(location.search) + (location.hash || '');
   location.replace(target);
   // the waiting line (normally never seen: replace() leaves this page at once); the timer dies with the page
   setTimeout(function () {
-    if (window.CAI18N) CAI18N.init({ areas: ['dashboard'] }).then(function () { CAI18N.apply(document); });
+    var a = document.getElementById('open-link'); if (a) a.href = target;
+    if (window.CAI18N) CAI18N.init({ areas: ['dashboard'], version: CAPage.v }).then(function () { CAI18N.apply(document); });
   }, 400);
 })();
 </script>
 </head>
 <body>
 <noscript><p><a href="new_dashboard.html">Open Climate Advisor</a></p></noscript>
-<p><span data-i18n="dashboard.entry.opening">Opening Climate Advisor&hellip;</span> <a href="new_dashboard.html" data-i18n="dashboard.entry.new_dashboard">Open Climate Advisor</a></p>
+<p><span data-i18n="dashboard.entry.opening">Opening Climate Advisor&hellip;</span> <a href="new_dashboard.html" id="open-link" data-i18n="dashboard.entry.new_dashboard">Open Climate Advisor</a></p>
 </body>
 </html>

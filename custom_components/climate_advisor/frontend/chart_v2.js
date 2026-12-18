@@ -1223,8 +1223,10 @@
     const plan = S.filter(s => s.sub === 'plan');
     const base = S.filter(s => s.sub === 'base');
     const shadowW = eng.shadow && eng.shadow !== 'none' ? _m('engines.shadow', { engine: _engLabel(eng.shadow) }) : _m('engines.none_shadow');
-    const settingsLink = '<a href="new_dashboard.html#settings">' + escapeHtml(_t('engines.settings_link')) + '</a>';
-    const scoresLink = '<a href="prediction_accuracy.html">' + escapeHtml(_t('engines.scores_link')) + '</a>';
+    // Issue #1934: page links carry the dashboard's ?v= (CAPage), so the next page loads its files with the same version
+    const pageUrl = (p) => (window.CAPage ? window.CAPage.url(p) : p);
+    const settingsLink = '<a href="' + escapeHtml(pageUrl('new_dashboard.html#settings')) + '">' + escapeHtml(_t('engines.settings_link')) + '</a>';
+    const scoresLink = '<a href="' + escapeHtml(pageUrl('prediction_accuracy.html')) + '">' + escapeHtml(_t('engines.scores_link')) + '</a>';
     let predHtml = '<div class="key-row" id="chart-main-model"><span class="key-sub">' + escapeHtml(_t('engines.label')) + '</span><span>' +
       _tH('engines.line', { primary: _engLabel(eng.primary), comparison: shadowW }, { link: settingsLink }) +
       (eng.text ? ' ' + escapeHtml(_bk(eng, 'text')) + '.' : '') + ' ' + _tH('engines.scores', {}, { link: scoresLink }) + '</span></div>';

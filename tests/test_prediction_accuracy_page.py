@@ -181,7 +181,7 @@ def test_units_come_from_response():
 
 
 def test_only_bundled_libraries():
-    srcs = re.findall(r'<script[^>]+src="([^"]+)"', PAGE)
+    srcs = re.findall(r"<script>CAPage\.script\('([^']+)'\);</script>", PAGE)
     assert sorted(srcs) == [
         "chart.umd.min.js",
         "chartjs-plugin-zoom.min.js",
@@ -197,7 +197,8 @@ def test_only_bundled_libraries():
     for s in srcs:
         assert (FRONTEND / s).is_file()
     assert "http://" not in PAGE and "https://" not in PAGE
-    assert not re.search(r"<link[^>]+href=", PAGE)
+    # Issue #1934: the only <link> is the CAPage loader's versioned template (it loads no stylesheet on this page)
+    assert not re.search(r"<link[^>]+href=(?!\"' \+ url\(name\))", PAGE)
 
 
 def test_auth_matches_the_dashboard():
@@ -249,7 +250,8 @@ def test_dashboard_links_to_page_in_analysis_tab():
     # Analysis redesign: the Analysis tab draws the view in its "Prediction accuracy" row and links to no other page
     assert "prediction-accuracy-link" not in ND_ANALYSIS and "prediction_accuracy.html" not in ND_ANALYSIS
     assert "(preview)" not in PAGE and "today’s line" not in PAGE and "v4 (new)" not in PAGE  # Issue #1431
-    assert 'href="prediction_accuracy.html"' in CHART_JS  # the chart key's "How each engine has scored" link
+    # the chart key's "How each engine has scored" link, with the dashboard's ?v= (Issue #1934)
+    assert "pageUrl('prediction_accuracy.html')" in CHART_JS
     assert "from=classic" not in PAGE_HTML + CHART_JS  # Issue #1762: no classic dashboard to go back to
     assert "index.html" not in PAGE_HTML
 
@@ -295,7 +297,9 @@ def test_sensor_buttons_without_data_are_labelled_or_disabled():
 def test_page_mounts_the_shared_view_and_keeps_its_own_header():
     """The page is its header (zone picker, Back to dashboard) around the shared view; the view's markup, styles and
     code live once, in pa_view.js."""
-    assert PAGE_HTML.index('<script src="chartjs-plugin-zoom.min.js">') < PAGE_HTML.index('<script src="pa_view.js">')
+    assert PAGE_HTML.index("<script>CAPage.script('chartjs-plugin-zoom.min.js');") < PAGE_HTML.index(
+        "<script>CAPage.script('pa_view.js');"
+    )
     assert "CAPredictionAccuracy.mount($('pa-root'), { zone: zone, onZones: onZones })" in PAGE_HTML
     assert "CAPredictionAccuracy.setZone(ev.target.value)" in PAGE_HTML
     for header_id in ('id="zone-select"', 'id="zone-wrap"', 'id="back-link"'):

@@ -335,7 +335,7 @@
     }).catch(function (e) {
       if (e.status === 503 || e.message === 'HTTP 503') { setNight('empty', null, noNight(e)); return; }
       if (e.status === 404 || e.message === 'HTTP 404') { // an install without the endpoint: the approved mock, labelled as a sample
-        return fetch('nd_night_sample.json').then(function (r) { return r.json(); }).then(function (d) { setNight('sample', d); })
+        return fetch(window.CAPage ? window.CAPage.url('nd_night_sample.json') : 'nd_night_sample.json').then(function (r) { return r.json(); }).then(function (d) { setNight('sample', d); })
           .catch(function () { setNight('error', null, t('night_load_failed')); });
       }
       setNight('error', null, t('night_load_failed_why', { error: e.message }));

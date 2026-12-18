@@ -81,10 +81,12 @@ jobs:
 
       # The Rooms tooltips must float without changing the section's size (Issue #1930). Real layout needs a browser:
       # playwright-core (no browser download) drives the Chrome that GitHub's Ubuntu runner already has.
-      - name: Rooms tooltip layout check (browser)
+      # Issue #1934: the dashboard asks for every script, stylesheet and translation file with the panel's ?v=.
+      - name: Rooms tooltip layout and dashboard file version checks (browser)
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright-core@1.57.0
           CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/rooms_tooltip_1930.cjs
+          CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/page_versions_1934.cjs
 
   # The unit tier in duration-balanced slices (CA_UNIT_SHARD, tools/pytest_shard.py): one serial job took 8-14 min.
   # 10 slices x 4 workers (each runner has 4 CPUs). Round-robin 8 x 4 slices took 150-420 s: about 25 tests of

@@ -70,7 +70,8 @@
       .then(function () { return window.IntlMessageFormat ? null : loadScript('intl-messageformat.iife.js'); })
       .then(function () { return window.CAI18N ? null : loadScript('i18n.js'); })
       .then(function () {
-        return window.CAI18N.init({ base: BASE + 'i18n/', areas: ['dashboard', 'common'], language: hassLanguage(hass) });
+        // Issue #1934: the catalogs carry the card's version too, so an update never shows a stale translation
+        return window.CAI18N.init({ base: BASE + 'i18n/', areas: ['dashboard', 'common'], language: hassLanguage(hass), version: VERSION });
       })
       .then(function () { return window.CAWarn ? null : loadScript('ca_warn.js'); })
       .then(function () { return window.CARoomsView ? null : loadScript('ca_rooms_view.js'); })

@@ -10,6 +10,7 @@ This integration provides:
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from collections.abc import Mapping
@@ -683,25 +684,23 @@ def _update_builtin_claude_removed_issue(hass: HomeAssistant, *, removing_entry_
         ir.async_delete_issue(hass, DOMAIN, ISSUE_BUILTIN_CLAUDE_REMOVED)
 
 
-_PANEL_HASH_FILES = (
-    "entry.html",
-    "new_dashboard.html",
-    "i18n.js",
-    "intl-messageformat.iife.js",
-)
+def _panel_asset_hash(frontend_path: Path) -> str:
+    """The panel's ?v= version: a hash of every file in the frontend folder (blocking reads: call in the executor).
 
-
-def _panel_asset_bytes(frontend_path: Path) -> bytes:
-    """Bytes the panel ?v= hash covers (blocking reads: call in the executor).
-
-    Issue #1341: besides the two pages, the i18n runtime and every catalog file under frontend/i18n/
-    (sorted, so the hash is stable) change the hash, so an updated translation busts the iframe cache.
+    Issue #1934: the pages pass this version on to every script, stylesheet and translation file they load, so it has
+    to change whenever any of those files changes. It covers every regular file (pages, scripts, stylesheets, the
+    bundled libraries and the catalogs under i18n/), each with its relative path, walked in sorted order so the
+    result is stable. Before, only the two pages, the i18n runtime and the catalogs were covered (Issue #1341): an
+    update that changed only nd_rooms.js kept the old version, and the browser ran the new page with the old script.
     """
-    chunks = [(frontend_path / name).read_bytes() for name in _PANEL_HASH_FILES if (frontend_path / name).is_file()]
-    catalog_dir = frontend_path / "i18n"
-    if catalog_dir.is_dir():
-        chunks.extend(path.read_bytes() for path in sorted(catalog_dir.rglob("*.json")))
-    return b"".join(chunks)
+    digest = hashlib.md5(usedforsecurity=False)
+    if frontend_path.is_dir():
+        files = sorted(p for p in frontend_path.rglob("*") if p.is_file())
+        for path in files:
+            digest.update(path.relative_to(frontend_path).as_posix().encode("utf-8") + b"\0")
+            digest.update(path.read_bytes())
+            digest.update(b"\0")
+    return digest.hexdigest()[:8]
 
 
 def _bedroom_room_name(hass: HomeAssistant, sensor: object) -> str:
@@ -926,12 +925,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
                 await hass.http.async_register_static_paths(
                     [StaticPathConfig(PANEL_URL, str(frontend_path), cache_headers=False)]
                 )
-                import hashlib
-
                 from homeassistant.components.frontend import async_register_built_in_panel
 
-                _panel_bytes = await hass.async_add_executor_job(_panel_asset_bytes, frontend_path)
-                _panel_hash = hashlib.md5(_panel_bytes).hexdigest()[:8]
+                _panel_hash = await hass.async_add_executor_job(_panel_asset_hash, frontend_path)
                 async_register_built_in_panel(
                     hass,
                     "iframe",

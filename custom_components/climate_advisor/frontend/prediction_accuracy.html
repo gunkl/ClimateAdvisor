@@ -50,14 +50,36 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   [hidden] { display: none !important; }
 </style>
+<!-- Issue #1934: every local script and stylesheet carries this page's ?v= (the panel's hash of every frontend file), so an
+     update fetches the new files together and the browser never runs a new page with an older cached script. CAPage.script()
+     and CAPage.style() write an ordinary blocking tag right where they are called, so files still load and run in the order
+     written. Opened without ?v= the files load unversioned. The same loader is on every page (tests/test_page_versions_1934.py). -->
+<script>
+(function () {
+  var m = /[?&]v=([\w.-]{1,64})(?=&|$)/.exec(location.search), v = m ? m[1] : '';
+  // a page or file address with this page's version added to its query (before any #hash); unchanged without a version
+  function url(path) {
+    if (!v) return path;
+    var i = path.indexOf('#'), h = i < 0 ? '' : path.slice(i);
+    path = i < 0 ? path : path.slice(0, i);
+    return path + (path.indexOf('?') < 0 ? '?' : '&') + 'v=' + v + h;
+  }
+  window.CAPage = {
+    v: v,
+    url: url,
+    script: function (name) { document.write('<script src="' + url(name) + '"><\/script>'); },
+    style: function (name) { document.write('<link rel="stylesheet" href="' + url(name) + '">'); }
+  };
+})();
+</script>
 <!-- Issue #1341: i18n runtime first (FormatJS, then CAI18N). Catalogs: i18n/ (docs/i18n-spec.md). -->
-<script src="intl-messageformat.iife.js"></script>
-<script src="i18n.js"></script>
+<script>CAPage.script('intl-messageformat.iife.js');</script>
+<script>CAPage.script('i18n.js');</script>
 <script>CAI18N.init({});</script>
 <!-- Bundled libraries only, same files as the dashboard (no CDN) -->
-<script src="hammer.min.js"></script>
-<script src="chart.umd.min.js"></script>
-<script src="chartjs-plugin-zoom.min.js"></script>
+<script>CAPage.script('hammer.min.js');</script>
+<script>CAPage.script('chart.umd.min.js');</script>
+<script>CAPage.script('chartjs-plugin-zoom.min.js');</script>
 </head>
 <body>
 <header class="top">
@@ -77,7 +99,7 @@
   <div id="pa-root"></div>
 </main>
 
-<script src="pa_view.js"></script>
+<script>CAPage.script('pa_view.js');</script>
 <script>
 (function () {
   'use strict';

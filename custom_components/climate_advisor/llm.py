@@ -79,7 +79,8 @@ PROMPT_ASSIST = (
 )
 PROMPT_ADMIN = (
     PROMPT_ASSIST + " When asked whether Climate Advisor is set up right, or why it is not working, call "
-    "climate_advisor__check_setup. When asked what a Climate Advisor setting does or how to set it, call "
+    "climate_advisor__check_setup. When asked what a Climate Advisor setting does or how to set it, or how to set up a "
+    "Climate Advisor feature (for example a fireplace, rooms or a whole-house fan), call "
     "climate_advisor__explain_setting. These tools change nothing: to change a setting, send the user to the place "
     "the result names, or to the Repairs notice."
 )
@@ -203,7 +204,14 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         out.append(ah.problem("setting", advice, advice, setting=field, check=key))
     out.extend(_room_offset_problems(config, texts))
     out.extend(_blower_problems(hass, entry))
+    out.extend(ah.assistant_entity_problems(config, lambda entity_id: _state(hass, entity_id), texts))
     return out
+
+
+def _state(hass: HomeAssistant, entity_id: str) -> str | None:
+    """An entity's state, or None when Home Assistant has no such entity."""
+    state = hass.states.get(entity_id)
+    return None if state is None else state.state
 
 
 def _blower_problems(hass: HomeAssistant, entry: ConfigEntry) -> list[dict[str, Any]]:
@@ -264,9 +272,10 @@ class CheckSetupTool(Tool):
     name = "climate_advisor__check_setup"
     title = "Check Climate Advisor setup"
     description = (
-        "Check Climate Advisor's setup for each zone: missing or unavailable entities, a weather service with no "
-        "forecast, settings that contradict each other, a zone that is not running, and open Climate Advisor repair "
-        "notices. Each problem says what to do. Changes nothing."
+        "Check Climate Advisor's setup for each zone: missing or unavailable entities (including the fireplace signal, "
+        "the second thermostat, the bedroom, humidity and room sensors), a weather service with no forecast, settings "
+        "that contradict each other, a zone that is not running, and open Climate Advisor repair notices. Each problem "
+        "says what to do. Changes nothing."
     )
     annotations = READ_ONLY
     integration = DOMAIN
@@ -299,20 +308,43 @@ class CheckSetupTool(Tool):
 # --------------------------------------------------------------------------------------------------------------------
 
 
+def _guide_entity_ids(hass: HomeAssistant, guide_id: str, entries: list[ConfigEntry]) -> dict[str, dict[str, str]]:
+    """Each zone's entity ids for a guide's entities (``<platform>.<key>``, unique id ``<entry id>_<key>``); a per-room
+    entity has its own unique id and is named, not listed."""
+    registry = er.async_get(hass)
+    out: dict[str, dict[str, str]] = {}
+    for entry in entries:
+        found: dict[str, str] = {}
+        for entity in ah.FEATURE_GUIDES[guide_id].entities:
+            platform, _, key = entity.partition(".")
+            if entity_id := registry.async_get_entity_id(platform, DOMAIN, f"{entry.entry_id}_{key}"):
+                found[entity] = entity_id
+        out[entry.title] = found
+    return out
+
+
 class ExplainSettingTool(Tool):
-    """Explains one Climate Advisor setting, or lists them."""
+    """Explains one Climate Advisor setting or how to set up a feature, or lists them."""
 
     name = "climate_advisor__explain_setting"
     title = "Explain a Climate Advisor setting"
     description = (
-        "Explain a Climate Advisor setting in plain words: what it does, its default, its current value in each zone, "
-        "where to change it and a link to its documentation. Without a setting, list every setting. Changes nothing."
+        "Explain a Climate Advisor setting in plain words: what it does, its default, its current value in each zone "
+        "(per room or schedule for room and time-of-use settings), where to change it and a link to its documentation. "
+        "Give a feature instead (for example fireplace, rooms, room steering, whole-house fan, ventilator, two "
+        "thermostats, bedroom sensor, time of use) to get how to set it up: what it does, what it needs and the steps "
+        "in order, each with its settings. Part of a setting's name lists the settings that match. Without a setting, "
+        "list every setting and feature. Changes nothing."
     )
     annotations = READ_ONLY
     integration = DOMAIN
     parameters = vol.Schema(
         {
-            vol.Optional("setting", description="The setting's key or label. Leave out to list all."): str,
+            vol.Optional(
+                "setting",
+                description="A setting's key or label, part of its name, or a feature such as fireplace. Leave out to "
+                "list all.",
+            ): str,
             _ZONE_PARAM: str,
         }
     )
@@ -320,29 +352,43 @@ class ExplainSettingTool(Tool):
     @override
     async def async_call(self, hass: HomeAssistant, tool_input: ToolInput, llm_context: LLMContext) -> ToolResult:
         args = self.parameters(tool_input.tool_args)
-        texts = await _texts(hass, llm_context.language, "config", "options")
+        texts = await _texts(hass, llm_context.language, "config", "options", "entity", "services")
         query = args.get("setting")
         if not query:
             listed: list[Any] = list(ah.list_settings(texts))
-            return ToolResult(data={"settings": listed})
-        key = ah.find_setting(str(query), texts)
-        if key is None:
-            return _error(f"Climate Advisor has no setting {query!r}. Call this tool without a setting to list them.")
+            features: list[Any] = list(ah.list_guides())
+            return ToolResult(data={"settings": listed, "features": features})
+        found = ah.resolve_query(str(query), texts)
+        if found.kind == "none":
+            return _error(
+                f"Climate Advisor has no setting or feature matching {query!r}. Call this tool without a setting to "
+                "list them."
+            )
         zone = args.get("zone")
         entries = _pick_zones(hass, zone)
         if entries is None:
             return _unknown_zone(hass, str(zone))
+        if found.kind == "feature":
+            guide_id, *others = found.items
+            data = ah.guide_answer(
+                guide_id,
+                texts,
+                [(entry.title, entry.data) for entry in entries],
+                _guide_entity_ids(hass, guide_id, entries),
+            )
+            if others:
+                data["other_matching_features"] = [{"feature": g, "title": ah.FEATURE_GUIDES[g].title} for g in others]
+            return ToolResult(data=_scrubbed(hass, data))
+        if found.kind == "matches":
+            matches = {
+                "matches": [ah.setting_brief(key, texts) for key in found.items],
+                "note": "Several settings match; call again with one setting's key for its explanation.",
+            }
+            return ToolResult(data=_scrubbed(hass, matches))
+        key = found.items[0]
         data = ah.explain_setting(key, texts)
         data["zones"] = [
-            {
-                "zone": entry.title,
-                **{
-                    k: v
-                    for k, v in ah.explain_setting(key, texts, entry.data, title=entry.title).items()
-                    if k.startswith("current_")
-                },
-            }
-            for entry in entries
+            {"zone": entry.title, **ah.current_fields(key, entry.data, title=entry.title)} for entry in entries
         ]
         return ToolResult(data=_scrubbed(hass, data))
 

@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.63] — 2026-12-18
+
+### Added
+- **#1943: Home Assistant's assistant explains how to set up each feature.** Ask "How do I configure a fireplace in Climate Advisor?" (with the **Home Assistant** option ticked in the AI agent) and the assistant gets the fireplace steps in order: what the feature does, what you need first, and each setting with its own label, help text and where to change it. The same works for rooms, room steering, the whole-house fan, a ventilator, two thermostats, the bedroom sensor, time-of-use rates, notifications and every other feature. Part of a setting's name is enough ("debounce"), and small typos are forgiven.
+- **#1943: checking the setup now also covers the fireplace signal, the fireplace room sensor, the extra thermostat, the bedroom sensor, the humidity sensors, the AI Task entity and each room's sensor, in use signal and balance signal.** The assistant says when one is missing or unavailable and where to change it. This adds no dashboard warning and no notification.
+
+### Fixed
+- **#1943: the assistant showed every room setting and time-of-use schedule field as "not set".** It now gives each room's or schedule's own value. Form choices such as "Manage room" and "Delete this room" are no longer listed as settings, and the fireplace settings link the fireplace section of the documentation instead of the Sensors & Fan table.
+
 ## [1.0.62] — 2026-12-18
 
 ### Changed

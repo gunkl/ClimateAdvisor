@@ -399,7 +399,16 @@ _SELECTION_NAMES = {
     "prediction_engines_payload",
 }
 # Modules that may name the selection: the registry itself, the setting's definition and form, nothing else.
-_SELECTION_MODULES = {"prediction_engines.py", "prediction_accuracy.py", "const.py", "config_flow.py", "coordinator.py"}
+# assistant_helper.py (Issue #1943): the assistant's setup guides name the engine settings as text keys only; it
+# decides nothing.
+_SELECTION_MODULES = {
+    "prediction_engines.py",
+    "prediction_accuracy.py",
+    "const.py",
+    "config_flow.py",
+    "coordinator.py",
+    "assistant_helper.py",
+}
 # Coordinator methods that may read it. Display (chart payloads, the accuracy tiles' input, the Next 24 hours path),
 # orchestration of v4 itself (is v4 the primary or shadow? then fit/predict/archive it), and (Issue #1230 R6b) the
 # two CONTROL FEED methods that hand the PRIMARY's prediction and rates to the decisions as plain values.

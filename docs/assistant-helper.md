@@ -3,7 +3,8 @@
 Tier 2 brief. Code: `custom_components/climate_advisor/llm.py` (the Home Assistant platform) and
 `custom_components/climate_advisor/assistant_helper.py` (Home Assistant-free logic). Tests:
 `tests/test_assistant_helper_1864.py`, `tests/test_repairs_no_forecast_1864.py`,
-`tests/test_submission_check_assistant_1864.py`, `tests_ha/test_assistant_helper_1864.py`.
+`tests/test_submission_check_assistant_1864.py`, `tests_ha/test_assistant_helper_1864.py`,
+`tests/test_assistant_guides_1943.py`, `tests_ha/test_assistant_guides_1943.py`.
 
 ## Scope
 
@@ -13,8 +14,8 @@ integration never import `llm.py`; the minimum Home Assistant version is unchang
 
 | Tool | AI option (API id) | What it returns |
 |---|---|---|
-| `climate_advisor__check_setup` | "Home Assistant" (`homeassistant`, admin) | Per zone: missing or unavailable entities (`entity_health`), a weather service with no forecast (`forecast_source`), the setup forms' own warnings re-run on the saved settings (`config_flow._setpoint_warnings`, `_whf_setup_findings`, `zone_registry.thermostat_owned_by_other_zone`), a zone that is not running, and open Climate Advisor Repairs notices with their text. Each with what to do. |
-| `climate_advisor__explain_setting` | "Home Assistant" (`homeassistant`, admin) | One setting (by key or label): label and help text in Home Assistant's language, `CONFIG_METADATA` description, default, each zone's current value, where to change it, doc link. Without a setting: the list. |
+| `climate_advisor__check_setup` | "Home Assistant" (`homeassistant`, admin) | Per zone: missing or unavailable entities (`entity_health`, plus the entity settings it does not sweep: `ASSISTANT_ENTITY_CHECKS` and each room's `ROOM_ENTITY_CHECKS`), a weather service with no forecast (`forecast_source`), the setup forms' own warnings re-run on the saved settings (`config_flow._setpoint_warnings`, `_whf_setup_findings`, `zone_registry.thermostat_owned_by_other_zone`), a zone that is not running, and open Climate Advisor Repairs notices with their text. Each with what to do. |
+| `climate_advisor__explain_setting` | "Home Assistant" (`homeassistant`, admin) | One setting (by key or label, or the one setting part of a name matches): label and help text in Home Assistant's language, `CONFIG_METADATA` description, default, each zone's current value (per room or schedule for room and time-of-use settings), where to change it, its features, doc link. A feature (fireplace, rooms, whole-house fan, ...): its guide. Several matches: the list of them. Without a setting: every setting and feature. |
 | `climate_advisor__describe_zone` | "Home Assistant" and "Device control" (`assist`) | What the zone does now and why, from `coordinator.data` and the engine's pause/override/grace flags; today's plan, the short briefing, tomorrow's forecast and each configured feature's live state (Issue #1943, below). On `assist`, only zones whose thermostat is exposed to the assistant. |
 
 Tool names and the option each joins are owner decisions (one-way doors, 2026-12-09).
@@ -32,6 +33,44 @@ CONFIG_METADATA entry) and every answer passes `scrub()`, which removes any secr
 warning or error (`SETUP_WARNING_COVERAGE`), or why not (`REPAIR_EXCLUSIONS`, `SETUP_WARNING_EXCLUSIONS`,
 `SETTING_EXCLUSIONS`). `tests/test_assistant_helper_1864.py` fails when a notice created anywhere in the package, an
 error key in `strings.json` or a setting is in neither list, and when a setting has no help text or no doc section.
+
+## Explain a setting: lookup, guides, room values (Issue #1943)
+
+`resolve_query()` takes the question as given: a setting key or label said exactly (any case, Home Assistant's
+language) wins; then a feature guide (`find_guides`: every word of the question, less words such as "how do I
+configure", in the guide's id, title or aliases; a word may be the start of one, or a near miss for a typo); then
+settings whose key or label hold every word (`search_settings`). Form controls (`manage`, `room_manage`,
+`delete_room`, `delete_schedule`) are not settings (`SETTING_EXCLUSIONS`).
+
+`FEATURE_GUIDES`: one entry per feature (zone basics, temperatures, wake-up and bedtime, day types and briefing,
+occupancy, doors and windows, manual changes, whole-house fan, HVAC fan, Humid-Air Guard, outdoor air, ventilator,
+fireplace, rooms, room steering, blower balancing, Rooms card, bedroom sensor, temperature sources, main sensor away,
+two thermostats, time of use, notifications, Automation switch, learning, prediction engines, fine-tuning, cost
+estimate, AI Investigator, GitHub, troubleshooting). Each has a summary (at most 300 characters), what it needs, the
+steps in order (each naming setting keys, all changed in one place, with an optional note), its entities
+(`<platform>.<key>`) and services, and a doc section. The answer renders each setting with the form's label and help
+text, each zone's current values, and each zone's entity ids found in the entity registry (unique id
+`<entry id>_<key>`; per-room entities are named only). English text: AI input. A setting's doc link is its most
+specific guide's section in `docs/configuration-options.md`, else its form step's.
+
+Room settings are stored inside `rooms[]` under other names (`sensor`, `target_offset`, `priority`, `in_use_entity` /
+`occupancy_entity`, `balance`, `balance_entity`, `drives`, `when`, `schedule_start`, `schedule_end`, `fireplace`);
+`ROOM_FIELD_VALUES` reads each with the Rooms form's own readers. Time-of-use fields are stored per schedule under the
+form's names (`SCHEDULE_FIELDS`). Both answer `{room or schedule name: value}`.
+
+Guard (`tests/test_assistant_guides_1943.py`): every setting, `services.yaml` service and `strings.json` entity is in
+a guide or in `GUIDE_EXCLUDED_SETTINGS` / `_SERVICES` / `_ENTITIES` with a reason; guides name only things that exist;
+doc sections exist; every Rooms and TOU form field has its reader. Each failure says what to add, and where.
+
+## Check setup: entity settings the sweep does not watch (Issue #1943)
+
+`ASSISTANT_ENTITY_CHECKS` (fireplace signal, fireplace room sensor, extra thermostat, sleep sensor and its humidity
+sensor, indoor and outdoor humidity sensors, AI Task entity while AI is on) and `ROOM_ENTITY_CHECKS` (each room's
+sensor, in use signal and balance signal) report a missing or unavailable entity like the sweep, with where to change
+it. They stay out of `entity_health.ENTITY_HEALTH_REGISTRY` on purpose: that registry raises dashboard banners and
+notifications. Guard: every form field holding an entity (`*_entity`, `*_entities`, `*_sensor`, `*_sensors`, plus
+`room_in_use`) is swept, checked here or listed in `ENTITY_CHECK_EXCLUSIONS` (`thermostat_companion_sensor` is a
+choice from a list, not an entity), and no key is in both.
 
 ## Repairs fix steps
 
@@ -68,7 +107,10 @@ Tests: `tests_ha/test_assistant_describe_1943.py`.
 |---|---|
 | Platform entry point | `llm.py::async_get_tools` |
 | Redaction | `assistant_helper.py::is_secret_setting`, `shown_value`, `redact`, `scrub` |
-| Setting explanation | `assistant_helper.py::explain_setting`, `STEP_DOC_SECTIONS` |
+| Setting explanation | `assistant_helper.py::explain_setting`, `current_fields`, `STEP_DOC_SECTIONS` |
+| Lookup and guides | `assistant_helper.py::resolve_query`, `FEATURE_GUIDES`, `guide_answer` |
+| Room and schedule values | `assistant_helper.py::ROOM_FIELD_VALUES`, `SCHEDULE_FIELDS` |
+| Assistant-only entity checks | `assistant_helper.py::ASSISTANT_ENTITY_CHECKS`, `ROOM_ENTITY_CHECKS`, `assistant_entity_problems` |
 | Coverage lists | `assistant_helper.py::REPAIR_COVERAGE`, `SETUP_WARNING_COVERAGE` |
 | Fix step | `repairs.py::WeatherNoForecastRepairFlow` |
 | describe_zone feature fields | `llm.py::_plan_today`, `_feature_states` |

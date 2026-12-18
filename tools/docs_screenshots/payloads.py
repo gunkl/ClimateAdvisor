@@ -131,23 +131,22 @@ p = rb.build_room_balance(
     now=NOW,
     zone_hvac_action="heating" if heating else "idle",
 )
-p["steering_now"] = rb.steering_now(
-    rb.SteeringNowInputs(
-        who=("rooms", (LIV, KIT), 1.5),
-        occupancy="home",
-        loop_context="rooms:heat",
-        loop_comfort_target_f=68.0,
-        loop_commanded_f=69.5,
-        loop_offset_f=1.5,
-        loop_reading_f=None,
-        rooms_reading_f=67.4,
-        rooms_target_f=68.0,
-        rooms_comfort_target_f=68.0,
-        rooms_reason=None,
-        wake_time="06:30:00",
-    ),
-    "fahrenheit",
+# who steers now (Living room and Kitchen, below their target); the assistant demo reads the same inputs
+STEERING_NOW_INPUTS = rb.SteeringNowInputs(
+    who=("rooms", (LIV, KIT), 1.5),
+    occupancy="home",
+    loop_context="rooms:heat",
+    loop_comfort_target_f=68.0,
+    loop_commanded_f=69.5,
+    loop_offset_f=1.5,
+    loop_reading_f=None,
+    rooms_reading_f=67.4,
+    rooms_target_f=68.0,
+    rooms_comfort_target_f=68.0,
+    rooms_reason=None,
+    wake_time="06:30:00",
 )
+p["steering_now"] = rb.steering_now(STEERING_NOW_INPUTS, "fahrenheit")
 p.update({"heating_system": "forced_air", "bedroom_room_id": BED, "wake_time": "06:30:00"})
 p["blower_balance"] = {
     "learning": True,

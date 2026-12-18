@@ -1,7 +1,10 @@
-// The README's assistant demo (docs/screenshots/assistant.gif): a generic dark chat panel where someone types two
+// The README's assistant demo (docs/screenshots/assistant.gif): a generic dark chat panel where someone types five
 // questions to Home Assistant's assistant and the answers appear. The questions, the tools used and the replies come
 // from OUT_DIR/assistant_demo.json, which assistant_demo.py writes from the real Climate Advisor tools on the made-up
 // house. Each frame is rendered with Playwright and ffmpeg joins them into a looping GIF; two runs give the same file.
+// When a question is sent the conversation scrolls up smoothly, once, to where its whole answer will fit; the answer's
+// lines then appear in place (earlier turns move out of the top), so the current question and answer are always
+// fully visible. Each finished answer stays up long enough to read, and the last one much longer.
 //
 // Usage (from the repository root):
 //   python tools/docs_screenshots/assistant_demo.py OUT_DIR
@@ -42,7 +45,8 @@ html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
 .dot { width:26px; height:26px; border-radius:50%; background:var(--user); display:grid; place-items:center; }
 .dot svg { width:15px; height:15px; }
 .head small { margin-left:auto; color:var(--muted); font-weight:400; }
-.chat { flex:1; display:flex; flex-direction:column; justify-content:flex-end; gap:10px; padding:16px 18px; overflow:hidden; }
+.chat { flex:1; padding:16px 18px; overflow:hidden; min-height:0; }
+.inner { display:flex; flex-direction:column; gap:10px; flex:none; }
 .msg { max-width:80%; padding:9px 14px; border-radius:14px; white-space:pre-wrap; }
 .user { align-self:flex-end; background:var(--user); color:#fff; border-bottom-right-radius:4px; }
 .bot { align-self:flex-start; background:var(--bot); border-bottom-left-radius:4px; }
@@ -57,10 +61,11 @@ html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
 </style></head><body><div class="panel">
 <div class="head"><div class="dot"><svg viewBox="0 0 24 24"><path fill="#fff" d="M4 4h16v11H8l-4 4z"/></svg></div>
 Assist<small>Home Assistant · Main floor</small></div>
-<div class="chat" id="chat"></div>
+<div class="chat"><div class="inner" id="chat"></div></div>
 <div class="input" id="input"></div></div></body></html>`;
 
-// One frame: the finished turns, then the current turn at its step.
+// One frame: the finished turns, then the current turn at its step, scrolled `s.top` pixels up. Returns how far up the
+// conversation must scroll for all of it to fit.
 function render(s) {
   const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   let html = '';
@@ -77,23 +82,36 @@ function render(s) {
   document.getElementById('input').innerHTML = s.typing === null
     ? '<span class="ph">Ask Assist</span>'
     : `<span>${esc(s.typing)}</span><span class="caret"></span>`;
+  const chat = document.getElementById('chat');
+  chat.style.transform = s.top ? `translateY(${-s.top}px)` : '';
+  return Math.max(0, chat.offsetHeight - (chat.parentElement.clientHeight - 32));  // 32: the panel's padding
 }
 
-// The storyboard: [state, milliseconds] per frame.
+// How long a finished answer stays up: about 3 s plus 0.12 s per line as shown (about 70 characters), at most 6 s;
+// the last answer of the loop 8 s, so the demo pauses at its end before starting again.
+const READ_MS = lines => Math.min(6000, 3000 + 120 * lines.reduce((n, l) => n + Math.ceil(l.length / 70), 0));
+const TAIL_MS = 8000;
+const SCROLL = [0.25, 0.6, 0.85];  // the scroll's in-between frames, as a part of its distance
+const SCROLL_MS = 50;
+
+// The storyboard: [state, milliseconds, turn, scroll] per frame (scroll: slide up to the turn's place first).
 function storyboard() {
   const frames = [];
   const done = [];
-  const add = (state, ms) => frames.push([JSON.parse(JSON.stringify(state)), ms]);
+  let n = -1;
+  const add = (state, ms, scroll = false) => frames.push([JSON.parse(JSON.stringify(state)), ms, n, scroll]);
   add({ turns: [], typing: null }, 900);
-  DEMO.turns.forEach((turn, n) => {
+  DEMO.turns.forEach((turn, i) => {
+    n = i - 1;  // typing: still at the last turn's place
     const tool = toolLabel(turn.calls);
     const lines = turn.reply.map(l => l.text);
     const q = turn.question;
-    for (let i = 2; i < q.length + 2; i += 2) add({ turns: done, typing: q.slice(0, Math.min(i, q.length)) }, 70);
+    for (let c = 2; c < q.length + 2; c += 2) add({ turns: done, typing: q.slice(0, Math.min(c, q.length)) }, 70);
     add({ turns: done, typing: q }, 500);
-    for (let k = 0; k < 6; k++) add({ turns: [...done, { question: q, tool, thinking: k % 3 }], typing: null }, 260);
+    n = i;
+    for (let k = 0; k < 6; k++) add({ turns: [...done, { question: q, tool, thinking: k % 3 }], typing: null }, 260, k === 0);
     for (let k = 1; k <= lines.length; k++) {
-      add({ turns: [...done, { question: q, tool, lines: lines.slice(0, k) }], typing: null }, k < lines.length ? 380 : (n === DEMO.turns.length - 1 ? 3500 : 2200));
+      add({ turns: [...done, { question: q, tool, lines: lines.slice(0, k) }], typing: null }, k < lines.length ? 380 : (i === DEMO.turns.length - 1 ? TAIL_MS : READ_MS(lines)));
     }
     done.push({ question: q, tool, lines });
   });
@@ -110,22 +128,39 @@ function storyboard() {
     page.on('pageerror', e => errors.push(String(e)));
     await page.setContent(PAGE);
     const frames = storyboard();
-    let list = '';
-    for (let i = 0; i < frames.length; i++) {
-      const [state, ms] = frames[i];
-      await page.evaluate(render, state);
-      const f = path.join(tmp, `f${String(i).padStart(4, '0')}.png`);
-      await page.screenshot({ path: f, animations: 'disabled', caret: 'hide' });
-      list += `file '${f}'\nduration ${(ms / 1000).toFixed(3)}\n`;
+    // Each turn's place: how far up the conversation is, with that turn's whole answer, for all of it to fit.
+    const place = [];
+    const finished = [];
+    for (const turn of DEMO.turns) {
+      finished.push({ question: turn.question, tool: toolLabel(turn.calls), lines: turn.reply.map(l => l.text) });
+      place.push(await page.evaluate(render, { turns: finished, typing: null, top: 0 }));
     }
-    list += `file '${path.join(tmp, `f${String(frames.length - 1).padStart(4, '0')}.png`)}'\n`;  // concat needs the last again
+    const top = n => (n < 0 ? 0 : place[n]);
+    let list = '', shot = 0, last = '', total = 0;
+    const snap = async ms => {
+      last = path.join(tmp, `f${String(shot++).padStart(4, '0')}.png`);
+      await page.screenshot({ path: last, animations: 'disabled', caret: 'hide' });
+      list += `file '${last}'\nduration ${(ms / 1000).toFixed(3)}\n`;
+      total += ms;
+    };
+    for (const [state, ms, n, scroll] of frames) {
+      if (scroll && top(n) > top(n - 1)) {
+        for (const part of SCROLL) {
+          await page.evaluate(render, { ...state, top: Math.round(top(n - 1) + (top(n) - top(n - 1)) * part) });
+          await snap(SCROLL_MS);
+        }
+      }
+      await page.evaluate(render, { ...state, top: top(n) });
+      await snap(ms);
+    }
+    list += `file '${last}'\n`;  // concat needs the last again
     if (errors.length) throw new Error('page error: ' + errors.join('; '));
     fs.writeFileSync(path.join(tmp, 'list.txt'), list);
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(tmp, 'list.txt'),
       '-filter_complex', '[0:v]split[a][b];[a]palettegen=max_colors=64:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
       '-fps_mode', 'vfr', '-loop', '0', '-flags', '+bitexact', '-fflags', '+bitexact', OUT], { stdio: 'inherit' });
-    console.log(`assistant.gif: ${frames.length} frames, ${fs.statSync(OUT).size} bytes`);
+    console.log(`assistant.gif: ${shot} frames, ${(total / 1000).toFixed(1)} s, ${fs.statSync(OUT).size} bytes`);
   } catch (e) {
     console.error('assistant_demo: ' + (e && e.message ? e.message : e));
     process.exitCode = 1;

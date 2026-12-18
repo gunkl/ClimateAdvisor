@@ -1051,6 +1051,56 @@ def list_guides() -> list[dict[str, str]]:
     return [{"feature": gid, "title": g.title} for gid, g in FEATURE_GUIDES.items()]
 
 
+# What Climate Advisor does, in a few sentences: explain_setting's answer without a setting carries it, so "What does
+# Climate Advisor do?" is answered from Climate Advisor's own words (the README's "What it does", shortened).
+ABOUT: Final[tuple[str, ...]] = (
+    "Climate Advisor runs your thermostat from the weather forecast, your daily schedule, occupancy and your door "
+    "and window sensors.",
+    "Each morning it classifies the day (hot, warm, mild, cool or cold), plans it and sends a short briefing: what it "
+    "will do and what you can do, such as opening the windows.",
+    "It keeps the house in your comfort range, with away, sleep and vacation ranges, and leaves a change you make at "
+    "the thermostat alone for a while.",
+    "It pauses heating and cooling while a door or window is open, and uses outdoor air (a whole-house fan or the "
+    "thermostat's fan) instead of the AC when that helps.",
+    "It learns how your house heats and cools, times pre-heating, pre-cooling and setbacks from that, and offers "
+    "suggestions.",
+    "Optional features: rooms with their own targets that can steer the thermostat, a fireplace, a ventilator, two "
+    "thermostats, time-of-use rates and more; the features list names them all.",
+)
+
+
+def _any_set(*keys: str) -> Callable[[Mapping[str, Any]], bool]:
+    """A feature is in use when any of these settings holds a value."""
+    return lambda config: any(config.get(key) not in (None, "", [], {}) for key in keys)
+
+
+# check_setup's "what have I not configured" answer: each optional feature (a FEATURE_GUIDES id) and when a zone uses
+# it, read from its saved settings. A feature every zone has (the thermostat, temperatures, learning) is not listed.
+OPTIONAL_FEATURES: Final[dict[str, Callable[[Mapping[str, Any]], bool]]] = {
+    "occupancy": _any_set("home_toggle_entity", "vacation_toggle_entity", "guest_toggle_entity"),
+    "doors_windows": _any_set("door_window_sensors"),
+    "whole_house_fan": lambda config: config.get("fan_mode") in ("whole_house_fan", "both"),
+    "outdoor_air": _any_set("outdoor_air_block_entity"),
+    "ventilator": _any_set("ventilation_entity", "ventilation_outdoor_air_entity"),
+    "fireplace": _any_set("fireplace_entity"),
+    "rooms": lambda config: bool(rooms.stored_rooms(config)),
+    "room_steering": lambda config: room_steering.uses_room_steering(rooms.stored_rooms(config)),
+    "bedroom_sensor": _any_set("sleep_indoor_temp_entity"),
+    "two_thermostats": _any_set("second_climate_entity"),
+    "time_of_use": _any_set("schedules"),
+    "cost_estimate": lambda config: config.get("energy_rate") not in (None, "", 0),
+}
+
+
+def features_not_set_up(config: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The optional features a zone does not use, each with its guide's title and what it would add (its summary)."""
+    return [
+        {"feature": gid, "title": FEATURE_GUIDES[gid].title, "what_it_adds": FEATURE_GUIDES[gid].summary}
+        for gid, in_use in OPTIONAL_FEATURES.items()
+        if not in_use(config)
+    ]
+
+
 # Words a question carries that say nothing about which setting or feature it is about.
 # fmt: off
 _STOP_WORDS: Final = frozenset({

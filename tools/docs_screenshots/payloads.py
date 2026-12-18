@@ -8,6 +8,8 @@ catalog (``i18n.Msg``). The rest are hand-built answers in the shapes ``api.py``
 Usage (from the repository root):
     python tools/docs_screenshots/payloads.py OUT_DIR
     node tools/docs_screenshots/shoot.cjs custom_components/climate_advisor/frontend OUT_DIR docs/screenshots
+    python tools/docs_screenshots/assistant_demo.py OUT_DIR       (the assistant demo GIF, from the same house)
+    node tools/docs_screenshots/assistant_demo.cjs OUT_DIR docs/screenshots
 
 OUT_DIR gets one JSON file per API answer: ``<endpoint>.json``, or ``<endpoint>.<key>-<value>[.<key>-<value>].json``
 (query keys sorted, ``entry_id`` left out) when the dashboard asks the same endpoint with different queries. Run by the

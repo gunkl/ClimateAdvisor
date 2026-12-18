@@ -897,6 +897,18 @@ Applies to GitHub release notes and titles, the README, user-facing CHANGELOG te
 - **Release titles** are the version plus what the release delivers, in a few words. Example: `v1.0.9 — Climate Advisor 1.0: radiator and underfloor heating, room-by-room advice, thermal learning switch`.
 - **Pre-release or stable is the owner's choice** on the release page. Don't write it into the notes or the README.
 
+#### README screenshots follow the UI (owner rule, 2026-12-18)
+When the dashboard or a card looks different and a pre-release or release is being prepared, updating the README
+screenshots is part of that work, in the same PR as the UI change or the release prep, not a later chore.
+- Regenerate them from the current code with the made-up house (never a real home):
+  `uv run python tools/docs_screenshots/payloads.py <tmp>` then
+  `node tools/docs_screenshots/shoot.cjs custom_components/climate_advisor/frontend <tmp> docs/screenshots`.
+  It exits non-zero on any page error, missing data or error box; fix that, don't commit a broken image.
+- Look at every image that changed. A new view or card worth showing gets added to the generator and the README.
+- A UI change that adds an API call the screenshots use needs that call mocked in `payloads.py`, or the run fails.
+- The nightly docs refresh (`.github/workflows/docs-refresh.yml`) regenerates them after each release as a safety
+  net and opens an issue when it can't; it is not a substitute for doing it with the change.
+
 #### Common mistakes to avoid
 - **Never open a PR without a version bump** — release notes fall out of sync
 - **Never deploy from individual fix worktrees** — see Multi-branch deploy rule above

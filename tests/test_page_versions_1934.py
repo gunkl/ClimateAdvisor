@@ -134,7 +134,8 @@ def test_every_link_to_another_page_carries_the_version(page: Path):
 
 def test_the_loader_refuses_to_write_after_parsing_and_keeps_v_strict():
     assert "if (document.readyState !== 'loading') throw new Error(" in LOADER
-    assert "/[?&]v=([\\w.-]{1,64})(?=&|$)/" in LOADER  # strict pattern, and encoded again where it is written (CodeQL js/xss)
+    # strict pattern, and encoded again where it is written (CodeQL js/xss)
+    assert "/[?&]v=([\\w.-]{1,64})(?=&|$)/" in LOADER
     assert "encodeURIComponent(v)" in LOADER
 
 

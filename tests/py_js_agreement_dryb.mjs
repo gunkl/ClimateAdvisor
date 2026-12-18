@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { loadRuntime, FRONTEND } from './i18n_node_shim.mjs';
+import { loadRuntime, FRONTEND, coreHelpers } from './i18n_node_shim.mjs';
 
 function sink() {
   const store = { innerHTML: '', textContent: '', value: '', hidden: false, checked: false };
@@ -43,7 +43,7 @@ async function boot(file, payloads) {
     },
   };
   const sb = rt.sandbox;
-  sb.ND = ND; sb.CAI18N = rt.CAI18N;
+  Object.assign(ND, coreHelpers(sb)); sb.ND = ND; sb.CAI18N = rt.CAI18N;
   sb.document = { getElementById: ND.$, querySelectorAll: () => [], createElement: () => sink(), addEventListener() {}, hidden: false,
     documentElement: { getAttribute: () => 'ltr' }, body: sink() };
   sb.window = sb; sb.setInterval = () => 0; sb.clearInterval = () => {}; sb.Blob = function () {}; sb.URL = { createObjectURL: () => '' };

@@ -314,7 +314,7 @@ Going back to an older version keeps the bedroom sensor working and ignores the 
 | **Override Confirmation Delay** `override_confirm_seconds` | How long a change that did not come from Climate Advisor must last before it counts as your manual override. Short blips (a thermostat restart, a fan cycle) inside this window are ignored. 0 confirms at once. Configure only. | 10 minutes | 0–60 minutes |
 | **Fan Control Mode** `fan_mode` | Which fan Climate Advisor may use to bring in outside air or move air around. | Disabled | Disabled, Whole house fan, HVAC fan |
 | **HVAC Fan Restriction** `hvac_fan_restrict_mode` | With the HVAC fan mode: when the thermostat's blower may run on its own. Heat only skips it during cooling and, while the house is humid (indoor dew point 55 °F or more, when Climate Advisor can read it), for 2 hours after, so a wet AC coil does not blow humidity back into the house; a dry house gets its blower straight away (Issue #1693). Cool only skips it during heating and for 2 hours after (humidity does not matter). Configure only. | Both (no restriction) | Heat only, Cool only, Both |
-| **Fan Entity** `fan_entity` | The whole-house fan to switch on and off. Needed only for the whole-house fan mode. | Blank | A `fan` or `switch` |
+| **Fan Entity** `fan_entity` | The whole-house fan to switch on and off. Needed only for the whole-house fan mode. An on/off helper (`input_boolean`) works too: Climate Advisor turns the helper on and off, and your own automation runs your fan from it (see [Whole-house fan recommended](#whole-house-fan-recommended-issue-1940)). | Blank | A `fan`, `switch` or `input_boolean` |
 | **Fan State Entity** `fan_state_entity` | A separate entity that reports whether the fan is really running, for fans controlled by one entity and read by another. Configure only. | Blank: the Fan Entity is read | A `fan`, `binary_sensor`, `input_boolean` or `switch` |
 | **Fan State Feedback Reliable** `fan_state_feedback` | Turn on if the fan entity (or the state entity) reports the motor's real state, not just the last command. Left off, Climate Advisor cannot see the fan and re-sends the wanted state every cycle. Configure only. | Off (on when a Fan State Entity is set) | On, Off |
 | **Fan RF Remote Event Entity** `fan_remote_entity` | The event entity that fires when the fan's wall remote is pressed (QuietCool RF, with the `gunkl/quietcool-house-fan` firmware). A timer press of 1, 2, 4, 8 or 12 hours keeps Climate Advisor's hands off the fan for that long. Configure only. | Blank: off | An `event` entity |
@@ -332,6 +332,38 @@ Going back to an older version keeps the bedroom sensor working and ignores the 
 | **Blower Spreads Fire Heat** `fireplace_blower_circulation` | Run the furnace blower to spread the fire's heat while the fireplace room is well above the main sensor. Needs a Fireplace Room Sensor and forced-air heating (the Settings tab hides it otherwise). Turn it off if the blower makes the fire room feel cooler or pulls the heat into cold ducts: the blower is then never started for the fire, and everything else stays (the whole-house fan stays off, the heating hold if you turned it on, the heat notices read the fire room). Applies at once, no reload (Issue #1882). | On | On, Off |
 | **Fire Holds Heating at Away** `fireplace_heat_hold` | While the fire burns and someone is home, keep heating at the Away temperature and let the fire warm the house. Off: heating follows your comfort range during the fire, so rooms the fire does not reach stay warm. Either way the house is not cooled while the fire burns, and everything else about the fire stays. Applies at once, no reload; switched during a fire, heating changes straight away (Issue #1892). | **Off** (also for zones set up before the option) | On, Off |
 
+
+### Whole-house fan recommended (Issue #1940)
+
+A zone with the whole-house fan mode gets `binary_sensor.<zone>_whole_house_fan_recommended`. It is on while Climate
+Advisor's own fan decision says the whole-house fan should run now to cool the house with outdoor air: the same rules
+it uses to run its own fan (a window open, outdoor air cooler than inside, the house above your comfort floor, no fire,
+no humid or unsuitable outdoor air, no heating or cooling change of yours on the thermostat). It answers the same
+whether the Automation switch is on or off and whoever runs the fan; your fan override and fan-off hold, Climate
+Advisor's own pauses after a change and Fan Minimum Runtime runs do not change it.
+
+Attributes: `reason` (on: `free_cooling`, `soft_start`, `window_cooling`; off: `fireplace`, `windows_closed`,
+`window_settling`, `temperature_unknown`, `occupant_thermostat`, `outdoor_air`, `humid_air`, `outdoor_not_cooler`,
+`house_cool_enough`, `too_warm_for_fan`), `detail` (the code of the rule that decided, for troubleshooting) and
+`fan_running`.
+
+Use it for a fan Climate Advisor cannot switch itself. Either set an on/off helper (`input_boolean`) as the **Fan
+Entity** and run your fan from the helper (Climate Advisor then also turns heating and cooling off while the fan runs),
+or run your fan straight from the signal and keep heating and cooling off while it runs. With a helper, do not let your
+automation change the helper itself (Climate Advisor reads that as you using the fan), and leave **Fan State Feedback
+Reliable** off unless the helper reports the real fan.
+
+```yaml
+automation:
+  - alias: "Run the attic fan when Climate Advisor recommends it"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.home_whole_house_fan_recommended
+    actions:
+      - action: "switch.turn_{{ 'on' if trigger.to_state.state == 'on' else 'off' }}"
+        target:
+          entity_id: switch.attic_fan
+```
 
 ### Outdoor air not suitable (Issue #1867)
 

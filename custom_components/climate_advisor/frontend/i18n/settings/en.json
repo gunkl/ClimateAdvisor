@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Auto",
   "settings.enum.thermostat_companion_sensor.off": "Off",
-  "settings.fan_entity.description": "The fan or switch entity to control for whole-house ventilation. Only used when fan mode is 'whole_house_fan' or 'both'.",
+  "settings.fan_entity.description": "The fan, switch or on/off helper (input_boolean) Climate Advisor turns on and off for whole-house ventilation. A helper lets your own automation run any fan. Only used when fan mode is 'whole_house_fan'.",
   "settings.fan_entity.label": "Fan Entity",
   "settings.fan_min_runtime_per_hour.description": "Minutes of fan runtime per hour (0 = disabled, 60 = always on). Activates the fan for the specified duration each hour for air circulation. The cycle start time is offset from the clock hour based on when HA started.",
   "settings.fan_min_runtime_per_hour.label": "Fan Minimum Runtime Per Hour",

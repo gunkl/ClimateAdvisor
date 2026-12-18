@@ -92,7 +92,7 @@
           "door_window_sensors": "Sélectionnez les entités de capteurs binaires à surveiller, y compris les groupes de capteurs binaires qui en réunissent plusieurs.",
           "sensor_polarity_inverted": "Activez cette option si vos capteurs indiquent « on » lorsqu’ils sont fermés et « off » lorsqu’ils sont ouverts, à l’inverse de la norme Home Assistant.",
           "fan_mode": "Comment contrôler les ventilateurs pour l’aération. « Ventilateur de toute la maison » contrôle une entité de ventilateur dédiée. « Ventilateur du chauffage/climatisation » utilise le mode ventilateur du thermostat.",
-          "fan_entity": "L’entité ventilateur ou interrupteur à contrôler (nécessaire uniquement pour le mode ventilateur de toute la maison)."
+          "fan_entity": "Le ventilateur, l’interrupteur ou l’entrée booléenne que Climate Advisor allume et éteint (uniquement en mode ventilateur de toute la maison). Une entrée booléenne permet à votre propre automatisation de piloter n’importe quel ventilateur."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Délai entre les changements du système et la confirmation d’une modification manuelle. Les événements passagers (redémarrage du thermostat, cycles du ventilateur) qui se résolvent dans ce délai sont ignorés automatiquement. Mettez 0 pour confirmer immédiatement.",
           "fan_mode": "Comment contrôler les ventilateurs pour l’aération. « Ventilateur de toute la maison » contrôle une entité de ventilateur dédiée. « Ventilateur du chauffage/climatisation » utilise le mode ventilateur du thermostat.",
           "hvac_fan_restrict_mode": "Pour les climats humides, « Chauffage uniquement » n’utilise pas le ventilateur du chauffage/climatisation pendant 2 heures après la climatisation tant que la maison est humide, afin d’éviter l’humidité de l’évaporateur mouillé.",
-          "fan_entity": "L’entité ventilateur ou interrupteur à contrôler (nécessaire uniquement pour le mode ventilateur de toute la maison).",
+          "fan_entity": "Le ventilateur, l’interrupteur ou l’entrée booléenne que Climate Advisor allume et éteint (uniquement en mode ventilateur de toute la maison). Une entrée booléenne permet à votre propre automatisation de piloter n’importe quel ventilateur.",
           "fan_state_entity": "Capteur séparé facultatif pour lire l’état physique du ventilateur (pour les ventilateurs de toute la maison à deux entités). Laissez vide pour utiliser aussi l’entité du ventilateur pour l’état.",
           "fan_state_feedback": "Activez si votre entité de ventilateur ou votre capteur d’état indique l’état réel du moteur (et pas seulement la dernière commande envoyée). Laissez désactivé en cas de doute : CA commandera le ventilateur vers l’état voulu à chaque cycle.",
           "fan_remote_entity": "Entité d’événement facultative qui se déclenche lors d’un appui sur la télécommande murale RF physique (p. ex. avec le firmware gunkl/quietcool-house-fan). Le choix d’une minuterie sur la télécommande (1/2/4/8/12 heures) définit la durée de pause du ventilateur après une commande manuelle. Laissez vide pour désactiver.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Minutes de climatisation économisées"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Ventilateur de toute la maison recommandé",
+        "state": {
+          "on": "Mettre en marche",
+          "off": "Pas maintenant"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Raison",
+            "state": {
+              "free_cooling": "Air plus frais dehors",
+              "soft_start": "Dehors, ça se rafraîchit",
+              "window_cooling": "Rafraîchissement par les fenêtres",
+              "fireplace": "Feu allumé",
+              "windows_closed": "Portes et fenêtres fermées",
+              "window_settling": "Fenêtre tout juste ouverte",
+              "temperature_unknown": "Température intérieure inconnue",
+              "occupant_thermostat": "Vous avez changé le thermostat",
+              "outdoor_air": "Air extérieur inadapté",
+              "humid_air": "Trop humide dehors",
+              "outdoor_not_cooler": "Pas assez frais dehors",
+              "house_cool_enough": "La maison est assez fraîche",
+              "too_warm_for_fan": "Trop chaud pour le ventilateur seul"
+            }
+          },
+          "detail": {
+            "name": "Détail"
+          },
+          "fan_running": {
+            "name": "Ventilateur en marche"
           }
         }
       }

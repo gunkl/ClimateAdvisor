@@ -92,7 +92,7 @@
           "door_window_sensors": "Select any binary sensor entities to monitor, including binary sensor groups that bundle multiple sensors together.",
           "sensor_polarity_inverted": "Enable this if your sensors report 'on' when closed and 'off' when open, which is the opposite of the Home Assistant standard.",
           "fan_mode": "How to control fans for ventilation. 'Whole house fan' controls a dedicated fan entity. 'HVAC fan' uses the thermostat fan mode.",
-          "fan_entity": "The fan or switch entity to control (only needed for whole house fan mode)."
+          "fan_entity": "The fan, switch or on/off helper Climate Advisor turns on and off (only for the whole-house fan mode). Use a helper to run any fan from your own automation."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Time between system changes and confirmation of manual override. Transient events (thermostat restart, fan cycles) that resolve within this window are ignored automatically. Set to 0 to confirm overrides immediately.",
           "fan_mode": "How to control fans for ventilation. 'Whole house fan' controls a dedicated fan entity. 'HVAC fan' uses the thermostat fan mode.",
           "hvac_fan_restrict_mode": "For humid climates, 'Heat only' skips the HVAC fan for 2 hours after cooling while the house is humid, to avoid wet-coil humidity.",
-          "fan_entity": "The fan or switch entity to control (only needed for whole house fan mode).",
+          "fan_entity": "The fan, switch or on/off helper Climate Advisor turns on and off (only for the whole-house fan mode). Use a helper to run any fan from your own automation.",
           "fan_state_entity": "Optional separate sensor to read the physical fan state (for dual-entity whole-house fans). Leave blank to use the Fan Entity for state as well.",
           "fan_state_feedback": "Turn ON if your fan entity or state sensor reports actual motor state (not just the last command sent). Leave OFF if unsure — CA will command the fan to the desired state on each cycle.",
           "fan_remote_entity": "Optional event entity that fires when the physical RF wall remote is pressed (e.g. from the gunkl/quietcool-house-fan firmware). A remote timer selection (1/2/4/8/12 hours) sets the fan override grace duration. Leave blank to disable.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Cooling minutes saved"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Whole-house fan recommended",
+        "state": {
+          "on": "Run now",
+          "off": "Not now"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "free_cooling": "Cooler air outside",
+              "soft_start": "Outside is cooling down",
+              "window_cooling": "Window cooling",
+              "fireplace": "Fire burning",
+              "windows_closed": "Doors and windows closed",
+              "window_settling": "Window just opened",
+              "temperature_unknown": "Indoor temperature unknown",
+              "occupant_thermostat": "You changed the thermostat",
+              "outdoor_air": "Outdoor air not suitable",
+              "humid_air": "Too humid outside",
+              "outdoor_not_cooler": "Not cool enough outside",
+              "house_cool_enough": "House is cool enough",
+              "too_warm_for_fan": "Too warm for the fan alone"
+            }
+          },
+          "detail": {
+            "name": "Detail"
+          },
+          "fan_running": {
+            "name": "Fan running"
           }
         }
       }

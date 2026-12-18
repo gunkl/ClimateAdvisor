@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Auto",
   "settings.enum.thermostat_companion_sensor.off": "Desactivado",
-  "settings.fan_entity.description": "La entidad ventilador o interruptor que controla la ventilación de toda la casa. Solo se usa cuando el modo de ventilador es «whole_house_fan» o «both».",
+  "settings.fan_entity.description": "El ventilador, interruptor o ayudante de encendido/apagado (input_boolean) que Climate Advisor enciende y apaga para ventilar toda la casa. Un ayudante permite que tu propia automatización mueva cualquier ventilador. Solo se usa cuando el modo de ventilador es «whole_house_fan».",
   "settings.fan_entity.label": "Entidad del ventilador",
   "settings.fan_min_runtime_per_hour.description": "Minutos de funcionamiento del ventilador por hora (0 = desactivado, 60 = siempre encendido). Activa el ventilador esa duración cada hora para circular el aire. El inicio del ciclo se desplaza respecto a la hora en punto según cuándo arrancó HA.",
   "settings.fan_min_runtime_per_hour.label": "Tiempo mínimo de funcionamiento del ventilador por hora",

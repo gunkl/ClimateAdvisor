@@ -92,7 +92,7 @@
           "door_window_sensors": "Wybierz dowolne encje czujników binarnych do monitorowania, także grupy czujników binarnych łączące kilka czujników.",
           "sensor_polarity_inverted": "Włącz, jeśli czujniki raportują „on”, gdy są zamknięte, i „off”, gdy są otwarte, czyli odwrotnie niż w standardzie Home Assistant.",
           "fan_mode": "Jak sterować wentylatorami do wietrzenia. „Wentylator całego domu” steruje dedykowaną encją wentylatora. „Wentylator HVAC” używa trybu wentylatora termostatu.",
-          "fan_entity": "Encja wentylatora lub przełącznika do sterowania (potrzebna tylko w trybie wentylatora całego domu)."
+          "fan_entity": "Wentylator, przełącznik lub pomocnik wł./wył., który Climate Advisor włącza i wyłącza (tylko w trybie wentylatora całego domu). Pomocnik pozwala Twojej automatyzacji uruchamiać dowolny wentylator."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Czas między zmianami systemowymi a potwierdzeniem ręcznej zmiany. Przejściowe zdarzenia (restart termostatu, cykle wentylatora), które ustąpią w tym czasie, są automatycznie ignorowane. Ustaw 0, aby potwierdzać ręczne zmiany natychmiast.",
           "fan_mode": "Jak sterować wentylatorami do wietrzenia. „Wentylator całego domu” steruje dedykowaną encją wentylatora. „Wentylator HVAC” używa trybu wentylatora termostatu.",
           "hvac_fan_restrict_mode": "W wilgotnym klimacie opcja „Tylko grzanie” wyłącza wentylator HVAC na 2 godziny po chłodzeniu, gdy w domu jest wilgotno, aby uniknąć wilgoci z mokrego parownika.",
-          "fan_entity": "Encja wentylatora lub przełącznika do sterowania (potrzebna tylko w trybie wentylatora całego domu).",
+          "fan_entity": "Wentylator, przełącznik lub pomocnik wł./wył., który Climate Advisor włącza i wyłącza (tylko w trybie wentylatora całego domu). Pomocnik pozwala Twojej automatyzacji uruchamiać dowolny wentylator.",
           "fan_state_entity": "Opcjonalny osobny czujnik do odczytu fizycznego stanu wentylatora (dla wentylatorów całego domu z dwiema encjami). Zostaw puste, aby stan również odczytywać z pola „Encja wentylatora”.",
           "fan_state_feedback": "Włącz, jeśli encja wentylatora lub czujnik stanu raportuje rzeczywisty stan silnika (a nie tylko ostatnio wysłane polecenie). Zostaw wyłączone, jeśli nie masz pewności — CA będzie w każdym cyklu wysyłać do wentylatora żądany stan.",
           "fan_remote_entity": "Opcjonalna encja zdarzeń, która uruchamia się po naciśnięciu fizycznego pilota ściennego RF (np. z firmware gunkl/quietcool-house-fan). Wybór timera na pilocie (1/2/4/8/12 godzin) ustawia czas wstrzymania po ręcznej zmianie wentylatora. Zostaw puste, aby wyłączyć.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Zaoszczędzone minuty chłodzenia"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Zalecany wentylator całego domu",
+        "state": {
+          "on": "Włącz teraz",
+          "off": "Nie teraz"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Powód",
+            "state": {
+              "free_cooling": "Chłodniejsze powietrze na zewnątrz",
+              "soft_start": "Na zewnątrz się ochładza",
+              "window_cooling": "Chłodzenie przez okna",
+              "fireplace": "Ogień się pali",
+              "windows_closed": "Drzwi i okna zamknięte",
+              "window_settling": "Okno właśnie otwarte",
+              "temperature_unknown": "Nieznana temperatura wewnątrz",
+              "occupant_thermostat": "Zmieniono termostat",
+              "outdoor_air": "Powietrze nieodpowiednie",
+              "humid_air": "Na zewnątrz zbyt wilgotno",
+              "outdoor_not_cooler": "Na zewnątrz nie jest dość chłodno",
+              "house_cool_enough": "Dom jest dość chłodny",
+              "too_warm_for_fan": "Za ciepło na sam wentylator"
+            }
+          },
+          "detail": {
+            "name": "Szczegóły"
+          },
+          "fan_running": {
+            "name": "Wentylator działa"
           }
         }
       }

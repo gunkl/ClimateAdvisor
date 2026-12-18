@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "華氏（°F）",
   "settings.enum.thermostat_companion_sensor.auto": "自動",
   "settings.enum.thermostat_companion_sensor.off": "關閉",
-  "settings.fan_entity.description": "用於全屋通風控制的風扇或開關實體。僅在風扇模式為 'whole_house_fan' 或 'both' 時使用。",
+  "settings.fan_entity.description": "Climate Advisor 為全屋通風而開關的風扇、開關或開關輔助元件(input_boolean)。使用輔助元件,即可透過您自己的自動化運轉任何風扇。僅在風扇模式為「whole_house_fan」時使用。",
   "settings.fan_entity.label": "風扇實體",
   "settings.fan_min_runtime_per_hour.description": "每小時風扇運轉的分鐘數（0 = 停用，60 = 持續開啟）。每小時讓風扇運轉指定的時間以促進空氣循環。循環開始時間會依 HA 啟動的時間與整點錯開。",
   "settings.fan_min_runtime_per_hour.label": "風扇每小時最短運轉時間",

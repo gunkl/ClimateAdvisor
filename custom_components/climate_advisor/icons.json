@@ -12,6 +12,10 @@
       "ventilation_recommended": {
         "default": "mdi:air-filter",
         "state": { "on": "mdi:hvac" }
+      },
+      "whole_house_fan_recommended": {
+        "default": "mdi:fan-off",
+        "state": { "on": "mdi:fan" }
       }
     },
     "sensor": {

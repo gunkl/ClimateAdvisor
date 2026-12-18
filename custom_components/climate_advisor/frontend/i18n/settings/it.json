@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Auto",
   "settings.enum.thermostat_companion_sensor.off": "Off",
-  "settings.fan_entity.description": "L’entità ventola o interruttore che controlla la ventilazione di tutta la casa. Usata solo quando la modalità ventola è «whole_house_fan» o «both».",
+  "settings.fan_entity.description": "Il ventilatore, l’interruttore o l’aiutante on/off (input_boolean) che Climate Advisor accende e spegne per ventilare tutta la casa. Un aiutante permette alla tua automazione di far girare qualsiasi ventilatore. Usato solo quando la modalità ventilatore è «whole_house_fan».",
   "settings.fan_entity.label": "Entità della ventola",
   "settings.fan_min_runtime_per_hour.description": "Minuti di funzionamento della ventola ogni ora (0 = disattivata, 60 = sempre accesa). Attiva la ventola per questa durata ogni ora per far circolare l’aria. L’inizio del ciclo è sfasato rispetto all’ora piena in base a quando è partito HA.",
   "settings.fan_min_runtime_per_hour.label": "Tempo minimo di funzionamento della ventola all’ora",

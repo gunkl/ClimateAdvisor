@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Auto",
   "settings.enum.thermostat_companion_sensor.off": "Wył.",
-  "settings.fan_entity.description": "Encja wentylatora lub przełącznika do sterowania wentylacją całego domu. Używana tylko gdy tryb wentylatora to „whole_house_fan” lub „both”.",
+  "settings.fan_entity.description": "Wentylator, przełącznik lub pomocnik wł./wył. (input_boolean), który Climate Advisor włącza i wyłącza, aby wietrzyć cały dom. Pomocnik pozwala Twojej automatyzacji uruchamiać dowolny wentylator. Używane tylko, gdy tryb wentylatora to „whole_house_fan”.",
   "settings.fan_entity.label": "Encja wentylatora",
   "settings.fan_min_runtime_per_hour.description": "Minuty pracy wentylatora na godzinę (0 = wyłączone, 60 = zawsze włączony). Włącza wentylator na podany czas w każdej godzinie, aby cyrkulowało powietrze. Początek cyklu jest przesunięty względem pełnej godziny zależnie od startu HA.",
   "settings.fan_min_runtime_per_hour.label": "Minimalny czas pracy wentylatora na godzinę",

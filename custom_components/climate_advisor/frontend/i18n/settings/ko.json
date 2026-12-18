@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "화씨 (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "자동",
   "settings.enum.thermostat_companion_sensor.off": "꺼짐",
-  "settings.fan_entity.description": "집 전체 환기를 위해 제어할 송풍기 또는 스위치 엔티티입니다. 송풍기 모드가 'whole_house_fan' 또는 'both'일 때만 사용됩니다.",
+  "settings.fan_entity.description": "Climate Advisor가 집 전체 환기를 위해 켜고 끄는 팬, 스위치 또는 켜기/끄기 도우미(input_boolean)입니다. 도우미를 쓰면 직접 만든 자동화로 어떤 팬이든 돌릴 수 있습니다. 팬 모드가 'whole_house_fan'일 때만 사용됩니다.",
   "settings.fan_entity.label": "송풍기 엔터티",
   "settings.fan_min_runtime_per_hour.description": "시간당 송풍기 가동 시간(분)입니다(0 = 사용 안 함, 60 = 항상 켜짐). 공기 순환을 위해 매시간 지정한 시간만큼 송풍기를 가동합니다. 주기 시작 시각은 HA가 시작된 시점에 따라 정시에서 어긋납니다.",
   "settings.fan_min_runtime_per_hour.label": "시간당 송풍기 최소 가동 시간",

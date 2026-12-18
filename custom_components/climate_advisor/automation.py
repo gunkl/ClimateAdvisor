@@ -217,6 +217,7 @@ if TYPE_CHECKING:
     from .fan_fsm import FanFsmEventKind, FanFsmInputs, FanTransition
     from .nat_vent_fsm import NatVentFsmInputs, NatVentTransition
     from .override_grace_fsm import OverrideGraceFsmEventKind, OverrideGraceFsmInputs
+    from .whf_signal import WhfSignalFacts
 
 from . import zone_capability as zc
 from .bedtime_window_advice import VETO_BEDTIME_CLOSE_WINDOWS
@@ -687,6 +688,9 @@ class NatVentStartProfile:
     * ``soft_start``: whether a soft start may start a session here (also needs the config switch).
     * ``humid_guard``: whether the humid-air guard (Issue #1691, #1507 H1) is asked; False only for the "Next
       Automation" prediction, whose future hours have no humidity.
+    * ``fan_ownership``: whether the occupant's fan override and fan-off hold are asked (Issue #1940). False only for
+      the Whole-house fan recommended signal, which says whether the fan would help, whoever runs it. The occupant's
+      thermostat override is asked either way.
     """
 
     name: str
@@ -697,6 +701,7 @@ class NatVentStartProfile:
     live_lifecycle_state: bool = False
     soft_start: bool = True
     humid_guard: bool = True
+    fan_ownership: bool = True
 
 
 # The window-open handler: a fresh open, hysteresis never applied, the grace question already answered above it.
@@ -722,6 +727,13 @@ NAT_VENT_START_ROUTINE_RECHECK = NatVentStartProfile(
 # defers to the grace end), so the live grace flag is read as ended; override, lockout and the start guards stay live.
 NAT_VENT_START_PREDICTION = NatVentStartProfile(
     "prediction", grace_active=False, apply_reactivation_floor=True, humid_guard=False
+)
+# Issue #1940: the "Whole-house fan recommended" signal. The routine re-check's question (sleep-aware reactivation
+# floor, configured hysteresis, the reactivation lockout applied as if paused, start guards and soft start on, from the
+# pure entry state) with the fan's ownership left out: the occupant's fan override and fan-off hold and Climate
+# Advisor's own graces decide who acts, not whether outdoor air would help.
+NAT_VENT_START_SIGNAL = NatVentStartProfile(
+    "signal", grace_active=False, paused_by_door=True, apply_reactivation_floor=True, fan_ownership=False
 )
 
 
@@ -17747,6 +17759,7 @@ class AutomationEngine:
         soft_start_enabled: bool = True,
         override_cleared: bool = False,
         humid_guard: bool = True,
+        fan_ownership: bool = True,
     ) -> NatVentFsmInputs:
         """Build the FSM's input snapshot from current engine state (Issue #594
         Phase R, Step 2). Issue #757 Phase 6 Step 5: this was previously also shared
@@ -17756,6 +17769,9 @@ class AutomationEngine:
         axes, so this is now the sole builder.
 
         Args:
+            fan_ownership: Issue #1940. False leaves the occupant's fan override and fan-off hold out of the snapshot
+                (``override_active`` keeps the occupant's thermostat override only). Only the Whole-house fan
+                recommended signal passes False (``NatVentStartProfile.fan_ownership``); every decision keeps True.
             override_cleared: Issue #1142. Build the snapshot as it will read AFTER the grace-expiry handler has
                 cleared the manual override and ended the grace (override/grace inputs forced off). Only
                 ``_on_grace_expired()``'s prediction of the re-check passes True; it runs before
@@ -17861,6 +17877,8 @@ class AutomationEngine:
         if override_cleared:
             _override_active = bool(self._fan_override_active)
             _grace_active = False
+        if not fan_ownership:
+            _override_active = bool(self._manual_override_active)
         _sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat_raw))
         _comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
         _in_sleep_window_val = _in_sleep_window(now, self.config)
@@ -17929,7 +17947,7 @@ class AutomationEngine:
             grace_active=_grace_active,
             # Issue #1205: the #134 overheat exception never overrides the occupant's fan-off hold. Read live from
             # the engine (not from the grace_active override above, which a caller may force False).
-            fan_off_hold_active=self._fan_off_hold_active(),
+            fan_off_hold_active=self._fan_off_hold_active() if fan_ownership else False,
             manual_override_active=bool(self._manual_override_active) and not override_cleared,
             manual_override_mode=None if override_cleared else self._manual_override_mode,
             start_veto=self._build_nat_vent_start_veto_inputs(
@@ -18034,6 +18052,24 @@ class AutomationEngine:
         from .nat_vent_fsm import NatVentFsmEvent, NatVentFsmEventKind
         from .nat_vent_fsm import transition as _nat_vent_transition
 
+        _state, _inputs = self._nat_vent_start_inputs(
+            profile, indoor=indoor, outdoor=outdoor, override_cleared=override_cleared, at=at
+        )
+        return _nat_vent_transition(_state, NatVentFsmEvent(kind=NatVentFsmEventKind.TICK, inputs=_inputs))
+
+    def _nat_vent_start_inputs(
+        self,
+        profile: NatVentStartProfile,
+        *,
+        indoor: float | None,
+        outdoor: float | None,
+        override_cleared: bool = False,
+        at: datetime | None = None,
+        fan_hardware_active: bool | None = None,
+    ) -> tuple[NatVentLifecycleState, NatVentFsmInputs]:
+        """The state and FSM inputs ``_nat_vent_start_decision()`` asks with (Issue #1142; split out for #1940, whose
+        signal also needs the inputs to say which part of the gate said no). ``fan_hardware_active``: the fan's real
+        state for the idle-start cycling answer (None reads ``_fan_active``, as every decision does)."""
         _soft_start = profile.soft_start and bool(
             self.config.get(CONF_NAT_VENT_SOFT_START_ENABLED, DEFAULT_NAT_VENT_SOFT_START_ENABLED)
         )
@@ -18049,9 +18085,95 @@ class AutomationEngine:
             soft_start_enabled=_soft_start,
             override_cleared=override_cleared,
             humid_guard=profile.humid_guard,
+            fan_hardware_active=fan_hardware_active,
+            fan_ownership=profile.fan_ownership,
         )
         _state = self.nat_vent_lifecycle_state if profile.live_lifecycle_state else NatVentLifecycleState.INACTIVE
-        return _nat_vent_transition(_state, NatVentFsmEvent(kind=NatVentFsmEventKind.TICK, inputs=_inputs))
+        return _state, _inputs
+
+    def whole_house_fan_signal_facts(
+        self, *, economizer_windows_open: bool, current_hour: int
+    ) -> WhfSignalFacts | None:
+        """The answers the "Whole-house fan recommended" signal is made of (Issue #1940), None unless the fan mode is
+        the whole-house fan. A pure read: nothing is logged, recorded or commanded.
+
+        Each fact is an existing function's answer (see ``whf_signal.WhfSignalFacts``);
+        ``whf_signal.decide_whf_signal`` orders them. The nat-vent question leaves out the fan's ownership and Climate
+        Advisor's graces (``NAT_VENT_START_SIGNAL``; a live session is asked the same way), so the answer says whether
+        the fan would help, whoever runs it. ``economizer_windows_open`` is the coordinator's window fact the
+        economizer is asked with.
+        """
+        from .economizer_fsm import EconomizerFsmEvent, EconomizerFsmEventKind
+        from .economizer_fsm import transition as _economizer_transition
+        from .fan_fsm import FanFsmEvent, FanFsmEventKind
+        from .fan_fsm import transition as _fan_transition
+        from .nat_vent_fsm import NatVentFsmEvent, NatVentFsmEventKind, explain_entry_gate
+        from .nat_vent_fsm import transition as _nat_vent_transition
+        from .whf_signal import WhfSignalFacts
+
+        if self.config.get(CONF_FAN_MODE) != FAN_MODE_WHOLE_HOUSE:
+            return None
+        indoor = self._get_indoor_temp_f()
+        outdoor = self._last_outdoor_temp
+        fan_running = bool(self._fan_active or self._whf_physically_running_for_safety())
+
+        session = bool(self._natural_vent_active)
+        if session:
+            nv_state = self.nat_vent_lifecycle_state
+            nv_inputs = self._build_nat_vent_fsm_inputs(
+                now=dt_util.now(),
+                indoor=indoor,
+                outdoor=outdoor,
+                grace_active=False,
+                fan_hardware_active=fan_running,
+                fan_ownership=False,
+            )
+            gate_failures: tuple[str, ...] = ()
+        else:
+            nv_state, nv_inputs = self._nat_vent_start_inputs(
+                NAT_VENT_START_SIGNAL, indoor=indoor, outdoor=outdoor, fan_hardware_active=fan_running
+            )
+            gate_failures = tuple(explain_entry_gate(nv_inputs))
+        nat_vent = _nat_vent_transition(nv_state, NatVentFsmEvent(kind=NatVentFsmEventKind.TICK, inputs=nv_inputs))
+
+        economizer = None
+        if outdoor is not None:
+            eco_inputs = self._build_economizer_fsm_inputs(
+                outdoor_temp=outdoor,
+                indoor_temp=indoor,
+                windows_physically_open=economizer_windows_open,
+                current_hour=current_hour,
+            )
+            economizer = _economizer_transition(
+                self.economizer_lifecycle_state, EconomizerFsmEvent(kind=EconomizerFsmEventKind.TICK, inputs=eco_inputs)
+            )
+
+        # The tick-level fan stop check, asked the way ``fan_thermostat_check`` asks it (the fan FSM's own dispatch;
+        # read here without applying the transition).
+        stop_check = _fan_transition(
+            self.fan_lifecycle_state,
+            FanFsmEvent(
+                kind=FanFsmEventKind.THERMOSTAT_CHECK_TICK,
+                inputs=self._build_fan_fsm_inputs(indoor=indoor, outdoor=outdoor),
+            ),
+        ).thermostat_outcome
+
+        return WhfSignalFacts(
+            fireplace=bool(getattr(self, "_fireplace_lock", False)),
+            windows_closed=self._whf_start_blocked_by_sealed_house() or not self._any_monitored_sensor_open(),
+            window_settling=self._no_live_open_sensor_for_start(),
+            indoor_known=not self._fan_start_blind(),
+            occupant_thermostat=bool(self._manual_override_active),
+            fan_running=fan_running,
+            outdoor_air_blocked=self.outdoor_air_blocked(),
+            humid_blocks=self.humid_air_verdict().blocks,
+            nat_vent_session=session,
+            nat_vent=nat_vent,
+            gate_failures=gate_failures,
+            economizer=economizer,
+            economizer_session=self.economizer_session_active,
+            thermostat_check=stop_check or FanThermostatOutcome.KEEP,
+        )
 
     def _forecast_peak_next_2h(self, now: datetime) -> float | None:
         """Highest hourly-forecast temperature in the next 2 hours, or None (Issue #1138).
@@ -21905,7 +22027,7 @@ class AutomationEngine:
         fan_entity = self.config.get(CONF_FAN_ENTITY)
         if not fan_entity:
             return False
-        domain = fan_entity.split(".")[0]  # "fan" or "switch"
+        domain = fan_entity.split(".")[0]  # fan, switch or input_boolean
         direction = "on" if desired_on else "off"
 
         ground_truth = self._get_fan_physical_state_callback() if self._get_fan_physical_state_callback else None
@@ -22880,7 +23002,7 @@ class AutomationEngine:
 
                 fan_entity = self.config.get(CONF_FAN_ENTITY)
                 if fan_entity:
-                    domain = fan_entity.split(".")[0]  # "fan" or "switch"
+                    domain = fan_entity.split(".")[0]  # fan, switch or input_boolean
                     _commanded = await self._command_whf_control_entity(True, reason=reason)
                     if _commanded:
                         _command_issued = True

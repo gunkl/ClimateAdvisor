@@ -92,7 +92,7 @@
           "door_window_sensors": "Seleziona le entità dei sensori binari da monitorare, inclusi i gruppi di sensori binari che ne raccolgono diversi.",
           "sensor_polarity_inverted": "Attiva se i tuoi sensori riportano «on» quando sono chiusi e «off» quando sono aperti, l’opposto dello standard di Home Assistant.",
           "fan_mode": "Come controllare le ventole per la ventilazione. «Ventola per tutta la casa» controlla un’entità ventola dedicata. «Ventola della climatizzazione» usa la modalità ventola del termostato.",
-          "fan_entity": "L’entità ventola o interruttore da controllare (necessaria solo per la modalità ventola per tutta la casa)."
+          "fan_entity": "Il ventilatore, l’interruttore o l’aiutante on/off che Climate Advisor accende e spegne (solo per la modalità ventilatore per tutta la casa). Usa un aiutante per far girare qualsiasi ventilatore con la tua automazione."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Tempo tra le modifiche del sistema e la conferma di una modifica manuale. Gli eventi transitori (riavvio del termostato, cicli della ventola) che si risolvono entro questo tempo vengono ignorati automaticamente. Impostare 0 per confermare subito.",
           "fan_mode": "Come controllare le ventole per la ventilazione. «Ventola per tutta la casa» controlla un’entità ventola dedicata. «Ventola della climatizzazione» usa la modalità ventola del termostato.",
           "hvac_fan_restrict_mode": "Per i climi umidi, «Solo riscaldamento» non usa la ventola della climatizzazione per 2 ore dopo il raffreddamento finché la casa è umida, per evitare l’umidità della batteria bagnata.",
-          "fan_entity": "L’entità ventola o interruttore da controllare (necessaria solo per la modalità ventola per tutta la casa).",
+          "fan_entity": "Il ventilatore, l’interruttore o l’aiutante on/off che Climate Advisor accende e spegne (solo per la modalità ventilatore per tutta la casa). Usa un aiutante per far girare qualsiasi ventilatore con la tua automazione.",
           "fan_state_entity": "Sensore separato facoltativo per leggere lo stato fisico della ventola (per ventole per tutta la casa a due entità). Lasciare vuoto per usare anche l’entità della ventola per lo stato.",
           "fan_state_feedback": "Attivare se l’entità ventola o il sensore di stato riporta lo stato reale del motore (non solo l’ultimo comando inviato). Lasciare disattivato in caso di dubbio: CA comanderà la ventola allo stato desiderato a ogni ciclo.",
           "fan_remote_entity": "Entità evento facoltativa che scatta quando si preme il telecomando RF a parete fisico (ad es. con il firmware gunkl/quietcool-house-fan). La scelta di un timer sul telecomando (1/2/4/8/12 ore) imposta la durata della pausa della ventola dopo un comando manuale. Lasciare vuoto per disattivare.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Minuti di raffrescamento risparmiati"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Ventilatore per tutta la casa consigliato",
+        "state": {
+          "on": "Accendi ora",
+          "off": "Non ora"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "free_cooling": "Aria più fresca fuori",
+              "soft_start": "Fuori si sta rinfrescando",
+              "window_cooling": "Raffrescamento con le finestre",
+              "fireplace": "Fuoco acceso",
+              "windows_closed": "Porte e finestre chiuse",
+              "window_settling": "Finestra appena aperta",
+              "temperature_unknown": "Temperatura interna sconosciuta",
+              "occupant_thermostat": "Hai cambiato il termostato",
+              "outdoor_air": "Aria esterna non adatta",
+              "humid_air": "Troppo umido fuori",
+              "outdoor_not_cooler": "Fuori non è abbastanza fresco",
+              "house_cool_enough": "La casa è abbastanza fresca",
+              "too_warm_for_fan": "Troppo caldo per il solo ventilatore"
+            }
+          },
+          "detail": {
+            "name": "Dettaglio"
+          },
+          "fan_running": {
+            "name": "Ventilatore acceso"
           }
         }
       }

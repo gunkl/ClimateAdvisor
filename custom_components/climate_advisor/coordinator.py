@@ -708,6 +708,7 @@ from .whf_safety_decision import (
     house_is_sealed,
     sensor_reading,
 )
+from .whf_signal import WhfSignal, decide_whf_signal
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -7156,9 +7157,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         outdoor = self._outage_outdoor_temp()
         if c is not None and outdoor is not None:
             if self._should_run_regular_cycle_window_cooling_check():
-                # The gate above requires a record (``bool(self._today_record)``), so it is not None here.
-                _rec = cast(DailyRecord, self._today_record)
-                windows_open = _rec.windows_physically_opened and (_rec.window_physical_close_time is None)
+                # The gate above requires a record (``bool(self._today_record)``).
+                windows_open = self._economizer_windows_open()
                 await decide(
                     self,
                     self.automation_engine.check_window_cooling_opportunity,
@@ -7793,9 +7793,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             # Check economizer opportunity (window cooling on hot days)
             if self._should_run_regular_cycle_window_cooling_check():
-                # The gate above requires a record (``bool(self._today_record)``), so it is not None here.
-                _rec = cast(DailyRecord, self._today_record)
-                windows_open = _rec.windows_physically_opened and (_rec.window_physical_close_time is None)
+                # The gate above requires a record (``bool(self._today_record)``).
+                windows_open = self._economizer_windows_open()
                 await decide(
                     self,
                     self.automation_engine.check_window_cooling_opportunity,
@@ -8927,6 +8926,32 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return self._blower_balance_live().would_help()
         except Exception:  # noqa: BLE001 - a display signal never breaks the entity
             _LOGGER.debug("blower would-help signal unavailable", exc_info=True)
+            return None
+
+    def _economizer_windows_open(self) -> bool:
+        """The window fact the economizer is asked with: today a window was opened and has not been closed since
+        (Issue #1940: one definition for the two regular-cycle checks and the Whole-house fan recommended signal).
+        False without today's record."""
+        rec = self._today_record
+        return bool(rec is not None and rec.windows_physically_opened and rec.window_physical_close_time is None)
+
+    def whole_house_fan_recommendation(self) -> WhfSignal | None:
+        """The "Whole-house fan recommended" signal (Issue #1940); None when it does not apply (no engine, a fan mode
+        other than the whole-house fan) or cannot be read (the entity is unavailable then). Asked with the
+        coordinator's facts (``decide_sync``), like every engine decision."""
+        ae = getattr(self, "automation_engine", None)
+        if ae is None or self.config.get(CONF_FAN_MODE) != FAN_MODE_WHOLE_HOUSE:
+            return None
+        try:
+            facts = decide_sync(
+                self,
+                ae.whole_house_fan_signal_facts,
+                economizer_windows_open=self._economizer_windows_open(),
+                current_hour=dt_util.now().hour,
+            )
+            return decide_whf_signal(facts) if facts is not None else None
+        except Exception:  # noqa: BLE001 - a display signal never breaks the entity
+            _LOGGER.debug("whole-house fan recommended signal unavailable", exc_info=True)
             return None
 
     def async_add_blower_would_help_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -12654,7 +12679,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
 
     def async_add_windows_recommendation_listener(self, refresh: Callable[[], None]) -> Callable[[], None]:
-        """Register an entity's refresh for the Windows recommended answer (Issue #1749); returns its remover.
+        """Register an entity's refresh for the Windows recommended answer (Issue #1749); returns its remover. The
+        other between-cycle signals ride the same list (Outdoor-air ventilation, #1914; Whole-house fan, #1940).
 
         The entity decides whether the answer changed against what it last wrote, so the coordinator keeps no copy
         of it that a second writer (the entity's own timer) could leave stale."""
@@ -18485,7 +18511,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not fan_entity_id:
             _LOGGER.debug("_async_command_fan_entity: no fan_entity configured — skipping")
             return False
-        domain = fan_entity_id.split(".")[0]  # "fan" or "switch"
+        domain = fan_entity_id.split(".")[0]  # fan, switch or input_boolean
         service = "turn_on" if on else "turn_off"
         if _refuse_if_shut_down(self, f"call {domain}.{service} {fan_entity_id}", label=_coordinator_label):
             return False

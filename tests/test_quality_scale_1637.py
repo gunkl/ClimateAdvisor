@@ -195,10 +195,12 @@ def test_icons_json_covers_every_entity_and_service():
     assert set(icons["entity"]["switch"]) == {"automation_enabled", "thermal_learning"}  # Issue #1545
     # Issue #1749; Issue #1587 step 5: blower_would_help_balance (zones with rooms and a forced-air thermostat);
     # Issue #1914: ventilation_recommended (zones with an outdoor-air ventilation entity)
+    # Issue #1940: whole_house_fan_recommended (zones with the whole-house fan mode)
     assert set(icons["entity"]["binary_sensor"]) == {
         "windows_recommended",
         "blower_would_help_balance",
         "ventilation_recommended",
+        "whole_house_fan_recommended",
     }
     assert set(icons["entity"]["time"]) == {"wake_time", "sleep_time"}  # Issue #890
     assert set(icons["entity"]["number"]) == {n._attr_translation_key for n in _entities(number_platform)}  # #1915

@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "फ़ारेनहाइट (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "ऑटो",
   "settings.enum.thermostat_companion_sensor.off": "बंद",
-  "settings.fan_entity.description": "पूरे घर के वेंटिलेशन के लिए नियंत्रित की जाने वाली पंखा या स्विच एंटिटी। केवल तब उपयोग होती है जब पंखा मोड ‘whole_house_fan’ या ‘both’ हो।",
+  "settings.fan_entity.description": "वह पंखा, स्विच या चालू/बंद हेल्पर (input_boolean) जिसे Climate Advisor पूरे घर के वेंटिलेशन के लिए चालू और बंद करता है। हेल्पर से आपकी अपनी ऑटोमेशन कोई भी पंखा चला सकती है। सिर्फ़ तब इस्तेमाल होता है जब पंखा मोड 'whole_house_fan' हो।",
   "settings.fan_entity.label": "पंखा एंटिटी",
   "settings.fan_min_runtime_per_hour.description": "प्रति घंटे पंखे के चलने के मिनट (0 = बंद, 60 = हमेशा चालू)। हवा के संचार के लिए हर घंटे तय अवधि तक पंखा चलाता है। चक्र की शुरुआत घड़ी के घंटे से इस आधार पर खिसकी होती है कि HA कब शुरू हुआ।",
   "settings.fan_min_runtime_per_hour.label": "प्रति घंटा पंखे का न्यूनतम चलने का समय",

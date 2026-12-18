@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Auto",
   "settings.enum.thermostat_companion_sensor.off": "Aus",
-  "settings.fan_entity.description": "Die Ventilator- oder Schalter-Entität für die Lüftung des ganzen Hauses. Wird nur verwendet, wenn der Ventilatormodus „whole_house_fan“ oder „both“ ist.",
+  "settings.fan_entity.description": "Der Ventilator, Schalter oder Ein/Aus-Helfer (input_boolean), den Climate Advisor für die Lüftung des ganzen Hauses ein- und ausschaltet. Mit einem Helfer kann Ihre eigene Automation jeden Ventilator steuern. Wird nur verwendet, wenn der Ventilatormodus „whole_house_fan“ ist.",
   "settings.fan_entity.label": "Lüfter-Entität",
   "settings.fan_min_runtime_per_hour.description": "Minuten Ventilatorlaufzeit pro Stunde (0 = deaktiviert, 60 = immer an). Schaltet den Ventilator jede Stunde für die angegebene Dauer zur Luftzirkulation ein. Der Zyklusstart ist gegenüber der vollen Stunde versetzt, abhängig vom Start von HA.",
   "settings.fan_min_runtime_per_hour.label": "Minimale Lüfterlaufzeit pro Stunde",

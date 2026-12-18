@@ -92,7 +92,7 @@
           "door_window_sensors": "Selecione as entidades de sensor binário a monitorizar, incluindo grupos de sensores binários que reúnam vários sensores.",
           "sensor_polarity_inverted": "Ative se os seus sensores indicarem «ligado» quando fechados e «desligado» quando abertos, ao contrário do padrão do Home Assistant.",
           "fan_mode": "Como controlar as ventoinhas para ventilação. «Ventoinha de toda a casa» controla uma entidade de ventoinha dedicada. «Ventoinha do AVAC» usa o modo de ventoinha do termóstato.",
-          "fan_entity": "A entidade de ventoinha ou interruptor a controlar (necessária apenas no modo de ventoinha de toda a casa)."
+          "fan_entity": "O ventilador, interruptor ou auxiliar liga/desliga que o Climate Advisor liga e desliga (só no modo ventilador da casa toda). Use um auxiliar para acionar qualquer ventilador pela sua própria automação."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Tempo entre alterações do sistema e a confirmação de uma alteração manual. Eventos passageiros (reinício do termóstato, ciclos da ventoinha) que terminem dentro deste intervalo são ignorados automaticamente. Defina 0 para confirmar de imediato.",
           "fan_mode": "Como controlar as ventoinhas para ventilação. «Ventoinha de toda a casa» controla uma entidade de ventoinha dedicada. «Ventoinha do AVAC» usa o modo de ventoinha do termóstato.",
           "hvac_fan_restrict_mode": "Em climas húmidos, «Apenas aquecimento» não usa a ventoinha do AVAC durante 2 horas após arrefecer enquanto a casa estiver húmida, para evitar a humidade da serpentina molhada.",
-          "fan_entity": "A entidade de ventoinha ou interruptor a controlar (necessária apenas no modo de ventoinha de toda a casa).",
+          "fan_entity": "O ventilador, interruptor ou auxiliar liga/desliga que o Climate Advisor liga e desliga (só no modo ventilador da casa toda). Use um auxiliar para acionar qualquer ventilador pela sua própria automação.",
           "fan_state_entity": "Sensor separado opcional para ler o estado físico da ventoinha (para ventoinhas de toda a casa com duas entidades). Deixe em branco para usar também a entidade da ventoinha para o estado.",
           "fan_state_feedback": "Ative se a sua entidade de ventoinha ou sensor de estado indicar o estado real do motor (e não apenas o último comando enviado). Deixe desligado se tiver dúvidas — o CA envia o comando do estado pretendido em cada ciclo.",
           "fan_remote_entity": "Entidade de evento opcional que dispara quando o comando RF de parede físico é premido (por exemplo, do firmware gunkl/quietcool-house-fan). A seleção do temporizador no comando (1/2/4/8/12 horas) define a duração da pausa da ventoinha. Deixe em branco para desativar.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Minutos de arrefecimento poupados"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Ventilador da casa toda recomendado",
+        "state": {
+          "on": "Ligar agora",
+          "off": "Agora não"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "free_cooling": "Ar mais fresco lá fora",
+              "soft_start": "Lá fora está esfriando",
+              "window_cooling": "Resfriamento pelas janelas",
+              "fireplace": "Lareira acesa",
+              "windows_closed": "Portas e janelas fechadas",
+              "window_settling": "Janela acabou de abrir",
+              "temperature_unknown": "Temperatura interna desconhecida",
+              "occupant_thermostat": "Você mudou o termostato",
+              "outdoor_air": "Ar exterior não adequado",
+              "humid_air": "Demasiado húmido lá fora",
+              "outdoor_not_cooler": "Não está fresco o bastante lá fora",
+              "house_cool_enough": "A casa já está fresca",
+              "too_warm_for_fan": "Quente demais só para o ventilador"
+            }
+          },
+          "detail": {
+            "name": "Detalhe"
+          },
+          "fan_running": {
+            "name": "Ventilador ligado"
           }
         }
       }

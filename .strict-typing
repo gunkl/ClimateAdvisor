@@ -151,6 +151,7 @@ custom_components.climate_advisor.v4_shadow
 custom_components.climate_advisor.ventilation
 custom_components.climate_advisor.ventilation_signal
 custom_components.climate_advisor.whf_safety_decision
+custom_components.climate_advisor.whf_signal
 custom_components.climate_advisor.window_span
 custom_components.climate_advisor.zone_capability
 custom_components.climate_advisor.zone_registry

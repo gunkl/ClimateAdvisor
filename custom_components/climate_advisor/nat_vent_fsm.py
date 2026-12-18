@@ -110,6 +110,7 @@ from .nat_vent_gate import (
     decide_nat_vent_gate,
     decide_nat_vent_soft_start_gate,
     decide_nat_vent_start_veto,
+    explain_nat_vent_gate,
     fan_available_for_nat_vent,
 )
 from .nat_vent_lifecycle import NatVentLifecycleState
@@ -289,6 +290,16 @@ def _gate_inputs(inputs: NatVentFsmInputs) -> NatVentGateInputs:
         fan_mode=inputs.fan_mode,
         aggressive_savings=inputs.aggressive_savings,
     )
+
+
+def explain_entry_gate(inputs: NatVentFsmInputs) -> list[str]:
+    """Why the entry temperature gate says no for these inputs (empty list = it passes).
+
+    The one gate implementation (``explain_nat_vent_gate``, Issue #1095) asked with the same gate inputs
+    ``transition`` uses, so a caller that explains a "no" (the Whole-house fan recommended signal, Issue #1940)
+    cannot drift from the decision.
+    """
+    return explain_nat_vent_gate(_gate_inputs(inputs))
 
 
 def _cycling_inputs(inputs: NatVentFsmInputs) -> NatVentCyclingInputs:

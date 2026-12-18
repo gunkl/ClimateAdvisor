@@ -134,7 +134,7 @@ test.describe('Dashboard i18n: codes, Activity record rows, Settings values, RTL
       hvac_fan_status_code: 'running_manual_override',
       fan_status_code: 'inactive',
     });
-    await expect(page.locator('#status-automation-line')).toHaveText('Climate Advisor: following today’s plan');
+    await expect(page.locator('#status-automation-line')).toHaveCount(0); // following the plan: CA next says it (Issue #1939)
     await expect(page.locator('#status-card-doors')).toContainText('Whole-house fan is running (untracked)');
     await expect(page.locator('#status-card-doors')).toContainText('HVAC fan is running (manual override)');
     // nat-vent and a status this page has no sentence for: the backend message is shown as it is

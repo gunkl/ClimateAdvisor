@@ -105,6 +105,7 @@ REFERENCES: dict[str, list[str]] = {
     "ha:options.step.advanced.data_description.primary_engine": [HS_MENU, HS_FIELD],
     "ha:options.step.advanced.data_description.shadow_engine": [HS_MENU, HS_FIELD],
     "fe:dashboard.pa.tile.emitter_where": [TAB_DEBUG],  # Issue #1775 (phase 3)
+    "fe:dashboard.core.card_opens": [TAB_ANALYSIS, TAB_DEBUG, TAB_SETTINGS],  # Issue #1939: where a card link goes
     "ha:options.step.core.data_description.heating_system": [TAB_DEBUG],
     "ha:config.step.user.data_description.heating_system": [TAB_DEBUG],  # Issue #1888: same text at setup
     "fe:settings.briefing_notifications_enabled.description": [SEND_BRIEFING, ACTIONS],

@@ -98,6 +98,78 @@
   // helper lives in ca_warn.js (loaded before this file) so the Rooms view and its Home Assistant card share it.
   ND.warnMark = function () { return window.CAWarn.mark(); };
   ND.warnIcon = function (text) { return window.CAWarn.icon(text); };
+  // ---------- the card is the link (Issue #1939) ----------
+  // A summary card whose detail lives in a section elsewhere is one link to that section: the whole card is a real <a>
+  // (keyboard focusable, focus ring), a small chevron top-right, the destination's name shown on hover, and an
+  // accessible name that says where it goes. Never an underlined text link inside the card. Clicking it switches tab
+  // when needed, opens the section if it is a closed <details>, scrolls it into view and briefly highlights it; it
+  // pushes a history entry, so Back returns to where the card was at the same scroll position.
+  //   o.tab     the tab the section is on (status | analysis | debug | settings)
+  //   o.target  the section element's id
+  //   o.place   the section's name (plain text: the hover label and the accessible name)
+  //   o.html    the card's own markup (trusted: .l / .v / .n blocks, built by the caller)
+  //   o.id, o.cls, o.title  the card's id, extra classes, tooltip; o.filter  a view filter for the target (Debug's
+  //   event log: 'doors_fan', 'manual')
+  // The card must not hold another interactive element (a button or link inside a link is invalid).
+  var CHEVRON = '<svg class="go-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  ND.cardLink = function (o) {
+    var e = I.esc;
+    return '<a class="tile tile-link' + (o.cls ? ' ' + e(o.cls) : '') + '"' + (o.id ? ' id="' + e(o.id) + '"' : '') +
+      ' href="#' + e(o.tab) + '/' + e(o.target) + '" data-go-tab="' + e(o.tab) + '" data-go="' + e(o.target) + '"' +
+      (o.filter ? ' data-go-filter="' + e(o.filter) + '"' : '') + (o.title ? ' title="' + e(o.title) + '"' : '') + '>' +
+      '<span class="go-chev-w dir-arrow">' + CHEVRON + '</span>' + o.html +
+      '<span class="go-dest" aria-hidden="true">' + e(o.place) + '</span>' +
+      '<span class="sr-only">' + e(ND.t('dashboard.core.card_opens', { place: o.place, tab: o.tab })) + '</span></a>';
+  };
+  // Re-render a host only when its markup changed, keeping keyboard focus on the card that had it (the Status cards are
+  // redrawn on every status poll; a card link that is focused stays focused).
+  ND.setHtml = function (host, html) {
+    if (!host || host._ndHtml === html) return;
+    var a = document.activeElement, fid = a && a.id && host.contains && host.contains(a) ? a.id : null;
+    host.innerHTML = html;
+    host._ndHtml = html;
+    var again = fid ? ND.$(fid) : null;
+    if (again) { try { again.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+  };
+  // Go to a section (a card link's click): a history entry first (Back returns here, scrolled where it was), then the
+  // tab, then the section opened, scrolled to and highlighted.
+  ND.goTo = function (tab, target, filter) {
+    try {
+      history.replaceState(Object.assign({}, history.state || {}, { ndScroll: window.scrollY }), '', location.hash || '#' + (ND.active || 'status'));
+      history.pushState({ ndGo: target }, '', '#' + tab + '/' + target);
+    } catch (e) { /* no history in this frame: still go */ }
+    if (filter) ND.emit('go-filter', { tab: tab, target: target, filter: filter });
+    ND.showTab(tab, target, true);
+  };
+  // Bring a section into view: open it (a closed <details>, or the one it sits in), scroll to it, focus it and flash
+  // it once. A section that is still hidden (the Rooms section until its data arrives) is retried for a few seconds.
+  ND.reveal = function (el, tries) {
+    if (typeof el === 'string') el = ND.$(el);
+    tries = tries || 0;
+    if (!el) return;
+    if (el.hidden || !el.getClientRects().length) {
+      if (tries < 30) setTimeout(function () { ND.reveal(el, tries + 1); }, 120);
+      return;
+    }
+    var d = el.tagName === 'DETAILS' ? el : el.closest('details');
+    if (d && !d.open) d.open = true;
+    el.scrollIntoView({ block: 'start' });
+    // the tab's own data can still arrive above the section and push it down: follow it while the viewer has not scrolled
+    var y = window.scrollY;
+    [500, 1200].forEach(function (ms) {
+      setTimeout(function () {
+        if (Math.abs(window.scrollY - y) > 1 || Math.abs(el.getBoundingClientRect().top) < 40) return;
+        el.scrollIntoView({ block: 'start' }); y = window.scrollY;
+      }, ms);
+    });
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    try { el.focus({ preventScroll: true }); } catch (e) { /* not focusable */ }
+    el.classList.remove('go-flash');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('go-flash');
+    clearTimeout(el._goT);
+    el._goT = setTimeout(function () { el.classList.remove('go-flash'); }, 1800);
+  };
   ND.md = function (text) { // the report renderer: escaped lines, pipe tables, **bold**
     function esc(s) { return ND.esc(s); }
     function inline(s) { return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'); }
@@ -494,15 +566,29 @@
     var mod = ND.mods[name];
     if (mod && mod.show && prev !== name && !ND._booting) mod.show();
     if (section) {
-      setTimeout(function () {
-        var el = ND.$(name + '-' + section);
-        if (el) { el.scrollIntoView({ block: 'start' }); if (el.tabIndex < 0) el.tabIndex = -1; el.focus({ preventScroll: true }); }
-      }, 50);
+      // #tab/section names the element `tab-section` (#settings/comfort) or, for a card link (Issue #1939), the id
+      setTimeout(function () { ND.reveal(ND.$(name + '-' + section) || ND.$(section)); }, 50);
     }
   };
   function parseHash() {
     var h = (location.hash || '').replace(/^#/, '').split('/');
     return { tab: TABS.indexOf(h[0]) >= 0 ? h[0] : null, section: h[1] || null };
+  }
+  // Card links (one delegated listener) and Back to the entry a card link left: put the page back where it was (the
+  // tab itself follows the #hash). Wired once at start-up, with the tabs.
+  function initCardLinks() {
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target && e.target.closest ? e.target.closest('a[data-go]') : null;
+      if (!a) return;
+      e.preventDefault();
+      ND.goTo(a.getAttribute('data-go-tab'), a.getAttribute('data-go'), a.getAttribute('data-go-filter'));
+    });
+    window.addEventListener('popstate', function (e) {
+      var y = e.state && e.state.ndScroll;
+      if (typeof y !== 'number') return;
+      [60, 350].forEach(function (ms) { setTimeout(function () { window.scrollTo(0, y); }, ms); });
+    });
   }
   function initTabs() {
     var btns = TABS.map(function (t) { return ND.$('tab-btn-' + t); });
@@ -553,7 +639,7 @@
     try { await I.ready; } catch (e) { /* init always resolves */ }
     I.apply(document); // the static markup, in the viewer's language, before the first render
     ND.zone = ND.ls.get(ZONE_KEY) || null;
-    initMenu(); initTabs(); initZone();
+    initMenu(); initTabs(); initCardLinks(); initZone();
     ND.emit('init');
     var p = parseHash(), back = takeReturnTab(), fromBack = !p.tab && !!back;
     if (fromBack) p.tab = back;

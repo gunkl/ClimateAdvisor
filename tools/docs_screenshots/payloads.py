@@ -210,6 +210,14 @@ SENSOR_META = [
         "primary": True,
     }
 ]
+BEDROOM_SENSOR = {  # the zone's bedroom sensor (the Bedroom room's own sensor), on the Status tab only
+    "id": "sensor.bedroom",
+    "name": "Bedroom",
+    "role": "bedroom sensor",
+    "role_code": "bedroom_sensor",
+    "role_msg": {"key": "status.sensor_role.bedroom_sensor", "params": {}},
+    "primary": False,
+}
 THERMAL = {  # what the learner holds for this house (degrees F per hour), matching the simulation above
     "k_passive": -0.027,
     "k_active_heat": 3.4,
@@ -798,8 +806,9 @@ def status():
         "target_temp_low": None,
         "target_temp_high": None,
         "indoor_temp": r1(T),
-        "indoor_sensors_now": {MAIN: r1(T)},
-        "indoor_sensors_meta": SENSOR_META,
+        # the bedroom sensor's reading is a line on the Room steering card
+        "indoor_sensors_now": {MAIN: r1(T), BEDROOM_SENSOR["id"]: rows[-1]["room_temps"][BED]},
+        "indoor_sensors_meta": [*SENSOR_META, BEDROOM_SENSOR],
         "indoor_sensors_now_at": NOW.isoformat(),
         "weather_service_now": r1(outdoor_at(NOW) + SERVICE_BIAS),
         "sleep_indoor_sensor_active": False,

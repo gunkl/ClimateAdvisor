@@ -299,7 +299,7 @@ def test_reading_cards_keep_every_old_reading():
         (_FE / "nd_status.js").read_text(encoding="utf-8") + "\n" + (_FE / "nd_core.js").read_text(encoding="utf-8")
     )
     for needle in (
-        "Outdoor sensor",
+        "card_outdoor_today",  # the Outdoor · Today card: outdoor sensor, forecast, day type
         "The weather service",
         "trend_direction",
         "c.unreadable",

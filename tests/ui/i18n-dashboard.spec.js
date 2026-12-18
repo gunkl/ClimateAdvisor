@@ -91,7 +91,7 @@ test.describe('Dashboard i18n (Issue #1341, lane L9a)', () => {
       'dashboard.core.health_line': '{health, select, ok {Gesund} other {Nicht verfügbar}}{version, select, none {} other { · v{version}}} · Automatik {automation, select, on {an} other {aus}}',
       'dashboard.banner.off_title': 'Automatik ist aus',
       'dashboard.banner.promises_title': '{n, plural, one {# Haushaltsversprechen} other {# Haushaltsversprechen}} in den letzten 30 Tagen verpasst',
-      'dashboard.status.card_today': 'Heute',
+      'dashboard.status.card_outdoor_today': 'Außen · Heute',
       'dashboard.status.day_type_mild': 'Mild',
       'dashboard.status.hvac_heating_to': 'Heizen auf {temp}',
       'dashboard.status.act_idle': 'gerade im Leerlauf',
@@ -103,7 +103,7 @@ test.describe('Dashboard i18n (Issue #1341, lane L9a)', () => {
     await expect(page.locator('#tab-btn-status')).toHaveText('Übersicht');
     await expect(page.locator('.status-next .tile .l').first()).toHaveText('Für dich');
     await expect(page.locator('#health-text')).toHaveText('Gesund · v0.9.9 · Automatik an');
-    await expect(page.locator('#status-card-today .l')).toHaveText('Heute');
+    await expect(page.locator('#status-card-outdoor .l')).toHaveText('Außen · Heute');
     await expect(page.locator('#status-hvac-line')).toContainText('Heizen auf 68°F · gerade im Leerlauf');
     await expect(page.locator('#status-card-occupancy')).toContainText('Komfortwert 84');
     // a key the German catalog does not have falls back to English, per key (not to the key, not to a blank)

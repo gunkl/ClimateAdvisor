@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Auto",
   "settings.enum.thermostat_companion_sensor.off": "Desligado",
-  "settings.fan_entity.description": "A entidade de ventoinha ou interruptor para ventilação de toda a casa. Só é utilizada quando o modo da ventoinha é 'whole_house_fan' ou 'both'.",
+  "settings.fan_entity.description": "O ventilador, interruptor ou auxiliar liga/desliga (input_boolean) que o Climate Advisor liga e desliga para ventilar a casa toda. Um auxiliar permite que sua própria automação acione qualquer ventilador. Usado apenas quando o modo do ventilador é \"whole_house_fan\".",
   "settings.fan_entity.label": "Entidade da ventoinha",
   "settings.fan_min_runtime_per_hour.description": "Minutos de funcionamento da ventoinha por hora (0 = desativado, 60 = sempre ligada). Liga a ventoinha durante o tempo indicado em cada hora para circulação do ar. O início do ciclo está desfasado da hora certa, consoante o momento em que o HA arrancou.",
   "settings.fan_min_runtime_per_hour.label": "Tempo mínimo de funcionamento da ventoinha por hora",

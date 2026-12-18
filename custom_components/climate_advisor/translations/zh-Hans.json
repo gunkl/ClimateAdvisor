@@ -92,7 +92,7 @@
           "door_window_sensors": "选择要监控的二元传感器实体，包括将多个传感器合并在一起的二元传感器组。",
           "sensor_polarity_inverted": "如果您的传感器在关闭时报告“开”、打开时报告“关”（与 Home Assistant 标准相反），请启用此项。",
           "fan_mode": "如何控制风扇进行通风。“全屋换气扇”控制专用的风扇实体。“风机”使用恒温器的风扇模式。",
-          "fan_entity": "要控制的风扇或开关实体（仅全屋换气扇模式需要）。"
+          "fan_entity": "Climate Advisor 开关的风扇、开关或开关辅助元素(仅用于全屋风扇模式)。使用辅助元素,可以通过您自己的自动化运行任何风扇。"
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "系统更改与确认手动更改之间的时间。在此时间内自行恢复的瞬时事件（恒温器重启、风扇循环）会被自动忽略。设为 0 则立即确认手动更改。",
           "fan_mode": "如何控制风扇进行通风。“全屋换气扇”控制专用的风扇实体。“风机”使用恒温器的风扇模式。",
           "hvac_fan_restrict_mode": "适用于潮湿气候，“仅制热”会在制冷后的 2 小时内、室内潮湿时不使用风机，以避免盘管潮湿带来的湿气。",
-          "fan_entity": "要控制的风扇或开关实体（仅全屋换气扇模式需要）。",
+          "fan_entity": "Climate Advisor 开关的风扇、开关或开关辅助元素(仅用于全屋风扇模式)。使用辅助元素,可以通过您自己的自动化运行任何风扇。",
           "fan_state_entity": "用于读取风扇实际状态的可选独立传感器（适用于双实体的全屋换气扇）。留空则同样使用风扇实体读取状态。",
           "fan_state_feedback": "如果您的风扇实体或状态传感器报告的是电机的实际状态（而不仅是最后发送的命令），请开启。不确定时请保持关闭——CA 会在每个周期都将风扇指令为所需状态。",
           "fan_remote_entity": "在按下实体射频墙壁遥控器时触发的可选事件实体（例如来自 gunkl/quietcool-house-fan 固件）。遥控器上选择的定时（1/2/4/8/12 小时）会设定风扇手动更改后的暂停时长。留空则禁用。",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "节省的制冷分钟数"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "建议开启全屋风扇",
+        "state": {
+          "on": "立即开启",
+          "off": "暂不需要"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "原因",
+            "state": {
+              "free_cooling": "室外空气更凉爽",
+              "soft_start": "室外正在变凉",
+              "window_cooling": "开窗降温",
+              "fireplace": "炉火燃烧中",
+              "windows_closed": "门窗全部关闭",
+              "window_settling": "窗户刚打开",
+              "temperature_unknown": "室内温度未知",
+              "occupant_thermostat": "您更改了温控器",
+              "outdoor_air": "室外空气不适宜",
+              "humid_air": "室外太潮湿",
+              "outdoor_not_cooler": "室外不够凉爽",
+              "house_cool_enough": "房屋已足够凉爽",
+              "too_warm_for_fan": "仅靠风扇太热"
+            }
+          },
+          "detail": {
+            "name": "详情"
+          },
+          "fan_running": {
+            "name": "风扇运行中"
           }
         }
       }

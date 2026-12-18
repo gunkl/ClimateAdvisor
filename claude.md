@@ -117,7 +117,7 @@ The briefing is the main way users interact with Climate Advisor. When making ch
 - Files inside `custom_components/climate_advisor/` (the integration itself)
 - HA service calls to the `climate` domain on each zone's configured thermostat: `set_hvac_mode`, `set_temperature`, `set_fan_mode` — these are the integration's core purpose
 - HA service calls to the `notify` domain — the user-configured notification service, plus `notify.send_email` for the email briefing
-- `turn_on` / `turn_off` on each zone's configured whole-house fan entity (`CONF_FAN_ENTITY`: the `fan.*` or `switch.*` entity chosen in setup) — no other service on it, and no other fan or switch entity
+- `turn_on` / `turn_off` on each zone's configured whole-house fan entity (`CONF_FAN_ENTITY`: the `fan.*`, `switch.*` or `input_boolean.*` entity chosen in setup; an on/off helper lets the home's own automation run any fan, owner-approved in Issue #1941) — no other service on it, and no other fan, switch or helper entity
 - `weather.get_forecasts` (read-only) on each zone's configured weather entity
 - `turn_off` on each zone's configured fireplace signal (`CONF_FIREPLACE_ENTITY`), only when it is a `switch.*` or `input_boolean.*`: once when everyone leaves (if the zone's "turn the fireplace off when everyone leaves" setting is on) and once when an `input_boolean` helper has been on for 6 hours. Never `turn_on`, no other service, and nothing on a `binary_sensor` signal. Approved by the owner (Issue #1545 rulings); see `docs/HA-BOUNDARY-EXCEPTIONS.md` §6
 - `ai_task.generate_data`, through the Python helper `ai_task.async_generate_data`, on the AI Task entity the owner picked, or on HA's preferred AI Task entity when none is picked; nothing else in `ai_task`. Read-only: that entity's entity-registry entry and its config subentry options, for the limit check. Approved by the owner 2026-11-20 (Issue #1336); see `docs/HA-BOUNDARY-EXCEPTIONS.md` §3 and `docs/ai-integration.md`
@@ -131,7 +131,7 @@ The briefing is the main way users interact with Climate Advisor. When making ch
 **Everything else is OUT OF SCOPE.** This includes but is not limited to:
 - Modifying other integrations or their config
 - Writing to `configuration.yaml`, `automations.yaml`, `scripts.yaml`, or any other HA config file
-- Calling any HA service not listed above (e.g., `homeassistant.restart`, `input_boolean.turn_on`, `ai_task.generate_image`, `conversation.process`), or any service on an entity other than the configured thermostat, fan, weather and AI Task entities
+- Calling any HA service not listed above (e.g., `homeassistant.restart`, `input_boolean.turn_on` on any helper other than the zone's configured whole-house fan entity, `ai_task.generate_image`, `conversation.process`), or any service on an entity other than the configured thermostat, fan, weather and AI Task entities
 - Writing anything to the AI provider's integration (its config entry, subentries or options), or reading more of it than the chosen entity's registry entry and that entity's subentry options. Climate Advisor never changes the provider's settings; it only reads the chosen entity's limits and tells the occupant which setting to raise
 - Creating files outside the integration directory other than the data files listed above. A new per-zone data file is added to `ENTRY_SCOPED_FILES`; any other new file in the config root is a boundary change and goes through the violation protocol below
 - Modifying HA add-on configurations

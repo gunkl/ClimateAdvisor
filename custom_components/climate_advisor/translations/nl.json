@@ -92,7 +92,7 @@
           "door_window_sensors": "Selecteer de binaire-sensorentiteiten die je wilt bewaken, ook binaire-sensorgroepen die meerdere sensoren bundelen.",
           "sensor_polarity_inverted": "Schakel dit in als je sensoren ‘on’ melden als ze gesloten zijn en ‘off’ als ze open zijn, het omgekeerde van de Home Assistant-standaard.",
           "fan_mode": "Hoe ventilatoren voor ventilatie worden bediend. ‘Huisventilator’ bedient een aparte ventilatorentiteit. ‘HVAC-ventilator’ gebruikt de ventilatorstand van de thermostaat.",
-          "fan_entity": "De ventilator- of schakelaarentiteit die wordt bediend (alleen nodig voor de huisventilatormodus)."
+          "fan_entity": "De ventilator, schakelaar of aan/uit-helper die Climate Advisor aan- en uitzet (alleen voor de huisventilatormodus). Met een helper kan uw eigen automatisering elke ventilator laten draaien."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Tijd tussen systeemwijzigingen en de bevestiging van een handmatige wijziging. Kortstondige gebeurtenissen (herstart van de thermostaat, ventilatorcycli) die binnen dit venster verdwijnen, worden automatisch genegeerd. Stel in op 0 om handmatige wijzigingen direct te bevestigen.",
           "fan_mode": "Hoe ventilatoren voor ventilatie worden bediend. ‘Huisventilator’ bedient een aparte ventilatorentiteit. ‘HVAC-ventilator’ gebruikt de ventilatorstand van de thermostaat.",
           "hvac_fan_restrict_mode": "Voor vochtige klimaten: ‘Alleen verwarmen’ laat de HVAC-ventilator na het koelen 2 uur uit zolang het huis vochtig is, om vocht van de natte verdamper te voorkomen.",
-          "fan_entity": "De ventilator- of schakelaarentiteit die wordt bediend (alleen nodig voor de huisventilatormodus).",
+          "fan_entity": "De ventilator, schakelaar of aan/uit-helper die Climate Advisor aan- en uitzet (alleen voor de huisventilatormodus). Met een helper kan uw eigen automatisering elke ventilator laten draaien.",
           "fan_state_entity": "Optionele aparte sensor om de fysieke ventilatorstatus uit te lezen (voor huisventilatoren met twee entiteiten). Laat leeg om ook voor de status de ventilatorentiteit te gebruiken.",
           "fan_state_feedback": "Zet aan als je ventilatorentiteit of statussensor de werkelijke motorstatus meldt (niet alleen de laatst verstuurde opdracht). Laat uit als je het niet zeker weet — CA stuurt dan elke cyclus de gewenste status naar de ventilator.",
           "fan_remote_entity": "Optionele gebeurtenisentiteit die afgaat als de fysieke RF-wandafstandsbediening wordt ingedrukt (bijv. van de firmware gunkl/quietcool-house-fan). Een timerkeuze op de afstandsbediening (1/2/4/8/12 uur) bepaalt hoe lang de ventilatoroverride wordt gerespecteerd. Laat leeg om uit te schakelen.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Bespaarde koelminuten"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Huisventilator aanbevolen",
+        "state": {
+          "on": "Nu aanzetten",
+          "off": "Niet nu"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "free_cooling": "Koelere lucht buiten",
+              "soft_start": "Buiten koelt het af",
+              "window_cooling": "Koelen met open ramen",
+              "fireplace": "Vuur brandt",
+              "windows_closed": "Deuren en ramen dicht",
+              "window_settling": "Raam net geopend",
+              "temperature_unknown": "Binnentemperatuur onbekend",
+              "occupant_thermostat": "U hebt de thermostaat gewijzigd",
+              "outdoor_air": "Buitenlucht niet geschikt",
+              "humid_air": "Buiten te vochtig",
+              "outdoor_not_cooler": "Buiten niet koel genoeg",
+              "house_cool_enough": "Huis is koel genoeg",
+              "too_warm_for_fan": "Te warm voor alleen de ventilator"
+            }
+          },
+          "detail": {
+            "name": "Detail"
+          },
+          "fan_running": {
+            "name": "Ventilator draait"
           }
         }
       }

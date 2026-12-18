@@ -154,11 +154,13 @@ class TestBugDInputsReflectRealState:
         grace-expiry re-check, idle-open re-entry, paused-by-door reactivation) into ONE
         ``_nat_vent_start_decision()`` helper that calls this builder once; the two other
         callers are the soft-start escalation tick and startup adoption. Every start
-        site still reaches the builder, through the helper."""
+        site still reaches the builder, through the helper. Issue #1940 adds the fourth:
+        the Whole-house fan recommended signal asks a live session's own tick through it
+        (``whole_house_fan_signal_facts``; read-only, decides nothing)."""
         import inspect
 
         src = inspect.getsource(_automation_mod)
-        assert src.count("self._build_nat_vent_fsm_inputs(") == 3
+        assert src.count("self._build_nat_vent_fsm_inputs(") == 4
 
 
 # ---------------------------------------------------------------------------

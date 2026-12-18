@@ -131,7 +131,7 @@ If you set a **Sleep Indoor Temp Sensor**, Climate Advisor keeps the bedroom, no
 - Home Assistant 2026.3 or newer.
 - A `climate` entity that supports heat and/or cool and a target temperature. See [Thermostat requirements](#thermostat-requirements) and [Supported devices](#supported-devices).
 - A `weather` entity with a daily, twice-daily or hourly forecast (the National Weather Service gives twice-daily and hourly).
-- Optional: door and window sensors, a whole-house fan (`fan` or `switch`), indoor and outdoor temperature sensors, occupancy helpers, and an AI Task provider for the AI Investigator.
+- Optional: door and window sensors, a whole-house fan (`fan`, `switch`, or an `input_boolean` helper that your own automation follows), indoor and outdoor temperature sensors, occupancy helpers, and an AI Task provider for the AI Investigator.
 
 ## Installation
 
@@ -176,7 +176,7 @@ The thermostat must keep the setpoints Climate Advisor sends:
 
 ### Supported devices
 
-Any `climate` entity that supports heat and/or cool and setting a target temperature should work, as should any `weather` entity with a forecast and any `fan` or `switch` for a whole-house fan. Only Ecobee thermostats (through Home Assistant's Ecobee integration) have been tested. If you use something else, please open an issue saying whether it worked.
+Any `climate` entity that supports heat and/or cool and setting a target temperature should work, as should any `weather` entity with a forecast and any `fan`, `switch` or `input_boolean` helper for a whole-house fan. Only Ecobee thermostats (through Home Assistant's Ecobee integration) have been tested. If you use something else, please open an issue saying whether it worked.
 
 ### AI Investigator
 
@@ -249,6 +249,7 @@ Each zone creates 21 sensors, 1 binary sensor, 2 switches, 2 time entities and 8
 | Heat source (select) | Zones with two thermostats: Main, Second or Both |
 | Blower would help balance (binary sensor) | Zones with rooms and a forced-air system: `on` when running the blower alone would even out the rooms now |
 | Outdoor-air ventilation recommended (binary sensor) | Zones with a ventilator bypass entity: `on` when bringing outdoor air in would save heating or cooling |
+| Whole-house fan recommended (binary sensor) | Zones with the whole-house fan mode: `on` when Climate Advisor's own fan decision says the fan should run now, whoever runs it and whether or not automation is on. Attributes: `reason`, `detail`, `fan_running` |
 | Heating group demand, Cooling group demand, Room steering active (binary sensors); Steering priority, Normal comfort target (sensors) | Zones with rooms that steer: signals a damper or vent automation can follow. See [Rooms that steer the thermostat](docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353) |
 | Thermal learning (switch) | Off pauses all thermal learning for the zone (control is unchanged); after you turn it back on, learning waits one more hour. See [Configuration Options](docs/configuration-options.md) |
 

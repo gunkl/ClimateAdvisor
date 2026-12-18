@@ -189,6 +189,7 @@ from .const import (
     TEMP_SOURCE_WEATHER_SERVICE,
     VENTILATION_LEVEL_DOMAINS,
     VENTILATION_SWITCH_DOMAINS,
+    WHF_ENTITY_DOMAINS,
     github_repo_api_path,
     github_repo_valid,
 )
@@ -1266,7 +1267,7 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Optional(
                         CONF_FAN_ENTITY,
                         description={"suggested_value": values.get(CONF_FAN_ENTITY)},
-                    ): selector.EntitySelector(selector.EntitySelectorConfig(domain=["fan", "switch"])),
+                    ): selector.EntitySelector(selector.EntitySelectorConfig(domain=list(WHF_ENTITY_DOMAINS))),
                 }
             ),
         )
@@ -2438,7 +2439,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(
                         CONF_FAN_ENTITY,
                         description={"suggested_value": current.get(CONF_FAN_ENTITY)},
-                    ): selector.EntitySelector(selector.EntitySelectorConfig(domain=["fan", "switch"])),
+                    ): selector.EntitySelector(selector.EntitySelectorConfig(domain=list(WHF_ENTITY_DOMAINS))),
                     vol.Optional(
                         CONF_FAN_STATE_ENTITY,
                         description={"suggested_value": current.get(CONF_FAN_STATE_ENTITY)},

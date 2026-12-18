@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.65] — 2026-12-18
+
+### Added
+- **#1940: a "Whole-house fan recommended" entity.** Zones with the whole-house fan mode get `binary_sensor.<zone>_whole_house_fan_recommended`. It is on while Climate Advisor's own fan decision says the whole-house fan should run now to cool the house with outdoor air: a window open, cooler air outside, the house warm enough, no fire, no humid or unsuitable outdoor air, no heating or cooling change of yours. It says the same with the Automation switch off and whoever runs the fan, so your own automation can run a fan Climate Advisor cannot switch. The `reason` attribute says why, `detail` names the rule that decided, `fan_running` says whether the fan runs. Climate Advisor never commands anything from it. See "Whole-house fan recommended" in the configuration options.
+- **#1941: an on/off helper as the whole-house fan.** The Fan Entity setting now also accepts an `input_boolean` helper. Climate Advisor turns the helper on and off exactly as it would a fan or switch (and turns heating and cooling off while it runs); your own automation follows the helper and runs any fan. The setting's help text says so in every language.
 ## [1.0.64] — 2026-12-18
 
 ### Added

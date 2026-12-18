@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Фаренгейт (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Авто",
   "settings.enum.thermostat_companion_sensor.off": "Выкл.",
-  "settings.fan_entity.description": "Сущность вентилятора или переключателя для вентиляции всего дома. Используется только когда режим вентилятора «whole_house_fan» или «both».",
+  "settings.fan_entity.description": "Вентилятор, выключатель или помощник вкл./выкл. (input_boolean), который Climate Advisor включает и выключает для проветривания всего дома. Помощник позволяет вашей автоматизации управлять любым вентилятором. Используется только при режиме вентилятора «whole_house_fan».",
   "settings.fan_entity.label": "Объект вентилятора",
   "settings.fan_min_runtime_per_hour.description": "Минуты работы вентилятора в час (0 = выключено, 60 = всегда включён). Включает вентилятор на указанное время каждый час для циркуляции воздуха. Начало цикла смещено относительно полного часа в зависимости от запуска HA.",
   "settings.fan_min_runtime_per_hour.label": "Минимальное время работы вентилятора в час",

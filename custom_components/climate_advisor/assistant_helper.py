@@ -652,7 +652,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         summary="When the outside air can cool the house, Climate Advisor runs a whole-house fan instead of the AC. It "
         "never runs the fan with every door and window closed, or together with the heating or AC.",
         needs=(
-            "A whole-house fan Home Assistant can switch (a fan or switch entity).",
+            "A whole-house fan Home Assistant can switch (a fan or switch entity, or an on/off helper your own "
+            "automation follows).",
             "At least one door or window sensor.",
         ),
         steps=(
@@ -671,8 +672,16 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(("fan_remote_entity",), "Optional: the fan's RF remote (QuietCool with the matching firmware)."),
         ),
         doc="README.md#whole-house-fans",
-        aliases=("whole house fan", "whf", "quietcool", "attic fan", "natural ventilation", "fan"),
-        entities=("sensor.fan_status",),
+        aliases=(
+            "whole house fan",
+            "whf",
+            "quietcool",
+            "attic fan",
+            "natural ventilation",
+            "fan",
+            "whole-house fan recommended",
+        ),
+        entities=("sensor.fan_status", "binary_sensor.whole_house_fan_recommended"),
     ),
     "hvac_fan": FeatureGuide(
         title="HVAC fan (the thermostat's blower)",

@@ -92,7 +92,7 @@
           "door_window_sensors": "Selecciona las entidades de sensores binarios que quieras supervisar, incluidos los grupos de sensores binarios que agrupan varios sensores.",
           "sensor_polarity_inverted": "Actívalo si tus sensores informan «on» cuando están cerrados y «off» cuando están abiertos, lo contrario del estándar de Home Assistant.",
           "fan_mode": "Cómo controlar los ventiladores para ventilar. «Ventilador de toda la casa» controla una entidad de ventilador dedicada. «Ventilador de la climatización» usa el modo de ventilador del termostato.",
-          "fan_entity": "La entidad de ventilador o interruptor que se controlará (solo necesaria para el modo de ventilador de toda la casa)."
+          "fan_entity": "El ventilador, interruptor o ayudante de encendido/apagado que Climate Advisor enciende y apaga (solo para el modo ventilador de toda la casa). Usa un ayudante para mover cualquier ventilador desde tu propia automatización."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Tiempo entre los cambios del sistema y la confirmación de un cambio manual. Los eventos pasajeros (reinicio del termostato, ciclos del ventilador) que se resuelven dentro de este margen se ignoran automáticamente. Pon 0 para confirmar de inmediato.",
           "fan_mode": "Cómo controlar los ventiladores para ventilar. «Ventilador de toda la casa» controla una entidad de ventilador dedicada. «Ventilador de la climatización» usa el modo de ventilador del termostato.",
           "hvac_fan_restrict_mode": "En climas húmedos, «Solo calefacción» no usa el ventilador de la climatización durante 2 horas tras enfriar mientras la casa esté húmeda, para evitar la humedad del serpentín mojado.",
-          "fan_entity": "La entidad de ventilador o interruptor que se controlará (solo necesaria para el modo de ventilador de toda la casa).",
+          "fan_entity": "El ventilador, interruptor o ayudante de encendido/apagado que Climate Advisor enciende y apaga (solo para el modo ventilador de toda la casa). Usa un ayudante para mover cualquier ventilador desde tu propia automatización.",
           "fan_state_entity": "Sensor independiente opcional para leer el estado físico del ventilador (para ventiladores de toda la casa con dos entidades). Déjalo en blanco para usar también la entidad del ventilador para el estado.",
           "fan_state_feedback": "Actívalo si tu entidad de ventilador o sensor de estado informa del estado real del motor (no solo de la última orden enviada). Déjalo desactivado si no estás seguro: CA ordenará al ventilador el estado deseado en cada ciclo.",
           "fan_remote_entity": "Entidad de eventos opcional que se activa al pulsar el mando RF de pared físico (p. ej., con el firmware gunkl/quietcool-house-fan). Elegir un temporizador en el mando (1/2/4/8/12 horas) fija la duración de la pausa del ventilador tras un cambio manual. Déjalo en blanco para desactivarlo.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Minutos de refrigeración ahorrados"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Ventilador de toda la casa recomendado",
+        "state": {
+          "on": "Encender ahora",
+          "off": "Ahora no"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "free_cooling": "Aire más fresco fuera",
+              "soft_start": "Afuera está refrescando",
+              "window_cooling": "Enfriamiento por ventanas",
+              "fireplace": "Fuego encendido",
+              "windows_closed": "Puertas y ventanas cerradas",
+              "window_settling": "Ventana recién abierta",
+              "temperature_unknown": "Temperatura interior desconocida",
+              "occupant_thermostat": "Cambiaste el termostato",
+              "outdoor_air": "Aire exterior no adecuado",
+              "humid_air": "Demasiada humedad fuera",
+              "outdoor_not_cooler": "No hace bastante fresco fuera",
+              "house_cool_enough": "La casa ya está fresca",
+              "too_warm_for_fan": "Demasiado calor para solo el ventilador"
+            }
+          },
+          "detail": {
+            "name": "Detalle"
+          },
+          "fan_running": {
+            "name": "Ventilador en marcha"
           }
         }
       }

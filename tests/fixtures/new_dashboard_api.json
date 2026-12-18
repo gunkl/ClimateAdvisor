@@ -935,7 +935,7 @@
     "key": "fan_entity",
     "value": "fan.basement_quietcool_transmitter_quietcool_whole_house_fan",
     "label": "Fan Entity",
-    "description": "The fan or switch entity to control for whole-house ventilation. Only used when fan mode is 'whole_house_fan' or 'both'.",
+    "description": "The fan, switch or on/off helper (input_boolean) Climate Advisor turns on and off for whole-house ventilation. A helper lets your own automation run any fan. Only used when fan mode is 'whole_house_fan'.",
     "category": "fan",
     "label_msg": {
      "key": "settings.fan_entity.label",

@@ -92,7 +92,7 @@
           "door_window_sensors": "İzlenecek ikili sensör varlıklarını seçin; birden çok sensörü bir araya getiren ikili sensör grupları da olabilir.",
           "sensor_polarity_inverted": "Sensörleriniz kapalıyken 'on', açıkken 'off' bildiriyorsa bunu açın; bu, Home Assistant standardının tersidir.",
           "fan_mode": "Havalandırma için fanların nasıl kontrol edileceği. 'Tüm ev fanı' ayrılmış bir fan varlığını kontrol eder. 'HVAC fanı' termostatın fan modunu kullanır.",
-          "fan_entity": "Kontrol edilecek fan veya anahtar varlığı (yalnızca tüm ev fanı modunda gerekir)."
+          "fan_entity": "Climate Advisor'ın açıp kapattığı fan, anahtar veya aç/kapat yardımcısı (yalnızca tüm ev fanı modunda). Bir yardımcıyla kendi otomasyonunuz herhangi bir fanı çalıştırabilir."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Sistem değişiklikleri ile manuel değişikliğin onaylanması arasındaki süre. Bu süre içinde sona eren geçici olaylar (termostat yeniden başlatma, fan döngüleri) otomatik olarak yok sayılır. Değişiklikleri hemen onaylamak için 0 yapın.",
           "fan_mode": "Havalandırma için fanların nasıl kontrol edileceği. 'Tüm ev fanı' ayrılmış bir fan varlığını kontrol eder. 'HVAC fanı' termostatın fan modunu kullanır.",
           "hvac_fan_restrict_mode": "Nemli iklimlerde 'Yalnızca ısıtma', ıslak serpantin neminden kaçınmak için ev nemliyken soğutmadan sonra 2 saat HVAC fanını atlar.",
-          "fan_entity": "Kontrol edilecek fan veya anahtar varlığı (yalnızca tüm ev fanı modunda gerekir).",
+          "fan_entity": "Climate Advisor'ın açıp kapattığı fan, anahtar veya aç/kapat yardımcısı (yalnızca tüm ev fanı modunda). Bir yardımcıyla kendi otomasyonunuz herhangi bir fanı çalıştırabilir.",
           "fan_state_entity": "Fanın fiziksel durumunu okumak için isteğe bağlı ayrı sensör (çift varlıklı tüm ev fanları için). Durum için de Fan varlığını kullanmak üzere boş bırakın.",
           "fan_state_feedback": "Fan varlığınız veya durum sensörünüz gerçek motor durumunu bildiriyorsa (yalnızca gönderilen son komutu değil) bunu AÇIN. Emin değilseniz KAPALI bırakın; CA her döngüde fana istenen durumu komut olarak gönderir.",
           "fan_remote_entity": "Fiziksel RF duvar kumandasına basıldığında tetiklenen isteğe bağlı olay varlığı (ör. gunkl/quietcool-house-fan bellenimi). Kumandadan seçilen zamanlayıcı (1/2/4/8/12 saat) fan duraklatma süresini belirler. Devre dışı bırakmak için boş bırakın.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Tasarruf edilen soğutma dakikası"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Tüm ev fanı öneriliyor",
+        "state": {
+          "on": "Şimdi çalıştır",
+          "off": "Şimdi değil"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Neden",
+            "state": {
+              "free_cooling": "Dışarıdaki hava daha serin",
+              "soft_start": "Dışarısı serinliyor",
+              "window_cooling": "Pencereyle serinletme",
+              "fireplace": "Ateş yanıyor",
+              "windows_closed": "Kapılar ve pencereler kapalı",
+              "window_settling": "Pencere yeni açıldı",
+              "temperature_unknown": "İç sıcaklık bilinmiyor",
+              "occupant_thermostat": "Termostatı değiştirdiniz",
+              "outdoor_air": "Dış hava uygun değil",
+              "humid_air": "Dışarısı çok nemli",
+              "outdoor_not_cooler": "Dışarısı yeterince serin değil",
+              "house_cool_enough": "Ev yeterince serin",
+              "too_warm_for_fan": "Tek başına fan için çok sıcak"
+            }
+          },
+          "detail": {
+            "name": "Ayrıntı"
+          },
+          "fan_running": {
+            "name": "Fan çalışıyor"
           }
         }
       }

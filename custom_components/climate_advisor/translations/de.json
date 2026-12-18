@@ -92,7 +92,7 @@
           "door_window_sensors": "Wähle beliebige Binärsensor-Entitäten zur Überwachung aus, auch Binärsensor-Gruppen, die mehrere Sensoren bündeln.",
           "sensor_polarity_inverted": "Aktiviere dies, wenn deine Sensoren „on“ melden, wenn geschlossen, und „off“, wenn offen. Das ist das Gegenteil des Home-Assistant-Standards.",
           "fan_mode": "Wie Lüfter zur Belüftung gesteuert werden. „Hausventilator“ steuert eine eigene Lüfter-Entität. „Heizungs-/Klimagebläse“ nutzt den Lüftermodus des Thermostats.",
-          "fan_entity": "Die Lüfter- oder Schalter-Entität, die gesteuert werden soll (nur für den Hausventilator-Modus nötig)."
+          "fan_entity": "Der Ventilator, Schalter oder Ein/Aus-Helfer, den Climate Advisor ein- und ausschaltet (nur für den Hausventilator-Modus). Mit einem Helfer kann Ihre eigene Automation jeden Ventilator steuern."
         }
       },
       "occupancy": {
@@ -427,7 +427,7 @@
           "override_confirm_seconds": "Zeit zwischen Systemänderungen und der Bestätigung einer manuellen Änderung. Kurzzeitige Ereignisse (Thermostat-Neustart, Lüfterzyklen), die sich innerhalb dieses Zeitfensters erledigen, werden automatisch ignoriert. Mit 0 werden manuelle Änderungen sofort bestätigt.",
           "fan_mode": "Wie Lüfter zur Belüftung gesteuert werden. „Hausventilator“ steuert eine eigene Lüfter-Entität. „Heizungs-/Klimagebläse“ nutzt den Lüftermodus des Thermostats.",
           "hvac_fan_restrict_mode": "Für feuchte Klimazonen: „Nur Heizen“ lässt das Gebläse nach dem Kühlen 2 Stunden aus, solange das Haus feucht ist, um Feuchtigkeit am nassen Verdampfer zu vermeiden.",
-          "fan_entity": "Die Lüfter- oder Schalter-Entität, die gesteuert werden soll (nur für den Hausventilator-Modus nötig).",
+          "fan_entity": "Der Ventilator, Schalter oder Ein/Aus-Helfer, den Climate Advisor ein- und ausschaltet (nur für den Hausventilator-Modus). Mit einem Helfer kann Ihre eigene Automation jeden Ventilator steuern.",
           "fan_state_entity": "Optionaler separater Sensor für den physischen Lüfterzustand (für Hausventilatoren mit zwei Entitäten). Leer lassen, um auch für den Zustand die Lüfter-Entität zu verwenden.",
           "fan_state_feedback": "Aktiviere dies, wenn deine Lüfter-Entität oder dein Statussensor den tatsächlichen Motorzustand meldet (nicht nur den zuletzt gesendeten Befehl). Lass es aus, wenn du unsicher bist — CA sendet dann in jedem Zyklus den gewünschten Zustand an den Lüfter.",
           "fan_remote_entity": "Optionale Ereignis-Entität, die auslöst, wenn die physische Funk-Wandfernbedienung gedrückt wird (z. B. von der Firmware gunkl/quietcool-house-fan). Eine Timer-Auswahl an der Fernbedienung (1/2/4/8/12 Stunden) legt die Pausendauer für die Lüfter-Übersteuerung fest. Leer lassen zum Deaktivieren.",
@@ -913,6 +913,39 @@
           },
           "cooling_minutes_saved": {
             "name": "Eingesparte Kühlminuten"
+          }
+        }
+      },
+      "whole_house_fan_recommended": {
+        "name": "Hausventilator empfohlen",
+        "state": {
+          "on": "Jetzt einschalten",
+          "off": "Nicht jetzt"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "free_cooling": "Kühlere Luft draußen",
+              "soft_start": "Draußen kühlt es ab",
+              "window_cooling": "Kühlen mit offenem Fenster",
+              "fireplace": "Feuer brennt",
+              "windows_closed": "Türen und Fenster geschlossen",
+              "window_settling": "Fenster gerade geöffnet",
+              "temperature_unknown": "Innentemperatur unbekannt",
+              "occupant_thermostat": "Sie haben das Thermostat geändert",
+              "outdoor_air": "Außenluft nicht geeignet",
+              "humid_air": "Draußen zu feucht",
+              "outdoor_not_cooler": "Draußen nicht kühl genug",
+              "house_cool_enough": "Haus ist kühl genug",
+              "too_warm_for_fan": "Zu warm für den Ventilator allein"
+            }
+          },
+          "detail": {
+            "name": "Detail"
+          },
+          "fan_running": {
+            "name": "Ventilator läuft"
           }
         }
       }

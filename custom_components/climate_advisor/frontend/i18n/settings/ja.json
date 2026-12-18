@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "華氏 (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "自動",
   "settings.enum.thermostat_companion_sensor.off": "オフ",
-  "settings.fan_entity.description": "全館換気を制御するファンまたはスイッチのエンティティです。ファンモードが「whole_house_fan」または「both」のときのみ使われます。",
+  "settings.fan_entity.description": "Climate Advisor が全館換気のためにオン/オフするファン、スイッチ、またはオン/オフヘルパー(input_boolean)です。ヘルパーを使えば、ご自身のオートメーションで任意のファンを動かせます。ファンモードが「whole_house_fan」のときのみ使われます。",
   "settings.fan_entity.label": "ファンエンティティ",
   "settings.fan_min_runtime_per_hour.description": "1 時間あたりのファンの運転時間(分)です(0 = 無効、60 = 常時オン)。空気を循環させるため、毎時指定した時間だけファンを動かします。サイクルの開始時刻は、HA の起動時刻に基づいて毎時の正時からずれます。",
   "settings.fan_min_runtime_per_hour.label": "ファンの1時間あたりの最小運転時間",

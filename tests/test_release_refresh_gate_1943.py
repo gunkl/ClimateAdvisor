@@ -89,7 +89,7 @@ def test_only_the_version_changes_in_const_and_manifest():
     [
         ('name = "climate_advisor__describe_zone"', 'name = "climate_advisor__zone"', "DescribeZoneTool.name"),
         ('API_ASSIST = "assist"', 'API_ASSIST = "assist2"', "API_ASSIST"),
-        ("or why it is not working, call", "or why it fails, call", "PROMPT_ADMIN"),  # mid-way through the text
+        ("When asked what Climate Advisor does, call", "When asked what it does, call", "PROMPT_ADMIN"),  # mid-text
         ("prompt=PROMPT_ASSIST)", "prompt=PROMPT_ADMIN)", "async_get_tools"),
         (
             "tools=[CheckSetupTool(), ExplainSettingTool(), DescribeZoneTool(api_id)]",
@@ -105,7 +105,9 @@ def test_one_way_doors_in_llm_py_wait_for_the_owner(old, new, what):
 
 
 def test_a_changed_tool_answer_waits_for_the_owner():
-    new = _swap(LLM, '{"zones": [_describe(hass, entry, texts) for entry in visible]}', '{"zones": []}')
+    new = _swap(
+        LLM, 'return ToolResult(data=_scrubbed(hass, {"zones": zones}))', 'return ToolResult(data={"zones": zones})'
+    )
     assert any("DescribeZoneTool.async_call" in r for r in _judge(LLM, new))
 
 

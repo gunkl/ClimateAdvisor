@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Otomatik",
   "settings.enum.thermostat_companion_sensor.off": "Kapalı",
-  "settings.fan_entity.description": "Tüm ev havalandırması için kontrol edilecek fan veya anahtar varlığı. Yalnızca fan modu “whole_house_fan” veya “both” olduğunda kullanılır.",
+  "settings.fan_entity.description": "Climate Advisor'ın tüm evi havalandırmak için açıp kapattığı fan, anahtar veya aç/kapat yardımcısı (input_boolean). Bir yardımcıyla kendi otomasyonunuz herhangi bir fanı çalıştırabilir. Yalnızca fan modu 'whole_house_fan' olduğunda kullanılır.",
   "settings.fan_entity.label": "Fan varlığı",
   "settings.fan_min_runtime_per_hour.description": "Saatte dakika cinsinden fan çalışma süresi (0 = devre dışı, 60 = hep açık). Hava dolaşımı için fanı her saat belirtilen süre boyunca çalıştırır. Döngü başlangıcı, saat başından HA’nın ne zaman başladığına göre kaydırılır.",
   "settings.fan_min_runtime_per_hour.label": "Saatlik asgari fan çalışma süresi",

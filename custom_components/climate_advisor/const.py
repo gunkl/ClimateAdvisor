@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.64"
+VERSION = "1.0.65"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -394,6 +394,9 @@ CONF_HEAT_SOURCE = "heat_source"  # the selector (Main / Second / Both), stored 
 
 # Fan control configuration
 CONF_FAN_ENTITY = "fan_entity"
+# Issue #1941: the domains the whole-house fan setting accepts (an on/off helper lets the home's own automation run any
+# fan). Climate Advisor sends only <domain>.turn_on / turn_off to it.
+WHF_ENTITY_DOMAINS = ("fan", "switch", "input_boolean")
 CONF_FAN_STATE_ENTITY = "fan_state_entity"  # Issue #359: WHF Type 2 dual-entity support
 CONF_FAN_STATE_FEEDBACK = "fan_state_feedback"  # Issue #361: command-only vs feedback mode
 CONF_FAN_MODE = "fan_mode"
@@ -1577,8 +1580,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "fan_entity": {
         "label": "Fan Entity",
         "description": (
-            "The fan or switch entity to control for whole-house ventilation."
-            " Only used when fan mode is 'whole_house_fan' or 'both'."
+            "The fan, switch or on/off helper (input_boolean) Climate Advisor turns on and off for whole-house"
+            " ventilation. A helper lets your own automation run any fan. Only used when fan mode is 'whole_house_fan'."
         ),
         "category": "fan",
     },

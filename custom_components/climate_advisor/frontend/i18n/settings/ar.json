@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "فهرنهايت (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "تلقائي",
   "settings.enum.thermostat_companion_sensor.off": "إيقاف",
-  "settings.fan_entity.description": "كيان المروحة أو المفتاح الذي يتحكم في تهوية المنزل بالكامل. يُستخدم فقط عندما يكون وضع المروحة 'whole_house_fan' أو 'both'.",
+  "settings.fan_entity.description": "المروحة أو المفتاح أو مساعد التشغيل/الإيقاف (input_boolean) الذي يشغّله Climate Advisor ويطفئه لتهوية المنزل بالكامل. يتيح المساعد لأتمتتك الخاصة تشغيل أي مروحة. يُستخدم فقط عندما يكون وضع المروحة 'whole_house_fan'.",
   "settings.fan_entity.label": "كيان المروحة",
   "settings.fan_min_runtime_per_hour.description": "دقائق تشغيل المروحة في الساعة (0 = معطّل، 60 = تعمل دائمًا). تشغّل المروحة المدة المحددة كل ساعة لتحريك الهواء. تُزاح بداية الدورة عن ساعة الحائط بحسب وقت بدء HA.",
   "settings.fan_min_runtime_per_hour.label": "الحد الأدنى لتشغيل المروحة في الساعة",

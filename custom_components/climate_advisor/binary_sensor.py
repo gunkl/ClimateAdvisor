@@ -21,10 +21,16 @@ least the zone's start spread apart and no fan rule keeps the blower off). It fo
 Balancing Runs** switch, so a zone with Climate Advisor's runs off keeps the signal for its own automations. Created
 for a zone with rooms and a forced-air thermostat; unavailable while the learning is off or the thermostat cannot run
 its blower on its own.
+
+Whole-house fan recommended (Issue #1940): ``on`` while Climate Advisor's own fan decision says the whole-house fan
+should run now to cool the house with outdoor air, whoever runs it (Climate Advisor, the occupant, the home's own
+automation), with the Automation switch on or off (``whf_signal``). Created for a zone whose fan mode is the
+whole-house fan.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -46,7 +52,7 @@ from .blower_learning import (
     WOULD_HELP_KEY,
     WouldHelp,
 )
-from .const import DOMAIN
+from .const import CONF_FAN_MODE, DOMAIN, FAN_MODE_WHOLE_HOUSE
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
 from .indoor_temp import forced_air_thermostats
@@ -64,7 +70,10 @@ from .rooms import stored_rooms
 from .temperature import FAHRENHEIT, display_delta, display_temp
 from .timeline_surfaces import WindowsRecommendation
 from .ventilation_signal import VENTILATION_RECOMMENDED_KEY, VentilationRecommendation, outdoor_air_ventilation_entity
+from .whf_signal import WHF_RECOMMENDED_KEY, WhfSignal
 from .zone_registry import ClimateAdvisorConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
 
 # Coordinator-driven: entities never poll on their own, so no limit on parallel updates (quality scale, #1637).
 PARALLEL_UPDATES = 0
@@ -100,33 +109,37 @@ async def async_setup_entry(
     remove_stale_ventilation_entity(hass, entry.entry_id, keep=ventilation)
     if ventilation:
         entities.append(ClimateAdvisorVentilationRecommendedBinarySensor(coordinator, entry))
+    # Issue #1940: "whole-house fan recommended", for a zone whose fan mode is the whole-house fan
+    whf = coordinator.config.get(CONF_FAN_MODE) == FAN_MODE_WHOLE_HOUSE
+    remove_stale_entity(hass, entry.entry_id, WHF_RECOMMENDED_KEY, keep=whf)
+    if whf:
+        entities.append(ClimateAdvisorWholeHouseFanRecommendedBinarySensor(coordinator, entry))
     async_add_entities(entities)
+
+
+def remove_stale_entity(hass: HomeAssistant, entry_id: str, key: str, *, keep: bool) -> bool:
+    """Remove the zone's binary sensor ``key`` from the registry when the zone no longer gets it (its setting was
+    removed). True when one was removed."""
+    if keep:
+        return False
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry_id}_{key}")
+    if entity_id is None:
+        return False
+    registry.async_remove(entity_id)
+    return True
 
 
 def remove_stale_would_help_entity(hass: HomeAssistant, entry_id: str, *, keep: bool) -> bool:
     """Remove the zone's "blower would help balance" entity from the registry when the zone no longer has rooms or a
     forced-air thermostat (Issue #1587 step 5). True when one was removed."""
-    if keep:
-        return False
-    registry = er.async_get(hass)
-    entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry_id}_{WOULD_HELP_KEY}")
-    if entity_id is None:
-        return False
-    registry.async_remove(entity_id)
-    return True
+    return remove_stale_entity(hass, entry_id, WOULD_HELP_KEY, keep=keep)
 
 
 def remove_stale_ventilation_entity(hass: HomeAssistant, entry_id: str, *, keep: bool) -> bool:
     """Remove the zone's "outdoor-air ventilation recommended" entity from the registry when the zone no longer has an
     outdoor-air ventilation entity (Issue #1914). True when one was removed."""
-    if keep:
-        return False
-    registry = er.async_get(hass)
-    entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{entry_id}_{VENTILATION_RECOMMENDED_KEY}")
-    if entity_id is None:
-        return False
-    registry.async_remove(entity_id)
-    return True
+    return remove_stale_entity(hass, entry_id, VENTILATION_RECOMMENDED_KEY, keep=keep)
 
 
 class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinarySensorEntity):
@@ -464,5 +477,89 @@ class ClimateAdvisorBlowerWouldHelpBinarySensor(ClimateAdvisorEntity, BinarySens
     def _write_if_changed(self) -> None:
         shown = self._shown()
         if shown != self._written:
+            self._written = shown
+            self.async_write_ha_state()
+
+
+class ClimateAdvisorWholeHouseFanRecommendedBinarySensor(ClimateAdvisorEntity, BinarySensorEntity):
+    """``on`` while Climate Advisor's own fan decision says the whole-house fan should run now (Issue #1940).
+
+    Reads ``coordinator.whole_house_fan_recommendation()`` (``whf_signal.decide_whf_signal``), once per write so the
+    state and its attributes show one moment; re-read with every zone update and on the coordinator's 5-minute tick
+    (the windows-recommendation listeners), written only when what it shows changed. Attributes: ``reason`` (a plain
+    code, ``whf_signal.REASONS``, translated from ``state_attributes.reason``), ``detail`` (the deciding rule's raw
+    code, or None) and ``fan_running``. No ``device_class``: this is advice, not the fan's state.
+    """
+
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
+        """Initialize the sensor (unique id ``<entry_id>_whole_house_fan_recommended``, name from strings.json)."""
+        super().__init__(coordinator, entry, WHF_RECOMMENDED_KEY)
+        self._cached: WhfSignal | None = None
+        self._computed = False
+        self._written: tuple[Any, ...] | None = None
+
+    @property
+    def _ca(self) -> ClimateAdvisorCoordinator:
+        return cast(ClimateAdvisorCoordinator, self.coordinator)
+
+    def _recompute(self) -> None:
+        self._cached = self._ca.whole_house_fan_recommendation()
+        self._computed = True
+
+    def _answer(self) -> WhfSignal | None:
+        if not self._computed:
+            self._recompute()
+        return self._cached
+
+    @property
+    def available(self) -> bool:
+        """Unavailable until the signal can be read, and after a failed update."""
+        return bool(super().available) and self._answer() is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        answer = self._answer()
+        return None if answer is None else answer.on
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        answer = self._answer()
+        return {} if answer is None else answer.attributes()
+
+    def _shown(self) -> tuple[Any, ...]:
+        return (self.available, self.is_on, tuple(sorted(self.extra_state_attributes.items())))
+
+    def _log_flip(self, shown: tuple[Any, ...]) -> None:
+        if self._written is not None and shown[1] != self._written[1] and shown[1] is not None:
+            attrs = self.extra_state_attributes
+            _LOGGER.info(
+                "Whole-house fan recommended: %s reason=%s detail=%s fan_running=%s",
+                "on" if shown[1] else "off",
+                attrs.get("reason"),
+                attrs.get("detail"),
+                attrs.get("fan_running"),
+            )
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._ca.async_add_windows_recommendation_listener(self._refresh))
+        self._recompute()
+        self._written = self._shown()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._recompute()
+        shown = self._shown()
+        self._log_flip(shown)
+        self._written = shown
+        super()._handle_coordinator_update()
+
+    @callback
+    def _refresh(self) -> None:
+        """Re-read between cycles and write only when what it shows changed."""
+        self._recompute()
+        shown = self._shown()
+        if shown != self._written:
+            self._log_flip(shown)
             self._written = shown
             self.async_write_ha_state()

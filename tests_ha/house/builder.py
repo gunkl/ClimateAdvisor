@@ -41,6 +41,8 @@ from .fans import WholeHouseFan
 from .settle import quiesce, track_executor
 from .weather import HouseWeather
 
+WHF_HELPER_ENTITY = "input_boolean.whf_helper"  # Issue #1941: the on/off helper as the whole-house fan
+
 SIM_DOMAIN = "ca_dev_thermostat_sim"
 CA_DOMAIN = "climate_advisor"
 SIM_STEP = timedelta(seconds=30)
@@ -362,7 +364,9 @@ async def build_house(
     pair is set together because a mismatch makes HA reject every setpoint (finding F4).
     ``profile``: ``"closed_loop"`` (physics runs) or ``"scripted"`` (all k values zero; the test sets indoor).
     ``fan``: ``None``, ``"whf"`` (single entity, feedback), ``"whf_dual"`` (command + power entity),
-    ``"hvac_fan"`` (the thermostat blower), or ``"whf_command_only"`` (no feedback).
+    ``"hvac_fan"`` (the thermostat blower), ``"whf_command_only"`` (no feedback), or ``"whf_helper"`` (Issue #1941:
+    a real ``input_boolean.whf_helper`` on/off helper as the whole-house fan, the occupant's own automation's switch;
+    ``house.fan`` stays None, read the helper's state).
     ``ca_config``: overlaid on the entry data; a value of ``...`` removes that key (a config the flow never stored).
     ``extra_states``: entity id -> state written before Climate Advisor sets up (e.g. an occupancy toggle).
     ``initial_hvac_mode``: the thermostat's mode before Climate Advisor sets up (``"off"`` by default); set on the
@@ -422,6 +426,10 @@ async def build_house(
             "fan_state_entity": house.fan.state_entity,
             "fan_state_feedback": fan != "whf_command_only",
         }
+    elif fan == "whf_helper":
+        assert await async_setup_component(hass, "input_boolean", {"input_boolean": {"whf_helper": {}}})
+        await hass.async_block_till_done()
+        ca_fan = {"fan_mode": "whole_house_fan", "fan_entity": WHF_HELPER_ENTITY, "fan_state_feedback": True}
     elif fan == "hvac_fan":
         ca_fan = {"fan_mode": "hvac_fan"}  # the thermostat's own blower: no fan entity (Issue #1213)
     else:

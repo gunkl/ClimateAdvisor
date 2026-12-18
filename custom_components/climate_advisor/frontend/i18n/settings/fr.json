@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Auto",
   "settings.enum.thermostat_companion_sensor.off": "Désactivé",
-  "settings.fan_entity.description": "L’entité ventilateur ou interrupteur qui commande la ventilation de toute la maison. Utilisée seulement si le mode ventilateur est « whole_house_fan » ou « both ».",
+  "settings.fan_entity.description": "Le ventilateur, l’interrupteur ou l’entrée booléenne (input_boolean) que Climate Advisor allume et éteint pour la ventilation de toute la maison. Une entrée booléenne permet à votre propre automatisation de piloter n’importe quel ventilateur. Utilisé seulement si le mode ventilateur est « whole_house_fan ».",
   "settings.fan_entity.label": "Entité du ventilateur",
   "settings.fan_min_runtime_per_hour.description": "Minutes de fonctionnement du ventilateur par heure (0 = désactivé, 60 = toujours en marche). Active le ventilateur pendant cette durée chaque heure pour brasser l’air. Le début du cycle est décalé par rapport à l’heure pleine selon le démarrage de HA.",
   "settings.fan_min_runtime_per_hour.label": "Durée minimale de fonctionnement du ventilateur par heure",

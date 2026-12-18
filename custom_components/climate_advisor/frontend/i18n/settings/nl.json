@@ -113,7 +113,7 @@
   "settings.enum.temp_unit.fahrenheit": "Fahrenheit (°F)",
   "settings.enum.thermostat_companion_sensor.auto": "Auto",
   "settings.enum.thermostat_companion_sensor.off": "Uit",
-  "settings.fan_entity.description": "De ventilator- of schakelaarentiteit voor ventilatie van het hele huis. Wordt alleen gebruikt als de ventilatormodus 'whole_house_fan' of 'both' is.",
+  "settings.fan_entity.description": "De ventilator, schakelaar of aan/uit-helper (input_boolean) die Climate Advisor aan- en uitzet voor ventilatie van het hele huis. Met een helper kan uw eigen automatisering elke ventilator laten draaien. Alleen gebruikt als de ventilatormodus 'whole_house_fan' is.",
   "settings.fan_entity.label": "Ventilatorentiteit",
   "settings.fan_min_runtime_per_hour.description": "Minuten ventilatorlooptijd per uur (0 = uitgeschakeld, 60 = altijd aan). Zet de ventilator elk uur voor de opgegeven duur aan voor luchtcirculatie. De starttijd van de cyclus is ten opzichte van het hele uur verschoven, afhankelijk van wanneer HA startte.",
   "settings.fan_min_runtime_per_hour.label": "Minimale ventilatorlooptijd per uur",

@@ -274,7 +274,8 @@
       return typeof i === 'number' ? number(i, undefined, lang) : (typeof i === 'string' ? i : BAD);
     });
     try {
-      return new Intl.ListFormat(IL(lang), { type: style === 'or' ? 'disjunction' : 'conjunction', style: 'long' })
+      // style 'unit': a plain list without "and" ("Living room, Kitchen"; Issue #1939)
+      return new Intl.ListFormat(IL(lang), style === 'unit' ? { type: 'unit', style: 'short' } : { type: style === 'or' ? 'disjunction' : 'conjunction', style: 'long' })
         .format(arr);
     } catch (e) { return arr.join(', '); }
   }

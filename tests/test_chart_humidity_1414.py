@@ -585,7 +585,9 @@ _ALLOWED_MODULES = {
 }
 # Issue #1690: the modules that may name the humidity resolver / settings: the above, the dew-point reader and the
 # facts it fills. Nothing else (see the comment above).
-_HUMIDITY_ALLOWED_MODULES = _ALLOWED_MODULES | {"humidity_facts.py", "engine_inputs.py"}
+# assistant_helper.py (Issue #1943): the assistant's setup guides and entity checks name the humidity SETTINGS as text
+# keys only; it never reads a humidity value.
+_HUMIDITY_ALLOWED_MODULES = _ALLOWED_MODULES | {"humidity_facts.py", "engine_inputs.py", "assistant_helper.py"}
 
 
 def _names_and_strings(tree: ast.AST) -> set[str]:

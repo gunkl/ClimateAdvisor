@@ -3,11 +3,38 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.61] — 2026-12-18
+## [1.0.65] — 2026-12-18
 
 ### Added
 - **#1940: a "Whole-house fan recommended" entity.** Zones with the whole-house fan mode get `binary_sensor.<zone>_whole_house_fan_recommended`. It is on while Climate Advisor's own fan decision says the whole-house fan should run now to cool the house with outdoor air: a window open, cooler air outside, the house warm enough, no fire, no humid or unsuitable outdoor air, no heating or cooling change of yours. It says the same with the Automation switch off and whoever runs the fan, so your own automation can run a fan Climate Advisor cannot switch. The `reason` attribute says why, `detail` names the rule that decided, `fan_running` says whether the fan runs. Climate Advisor never commands anything from it. See "Whole-house fan recommended" in the configuration options.
 - **#1941: an on/off helper as the whole-house fan.** The Fan Entity setting now also accepts an `input_boolean` helper. Climate Advisor turns the helper on and off exactly as it would a fan or switch (and turns heating and cooling off while it runs); your own automation follows the helper and runs any fan. The setting's help text says so in every language.
+## [1.0.64] — 2026-12-18
+
+### Added
+- **#1943: Home Assistant's assistant gives register advice, says what Climate Advisor does and what you have not set up yet.** Ask "What does room steering report, and should I adjust any registers?" and the assistant gets which rooms steer now and why, and each room's advice in the Rooms card's own words (for example "Open the register more"), why, any caution, which to change first, and the card's note to change one or two at a time. Ask "What have I not configured in Climate Advisor?" (with the **Home Assistant** option ticked in the AI agent) and it lists the optional features a zone does not use yet, such as a fireplace, a whole-house fan or time-of-use rates, each with what it would add, next to the setup problems. "What does Climate Advisor do?" gets a short overview.
+- The README's assistant demo now asks five questions, and the assistant has its own section near the top of the README.
+
+## [1.0.63] — 2026-12-18
+
+### Added
+- **#1943: Home Assistant's assistant explains how to set up each feature.** Ask "How do I configure a fireplace in Climate Advisor?" (with the **Home Assistant** option ticked in the AI agent) and the assistant gets the fireplace steps in order: what the feature does, what you need first, and each setting with its own label, help text and where to change it. The same works for rooms, room steering, the whole-house fan, a ventilator, two thermostats, the bedroom sensor, time-of-use rates, notifications and every other feature. Part of a setting's name is enough ("debounce"), and small typos are forgiven.
+- **#1943: checking the setup now also covers the fireplace signal, the fireplace room sensor, the extra thermostat, the bedroom sensor, the humidity sensors, the AI Task entity and each room's sensor, in use signal and balance signal.** The assistant says when one is missing or unavailable and where to change it. This adds no dashboard warning and no notification.
+
+### Fixed
+- **#1943: the assistant showed every room setting and time-of-use schedule field as "not set".** It now gives each room's or schedule's own value. Form choices such as "Manage room" and "Delete this room" are no longer listed as settings, and the fireplace settings link the fireplace section of the documentation instead of the Sensors & Fan table.
+
+## [1.0.62] — 2026-12-18
+
+### Changed
+- **#1943: Home Assistant's assistant can tell you today's plan and what each feature is doing.** Ask "What's my Climate Advisor plan for today?" and the assistant now gets the day's plan (the same list of steps as the daily briefing), the short daily briefing and tomorrow's high and low, not only the next step. It also gets the live state of each feature your zone uses, and only those: the fireplace (burning, holding the heating and at what temperature, its room), room steering (which rooms steer, how far the thermostat is pushed, or why the rooms are not steering now), what keeps outdoor air out (the Humid-Air Guard, "Outdoor air not suitable") and why the whole-house fan is off, the heat source of a zone with two thermostats, the ventilator (running, outdoor-air mode, whether outdoor-air ventilation is recommended now), whether the bedroom sensor is in charge at night, and learning (the Thermal learning switch, why it is not learning now, how many suggestions wait). The answer is in English for the assistant whatever your Home Assistant language, and asking changes nothing.
+## [1.0.60] — 2026-12-18
+
+### Added
+- **#1939: a Room steering card on the Status tab.** When rooms can steer the thermostat, the readings row shows who steers it now: the rooms by name (for example "Living room, Kitchen"), the bedroom during sleep, the main sensor when no room counts right now, or Paused with the reason in plain words. The line under it shows how hard it pushes (red ▲ warmer, blue ▼ cooler) and the rooms' reading against their target, or until when the bedroom steers. A blue bar on the left marks it while rooms or the bedroom steer. Zones without steering rooms do not show the card.
+- **The cards are links.** Click (or tab to and press Enter on) a Status card to open the section with its details: the thermostat card opens How it ran, Outdoor opens Prediction accuracy, Today and Occupancy open Days, Room steering opens Rooms, Doors & windows · Fan opens the Debug event log showing door, window and fan events, CA next opens the plan, and For you opens where its advice comes from. The Analysis summary tiles work the same way (Manual changes opens the event log showing manual changes). The section opens, scrolls into view and flashes briefly; Back returns to the Status tab where you were. A small arrow in each card's corner shows it is a link.
+
+### Changed
+- **Shorter Status cards.** The thermostat card no longer repeats what the Room steering card and CA next show, the Outdoor card says "Forecast 41.7°F · corrected 39.9°F" on one line, and the Today, fan and Promises missed lines are shorter. A sensor that is not responding is told once, in the banner at the top.
 
 ## [1.0.59] — 2026-12-17
 

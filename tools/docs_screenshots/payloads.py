@@ -8,6 +8,8 @@ catalog (``i18n.Msg``). The rest are hand-built answers in the shapes ``api.py``
 Usage (from the repository root):
     python tools/docs_screenshots/payloads.py OUT_DIR
     node tools/docs_screenshots/shoot.cjs custom_components/climate_advisor/frontend OUT_DIR docs/screenshots
+    python tools/docs_screenshots/assistant_demo.py OUT_DIR       (the assistant demo GIF, from the same house)
+    node tools/docs_screenshots/assistant_demo.cjs OUT_DIR docs/screenshots
 
 OUT_DIR gets one JSON file per API answer: ``<endpoint>.json``, or ``<endpoint>.<key>-<value>[.<key>-<value>].json``
 (query keys sorted, ``entry_id`` left out) when the dashboard asks the same endpoint with different queries. Run by the
@@ -129,23 +131,22 @@ p = rb.build_room_balance(
     now=NOW,
     zone_hvac_action="heating" if heating else "idle",
 )
-p["steering_now"] = rb.steering_now(
-    rb.SteeringNowInputs(
-        who=("rooms", (LIV, KIT), 1.5),
-        occupancy="home",
-        loop_context="rooms:heat",
-        loop_comfort_target_f=68.0,
-        loop_commanded_f=69.5,
-        loop_offset_f=1.5,
-        loop_reading_f=None,
-        rooms_reading_f=67.4,
-        rooms_target_f=68.0,
-        rooms_comfort_target_f=68.0,
-        rooms_reason=None,
-        wake_time="06:30:00",
-    ),
-    "fahrenheit",
+# who steers now (Living room and Kitchen, below their target); the assistant demo reads the same inputs
+STEERING_NOW_INPUTS = rb.SteeringNowInputs(
+    who=("rooms", (LIV, KIT), 1.5),
+    occupancy="home",
+    loop_context="rooms:heat",
+    loop_comfort_target_f=68.0,
+    loop_commanded_f=69.5,
+    loop_offset_f=1.5,
+    loop_reading_f=None,
+    rooms_reading_f=67.4,
+    rooms_target_f=68.0,
+    rooms_comfort_target_f=68.0,
+    rooms_reason=None,
+    wake_time="06:30:00",
 )
+p["steering_now"] = rb.steering_now(STEERING_NOW_INPUTS, "fahrenheit")
 p.update({"heating_system": "forced_air", "bedroom_room_id": BED, "wake_time": "06:30:00"})
 p["blower_balance"] = {
     "learning": True,
@@ -855,6 +856,11 @@ def status():
             "unit": UNIT,
             "text": None,
         },
+        # Issue #1939: the Room steering card, from the real shaping of the Rooms payload's steering_now (daytime: the
+        # living room and kitchen steer)
+        "steering": rb.status_steering(
+            ROOMS_PAYLOAD["steering_now"], {r["id"]: r["name"] for r in ROOMS}, ROOMS_PAYLOAD["wake_time"]
+        ),
         "nat_vent_active": False,
         "nat_vent_ac_assist": False,
         "nat_vent_target": None,

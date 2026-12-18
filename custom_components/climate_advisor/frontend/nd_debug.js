@@ -398,10 +398,25 @@
     renderEvents();
   }
 
+  // Issue #1939: a card link can open the event log showing one kind of event: the Status tab's Doors & windows · Fan
+  // card door, window and fan events, the Analysis tab's Manual changes tile manual changes. Every other type starts
+  // switched off (its button stays, so one click shows it); All, None or a type button ends it.
+  var EV_FILTERS = {
+    doors_fan: /door|window|sensor_open|sensor_closed|contact|pause|resume|fan|whf|nat_vent/,
+    manual: /override|manual|occupant/
+  };
+  var evFilter = null;
+  ND.on('go-filter', function (f) {
+    if (!f || f.tab !== 'debug' || !EV_FILTERS[f.filter]) return;
+    evFilter = EV_FILTERS[f.filter]; evOff = {};
+    if (EV) renderEvents();
+  });
+  ND.debugEventFilter = function () { return evFilter; };
   function renderEvents() {
     var q = ($('dbg-search').value || '').toLocaleLowerCase(CAI18N.lang);
     var evs = ((EV && EV.events) || []).slice().reverse(), counts = {};
     evs.forEach(function (e) { counts[e.type] = (counts[e.type] || 0) + 1; });
+    if (evFilter) Object.keys(counts).forEach(function (k) { if (!evFilter.test(k)) evOff[k] = true; });
     $('dbg-ev-types').innerHTML = Object.keys(counts).sort().map(function (k) {
       return '<button type="button" class="pill" data-type="' + esc(k) + '" aria-pressed="' + (!evOff[k]) + '">' + esc(k.replace(/_/g, ' ')) + ' <span class="n">' + counts[k] + '</span></button>';
     }).join('');
@@ -477,11 +492,11 @@
     $('dbg-dl-logs').addEventListener('click', downloadLogs);
     $('dbg-dl-diag').addEventListener('click', downloadDiagnostics);
     $('dbg-ev-hours').addEventListener('change', loadEvents);
-    $('dbg-ev-all').addEventListener('click', function () { evOff = {}; renderEvents(); });
-    $('dbg-ev-none').addEventListener('click', function () { ((EV && EV.events) || []).forEach(function (e) { evOff[e.type] = true; }); renderEvents(); });
+    $('dbg-ev-all').addEventListener('click', function () { evFilter = null; evOff = {}; renderEvents(); });
+    $('dbg-ev-none').addEventListener('click', function () { evFilter = null; ((EV && EV.events) || []).forEach(function (e) { evOff[e.type] = true; }); renderEvents(); });
     $('dbg-ev-types').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-type]'); if (!b) return;
-      var k = b.getAttribute('data-type'); evOff[k] = !evOff[k]; renderEvents();
+      var k = b.getAttribute('data-type'); evFilter = null; evOff[k] = !evOff[k]; renderEvents();
       var again = $('dbg-ev-types').querySelector('[data-type="' + k + '"]'); if (again) again.focus();
     });
     $('dbg-bt').addEventListener('click', function (e) { if (e.target.id === 'bt-run') loadBacktest($('bt-lead').value, $('bt-range').value); });

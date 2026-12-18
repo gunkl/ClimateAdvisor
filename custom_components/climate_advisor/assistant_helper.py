@@ -14,6 +14,12 @@ The ``llm.py`` platform gives Home Assistant's assistant three read-only tools (
 * **Coverage registries.** Every repair notice and every setup warning is either covered by ``check_setup`` or listed
   as not for the assistant with a reason; ``tests/test_assistant_helper_1864.py`` fails on anything new that is
   neither. Every setting is explainable.
+* **Feature guides (Issue #1943).** ``FEATURE_GUIDES``: per feature, what it does, what it needs and the setup steps in
+  order, each step naming its settings (their label and help text come from the forms, so the words have one source).
+  ``explain_setting`` serves them. Every setting, service and entity belongs to a guide or is excluded with a reason
+  (``tests/test_assistant_guides_1943.py``).
+* **Entity checks the sweep lacks (Issue #1943).** ``ASSISTANT_ENTITY_CHECKS`` / ``ROOM_ENTITY_CHECKS``: entity
+  settings the entity health sweep does not watch, checked by ``check_setup`` only (no banner, no notification).
 
 Text written here is English: it is AI input, which stays English (claude.md "Translations"); the assistant answers
 in the user's language.
@@ -21,16 +27,21 @@ in the user's language.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+import difflib
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any, Final
 
-from .const import CONFIG_METADATA, REDACTED_CONFIG_KEYS
+from . import room_steering, room_targets, rooms
+from .const import CONFIG_METADATA, DEFAULT_AI_ENABLED, REDACTED_CONFIG_KEYS, UNAVAILABLE_STATES
 from .temperature import CELSIUS, FAHRENHEIT, display_delta, display_temp
 
 DOMAIN_PREFIX: Final = "component.climate_advisor."
-DOCS_URL: Final = "https://github.com/gunkl/ClimateAdvisor/blob/main/docs/configuration-options.md"
+REPO_URL: Final = "https://github.com/gunkl/ClimateAdvisor/blob/main/"
+CONFIG_DOC: Final = "docs/configuration-options.md"
+DOCS_URL: Final = REPO_URL + CONFIG_DOC
 
 # --------------------------------------------------------------------------------------------------------------------
 # Redaction
@@ -184,8 +195,14 @@ _MENU_OF_STEP: Final[dict[str, str]] = {
     "scheduler_edit": "scheduler",
     "ai_limits_warning": "ai_settings",
 }
-# Settings the assistant does not explain, each with the reason. Keep empty unless a key is truly not a setting.
-SETTING_EXCLUSIONS: Final[dict[str, str]] = {}
+# Form fields the assistant does not explain, each with the reason: only keys that are truly not a setting.
+_FORM_CONTROL = "a form control (pick an item to edit, or delete one), not a setting"
+SETTING_EXCLUSIONS: Final[dict[str, str]] = {
+    "manage": _FORM_CONTROL,
+    "room_manage": _FORM_CONTROL,
+    "delete_room": _FORM_CONTROL,
+    "delete_schedule": _FORM_CONTROL,
+}
 
 
 @dataclass(frozen=True)
@@ -232,7 +249,12 @@ def all_setting_keys(translations: Mapping[str, str]) -> list[str]:
 
 
 def doc_link(key: str, fields: list[FieldText]) -> str:
-    """The docs/configuration-options.md link for a setting: its form's section, else its category's."""
+    """The docs/configuration-options.md link for a setting: its feature guide's section (the most specific guide
+    whose section is in that page), else its form's section, else its category's."""
+    for guide_id in guides_for_setting(key):
+        page, _, anchor = FEATURE_GUIDES[guide_id].doc.partition("#")
+        if page == CONFIG_DOC and anchor:
+            return f"{DOCS_URL}#{anchor}"
     for field in fields:
         if section := STEP_DOC_SECTIONS.get(field.where):
             return f"{DOCS_URL}#{section}"
@@ -320,6 +342,92 @@ SETTING_ENTITIES: Final[dict[str, str]] = {
 }
 
 
+# Settings stored per room (``entry.data["rooms"]``, Issue #1353/#1587/#1920) under other names: the Rooms form's key
+# and how to read the room's value as the form shows it (the same readers the form's defaults use).
+RoomReader = Callable[[Mapping[str, Any], str], Any]
+ROOM_FIELD_VALUES: Final[dict[str, RoomReader]] = {
+    "room_name": lambda room, _unit: room.get("name"),
+    "room_sensor": lambda room, _unit: room.get("sensor"),
+    "room_target_offset": lambda room, unit: room_targets.offset_display(room_targets.room_target_offset_f(room), unit),
+    "room_priority": lambda room, _unit: room_targets.room_priority(room),
+    "room_in_use": lambda room, _unit: room_targets.room_in_use_entity(room),
+    "room_balance": lambda room, _unit: room_targets.room_balance_setting(room),
+    "room_balance_entity": lambda room, _unit: room_targets.room_balance_entity(room),
+    "room_drives": lambda room, _unit: room_steering.room_drives(room) or room_steering.DRIVES_NONE,
+    "room_when": lambda room, _unit: room_steering.room_when(room) if room_steering.room_drives(room) else None,
+    "room_schedule_start": lambda room, _unit: room.get(room_steering.CONF_SCHEDULE_START),
+    "room_schedule_end": lambda room, _unit: room.get(room_steering.CONF_SCHEDULE_END),
+    "room_fireplace": lambda room, _unit: rooms.room_has_fireplace(room),
+}
+# Room settings that are a temperature difference in the zone's unit.
+_ROOM_DELTA_KEYS: Final = frozenset({"room_target_offset"})
+# Settings stored per time-of-use schedule (``entry.data["schedules"]``, Issue #786) under the form's own names.
+SCHEDULE_FIELDS: Final[tuple[str, ...]] = ("name", "days", "start", "end", "applies_to", "condition_entity")
+
+
+def _unique_label(name: str, taken: Mapping[str, Any]) -> str:
+    label, n = name, 2
+    while label in taken:
+        label, n = f"{name} ({n})", n + 1
+    return label
+
+
+def _per_item_value(key: str, config: Mapping[str, Any], unit: str) -> dict[str, Any]:
+    """The current value of a per-room or per-schedule setting: ``{room or schedule name: value}``."""
+    per_room = key in ROOM_FIELD_VALUES
+    if per_room:
+        items = rooms.stored_rooms(config)
+        what, where = "room", "Rooms"
+    else:
+        items = [dict(s) for s in config.get("schedules") or [] if isinstance(s, Mapping)]
+        what, where = "time-of-use schedule", "TOU Scheduler"
+    if not items:
+        return {
+            "current_value": SHOWN_NOT_SET,
+            "current_value_note": f"set per {what} under {where}; this zone has none",
+        }
+    values: dict[str, Any] = {}
+    for item in items:
+        value = ROOM_FIELD_VALUES[key](item, unit) if per_room else item.get(key)
+        values[_unique_label(str(item.get("name") or item.get("id") or what), values)] = shown_value(key, value)
+    out: dict[str, Any] = {"current_value": values, "current_value_note": f"one value per {what}"}
+    if key in _ROOM_DELTA_KEYS:
+        out["current_unit"] = CELSIUS if unit == CELSIUS else FAHRENHEIT
+    return out
+
+
+def _default_fields(key: str, unit: str) -> dict[str, Any]:
+    meta = CONFIG_METADATA.get(key, {})
+    if "default" not in meta:
+        return {}
+    default, default_unit = _display(key, json_value(meta["default"]), unit)
+    out: dict[str, Any] = {"default": shown_value(key, default)}
+    if default_unit:
+        out["default_unit"] = default_unit
+    return out
+
+
+def current_fields(key: str, config: Mapping[str, Any], *, title: str | None = None) -> dict[str, Any]:
+    """A setting's current value in one zone (``current_value`` and, when it has them, ``current_unit`` and
+    ``current_value_note``), through :func:`shown_value`. Room and schedule settings give one value per room or
+    schedule. ``title`` is the zone's name, the value of ``zone_name``."""
+    unit = str(config.get("temp_unit", "fahrenheit"))
+    if key == "zone_name" and title is not None:
+        return {"current_value": title}
+    if key in ROOM_FIELD_VALUES or key in SCHEDULE_FIELDS:
+        return _per_item_value(key, config, unit)
+    if key in config:
+        value, value_unit = _display(key, config.get(key), unit)
+        out: dict[str, Any] = {"current_value": shown_value(key, value)}
+        if value_unit:
+            out["current_unit"] = value_unit
+        return out
+    default = _default_fields(key, unit)
+    if default:
+        return {"current_value": default["default"], "current_value_note": "not set, so the default applies"}
+    return {"current_value": SHOWN_NOT_SET}
+
+
 def explain_setting(
     key: str, translations: Mapping[str, str], config: Mapping[str, Any] | None = None, *, title: str | None = None
 ) -> dict[str, Any]:
@@ -344,25 +452,840 @@ def explain_setting(
             f"The zone's {SETTING_ENTITIES[key]} entity for this setting (unique id <zone entry id>_{key}), for example"
             " from an automation; a change is saved like Configure saves it and applies at once."
         )
-    if "default" in meta:
-        default, default_unit = _display(key, json_value(meta["default"]), unit)
-        out["default"] = shown_value(key, default)
-        if default_unit:
-            out["default_unit"] = default_unit
+    if key in ROOM_FIELD_VALUES:
+        out["stored_per"] = "room: each room of the zone has its own value (Configure > Rooms, then the room)"
+    elif key in SCHEDULE_FIELDS:
+        out["stored_per"] = "time-of-use schedule: each schedule has its own value (Configure > TOU Scheduler)"
+    out.update(_default_fields(key, unit))
     if config is not None:
-        if key == "zone_name" and title is not None:
-            out["current_value"] = title
-        elif key in config:
-            value, value_unit = _display(key, config.get(key), unit)
-            out["current_value"] = shown_value(key, value)
-            if value_unit:
-                out["current_unit"] = value_unit
-        elif "default" in meta:
-            out["current_value"] = out["default"]
-            out["current_value_note"] = "not set, so the default applies"
-        else:
-            out["current_value"] = SHOWN_NOT_SET
+        out.update(current_fields(key, config, title=title))
+    if guides := guides_for_setting(key):
+        out["part_of_features"] = [{"feature": g, "title": FEATURE_GUIDES[g].title} for g in guides]
     out["doc"] = doc_link(key, fields)
+    return out
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Feature guides (Issue #1943): "how do I set up X", served by explain_setting
+# --------------------------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class GuideStep:
+    """One setup step: the settings to set (their label and help come from the forms) and, when the settings do not
+    say it, a short note on what to do."""
+
+    settings: tuple[str, ...] = ()
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class FeatureGuide:
+    """How to set up one feature. Only ``summary``, ``needs`` and the step notes are written here; every setting's words
+    come from the forms. ``doc`` is a path in the repository with its section (``README.md#...`` or
+    ``docs/configuration-options.md#...``); ``entities`` are ``<platform>.<key>`` (strings.json ``entity``) and
+    ``services`` the service names (``services.yaml``)."""
+
+    title: str
+    summary: str
+    steps: tuple[GuideStep, ...]
+    doc: str
+    needs: tuple[str, ...] = ()
+    aliases: tuple[str, ...] = ()
+    entities: tuple[str, ...] = ()
+    services: tuple[str, ...] = ()
+
+    @property
+    def settings(self) -> tuple[str, ...]:
+        """Every setting the guide's steps name, in order."""
+        return tuple(dict.fromkeys(key for step in self.steps for key in step.settings))
+
+
+_NOTIFY_SWITCHES: Final = (
+    "briefing_notifications_enabled",
+    "push_briefing",
+    "email_briefing",
+    "push_door_window_pause",
+    "email_door_window_pause",
+    "push_occupancy_home",
+    "email_occupancy_home",
+    "manual_grace_notify",
+    "automation_grace_notify",
+    "push_grace_expired",
+    "email_grace_expired",
+    "push_grace_repause",
+    "email_grace_repause",
+    "push_entity_health",
+    "email_entity_health",
+    "push_fireplace",
+    "email_fireplace",
+    "push_hvac_output_stall",
+    "push_override_self_resolved",
+    "email_override_self_resolved",
+    "push_indoor_blind_fan",
+    "email_indoor_blind_fan",
+)
+_SETPOINTS: Final = ("comfort_heat", "comfort_cool", "setback_heat", "setback_cool", "sleep_heat", "sleep_cool")
+
+FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
+    "zone_basics": FeatureGuide(
+        title="Zone basics: thermostat, weather service and notifications",
+        summary="Each zone is one thermostat (or two) that Climate Advisor plans for, using a weather service's "
+        "forecast. Add Climate Advisor once per zone; the zone's device holds its sensors and switches.",
+        needs=(
+            "A thermostat (climate entity) and a weather service with a daily or hourly forecast in Home Assistant.",
+        ),
+        steps=(
+            GuideStep(note="Add a zone: Settings > Devices & services > Add integration > Climate Advisor."),
+            GuideStep(
+                ("zone_name", "climate_entity", "heating_system", "weather_entity", "temp_unit", "notify_service")
+            ),
+        ),
+        doc="docs/configuration-options.md#core-settings",
+        aliases=("setup", "get started", "install", "zone", "thermostat", "weather service", "temperature unit"),
+    ),
+    "temperatures": FeatureGuide(
+        title="Comfort, away, sleep and vacation temperatures",
+        summary="Climate Advisor keeps the house inside a range: comfortable while you are home and awake, the away "
+        "range when nobody is home, the sleep range at night and the vacation range on vacation. Automations can set "
+        "the eight temperatures through their number entities.",
+        steps=(
+            GuideStep(_SETPOINTS),
+            GuideStep(("vacation_heat", "vacation_cool"), "Optional: the range used while on vacation."),
+            GuideStep(
+                ("cool_lockout_outdoor_temp", "heat_lockout_outdoor_temp", "hvac_season"),
+                "Optional: when heating or cooling may run at all.",
+            ),
+        ),
+        doc="docs/configuration-options.md#temperature-setpoints",
+        aliases=("setpoints", "comfort range", "temperature", "away temperature", "sleep temperature", "target"),
+        entities=(
+            "number.comfort_heat",
+            "number.comfort_cool",
+            "number.setback_heat",
+            "number.setback_cool",
+            "number.sleep_heat",
+            "number.sleep_cool",
+            "number.vacation_heat",
+            "number.vacation_cool",
+            "sensor.effective_target_temp",
+            "sensor.heat_threshold",
+            "sensor.cool_threshold",
+        ),
+    ),
+    "schedule": FeatureGuide(
+        title="Wake-up time and bedtime",
+        summary="The sleep range applies from bedtime to wake-up time. Automations can set both times through the "
+        "zone's time entities.",
+        steps=(GuideStep(("wake_time", "sleep_time")),),
+        doc="docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890",
+        aliases=("wake up", "bedtime", "sleep schedule", "schedule"),
+        entities=("time.wake_time", "time.sleep_time"),
+    ),
+    "day_plan": FeatureGuide(
+        title="Day types, today's plan and the daily briefing",
+        summary="Each morning Climate Advisor classifies the day from the forecast (hot, warm, mild, cool or cold), "
+        "plans the day and sends a short briefing: what it will do and what you can do, such as opening windows.",
+        steps=(
+            GuideStep(("briefing_time",)),
+            GuideStep(
+                ("threshold_hot", "threshold_warm", "threshold_mild", "threshold_cool"),
+                "Optional: the forecast highs that separate the day types.",
+            ),
+            GuideStep(note="Whether the briefing is pushed or emailed is set with the notifications."),
+        ),
+        doc="docs/configuration-options.md#day-type-thresholds",
+        aliases=("daily briefing", "briefing", "day type", "today's plan", "plan", "forecast", "open windows"),
+        entities=(
+            "sensor.day_type",
+            "sensor.trend_direction",
+            "sensor.daily_briefing",
+            "sensor.next_human_action",
+            "sensor.forecast_high",
+            "sensor.forecast_low",
+            "binary_sensor.windows_recommended",
+        ),
+        services=("force_reclassify", "resend_briefing"),
+    ),
+    "occupancy": FeatureGuide(
+        title="Away, vacation and guest modes",
+        summary="With home/away, vacation and guest toggles Climate Advisor uses the away range while nobody is home, "
+        "the vacation range on vacation, and the comfort range for guests.",
+        needs=("On/off entities that follow who is home, such as a person group or a helper toggle.",),
+        steps=(
+            GuideStep(
+                (
+                    "home_toggle_entity",
+                    "home_toggle_invert",
+                    "vacation_toggle_entity",
+                    "vacation_toggle_invert",
+                    "guest_toggle_entity",
+                    "guest_toggle_invert",
+                    "welcome_home_debounce_seconds",
+                )
+            ),
+        ),
+        doc="docs/configuration-options.md#occupancy",
+        aliases=("away mode", "home", "vacation", "guest", "occupancy", "presence"),
+        entities=("sensor.occupancy_mode",),
+    ),
+    "doors_windows": FeatureGuide(
+        title="Pause when a door or window is open",
+        summary="When a door or window stays open past its delay, heating and cooling pause, and resume when it "
+        "closes.",
+        needs=("Door and window sensors (binary sensors) in Home Assistant.",),
+        steps=(GuideStep(("door_window_sensors", "sensor_polarity_inverted", "sensor_debounce_seconds")),),
+        doc="docs/configuration-options.md#sensors--fan",
+        aliases=("door", "window", "contact sensor", "open window pause"),
+        entities=("sensor.contact_status",),
+    ),
+    "manual_changes": FeatureGuide(
+        title="When you change the thermostat yourself",
+        summary="A change you make at the thermostat is left alone for a while before Climate Advisor goes back to "
+        "its plan, and Climate Advisor waits between its own changes.",
+        steps=(GuideStep(("manual_grace_seconds", "override_confirm_seconds", "automation_grace_seconds")),),
+        doc="docs/configuration-options.md#sensors--fan",
+        aliases=("manual change", "override", "grace period", "cooldown"),
+    ),
+    "whole_house_fan": FeatureGuide(
+        title="Whole-house fan",
+        summary="When the outside air can cool the house, Climate Advisor runs a whole-house fan instead of the AC. It "
+        "never runs the fan with every door and window closed, or together with the heating or AC.",
+        needs=(
+            "A whole-house fan Home Assistant can switch (a fan or switch entity, or an on/off helper your own "
+            "automation follows).",
+            "At least one door or window sensor.",
+        ),
+        steps=(
+            GuideStep(("door_window_sensors",), "Add the door and window sensors first: the fan needs one open."),
+            GuideStep(
+                (
+                    "fan_mode",
+                    "fan_entity",
+                    "fan_state_entity",
+                    "fan_state_feedback",
+                    "nat_vent_soft_start_enabled",
+                    "fan_min_runtime_per_hour",
+                ),
+                "Choose the whole-house fan as the fan control mode, then the fan.",
+            ),
+            GuideStep(("fan_remote_entity",), "Optional: the fan's RF remote (QuietCool with the matching firmware)."),
+        ),
+        doc="README.md#whole-house-fans",
+        aliases=(
+            "whole house fan",
+            "whf",
+            "quietcool",
+            "attic fan",
+            "natural ventilation",
+            "fan",
+            "whole-house fan recommended",
+        ),
+        entities=("sensor.fan_status", "binary_sensor.whole_house_fan_recommended"),
+    ),
+    "hvac_fan": FeatureGuide(
+        title="HVAC fan (the thermostat's blower)",
+        summary="Climate Advisor runs the thermostat's own fan to move air when that helps, and for a minimum time "
+        "each hour if you ask for it.",
+        needs=("A thermostat that lists fan modes such as on and auto.",),
+        steps=(
+            GuideStep(
+                ("fan_mode", "hvac_fan_restrict_mode", "fan_min_runtime_per_hour"),
+                "Choose the HVAC fan as the fan control mode.",
+            ),
+        ),
+        doc="docs/configuration-options.md#sensors--fan",
+        aliases=("hvac fan", "thermostat fan", "blower", "circulation", "fan minimum runtime"),
+        entities=("sensor.fan_status",),
+    ),
+    "humid_air_guard": FeatureGuide(
+        title="Humid-Air Guard",
+        summary="Keeps humid outdoor air out: while the outdoor dew point is high, the whole-house fan, the blower and "
+        "window cooling do not start for outdoor air.",
+        needs=("An outdoor humidity reading: a sensor, or a weather service that gives humidity.",),
+        steps=(
+            GuideStep(("outdoor_humidity_entity", "indoor_humidity_entity"), "Optional: humidity sensors."),
+            GuideStep(("humid_air_guard_enabled", "humid_air_guard_ceiling_f")),
+        ),
+        doc="docs/configuration-options.md#sensors--fan",
+        aliases=("humid air", "humidity", "dew point", "muggy"),
+    ),
+    "outdoor_air": FeatureGuide(
+        title="Outdoor air not suitable (air quality, pollen, smoke)",
+        summary="While an on/off entity you choose is on, Climate Advisor does not suggest opening windows and does "
+        "not use outdoor air (fan or window cooling).",
+        needs=(
+            "An on/off entity that is on while the outdoor air is poor, for example a template binary sensor from "
+            "an air-quality or pollen sensor.",
+        ),
+        steps=(GuideStep(("outdoor_air_block_entity",)),),
+        doc="docs/configuration-options.md#outdoor-air-not-suitable-issue-1867",
+        aliases=("outdoor air", "air quality", "pollen", "smoke", "wildfire"),
+    ),
+    "ventilator": FeatureGuide(
+        title="Ventilator (ERV or HRV)",
+        summary="Climate Advisor learns what your ventilator does to the house and turns on an entity when bringing "
+        "outdoor air in would save heating or cooling. It never switches the ventilator itself.",
+        needs=(
+            "An entity that is on while the ventilator runs; optionally its bypass (fresh-air) and level entities.",
+        ),
+        steps=(GuideStep(("ventilation_entity", "ventilation_outdoor_air_entity", "ventilation_level_entity")),),
+        doc="docs/configuration-options.md#mechanical-ventilation-ervhrv-issue-1914",
+        aliases=("ventilator", "erv", "hrv", "mechanical ventilation", "heat recovery", "bypass"),
+        entities=("binary_sensor.ventilation_recommended",),
+    ),
+    "fireplace": FeatureGuide(
+        title="Fireplace or wood stove",
+        summary="While the fire burns and someone is home, cooling and Climate Advisor's fans wait, the furnace blower "
+        "can spread the fire's heat, and heating can hold at your away range. When everyone leaves it can turn the "
+        "fireplace off.",
+        needs=(
+            "An entity that is on while the fire burns: the fireplace's smart switch, a helper toggle you switch, or a "
+            "template binary sensor you build (for example from a smart plug's power or a temperature sensor near "
+            "the fire).",
+        ),
+        steps=(
+            GuideStep(("fireplace_entity",), "Choose the on/off signal of the fire."),
+            GuideStep(
+                ("fireplace_room_sensor",),
+                "Optional: a temperature sensor in the fireplace room, so the blower can spread the fire's heat.",
+            ),
+            GuideStep(
+                ("fireplace_heat_hold", "fireplace_blower_circulation", "fireplace_off_when_away"),
+                "Choose what happens while the fire burns.",
+            ),
+            GuideStep(
+                ("room_fireplace",),
+                "Optional, for a zone with rooms: mark the room the fireplace is in, so it stops steering while the "
+                "fire burns.",
+            ),
+            GuideStep(("push_fireplace", "email_fireplace"), "Optional: the fireplace notices."),
+        ),
+        doc="docs/configuration-options.md#fireplace-or-wood-stove-issue-1545",
+        aliases=("fireplace", "wood stove", "stove", "fire", "fire room"),
+    ),
+    "rooms": FeatureGuide(
+        title="Rooms: a sensor and a target per room",
+        summary="Add a temperature sensor per room (up to 10 per zone). Each room gets its own target and comfort "
+        "sensors; empty rooms are left alone unless they drift too far.",
+        needs=("A temperature sensor in each room, other than the zone's main and outdoor sensors.",),
+        steps=(
+            GuideStep(
+                ("room_name", "room_sensor", "room_target_offset", "room_priority", "room_in_use"),
+                "Add a room (Rooms > Add a room) and set its own target.",
+            ),
+            GuideStep(("room_idle_margin_f",), "Optional: Room settings, for all of the zone's rooms."),
+            GuideStep(note="Saving rooms asks for a reload; the room sensors appear after it."),
+        ),
+        doc="docs/configuration-options.md#rooms",
+        aliases=("rooms", "room sensor", "room target", "empty room", "in use", "multiple rooms"),
+        entities=("sensor.room_comfort_demand", "sensor.room_comfort_delta"),
+    ),
+    "room_steering": FeatureGuide(
+        title="Rooms that steer the thermostat",
+        summary="A room set to steer makes Climate Advisor nudge the thermostat until that room is comfortable, "
+        "always, on a schedule, at night or while it is in use. Steering entities let your own automations move "
+        "dampers or vents.",
+        needs=("Rooms with their own temperature sensors (see the rooms feature).",),
+        steps=(
+            GuideStep(
+                (
+                    "room_drives",
+                    "room_when",
+                    "room_schedule_start",
+                    "room_schedule_end",
+                    "room_in_use",
+                    "room_priority",
+                ),
+                "Edit a room and choose what it steers and when.",
+            ),
+            GuideStep(note="Reload when asked; the steering entities appear for a zone with a steering room."),
+        ),
+        doc="docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353",
+        aliases=("room steering", "steer", "steers the thermostat", "damper", "vent"),
+        entities=(
+            "binary_sensor.steering_heat_demand",
+            "binary_sensor.steering_cool_demand",
+            "binary_sensor.steering_active",
+            "sensor.steering_priority",
+            "sensor.steering_comfort_target",
+        ),
+    ),
+    "blower_balancing": FeatureGuide(
+        title="Blower balancing: even out the rooms with the furnace blower",
+        summary="On forced-air systems Climate Advisor learns, mostly while you are away, whether running the blower "
+        "alone brings the rooms together, then runs it when they drift apart.",
+        needs=("Rooms, and forced-air heating or cooling whose thermostat lists fan modes such as on and auto.",),
+        steps=(
+            GuideStep(
+                (
+                    "blower_balance_learning",
+                    "blower_balance_runs",
+                    "blower_balance_start_spread_f",
+                    "blower_trials_when_home",
+                ),
+                "Rooms > Room settings.",
+            ),
+            GuideStep(("room_balance", "room_balance_entity"), "Optional, per room: leave a room out of balancing."),
+        ),
+        doc="docs/configuration-options.md#room-settings-issue-1587",
+        aliases=("blower balancing", "balance rooms", "even out rooms", "blower"),
+        entities=("binary_sensor.blower_would_help_balance",),
+    ),
+    "rooms_card": FeatureGuide(
+        title="Rooms card and room report",
+        summary="The Rooms card shows each room's last 24 hours against its target, which rooms steered and which "
+        "register to open or close first. It is on the Analysis tab and can be added to any dashboard.",
+        needs=("Rooms (see the rooms feature).",),
+        steps=(
+            GuideStep(note="On the Climate Advisor dashboard, open the Analysis tab."),
+            GuideStep(
+                note="On any dashboard: edit it, choose Add card, pick Climate Advisor rooms and choose the zone (in "
+                "YAML: type custom:climate-advisor-rooms-card with the zone's entry_id)."
+            ),
+            GuideStep(note="Scripts can read the same data with the get_rooms service."),
+        ),
+        doc="README.md#rooms-card-for-any-dashboard",
+        aliases=("rooms card", "dashboard card", "register advice", "registers", "get rooms"),
+        services=("get_rooms",),
+    ),
+    "bedroom_sensor": FeatureGuide(
+        title="Bedroom sensor at night",
+        summary="During the sleep schedule Climate Advisor keeps the bedroom, not the thermostat's spot, in the sleep "
+        "range, nudging the thermostat a few degrees at most. The bedroom also shows as a room that steers at night.",
+        needs=("A temperature sensor in the bedroom.",),
+        steps=(
+            GuideStep(("sleep_indoor_temp_entity", "sleep_indoor_humidity_entity")),
+            GuideStep(("sleep_time", "wake_time"), "The sleep schedule decides when it applies."),
+        ),
+        doc="README.md#bedroom-sensor-at-night",
+        aliases=("bedroom sensor", "sleep sensor", "bedroom", "night"),
+    ),
+    "temperature_sources": FeatureGuide(
+        title="Indoor and outdoor temperature sources",
+        summary="Climate Advisor reads the indoor temperature from the thermostat or a sensor you choose, and the "
+        "outdoor temperature from the weather service or a sensor.",
+        steps=(
+            GuideStep(
+                (
+                    "indoor_temp_source",
+                    "indoor_temp_entity",
+                    "outdoor_temp_source",
+                    "outdoor_temp_entity",
+                    "indoor_humidity_entity",
+                    "outdoor_humidity_entity",
+                    "thermostat_companion_sensor",
+                    "thermostat_recalibration_guard",
+                )
+            ),
+        ),
+        doc="docs/configuration-options.md#temperature-sources",
+        aliases=("indoor sensor", "outdoor sensor", "temperature source", "indoor temperature", "outdoor temperature"),
+        entities=("sensor.indoor_temp", "sensor.outdoor_temp"),
+    ),
+    "main_sensor_away": FeatureGuide(
+        title="Main sensor away from the thermostat",
+        summary="When the zone's main indoor sensor is not the thermostat's own, Climate Advisor adjusts the "
+        "thermostat through the day until that sensor is in the comfort range.",
+        needs=("An indoor temperature sensor (or an averaging helper) that is not the thermostat's own.",),
+        steps=(GuideStep(("indoor_temp_source", "indoor_temp_entity", "main_sensor_location")),),
+        doc="docs/configuration-options.md#main-sensor-location-issue-1838",
+        aliases=("main sensor", "remote sensor", "sensor location", "averaging sensor"),
+    ),
+    "two_thermostats": FeatureGuide(
+        title="Two thermostats in one zone",
+        summary="Add a second thermostat, for example a heat pump next to a boiler. The Heat source entity (main, "
+        "second or both) chooses which one heats; each job goes to a thermostat that can do it.",
+        needs=("A second thermostat in Home Assistant for the same area.",),
+        steps=(
+            GuideStep(("second_climate_entity", "second_heating_system", "heat_source")),
+            GuideStep(("second_main_sensor_location",), "Optional, with a main sensor away from the thermostats."),
+        ),
+        doc="docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546",
+        aliases=("two thermostats", "second thermostat", "extra thermostat", "heat source", "heat pump", "boiler"),
+        entities=("select.heat_source",),
+    ),
+    "time_of_use": FeatureGuide(
+        title="Time-of-use electricity rates",
+        summary="Add your high-rate periods; Climate Advisor pre-heats or pre-cools before each one, using how fast "
+        "your house heats and cools, so less heating or cooling runs during it.",
+        needs=("The days and times of your high-rate periods.",),
+        steps=(
+            GuideStep(
+                ("name", "days", "start", "end", "applies_to", "condition_entity"),
+                "Add a schedule (TOU Scheduler > Add) per high-rate period, up to 5.",
+            ),
+            GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
+        ),
+        doc="docs/configuration-options.md#tou-scheduler",
+        aliases=("time of use", "tou", "peak hours", "electricity rate", "pre-cool", "pre-heat"),
+    ),
+    "notifications": FeatureGuide(
+        title="Notifications",
+        summary="Climate Advisor can push and email the daily briefing and notices (a paused system, a missing "
+        "entity, the fireplace, ...); each notice has its own switch.",
+        needs=("A notify service, such as your phone's mobile app.",),
+        steps=(GuideStep(("notify_service",)), GuideStep(_NOTIFY_SWITCHES)),
+        doc="docs/configuration-options.md#every-notice-and-its-switch-issue-1881",
+        aliases=("notifications", "notify", "push", "email", "alerts"),
+    ),
+    "automation_switch": FeatureGuide(
+        title="Automation switch (observe-only) and what Climate Advisor is doing",
+        summary="Turn the zone's Automation switch off and Climate Advisor keeps planning and reporting without "
+        "sending commands; it also stops notifications except fireplace and safety notices.",
+        steps=(
+            GuideStep(note="Use the zone's Automation switch."),
+            GuideStep(note="The status sensors say what it does now, what it does next and the last change."),
+        ),
+        doc="README.md#entities",
+        aliases=("observe only", "automation switch", "turn off", "pause climate advisor", "status", "comfort score"),
+        entities=(
+            "switch.automation_enabled",
+            "sensor.automation_status",
+            "sensor.next_automation_action",
+            "sensor.next_automation_time",
+            "sensor.last_action_time",
+            "sensor.last_action_reason",
+            "sensor.compliance_score",
+        ),
+    ),
+    "learning": FeatureGuide(
+        title="Learning and suggestions",
+        summary="Climate Advisor learns how fast your house heats, cools and loses heat, and after about two weeks "
+        "offers suggestions on the Analysis tab. The Thermal learning switch pauses the learning.",
+        steps=(
+            GuideStep(("learning_enabled", "adaptive_setback_enabled", "weather_bias_enabled", "max_setback_depth_f")),
+        ),
+        doc="docs/configuration-options.md#learning--behavior",
+        aliases=("learning", "suggestions", "thermal learning", "thermal model", "reset learning"),
+        entities=("switch.thermal_learning",),
+        services=("respond_to_suggestion", "reset_learning_data"),
+    ),
+    "prediction_engines": FeatureGuide(
+        title="Prediction engines",
+        summary="The engine that plans the zone: the standard model, the radiator / underfloor model or the older v3. "
+        "A comparison engine only draws a second line on the chart.",
+        steps=(GuideStep(("primary_engine", "shadow_engine")),),
+        doc="README.md#prediction-engines",
+        aliases=("prediction engine", "engine", "model", "radiator model", "underfloor"),
+    ),
+    "comfort_tuning": FeatureGuide(
+        title="Fine-tuning heating and cooling",
+        summary="Advanced tolerances: how far past a comfort edge the house may go before switching between heating "
+        "and cooling, how often it may switch, savings over comfort, and drying the air on muggy days.",
+        steps=(
+            GuideStep(
+                (
+                    "comfort_deadband_hot_f",
+                    "comfort_deadband_warm_f",
+                    "comfort_deadband_mild_f",
+                    "comfort_deadband_cool_f",
+                    "comfort_deadband_cold_f",
+                    "comfort_family_recency_window_min",
+                    "comfort_mode_switch_min_interval_s",
+                    "aggressive_savings",
+                    "humid_overcool_enabled",
+                )
+            ),
+        ),
+        doc="docs/configuration-options.md#learning--behavior",
+        aliases=("overshoot", "tolerance", "deadband", "savings", "humid overcool", "heat cool switch"),
+    ),
+    "cost_estimate": FeatureGuide(
+        title="Daily energy cost estimate",
+        summary="A rough daily cost of heating and cooling from your energy rate and your system's power.",
+        steps=(GuideStep(("energy_rate", "heat_power_kw", "cool_power_kw")),),
+        doc="docs/configuration-options.md#learning--behavior",
+        aliases=("cost", "energy cost", "energy rate", "price"),
+    ),
+    "ai_investigator": FeatureGuide(
+        title="AI Investigator",
+        summary="The AI Investigator reads what Climate Advisor did and why and writes a report, through the AI "
+        "provider you set up in Home Assistant. AI settings apply to every zone.",
+        needs=("An AI provider in Home Assistant with an AI Task entity.",),
+        steps=(
+            GuideStep(
+                (
+                    "ai_enabled",
+                    "ai_task_entity",
+                    "ai_investigator_enabled",
+                    "ai_auto_requests_per_day",
+                    "ai_manual_requests_per_day",
+                    "ai_investigator_requests_per_day",
+                )
+            ),
+        ),
+        doc="docs/configuration-options.md#ai-settings",
+        aliases=("ai", "investigator", "ai report", "ai task", "artificial intelligence"),
+        entities=("sensor.ai_status",),
+    ),
+    "github": FeatureGuide(
+        title="Reporting a problem to GitHub",
+        summary="With a GitHub token, a report from the dashboard can be submitted as a GitHub issue when you press "
+        "the button.",
+        needs=("A GitHub personal access token that may create issues in the repository.",),
+        steps=(GuideStep(("github_token", "github_repo")),),
+        doc="docs/configuration-options.md#github-integration",
+        aliases=("github", "report a problem", "issue", "bug report"),
+    ),
+    "troubleshooting": FeatureGuide(
+        title="Troubleshooting",
+        summary="Check the setup, look at the Repairs notices, and write a diagnostic snapshot to the Home Assistant "
+        "log for a bug report.",
+        steps=(
+            GuideStep(note="Ask the assistant to check the setup (climate_advisor__check_setup)."),
+            GuideStep(note="Run the dump_diagnostics service to write a snapshot to the Home Assistant log."),
+        ),
+        doc="README.md#troubleshooting",
+        aliases=("troubleshooting", "diagnostics", "not working", "problem", "debug"),
+        services=("dump_diagnostics",),
+    ),
+}
+# Settings, services and entities no guide covers, each with the reason. Keep these empty unless truly needed.
+GUIDE_EXCLUDED_SETTINGS: Final[dict[str, str]] = {}
+GUIDE_EXCLUDED_SERVICES: Final[dict[str, str]] = {}
+GUIDE_EXCLUDED_ENTITIES: Final[dict[str, str]] = {}
+# The most a guide's summary may say (the long form lives in the doc it links).
+GUIDE_SUMMARY_MAX: Final = 300
+
+
+def guides_for_setting(key: str) -> list[str]:
+    """The guides whose steps name ``key``, the most specific (fewest settings) first."""
+    found = [(len(g.settings), i, gid) for i, (gid, g) in enumerate(FEATURE_GUIDES.items()) if key in g.settings]
+    return [gid for _n, _i, gid in sorted(found)]
+
+
+def list_guides() -> list[dict[str, str]]:
+    """Every feature guide as ``{"feature": id, "title": title}``."""
+    return [{"feature": gid, "title": g.title} for gid, g in FEATURE_GUIDES.items()]
+
+
+# What Climate Advisor does, in a few sentences: explain_setting's answer without a setting carries it, so "What does
+# Climate Advisor do?" is answered from Climate Advisor's own words (the README's "What it does", shortened).
+ABOUT: Final[tuple[str, ...]] = (
+    "Climate Advisor runs your thermostat from the weather forecast, your daily schedule, occupancy and your door "
+    "and window sensors.",
+    "Each morning it classifies the day (hot, warm, mild, cool or cold), plans it and sends a short briefing: what it "
+    "will do and what you can do, such as opening the windows.",
+    "It keeps the house in your comfort range, with away, sleep and vacation ranges, and leaves a change you make at "
+    "the thermostat alone for a while.",
+    "It pauses heating and cooling while a door or window is open, and uses outdoor air (a whole-house fan or the "
+    "thermostat's fan) instead of the AC when that helps.",
+    "It learns how your house heats and cools, times pre-heating, pre-cooling and setbacks from that, and offers "
+    "suggestions.",
+    "Optional features: rooms with their own targets that can steer the thermostat, a fireplace, a ventilator, two "
+    "thermostats, time-of-use rates and more; the features list names them all.",
+)
+
+
+def _any_set(*keys: str) -> Callable[[Mapping[str, Any]], bool]:
+    """A feature is in use when any of these settings holds a value."""
+    return lambda config: any(config.get(key) not in (None, "", [], {}) for key in keys)
+
+
+# check_setup's "what have I not configured" answer: each optional feature (a FEATURE_GUIDES id) and when a zone uses
+# it, read from its saved settings. A feature every zone has (the thermostat, temperatures, learning) is not listed.
+OPTIONAL_FEATURES: Final[dict[str, Callable[[Mapping[str, Any]], bool]]] = {
+    "occupancy": _any_set("home_toggle_entity", "vacation_toggle_entity", "guest_toggle_entity"),
+    "doors_windows": _any_set("door_window_sensors"),
+    "whole_house_fan": lambda config: config.get("fan_mode") in ("whole_house_fan", "both"),
+    "outdoor_air": _any_set("outdoor_air_block_entity"),
+    "ventilator": _any_set("ventilation_entity", "ventilation_outdoor_air_entity"),
+    "fireplace": _any_set("fireplace_entity"),
+    "rooms": lambda config: bool(rooms.stored_rooms(config)),
+    "room_steering": lambda config: room_steering.uses_room_steering(rooms.stored_rooms(config)),
+    "bedroom_sensor": _any_set("sleep_indoor_temp_entity"),
+    "two_thermostats": _any_set("second_climate_entity"),
+    "time_of_use": _any_set("schedules"),
+    "cost_estimate": lambda config: config.get("energy_rate") not in (None, "", 0),
+}
+
+
+def features_not_set_up(config: Mapping[str, Any]) -> list[dict[str, str]]:
+    """The optional features a zone does not use, each with its guide's title and what it would add (its summary)."""
+    return [
+        {"feature": gid, "title": FEATURE_GUIDES[gid].title, "what_it_adds": FEATURE_GUIDES[gid].summary}
+        for gid, in_use in OPTIONAL_FEATURES.items()
+        if not in_use(config)
+    ]
+
+
+# Words a question carries that say nothing about which setting or feature it is about.
+# fmt: off
+_STOP_WORDS: Final = frozenset({
+    "a", "an", "and", "or", "the", "of", "in", "on", "at", "for", "to", "from", "with", "by", "do", "does", "did",
+    "i", "my", "me", "we", "our", "you", "your", "how", "what", "which", "when", "where", "why", "is", "are", "be",
+    "can", "could", "should", "would", "will", "set", "sets", "setting", "settings", "setup", "up", "configure",
+    "configuring", "configured", "config", "climate", "advisor", "feature", "features", "option", "options", "it",
+    "its", "this", "that", "there", "please", "help", "guide", "explain", "tell", "about", "get", "make", "work",
+    "works", "working", "add", "adding", "turn",
+})
+# fmt: on
+
+
+def _stem(word: str) -> str:
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
+_STOP_STEMS: Final = frozenset(_stem(w) for w in _STOP_WORDS)
+
+
+def _words(text: str) -> list[str]:
+    """``text`` as lower-case words (any language), plurals folded, one-letter words dropped."""
+    return [_stem(w) for w in re.findall(r"[^\W_]+", text.casefold()) if len(w) > 1]
+
+
+def _query_words(query: str) -> list[str]:
+    """The words of a question that name what it is about (all of them when every word is a stop word)."""
+    words = _words(query)
+    kept = [w for w in words if w not in _STOP_STEMS]
+    return kept or words
+
+
+def _word_matches(query_word: str, word: str) -> bool:
+    """``query_word`` is ``word``, the start of it (3 letters or more), or a near miss of a longer word (a typo)."""
+    if query_word == word or (len(query_word) >= 3 and word.startswith(query_word)):
+        return True
+    return len(query_word) >= 5 and len(word) >= 5 and difflib.SequenceMatcher(None, query_word, word).ratio() >= 0.8
+
+
+def _covers(query: Sequence[str], vocabulary: Iterable[str]) -> bool:
+    vocab = list(vocabulary)
+    return all(any(_word_matches(q, v) for v in vocab) for q in query)
+
+
+def find_guides(query: str) -> list[str]:
+    """The feature guides ``query`` is about, best first: every word of the question must be in the guide's id, title
+    or aliases; a guide one of whose names the question says in full ranks higher (said exactly, highest)."""
+    words = _query_words(query)
+    if not words:
+        return []
+    scored: list[tuple[int, int, str]] = []
+    for i, (gid, guide) in enumerate(FEATURE_GUIDES.items()):
+        names = [_query_words(n) for n in (gid.replace("_", " "), guide.title, *guide.aliases)]
+        if not _covers(words, (w for n in names for w in n)):
+            continue
+        score = 0
+        for name in names:
+            if name and all(any(_word_matches(q, w) for q in words) for w in name):
+                score = max(score, 100 if name == words else len(name))
+        scored.append((-score, i, gid))
+    return [gid for _s, _i, gid in sorted(scored)]
+
+
+def search_settings(query: str, translations: Mapping[str, str]) -> list[str]:
+    """The settings whose key or label (any language Home Assistant uses) holds every word of ``query``, the ones that
+    hold the words exactly first."""
+    words = _query_words(query)
+    if not words:
+        return []
+    fields = form_fields(translations)
+    scored: list[tuple[int, int, str]] = []
+    for i, key in enumerate(all_setting_keys(translations)):
+        labels = [f.label for f in fields.get(key, [])] + [str(CONFIG_METADATA.get(key, {}).get("label", ""))]
+        vocab = set(_words(key.replace("_", " "))) | {w for label in labels for w in _words(label)}
+        if _covers(words, vocab):
+            scored.append((-sum(w in vocab for w in words), i, key))
+    return [key for _s, _i, key in sorted(scored)]
+
+
+@dataclass(frozen=True)
+class Resolved:
+    """What an explain_setting question is about: one ``setting``, a ``feature`` guide, several ``matches`` or
+    ``none``. ``items`` holds the setting key, the guide ids (best first) or the matching keys."""
+
+    kind: str
+    items: tuple[str, ...] = ()
+
+
+def resolve_query(query: str, translations: Mapping[str, str]) -> Resolved:
+    """A setting named exactly (key or label) first, then a feature guide, then settings by part of their name."""
+    if key := find_setting(query, translations):
+        return Resolved("setting", (key,))
+    if guides := find_guides(query):
+        return Resolved("feature", tuple(guides))
+    matches = search_settings(query, translations)
+    if len(matches) == 1:
+        return Resolved("setting", (matches[0],))
+    if matches:
+        return Resolved("matches", tuple(matches))
+    return Resolved("none")
+
+
+def setting_brief(key: str, translations: Mapping[str, str]) -> dict[str, str]:
+    """A setting in a list: key, label, help text (or its description) and where it is changed."""
+    full = explain_setting(key, translations)
+    out = {"setting": key, "label": full["label"]}
+    if text := full.get("help") or full.get("explanation"):
+        out["help"] = str(text)
+    out["where_to_change"] = full["where_to_change"]
+    return out
+
+
+def _entity_name(entity: str, translations: Mapping[str, str]) -> str:
+    platform, _, key = entity.partition(".")
+    name = translations.get(f"{DOMAIN_PREFIX}entity.{platform}.{key}.name", key)
+    return name.replace("{room}", "<room>")
+
+
+def guide_answer(
+    guide_id: str,
+    translations: Mapping[str, str],
+    zones: Sequence[tuple[str, Mapping[str, Any]]] = (),
+    entity_ids: Mapping[str, Mapping[str, str]] | None = None,
+) -> dict[str, Any]:
+    """explain_setting's answer for a feature: what it does, what it needs, the steps in order (each with its
+    settings' label, help text and where to change them), its entities and services, each zone's current values and
+    the doc link. ``zones`` is ``(zone name, stored settings)``; ``entity_ids`` maps a zone name to ``{<platform>.<key>:
+    entity id}`` for the entities found in Home Assistant."""
+    guide = FEATURE_GUIDES[guide_id]
+    out: dict[str, Any] = {"feature": guide_id, "title": guide.title, "what_it_does": guide.summary}
+    if guide.needs:
+        out["you_need"] = list(guide.needs)
+    steps: list[dict[str, Any]] = []
+    for n, step in enumerate(guide.steps, 1):
+        item: dict[str, Any] = {"step": n}
+        if step.note:
+            item["do"] = step.note
+        if step.settings:
+            briefs = [setting_brief(key, translations) for key in step.settings]
+            item["where_to_change"] = briefs[0]["where_to_change"]
+            item["settings"] = [{k: v for k, v in b.items() if k != "where_to_change"} for b in briefs]
+        steps.append(item)
+    out["steps"] = steps
+    if guide.entities:
+        entities = []
+        for entity in guide.entities:
+            row: dict[str, Any] = {"name": _entity_name(entity, translations), "kind": entity.partition(".")[0]}
+            found = {zone: ids[entity] for zone, ids in (entity_ids or {}).items() if ids.get(entity)}
+            if found:
+                row["entity_id"] = found
+            entities.append(row)
+        out["entities"] = entities
+    if guide.services:
+        out["services"] = [
+            {
+                "service": f"climate_advisor.{name}",
+                "name": translations.get(f"{DOMAIN_PREFIX}services.{name}.name", name),
+                "description": translations.get(f"{DOMAIN_PREFIX}services.{name}.description", ""),
+            }
+            for name in guide.services
+        ]
+    if guide.settings and zones:
+        zone_values = []
+        for title, config in zones:
+            values: dict[str, Any] = {}
+            for key in guide.settings:
+                current = current_fields(key, config, title=title)
+                unit = current.get("current_unit")
+                values[key] = {"value": current["current_value"], "unit": unit} if unit else current["current_value"]
+            zone_values.append({"zone": title, "current_values": values})
+        out["zones"] = zone_values
+    out["doc"] = REPO_URL + guide.doc
+    out["more"] = (
+        "For one setting's full explanation, default and current value, call climate_advisor__explain_setting with its "
+        "key."
+    )
     return out
 
 
@@ -542,4 +1465,95 @@ def blower_balancing_summary(view: Mapping[str, Any], signal_entity: str | None)
     else:
         summary = "Blower Balancing Runs is off: Climate Advisor only learns whether the blower evens out the rooms."
     out["summary"] = summary
+    return out
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Entity settings the entity health sweep does not watch (Issue #1943 step 5): check_setup only
+# --------------------------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class EntityCheck:
+    """How check_setup checks one entity setting: how much a missing entity matters (the sweep's words: critical,
+    degraded, optional) and, when it matters only sometimes, when."""
+
+    importance: str
+    relevant: Callable[[Mapping[str, Any]], bool] | None = None
+
+
+def _ai_enabled(config: Mapping[str, Any]) -> bool:
+    return bool(config.get("ai_enabled", DEFAULT_AI_ENABLED))
+
+
+# Zone settings holding an entity that ``entity_health.ENTITY_HEALTH_REGISTRY`` does not sweep. Kept out of that
+# registry on purpose: it raises dashboard banners and notifications, a user-visible change; these are reported to the
+# assistant only. A blank setting is never reported (every one of them is optional).
+ASSISTANT_ENTITY_CHECKS: Final[dict[str, EntityCheck]] = {
+    "fireplace_entity": EntityCheck("degraded"),
+    "fireplace_room_sensor": EntityCheck("degraded"),
+    "second_climate_entity": EntityCheck("degraded"),
+    "sleep_indoor_temp_entity": EntityCheck("degraded"),
+    "sleep_indoor_humidity_entity": EntityCheck("optional"),
+    "indoor_humidity_entity": EntityCheck("optional"),
+    "outdoor_humidity_entity": EntityCheck("optional"),
+    "ai_task_entity": EntityCheck("optional", _ai_enabled),
+}
+# Each room's entities (read with the Rooms form's own readers, ``ROOM_FIELD_VALUES``).
+ROOM_ENTITY_CHECKS: Final[dict[str, EntityCheck]] = {
+    "room_sensor": EntityCheck("degraded"),
+    "room_in_use": EntityCheck("optional"),
+    "room_balance_entity": EntityCheck("optional"),
+}
+# Form fields whose key reads like an entity but that are not one, or entity fields no check needs, with the reason.
+ENTITY_CHECK_EXCLUSIONS: Final[dict[str, str]] = {
+    "thermostat_companion_sensor": "a choice from a list (which of the thermostat's own sensors to read), not an "
+    "entity",
+}
+
+
+def entity_setting_keys(translations: Mapping[str, str]) -> set[str]:
+    """Form fields that hold an entity, by their name (``*_entity``, ``*_entities``, ``*_sensor``, ``*_sensors``) plus
+    the room fields named otherwise."""
+    pattern = re.compile(r"_(entity|entities|sensor|sensors)$")
+    return {key for key in form_fields(translations) if pattern.search(key)} | {"room_in_use"}
+
+
+def assistant_entity_problems(
+    config: Mapping[str, Any], state_of: Callable[[str], str | None], translations: Mapping[str, str]
+) -> list[dict[str, Any]]:
+    """check_setup's findings for ``ASSISTANT_ENTITY_CHECKS`` and each room's ``ROOM_ENTITY_CHECKS``: an entity that
+    does not exist or is unavailable, worded like the sweep's (:func:`entity_problem`), with where to change it.
+    ``state_of`` gives an entity's state, None when it does not exist. Each entity is reported once."""
+    fields = form_fields(translations)
+    unit = str(config.get("temp_unit", "fahrenheit"))
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+
+    def label(key: str) -> str:
+        return fields[key][0].label if key in fields else key
+
+    def check(key: str, entity_id: Any, name: str, importance: str, **extra: Any) -> None:
+        if not isinstance(entity_id, str) or not entity_id or entity_id in seen:
+            return
+        seen.add(entity_id)
+        state = state_of(entity_id)
+        if state is None:
+            status = "missing"
+        elif state in UNAVAILABLE_STATES:
+            status = "unavailable"
+        else:
+            return
+        found = entity_problem(key, entity_id, name, importance, status)
+        found.update(extra, where_to_change=where_to_change(fields.get(key, []), translations))
+        out.append(found)
+
+    for key, rule in ASSISTANT_ENTITY_CHECKS.items():
+        if rule.relevant is None or rule.relevant(config):
+            check(key, config.get(key), label(key), rule.importance)
+    for room in rooms.stored_rooms(config):
+        room_name = str(room.get("name") or room.get("id"))
+        for key, rule in ROOM_ENTITY_CHECKS.items():
+            value = ROOM_FIELD_VALUES[key](room, unit)
+            check(key, value, f"{label(key)} of the room {room_name}", rule.importance, room=room_name)
     return out

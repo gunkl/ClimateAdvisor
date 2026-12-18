@@ -12828,10 +12828,29 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "raw_fn": self._chart_log.raw_entries,
         }
 
-    def timeline_operations_lines(self) -> list[str]:
-        """The briefing's operations section (read from the timeline), or [] without one."""
+    def timeline_operations_lines(self, lang: str | None = None) -> list[str]:
+        """The briefing's operations section (read from the timeline), or [] without one. ``lang``: the language
+        (default: Home Assistant's; the assistant's ``describe_zone`` asks for English, AI input, Issue #1943)."""
         tl = self._surface_timeline()
-        return operations_lines(tl, dt_util.now(), lang=i18n.hass_language(self.hass)) if tl is not None else []
+        if tl is None:
+            return []
+        return operations_lines(tl, dt_util.now(), lang=lang or i18n.hass_language(self.hass))
+
+    def briefing_short_en(self) -> str:
+        """Today's short daily briefing in English ("" before the first one): the assistant's ``describe_zone``
+        (Issue #1943). Read-only; ``_last_briefing_short`` is the English string (``_briefing_display``)."""
+        return str(getattr(self, "_last_briefing_short", "") or "")
+
+    def outdoor_air_blocks(self) -> list[str]:
+        """What keeps outdoor air (windows, the whole-house fan, outdoor-air ventilation) out now (Issue #1943):
+        ``humid_air`` (the Humid-Air Guard, #1691/#1692) and ``outdoor_air`` (the "Outdoor air not suitable" entity,
+        #1867), in that order; [] when nothing does. The same reads every advice surface uses. Never raises."""
+        out: list[str] = []
+        if self._humid_blocks() is not None:
+            out.append("humid_air")
+        if self._outdoor_air_blocked():
+            out.append("outdoor_air")
+        return out
 
     def timeline_debug(self) -> dict[str, Any]:
         """The timeline for the debug payload: steps, path, runs, window candidates, the last run's cost."""

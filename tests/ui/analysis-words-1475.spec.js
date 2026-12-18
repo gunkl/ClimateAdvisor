@@ -65,14 +65,14 @@ test.describe('Analysis tab in words (#1475)', () => {
     await expect(tile(page, 'Comfort score, last 14 days').locator('.n')).toHaveText('of the time in your comfort range · 91 days recorded');
     await expect(tile(page, 'Window advice followed').locator('.n')).toHaveText('13 days with advice, last 14 days');
     await expect(tile(page, 'Manual changes').locator('.n')).toHaveText('last 14 days · 0 today');
-    await expect(tile(page, 'Promises missed').locator('.n')).toHaveText('last 30 days · see which');
+    await expect(tile(page, 'Promises missed').locator('.n')).toHaveText('last 30 days');
     await expect(tile(page, 'Promises missed').locator('.n')).not.toContainText('24 h');
     await expect(page.locator('#an-acc-sum')).toHaveText('Misses by 0.5° on average, 4 hours ahead · Standard model (v4), last 24 h · runs 0.2° warm');
-    // the tile opens the Promises missed row, on this page
+    // the tile is a link to the Promises missed row, on this page (Issue #1939)
     await tile(page, 'Promises missed').click();
     await expect(page.locator('#an-d-prom')).toHaveAttribute('open', '');
     await expect(page.locator('#an-promises')).toContainText('Keep the house in your comfort range');
-    await expect(page).toHaveURL(/new_dashboard\.html#analysis$/);
+    await expect(page).toHaveURL(/new_dashboard\.html#analysis\/an-d-prom$/);
   });
 
   test('today\'s window advice says what holds now; the opened row says whether it counted', async ({ page }) => {

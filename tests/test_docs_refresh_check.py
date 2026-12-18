@@ -69,6 +69,101 @@ def test_marker_names_a_real_tag_format():
 def test_workflow_regenerates_all_screenshots_auto_merges_and_files_issues():
     wf = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "docs-refresh.yml").read_text()
     assert "tools/docs_screenshots/payloads.py" in wf and "tools/docs_screenshots/shoot.cjs" in wf
+    assert "tools/docs_screenshots/assistant_demo.py" in wf and "tools/docs_screenshots/assistant_demo.cjs" in wf
     assert "gh pr merge" in wf and "--auto" in wf  # owner rule 2026-12-18: merges itself once CI passes
     assert "gh issue create" in wf and "Bash(gh issue create:*)" in wf  # failures and attention items become issues
     assert "issues: write" in wf
+
+
+# Issue #1943: the assistant helper refresh runs the same check on its own marker and branches.
+
+
+def test_default_arguments_keep_the_docs_refresh():
+    args = drc.parse_args([])
+    assert args.marker == Path("docs/docs-refresh.json") and args.branch_prefix == "docs/refresh-"
+
+
+def test_branch_prefix_decides_which_open_pr_counts():
+    assistant = "assistant/refresh-"
+    assert not drc.decide(RELEASES, "v1.0.54", {"assistant/refresh-v1.0.58"}, branch_prefix=assistant)["should_run"]
+    # the docs refresh PR for the same release does not stop the assistant refresh, nor the other way round
+    assert drc.decide(RELEASES, "v1.0.54", {"docs/refresh-v1.0.58"}, branch_prefix=assistant)["should_run"]
+    assert drc.decide(RELEASES, "v1.0.54", {"assistant/refresh-v1.0.58"})["should_run"]
+
+
+def test_main_reads_the_marker_it_is_given(tmp_path, monkeypatch, capsys):
+    marker = tmp_path / "assistant-refresh.json"
+    marker.write_text('{"covered_release": "v1.0.58"}', encoding="utf-8")
+    calls = []
+
+    def fake_gh(path):
+        calls.append(path)
+        return RELEASES if "releases" in path else [{"head": {"ref": "assistant/refresh-v1.0.58"}}]
+
+    monkeypatch.setattr(drc, "_gh_json", fake_gh)
+    monkeypatch.setenv("GH_REPO", "owner/repo")
+    monkeypatch.delenv("FORCE_TAG", raising=False)
+    out_file = tmp_path / "out.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
+    assert drc.main(["--marker", str(marker), "--branch-prefix", "assistant/refresh-"]) == 0
+    assert "should_run=false\ntag=v1.0.58\nprevious=v1.0.58" in out_file.read_text(encoding="utf-8")
+    marker.write_text('{"covered_release": "v1.0.54"}', encoding="utf-8")
+    drc.main(["--marker", str(marker), "--branch-prefix", "assistant/refresh-"])  # its PR is open: still no run
+    assert out_file.read_text(encoding="utf-8").count("should_run=false") == 2
+    drc.main(["--marker", str(marker)])  # the docs prefix: that open PR is not a docs refresh PR
+    assert "should_run=true\ntag=v1.0.58\nprevious=v1.0.54" in out_file.read_text(encoding="utf-8")
+    assert "reason:" in capsys.readouterr().out
+
+
+def test_assistant_marker_names_a_real_tag_format():
+    import json
+
+    marker = json.loads((Path(__file__).resolve().parent.parent / "docs" / "assistant-refresh.json").read_text())
+    assert marker["covered_release"].startswith("v")
+
+
+def _workflow() -> dict:
+    import yaml
+
+    return yaml.safe_load((Path(__file__).resolve().parent.parent / ".github/workflows/docs-refresh.yml").read_text())
+
+
+def _step(job: dict, needle: str) -> dict:
+    return next(s for s in job["steps"] if needle in s.get("name", ""))
+
+
+def test_assistant_job_runs_after_the_docs_job_whatever_it_did():
+    wf = _workflow()
+    job = wf["jobs"]["assistant"]
+    assert job["needs"] == "refresh"
+    assert "!cancelled()" in job["if"]  # runs when the docs job was skipped or failed
+    assert wf["concurrency"]["group"] == "docs-refresh"  # one workflow: one queue with the docs job
+    check = _step(job, "doesn't cover yet")["run"]
+    assert "--marker docs/assistant-refresh.json" in check and "--branch-prefix assistant/refresh-" in check
+
+
+def test_assistant_job_copies_the_docs_job_patterns():
+    wf = _workflow()
+    docs, job = wf["jobs"]["refresh"], wf["jobs"]["assistant"]
+    action = next(s for s in docs["steps"] if "claude-code-action" in s.get("uses", ""))
+    agent = next(s for s in job["steps"] if "claude-code-action" in s.get("uses", ""))
+    assert agent["uses"] == action["uses"]  # the same pinned SHA
+    for key in ("anthropic_federation_rule_id", "anthropic_organization_id", "anthropic_service_account_id"):
+        assert agent["with"][key] == action["with"][key]
+    assert job["permissions"] == docs["permissions"]
+    prompt = agent["with"]["prompt"]
+    for needle in ("assistant/refresh-", "coverage.md", "assistant_demo.json", "add_fix_entry.py", "gh issue list"):
+        assert needle in prompt, needle
+    assert "NO AI attribution" in prompt and "${{ steps.check.outputs.tag }}" in prompt
+    gather = _step(job, "Gather")["run"]
+    assert "tools/assistant_coverage.py" in gather and "git diff --stat" in gather and "CHANGELOG.md" in gather
+    assert _step(job, "fails")["if"] == "${{ failure() }}"
+    assert "gh issue create" in _step(job, "fails")["run"]
+
+
+def test_assistant_auto_merge_only_after_the_gate():
+    run = _step(_workflow()["jobs"]["assistant"], "auto-merge")["run"]
+    gate, merge = run.index("assistant_refresh_gate.py"), run.index("gh pr merge")
+    assert gate < merge and "--auto --merge --match-head-commit" in run
+    assert 'if [ ! -s "$RUNNER_TEMP/why.md" ]' in run[gate:merge]  # merges only with no reason against it
+    assert "gh issue create" in run[merge:] and "waits for the owner" in run[merge:]

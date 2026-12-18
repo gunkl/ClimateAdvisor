@@ -18,7 +18,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 | Temperature forecast | Status |
 |---|---|
-| ![3-day temperature chart: the indoor reading, the prediction for the next 24 hours, the comfort band and target, outdoor temperature, and strips for heating and open windows](docs/screenshots/forecast_3d.png) | ![Status tab: what to do now, Climate Advisor's next step, the thermostat, outdoor, day type, doors and windows, occupancy and comfort score, and the temperature chart](docs/screenshots/status.png) |
+| ![3-day temperature chart: the indoor reading, the prediction for the next 24 hours, the comfort band and target, outdoor temperature, and strips for heating and open windows](docs/screenshots/forecast_3d.png) | ![Status tab: what to do now, Climate Advisor's next step, the thermostat, outdoor, day type, which rooms steer the thermostat, doors and windows, occupancy and comfort score, and the temperature chart](docs/screenshots/status.png) |
 
 | 24-hour view | Analysis |
 |---|---|
@@ -27,6 +27,20 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 **Rooms**
 
 ![Rooms: a 24-hour strip per room showing when it was below, in or above its own target, heating runs and which rooms steered the thermostat; how far each room sits from its target between heating runs; and which register to adjust first](docs/screenshots/rooms.png)
+
+## Ask Home Assistant's assistant
+
+Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: what it is doing and why, what to set up next and what to fix.
+
+![Home Assistant's assistant answering five questions about a simulated house: what Climate Advisor does, today's plan for the Main floor zone, how to set up a fireplace, what is not configured yet, and what room steering reports with which registers to adjust](docs/screenshots/assistant.gif)
+
+- What does Climate Advisor do?
+- What's my Climate Advisor plan for today?
+- How do I configure a fireplace in Climate Advisor?
+- What have I not configured in Climate Advisor?
+- What does room steering report, and should I adjust any registers?
+
+It works with the AI conversation agent you already have; see [Assistant options](#assistant-options).
 
 ## What it does
 
@@ -42,6 +56,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 - It works with a ventilator (ERV or HRV): it learns what the ventilator does to the house and tells you when bringing outdoor air in would save energy.
 - A zone can have two thermostats, for example a boiler and a heat-pump split. You choose which one runs, or both.
 - It warns you when the thermostat, weather source or a sensor stops responding.
+- You can ask Home Assistant's assistant about it, by voice or chat: what it is doing and why, whether it is set up right, and what a setting does. See [Ask Home Assistant's assistant](#ask-home-assistants-assistant).
 - Turn its Automation switch off and it keeps planning and reporting without sending any commands (observe-only). It also stops sending notifications, apart from fireplace and safety notices.
 
 Optional: away, vacation and guest modes, a bedroom sensor for the night, a main sensor away from the thermostat, time-of-use pre-conditioning, a daily energy cost estimate, temperatures and schedules your automations can set, and an AI Investigator that writes reports through the AI provider you already use in Home Assistant.
@@ -173,12 +188,12 @@ The optional AI Investigator reads what Climate Advisor did and why, and writes 
 
 If you used Climate Advisor's old built-in Claude (an Anthropic API key entered in Climate Advisor), see [Moving from built-in Claude](docs/builtin-claude-removed.md). More detail: [ai-integration](docs/ai-integration.md).
 
-### Ask Home Assistant's assistant
+### Assistant options
 
-Home Assistant's own assistant can help with Climate Advisor, using the AI conversation agent you already have. In that agent's options, under **Control Home Assistant**:
+To use [Home Assistant's assistant](#ask-home-assistants-assistant) with Climate Advisor, in your AI conversation agent's options, under **Control Home Assistant**:
 
 - tick **Device control** to ask what a zone is doing and why ("why is the heating off?"). It covers the zones whose thermostat you expose to the assistant. Works on Home Assistant 2026.10 and later.
-- tick **Home Assistant** (administrators, on Home Assistant versions that offer it) to also ask whether Climate Advisor is set up right and what a setting does. The assistant lists missing or unavailable entities, a weather service without a forecast, settings that contradict each other and open Repairs notices, each with what to do.
+- tick **Home Assistant** (administrators, on Home Assistant versions that offer it) to also ask what Climate Advisor does, whether it is set up right, what is not configured yet, and what a setting does. The assistant lists missing or unavailable entities, a weather service without a forecast, settings that contradict each other and open Repairs notices, each with what to do.
 
 The assistant only reads. You change settings yourself, in Climate Advisor's settings or from the Repairs notice. It sees setting values, entity names, room names, temperatures and what the zone is doing; never your GitHub token or other keys, your exact location or any log.
 
@@ -188,7 +203,7 @@ Climate Advisor runs inside Home Assistant and gets weather from the weather ent
 
 - AI reports, if you turn AI on: your house data goes to the AI provider behind the AI Task entity. With a local model such as Ollama it stays at home. While building a report it also reads the public list of Climate Advisor issues from GitHub; nothing about your house is sent there.
 - Submitting a report as a GitHub issue, only when you press the button and have set a GitHub token under **Configure → GitHub Integration**.
-- Questions you ask Home Assistant's assistant about Climate Advisor go to that assistant's AI provider, with the data listed in [Ask Home Assistant's assistant](#ask-home-assistants-assistant).
+- Questions you ask Home Assistant's assistant about Climate Advisor go to that assistant's AI provider, with the data listed in [Assistant options](#assistant-options).
 
 ### Multiple zones
 

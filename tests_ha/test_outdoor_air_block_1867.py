@@ -222,6 +222,7 @@ async def test_explain_setting_explains_the_outdoor_air_setting(make_house):
     assert "on/off entity" in out["help"].lower() or "template" in out["help"].lower()
     assert "fan you started yourself is left alone" in out["explanation"]
     assert out["zones"] == [{"zone": entry.title, "current_value": AIR}]
-    assert "Sensors" in out["where_to_change"] and out["doc"].endswith("#sensors--fan")
+    # Issue #1943: the setting links its feature's own section (it linked the Sensors & Fan table before)
+    assert "Sensors" in out["where_to_change"] and out["doc"].endswith("#outdoor-air-not-suitable-issue-1867")
     by_label = (await _call(house.hass, tools[EXPLAIN], setting="outdoor air not suitable")).data
     assert by_label["setting"] == "outdoor_air_block_entity"

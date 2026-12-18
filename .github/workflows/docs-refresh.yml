@@ -75,6 +75,11 @@ jobs:
           CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \
             node tools/docs_screenshots/shoot.cjs custom_components/climate_advisor/frontend \
             "$RUNNER_TEMP/shots" docs/screenshots 2>&1 | tee "$RUNNER_TEMP/shots.log"
+          # The assistant demo GIF: the real assistant tools answering two questions about the made-up house.
+          command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg
+          uv run python tools/docs_screenshots/assistant_demo.py "$RUNNER_TEMP/shots" 2>&1 | tee -a "$RUNNER_TEMP/shots.log"
+          CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \
+            node tools/docs_screenshots/assistant_demo.cjs "$RUNNER_TEMP/shots" docs/screenshots 2>&1 | tee -a "$RUNNER_TEMP/shots.log"
           git status --short docs/screenshots/
 
       - name: Keep the screenshot log for the agent

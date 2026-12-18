@@ -1,4 +1,4 @@
-"""The README's assistant demo (docs/screenshots/assistant.gif): five questions to Home Assistant's assistant, answered
+"""The README's assistant demo (docs/screenshots/assistant.gif): six questions to Home Assistant's assistant, answered
 from the real Climate Advisor tools (``custom_components/climate_advisor/llm.py``) on the made-up house of payloads.py.
 
 Each question runs the tools an AI assistant would call, here with a minimal Home Assistant stand-in, and keeps their
@@ -30,6 +30,11 @@ QUESTION_PLAN = "What's my Climate Advisor plan for today?"
 QUESTION_FIREPLACE = "How do I configure a fireplace in Climate Advisor?"
 QUESTION_MISSING = "What have I not configured in Climate Advisor?"
 QUESTION_ROOMS = "What does room steering report, and should I adjust any registers?"
+# The owner's own wording. The answer comes from the time-of-use feature guide only: Climate Advisor does not know any
+# utility's plans, so the reply names no hours, prices or seasons; the user enters the plan's high-rate periods.
+QUESTION_TOU = (
+    "can you help me build an automation integration to work with PG&E and my TOU-B power plan in San Francisco, CA?"
+)
 CLIMATE = "climate.thermostat"
 # The made-up house's setup: doors and windows, home/away and guest toggles, four rooms (two steer for heating, the
 # bedroom at night), a bedroom sensor and an energy rate. No fireplace, whole-house fan, ventilator, outdoor-air block,
@@ -349,6 +354,63 @@ def _reply_rooms(answer: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _reply_tou(answer: dict[str, Any]) -> list[dict[str, Any]]:
+    schedule, lead = answer["steps"]
+    help_for = {s["setting"]: s["help"] for step in answer["steps"] for s in step["settings"]}
+    zone = answer["zones"][0]
+    doc = answer["doc"].rsplit("/", 1)[-1]
+    if answer["feature"] != "time_of_use" or any(zone["current_values"][k] != "not set" for k in ("name", "days")):
+        raise SystemExit("assistant_demo: explain_setting's time-of-use answer changed; update the reply")
+    return [
+        _line(
+            "Yes, no separate automation needed: Climate Advisor's time-of-use feature pre-heats or pre-cools before "
+            "each high-rate period, so less heating or cooling runs during it.",
+            "Time-of-use electricity rates",
+            "pre-heats or pre-cools before each one",
+            "so less heating or cooling runs during it",
+        ),
+        _line(
+            "It doesn't know PG&E's plans, so it needs the days and times of your TOU-B high-rate periods: "
+            "take them from your bill or PG&E's website.",
+            "The days and times of your high-rate periods.",
+        ),
+        _line(f"Where: {schedule['where_to_change']}."),
+        _line(
+            'Add a schedule per high-rate period, up to 5: a Name (e.g. "Summer Peak"), its Days, Starts and Ends.',
+            "per high-rate period, up to 5",
+            "Summer Peak",
+            '"label": "Days"',
+            '"label": "Starts"',
+            '"label": "Ends"',
+        ),
+        _line(
+            '"TOU changes this setpoint": cooling and heating by default; choose Cooling only if your heating is not '
+            "electric (e.g. a gas furnace).",
+            "TOU changes this setpoint",
+            "Choose Cooling only if your heating is not electric (e.g. a gas furnace)",
+            "Default: cooling and heating.",
+        ),
+        _line(
+            'If the periods change with the season, set "Only while this is on" to a helper or switch your own '
+            "automation turns on, e.g. a peak-season helper.",
+            "Only while this is on",
+            "binary sensor, input boolean or switch is on (for example a peak-season helper)",
+        ),
+        _line(
+            f"Optional: {lead['settings'][0]['label']} ({lead['where_to_change'].rsplit(' > ', 1)[-1]}, now "
+            f"{zone['current_values']['default_tou_lead_minutes']} minutes), used until it has learned how fast "
+            "your house heats and cools.",
+            "until enough heat/cool cycles are observed",
+            help_for["default_tou_lead_minutes"],
+        ),
+        _line(
+            f"{zone['zone']} has no schedule yet. Details: the TOU Scheduler section of {doc.split('#')[0]}.",
+            '"name": "not set"',
+            "configuration-options.md#tou-scheduler",
+        ),
+    ]
+
+
 def _check(lines: list[dict[str, Any]], calls: list[dict[str, Any]]) -> None:
     """Stop when a reply line leans on something the tool answers no longer say."""
     said = json.dumps([c["result"] for c in calls], ensure_ascii=False)
@@ -398,6 +460,7 @@ async def _conversation() -> dict[str, Any]:
     fire_calls = [listed, await call("climate_advisor__explain_setting", setting=labels["fireplace_entity"])]
     missing_calls = [await call("climate_advisor__check_setup")]
     rooms_calls = [await call("climate_advisor__describe_zone")]
+    tou_calls = [await call("climate_advisor__explain_setting", setting="time of use")]
     turns = []
     for question, calls, reply in (
         (QUESTION_ABOUT, about_calls, _reply_about(about_calls[0]["result"])),
@@ -405,6 +468,7 @@ async def _conversation() -> dict[str, Any]:
         (QUESTION_FIREPLACE, fire_calls, _reply_fireplace(fire_calls[1]["result"])),
         (QUESTION_MISSING, missing_calls, _reply_missing(missing_calls[0]["result"])),
         (QUESTION_ROOMS, rooms_calls, _reply_rooms(rooms_calls[0]["result"])),
+        (QUESTION_TOU, tou_calls, _reply_tou(tou_calls[0]["result"])),
     ):
         _check(reply, calls)
         turns.append({"question": question, "calls": calls, "reply": reply})

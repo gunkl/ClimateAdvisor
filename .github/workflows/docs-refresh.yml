@@ -88,7 +88,7 @@ jobs:
           CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \
             node tools/docs_screenshots/shoot.cjs custom_components/climate_advisor/frontend \
             "$RUNNER_TEMP/shots" docs/screenshots 2>&1 | tee "$RUNNER_TEMP/shots.log"
-          # The assistant demo GIF: the real assistant tools answering five questions about the made-up house.
+          # The assistant demo GIF: the real assistant tools answering six questions about the made-up house.
           command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg
           uv run python tools/docs_screenshots/assistant_demo.py "$RUNNER_TEMP/shots" 2>&1 | tee -a "$RUNNER_TEMP/shots.log"
           CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \

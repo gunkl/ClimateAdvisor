@@ -32,7 +32,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: what it is doing and why, what to set up next and what to fix.
 
-![Home Assistant's assistant answering five questions about a simulated house: what Climate Advisor does, today's plan for the Main floor zone, how to set up a fireplace, what is not configured yet, and what room steering reports with which registers to adjust](docs/screenshots/assistant.gif)
+![Home Assistant's assistant answering six questions about a simulated house: what Climate Advisor does, today's plan for the Main floor zone, how to set up a fireplace, what is not configured yet, what room steering reports with which registers to adjust, and how to set up time-of-use electricity rates](docs/screenshots/assistant.gif)
 
 It works with the AI conversation agent you already have; see [Assistant options](#assistant-options).
 

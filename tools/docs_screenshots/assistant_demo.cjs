@@ -1,10 +1,12 @@
-// The README's assistant demo (docs/screenshots/assistant.gif): a generic dark chat panel where someone types five
+// The README's assistant demo (docs/screenshots/assistant.gif): a generic dark chat panel where someone types six
 // questions to Home Assistant's assistant and the answers appear. The questions, the tools used and the replies come
 // from OUT_DIR/assistant_demo.json, which assistant_demo.py writes from the real Climate Advisor tools on the made-up
 // house. Each frame is rendered with Playwright and ffmpeg joins them into a looping GIF; two runs give the same file.
 // When a question is sent the conversation scrolls up smoothly, once, to where its whole answer will fit; the answer's
 // lines then appear in place (earlier turns move out of the top), so the current question and answer are always
-// fully visible. Each finished answer stays up long enough to read, and the last one much longer.
+// fully visible. A long answer (most of the panel) instead starts with its question near the bottom, as in a real
+// chat, and the chat scrolls down through it a few pixels a frame as its lines appear, so the reader sees it go by. Each finished answer
+// stays up long enough to read, and the last one much longer.
 //
 // Usage (from the repository root):
 //   python tools/docs_screenshots/assistant_demo.py OUT_DIR
@@ -65,7 +67,8 @@ Assist<small>Home Assistant · Main floor</small></div>
 <div class="input" id="input"></div></div></body></html>`;
 
 // One frame: the finished turns, then the current turn at its step, scrolled `s.top` pixels up. Returns how far up the
-// conversation must scroll for all of it to fit.
+// conversation must scroll for all of it to fit (`over`), where the last question starts (`question`) and the height
+// the conversation has to show in (`view`).
 function render(s) {
   const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   let html = '';
@@ -84,34 +87,47 @@ function render(s) {
     : `<span>${esc(s.typing)}</span><span class="caret"></span>`;
   const chat = document.getElementById('chat');
   chat.style.transform = s.top ? `translateY(${-s.top}px)` : '';
-  return Math.max(0, chat.offsetHeight - (chat.parentElement.clientHeight - 32));  // 32: the panel's padding
+  const asked = chat.querySelectorAll('.user');
+  const view = chat.parentElement.clientHeight - 32;  // 32: the panel's padding
+  return {
+    over: Math.max(0, chat.offsetHeight - view),
+    question: asked.length ? asked[asked.length - 1].offsetTop : 0,
+    view,
+  };
 }
 
-// How long a finished answer stays up: about 3 s plus 0.12 s per line as shown (about 70 characters), at most 6 s;
-// the last answer of the loop 8 s, so the demo pauses at its end before starting again.
-const READ_MS = lines => Math.min(6000, 3000 + 120 * lines.reduce((n, l) => n + Math.ceil(l.length / 70), 0));
-const TAIL_MS = 8000;
-const SCROLL = [0.25, 0.6, 0.85];  // the scroll's in-between frames, as a part of its distance
+// How long a finished answer stays up: about 4.5 s plus 0.15 s per line as shown (about 70 characters), at most 8 s;
+// the last answer of the loop 9 s, so the demo pauses at its end before starting again.
+const READ_MS = lines => Math.min(8000, 4500 + 150 * lines.reduce((n, l) => n + Math.ceil(l.length / 70), 0));
+const TAIL_MS = 9000;
+const TYPE_MS = 85;  // per two characters typed
+const LINE_MS = 500;  // between an answer's lines
+const SCROLL = [0.25, 0.6, 0.85];  // the scroll's in-between frames when a question is sent, as a part of its distance
 const SCROLL_MS = 50;
+// Scrolling down through a long answer: pixels per frame (about one text line) and each frame's time. Every scrolled
+// frame redraws the whole chat (about 65 KB in the GIF), so smaller steps make a much bigger file: 6 px is over 5 MB.
+const FOLLOW_PX = 24, FOLLOW_MS = 70;
 
-// The storyboard: [state, milliseconds, turn, scroll] per frame (scroll: slide up to the turn's place first).
+// The storyboard: [state, milliseconds, turn, scroll, follow] per frame (scroll: slide up to the turn's place first;
+// follow: an answer line, the chat scrolls down to show it if it is below the panel).
 function storyboard() {
   const frames = [];
   const done = [];
   let n = -1;
-  const add = (state, ms, scroll = false) => frames.push([JSON.parse(JSON.stringify(state)), ms, n, scroll]);
-  add({ turns: [], typing: null }, 900);
+  const add = (state, ms, scroll = false, follow = false) => frames.push([JSON.parse(JSON.stringify(state)), ms, n, scroll, follow]);
+  add({ turns: [], typing: null }, 1000);
   DEMO.turns.forEach((turn, i) => {
     n = i - 1;  // typing: still at the last turn's place
     const tool = toolLabel(turn.calls);
     const lines = turn.reply.map(l => l.text);
     const q = turn.question;
-    for (let c = 2; c < q.length + 2; c += 2) add({ turns: done, typing: q.slice(0, Math.min(c, q.length)) }, 70);
-    add({ turns: done, typing: q }, 500);
+    for (let c = 2; c < q.length + 2; c += 2) add({ turns: done, typing: q.slice(0, Math.min(c, q.length)) }, TYPE_MS);
+    add({ turns: done, typing: q }, 650);
     n = i;
-    for (let k = 0; k < 6; k++) add({ turns: [...done, { question: q, tool, thinking: k % 3 }], typing: null }, 260, k === 0);
+    for (let k = 0; k < 6; k++) add({ turns: [...done, { question: q, tool, thinking: k % 3 }], typing: null }, 300, k === 0);
     for (let k = 1; k <= lines.length; k++) {
-      add({ turns: [...done, { question: q, tool, lines: lines.slice(0, k) }], typing: null }, k < lines.length ? 380 : (i === DEMO.turns.length - 1 ? TAIL_MS : READ_MS(lines)));
+      const ms = k < lines.length ? LINE_MS : (i === DEMO.turns.length - 1 ? TAIL_MS : READ_MS(lines));
+      add({ turns: [...done, { question: q, tool, lines: lines.slice(0, k) }], typing: null }, ms, false, true);
     }
     done.push({ question: q, tool, lines });
   });
@@ -128,14 +144,22 @@ function storyboard() {
     page.on('pageerror', e => errors.push(String(e)));
     await page.setContent(PAGE);
     const frames = storyboard();
-    // Each turn's place: how far up the conversation is, with that turn's whole answer, for all of it to fit.
-    const place = [];
+    // Each turn's place: how far up the conversation is, with that turn's whole answer, for all of it to fit (`end`),
+    // and where its answer starts (`start`): the same, or for a long answer just far enough to show the question and
+    // the thinking dots, so the chat then scrolls down through the answer.
+    const LONG = 0.6;  // a long answer: its question and answer take more than this part of the panel
+    const THROUGH = 0.4;  // how much of the panel a long answer scrolls through as its lines appear
+    const start = [], end = [];
     const finished = [];
     for (const turn of DEMO.turns) {
-      finished.push({ question: turn.question, tool: toolLabel(turn.calls), lines: turn.reply.map(l => l.text) });
-      place.push(await page.evaluate(render, { turns: finished, typing: null, top: 0 }));
+      const asked = { question: turn.question, tool: toolLabel(turn.calls) };
+      const thinking = await page.evaluate(render, { turns: [...finished, { ...asked, thinking: 0 }], typing: null, top: 0 });
+      finished.push({ ...asked, lines: turn.reply.map(l => l.text) });
+      const { over, question, view } = await page.evaluate(render, { turns: finished, typing: null, top: 0 });
+      end.push(over);
+      start.push(over + view - question > LONG * view ? Math.max(thinking.over, over - Math.round(THROUGH * view)) : over);
     }
-    const top = n => (n < 0 ? 0 : place[n]);
+    const atEnd = n => (n < 0 ? 0 : end[n]);
     let list = '', shot = 0, last = '', total = 0;
     const snap = async ms => {
       last = path.join(tmp, `f${String(shot++).padStart(4, '0')}.png`);
@@ -143,15 +167,34 @@ function storyboard() {
       list += `file '${last}'\nduration ${(ms / 1000).toFixed(3)}\n`;
       total += ms;
     };
-    for (const [state, ms, n, scroll] of frames) {
-      if (scroll && top(n) > top(n - 1)) {
-        for (const part of SCROLL) {
-          await page.evaluate(render, { ...state, top: Math.round(top(n - 1) + (top(n) - top(n - 1)) * part) });
-          await snap(SCROLL_MS);
+    let at = 0;  // how far up the chat is now
+    for (const [state, ms, n, scroll, follow] of frames) {
+      if (scroll) {
+        const from = atEnd(n - 1);
+        if (start[n] > from) {
+          for (const part of SCROLL) {
+            await page.evaluate(render, { ...state, top: Math.round(from + (start[n] - from) * part) });
+            await snap(SCROLL_MS);
+          }
+        }
+        at = start[n];
+      } else if (state.typing !== null) {
+        at = atEnd(n);  // typing the next question: the last answer stays where it ended
+      }
+      let left = ms;
+      if (follow) {
+        // The new line comes in at the bottom; scroll down to it a few pixels a frame.
+        const { over } = await page.evaluate(render, { ...state, top: at });
+        const to = Math.max(at, over);
+        while (at < to) {
+          await page.evaluate(render, { ...state, top: at });
+          await snap(FOLLOW_MS);
+          left -= FOLLOW_MS;
+          at = Math.min(to, at + FOLLOW_PX);
         }
       }
-      await page.evaluate(render, { ...state, top: top(n) });
-      await snap(ms);
+      await page.evaluate(render, { ...state, top: at });
+      await snap(Math.max(left, 120));
     }
     list += `file '${last}'\n`;  // concat needs the last again
     if (errors.length) throw new Error('page error: ' + errors.join('; '));

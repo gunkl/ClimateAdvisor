@@ -1,10 +1,11 @@
 """The README's assistant demo (docs/screenshots/assistant.gif) only says what Climate Advisor's tools really answer.
 
-tools/docs_screenshots/assistant_demo.py asks the real tools in ``llm.py`` the demo's five questions about the made-up
-house and writes the conversation the GIF shows. This runs it into a temporary folder and checks: the five questions in
+tools/docs_screenshots/assistant_demo.py asks the real tools in ``llm.py`` the demo's six questions about the made-up
+house and writes the conversation the GIF shows. This runs it into a temporary folder and checks: the six questions in
 order, the tools called are Climate Advisor's own (the right one for each question), every number in a reply is in the
 tools' answers, every fact a reply line names is in them, the replies are short, and the README shows the GIF in its
-own section above "What it does", without repeating the questions.
+own section above "What it does", without repeating the questions. The time-of-use answer names no utility hours or
+prices: Climate Advisor does not know them, so it only says where to enter them.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ QUESTIONS = [
     "How do I configure a fireplace in Climate Advisor?",
     "What have I not configured in Climate Advisor?",
     "What does room steering report, and should I adjust any registers?",
+    # the owner's own wording, kept as typed
+    "can you help me build an automation integration to work with PG&E and my TOU-B power plan in San Francisco, CA?",
 ]
 # the tool each question is answered from
 ANSWERED_BY = [
@@ -31,7 +34,10 @@ ANSWERED_BY = [
     "climate_advisor__explain_setting",
     "climate_advisor__check_setup",
     "climate_advisor__describe_zone",
+    "climate_advisor__explain_setting",
 ]
+# the longest reply each question may have; the last one (time-of-use) is long and scrolls in the GIF
+MOST_LINES = [6, 6, 6, 6, 6, 8]
 TOOLS = {"climate_advisor__describe_zone", "climate_advisor__explain_setting", "climate_advisor__check_setup"}
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
@@ -62,7 +68,7 @@ def test_the_demo_replies_use_only_what_the_tools_answered(tmp_path: Path) -> No
 
     assert demo["zone"] == "Main floor"
     assert [t["question"] for t in demo["turns"]] == QUESTIONS
-    for turn, tool in zip(demo["turns"], ANSWERED_BY, strict=True):
+    for turn, tool, most in zip(demo["turns"], ANSWERED_BY, MOST_LINES, strict=True):
         assert turn["calls"], f"{turn['question']}: no tool was asked"
         assert {c["tool"] for c in turn["calls"]} <= TOOLS
         assert turn["calls"][-1]["tool"] == tool, f"{turn['question']}: not answered from {tool}"
@@ -70,14 +76,14 @@ def test_the_demo_replies_use_only_what_the_tools_answered(tmp_path: Path) -> No
         known = set()
         for call in turn["calls"]:
             _numbers(call["result"], known)
-        assert 3 <= len(turn["reply"]) <= 6, f"{turn['question']}: the reply is not short"
+        assert 3 <= len(turn["reply"]) <= most, f"{turn['question']}: the reply is not short"
         for line in turn["reply"]:
             for n in NUMBER.findall(line["text"]):
                 assert float(n) in known, f"{line['text']!r}: {n} is not in the tools' answers"
             for fact in line["evidence"]:
                 assert fact in said, f"{line['text']!r}: the tools do not say {fact!r}"
 
-    about, plan, _fire, missing, rooms = (turn["calls"][-1]["result"] for turn in demo["turns"])
+    about, plan, _fire, missing, rooms, tou = (turn["calls"][-1]["result"] for turn in demo["turns"])
     assert about["about"], "the overview comes from explain_setting's own words"
     plan = plan["zones"][0]
     assert plan["zone"] == "Main floor" and plan["running"] is True
@@ -86,6 +92,13 @@ def test_the_demo_replies_use_only_what_the_tools_answered(tmp_path: Path) -> No
     advice = rooms["zones"][0]["register_advice"]["rooms"]
     assert rooms["zones"][0]["steering"]["who_steers"] == "rooms"
     assert any(a.get("change_first") for a in advice) and any(not a.get("change_first") for a in advice)
+    # the time-of-use question is answered from the feature's setup guide, not from guesses about the utility
+    assert demo["turns"][-1]["calls"][-1]["args"] == {"setting": "time of use"}
+    assert tou["feature"] == "time_of_use"
+    tou_reply = " ".join(line["text"] for line in demo["turns"][-1]["reply"])
+    assert "high-rate periods" in tou_reply and "TOU Scheduler" in tou_reply and "Only while this is on" in tou_reply
+    clock = re.compile(r"\b\d{1,2}(?::\d\d)?\s*(?:am|pm|AM|PM)\b|\$|¢|cents|kWh")
+    assert not clock.search(tou_reply), "the reply must not state the utility's hours or prices"
 
 
 def test_the_readme_shows_the_demo_above_what_it_does() -> None:

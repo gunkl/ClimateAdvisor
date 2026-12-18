@@ -544,7 +544,8 @@ class TestFrontend:
 
     def test_status_card_reads_the_payload_fields(self):
         html = self._html()
-        assert "d.remote_offset && d.remote_offset.text ?" in html
+        # Issue #1939: shown unless the Room steering card already says it (rooms or bedroom steering)
+        assert "roShown = ro && ro.text && !(sw && (ro.context === 'rooms' || ro.context === 'sleep'))" in html
         assert "ro.expected_setpoint" in html
         assert "remote-offset-line" in html
         # the #402 comparison is kept for a real disagreement

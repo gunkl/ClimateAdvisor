@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.60] — 2026-12-18
+
+### Added
+- **#1939: a Room steering card on the Status tab.** When rooms can steer the thermostat, the readings row shows who steers it now: the rooms by name (for example "Living room, Kitchen"), the bedroom during sleep, the main sensor when no room counts right now, or Paused with the reason in plain words. The line under it shows how hard it pushes (red ▲ warmer, blue ▼ cooler) and the rooms' reading against their target, or until when the bedroom steers. A blue bar on the left marks it while rooms or the bedroom steer. Zones without steering rooms do not show the card.
+- **The cards are links.** Click (or tab to and press Enter on) a Status card to open the section with its details: the thermostat card opens How it ran, Outdoor opens Prediction accuracy, Today and Occupancy open Days, Room steering opens Rooms, Doors & windows · Fan opens the Debug event log showing door, window and fan events, CA next opens the plan, and For you opens where its advice comes from. The Analysis summary tiles work the same way (Manual changes opens the event log showing manual changes). The section opens, scrolls into view and flashes briefly; Back returns to the Status tab where you were. A small arrow in each card's corner shows it is a link.
+
+### Changed
+- **Shorter Status cards.** The thermostat card no longer repeats what the Room steering card and CA next show, the Outdoor card says "Forecast 41.7°F · corrected 39.9°F" on one line, and the Today, fan and Promises missed lines are shorter. A sensor that is not responding is told once, in the banner at the top.
+
 ## [1.0.59] — 2026-12-17
 
 ### Fixed

@@ -18,7 +18,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 | Temperature forecast | Status |
 |---|---|
-| ![3-day temperature chart: the indoor reading, the prediction for the next 24 hours, the comfort band and target, outdoor temperature, and strips for heating and open windows](docs/screenshots/forecast_3d.png) | ![Status tab: what to do now, Climate Advisor's next step, the thermostat, outdoor, day type, doors and windows, occupancy and comfort score, and the temperature chart](docs/screenshots/status.png) |
+| ![3-day temperature chart: the indoor reading, the prediction for the next 24 hours, the comfort band and target, outdoor temperature, and strips for heating and open windows](docs/screenshots/forecast_3d.png) | ![Status tab: what to do now, Climate Advisor's next step, the thermostat, outdoor, day type, which rooms steer the thermostat, doors and windows, occupancy and comfort score, and the temperature chart](docs/screenshots/status.png) |
 
 | 24-hour view | Analysis |
 |---|---|

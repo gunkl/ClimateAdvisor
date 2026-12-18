@@ -855,6 +855,11 @@ def status():
             "unit": UNIT,
             "text": None,
         },
+        # Issue #1939: the Room steering card, from the real shaping of the Rooms payload's steering_now (daytime: the
+        # living room and kitchen steer)
+        "steering": rb.status_steering(
+            ROOMS_PAYLOAD["steering_now"], {r["id"]: r["name"] for r in ROOMS}, ROOMS_PAYLOAD["wake_time"]
+        ),
         "nat_vent_active": False,
         "nat_vent_ac_assist": False,
         "nat_vent_target": None,

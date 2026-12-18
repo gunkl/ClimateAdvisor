@@ -29,15 +29,33 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers import translation
 from homeassistant.helpers.llm import LLMContext, Tool, ToolAnnotations, ToolInput, ToolResult
 
+from . import api, config_flow, entity_health, forecast_source, i18n, room_balance, room_targets, zone_registry
 from . import assistant_helper as ah
-from . import config_flow, entity_health, forecast_source, room_targets, zone_registry
 from .blower_learning import WOULD_HELP_KEY
-from .const import DOMAIN
+from .const import (
+    ATTR_FORECAST_HIGH_TOMORROW,
+    ATTR_FORECAST_LOW_TOMORROW,
+    ATTR_LEARNING_SUGGESTIONS,
+    CONF_FIREPLACE_ROOM_SENSOR,
+    CONF_SECOND_CLIMATE_ENTITY,
+    DOMAIN,
+)
 from .fan_mode_resolver import resolve_fan_mode_command
 from .indoor_temp import forced_air_thermostats
-from .rooms import stored_rooms
+from .learning_exclusion import (
+    REASON_FIREPLACE,
+    REASON_LEARNING_OFF,
+    REASON_PAUSED,
+    REASON_RECAL,
+    REASON_SECOND_SOURCE,
+)
+from .room_steering_live import STEERING_REASONS
+from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
+from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .setpoint_combinations import SETPOINT_FIELDS
+from .source_router import second_source_of
 from .temperature import display_temp
+from .ventilation import ventilation_configured, ventilation_fractions
 
 if TYPE_CHECKING:
     import probatio as vol
@@ -56,7 +74,8 @@ _ZONE_PARAM = vol.Optional(
 )
 
 PROMPT_ASSIST = (
-    "When asked what a Climate Advisor zone's heating or cooling is doing, or why, call climate_advisor__describe_zone."
+    "When asked what a Climate Advisor zone's heating or cooling is doing, or why, or what its plan for today is, "
+    "call climate_advisor__describe_zone."
 )
 PROMPT_ADMIN = (
     PROMPT_ASSIST + " When asked whether Climate Advisor is set up right, or why it is not working, call "
@@ -386,8 +405,9 @@ def _text(value: Any) -> str | None:
     return text or None
 
 
-def _describe(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
-    """What the zone is doing and why, from what Climate Advisor already publishes."""
+def _describe(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """What the zone is doing and why, from what Climate Advisor already publishes. ``texts``: Climate Advisor's
+    English entity translations (the Windows recommended reasons, the heat source names)."""
     config = entry.data
     climate = config.get("climate_entity")
     out: dict[str, Any] = {"zone": entry.title, "entry_id": entry.entry_id, "thermostat": climate}
@@ -434,6 +454,8 @@ def _describe(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
         ("aiming_for", "effective_target_temp"),
         ("forecast_high_today", "forecast_high"),
         ("forecast_low_today", "forecast_low"),
+        ("forecast_high_tomorrow", ATTR_FORECAST_HIGH_TOMORROW),
+        ("forecast_low_tomorrow", ATTR_FORECAST_LOW_TOMORROW),
     ):
         value = data.get(field)
         if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -454,13 +476,15 @@ def _describe(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
         hold = hold_fn() if callable(hold_fn) else None
     except Exception:  # noqa: BLE001 - a description never fails on one field
         hold = None
-    if isinstance(hold, dict) and isinstance(hold.get("text"), str) and hold["text"]:
-        holds.append(hold["text"])
+    if (hold_text := _hold_text_en(hold)) is not None:
+        holds.append(hold_text)
     if holds:
         out["holds"] = holds
+    out.update(_plan_today(coordinator))
     blower = _blower_balancing(hass, entry, coordinator)
     if blower is not None:
         out["blower_balancing"] = blower
+    out.update(_feature_states(hass, entry, coordinator, data, texts or {}))
     if data.get("entity_health_issues"):
         out["note"] = "Some configured entities are missing or unavailable; an admin can ask to check the setup."
     return out
@@ -480,6 +504,206 @@ def _blower_balancing(hass: HomeAssistant, entry: ConfigEntry, coordinator: Any)
     return ah.blower_balancing_summary(view, signal)
 
 
+# Issue #1943: describe_zone's plan for today and each configured feature's live state. Every read is tolerant (a
+# description never fails on one field) and each feature's field is left out when the zone does not use it.
+
+PLAN_TODAY_MAX_LINES = 12  # the briefing's operations list is short already; a cap keeps an odd day's answer small
+_ENTITY_PREFIX = f"{ah.DOMAIN_PREFIX}entity."
+_WINDOW_REASON_OF_BLOCK = {"humid_air": "humid_outside", "outdoor_air": "outdoor_air"}  # outdoor_air_blocks() codes
+_WHO_STEERS = {
+    room_balance.WHO_ROOMS: "rooms",
+    room_balance.WHO_BEDROOM: "bedroom sensor",
+    room_balance.WHO_REMOTE: "remote sensor",
+    room_balance.WHO_MAIN: "main sensor",
+    room_balance.WHO_AWAY: "nobody: away setback",
+}
+_NOT_LEARNING_BECAUSE = {
+    REASON_PAUSED: "the Thermal learning switch is off, or was turned back on a short while ago",
+    REASON_LEARNING_OFF: "learning is turned off in Settings",
+    REASON_RECAL: "the thermostat is recalibrating",
+    REASON_SECOND_SOURCE: "the second heat source is running",
+    REASON_FIREPLACE: "the fireplace is burning, or its heat still lingers",
+}
+
+
+def _read(obj: Any, name: str, *args: Any, **kwargs: Any) -> Any:
+    """``obj.name(*args, **kwargs)``, or None when it is missing or fails (a description never fails on one field)."""
+    fn = getattr(obj, name, None)
+    if not callable(fn):
+        return None
+    try:
+        return fn(*args, **kwargs)
+    except Exception:  # noqa: BLE001 - a description never fails on one field
+        _LOGGER.debug("describe_zone: %s unavailable", name, exc_info=True)
+        return None
+
+
+def _hold_text_en(hold: Any) -> str | None:
+    """The hold sentence in English (its message when the payload carries one: ``text`` is in Home Assistant's
+    language), else ``text``; None without a hold."""
+    if not isinstance(hold, dict):
+        return None
+    wire = hold.get("text_msg")
+    if isinstance(wire, Mapping):
+        try:
+            text = i18n.render_en(i18n.Msg.from_wire(wire))
+        except Exception:  # noqa: BLE001 - fall back to the payload's own text
+            text = ""
+        if text:
+            return text
+    plain = hold.get("text")
+    return plain if isinstance(plain, str) and plain else None
+
+
+def _plan_today(coordinator: Any) -> dict[str, Any]:
+    """``plan_today`` (the briefing's operations list, in English, without bullets, capped) and ``briefing`` (today's
+    short daily briefing, English); each left out when there is none yet."""
+    out: dict[str, Any] = {}
+    lines = _read(coordinator, "timeline_operations_lines", lang=i18n.DEFAULT_LANGUAGE)
+    if isinstance(lines, list):
+        plan = [text for line in lines if (text := str(line).strip().lstrip("•").strip())]
+        if plan:
+            out["plan_today"] = plan[:PLAN_TODAY_MAX_LINES]
+    briefing = _read(coordinator, "briefing_short_en")
+    if isinstance(briefing, str) and briefing.strip():
+        out["briefing"] = briefing.strip()
+    return out
+
+
+def _entity_text(texts: Mapping[str, str], path: str, code: str) -> str:
+    """An entity translation's English text (``entity.<path>.<code>``), or the code itself."""
+    return texts.get(f"{_ENTITY_PREFIX}{path}.{code}") or code
+
+
+def _feature_states(
+    hass: HomeAssistant, entry: ConfigEntry, coordinator: Any, data: Mapping[str, Any], texts: Mapping[str, str]
+) -> dict[str, Any]:
+    """Each configured feature's live state (Issue #1943 step 4), from the coordinator's own status views."""
+    config = entry.data
+    out: dict[str, Any] = {}
+    if (fireplace := _fireplace(coordinator, config)) is not None:
+        out["fireplace"] = fireplace
+    if (steering := _steering(coordinator, config)) is not None:
+        out["steering"] = steering
+    blocks = _read(coordinator, "outdoor_air_blocks")
+    if isinstance(blocks, list) and blocks:
+        reason_path = "binary_sensor.windows_recommended.state_attributes.reason.state"
+        out["outdoor_air_blocked_by"] = [
+            _entity_text(texts, reason_path, _WINDOW_REASON_OF_BLOCK.get(str(b), str(b))) for b in blocks
+        ]
+    held = _read(coordinator, "nat_vent_fan_held")
+    if isinstance(held, str) and held:
+        out["fan_held"] = i18n.render_en(i18n.Msg(f"dashboard.status.fan_held_{held}", name="The whole-house fan"))
+    climate = config.get("climate_entity")
+    second = second_source_of(config, climate if isinstance(climate, str) else "", CONF_SECOND_CLIMATE_ENTITY)
+    if second is not None:
+        use = _read(coordinator, "heat_source_setting")
+        out["heat_source"] = {
+            "use": _entity_text(texts, "select.heat_source.state", str(use)) if use else None,
+            "second_thermostat": second,
+        }
+    if ventilation_configured(config):
+        out["ventilator"] = _ventilator(hass, coordinator, config, texts)
+    if config.get("sleep_indoor_temp_entity"):
+        out["bedroom_sensor_in_charge"] = data.get("sleep_indoor_sensor_active") is True
+    out["learning"] = _learning(coordinator, data)
+    return out
+
+
+def _fireplace(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The fireplace (``coordinator.fireplace_status``): burning, holding the heating, spreading its heat, the fire
+    room; None without a fireplace."""
+    status = _read(coordinator, "fireplace_status")
+    if not isinstance(status, dict):
+        return None
+    on = status.get("on") is True
+    out: dict[str, Any] = {"burning": on, "holds_heating": status.get("hold") is True}
+    if on:
+        out["effect"] = i18n.render_en(
+            i18n.Msg("dashboard.status.fireplace_on", whf="yes" if status.get("whf") else "no")
+        )
+    if status.get("hold") is True and status.get("held") is not None:
+        out["heating_held_at"] = status["held"]
+    if status.get("circulating") is True:
+        out["blower_spreading_heat"] = True
+    room = fire_room(stored_rooms(config), config.get(CONF_FIREPLACE_ROOM_SENSOR))
+    if room is not None:
+        out["fire_room"] = str(room.get("name", ""))
+    if status.get("room") is not None:
+        out["fire_room_temperature"] = status["room"]
+    if status.get("signal_unavailable") is True:
+        out["signal_unavailable"] = True
+    return out
+
+
+def _steering(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Who steers the thermostat now: the Rooms payload's ``steering_now`` (``room_balance.steering_now``, the same
+    inputs, so the assistant, the Rooms card and the Status card agree), with room names and the reason in English;
+    None when no room steers and no sensor steers now."""
+    cards = api._steering_card_inputs(coordinator)  # noqa: SLF001 - the Rooms payload's own reader, shared
+    wake = normalize_schedule_time(schedule_time(config, CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES[CONF_WAKE_TIME]))
+    try:
+        inputs = api._steering_now_inputs(coordinator, cards, wake)  # noqa: SLF001 - shared with the Rooms payload
+        now = room_balance.steering_now(inputs, str(config.get("temp_unit", "fahrenheit")))
+    except Exception:  # noqa: BLE001 - a description never fails on one field
+        _LOGGER.debug("describe_zone: steering unavailable", exc_info=True)
+        return None
+    who = str(now.get("who"))
+    if cards is None and who not in (room_balance.WHO_ROOMS, room_balance.WHO_BEDROOM, room_balance.WHO_REMOTE):
+        return None
+    names = {str(r["id"]): str(r.get("name", "")) for r in stored_rooms(config)}
+    names.setdefault(BEDROOM_SENSOR_STEER_ID, "bedroom sensor")
+    out: dict[str, Any] = {"who_steers": _WHO_STEERS.get(who, who)}
+    if now.get("room_ids"):
+        out["rooms"] = [names.get(str(i), str(i)) for i in now["room_ids"]]
+    for key, field in (
+        ("push", "push"),
+        ("thermostat_set_to", "setting"),
+        ("reading", "reading"),
+        ("held_to", "target"),
+        ("until", "until"),
+    ):
+        if now.get(field) is not None:
+            out[key] = now[field]
+    reason = now.get("reason")
+    if isinstance(reason, str) and reason in STEERING_REASONS:
+        out["rooms_not_steering_because"] = i18n.render_en(i18n.Msg(f"dashboard.rooms.steer.reason.{reason}"))
+    return out
+
+
+def _ventilator(
+    hass: HomeAssistant, coordinator: Any, config: Mapping[str, Any], texts: Mapping[str, str]
+) -> dict[str, Any]:
+    """The ventilator (ERV / HRV): running, in outdoor-air (bypass) mode, and whether outdoor-air ventilation is
+    recommended now (``coordinator.ventilation_recommendation``, the sensor's answer) with why."""
+    recovery, outdoor_air = ventilation_fractions(hass.states.get, config)
+    out: dict[str, Any] = {"running": recovery > 0 or outdoor_air > 0, "outdoor_air_mode": outdoor_air > 0}
+    rec = _read(coordinator, "ventilation_recommendation")
+    if rec is not None and isinstance(getattr(rec, "on", None), bool):
+        out["outdoor_air_recommended"] = rec.on
+        path = "binary_sensor.ventilation_recommended.state_attributes.reason.state"
+        out["why"] = _entity_text(texts, path, str(rec.reason))
+        for key in ("next_start", "next_stop"):
+            if isinstance(when := getattr(rec, key, None), datetime):
+                out[key] = when.isoformat()
+    return out
+
+
+def _learning(coordinator: Any, data: Mapping[str, Any]) -> dict[str, Any]:
+    """Learning: the Thermal learning switch, whether it learns now (and why not), and the pending suggestions."""
+    out: dict[str, Any] = {}
+    status = _read(coordinator, "thermal_learning_status")
+    if isinstance(status, dict):
+        out["thermal_learning_switch"] = "on" if status.get("switch_on") else "off"
+        reasons = [str(r) for r in status.get("reasons") or []]
+        out["learning_now"] = not reasons
+        if reasons:
+            out["not_learning_because"] = [_NOT_LEARNING_BECAUSE.get(r, r) for r in reasons]
+    suggestions = data.get(ATTR_LEARNING_SUGGESTIONS)
+    out["pending_suggestions"] = len(suggestions) if isinstance(suggestions, list) else 0
+    return out
+
+
 class DescribeZoneTool(Tool):
     """Says what a zone is doing now and why."""
 
@@ -488,8 +712,9 @@ class DescribeZoneTool(Tool):
     description = (
         "Describe what a Climate Advisor zone is doing now and why: its status, heating or cooling mode, the "
         "temperature it is aiming for, the indoor and outdoor temperature, the day type, occupancy, any pause, "
-        "hold or manual override with its reason, and whether it runs the furnace blower to even out the rooms. "
-        "Changes nothing."
+        "hold or manual override with its reason, whether it runs the furnace blower to even out the rooms, today's "
+        "plan and short briefing, tomorrow's forecast, and the live state of each feature the zone uses (fireplace, "
+        "room steering, outdoor air blocks, heat source, ventilator, bedroom sensor, learning). Changes nothing."
     )
     annotations = READ_ONLY
     integration = DOMAIN
@@ -513,7 +738,8 @@ class DescribeZoneTool(Tool):
         visible = [e for e in (picked or []) if self._visible(hass, llm_context, e)]
         if zone and not visible:
             return _unknown_zone(hass, str(zone)) if picked is None else _error(f"Zone {zone!r} is not available.")
-        return ToolResult(data=_scrubbed(hass, {"zones": [_describe(hass, entry) for entry in visible]}))
+        texts = await _texts(hass, i18n.DEFAULT_LANGUAGE, "entity")
+        return ToolResult(data=_scrubbed(hass, {"zones": [_describe(hass, entry, texts) for entry in visible]}))
 
 
 # --------------------------------------------------------------------------------------------------------------------

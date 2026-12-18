@@ -1,0 +1,142 @@
+name: Docs refresh after a release
+
+# Each night: if a release or pre-release has been published since the docs were last refreshed
+# (docs/docs-refresh.json), Claude brings the README and user docs up to date with what it delivers, the Rooms
+# screenshot is regenerated from the current dashboard, and the changes come as ONE pull request for the owner to
+# merge. No new release since the last refresh, or a refresh PR already open: the job stops after one API check.
+# Run by hand (Actions -> Docs refresh after a release -> Run) with an optional tag to redo a release.
+
+on:
+  schedule:
+    - cron: "17 11 * * *" # 11:17 UTC (early morning in the US, outside the busy hours)
+  workflow_dispatch:
+    inputs:
+      force_tag:
+        description: "Refresh for this release tag even if it was already covered (e.g. v1.0.58)"
+        required: false
+        default: ""
+
+concurrency:
+  group: docs-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false # the agent pushes with the action's own app token
+
+      - name: Is there a release the docs don't cover yet?
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          FORCE_TAG: ${{ inputs.force_tag }}
+        run: python3 .github/scripts/docs_refresh_check.py
+
+      - name: Set up uv (uv reads the Python version from .python-version)
+        if: ${{ steps.check.outputs.should_run == 'true' }}
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install the test environment
+        if: ${{ steps.check.outputs.should_run == 'true' }}
+        run: uv sync --locked --only-group test
+
+      - name: Set up Node
+        if: ${{ steps.check.outputs.should_run == 'true' }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.12.0
+
+      # The Rooms screenshot is made from a made-up house (tools/docs_screenshots/), never real data, with the
+      # dashboard code of this release, so it always matches what people install. playwright-core (no browser
+      # download) drives the Chrome the runner already has, as in validate.yml.
+      - name: Regenerate the Rooms screenshot
+        if: ${{ steps.check.outputs.should_run == 'true' }}
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright-core@1.57.0
+          uv run python tools/docs_screenshots/rooms_payload.py "$RUNNER_TEMP/rooms.json"
+          CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \
+            node tools/docs_screenshots/shoot_rooms.cjs custom_components/climate_advisor/frontend \
+            "$RUNNER_TEMP/rooms.json" docs/screenshots/rooms.png
+          git status --short docs/screenshots/
+
+      # The inputs are the owner's own release notes, main's history and main's files: nothing a stranger writes.
+      - name: Update the docs and open a pull request
+        id: claude
+        if: ${{ steps.check.outputs.should_run == 'true' }}
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          # Workload identity federation (see claude.yml): no stored Claude credential.
+          anthropic_federation_rule_id: fdrl_01P4ZqjLfXnfTiQVQihCUZAd
+          anthropic_organization_id: 57f44af8-9979-4335-97d0-0230a761ca09
+          anthropic_service_account_id: svac_01217po5WfFdad84kSxqXQbc
+          anthropic_workspace_id: wrkspc_01BEPQrHwk2aMtjxDxxm3f82
+          claude_args: >-
+            --max-turns 120
+            --permission-mode default
+            --allowedTools "Bash(gh release view:*),Bash(gh pr create:*),Bash(git:*),Bash(uv:*),Bash(python3:*),Bash(grep:*),Bash(sed:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Read,Edit,Write,Glob,Grep"
+          prompt: |
+            You are refreshing Climate Advisor's README and user docs (${{ github.repository }}) for release
+            ${{ steps.check.outputs.tag }}. The docs were last refreshed for "${{ steps.check.outputs.previous }}"
+            (empty: unknown; then use the previous published release from `gh release view`).
+
+            1. Work on a new branch `docs/refresh-${{ steps.check.outputs.tag }}` from main.
+            2. Find what changed for people at home: `gh release view <tag>` for this release and every release
+               between the two; `git log --oneline <previous>..<tag>`; CHANGELOG.md for those versions. Release
+               notes are written by the owner and are the best summary.
+            3. Update README.md and the user docs in docs/ so they describe what the product does now. Follow
+               claude.md's section "Writing release notes, the README and replies to users": crisp, concise,
+               marketing-centric; say what it delivers; no technical detail that the linked docs already cover; no
+               jargon; never mention bugs that were fixed; no version history in the README. Edit, don't rewrite:
+               keep the structure and sections, touch only what is out of date or missing.
+            4. Check these items that go out of date release after release, and fix any that are wrong:
+               - the README sentence counting each zone's entities, against the entity platforms in
+                 custom_components/climate_advisor/ (sensor.py, binary_sensor.py, switch.py, time.py, number.py,
+                 ...), and the README's entity tables;
+               - the minimum Home Assistant version in the README against hacs.json;
+               - the README's services table against services.yaml;
+               - the README's links to release notes and guides (no dead anchors: headings in docs/ must exist);
+               - counts the README states (rooms per zone, languages in custom_components/climate_advisor/translations/);
+               - docs/promotion/*.md feature lists;
+               - the docs index (docs/00-PROJECT-INSTRUCTIONS*) lists every user doc in docs/.
+            5. Screenshots: docs/screenshots/rooms.png was regenerated by the workflow; keep it if it changed. The
+               other screenshots need a live Home Assistant and cannot be made here: if one shows something this
+               release changed, list it in the PR body under "Screenshots to retake" instead of editing it.
+            6. Set "covered_release" in docs/docs-refresh.json to "${{ steps.check.outputs.tag }}".
+            7. Check: `uv run python tools/validate.py` and
+               `uv run python -m pytest -q -p no:cacheprovider tests/test_docs_configuration_parameters.py tests/test_readme_gold_docs_1649.py`
+               must pass. Docs-only change: do not bump the version, CHANGELOG or fix_history.
+            8. Commit, push the branch and open ONE pull request with `gh pr create --base main`, titled
+               "Docs: refresh for ${{ steps.check.outputs.tag }}", whose body lists what changed in the docs (one
+               line each), the dated items you checked and their result, and any screenshots to retake.
+               If nothing in the docs needed changing, still open the PR with only docs/docs-refresh.json (and
+               rooms.png if it changed) and say so.
+
+            Hard rules: NO AI attribution anywhere (no "Co-Authored-By", no "Generated with Claude Code", no
+            session links). Never touch code under custom_components/ or tests/. Never merge, approve, push to main
+            or create releases. Never print or read secrets.
+
+      # The action hides Claude's output on a public repo; say why a run failed (Issue #1625 pattern).
+      - name: Report what the agent was refused
+        if: ${{ always() && steps.check.outputs.should_run == 'true' }}
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: python3 .github/scripts/autodiag_failure.py --denials || true
+
+      - name: Report why the refresh could not run
+        if: ${{ failure() && steps.check.outputs.should_run == 'true' }}
+        env:
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: python3 .github/scripts/autodiag_failure.py > /dev/null

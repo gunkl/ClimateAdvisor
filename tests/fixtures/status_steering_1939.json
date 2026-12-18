@@ -1,0 +1,131 @@
+{
+ "version": "1.0.59",
+ "language": "en",
+ "day_type": "cold",
+ "trend_direction": "cooling",
+ "trend_magnitude": 2.6,
+ "hvac_mode": "heat",
+ "hvac_action": "idle",
+ "hvac_runtime_today": 455.0,
+ "current_setpoint": 69.5,
+ "target_temp_low": null,
+ "target_temp_high": null,
+ "indoor_temp": 69.9,
+ "indoor_sensors_now": {
+  "sensor.thermostat": 69.9
+ },
+ "indoor_sensors_meta": [
+  {
+   "id": "sensor.thermostat",
+   "name": "Hallway",
+   "role": "thermostat",
+   "role_code": "thermostat",
+   "primary": true
+  }
+ ],
+ "indoor_sensors_now_at": "2026-01-15T22:00:00+00:00",
+ "weather_service_now": 41.7,
+ "sleep_indoor_sensor_active": false,
+ "outdoor_temp": 39.7,
+ "unit": "fahrenheit",
+ "automation_status": "active",
+ "status_code": "active",
+ "invariant_violations": [],
+ "promise_summary": {
+  "promises": [],
+  "total_hits": 0,
+  "misses": []
+ },
+ "hvac_control_issues": [],
+ "entity_health_issues": [],
+ "compliance_score": 0.96,
+ "next_action": "Keep windows closed to hold heat — outdoor (40°F) would cool the house below its 68°F floor.",
+ "next_action_code": "keep_closed_hold_heat",
+ "next_automation_action": "Bedtime — heat setback to 65°F",
+ "next_automation_time": "10:00 PM",
+ "automation_enabled": true,
+ "occupancy_mode": "home",
+ "fan_status": "disabled",
+ "fan_status_code": "disabled",
+ "whf_status": null,
+ "hvac_fan_status": null,
+ "contact_status": "all closed",
+ "contact_status_code": "all_closed",
+ "contact_sensors": [
+  {
+   "entity_id": "binary_sensor.front_door",
+   "friendly_name": "Front door",
+   "open": false,
+   "unreadable": false,
+   "last_reading": "closed",
+   "treated_as": "closed"
+  },
+  {
+   "entity_id": "binary_sensor.back_door",
+   "friendly_name": "Back door",
+   "open": false,
+   "unreadable": false,
+   "last_reading": "closed",
+   "treated_as": "closed"
+  },
+  {
+   "entity_id": "binary_sensor.windows",
+   "friendly_name": "Windows",
+   "open": false,
+   "unreadable": false,
+   "last_reading": "closed",
+   "treated_as": "closed"
+  }
+ ],
+ "manual_override_active": false,
+ "fan_override_active": false,
+ "grace_active": false,
+ "fan_off_hold_active": false,
+ "fan_remote_timer_hours": null,
+ "fan_remote_timer_ends": null,
+ "fan_remote_speed": null,
+ "paused_by_door": false,
+ "pause_suppressed_classification": false,
+ "pause_suppressed_classification_text": null,
+ "ca_target_heat": 68.0,
+ "ca_target_cool": 74.0,
+ "humid_air_guard": null,
+ "outdoor_air_block": null,
+ "remote_offset": {
+  "state": "active",
+  "mode": "heat",
+  "comfort_target": 68.0,
+  "commanded": 69.5,
+  "offset_applied_f": 1.5,
+  "offset_active": true,
+  "expected_setpoint": 69.5,
+  "unit": "fahrenheit",
+  "text": null
+ },
+ "steering": {
+  "state": "rooms",
+  "rooms": [
+   "Living room",
+   "Kitchen"
+  ],
+  "push": 1.5,
+  "reading": 67.4,
+  "target": 68.0,
+  "until": null,
+  "reason": null
+ },
+ "nat_vent_active": false,
+ "nat_vent_ac_assist": false,
+ "nat_vent_target": null,
+ "nat_vent_on_threshold": null,
+ "nat_vent_off_threshold": null,
+ "pre_cool_status": null,
+ "coordinator_healthy": true,
+ "zone_count": 1,
+ "zones": [
+  {
+   "entry_id": "main_floor",
+   "title": "Main floor"
+  }
+ ]
+}

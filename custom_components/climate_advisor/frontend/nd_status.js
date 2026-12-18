@@ -10,6 +10,10 @@
      - "Next 24 hours": the operation timeline's steps (chart_v2.js renderPlanList), with the nat-vent cycling range;
      - "Tonight in the bedroom" on GET /api/climate_advisor/night_strategy (nd_night_card.js);
      - the briefing, collapsed, with Regenerate and Send.
+   Issue #1939: the Room steering card (who steers the thermostat now, from the status payload's `steering`), and
+   every summary card with a detail section elsewhere is one link to it (ND.cardLink); the chart, Next 24 hours and
+   Tonight in the bedroom stay plain. Each card is a reading plus one or two short lines, and never repeats what
+   another card shows.
    Banners, the health line and the Actions menu are in nd_core.js. Everything here is display only. */
 (function () {
   'use strict';
@@ -61,20 +65,18 @@
   function t(key, params) { return ND.t(S + key, params); }
   function num(v, max) { return CAI18N.fmt.number(Number(v), { maximumFractionDigits: max == null ? 1 : max, useGrouping: false }); }
   function cap(s) { s = String(s == null ? '' : s); return s.charAt(0).toUpperCase() + s.slice(1); }
-  // A backend code word (day type, occupancy, treated-as) as a catalog word; an unlisted one is shown as sent.
+  // A backend code word (day type, occupancy) as a catalog word; an unlisted one is shown as sent.
   function word(group, code, fallbackCap) {
     if (code === 'unknown') return ND.t('common.unknown');
     var k = S + group + '_' + String(code == null ? '' : code).toLowerCase().replace(/[^a-z0-9]+/g, '_');
     if (code != null && code !== '' && CAI18N.has(k)) return ND.t(k);
     return fallbackCap ? cap(code) : String(code == null ? '' : code);
   }
-  // Two readings, worded as a difference: "The weather service says 54.0°F, 6.2° warmer than your outdoor sensor". Both values
-  // are already in the display unit, so the gap needs no conversion (a gap never takes the −32 offset). Under half a
-  // degree it "matches". who / yourName are phrases (catalog messages at the call site).
-  function saysVs(who, theirs, yours, u, yourName) {
-    var gap = Math.round((theirs - yours) * 10) / 10, mag = Math.abs(gap);
-    return t(mag < 0.5 ? 'says_matches' : gap > 0 ? 'says_warmer' : 'says_cooler',
-      { who: who, theirs: ND.num(theirs, 1) + u, name: yourName, gap: ND.num(mag, 1) });
+  // Issue #1939: the outdoor card's one line, "Forecast 41.7°F · corrected 39.9°F" (the corrected figure once the
+  // Standard model (v4) is shown). Both values are already in the display unit.
+  function forecastLine(svc, corr, u) {
+    return t('outdoor_forecast', { forecast: ND.num(svc, 1) + u, has_corrected: corr != null ? 'yes' : 'no',
+      corrected: corr != null ? ND.num(corr, 1) + u : '' });
   }
   // Tomorrow against today (the classifier's trend: a gap, never a reading). The sideways arrow mirrors in RTL.
   function trendWords(dir, mag) {
@@ -174,11 +176,80 @@
     if (d.fan_remote_speed != null) out += '<div class="n">' + ND.iso(t('fan_remote_speed', { speed: word('fan_speed', d.fan_remote_speed) })) + '</div>';
     return out;
   }
-  ND.statusWords = { saysVs: saysVs, trendWords: trendWords, automationPhrase: automationPhrase, fanSentence: fanSentence, hvacSentence: hvacSentence };
-  // label is plain text (escaped here); value and notes are trusted HTML built by the callers.
-  function tile(id, label, value, notes, title) {
-    return '<div class="tile" id="' + id + '"' + (title ? ' title="' + esc(title) + '"' : '') + '><div class="l" title="' + esc(label) + '">' + esc(label) + '</div><div class="v">' + value + '</div>' + (notes || '') + '</div>';
+  // ---------- the Room steering card (Issue #1939) ----------
+  // Who steers the thermostat now, from the status payload's `steering` ({state, rooms, push, reading, target, until,
+  // reason}; null when the zone has no room that can steer, and then there is no card). Returns plain text (tests read
+  // it): `value` the rooms' names, the bedroom, "Main sensor" or "Paused"; `push` {up, text} while rooms or the bedroom
+  // push the thermostat (▲ warmer, ▼ cooler); `line` the rooms' reading against their target, "during sleep, until
+  // 6:30 AM", or why the rooms do not steer (the Rooms section's own reasons, shortened where they are long).
+  var STEER_REASON = {
+    automation_off: 'dashboard.rooms.steer.reason.automation_off', observe_only: 'dashboard.rooms.steer.reason.observe_only',
+    thermostat_mode: 'dashboard.rooms.steer.reason.thermostat_mode', occupant_change: 'dashboard.rooms.steer.reason.occupant_change',
+    override: 'dashboard.rooms.steer.reason.override', away: 'dashboard.rooms.steer.reason.away',
+    door_window_pause: 'dashboard.rooms.steer.reason.door_window_pause', fan: 'dashboard.rooms.steer.reason.fan',
+    window_open: 'dashboard.rooms.steer.reason.window_open', debounce: 'dashboard.rooms.steer.reason.debounce',
+    fireplace: 'dashboard.rooms.steer.reason.fireplace', stand_down: 'dashboard.rooms.steer.reason.stand_down',
+    no_reading: 'dashboard.rooms.steer.reason.no_reading', ending: 'dashboard.rooms.steer.reason.ending',
+    bedroom_sensor: 'dashboard.rooms.steer.reason.bedroom_sensor', no_room_now: 'dashboard.rooms.steer.reason.no_room_now',
+    no_room_counts: 'dashboard.status.steer_reason_no_room_counts', starting: 'dashboard.status.steer_reason_starting',
+    fireplace_room: 'dashboard.status.steer_reason_fireplace_room'
+  };
+  function clockOf(hms) { // "06:30:00" (the zone's wake-up time) as a time of day in the viewer's format
+    var m = /^(\d{1,2}):(\d{2})/.exec(hms || '');
+    if (!m) return '';
+    var dt = new Date(); dt.setHours(+m[1], +m[2], 0, 0);
+    return CAI18N.fmt.time(dt);
   }
+  function steerWords(st, u) {
+    if (!st || !st.state) return null;
+    var on = st.state === 'rooms' || st.state === 'bedroom';
+    var names = (st.rooms || []).filter(Boolean);
+    var value = st.state === 'rooms' ? (names.length ? CAI18N.fmt.list(names, 'unit') : t('steer_rooms'))
+      : st.state === 'bedroom' ? (names[0] || t('steer_bedroom'))
+      : t(st.state === 'paused' ? 'steer_paused' : 'steer_main');
+    var push = null;
+    if (on && st.push != null && Math.round(Math.abs(st.push) * 10) !== 0) {
+      var up = st.push > 0;
+      push = { up: up, text: (up ? '+' : '−') + num(Math.abs(st.push), 1) + u };
+    }
+    var line = '';
+    if (st.state === 'rooms') {
+      if (st.reading != null && st.target != null) {
+        line = t('steer_rooms_line', { many: names.length > 1 ? 'yes' : 'no', reading: num(st.reading, 1) + u, target: num(st.target, 1) + u });
+      }
+    } else if (st.state === 'bedroom') {
+      var until = clockOf(st.until);
+      line = t('steer_bedroom_line', { has_until: until ? 'yes' : 'no', until: until });
+    } else if (st.reason) {
+      line = cap(ND.t(STEER_REASON[st.reason] || 'dashboard.rooms.steer.reason.stand_down'));
+    }
+    return { state: st.state, on: on, value: value, push: push, line: line };
+  }
+  function steerNote(sw) { // the card's line as HTML: the push in red ▲ / blue ▼, then the line
+    var push = sw.push ? '<span class="push ' + (sw.push.up ? 'up' : 'down') + '"><span aria-hidden="true">' + (sw.push.up ? '▲' : '▼') +
+      '</span> ' + ND.bdi(sw.push.text) + '<span class="sr-only"> ' + esc(t('steer_push_sr', { dir: sw.push.up ? 'up' : 'down' })) + '</span></span>' : '';
+    if (!push && !sw.line) return '';
+    return '<div class="n" id="status-steering-line">' + push + (push && sw.line ? ' · ' + ND.iso(sw.line) : ND.iso(cap(sw.line))) + '</div>';
+  }
+  ND.statusWords = { forecastLine: forecastLine, steerWords: steerWords, trendWords: trendWords, automationPhrase: automationPhrase, fanSentence: fanSentence, hvacSentence: hvacSentence };
+  // label is plain text (escaped here); value and notes are trusted HTML built by the callers. `link` ({tab, target,
+  // place[, filter]}): the card is one link to that section (Issue #1939, ND.cardLink); without it a plain card.
+  function tile(id, label, value, notes, title, link) {
+    var inner = '<div class="l" title="' + esc(label) + '">' + esc(label) + '</div><div class="v">' + value + '</div>' + (notes || '');
+    if (link) return ND.cardLink(Object.assign({ id: id, title: title, html: inner }, link));
+    return '<div class="tile" id="' + id + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + inner + '</div>';
+  }
+  // Where each card leads (Issue #1939): the section that has its detail.
+  function go(tab, target, placeKey, filter) { return { tab: tab, target: target, place: ND.t(placeKey), filter: filter }; }
+  var GO = {
+    ran: function () { return go('analysis', 'an-d-ran', 'dashboard.core.analysis_control'); },
+    acc: function () { return go('analysis', 'an-d-acc', 'dashboard.core.analysis_pa'); },
+    days: function () { return go('analysis', 'an-d-days', 'dashboard.core.analysis_days'); },
+    rooms: function () { return go('analysis', 'analysis-rooms', 'dashboard.rooms.title'); },
+    events: function () { return go('debug', 'debug-events', 'dashboard.core.debug_events', 'doors_fan'); },
+    plan: function () { return go('status', 'status-plan', 'dashboard.core.plan_title'); },
+    night: function () { return go('status', 'status-slot-night', 'dashboard.core.night_title'); }
+  };
   // A sensor's role: the backend's `role_msg` (status.sensor_role.*) in the viewer's language; `role_code` is thermostat |
   // finer_sensor | bedroom_sensor | room_sensor | ca_reading.
   function roleText(m) { return ND.text(m, 'role'); }
@@ -190,14 +261,20 @@
     var u = sym();
     function temp1(v) { return v != null ? ND.bdi(ND.num(v, 1) + u) : '—'; }
     var indoor = temp1(d.indoor_temp);
+    var sw = steerWords(d.steering, u);
+    // Issue #1939: the Room steering card says who steers and the push; the thermostat card no longer repeats the rooms'
+    // or the bedroom sensor's offset sentence (a remote main sensor's sentence stays: that card does not show it).
+    var ro = d.remote_offset, roShown = ro && ro.text && !(sw && (ro.context === 'rooms' || ro.context === 'sleep'));
     var hvacNote = '<div class="n" id="status-hvac-line">' + hvacSentence(d, u, true) + '</div>' +
-      (d.remote_offset && d.remote_offset.text ? '<div class="n remote-offset-line">' + esc(ND.text(d.remote_offset, 'text')) + '</div>' : '') +
+      (roShown ? '<div class="n remote-offset-line">' + esc(ND.text(d.remote_offset, 'text')) + '</div>' : '') +
       // Issue #1694: the humid-overcool sentence beside the remote loop's own (shown once when it is the only one)
       (d.remote_offset && d.remote_offset.overcool && d.remote_offset.overcool.text && d.remote_offset.overcool.text !== d.remote_offset.text
         ? '<div class="n overcool-line">' + esc(ND.text(d.remote_offset.overcool, 'text')) + '</div>' : '');
     // What is happening now, and why: the Status sentence rides on the hallway (thermostat) card. The header health
     // line only says whether automation is on; this says what it is doing (nat-vent, a grace period, a pause).
-    var statusLine = '<div class="n" id="status-automation-line">' + ND.iso(t('automation_line', { phrase: automationPhrase(d) })) + '</div>';
+    // Issue #1939: "following today's plan" is not said: CA next shows the plan's next step.
+    var following = /^active(?:_(?:away|vacation|guest))?$/.test(d.status_code || '');
+    var statusLine = following ? '' : '<div class="n" id="status-automation-line">' + ND.iso(t('automation_line', { phrase: automationPhrase(d) })) + '</div>';
     // Issue #1699: an outdoor lockout or the season setting takes a side away ("Cooling off: outdoor 3 °C (below 16 °C)").
     if (d.zone_lockout_status) statusLine += '<div class="n" id="status-zone-lockout">' + ND.iso(ND.text(d, 'zone_lockout_status')) + '</div>';
     // Issue #1676: the thermostat reads falsely high after a heating stop; say so, and which sensor CA reads meanwhile.
@@ -248,7 +325,7 @@
     var metas = sensorMetas(d, cd);
     if (!metas.length) {
       cards.push(tile('status-card-hallway', t('card_indoor_hvac'), indoor, hvacNote + statusLine +
-        (d.sleep_indoor_sensor_active ? '<div class="n" id="status-sleep-sensor">' + esc(t('reads_bedroom_sleep')) + '</div>' : '')));
+        (d.sleep_indoor_sensor_active && !sw ? '<div class="n" id="status-sleep-sensor">' + esc(t('reads_bedroom_sleep')) + '</div>' : ''), '', GO.ran()));
     } else {
       var holder = metas.filter(function (m) { return m.role_code === 'thermostat'; })[0] || metas.filter(function (m) { return m.primary; })[0] || metas[0];
       metas.forEach(function (m, i) {
@@ -256,48 +333,64 @@
         var reads = recal && recal.entity ? m.id === recal.entity
           : isBed ? !!d.sleep_indoor_sensor_active : (m.primary && !d.sleep_indoor_sensor_active);
         var id = m === holder ? 'status-card-hallway' : isBed ? 'status-card-bedroom' : 'status-card-sensor-' + i;
-        var note = (m === holder ? hvacNote + statusLine : '') +
+        // Issue #1939: which sensor Climate Advisor reads is the Room steering card's to say when the zone has one
+        var note = (m === holder ? hvacNote + statusLine : '') + (sw ? '' :
           (reads ? '<div class="n"' + (isBed ? ' id="status-sleep-sensor"' : '') + '>' + esc(t('reads_this_sensor')) + '</div>'
-            : isBed ? '<div class="n" id="status-sleep-sensor">' + esc(t('reads_in_sleep')) + '</div>' : '');
-        cards.push(tile(id, t('sensor_head', { name: m.name, role: roleText(m) }), temp1(r.temp), note, r.time ? t('logged_at', { time: ND.fmtTime(r.time) }) : ''));
+            : isBed ? '<div class="n" id="status-sleep-sensor">' + esc(t('reads_in_sleep')) + '</div>' : ''));
+        cards.push(tile(id, t('sensor_head', { name: m.name, role: roleText(m) }), temp1(r.temp), note,
+          r.time ? t('logged_at', { time: ND.fmtTime(r.time) }) : '', m === holder ? GO.ran() : null));
       });
     }
     // Outdoor sensor against the weather service (and the corrected forecast once v4 is shown).
     var svc = serviceFigure(d, cd), v4 = (cd || {}).v4 || {};
     var corr = v4.ready && v4.corrected_outdoor && v4.corrected_outdoor.future && v4.corrected_outdoor.future.length ? v4.corrected_outdoor.future[0].temp : null;
     var outNote = '';
-    if (svc != null && d.outdoor_temp != null) {
-      outNote += '<div class="n" id="status-outdoor-vs-service" title="' + esc(t('outdoor_vs_service_title')) + '">' + ND.iso(saysVs(t('the_weather_service'), svc, d.outdoor_temp, u, t('your_outdoor_sensor'))) + '</div>';
+    if (svc != null) { // Issue #1939: one short line (forecastLine)
+      outNote += '<div class="n" id="status-outdoor-forecast"' + (corr != null ? ' title="' + esc(t('corrected_title')) + '"' : '') + '>' + ND.iso(forecastLine(svc, corr, u)) + '</div>';
     }
-    if (corr != null) outNote += '<div class="n" title="' + esc(t('corrected_title')) + '">' + ND.iso(t('corrected_forecast', { temp: ND.num(corr, 1) + u })) + '</div>';
     // Issue #1691: while the humid-air guard blocks fan starts, say so (and the dew points) on the outdoor card.
     // Issue #1867: while the zone's "Outdoor air not suitable" entity is on, say so on the same card.
     if (d.outdoor_air_block && d.outdoor_air_block.text) outNote += '<div class="n" id="status-outdoor-air">' + esc(ND.text(d.outdoor_air_block, 'text')) + '</div>';
     if (d.humid_air_guard && d.humid_air_guard.text) outNote += '<div class="n" id="status-humid-air">' + esc(ND.text(d.humid_air_guard, 'text')) + '</div>';
-    cards.push(tile('status-card-outdoor', t('card_outdoor'), temp1(d.outdoor_temp), outNote));
+    cards.push(tile('status-card-outdoor', t('card_outdoor'), temp1(d.outdoor_temp), outNote, '', GO.acc()));
     // Today
     cards.push(tile('status-card-today', t('card_today'), esc(d.day_type ? word('day_type', d.day_type, true) : ND.t('common.unknown')),
       '<div class="n">' + ND.iso(trendWords(d.trend_direction, d.trend_magnitude)) + '</div>' +
-      (d.hvac_runtime_today != null ? '<div class="n">' + ND.iso(t('ran_today', { n: Math.round(d.hvac_runtime_today) })) + '</div>' : '')));
-    // Doors, windows and the fan
+      (d.hvac_runtime_today != null ? '<div class="n">' + ND.iso(t('ran_today', { n: Math.round(d.hvac_runtime_today) })) + '</div>' : ''), '', GO.days()));
+    // Room steering (Issue #1939): only for a zone with rooms that can steer
+    if (sw) cards.push(tile('status-card-steering', t('card_steering'), esc(sw.value), steerNote(sw), '', Object.assign(GO.rooms(), { cls: sw.on ? 'steer-on' : '' })));
+    // Doors, windows and the fan. A contact sensor that is not responding has its own banner (name, last reading, what
+    // it is treated as), so the card does not repeat it (Issue #1939).
     var hasContacts = d.contact_sensors && d.contact_sensors.length > 0;
     cards.push(tile('status-card-doors', t('card_doors_fan'),
-      hasContacts ? esc(cap(ND.text(d, 'contact_status') || ND.t('common.unknown'))) : esc(t('no_sensors')),
-      (hasContacts ? d.contact_sensors.filter(function (c) { return c.unreadable; }).map(function (c) {
-        return '<div class="n">' + ND.th(S + 'contact_not_responding', { name: c.friendly_name, last: c.last_reading ? word('treated', c.last_reading, false) : ND.t('dashboard.core.never'), treated: word('treated', c.treated_as, false) }) + '</div>';
-      }).join('') : '') + fanLines(d)));
+      hasContacts ? esc(cap(ND.text(d, 'contact_status') || ND.t('common.unknown'))) : esc(t('no_sensors')), fanLines(d), '', GO.events()));
     // Occupancy with the comfort score
     cards.push(tile('status-card-occupancy', t('card_occupancy'), esc(word('occupancy', d.occupancy_mode || 'home', true)),
-      '<div class="n">' + ND.iso(t('comfort_score', { score: Math.round((d.compliance_score || 0) * 100) / 100 })) + '</div>'));
-    grid.innerHTML = cards.join('');
+      '<div class="n">' + ND.iso(t('comfort_score', { score: Math.round((d.compliance_score || 0) * 100) / 100 })) + '</div>', '', GO.days()));
+    ND.setHtml(grid, cards.join(''));
   }
 
+  // Issue #1939: "For you" leads to where its advice comes from: window and door advice to Analysis › Days (the windows
+  // rows), the bedtime window advice to Tonight in the bedroom, anything else (comfortable, a time-of-use hold, waiting
+  // for the forecast) to Next 24 hours. "CA next" leads to Next 24 hours. Branches on the advice's code, never its text.
+  function forYouGo(code) {
+    code = String(code || '');
+    if (/before_bed|tonight/.test(code)) return GO.night();
+    if (/window|door|close_up|blinds|open|keep_closed|outdoor_not_cooler/.test(code)) return GO.days();
+    return GO.plan();
+  }
+  ND.statusForYouGo = forYouGo;
   function renderNext() {
-    var d = ND.status;
-    if (!d) return;
-    ND.$('status-for-you').textContent = ND.text(d, 'next_action') || t('none');
-    ND.$('status-ca-next').textContent = ND.text(d, 'next_automation_action') || t('none');
-    ND.$('status-ca-next-time').textContent = ND.text(d, 'next_automation_time') || '—';
+    var d = ND.status, host = ND.$('status-next');
+    if (!d || !host) return;
+    var forYou = ND.text(d, 'next_action') || t('none');
+    var caNext = ND.text(d, 'next_automation_action') || t('none');
+    var caTime = ND.text(d, 'next_automation_time') || '—';
+    ND.setHtml(host,
+      ND.cardLink(Object.assign({ id: 'status-for-you-card', html: '<div class="l">' + esc(ND.t('dashboard.core.for_you')) +
+        '</div><div class="v" id="status-for-you">' + esc(forYou) + '</div>' }, forYouGo(d.next_action_code))) +
+      ND.cardLink(Object.assign({ id: 'status-ca-next-card', html: '<div class="l">' + esc(ND.t('dashboard.core.ca_next')) +
+        '</div><div class="v" id="status-ca-next">' + esc(caNext) + '</div><div class="n" id="status-ca-next-time">' + esc(caTime) + '</div>' }, GO.plan())));
   }
 
   // ---------- plan list ----------

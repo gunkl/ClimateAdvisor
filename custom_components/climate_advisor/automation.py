@@ -3525,6 +3525,9 @@ class AutomationEngine:
         # Issue #1556/#1566: the coordinator's learned thermostat fan profile (``live_fan_profile`` over its profile
         # store); None on a bare engine (headless tools) = a name-only profile of the live fan_modes list.
         self._fan_profile_provider: Callable[[], FanProfile] | None = None
+        # Issue #1956: Climate Advisor's own latest heating stop on a radiator / underfloor zone (``record_ca_stop``),
+        # so the run observer tells it from the thermostat's own stop. None = none recorded.
+        self._ca_stop_mark: dict[str, Any] | None = None
 
         # Issue #899: away/vacation TOU pre-conditioning — the coordinator's live window
         # (_sync_tou_away_vacation_state(), each cycle), passed in with each decision's facts
@@ -9611,13 +9614,10 @@ class AutomationEngine:
         drop_at: datetime | None = None,
         predicted_at_drop_f: float | None = None,
     ) -> None:
-        """CA stopped the heating itself (``"ca_limiter"`` / ``"ca_early_stop"``): the run records learn the overshoot
-        correction and the early-stop share from it. Never raises."""
-        hooks = self._alpha_hooks()
-        if hooks is None:
-            return
+        """CA stopped the heating itself (``"ca_limiter"`` / ``"ca_early_stop"``): ``record_ca_stop`` (the run
+        observer learns the overshoot correction and the early-stop share from it). Never raises."""
         try:
-            hooks.record_stop(now, reason, drop_at=drop_at, predicted_at_drop_f=predicted_at_drop_f)
+            self.record_ca_stop(now, reason, drop_at=drop_at, predicted_at_drop_f=predicted_at_drop_f)
         except Exception:  # noqa: BLE001 - a run record never breaks a decision
             _LOGGER.debug("record_ca_stop failed", exc_info=True)
 
@@ -9907,6 +9907,48 @@ class AutomationEngine:
         except TypeError:
             return False
         return fresh and self._own_value_matches(commanded, float(setpoint_f))
+
+    def record_ca_stop(
+        self,
+        t: datetime | float,
+        reason: str,
+        *,
+        drop_at: datetime | float | None = None,
+        predicted_at_drop_f: float | None = None,
+    ) -> None:
+        """A writer of Climate Advisor's own heating stop on a radiator / underfloor zone says so (Issue #1956).
+
+        ``reason`` is ``"ca_early_stop"`` (the bedtime early stop) or ``"ca_limiter"`` (the overshoot limiter); call it
+        when the lowered setpoint is written. The run observer (``emitter_runs``) labels the next off edge within 15
+        minutes with it. For an early stop, ``drop_at`` (the scheduled drop, e.g. bedtime) and ``predicted_at_drop_f``
+        (the room the model expected there when stopping) let it measure the drop residual that steers the early-stop
+        fraction. Record only: nothing here changes what the engine does. An unknown reason is ignored."""
+        from .emitter_runs import CA_STOP_REASONS  # noqa: PLC0415 - keep the engine's import list unchanged
+
+        if reason not in CA_STOP_REASONS:
+            _LOGGER.debug("record_ca_stop: unknown reason %r ignored", reason)
+            return
+
+        def _ts(v: datetime | float | None) -> float | None:
+            if isinstance(v, datetime):
+                return v.timestamp()
+            return float(v) if isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) else None
+
+        at = _ts(t)
+        if at is None:
+            return
+        pred = predicted_at_drop_f
+        self._ca_stop_mark = {
+            "t": at,
+            "reason": reason,
+            "drop_at": _ts(drop_at),
+            "pred_f": float(pred) if isinstance(pred, int | float) and math.isfinite(pred) else None,
+        }
+
+    def ca_stop_mark(self) -> dict[str, Any] | None:
+        """Climate Advisor's latest own heating stop (``record_ca_stop``), or None. A copy."""
+        mark = getattr(self, "_ca_stop_mark", None)  # getattr: tests build engines via __new__
+        return dict(mark) if isinstance(mark, dict) else None
 
     def overcool_view(self) -> dict[str, Any] | None:
         """The overcool for Status, chart, AI and diagnostics (Issue #1694); None when it lowers nothing and the

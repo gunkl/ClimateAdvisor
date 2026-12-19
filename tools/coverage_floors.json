@@ -48,6 +48,7 @@
     "economizer_gate.py": 100.0,
     "economizer_lifecycle.py": 100.0,
     "emitter_archive.py": 98.5,
+    "emitter_runs.py": 98.5,
     "emitter_scores.py": 96.0,
     "emitter_shadow.py": 100.0,
     "engine_inputs.py": 95.9,

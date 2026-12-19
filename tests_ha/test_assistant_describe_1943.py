@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.climate_advisor import api, i18n, llm
 from custom_components.climate_advisor import assistant_helper as ah
 from custom_components.climate_advisor.ventilation_signal import VentilationRecommendation
+from custom_components.climate_advisor.whf_signal import WhfSignal
 from tests_ha.test_assistant_helper_1864 import DESCRIBE, _call, _house, _ours
 from tests_ha.test_fireplace_1545 import _START as _FIRE_START
 from tests_ha.test_room_steering_1353 import DOWN_A, DOWNSTAIRS, _room, _winter_house
@@ -37,6 +38,7 @@ FEATURE_FIELDS = (
     "steering",
     "outdoor_air_blocked_by",
     "fan_held",
+    "whole_house_fan_recommended",
     "heat_source",
     "ventilator",
     "bedroom_sensor_in_charge",
@@ -170,6 +172,9 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         heat_source_setting=lambda: "second",
         outdoor_air_blocks=lambda: ["humid_air", "outdoor_air"],
         nat_vent_fan_held=lambda: "humid_air",
+        whole_house_fan_recommendation=lambda: WhfSignal(
+            on=False, reason="humid_air", detail="humid_air", fan_running=False
+        ),
         ventilation_recommendation=lambda: VentilationRecommendation(
             False, "humid_outside", now + timedelta(hours=2), now + timedelta(hours=4), None, None
         ),
@@ -200,6 +205,8 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
     assert zone["heat_source"] == {"use": "Second", "second_thermostat": "climate.second"}
     assert zone["outdoor_air_blocked_by"] == ["Too humid outside", "Outdoor air not suitable"]
     assert zone["fan_held"] == "The whole-house fan is off: the outside air is humid"
+    # Issue #1940: "should the whole-house fan run now?", the reason in the entity's own English words
+    assert zone["whole_house_fan_recommended"] == {"run_now": False, "why": "Too humid outside", "fan_running": False}
     vent = zone["ventilator"]
     assert vent["running"] is True and vent["outdoor_air_mode"] is True
     assert vent["outdoor_air_recommended"] is False and vent["why"] == "Too humid outside"
@@ -222,8 +229,10 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
 
     stub.outdoor_air_blocks = _boom
     stub.timeline_operations_lines = _boom
+    stub.whole_house_fan_recommendation = _boom
     zone = llm._describe(hass, entry, texts)
     assert "outdoor_air_blocked_by" not in zone and "plan_today" not in zone and zone["fan_held"]
+    assert "whole_house_fan_recommended" not in zone
 
 
 async def test_partial_views_and_failures_leave_only_their_field_out(make_house, monkeypatch) -> None:

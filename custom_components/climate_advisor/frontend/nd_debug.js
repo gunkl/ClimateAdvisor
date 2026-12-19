@@ -198,6 +198,18 @@
       rows.push([T('emitter.row.cost_cut'), T('emitter.v.cost_cut', { pct: ND.num(Number(d.cost_cut) * 100, 0) })]);
       rows.push([T('emitter.row.post_stop'), d.post_stop_rise_min == null ? T('emitter.v.not_enough_runs') : T('emitter.v.post_stop', { minutes: ND.num(d.post_stop_rise_min, 0), runs: d.post_stop_runs })]);
     }
+    // Issue #1956: the heating runs watched after each stop and what was learned (observation only; em.observed is
+    // coordinator.emitter_runs_view(), degrees already in the user's unit).
+    var ob = em.observed || null;
+    if (ob) {
+      rows.push([T('emitter.row.runs'), T('emitter.v.runs', { runs: ob.runs || 0, clean: ob.clean_runs || 0 })]);
+      rows.push([T('emitter.row.overshoot'), ob.mean_overshoot == null ? T('emitter.v.not_enough_runs')
+        : T('emitter.v.overshoot', { over: bias(ob.mean_overshoot), minutes: ND.num(ob.mean_time_to_peak_min || 0, 0) })]);
+      rows.push([T('emitter.row.k'), ob.overshoot_k_learned
+        ? T('emitter.v.k', { k: ND.num(ob.overshoot_k, 2), n: ob.overshoot_runs_used || 0 })
+        : T('emitter.v.k_learning', { n: ob.overshoot_runs_used || 0, need: ob.overshoot_min_runs || 5 })]);
+      rows.push([T('emitter.row.early_fraction'), T('emitter.v.early_fraction', { pct: ND.num(Number(ob.early_stop_fraction) * 100, 0) })]);
+    }
     var lf = em.last_fit || {};
     if (em.last_fit_error || lf.ok === false) rows.push([T('emitter.row.last_fit'), T('emitter.v.fit_failed')]);
     else if (lf.at) rows.push([T('emitter.row.last_fit'), tDay(lf.at)]);

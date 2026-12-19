@@ -266,12 +266,10 @@ class Env:
             dry_run=dry_run,
         )
         self.peak = peak
-        self.stops: list[tuple[datetime, str]] = []
         self.engine._emitter_alpha_hooks = el.EmitterAlphaHooks(
             coast=lambda reading, now: el.CoastView(peak_f=self.peak, coast_min=45.0, confidence="ok"),
             k=lambda: 1.0,
             fraction=lambda: 0.75,
-            record_stop=lambda t, r, **kw: self.stops.append((t, r)),
             stepper=lambda: None,
         )
         self.engine.note_heating_state(True, start - timedelta(minutes=20))
@@ -317,7 +315,7 @@ class TestEngine:
         assert env.sp() == [68.0, 67.0]
         started = env.events(el.EVENT_STARTED)
         assert started and started[0]["lowered_by_f"] == 1.0 and started[0]["target"] == 68.0
-        assert env.stops and env.stops[0][1] == "ca_limiter"
+        assert env.engine.ca_stop_mark()["reason"] == "ca_limiter"
         assert env.engine._pending_setpoint_target == 68.0  # the comfort target never moves
         assert env.engine.commanded_setpoint_for(68.0, "heat") == 67.0
         assert env.engine.remote_comfort_target_f() == 68.0  # the P7 deadband excuse judges the target
@@ -364,7 +362,7 @@ class TestEngine:
         assert off.sp() == [68.0]
         assert off.engine._command_adjustments(68.0, "heat") == (("remote", 0.0),)
         assert off.engine.coast_adjustment_view() is None
-        assert not off.events(el.EVENT_STARTED) and not off.stops
+        assert not off.events(el.EVENT_STARTED) and off.engine.ca_stop_mark() is None
         assert base.sp() == off.sp() == [68.0]
         assert base.engine.coast_adjustment_view() is None and not base.events(el.EVENT_STARTED)
         assert base.engine.commanded_setpoint_for(68.0, "heat") == off.engine.commanded_setpoint_for(68.0, "heat")
@@ -397,7 +395,7 @@ class TestEngine:
         view = env.engine.coast_adjustment_view()
         assert view is not None and view["heat_f"] == 67.0
         assert env.events(el.EVENT_STARTED)[0]["observe_only"] is True
-        assert not env.stops  # an observe-only decision is not CA's stop
+        assert env.engine.ca_stop_mark() is None  # an observe-only decision is not CA's stop
 
     @pytest.mark.parametrize("gate", ["sleep", "override", "paused"])
     def test_gates(self, gate):
@@ -459,12 +457,11 @@ def test_thresholds_follow_the_coast_and_only_with_the_alpha_on():
 
 
 # ── the bedtime early stop: both paths, and what the run records learn from ────────────────────────────────────────
-def _hooks(stops, stepper=None):
+def _hooks(stepper=None):
     return el.EmitterAlphaHooks(
         coast=lambda r, now: None,
         k=lambda: 1.0,
         fraction=lambda: 0.75,
-        record_stop=lambda t, r, **kw: stops.append((t, r, kw)),
         stepper=lambda: stepper,
     )
 
@@ -475,13 +472,12 @@ def test_the_shipped_path_records_the_stop_with_its_bedtime_and_prediction():
     from tests import test_emitter_phase4b_1775 as p4b
 
     eng, armed = p4b._real_engine(p4b._emitter_stepper(1.0))
-    stops: list = []
-    eng.set_emitter_alpha_hooks(_hooks(stops))
+    eng.set_emitter_alpha_hooks(_hooks())
     assert asyncio.run(eng.maybe_stop_heating_early(p4b._EARLY_AT, lambda _w: 38.0)) is True
-    assert len(armed) == 1 and len(stops) == 1
-    t, reason, kw = stops[0]
-    assert reason == "ca_early_stop" and t == p4b._EARLY_AT and kw["drop_at"] == eng._stop_early_until
-    assert isinstance(kw["predicted_at_drop_f"], float)
+    mark = eng.ca_stop_mark()
+    assert len(armed) == 1 and mark is not None
+    assert mark["reason"] == "ca_early_stop" and mark["t"] == p4b._EARLY_AT.timestamp()
+    assert mark["drop_at"] == eng._stop_early_until.timestamp() and isinstance(mark["pred_f"], float)
 
 
 def test_the_alpha_adds_the_early_stop_to_a_zone_on_another_engine():
@@ -497,7 +493,7 @@ def test_the_alpha_adds_the_early_stop_to_a_zone_on_another_engine():
             "heating_system": "radiators",
             CONF_EMITTER_OVERSHOOT_CONTROL: alpha,
         }
-        eng.set_emitter_alpha_hooks(_hooks([], stepper=p4b._emitter_stepper(1.0)))
+        eng.set_emitter_alpha_hooks(_hooks(stepper=p4b._emitter_stepper(1.0)))
         return eng, armed
 
     off, off_armed = build(False)

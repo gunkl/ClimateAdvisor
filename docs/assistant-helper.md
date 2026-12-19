@@ -96,10 +96,12 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 | `steering` | `who_steers` (rooms / bedroom sensor / remote sensor / main sensor / nobody: away setback), `rooms` (names), `push`, `thermostat_set_to`, `reading`, `held_to`, `until`, `rooms_not_steering_because` | the Rooms payload's `steering_now` (`room_balance.steering_now` on `api._steering_now_inputs`), reasons from the Rooms card's catalog text. Present with a steering room, or while a sensor steers |
 | `outdoor_air_blocked_by` | list of text | `coordinator.outdoor_air_blocks()` (Humid-Air Guard, "Outdoor air not suitable"), the Windows recommended reason names |
 | `fan_held` | text | `coordinator.nat_vent_fan_held()`, the Status fan line's text (humid air, outdoor air, fireplace, ...) |
+| `whole_house_fan_recommended` | `run_now`, `why` (the entity's reason text), `fan_running` | `coordinator.whole_house_fan_recommendation()` (Issue #1940); whole-house fan zones only, also with the Automation switch off |
 | `heat_source` | `use` (Main / Second / Both), `second_thermostat` | `coordinator.heat_source_setting()`; two-thermostat zones only |
 | `ventilator` | `running`, `outdoor_air_mode`, `outdoor_air_recommended`, `why`, `next_start`, `next_stop` | `ventilation.ventilation_fractions()`, `coordinator.ventilation_recommendation()`; zones with a ventilator or outdoor-air entity |
 | `radiant_overshoot_control` | `enabled`, `acting` (`reason` overshoot / bedtime, `lowered_by`, `unit`, `until`, or null) | the zone's `emitter_overshoot_control` setting and `AutomationEngine.coast_adjustment_view()` (the Heat Threshold's `coast_adjusted`, Issue #1956); radiator and underfloor zones only |
 | `bedroom_sensor_in_charge` | bool | `coordinator.data["sleep_indoor_sensor_active"]`; zones with a bedroom sensor |
+| `radiator_runs` | `runs_watched`, `undisturbed_runs`, `average_overshoot` (text, user's unit), `minutes_to_peak`, `overshoot_correction`, `overshoot_correction_learned`, `bedtime_early_stop_fraction` | `coordinator.emitter_runs_view()` (Issue #1956, the Debug tab's numbers); radiator / underfloor zones only |
 | `learning` | `thermal_learning_switch`, `learning_now`, `not_learning_because`, `pending_suggestions` (count) | `coordinator.thermal_learning_status()`, `coordinator.data["pending_suggestions"]`; always |
 
 Tests: `tests_ha/test_assistant_describe_1943.py`.

@@ -153,6 +153,8 @@ async def async_get_diagnostics_payload(hass: HomeAssistant, entry: ConfigEntry)
                 # Issue #1699: what the zone can do right now (equipment narrowed by the outdoor lockouts and the
                 # season setting); thermostat_snapshot keeps showing the equipment's own capabilities.
                 "zone_capability": _zone_capability(coordinator),
+                # Issue #1956: watched radiator / underfloor heating runs and the learned overshoot (None: forced air)
+                "emitter_observation": _call_dict(coordinator, "emitter_observation_diagnostics"),
                 "chart_data_summary": _chart_data_summary(coordinator),
                 "learning_summary": coordinator.learning.get_compliance_summary(),
                 "config": _config_for_diagnostics(coordinator.config),
@@ -168,7 +170,12 @@ async def async_get_diagnostics_payload(hass: HomeAssistant, entry: ConfigEntry)
 
 def _zone_capability(coordinator: Any) -> dict[str, Any] | None:
     """The coordinator's zone capability snapshot (None when it cannot say), never raising."""
-    fn = getattr(coordinator, "zone_capability_snapshot", None)
+    return _call_dict(coordinator, "zone_capability_snapshot")
+
+
+def _call_dict(coordinator: Any, name: str) -> dict[str, Any] | None:
+    """``coordinator.<name>()`` when it returns a dict, else None; never raising."""
+    fn = getattr(coordinator, name, None)
     if not callable(fn):
         return None
     try:

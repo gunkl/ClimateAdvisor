@@ -150,13 +150,11 @@ class EmitterAlphaHooks:
 
     ``coast(reading_f, now)``: the expected coast from the live emitter state (None: no usable model or state);
     ``k()``: the learned overshoot correction; ``fraction()``: the bedtime early stop's share of the coast;
-    ``record_stop(t, reason)``: Climate Advisor stopped the heating at ``t`` (``ca_limiter`` / ``ca_early_stop``);
     ``stepper()``: the emitter model's ``HouseStepper`` whatever the primary engine (None: no usable fit)."""
 
     coast: Callable[[float, datetime], CoastView | None]
     k: Callable[[], float]
     fraction: Callable[[], float]
-    record_stop: Callable[..., None]  # (t, reason, *, drop_at=None, predicted_at_drop_f=None)
     stepper: Callable[[], Any]
 
 

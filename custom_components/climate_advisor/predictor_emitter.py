@@ -765,6 +765,21 @@ def _calibrate(
     return cur, info
 
 
+def first_peak(ts: Sequence[float], temps: Sequence[float], min_rise: float) -> tuple[float, float] | None:
+    """``(t, peak)`` of the first highest value of ``temps`` (a later value counts only when it is higher by more than
+    1e-9), or None when that peak is less than ``min_rise`` above ``temps[0]`` (or there are no values).
+
+    Shared by :func:`post_stop_rise_minutes` (15-minute samples, nightly) and the live run observer
+    (``emitter_runs``, 10-minute means; Issue #1956)."""
+    if not temps or len(ts) != len(temps):
+        return None
+    best, best_t = temps[0], ts[0]
+    for t, v in zip(ts, temps, strict=True):
+        if v > best + 1e-9:
+            best, best_t = v, t
+    return (best_t, best) if best - temps[0] >= min_rise else None
+
+
 def post_stop_rise_minutes(samples: Sequence[V4Sample], *, primary: str) -> tuple[float | None, int]:
     """Median minutes the room keeps warming after heating stops, and the number of runs it rests on.
 
@@ -782,8 +797,8 @@ def post_stop_rise_minutes(samples: Sequence[V4Sample], *, primary: str) -> tupl
         r0 = samples[j - 1].readings.get(primary)
         if r0 is None:
             continue
-        best = r0
-        best_m = 0
+        mins: list[float] = [0.0]
+        temps: list[float] = [r0]
         ok = True
         for m in range(1, _POST_STOP_WINDOW_STEPS + 1):
             if j - 1 + m >= n or not _contiguous(samples[j - 2 + m].ts, samples[j - 1 + m].ts):
@@ -796,11 +811,12 @@ def post_stop_rise_minutes(samples: Sequence[V4Sample], *, primary: str) -> tupl
             if r is None:
                 ok = m > 2
                 break
-            if r > best + 1e-9:
-                best, best_m = r, m
+            mins.append(m * _HOURS_PER_STEP_MIN)
+            temps.append(r)
         if not ok:
             continue
-        rises.append(best_m * _HOURS_PER_STEP_MIN if best - r0 >= _POST_STOP_MIN_RISE_F else 0.0)
+        peak = first_peak(mins, temps, _POST_STOP_MIN_RISE_F)
+        rises.append(peak[0] if peak is not None else 0.0)
     if len(rises) < _POST_STOP_MIN_RUNS:
         return None, len(rises)
     return statistics.median(rises), len(rises)

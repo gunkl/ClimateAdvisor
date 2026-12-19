@@ -99,6 +99,7 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 | `heat_source` | `use` (Main / Second / Both), `second_thermostat` | `coordinator.heat_source_setting()`; two-thermostat zones only |
 | `ventilator` | `running`, `outdoor_air_mode`, `outdoor_air_recommended`, `why`, `next_start`, `next_stop` | `ventilation.ventilation_fractions()`, `coordinator.ventilation_recommendation()`; zones with a ventilator or outdoor-air entity |
 | `bedroom_sensor_in_charge` | bool | `coordinator.data["sleep_indoor_sensor_active"]`; zones with a bedroom sensor |
+| `radiator_runs` | `runs_watched`, `undisturbed_runs`, `average_overshoot` (text, user's unit), `minutes_to_peak`, `overshoot_correction`, `overshoot_correction_learned`, `bedtime_early_stop_fraction` | `coordinator.emitter_runs_view()` (Issue #1956, the Debug tab's numbers); radiator / underfloor zones only |
 | `learning` | `thermal_learning_switch`, `learning_now`, `not_learning_because`, `pending_suggestions` (count) | `coordinator.thermal_learning_status()`, `coordinator.data["pending_suggestions"]`; always |
 
 Tests: `tests_ha/test_assistant_describe_1943.py`.

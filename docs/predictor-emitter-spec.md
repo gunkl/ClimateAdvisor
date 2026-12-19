@@ -130,6 +130,57 @@ The run starts with a cold emitter (`e = 0`) unless the room is being held: when
 
 **Not in 4b.** No `MODEL_VERSION` bump and no cycle-model variant (reason in the Phases table), no config key, storage or schema change, no locked-golden edit.
 
+### Observed runs and the learned overshoot (Issue #1956, parts 1-2, shipped 1.0.67)
+
+Observation only: nothing here changes what the house does. On every radiator / underfloor zone (whatever the primary
+engine), while learning records cycles, Climate Advisor watches each heating stop and learns two numbers the alpha
+actions (overshoot limiter, bedtime early stop at 0.75 of the coast; a later change) read.
+
+- **Recorder.** A second `CycleRecorder` (`coordinator._emitter_cycle_recorder`), fed beside the main one from the same
+  listeners and tick (`_emitter_obs_*`), with a 2 h coast (`emitter_runs.EMITTER_OBS_WINDOW_S`) and the opt-in
+  `keep_coast_after_setpoint`: a stop a setpoint change commanded keeps its coast (`stop_sp`), a setpoint change during
+  the coast is noted (`sp_changes`) instead of closing the cycle, and each closed cycle carries `t_close`. The main
+  recorder, its window and its cycles are unchanged.
+- **At the stop** the coordinator notes why it stopped (`emitter_runs.classify_stop`: Climate Advisor's own stop
+  recorded within 15 minutes before the off edge, `ca_early_stop` / `ca_limiter`; a hvac mode change, `mode_change`; a
+  setpoint change within 5 minutes, `setpoint_change`; else `thermostat`) and what the model expects
+  (`emitter_runs.predict_coast`: `predictor_emitter.coast` from the stop level, with the stored `emitter_f` / `mass_f`
+  filter state carried to the stop with the run's duty; `state` `"cold"` when no recent filter state exists, which the
+  learner skips).
+- **The observer** (`emitter_runs.build_run`, pure, on the event loop: a few hundred minute steps over prefix sums)
+  treats the readings as a step series: stop level = 5-minute mean at the stop; peak = highest 10-minute mean
+  (`predictor_emitter.first_peak`, shared with the nightly `post_stop_rise_minutes`, whose result is unchanged); time to
+  peak less 5 minutes of mean lag; the window ends when the 10-minute mean falls 0.25 F below the peak (not before 15
+  minutes), when heating restarts, at the predicted coast + 60 minutes, or at the end of the 2 h coast. The record holds
+  the run (start, stop, minutes, minutes since the previous run, setpoint before and after, stop reason), the coast
+  (stop level, peak, rise, time to peak, overshoot over the setpoint, minutes more than 0.5 F above it, the room at
+  +30/+60/+120 minutes, how the window ended), the prediction (peak, rise, coast, `tau_e`, stop offset, confidence,
+  `fitted_at`), the outdoor reading and its change, and the label: `clean`, or `disturbed` with reason codes
+  `window_door`, `fan` (whole-house fan or nat-vent), `fireplace`, `outdoor_swing` (more than 3 C over the coast),
+  `occupancy_change`, `manual_change` (an occupant's change pending or active during the coast), `gap` (restart,
+  unavailable, learning paused), `short_run` (under 5 minutes), `reheat_in_coast`, `cooling`, `defrost` (hvac_action
+  `defrosting`). A scheduled drop the early stop planned for (`drop_at`, `predicted_at_drop_f` of `record_ca_stop`)
+  adds the drop residual: the 5-minute mean at the drop minus the expected room.
+- **Learning** (clean runs only). Overshoot `k` = EWMA (rate 0.2, underfloor 0.15) of observed / predicted rise, ratio
+  clamped 0.25-3, runs with a predicted rise under 0.2 F skipped; 1.0 until 5 runs, then clamped 0.5-1.5. The ratios are
+  tagged with the model (`fitted_at`, `tau_e`, heating stop offset `off_above_f`): a refit that moves `tau_e` by more
+  than 10 % or changes the stop offset at all starts `k` again. Early stop: EWMA (rate 0.2) of |drop residual| over the
+  clean `ca_early_stop` runs; the fraction is 0.75, or 0.5 once 5 events were measured and the EWMA is above 0.25 F.
+- **Interface for the alpha actions.** `coordinator.record_ca_stop(t, reason, *, drop_at=None,
+  predicted_at_drop_f=None)` (or `AutomationEngine.record_ca_stop`, same arguments, for writers in the engine) when
+  Climate Advisor writes its own lowered setpoint; `coordinator.emitter_overshoot_k()` (1.0 until learned, and on a
+  forced-air zone) and `coordinator.emitter_early_stop_fraction()` (0.75 / 0.5).
+- **Storage** (owner decision: no new file). The emitter model file (`EmitterModelStore`) gains `runs` (the last 300
+  records of 60 days), `overshoot` (`k_raw`, `n`, `model`) and `early_stop` (`ewma_abs_f`, `n`, `last_f`), saved by the
+  existing hourly shadow save, the fit and the unload flush (off the event loop). A malformed block reads as empty; an
+  older release ignores the keys and drops them on its next save.
+- **Shown:** the Debug tab's radiator / underfloor group (runs watched, average overshoot and time to peak, the
+  correction, the early-stop share), the diagnostics download (`emitter_observation`: the learned state and the last 50
+  records, degrees F), and the assistant's `describe_zone` (`radiator_runs`).
+- **Tests:** `tests/test_emitter_runs_1956.py` (observer on clean, disturbed and noisy coasts with the simulations'
+  noise model, stop reasons, k learning and reset, fraction fallback, storage round trip and rollback-safe load, the
+  recorder opt-in, `first_peak` equal to the old nightly loop).
+
 ## Offline scoring
 
 `tools/predict_backtest.py --engine emitter` (default `--engine v4` is the report as before). Each test week the emitter model is fitted on the same training rows as v4, strictly before the week (the leak guard applies), and scored at each anchor beside v4 and "no change" on the same inputs: the same forecast, setpoints, planned windows and in-progress run. A second table lists, per sensor, season and lead, `n`, no-change, v4 and emitter MAE, the delta and the emitter bias over the SAME anchors, then each week's `tau_e` and fit diagnostics. The DP-8 gate, `--publish` and the published JSON are unchanged. The emitter model has no sleep node, so it is scored on `_ca` outside the sleep window and on the primary sensor.

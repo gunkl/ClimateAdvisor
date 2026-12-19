@@ -14,7 +14,13 @@ never creates them), and deleted with the zone (both are in ``const.ENTRY_SCOPED
 
       {"v": 1, "model": <the fitted model as a dict> | null, "mass_f": 66.2 | null, "emitter_f": 3.1 | null,
        "state_at": iso | null, "last_fit": {"at", "reason", "seconds", "ok"} | null, "last_fit_error": str | null,
-       "fit_attempt_at": iso | null, "scores": <emitter_scores.compute(...)> | null}
+       "fit_attempt_at": iso | null, "scores": <emitter_scores.compute(...)> | null,
+       "runs": [<emitter_runs.build_run(...)>, ...], "overshoot": {"k_raw", "n", "model"} | null,
+       "early_stop": {"ewma_abs_f", "n", "last_f"} | null}
+
+  ``runs`` / ``overshoot`` / ``early_stop`` (Issue #1956, owner decision: in this file, no new one) are the observed
+  heating runs (the last ``emitter_runs.RUNS_MAX`` of ``RUNS_MAX_DAYS`` days) and the two learned numbers. An older
+  release ignores them and drops them on its next save (the owner accepted that); a malformed block reads as empty.
 
   Every key is read with ``.get``; ``v`` is written and never checked, so a later release may add keys (an older one
   ignores them and drops them on its next save). A missing, corrupt or odd file means "no model": the first fit runs.
@@ -36,6 +42,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from . import emitter_runs
 from .const import EMITTER_ARCHIVE_FILE, EMITTER_ARCHIVE_LEADS, EMITTER_MODEL_FILE, V4_ARCHIVE_MAX_DAYS
 from .storage_paths import resolve_entry_scoped_path
 from .v4_archive import V4Archive
@@ -78,12 +85,23 @@ class EmitterModelStore:
         self.last_fit_error: str | None = None
         self.fit_attempt_at: str | None = None
         self.scores: dict[str, Any] | None = None
+        # Issue #1956: observed heating runs and what was learned from them (emitter_runs)
+        self.runs: list[dict[str, Any]] = []
+        self.overshoot: dict[str, Any] | None = None
+        self.early_stop: dict[str, Any] | None = None
         self.dirty = False
 
     def _reset(self) -> None:
         self.model = self.mass_f = self.emitter_f = self.state_at = None
         self.last_fit = self.last_fit_error = self.fit_attempt_at = self.scores = None
+        self.runs = []
+        self.overshoot = self.early_stop = None
         self.dirty = False
+
+    def add_run(self, record: dict[str, Any], now_ts: float) -> None:
+        """Append one observed run (kept: the last ``RUNS_MAX`` of ``RUNS_MAX_DAYS`` days) and mark the file dirty."""
+        self.runs = emitter_runs.prune_runs([*self.runs, record], now_ts)
+        self.dirty = True
 
     def load(self) -> None:
         """Load from disk; a missing, corrupt or odd file means no model. Never raises."""
@@ -112,6 +130,16 @@ class EmitterModelStore:
         self.fit_attempt_at = attempt if isinstance(attempt, str) else None
         scores = raw.get("scores")
         self.scores = scores if isinstance(scores, dict) else None
+        runs = raw.get("runs")
+        self.runs = (
+            [r for r in runs if isinstance(r, dict) and isinstance(r.get("t_stop"), int | float)][
+                -emitter_runs.RUNS_MAX :
+            ]
+            if isinstance(runs, list)
+            else []
+        )
+        self.overshoot = emitter_runs.overshoot_state_ok(raw.get("overshoot"))
+        self.early_stop = emitter_runs.early_state_ok(raw.get("early_stop"))
 
     def save(self) -> bool:
         """Atomic write (tempfile + os.replace), 0o600 on non-Windows. True on success. Never raises."""
@@ -128,6 +156,9 @@ class EmitterModelStore:
                     "last_fit_error": self.last_fit_error,
                     "fit_attempt_at": self.fit_attempt_at,
                     "scores": self.scores,
+                    "runs": list(self.runs),
+                    "overshoot": self.overshoot,
+                    "early_stop": self.early_stop,
                 },
                 separators=(",", ":"),
                 allow_nan=False,

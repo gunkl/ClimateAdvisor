@@ -625,7 +625,26 @@ def _feature_states(
         out["ventilator"] = _ventilator(hass, coordinator, config, texts)
     if config.get("sleep_indoor_temp_entity"):
         out["bedroom_sensor_in_charge"] = data.get("sleep_indoor_sensor_active") is True
+    if (runs := _radiator_runs(coordinator)) is not None:
+        out["radiator_runs"] = runs
     out["learning"] = _learning(coordinator, data)
+    return out
+
+
+def _radiator_runs(coordinator: Any) -> dict[str, Any] | None:
+    """Radiator / underfloor zones (Issue #1956): the heating runs watched after each stop and what was learned from
+    them (``coordinator.emitter_runs_view``, the Debug tab's numbers); None on a forced-air zone."""
+    view = _read(coordinator, "emitter_runs_view")
+    if not isinstance(view, dict):
+        return None
+    out: dict[str, Any] = {"runs_watched": view.get("runs", 0), "undisturbed_runs": view.get("clean_runs", 0)}
+    if view.get("mean_overshoot") is not None:
+        out["average_overshoot"] = f"{view['mean_overshoot']}{view.get('unit', '')}"
+    if view.get("mean_time_to_peak_min") is not None:
+        out["minutes_to_peak"] = view["mean_time_to_peak_min"]
+    out["overshoot_correction"] = view.get("overshoot_k", 1.0)
+    out["overshoot_correction_learned"] = view.get("overshoot_k_learned") is True
+    out["bedtime_early_stop_fraction"] = view.get("early_stop_fraction")
     return out
 
 

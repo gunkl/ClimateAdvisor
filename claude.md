@@ -904,11 +904,10 @@ screenshots is part of that work, in the same PR as the UI change or the release
   `uv run python tools/docs_screenshots/payloads.py <tmp>` then
   `node tools/docs_screenshots/shoot.cjs custom_components/climate_advisor/frontend <tmp> docs/screenshots`.
   It exits non-zero on any page error, missing data or error box; fix that, don't commit a broken image.
-- The assistant demo (`docs/screenshots/assistant.gif`) asks the real `llm.py` tools about the same house:
-  `uv run python tools/docs_screenshots/assistant_demo.py <tmp>` then
-  `node tools/docs_screenshots/assistant_demo.cjs <tmp> docs/screenshots` (needs ffmpeg). Regenerate it when the
-  assistant's tools or what they return change; it stops with an error when a reply leans on something the tools no
-  longer say, so update the reply in `assistant_demo.py` to what they do say.
+- The assistant demo (`docs/screenshots/assistant.gif`) is the owner's (owner rule, 2026-12-19): its content and when
+  it is rendered are their call. Don't regenerate it, change its questions or replies, or open issues about it unless
+  the owner asks; no job renders it. To render it when asked: `uv run python tools/docs_screenshots/assistant_demo.py
+  <tmp>` then `node tools/docs_screenshots/assistant_demo.cjs <tmp> docs/screenshots` (needs ffmpeg).
 - Look at every image that changed. A new view or card worth showing gets added to the generator and the README.
 - A UI change that adds an API call the screenshots use needs that call mocked in `payloads.py`, or the run fails.
 - The nightly docs refresh (`.github/workflows/docs-refresh.yml`) regenerates them after each release as a safety

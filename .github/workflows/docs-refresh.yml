@@ -88,11 +88,7 @@ jobs:
           CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \
             node tools/docs_screenshots/shoot.cjs custom_components/climate_advisor/frontend \
             "$RUNNER_TEMP/shots" docs/screenshots 2>&1 | tee "$RUNNER_TEMP/shots.log"
-          # The assistant demo GIF: the real assistant tools answering six questions about the made-up house.
-          command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg
-          uv run python tools/docs_screenshots/assistant_demo.py "$RUNNER_TEMP/shots" 2>&1 | tee -a "$RUNNER_TEMP/shots.log"
-          CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" \
-            node tools/docs_screenshots/assistant_demo.cjs "$RUNNER_TEMP/shots" docs/screenshots 2>&1 | tee -a "$RUNNER_TEMP/shots.log"
+          # Not the assistant demo GIF: the owner renders it when they choose (owner rule, 2026-12-19).
           git status --short docs/screenshots/
 
       - name: Keep the screenshot log for the agent
@@ -142,11 +138,13 @@ jobs:
                - counts the README states (rooms per zone, languages in custom_components/climate_advisor/translations/);
                - docs/promotion/*.md feature lists;
                - the docs index (docs/00-PROJECT-INSTRUCTIONS*) lists every user doc in docs/.
-            5. Screenshots: the workflow regenerated all of docs/screenshots/ from this release's dashboard; its
+            5. Screenshots: the workflow regenerated the PNGs in docs/screenshots/ from this release's dashboard; its
                result is in `.docs-refresh/screenshots.txt` (outcome success/failure and the log). Keep every PNG
                that changed. Look at each changed image (Read shows it) to make sure it looks right. If the outcome
                is failure, or an image looks wrong, or a view this release added deserves a screenshot that
                tools/docs_screenshots/ does not make yet, open an issue (step 9) instead of editing the images.
+               The assistant demo (docs/screenshots/assistant.gif, tools/docs_screenshots/assistant_demo.*) is the
+               owner's: never judge, change or open an issue about it.
             6. Set "covered_release" in docs/docs-refresh.json to "${{ steps.check.outputs.tag }}".
             7. Check: `uv run python tools/validate.py` and
                `uv run python -m pytest -q -p no:cacheprovider tests/test_docs_configuration_parameters.py tests/test_readme_gold_docs_1649.py`

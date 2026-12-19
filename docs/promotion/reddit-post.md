@@ -17,8 +17,11 @@ Built a custom integration over the past several months that automates HVAC base
 - Occupancy-aware setbacks (home/away/vacation/guest)
 - Whole-house fan + HVAC fan-only ventilation support, with an economizer strategy (AC for the initial cool-down, free ventilation to maintain)
 - Physics-based thermal model built from your actual HVAC/ventilation/solar behavior via regression — gets more accurate the longer it runs, works even without HVAC cycles (passive decay observations alone can seed it)
+- Room balancing: per-room targets, the rooms that matter steer the thermostat, and advice on which register to adjust
+- Fireplace/wood stove, ERV/HRV and two-thermostat zones supported
 - Daily briefing explaining *why*, not just what — plus a dashboard with prediction-vs-actual charts
-- Optional Claude-powered "AI Investigator" that cross-references the thermal model, event log, and compliance stats for anomaly detection
+- Ask Home Assistant's assistant about it: today's plan, why the heat is off, how to set up a feature
+- Optional "AI Investigator" that writes reports through whichever AI provider you already use in Home Assistant
 
 Now in the **HACS default store** — no custom repository step, just search "Climate Advisor" in HACS.
 

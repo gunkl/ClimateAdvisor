@@ -8267,7 +8267,9 @@ class AutomationEngine:
         self._pending_setpoint_single = temperature  # COMMANDED value (target + offset): what verify compares
         self._pending_setpoint_target = _target_f  # comfort target: what re-asserting writers pass back in
         self._pending_setpoint_mode = mode
-        self._note_overcool_before_write(_target_f, mode, _offset_f, abs(_overcool_term_f), temperature, _now)
+        self._note_overcool_before_write(
+            _target_f, mode, _offset_f, abs(_overcool_term_f), temperature, _now, limiter_f=abs(_limiter_term_f)
+        )
         self._write_seq += 1
         _my_seq = self._write_seq
         self._temp_command_time = _now
@@ -9866,14 +9868,26 @@ class AutomationEngine:
         self._rearm_timer("_overcool_timer_cancel", due, _fire)
 
     def _note_overcool_before_write(
-        self, target_f: float, mode: str, offset_f: float, overcool_f: float, commanded_f: float, now: datetime
+        self,
+        target_f: float,
+        mode: str,
+        offset_f: float,
+        overcool_f: float,
+        commanded_f: float,
+        now: datetime,
+        *,
+        limiter_f: float = 0.0,
     ) -> None:
         """BEFORE the service call (next to ``_pending_setpoint_single``, review W3A-B B2): whether this write changes
-        ONLY the overcool term (same comfort target, mode and remote offset as the last write). A thermostat that
-        reports while the call is still awaited then already finds the echo memory (the cycle recorder keeps such a
-        run whole, and the ``setpoint_change`` chart row is written, Issue #1694)."""
+        ONLY a command adjustment, the humid-overcool term or the overshoot limiter's term (same comfort target, mode
+        and remote offset as the last write). A thermostat that reports while the call is still awaited then already
+        finds the echo memory (the cycle recorder keeps such a run whole, and the ``setpoint_change`` chart row is
+        written, Issue #1694). Issue #1956: the limiter's lowering and its release are such writes too; the comfort
+        target did not move, the heating stopped (or resumes) as it would at that target, so the #1512 cycle sample
+        keeps its run and its coast (the emitter run records tag the stop ``ca_limiter`` from the stop mark)."""
         sig = (round(float(target_f), 3), str(mode), round(float(offset_f), 3))
-        if abs(overcool_f - self._overcool_applied_f) > 1e-6 and self._overcool_write_sig == sig:
+        limiter_moved = abs(limiter_f - float(getattr(self, "_limiter_applied_f", 0.0) or 0.0)) > 1e-6
+        if (abs(overcool_f - self._overcool_applied_f) > 1e-6 or limiter_moved) and self._overcool_write_sig == sig:
             self._overcool_echo = (float(commanded_f), now)
         self._overcool_write_sig = sig
 
@@ -9893,11 +9907,12 @@ class AutomationEngine:
         )
 
     def overcool_adjustment_echo(self, setpoint_f: float | None, now: datetime | None = None) -> bool:
-        """True when ``setpoint_f`` is the thermostat echoing CA's own write that changed ONLY the overcool term
-        (comfort target and remote offset unchanged), inside the own-write echo window (``OWN_WRITE_ECHO_WINDOW_S``).
+        """True when ``setpoint_f`` is the thermostat echoing CA's own write that changed ONLY the overcool term or the
+        overshoot limiter's term (Issue #1956; comfort target and remote offset unchanged), inside the own-write echo
+        window (``OWN_WRITE_ECHO_WINDOW_S``).
         The cycle recorder then does not treat it as a setpoint change (each engage, step and restore would otherwise
         cut a #1512 cycle sample), and the coordinator writes its ``setpoint_change`` chart row. Never with the option
-        off: the memory is only set by an overcool write."""
+        off: the memory is only set by an overcool or limiter write (the limiter acts only with the alpha on)."""
         echo = self._overcool_echo
         if echo is None or setpoint_f is None:
             return False

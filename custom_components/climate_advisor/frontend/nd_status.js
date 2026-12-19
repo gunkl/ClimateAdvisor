@@ -163,6 +163,15 @@
     var act = ACTION_KEYS[d.hvac_action] ? t(ACTION_KEYS[d.hvac_action]) : (d.hvac_action && d.hvac_action !== 'off' ? t('act_other', { action: d.hvac_action }) : '');
     return fmt(set) + (act ? ' · ' + fmt(act) : '') + (want ? ' <span class="sub">' + fmt(t('hvac_wants', { want: want })) + '</span>' : '');
   }
+  // Issue #1956: Radiant overshoot control (alpha) lets the stored heat coast, from the status payload's `coast_adjusted`
+  // ({reason: overshoot | bedtime, lowered_by (display delta), until}): one short line on the thermostat card, else ''.
+  function coastSentence(d, u) {
+    var c = (d || {}).coast_adjusted;
+    if (!c || !c.reason) return '';
+    if (c.reason === 'bedtime') return t('coast_bedtime');
+    var delta = c.lowered_by != null ? num(c.lowered_by, 1) + u : '—';
+    return c.until ? t('coast_overshoot', { delta: delta, time: ND.fmtTime(c.until) }) : t('coast_overshoot_open', { delta: delta });
+  }
   function lockoutMatters(d) {
     var key = String(((d || {}).zone_lockout_status_msg || {}).key || '');
     var side = /\.cool_/.test(key) ? 'cool' : /\.heat_/.test(key) ? 'heat' : '';
@@ -236,7 +245,7 @@
     if (!push && !sw.line) return '';
     return '<div class="n" id="status-steering-line">' + push + (push && sw.line ? ' · ' + ND.iso(sw.line) : ND.iso(cap(sw.line))) + '</div>';
   }
-  ND.statusWords = { lockoutMatters: lockoutMatters, forecastLine: forecastLine, steerWords: steerWords, trendWords: trendWords, automationPhrase: automationPhrase, fanSentence: fanSentence, hvacSentence: hvacSentence };
+  ND.statusWords = { lockoutMatters: lockoutMatters, forecastLine: forecastLine, steerWords: steerWords, trendWords: trendWords, automationPhrase: automationPhrase, fanSentence: fanSentence, hvacSentence: hvacSentence, coastSentence: coastSentence };
   // label is plain text (escaped here); value and notes are trusted HTML built by the callers. `link` ({tab, target,
   // place[, filter]}): the card is one link to that section (Issue #1939, ND.cardLink); without it a plain card.
   function tile(id, label, value, notes, title, link) {
@@ -275,6 +284,8 @@
       // Issue #1694: the humid-overcool sentence beside the remote loop's own (shown once when it is the only one)
       (d.remote_offset && d.remote_offset.overcool && d.remote_offset.overcool.text && d.remote_offset.overcool.text !== d.remote_offset.text
         ? '<div class="n overcool-line">' + esc(ND.text(d.remote_offset.overcool, 'text')) + '</div>' : '');
+    var coast = coastSentence(d, u);
+    if (coast) hvacNote += '<div class="n" id="status-coast-line">' + ND.iso(coast) + '</div>';
     // What is happening now, and why: the Status sentence rides on the hallway (thermostat) card. The header health
     // line only says whether automation is on; this says what it is doing (nat-vent, a grace period, a pause).
     // Issue #1939: "following today's plan" is not said: CA next shows the plan's next step.

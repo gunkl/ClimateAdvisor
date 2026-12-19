@@ -263,6 +263,32 @@ const card = (page, id) => page.evaluate((id) => {
       await page.close();
       checks++;
     }
+    {
+      // Issue #1956: Radiant overshoot control lets the stored heat coast: one short line on the thermostat card, and
+      // none while nothing acts
+      const plain = await open(browser, STATUS.steering);
+      if (await plain.page.$('#status-coast-line')) fail('a coast line while nothing acts');
+      await plain.page.close();
+      const over = await open(browser, STATUS.steering, 520,
+        { coast_adjusted: { reason: 'overshoot', lowered_by: 1.0, until: '2026-01-15T20:35:00Z' } });
+      const line = await over.page.evaluate(() => document.getElementById('status-coast-line').innerText.trim());
+      if (!/^Letting the stored heat coast: target 1(\.0)?°F lower until \d{1,2}:\d{2}\s?[AP]M$/.test(line)) fail('coast line: ' + line);
+      const th = await lines(over.page, 'status-card-hallway');
+      if (th.filter((l) => /coast/.test(l)).length !== 1) fail('coast said more than once: ' + JSON.stringify(th));
+      const words = await over.page.evaluate(() => [
+        ND.statusWords.coastSentence({ coast_adjusted: { reason: 'overshoot', lowered_by: 0.6, until: null } }, '°C'),
+        ND.statusWords.coastSentence({ coast_adjusted: { reason: 'overshoot', lowered_by: null, until: null } }, '°F'),
+        ND.statusWords.coastSentence({ coast_adjusted: null }, '°F'),
+      ]);
+      if (words[0] !== 'Letting the stored heat coast: target 0.6°C lower' || !/target — lower$/.test(words[1]) || words[2] !== '') fail('coastSentence: ' + JSON.stringify(words));
+      if (over.errors.length) fail('page errors: ' + over.errors.join(' | '));
+      await over.page.close();
+      const bed = await open(browser, STATUS.steering, 520, { coast_adjusted: { reason: 'bedtime', lowered_by: 4.0, until: '2026-01-16T04:30:00Z' } });
+      const bedLine = await bed.page.evaluate(() => document.getElementById('status-coast-line').innerText.trim());
+      if (bedLine !== 'Stopped early for bedtime: the stored heat keeps the room warm') fail('bedtime coast line: ' + bedLine);
+      await bed.page.close();
+      checks++;
+    }
   } finally {
     await browser.close();
   }

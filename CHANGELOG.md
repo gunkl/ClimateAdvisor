@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.68] — 2026-12-19
+
+### Added
+- **#1956: radiator and underfloor zones now watch every heating run end.** After each stop Climate Advisor records how far and how long the room kept warming, next to what the Radiator / underfloor model expected, and marks a run disturbed when a window or door was open, the fireplace burned, the outdoor temperature swung, someone changed the thermostat, heating restarted or the power was lost. From the undisturbed runs it learns how much the room really overshoots compared with the model. The Debug tab's radiator / underfloor group shows the runs watched, the average overshoot and time to peak, the learned correction and the share of the expected warm-up a bedtime early stop uses; the diagnostics download has the recent runs. Nothing changes how the heating runs yet.
+
 ## [1.0.67] — 2026-12-19
 
 ### Changed

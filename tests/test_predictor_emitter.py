@@ -479,8 +479,9 @@ def test_no_integration_module_imports_the_emitter_model() -> None:
     for f in root.glob("*.py"):
         # emitter_shadow.py (Issue #1775 phase 2) is the pure caller the coordinator reaches the model through
         # (test_emitter_shadow_1775.py); prediction_engines.py (phase 3) registers it as an engine and reads its control
-        # rates through the engine interface. No decision module may import it.
-        if f.name in ("predictor_emitter.py", "emitter_shadow.py", "prediction_engines.py"):
+        # rates through the engine interface. emitter_runs.py (Issue #1956) is the pure run observer: it asks the model
+        # what a stop's coast should be, to score it. No decision module may import it.
+        if f.name in ("predictor_emitter.py", "emitter_shadow.py", "prediction_engines.py", "emitter_runs.py"):
             continue
         assert "predictor_emitter" not in f.read_text(encoding="utf-8"), f.name
 

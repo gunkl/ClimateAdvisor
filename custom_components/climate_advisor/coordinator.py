@@ -49,6 +49,7 @@ from homeassistant.util import dt as dt_util
 
 from . import (
     cycle_model,
+    emitter_runs,
     emitter_scores,
     emitter_shadow,
     forecast_source,
@@ -257,6 +258,7 @@ from .const import (
     FAN_MODE_DISABLED,
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
+    HEATING_SYSTEM_UNDERFLOOR,
     HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES,
     HUMIDITY_INDOOR_FRESHNESS_MINUTES,
     HUMIDITY_MEDIAN_WINDOW_MINUTES,
@@ -1763,6 +1765,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # thermostat/sensor listeners and the 5-minute tick; the store keeps the closed cycles (90 days) so every
         # closed cycle refits the heat/cool rate from all of them. load() is blocking -> async_restore_state().
         self._cycle_recorder = CycleRecorder(True)
+        # Issue #1956: a second recorder, used only on a radiator / underfloor zone (``_emitter_obs_recorder``): heat
+        # runs with a two-hour coast that a commanded stop keeps, for the run observer (``emitter_runs``). Fed beside
+        # the main recorder, never instead of it (the main recorder and its cycles are unchanged). No effect on control.
+        self._emitter_cycle_recorder = CycleRecorder(
+            True, window_s=emitter_runs.EMITTER_OBS_WINDOW_S, keep_coast_after_setpoint=True
+        )
+        self._emitter_obs_ctx: dict[str, dict[str, Any]] = {}
+        self._emitter_obs_last_sp_ts: float | None = None
         self._cycle_store = CycleStore(
             resolve_entry_scoped_path(Path(hass.config.config_dir), CYCLE_FILE, self._entry_id)
         )
@@ -11869,10 +11879,327 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             out["last_fit_error"] = store.last_fit_error
             out["archive_slots"] = self._emitter_archive.slot_count()
             out["scores"] = emitter_shadow.display_scores(store.scores, lambda f: display_delta(f, unit, 2))
+            out["observed"] = self.emitter_runs_view()  # Issue #1956: watched runs and what was learned
             return out
         except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
             _LOGGER.debug("emitter_model_summary failed", exc_info=True)
             return {"has_model": False, "confidence": "none", "error": True, "label": emitter_shadow.SHADOW_LABEL}
+
+    # ------------------------------------------------------------------
+    # Issue #1956 (parts 1-2): watch every radiator / underfloor heating stop and learn the overshoot. Observation
+    # only: nothing here changes what the house does. The alpha actions read the two learned numbers through
+    # ``emitter_overshoot_k`` / ``emitter_early_stop_fraction`` and say they stopped the heating with
+    # ``record_ca_stop``. Records and the learned numbers live in the emitter model file (``EmitterModelStore``), which
+    # the shadow cycle saves at most hourly and the unload flush once more.
+    # ------------------------------------------------------------------
+
+    def record_ca_stop(
+        self,
+        t: datetime | float,
+        reason: str,
+        *,
+        drop_at: datetime | float | None = None,
+        predicted_at_drop_f: float | None = None,
+    ) -> None:
+        """Climate Advisor stopped the heating itself (``"ca_early_stop"`` / ``"ca_limiter"``): forwarded to
+        ``AutomationEngine.record_ca_stop`` (writers in the engine call that directly). Never raises."""
+        engine = getattr(self, "automation_engine", None)
+        fn = getattr(engine, "record_ca_stop", None)
+        if not callable(fn):
+            return
+        try:
+            fn(t, reason, drop_at=drop_at, predicted_at_drop_f=predicted_at_drop_f)
+        except Exception:  # noqa: BLE001 - a record must never break a writer
+            _LOGGER.debug("record_ca_stop failed", exc_info=True)
+
+    def emitter_overshoot_k(self) -> float:
+        """The learned overshoot correction for the overshoot limiter: the factor on the model's predicted rise after a
+        stop. 1.0 until 5 clean runs were learned against a model like the current one, then 0.5-1.5; 1.0 on a
+        forced-air zone or on any doubt. Never raises."""
+        try:
+            store = getattr(self, "_emitter_store", None)
+            if store is None or not self._emitter_active():
+                return 1.0
+            return emitter_runs.overshoot_k(store.overshoot, store.model)
+        except Exception:  # noqa: BLE001
+            return 1.0
+
+    def emitter_early_stop_fraction(self) -> float:
+        """The share of the expected coast a bedtime early stop uses: 0.75, or 0.5 once 5 early stops were measured and
+        the room at the drop missed the model's expectation by more than 0.25 F on average. Never raises."""
+        try:
+            store = getattr(self, "_emitter_store", None)
+            if store is None or not self._emitter_active():
+                return emitter_runs.EARLY_FRACTION
+            return emitter_runs.early_stop_fraction(store.early_stop)
+        except Exception:  # noqa: BLE001
+            return emitter_runs.EARLY_FRACTION
+
+    def _emitter_obs_recorder(self) -> CycleRecorder | None:
+        """The run observer's recorder while this zone is radiators / underfloor and learning records cycles."""
+        rec = getattr(self, "_emitter_cycle_recorder", None)
+        if rec is None or getattr(self, "_emitter_store", None) is None:
+            return None
+        try:
+            return rec if self._emitter_active() and self._cycles_enabled() else None
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _emitter_obs_feed(self, method: str, *args: Any, **kwargs: Any) -> None:
+        """Feed one event to the observer's recorder (same events as the main one). Never raises."""
+        rec = self._emitter_obs_recorder()
+        if rec is None:
+            return
+        try:
+            self._emitter_obs_collect(getattr(rec, method)(*args, **kwargs))
+        except Exception:  # noqa: BLE001 - the observer must never break the main recorder or a listener
+            _LOGGER.debug("emitter run observer: %s failed", method, exc_info=True)
+
+    def _emitter_obs_new_ctx(self) -> dict[str, Any]:
+        return {
+            "fireplace": False,
+            "occupancy": getattr(self, "_occupancy_mode", None),
+            "occupancy_changed": False,
+            "manual": False,
+            "defrost": False,
+        }
+
+    def _emitter_obs_on_edge(self, on_args: tuple[Any, ...]) -> None:
+        """A run started: feed it and open its context (heat runs only). Never raises."""
+        rec = self._emitter_obs_recorder()
+        if rec is None:
+            return
+        try:
+            self._emitter_obs_collect(rec.on_edge(*on_args))
+            c = rec.open_cycle("heat")
+            if on_args[1] == "heat" and c is not None and c.get("t_off") is None:
+                ctx = self._emitter_obs_ctx.setdefault(str(c["id"]), self._emitter_obs_new_ctx())
+                self._emitter_obs_note_ctx(ctx, None, coasting=False)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("emitter run observer: on edge failed", exc_info=True)
+
+    def _emitter_obs_setpoint(self, ts: float, old_state: Any, new_state: Any, sp_dir: str | None) -> None:
+        """A setpoint change for the observer's own open cycles (the coast can outlive the main recorder's). The
+        humid-overcool echo is not a change, as for the main recorder. Never raises."""
+        rec = self._emitter_obs_recorder()
+        if rec is None:
+            return
+        try:
+            modes = set(rec.open_modes) | ({sp_dir} if sp_dir else set())
+            changed = any(
+                self._read_thermostat_setpoint_f(old_state, m) != self._read_thermostat_setpoint_f(new_state, m)
+                for m in sorted(modes)
+            )
+            if not changed or self._cycle_overcool_echo(new_state):
+                return
+            self._emitter_obs_last_sp_ts = ts
+            self._emitter_obs_collect(
+                rec.setpoint_change(ts, self._read_thermostat_setpoint_f(new_state, sp_dir or "heat"))
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("emitter run observer: setpoint change failed", exc_info=True)
+
+    def _emitter_obs_off_edge(self, ts: float, old_state: Any, new_state: Any) -> None:
+        """A run stopped: feed the edge, then note why it stopped and what the model expects of the coast (the filter
+        state is the shadow cycle's, carried to the stop). Never raises."""
+        rec = self._emitter_obs_recorder()
+        if rec is None:
+            return
+        try:
+            before = rec.open_cycle("heat")
+            running_id = before.get("id") if before is not None and before.get("t_off") is None else None
+            self._emitter_obs_collect(rec.off_edge(ts, self._cycle_indoor_f()))
+            c = rec.open_cycle("heat")
+            if running_id is None or c is None or c.get("id") != running_id or c.get("t_off") is None:
+                return
+            ctx = self._emitter_obs_ctx.setdefault(str(running_id), self._emitter_obs_new_ctx())
+            engine = getattr(self, "automation_engine", None)
+            mark_fn = getattr(engine, "ca_stop_mark", None)
+            mark = mark_fn() if callable(mark_fn) else None
+            mark = mark if isinstance(mark, dict) else None
+            sp_times = [v for v in (c.get("stop_sp"), self._emitter_obs_last_sp_ts) if isinstance(v, int | float)]
+            reason = emitter_runs.classify_stop(
+                t_off=ts,
+                ca_mark=mark,
+                mode_changed=str(getattr(old_state, "state", "")) != str(getattr(new_state, "state", "")),
+                last_setpoint_ts=max(sp_times) if sp_times else None,
+            )
+            level = emitter_runs.stop_level(c.get("samples") or [], ts)
+            store = self._emitter_store
+            at = dt_util.parse_datetime(store.state_at) if isinstance(store.state_at, str) else None
+            local = dt_util.as_local(dt_util.now())
+            outdoor = getattr(self, "_last_outdoor_temp", None)
+            pred = (
+                emitter_runs.predict_coast(
+                    store.model,
+                    emitter_f=store.emitter_f,
+                    mass_f=store.mass_f,
+                    state_at_ts=at.timestamp() if at is not None else None,
+                    t_on=float(c["t_on"]),
+                    t_off=ts,
+                    level=level,
+                    outdoor_f=outdoor if isinstance(outdoor, int | float) else None,
+                    hour=local.hour + local.minute / 60.0,
+                )
+                if level is not None
+                else None
+            )
+            ctx.update(
+                {
+                    "stop_reason": reason,
+                    "sp_after": self._read_thermostat_setpoint_f(new_state, "heat"),
+                    "pred": pred,
+                    "outdoor_f": outdoor if isinstance(outdoor, int | float) else None,
+                    "ca": mark if reason in emitter_runs.CA_STOP_REASONS else None,
+                }
+            )
+            if reason == emitter_runs.STOP_CA_EARLY and mark is not None and mark.get("drop_at") is not None:
+                ctx["drop"] = {"at": mark.get("drop_at"), "pred_f": mark.get("pred_f")}
+            _LOGGER.debug(
+                "emitter run observer: heating stopped reason=%s level=%s predicted_rise=%s coast_min=%s",
+                reason,
+                None if level is None else round(level, 2),
+                None if pred is None else pred.get("rise_f"),
+                None if pred is None else pred.get("coast_min"),
+            )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("emitter run observer: off edge failed", exc_info=True)
+
+    def _emitter_obs_note(self, climate_state: Any = None) -> None:
+        """Note what happened during the open heat run or its coast (fireplace, occupancy, an occupant's change,
+        defrost) on its context. Called from the 5-minute tick and every thermostat event. Never raises."""
+        rec = self._emitter_obs_recorder()
+        if rec is None:
+            return
+        try:
+            c = rec.open_cycle("heat")
+            if c is None:
+                return
+            ctx = self._emitter_obs_ctx.get(str(c.get("id")))
+            if ctx is not None:
+                self._emitter_obs_note_ctx(ctx, climate_state, coasting=c.get("t_off") is not None)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("emitter run observer: note failed", exc_info=True)
+
+    def _emitter_obs_note_ctx(self, ctx: dict[str, Any], climate_state: Any, *, coasting: bool) -> None:
+        fireplace = getattr(self, "_fireplace", None)
+        if fireplace is not None and (getattr(fireplace, "active", False) is True or fireplace.off_at is not None):
+            ctx["fireplace"] = True
+        if getattr(self, "_occupancy_mode", None) != ctx.get("occupancy"):
+            ctx["occupancy_changed"] = True
+        engine = getattr(self, "automation_engine", None)
+        if (
+            coasting
+            and engine is not None
+            and (
+                getattr(engine, "_manual_override_active", False) is True
+                or getattr(engine, "_override_confirm_pending", False) is True
+            )
+        ):
+            ctx["manual"] = True
+        attrs = getattr(climate_state, "attributes", None)
+        if isinstance(attrs, Mapping) and str(attrs.get("hvac_action", "")).lower() == "defrosting":
+            ctx["defrost"] = True
+
+    def _emitter_obs_collect(self, closed: list[dict[str, Any]] | None) -> None:
+        """Turn each closed heat run of the observer's recorder into a record, learn from it, keep it. Never raises.
+
+        Cheap (a few hundred minute steps over prefix sums), so it runs on the event loop; the file is written by
+        the existing hourly / unload saves."""
+        if not closed:
+            return
+        store = getattr(self, "_emitter_store", None)
+        for cyc in closed:
+            ctx = self._emitter_obs_ctx.pop(str(cyc.get("id")), None)
+            if store is None or cyc.get("mode") != "heat" or cyc.get("t_off") is None:
+                continue
+            try:
+                prev = store.runs[-1].get("t_stop") if store.runs else None
+                run = emitter_runs.build_run(cyc, ctx, prev_t_stop=prev)
+                if run is None:
+                    continue
+                k_before = self.emitter_overshoot_k()
+                frac_before = self.emitter_early_stop_fraction()
+                underfloor = self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_UNDERFLOOR
+                store.overshoot = emitter_runs.learn_overshoot(store.overshoot, run, underfloor=underfloor)
+                store.early_stop = emitter_runs.learn_early_stop(store.early_stop, run)
+                store.add_run(run, dt_util.now().timestamp())
+                _LOGGER.debug(
+                    "emitter run observed: label=%s reasons=%s stop=%s rise=%s predicted=%s overshoot=%s end=%s",
+                    run["label"],
+                    ",".join(run["reasons"]) or "-",
+                    run["stop_reason"],
+                    run["rise_f"],
+                    (run.get("pred") or {}).get("rise_f"),
+                    run["overshoot_f"],
+                    run["window_end"],
+                )
+                k_after = self.emitter_overshoot_k()
+                frac_after = self.emitter_early_stop_fraction()
+                if abs(k_after - k_before) >= 0.05 or (k_before == 1.0) != (k_after == 1.0):
+                    _LOGGER.info("Radiator overshoot correction updated: k=%.2f (was %.2f)", k_after, k_before)
+                if frac_after != frac_before:
+                    _LOGGER.info(
+                        "Bedtime early stop fraction changed: %.2f (was %.2f, mean drop miss %s F)",
+                        frac_after,
+                        frac_before,
+                        (store.early_stop or {}).get("ewma_abs_f"),
+                    )
+            except Exception:  # noqa: BLE001 - observation must never break the recorder or a listener
+                _LOGGER.debug("emitter run observer: could not build a run record", exc_info=True)
+        rec = getattr(self, "_emitter_cycle_recorder", None)
+        if len(self._emitter_obs_ctx) > 8 and rec is not None:  # contexts of cycles closed elsewhere (a gap)
+            open_ids = {str(c.get("id")) for m in ("heat", "cool") if (c := rec.open_cycle(m)) is not None}
+            self._emitter_obs_ctx = {k: v for k, v in self._emitter_obs_ctx.items() if k in open_ids}
+
+    def emitter_runs_view(self) -> dict[str, Any] | None:
+        """Watched runs and the learned numbers in the user's unit (Debug tab, assistant), or None when this zone is
+        not radiators / underfloor. Never raises."""
+        if not self._emitter_active():
+            return None
+        try:
+            store = self._emitter_store
+            unit = self.config.get("temp_unit", "fahrenheit")
+            raw = emitter_runs.summary(store.runs, store.overshoot, store.early_stop, store.model)
+
+            def conv(key: str) -> float | None:
+                v = raw.get(key)
+                return display_delta(v, unit, 2) if isinstance(v, int | float) else None
+
+            return {
+                "runs": raw.get("runs", 0),
+                "clean_runs": raw.get("clean_runs", 0),
+                "mean_overshoot": conv("mean_overshoot_f"),
+                "mean_rise": conv("mean_rise_f"),
+                "mean_time_to_peak_min": raw.get("mean_time_to_peak_min"),
+                "overshoot_k": raw.get("overshoot_k", 1.0),
+                "overshoot_k_learned": raw.get("overshoot_k_learned") is True,
+                "overshoot_runs_used": raw.get("overshoot_runs_used", 0),
+                "overshoot_min_runs": emitter_runs.K_MIN_RUNS,
+                "early_stop_fraction": raw.get("early_stop_fraction", emitter_runs.EARLY_FRACTION),
+                "early_stop_events": raw.get("early_stop_events", 0),
+                "early_stop_resid": conv("early_stop_resid_f"),
+                "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+            }
+        except Exception:  # noqa: BLE001 - a debug field must never break the payload
+            _LOGGER.debug("emitter_runs_view failed", exc_info=True)
+            return None
+
+    def emitter_observation_diagnostics(self) -> dict[str, Any] | None:
+        """The diagnostics block (degrees F): the learned numbers and the last 50 run records; None on a forced-air
+        zone. Never raises."""
+        if not self._emitter_active():
+            return None
+        try:
+            store = self._emitter_store
+            out = emitter_runs.summary(store.runs, store.overshoot, store.early_stop, store.model)
+            out.pop("last_run", None)
+            out["overshoot_state"] = store.overshoot
+            out["early_stop_state"] = store.early_stop
+            out["recent_runs"] = [dict(r) for r in store.runs[-50:]]
+            return out
+        except Exception:  # noqa: BLE001
+            return None
 
     def _v4_equipment_modes(self) -> list[str] | None:
         """The modes the zone's EQUIPMENT can provide, for the v4 fit's confidence gates (Issue #1775), or None (both).
@@ -22068,6 +22395,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # never fitted, now or in a later refit); ``recal`` is not stamped: its readings are withheld instead
             excluded = bool(self.learning_exclusion(now) - {REASON_RECAL})
             self._cycle_collect(self._cycle_recorder.flags(now.timestamp(), win, fan, nat, excluded=excluded))
+            self._emitter_obs_feed("flags", now.timestamp(), win, fan, nat, excluded=excluded)  # Issue #1956
         except Exception:  # noqa: BLE001 - recording must never break a listener
             _LOGGER.debug("cycle recorder flags failed", exc_info=True)
 
@@ -22075,6 +22403,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         out = getattr(self, "_last_outdoor_temp", None)
         if isinstance(out, int | float) and not isinstance(out, bool):
             self._cycle_collect(self._cycle_recorder.outdoor(ts, float(out)))
+            self._emitter_obs_feed("outdoor", ts, float(out))  # Issue #1956
 
     def _cycle_reading(self, source: str | None = None) -> None:
         """The band sensor changed: record the reading with its seconds (flags first). Never raises.
@@ -22090,6 +22419,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ts = dt_util.now().timestamp()
             self._cycle_flags()
             self._cycle_collect(self._cycle_recorder.reading(ts, self._cycle_indoor_f(), self._primary_indoor_entity()))
+            self._emitter_obs_feed("reading", ts, self._cycle_indoor_f(), self._primary_indoor_entity())  # #1956
         except Exception:  # noqa: BLE001
             _LOGGER.debug("cycle recorder reading failed", exc_info=True)
 
@@ -22102,6 +22432,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._cycle_flags()
             self._cycle_outdoor(ts)
             self._cycle_collect(self._cycle_recorder.tick(ts))
+            self._emitter_obs_feed("tick", ts)  # Issue #1956
+            self._emitter_obs_note()
             self._cycle_sync_companion_listener()
             if self._cycle_refit_due_modes(ts) or self._cycle_save_due(ts):
                 self._cycle_spawn_refit()
@@ -22164,7 +22496,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not self._cycles_enabled():
             return
         try:
-            self._cycle_collect(self._cycle_recorder.gap(dt_util.now().timestamp(), reason))
+            ts = dt_util.now().timestamp()
+            self._cycle_collect(self._cycle_recorder.gap(ts, reason))
+            self._emitter_obs_feed("gap", ts, reason)  # Issue #1956
         except Exception:  # noqa: BLE001
             _LOGGER.debug("cycle recorder gap failed", exc_info=True)
 
@@ -22188,15 +22522,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             ts = dt_util.now().timestamp()
             self._cycle_flags()
-            self._cycle_collect(
-                self._cycle_recorder.on_edge(
-                    ts,
-                    mode,
-                    self._cycle_indoor_f(),
-                    getattr(self, "_last_outdoor_temp", None),
-                    self._read_thermostat_setpoint_f(climate_state, mode),
-                )
+            on_args = (
+                ts,
+                mode,
+                self._cycle_indoor_f(),
+                getattr(self, "_last_outdoor_temp", None),
+                self._read_thermostat_setpoint_f(climate_state, mode),
             )
+            self._cycle_collect(self._cycle_recorder.on_edge(*on_args))
+            self._emitter_obs_on_edge(on_args)  # Issue #1956
         except Exception:  # noqa: BLE001
             _LOGGER.debug("cycle recorder mid-run start failed", exc_info=True)
 
@@ -22238,19 +22572,23 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._cycle_collect(
                     rec.setpoint_change(ts, self._read_thermostat_setpoint_f(new_state, sp_dir) if sp_dir else None)
                 )
+            if not unavail_old:
+                self._emitter_obs_setpoint(ts, old_state, new_state, sp_dir)  # Issue #1956: its own open cycles
             if old_dir != new_dir:
                 if new_dir is None:
                     self._cycle_collect(rec.off_edge(ts, self._cycle_indoor_f()))
+                    self._emitter_obs_off_edge(ts, old_state, new_state)  # Issue #1956
                 else:
-                    self._cycle_collect(
-                        rec.on_edge(
-                            ts,
-                            new_dir,
-                            self._cycle_indoor_f(),
-                            getattr(self, "_last_outdoor_temp", None),
-                            self._read_thermostat_setpoint_f(new_state, new_dir),
-                        )
+                    on_args = (
+                        ts,
+                        new_dir,
+                        self._cycle_indoor_f(),
+                        getattr(self, "_last_outdoor_temp", None),
+                        self._read_thermostat_setpoint_f(new_state, new_dir),
                     )
+                    self._cycle_collect(rec.on_edge(*on_args))
+                    self._emitter_obs_on_edge(on_args)  # Issue #1956
+            self._emitter_obs_note(new_state)
             if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) == TEMP_SOURCE_CLIMATE_FALLBACK and (
                 new_state.attributes.get("current_temperature") != old_state.attributes.get("current_temperature")
             ):

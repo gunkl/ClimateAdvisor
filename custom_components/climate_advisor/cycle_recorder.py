@@ -28,6 +28,12 @@ change during a run ENDS the run at that moment and keeps the run portion; only 
 * the change arrives while the cycle is coasting (after its off edge) -> the cycle closes at the change: run and
   coast so far kept, the post-change coast left out.
 
+Opt-in ``keep_coast_after_setpoint`` (Issue #1956, the radiator / underfloor run observer's second recorder; the main
+recorder never sets it, so its cycles are unchanged): a stop that a setpoint change commanded keeps its coast (the
+cycle stays open after the off edge, ``stop_sp`` holds the change's time), a setpoint change during the coast is noted
+in ``sp_changes`` (``[[t, setpoint]]``) instead of closing the cycle, and every closed cycle carries ``t_close`` (the
+time it was closed). That coast after a lowered setpoint is exactly what the observer measures.
+
 ``cut`` is ``None`` for a natural close (next on edge, or the window after off), else ``"mode_switch"``,
 ``"setpoint_change"``, ``"restart"``, ``"unavailable"`` or ``"learning_excluded"`` (Issue #1545).
 
@@ -107,6 +113,7 @@ class CycleRecorder:
         setpoint_window_s: float = CYCLE_SETPOINT_OFF_WINDOW_S,
         max_samples: int = CYCLE_MAX_SAMPLES,
         max_outdoor: int = CYCLE_MAX_OUTDOOR,
+        keep_coast_after_setpoint: bool = False,
     ) -> None:
         """``mode_capable``: the modes the thermostat can run ("heat", "cool"); True = both, False = none."""
         if isinstance(mode_capable, bool):
@@ -121,6 +128,8 @@ class CycleRecorder:
         self._bits = 0  # current windows/fan/nat_vent flag bits
         self._gap_bits = 0  # gap_before (+ unavailable) to stamp on the next sample
         self._last_entity: str | None = None
+        self._keep_coast = bool(keep_coast_after_setpoint)
+        self._last_ts: float | None = None  # the latest event time (``t_close`` of the opt-in recorder)
 
     # ------------------------------------------------------------------
     # introspection (diagnostics / tests)
@@ -135,6 +144,10 @@ class CycleRecorder:
         """True when an open cycle has not yet seen its off edge."""
         return any(c["t_off"] is None for m, c in self._open.items() if mode in (None, m))
 
+    def open_cycle(self, mode: str) -> dict[str, Any] | None:
+        """The open cycle of ``mode`` (the live dict: read it, never change it), or None."""
+        return self._open.get(mode)
+
     # ------------------------------------------------------------------
     # internals
     # ------------------------------------------------------------------
@@ -145,6 +158,8 @@ class CycleRecorder:
         c.pop("_sp_new", None)
         c.pop("_thin_at", None)
         c["cut"] = cut
+        if self._keep_coast and self._last_ts is not None:
+            c["t_close"] = round(self._last_ts, 3)
         c["res"] = _infer_step([s[1] for s in c["samples"]])
         return c
 
@@ -186,6 +201,8 @@ class CycleRecorder:
 
     def _expire(self, ts: float) -> list[dict[str, Any]]:
         """Close every cycle whose post-off window has elapsed at ``ts`` (and settle a setpoint change's window)."""
+        if self._last_ts is None or ts > self._last_ts:
+            self._last_ts = ts
         out = []
         for mode in list(self._open):
             c = self._open[mode]
@@ -328,6 +345,10 @@ class CycleRecorder:
                 if temp is not None:
                     self._append(c, ts, temp, force=True)
                 if c.get("_sp") is not None:
+                    if self._keep_coast:  # opt-in: the coast after the commanded stop is the observation
+                        c["stop_sp"] = c.pop("_sp")
+                        c.pop("_sp_new", None)
+                        continue
                     # the stop a setpoint change commanded: the run is kept up to this edge, the coast is not
                     closed.append(self._close(mode, CUT_SETPOINT_CHANGE))
         return closed
@@ -437,6 +458,10 @@ class CycleRecorder:
                     c["_sp_new"] = _num(setpoint)
                     if c["samples"]:  # the level at the change, so both halves of a split run have it
                         self._append(c, ts, c["samples"][-1][1], force=True)
+            elif self._keep_coast:  # opt-in: the coast goes on; the change is noted
+                changes = c.setdefault("sp_changes", [])
+                if len(changes) < 20:  # bounded: a chattering setpoint must not grow a cycle without limit
+                    changes.append([round(ts, 3), _num(setpoint)])
             else:
                 closed.append(self._close(mode, CUT_SETPOINT_CHANGE))
         return closed

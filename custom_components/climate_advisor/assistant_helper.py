@@ -667,9 +667,15 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                     "nat_vent_soft_start_enabled",
                     "fan_min_runtime_per_hour",
                 ),
-                "Choose the whole-house fan as the fan control mode, then the fan.",
+                "Choose the whole-house fan as the fan control mode, then the fan: a fan, a switch or an on/off "
+                "helper that your own automation follows to run the fan.",
             ),
             GuideStep(("fan_remote_entity",), "Optional: the fan's RF remote (QuietCool with the matching firmware)."),
+            GuideStep(
+                note="Optional: the zone's Whole-house fan recommended sensor is on while Climate Advisor would run "
+                "the fan now, with the reason when it would not, also with the Automation switch off. Use it in your "
+                "own automation to run a fan Climate Advisor cannot switch."
+            ),
         ),
         doc="README.md#whole-house-fans",
         aliases=(

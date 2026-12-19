@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.70] — 2026-12-19
+
+### Changed
+- **#1956: Radiant overshoot control (the early test feature, off by default) now leaves the heating-rate learning alone.** When it sets the thermostat 1 °F lower, and when it puts your setting back, the heating run and the warm-up after it are still learned as one normal run, as for Humid Overcool. Before, each of these runs was cut short and the warm-up after the stop was not learned.
+- While it acts, the thermostat card on the Status tab says so in one line: "Letting the stored heat coast: target 1°F lower until 14:35", or "Stopped early for bedtime: the stored heat keeps the room warm".
+
 ## [1.0.69] — 2026-12-19
 
 ### Added

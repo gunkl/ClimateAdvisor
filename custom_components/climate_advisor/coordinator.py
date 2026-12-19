@@ -22680,14 +22680,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("cycle recorder thermostat event failed", exc_info=True)
 
     def _cycle_overcool_echo(self, new_state: Any) -> bool:
-        """The setpoint change is CA's own write that moved ONLY the humid-overcool term (Issue #1694): the comfort
-        target did not change, so the run is the same run and is not cut (#1512 cycle samples stay whole)."""
+        """The setpoint change is CA's own write that moved ONLY a command adjustment: the humid-overcool term (Issue
+        #1694, cool) or the overshoot limiter's lowering and its release (Issue #1956, heat). The comfort target did not
+        change, so the run is the same run and is not cut (#1512 cycle samples stay whole, coast included)."""
         engine = getattr(self, "automation_engine", None)
         check = getattr(engine, "overcool_adjustment_echo", None)
         if not callable(check):
             return False
         try:
-            return check(self._read_thermostat_setpoint_f(new_state, "cool")) is True
+            return any(check(self._read_thermostat_setpoint_f(new_state, m)) is True for m in ("cool", "heat"))
         except Exception:  # noqa: BLE001 - recording must never break the listener
             return False
 
@@ -28161,7 +28162,8 @@ async def _append_thermostat_chart_row(self: Any, new_action: Any, *, event: str
 
 
 def _is_own_setpoint_echo(self: Any, new_state: Any) -> bool:
-    """The thermostat reports CA's own write that changed only the humid-overcool term (Issue #1694; stub-safe)."""
+    """The thermostat reports CA's own write that changed only the humid-overcool term (Issue #1694) or the overshoot
+    limiter's term (Issue #1956); stub-safe."""
     engine = getattr(self, "automation_engine", None)
     check = getattr(engine, "overcool_adjustment_echo", None)
     if not callable(check):

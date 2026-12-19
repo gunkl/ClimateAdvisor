@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from . import (
     ai_limits,
     cooldown,
+    emitter_limiter,
     i18n,
     log_capture,
     prediction_accuracy,
@@ -570,6 +571,21 @@ def _status_steering_payload(coordinator: Any, unit: str) -> dict | None:
         return None
 
 
+def _coast_adjusted_payload(coordinator: Any, unit: str) -> dict | None:
+    """Issue #1956: ``{reason: "overshoot" | "bedtime", lowered_by (display delta), until}`` while Radiant overshoot
+    control lets the stored heat coast (the overshoot limiter or the bedtime early stop), else None (the alpha off,
+    nothing acting). The same reader as the Target Temperature and Heat Threshold attribute ``coast_adjusted``."""
+    adj = emitter_limiter.coast_adjusted_attr(emitter_limiter.coast_view_of(coordinator))
+    if adj is None:
+        return None
+    lowered = adj.get("lowered_by_f")
+    return {
+        "reason": adj.get("reason"),
+        "lowered_by": display_delta(lowered, unit) if isinstance(lowered, int | float) else None,
+        "until": adj.get("until"),
+    }
+
+
 def _thermal_learning_payload(coordinator: Any) -> dict | None:
     """``coordinator.thermal_learning_status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
     return _live_status_payload(coordinator, "thermal_learning_status")
@@ -799,6 +815,9 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 # Issue #1587 step 5: {since, until} while Climate Advisor runs the blower to even out the rooms, else
                 # None.
                 "blower_balancing": _live_status_payload(coordinator, "blower_balancing_status"),
+                # Issue #1956: {reason, lowered_by, until} while Radiant overshoot control (alpha) lets the stored heat
+                # coast, else None: one short line on the thermostat card.
+                "coast_adjusted": _coast_adjusted_payload(coordinator, unit),
                 "outdoor_temp": outdoor_temp_display,
                 "unit": unit,
                 # Issue #1341: the prose in the backend language, ``automation_status_msg`` ({key, params}) for the

@@ -91,6 +91,7 @@ EXPECTED_KEYS = {
     "humid_air_guard_enabled",  # Issue #1691
     "humid_air_guard_ceiling_f",
     "humid_overcool_enabled",  # Issue #1694
+    "emitter_overshoot_control",  # Issue #1956
     "wake_time",
     "sleep_time",
     "sleep_heat",

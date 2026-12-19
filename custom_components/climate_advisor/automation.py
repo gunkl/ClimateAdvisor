@@ -23,6 +23,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
+from . import emitter_limiter as el
 from . import i18n, room_steering, room_targets
 from .classifier import DayClassification
 from .code_words import band_w, day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
@@ -56,6 +57,7 @@ from .const import (
     CONF_COMFORT_FAMILY_RECENCY_WINDOW_MIN,
     CONF_COMFORT_MODE_SWITCH_MIN_INTERVAL_S,
     CONF_COOL_LOCKOUT_OUTDOOR_TEMP,
+    CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_FAN_ENTITY,
     CONF_FAN_MIN_RUNTIME_PER_HOUR,
     CONF_FAN_MODE,
@@ -96,6 +98,7 @@ from .const import (
     DEFAULT_COMFORT_DEADBAND_WARM_F,
     DEFAULT_COMFORT_FAMILY_RECENCY_WINDOW_MIN,
     DEFAULT_COMFORT_HEAT,
+    DEFAULT_EMITTER_OVERSHOOT_CONTROL,
     DEFAULT_FAN_MIN_RUNTIME_PER_HOUR,
     DEFAULT_FIREPLACE_HEAT_HOLD,
     DEFAULT_HEATING_SYSTEM,
@@ -119,6 +122,7 @@ from .const import (
     ECONOMIZER_MORNING_END_HOUR,
     ECONOMIZER_MORNING_START_HOUR,
     ECONOMIZER_TEMP_DELTA,
+    EMITTER_HEATING_SYSTEMS,
     FAN_MIN_TOGGLE_INTERVAL_S,
     FAN_MODE_BOTH,
     FAN_MODE_DISABLED,
@@ -418,7 +422,7 @@ from .temperature import (
     state_last_seen,
     to_fahrenheit,
 )
-from .thermal_lead_time import STOP_EARLY_MAX_MINUTES, emitter_stop_early_minutes
+from .thermal_lead_time import emitter_room_at_drop, emitter_stop_early_minutes
 from .thermostat_profile import FanProfile, live_fan_profile
 from .thermostat_recal import ThermostatRecal
 from .time_utils import instant_after, seconds_since
@@ -1519,7 +1523,15 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
             _held = _hold(band)
             if isinstance(_held, ComfortBand):
                 band = _held
-        return {"heat": band.floor, "cool": band.ceiling, "context": band.context, "provisional": False}
+        out: dict[str, Any] = {"heat": band.floor, "cool": band.ceiling, "context": band.context, "provisional": False}
+        # Issue #1956 (Radiant overshoot control on): while the heating is let to coast the heat threshold is the
+        # lowered target (also observe-only), so the heating group demand and the user's own hardware follow it.
+        _coast_fn = getattr(ae, "coast_adjustment_view", None) if ae is not None else None
+        _coast = _coast_fn(now) if callable(_coast_fn) else None
+        if isinstance(_coast, dict):
+            out["heat"] = float(_coast["heat_f"])
+            out["coast_adjusted"] = el.coast_adjusted_attr(_coast)
+        return out
     heat, cool = fallback_edges_without_classification(now, config)
     return {
         "heat": heat,
@@ -3503,6 +3515,13 @@ class AutomationEngine:
         # Issue #1775 (phase 4b): set while the heating setpoint has been lowered ahead of bedtime because the radiators
         # keep the room warm (``maybe_stop_heating_early``); the bedtime it stops early for. None = not stopped early.
         self._stop_early_until: datetime | None = None
+        # Issue #1956 (Radiant overshoot control, alpha): the overshoot limiter's state, its recent readings, what the
+        # thermostat holds from it and the coordinator's emitter hooks (``el.EmitterAlphaHooks``; None: a bare engine).
+        self._limiter: el.LimiterState = el.LimiterState()
+        self._limiter_samples: list[tuple[datetime, float]] = []
+        self._limiter_applied_f: float = 0.0
+        self._limiter_check_running: bool = False
+        self._emitter_alpha_hooks: el.EmitterAlphaHooks | None = None
         # Issue #1556/#1566: the coordinator's learned thermostat fan profile (``live_fan_profile`` over its profile
         # store); None on a bare engine (headless tools) = a name-only profile of the live fan_modes list.
         self._fan_profile_provider: Callable[[], FanProfile] | None = None
@@ -8037,8 +8056,14 @@ class AutomationEngine:
         target_device = self.climate_entity if thermostat is None else thermostat
         remote = self._remote_offset_for_write(target_f, mode) if target_device == self._steering_thermostat() else 0.0
         overcool = self._overcool_for_write(mode, skip_setpoint_sanity_check=skip_setpoint_sanity_check)
+        # Issue #1956: the overshoot limiter's own term (heat only, its own floor clamp; never through the shared one)
+        limiter = (
+            self._limiter_for_write(target_f, mode, remote, skip_setpoint_sanity_check=skip_setpoint_sanity_check)
+            if target_device == self._steering_thermostat()
+            else 0.0
+        )
         if not overcool:
-            return (("remote", remote),)
+            return (("remote", remote), ("limiter", limiter)) if limiter else (("remote", remote),)
         floor, ceiling = self._remote_band_edges()
         return combine_adjustments(
             mode,
@@ -8196,8 +8221,9 @@ class AutomationEngine:
             thermostat=_steer_targets[0],
         )
         _offset_f = _adjustments[0][1]  # the remote-sensor offset (the outer loop diffs on it)
-        _overcool_term_f = sum(v for k, v in _adjustments[1:])
-        temperature = _target_f + _offset_f + _overcool_term_f
+        _overcool_term_f = sum(v for k, v in _adjustments[1:] if k != "limiter")
+        _limiter_term_f = sum(v for k, v in _adjustments[1:] if k == "limiter")  # Issue #1956 (heat, <= 0)
+        temperature = _target_f + _offset_f + _overcool_term_f + _limiter_term_f
         # Convert internal °F to user's unit before sending to HA climate entity; fitted to the thermostat's own
         # min_temp/max_temp (Issue #1367), so verify, echo memory and retry all see the value actually sent.
         service_temp, temperature = self._fit_to_thermostat_limits(
@@ -8212,7 +8238,8 @@ class AutomationEngine:
                 mode,
                 reason,
                 self.role,
-                f" overcool=-{self._td(abs(_overcool_term_f))}" if _overcool_term_f else "",
+                (f" overcool=-{self._td(abs(_overcool_term_f))}" if _overcool_term_f else "")
+                + (f" limiter=-{self._td(abs(_limiter_term_f))}" if _limiter_term_f else ""),
             )
             return HvacCommandResult.DRY_RUN
         # Check setpoint is appropriate for commanded mode. Skipped for intentional
@@ -8533,13 +8560,15 @@ class AutomationEngine:
             self.climate_entity,
             reason,
             self.role,
-            f" overcool=-{self._td(abs(_overcool_term_f))}" if _overcool_term_f else "",
+            (f" overcool=-{self._td(abs(_overcool_term_f))}" if _overcool_term_f else "")
+            + (f" limiter=-{self._td(abs(_limiter_term_f))}" if _limiter_term_f else ""),
         )
         self._remote_offset_applied_f = abs(_offset_f)  # the thermostat now holds target + this (the loop diffs on it)
         # What the thermostat was told with the offset in it: an Off -> Heat/Cool toggle brings it back at this value,
         # which is CA's command, not the occupant's choice (``_remote_adopt_setpoint``). A plain write forgets it.
         self._remote_offset_commanded = (mode, float(temperature)) if abs(_offset_f) > 1e-6 else None
         self._overcool_applied_f = abs(_overcool_term_f)  # the thermostat now holds target - this (Issue #1694)
+        self._limiter_applied_f = abs(_limiter_term_f)  # Issue #1956: and the overshoot limiter's lowering
         self._remote_exit_at = None  # any writer's setpoint ends the exit's wait for "the next band" (Issue #1194 c)
         if _call.ok:
             self._remote_write_failed_at = None  # a write went through: the outer loop's failed-write back-off is over
@@ -9194,7 +9223,8 @@ class AutomationEngine:
             return float(target_f)
         offset = float(getattr(self, "_remote_offset_applied_f", None) or 0.0)
         lowering = float(getattr(self, "_overcool_applied_f", 0.0) or 0.0) if mode == "cool" else 0.0
-        return float(target_f) + (offset if mode == "heat" else -offset) - lowering
+        limited = float(getattr(self, "_limiter_applied_f", 0.0) or 0.0) if mode == "heat" else 0.0  # Issue #1956
+        return float(target_f) + (offset if mode == "heat" else -offset) - lowering - limited
 
     def remote_comfort_target_f(self) -> float | None:
         """The comfort TARGET behind the thermostat's setpoint while the loop holds an offset, else None (#1678).
@@ -9207,6 +9237,8 @@ class AutomationEngine:
         target = self._remote_target_f
         if self._overcool_applied_f > 1e-6:  # Issue #1694: humid overcool lowers the setpoint the same way
             applied = (applied or 0.0) + self._overcool_applied_f
+        if getattr(self, "_limiter_applied_f", 0.0) > 1e-6:  # Issue #1956: so does the overshoot limiter (heat)
+            applied = (applied or 0.0) + self._limiter_applied_f
         if not applied or applied <= 1e-6 or not isinstance(target, (int, float)) or isinstance(target, bool):
             return None
         return float(target)
@@ -9222,7 +9254,11 @@ class AutomationEngine:
 
     def command_adjustments_applied(self) -> bool:
         """The thermostat holds a command adjustment CA put there (a humid-overcool lowering, a remote offset)."""
-        return self._overcool_applied_f > 1e-6 or bool(self._remote_offset_applied_f)
+        return (
+            self._overcool_applied_f > 1e-6
+            or bool(self._remote_offset_applied_f)
+            or getattr(self, "_limiter_applied_f", 0.0) > 1e-6
+        )
 
     async def release_command_adjustments(self) -> None:
         """Automation is about to be switched off: the plain comfort target back on every steered source.
@@ -9301,6 +9337,7 @@ class AutomationEngine:
                 {"reason": "gate:automation_off", "lowering_f": lowering, "minutes": None, "target": target},
             )
         self._reset_overcool()
+        self._end_limiter(el.END_AUTOMATION_OFF)  # Issue #1956: the plain target below carries no limiter term
         # Not writable: an owner holds it, so the thermostat's value is not CA's to clear (its held value is unknown).
         self._reset_remote_offset(applied_unknown=not writable)
         if not writable or target is None or mode is None:
@@ -9364,12 +9401,18 @@ class AutomationEngine:
         return -float(st.magnitude_f)
 
     def _overcool_gate_and_reason(self, now: datetime) -> tuple[str, str | None]:
-        """``"open" | "frozen" | "closed"`` and why: the remote offset's ONE gate plus the overcool vetoes.
+        """``"open" | "frozen" | "closed"`` and why, for humid overcool: the shared write-adjustment gate in cool."""
+        return self._write_adjustment_gate(now, "cool")
 
-        Reuses ``_remote_offset_gate_and_reason`` (occupant change, away/vacation, override, door/window pause, nat
-        vent / WHF, a window open past its debounce; FREEZE inside the debounce) and adds what only overcool needs:
-        a manual override or any grace (so it can never reverse an occupant change: P4), a cool write and a cool
-        thermostat, no TOU bank, no pre-cool hold, not the sleep window (D5).
+    def _write_adjustment_gate(self, now: datetime, mode: str) -> tuple[str, str | None]:
+        """``"open" | "frozen" | "closed"`` and why: the remote offset's ONE gate plus the vetoes every setpoint
+        adjustment that is not the occupant's needs (humid overcool in cool, the overshoot limiter in heat).
+
+        Reuses ``_remote_offset_gate_and_reason`` (occupant change, fireplace, away/vacation, override, door/window
+        pause, nat vent / WHF, a window open past its debounce; FREEZE inside the debounce) and adds: a manual override
+        or any grace (so it can never reverse an occupant change: P4), a write and a thermostat in ``mode``, no TOU
+        bank, no pre-cool hold (cool), no dashboard Resume restore in flight (heat, Issue #1956), not the sleep window
+        (D5).
         """
         gate, reason = self._remote_offset_gate_and_reason()
         if gate is RemoteOffsetGate.CLOSED:
@@ -9378,12 +9421,14 @@ class AutomationEngine:
         live = self.hass.states.get(self.climate_entity) if getattr(self, "hass", None) is not None else None
         if self._manual_override_active or self._grace_active:
             veto = "grace"
-        elif self._remote_target_mode != "cool" or getattr(live, "state", None) != "cool":
+        elif self._remote_target_mode != mode or getattr(live, "state", None) != mode:
             veto = "mode"
         elif self._tou_precondition_active(now):
             veto = "tou_bank"
-        elif self._pre_cool_band_in_force_now() is not None:
+        elif mode == "cool" and self._pre_cool_band_in_force_now() is not None:
             veto = "pre_cool"
+        elif mode == "heat" and self.resume_restore_pending:
+            veto = "resume_restore"
         elif _in_sleep_window(now, self.config):
             veto = "sleep_window"
         if veto is not None:
@@ -9537,6 +9582,270 @@ class AutomationEngine:
         finally:
             self._overcool_check_running = False
         self._arm_overcool_timer()
+
+    # ------------------------------------------------------------------
+    # Issue #1956: Radiant overshoot control (alpha) -- the overshoot limiter, a heat-side command adjustment
+    # ------------------------------------------------------------------
+    # The decision is the pure ``emitter_limiter.decide_limiter``; the gate is the shared write-adjustment gate in
+    # heat (``_write_adjustment_gate``); the lowering is applied only inside ``_set_temperature_impl``
+    # (``_command_adjustments`` -> ``_limiter_for_write``, its own floor clamp), so every writer keeps it while it is in
+    # force. ``temperature`` stays the comfort TARGET everywhere. Observe-only takes the same decisions (Heat
+    # Threshold, Target Temperature and the heating group demand show them) and writes nothing. In memory only.
+
+    def emitter_alpha_enabled(self) -> bool:
+        """The zone's ``emitter_overshoot_control`` setting is on and its heating is radiators or underfloor."""
+        cfg = getattr(self, "config", None) or {}
+        return bool(cfg.get(CONF_EMITTER_OVERSHOOT_CONTROL, DEFAULT_EMITTER_OVERSHOOT_CONTROL)) and (
+            cfg.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS
+        )
+
+    def set_emitter_alpha_hooks(self, hooks: el.EmitterAlphaHooks | None) -> None:
+        """The coordinator's radiator / underfloor model sources for Radiant overshoot control (Issue #1956)."""
+        self._emitter_alpha_hooks = hooks
+
+    def _alpha_hooks(self) -> el.EmitterAlphaHooks | None:
+        return getattr(self, "_emitter_alpha_hooks", None)  # getattr: tests build engines via __new__
+
+    def _record_ca_stop(
+        self,
+        now: datetime,
+        reason: str,
+        *,
+        drop_at: datetime | None = None,
+        predicted_at_drop_f: float | None = None,
+    ) -> None:
+        """CA stopped the heating itself (``"ca_limiter"`` / ``"ca_early_stop"``): ``record_ca_stop`` (the run
+        observer learns the overshoot correction and the early-stop share from it). Never raises."""
+        try:
+            self.record_ca_stop(now, reason, drop_at=drop_at, predicted_at_drop_f=predicted_at_drop_f)
+        except Exception:  # noqa: BLE001 - a run record never breaks a decision
+            _LOGGER.debug("record_ca_stop failed", exc_info=True)
+
+    def _limiter_for_write(
+        self, target_f: float, mode: str, remote_f: float, *, skip_setpoint_sanity_check: bool
+    ) -> float:
+        """Signed limiter term (internal F, <= 0) for THIS write; 0 unless a heat write on the target the limiter was
+        started on while it is in force. A TOU bank write never carries it."""
+        st: el.LimiterState = getattr(self, "_limiter", el.LimiterState())
+        if not st.active or mode != "heat" or skip_setpoint_sanity_check or st.target_f is None:
+            return 0.0
+        if abs(float(target_f) - st.target_f) > 0.05:
+            return 0.0  # a new target (bedtime, a new band): its writer lands it plain, the next check releases
+        floor, _ceiling = self._remote_band_edges()
+        return el.limiter_term_f(
+            target_f=float(target_f), remote_f=float(remote_f), lowered_by_f=st.lowered_by_f, floor_f=floor
+        )
+
+    def _heating_run_minutes(self, now: datetime) -> float | None:
+        """Minutes of the heating run in progress (the engine's ``_heating_runs``), None when none is open."""
+        runs = getattr(self, "_heating_runs", None) or []
+        if not runs or runs[-1][1] is not None:
+            return None
+        start = _parse_iso_utc(runs[-1][0])
+        if start is None:
+            return None
+        return max(0.0, (now.astimezone(UTC) - start).total_seconds() / 60.0)
+
+    def _note_limiter_sample(self, now: datetime, reading: float | None) -> None:
+        samples = self.__dict__.setdefault("_limiter_samples", [])
+        if reading is not None:
+            samples.append((now, float(reading)))
+        keep_after = now - timedelta(seconds=el.LIMITER_SAMPLES_KEEP_S)
+        samples[:] = [(t, v) for t, v in samples if t > keep_after][-30:]
+
+    def _limiter_inputs(self, now: datetime, gate: str, reason: str | None) -> el.LimiterInputs:
+        indoor = self._get_indoor_temp_f()
+        self._note_limiter_sample(now, indoor)
+        samples = self._limiter_samples
+        mean5 = el.mean_since(samples, now, el.LIMITER_MEAN_SHORT_S)
+        mean10 = el.mean_since(samples, now, el.LIMITER_MEAN_LONG_S)
+        live = self.hass.states.get(self.climate_entity) if getattr(self, "hass", None) is not None else None
+        heat_mode = self._remote_target_mode == "heat" and getattr(live, "state", None) == "heat"
+        target = self._remote_target_f if heat_mode else None
+        min_run, min_off = el.run_minimums(self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM))
+        heating = self._live_hvac_action() == "heating"
+        hooks = self._alpha_hooks()
+        view: el.CoastView | None = None
+        k = el.DEFAULT_OVERSHOOT_K
+        if hooks is not None and heating and mean5 is not None and not self._limiter.active:
+            try:
+                view = hooks.coast(mean5, now)
+                k = el.clamp_k(hooks.k())
+            except Exception:  # noqa: BLE001 - no prediction: no limiter start
+                _LOGGER.debug("overshoot limiter: coast view failed", exc_info=True)
+                view = None
+        return el.LimiterInputs(
+            now=now,
+            enabled=self.emitter_alpha_enabled(),
+            gate_open=gate == "open",
+            gate_reason=reason,
+            heat_mode=heat_mode,
+            heating=heating,
+            target_f=float(target) if isinstance(target, (int, float)) else None,
+            mean5_f=mean5,
+            mean10_f=mean10,
+            run_minutes=self._heating_run_minutes(now) if heating else None,
+            min_run_min=min_run,
+            min_off_min=min_off,
+            predicted_peak_f=view.peak_f if view is not None else None,
+            coast_min=view.coast_min if view is not None else None,
+            k=k,
+            confidence=view.confidence if view is not None else None,
+        )
+
+    def _end_limiter(self, reason: str) -> None:
+        """Forget an active limiter without a write of its own (automation is being switched off: the release
+        write that follows carries no limiter term). Emits ``overshoot_limit_ended``."""
+        st: el.LimiterState = getattr(self, "_limiter", el.LimiterState())
+        if not st.active:
+            return
+        self._limiter = el.LimiterState()
+        self._emit_limiter_ended(st, reason, dt_util.now())
+
+    def _emit_limiter_ended(self, before: el.LimiterState, reason: str, now: datetime) -> None:
+        minutes = round(seconds_since(before.started_at, now=now) / 60.0, 1) if before.started_at is not None else None
+        _LOGGER.info(
+            "Overshoot limit ended: reason=%s minutes=%s target=%s observe_only=%s role=%s",
+            reason,
+            minutes,
+            self._t(before.target_f) if before.target_f is not None else None,
+            self.dry_run is True,
+            self.role,
+        )
+        if self._emit_event_callback:
+            self._emit_event_callback(
+                "overshoot_limit_ended",  # el.EVENT_ENDED (a literal: the Activity renderer coverage guard reads it)
+                {
+                    "reason": reason,
+                    "lowered_by_f": before.lowered_by_f,
+                    "minutes": minutes,
+                    "target": before.target_f,
+                    "observe_only": self.dry_run is True,
+                },
+            )
+
+    async def overshoot_limit_check(self) -> None:
+        """One overshoot-limiter decision (Issue #1956), from the coordinator's 5-minute check. Lowers the heat
+        setpoint ``LIMITER_LOWER_F`` while the stored heat will carry the room past the target, and puts it back when
+        the room has peaked, fallen to the comfort guard or after 4 h. Writes only the comfort target again (the one
+        setpoint path applies the term). Observe-only decides the same and writes nothing (dry-run log only)."""
+        st: el.LimiterState = getattr(self, "_limiter", el.LimiterState())
+        if getattr(self, "_limiter_check_running", False) or _refuse_if_shut_down(self, "overshoot limit check"):
+            return
+        if not self.emitter_alpha_enabled() and not st.active:
+            return
+        if self._temp_command_pending:
+            return  # another writer's setpoint is in flight: the next check decides on what it landed
+        self._limiter_check_running = True
+        try:
+            now = dt_util.now()
+            gate, reason = self._write_adjustment_gate(now, "heat")
+            if gate == "frozen":
+                self._note_limiter_sample(now, self._get_indoor_temp_f())
+                return  # a door/window inside its debounce: hold everything as it is
+            inputs = self._limiter_inputs(now, gate, reason)
+            decision = el.decide_limiter(st, inputs)
+            self._limiter = decision.state
+            if decision.action == el.ACTION_START:
+                await self._limiter_started(decision.state, inputs)
+            elif decision.action == el.ACTION_RELEASE:
+                await self._limiter_released(st, str(decision.reason), inputs)
+        finally:
+            self._limiter_check_running = False
+
+    async def _limiter_started(self, st: el.LimiterState, inputs: el.LimiterInputs) -> None:
+        target = st.target_f
+        _LOGGER.info(
+            "Overshoot limit started: indoor=%s predicted_peak=%s target=%s lowered_by=%s k=%.2f run_min=%.0f "
+            "confidence=%s observe_only=%s role=%s",
+            self._t(inputs.mean5_f) if inputs.mean5_f is not None else None,
+            self._t(st.predicted_peak_f) if st.predicted_peak_f is not None else None,
+            self._t(target) if target is not None else None,
+            self._td(st.lowered_by_f),
+            inputs.k,
+            inputs.run_minutes or 0.0,
+            st.confidence,
+            self.dry_run is True,
+            self.role,
+        )
+        if self._emit_event_callback:
+            self._emit_event_callback(
+                "overshoot_limit_started",  # el.EVENT_STARTED (a literal, as above)
+                {
+                    "lowered_by_f": st.lowered_by_f,
+                    "target": target,
+                    "indoor": inputs.mean5_f,
+                    "predicted_peak": st.predicted_peak_f,
+                    "until": st.until.isoformat() if st.until is not None else None,
+                    "observe_only": self.dry_run is True,
+                },
+            )
+        if target is None:
+            return
+        if self.dry_run is not True:
+            self._record_ca_stop(inputs.now, "ca_limiter")
+        await self._set_temperature(
+            float(target),
+            reason=_R("reason_overshoot_limit_start", lowering=self._tdp(st.lowered_by_f)),
+            mode="heat",
+        )
+
+    async def _limiter_released(self, before: el.LimiterState, reason: str, inputs: el.LimiterInputs) -> None:
+        self._emit_limiter_ended(before, reason, inputs.now)
+        # An owner took the thermostat (the gate closed for it), or a new target's writer already landed it plain:
+        # that owner's value stands. A window open past its debounce has no owner, so it gets one plain write.
+        owner_writes = reason in (el.END_TARGET_CHANGED, el.END_NOT_HEATING_MODE) or (
+            reason.startswith(el.END_GATE) and reason != f"{el.END_GATE}:window_open"
+        )
+        if owner_writes or before.target_f is None:
+            return
+        await self._set_temperature(
+            float(before.target_f),
+            reason=_R("reason_overshoot_limit_end"),
+            mode="heat",
+        )
+
+    def coast_adjustment_view(self, now: datetime | None = None) -> dict[str, Any] | None:
+        """While the alpha is on and the heating is being let to coast: ``{"reason": "overshoot" | "bedtime",
+        "lowered_by_f", "until", "heat_f"}`` (internal F; ``heat_f`` is the heat target the house is held to now),
+        else None. The one answer behind the Heat Threshold, Target Temperature and heating group demand (Issue #1956
+        v4: hardware Climate Advisor does not drive follows these). A pure read; never with the alpha off."""
+        if not self.emitter_alpha_enabled():
+            return None
+        now = now or dt_util.now()
+        st: el.LimiterState = getattr(self, "_limiter", el.LimiterState())
+        if st.active and st.target_f is not None:
+            floor, _ceiling = self._remote_band_edges()
+            heat = max(st.target_f - st.lowered_by_f, floor - el.LIMITER_LOWER_F)
+            return {
+                "reason": el.REASON_OVERSHOOT,
+                "lowered_by_f": round(st.target_f - heat, 2),
+                "until": st.until.isoformat() if st.until is not None else None,
+                "heat_f": heat,
+            }
+        if self.stop_early_active(now):
+            c = self._current_classification
+            until = self._stop_early_until
+            if c is None or until is None or c.hvac_mode != "heat":
+                return None
+            aggressive = bool(self.config.get("aggressive_savings", False))
+            day = select_comfort_band(
+                c,
+                self.config,
+                occupancy_mode=self._occupancy_mode,
+                in_sleep_window=False,
+                aggressive_savings=aggressive,
+            )
+            sleep = select_comfort_band(
+                c, self.config, occupancy_mode=self._occupancy_mode, in_sleep_window=True, aggressive_savings=aggressive
+            )
+            return {
+                "reason": el.REASON_BEDTIME,
+                "lowered_by_f": round(max(0.0, day.floor - sleep.floor), 2),
+                "until": until.isoformat(),
+                "heat_f": sleep.floor,
+            }
+        return None
 
     def _arm_overcool_timer(self, *, retry_s: float | None = None) -> None:
         """One timer at the overcool's next deadline (none due: the slot is cleared); ``retry_s`` re-checks sooner."""
@@ -15027,10 +15336,10 @@ class AutomationEngine:
         (``emitter_stop_early_minutes`` against the day band's floor, from the room now). Never raises."""
         try:
             until = self._stop_early_until
-            stepper = self._control_stepper()
+            stepper = self._early_stop_stepper()
             c = self._current_classification
             indoor = self._get_indoor_temp_f()
-            if until is None or c is None or indoor is None or getattr(stepper, "step_heat", None) is None:
+            if until is None or c is None or indoor is None or stepper is None:
                 return False
             day_band = select_comfort_band(
                 c,
@@ -15039,14 +15348,11 @@ class AutomationEngine:
                 in_sleep_window=False,
                 aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             )
-            swing = self._control_model().get("swing_heat_f")
-            tolerance = float(swing) if isinstance(swing, (int, float)) and swing > 0 else THERMAL_SWING_DEFAULT_F
             minutes_left = (until - now).total_seconds() / 60.0
-            early = emitter_stop_early_minutes(
+            early = self._early_stop_minutes(
                 stepper,
                 indoor=indoor,
                 comfort_floor=day_band.floor,
-                tolerance_f=tolerance,
                 outdoor_at=lambda _t: self._last_outdoor_temp,
                 now=now,
                 minutes_to_drop=minutes_left,
@@ -15054,6 +15360,57 @@ class AutomationEngine:
             return early > 0.0 and minutes_left <= early
         except Exception:  # noqa: BLE001 - unknown: the day band holds the room (never colder than planned)
             return False
+
+    def _early_stop_stepper(self) -> Any:
+        """The house model the bedtime early stop reads, or None (no early stop): the primary engine's stepper when it
+        carries the emitter fields (the radiator / underfloor model as primary, Issue #1775 phase 4b), else, with
+        Radiant overshoot control on (Issue #1956, any engine), the radiator / underfloor model's own stepper."""
+        stepper = self._control_stepper()
+        if stepper is not None and getattr(stepper, "step_heat", None) is not None:
+            return stepper
+        hooks = self._alpha_hooks()
+        if hooks is None or not self.emitter_alpha_enabled():
+            return None
+        try:
+            alt = hooks.stepper()
+        except Exception:  # noqa: BLE001 - no model: no early stop
+            return None
+        return alt if alt is not None and getattr(alt, "step_heat", None) is not None else None
+
+    def _early_stop_fraction(self) -> float:
+        """The share of the expected coast the bedtime early stop uses (0.75; the coordinator's learned value)."""
+        hooks = self._alpha_hooks()
+        if hooks is None:
+            return el.DEFAULT_EARLY_STOP_FRACTION
+        try:
+            return el.clamp_fraction(hooks.fraction())
+        except Exception:  # noqa: BLE001 - the default share
+            return el.DEFAULT_EARLY_STOP_FRACTION
+
+    def _early_stop_minutes(
+        self,
+        stepper: Any,
+        *,
+        indoor: float,
+        comfort_floor: float,
+        outdoor_at: Callable[[datetime], float | None],
+        now: datetime,
+        minutes_to_drop: float,
+    ) -> float:
+        """``emitter_stop_early_minutes`` with the zone's numbers (Issue #1956): 0.75 of the coast, at most 90 min
+        (radiators) / 60 min (underfloor), the room never more than min(learned swing, 1 F) under the floor."""
+        swing = self._control_model().get("swing_heat_f")
+        return emitter_stop_early_minutes(
+            stepper,
+            indoor=indoor,
+            comfort_floor=comfort_floor,
+            tolerance_f=el.early_stop_tolerance_f(swing, THERMAL_SWING_DEFAULT_F),
+            outdoor_at=outdoor_at,
+            now=now,
+            minutes_to_drop=minutes_to_drop,
+            max_early=el.early_stop_cap_minutes(self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)),
+            fraction=self._early_stop_fraction(),
+        )
 
     def _next_bedtime(self, now: datetime) -> datetime | None:
         """The next ``sleep_time`` after ``now`` (local), or None when it is unset or malformed."""
@@ -15091,10 +15448,10 @@ class AutomationEngine:
         if bed is None:
             return False
         minutes_to_drop = (bed - now).total_seconds() / 60.0
-        if minutes_to_drop > STOP_EARLY_MAX_MINUTES:
+        if minutes_to_drop > el.early_stop_cap_minutes(self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)):
             return False
-        stepper = self._control_stepper()
-        if stepper is None or getattr(stepper, "step_heat", None) is None:
+        stepper = self._early_stop_stepper()
+        if stepper is None:
             return False
         if self._tou_precondition_active(now):
             return False
@@ -15127,13 +15484,10 @@ class AutomationEngine:
         indoor = self._get_indoor_temp_f()
         if indoor is None:
             return False
-        swing = self._control_model().get("swing_heat_f")
-        tolerance = float(swing) if isinstance(swing, (int, float)) and swing > 0 else THERMAL_SWING_DEFAULT_F
-        early = emitter_stop_early_minutes(
+        early = self._early_stop_minutes(
             stepper,
             indoor=indoor,
             comfort_floor=day_band.floor,
-            tolerance_f=tolerance,
             outdoor_at=outdoor_at if outdoor_at is not None else (lambda _t: self._last_outdoor_temp),
             now=now,
             minutes_to_drop=minutes_to_drop,
@@ -15149,6 +15503,19 @@ class AutomationEngine:
             sleep_band.floor,
         )
         self._stop_early_until = bed
+        if self.dry_run is not True:  # Issue #1956: the run records keep this coast as CA's stop, with its prediction
+            self._record_ca_stop(
+                now,
+                "ca_early_stop",
+                drop_at=bed,
+                predicted_at_drop_f=emitter_room_at_drop(
+                    stepper,
+                    indoor=indoor,
+                    outdoor_at=outdoor_at if outdoor_at is not None else (lambda _t: self._last_outdoor_temp),
+                    now=now,
+                    minutes_to_drop=minutes_to_drop,
+                ),
+            )
         await self._apply_comfort_band(
             sleep_band,
             reason=_R(

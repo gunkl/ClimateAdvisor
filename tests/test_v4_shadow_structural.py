@@ -447,6 +447,10 @@ _SELECTION_COORDINATOR_METHODS = {
     "_emitter_shadow_cycle_impl",
     "emitter_model_summary",
     "emitter_chart_series",
+    # Issue #1956: Radiant overshoot control reads the radiator / underfloor model itself, never the engine selection:
+    # the coast if the heating stopped now (the limiter), its stepper (the early stop on a zone with another primary).
+    "_emitter_coast_now",
+    "_emitter_alpha_stepper",
 }
 # The control feed: the only coordinator methods that decide which engine's numbers the decisions read.
 # Issue #1517: control_house_stepper joins the feed. It hands the primary's house model (an engine-neutral HouseStepper)

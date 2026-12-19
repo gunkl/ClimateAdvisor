@@ -41,14 +41,20 @@ from . import (
     zone_registry,
 )
 from . import assistant_helper as ah
+from . import emitter_limiter as el
 from .blower_learning import WOULD_HELP_KEY
 from .const import (
     ATTR_FORECAST_HIGH_TOMORROW,
     ATTR_FORECAST_LOW_TOMORROW,
     ATTR_LEARNING_SUGGESTIONS,
+    CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_FIREPLACE_ROOM_SENSOR,
+    CONF_HEATING_SYSTEM,
     CONF_SECOND_CLIMATE_ENTITY,
+    DEFAULT_EMITTER_OVERSHOOT_CONTROL,
+    DEFAULT_HEATING_SYSTEM,
     DOMAIN,
+    EMITTER_HEATING_SYSTEMS,
 )
 from .fan_mode_resolver import resolve_fan_mode_command
 from .indoor_temp import forced_air_thermostats
@@ -64,7 +70,7 @@ from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .setpoint_combinations import SETPOINT_FIELDS
 from .source_router import second_source_of
-from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_temp
+from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 from .ventilation import ventilation_configured, ventilation_fractions
 
 if TYPE_CHECKING:
@@ -627,9 +633,29 @@ def _feature_states(
         out["ventilator"] = _ventilator(hass, coordinator, config, texts)
     if config.get("sleep_indoor_temp_entity"):
         out["bedroom_sensor_in_charge"] = data.get("sleep_indoor_sensor_active") is True
+    if config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS:
+        out["radiant_overshoot_control"] = _radiant_overshoot(coordinator, config)
     if (runs := _radiator_runs(coordinator)) is not None:
         out["radiator_runs"] = runs
     out["learning"] = _learning(coordinator, data)
+    return out
+
+
+def _radiant_overshoot(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any]:
+    """Issue #1956: Radiant overshoot control (alpha) on a radiator / underfloor zone: on or off, and while it lets the
+    heating coast, why (``overshoot`` / ``bedtime``), by how much (the zone's unit) and until when."""
+    enabled = bool(config.get(CONF_EMITTER_OVERSHOOT_CONTROL, DEFAULT_EMITTER_OVERSHOOT_CONTROL))
+    acting = el.coast_adjusted_attr(el.coast_view_of(coordinator))
+    out: dict[str, Any] = {"enabled": enabled, "acting": None}
+    if acting is not None:
+        unit = str(config.get("temp_unit", FAHRENHEIT))
+        lowered = acting.get("lowered_by_f")
+        out["acting"] = {
+            "reason": acting.get("reason"),
+            "lowered_by": display_delta(float(lowered), unit) if isinstance(lowered, int | float) else None,
+            "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+            "until": acting.get("until"),
+        }
     return out
 
 

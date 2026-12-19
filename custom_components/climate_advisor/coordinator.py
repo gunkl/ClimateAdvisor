@@ -61,6 +61,7 @@ from . import (
     v4_shadow,
     window_span,
 )
+from . import emitter_limiter as el
 from . import source_learning as srcl
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
@@ -1865,6 +1866,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.automation_engine.set_bedtime_advice_provider(self._bedtime_advice_holds_at)  # Issue #1876
         # Issue #1517: and the primary's house model (engine-neutral stepper) for the lead times; None on a v3 zone.
         self.automation_engine._control_stepper_provider = self.control_house_stepper
+        # Issue #1956 (Radiant overshoot control, alpha): the emitter model's live coast, learned numbers and stops.
+        self.automation_engine.set_emitter_alpha_hooks(
+            el.EmitterAlphaHooks(
+                coast=self._emitter_coast_now,
+                k=self.emitter_overshoot_k,
+                fraction=self.emitter_early_stop_fraction,
+                stepper=self._emitter_alpha_stepper,
+            )
+        )
         # Issue #1556/#1566: and this zone's learned thermostat fan profile for every fan_mode read/write.
         self.automation_engine._fan_profile_provider = self._fan_profile
         _LOGGER.debug(
@@ -8297,6 +8307,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ATTR_AI_STATUS: self.claude_client.get_status()["status"] if self.claude_client else "disabled",
             ATTR_INDOOR_TEMP: _indoor_temp,
             ATTR_EFFECTIVE_TARGET_TEMP: _effective_target_temp,
+            "coast_adjusted": el.coast_adjusted_attr(el.coast_view_of(self)),  # Issue #1956: None unless acting
             "sleep_indoor_sensor_active": _sleep_indoor_sensor_active,
             "thermostat_recalibration": self._thermostat_recal_status(),
             "thermal_learning": self.thermal_learning_status(),  # Issue #1545
@@ -11759,6 +11770,51 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if store.mass_f is None or gap is None or gap < 0 or gap > V4_MASS_MAX_GAP_S:
             return None, None, 1
         return store.mass_f, store.emitter_f, max(1, round(gap / step_s))
+
+    def _emitter_alpha_stepper(self) -> Any:
+        """The radiator / underfloor model's own ``HouseStepper`` whatever the primary engine (Issue #1956: the bedtime
+        early stop with Radiant overshoot control on), or None without a usable fit."""
+        return prediction_engines.emitter_stepper(self, self.config)
+
+    def _emitter_coast_now(self, reading_f: float, now: datetime) -> el.CoastView | None:
+        """What the radiator / underfloor model expects if the heating stopped now (Issue #1956): the first peak and
+        the minutes to it, from the stored filter states advanced to ``now`` with the heating minutes since. None
+        without a usable model, with a time constant too small to matter, or a filter state older than an hour.
+        Cheap (at most 24 model steps); never raises."""
+        try:
+            store = getattr(self, "_emitter_store", None)
+            model_dict = getattr(store, "model", None)
+            if store is None or not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
+                return None
+            at = dt_util.parse_datetime(store.state_at) if store.state_at else None
+            if at is None or store.emitter_f is None:
+                return None
+            elapsed_min = seconds_since(at, now=now) / 60.0
+            if elapsed_min < 0 or elapsed_min > 60.0:
+                return None
+            engine = self.automation_engine
+            on_min = min(elapsed_min, engine.heating_minutes_in_window(now, hours=max(elapsed_min, 1e-3) / 60.0))
+            outdoor = self._outdoor_forecast_at(now)
+            if outdoor is None:
+                return None
+            local = dt_util.as_local(now)
+            coast = prediction_engines.emitter_coast_from_state(
+                model_dict,
+                reading_f=float(reading_f),
+                mass_f=store.mass_f,
+                emitter_f=float(store.emitter_f),
+                elapsed_min=elapsed_min,
+                on_min=on_min,
+                outdoor_f=float(outdoor),
+                hour=local.hour + local.minute / 60.0,
+            )
+            if coast is None:
+                return None
+            minutes, peak = coast
+            return el.CoastView(peak_f=float(peak), coast_min=float(minutes), confidence=model_dict.get("confidence"))
+        except Exception:  # noqa: BLE001 - no prediction: the limiter does not start
+            _LOGGER.debug("emitter coast view failed", exc_info=True)
+            return None
 
     def _emitter_sleep_window(self, model_dict: Mapping[str, Any]) -> tuple[str | None, str | None]:
         """``(sleep_time, wake_time)`` when the sleep sensor is a node of the model, else ``(None, None)``: v4's
@@ -16029,6 +16085,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         (the 76-then-68 flicker of the cycle path). Cheap no-op unless a window has just opened: the cached
         resolution says banking has not started yet and the window start has passed."""
         await self._async_stop_heating_early_check()
+        await self._async_overshoot_limit_check()
         resolution = getattr(self, "_tou_phase_resolution", None)
         if resolution is None or resolution.schedule_id is None:
             return
@@ -16072,9 +16129,28 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return
             if self._suppress_during_startup_coalescing("stop-early check"):
                 return
+            before = el.coast_view_of(self)
             await decide(self, engine.maybe_stop_heating_early, dt_util.now(), self._outdoor_forecast_at)
+            if el.coast_view_of(self) != before:
+                self.async_update_listeners()  # Issue #1956: the thresholds and Target Temperature follow at once
         except Exception:  # noqa: BLE001 - an early stop is an optimisation: bedtime applies the setback regardless
             _LOGGER.debug("stop-early check failed", exc_info=True)
+
+    async def _async_overshoot_limit_check(self) -> None:
+        """Radiant overshoot control (alpha, Issue #1956) on the same 5-minute check: the engine's overshoot limiter
+        (``AutomationEngine.overshoot_limit_check``). A cheap no-op unless the setting is on or a limit is in force."""
+        try:
+            engine = getattr(self, "automation_engine", None)  # getattr: tests build coordinators via __new__
+            if engine is None or getattr(self, "_current_classification", None) is None:
+                return
+            if self._suppress_during_startup_coalescing("overshoot limit check"):
+                return
+            before = el.coast_view_of(self)
+            await decide(self, engine.overshoot_limit_check)
+            if el.coast_view_of(self) != before:
+                self.async_update_listeners()  # the thresholds, Target Temperature and group demand follow at once
+        except Exception:  # noqa: BLE001 - the limiter is an optimisation: the thermostat holds the target regardless
+            _LOGGER.debug("overshoot limit check failed", exc_info=True)
 
     def _tou_precondition_window_tuple(self) -> tuple[datetime, datetime, float, str] | None:
         """Build the ``tou_precondition_window`` tuple ``_compute_target_band_schedule()``
@@ -16754,6 +16830,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ``"passive"`` — lets a display pick the right label/color without
         re-deriving this same priority logic.
         """
+        # Issue #1956 (alpha on only): while the heating is let to coast (overshoot limiter, bedtime early stop) the
+        # house is aiming for the lowered heat target, also observe-only, so hardware CA does not drive can follow it.
+        coast = el.coast_view_of(self)
+        if coast is not None:
+            return float(coast["heat_f"]), "hvac"
         if hvac_mode not in (None, "", "off") and target_temp is not None:
             return target_temp, "hvac"
         if is_ca_fan_running(fan_status):

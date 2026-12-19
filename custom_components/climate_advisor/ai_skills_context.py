@@ -3986,6 +3986,41 @@ def _render_overcool_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
 
 
 @_msg_renderer
+def _render_overshoot_limit_started(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1956: Radiant overshoot control lowered the heat setpoint so the stored heat finishes the run."""
+    label = _m("overshoot_limit_started_plain")
+    with contextlib.suppress(TypeError, ValueError):
+        if p.get("target") is not None and p.get("predicted_peak") is not None:
+            label = _m(
+                "overshoot_limit_started",
+                lowering=_tdp(float(p.get("lowered_by_f") or 1.0), unit, 1),
+                target=_tp(float(p["target"]), unit, 1),
+                peak=_tp(float(p["predicted_peak"]), unit, 1),
+            )
+    return label, ""
+
+
+_OVERSHOOT_END_REASONS = ("peaked", "comfort_floor", "max_time", "automation_off")
+
+
+@_msg_renderer
+def _render_overshoot_limit_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1956: Radiant overshoot control put the heat setting back (peaked, comfort guard, 4 h, automation off,
+    or another owner)."""
+    reason = str(p.get("reason") or "")
+    code = reason if reason in _OVERSHOOT_END_REASONS else "other"
+    minutes = p.get("minutes")
+    try:
+        minutes_txt = f"{float(minutes):.0f}" if minutes is not None else None
+    except TypeError, ValueError:
+        minutes_txt = None
+    return (
+        _m("overshoot_limit_ended", reason=code, has_minutes=_yn(minutes_txt is not None), minutes=minutes_txt or ""),
+        "",
+    )
+
+
+@_msg_renderer
 def _render_nat_vent_floor_imminent_skip(p: dict, unit: str) -> tuple[Cell, Cell]:
     ttf = p.get("time_to_floor_hr")
     label = _m("nat_vent_skip_floor_imminent")
@@ -4627,6 +4662,8 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "nat_vent_humid_skip": _render_nat_vent_humid_skip,
     "overcool_started": _render_overcool_started,
     "overcool_ended": _render_overcool_ended,
+    "overshoot_limit_started": _render_overshoot_limit_started,  # Issue #1956
+    "overshoot_limit_ended": _render_overshoot_limit_ended,
     "bedtime_setback_skipped": _render_bedtime_setback_skipped,
     "morning_wakeup_skipped": _render_morning_wakeup_skipped,
     "pre_cool_suppressed_nat_vent": _render_pre_cool_suppressed_nat_vent,

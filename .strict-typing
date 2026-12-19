@@ -47,6 +47,7 @@ custom_components.climate_advisor.economizer_fsm
 custom_components.climate_advisor.economizer_gate
 custom_components.climate_advisor.economizer_lifecycle
 custom_components.climate_advisor.emitter_archive
+custom_components.climate_advisor.emitter_limiter
 custom_components.climate_advisor.emitter_runs
 custom_components.climate_advisor.emitter_scores
 custom_components.climate_advisor.emitter_shadow

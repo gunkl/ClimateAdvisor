@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.69] — 2026-12-19
+
+### Added
+- **#1956: Radiant overshoot control, an early test feature for radiator and underfloor homes (off by default).** Turn it on per zone in Configure → Advanced. When the heat stored in the radiators or floor would carry the room more than 0.5 °F past your temperature, Climate Advisor sets the thermostat 1 °F lower so the boiler stops sooner, then puts your setting back once the room has peaked, has fallen 0.5 °F under it, or after 4 hours. It never acts in the sleep window, with a window open, while away or paused, or during your own change, and needs the heating to have run 10 minutes (15 for underfloor). The Activity report says when it starts and ends. With it on, the bedtime early stop also works on a radiator or underfloor zone whose main forecast engine is not the radiator model.
+- While it acts, Target Temperature, Heat Threshold and the heating group demand show the lowered value, with a `coast_adjusted` attribute (reason, how much lower, until when), also with the Automation switch off. If Climate Advisor does not drive your heating, your own automation can follow these. No new entity.
+
+### Changed
+- **#1956: the bedtime early stop on radiator and underfloor zones starts a little later.** It now starts three quarters of the time the room keeps warming after the heating stops (was the whole time), at most 90 minutes before bedtime for radiators and 60 for underfloor. It never starts when the room would fall more than 1 °F under your temperature before bedtime (was up to 1.5 °F). In the radiator test scenario the setback now starts 20 minutes before a 22:30 bedtime instead of 25.
 ## [1.0.68] — 2026-12-19
 
 ### Added

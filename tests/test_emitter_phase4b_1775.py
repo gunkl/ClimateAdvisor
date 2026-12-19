@@ -332,6 +332,12 @@ def _engine(
     for key, value in attrs.items():
         setattr(fake, key, value)
     fake.stop_early_active = lambda now: AutomationEngine.stop_early_active(fake, now)
+    # Issue #1956: the early stop's share of the coast, cap and comfort tolerance, and the alpha's model source
+    fake.dry_run = False
+    for name in ("_early_stop_stepper", "_early_stop_fraction", "_early_stop_minutes", "_alpha_hooks"):
+        setattr(fake, name, getattr(AutomationEngine, name).__get__(fake))
+    fake.emitter_alpha_enabled = lambda: AutomationEngine.emitter_alpha_enabled(fake)
+    fake._record_ca_stop = lambda now, reason, **kw: AutomationEngine._record_ca_stop(fake, now, reason, **kw)
     fake._next_bedtime = lambda now: AutomationEngine._next_bedtime(fake, now)
     fake._current_classification = fake._current_classification if mode == "heat" else classification("hot")
     return fake, armed
@@ -354,6 +360,8 @@ def test_the_sleep_band_is_armed_a_coast_before_bedtime_and_not_before() -> None
         outdoor_at=lambda _w: 38.0,
         now=bed - timedelta(minutes=60),
         minutes_to_drop=60.0,
+        max_early=90.0,  # radiators (Issue #1956)
+        fraction=0.75,  # three quarters of the coast (Issue #1956)
     )
     assert 15.0 <= early < 90.0
     assert _run(fake, bed - timedelta(minutes=early + 20)) is False and armed == []
@@ -549,7 +557,8 @@ def _real_engine(stepper: Any, *, indoor: float = 68.0, climate_target: float | 
     return eng, armed
 
 
-_EARLY_AT = datetime(2026, 1, 15, 21, 55, tzinfo=TZ)  # 35 minutes before the 22:30 bedtime
+# 30 minutes before the 22:30 bedtime: inside three quarters of the 45-minute coast (Issue #1956: 33.75 min)
+_EARLY_AT = datetime(2026, 1, 15, 22, 0, tzinfo=TZ)
 
 
 def test_a_real_engine_stops_early_when_nothing_gets_in_the_way() -> None:

@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.68"
+VERSION = "1.0.69"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -342,6 +342,11 @@ HEATING_SYSTEM_UNDERFLOOR = "underfloor"
 HEATING_SYSTEM_OPTIONS = (HEATING_SYSTEM_FORCED_AIR, HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
 DEFAULT_HEATING_SYSTEM = HEATING_SYSTEM_FORCED_AIR
 EMITTER_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
+# Issue #1956: Radiant overshoot control (alpha), per zone, off by default. On a radiators / underfloor zone it lets
+# the stored heat finish a run (the overshoot limiter) and starts the bedtime setback a share of the coast early on
+# any engine (``emitter_limiter.py``). Read with ``config.get(CONF_EMITTER_OVERSHOOT_CONTROL, DEFAULT_...)``.
+CONF_EMITTER_OVERSHOOT_CONTROL = "emitter_overshoot_control"
+DEFAULT_EMITTER_OVERSHOOT_CONTROL = False
 
 # Issue #1545: an optional fireplace / wood stove per zone, driven by the user's "fireplace on" signal (a switch, an
 # input_boolean or a binary_sensor; plug power or a temperature rule is the user's own template binary_sensor), an
@@ -1978,6 +1983,21 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "advanced",
     },
+    "emitter_overshoot_control": {
+        "label": "Radiant overshoot control, alpha",
+        "description": (
+            "Early test feature for radiator and underfloor homes, off by default. When the heat stored in the "
+            "radiators or floor would carry the room more than half a degree Fahrenheit past your temperature, the "
+            "thermostat is set one degree Fahrenheit lower for a short while so the heating stops sooner; your setting "
+            "comes back once the room has peaked, has fallen half a degree under it, or after 4 hours. The bedtime "
+            "setback also starts a little early (three quarters of the time the room keeps warming, at most 90 "
+            "minutes for radiators, 60 for underfloor), never when the room would fall more than one degree under your "
+            "temperature first. Target Temperature, Heat Threshold and the heating group demand show the lowered "
+            "value while it acts, also with automation off, so your own automations can follow it. Needs Heating "
+            "system set to radiators or underfloor."
+        ),
+        "category": "advanced",
+    },
     "threshold_hot": {
         "label": "Hot day threshold",
         "description": (
@@ -2891,6 +2911,7 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "max_setback_depth_f": 8.0,  # config_flow._DELTA_FIELDS_F (a degF delta; guarded by a test)
     "aggressive_savings": False,
     "humid_overcool_enabled": DEFAULT_HUMID_OVERCOOL_ENABLED,
+    "emitter_overshoot_control": DEFAULT_EMITTER_OVERSHOOT_CONTROL,
     "comfort_mode_switch_min_interval_s": 600,
     "comfort_deadband_hot_f": DEFAULT_COMFORT_DEADBAND_HOT_F,
     "comfort_deadband_warm_f": DEFAULT_COMFORT_DEADBAND_WARM_F,

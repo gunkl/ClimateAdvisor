@@ -55,6 +55,7 @@ from .const import (
     CONF_EMAIL_INDOOR_BLIND_FAN,
     CONF_EMAIL_OCCUPANCY_HOME,
     CONF_EMAIL_OVERRIDE_SELF_RESOLVED,
+    CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_ENERGY_RATE,
     CONF_FAN_ENTITY,
     CONF_FAN_MIN_RUNTIME_PER_HOUR,
@@ -136,6 +137,7 @@ from .const import (
     DEFAULT_BLOWER_TRIALS_WHEN_HOME,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
+    DEFAULT_EMITTER_OVERSHOOT_CONTROL,
     DEFAULT_FAN_MIN_RUNTIME_PER_HOUR,
     DEFAULT_FAN_MODE,
     DEFAULT_FIREPLACE_BLOWER_CIRCULATION,
@@ -3041,6 +3043,11 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     vol.Required(
                         CONF_HUMID_OVERCOOL_ENABLED,
                         default=current.get(CONF_HUMID_OVERCOOL_ENABLED, DEFAULT_HUMID_OVERCOOL_ENABLED),
+                    ): selector.BooleanSelector(),
+                    # Issue #1956: Radiant overshoot control (alpha), off by default; acts only on radiators/underfloor.
+                    vol.Required(
+                        CONF_EMITTER_OVERSHOOT_CONTROL,
+                        default=current.get(CONF_EMITTER_OVERSHOOT_CONTROL, DEFAULT_EMITTER_OVERSHOOT_CONTROL),
                     ): selector.BooleanSelector(),
                     vol.Required(
                         "comfort_mode_switch_min_interval_s",

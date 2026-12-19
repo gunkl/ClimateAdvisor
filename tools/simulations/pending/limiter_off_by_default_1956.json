@@ -1,0 +1,325 @@
+{
+  "name": "limiter_off_by_default_1956",
+  "issue": 1956,
+  "source": "synthetic: Issue #1956 Radiant overshoot control (alpha), pending owner review",
+  "description": "The same radiator afternoon as limiter_lowers_then_restores_1956 with Radiant overshoot control left at its default (off): the stored heat is never anticipated, the thermostat is told 68 F all afternoon and no overshoot event is logged. The room runs on to 68.7 F.",
+  "notes": [
+    "Control for limiter_lowers_then_restores_1956: same house and forecast, the setting not in the config at all."
+  ],
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "heating_system": "radiators",
+    "thermostat_action": "scripted"
+  },
+  "events": [
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "note": "Cold afternoon: heat band 68 F."
+    },
+    {
+      "time": "2026-01-13T13:01:00",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "heating",
+      "note": "The boiler starts: the room is under 68 F."
+    },
+    {
+      "time": "2026-01-13T13:05:00",
+      "type": "temp_update",
+      "indoor_f": 66.3,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:10:00",
+      "type": "temp_update",
+      "indoor_f": 66.6,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:15:00",
+      "type": "temp_update",
+      "indoor_f": 66.9,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:20:00",
+      "type": "temp_update",
+      "indoor_f": 67.2,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:25:00",
+      "type": "temp_update",
+      "indoor_f": 67.4,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "temp_update",
+      "indoor_f": 67.6,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:35:00",
+      "type": "temp_update",
+      "indoor_f": 67.8,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:40:00",
+      "type": "temp_update",
+      "indoor_f": 67.9,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:45:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:50:00",
+      "type": "temp_update",
+      "indoor_f": 68.1,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T13:55:00",
+      "type": "temp_update",
+      "indoor_f": 68.2,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.3,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:30",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat reaches its (lowered) setpoint and the boiler stops."
+    },
+    {
+      "time": "2026-01-13T14:05:00",
+      "type": "temp_update",
+      "indoor_f": 68.4,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:10:00",
+      "type": "temp_update",
+      "indoor_f": 68.5,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:15:00",
+      "type": "temp_update",
+      "indoor_f": 68.6,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:20:00",
+      "type": "temp_update",
+      "indoor_f": 68.65,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:25:00",
+      "type": "temp_update",
+      "indoor_f": 68.7,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "temp_update",
+      "indoor_f": 68.7,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:35:00",
+      "type": "temp_update",
+      "indoor_f": 68.6,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:40:00",
+      "type": "temp_update",
+      "indoor_f": 68.5,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:45:00",
+      "type": "temp_update",
+      "indoor_f": 68.4,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:50:00",
+      "type": "temp_update",
+      "indoor_f": 68.3,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T14:55:00",
+      "type": "temp_update",
+      "indoor_f": 68.2,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.1,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:05:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:10:00",
+      "type": "temp_update",
+      "indoor_f": 67.9,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:15:00",
+      "type": "temp_update",
+      "indoor_f": 67.8,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:20:00",
+      "type": "temp_update",
+      "indoor_f": 67.7,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:25:00",
+      "type": "temp_update",
+      "indoor_f": 67.6,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "temp_update",
+      "indoor_f": 67.5,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:35:00",
+      "type": "temp_update",
+      "indoor_f": 67.4,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:40:00",
+      "type": "temp_update",
+      "indoor_f": 67.3,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T15:45:00",
+      "type": "temp_update",
+      "indoor_f": 67.2,
+      "outdoor_f": 30.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T15:50:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T12:59:00",
+      "values": [
+        68.0,
+        68.0,
+        68.0,
+        68.0,
+        68.0,
+        68.0
+      ],
+      "reason": "With the setting off nothing changes: every cycle writes the 68 F comfort setting and nothing is lowered."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Off by default: no change",
+    "observed_behavior": "68 F at every cycle",
+    "expected_behavior": "Behaviour is exactly as before Issue #1956 unless the owner turns the alpha on. Pending: owner review."
+  },
+  "emitter_model": {
+    "confidence": "ok",
+    "house": {
+      "a_o": 0.05,
+      "q_h": 5,
+      "c_hm": 0.3,
+      "s": 0.7,
+      "tau_e": 1.0
+    }
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.1,
+    "k_active_cool": -1.0,
+    "k_active_heat": 1.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

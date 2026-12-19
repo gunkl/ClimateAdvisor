@@ -320,6 +320,7 @@ def emitter_stop_early_minutes(
     now: datetime,
     minutes_to_drop: float,
     max_early: float = STOP_EARLY_MAX_MINUTES,
+    fraction: float = 1.0,
 ) -> float:
     """How many minutes before a scheduled heating-setpoint drop a radiator / underfloor primary may stop heating
     (Issue #1775, phase 4b); ``0.0`` when it should not stop early.
@@ -327,7 +328,8 @@ def emitter_stop_early_minutes(
     Occupant view: radiators and a floor keep the room warm for a while after the boiler stops, so lowering the
     setpoint that many minutes before bedtime saves that heat and the room is still as warm at bedtime as it would
     have been. The answer is the coast: the minutes (whole 15-minute steps) the room keeps rising after the heating
-    stops at the end of an on-phase of the hold, at most ``max_early``.
+    stops at the end of an on-phase of the hold, times ``fraction`` (Issue #1956: 0.75 by default, the simulations'
+    best share of the coast), at most ``max_early``.
 
     The on-phase is modelled, not read: the house holds ``comfort_floor`` with the emitter giving, on average, what the
     house loses (the heat one equipment-off step takes off the room); a thermostat cycle then runs the heating from
@@ -360,7 +362,7 @@ def emitter_stop_early_minutes(
         else:
             return 0.0  # the heating never gets the room back up to the floor: nothing to carry it
         minutes, _peak = coast(t, mass, e, float(out), 0.0, 0.0, hour)
-        early = min(float(minutes), max_early)
+        early = min(float(minutes) * max(0.0, float(fraction)), max_early)
         if early <= 0.0:
             return 0.0
         t, mass, e = indoor, indoor, hold_e
@@ -376,6 +378,37 @@ def emitter_stop_early_minutes(
         return early
     except Exception:  # noqa: BLE001 - a broken model must never break the decision: no early stop
         return 0.0
+
+
+def emitter_room_at_drop(
+    stepper: Any,
+    *,
+    indoor: float,
+    outdoor_at: Callable[[datetime], float | None],
+    now: datetime,
+    minutes_to_drop: float,
+) -> float | None:
+    """Issue #1956: the room the emitter model expects at the setback time when the heating stops now (the same
+    coast ``emitter_stop_early_minutes`` walks), the prediction a bedtime early stop is learned against. None without
+    the emitter fields or an outdoor reading. Never raises."""
+    try:
+        step_heat = getattr(stepper, "step_heat", None)
+        out = outdoor_at(now)
+        if step_heat is None or out is None or minutes_to_drop < 0:
+            return None
+        local = dt_util.as_local(now)
+        free, _m, _e = step_heat(indoor, indoor, 0.0, 0.0, float(out), 0.0, 0.0, local.hour + local.minute / 60.0)
+        t, mass, e = indoor, indoor, max(0.0, (indoor - free) * 60.0 / STEPPER_STEP_MINUTES)
+        ts = now
+        for _ in range(int(math.ceil(minutes_to_drop / STEPPER_STEP_MINUTES))):
+            ts = ts + timedelta(minutes=STEPPER_STEP_MINUTES)
+            here = outdoor_at(ts)
+            out = float(here) if here is not None else out
+            local = dt_util.as_local(ts)
+            t, mass, e = step_heat(t, mass, e, 0.0, float(out), 0.0, 0.0, local.hour + local.minute / 60.0)
+        return float(t)
+    except Exception:  # noqa: BLE001 - no prediction: the stop is recorded without one
+        return None
 
 
 def stepper_lead_minutes_before(

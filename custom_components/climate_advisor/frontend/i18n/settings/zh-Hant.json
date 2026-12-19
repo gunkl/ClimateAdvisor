@@ -83,6 +83,8 @@
   "settings.email_occupancy_home.label": "電子郵件：歡迎回家",
   "settings.email_override_self_resolved.description": "溫控器的變更在確認時間內自行恢復時，傳送電子郵件。",
   "settings.email_override_self_resolved.label": "電子郵件：短暫變更已忽略",
+  "settings.emitter_overshoot_control.description": "適用於暖氣片或地暖住宅的測試功能，預設關閉。當暖氣片或地板中儲存的熱會讓房間比您的溫度高出 0.5 °F（0.3 °C）以上時，溫控器會短暫調低 1 °F（0.6 °C），讓暖氣更早停止；房間達到峰值、降到比設定低 0.5 °F 或 4 小時後恢復您的設定。睡前降溫也會稍早開始（停止暖氣後房間繼續升溫時間的四分之三，暖氣片最多 90 分鐘，地暖最多 60 分鐘），若房間會先降到比您的溫度低 1 °F 以上則不會這樣做。運作期間，目標溫度、暖氣門檻和暖氣群組需求顯示調低後的值，自動化關閉時也一樣，方便您自己的自動化跟隨。需要將暖氣系統設為暖氣片或地暖。",
+  "settings.emitter_overshoot_control.label": "輻射暖氣過衝控制 測試版",
   "settings.energy_rate.description": "每度電（kWh）的費用，以您使用的貨幣計。選填：搭配下方的暖氣與冷氣功率，「分析」分頁即可估算每日費用。留空則不顯示費用。",
   "settings.energy_rate.label": "電價",
   "settings.engine_in_use": "目前使用：{engine}。當供暖方式為暖氣片或地暖時，您儲存的選擇（{stored}）會再次生效。",

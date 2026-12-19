@@ -213,6 +213,12 @@ UNMAPPED_PRODUCTION_EVENTS: frozenset[str] = frozenset(
         # all fails those.
         "overcool_started",
         "overcool_ended",
+        # Issue #1956: overshoot_limit_started / overshoot_limit_ended (Radiant overshoot control, alpha) stay unmapped
+        # for the same rule-8 reason as overcool: the limiter changes only the COMMANDED heat setpoint, never the HVAC
+        # mode or the band, so a mapped row would shadow the deciding event; what it writes is asserted through the
+        # action_log (setpoint_writes / commanded_setpoint_at) and the raw event_log (event_emitted).
+        "overshoot_limit_started",
+        "overshoot_limit_ended",
         # Issue #1692 (plan #1507 H1): humid_windows_close_notice is now EMITTED (the coordinator's 5-minute tick, once
         # per humid-with-windows-open episode) and leaves the reserved list; it stays unmapped by a conscious rule-8
         # decision. Why the reserved semantics were not wrong and stay right: the notice is advice only (a push and an

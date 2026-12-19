@@ -964,10 +964,23 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
     "prediction_engines": FeatureGuide(
         title="Prediction engines",
         summary="The engine that plans the zone: the standard model, the radiator / underfloor model or the older v3. "
-        "A comparison engine only draws a second line on the chart.",
-        steps=(GuideStep(("primary_engine", "shadow_engine")),),
+        "A comparison engine only draws a second line on the chart. Radiant overshoot control (a test feature) lets "
+        "stored heat finish each run and starts bedtime early.",
+        steps=(
+            GuideStep(("primary_engine", "shadow_engine")),
+            # Issue #1956: the radiator / underfloor model's alpha actions (any engine; radiators or underfloor only)
+            GuideStep(("emitter_overshoot_control",)),
+        ),
         doc="README.md#prediction-engines",
-        aliases=("prediction engine", "engine", "model", "radiator model", "underfloor"),
+        aliases=(
+            "prediction engine",
+            "engine",
+            "model",
+            "radiator model",
+            "underfloor",
+            "radiant overshoot",
+            "radiator overshoot",
+        ),
     ),
     "comfort_tuning": FeatureGuide(
         title="Fine-tuning heating and cooling",

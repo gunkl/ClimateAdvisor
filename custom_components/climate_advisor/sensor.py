@@ -20,6 +20,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
+from . import emitter_limiter as el
 from . import i18n
 from .automation import active_thresholds_for
 from .const import (
@@ -761,6 +762,22 @@ class ClimateAdvisorEffectiveTargetTempSensor(ClimateAdvisorBaseSensor):
             ATTR_EFFECTIVE_TARGET_TEMP,
         )
 
+    @property
+    def native_value(self) -> Any:
+        """The house's aim; while Radiant overshoot control lets the heating coast (Issue #1956), the lowered heat
+        target, read live (also observe-only) so hardware Climate Advisor does not drive can follow it."""
+        coast = el.coast_view_of(self.coordinator)
+        if coast is not None:
+            return float(coast["heat_f"])
+        return super().native_value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """``coast_adjusted`` {reason, lowered_by_f, until} while Radiant overshoot control lets the heating coast
+        (Issue #1956); no attributes otherwise."""
+        coast = el.coast_adjusted_attr(el.coast_view_of(self.coordinator))
+        return {"coast_adjusted": coast} if coast else None
+
 
 class _ClimateAdvisorThresholdSensor(ClimateAdvisorBaseSensor):
     """One edge of the comfort band Climate Advisor holds the house to right now (Issue #1345).
@@ -809,7 +826,10 @@ class _ClimateAdvisorThresholdSensor(ClimateAdvisorBaseSensor):
         thresholds = self._thresholds()
         if thresholds is None:
             return {"context": None, "provisional": None}
-        return {"context": thresholds["context"], "provisional": thresholds["provisional"]}
+        out = {"context": thresholds["context"], "provisional": thresholds["provisional"]}
+        if self._edge == "heat" and thresholds.get("coast_adjusted"):
+            out["coast_adjusted"] = thresholds["coast_adjusted"]  # Issue #1956: only while the heating coasts
+        return out
 
 
 class ClimateAdvisorHeatThresholdSensor(_ClimateAdvisorThresholdSensor):

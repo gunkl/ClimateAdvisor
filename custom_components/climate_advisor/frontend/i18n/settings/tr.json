@@ -83,6 +83,8 @@
   "settings.email_occupancy_home.label": "E-posta: eve hoş geldiniz",
   "settings.email_override_self_resolved.description": "Bir termostat değişikliği onay süresi içinde kendiliğinden geri döndüğünde e-posta gönderir.",
   "settings.email_override_self_resolved.label": "E-posta: kısa değişiklik yok sayıldı",
+  "settings.emitter_overshoot_control.description": "Radyatörlü veya yerden ısıtmalı evler için deneme özelliği, varsayılan olarak kapalı. Radyatörlerde veya zeminde depolanan ısı odayı sıcaklığınızın 0,5 °F (0,3 °C) üzerinden fazla yukarı taşıyacaksa, ısıtmanın daha erken durması için termostat kısa bir süre 1 °F (0,6 °C) düşük ayarlanır; oda zirveye ulaştığında, ayarın 0,5 °F altına indiğinde veya 4 saat sonra ayarınız geri gelir. Yatma saati düşüşü de biraz erken başlar (ısıtma durduktan sonra odanın ısınmaya devam ettiği sürenin dörtte üçü, radyatörde en fazla 90, yerden ısıtmada 60 dakika), oda önce sıcaklığınızın 1 °F'den fazla altına düşecekse asla. Etkinken Hedef Sıcaklık, Isıtma Eşiği ve ısıtma grubu talebi düşürülmüş değeri gösterir, otomasyon kapalıyken de, böylece kendi otomasyonlarınız onu izleyebilir. Isıtma sisteminin radyatör veya yerden ısıtma olması gerekir.",
+  "settings.emitter_overshoot_control.label": "Işınımlı ısıtma aşım denetimi, alfa",
   "settings.energy_rate.description": "Bir kilovatsaatin size maliyeti, kendi para biriminizde. İsteğe bağlı: aşağıdaki ısıtma ve soğutma gücüyle birlikte Analiz sekmesinin her günün maliyetini tahmin etmesini sağlar. Boş bırakılırsa maliyet gösterilmez.",
   "settings.energy_rate.label": "Enerji tarifesi",
   "settings.engine_in_use": "Kullanımda: {engine}. Isıtma sistemi radyatör veya yerden ısıtma olduğunda kayıtlı seçiminiz ({stored}) yeniden geçerli olur.",

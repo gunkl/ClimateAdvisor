@@ -83,6 +83,8 @@
   "settings.email_occupancy_home.label": "이메일: 귀가 환영",
   "settings.email_override_self_resolved.description": "온도 조절기 변경이 확인 시간 안에 저절로 되돌아갔을 때 이메일을 보냅니다.",
   "settings.email_override_self_resolved.label": "이메일: 짧은 변경 무시됨",
+  "settings.emitter_overshoot_control.description": "라디에이터나 바닥 난방 주택을 위한 시험 기능으로, 기본값은 꺼짐입니다. 라디에이터나 바닥에 저장된 열이 실내를 설정 온도보다 0.5 °F(0.3 °C) 넘게 올릴 것 같으면, 난방이 더 일찍 멈추도록 온도조절기를 잠시 1 °F(0.6 °C) 낮게 설정합니다. 실내가 최고점에 도달하거나 설정보다 0.5 °F 내려가거나 4시간이 지나면 설정을 되돌립니다. 취침 절감도 조금 일찍 시작합니다(난방이 멈춘 뒤 실내가 계속 데워지는 시간의 4분의 3, 라디에이터는 최대 90분, 바닥 난방은 60분). 그 전에 실내가 설정보다 1 °F 넘게 내려갈 경우에는 하지 않습니다. 작동 중에는 목표 온도, 난방 임계값, 난방 그룹 수요가 낮춘 값을 보여 주며 자동화가 꺼져 있어도 같으므로, 직접 만든 자동화가 이를 따를 수 있습니다. 난방 방식이 라디에이터 또는 바닥 난방이어야 합니다.",
+  "settings.emitter_overshoot_control.label": "복사 난방 오버슈트 제어 알파",
   "settings.energy_rate.description": "1kWh당 전기 요금을 사용하는 통화로 입력하세요. 선택 사항이며, 아래 난방/냉방 소비 전력과 함께 분석 탭에서 일일 비용을 추정합니다. 비워 두면 비용이 표시되지 않습니다.",
   "settings.energy_rate.label": "에너지 요금",
   "settings.engine_in_use": "사용 중: {engine}. 난방 방식이 라디에이터 또는 바닥 난방이면 저장된 선택({stored})이 다시 적용됩니다.",

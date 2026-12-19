@@ -731,10 +731,34 @@ def control_stepper(
     Issue #1546 (part 2): ``gains`` (``{"heat" | "cool": gain}``) replaces the house's heating / cooling gain with the
     planning source's own, and ``heat_tau_e`` (not None) the after-heat the lead steps: that source's emitter time
     constant (0 for forced air: no emitter fields), whichever engine the main source uses. Both None: unchanged."""
+    engine = _control_engine(config)
+    if not isinstance(engine, _HouseModelEngine) or not control_ready(source, config):
+        return None
+    return _house_stepper(engine, source, gains=gains, heat_tau_e=heat_tau_e)
+
+
+def emitter_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepper | None:
+    """The radiator / underfloor model's own ``HouseStepper`` (with the emitter fields), whichever engine is the
+    primary, or None (not a radiators / underfloor zone, no usable fit, or a time constant too small to matter).
+
+    Issue #1956 (Radiant overshoot control, alpha): the bedtime early stop of a radiator / underfloor zone reads the
+    emitter model even when the Standard model plans the zone, because only it knows how long the stored heat lasts."""
+    engine = ENGINES.get(ENGINE_EMITTER)
+    if not isinstance(engine, _HouseModelEngine) or not is_emitter_system(config) or not usable(engine, source):
+        return None
+    stepper = _house_stepper(engine, source, gains=None, heat_tau_e=None)
+    return stepper if stepper is not None and stepper.step_heat is not None else None
+
+
+def _house_stepper(
+    engine: _HouseModelEngine,
+    source: Any,
+    *,
+    gains: Mapping[str, float] | None,
+    heat_tau_e: float | None,
+) -> HouseStepper | None:
+    """``engine``'s stored house model as a ``HouseStepper`` (see ``control_stepper``); None when it cannot be read."""
     try:
-        engine = _control_engine(config)
-        if not isinstance(engine, _HouseModelEngine) or not control_ready(source, config):
-            return None
         from . import predictor_emitter, predictor_v4  # noqa: PLC0415
 
         model = engine.loader()(dict(engine.state_of(source) or {}))
@@ -842,3 +866,47 @@ def resample_path(
             v = pts[j][1] if x1 <= x0 else pts[j][1] + (pts[j + 1][1] - pts[j][1]) * (x - x0) / (x1 - x0)
         out.append({"ts": g.isoformat(), "temp": round(float(v), 1)})
     return out
+
+
+def emitter_coast_from_state(
+    model_dict: Mapping[str, Any],
+    *,
+    reading_f: float,
+    mass_f: float | None,
+    emitter_f: float,
+    elapsed_min: float,
+    on_min: float,
+    outdoor_f: float,
+    hour: float,
+) -> tuple[float, float] | None:
+    """Issue #1956: ``(minutes, peak_f)`` the radiator / underfloor model expects if the heating stopped now, from its
+    stored emitter state ``elapsed_min`` ago advanced with the ``on_min`` heating minutes since. None without a model
+    or with a time constant too small to matter. The one place outside the model that reads it for the limiter."""
+    from . import emitter_limiter, predictor_emitter, predictor_v4  # noqa: PLC0415
+
+    model = predictor_emitter.from_dict(dict(model_dict))
+    if model is None:
+        return None
+    tau = float(model.house["tau_e"])
+    if tau <= predictor_emitter.TAU_NEGLIGIBLE_H:
+        return None
+    emitter = emitter_limiter.live_emitter_f(
+        float(emitter_f),
+        q_h=float(model.house["q_h"]),
+        tau_e_h=tau,
+        heating_since_state_min=on_min,
+        off_since_state_min=elapsed_min - on_min,
+    )
+    house = tuple(float(model.house[k]) for k in predictor_v4.HOUSE_KEYS)
+    minutes, peak = predictor_emitter.coast(
+        house,
+        tau,
+        float(reading_f),
+        float(mass_f) if mass_f is not None else float(reading_f),
+        emitter,
+        out=float(outdoor_f),
+        win=0.0,
+        fan=0.0,
+        hour=hour,
+    )
+    return float(minutes), float(peak)

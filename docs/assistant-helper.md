@@ -98,6 +98,7 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 | `fan_held` | text | `coordinator.nat_vent_fan_held()`, the Status fan line's text (humid air, outdoor air, fireplace, ...) |
 | `heat_source` | `use` (Main / Second / Both), `second_thermostat` | `coordinator.heat_source_setting()`; two-thermostat zones only |
 | `ventilator` | `running`, `outdoor_air_mode`, `outdoor_air_recommended`, `why`, `next_start`, `next_stop` | `ventilation.ventilation_fractions()`, `coordinator.ventilation_recommendation()`; zones with a ventilator or outdoor-air entity |
+| `radiant_overshoot_control` | `enabled`, `acting` (`reason` overshoot / bedtime, `lowered_by`, `unit`, `until`, or null) | the zone's `emitter_overshoot_control` setting and `AutomationEngine.coast_adjustment_view()` (the Heat Threshold's `coast_adjusted`, Issue #1956); radiator and underfloor zones only |
 | `bedroom_sensor_in_charge` | bool | `coordinator.data["sleep_indoor_sensor_active"]`; zones with a bedroom sensor |
 | `learning` | `thermal_learning_switch`, `learning_now`, `not_learning_because`, `pending_suggestions` (count) | `coordinator.thermal_learning_status()`, `coordinator.data["pending_suggestions"]`; always |
 

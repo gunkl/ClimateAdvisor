@@ -83,6 +83,8 @@
   "settings.email_occupancy_home.label": "Email: Welcome Home",
   "settings.email_override_self_resolved.description": "Send an email when a thermostat change went back by itself within the confirmation time.",
   "settings.email_override_self_resolved.label": "Email: Brief Change Ignored",
+  "settings.emitter_overshoot_control.description": "Early test feature for radiator and underfloor homes, off by default. When the heat stored in the radiators or floor would carry the room more than half a degree Fahrenheit past your temperature, the thermostat is set one degree Fahrenheit lower for a short while so the heating stops sooner; your setting comes back once the room has peaked, has fallen half a degree under it, or after 4 hours. The bedtime setback also starts a little early (three quarters of the time the room keeps warming, at most 90 minutes for radiators, 60 for underfloor), never when the room would fall more than one degree under your temperature first. Target Temperature, Heat Threshold and the heating group demand show the lowered value while it acts, also with automation off, so your own automations can follow it. Needs Heating system set to radiators or underfloor.",
+  "settings.emitter_overshoot_control.label": "Radiant overshoot control, alpha",
   "settings.energy_rate.description": "What a kilowatt-hour costs you, in your own currency. Optional: with the heating and cooling power below it lets the Analysis tab estimate each day's cost. Left blank, no cost is shown.",
   "settings.energy_rate.label": "Energy Rate",
   "settings.engine_in_use": "In use: {engine}. Your saved choice ({stored}) applies again when the heating system is radiators or underfloor.",

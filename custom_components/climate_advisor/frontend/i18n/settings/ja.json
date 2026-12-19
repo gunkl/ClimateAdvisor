@@ -83,6 +83,8 @@
   "settings.email_occupancy_home.label": "メール: おかえりなさい",
   "settings.email_override_self_resolved.description": "サーモスタットの変更が確認時間内に自然に元に戻ったときにメールを送ります。",
   "settings.email_override_self_resolved.label": "メール: 短い変更を無視",
+  "settings.emitter_overshoot_control.description": "ラジエーターや床暖房の家向けの試験機能で、既定はオフです。ラジエーターや床にたまった熱で室温が設定温度より 0.5 °F（0.3 °C）以上高くなりそうなとき、暖房を早めに止めるため、サーモスタットを少しの間 1 °F（0.6 °C）低く設定します。室温がピークに達したとき、設定より 0.5 °F 下がったとき、または 4 時間後に設定を戻します。就寝時の温度下げも少し早めに始めます（停止後に室温が上がり続ける時間の4分の3、ラジエーターは最大90分、床暖房は最大60分）。その前に室温が設定より 1 °F 以上下がる場合は行いません。動作中は目標温度、暖房しきい値、暖房グループの需要が下げた値を示し、自動化がオフでも同じなので、ご自身の自動化で追従できます。暖房方式をラジエーターまたは床暖房にする必要があります。",
+  "settings.emitter_overshoot_control.label": "放射暖房のオーバーシュート制御 アルファ",
   "settings.energy_rate.description": "1 kWh あたりの電気料金を、お使いの通貨で入力します。任意項目です。下の暖房・冷房の消費電力と合わせて、分析タブで 1 日の費用を推定できます。空欄の場合、費用は表示されません。",
   "settings.energy_rate.label": "電気料金",
   "settings.engine_in_use": "使用中：{engine}。暖房方式がラジエーターまたは床暖房になると、保存済みの選択（{stored}）が再び適用されます。",

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.67] — 2026-12-19
+
+### Changed
+- **#1943: Home Assistant's assistant knows about the "Whole-house fan recommended" sensor.** Ask "Should I run the whole-house fan?" and the assistant now hears whether Climate Advisor would run it now, why (the sensor's own reason, such as "Too humid outside") and whether the fan runs, also with the Automation switch off. Zones without the whole-house fan mode are not told about it. Asked how to set up a whole-house fan, it now also says that an on/off helper can be the fan, and that your own automation can use the sensor to run a fan Climate Advisor cannot switch.
+
 ## [1.0.66] — 2026-12-18
 
 ### Changed

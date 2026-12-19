@@ -266,6 +266,15 @@ def test_a_guide_names_its_entities_services_and_their_ids():
     assert all("{room}" not in e["name"] for e in room_entities)
 
 
+def test_whole_house_fan_guide_says_a_helper_works_and_what_the_recommended_sensor_is_for():
+    """Issues #1940/#1941: "how do I set up a whole-house fan?" tells that an on/off helper can be the fan, and that the
+    Whole-house fan recommended sensor lets your own automation run a fan Climate Advisor cannot switch."""
+    notes = " ".join(step.note for step in ah.FEATURE_GUIDES["whole_house_fan"].steps)
+    assert "on/off helper" in notes
+    assert "Whole-house fan recommended" in notes and "own automation" in notes
+    assert "Automation switch off" in notes
+
+
 def test_every_guide_answer_is_small():
     config = {"rooms": [_room(f"Room {n}", f"sensor.r{n}") for n in range(10)]}
     for guide_id in ah.FEATURE_GUIDES:

@@ -250,7 +250,8 @@ jobs:
         run: uv sync --locked --only-group test
 
       # The agent's inputs, all from the owner's releases and main: release notes for every tag in the range, the
-      # CHANGELOG lines the range added, git diff --stat, the coverage report and the demo answers of the real tools.
+      # CHANGELOG lines the range added, git diff --stat and the coverage report. Not the README demo: its content is the
+      # owner's (2026-12-19), so this job neither reads nor judges it.
       - name: Gather what the releases changed
         if: ${{ steps.check.outputs.should_run == 'true' }}
         env:
@@ -275,8 +276,6 @@ jobs:
           git diff --stat "$base" "$TAG" > "$dir/diff-stat.txt"
           uv run --locked --only-group test python tools/assistant_coverage.py --base "$base" --head "$TAG" \
             --out "$dir/coverage.md"
-          uv run --locked --only-group test python tools/docs_screenshots/assistant_demo.py "$dir" > "$dir/demo.log" 2>&1 \
-            || echo "The demo answers could not be made; see demo.log." >> "$dir/demo.log"
           wc -l "$dir"/*
 
       # The inputs are the owner's own release notes, main's history and main's files: nothing a stranger writes.
@@ -304,12 +303,12 @@ jobs:
             2. Inputs, in `.assistant-refresh/`: release-notes.md (the owner's notes for each release in the range),
                changelog.md (the CHANGELOG lines the range added), diff-stat.txt, coverage.md (each setting, entity,
                service, repair notice and setup warning the range added, and the guide, describe_zone field or
-               exclusion that covers it; "NOT COVERED" when nothing does) and assistant_demo.json (the real tools'
-               answers to "What's my Climate Advisor plan for today?" and "How do I configure a fireplace in Climate
-               Advisor?"; demo.log says if it failed).
+               exclusion that covers it; "NOT COVERED" when nothing does).
             3. For each change people at home would notice, judge: (a) describe_zone says when it is active, (b) a
                feature guide in assistant_helper.FEATURE_GUIDES explains how to set it up, (c) check_setup catches
-               its misconfiguration. Also judge whether the two demo answers are good.
+               its misconfiguration. The README's assistant demo (tools/docs_screenshots/ and
+               docs/screenshots/assistant.gif) is the owner's: never judge its content, change it, or open an issue
+               or PR line about it.
             4. Fix what you can with text only, in these files: custom_components/climate_advisor/assistant_helper.py
                (guide summaries, needs, step notes, aliases, entities and services lists, coverage and exclusion
                lists with reasons), custom_components/climate_advisor/llm.py (describe_zone wording and the fields

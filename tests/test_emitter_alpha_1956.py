@@ -504,3 +504,23 @@ def test_the_alpha_adds_the_early_stop_to_a_zone_on_another_engine():
 
 def test_underfloor_caps_the_early_stop_at_an_hour():
     assert el.early_stop_cap_minutes("underfloor") == 60.0
+
+
+def test_live_emitter_without_a_time_constant_is_full_output_while_heating_and_zero_while_off() -> None:
+    assert el.live_emitter_f(3.0, q_h=7.0, tau_e_h=0.0, heating_since_state_min=5.0, off_since_state_min=0.0) == 7.0
+    assert el.live_emitter_f(3.0, q_h=7.0, tau_e_h=0.0, heating_since_state_min=0.0, off_since_state_min=5.0) == 0.0
+
+
+def test_the_coast_view_reader_returns_none_without_an_engine_or_on_a_failed_read() -> None:
+    assert el.coast_view_of(SimpleNamespace()) is None
+    assert el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=None))) is None
+
+    def _boom() -> dict[str, object]:
+        raise RuntimeError("read failed")
+
+    assert el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=_boom))) is None
+    assert el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: 3))) is None
+    view = {"reason": "overshoot", "lowered_by_f": 1.0, "until": None}
+    assert (
+        el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: view))) == view
+    )

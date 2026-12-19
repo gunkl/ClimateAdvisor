@@ -117,8 +117,8 @@ submission check).
 After each release (`.github/workflows/docs-refresh.yml`, job `assistant`, after the docs job): when a release is newer
 than `docs/assistant-refresh.json`, Claude reads the release notes, the CHANGELOG lines and `git diff --stat` for the
 range, the coverage report of `tools/assistant_coverage.py` (what the range added and which guide, `describe_zone`
-field or exclusion covers it) and the demo answers of `tools/docs_screenshots/assistant_demo.py`. It fixes text in the
-allowed files with the version bump, CHANGELOG and fix_history, opens ONE pull request on `assistant/refresh-<tag>`, and
+field or exclusion covers it). It never reads or judges the README's assistant demo, whose content is the owner's. It
+fixes text in the allowed files with the version bump, CHANGELOG and fix_history, opens ONE pull request on `assistant/refresh-<tag>`, and
 one issue per item that needs the owner (a new tool, a tool name, a change to which AI option gets a tool, new kinds
 of data sent to the AI provider).
 

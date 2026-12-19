@@ -130,7 +130,7 @@ The run starts with a cold emitter (`e = 0`) unless the room is being held: when
 
 **Not in 4b.** No `MODEL_VERSION` bump and no cycle-model variant (reason in the Phases table), no config key, storage or schema change, no locked-golden edit.
 
-### Observed runs and the learned overshoot (Issue #1956, parts 1-2, shipped 1.0.67)
+### Observed runs and the learned overshoot (Issue #1956, parts 1-2, shipped 1.0.68)
 
 Observation only: nothing here changes what the house does. On every radiator / underfloor zone (whatever the primary
 engine), while learning records cycles, Climate Advisor watches each heating stop and learns two numbers the alpha

@@ -613,6 +613,8 @@ def _feature_states(
     held = _read(coordinator, "nat_vent_fan_held")
     if isinstance(held, str) and held:
         out["fan_held"] = i18n.render_en(i18n.Msg(f"dashboard.status.fan_held_{held}", name="The whole-house fan"))
+    if (whf := _whf_recommended(coordinator, texts)) is not None:
+        out["whole_house_fan_recommended"] = whf
     climate = config.get("climate_entity")
     second = second_source_of(config, climate if isinstance(climate, str) else "", CONF_SECOND_CLIMATE_ENTITY)
     if second is not None:
@@ -646,6 +648,24 @@ def _radiator_runs(coordinator: Any) -> dict[str, Any] | None:
     out["overshoot_correction_learned"] = view.get("overshoot_k_learned") is True
     out["bedtime_early_stop_fraction"] = view.get("early_stop_fraction")
     return out
+
+
+def _whf_recommended(coordinator: Any, texts: Mapping[str, str]) -> dict[str, Any] | None:
+    """The "Whole-house fan recommended" signal (``coordinator.whole_house_fan_recommendation``, Issue #1940): whether
+    Climate Advisor would run the whole-house fan now, why (the entity's own reason text) and whether the fan runs.
+    None for zones without the whole-house fan mode or when it cannot be read."""
+    signal = _read(coordinator, "whole_house_fan_recommendation")
+    on = getattr(signal, "on", None)
+    if not isinstance(on, bool):
+        return None
+    reason = getattr(signal, "reason", None)
+    return {
+        "run_now": on,
+        "why": _entity_text(texts, "binary_sensor.whole_house_fan_recommended.state_attributes.reason.state", reason)
+        if isinstance(reason, str) and reason
+        else None,
+        "fan_running": getattr(signal, "fan_running", None) is True,
+    }
 
 
 def _fireplace(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:

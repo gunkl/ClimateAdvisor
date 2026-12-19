@@ -30,7 +30,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 ## Ask Home Assistant's assistant
 
-Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: what it is doing and why, what to set up next and what to fix.
+Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: today's plan, what it is doing and why, which registers to adjust, how to set up each feature, what you haven't set up yet and what to fix.
 
 ![Home Assistant's assistant answering six questions about a simulated house: what Climate Advisor does, today's plan for the Main floor zone, how to set up a fireplace, what is not configured yet, what room steering reports with which registers to adjust, and how to set up time-of-use electricity rates](docs/screenshots/assistant.gif)
 
@@ -42,7 +42,7 @@ It works with the AI conversation agent you already have; see [Assistant options
 - It keeps the house inside your comfort range by setting one heat or cool setpoint at the edge of the range, and changes it at wake-up, bedtime and when you leave or come home.
 - If you change the thermostat yourself, it leaves your change alone for a while before going back to its plan.
 - When a door or window has been open past its delay, it pauses heating and cooling (unless you turned them on yourself) and resumes when it closes. A sensor that stops reporting keeps the pause.
-- When the outside air can do the job, it runs a whole-house fan or the thermostat's fan instead of the AC.
+- When the outside air can do the job, it runs a whole-house fan or the thermostat's fan instead of the AC. Any fan can be the whole-house fan, through your own automation.
 - Give it an on/off entity that is on while the outdoor air is poor (air quality, pollen, smoke) and it keeps the windows shut and its fan off for outdoor air while it is on. See [Outdoor air not suitable](docs/configuration-options.md#outdoor-air-not-suitable-issue-1867).
 - It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks. After about two weeks it offers suggestions on the Analysis tab.
 - It works with a fireplace or wood stove: while the fire burns it holds heating at your Away range, keeps cooling and its own fans off, and spreads the fire's heat with the furnace blower.
@@ -110,7 +110,11 @@ See [Fireplace or wood stove](docs/configuration-options.md#fireplace-or-wood-st
 
 ### Whole-house fans
 
-A whole-house fan needs at least one door or window sensor; without one, setup warns you and the configuration is not supported. Climate Advisor never runs the fan with every door and window closed, and never runs the fan and the heating or AC at the same time. If the fan reports its on/off state through another entity, add it; otherwise Climate Advisor can't see whether the fan is running. The optional QuietCool RF remote support needs the [`gunkl/quietcool-house-fan`](https://github.com/gunkl/quietcool-house-fan) firmware; see [fan-remote-spec](docs/fan-remote-spec.md).
+A whole-house fan needs at least one door or window sensor; without one, setup warns you and the configuration is not supported. Climate Advisor never runs the fan with every door and window closed, and never runs the fan and the heating or AC at the same time. If the fan reports its on/off state through another entity, add it; otherwise Climate Advisor can't see whether the fan is running.
+
+**Any fan.** Choose an on/off helper as the fan: Climate Advisor turns the helper on and off, and your automation runs the fan. The *Whole-house fan recommended* entity is on when Climate Advisor would run the fan now and says why when it wouldn't, even with Automation off. See [Whole-house fan recommended](docs/configuration-options.md#whole-house-fan-recommended-issue-1940).
+
+The optional QuietCool RF remote support needs the [`gunkl/quietcool-house-fan`](https://github.com/gunkl/quietcool-house-fan) firmware; see [fan-remote-spec](docs/fan-remote-spec.md).
 
 ### Main sensor away from the thermostat
 
@@ -217,7 +221,7 @@ Up to two thermostats per zone. Registers, dampers and radiator valves are never
 
 ## Entities
 
-Each zone creates 21 sensors, 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, and a zone with two thermostats adds the Heat source entity. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
+Each zone creates 21 sensors, 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
 
 | Entity | What it shows |
 |---|---|
@@ -382,7 +386,7 @@ automation:
 
 The **Climate Advisor** panel in the sidebar has four tabs:
 
-- Status: what Climate Advisor will do next and what you can do, current readings, the temperature chart, the Next 24 hours plan, tonight's bedroom advice and the briefing.
+- Status: what Climate Advisor will do next and what you can do, one row of cards (the thermostat, which rooms are steering it, outdoor and today, doors and windows, occupancy and comfort), each opening its details with a click, the temperature chart, the Next 24 hours plan, tonight's bedroom advice and the briefing.
 - Analysis: comfort and runtime, your rooms, suggestions, what it has learned about your house, AI reports and prediction accuracy.
 - Debug: internal values and an event log, plus diagnostics and log downloads.
 - Settings: a read-only view of the configuration. Changes are made under **Configure**.

@@ -26,10 +26,8 @@ from custom_components.climate_advisor import cycle_model, process_offload
 from custom_components.climate_advisor.const import (
     COMPANION_HOLD_OFF_SECONDS,
     COMPANION_PROOF_MIN_ATTR_VALUES,
-    THERMAL_SWING_DEFAULT_F,
 )
 from custom_components.climate_advisor.invariant_watchdog import PROMISES, PromiseConfig
-from custom_components.climate_advisor.thermal_lead_time import emitter_stop_early_minutes
 from tests_ha.house.radiator_plant import radiator_chart_rows
 from tests_ha.house.sim_profile import CLIMATE_ENTITY, COMPANION_ENTITY, SimProfile, sim_entity
 
@@ -692,15 +690,15 @@ async def test_the_emitter_primary_lowers_the_heating_setpoint_before_bedtime(ra
     # the stop comes at the first five-minute check where the model's coast, from the room's reading THEN, reaches the
     # drop: so at the stopping check the coast covers the minutes left, and at the check before it, five minutes
     # earlier, it did not (a stop that armed as soon as the drop is under 90 minutes away fails the second)
-    swing = float(coord.control_thermal_model(coord._thermal_model).get("swing_heat_f") or THERMAL_SWING_DEFAULT_F)
+    # Issue #1956: the share of the coast, the cap and the comfort tolerance are the engine's own (0.75 of the coast)
+    engine = coord.automation_engine
 
     def _coast_at(read: tuple[datetime, float]) -> float:
         when, indoor = read
-        return emitter_stop_early_minutes(
+        return engine._early_stop_minutes(
             stepper,
             indoor=indoor,
             comfort_floor=70.0,
-            tolerance_f=swing,
             outdoor_at=coord._outdoor_forecast_at,
             now=when,
             minutes_to_drop=(_BEDTIME - when).total_seconds() / 60.0,

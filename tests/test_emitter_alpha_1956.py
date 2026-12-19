@@ -121,6 +121,10 @@ class TestDecision:
         d = el.decide_limiter(st, _inp(now=T0 + timedelta(minutes=17), mean10_f=68.4, min_off_min=20.0))
         assert d.action == el.ACTION_NONE
 
+    def test_no_ten_minute_mean_yet_keeps_the_highest_value(self):
+        d = el.decide_limiter(_active(max_mean_f=68.3), _inp(now=T0 + timedelta(minutes=5), mean10_f=None))
+        assert d.action == el.ACTION_NONE and d.state.max_mean_f == 68.3
+
     def test_four_hours_at_most(self):
         d = el.decide_limiter(_active(), _inp(now=T0 + timedelta(hours=4), mean5_f=68.9, mean10_f=68.9))
         assert (d.action, d.reason) == (el.ACTION_RELEASE, el.END_MAX_TIME)
@@ -524,3 +528,106 @@ def test_the_coast_view_reader_returns_none_without_an_engine_or_on_a_failed_rea
     assert (
         el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: view))) == view
     )
+
+
+# ── the radiator / underfloor model readers (prediction_engines) ──────────────────────────────────────────────────
+def _emitter_source(tau_e=1.0, confidence="ok"):
+    from tools.sim_harness.scenario_model import emitter_model_from_spec
+
+    model = emitter_model_from_spec({"confidence": confidence, "house": {"q_h": 5, "tau_e": tau_e}})
+    return SimpleNamespace(_emitter_store=SimpleNamespace(model=model)), model
+
+
+class TestEmitterReaders:
+    RAD = {"heating_system": "radiators", "primary_engine": "v4"}
+
+    def test_the_emitter_stepper_whatever_the_primary(self):
+        from custom_components.climate_advisor import prediction_engines as pe
+
+        src, _model = _emitter_source()
+        stepper = pe.emitter_stepper(src, self.RAD)
+        assert stepper is not None and stepper.step_heat is not None and stepper.coast is not None
+
+    @pytest.mark.parametrize(
+        ("cfg", "tau", "grade"),
+        [
+            ({"heating_system": "forced_air"}, 1.0, "ok"),  # not an emitter system
+            ({"heating_system": "radiators"}, 1.0, "none"),  # no usable fit
+            ({"heating_system": "radiators"}, 0.05, "ok"),  # a time constant too small: no emitter fields
+        ],
+    )
+    def test_no_emitter_stepper(self, cfg, tau, grade):
+        from custom_components.climate_advisor import prediction_engines as pe
+
+        src, _model = _emitter_source(tau_e=tau, confidence=grade)
+        assert pe.emitter_stepper(src, cfg) is None
+
+    def test_coast_from_the_stored_state(self):
+        from custom_components.climate_advisor import prediction_engines as pe
+
+        _src, model = _emitter_source()
+        kw = {"reading_f": 67.9, "elapsed_min": 10.0, "on_min": 10.0, "outdoor_f": 30.0, "hour": 14.0}
+        warm = pe.emitter_coast_from_state(model, mass_f=67.5, emitter_f=3.0, **kw)
+        assert warm is not None and warm[0] > 0 and warm[1] > 67.9  # stored heat: the room keeps rising
+        assert pe.emitter_coast_from_state(model, mass_f=None, emitter_f=3.0, **kw) is not None  # mass from reading
+
+    def test_no_coast_without_a_model_or_with_a_negligible_lag(self):
+        from custom_components.climate_advisor import prediction_engines as pe
+
+        _src, flat = _emitter_source(tau_e=0.05)  # under TAU_NEGLIGIBLE_H: no emitter lag to coast on
+        _src, broken = _emitter_source(tau_e=0.0)  # out of the model's bounds: it does not load
+        kw = {"reading_f": 68.0, "mass_f": 68.0, "emitter_f": 0.0, "elapsed_min": 0.0, "on_min": 0.0}
+        assert pe.emitter_coast_from_state(broken, outdoor_f=30.0, hour=14.0, **kw) is None
+        assert pe.emitter_coast_from_state(flat, outdoor_f=30.0, hour=14.0, **kw) is None
+
+
+# ── the sensors hardware Climate Advisor does not drive can follow ───────────────────────────────────────────────
+def _sensor_coordinator(view):
+    from unittest.mock import MagicMock
+
+    coord = MagicMock()
+    coord.data = {"effective_target_temp": 68.0}
+    coord.automation_engine.coast_adjustment_view.return_value = view
+    return coord
+
+
+def _sensor_entry():
+    from unittest.mock import MagicMock
+
+    entry = MagicMock()
+    entry.entry_id = "zone1"
+    entry.title = "Downstairs"
+    return entry
+
+
+_VIEW = {"reason": "overshoot", "lowered_by_f": 1.0, "until": "2026-01-13T14:30:00+00:00", "heat_f": 67.0}
+
+
+def test_target_temperature_shows_the_coast_and_only_while_it_acts():
+    from custom_components.climate_advisor.sensor import ClimateAdvisorEffectiveTargetTempSensor
+
+    on = ClimateAdvisorEffectiveTargetTempSensor(_sensor_coordinator(dict(_VIEW)), _sensor_entry())
+    assert on.native_value == 67.0
+    assert on.extra_state_attributes == {
+        "coast_adjusted": {"reason": "overshoot", "lowered_by_f": 1.0, "until": "2026-01-13T14:30:00+00:00"}
+    }
+    off = ClimateAdvisorEffectiveTargetTempSensor(_sensor_coordinator(None), _sensor_entry())
+    assert off.native_value == 68.0 and off.extra_state_attributes is None
+
+
+@pytest.mark.parametrize("adjusted", [True, False])
+def test_heat_threshold_carries_the_coast_attribute_and_cool_threshold_never(adjusted):
+    from unittest.mock import patch
+
+    from custom_components.climate_advisor import sensor as s
+
+    th = {"heat": 67.0 if adjusted else 68.0, "cool": 76.0, "context": "comfort", "provisional": False}
+    if adjusted:
+        th["coast_adjusted"] = el.coast_adjusted_attr(_VIEW)
+    coord = _sensor_coordinator(None)
+    with patch.object(s, "active_thresholds_for", return_value=th):
+        heat = s.ClimateAdvisorHeatThresholdSensor(coord, _sensor_entry())
+        cool = s.ClimateAdvisorCoolThresholdSensor(coord, _sensor_entry())
+        assert heat.native_value == th["heat"]
+        assert ("coast_adjusted" in heat.extra_state_attributes) is adjusted
+        assert "coast_adjusted" not in cool.extra_state_attributes

@@ -275,6 +275,23 @@ def test_whole_house_fan_guide_says_a_helper_works_and_what_the_recommended_sens
     assert "Automation switch off" in notes
 
 
+def test_radiant_overshoot_guide_says_what_it_needs_and_how_own_automations_follow_it():
+    """Issue #1956 (v1.0.69/70): "how do I set up radiant overshoot control?" says it needs radiators or underfloor
+    heating, shows the Heating system setting next to it, and that the lowered value and ``coast_adjusted`` let your
+    own automation follow it."""
+    guide = ah.FEATURE_GUIDES["prediction_engines"]
+    assert ah.find_guides("radiant overshoot control") == ["prediction_engines"]
+    assert any("radiators or underfloor" in need for need in guide.needs)
+    order = [key for s in guide.steps for key in s.settings]
+    assert order.index("heating_system") == order.index("emitter_overshoot_control") - 1
+    step = next(s for s in guide.steps if "emitter_overshoot_control" in s.settings)
+    assert "coast_adjusted" in step.note and "own automation" in step.note
+    assert "Automation switch off" in step.note and "bedtime" in step.note
+    answer = ah.guide_answer("prediction_engines", TEXTS, [("Home", {"heating_system": "radiators"})])
+    assert answer["zones"][0]["current_values"]["emitter_overshoot_control"] is False
+    assert answer["zones"][0]["current_values"]["heating_system"] == "radiators"
+
+
 def test_every_guide_answer_is_small():
     config = {"rooms": [_room(f"Room {n}", f"sensor.r{n}") for n in range(10)]}
     for guide_id in ah.FEATURE_GUIDES:

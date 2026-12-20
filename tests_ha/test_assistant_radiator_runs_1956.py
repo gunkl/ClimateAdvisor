@@ -10,6 +10,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from custom_components.climate_advisor import llm
 
 
@@ -47,3 +49,27 @@ def test_nothing_measured_yet_and_a_forced_air_zone() -> None:
     assert out is not None and "average_overshoot" not in out and "minutes_to_peak" not in out
     assert llm._radiator_runs(SimpleNamespace(emitter_runs_view=lambda: None)) is None
     assert llm._radiator_runs(SimpleNamespace()) is None
+
+
+# Issue #1956 (v1.0.69/70): "is the overshoot control doing anything right now?" on a radiator / underfloor zone.
+
+
+def _coordinator(view: dict[str, Any] | None) -> SimpleNamespace:
+    return SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: view))
+
+
+def test_radiant_overshoot_control_off_and_idle() -> None:
+    out = llm._radiant_overshoot(_coordinator(None), {"heating_system": "radiators"})
+    assert out == {"enabled": False, "acting": None}
+
+
+def test_radiant_overshoot_control_acting_in_the_zones_unit() -> None:
+    view = {"reason": "overshoot", "lowered_by_f": 1.0, "until": "14:35"}
+    config = {"heating_system": "underfloor", "emitter_overshoot_control": True, "temp_unit": "celsius"}
+    out = llm._radiant_overshoot(_coordinator(view), config)
+    assert out["enabled"] is True
+    assert out["acting"]["reason"] == "overshoot" and out["acting"]["until"] == "14:35"
+    assert out["acting"]["unit"] == "°C" and out["acting"]["lowered_by"] == pytest.approx(0.6, abs=0.05)
+    bedtime = llm._radiant_overshoot(_coordinator(dict(view, reason="bedtime")), {"emitter_overshoot_control": True})
+    assert bedtime["acting"]["reason"] == "bedtime" and bedtime["acting"]["unit"] == "°F"
+    assert bedtime["acting"]["lowered_by"] == pytest.approx(1.0)

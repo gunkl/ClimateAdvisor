@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.71] — 2026-12-20
+
+### Changed
+- **#1943: Home Assistant's assistant explains how to set up Radiant overshoot control.** Ask "How do I set up radiant overshoot control?" and the assistant now says it needs radiators or underfloor heating, shows the zone's Heating system next to the setting, says it also starts the bedtime setback a little early, and that while it acts Target Temperature, Heat Threshold and the heating group demand show the lowered value (with a `coast_adjusted` attribute, also with the Automation switch off) so your own automation can follow it.
+
 ## [1.0.70] — 2026-12-19
 
 ### Changed

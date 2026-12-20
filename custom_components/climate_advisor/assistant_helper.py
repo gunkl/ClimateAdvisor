@@ -970,12 +970,24 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
     "prediction_engines": FeatureGuide(
         title="Prediction engines",
         summary="The engine that plans the zone: the standard model, the radiator / underfloor model or the older v3. "
-        "A comparison engine only draws a second line on the chart. Radiant overshoot control (a test feature) lets "
-        "stored heat finish each run and starts bedtime early.",
+        "A comparison engine only draws a second line on the chart. Radiant overshoot control (early test, off by "
+        "default) lowers the thermostat a little so stored heat does not overshoot your temperature.",
+        needs=("For Radiant overshoot control: radiators or underfloor heating (the zone's Heating system).",),
         steps=(
             GuideStep(("primary_engine", "shadow_engine")),
             # Issue #1956: the radiator / underfloor model's alpha actions (any engine; radiators or underfloor only)
-            GuideStep(("emitter_overshoot_control",)),
+            GuideStep(
+                ("heating_system",),
+                "Optional, early test of Radiant overshoot control: Heating system must be radiators or underfloor; "
+                "on other heating it does nothing.",
+            ),
+            GuideStep(
+                ("emitter_overshoot_control",),
+                "Turn on Radiant overshoot control. It also starts the bedtime setback a little early. While it acts, "
+                "Target Temperature, Heat Threshold and the heating group demand show the lowered value with a "
+                "coast_adjusted attribute, also with the Automation switch off, so your own automation can follow it. "
+                "The Status tab says when it acts.",
+            ),
         ),
         doc="README.md#prediction-engines",
         aliases=(
@@ -985,7 +997,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "radiator model",
             "underfloor",
             "radiant overshoot",
+            "radiant overshoot control",
             "radiator overshoot",
+            "stored heat",
         ),
     ),
     "comfort_tuning": FeatureGuide(

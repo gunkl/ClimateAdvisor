@@ -35,7 +35,21 @@ from datetime import date, datetime, time
 from typing import Any, Final
 
 from . import room_steering, room_targets, rooms
-from .const import CONFIG_METADATA, DEFAULT_AI_ENABLED, REDACTED_CONFIG_KEYS, UNAVAILABLE_STATES
+from .const import (
+    CONF_EMITTER_OVERSHOOT_CONTROL,
+    CONF_HEATING_SYSTEM,
+    CONF_PRIMARY_ENGINE,
+    CONF_SHADOW_ENGINE,
+    CONFIG_METADATA,
+    DEFAULT_AI_ENABLED,
+    DEFAULT_EMITTER_OVERSHOOT_CONTROL,
+    DEFAULT_HEATING_SYSTEM,
+    EMITTER_ENGINE_LABEL,
+    EMITTER_HEATING_SYSTEMS,
+    ENGINE_EMITTER,
+    REDACTED_CONFIG_KEYS,
+    UNAVAILABLE_STATES,
+)
 from .temperature import CELSIUS, FAHRENHEIT, display_delta, display_temp
 
 DOMAIN_PREFIX: Final = "component.climate_advisor."
@@ -1451,6 +1465,52 @@ def blower_fan_modes_problem(thermostat: str) -> dict[str, Any]:
         check="blower_fan_modes",
         entity_id=thermostat,
     )
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Radiator / underfloor only settings (Issue #1968): check_setup finds a setting that does nothing on this heating
+# --------------------------------------------------------------------------------------------------------------------
+
+_RADIANT_FIX = (
+    "set Heating system to radiators or underfloor in Configure > Core Settings, if that is what heats this zone"
+)
+
+
+def radiant_only_setting_problems(config: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Settings that only act when the zone's Heating system is radiators or underfloor, turned on or chosen for a
+    forced-air (or unset / unknown) zone, where they silently do nothing: Radiant overshoot control
+    (``AutomationEngine.emitter_alpha_enabled``) and the radiator / underfloor model as the prediction or comparison
+    engine (``prediction_engines.primary_id`` and its shadow reads fall back to the defaults)."""
+    if config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS:
+        return []
+    out: list[dict[str, Any]] = []
+    if config.get(CONF_EMITTER_OVERSHOOT_CONTROL, DEFAULT_EMITTER_OVERSHOOT_CONTROL):
+        out.append(
+            problem(
+                "setting",
+                "Radiant overshoot control is on, but this zone's Heating system is not radiators or underfloor, so "
+                "the setting does nothing here.",
+                f"Either {_RADIANT_FIX}, or turn Radiant overshoot control off in Configure > Learning & Behavior.",
+                setting=CONF_EMITTER_OVERSHOOT_CONTROL,
+                check="emitter_overshoot_needs_radiant_heating",
+            )
+        )
+    for key, name, instead in (
+        (CONF_PRIMARY_ENGINE, "Prediction engine", "the Standard model (v4) is used instead"),
+        (CONF_SHADOW_ENGINE, "Comparison engine", "no comparison runs"),
+    ):
+        if config.get(key) == ENGINE_EMITTER:
+            out.append(
+                problem(
+                    "setting",
+                    f"{name} is set to the {EMITTER_ENGINE_LABEL}, but this zone's Heating system is not radiators or "
+                    f"underfloor, so {instead}.",
+                    f"Either {_RADIANT_FIX}, or choose another {name} in Configure > Learning & Behavior.",
+                    setting=key,
+                    check="emitter_engine_needs_radiant_heating",
+                )
+            )
+    return out
 
 
 def blower_balancing_summary(view: Mapping[str, Any], signal_entity: str | None) -> dict[str, Any]:

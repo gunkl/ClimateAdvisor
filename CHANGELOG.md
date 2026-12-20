@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.72] — 2026-12-20
+
+### Changed
+- **#1968: Home Assistant's assistant now says when a radiator / underfloor setting does nothing.** Ask it to check your setup, and it names Radiant overshoot control turned on, or the Radiator / underfloor model chosen as Prediction or Comparison engine, on a zone whose Heating system is not radiators or underfloor. There the setting does nothing (the standard model is used, or no comparison runs). It says to set Heating system to radiators or underfloor in Configure → Core Settings, or to turn the setting off or choose another engine.
+
 ## [1.0.71] — 2026-12-20
 
 ### Changed

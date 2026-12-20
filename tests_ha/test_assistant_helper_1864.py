@@ -133,6 +133,34 @@ async def test_check_setup_reports_contradictory_setpoints(make_house) -> None:
     assert "setpoint_band_inverted_warning" in checks
 
 
+async def test_check_setup_names_radiant_settings_on_forced_air_heating(make_house) -> None:
+    """Issue #1968: Radiant overshoot control on, or the radiator model chosen, for a forced-air zone does nothing."""
+    house = await _house(make_house)
+    hass, entry = house.hass, house.ca_entry
+    radiant_checks = {"emitter_overshoot_needs_radiant_heating", "emitter_engine_needs_radiant_heating"}
+    tools, _ = await _ours(hass, "homeassistant")
+    (zone,) = (await _call(hass, tools[CHECK])).data["zones"]
+    assert not radiant_checks & {p.get("check") for p in zone["problems"]}
+    hass.config_entries.async_update_entry(
+        entry,
+        data={
+            **entry.data,
+            "heating_system": "forced_air",
+            "emitter_overshoot_control": True,
+            "shadow_engine": "emitter",
+        },
+    )
+    (zone,) = (await _call(hass, tools[CHECK])).data["zones"]
+    found = {(p["check"], p["setting"]) for p in zone["problems"] if p.get("check") in radiant_checks}
+    assert found == {
+        ("emitter_overshoot_needs_radiant_heating", "emitter_overshoot_control"),
+        ("emitter_engine_needs_radiant_heating", "shadow_engine"),
+    }
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "heating_system": "radiators"})
+    (zone,) = (await _call(hass, tools[CHECK])).data["zones"]
+    assert not radiant_checks & {p.get("check") for p in zone["problems"]}
+
+
 async def test_explain_setting_never_sends_a_secret(make_house) -> None:
     house = await _house(make_house)
     hass, entry = house.hass, house.ca_entry

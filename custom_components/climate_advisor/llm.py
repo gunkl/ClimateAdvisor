@@ -221,6 +221,7 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         out.append(ah.problem("setting", advice, advice, setting=field, check=key))
     out.extend(_room_offset_problems(config, texts))
     out.extend(_blower_problems(hass, entry))
+    out.extend(ah.radiant_only_setting_problems(config))
     out.extend(ah.assistant_entity_problems(config, lambda entity_id: _state(hass, entity_id), texts))
     return out
 

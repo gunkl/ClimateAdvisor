@@ -45,6 +45,7 @@ It works with the AI conversation agent you already have; see [Assistant options
 - When the outside air can do the job, it runs a whole-house fan or the thermostat's fan instead of the AC. Any fan can be the whole-house fan, through your own automation.
 - Give it an on/off entity that is on while the outdoor air is poor (air quality, pollen, smoke) and it keeps the windows shut and its fan off for outdoor air while it is on. See [Outdoor air not suitable](docs/configuration-options.md#outdoor-air-not-suitable-issue-1867).
 - It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks. After about two weeks it offers suggestions on the Analysis tab.
+- With radiators or underfloor heating it learns how far and how long each room keeps warming after the heat stops, and starts the bedtime turn-down early so the room lands on target. An early test option, off by default, also stops the heating sooner so the stored heat doesn't carry the room past your temperature. See [Radiant overshoot control](docs/configuration-options.md#learning--behavior).
 - It works with a fireplace or wood stove: while the fire burns it holds heating at your Away range, keeps cooling and its own fans off, and spreads the fire's heat with the furnace blower.
 - It balances your rooms: each room gets its own target, the rooms that matter steer the thermostat, and it tells you which register to open or close. On forced-air systems it learns when running the blower alone evens the house out, and does it for you.
 - It works with a ventilator (ERV or HRV): it learns what the ventilator does to the house and tells you when bringing outdoor air in would save energy.
@@ -112,7 +113,7 @@ See [Fireplace or wood stove](docs/configuration-options.md#fireplace-or-wood-st
 
 A whole-house fan needs at least one door or window sensor; without one, setup warns you and the configuration is not supported. Climate Advisor never runs the fan with every door and window closed, and never runs the fan and the heating or AC at the same time. If the fan reports its on/off state through another entity, add it; otherwise Climate Advisor can't see whether the fan is running.
 
-**Any fan.** Choose an on/off helper as the fan: Climate Advisor turns the helper on and off, and your automation runs the fan. The *Whole-house fan recommended* entity is on when Climate Advisor would run the fan now and says why when it wouldn't, even with Automation off. See [Whole-house fan recommended](docs/configuration-options.md#whole-house-fan-recommended-issue-1940).
+**Any fan.** Choose an on/off helper as the fan: Climate Advisor turns the helper on and off, and your automation runs the fan. The *Whole-house fan recommended* entity is on when Climate Advisor would run the fan now and says why when it wouldn't, even with Automation off. Ask Home Assistant's assistant "Should I run the whole-house fan?" and it answers from the same decision. See [Whole-house fan recommended](docs/configuration-options.md#whole-house-fan-recommended-issue-1940).
 
 The optional QuietCool RF remote support needs the [`gunkl/quietcool-house-fan`](https://github.com/gunkl/quietcool-house-fan) firmware; see [fan-remote-spec](docs/fan-remote-spec.md).
 

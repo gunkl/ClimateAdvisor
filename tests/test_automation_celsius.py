@@ -15,6 +15,8 @@ import pytest
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.temperature import convert_delta
 
+pytestmark = pytest.mark.unit_sensitive
+
 # ---------------------------------------------------------------------------
 # Helper
 # ---------------------------------------------------------------------------

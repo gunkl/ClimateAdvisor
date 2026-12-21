@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from homeassistant.util import dt as dt_util
 
-pytestmark = pytest.mark.house
+pytestmark = [pytest.mark.house, pytest.mark.tz_sensitive]
 
 _FANS = ["whf", "hvac_fan"]
 _HOUR_S = 3600

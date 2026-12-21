@@ -126,6 +126,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import math
 import os
 import sys
 from datetime import datetime, timedelta
@@ -159,6 +160,7 @@ from tools.sim_harness.scenario_model import (  # noqa: E402
     pin_scenario_v4_model,
     pre_cool_timer_fired_at,
     record_pre_cool_fires,
+    resolve_scenario_profiles,
     scenario_start_time,
     snapshot_engine_state,
     sorted_events,
@@ -207,6 +209,46 @@ async def _occupancy_handler(engine: Any, coordinator: Any, mode: str) -> None:
         await engine.handle_occupancy_home()
 
 
+def _sim_unit(fake_hass: Any) -> str:
+    """The unit the harness converts to at this run's Home Assistant boundary (Issue #1970): the scenario's
+    ``sim_replay_unit``, ``"fahrenheit"`` (no conversion) unless a Celsius replay (``celsius_replay.py``) set it."""
+    return str(getattr(fake_hass, "sim_temp_unit", "fahrenheit"))
+
+
+def _to_entity_unit(fake_hass: Any, value_f: float, *, step: float | None = None) -> float:
+    """A scenario's internal-degrees-F value as the thermostat entity would report it in the run's unit.
+
+    The scenario files state every temperature in degrees F (the integration's own internal unit). In a Celsius run
+    the entity attribute the engine reads must be Celsius, as on a real Celsius install; ``step`` rounds to the
+    device's step (a setpoint), otherwise to 0.1 (a sensor reading). Fahrenheit runs pass the value through untouched.
+    """
+    if _sim_unit(fake_hass) != "celsius":
+        return value_f
+    from custom_components.climate_advisor.temperature import from_fahrenheit  # noqa: PLC0415
+
+    c = from_fahrenheit(float(value_f), "celsius")
+    if step:
+        return round(c / step) * step
+    # A sensor reports to 0.1 C. A whole-F reading is rarely representable, so a Celsius replay can ask for the
+    # neighbouring step on either side instead of the nearest (Issue #1976,
+    # ``celsius_replay.SENSOR_ROUNDING_OVERRIDES``).
+    mode = str(getattr(fake_hass, "sim_sensor_rounding", "nearest"))
+    if mode == "up":
+        return math.ceil(round(c * 10, 6)) / 10
+    if mode == "down":
+        return math.floor(round(c * 10, 6)) / 10
+    return round(c, 1)
+
+
+def _from_entity_unit(fake_hass: Any, value: float) -> float:
+    """The inverse of ``_to_entity_unit`` for what the harness reads back (a setpoint the engine wrote)."""
+    if _sim_unit(fake_hass) != "celsius":
+        return value
+    from custom_components.climate_advisor.temperature import to_fahrenheit  # noqa: PLC0415
+
+    return to_fahrenheit(float(value), "celsius")
+
+
 def _inject_indoor_temp(
     fake_hass: FakeHass, climate_entity: str, indoor_f: float | None, *, dispatch: bool = False
 ) -> None:
@@ -228,14 +270,18 @@ def _inject_indoor_temp(
     existing = fake_hass.states.get(climate_entity)
     if existing is not None:
         attrs = dict(existing.attributes)
-        attrs["current_temperature"] = indoor_f
+        attrs["current_temperature"] = _to_entity_unit(fake_hass, indoor_f)
         state_str = existing.state
         # Issue #1316: the thermostat's own loop sees the new reading (only an action it derived itself).
         fake_hass.services.rederive_on_reading(climate_entity, state_str, attrs)
     else:
         # No existing entity yet — create with "off" state to match SimState default
         # Issue #968: fan_modes default matches build_engine.py's rationale.
-        attrs = {"current_temperature": indoor_f, "fan_mode": "auto", "fan_modes": ["auto", "on"]}
+        attrs = {
+            "current_temperature": _to_entity_unit(fake_hass, indoor_f),
+            "fan_mode": "auto",
+            "fan_modes": ["auto", "on"],
+        }
         state_str = "off"
     if dispatch:
         fake_hass.states.async_set(climate_entity, state_str, attrs)
@@ -278,7 +324,7 @@ def _inject_thermostat_mode(
     existing = fake_hass.states.get(climate_entity)
     attrs = dict(existing.attributes) if existing is not None else {}
     if temperature is not None:
-        attrs["temperature"] = temperature
+        attrs["temperature"] = _to_entity_unit(fake_hass, temperature, step=0.5)
     if hvac_action is not None:
         attrs["hvac_action"] = hvac_action
         fake_hass.services.mark_action_scripted(climate_entity)  # Issue #1537: scripted even if equal to the seed
@@ -333,10 +379,10 @@ class _FakeThermostatView:
     def _state(self) -> Any:
         return self._hass.states.get(self._entity)
 
-    @staticmethod
-    def _num(value: Any) -> float | None:
+    def _num(self, value: Any) -> float | None:
+        """The entity's number in degrees F (the view is named ``*_f``): a Celsius run converts it back."""
         try:
-            return float(value)
+            return _from_entity_unit(self._hass, float(value))
         except TypeError, ValueError:
             return None
 
@@ -396,6 +442,11 @@ class FakeHassSession:
         climate_entity: str = merged_config.get("climate_entity", "climate.test_thermostat")
         self.config = merged_config
         self.climate_entity = climate_entity
+        # Issue #1970: the harness converts at the entity boundary only for a Celsius REPLAY of a degrees-F scenario
+        # (``sim_replay_unit``, set by ``celsius_replay.celsius_variant``). A scenario whose own ``temp_unit`` is
+        # Celsius (every generated household) already states its numbers in entity units: converting those again
+        # would feed the engine nonsense.
+        self._temp_unit = str(scenario.get("sim_replay_unit", "fahrenheit"))
 
         # --- Determine start time from first event ---
         events = sorted_events(scenario)
@@ -460,6 +511,18 @@ class FakeHassSession:
         _quirk = merged_config.get("thermostat_quirk")
         if _quirk:
             fake_hass.set_entity_quirk(climate_entity, _quirk)
+
+        # --- Issue #1973: the scenario's ``device_profiles`` (tools/sim_harness/device_profiles.py) ---
+        # The profile knobs that need no config key (quirks, echo delays, setpoint step / drift / range, a fan that
+        # ignores off) are set on the FakeHass here; the config-level ones were folded into merged_config above.
+        _profiles = resolve_scenario_profiles(scenario)
+        if _profiles:
+            _profiles.apply_fakehass(
+                fake_hass,
+                climate_entity,
+                fan_entity=merged_config.get("fan_entity", "fan.whf"),
+                temp_unit=merged_config.get("temp_unit", "fahrenheit"),
+            )
 
         # --- Issue #1194 (e): opt-in cloud-thermostat echo delay (scenario config "thermostat_echo_delay_s") ---
         # A set_temperature is reported back this many seconds later and without CA's Context (Nest/Ecobee-style).
@@ -536,6 +599,9 @@ class FakeHassSession:
 
             coordinator.learning.record_day = _observe_record_day
 
+        fake_hass.sim_temp_unit = self._temp_unit  # Issue #1970: the unit the entity boundary speaks (default F)
+        # Issue #1976: which neighbouring 0.1 C a whole-F reading is reported as (a Celsius replay only).
+        fake_hass.sim_sensor_rounding = str(scenario.get("sim_sensor_rounding", "nearest"))
         self.coordinator = coordinator
         self.engine = engine
         self.fake_hass = fake_hass
@@ -657,7 +723,7 @@ class FakeHassSession:
             self.close()
         result = ProductionRunResult(
             event_log=list(self.event_log),
-            action_log=list(self.fake_hass.action_log),
+            action_log=self._action_log_in_degrees_f(),
             engine_state=engine_state,
             callback_errors=list(self.scheduler.callback_errors),
         )
@@ -665,6 +731,28 @@ class FakeHassSession:
             result.promise_report = self.probe.report()
         self._result = result
         return result
+
+    def _action_log_in_degrees_f(self) -> list[dict]:
+        """The service calls the engine made, with setpoints in the scenario's degrees F (Issue #1970).
+
+        A Fahrenheit run returns the log untouched. In a Celsius run the engine commanded Celsius values (on the
+        thermostat's step); the judging layer reads the scenario's own unit, so each setpoint is converted back at
+        this one boundary, exactly (no rounding), and the outcome layer is not touched.
+        """
+        log = list(self.fake_hass.action_log)
+        if self._temp_unit != "celsius":
+            return log
+        converted = []
+        for entry in log:
+            data = entry.get("data")
+            if entry.get("domain") == "climate" and isinstance(data, dict):
+                new = dict(data)
+                for key in ("temperature", "target_temp_low", "target_temp_high"):
+                    if isinstance(new.get(key), int | float):
+                        new[key] = _from_entity_unit(self.fake_hass, new[key])
+                entry = {**entry, "data": new}
+            converted.append(entry)
+        return converted
 
     def _capture_next_action(self) -> dict[str, Any]:
         """Issue #1276: the real ``_compute_next_action`` text for the run's final state.
@@ -842,7 +930,8 @@ def _dispatch_event(
             _cls_indoor_f = _climate_st.attributes.get("current_temperature")
             if _cls_indoor_f is not None:
                 try:
-                    _cls_indoor_f = float(_cls_indoor_f)
+                    # The entity speaks the install's unit; apply_classification takes degrees F (Issue #1976).
+                    _cls_indoor_f = _from_entity_unit(fake_hass, float(_cls_indoor_f))
                 except TypeError, ValueError:
                     _cls_indoor_f = None
         # Issue #474: when a real coordinator is present, also set its own
@@ -1137,7 +1226,11 @@ def _dispatch_event(
         entity_id = event.get("entity")
         if entity_id and event.get("value_f") is not None:
             unit = event.get("unit", "\u00b0F")
-            fake_hass.states.async_set(entity_id, str(event["value_f"]), {"unit_of_measurement": unit})
+            reported = event["value_f"]
+            if "unit" not in event and _sim_unit(fake_hass) == "celsius":
+                # Issue #1976: a Celsius install's remote sensor reports in C (0.1), never an F number labelled F.
+                reported, unit = _to_entity_unit(fake_hass, float(reported)), "\u00b0C"
+            fake_hass.states.async_set(entity_id, str(reported), {"unit_of_measurement": unit})
             stamped = fake_hass.states.get(entity_id)
             stamp = scheduler.now()
             stamped.last_updated = stamp
@@ -1241,7 +1334,7 @@ def _dispatch_event(
         if bool(event.get("unreadable", True)):
             attrs["current_temperature"] = None
         elif event.get("indoor_f") is not None:
-            attrs["current_temperature"] = float(event["indoor_f"])
+            attrs["current_temperature"] = _to_entity_unit(fake_hass, float(event["indoor_f"]))
         else:
             return  # recovery without a value: the next temp_update restores it
         if coordinator is not None:
@@ -1385,7 +1478,12 @@ def _handle_temp_update(
     _apply_scenario_humidity(event, engine, fake_hass, climate_entity, coordinator)
 
     new_indoor = float(indoor_f) if indoor_f is not None else None
-    if coordinator is None and new_indoor is not None and new_indoor != old_indoor:
+    if (
+        coordinator is None
+        and new_indoor is not None
+        and indoor_f is not None
+        and (_to_entity_unit(fake_hass, float(indoor_f)) != old_indoor)
+    ):
         if engine._natural_vent_active:
             run_coro(engine.nat_vent_temperature_check(new_indoor, outdoor=engine._last_outdoor_temp))
         if engine._fan_active or engine._natural_vent_active:

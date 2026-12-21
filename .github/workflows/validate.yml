@@ -34,8 +34,18 @@ jobs:
       - name: Run pre-deploy validation
         run: uv run --locked --only-group test python tools/validate.py
 
+      # Issue #1973: a fix tagged device-quirk in fix_history.jsonl must have a test that mentions the issue and
+      # uses a device profile; a newer fix that reads like a device fix must carry the tag or a listed exclusion.
+      - name: Check device-quirk fixes have a profile test
+        run: uv run --locked --only-group test python tools/check_device_quirk_tests.py
+
       - name: Run linting (ruff)
         run: uv run --locked --only-group test ruff check .
+
+      # Issue #1970: a fix tagged timezone / unit-system in fix_history.jsonl has a test marked tz_sensitive /
+      # unit_sensitive, so the timezone and Celsius matrix runs it (tools/check_fix_markers.py).
+      - name: Timezone / unit fixes have a marked test
+        run: uv run --locked --only-group test python tools/check_fix_markers.py
 
       - name: Check formatting (ruff)
         run: uv run --locked --only-group test ruff format --check .
@@ -137,6 +147,55 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # Issue #1970: the tests marked tz_sensitive / unit_sensitive, re-run in the timezone and unit combinations a household
+  # outside UTC / Fahrenheit lives in (a bug in #107, #190, #323, #1199, #1244, #1607 or #128, #1015, #1018, #1397 ... was
+  # only ever caught where someone wrote a test for that exact case). One job per row of PR_MATRIX in
+  # tools/tz_unit_matrix.py, which says why each combination is there; tests/test_tz_unit_matrix_1970.py keeps the two
+  # lists equal. TZ is the host clock, CA_TEST_HA_TZ is Home Assistant's configured zone (the two differ in most rows on
+  # purpose), CA_TEST_TEMP_UNIT is the temperature unit of every test that does not pin its own. The run header prints
+  # all three, so a red job names its combination. Each row runs both tiers' marked tests: the stubbed unit tier and the
+  # real-HA tier (its own venv). The nightly runs the FULL unit tier in three combinations (nightly-tz-unit.yml); a
+  # failure that only shows there is fixed, its test marked, and its combination added to the matrix below.
+  # To change the row count, change the matrix, the "/7" in the job name and the LIMITS lines together.
+  tz-matrix:
+    name: tz-matrix (${{ matrix.shard }}/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {shard: 1, combo: utc-host-chicago-ha, host_tz: UTC, ha_tz: America/Chicago, unit: F, marks: tz_sensitive}
+          - {shard: 2, combo: chicago-chicago, host_tz: America/Chicago, ha_tz: America/Chicago, unit: F, marks: tz_sensitive}
+          - {shard: 3, combo: utc-host-auckland-ha, host_tz: UTC, ha_tz: Pacific/Auckland, unit: F, marks: tz_sensitive}
+          - {shard: 4, combo: kolkata-kolkata, host_tz: Asia/Kolkata, ha_tz: Asia/Kolkata, unit: F, marks: tz_sensitive}
+          - {shard: 5, combo: chicago-host-lord-howe-ha, host_tz: America/Chicago, ha_tz: Australia/Lord_Howe, unit: F, marks: tz_sensitive}
+          - {shard: 6, combo: kiritimati-kiritimati, host_tz: Pacific/Kiritimati, ha_tz: Pacific/Kiritimati, unit: F, marks: tz_sensitive}
+          - {shard: 7, combo: celsius, host_tz: UTC, ha_tz: UTC, unit: C, marks: unit_sensitive or tz_sensitive}
+    env:
+      TZ: ${{ matrix.host_tz }}
+      CA_TEST_HA_TZ: ${{ matrix.ha_tz }}
+      CA_TEST_TEMP_UNIT: ${{ matrix.unit }}
+      CA_UNIT_WORKERS: "4"
+      CA_HA_WORKERS: "4"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv (uv reads the Python version from .python-version)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Marked unit tests (${{ matrix.combo }}; host ${{ matrix.host_tz }}, HA ${{ matrix.ha_tz }}, unit ${{ matrix.unit }})
+        run: python3 scripts/test.py unit -m "${{ matrix.marks }}"
+
+      - name: Marked real-HA tests (${{ matrix.combo }}; host ${{ matrix.host_tz }}, HA ${{ matrix.ha_tz }}, unit ${{ matrix.unit }})
+        run: python3 scripts/test.py ha -m "${{ matrix.marks }}"
+
   # Issue #1186: each changed test file must also pass ALONE (order-dependence guard).
   # No-op when no tests/test_*.py changed (e.g. a push to main).
   # Workers split one file's tests, never mix in another file: every xdist worker collects only that
@@ -227,7 +286,7 @@ jobs:
 
   validate-and-test:
     if: always()
-    needs: [lint, unit, isolated, coverage, typing]
+    needs: [lint, unit, isolated, coverage, typing, tz-matrix]
     runs-on: ubuntu-latest
     # Issue #1745: contents to check out the report script, actions to read this run's job times. Reporting only.
     permissions:
@@ -258,16 +317,18 @@ jobs:
             coverage=5
             typing=10
             ha-real (*/4)=8
+            tz-matrix (*/7)=12
 
-      - name: Every lint, unit slice, isolation, coverage and typing job passed
+      - name: Every lint, unit slice, isolation, coverage, typing and timezone/unit matrix job passed
         run: |
           echo 'lint=${{ needs.lint.result }} unit=${{ needs.unit.result }} isolated=${{ needs.isolated.result }}'
-          echo 'coverage=${{ needs.coverage.result }} typing=${{ needs.typing.result }}'
+          echo 'coverage=${{ needs.coverage.result }} typing=${{ needs.typing.result }} tz-matrix=${{ needs.tz-matrix.result }}'
           test '${{ needs.lint.result }}' = success
           test '${{ needs.unit.result }}' = success
           test '${{ needs.isolated.result }}' = success
           test '${{ needs.coverage.result }}' = success
           test '${{ needs.typing.result }}' = success
+          test '${{ needs.tz-matrix.result }}' = success
 
   # Real Home Assistant tier (Issue #1102 follow-up S1). Its own job and its own
   # environment: tests/ stubs homeassistant for the whole process, and this plugin
@@ -350,6 +411,7 @@ jobs:
             coverage=5
             typing=10
             ha-real (*/4)=8
+            tz-matrix (*/7)=12
 
       - name: Every real-HA slice passed
         run: |
@@ -361,7 +423,7 @@ jobs:
   # The limits below are the jobs' timeout-minutes; tests/test_ci_job_times_1745.py keeps them equal.
   ci-timing:
     if: always()
-    needs: [lint, unit, isolated, coverage, typing, ha-slice]
+    needs: [lint, unit, isolated, coverage, typing, ha-slice, tz-matrix]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true  # a warning job: even a broken checkout or a timeout must not turn the run red
@@ -388,3 +450,4 @@ jobs:
             coverage=5
             typing=10
             ha-real (*/4)=8
+            tz-matrix (*/7)=12

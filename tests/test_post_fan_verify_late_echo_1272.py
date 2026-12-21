@@ -22,6 +22,7 @@ import pytest
 from custom_components.climate_advisor.const import OWN_WRITE_ECHO_WINDOW_S
 from custom_components.climate_advisor.own_write_echo import outstanding_own_write
 from tests.test_remote_offset_gates_1194b import DIRECTIONS, WINDOW, FakeState, Night
+from tools.sim_harness.device_profiles import apply_to_fake_hass
 
 HEAT_AND_COOL = ["heat", "cool"]
 REPAIR = "post-fan-verify/repair"
@@ -66,7 +67,7 @@ def _now_s(n: Night) -> float:
 
 def _write_then_fan(n: Night, command: str, echo_s: float) -> float:
     """The thermostat sits 1 F off the sleep target; CA writes it; the fan command follows 5 s later. Returns t."""
-    n.fh.set_echo_delay(n.ce, echo_s)
+    apply_to_fake_hass(n.fh, n.ce, {"profile": "cloud_late_echo", "echo_delay_s": echo_s})
     cs = n.fh.states.get(n.ce)
     n.before = n.target - n.d["sign"] * 1.0
     n.fh.states.set(n.ce, FakeState(state=cs.state, attributes={**cs.attributes, "temperature": n.before}))

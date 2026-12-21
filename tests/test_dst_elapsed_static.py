@@ -19,6 +19,9 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.tz_sensitive
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _NOW = re.compile(r"(^|_)now($|_)")
 

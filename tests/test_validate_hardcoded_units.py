@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tools import validate
 
+pytestmark = pytest.mark.unit_sensitive
 COMPONENT = str(Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor")
 
 

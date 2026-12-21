@@ -1,0 +1,22 @@
+{
+  "description": "Which unit-test files a mutation job runs (Issue #1972). A job runs the test files that import its module (see tools/mutation_tests.py), minus the files and patterns below. Every exclusion states why. tests/test_mutation_testing_1972.py fails when a selected file matches an exclusion, when a listed file no longer exists, or when an exclusion matches nothing (stale).",
+  "extra": {
+    "classifier": [],
+    "automation": []
+  },
+  "rules": {
+    "reads-production-source": {
+      "regex": "(?:getsource|getsourcelines|getsourcefile)\\(|(?:read_text|open)\\([^)\\n]*(?:automation|classifier)\\.py|_py\\(\\s*[\"'](?:automation|classifier)\\.py",
+      "reason": "reads the production source as text: the mutated copy changes that text, so the test fails for a reason that says nothing about behaviour"
+    },
+    "runs-scenario-corpus": {
+      "regex": "tools/simulations|tools\\.simulate|simulations/(?:golden|pending)",
+      "reason": "loads or runs the golden or pending scenario files through the engine: minutes per test, so one mutant would cost minutes; the scenarios have their own gate (nightly generated days and simulate.py)"
+    }
+  },
+  "files": {
+    "tests/test_pending_scenarios.py": "scenario runner: one test per pending scenario, each driving the whole engine",
+    "tests/test_sim_generator.py": "generated-household runner: replays whole generated days",
+    "tests/test_promise_surfaces.py": "generated-days surface comparison: runs whole days per test"
+  }
+}

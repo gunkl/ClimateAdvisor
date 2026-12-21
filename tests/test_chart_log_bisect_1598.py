@@ -20,6 +20,8 @@ import pytest
 from custom_components.climate_advisor import chart_log as chart_log_mod
 from custom_components.climate_advisor.chart_log import ChartStateLog
 
+pytestmark = pytest.mark.tz_sensitive
+
 RANGES = ("6h", "12h", "24h", "3d", "7d", "30d", "1y")
 PDT = timezone(timedelta(hours=-7))
 PST = timezone(timedelta(hours=-8))

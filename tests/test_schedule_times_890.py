@@ -35,6 +35,8 @@ from custom_components.climate_advisor.schedule_times import (
     schedule_time,
 )
 
+pytestmark = pytest.mark.tz_sensitive
+
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _COORD = "custom_components.climate_advisor.coordinator"
 

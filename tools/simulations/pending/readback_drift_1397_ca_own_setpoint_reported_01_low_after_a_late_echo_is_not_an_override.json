@@ -1,0 +1,134 @@
+{
+  "description": "Issue #1397 on the real coordinator: the thermostat reports each of Climate Advisor's setpoint writes 90 s late and then, 31 s after that, the same setpoint 0.1 lower (device profiles cloud_late_echo + setpoint_readback_drift). Neither report is the occupant: no override, no grace, and no extra setpoint write.",
+  "device_profiles": [
+    "cloud_late_echo",
+    "setpoint_readback_drift"
+  ],
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 75,
+    "sleep_heat": 66,
+    "sleep_cool": 72,
+    "sleep_time": "20:30",
+    "wake_time": "06:30",
+    "sleep_indoor_temp_entity": "sensor.bedroom_temp",
+    "initial_thermostat_mode": "heat",
+    "fan_mode": "hvac_fan",
+    "fan_min_runtime_per_hour": 0,
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "manual_grace_seconds": 900,
+    "override_confirm_seconds": 120
+  },
+  "thermal_model": {
+    "swing_heat_f": 1.5,
+    "swing_cool_f": 1.5
+  },
+  "events": [
+    {
+      "time": "2026-11-02T20:29:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 45.0,
+      "note": "The hallway thermostat's own sensor: satisfied, so it will not start by itself."
+    },
+    {
+      "time": "2026-11-02T20:29:05",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 58.0,
+      "note": "The bedroom sensor reports (state + last_reported)."
+    },
+    {
+      "time": "2026-11-02T20:29:10",
+      "type": "thermostat_state_changed",
+      "hvac_mode": "heat",
+      "hvac_action": "idle",
+      "note": "The thermostat reports idle."
+    },
+    {
+      "time": "2026-11-02T20:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 48.0,
+      "today_low": 38.0,
+      "tomorrow_high": 48.0,
+      "tomorrow_low": 38.0,
+      "note": "Day classification (cold: heat all night / hot: cool all night)."
+    },
+    {
+      "time": "2026-11-02T20:30:05",
+      "type": "bedtime",
+      "note": "Bedtime: the sleep band is written and the sleep window (remote sensor in use) begins."
+    },
+    {
+      "time": "2026-11-02T21:00:00",
+      "type": "remote_sensor_report",
+      "entity": "sensor.bedroom_temp",
+      "value_f": 58.0,
+      "note": "Still cold; the late echo of the first step has long since arrived."
+    },
+    {
+      "time": "2026-11-02T21:10:00",
+      "type": "temp_update",
+      "note": "End of scenario."
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-11-02T21:05:00",
+      "expect": "override_not_detected",
+      "track": "integration",
+      "reason": "The thermostat reported CA's two steps 90 s late and without CA's Context: neither was read as the occupant (#1232 by-value recognition). The 0.1 degree drift after the echo is within the tolerance of CA's own write (#1397)."
+    },
+    {
+      "at": "2026-11-02T20:50:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "CA's own steps are the only writes: no false-override pause, no back-off. The 0.1 degree drift after the echo is within the tolerance of CA's own write (#1397).",
+      "values": [
+        68.0,
+        70.0
+      ],
+      "since": "2026-11-02T20:30:10"
+    },
+    {
+      "at": "2026-11-02T21:05:00",
+      "expect": "field_equals",
+      "track": "integration",
+      "reason": "No manual override is active at the end. The 0.1 degree drift after the echo is within the tolerance of CA's own write (#1397).",
+      "field": "engine_state._manual_override_active",
+      "value": false
+    },
+    {
+      "at": "2026-11-02T21:09:00",
+      "expect": "setpoint_writes",
+      "track": "integration",
+      "reason": "No 15-minute setpoint retry after the late echoes (Issue #1194 e F1): the 10 s read-back waits out the 180 s echo window for a write still unanswered, so a 90 s echo is never a rejection. The 0.1 degree drift after the echo is within the tolerance of CA's own write (#1397).",
+      "values": [
+        68.0,
+        70.0
+      ],
+      "since": "2026-11-02T20:30:10"
+    }
+  ],
+  "notes": [
+    "Profile-driven variant of remote_offset_1194e_ca_own_late_setpoint_echo_is_not_an_override: only the device behaviour differs (device_profiles), the events and assertions are the same."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A thermostat's own late echo and 0.1 drift of CA's setpoint is not read as the occupant.",
+    "observed_behavior": "No override_detected; the only writes are the two steps; _manual_override_active is False.",
+    "expected_behavior": "An echo within the 180 s window matching a remembered write is CA's own."
+  },
+  "name": "readback_drift_1397_ca_own_setpoint_reported_01_low_after_a_late_echo_is_not_an_override",
+  "issue": 1397,
+  "source": "Issue #1973 device profiles; behaviour from Issue #1397 (a HomeKit thermostat reporting 18.0 C then 17.9 C).",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true
+}

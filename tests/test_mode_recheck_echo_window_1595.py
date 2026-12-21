@@ -27,6 +27,7 @@ from custom_components.climate_advisor.own_write_echo import (
     outstanding_own_mode_write,
 )
 from tests.test_remote_offset_gates_1194b import DIRECTIONS, FAN_MODES, FakeState, Night
+from tools.sim_harness.device_profiles import apply_to_fake_hass
 
 HEAT_AND_COOL = ["heat", "cool"]
 NEVER = 100_000
@@ -52,7 +53,7 @@ def _rig(fan_mode: str, direction: str) -> Night:
 
 
 def _switch(n: Night, requested: str, echo_s: float) -> None:
-    n.fh.set_mode_echo_delay(n.ce, echo_s)
+    apply_to_fake_hass(n.fh, n.ce, {"profile": "cloud_late_mode_echo", "mode_echo_delay_s": echo_s})
     n.before = n.mode
     n.t = n.sch.now()
     assert n.run(n.ae._set_hvac_mode(requested, reason="test mode change")).name in ("EXECUTED", "UNCONFIRMED")

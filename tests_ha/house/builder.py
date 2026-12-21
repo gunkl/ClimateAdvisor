@@ -36,6 +36,10 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
+from tools.sim_harness.device_profiles import TIER_REALHA
+from tools.sim_harness.device_profiles import resolve as resolve_device_profiles
+from tools.tz_unit_matrix import ha_time_zone_name, ha_unit_system_setting
+
 from .calls import CallRecorder
 from .fans import WholeHouseFan
 from .settle import quiesce, track_executor
@@ -340,7 +344,7 @@ async def build_house(
     freezer: Any,
     config_dir: Path,
     *,
-    units: str = "us",
+    units: str | None = None,
     profile: str = "closed_loop",
     fan: str | None = None,
     contacts: list[str] | None = None,
@@ -350,18 +354,21 @@ async def build_house(
     outdoor_f: float | None = 70.0,
     high_f: float = 78.0,
     low_f: float = 58.0,
-    time_zone: str = "UTC",
+    time_zone: str | None = None,
     ca_config: dict[str, Any] | None = None,
     extra_states: dict[str, str] | None = None,
     initial_hvac_mode: str | None = None,
     before_ca_setup: Any = None,
     weather: bool = True,
     sim_config: dict[str, Any] | None = None,
+    device_profiles: list[Any] | None = None,
 ) -> House:
     """Build the house and return it with Climate Advisor LOADED.
 
     ``units`` is ``"us"`` (HA US customary + CA ``fahrenheit``) or ``"metric"`` (HA metric + CA ``celsius``); the
-    pair is set together because a mismatch makes HA reject every setpoint (finding F4).
+    pair is set together because a mismatch makes HA reject every setpoint (finding F4). Left unset it follows
+    ``CA_TEST_TEMP_UNIT`` (Issue #1970) and is ``"us"`` when that is unset; a test that names its units keeps them.
+    ``time_zone`` likewise follows ``CA_TEST_HA_TZ`` and is ``"UTC"`` when unset.
     ``profile``: ``"closed_loop"`` (physics runs) or ``"scripted"`` (all k values zero; the test sets indoor).
     ``fan``: ``None``, ``"whf"`` (single entity, feedback), ``"whf_dual"`` (command + power entity),
     ``"hvac_fan"`` (the thermostat blower), ``"whf_command_only"`` (no feedback), or ``"whf_helper"`` (Issue #1941:
@@ -376,12 +383,23 @@ async def build_house(
     ``before_ca_setup``: optional ``async def (house)`` run after the sim is loaded and before Climate Advisor
     sets up (the real-HA scenario adapter adds the scenario's own devices here).
     ``sim_config``: overlaid on the simulated thermostat's entry data (e.g. an asymmetric deadband, Issue #1234).
+    ``device_profiles``: named device behaviours (Issue #1973, ``tools/sim_harness/device_profiles.py``), e.g.
+    ``["sensi_like", "cloud_late_echo"]``. The thermostat profiles become sim entry keys and runtime setters, the fan
+    profiles configure the whole-house fan (``fan="whf*"``); a profile the real-HA tier does not model, two that
+    conflict, or an unknown name raises before anything is built. An explicit ``sim_config`` key wins.
     ``startup``: ``"cold"`` (setup only; the 300 s override-suppression window is open) or ``"settled"``.
     """
+    units = units or ha_unit_system_setting() or "us"
+    time_zone = time_zone or ha_time_zone_name() or "UTC"
     assert units in ("us", "metric"), units
     assert profile in ("closed_loop", "scripted"), profile
     assert startup in ("cold", "settled"), startup
     contacts = list(contacts or [])
+    profiles = resolve_device_profiles(device_profiles, tier=TIER_REALHA)
+    if profiles.fan and fan not in ("whf", "whf_dual", "whf_command_only"):
+        raise ValueError(f"device profiles {list(profiles.names)} configure a whole-house fan; pass fan='whf*'")
+    if profiles.fan.get("state_lag") and fan != "whf_dual":
+        raise ValueError("whf_state_lag needs the dual-entity fan (fan='whf_dual')")
 
     hass.config.config_dir = str(config_dir)  # CA writes its state and diagnostics files here
     await hass.config.async_set_time_zone(time_zone)
@@ -419,7 +437,11 @@ async def build_house(
             hass,
             state_entity="binary_sensor.house_whf_power" if fan == "whf_dual" else None,
             feedback=fan != "whf_command_only",
+            ignore_off=bool(profiles.fan.get("ignores_off")),
         )
+        if profiles.fan.get("state_lag"):
+            on_lag, off_lag = profiles.fan["state_lag"]
+            house.fan.enable_realistic_lag(on_lag_s=on_lag, off_lag_s=off_lag)
         ca_fan = {
             "fan_mode": "whole_house_fan",
             "fan_entity": house.fan.command_entity,
@@ -450,6 +472,7 @@ async def build_house(
             "comfort_cool": 75.0,
             "outdoor_source": OUTDOOR_F_SENSOR,
             "tick_seconds": int(SIM_STEP.total_seconds()),
+            **profiles.realha_sim_config(),
             **(sim_config or {}),
         },
     )
@@ -464,6 +487,8 @@ async def build_house(
         sim = hass.data[SIM_DOMAIN][house.sim_entry.entry_id]["thermostat_entity"]
         sim._hvac_mode = HVACMode(initial_hvac_mode)
         sim.async_write_ha_state()
+    if profiles.thermostat:
+        profiles.apply_realha_sim(hass.data[SIM_DOMAIN][house.sim_entry.entry_id]["thermostat_entity"])
 
     if before_ca_setup is not None:
         await before_ca_setup(house)

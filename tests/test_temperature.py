@@ -24,6 +24,8 @@ from custom_components.climate_advisor.temperature import (
     to_fahrenheit,
 )
 
+pytestmark = pytest.mark.unit_sensitive
+
 
 class TestNoneGuards:
     """None must never reach the arithmetic — it must raise a clear ValueError instead."""

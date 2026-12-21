@@ -287,6 +287,7 @@ class TestStartupCoalesceActive:
 class TestStartupCoalesceCompute:
     """_compute_next_automation_action surfaces coalescing state."""
 
+    @pytest.mark.tz_sensitive
     def test_next_automation_shows_coalescing_during_window(self):
         """During startup coalescing, next automation returns 'Startup coalescing' label."""
         ClimateAdvisorCoordinator = _get_coordinator_class()

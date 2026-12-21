@@ -15,6 +15,12 @@ Usage:
 `--user-summary` is optional — a meaningful fraction of historical entries are
 internal/process changes with no occupant-facing outcome (do not invent one).
 
+`--tag <tag>` (repeatable) marks what kind of fix this is, so CI can require the matching test:
+`timezone` / `unit-system` (about the clock's zone / DST or the temperature unit; needs a test marked `tz_sensitive` /
+`unit_sensitive`, enforced by `tools/check_fix_markers.py`, which also puts the test into the timezone and Celsius
+matrix, Issue #1970) and `device-quirk` (caused by how a specific device behaves; needs a test that uses a device
+profile, enforced by `tools/check_device_quirk_tests.py`, Issue #1973). Each checker rejects a tag it does not know.
+
 `--allow-reopened` permits a second entry for one already-recorded --issue value,
 for the case where an issue was reopened and received a materially different,
 deeper fix (not a re-filing of the same fix). It only lifts the duplicate check
@@ -26,12 +32,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
+
+_TAG_PATTERN = re.compile(r"[a-z]+(?:-[a-z]+)*")
 
 _FIX_HISTORY_FILE = (
     Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "fix_history.jsonl"
 )
+
+
+def _tag(value: str) -> str:
+    """A tag is lower-case words joined by hyphens; the checkers (``tools/check_*.py``) reject one they do not know."""
+    if not _TAG_PATTERN.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"{value!r} is not a tag (lower-case words joined by '-')")
+    return value
 
 
 def main() -> int:
@@ -41,6 +57,14 @@ def main() -> int:
     parser.add_argument("--title", required=True, help="short dev-facing description")
     parser.add_argument("--scope", required=True, dest="scope_covered", help="code paths touched")
     parser.add_argument("--user-summary", default=None, help="occupant-facing outcome bullet, if any")
+    parser.add_argument(
+        "--tag",
+        action="append",
+        type=_tag,
+        default=[],
+        metavar="TAG",
+        help="timezone | unit-system | device-quirk: the fix needs the matching test, enforced by CI (repeatable)",
+    )
     parser.add_argument(
         "--allow-reopened",
         action="store_true",
@@ -82,6 +106,8 @@ def main() -> int:
     }
     if args.user_summary:
         record["user_summary"] = args.user_summary
+    if args.tag:
+        record["tags"] = sorted(set(args.tag))
 
     with _FIX_HISTORY_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")

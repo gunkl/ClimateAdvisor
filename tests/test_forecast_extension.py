@@ -32,6 +32,8 @@ if "homeassistant" not in sys.modules:
 
 from tests.helpers.date_boundary_fixtures import DATE_BOUNDARY_CASES  # noqa: E402
 
+pytestmark = pytest.mark.tz_sensitive
+
 
 def _get_coordinator_module():
     return importlib.import_module("custom_components.climate_advisor.coordinator")

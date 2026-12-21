@@ -1,0 +1,191 @@
+name: Nightly timezone and unit matrix
+
+# Issue #1970. The PR matrix (validate.yml, job tz-matrix) runs only the tests marked tz_sensitive / unit_sensitive. This
+# workflow runs the WHOLE unit tier in three timezone / unit combinations (NIGHTLY_MATRIX in tools/tz_unit_matrix.py,
+# one of them Celsius) and replays every golden scenario on a Celsius install (python tools/simulate.py --unit celsius),
+# so a bug that only shows in another zone or unit, in a test nobody marked yet, is found overnight instead of by a
+# household there.
+#
+# It is skipped, successfully, when main has not moved since the last successful run (tools/nightly_skip_check.py):
+# the answer depends only on the code. A manual run always runs.
+#
+# A failure files a nightly-failure issue that names the combination, and nightly-autofix.yml diagnoses it like any
+# nightly failure. The fix is: fix the cause, mark the test that caught it (@pytest.mark.tz_sensitive / unit_sensitive,
+# tools/check_fix_markers.py enforces it for tagged fixes), and add the combination to the PR matrix (tools/tz_unit_matrix.py
+# PR_MATRIX and validate.yml tz-matrix; tests/test_tz_unit_matrix_1970.py keeps them equal).
+
+on:
+  schedule:
+    - cron: "47 7 * * *"
+  workflow_dispatch:
+
+# No token permission by default; each job below asks for exactly what it needs.
+permissions: {}
+
+# One run at a time (a manual run while the scheduled one is going waits); a run in progress is never cancelled.
+concurrency:
+  group: nightly-tz-unit
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Has main changed since the last successful run?
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_FILE: nightly-tz-unit.yml
+        run: python3 tools/nightly_skip_check.py
+
+  # The full unit tier, in 4 duration-balanced slices (CA_UNIT_SHARD, tools/pytest_shard.py) per combination. The
+  # combination is in the job name, in the run header and in the failure step below, so a red job says which one.
+  # To change a combination, change NIGHTLY_MATRIX in tools/tz_unit_matrix.py and this matrix together.
+  unit-full:
+    name: unit-full (${{ matrix.combo }} ${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        combo: [chicago, lord-howe, kolkata-celsius]
+        shard: [1, 2, 3, 4]
+        include:
+          - {combo: chicago, host_tz: America/Chicago, ha_tz: America/Chicago, unit: F}
+          - {combo: lord-howe, host_tz: UTC, ha_tz: Australia/Lord_Howe, unit: F}
+          - {combo: kolkata-celsius, host_tz: Asia/Kolkata, ha_tz: Asia/Kolkata, unit: C}
+    env:
+      TZ: ${{ matrix.host_tz }}
+      CA_TEST_HA_TZ: ${{ matrix.ha_tz }}
+      CA_TEST_TEMP_UNIT: ${{ matrix.unit }}
+      CA_UNIT_WORKERS: "4"
+      CA_UNIT_SHARD: "${{ matrix.shard }}/4"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv (uv reads the Python version from .python-version)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Unit tests, slice ${{ matrix.shard }} of 4 (${{ matrix.combo }})
+        run: python3 scripts/test.py unit
+
+      - name: Name the combination that failed
+        if: failure()
+        run: >-
+          echo "::error title=Timezone/unit combination::${{ matrix.combo }}: host TZ=${{ matrix.host_tz }},
+          Home Assistant TZ=${{ matrix.ha_tz }}, unit=${{ matrix.unit }}; slice ${{ matrix.shard }}/4"
+
+  # Every golden scenario on a Celsius install: the harness converts at the thermostat boundary, the scenario files are
+  # not touched (tools/sim_harness/celsius_replay.py). Also a regular run with the zone / unit settings above in UTC.
+  golden-celsius:
+    name: golden-celsius
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      TZ: UTC
+      CA_TEST_HA_TZ: UTC
+      CA_TEST_TEMP_UNIT: C
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv (uv reads the Python version from .python-version)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Golden scenarios on a Celsius install (host TZ=UTC, Home Assistant TZ=UTC, unit=C)
+        run: uv run --locked --only-group test python tools/simulate.py --unit celsius
+
+      - name: Name the combination that failed
+        if: failure()
+        run: 'echo "::error title=Timezone/unit combination::golden-celsius - host TZ=UTC, Home Assistant TZ=UTC, unit=C"'
+
+  # Files (or updates) one nightly-failure issue that names the failing combination(s), so nightly-autofix.yml can
+  # diagnose it. Same markers as nightly.yml's report-failure (nightly-signature, nightly-run); a repeat failure with the
+  # same failing tests and combinations comments on the open issue instead of filing another.
+  report-failure:
+    needs: [changes, unit-full, golden-celsius]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - name: File (or update) the issue for this failure
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh label create nightly-failure --color B60205 --description "Filed automatically by a failed nightly run" 2>/dev/null || true
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --paginate \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.id, .name, .conclusion] | @tsv')
+          : > failing.txt
+          : > combos.txt
+          while IFS=$'\t' read -r id name _conclusion; do
+            [ -z "$id" ] && continue
+            gh run view --job "$id" --log 2>/dev/null > job.log || true
+            # the combination is the text between "(" and the slice, or the job name itself
+            combo=$(printf '%s\n' "$name" | sed -E 's/^unit-full \(([a-z-]+) [0-9]+\/[0-9]+\)$/\1/')
+            printf '%s\n' "$combo" >> combos.txt
+            { grep -oE '(FAILED|ERROR) (tests|tests_ha)/[^ ]+' job.log | sed -E 's/^(FAILED|ERROR) //' || true; } >> failing.txt
+            { grep -oE '\[(FAIL|ERROR)\].*' job.log | head -5 | sed -E "s/^/${combo}: /" || true; } >> failing.txt
+          done <<< "$jobs"
+          sort -u failing.txt -o failing.txt
+          combos=$(sort -u combos.txt | paste -sd, -)
+          sig=$( { cat failing.txt; sed 's/^/combo:/' combos.txt | sort -u; } | sha1sum | cut -c1-12)
+          # shellcheck disable=SC2016  # the backticks are markdown
+          tests=$(sed 's/^/- `/; s/$/`/' failing.txt | head -40)
+          [ -z "$tests" ] && tests="- (no failing test line found; see the failed jobs: $combos)"
+          num=$(gh issue list --state open --label nightly-failure --search "\"nightly-signature: $sig\" in:body" \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body "The same failure again: $RUN_URL (commit $GITHUB_SHA). Combination(s): $combos.
+          $tests
+          <!-- nightly-run: $RUN_ID -->"
+          else
+            gh issue create --label bug --label nightly-failure --label "severity: medium" \
+              --title "Nightly timezone/unit failure $(date -u +%F): $combos" \
+              --body "The nightly timezone and unit matrix failed: $RUN_URL (commit $GITHUB_SHA).
+
+          **Combination(s):** $combos (each is host timezone, Home Assistant timezone and temperature unit; see NIGHTLY_MATRIX in \`tools/tz_unit_matrix.py\`)
+
+          **What failed**
+          $tests
+
+          A test that passes in UTC / Fahrenheit and fails only here depends on the timezone or the unit. Fix the cause, mark the test (\`@pytest.mark.tz_sensitive\` or \`@pytest.mark.unit_sensitive\`) and add this combination to the PR matrix (\`PR_MATRIX\` in \`tools/tz_unit_matrix.py\` and the \`tz-matrix\` job in \`validate.yml\`). The nightly auto-diagnosis (\`.github/workflows/nightly-autofix.yml\`) investigates this issue and opens a draft PR when it finds a fix; nothing merges or deploys automatically.
+
+          <!-- nightly-signature: $sig -->
+          <!-- nightly-run: $RUN_ID -->"
+          fi

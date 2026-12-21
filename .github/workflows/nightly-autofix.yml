@@ -8,12 +8,17 @@ name: Nightly failure auto-diagnosis
 # Issue #1740: a nightly job that hit its time limit makes the run "cancelled", not "failure"; that is diagnosed too (as a
 # runtime question, see the prompt).
 #
+# Issue #1972: the weekly mutation-testing run (mutation.yml) files its failures the same way (label nightly-failure,
+# the nightly-signature and nightly-run markers), so it is diagnosed here too; see the prompt's mutation paragraph.
+#
 # Triggered by the nightly run completing (an issue created with GITHUB_TOKEN cannot trigger workflows itself), or
 # by hand for one issue (Actions -> Nightly failure auto-diagnosis -> Run workflow -> the issue number).
 
 on:
   workflow_run:
-    workflows: ["Nightly generated days and real-HA tier"]
+    # Issue #1970: the timezone / unit matrix (nightly-tz-unit.yml) and Issue #1972: weekly mutation testing (mutation.yml)
+    # file nightly-failure issues the same way
+    workflows: ["Nightly generated days and real-HA tier", "Weekly mutation testing", "Nightly timezone and unit matrix"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -27,11 +32,14 @@ concurrency:
 
 jobs:
   diagnose:
-    # Issue #1760: a workflow_run is accepted only for this repository's own nightly.yml, started by the schedule or a
-    # manual dispatch, so a fork's workflow of the same name cannot start the agent.
+    # Issue #1760: a workflow_run is accepted only for this repository's own nightly.yml (Issue #1972: or mutation.yml;
+    # Issue #1970: or nightly-tz-unit.yml), started by the schedule or a manual dispatch, so a fork's workflow of the same
+    # name cannot start the agent.
     if: >-
       ${{ github.event_name == 'workflow_dispatch' || (
-      github.event.workflow_run.path == '.github/workflows/nightly.yml'
+      (github.event.workflow_run.path == '.github/workflows/nightly.yml'
+      || github.event.workflow_run.path == '.github/workflows/mutation.yml'
+      || github.event.workflow_run.path == '.github/workflows/nightly-tz-unit.yml')
       && github.event.workflow_run.head_repository.full_name == github.repository
       && github.event.workflow_run.head_branch == github.event.repository.default_branch
       && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')
@@ -99,9 +107,9 @@ jobs:
             jq -rn --arg trusted "$TRUSTED_AUTHORS" --arg marker "$BOT_MARKER" --slurpfile i "$work/issue_$1.json" --slurpfile c "$work/comments_$1.json" \
               "$trusted_def"' [($i[0].body // "")] + [$c[0][] | select(comment_ok) | (.body // "")] | join("\n")'
           }
-          run_why_not() { # empty when run $1 is a run of this repository's own nightly.yml started by schedule or dispatch
+          run_why_not() { # empty when run $1 is a run of this repository's own nightly.yml or mutation.yml started by schedule or dispatch
             gh api "repos/$GH_REPO/actions/runs/$1" > "$work/run_$1.json" || return 1
-            jq -r --arg repo "$GH_REPO" --arg branch "$DEFAULT_BRANCH" 'if .path != ".github/workflows/nightly.yml" then "is not a run of nightly.yml"
+            jq -r --arg repo "$GH_REPO" --arg branch "$DEFAULT_BRANCH" 'if (.path != ".github/workflows/nightly.yml" and .path != ".github/workflows/mutation.yml" and .path != ".github/workflows/nightly-tz-unit.yml") then "is not a run of nightly.yml, mutation.yml or nightly-tz-unit.yml"
               elif (.head_repository.full_name // "") != $repo then "is not from this repository"
               elif (.event != "schedule" and .event != "workflow_dispatch") then "was not started by schedule or workflow_dispatch"
               elif .head_branch != $branch then "is not on the default branch"
@@ -148,9 +156,12 @@ jobs:
           # failure report, depend on it); it leaves a gap or an empty history and a warning.
           mkdir -p "$snapdir"
           : > "$snapdir/recent_runs.tsv"
-          if gh api "repos/$GH_REPO/actions/workflows/nightly.yml/runs?per_page=100" > "$work/runs.json" 2>/dev/null \
+          # Issue #1972: the history is of the workflow this run belongs to (nightly.yml or mutation.yml)
+          wf_path=$(jq -r '.path' "$work/run_${run_id}.json" 2>/dev/null || echo ".github/workflows/nightly.yml")
+          case "$wf_path" in .github/workflows/nightly.yml|.github/workflows/mutation.yml) ;; *) wf_path=".github/workflows/nightly.yml" ;; esac
+          if gh api "repos/$GH_REPO/actions/workflows/${wf_path##*/}/runs?per_page=100" > "$work/runs.json" 2>/dev/null \
              && jq -e '.workflow_runs | type == "array"' "$work/runs.json" > /dev/null 2>&1 \
-             && jq -r --arg repo "$GH_REPO" --arg branch "$DEFAULT_BRANCH" '[.workflow_runs[] | select(.path == ".github/workflows/nightly.yml"
+             && jq -r --arg repo "$GH_REPO" --arg branch "$DEFAULT_BRANCH" --arg wf "$wf_path" '[.workflow_runs[] | select(.path == $wf
                   and .head_repository.full_name == $repo and .head_branch == $branch and (.event == "schedule" or .event == "workflow_dispatch"))][:14][]
                   | [.id, .head_branch, .event, (.created_at // "-"), (.conclusion // "-")] | @tsv' "$work/runs.json" > "$work/hist_runs.tsv" 2>/dev/null; then
             while IFS=$'\t' read -r rid branch ev created concl; do
@@ -281,6 +292,26 @@ jobs:
               default, more shards). Raising a timeout or editing the workflow is not yours to do (the hard rules
               below): propose it in the diagnosis comment for the owner. If the run's time is simply the runner's
               noise and nothing grew, say so and open no PR.
+
+            A MUTATION-TESTING failure (issue title "Mutation testing failure ...", workflow "Weekly mutation testing",
+            `.github/workflows/mutation.yml`, Issue #1972) is a different kind of failure: no test is failing, the
+            tests are not noticing a change. The issue lists lines "<unit or mutant>: <what happened>":
+            - a catch rate that fell below a floor, or surviving mutants in a changed function: read the run's
+              summary and the `mutation-report` artifact (`gh run download ${{ steps.find.outputs.run_id }} -n mutation-report`);
+              each surviving mutant is a place where the code could be made wrong and every test still passes. Install
+              the tool with `uv sync --locked --only-group mutation` and look at one with `mutmut show <mutant name>`
+              (the name is in the report; run `python tools/mutation_run.py --help` for the whole flow). For each
+              survivor decide: a MISSING ASSERTION (the likely case: write a test that fails on the changed code and
+              passes on the real code, in the occupant's terms, never a test that mirrors the code under test) or an
+              EQUIVALENT mutant (the change cannot alter behaviour: record it with
+              `python tools/mutation_ratchet.py waive <result file> <mutant name> --reason "<why>"`; the reason is
+              required and must say why no input can tell them apart);
+            - a stale waiver: the entry in `tools/mutation_waivers.json` names a mutant that is now caught, gone, or
+              in a function that changed: remove it or judge it again;
+            - a job that timed out: a RUNTIME question (the slice is too large for its limit), propose a smaller slice
+              or more slices in `tools/mutation_plan.py` in the diagnosis comment.
+            Never lower a floor in `tools/mutation_floors.json` and never edit `setup.cfg` to exclude code so a number
+            passes; floors are only raised by `python tools/mutation_ratchet.py update`.
 
             A test machine that shut down is not a code failure. If the issue says GitHub's test machine shut down or
             was lost partway through, confirm it from the job log (`The runner has received a shutdown signal` or

@@ -39,6 +39,8 @@ from custom_components.climate_advisor.temperature import (  # noqa: E402
     unit_mismatch,
 )
 
+pytestmark = pytest.mark.unit_sensitive
+
 _COORD_LOGGER = "custom_components.climate_advisor.coordinator"
 _FIXED_NOW = datetime(2026, 10, 6, 12, 0, 0)
 _TODAY_STR = _FIXED_NOW.strftime("%Y-%m-%d")

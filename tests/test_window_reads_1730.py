@@ -37,6 +37,8 @@ from custom_components.climate_advisor.forecast_archive import ForecastArchive, 
 from custom_components.climate_advisor.v4_archive import V4Archive, _Line
 from tests import test_offload_jobs_1722 as oj
 
+pytestmark = pytest.mark.tz_sensitive
+
 TZ = ZoneInfo("America/Chicago")
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=TZ)
 NOW_TS = NOW.timestamp()

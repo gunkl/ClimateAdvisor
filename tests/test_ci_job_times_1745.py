@@ -39,7 +39,7 @@ while [ $# -gt 0 ]; do [ "$1" = "--jq" ] && filter="$2"; shift; done
 jq -r ".jobs[] | ${filter#.jobs[] | }" < "$FAKE_DIR/jobs.json"
 """
 
-_VALIDATE_LIMITS = "lint=5\nunit (*/10)=10\nisolated=15\ncoverage=5\ntyping=10\nha-real (*/4)=8\n"
+_VALIDATE_LIMITS = "lint=5\nunit (*/10)=10\nisolated=15\ncoverage=5\ntyping=10\nha-real (*/4)=8\ntz-matrix (*/7)=12\n"
 
 
 def _job(name: str, conclusion: str | None, seconds: int | None, jid: int = 1) -> dict:
@@ -230,7 +230,7 @@ def test_the_gate_jobs_keep_their_pass_fail_semantics_and_get_the_least_permissi
     for job in (gate, ha):
         assert job["permissions"] == {"contents": "read", "actions": "read"}
     # the report steps run before the verdict step and never decide it
-    for job, needed in ((gate, ["lint", "unit", "isolated", "coverage", "typing"]), (ha, ["ha-slice"])):
+    for job, needed in ((gate, ["lint", "unit", "isolated", "coverage", "typing", "tz-matrix"]), (ha, ["ha-slice"])):
         report = next(s for s in job["steps"] if "ci_job_times.sh" in s.get("run", ""))
         verdict = job["steps"][-1]
         assert job["steps"].index(report) < job["steps"].index(verdict)
@@ -244,7 +244,7 @@ def test_the_gate_jobs_keep_their_pass_fail_semantics_and_get_the_least_permissi
             assert f"test '${{{{ needs.{dep}.result }}}}' = success" in verdict["run"]
     warn = _VALIDATE["jobs"]["ci-timing"]
     assert warn["if"] == "always()" and warn["permissions"] == {"contents": "read", "actions": "read"}
-    assert set(warn["needs"]) == {"lint", "unit", "isolated", "coverage", "typing", "ha-slice"}
+    assert set(warn["needs"]) == {"lint", "unit", "isolated", "coverage", "typing", "ha-slice", "tz-matrix"}
     # the warning jobs never fail a run: not through the script (it always exits 0) and not through the job itself
     for wf in (_VALIDATE, _NIGHTLY):
         assert wf["jobs"]["ci-timing"].get("continue-on-error") is True

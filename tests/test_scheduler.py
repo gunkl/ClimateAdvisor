@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
 
+import pytest
+
 from custom_components.climate_advisor.scheduler import (
     COST_TAG_HIGH,
     COST_TAG_LOW,
@@ -20,6 +22,7 @@ from custom_components.climate_advisor.scheduler import (
     resolve_tou_phase,
 )
 
+pytestmark = pytest.mark.tz_sensitive
 _BASE_CONFIG = {
     "comfort_heat": 68.0,
     "comfort_cool": 76.0,

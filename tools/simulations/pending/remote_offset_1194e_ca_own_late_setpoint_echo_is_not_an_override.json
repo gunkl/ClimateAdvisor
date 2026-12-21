@@ -1,5 +1,6 @@
 {
   "description": "A cloud thermostat reports each setpoint CA writes 90 s late and without CA's Context. CA's two loop steps are NOT read as the occupant: no override, no pause for the manual grace.",
+  "device_profiles": ["cloud_late_echo"],
   "config": {
     "comfort_heat": 68,
     "comfort_cool": 75,
@@ -17,8 +18,7 @@
       "cool"
     ],
     "manual_grace_seconds": 900,
-    "override_confirm_seconds": 120,
-    "thermostat_echo_delay_s": 90
+    "override_confirm_seconds": 120
   },
   "thermal_model": {
     "swing_heat_f": 1.5,

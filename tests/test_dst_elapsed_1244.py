@@ -54,6 +54,8 @@ from tests.test_dst_grace_end_1199 import _LA, _los_angeles, _make_clock  # noqa
 from tests.test_restore_resolved_band import _make_engine
 from tests.test_stale_fan_marker_1205 import _classification, _Home, _unrelated_ordinary_ca_start
 
+pytestmark = pytest.mark.tz_sensitive
+
 _MODES = [FAN_MODE_WHOLE_HOUSE, FAN_MODE_HVAC]
 
 

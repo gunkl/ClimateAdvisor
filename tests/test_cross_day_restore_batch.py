@@ -341,6 +341,7 @@ class TestInvestigationReports1356:
         coord.async_load_investigation_reports.assert_not_called()
 
 
+@pytest.mark.unit_sensitive
 class TestUnitChangeAcrossDays1360:
     def test_yesterday_unit_change_emits_event_in_log(self, caplog):
         """Occupant impact: switching units during an overnight outage drops the old-unit readings and the

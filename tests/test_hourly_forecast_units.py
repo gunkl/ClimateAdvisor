@@ -40,6 +40,8 @@ from tests.test_forecast_chart_integration import (  # noqa: E402
 )
 from tests.test_nat_vent_activation import _DT_NOW_PATH, _make_engine  # noqa: E402
 
+pytestmark = pytest.mark.unit_sensitive
+
 _WEATHER = "weather.forecast_home"
 _UNITS = ["celsius", "fahrenheit"]
 

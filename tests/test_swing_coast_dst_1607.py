@@ -27,6 +27,8 @@ import pytest
 from custom_components.climate_advisor import swing
 from custom_components.climate_advisor.const import THERMAL_COAST_MAX_S
 
+pytestmark = pytest.mark.tz_sensitive
+
 _LA = ZoneInfo("America/Los_Angeles")
 
 

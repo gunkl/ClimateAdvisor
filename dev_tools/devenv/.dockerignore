@@ -1,0 +1,4 @@
+# The build context is this directory; keep it to what the image needs.
+*
+!Dockerfile
+!ca-browser-checks.sh

@@ -1,4 +1,4 @@
-"""Tests for _get_forecast() date-keyed dict matching (Issues #143, #190).
+"""Tests for _get_forecast() date-keyed dict matching (Issues #107, #143, #190).
 
 Covers:
 1. API starts from tomorrow — forecast array has no today entry
@@ -30,6 +30,8 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor.temperature import to_fahrenheit  # noqa: E402
 from tests.helpers.date_boundary_fixtures import DATE_BOUNDARY_CASES  # noqa: E402
+
+pytestmark = pytest.mark.tz_sensitive
 
 _TODAY = date(2026, 5, 15)
 _TOMORROW = _TODAY + timedelta(days=1)

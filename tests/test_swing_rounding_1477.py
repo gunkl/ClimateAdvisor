@@ -28,6 +28,8 @@ from custom_components.climate_advisor.learning import LearningEngine
 from custom_components.climate_advisor.temperature import display_delta, format_temp_delta
 from tests.test_swing_hysteresis_1234 import _MODES, _T0, _past, _Rig, _settled
 
+pytestmark = pytest.mark.unit_sensitive
+
 # ---------------------------------------------------------------------------
 # Rounding (owner rule) - degF, and the Celsius display of the same delta
 # ---------------------------------------------------------------------------

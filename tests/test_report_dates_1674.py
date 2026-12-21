@@ -19,9 +19,12 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
+import pytest
+
 import custom_components.climate_advisor.ai_skills_context as ctx
 import custom_components.climate_advisor.ai_skills_investigator as inv
 
+pytestmark = pytest.mark.tz_sensitive
 _LA = ZoneInfo("America/Los_Angeles")
 _WD = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _STAMP = r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{2}-\d{2} \d{2}:\d{2}"

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 from custom_components.climate_advisor.api import (
     API_VIEWS,
     _get_coordinator,
@@ -351,6 +353,7 @@ class TestConfigViewDisplayTransform:
         resp = asyncio.run(ClimateAdvisorConfigView().get(_make_view_request(coord)))
         return {s["key"]: s for s in resp.json_data["settings"]}
 
+    @pytest.mark.unit_sensitive
     def test_temp_delta_settings_shown_in_celsius_for_celsius_users(self):
         """Issue #1063: degree-difference settings are converted (scale-only), not left in degF."""
         s = self._settings({"temp_unit": "celsius", "max_setback_depth_f": 8.0, "comfort_deadband_hot_f": 5.0})

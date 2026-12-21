@@ -16,6 +16,12 @@ from tools.sim_harness.ha_stubs import install_ha_stubs  # noqa: E402
 
 install_ha_stubs()
 
+# Issue #1970: a TZ set in the environment takes effect for this process (tools/tz_unit_matrix.py); the HA zone and the
+# temperature unit are applied per test below and by the shared stub.
+from tools.tz_unit_matrix import apply_host_time_zone, describe, temp_unit_setting  # noqa: E402
+
+apply_host_time_zone()
+
 # Now safe to import Climate Advisor modules
 import pytest  # noqa: E402
 
@@ -35,6 +41,27 @@ def _reset_ha_dt():
     dt_mod.reset()
     yield
     dt_mod.reset()
+
+
+def pytest_report_header(config):
+    """Name the zone / unit combination of this run, so a failure in the matrix says which one it was (Issue #1970)."""
+    return f"timezone/unit matrix (Issue #1970): {describe()}"
+
+
+@pytest.fixture
+def ca_temp_unit() -> str:
+    """The temperature unit this run was asked to use (``CA_TEST_TEMP_UNIT``): ``"fahrenheit"`` or ``"celsius"``.
+
+    Default (setting unset) is ``"fahrenheit"``, exactly what a test that names no unit got before. A test that
+    builds its own config with ``{"temp_unit": ca_temp_unit}`` follows the matrix; one that pins a unit keeps it.
+    """
+    return temp_unit_setting() or "fahrenheit"
+
+
+@pytest.fixture
+def ca_ha_unit_system(ca_temp_unit) -> str:
+    """Home Assistant's unit system matching ``ca_temp_unit`` (``"us"`` / ``"metric"``; the pair is set together)."""
+    return "metric" if ca_temp_unit == "celsius" else "us"
 
 
 @pytest.fixture

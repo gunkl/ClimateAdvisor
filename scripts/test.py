@@ -260,6 +260,23 @@ def run_unit(extra: list[str]) -> int:
     return _run_local("test", ".venv-test", [*args, *(["--ca-shard", shard] if shard else [])])
 
 
+def missing_test_paths(argv: list[str]) -> list[str]:
+    """Test paths in ``argv`` that do not exist (Issue #1978).
+
+    A path is an argument whose file part (before ``::``) starts with ``tests`` or ends in ``.py``, the same rule
+    ``run_unit`` uses to spot a named target. With workers on, pytest-xdist drops pytest's own "file or directory
+    not found" error and reports only "no tests ran", so the runner names the missing path itself.
+    """
+    missing = []
+    for arg in argv:
+        if arg.startswith("-"):
+            continue
+        path = arg.split("::", 1)[0]
+        if (path.startswith("tests") or path.endswith(".py")) and not (REPO / path).exists():
+            missing.append(arg)
+    return missing
+
+
 def run_check(argv: list[str]) -> int:
     """``check``: the CI pull-request gate, run locally (scripts/ci_check.py, manifest scripts/ci_checks.toml)."""
     if hasattr(sys.stdout, "reconfigure"):
@@ -276,6 +293,10 @@ def main(argv: list[str]) -> int:
     tier = "all"
     if argv and argv[0] in TIERS:
         tier, argv = argv[0], argv[1:]
+    if missing := missing_test_paths(argv):
+        for arg in missing:
+            print(f"Test path not found: {arg}", file=sys.stderr)
+        return 4  # pytest's own exit code for a usage error
     codes: list[int] = []
     if tier in ("unit", "all"):
         codes.append(run_unit(argv))

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.74] — 2026-12-21
+
+### Developer
+- #1978: `python scripts/test.py` names a test path that does not exist and stops (exit 4), also with workers on, where pytest-xdist only said "no tests ran" and skipped the other named files too.
+
 ## [1.0.73] — 2026-12-21
 
 ### Developer

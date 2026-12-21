@@ -118,6 +118,27 @@ Source: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 On Windows the real-HA tier runs inside WSL (distro from `CA_WSL_DISTRO`, default `Ubuntu`), because Home Assistant imports the Unix-only `fcntl`.
 
+### Linux dev container (Windows or Linux)
+
+Several checks only run on Linux: the real-HA tier (Home Assistant imports `fcntl`), mutation testing, the Node i18n checks (pinned Node 22.12.0), the browser checks (Google Chrome) and the gitleaks scan. `python scripts/devenv.py` runs them in a throwaway Docker container that matches CI (Ubuntu 24.04, the pinned uv, Python from `.python-version`, Node, gitleaks, Chrome), with no WSL setup. Needs Docker Desktop (Linux engine).
+
+```bash
+python scripts/devenv.py build                                  # once; a few minutes
+python scripts/devenv.py run -- python scripts/test.py ha       # any command after --
+python scripts/devenv.py run -- ca-browser-checks               # validate.yml's browser checks
+python scripts/devenv.py shell                                  # interactive bash
+python scripts/devenv.py --repo <other-worktree> run -- git status
+python scripts/devenv.py clean --yes                            # this checkout's volumes (--all: everything)
+```
+
+- Works from the main checkout and from any git worktree (the worktree's git data is mounted read-only; your `.git` is never modified).
+- Linux venvs and caches live in `ca-devenv-*` Docker volumes, not in your working tree (Docker leaves empty `.venv-test` and `.venv-test-ha` directories there; both are gitignored).
+- Each container is capped at 4 GB (`--memory`, or `CA_DEVENV_MEMORY`) and defaults to 2 test workers; run one suite at a time.
+- Only `CA_*`, `TZ` and a few CI-like variables are passed in; `.deploy.env` and similar files are masked, and `~/.ssh` is never mounted.
+- `run` works on a fresh copy of the tree in a volume, like a CI checkout (`reports/` comes back to `reports/devenv-snapshot/`); `run --bind` uses the live checkout instead for quick inner-loop runs. `shell` uses the live checkout so your edits are kept (`shell --snapshot` to copy).
+- Tool versions are pinned in `dev_tools/devenv/versions.conf`; `tests/test_devenv_1974.py` fails if they drift from the workflows.
+- Line endings: `*.sh` and Dockerfiles are forced to LF in `.gitattributes`. After pulling that change on Windows, run `git add --renormalize . && git status` once and commit nothing you did not mean to.
+
 ## Running the tests
 
 | What | Command | Notes |
@@ -125,6 +146,7 @@ On Windows the real-HA tier runs inside WSL (distro from `CA_WSL_DISTRO`, defaul
 | Unit tier (`tests/`, Home Assistant stubbed) | `python scripts/test.py unit` | Always runs with warnings as errors (`PytestUnraisableExceptionWarning`, `RuntimeWarning`). `CA_UNIT_WORKERS=8` runs it in parallel; prefer 8 to `auto`, which can run out of RAM. Unset or `0` is serial. |
 | Real-HA tier (`tests_ha/`, a real Home Assistant core) | `python scripts/test.py ha` | `CA_HA_WORKERS=auto` is fine locally; CI uses `4`. Run it when you touch lifecycle, listeners, timers or persistence. |
 | Both tiers | `python scripts/test.py` | Extra arguments go to pytest, e.g. `python scripts/test.py unit tests/test_classifier.py -k hot`. |
+| Everything the CI PR gate runs | `python scripts/test.py check` | Lint, `tools/validate.py`, secret scan, Node and browser checks, both test tiers, isolation, coverage and typing ratchets, one pass/FAIL line per step. This is what the pre-push hook runs. See below. |
 | Changed test files in isolation | `python scripts/test_changed_isolated.py --base origin/main` | CI runs it with `--strict` (order-dependence guard, #1186). |
 | Dashboard UI specs (`tests/ui/*.spec.js`) | `npm install`, then `npx playwright test` | Served by `tests/ui/mock-server.js` on port 7531. Set `MOCK_PORT` to run several worktrees side by side. |
 | Real-browser checks of the dashboards | `<python-with-playwright> tests/browser/check_status_final.py <repo-root> <screenshot-dir>` and `.../check_new_dashboard.py <repo-root> <screenshot-dir>` | Not collected by pytest (CI has no browser). They need a Python environment with the `playwright` package and Chromium (the docstrings call it `pwvenv`). They check 1280 / 390 px in light and dark: console errors, horizontal scroll, contrast, every button. `tests/browser/check_i18n_rtl.py <repo-root> <screenshot-dir>` (same environment) opens Status, Settings, Analysis and the accuracy page in Arabic (right-to-left, mirrored layout) and English at both widths and both themes: console errors, sideways scroll, boxes that spill, text outside its card, and the screenshots. |
@@ -142,11 +164,30 @@ uv run --locked --only-group test ruff check .            # add --fix to fix
 uv run --locked --only-group test ruff format --check .   # drop --check to format
 ```
 
-Ruff settings are in `pyproject.toml` (line length 120). The pre-commit hooks (`.pre-commit-config.yaml`) run check-yaml, check-json, whitespace fixers, ruff `--fix`, ruff-format, gitleaks (staged changes), `tools/validate.py`, `tools/simulate.py --check-integrity` and, on push, pytest. Ruff can change files during a commit: re-stage them and commit again. Lint before running the tests.
+Ruff settings are in `pyproject.toml` (line length 120). The pre-commit hooks (`.pre-commit-config.yaml`) run check-yaml, check-json, whitespace fixers, ruff `--fix`, ruff-format, gitleaks (staged changes), `tools/validate.py`, `tools/simulate.py --check-integrity` and, on push, the full CI check (`python scripts/test.py check`, see [Running everything CI runs](#running-everything-ci-runs)). Ruff can change files during a commit: re-stage them and commit again. Lint before running the tests.
 
 ### CI
 
 `validate.yml` (`validate-and-test`, `ha-real`), `hassfest.yml` and `hacs.yml` run on pushes and pull requests to both `main` and `0.8.x`. The required checks on `main` are `validate-and-test`, `ha-real` and `validate` (Hassfest). The nightly (`nightly.yml`) runs generated household days and the full real-HA tier and files an issue when it fails; `nightly-autofix.yml` then has Claude diagnose it and, when it can show a fix, open a draft PR for review. Details: [DEVELOPMENT.md, CI](docs/DEVELOPMENT.md#ci).
+
+
+### Running everything CI runs
+
+`python scripts/test.py check` runs every check of the CI pull-request gate in CI's order and prints one `name ... ok/FAIL` line per step, the tail of any failing step's log (the full log is in `reports/check/<step>.log`), a summary, and exits non-zero if any step failed. It runs all steps unless you pass `--fail-fast`. The list of steps is `scripts/ci_checks.toml`; a unit test fails when it and `.github/workflows/validate.yml` disagree.
+
+- **The pre-push hook runs exactly this**, not just `pytest tests/`. It is slow on purpose: a push that passes it passes CI. Commits stay fast (ruff, format, gitleaks on staged changes, `tools/validate.py`, golden integrity). CI runs everything whatever you ran locally.
+- **A missing tool fails its step** with an install hint (uv, Node 22.12.0, npm, gitleaks 8.30.1, Chrome or `CA_CHROME`); nothing is skipped silently. A different Node or gitleaks version only warns. On Windows the real-HA tier needs WSL, or run the whole check in the Linux dev container: `py -3 scripts/devenv.py run -- python scripts/test.py check`.
+- `CA_UNIT_SHARDS=4 CA_UNIT_WORKERS=2` and `CA_HA_SHARDS=4 CA_HA_WORKERS=2` speed up the two test steps (see the table above).
+- **Subsets are allowed in your inner loop** and say `SUBSET RUN — not equivalent to CI`:
+
+```bash
+python scripts/test.py check --list                    # the steps, and which tools you still lack
+python scripts/test.py check --only lint               # a step name or a CI job name; comma-separated
+python scripts/test.py check --skip browser-node,ha
+python scripts/test.py check --changed                 # quick checks + unit tests for files you changed
+python scripts/test.py check --tier unit -- -k hot -x  # one tier, your pytest arguments (no coverage step)
+python scripts/test.py check --fail-fast
+```
 
 ## Golden scenarios and the simulation harness
 
@@ -271,7 +312,7 @@ cooling and fans in people's homes. Follow CONTRIBUTING.md, "How we diagnose, fi
 - [ ] The PR targets the right branch: `main` for current work, `0.8.x` only for a 0.8 maintenance fix.
 - [ ] The description starts with what the person at home gets.
 - [ ] `tools/validate.py`, `ruff check .` and `ruff format --check .` are clean.
-- [ ] `python scripts/test.py unit` passes; `python scripts/test.py ha` too if you touched lifecycle, listeners, timers or persistence.
+- [ ] `python scripts/test.py check` passes (the pre-push hook runs it); an inner-loop subset such as `unit` is not enough to push.
 - [ ] Dashboard changes: `npx playwright test` and the two `tests/browser/` checks pass.
 - [ ] Behaviour changes: `python tools/simulate.py` and `--check-integrity` pass; new or changed goldens have an owner-approved card, the three exercises answered and a `--sign`; no locked golden changed without the owner's OK.
 - [ ] Any `outcomes.py` change carries its semantic justification.

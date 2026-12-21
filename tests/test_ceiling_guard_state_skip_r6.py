@@ -169,6 +169,7 @@ def test_a_thermostat_that_no_longer_holds_the_band_is_written_again() -> None:
 # occupant's own setpoint above the ceiling (not CA's write, or outside the 0.5 F tolerance) still gets the guard.
 
 
+@pytest.mark.unit_sensitive
 @pytest.mark.parametrize("reported", [74.1, 74.3, 74.5])
 def test_cas_own_74_reported_a_fraction_high_is_left_alone(reported: float) -> None:
     """The comfort band re-sends 74 earlier in the cycle (in flight); the thermostat still shows 74.x: guard quiet."""
@@ -200,17 +201,20 @@ def _run_without_in_flight(*, setpoint: float, held: dict | None):
     return [d for n, d in events if n == "ceiling_guard_fired"]
 
 
+@pytest.mark.unit_sensitive
 def test_a_held_own_74_with_nothing_in_flight_is_left_alone() -> None:
     """The thermostat showed CA's 74 earlier (held) and now reports 74.3, nothing in the echo window: guard quiet."""
     assert _run_without_in_flight(setpoint=74.3, held={"temperature": 74.0}) == []
 
 
+@pytest.mark.unit_sensitive
 def test_a_held_own_write_above_the_ceiling_does_not_silence_the_guard() -> None:
     """Only CA's write AT or below the ceiling counts: a held 76 (e.g. a setback) reported as 76.2 still gets 74."""
     fired = _run_without_in_flight(setpoint=76.2, held={"temperature": 76.0})
     assert len(fired) == 1 and fired[0]["new_setpoint_f"] == 74.0
 
 
+@pytest.mark.unit_sensitive
 @pytest.mark.parametrize("reported", [74.6, 76.0])
 def test_a_setpoint_beyond_the_tolerance_above_the_ceiling_still_gets_the_guard(reported: float) -> None:
     """74.6 is more than 0.5 F from CA's 74: that is not CA's setpoint, so the backstop acts as before."""
@@ -218,12 +222,14 @@ def test_a_setpoint_beyond_the_tolerance_above_the_ceiling_still_gets_the_guard(
     assert len(fired) == 1 and fired[0]["new_setpoint_f"] == 74.0
 
 
+@pytest.mark.unit_sensitive
 def test_an_occupant_setpoint_above_the_ceiling_with_no_own_write_still_gets_the_guard() -> None:
     """No CA write held or in flight: 74.3 is the occupant's, so the guard acts as before."""
     fired = _run_without_in_flight(setpoint=74.3, held=None)
     assert len(fired) == 1 and fired[0]["new_setpoint_f"] == 74.0
 
 
+@pytest.mark.unit_sensitive
 def test_the_celsius_tolerance_covers_a_half_degree_step_report() -> None:
     """23.3 C written, 23.5 C reported (0.5 C-step thermostat): within 0.28 C, so it is CA's setpoint (#1397 rule)."""
     from custom_components.climate_advisor.own_write_echo import hold_tolerance, holds_own_setpoint

@@ -52,7 +52,14 @@ def _make_dt_module() -> Any:
 
     mod = types.ModuleType("homeassistant.util.dt")
     mod.UTC = UTC
-    mod.DEFAULT_TIME_ZONE = UTC
+
+    def _configured_zone() -> Any:
+        """Issue #1970: Home Assistant's zone for this run (``CA_TEST_HA_TZ``); UTC when the setting is unset."""
+        from tools.tz_unit_matrix import ha_time_zone  # noqa: PLC0415
+
+        return ha_time_zone() or UTC
+
+    mod.DEFAULT_TIME_ZONE = _configured_zone()
 
     def now(time_zone: Any = None) -> datetime:
         return datetime.now(time_zone or mod.DEFAULT_TIME_ZONE)
@@ -102,14 +109,18 @@ def _make_dt_module() -> Any:
         f.__name__: f
         for f in (now, utcnow, as_local, as_utc, parse_datetime, start_of_local_day, get_time_zone, get_age)
     }
-    defaults["DEFAULT_TIME_ZONE"] = UTC
     defaults["UTC"] = UTC
     mod._defaults = defaults
 
     def reset() -> None:
-        """Restore every default attribute (undo freezes and any stray assignment)."""
+        """Restore every default attribute (undo freezes and any stray assignment).
+
+        ``DEFAULT_TIME_ZONE`` is re-read from the environment each time (Issue #1970), so a test that changes the
+        setting with ``monkeypatch.setenv`` gets it on the next reset, and a test that assigned its own zone loses it.
+        """
         for name, value in defaults.items():
             setattr(mod, name, value)
+        mod.DEFAULT_TIME_ZONE = _configured_zone()
 
     mod.reset = reset
     reset()

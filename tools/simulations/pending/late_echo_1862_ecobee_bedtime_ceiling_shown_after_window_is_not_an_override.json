@@ -1,5 +1,6 @@
 {
   "description": "Issue #1862 (#1859): an ecobee-style cloud thermostat (Home Assistant reads the ecobee cloud at most once per 180 s) first shows the bedtime ceiling Climate Advisor sent 237 s after the write, after the 180 s echo window. CA's own setpoint is NOT read as the occupant: no override, no manual grace, and no setpoint retry over the value the thermostat now shows.",
+  "device_profiles": [{"profile": "cloud_late_echo", "echo_delay_s": 237}],
   "config": {
     "comfort_heat": 68,
     "comfort_cool": 75,
@@ -16,8 +17,7 @@
       "cool"
     ],
     "manual_grace_seconds": 1800,
-    "override_confirm_seconds": 600,
-    "thermostat_echo_delay_s": 237
+    "override_confirm_seconds": 600
   },
   "thermal_model": {
     "swing_heat_f": 1.0,

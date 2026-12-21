@@ -24,6 +24,8 @@ from custom_components.climate_advisor.own_write_echo import (
 from tests.test_setpoint_echo_by_value_1232 import FAN_MODES, _House
 from tools.sim_harness._loop import run_coro
 
+pytestmark = pytest.mark.unit_sensitive
+
 # ---------------------------------------------------------------------------------------------------------------------
 # The one rule (pure)
 # ---------------------------------------------------------------------------------------------------------------------

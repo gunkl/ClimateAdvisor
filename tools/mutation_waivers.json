@@ -1,0 +1,4 @@
+{
+ "description": "Issue #1972: surviving mutants that are EQUIVALENT (the changed code behaves the same, so no test can tell). Each entry names the mutant (mutmut name), the hash of its function's syntax tree when it was judged (so a change to the function makes the entry stale and the mutant is judged again), and the reason. A waiver whose mutant is now caught, no longer exists, or whose function changed fails the weekly job. Add one with `python tools/mutation_ratchet.py waive <result file> <mutant> --reason '...'`. Never waive a mutant that a test could catch: add the assertion instead.",
+ "entries": []
+}

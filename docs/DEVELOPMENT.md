@@ -13,15 +13,20 @@ Home Assistant is covered in [SSH Setup](SSH-SETUP.md).
 |---|---|---|
 | How do I set up the local dev environment without a running Home Assistant? | Install [uv](https://docs.astral.sh/uv/) and run `python scripts/test.py`. uv fetches Python 3.14 (`.python-version`) and the locked dependencies. The `tests/` tier needs no HA: `tools/sim_harness/ha_stubs.py` stubs every `homeassistant.*` module. | [§Setup](DEVELOPMENT.md#setup) |
 | How do I run the tests, in parallel, and check coverage? | `python scripts/test.py [unit\|ha\|all] [pytest args]`. `CA_UNIT_SHARDS=4 CA_UNIT_WORKERS=2` (the fastest local unit run) and `CA_HA_SHARDS=4 CA_HA_WORKERS=2` (the recommended local real-HA run: CI's four slices at once) turn on parallel runs (unset means serial). Coverage: `python scripts/test.py unit --cov=custom_components/climate_advisor`. | [§Running Tests](DEVELOPMENT.md#running-tests) |
+| How do I run the Linux-only checks (real-HA tier, mutation testing, Node and browser checks, gitleaks) on Windows without WSL? | `python scripts/devenv.py run -- <command>` runs the command in a throwaway Docker container that matches CI (Ubuntu 24.04, pinned uv, Python, Node 22.12.0, gitleaks, Chrome); `build` first. Works from any git worktree; venvs and caches live in `ca-devenv-*` volumes; 4 GB memory cap and 2 workers by default. Issue #1974. | [§Linux dev container](DEVELOPMENT.md#linux-dev-container-issue-1974) |
+| How do I run exactly what the CI PR gate runs, or only part of it? | `python scripts/test.py check` (steps in `scripts/ci_checks.toml`; `--list`, `--only`, `--skip`, `--changed`, `--tier`, `--fail-fast`, pytest args after `--`). The pre-push hook runs it in full; a subset prints `SUBSET RUN`. A test compares the manifest with `validate.yml`. | [§Running everything CI runs](DEVELOPMENT.md#running-everything-ci-runs) |
 | What linting must pass? | The commands CI runs: `tools/validate.py`, `ruff check .` and `ruff format --check .`, each through `uv run --locked --only-group test`. | [§Linting](DEVELOPMENT.md#linting) |
 | Which CI checks must pass to merge to `main`? | Branch protection requires `validate-and-test` and `ha-real` (both in `validate.yml`) and `validate` (Hassfest). | [§CI](DEVELOPMENT.md#ci) |
 | How do I run the real-Home-Assistant tier, build the house fixture, prove a test fails without the fix, or update snapshots? | `python scripts/test.py ha` (WSL on Windows). Use the `make_house` fixture in `tests_ha/house/`. `scripts/revert_proof.py` proves an escaped-bug test fails on the pre-fix commit. | [Real-HA tier](DEVELOPMENT.md#real-ha-tier-the-house-markers-revert-proof-snapshots-step-2-issue-1127) |
+| How do I test a device that misbehaves (late echo, ignored mode, rounded setpoint, fan that ignores off)? | Use a named device profile: `device_profiles` in a scenario, `apply_to_fake_hass(...)` in a unit test, `build_house(device_profiles=[...])` in real HA. A device-quirk fix must add or extend a profile and a test that uses it; CI checks the `device-quirk` tag (`--tag device-quirk`) in `fix_history.jsonl`. | [Sim harness spec, Device profiles](sim-harness-spec.md#device-profiles-one-name-for-how-a-device-misbehaves-issue-1973) |
 | How do I run the simulator and its goldens? | `python tools/simulate.py` drives the real `AutomationEngine` (single-engine harness, #236). Goldens are locked by `MANIFEST.json`, and only `--sign` after human review changes them. | [§Simulator](DEVELOPMENT.md#simulator) |
+| How do I test time zones and Celsius, and what do I do when a time-zone or unit bug is found? | Mark the test `@pytest.mark.tz_sensitive` or `unit_sensitive`; PRs run the marked tests in 7 zone/unit combinations (`tz-matrix`), a nightly runs the whole unit tier in 3 and the goldens on a Celsius install. Set `TZ`, `CA_TEST_HA_TZ` and `CA_TEST_TEMP_UNIT=F\|C` to reproduce one locally. Issue #1970. | [§Time zones and units](DEVELOPMENT.md#time-zones-and-units-issue-1970) |
 | How do I check that background work cannot freeze Home Assistant? | Classify every new executor job in `tests/test_executor_job_registry_1728.py`. Run the loop-lag test with `python3 scripts/test.py ha tests_ha/test_loop_responsiveness_1728.py -n 0 -s -o log_level=WARNING`. Run `python tools/simulate.py --generate 5 --seeds 1 --perf-report` for the CPU report. Issue #1728. | [§Freeze guards](DEVELOPMENT.md#freeze-guards-issue-1728) |
 | What does the nightly run, and how do I hear about a failure? | It runs fresh-seed generated days (P1-P7 in four parallel shards, then P8) and the full real-HA tier. Each seed prints its timing and `peak_rss`. When any job fails, `report-failure` files an issue for that failure (label `nightly-failure`; a repeat of the same failure comments on it), and `nightly-autofix.yml` has Claude diagnose it (it reads only the owner's and the nightly bot's text, #1760) and, when it can show a fix, open a draft PR for review. | [§Nightly](DEVELOPMENT.md#nightly) |
 | Where do the README's test badges come from? | `badges.yml` runs both tiers with coverage and JUnit XML once a day (07:37 UTC) and by hand; `tools/badges.py` turns the reports and the real-HA ledger into shields.io endpoint JSON on the `badges` branch. The nightly badge is GitHub's workflow status. Issue #1343. | [§Test badges](DEVELOPMENT.md#test-badges) |
 | How do I keep a module's coverage from failing the coverage ratchet? | CI job `coverage` combines both tiers' coverage and fails when a module drops below its floor in `tools/coverage_floors.json` (or a new module is under 95 %). Raise floors with `python tools/coverage_ratchet.py update reports/coverage.json`. Issue #1644. | [§Coverage and typing ratchets](DEVELOPMENT.md#coverage-and-typing-ratchets) |
 | How do I pass the strict-typing check? | CI job `typing` runs strict mypy (Home Assistant's settings, `[tool.mypy]`); modules in `.strict-typing` must stay clean, newly clean and new modules must be listed. Run `uv run --locked --only-group test-ha python tools/typing_ratchet.py [--update]`. Issue #1645. | [§Coverage and typing ratchets](DEVELOPMENT.md#coverage-and-typing-ratchets) |
+| How do I find out whether the tests would notice a wrong decision in `automation.py` or `classifier.py`, and what do I do about a surviving mutant? | `mutation.yml` runs weekly (Sunday 02:11 UTC): `classifier.py` in full, `automation.py` in 74 fixed slices of at most about 1,000 source lines, 8 a week (every function within 10 weeks, functions changed in the last 7 days first). A *surviving mutant* is a changed decision no test noticed: add the missing assertion, or, only if no input can tell the two apart, waive it in `tools/mutation_waivers.json` with a reason (`tools/mutation_ratchet.py waive`). Report only until `tools/mutation_floors.json` has `"enforce": true`. Linux only; locally `py -3 scripts/devenv.py run -- python tools/mutation_run.py --module classifier`. Issue #1972. | [§Mutation testing](DEVELOPMENT.md#mutation-testing) |
 | What must a PR carry besides code? | A version bump in `const.py` and `manifest.json`, a `CHANGELOG.md` entry and a `fix_history.jsonl` entry added with `tools/add_fix_entry.py`. `tests/test_version_sync.py` checks that the two versions match. | [§Before Submitting Changes](DEVELOPMENT.md#before-submitting-changes) |
 | What is the correct sequence for adding a new module? | Create the module in `custom_components/climate_advisor/` and a matching `tests/test_<module>.py`. Add any new HA submodule to `_HA_MODULES` in `tools/sim_harness/ha_stubs.py`, then run the full unit tier. | [§Adding a New Module](DEVELOPMENT.md#adding-a-new-module) |
 
@@ -45,6 +50,50 @@ run: `.venv-test` and `.venv-test-ha` (on Windows, `~/.cache/climate-advisor/ven
 The `test` group includes `orjson` (Issue #1730): the integration's large stores use `store_json.py`, and Home Assistant core pins orjson in production, but the stubbed unit tier and `tools/simulate.py` (which run under `.venv-test`) need it named. An older `.venv-test` without it fails on import; refresh it.
 
 After editing dependencies, run `uv lock` and commit `uv.lock`. CI and `scripts/test.py` both use `--locked`.
+
+## Linux dev container (Issue #1974)
+
+`scripts/devenv.py` (standard library only, `py -3` on Windows) launches a Docker image built from `dev_tools/devenv/`
+(only that directory is the build context; nothing from the repo, no credentials, no `~/.ssh` goes in). The image matches
+the CI runner: Ubuntu 24.04, uv, Python from `.python-version`, Node 22.12.0 from nodejs.org (SHA-256 checked), gitleaks
+(version and SHA-256 as in `validate.yml`), Google Chrome stable, git, build tools and a non-root user. Every pin is in
+`dev_tools/devenv/versions.conf` and `tests/test_devenv_1974.py` fails if Node, gitleaks, playwright-core or any workflow
+uv version drift from the workflows. The workflows' `setup-uv` has no version input (latest), so the image pins one.
+
+| Command | What it does |
+|---|---|
+| `build [--no-cache]` | Builds `ca-devenv:<content-hash>` (and `latest`). `run` and `shell` build it when it is missing. |
+| `run [--bind] [--memory 4g] -- <cmd...>` | Throwaway container (`--rm`) on a fresh copy of the checkout at `/work` (snapshot mode, the default); `--bind` mounts the live checkout instead. `python scripts/test.py unit` and `... ha` work as on CI. |
+| `shell [--snapshot]` | Interactive bash in the same container, on the live checkout by default so edits are kept. |
+| `clean [--all] --yes` | Removes only volumes and images labelled `ca.devenv=1` with a `ca-devenv` name: this checkout's venv and snapshot volumes (`--all`: every checkout's, the shared cache and the images). Without `--yes` it lists. |
+| `--repo PATH` | Use another checkout or worktree (the script from one checkout can drive another). |
+
+How it works:
+
+- **Git in a worktree.** A worktree's `.git` file holds a host path (`gitdir: C:/.../.git/worktrees/<name>`). The launcher
+  mounts the common git directory read-only at `/ca-git-common` and mounts a generated `.git` file (`gitdir: /ca-git-common/worktrees/<name>`)
+  over `/work/.git` (a main checkout's `.git` directory is mounted read-only at `/work/.git`; with `--snapshot` also at `/src/.git`).
+  So `/work` is an ordinary checkout in every mode and tools find the repository and its `.gitignore` by walking up (ruff, for
+  one, otherwise walks the venv volumes). No `GIT_DIR`, `GIT_WORK_TREE` or `GIT_CONFIG_*` variable is set: a git that a test starts
+  in its own temporary repository must not be pointed at the real, read-only one. `safe.directory`, `core.filemode=false` and the
+  host's `core.autocrlf` come from a generated, mounted `~/.gitconfig`. No host file is edited.
+- **Snapshot mode (the `run` default) is a fresh copy every run** (like a CI checkout: stale ignored files such as `.pytest_cache` or `reports/` do not
+  carry over), and strips CR from the copied `*.sh` files, so a Windows working copy that is not yet renormalized still runs them.
+  The bind mount (`run --bind`, `shell`) cannot do that; there, renormalize (`git add --renormalize .`) or those scripts fail with `$'\r': command not found`.
+- **Venvs and caches.** `scripts/test.py` puts its venvs at `<repo>/.venv-test` and `<repo>/.venv-test-ha`; a named volume is
+  mounted over each, per checkout (`ca-devenv-<id>-venv-test[-ha]`). The uv, npm, pytest, ruff and mypy caches and Python's
+  `__pycache__` share one volume (`ca-devenv-cache`).
+- **Environment.** Only `CA_*` (except host-path knobs such as `CA_COMPONENT_ROOT`), `TZ`, `CI`, `PYTHONHASHSEED`,
+  `COVERAGE_FILE`, `NO_COLOR` and `FORCE_COLOR` are forwarded, by name. `CA_HA_WORKERS` and `CA_UNIT_WORKERS` default to 2.
+- **Secrets.** `.deploy.env`, `.env` and `tools/.env` are masked with an empty file wherever the checkout is mounted (`/work`,
+  or `/src` with `--snapshot`); `--snapshot` copies only tracked and untracked-not-ignored files.
+- **Memory.** Each container has `--memory` (default 4g, `CA_DEVENV_MEMORY`) with swap off. Run one suite at a time.
+- **Browser and Node checks, secret scan** (exactly as `validate.yml`): `run -- bash -c 'for t in i18n_runtime i18n_conformance i18n_dashboard learning_display_1775 emitter_display_1775 engine_views_1775 engine_name_f6 rooms_panel_1353 scorecard_without_v3_1904 analysis_redesign warn_icon_1928 rooms_card_1930 rooms_view_1930; do node tests/$t.mjs; done'`,
+  `run -- ca-browser-checks` and `run -- gitleaks dir . --config .gitleaks.toml --redact --no-banner --exit-code 1`.
+- **Mutation testing** (#1972): mutmut needs Linux `fork`, so `run -- uvx mutmut ...` is the way to run it locally on Windows (it installs and imports in the image; it needs the `[mutmut]` configuration of #1972 before any command works).
+- **Secret scan:** run it before the tests. The real-HA tier writes JSON fixtures to `.pytest_cache/realha/` (gitignored) that the scan flags as a generic key; CI scans a fresh checkout, so remove that folder if you scan afterwards.
+- **Timing probes need snapshot mode.** `tests_ha/test_loop_responsiveness_1728.py` measures event-loop lag; on the live bind mount (slow file system calls) it failed 4 of 8, in snapshot mode all 8 passed. Do not use `--bind` for it.
+- **Measured (Docker Desktop, 22 CPUs, 2 workers, 4 GB cap):** unit slice `CA_UNIT_SHARD=1/10` (2512 tests) 319 s on the bind mount, 263 s in snapshot mode (copy included); the copy itself is about 23 s per run (a do-nothing command: 4 s with `--bind`, 27 s in snapshot mode); peak container memory 1.7 GB (unit) and 1.4 GB (real-HA).
 
 ## Running Tests
 
@@ -188,6 +237,58 @@ python tools/simulate.py --generate 5 --seeds 1 --perf-report out.json --perf-li
 ```
 
 It prints a table at the end of the run and writes JSON. The tables are executor jobs (thread CPU, flagged over 500 ms), loop callbacks (flagged over 10 ms, highlighted over 20 ms), scheduler tasks and worker jobs. GC pauses are excluded. `--perf-lines` also counts lines run in a few hot functions (slower). The probe defers GC, so with `--perf-report` the run's `peak_rss` reads about 300 MB high: read memory from a run without it. The nightly `generated-days` shards each upload their file as the `perf-report-<shard>` artifact. See the [Sim Harness Brief](sim-harness-brief.md#perf-probe-report-only-issue-1728).
+
+
+## Running everything CI runs
+
+Issue #1971. `python scripts/test.py check` (`scripts/ci_check.py`) runs the CI pull-request gate locally, in CI's order:
+`validate`, `ruff-check`, `ruff-format`, `gitleaks`, `i18n-node`, `browser-node` (the `lint` job), then `simulate-integrity`
+(the pre-commit hook; no CI twin), `unit`, `isolated`, `ha`, `coverage` (combines the unit and ha data like the `coverage`
+job, then `tools/coverage_ratchet.py check`) and `typing`.
+
+- **One source of truth:** `scripts/ci_checks.toml` lists each step (argv lists, the CI job it mirrors, the tools it
+  needs, the pinned tool versions). `tests/test_ci_checks_manifest_1971.py` parses `.github/workflows/validate.yml` and
+  fails when a PR-gate job has a check the manifest lacks (or the reverse), when the `node tests/...` lists differ, or
+  when the gitleaks, Node or playwright-core pins differ. CI-only plumbing (checkout, setup-uv, setup-node, artifact
+  upload/download, the dependency-sync steps) is allowlisted in that test, each with its reason. Adding a CI check means
+  adding it to the manifest in the same PR.
+- **Pre-push** runs the whole `check` (hook id `ci-check`); commits keep the quick hooks. CI always runs everything.
+- **Missing tools fail** the step with an install hint; Node and gitleaks versions that differ from CI's only warn.
+- **gitleaks** scans a copy of the files git would commit (tracked plus untracked, not ignored; `scripts/ci_gitleaks.py`), the files CI's fresh checkout holds, not git-ignored ones such as `.deploy.env` or `reports/`.
+- **Subsets** (`--only`, `--skip`, `--changed`, `--tier`, pytest args after `--`) print `SUBSET RUN — not equivalent to
+  CI`. A run of part of the suite leaves out the coverage step and the coverage flags, and says so.
+- No shell is used: every step is an argv list. Windows and Linux are both supported; on Windows the real-HA tier uses
+  WSL (or run the whole check in the dev container: `py -3 scripts/devenv.py run -- python scripts/test.py check`).
+## Time zones and units (Issue #1970)
+
+Most tests run with Home Assistant in UTC and Fahrenheit, which hides bugs that only a household elsewhere sees. Three
+settings change that; unset, every run is exactly as before. The single list of combinations is `tools/tz_unit_matrix.py`
+(each row says why it is there); `tests/test_tz_unit_matrix_1970.py` fails when it and the workflows disagree.
+
+| Setting | Effect |
+|---|---|
+| `TZ` | The host (libc) clock zone. Windows cannot change it; use the dev container. |
+| `CA_TEST_HA_TZ` | Home Assistant's configured zone: the stub `dt_util` in the unit tier (`tools/sim_harness/ha_stubs.py`) and `make_house` in `tests_ha`. |
+| `CA_TEST_TEMP_UNIT` (`F` or `C`) | The default `temp_unit` and unit system of the unit-tier fixtures (`ca_temp_unit`, `ca_ha_unit_system`) and of `make_house`. A test that pins a unit or zone keeps its pin. |
+
+`python scripts/test.py unit -m tz_sensitive` runs the marked subset; each run prints its combination in the header.
+
+- **PR (`validate.yml`, job `tz-matrix`)**: the marked tests of both tiers in 7 combinations: Home Assistant in Chicago
+  (northern clock change) and in Auckland (southern, opposite dates) on a UTC host, Chicago on both clocks, Kolkata
+  (+5:30, no clock change) on both, Lord Howe (30-minute clock change) under a Chicago host, Kiritimati (+14, date line)
+  on both, and one Celsius run.
+- **Nightly (`nightly-tz-unit.yml`)**: the full unit tier in 3 combinations (one Celsius), plus every golden scenario on a
+  Celsius install (`python tools/simulate.py --unit celsius`; the harness converts at the thermostat boundary and no golden
+  file changes; text, temperatures and setpoints are judged by meaning in the install's unit, `tools/sim_harness/celsius_judging.py`). Scenarios whose assertions cannot be judged in Celsius are listed in
+  `tools/sim_harness/celsius_replay.py::NOT_COMPARABLE_IN_CELSIUS` (empty since #1976), printed as not comparable and never counted as passes;
+the list only falls. A scenario whose own `temp_unit` is already Celsius (every generated household) states its numbers in
+  thermostat units and is never converted again. The run is skipped, successfully, when `main` has not moved since the last successful run
+  (`tools/nightly_skip_check.py`); a manual run always runs. A failure files a `nightly-failure` issue naming the
+  combination and `nightly-autofix.yml` diagnoses it.
+- **Self-improving**: a fix for a time-zone or unit problem is recorded with `python tools/add_fix_entry.py ... --tag timezone`
+  (or `--tag unit-system`); `tools/check_fix_markers.py` (lint job) fails when a tagged fix has no test that names its issue
+  and carries `tz_sensitive` / `unit_sensitive`. When the nightly finds a failure that exists only in some combination:
+  fix it, mark the test, and add the combination to the PR matrix (`PR_MATRIX` and the `tz-matrix` job).
 
 ## Simulator
 
@@ -459,6 +560,69 @@ the real-HA environment because mypy has to see the real Home Assistant (in `tes
 the package is listed in `.strict-typing` and that the list names nothing that does not exist, so a new module that is
 not added fails the unit tests at once. Write new code fully annotated (no bare `Any` returns, no untyped defs) and run
 the ratchet locally before pushing.
+
+## Mutation testing
+
+Issue #1972. Line and branch coverage show that the tests *ran* the code, not that they would *fail* if it were wrong
+(the point of the "never mirror the logic under test" rule, Issue #434). Mutation testing measures that for the two
+modules that make the decisions, `classifier.py` and `automation.py`: [mutmut](https://github.com/boxed/mutmut) 3 changes
+one operator, constant or call in a function (a *mutant*) and re-runs the unit tests that cover that function. A test
+failure means the mutant is *caught*; a pass means it *survived*: a wrong decision the tests would let through.
+
+**What runs, weekly** (`.github/workflows/mutation.yml`, Sunday 02:11 UTC, or by hand: Actions -> Weekly mutation
+testing -> Run workflow). The choice is `tools/mutation_plan.py`, a pure function of the date and the git history (no
+stored state):
+
+| Job | Functions | When |
+|---|---|---|
+| `classifier` | all of `classifier.py` (about 320 mutants) | every week |
+| `automation-sNN` | `automation.py` is cut into 74 fixed slices: a function's slice is `sha256(name) mod 74`, so it never moves when other code changes. Week `w` (whole weeks since 2026-01-05) runs the 8 slices starting at `8w` (mod 74), as a matrix of 8 jobs | eight slices a week: **every function is mutated within 10 weeks**; 58-974 source lines per slice, average 330 (`python tools/mutation_plan.py rotation`) |
+| `automation-changed` | the functions whose code (compared as syntax trees) differs from the last commit at least 7 days old, plus new ones; up to 1,000 source lines, smallest first (the rest wait for the rotation) | every week there is a change; they are the first thing checked |
+
+Each job is its own runner (limit 300 minutes of the hosted 360). Sizing: about 11 s per mutant with one child process and about 1.3 mutants per source line, so a job capped at 1,000 source lines needs about 238 minutes with one child and about 80 with the three the workflow uses. A weekly run is at most 10 jobs (8 slices, the changed functions, `classifier`). It runs only the unit-test files that import its
+module (`tools/mutation_tests.py` computes them, so a new test that imports `classifier` joins by itself), minus the
+files in `tools/mutation_tests.json` that cannot run against a mutated tree, each with its reason: tests that read the
+production source as text, and the golden/pending scenario runners. A guard test fails if an excluded file is still
+selected or an exclusion no longer matches anything. mutmut first runs those files once to record which tests cover
+which function, then runs per mutant only the tests that cover that function; the real-HA tier is not part of it.
+mutmut makes every mutant of a file before it runs any, which does not fit in memory for the whole of `automation.py`, so
+`tools/mutation_plan.py prepare` switches off (`# pragma: no mutate block`) every function the job does not own, in the
+job's throwaway checkout; `mutation_run.py` puts the file back afterwards. A mutant that hangs is stopped after
+(seconds its covering tests took + 5) x 1 x 2 CPU seconds (`timeout_multiplier`/`timeout_constant` in `setup.cfg`).
+`slice=all` on a manual run plans all 74 slices at once, the quickest way to a baseline.
+
+**Report first, then ratchet.** Each run writes the step summary and the `mutation-report` artifact: catch rate per unit
+(`classifier.py`, `automation.py#NN`, `automation.py` for the changed job), and the surviving mutants grouped by
+function. The catch rate is caught / (caught + survived + no tests + suspicious), less waived mutants. Until
+`tools/mutation_floors.json` says `"enforce": true` the run only reports. To switch on the ratchet:
+
+1. Run one full rotation: dispatch the workflow with `slice=all` (or collect ten weekly `mutation-result-*` artifacts).
+2. `python tools/mutation_ratchet.py update mutation-result-*.json` records a floor for each unit (it only raises floors).
+3. `python tools/mutation_ratchet.py status` lists units without a floor; `python tools/mutation_ratchet.py enable`
+   turns enforcement on once every unit has one. Later, `update` raises floors the same way.
+
+From then on a unit more than `tolerance` (1.0) points below its floor fails the run, as does a job that does not
+finish (timeout; while enforcement is off a timeout or cancellation goes to the step summary and files no issue), a stale waiver, and a changed `ROTATION_SLICES`. `"enforce_changed": true` additionally fails an
+unwaived surviving mutant in a changed function. A failure files a `nightly-failure` issue with `MUTATION-FAIL` lines
+(see below) which `nightly-autofix.yml` diagnoses like a nightly failure: each survivor becomes a missing-assertion
+test or a waiver.
+
+**Waivers** (`tools/mutation_waivers.json`) are for *equivalent* mutants only: the changed code behaves the same, so no
+test could tell. Each entry has the mutant's name, the hash of its function's syntax tree when it was judged, and a
+reason. A waiver whose mutant is now caught, no longer exists or whose function changed, or whose function was
+deleted, fails the run ("stale"), like the nightly and real-HA ledgers. Add one with
+`python tools/mutation_ratchet.py waive <mutation-result-*.json> <mutant name> --reason "..."`. Never waive a mutant
+a test could catch; write the assertion (in the occupant's terms, never a copy of the code under test).
+
+**Locally.** mutmut needs `os.fork`: Linux only (CI, or the dev container), not native Windows.
+`python tools/mutation_run.py [--module classifier|automation] [--slice N] [--job ID]` does exactly what the workflow
+does (plan, `mutmut run` on the job's mutant globs, collect, check); from Windows run it in the dev container:
+`py -3 scripts/devenv.py run -- python tools/mutation_run.py --module classifier`. Install with
+`uv sync --locked --only-group mutation` (the unit-test dependencies plus mutmut). `mutmut show <mutant name>` prints
+what a mutant changed; `mutmut results` lists the survivors. Settings are `setup.cfg` `[mutmut]` (which files are
+mutated; `tools/`, `docs/`, `scripts/` and so on are copied into `mutants/` so the stubbed Home Assistant and the
+tests that read repository files work). The unit tests of the planning, floors and waiver logic
+(`tests/test_mutation_testing_1972.py`) run in the normal unit tier.
 
 ## Common Workflows
 

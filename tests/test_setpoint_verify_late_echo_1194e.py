@@ -19,6 +19,7 @@ import pytest
 from custom_components.climate_advisor.const import OWN_WRITE_ECHO_WINDOW_S
 from custom_components.climate_advisor.own_write_echo import OwnSetpointWrite, outstanding_own_write
 from tests.test_remote_offset_gates_1194b import DIRECTIONS, FAN_MODES, FakeState, Night
+from tools.sim_harness.device_profiles import apply_to_fake_hass
 
 HEAT_AND_COOL = ["heat", "cool"]
 
@@ -62,7 +63,7 @@ class TestLateEcho:
     @pytest.mark.parametrize("echo_s", [45, 110])
     def test_a_late_echo_is_not_a_rejection(self, fan_mode, direction, echo_s):
         n = _night(fan_mode, direction)
-        n.fh.set_echo_delay(n.ce, echo_s)
+        apply_to_fake_hass(n.fh, n.ce, {"profile": "cloud_late_echo", "echo_delay_s": echo_s})
         mark = len(n.sp_writes())
         new = _write(n)
         n.wait(12)
@@ -77,7 +78,7 @@ class TestLateEcho:
 
     def test_no_echo_within_the_window_is_a_rejection(self, fan_mode, direction):
         n = _night(fan_mode, direction)
-        n.fh.set_echo_delay(n.ce, 100_000)  # never answers
+        apply_to_fake_hass(n.fh, n.ce, {"profile": "cloud_late_echo", "echo_delay_s": 100_000})  # never answers
         start = n.sch.now()
         _write(n)
         n.wait(int(OWN_WRITE_ECHO_WINDOW_S) - 30)
@@ -91,7 +92,7 @@ class TestLateEcho:
     def test_a_different_value_is_a_rejection_at_once(self, fan_mode, direction):
         """The thermostat answered, with something else (clamped to its own limit): no waiting for an echo."""
         n = _night(fan_mode, direction)
-        n.fh.set_echo_delay(n.ce, 100_000)
+        apply_to_fake_hass(n.fh, n.ce, {"profile": "cloud_late_echo", "echo_delay_s": 100_000})
         new = _write(n)
         clamped = new + n.d["sign"] * 0.5 * 4  # 2 F off what CA wrote, and not the value it had before
         cs = n.fh.states.get(n.ce)

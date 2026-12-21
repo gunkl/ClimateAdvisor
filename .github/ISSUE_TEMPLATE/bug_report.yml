@@ -89,5 +89,6 @@ body:
     attributes:
       label: Checks
       options:
+        - label: This is caused by how a specific device behaves (a thermostat, fan or sensor), not by Climate Advisor's own logic. The maintainers will label it `device-quirk` and the fix gets a test that uses a named device profile.
         - label: I checked the scope facts (claude.md) and the closed wontfix issues for this behaviour.
           required: true

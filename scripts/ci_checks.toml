@@ -1,0 +1,227 @@
+# The checks the pull-request gate runs, in the order `python scripts/test.py check` runs them (Issue #1971).
+#
+# One source of truth for what "everything CI runs" means locally. tests/test_ci_checks_manifest_1971.py compares this
+# file with .github/workflows/validate.yml and fails when they disagree, so neither can drift without the other.
+#
+# Per step:
+#   name         what --only / --skip / --list call it
+#   ci_job       the validate.yml job whose steps this mirrors (the test checks the job exists and runs it)
+#   ci_contains  strings that must all appear in that job's `run:` text; default: each command, joined with spaces
+#   local_only   true when CI has no matching step (then `reason` says why)
+#   commands     argv lists, run in order, no shell. Placeholders: {py} this Python, {uv} the uv command prefix,
+#                {chrome} the Chrome binary, {pw_modules} the playwright-core node_modules directory
+#   setup        argv lists run before `commands` (not compared with CI)
+#   env          extra environment (placeholders allowed)
+#   requires     tools that must exist locally; a missing one FAILS the step with install instructions
+#   venv         UV_PROJECT_ENVIRONMENT for uv commands (scripts/test.py gives each tier its own environment)
+#   pytest       true: a pytest step (gets the pass-through pytest args, --tier and --changed targets)
+#   full_suite_only  true: meaningless for a run of part of the suite, so left out of such runs (and said so)
+#   needs_data   files a step reads that earlier steps write (a missing one fails with a hint)
+
+[tools]
+# Pinned like CI pins them. A different local version is reported as a warning; a missing tool fails the step.
+node = "22.12.0"          # ICU 76.1: tests/i18n_conformance.mjs compares rendered text with this release's data
+gitleaks = "8.30.1"       # the pre-commit hook's rev and the workflow's GITLEAKS_VERSION must agree too
+playwright_core = "1.57.0"
+
+[[step]]
+name = "validate"
+ci_job = "lint"
+requires = ["uv"]
+venv = ".venv-test"
+commands = [["{uv}", "run", "--locked", "--only-group", "test", "python", "tools/validate.py"]]
+
+[[step]]
+name = "device-quirk-check"
+ci_job = "lint"
+requires = ["uv"]
+venv = ".venv-test"
+commands = [["{uv}", "run", "--locked", "--only-group", "test", "python", "tools/check_device_quirk_tests.py"]]
+
+[[step]]
+name = "ruff-check"
+ci_job = "lint"
+requires = ["uv"]
+venv = ".venv-test"
+commands = [["{uv}", "run", "--locked", "--only-group", "test", "ruff", "check", "."]]
+
+[[step]]
+name = "fix-markers-check"
+ci_job = "lint"
+requires = ["uv"]
+venv = ".venv-test"
+commands = [["{uv}", "run", "--locked", "--only-group", "test", "python", "tools/check_fix_markers.py"]]
+
+[[step]]
+name = "ruff-format"
+ci_job = "lint"
+requires = ["uv"]
+venv = ".venv-test"
+commands = [["{uv}", "run", "--locked", "--only-group", "test", "ruff", "format", "--check", "."]]
+
+[[step]]
+name = "gitleaks"
+ci_job = "lint"
+requires = ["gitleaks"]
+ci_contains = ['"$RUNNER_TEMP/gitleaks" dir . --config .gitleaks.toml --redact --no-banner --exit-code 1']
+# Locally the same command runs over a copy of the files git would commit (scripts/ci_gitleaks.py): CI's fresh
+# checkout has no git-ignored files (.deploy.env, reports/, virtual environments), a working tree does.
+commands = [["{py}", "scripts/ci_gitleaks.py", "--config", ".gitleaks.toml"]]
+
+[[step]]
+name = "i18n-node"
+ci_job = "lint"
+requires = ["node"]
+commands = [
+  ["node", "tests/i18n_runtime.mjs"],
+  ["node", "tests/i18n_conformance.mjs"],
+  ["node", "tests/i18n_dashboard.mjs"],
+  ["node", "tests/learning_display_1775.mjs"],
+  ["node", "tests/emitter_display_1775.mjs"],
+  ["node", "tests/engine_views_1775.mjs"],
+  ["node", "tests/engine_name_f6.mjs"],
+  ["node", "tests/rooms_panel_1353.mjs"],
+  ["node", "tests/scorecard_without_v3_1904.mjs"],
+  ["node", "tests/analysis_redesign.mjs"],
+  ["node", "tests/warn_icon_1928.mjs"],
+  ["node", "tests/rooms_card_1930.mjs"],
+  ["node", "tests/rooms_view_1930.mjs"],
+]
+
+[[step]]
+name = "browser-node"
+ci_job = "lint"
+requires = ["node", "npm", "chrome"]
+ci_contains = [
+  "playwright-core@1.57.0",
+  "node tests/rooms_tooltip_1930.cjs",
+  "node tests/page_versions_1934.cjs",
+  "node tests/status_card_links_1939.cjs",
+]
+setup = [["npm", "install", "--prefix", "{pw_prefix}", "--no-save", "--no-audit", "--no-fund", "playwright-core@1.57.0"]]
+env = { CA_CHROME = "{chrome}", NODE_PATH = "{pw_modules}" }
+commands = [
+  ["node", "tests/rooms_tooltip_1930.cjs"],
+  ["node", "tests/page_versions_1934.cjs"],
+  ["node", "tests/status_card_links_1939.cjs"],
+]
+
+[[step]]
+name = "simulate-integrity"
+local_only = true
+reason = "the pre-commit hook of the same name; CI's unit tier covers the signed scenarios through the simulator tests"
+requires = ["uv"]
+venv = ".venv-test"
+commands = [["{uv}", "run", "--locked", "--only-group", "test", "python", "tools/simulate.py", "--check-integrity"]]
+
+[[step]]
+name = "unit"
+ci_job = "unit"
+requires = ["uv"]
+pytest = true
+ci_contains = ["scripts/test.py unit", "--cov=custom_components/climate_advisor", "--cov-branch"]
+env = { COVERAGE_FILE = "reports/coverage.unit" }
+commands = [["{py}", "scripts/test.py", "unit", "--cov=custom_components/climate_advisor", "--cov-branch", "--cov-report="]]
+
+# Issue #1970: one step per tz-matrix row (tools/tz_unit_matrix.py PR_MATRIX). The host zone only takes effect on
+# Linux or macOS (Python cannot change the Windows clock zone); run `check` in the dev container for a faithful run.
+[[step]]
+name = "tz-matrix-1"
+ci_job = "tz-matrix"
+requires = ["uv"]
+full_suite_only = true
+ci_contains = ["scripts/test.py unit -m", "scripts/test.py ha -m"]
+env = { TZ = "UTC", CA_TEST_HA_TZ = "America/Chicago", CA_TEST_TEMP_UNIT = "F" }
+commands = [["{py}", "scripts/test.py", "unit", "-m", "tz_sensitive"], ["{py}", "scripts/test.py", "ha", "-m", "tz_sensitive"]]  # utc-host-chicago-ha
+
+[[step]]
+name = "tz-matrix-2"
+ci_job = "tz-matrix"
+requires = ["uv"]
+full_suite_only = true
+ci_contains = ["scripts/test.py unit -m", "scripts/test.py ha -m"]
+env = { TZ = "America/Chicago", CA_TEST_HA_TZ = "America/Chicago", CA_TEST_TEMP_UNIT = "F" }
+commands = [["{py}", "scripts/test.py", "unit", "-m", "tz_sensitive"], ["{py}", "scripts/test.py", "ha", "-m", "tz_sensitive"]]  # chicago-chicago
+
+[[step]]
+name = "tz-matrix-3"
+ci_job = "tz-matrix"
+requires = ["uv"]
+full_suite_only = true
+ci_contains = ["scripts/test.py unit -m", "scripts/test.py ha -m"]
+env = { TZ = "UTC", CA_TEST_HA_TZ = "Pacific/Auckland", CA_TEST_TEMP_UNIT = "F" }
+commands = [["{py}", "scripts/test.py", "unit", "-m", "tz_sensitive"], ["{py}", "scripts/test.py", "ha", "-m", "tz_sensitive"]]  # utc-host-auckland-ha
+
+[[step]]
+name = "tz-matrix-4"
+ci_job = "tz-matrix"
+requires = ["uv"]
+full_suite_only = true
+ci_contains = ["scripts/test.py unit -m", "scripts/test.py ha -m"]
+env = { TZ = "Asia/Kolkata", CA_TEST_HA_TZ = "Asia/Kolkata", CA_TEST_TEMP_UNIT = "F" }
+commands = [["{py}", "scripts/test.py", "unit", "-m", "tz_sensitive"], ["{py}", "scripts/test.py", "ha", "-m", "tz_sensitive"]]  # kolkata-kolkata
+
+[[step]]
+name = "tz-matrix-5"
+ci_job = "tz-matrix"
+requires = ["uv"]
+full_suite_only = true
+ci_contains = ["scripts/test.py unit -m", "scripts/test.py ha -m"]
+env = { TZ = "America/Chicago", CA_TEST_HA_TZ = "Australia/Lord_Howe", CA_TEST_TEMP_UNIT = "F" }
+commands = [["{py}", "scripts/test.py", "unit", "-m", "tz_sensitive"], ["{py}", "scripts/test.py", "ha", "-m", "tz_sensitive"]]  # chicago-host-lord-howe-ha
+
+[[step]]
+name = "tz-matrix-6"
+ci_job = "tz-matrix"
+requires = ["uv"]
+full_suite_only = true
+ci_contains = ["scripts/test.py unit -m", "scripts/test.py ha -m"]
+env = { TZ = "Pacific/Kiritimati", CA_TEST_HA_TZ = "Pacific/Kiritimati", CA_TEST_TEMP_UNIT = "F" }
+commands = [["{py}", "scripts/test.py", "unit", "-m", "tz_sensitive"], ["{py}", "scripts/test.py", "ha", "-m", "tz_sensitive"]]  # kiritimati-kiritimati
+
+[[step]]
+name = "tz-matrix-7"
+ci_job = "tz-matrix"
+requires = ["uv"]
+full_suite_only = true
+ci_contains = ["scripts/test.py unit -m", "scripts/test.py ha -m"]
+env = { TZ = "UTC", CA_TEST_HA_TZ = "UTC", CA_TEST_TEMP_UNIT = "C" }
+commands = [["{py}", "scripts/test.py", "unit", "-m", "unit_sensitive or tz_sensitive"], ["{py}", "scripts/test.py", "ha", "-m", "unit_sensitive or tz_sensitive"]]  # celsius
+
+[[step]]
+name = "isolated"
+ci_job = "isolated"
+requires = ["uv", "git"]
+ci_contains = ["scripts/test_changed_isolated.py", "--strict"]
+commands = [["{py}", "scripts/test_changed_isolated.py", "--base", "{base}", "--strict"]]
+
+[[step]]
+name = "ha"
+ci_job = "ha-slice"
+requires = ["uv"]
+pytest = true
+ci_contains = ["scripts/test.py ha", "--cov=custom_components/climate_advisor", "--cov-branch"]
+env = { COVERAGE_FILE = "reports/coverage.ha" }
+commands = [["{py}", "scripts/test.py", "ha", "--cov=custom_components/climate_advisor", "--cov-branch", "--cov-report="]]
+
+[[step]]
+name = "coverage"
+ci_job = "coverage"
+requires = ["uv"]
+venv = ".venv-test"
+full_suite_only = true
+needs_data = ["reports/coverage.unit", "reports/coverage.ha"]
+ci_contains = ["coverage combine", "coverage json", "tools/coverage_ratchet.py check reports/coverage.json"]
+commands = [
+  ["{uv}", "run", "--locked", "--only-group", "test", "coverage", "combine", "--keep", "--data-file=reports/coverage.all", "reports/coverage.unit", "reports/coverage.ha"],
+  ["{uv}", "run", "--locked", "--only-group", "test", "coverage", "json", "--data-file=reports/coverage.all", "-o", "reports/coverage.json"],
+  ["{py}", "tools/coverage_ratchet.py", "check", "reports/coverage.json"],
+]
+
+[[step]]
+name = "typing"
+ci_job = "typing"
+requires = ["uv", "git"]
+venv = ".venv-test-ha"
+ci_contains = ["uv run --locked --only-group test-ha python tools/typing_ratchet.py", "--require-all"]
+commands = [["{uv}", "run", "--locked", "--only-group", "test-ha", "python", "tools/typing_ratchet.py", "--require-all", "--base", "{base}"]]

@@ -25,6 +25,8 @@ from custom_components.climate_advisor.automation import AutomationEngine, Comfo
 from custom_components.climate_advisor.const import CLIMATE_FEATURE_TARGET_TEMP_RANGE
 from custom_components.climate_advisor.override_grace_fsm import OverrideGraceFsmEventKind
 
+pytestmark = pytest.mark.unit_sensitive
+
 _NOW = datetime(2026, 7, 15, 14, 0, 0, tzinfo=UTC)
 
 

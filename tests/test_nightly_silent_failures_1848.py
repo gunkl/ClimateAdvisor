@@ -472,7 +472,15 @@ def test_the_startup_check_is_scheduled_least_privilege_and_starts_no_diagnosis(
     assert wf["concurrency"]["cancel-in-progress"] is False
     assert int(job["steps"][0]["env"]["LOOKBACK_HOURS"]) >= 48  # well over the 6-hour interval
     # the auto-diagnosis starts only from the nightly itself, never from this check
-    assert _AUTOFIX[True]["workflow_run"]["workflows"] == ["Nightly generated days and real-HA tier"]
+    # (Issues #1970 and #1972 added scheduled workflows that file nightly-failure issues the same way;
+    # the startup check itself is never one.)
+    triggers = _AUTOFIX[True]["workflow_run"]["workflows"]
+    assert triggers[0] == "Nightly generated days and real-HA tier"
+    assert set(triggers) <= {
+        "Nightly generated days and real-HA tier",
+        "Weekly mutation testing",
+        "Nightly timezone and unit matrix",
+    }
 
 
 @_SHELL

@@ -37,6 +37,8 @@ from custom_components.climate_advisor.ode_ceiling_guard import (
     decide_ode_ceiling_guard,
 )
 
+pytestmark = pytest.mark.unit_sensitive
+
 _NOW = datetime(2026, 7, 15, 14, 0, 0, tzinfo=UTC)
 _SENT_HEAT = ComfortModeWrite(result=HvacCommandResult.EXECUTED, family="heat", target_f=68.0)
 

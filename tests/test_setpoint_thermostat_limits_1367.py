@@ -16,6 +16,8 @@ import pytest
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.temperature import from_fahrenheit
 
+pytestmark = pytest.mark.unit_sensitive
+
 
 def _engine(attrs: dict | None, unit: str = "fahrenheit") -> AutomationEngine:
     eng = object.__new__(AutomationEngine)

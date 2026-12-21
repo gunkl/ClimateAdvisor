@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import inspect
+import math
 from dataclasses import dataclass, field
 from datetime import datetime
 from types import SimpleNamespace
@@ -37,6 +38,11 @@ QUIRK_SENSI_LIKE = "sensi_like"
 # Issue #1756: a Netatmo-like heat-only valve. ``set_hvac_mode(heat)`` is a boost (the setpoint jumps to 30 C); a
 # ``set_temperature`` is a manual setpoint, reported as ``auto`` holding that setpoint (the mode kwarg is ignored).
 QUIRK_NETATMO_LIKE = "netatmo_like"
+# Issue #1973: the two halves of ``sensi_like`` as quirks of their own (device profiles ``mode_kwarg_ignored`` and
+# ``rejects_setpoint_while_off``), and a switch/fan that ignores its off command (``whf_ignores_off``, #1057/#1200).
+QUIRK_MODE_KWARG_IGNORED = "mode_kwarg_ignored"
+QUIRK_REJECTS_SETPOINT_WHILE_OFF = "rejects_setpoint_while_off"
+QUIRK_IGNORES_OFF = "ignores_off"
 NETATMO_BOOST_F = 86.0  # 30 C
 
 # Issue #1310: the FakeHass thermostat's own start/stop deadband (F), the real-HA sim thermostat's default
@@ -148,6 +154,10 @@ class _FakeServices:
         # (the generator's ToyHouse owns it). Absent = THERMOSTAT_ACTION_DEADBAND_F.
         self._action_deadband: dict[str, float | None] = {}
         self._derived_action: dict[str, str] = {}  # entity_id -> the hvac_action this thermostat last derived
+        # Issue #1973 (device profiles): opt-in, empty by default, so every existing scenario is unchanged.
+        self._setpoint_step: dict[str, float] = {}  # entity_id -> the step the thermostat rounds a setpoint to
+        self._readback_drift: dict[str, tuple[float, float]] = {}  # entity_id -> (offset, delay_s) after each report
+        self._temp_range: dict[str, tuple[float, float]] = {}  # entity_id -> (min_temp, max_temp) it will accept
         self._defer: Any | None = None  # scheduler._schedule, wired by FakeHass.set_scheduler()
 
     def set_action_deadband(self, entity_id: str, deadband: float | None) -> None:
@@ -334,6 +344,43 @@ class _FakeServices:
         else:
             self._mode_echo_delay_s.pop(entity_id, None)
 
+    def set_setpoint_step(self, entity_id: str, step: float | None) -> None:
+        """The thermostat rounds every setpoint it is written to the nearest ``step`` (entity units), e.g. 0.5 C.
+
+        Issue #1973 (``setpoint_quantized``): a device with ``target_temperature_step`` reports the rounded value, so
+        Climate Advisor reads back something other than what it wrote. ``None`` / ``0`` restores exact setpoints.
+        """
+        if step and step > 0:
+            self._setpoint_step[entity_id] = float(step)
+        else:
+            self._setpoint_step.pop(entity_id, None)
+
+    def set_setpoint_drift(self, entity_id: str, offset: float | None, delay_s: float = 30.0) -> None:
+        """After reporting each new setpoint, report it again ``offset`` off ``delay_s`` later (``None`` = off, #1397).
+
+        A HomeKit-like thermostat reports 18.0 C, then a little later 17.9 C, with none of Climate Advisor's Context.
+        """
+        if offset is None or offset == 0:
+            self._readback_drift.pop(entity_id, None)
+        else:
+            self._readback_drift[entity_id] = (float(offset), float(delay_s))
+
+    def set_temp_range(self, entity_id: str, min_temp: float | None, max_temp: float | None = None) -> None:
+        """The thermostat refuses a ``set_temperature`` outside ``[min_temp, max_temp]`` (HA ``temp_out_of_range``).
+
+        Issue #1973 (``rejects_out_of_range``, #1367). Publishes ``min_temp`` / ``max_temp`` attributes as a real
+        climate entity does. A non-blocking call is swallowed (HA logs and drops it); a ``blocking=True`` call raises
+        ``FakeHomeAssistantError``. ``None`` removes the limit.
+        """
+        if min_temp is None or max_temp is None:
+            self._temp_range.pop(entity_id, None)
+            return
+        self._temp_range[entity_id] = (float(min_temp), float(max_temp))
+        existing = self._states.get(entity_id)
+        if existing is not None:
+            existing.attributes["min_temp"] = float(min_temp)
+            existing.attributes["max_temp"] = float(max_temp)
+
     def has_quirk(self, entity_id: Any, quirk: str) -> bool:
         if isinstance(entity_id, list):
             entity_id = entity_id[0] if entity_id else None
@@ -436,10 +483,17 @@ class _FakeServices:
                 result = await result
             if return_response:
                 return result
+        if domain == "climate" and service == "set_temperature" and self._out_of_range(data):
+            if blocking:
+                raise FakeHomeAssistantError("temp_out_of_range: the thermostat refuses that setpoint")
+            return  # non-blocking: HA logs and swallows; state unchanged
         if (
             domain == "climate"
             and service == "set_temperature"
-            and self.has_quirk(data.get("entity_id"), QUIRK_SENSI_LIKE)
+            and (
+                self.has_quirk(data.get("entity_id"), QUIRK_SENSI_LIKE)
+                or self.has_quirk(data.get("entity_id"), QUIRK_REJECTS_SETPOINT_WHILE_OFF)
+            )
         ):
             existing = self._states.get(
                 data["entity_id"] if isinstance(data["entity_id"], str) else data["entity_id"][0]
@@ -457,6 +511,26 @@ class _FakeServices:
             self._defer(delay, lambda _now: self._apply_state_feedback(domain, service, held, context=None))
             return
         self._apply_state_feedback(domain, service, data, context=context)
+
+    def _out_of_range(self, data: dict) -> bool:
+        rng = self._temp_range.get(self._first_entity(data.get("entity_id")) or "")
+        if rng is None:
+            return False
+        return any(
+            data.get(key) is not None and not rng[0] <= float(data[key]) <= rng[1]
+            for key in ("temperature", "target_temp_low", "target_temp_high")
+        )
+
+    def _ignores_mode_kwarg(self, entity_id: Any) -> bool:
+        return any(
+            self.has_quirk(entity_id, q) for q in (QUIRK_SENSI_LIKE, QUIRK_NETATMO_LIKE, QUIRK_MODE_KWARG_IGNORED)
+        )
+
+    def _quantize(self, entity_id: str, value: Any) -> Any:
+        step = self._setpoint_step.get(entity_id)
+        if not step or value is None:
+            return value
+        return round(math.floor(float(value) / step + 0.5) * step, 6)
 
     @staticmethod
     def _first_entity(entity_id: Any) -> str | None:
@@ -498,16 +572,16 @@ class _FakeServices:
                 if _netatmo and state_str == "heat":
                     attrs["temperature"] = NETATMO_BOOST_F  # heat is a boost
             elif service == "set_temperature":
-                if "hvac_mode" in data and not self.has_quirk(entity_id, QUIRK_SENSI_LIKE) and not _netatmo:
+                if "hvac_mode" in data and not self._ignores_mode_kwarg(entity_id):
                     state_str = data["hvac_mode"]
                 if _netatmo and "temperature" in data:
                     state_str = "auto"  # a manual setpoint reads back as the schedule mode holding that setpoint
                 if "temperature" in data:
-                    attrs["temperature"] = data["temperature"]
+                    attrs["temperature"] = self._quantize(entity_id, data["temperature"])
                 if "target_temp_low" in data:
-                    attrs["target_temp_low"] = data["target_temp_low"]
+                    attrs["target_temp_low"] = self._quantize(entity_id, data["target_temp_low"])
                 if "target_temp_high" in data:
-                    attrs["target_temp_high"] = data["target_temp_high"]
+                    attrs["target_temp_high"] = self._quantize(entity_id, data["target_temp_high"])
             elif service == "set_fan_mode" and "fan_mode" in data:
                 attrs["fan_mode"] = data["fan_mode"]
             if service in ("set_hvac_mode", "set_temperature"):
@@ -515,10 +589,23 @@ class _FakeServices:
         elif domain in ("fan", "switch"):
             if service == "turn_on":
                 state_str = "on"
-            elif service == "turn_off":
-                state_str = "off"
+            elif service == "turn_off" and not self.has_quirk(entity_id, QUIRK_IGNORES_OFF):
+                state_str = "off"  # a device that ignores its off command (#1057, #1200) simply stays as it was
 
         self._states.async_set(entity_id, state_str, attrs, context=context)
+        drift = self._readback_drift.get(entity_id)
+        if domain == "climate" and service == "set_temperature" and "temperature" in data and drift and self._defer:
+            written = attrs["temperature"]
+            self._defer(drift[1], lambda _now: self._drift_setpoint(entity_id, written, drift[0]))
+
+    def _drift_setpoint(self, entity_id: str, written: Any, offset: float) -> None:
+        """Report the setpoint ``offset`` off what was reported, unless something newer was set meanwhile (#1397)."""
+        existing = self._states.get(entity_id)
+        if existing is None or existing.attributes.get("temperature") != written:
+            return
+        attrs = dict(existing.attributes)
+        attrs["temperature"] = round(float(written) + offset, 6)
+        self._states.async_set(entity_id, existing.state, attrs, context=None)
 
 
 class _FakeStates:
@@ -858,6 +945,18 @@ class FakeHass:
     def set_action_deadband(self, entity_id: str, deadband: float | None) -> None:
         """The thermostat's own start/stop deadband for its ``hvac_action`` (Issue #1310); ``None`` turns it off."""
         self.services.set_action_deadband(entity_id, deadband)
+
+    def set_setpoint_step(self, entity_id: str, step: float | None) -> None:
+        """Round every setpoint the thermostat is written to ``step`` (Issue #1973, ``setpoint_quantized``)."""
+        self.services.set_setpoint_step(entity_id, step)
+
+    def set_setpoint_drift(self, entity_id: str, offset: float | None, delay_s: float = 30.0) -> None:
+        """Report each setpoint again ``offset`` off ``delay_s`` later (Issue #1397, ``setpoint_readback_drift``)."""
+        self.services.set_setpoint_drift(entity_id, offset, delay_s)
+
+    def set_temp_range(self, entity_id: str, min_temp: float | None, max_temp: float | None = None) -> None:
+        """Refuse a setpoint outside ``[min_temp, max_temp]`` (Issue #1973, ``rejects_out_of_range``, #1367)."""
+        self.services.set_temp_range(entity_id, min_temp, max_temp)
 
     def set_scheduler(self, scheduler: Any) -> None:
         """Wire in the FakeScheduler so async_create_task coroutines are driven."""

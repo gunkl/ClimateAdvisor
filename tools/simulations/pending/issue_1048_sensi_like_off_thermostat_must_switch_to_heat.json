@@ -10,14 +10,14 @@
     "(c) Occupant experience: the house sits 1-3 degrees below the comfort floor for days with zero heating while the Activity Log says 'heat applied'.",
     "classification hvac_mode='heat' and windows_recommended=false match DayClassification._compute_recommendations() for day_type 'cold'."
   ],
+  "device_profiles": ["sensi_like"],
   "config": {
     "comfort_heat": 70,
     "comfort_cool": 75,
     "setback_heat": 60,
     "setback_cool": 80,
     "fan_mode": "disabled",
-    "initial_thermostat_mode": "off",
-    "thermostat_quirk": "sensi_like"
+    "initial_thermostat_mode": "off"
   },
   "events": [
     {

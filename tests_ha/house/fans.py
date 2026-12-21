@@ -40,6 +40,7 @@ class WholeHouseFan:
         command_entity: str = "fan.whf",
         state_entity: str | None = None,
         feedback: bool = True,
+        ignore_off: bool = False,
     ) -> None:
         self.hass = hass
         self.command_entity = command_entity
@@ -51,6 +52,8 @@ class WholeHouseFan:
         self._transmit_only_on_change = False
         self._cancel_lag = None
         self._unsub_physical = None
+        # Issue #1973 (device profile ``whf_ignores_off``, #1057/#1200): the off command is accepted and does nothing.
+        self.ignore_off = ignore_off
         self.physical_log: list[tuple[datetime, bool]] = []  # every physical on/off transition (realistic lag only)
         self.ignored_commands: list[str] = []  # commands that transmitted nothing (entity already in that state)
         hass.states.async_set(command_entity, "off", {"friendly_name": "Whole House Fan"})
@@ -137,6 +140,9 @@ class WholeHouseFan:
         self._set(True, call.context)
 
     async def _turn_off(self, call: ServiceCall) -> None:
+        if self.ignore_off:
+            self.ignored_commands.append("turn_off")
+            return
         if self._command_is_noop(False):
             self.ignored_commands.append("turn_off")
             return

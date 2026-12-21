@@ -109,6 +109,14 @@ if _JITTER_MS > 0:
     asyncio.BaseEventLoop.run_in_executor = _jittered_run_in_executor
 
 
+def pytest_report_header(config):
+    """Issue #1970: name the zone / unit combination of this run (a failure in the matrix says which one it was)."""
+    from tools.tz_unit_matrix import apply_host_time_zone, describe
+
+    apply_host_time_zone()  # a TZ set in the environment takes effect in this process (POSIX)
+    return f"timezone/unit matrix (Issue #1970): {describe()}"
+
+
 def pytest_addoption(parser):
     from tools.pytest_shard import add_shard_option
 

@@ -69,7 +69,15 @@ def _find_scenario(name: str) -> tuple[Path, str] | None:
 # ------------------------------------------------------------------
 
 
-def run_scenario_production(scenario_file: Path, state: str | None = None, *, promises: bool = False) -> dict:
+def run_scenario_production(
+    scenario_file: Path,
+    state: str | None = None,
+    *,
+    promises: bool = False,
+    unit: str = "fahrenheit",
+    sensor_rounding: str = "nearest",
+    rounding_overrides: bool = True,
+) -> dict:
     """Run a scenario through the real production AutomationEngine (or coordinator).
 
     Drives the real ``AutomationEngine`` headless via ``tools/sim_harness``. By
@@ -88,6 +96,10 @@ def run_scenario_production(scenario_file: Path, state: str | None = None, *, pr
     ``PromiseProbe`` and adds ``promise_violations`` (hard) / ``promise_warnings`` /
     ``promise_waived`` to the result. It never changes ``passed``, ``check_assertion`` or
     ``production_outcome_at`` (outcomes.py semantics are untouched).
+
+    Issue #1970: ``unit="celsius"`` replays the scenario on a Celsius install (``tools/sim_harness/celsius_replay.py``:
+    the harness converts at the entity boundary, the scenario file is untouched). The default is the unchanged
+    Fahrenheit run; only the ``expect_temp`` width differs in Celsius mode, by one thermostat step.
     """
     # Lazy imports: ensure the repo root is importable when run standalone
     # (python tools/simulate.py puts tools/ on sys.path, not the repo root).
@@ -102,6 +114,23 @@ def run_scenario_production(scenario_file: Path, state: str | None = None, *, pr
     # non-ASCII characters (em-dashes are common in scenario notes/descriptions).
     with open(scenario_file, encoding="utf-8") as f:
         scenario = json.load(f)
+
+    celsius = unit == "celsius"
+    if celsius:
+        from tools.sim_harness import celsius_judging as _cj
+        from tools.sim_harness.celsius_replay import (
+            CELSIUS_TEMP_TOLERANCE_F,
+            SENSOR_ROUNDING_OVERRIDES,
+            celsius_variant,
+        )
+
+        if rounding_overrides and sensor_rounding == "nearest" and scenario_file.stem in SENSOR_ROUNDING_OVERRIDES:
+            sensor_rounding = SENSOR_ROUNDING_OVERRIDES[scenario_file.stem][0]
+        scenario = celsius_variant(scenario, sensor_rounding)
+        _check = _cj.check_assertion  # Issue #1976: by meaning, in the install's unit
+    else:
+        _check = _out.check_assertion
+    temp_tolerance = CELSIUS_TEMP_TOLERANCE_F if celsius else 0.01
 
     use_coordinator = bool(scenario.get("use_coordinator", False))
     probe = None
@@ -137,7 +166,7 @@ def run_scenario_production(scenario_file: Path, state: str | None = None, *, pr
             continue
         any_real_assertion = True
         expect = a.get("expect", "")
-        custom_result = _out.check_assertion(result, a, decisions)
+        custom_result = _check(result, a, decisions)
         actual_outcome = custom_result if custom_result is not False else _out.production_outcome_at(decisions, a["at"])
         outcome_ok = actual_outcome == expect
 
@@ -150,7 +179,7 @@ def run_scenario_production(scenario_file: Path, state: str | None = None, *, pr
                 temp_pass = False
                 temp_detail = f"expect_temp={expected_temp} but no target_temp recorded"
             else:
-                temp_pass = abs(actual_temp - expected_temp) < 0.01
+                temp_pass = abs(actual_temp - expected_temp) < temp_tolerance
                 temp_detail = f"expect_temp={expected_temp}, actual_temp={actual_temp}"
 
         assertion_results.append(
@@ -218,6 +247,8 @@ def run_scenario_production(scenario_file: Path, state: str | None = None, *, pr
         out["promise_violations"] = [_row(h) for h in report.hard]
         out["promise_warnings"] = [_row(h) for h in report.warnings]
         out["promise_waived"] = [{**_row(h), "reason": h.waiver} for h in report.waived]
+    if celsius:
+        out["sensor_rounding"] = sensor_rounding
     return out
 
 
@@ -264,6 +295,8 @@ def print_result(result: dict, verbose: bool = False) -> None:
         print(f"  Verdict: {verdict_type} — {summary}")
 
     print(f"  Status: {status}")
+    if result.get("sensor_rounding") not in (None, "nearest"):
+        print(f"  Celsius sensor: judged on the reading rounded {result['sensor_rounding']} (Issue #1976)")
 
     if status == "PASS" and result.get("state") == "pending-fix":
         print("  NOTE: pending-fix scenario now passes — consider promoting to golden/")
@@ -646,6 +679,13 @@ def main() -> int:
         "-s", "--scenario", metavar="NAME", help="Run a specific scenario by name (searches all state dirs)"
     )
     parser.add_argument("--pending", action="store_true", help="Run all pending scenarios (for review)")
+    parser.add_argument(
+        "--unit",
+        choices=("fahrenheit", "celsius"),
+        default="fahrenheit",
+        help="Issue #1970: the install's temperature unit; celsius replays the scenarios, converting at "
+        "the thermostat boundary (nightly timezone/unit workflow). Scenario files are never changed.",
+    )
     parser.add_argument("--list", action="store_true", dest="list_all", help="List all scenarios by state")
     parser.add_argument("--cases", action="store_true", help="Show summary table of all scenarios across all states")
     parser.add_argument("-v", "--verbose", action="store_true", help="Show full decision timeline for each scenario")
@@ -891,7 +931,7 @@ def _run(args: argparse.Namespace) -> int:
                     print(f"  [{state}] {f.stem}")
             return 1
         scenario_path, scenario_state = found
-        result = run_scenario_production(scenario_path, state=scenario_state)
+        result = run_scenario_production(scenario_path, state=scenario_state, unit=args.unit)
         print_result(result, verbose=args.verbose)
         status = _status_label(result)
         return 0 if status != "FAIL" else 1
@@ -907,7 +947,7 @@ def _run(args: argparse.Namespace) -> int:
             print("  Promote a scenario from pending/ to golden/ after review.")
         return 0
 
-    results = [run_scenario_production(f, state=source_key) for f in files]
+    results = [run_scenario_production(f, state=source_key, unit=args.unit) for f in files]
     for r in results:
         print_result(r, verbose=args.verbose)
 
@@ -916,8 +956,27 @@ def _run(args: argparse.Namespace) -> int:
     failed = sum(1 for r in results if _status_label(r) == "FAIL")
     skipped = sum(1 for r in results if r["passed"] is None)
 
+    not_comparable = 0
+    if args.unit == "celsius" and source_key == "golden":
+        # Issue #1970: scenarios recorded as not comparable on a Celsius install are never passes; the list only falls.
+        from tools.sim_harness.celsius_replay import NOT_COMPARABLE_IN_CELSIUS
+
+        failing = {r["name"] for r in results if _status_label(r) == "FAIL"}
+        listed = set(NOT_COMPARABLE_IN_CELSIUS)
+        not_comparable = len(failing & listed)
+        stale = sorted(listed - failing)
+        failed = len(failing - listed) + len(stale)
+        for name in sorted(failing - listed):
+            print(f"  NEW Celsius failure: {name}")
+        for name in stale:
+            print(f"  STALE (now comparable, remove from NOT_COMPARABLE_IN_CELSIUS): {name}")
+
     print(f"\n{'=' * 60}")
-    summary = f"{passed}/{total} {source_key} scenarios passed"
+    summary = f"{passed}/{total} {source_key} scenarios passed" + (
+        " (Celsius install)" if args.unit == "celsius" else ""
+    )
+    if not_comparable:
+        summary += f" — {not_comparable} not comparable in Celsius (listed, not counted as passes)"
     if failed:
         summary += f" — {failed} FAILED"
     if skipped:

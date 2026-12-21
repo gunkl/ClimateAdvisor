@@ -17,6 +17,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from tools.sim_harness.build_engine import _DEFAULT_CONFIG
+from tools.sim_harness.device_profiles import TIER_FAKEHASS, ProfileConflictError
+from tools.sim_harness.device_profiles import resolve as resolve_device_profiles
 
 _FALLBACK_START = datetime(2024, 1, 15, 8, 0, 0, tzinfo=UTC)
 
@@ -57,10 +59,30 @@ def parse_event_time(time_str: str, default: datetime) -> datetime:
 SCENARIO_PRIMARY_ENGINE = "v3"
 
 
+def resolve_scenario_profiles(scenario: dict) -> Any:
+    """The scenario's ``device_profiles`` (Issue #1973) validated for the FakeHass tier.
+
+    Raises ``DeviceProfileError`` (``UnknownProfileError`` names the known profiles) for a bad name, two profiles that
+    set one knob differently, or a profile the FakeHass tier does not model. No ``device_profiles`` key: empty.
+    """
+    return resolve_device_profiles(scenario.get("device_profiles"), tier=TIER_FAKEHASS)
+
+
 def merged_scenario_config(scenario: dict) -> dict[str, Any]:
-    """Scenario ``config`` laid over the harness defaults (and the scenario primary engine, see above)."""
+    """Scenario ``config`` laid over the harness defaults (and the scenario primary engine, see above).
+
+    ``device_profiles`` (Issue #1973) contribute the config keys they set (no hvac_action, a fan vocabulary) under the
+    scenario's own ``config``; a key both set to different values is an error rather than a silent winner.
+    """
     scenario_config: dict[str, Any] = scenario.get("config", {})
-    return {**_DEFAULT_CONFIG, "primary_engine": SCENARIO_PRIMARY_ENGINE, **scenario_config}
+    overlay = resolve_scenario_profiles(scenario).fakehass_config()
+    for key, value in overlay.items():
+        if key in scenario_config and scenario_config[key] != value:
+            raise ProfileConflictError(
+                f"scenario config {key}={scenario_config[key]!r} conflicts with device_profiles "
+                f"{scenario.get('device_profiles')!r} ({key}={value!r}); set it in one place"
+            )
+    return {**_DEFAULT_CONFIG, "primary_engine": SCENARIO_PRIMARY_ENGINE, **overlay, **scenario_config}
 
 
 def sorted_events(scenario: dict) -> list[dict]:

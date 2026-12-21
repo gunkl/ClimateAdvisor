@@ -33,6 +33,8 @@ from custom_components.climate_advisor.scheduler import (  # noqa: E402
 )
 from tests.test_tou_away_vacation_coordinator import _build_coordinator  # noqa: E402
 
+pytestmark = pytest.mark.unit_sensitive
+
 # k_passive -0.1, outdoor 90 F, 16:00-20:00 (4 h): indoor 79 -> drift 4.4 F, half 2.2 (raw target 76.8, widened 81.2).
 _MODEL = {"k_passive": -0.1, "confidence_k_passive": "high", "k_active_cool": -1.0, "k_active_heat": 1.0}
 _SCHED = Schedule(id="s1", name="s", days=("all",), start="16:00", end="20:00", cost_tag=COST_TAG_HIGH)

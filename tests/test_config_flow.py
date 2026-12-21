@@ -648,8 +648,9 @@ class TestConfigFlowDuplicateZoneGuard:
         assert result["step_id"] == "unit"
 
 
+@pytest.mark.unit_sensitive
 class TestSetpointSliderRangesRegression:
-    """Regression guard (architecture-reset session, #438 follow-up): the initial
+    """Regression guard (architecture-reset session, #438 follow-up; Issue #439): the initial
     setup wizard's Fahrenheit sleep_heat/sleep_cool defaults, and ALL SIX Celsius
     defaults, were hardcoded literals that silently went stale when
     DEFAULT_SLEEP_HEAT/DEFAULT_SLEEP_COOL were reformatted from 66/78 to 64/72 —

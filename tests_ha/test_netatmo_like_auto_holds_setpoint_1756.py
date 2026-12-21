@@ -6,7 +6,8 @@ is a manual setpoint that reads back as ``auto`` holding that setpoint. Climate 
 and re-sent the boost every cycle. After the fix the read-back judges by the setpoint: ``auto`` holding the setpoint
 Climate Advisor sent is applied, and once that was seen the explicit heat switch is skipped.
 
-The dev thermostat sim models it with ``set_netatmo_like()`` (dev tools only, off by default). The controls (a valve
+The dev thermostat sim models it as the ``auto_holds_setpoint`` device profile (``build_house(device_profiles=...)``;
+under it ``set_netatmo_like()``, dev tools only, off by default). The controls (a valve
 that does not hold the setpoint, a heat/cool ``auto``, the Sensi-like ``off``) are unit tests in
 ``tests/test_hvac_mode_alignment.py``: in a real house a setpoint the thermostat does not hold is itself read as the
 occupant's override, which excludes the mode read-back.
@@ -38,18 +39,10 @@ def _sim(house):
 
 
 async def _netatmo_house(make_house):
-    async def _before(house) -> None:
-        from homeassistant.components.climate import HVACMode
-
-        sim = _sim(house)
-        sim.set_netatmo_like(True)
-        sim._hvac_mode = HVACMode.AUTO
-        sim.async_write_ha_state()
-
     house = await make_house(
         fan=None,
         ca_config={"fan_min_runtime_per_hour": 0, "manual_grace_seconds": 1800, "override_confirm_seconds": 600},
-        before_ca_setup=_before,
+        device_profiles=["auto_holds_setpoint"],
         **_HOUSE,
     )
     await house.advance(seconds=420)  # past the start-up window and CA's own start-up commands

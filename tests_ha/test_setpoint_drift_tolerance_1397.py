@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-pytestmark = pytest.mark.house
+pytestmark = [pytest.mark.house, pytest.mark.unit_sensitive]
 
 _FANS = ["whf", "hvac_fan"]
 SIM_DOMAIN = "ca_dev_thermostat_sim"

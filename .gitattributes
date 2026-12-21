@@ -6,3 +6,10 @@ tools/simulations/pending/*.json text eol=lf
 tools/simulations/pending-fix/*.json text eol=lf
 tools/simulations/unsupported/*.json text eol=lf
 tests_ha/snapshots/*.ambr text eol=lf
+# Files executed under Linux (CI runners and the dev container, Issue #1974) must stay LF: with core.autocrlf=true a
+# Windows checkout turns them into CRLF and bash then fails on "\r". Shebang scripts here are all *.sh; Dockerfiles and
+# the dev image's pin file are read by docker/bash as well.
+*.sh text eol=lf
+Dockerfile text eol=lf
+dev_tools/devenv/versions.conf text eol=lf
+dev_tools/devenv/.dockerignore text eol=lf

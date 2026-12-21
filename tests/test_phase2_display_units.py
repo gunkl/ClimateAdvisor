@@ -9,7 +9,11 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import MagicMock
 
+import pytest
+
 from custom_components.climate_advisor.ai_skills_context import build_state_cross_validation_context
+
+pytestmark = pytest.mark.unit_sensitive
 
 
 def _coord(unit: str, comfort_heat: float = 71.6, comfort_cool: float = 75.2, swing_f: float = 1.5):

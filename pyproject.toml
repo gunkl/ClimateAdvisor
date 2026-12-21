@@ -36,9 +36,19 @@ test-ha = [
     "mypy>=2.4",
 ]
 
+# Weekly mutation testing (Issue #1972, tools/mutation_plan.py): the unit-test dependencies plus mutmut. Linux only
+# (mutmut forks); it never shares an environment with test-ha, like `test`.
+mutation = [
+    { include-group = "test" },
+    "mutmut>=3.10,<4",
+]
+
 [tool.uv]
 package = false
-conflicts = [[{ group = "test" }, { group = "test-ha" }]]
+conflicts = [
+    [{ group = "test" }, { group = "test-ha" }],
+    [{ group = "mutation" }, { group = "test-ha" }],
+]
 
 [tool.uv.workspace]
 # Explicit workspace root so uv never walks up into an enclosing project (e.g. a git
@@ -109,3 +119,8 @@ warn_unreachable = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
+# Issue #1970: the subset CI re-runs under other timezones and Celsius (job tz-matrix, tools/tz_unit_matrix.py).
+markers = [
+    "tz_sensitive: result depends on the host or Home Assistant timezone, DST or the local date (run in every zone of the PR matrix)",
+    "unit_sensitive: result depends on the temperature unit (Fahrenheit / Celsius) at an input or output boundary (run in the Celsius job)",
+]

@@ -32,6 +32,8 @@ from tests.test_forecast_chart_integration import (  # noqa: E402
     _patched_dt_util,
 )
 
+pytestmark = pytest.mark.unit_sensitive
+
 _LOWER_F = 69.8  # 21.0 C
 _UPPER_F = 75.2  # 24.0 C
 

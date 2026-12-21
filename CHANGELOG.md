@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.73] — 2026-12-21
+
+### Developer
+- **#1970: Time-of-day and temperature-unit behaviour is now tested in other time zones and in Celsius.** Every change is checked in several home time zones (including half-hour offsets, southern-hemisphere clock changes and a zone a day ahead) and on a Celsius install, and a nightly run covers the whole test suite the same way. A fix for a time-zone or unit problem now has to come with a test that runs in those settings.
+- **#1976: Developer tooling only, nothing changes in the integration.** The nightly replay of the golden scenarios on a Celsius install now judges all 195 of them (37 were left out). Card text and temperatures are compared by meaning in the install's unit, commanded setpoints in thermostat steps, and the harness hands the engine the reading a Celsius sensor reports.
+- **#1973: Tests: named device profiles for thermostat and fan quirks.** Developer-facing only; nothing changes in the house. A device that misbehaves (a setpoint reported late or rounded, a mode ignored, a fan that ignores off) is one name in every test tier, and a fix for such a device now needs a test that uses its profile.
+- **#1972: Weekly mutation testing of the decision code (no change in behavior).** Line coverage shows the code ran, not that the tests would notice it being wrong. Every Sunday a new workflow now changes the decisions in `classifier.py` and `automation.py` one at a time (a `<` made `<=`, a constant nudged) and checks that the unit tests covering that function fail. `classifier.py` runs in full each week; `automation.py` runs in 74 small fixed slices, 8 a week, with the functions changed in the last 7 days first, so every function is checked within 10 weeks. The report (catch rate per module slice, surviving mutants by function) is in the run summary. It only reports until the first full rotation has set a floor for every slice; after that a drop below a floor fails the run and goes to the failure diagnosis. Equivalent mutants are recorded with a reason in a ledger, and a stale entry fails. Runs on Linux (CI, the dev container); `python tools/mutation_run.py` runs the same plan locally.
+- #1971: `python scripts/test.py check` runs every check the CI pull-request gate runs (lint, secret scan, Node and browser checks, both test tiers, isolation, typing and coverage ratchets) with a pass/FAIL line per step. The pre-push hook now runs all of it instead of only the unit tests. `--only`, `--skip`, `--changed`, `--tier` and `--list` run a labelled subset for inner loops; a test fails when the step list and the workflow disagree.
+- **#1974: Developer tooling only, no change to the integration.** `python scripts/devenv.py run -- <command>` runs the Linux-only checks (the real Home Assistant tier, mutation testing, the Node and browser checks, the secret scan) in a Docker container that matches CI, from Windows or Linux and from any git worktree. Files that run under Linux (`*.sh`, Dockerfiles) are now forced to LF in `.gitattributes`.
+
 ## [1.0.72] — 2026-12-20
 
 ### Changed

@@ -23,9 +23,11 @@ for _p in (str(REPO_ROOT), str(REPO_ROOT / "tools")):
 
 from tools.sim_harness.fake_hass import FakeHass, FakeState  # noqa: E402
 from tools.sim_harness.run_production import FakeHassSession, _inject_indoor_temp  # noqa: E402
+from tools.sim_harness.scenario_model import merged_scenario_config  # noqa: E402
 
 ENTITY = "climate.t"
 GOLDEN = REPO_ROOT / "tools" / "simulations" / "golden"
+_OPT_OUT_KEY = "thermostat_reports_hvac_action"
 # Goldens that deliberately model a thermostat that does NOT report hvac_action (their fix is the no-hvac_action path).
 OPT_OUT = (
     "tou_home_cool_bank_ends_no_hvac_action_1416",
@@ -100,7 +102,8 @@ def test_scenario_can_model_a_thermostat_without_hvac_action() -> None:
 def test_no_hvac_action_goldens_keep_their_opt_out(name: str) -> None:
     """Their fix is the path a NON-reporting thermostat takes (#1416/#1417): with a reported action the settling
     guard is satisfied by the action instead, and the golden would pass on the old code (effectiveness lost)."""
-    cfg = json.loads((GOLDEN / f"{name}.json").read_text(encoding="utf-8"))["config"]
+    # Since Issue #1973 the opt-out comes from the ``no_hvac_action`` device profile; read the config the harness runs.
+    cfg = merged_scenario_config(json.loads((GOLDEN / f"{name}.json").read_text(encoding="utf-8")))
     assert cfg.get("thermostat_reports_hvac_action") is False
 
 
@@ -109,7 +112,7 @@ def test_only_the_listed_goldens_opt_out() -> None:
         p.stem
         for p in GOLDEN.glob("*.json")
         if p.name != "MANIFEST.json"
-        and json.loads(p.read_text(encoding="utf-8")).get("config", {}).get("thermostat_reports_hvac_action") is False
+        and merged_scenario_config(json.loads(p.read_text(encoding="utf-8"))).get(_OPT_OUT_KEY) is False
     )
     assert opted == sorted(OPT_OUT)
 

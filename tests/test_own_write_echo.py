@@ -23,6 +23,8 @@ from custom_components.climate_advisor.own_write_echo import (
     values_match,
 )
 
+pytestmark = pytest.mark.unit_sensitive
+
 T0 = datetime(2026, 11, 2, 1, 0, tzinfo=UTC)
 CE = "climate.t"
 

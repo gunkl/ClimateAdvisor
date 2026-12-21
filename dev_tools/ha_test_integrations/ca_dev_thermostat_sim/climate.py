@@ -33,7 +33,7 @@ from homeassistant.components.climate.const import FAN_AUTO, FAN_ON
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
@@ -300,6 +300,24 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         }
         if data.get(CONF_HEAT_ONLY):
             self._attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
+        # Device profiles (Issue #1973; tools/sim_harness/device_profiles.py). Config-only, every key optional, so an
+        # entry saved without them simulates exactly as before. Internally the simulation stays in degrees F.
+        self._native_celsius: bool = data.get("native_unit") == "celsius"
+        if self._native_celsius:
+            self._attr_temperature_unit = UnitOfTemperature.CELSIUS  # HA converts to / from the system unit
+        if data.get("fan_modes"):  # a vendor fan vocabulary (a Honeywell T6 Pro: "Auto low" / "Low" / "Circulation")
+            self._attr_fan_modes = [str(m) for m in data["fan_modes"]]
+        self._fan_on_value: str = data.get("fan_on_value", FAN_ON)
+        self._fan_off_value: str = data.get("fan_off_value", FAN_AUTO)
+        self._setpoint_step: float | None = float(data["setpoint_step"]) if data.get("setpoint_step") else None
+        if self._setpoint_step:
+            self._attr_target_temperature_step = self._setpoint_step  # in the thermostat's own unit
+        if data.get("min_temp_f") is not None and data.get("max_temp_f") is not None:
+            # HA core itself refuses a setpoint outside these (ServiceValidationError temp_out_of_range)
+            self._attr_min_temp = self._f_to_native(float(data["min_temp_f"]))
+            self._attr_max_temp = self._f_to_native(float(data["max_temp_f"]))
+        self._mode_kwarg_ignored: bool = bool(data.get("mode_kwarg_ignored", False))
+        self._reject_setpoint_while_off: bool = bool(data.get("reject_setpoint_while_off", False))
         self._equipment = EquipmentState()
         self._last_coast_f_per_h: float = 0.0
         # Radiator emitter (heating only): lagged heat in the room, F/h. tau 0 = off, the burner acts at once.
@@ -327,7 +345,7 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         self._reading: float | None = self._current_temp
         self._target_temp: float | None = self._comfort_heat
         self._hvac_mode: HVACMode = HVACMode.OFF
-        self._fan_mode: str = FAN_AUTO
+        self._fan_mode: str = self._fan_off_value
         # Whether the last tick actually applied heating/cooling capacity (t_start was
         # on the correct side of target_temperature) vs. having already reached
         # setpoint — drives the hvac_action property below. Real thermostats report
@@ -557,12 +575,28 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
     @property
     def current_temperature(self) -> float | None:
         """Return the thermostat's reading of the simulated indoor temperature (through the sensor lag, if set)."""
-        return self.reported_temperature
+        return self._f_to_native_or_none(self.reported_temperature)
+
+    def _f_to_native(self, value_f: float) -> float:
+        """Degrees F (the simulation's own unit) in the thermostat's reporting unit (Issue #1973 native_celsius)."""
+        return round((value_f - 32.0) / 1.8, 6) if self._native_celsius else value_f
+
+    def _f_to_native_or_none(self, value_f: float | None) -> float | None:
+        return None if value_f is None else self._f_to_native(value_f)
+
+    def _native_to_f(self, value: float) -> float:
+        return value * 1.8 + 32.0 if self._native_celsius else value
+
+    def _quantize(self, value: float) -> float:
+        """Round a written setpoint to the thermostat's step (in its own unit), when it has one."""
+        if not self._setpoint_step:
+            return value
+        return round(math.floor(value / self._setpoint_step + 0.5) * self._setpoint_step, 6)
 
     @property
     def target_temperature(self) -> float | None:
         """Return the current target temperature."""
-        return self._target_temp
+        return self._f_to_native_or_none(self._target_temp)
 
     @property
     def hvac_mode(self) -> HVACMode:
@@ -610,7 +644,7 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
             return HVACAction.HEATING if self._actively_driving else HVACAction.IDLE
         if self._hvac_mode == HVACMode.COOL:
             return HVACAction.COOLING if self._actively_driving else HVACAction.IDLE
-        if self._fan_mode == FAN_ON:
+        if self._fan_mode == self._fan_on_value:
             return HVACAction.FAN
         return HVACAction.OFF
 
@@ -736,6 +770,8 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         Issue #830 traced to: the sim entity, not CA's decision logic, silently discarded
         every heat/cool command sent through the (correct, by-design) combined call path.
         """
+        if self._reject_setpoint_while_off and self._hvac_mode == HVACMode.OFF:
+            raise HomeAssistantError("Cannot set the temperature while the thermostat is off")  # Sensi-like (#1048)
         if self._echo_delay_s > 0:
             pending = dict(kwargs)
 
@@ -780,7 +816,7 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
 
     def _apply_set_temperature(self, kwargs: dict[str, Any]) -> None:
         """Apply (and report) one ``set_temperature`` call -- immediately, or when its cloud echo is due."""
-        hvac_mode = kwargs.get("hvac_mode")
+        hvac_mode = None if self._mode_kwarg_ignored else kwargs.get("hvac_mode")
         if self._netatmo_like:
             hvac_mode = None  # a manual setpoint: the mode kwarg is ignored, the valve reports its schedule mode
             if kwargs.get("temperature") is not None and self._hvac_mode != HVACMode.AUTO:
@@ -802,11 +838,12 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         if temperature is None:
             self.async_write_ha_state()
             return
+        temperature = self._native_to_f(self._quantize(float(temperature)))  # what the thermostat holds, in F
         self._target_temp = float(temperature)
         self.async_write_ha_state()
         if self._setpoint_drift is not None:
             offset, delay_s = self._setpoint_drift
-            drifted = round(float(temperature) + offset, 2)
+            drifted = round(float(temperature) + offset * (1.8 if self._native_celsius else 1.0), 4)
 
             @callback
             def _drift(_now: datetime) -> None:  # @callback: runs in the event loop (it writes entity state)

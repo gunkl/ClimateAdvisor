@@ -347,16 +347,19 @@ def test_the_job_runs_only_for_this_repositorys_own_nightly_from_schedule_or_dis
     cond = _JOB["if"]
     assert "github.event_name == 'workflow_dispatch'" in cond
     assert "github.event.workflow_run.path == '.github/workflows/nightly.yml'" in cond
+    assert "github.event.workflow_run.path == '.github/workflows/mutation.yml'" in cond  # Issue #1972
     assert "github.event.workflow_run.head_repository.full_name == github.repository" in cond
     assert "github.event.workflow_run.event == 'schedule'" in cond
     assert "github.event.workflow_run.event == 'workflow_dispatch'" in cond
     assert "github.event.workflow_run.conclusion == 'failure'" in cond
     assert "github.event.workflow_run.conclusion == 'cancelled'" in cond  # #1740: a timeout is diagnosed too
     assert "workflow_run.event == 'pull_request'" not in cond and "success" not in cond
-    # the guard binds the conditions together: dispatch OR (path AND repo AND event AND conclusion)
+    # the guard: dispatch OR ((nightly path OR mutation path OR tz-unit path) AND repo AND event AND conclusion)
     compact = re.sub(r"\s+", " ", cond)
-    assert "workflow_dispatch' || ( github.event.workflow_run.path" in compact
-    assert compact.count("&&") == 4 and compact.count("||") == 3
+    assert "workflow_dispatch' || ( (github.event.workflow_run.path" in compact
+    # Issue #1970: the timezone / unit matrix workflow is accepted too (one more ||, same guard)
+    assert "github.event.workflow_run.path == '.github/workflows/nightly-tz-unit.yml'" in cond
+    assert compact.count("&&") == 4 and compact.count("||") == 5
 
 
 def _claude_args() -> str:

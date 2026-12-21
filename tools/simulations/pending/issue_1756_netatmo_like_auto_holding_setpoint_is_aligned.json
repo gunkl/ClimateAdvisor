@@ -10,6 +10,7 @@
     "(c) Occupant experience: the heating keeps its real setpoint instead of a 30 C boost every cycle, and Status no longer shows a false 'thermostat not obeying' warning that hides a real cold-house alert.",
     "classification hvac_mode='heat' and windows_recommended=false match DayClassification._compute_recommendations() for day_type 'cold'."
   ],
+  "device_profiles": ["auto_holds_setpoint"],
   "config": {
     "comfort_heat": 70,
     "comfort_cool": 75,
@@ -18,8 +19,7 @@
     "fan_mode": "disabled",
     "initial_thermostat_mode": "auto",
     "thermostat_hvac_modes": ["off", "heat", "auto"],
-    "thermostat_supported_features": 1,
-    "thermostat_quirk": "netatmo_like"
+    "thermostat_supported_features": 1
   },
   "events": [
     {

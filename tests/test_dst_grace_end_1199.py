@@ -34,6 +34,8 @@ from custom_components.climate_advisor.time_utils import instant_after
 from tests.test_restore_resolved_band import _make_engine
 from tests.test_stale_fan_marker_1205 import _MODES, _Home, _unrelated_ordinary_ca_start
 
+pytestmark = pytest.mark.tz_sensitive
+
 _LA = ZoneInfo("America/Los_Angeles")
 _HOUR_S = 3600.0
 # (id, instant of the occupant's request, what the correct local end clock reads)

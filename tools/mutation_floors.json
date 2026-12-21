@@ -1,0 +1,8 @@
+{
+  "description": "Issue #1972: per-unit mutation catch-rate floors, checked by tools/mutation_ratchet.py in the weekly workflow (.github/workflows/mutation.yml). A unit is classifier.py (whole file) or automation.py#NN (rotation slice NN, a fixed set of functions chosen by tools/mutation_plan.py). The catch rate is caught / (caught + survived + no tests + suspicious) over the mutants run, less waived equivalent mutants. REPORT FIRST: while enforce is false the job only reports. After one full rotation (dispatch the workflow with slice=all, or collect ten weekly results: eight slices run each week) run `python tools/mutation_ratchet.py update <result files>`, then `python tools/mutation_ratchet.py enable`: from then on a unit more than `tolerance` points below its floor fails the job. Floors are only raised by `update`, never lowered. enforce_changed turns on failing for an unwaived surviving mutant in a function changed in the last 7 days. rotation_slices must equal ROTATION_SLICES in tools/mutation_plan.py (changing it moves functions between slices: re-measure).",
+  "tolerance": 1.0,
+  "enforce": false,
+  "enforce_changed": false,
+  "rotation_slices": 74,
+  "units": {}
+}

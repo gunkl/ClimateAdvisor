@@ -41,9 +41,12 @@ repos:
         pass_filenames: false
         files: ^tools/simulations/golden/
 
-      - id: pytest
-        name: pytest
-        entry: py -3 -m pytest tests/ -x --tb=short -q
+      # Issue #1971: everything the CI pull-request gate runs (lint, secret scans, unit and real-HA tiers, typing and
+      # coverage ratchets, Node and browser checks), from scripts/ci_checks.toml. A missing tool fails with install
+      # instructions. Slow on purpose: a push that passes it passes CI. For inner loops: python scripts/test.py check --help
+      - id: ci-check
+        name: Full CI check (python scripts/test.py check)
+        entry: py -3 scripts/test.py check
         language: system
         pass_filenames: false
         stages: [pre-push]

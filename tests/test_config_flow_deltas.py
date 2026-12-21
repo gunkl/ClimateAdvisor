@@ -9,6 +9,8 @@ import pytest
 
 from tests.test_config_flow import _make_config_flow, _make_options_flow
 
+pytestmark = pytest.mark.unit_sensitive
+
 DELTA_KEYS = (
     "max_setback_depth_f",
     "comfort_deadband_hot_f",

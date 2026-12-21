@@ -22,7 +22,8 @@ import pytest
 
 from custom_components.climate_advisor.automation import ComfortBand
 from tools.sim_harness.build_engine import build_headless_engine
-from tools.sim_harness.fake_hass import QUIRK_SENSI_LIKE, FakeHomeAssistantError
+from tools.sim_harness.device_profiles import apply_to_fake_hass
+from tools.sim_harness.fake_hass import FakeHomeAssistantError
 
 ENTITY = "climate.test_thermostat"
 START = datetime(2026, 1, 12, 7, 0, 0, tzinfo=UTC)
@@ -38,7 +39,7 @@ def _build(initial_state: str, *, sensi: bool = True, indoor_f: float = 64.0):
         start_time=START,
     )
     if sensi:
-        hass.set_entity_quirk(ENTITY, QUIRK_SENSI_LIKE)
+        apply_to_fake_hass(hass, ENTITY, "sensi_like")
     return engine, hass, scheduler, event_log
 
 

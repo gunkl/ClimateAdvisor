@@ -37,6 +37,8 @@ from custom_components.climate_advisor.setpoint_combinations import (
     vacation_edges,
 )
 
+pytestmark = pytest.mark.unit_sensitive
+
 # A coherent household: home 68/74, away 62/80, sleep 64/76 (vacation derives to 59/83).
 _OK = {
     "comfort_heat": 68.0,

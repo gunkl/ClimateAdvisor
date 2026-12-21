@@ -2,7 +2,11 @@
 """Single entry point for the Climate Advisor test suites (Issue #1126).
 
     python scripts/test.py [unit|ha|all] [pytest args...]
+    python scripts/test.py check [--list] [--only STEP] [--skip STEP] [--changed] [--tier unit|ha] [-- pytest args]
 
+* ``check``: every check the CI pull-request gate runs (lint, secret scans, unit and real-HA tiers, typing and
+  coverage ratchets, Node and browser checks), from the manifest ``scripts/ci_checks.toml`` (Issue #1971). This is what
+  the pre-push hook runs. Any flag that narrows it prints "SUBSET RUN". Details: ``scripts/ci_check.py``.
 * ``unit``: ``tests/`` against stubbed Home Assistant (dependency group ``test``).
 * ``ha``:   ``tests_ha/`` against the real Home Assistant (dependency group ``test-ha``).
 * ``all``:  both, in that order (default).
@@ -256,7 +260,19 @@ def run_unit(extra: list[str]) -> int:
     return _run_local("test", ".venv-test", [*args, *(["--ca-shard", shard] if shard else [])])
 
 
+def run_check(argv: list[str]) -> int:
+    """``check``: the CI pull-request gate, run locally (scripts/ci_check.py, manifest scripts/ci_checks.toml)."""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import ci_check  # noqa: PLC0415 (standard library only, loaded just for `check`)
+
+    return ci_check.run_check(argv, _uv_cmd)
+
+
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "check":
+        return run_check(argv[1:])
     tier = "all"
     if argv and argv[0] in TIERS:
         tier, argv = argv[0], argv[1:]

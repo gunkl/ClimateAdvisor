@@ -14,6 +14,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytestmark = pytest.mark.unit_sensitive
+
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
 

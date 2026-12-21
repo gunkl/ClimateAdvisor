@@ -179,6 +179,7 @@ class TestPlanEdges:
 
 
 # ------------------------------------------------------------------------------------------------ one rule (#1554)
+@pytest.mark.unit_sensitive
 def test_the_night_card_the_chart_and_the_live_rule_share_one_emulated_loop():
     """Issue #1554: ``night_strategy`` had its own copy of the loop (Fahrenheit steps on Celsius homes, a 1 F edge
     clamp, the offset kept through a pause). It now uses the emulator that the v4 display forecast uses."""

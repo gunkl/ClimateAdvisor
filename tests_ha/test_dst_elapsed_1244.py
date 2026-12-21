@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 import pytest
 from homeassistant.util import dt as dt_util
 
-pytestmark = pytest.mark.house
+pytestmark = [pytest.mark.house, pytest.mark.tz_sensitive]
 
 _LA = "America/Los_Angeles"
 _COLD_FALL_BACK_NIGHT = {

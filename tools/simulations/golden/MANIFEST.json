@@ -684,18 +684,18 @@
     "issue": 1410
   },
   "tou_home_cool_bank_ends_no_hvac_action_1416": {
-    "sha256": "4cda3eb2e376c4bbcdb01973e28c9e579ef5408100929e154543804063e38950",
-    "signed": "2026-11-13",
+    "sha256": "3a66a495ea2ed5ebd8a0a6a4a6dc4f5d2e1b3048d298d7a0b4a2568d84cb5729",
+    "signed": "2026-12-20",
     "issue": 1416
   },
   "tou_home_heat_bank_ends_no_hvac_action_1416": {
-    "sha256": "b902a48a37cadccc0b41ecb4775d70ccc6a64d5a911f41f9881477c72ce96e50",
-    "signed": "2026-11-13",
+    "sha256": "81e73f5d4751b68f54fd1a9a3cbdc25781b51638654fe698e5ae4bcf11447e7c",
+    "signed": "2026-12-20",
     "issue": 1416
   },
   "hot_night_same_mode_pre_cool_wakeup_keeps_cool_1417": {
-    "sha256": "6a2e4b67b0592df9be8dcea735454e894d30c725216c85c636ca11cad8e266b8",
-    "signed": "2026-11-13",
+    "sha256": "b76e968df72d156c73081aa2bb56876f8e2d4d36c1eca18b99bfd88d56c90ea9",
+    "signed": "2026-12-20",
     "issue": 1417
   },
   "issue_1436_warm_day_evening_floor_close_strips_follow_plan__whf": {

@@ -55,14 +55,13 @@ def _sim(house):
     return house.hass.data[SIM_DOMAIN][house.sim_entry.entry_id]["thermostat_entity"]
 
 
+# The ``rejects_out_of_range`` device profile (tools/sim_harness/device_profiles.py) with this test's 45-85 F range.
+_RANGE_PROFILE = [{"profile": "rejects_out_of_range", "temp_range_f": (_MIN_F, _MAX_F)}]
+
+
 def _narrow_limits(house) -> None:
-    """Give the thermostat a 45-85 F range (a real device's advertised limits)."""
+    """The thermostat advertises a 45-85 F range (a real device's limits): HA itself refuses a setpoint outside it."""
     sim = _sim(house)
-    sim._attr_min_temp = _MIN_F
-    sim._attr_max_temp = _MAX_F
-    for cached in ("min_temp", "max_temp"):
-        sim.__dict__.pop(cached, None)
-    sim.async_write_ha_state()
     attrs = house.hass.states.get(sim.entity_id).attributes
     assert (attrs["min_temp"], attrs["max_temp"]) == (_MIN_F, _MAX_F), attrs
 
@@ -94,7 +93,12 @@ def _assert_clean(house, engine) -> None:
 @pytest.mark.parametrize("fan", _FANS)
 @pytest.mark.parametrize("handler", ["handle_occupancy_away", "handle_occupancy_vacation"])
 async def test_heat_setback_below_min_temp_lands_at_min_temp(make_house, fan, handler) -> None:
-    house = await make_house(fan=fan, ca_config={**_BASE, "setback_heat": 42.0, "setback_cool": 80.0}, **_WINTER)
+    house = await make_house(
+        fan=fan,
+        ca_config={**_BASE, "setback_heat": 42.0, "setback_cool": 80.0},
+        device_profiles=_RANGE_PROFILE,
+        **_WINTER,
+    )
     engine = await _leave(house, handler)
     assert house.thermostat.setpoint_f == _MIN_F, (
         f"the setback was refused: thermostat kept {house.thermostat.setpoint_f} F while the house is empty"
@@ -114,7 +118,12 @@ async def test_heat_setback_below_min_temp_lands_at_min_temp(make_house, fan, ha
 
 @pytest.mark.parametrize("fan", _FANS)
 async def test_cool_setback_above_max_temp_lands_at_max_temp(make_house, fan) -> None:
-    house = await make_house(fan=fan, ca_config={**_BASE, "setback_heat": 60.0, "setback_cool": 88.0}, **_SUMMER)
+    house = await make_house(
+        fan=fan,
+        ca_config={**_BASE, "setback_heat": 60.0, "setback_cool": 88.0},
+        device_profiles=_RANGE_PROFILE,
+        **_SUMMER,
+    )
     engine = await _leave(house, "handle_occupancy_away")
     assert house.thermostat.setpoint_f == _MAX_F, (
         f"the setback was refused: thermostat kept {house.thermostat.setpoint_f} F while the house is empty"
@@ -127,7 +136,12 @@ async def test_cool_setback_above_max_temp_lands_at_max_temp(make_house, fan) ->
 @pytest.mark.parametrize("fan", _FANS)
 async def test_setpoint_inside_limits_is_sent_unchanged(make_house, fan) -> None:
     """Control: an away heat setpoint inside the thermostat's range is written exactly as configured."""
-    house = await make_house(fan=fan, ca_config={**_BASE, "setback_heat": 55.0, "setback_cool": 80.0}, **_WINTER)
+    house = await make_house(
+        fan=fan,
+        ca_config={**_BASE, "setback_heat": 55.0, "setback_cool": 80.0},
+        device_profiles=_RANGE_PROFILE,
+        **_WINTER,
+    )
     engine = await _leave(house, "handle_occupancy_away")
     assert house.thermostat.setpoint_f == 55.0
     await house.advance(minutes=20)

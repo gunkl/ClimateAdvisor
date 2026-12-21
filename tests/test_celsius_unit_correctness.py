@@ -7,6 +7,8 @@ values.
 
 from __future__ import annotations
 
+import pytest
+
 from custom_components.climate_advisor.const import (
     COLD_DAY_SETBACK_DEPTH_F,
     DEFAULT_SETBACK_DEPTH_COOL_F,
@@ -16,6 +18,8 @@ from custom_components.climate_advisor.const import (
     THERMAL_MILD_BUCKET_LIMIT_F,
     WINDOW_OPPORTUNITY_MAX_LOW_F,
 )
+
+pytestmark = pytest.mark.unit_sensitive
 
 
 class TestWindowOpportunityThreshold:

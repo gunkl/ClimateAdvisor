@@ -7,6 +7,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Fixed
 - **#1982: The Rooms card shows times in Home Assistant's time zone.** When the browser was in a different zone from Home Assistant, the bedroom sensor's "steers while you sleep, until 6:30 AM" quoted the wake time shifted by the difference between the two zones (for example "until 12:30 AM"). The wake time is now shown as set. With no Home Assistant zone available, the steering, blower test and chart times show the clock the integration sent instead of the browser's.
+- **#1982: The same shift on the Analysis and Settings tabs.** The learned sun peak on the Analysis tab, and time-of-use start and end times on the Settings tab for people using the 12-hour clock, were moved by the difference between the browser's and Home Assistant's zones. They are now shown as set.
 
 ### Developer
 - #1982: Tests that assumed Home Assistant runs in UTC now give their times in the household's zone and run in the time-zone matrix.

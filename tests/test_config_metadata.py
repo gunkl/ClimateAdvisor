@@ -26,6 +26,8 @@ EXPECTED_KEYS = {
     "heat_source",  # Issue #1546
     "second_main_sensor_location",  # Issue #1546 with #1838
     "vacation_cool",  # Issue #1347
+    "safety_heat",  # Issue #1983
+    "safety_cool",  # Issue #1983
     "notify_service",
     "briefing_notifications_enabled",
     "push_briefing",

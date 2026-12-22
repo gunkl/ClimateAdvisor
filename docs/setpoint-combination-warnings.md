@@ -8,6 +8,8 @@
 | What happens when a combination is risky? | A warning appears next to the field and the form keeps what was typed. Submitting the identical values again saves them. Changing any value judges the form again. Nothing is blocked. | [Mechanism](#mechanism) |
 | Which combinations warn? | See the [rules table](#rules). | `setpoint_combinations.setpoint_combination_findings()` |
 | How is vacation derived? | The optional `vacation_heat`/`vacation_cool` (Options only) when set; otherwise away ∓ `VACATION_SETBACK_EXTRA` (3 °F). Each side falls back on its own. | `setpoint_combinations.vacation_edges()` (engine, scheduler, chart) |
+| What are the lowest / highest safe temperatures? (Issue #1983) | The optional `safety_heat`/`safety_cool` (Options only). Set, they bound every band (`clamp_to_safety`); blank, nothing is clamped and the Vacation temperature in force stands in wherever a limit is needed (owner decision 2026-12-22). Each side falls back on its own. | `setpoint_combinations.safety_limits()` (the one resolver), `clamp_to_safety()`, `automation.clamp_band_to_safety()` |
+| What does the page refuse? (Issue #1983) | Only two combinations block saving: a lowest safe temperature at or above any cooling temperature in force on the page (the highest safe one included), `safety_heat_not_below_cool`, and the mirror, `safety_cool_not_above_heat`. | `setpoint_combinations.safety_limit_errors()` |
 
 ## What the occupant experiences
 
@@ -25,7 +27,7 @@ Each field shows one warning. When a field has several findings, the most severe
 2. narrow
 3. outside the thermostat's limits
 4. ordering
-5. freeze
+5. freeze (then the safety-limit warnings: freeze, above heat, below cool)
 
 | Rule | Field warned | Key | Skipped when |
 |---|---|---|---|
@@ -39,6 +41,9 @@ Each field shows one warning. When a field has several findings, the most severe
 | Separate vacation heat above away heat | `vacation_heat` | `vacation_heat_above_away_warning` | cool-only; equal is silent |
 | Separate vacation cool below away cool | `vacation_cool` | `vacation_cool_below_away_warning` | heat-only; equal is silent |
 | Effective vacation heat below 45 °F / 7 °C (pipes) | `vacation_heat`, or `setback_heat` when vacation is derived | `vacation_freeze_warning` | cool-only |
+| Lowest safe temperature below 45 °F / 7 °C (pipes) (#1983) | `safety_heat` | `safety_heat_freeze_warning` | cool-only |
+| Lowest safe temperature above a heating temperature in force (comfort, away, sleep, vacation): that one is held at the safe value instead (#1983) | `safety_heat` | `safety_heat_above_heat_warning` | cool-only; equal is silent |
+| Highest safe temperature below a cooling temperature in force (#1983) | `safety_cool` | `safety_cool_below_cool_warning` | heat-only; equal is silent |
 
 **Deliberately silent** (controls):
 - A sleep temperature warmer or cooler than home. A bedroom preference is not a fault.

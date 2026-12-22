@@ -392,7 +392,7 @@ from .remote_offset import (
 from .room_tracker import read_room_temp_f
 from .rooms import BEDROOM_SENSOR_STEER_ID, bedroom_room_id, stored_rooms
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
-from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, vacation_edges
+from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, clamp_to_safety, vacation_edges
 from .setpoint_verify_decision import (
     ModeAlignmentOutcome,
     SetpointVerifyOutcome,
@@ -1038,6 +1038,30 @@ class ComfortBand:
     # Issue #1345: which band is in force, as one of ``BAND_CONTEXTS`` ("" for bands built
     # outside select_comfort_band(), e.g. the pre-cool band or the resolver-fault fallback).
     context: str = ""
+    # Issue #1983: True when the occupant's lowest (floor) / highest (ceiling) safe temperature moved this edge
+    # (``clamp_band_to_safety``); the context label is unchanged.
+    floor_at_safety: bool = False
+    ceiling_at_safety: bool = False
+
+
+def clamp_band_to_safety(band: ComfortBand, config: Mapping[str, Any]) -> ComfortBand:
+    """``band`` kept inside the lowest / highest safe temperatures the occupant SET (Issue #1983).
+
+    The ONE band step for the safety limits (``setpoint_combinations.clamp_to_safety``), run at the end of
+    ``select_comfort_band()`` and again at the single write point ``_apply_comfort_band()`` (after the fireplace band),
+    so every band the thermostat is armed with, and every surface that reads one, stays inside them. Unset limits:
+    ``band`` itself. Idempotent: an edge already at its limit keeps its flag.
+    """
+    floor, ceiling = clamp_to_safety(band.floor, band.ceiling, config)
+    if floor == band.floor and ceiling == band.ceiling:
+        return band
+    return replace(
+        band,
+        floor=floor,
+        ceiling=ceiling,
+        floor_at_safety=band.floor_at_safety or floor != band.floor,
+        ceiling_at_safety=band.ceiling_at_safety or ceiling != band.ceiling,
+    )
 
 
 def _band_num(value_f: float, unit: str) -> str:
@@ -1226,7 +1250,11 @@ def select_comfort_band(
         has_tou=_yn_flag(tou_expansion_f),
         tou=f"{display_delta(tou_expansion_f, _unit, 1):.1f}" if tou_expansion_f else "",
     )
-    return ComfortBand(floor=floor, ceiling=ceiling, active=active, reason=reason, context=context)
+    # Issue #1983: the lowest / highest safe temperatures the occupant set bound every band (a no-op when unset). Last,
+    # after the TOU widening, so a widened Away / Vacation edge never passes them; the reason names the band as chosen.
+    return clamp_band_to_safety(
+        ComfortBand(floor=floor, ceiling=ceiling, active=active, reason=reason, context=context), config
+    )
 
 
 def compute_pre_cool_target(config: dict, setback_modifier: float) -> float:
@@ -1522,8 +1550,13 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
         if callable(_hold):
             _held = _hold(band)
             if isinstance(_held, ComfortBand):
-                band = _held
+                band = clamp_band_to_safety(_held, config)  # Issue #1983: as _apply_comfort_band() writes it
         out: dict[str, Any] = {"heat": band.floor, "cool": band.ceiling, "context": band.context, "provisional": False}
+        # Issue #1983: which edge the occupant's lowest / highest safe temperature holds (only while it does).
+        if band.floor_at_safety:
+            out["heat_at_safety"] = True
+        if band.ceiling_at_safety:
+            out["cool_at_safety"] = True
         # Issue #1956 (Radiant overshoot control on): while the heating is let to coast the heat threshold is the
         # lowered target (also observe-only), so the heating group demand and the user's own hardware follow it.
         _coast_fn = getattr(ae, "coast_adjustment_view", None) if ae is not None else None
@@ -6824,6 +6857,18 @@ class AutomationEngine:
         # #1892: only with the zone's heat-hold option on; off, only the ceiling widens (cooling waits).
         if self.fireplace_burning_with_someone_home() is True:
             band = self._fireplace_band(band, getattr(self, "_current_classification", None))
+        # Issue #1983: the single write point keeps every band (pre-cool and fireplace ones included) inside the
+        # occupant's lowest / highest safe temperatures; a no-op when they are not set.
+        _clamped = clamp_band_to_safety(band, self.config)
+        if _clamped is not band:
+            _LOGGER.debug(
+                "_apply_comfort_band: band %.1f-%.1f F kept inside the safe temperatures -> %.1f-%.1f F",
+                band.floor,
+                band.ceiling,
+                _clamped.floor,
+                _clamped.ceiling,
+            )
+            band = _clamped
         self._note_applied_comfort_band(band)
         if (
             decide_open_sensor_hold(
@@ -10470,7 +10515,7 @@ class AutomationEngine:
             band = held if isinstance(held, ComfortBand) else band
             if self.fireplace_burning_with_someone_home() is True:  # Issue #1545: only while a fire burns, someone home
                 band = self._fireplace_band(band, c)
-            return band
+            return clamp_band_to_safety(band, self.config)  # Issue #1983: as _apply_comfort_band() writes it
         except Exception:  # noqa: BLE001 - a resolver fault must not strand a restore
             _LOGGER.warning(
                 "Resolved comfort band unavailable, restoring on the flat comfort band: zone=%s",

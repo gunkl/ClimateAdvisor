@@ -180,7 +180,9 @@
       "safety_cool_below_cool_warning": "Die höchste sichere Temperatur ist kühler als eine Kühltemperatur auf dieser Seite. Climate Advisor kühlt also auf die sichere Temperatur statt auf diese. Sende erneut ab, um das beizubehalten.",
       "github_token_invalid": "GitHub hat dieses Token abgelehnt. Prüfe, ob es abgelaufen ist und den Bereich issues:write hat.",
       "github_unreachable": "GitHub war zum Testen des Tokens nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
-      "second_source_same_as_main": "Das zweite Thermostat muss ein anderes Thermostat als das Hauptthermostat sein."
+      "second_source_same_as_main": "Das zweite Thermostat muss ein anderes Thermostat als das Hauptthermostat sein.",
+      "away_off_safety_heat_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die niedrigste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Heiztemperatur gehalten. Legen Sie eine niedrigste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
+      "away_off_safety_cool_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die höchste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Kühltemperatur gehalten. Legen Sie eine höchste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten."
     },
     "abort": {
       "already_configured": "Für dieses Thermostat ist bereits eine Climate-Advisor-Zone eingerichtet.",
@@ -481,7 +483,7 @@
           "guest_toggle_entity": "Eine Entität, die anzeigt, dass Gäste da sind. Hat Vorrang vor Urlaubs- und Abwesenheitsmodus — die Komforttemperatur wird gehalten.",
           "guest_toggle_invert": "Aktiviere dies, wenn dein Schalter EIN meldet, wenn KEINE Gäste da sind.",
           "welcome_home_debounce_seconds": "Mindestabstand zwischen „Willkommen zuhause“-Benachrichtigungen. Gehst du und kommst innerhalb dieser Zeit zurück, wird die Benachrichtigung unterdrückt. Mit 0 wird immer benachrichtigt.",
-          "away_strategy_main": "Was das Hauptthermostat tut, solange niemand zu Hause ist. Abwesenheitstemperaturen: wie bisher. Aus: bei Abwesenheit ausgeschaltet (oder nur im Urlaub); kann kein anderes Thermostat heizen oder kühlen, wird es stattdessen auf Ihrer niedrigsten oder höchsten sicheren Temperatur gehalten, damit das Haus auch ohne WLAN oder Home Assistant geschützt bleibt. Eine offene Tür oder ein offenes Fenster schaltet die Heizung weiterhin ab, auch unter der niedrigsten sicheren Temperatur. Braucht beide sicheren Temperaturen (Temperatur-Sollwerte). Gilt sofort.",
+          "away_strategy_main": "Was das Hauptthermostat tut, solange niemand zu Hause ist. Abwesenheitstemperaturen: wie bisher. Aus: bei Abwesenheit ausgeschaltet (oder nur im Urlaub); kann kein anderes Thermostat heizen oder kühlen, wird es stattdessen auf Ihrer niedrigsten oder höchsten sicheren Temperatur gehalten, damit das Haus auch ohne WLAN oder Home Assistant geschützt bleibt. Eine offene Tür oder ein offenes Fenster schaltet die Heizung weiterhin ab, auch unter der niedrigsten sicheren Temperatur. Die sicheren Temperaturen stellen Sie unter Temperatur-Sollwerte ein; ist eine leer, gilt die Urlaubstemperatur. Gilt sofort.",
           "away_strategy_second": "Dasselbe für das zusätzliche Thermostat. Beispiel: der Kessel auf Aus, die Wärmepumpe hält die Abwesenheitstemperaturen; antwortet die Wärmepumpe nicht mehr, startet der Kessel nur unter der niedrigsten sicheren Temperatur. Gilt sofort."
         }
       },
@@ -744,8 +746,8 @@
       "tou_precool_limit_high": "Das liegt bei oder über deiner Komfort-Kühltemperatur, daher wird vor diesem Zeitraum nicht vorgekühlt, während du zu Hause bist. Sende erneut ab, um das beizubehalten.",
       "room_sleep_duplicate": "Ein anderer Raum steuert bereits Heizen und Kühlen während des Schlafs. Nur ein Raum kann der Schlafzimmersensor sein.",
       "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben.",
-      "away_off_needs_safety_limits": "Legen Sie zuerst die niedrigste und höchste sichere Temperatur fest (Temperatur-Sollwerte): Ein Thermostat auf Aus wird darauf gehalten.",
-      "safety_limits_used_by_away_off": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und wird auf dieser Temperatur gehalten. Stellen Sie es wieder auf Abwesenheitstemperaturen (Anwesenheit), bevor Sie sie löschen."
+      "away_off_safety_heat_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die niedrigste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Heiztemperatur gehalten. Legen Sie eine niedrigste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
+      "away_off_safety_cool_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die höchste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Kühltemperatur gehalten. Legen Sie eine höchste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten."
     }
   },
   "issues": {

@@ -180,7 +180,9 @@
       "safety_cool_below_cool_warning": "La temperatura massima sicura è più bassa di una temperatura di raffrescamento di questa pagina, quindi Climate Advisor raffresca fino alla temperatura sicura invece che a quella. Invia di nuovo per mantenerla.",
       "github_token_invalid": "GitHub ha rifiutato questo token. Controlla che non sia scaduto e che abbia l’ambito issues:write.",
       "github_unreachable": "Impossibile raggiungere GitHub per provare il token. Controlla la connessione e riprova.",
-      "second_source_same_as_main": "Il secondo termostato deve essere diverso dal termostato principale."
+      "second_source_same_as_main": "Il secondo termostato deve essere diverso dal termostato principale.",
+      "away_off_safety_heat_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura minima sicura è vuota, quindi viene mantenuto alla temperatura di riscaldamento per le vacanze. Imposta una temperatura minima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
+      "away_off_safety_cool_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura massima sicura è vuota, quindi viene mantenuto alla temperatura di raffrescamento per le vacanze. Imposta una temperatura massima sicura per risparmiare di più. Invia di nuovo per mantenerla."
     },
     "abort": {
       "already_configured": "Questo termostato ha già una zona Climate Advisor configurata.",
@@ -481,7 +483,7 @@
           "guest_toggle_entity": "Un’entità che indica la presenza di ospiti. Ha la precedenza sulle modalità vacanza e assenza: viene mantenuta la temperatura di comfort.",
           "guest_toggle_invert": "Attiva se il tuo interruttore riporta ON quando NON ci sono ospiti.",
           "welcome_home_debounce_seconds": "Tempo minimo tra due notifiche «Bentornato a casa». Se esci e rientri entro questo periodo, la notifica viene soppressa. Impostare 0 per notificare sempre.",
-          "away_strategy_main": "Cosa fa il termostato principale quando non c’è nessuno. Temperature di assenza: come prima. Spento: spento in assenza (o solo in vacanza); se nessun altro termostato può riscaldare o raffrescare, viene invece mantenuto alla temperatura minima o massima sicura, così la casa resta protetta anche senza Wi-Fi o Home Assistant. Una porta o finestra aperta spegne comunque il riscaldamento, anche sotto la temperatura minima sicura. Servono entrambe le temperature sicure (Temperature impostate). Si applica subito.",
+          "away_strategy_main": "Cosa fa il termostato principale quando non c’è nessuno. Temperature di assenza: come prima. Spento: spento in assenza (o solo in vacanza); se nessun altro termostato può riscaldare o raffrescare, viene invece mantenuto alla temperatura minima o massima sicura, così la casa resta protetta anche senza Wi-Fi o Home Assistant. Una porta o finestra aperta spegne comunque il riscaldamento, anche sotto la temperatura minima sicura. Le temperature sicure si impostano in Temperature impostate; se una è vuota, si usa la temperatura di vacanza. Si applica subito.",
           "away_strategy_second": "Lo stesso per il termostato aggiuntivo. Esempio: la caldaia su Spento, la pompa di calore alle temperature di assenza; se la pompa di calore smette di rispondere, la caldaia parte solo sotto la temperatura minima sicura. Si applica subito."
         }
       },
@@ -744,8 +746,8 @@
       "tou_precool_limit_high": "È pari o superiore alla tua temperatura di raffrescamento comfort, quindi non c’è preraffreddamento prima di questo periodo mentre sei in casa. Invia di nuovo per mantenerlo.",
       "room_sleep_duplicate": "Un’altra stanza guida già riscaldamento e raffrescamento durante il sonno. Solo una stanza può essere il sensore della camera da letto.",
       "room_fireplace_duplicate": "Un'altra stanza ha già il camino. Solo una stanza può averlo.",
-      "away_off_needs_safety_limits": "Imposta prima le temperature minima e massima sicure (Temperature impostate): un termostato su Spento viene mantenuto a quei valori.",
-      "safety_limits_used_by_away_off": "Un termostato è su Spento quando non c’è nessuno ed è mantenuto a questa temperatura. Rimettilo su Temperature di assenza (Presenza) prima di cancellarla."
+      "away_off_safety_heat_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura minima sicura è vuota, quindi viene mantenuto alla temperatura di riscaldamento per le vacanze. Imposta una temperatura minima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
+      "away_off_safety_cool_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura massima sicura è vuota, quindi viene mantenuto alla temperatura di raffrescamento per le vacanze. Imposta una temperatura massima sicura per risparmiare di più. Invia di nuovo per mantenerla."
     }
   },
   "issues": {

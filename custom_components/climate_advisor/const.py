@@ -1297,8 +1297,9 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "What the main thermostat does while nobody is home. Away temperatures: as before. Off: turned off "
             "while away (or only on vacation); if no other thermostat can heat or cool, it is kept at your lowest "
             "or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is "
-            "down. An open door or window still turns heating off, even below the lowest safe temperature. Needs "
-            "both safe temperatures (Temperature Setpoints). Applies at once."
+            "down. An open door or window still turns heating off, even below the lowest safe temperature. The "
+            "safe temperatures are set under Temperature Setpoints; a blank one uses the Vacation temperature. "
+            "Applies at once."
         ),
         "category": "occupancy",
         "default": "setback",

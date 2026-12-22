@@ -12,6 +12,7 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import v4_shadow
 from custom_components.climate_advisor.classifier import ForecastSnapshot, classify_day
@@ -95,14 +96,18 @@ class TestDecisionsUnchanged:
 
 # --------------------------------------------------------------------------------- 2. the display line's reach
 class TestDisplayReach:
+    @pytest.mark.tz_sensitive
     def test_the_line_runs_past_the_hourly_forecast_on_the_daily_highs_and_lows(self):
         coord, scheduler, model = _setup(days=5)
         now = scheduler.now()
         inputs = _kwargs(coord, scheduler, model, week=True)["inputs"]
         last_real = _last_real_hour(coord, now)
         assert inputs[-1].ts > last_real + timedelta(hours=24), "nothing was added past the real hourly forecast"
-        # the last forecast day ends the line: today + 4 days is the last daily entry
-        assert inputs[-1].ts.astimezone(now.tzinfo).date() <= now.date() + timedelta(days=4)
+        # the last forecast day ends the line: today + 4 days is the last daily entry. Its label's date is a day on
+        # the household's calendar (Issue #1982: in Chicago that day ends at 05:30 UTC on the next date).
+        last_day = datetime.fromisoformat(coord._daily_forecast_full[-1]["datetime"]).date()
+        assert last_day == now.date() + timedelta(days=4)
+        assert dt_util.as_local(inputs[-1].ts).date() <= last_day
         assert inputs[-1].ts <= now + timedelta(hours=V4_PREDICT_HORIZON_HOURS)
 
     def test_a_longer_forecast_stops_at_a_week(self):

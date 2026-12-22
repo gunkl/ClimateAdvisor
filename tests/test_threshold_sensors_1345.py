@@ -314,4 +314,17 @@ class TestSymmetry:
         )
         assert band.context in BAND_CONTEXTS, band
         seen.add(band.context)
+        # Issue #1984 (part C): a high-cost period set to Off labels its band tou_peak_off.
+        from custom_components.climate_advisor.engine_inputs import DURING_OFF  # noqa: PLC0415
+
+        band = select_comfort_band(
+            c,
+            _CONFIG,
+            occupancy_mode="home",
+            in_sleep_window=False,
+            aggressive_savings=False,
+            tou_peak=TouPeak(during=DURING_OFF, schedule_id="s"),
+        )
+        assert band.context in BAND_CONTEXTS, band
+        seen.add(band.context)
         assert seen == set(BAND_CONTEXTS)

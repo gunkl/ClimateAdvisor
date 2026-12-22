@@ -3,6 +3,17 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.83] — 2026-12-22
+
+### Added
+- **#1984: A high-cost period can now turn heating or cooling off.** "During the period" on each time-of-use schedule has a third choice, **Off**. On a heating day, heating stays off for the whole period unless the house gets down to your lowest safe temperature; on a cooling day, cooling stays off unless it gets up to your highest. The thermostat is set to that safe temperature, so it protects the house by itself even if Wi-Fi or Home Assistant is down. If you have not set safe temperatures, the Vacation temperatures are used. When the period ends, your normal temperatures come back on time. Off never makes the house warmer in winter (or cooler in summer) than it would be anyway: while you are away it only changes something when your safe temperature is further from comfort than the Away temperature. Status, the plan, Next Automation, the chart, the daily briefing and the assistant say what is happening, and the Activity log notes when the room reaches the safe temperature (no notification).
+
+### Fixed
+- **#1984: While you are away, pre-heating (or pre-cooling) now stops right when a high-cost period starts** for schedules set to Lower or Off. Before, it could carry on into the period until the next half-hour check.
+
+### Developer
+- #1984 part C: `during_period` `off` (`engine_inputs.DURING_OFF`); `safety_hold.peak_off_hold`, `automation.tou_peak_off_hold` and `AutomationEngine._peak_off_hold` (reason `HOLD_PEAK_OFF`, the day's edge only, and only when `held_edges` moves it outward), derived in `select_comfort_band` from `tou_peak` (band context `tou_peak_off`); status `status.auto.tou_high_cost_off` and hold sentence `status.hold.peak_off_*`; plan steps `setpoint_change.tou_peak_off_heat_start` / `_cool_start`; activity event `tou_peak_floor_reached`; `_fire_tou_peak_edge` runs the away / vacation bank end it cancels. Pending scenarios `tou_home_heat_period_off_holds_safety_min_celsius_1984`, `tou_home_cool_period_off_holds_safety_max_1984`, `tou_away_heat_period_off_never_warmer_1984`.
+
 ## [1.0.82] — 2026-12-22
 
 ### Added

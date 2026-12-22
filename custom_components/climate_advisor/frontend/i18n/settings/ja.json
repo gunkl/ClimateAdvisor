@@ -396,5 +396,6 @@
   "settings.tou_during_period": "期間中の動作",
   "settings.tou_during.normal": "通常",
   "settings.tou_during.lower": "下げる",
-  "settings.tou_lower_by": "下げる幅"
+  "settings.tou_lower_by": "下げる幅",
+  "settings.tou_during.off": "オフ"
 }

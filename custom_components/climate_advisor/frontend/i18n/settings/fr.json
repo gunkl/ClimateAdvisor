@@ -396,5 +396,6 @@
   "settings.tou_during_period": "Pendant la période",
   "settings.tou_during.normal": "Normal",
   "settings.tou_during.lower": "Réduit",
-  "settings.tou_lower_by": "Réduire de"
+  "settings.tou_lower_by": "Réduire de",
+  "settings.tou_during.off": "Arrêt"
 }

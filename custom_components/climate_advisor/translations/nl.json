@@ -537,7 +537,7 @@
           "condition_entity": "Optioneel. Het schema geldt alleen zolang deze binaire sensor, input boolean of schakelaar aan staat (bijvoorbeeld een helper voor het piekseizoen). Laat leeg om altijd toe te passen. Als de entiteit ontbreekt of niet beschikbaar is, geldt het schema toch.",
           "preheat_max": "Optioneel. Op verwarmingsdagen verwarmt Climate Advisor vóór deze periode voor, tot de bovenkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of onder je comfortverwarmingstemperatuur wordt niet voorverwarmd. Laat leeg voor geen limiet.",
           "precool_min": "Optioneel. Op koeldagen koelt Climate Advisor vóór deze periode voor, tot de onderkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of boven je comfortkoeltemperatuur wordt niet voorgekoeld. Laat leeg voor geen limiet.",
-          "during_period": "Wat er gebeurt tijdens deze periode met hoog tarief. Normaal: uw gewone comfortbereik. Verlagen: de verwarming wordt de hele periode met de waarde hieronder lager gezet (de koeling hoger), nooit voorbij uw laagste (hoogste) veilige temperatuur; aan het einde van de periode komt het normale bereik terug.",
+          "during_period": "Wat er gebeurt tijdens deze periode met hoog tarief. Normaal: uw gewone comfortbereik. Verlagen: de verwarming wordt de hele periode met de waarde hieronder lager gezet (de koeling hoger), nooit voorbij uw laagste (hoogste) veilige temperatuur; aan het einde van de periode komt het normale bereik terug. Uit: de verwarming blijft uit tot uw laagste veilige temperatuur (de koeling tot de hoogste; als die niet zijn ingesteld, de vakantietemperaturen), waar de thermostaat zelf verwarmt of koelt, tot de periode eindigt.",
           "lower_by_f": "Alleen gebruikt als Tijdens de periode Verlagen is: hoeveel lager de verwarming (of hoger de koeling) wordt gezet tijdens deze periode. Standaard 2,2 °C (4 °F)."
         }
       },
@@ -1301,7 +1301,8 @@
     "schedule_during_period": {
       "options": {
         "normal": "Normaal",
-        "lower": "Verlagen"
+        "lower": "Verlagen",
+        "off": "Uit"
       }
     },
     "away_strategy": {

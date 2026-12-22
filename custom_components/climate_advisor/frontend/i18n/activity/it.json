@@ -617,5 +617,7 @@
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {termostato principale} second {termostato aggiuntivo} other {entrambi i termostati}} spento",
   "activity.occupancy_setback_safety_hold": "{band}, mantenuto alle temperature sicure",
   "activity.reason_band_safety_hold": "intervallo delle temperature sicure [{floor}/{ceiling}] (nessuno in casa, attivo={active})",
-  "activity.reason_tou_peak_lower": "periodo a tariffa alta: {mode, select, cool {raffrescamento alzato} other {riscaldamento abbassato}} di {by} [{floor}/{ceiling}]"
+  "activity.reason_tou_peak_lower": "periodo a tariffa alta: {mode, select, cool {raffrescamento alzato} other {riscaldamento abbassato}} di {by} [{floor}/{ceiling}]",
+  "activity.reason_tou_peak_off": "periodo a tariffa alta: {mode, select, cool {raffrescamento spento} other {riscaldamento spento}} fino alla temperatura sicura [{floor}/{ceiling}]",
+  "activity.tou_peak_floor_reached": "Tariffa alta: la stanza ha raggiunto la {mode, select, cool {temperatura massima sicura, {limit}; da qui raffresca il termostato} other {temperatura minima sicura, {limit}; da qui scalda il termostato}}{has_schedule, select, yes { ({schedule_id})} other {}}"
 }

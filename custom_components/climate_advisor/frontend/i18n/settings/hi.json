@@ -396,5 +396,6 @@
   "settings.tou_during_period": "अवधि के दौरान",
   "settings.tou_during.normal": "सामान्य",
   "settings.tou_during.lower": "कम करें",
-  "settings.tou_lower_by": "इतना कम करें"
+  "settings.tou_lower_by": "इतना कम करें",
+  "settings.tou_during.off": "बंद"
 }

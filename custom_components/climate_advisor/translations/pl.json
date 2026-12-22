@@ -537,7 +537,7 @@
           "condition_entity": "Opcjonalne. Harmonogram obowiązuje tylko wtedy, gdy ten czujnik binarny, input boolean lub przełącznik jest włączony (na przykład pomocnik „sezon szczytowy”). Pozostaw puste, aby obowiązywał zawsze. Jeśli encji brak lub jest niedostępna, harmonogram i tak obowiązuje.",
           "preheat_max": "Opcjonalne. W dni grzania Climate Advisor wstępnie ogrzewa przed tym okresem, aż do górnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się niżej. Na poziomie lub poniżej Twojej temperatury komfortowego grzania nie ma wstępnego ogrzewania. Zostaw puste, aby nie było limitu.",
           "precool_min": "Opcjonalne. W dni chłodzenia Climate Advisor wstępnie chłodzi przed tym okresem, aż do dolnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się wyżej. Na poziomie lub powyżej Twojej temperatury komfortowego chłodzenia nie ma wstępnego chłodzenia. Zostaw puste, aby nie było limitu.",
-          "during_period": "Co dzieje się w tym okresie wysokiej taryfy. Normalnie: zwykły zakres komfortu. Obniż: ogrzewanie jest ustawiane niżej (chłodzenie wyżej) o wartość poniżej przez cały okres, nigdy poza najniższą (najwyższą) bezpieczną temperaturę; po zakończeniu okresu wraca normalny zakres.",
+          "during_period": "Co dzieje się w tym okresie wysokiej taryfy. Normalnie: zwykły zakres komfortu. Obniż: ogrzewanie jest ustawiane niżej (chłodzenie wyżej) o wartość poniżej przez cały okres, nigdy poza najniższą (najwyższą) bezpieczną temperaturę; po zakończeniu okresu wraca normalny zakres. Wyłączone: ogrzewanie pozostaje wyłączone aż do najniższej bezpiecznej temperatury (chłodzenie do najwyższej; gdy nie są ustawione, temperatury urlopowe), przy której termostat sam grzeje lub chłodzi, do końca okresu.",
           "lower_by_f": "Używane tylko, gdy W trakcie okresu to Obniż: o ile niżej ustawiane jest ogrzewanie (lub wyżej chłodzenie) w tym okresie. Domyślnie 2,2 °C (4 °F)."
         }
       },
@@ -1301,7 +1301,8 @@
     "schedule_during_period": {
       "options": {
         "normal": "Normalnie",
-        "lower": "Obniż"
+        "lower": "Obniż",
+        "off": "Wyłączone"
       }
     },
     "away_strategy": {

@@ -584,6 +584,11 @@ def _map_event_to_outcome(
     if event_type == "tou_bank_limited":
         return None  # handled via event_emitted only
 
+    # Issue #1984 (part C): the room reached the safe temperature during a high-cost period set to Off. An observation
+    # (no command), asserted through ``event_emitted`` like tou_bank_limited. Purely additive: only Off periods emit it.
+    if event_type == "tou_peak_floor_reached":
+        return None  # handled via event_emitted only
+
     # --- Natural ventilation exit events ---
     if event_type == "nat_vent_comfort_floor_exit":
         return ProductionDecision(ts_str, event_type, "nat_vent_comfort_floor_exit")

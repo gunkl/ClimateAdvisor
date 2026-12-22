@@ -396,5 +396,6 @@
   "settings.tou_during_period": "Durante il periodo",
   "settings.tou_during.normal": "Normale",
   "settings.tou_during.lower": "Abbassa",
-  "settings.tou_lower_by": "Abbassa di"
+  "settings.tou_lower_by": "Abbassa di",
+  "settings.tou_during.off": "Spento"
 }

@@ -2366,6 +2366,26 @@ def _render_tou_bank_limited(p: dict, unit: str) -> tuple[Cell, Cell]:
 
 
 @_msg_renderer
+def _render_tou_peak_floor_reached(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1984 (part C): during a high-cost period set to Off the room reached the safe temperature the thermostat
+    is held at (the lowest on a heating day, the highest on a cooling day); the thermostat itself heats (cools) there.
+    Observation only: Climate Advisor sent nothing."""
+    if p.get("limit_f") is None:
+        raise ValueError("no held limit")  # a record without its temperature: the plain fallback label
+    schedule_id = p.get("schedule_id", "")
+    label = _m(
+        "tou_peak_floor_reached",
+        mode=str(p.get("mode") or ""),
+        limit=_tp(p.get("limit_f"), unit),
+        has_schedule=_yn(schedule_id),
+        schedule_id=schedule_id,
+    )
+    indoor = p.get("indoor_f")
+    settings: Cell = _m("fact_indoor", indoor=_tp(indoor, unit, 1)) if indoor is not None else ""
+    return label, settings
+
+
+@_msg_renderer
 def _render_tou_schedule_window_active(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Phase 3d / Investigation D: a configured cost_tag="high" TOU schedule window
     became active. Occupant-first framing per CLAUDE.md: distinguishes "this window
@@ -4622,6 +4642,7 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "tou_precondition_applied": _render_tou_precondition_applied,
     "tou_schedule_window_active": _render_tou_schedule_window_active,
     "tou_bank_limited": _render_tou_bank_limited,
+    "tou_peak_floor_reached": _render_tou_peak_floor_reached,
     "tou_av_precondition_applied": _render_tou_av_precondition_applied,
     "tou_precondition_cycle_summary": _render_tou_precondition_cycle_summary,
     "bedtime_setback": _render_bedtime_setback,

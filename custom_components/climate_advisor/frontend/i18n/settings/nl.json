@@ -396,5 +396,6 @@
   "settings.tou_during_period": "Tijdens de periode",
   "settings.tou_during.normal": "Normaal",
   "settings.tou_during.lower": "Verlagen",
-  "settings.tou_lower_by": "Verlagen met"
+  "settings.tou_lower_by": "Verlagen met",
+  "settings.tou_during.off": "Uit"
 }

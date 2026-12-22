@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}：高峰时段结束：将供暖恢复至 {edge}。",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "高峰时段结束：将供暖恢复至 {edge}。",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}：高峰时段结束：将制冷恢复至 {edge}。",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "高峰时段结束：将制冷恢复至 {edge}。"
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "高峰时段结束：将制冷恢复至 {edge}。",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}：高峰时段：关闭供暖（最低 {edge}），直到{end}。",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "高峰时段：关闭供暖（最低 {edge}），直到{end}。",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}：高峰时段：关闭制冷（最高 {edge}），直到{end}。",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "高峰时段：关闭制冷（最高 {edge}），直到{end}。",
+  "timeline.next_automation.tou_peak_off_start.heat": "高价时段开始 — 供暖关闭，直到 {temp}",
+  "timeline.next_automation.tou_peak_off_start.cool": "高价时段开始 — 制冷关闭，直到 {temp}"
 }

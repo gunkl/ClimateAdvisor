@@ -1352,7 +1352,7 @@ def _p7_runs(inp: PromiseInput, cfg: PromiseConfig) -> list[dict[str, Any]]:
         if r.fireplace_hold is True:
             return False  # Issue #1545: the fireplace hold, excused like Away (heating held at the Away range)
         if r.tou_peak_adjusted is True:
-            return False  # Issue #1984: a "Lower" high-cost period, the occupant's choice (never past the safety limit)
+            return False  # Issue #1984: a Lower / Off high-cost period, the occupant's choice (never past safety)
         if any(e.start_ts <= r.ts and (e.end_ts is None or e.end_ts >= r.ts) for e in inp.episodes):
             return False
         if (

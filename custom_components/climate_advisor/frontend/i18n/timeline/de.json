@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Die Spitzenzeit endet: stellt die Heizung wieder auf {edge}.",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "Die Spitzenzeit endet: stellt die Heizung wieder auf {edge}.",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Die Spitzenzeit endet: stellt die Kühlung wieder auf {edge}.",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Die Spitzenzeit endet: stellt die Kühlung wieder auf {edge}."
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Die Spitzenzeit endet: stellt die Kühlung wieder auf {edge}.",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}: Spitzenzeit: schaltet die Heizung aus, mindestens {edge}, bis {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "Spitzenzeit: schaltet die Heizung aus, mindestens {edge}, bis {end}.",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Spitzenzeit: schaltet die Kühlung aus, höchstens {edge}, bis {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Spitzenzeit: schaltet die Kühlung aus, höchstens {edge}, bis {end}.",
+  "timeline.next_automation.tou_peak_off_start.heat": "Hochtarif beginnt — Heizung aus bis {temp}",
+  "timeline.next_automation.tou_peak_off_start.cool": "Hochtarif beginnt — Kühlung aus bis {temp}"
 }

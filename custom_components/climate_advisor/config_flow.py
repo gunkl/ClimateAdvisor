@@ -2833,8 +2833,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     # each schedule may limit its own pre-heat ("Pre-heat no higher than") and pre-cool ("Pre-cool no lower than"),
     # blank = no limit, so a morning and an evening period can differ. The limits only ever make the bank smaller.
     # They are absolute temperatures shown in the zone's unit and stored in °F with the setpoints page's no-drift rule.
-    # The "during the period" choice (Normal / Lower) and its "Lower by" amount (#1984 part B) are on this same form,
-    # per schedule (owner decision 2026-12-22), so a morning period can be Lower and an evening one Normal. See
+    # The "during the period" choice (Normal / Lower / Off) and its "Lower by" amount (#1984 parts B and C) are on this
+    # same form, per schedule (owner decision 2026-12-22), so a morning period can be Lower and an evening one Off. See
     # scheduler.py's module docstring and docs/scheduler-spec.md.
 
     @staticmethod
@@ -3069,7 +3069,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         schema_dict[vol.Optional("precool_min", description={"suggested_value": limit_values.get("precool_min")})] = (
             limit_selector
         )
-        # Issue #1984 (part B): what happens during the high-cost period (Normal / Lower) and the Lower amount.
+        # Issue #1984 (parts B and C): what happens during the high-cost period (Normal / Lower / Off) and its amount.
         during_default = defaults.get("during_period")
         schema_dict[
             vol.Optional(

@@ -617,5 +617,7 @@
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {główny termostat} second {dodatkowy termostat} other {oba termostaty}} wyłączony",
   "activity.occupancy_setback_safety_hold": "{band}, utrzymane na bezpiecznych temperaturach",
   "activity.reason_band_safety_hold": "zakres bezpiecznych temperatur [{floor}/{ceiling}] (nikogo w domu, aktywny={active})",
-  "activity.reason_tou_peak_lower": "okres wysokiej taryfy: {mode, select, cool {chłodzenie podniesione} other {ogrzewanie obniżone}} o {by} [{floor}/{ceiling}]"
+  "activity.reason_tou_peak_lower": "okres wysokiej taryfy: {mode, select, cool {chłodzenie podniesione} other {ogrzewanie obniżone}} o {by} [{floor}/{ceiling}]",
+  "activity.reason_tou_peak_off": "okres wysokiej taryfy: {mode, select, cool {chłodzenie wyłączone} other {ogrzewanie wyłączone}} do bezpiecznej temperatury [{floor}/{ceiling}]",
+  "activity.tou_peak_floor_reached": "Wysoka taryfa: pomieszczenie osiągnęło {mode, select, cool {najwyższą bezpieczną temperaturę, {limit}; od teraz chłodzi termostat} other {najniższą bezpieczną temperaturę, {limit}; od teraz grzeje termostat}}{has_schedule, select, yes { ({schedule_id})} other {}}"
 }

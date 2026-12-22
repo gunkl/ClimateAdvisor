@@ -302,5 +302,10 @@
   "status.hold.away_off_sources_lc": "{sources} متوقف ما دام لا أحد في المنزل؛ {others} يحافظ على {label} {range}",
   "status.auto.away_off_outage": "{source} لا يستجيب — {other} مضبوط على إيقاف ما دام لا أحد في المنزل ولا يعمل إلا إذا أصبحت الغرفة {side, select, heat {تنخفض الغرفة دون {low}} cool {ترتفع الغرفة فوق {high}} other {تنخفض الغرفة دون {low} أو ترتفع فوق {high}}}",
   "status.hold.band_tou_peak": "نطاق فترة الذروة",
-  "status.auto.tou_high_cost_lower": "فترة الذروة نشطة{ends} — {mode, select, cool {رُفع التبريد إلى {temp}} other {خُفضت التدفئة إلى {temp}}}"
+  "status.auto.tou_high_cost_lower": "فترة الذروة نشطة{ends} — {mode, select, cool {رُفع التبريد إلى {temp}} other {خُفضت التدفئة إلى {temp}}}",
+  "status.auto.tou_high_cost_off": "فترة الذروة نشطة{ends} — {mode, select, cool {التبريد متوقف حتى {temp}} other {التدفئة متوقفة حتى {temp}}}",
+  "status.hold.peak_off_heat": "التدفئة متوقفة خلال فترة الذروة حتى أدنى درجة حرارة آمنة، {heat}",
+  "status.hold.peak_off_heat_lc": "التدفئة متوقفة خلال فترة الذروة حتى أدنى درجة حرارة آمنة، {heat}",
+  "status.hold.peak_off_cool": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
+  "status.hold.peak_off_cool_lc": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}"
 }

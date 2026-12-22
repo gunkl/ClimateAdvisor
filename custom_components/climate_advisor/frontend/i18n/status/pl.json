@@ -302,5 +302,10 @@
   "status.hold.away_off_sources_lc": "{sources} wyłączony, gdy nikogo nie ma w domu; {others} utrzymuje {label} {range}",
   "status.auto.away_off_outage": "{source} nie odpowiada — {other} ma ustawione Wyłączony, gdy nikogo nie ma w domu, i włączy się tylko, jeśli temperatura w pomieszczeniu spadnie lub wzrośnie {side, select, heat {spadnie poniżej {low}} cool {wzrośnie powyżej {high}} other {spadnie poniżej {low} lub wzrośnie powyżej {high}}}",
   "status.hold.band_tou_peak": "zakres okresu wysokiej taryfy",
-  "status.auto.tou_high_cost_lower": "okres wysokiej taryfy trwa{ends} — {mode, select, cool {chłodzenie podniesione do {temp}} other {ogrzewanie obniżone do {temp}}}"
+  "status.auto.tou_high_cost_lower": "okres wysokiej taryfy trwa{ends} — {mode, select, cool {chłodzenie podniesione do {temp}} other {ogrzewanie obniżone do {temp}}}",
+  "status.auto.tou_high_cost_off": "okres wysokiej taryfy trwa{ends} — {mode, select, cool {chłodzenie wyłączone do {temp}} other {ogrzewanie wyłączone do {temp}}}",
+  "status.hold.peak_off_heat": "Ogrzewanie wyłączone w okresie wysokiej taryfy, do najniższej bezpiecznej temperatury, {heat}",
+  "status.hold.peak_off_heat_lc": "ogrzewanie wyłączone w okresie wysokiej taryfy, do najniższej bezpiecznej temperatury, {heat}",
+  "status.hold.peak_off_cool": "Chłodzenie wyłączone w okresie wysokiej taryfy, do najwyższej bezpiecznej temperatury, {cool}",
+  "status.hold.peak_off_cool_lc": "chłodzenie wyłączone w okresie wysokiej taryfy, do najwyższej bezpiecznej temperatury, {cool}"
 }

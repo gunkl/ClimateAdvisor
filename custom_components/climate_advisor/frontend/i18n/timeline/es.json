@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Terminan las horas punta: vuelve a poner la calefacción en {edge}.",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "Terminan las horas punta: vuelve a poner la calefacción en {edge}.",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Terminan las horas punta: vuelve a poner la refrigeración en {edge}.",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Terminan las horas punta: vuelve a poner la refrigeración en {edge}."
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Terminan las horas punta: vuelve a poner la refrigeración en {edge}.",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}: Horas punta: apaga la calefacción, como mínimo {edge}, hasta las {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "Horas punta: apaga la calefacción, como mínimo {edge}, hasta las {end}.",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Horas punta: apaga la refrigeración, como máximo {edge}, hasta las {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Horas punta: apaga la refrigeración, como máximo {edge}, hasta las {end}.",
+  "timeline.next_automation.tou_peak_off_start.heat": "Empieza la tarifa alta — calefacción apagada hasta {temp}",
+  "timeline.next_automation.tou_peak_off_start.cool": "Empieza la tarifa alta — refrigeración apagada hasta {temp}"
 }

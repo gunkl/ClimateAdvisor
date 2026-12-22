@@ -202,7 +202,7 @@
         // Issue #1984: the schedule's pre-heat / pre-cool limits, already in the zone's unit (blank = no limit)
         '<td class="num">' + esc(s.preheat_max != null ? withUnit(s.preheat_max, s.unit) : '—') + '</td><td class="num">' + esc(s.precool_min != null ? withUnit(s.precool_min, s.unit) : '—') + '</td>' +
         // Issue #1984 (part B): what happens during the period, and a Lower period's amount (already in the zone's unit)
-        '<td>' + esc(s.during_period === 'lower' ? CAI18N.t('settings.tou_during.lower') : CAI18N.t('settings.tou_during.normal')) + '</td><td class="num">' + esc(s.lower_by != null ? withUnit(s.lower_by, s.unit) : '—') + '</td></tr>';
+        '<td>' + esc(s.during_period === 'lower' ? CAI18N.t('settings.tou_during.lower') : s.during_period === 'off' ? CAI18N.t('settings.tou_during.off') : CAI18N.t('settings.tou_during.normal')) + '</td><td class="num">' + esc(s.lower_by != null ? withUnit(s.lower_by, s.unit) : '—') + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="empty">' + esc(T('tou.none')) + '</div>';
   }
 

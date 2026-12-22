@@ -396,5 +396,6 @@
   "settings.tou_during_period": "Dönem boyunca",
   "settings.tou_during.normal": "Normal",
   "settings.tou_during.lower": "Düşür",
-  "settings.tou_lower_by": "Düşürme miktarı"
+  "settings.tou_lower_by": "Düşürme miktarı",
+  "settings.tou_during.off": "Kapalı"
 }

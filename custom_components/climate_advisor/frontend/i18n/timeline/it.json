@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Le ore di punta finiscono: riporta il riscaldamento a {edge}.",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "Le ore di punta finiscono: riporta il riscaldamento a {edge}.",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Le ore di punta finiscono: riporta il raffrescamento a {edge}.",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Le ore di punta finiscono: riporta il raffrescamento a {edge}."
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Le ore di punta finiscono: riporta il raffrescamento a {edge}.",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}: Ore di punta: spegne il riscaldamento, minimo {edge}, fino alle {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "Ore di punta: spegne il riscaldamento, minimo {edge}, fino alle {end}.",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Ore di punta: spegne il raffrescamento, massimo {edge}, fino alle {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Ore di punta: spegne il raffrescamento, massimo {edge}, fino alle {end}.",
+  "timeline.next_automation.tou_peak_off_start.heat": "Inizia la tariffa alta — riscaldamento spento fino a {temp}",
+  "timeline.next_automation.tou_peak_off_start.cool": "Inizia la tariffa alta — raffrescamento spento fino a {temp}"
 }

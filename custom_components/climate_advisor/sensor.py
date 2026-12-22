@@ -821,7 +821,8 @@ class _ClimateAdvisorThresholdSensor(ClimateAdvisorBaseSensor):
         """Which band is in force (comfort / prefer_savings / sleep / away / vacation / tou_expansion).
 
         ``provisional`` is True right after a restart, before the first classification: the
-        value is then a clock-only placeholder that nothing is armed with yet.
+        value is then a clock-only placeholder that nothing is armed with yet. ``at_safety_limit`` (Issue #1983) is
+        True, and only present, while the zone's lowest (heat) / highest (cool) safe temperature sets this edge.
         """
         thresholds = self._thresholds()
         if thresholds is None:
@@ -829,6 +830,8 @@ class _ClimateAdvisorThresholdSensor(ClimateAdvisorBaseSensor):
         out = {"context": thresholds["context"], "provisional": thresholds["provisional"]}
         if self._edge == "heat" and thresholds.get("coast_adjusted"):
             out["coast_adjusted"] = thresholds["coast_adjusted"]  # Issue #1956: only while the heating coasts
+        if thresholds.get(f"{self._edge}_at_safety"):
+            out["at_safety_limit"] = True  # Issue #1983: only while the lowest / highest safe temperature holds it
         return out
 
 

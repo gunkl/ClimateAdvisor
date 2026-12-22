@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.76"
+VERSION = "1.0.78"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -319,6 +319,11 @@ VACATION_SETBACK_EXTRA = 3
 # means "away setpoint -/+ VACATION_SETBACK_EXTRA", exactly the pre-#1347 behaviour.
 CONF_VACATION_HEAT = "vacation_heat"
 CONF_VACATION_COOL = "vacation_cool"
+# Issue #1983: the optional lowest and highest safe temperatures (options flow only, stored in °F, absolute). Absent or
+# None = not set: nothing is clamped, and the Vacation temperatures in force stand in where a safety limit is needed
+# (owner decision 2026-12-22); see setpoint_combinations.safety_limits(), the one resolver.
+CONF_SAFETY_HEAT = "safety_heat"
+CONF_SAFETY_COOL = "safety_cool"
 
 # Issue #1699: zone capability policies (options flow only, all off by default). The two lockouts are optional
 # OUTDOOR temperatures stored in °F like the other temperature options (absent or None = no lockout); the release
@@ -1191,6 +1196,24 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "label": "Vacation Cooling Temperature",
         "description": (
             "Temperature when cooling and on vacation. When not set, vacation uses the away cool temperature plus 3°F."
+        ),
+        "category": "setpoints",
+        "display_transform": "temp_abs",
+    },
+    CONF_SAFETY_HEAT: {
+        "label": "Lowest Safe Temperature",
+        "description": (
+            "The coldest the house may get. When set, no heating temperature Climate Advisor uses goes below it."
+            " When not set, nothing changes and the vacation heating temperature is used where a limit is needed."
+        ),
+        "category": "setpoints",
+        "display_transform": "temp_abs",
+    },
+    CONF_SAFETY_COOL: {
+        "label": "Highest Safe Temperature",
+        "description": (
+            "The warmest the house may get. When set, no cooling temperature Climate Advisor uses goes above it."
+            " When not set, nothing changes and the vacation cooling temperature is used where a limit is needed."
         ),
         "category": "setpoints",
         "display_transform": "temp_abs",
@@ -2963,6 +2986,8 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         "climate_entity",
         "vacation_heat",
         "vacation_cool",
+        CONF_SAFETY_HEAT,
+        CONF_SAFETY_COOL,
         "cool_lockout_outdoor_temp",
         "heat_lockout_outdoor_temp",
         "notify_service",

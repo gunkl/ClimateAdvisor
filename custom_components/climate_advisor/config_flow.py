@@ -217,6 +217,7 @@ from .scheduler import (
 from .setpoint_combinations import (
     SETPOINT_SANITY_MAX_F,
     SETPOINT_SANITY_MIN_F,
+    safety_limit_errors,
     setpoint_combination_findings,
 )
 from .source_router import DEFAULT_HEAT_SOURCE, HEAT_SOURCE_OPTIONS, normalize_heat_source
@@ -229,7 +230,7 @@ from .temperature import (
     ha_system_unit,
     to_fahrenheit,
 )
-from .temperature_settings import TEMPERATURE_SETTING_KEYS
+from .temperature_settings import SAFETY_KEYS, TEMPERATURE_SETTING_KEYS
 from .zone_capability import lockout_thresholds_overlap
 
 if TYPE_CHECKING:
@@ -627,6 +628,8 @@ _SETPOINT_KEYS: tuple[str, ...] = (
 )
 # Issue #1347: optional separate vacation setpoints (options flow only; blank = away -/+ 3 °F).
 _VACATION_KEYS: tuple[str, ...] = (CONF_VACATION_HEAT, CONF_VACATION_COOL)
+# Issue #1983: the optional lowest / highest safe temperatures (options flow only; blank = not set), stored in °F.
+_SAFETY_KEYS: tuple[str, ...] = SAFETY_KEYS
 # Issue #1699: optional OUTDOOR lockout temperatures (options flow only; blank = no lockout), stored in °F.
 _LOCKOUT_KEYS: tuple[str, ...] = (CONF_COOL_LOCKOUT_OUTDOOR_TEMP, CONF_HEAT_LOCKOUT_OUTDOOR_TEMP)
 HVAC_SEASON_SELECTOR = "hvac_season"
@@ -641,6 +644,7 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
         CONF_FIREPLACE_BLOWER_CIRCULATION,
         CONF_FIREPLACE_HEAT_HOLD,
         *TEMPERATURE_SETTING_KEYS,
+        *SAFETY_KEYS,
     }
 )
 
@@ -1623,7 +1627,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         unit_label = "°C" if is_celsius else "°F"
         slider = setpoint_slider_ranges(is_celsius)
         ranges = {k: (mn, mx, step) for k, (mn, mx, _default, step) in slider.items()}
-        for key in _VACATION_KEYS:
+        for key in (*_VACATION_KEYS, *_SAFETY_KEYS):
             ranges[key] = ranges["setback_heat"]
         for key in _LOCKOUT_KEYS:
             ranges[key] = lockout_slider_range(is_celsius)
@@ -1636,7 +1640,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             "sleep_cool": DEFAULT_SLEEP_COOL,
         }
         stored_f: dict[str, float | None] = {k: current.get(k, defaults_f[k]) for k in _SETPOINT_KEYS}
-        for key in (*_VACATION_KEYS, *_LOCKOUT_KEYS):
+        for key in (*_VACATION_KEYS, *_SAFETY_KEYS, *_LOCKOUT_KEYS):
             stored_f[key] = current.get(key)
         disp = {
             k: _display_default(v, is_celsius, ranges[k][0], ranges[k][1]) for k, v in stored_f.items() if v is not None
@@ -1646,7 +1650,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             # Display → stored °F. A value left as shown keeps the stored °F exactly, so re-saving a
             # °C page never drifts a setpoint by rounding (Issue #1347 row 12, #1049 history).
             converted: dict[str, Any] = dict(user_input)
-            for key in (*_SETPOINT_KEYS, *_VACATION_KEYS, *_LOCKOUT_KEYS):
+            for key in (*_SETPOINT_KEYS, *_VACATION_KEYS, *_SAFETY_KEYS, *_LOCKOUT_KEYS):
                 if key not in converted:
                     continue
                 if key in disp and float(converted[key]) == disp[key]:
@@ -1661,12 +1665,16 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 # Issue #1699: a hard error, not a warning -- heat locked out above H and cool below C with H <= C
                 # leaves outdoor temperatures at which the zone could neither heat nor cool.
                 errors = {CONF_HEAT_LOCKOUT_OUTDOOR_TEMP: "lockout_overlap"}
+            elif safety_errors := safety_limit_errors(converted):
+                # Issue #1983: a hard error -- a lowest safe temperature at or above a cooling temperature (or the
+                # mirror) would lift the heating edge of a band past its cooling edge.
+                errors = dict(safety_errors)
             elif warnings and self._setpoints_acknowledged != shown:
                 self._setpoints_acknowledged = shown
                 errors = dict(warnings)
             else:
                 self._setpoints_acknowledged = {}
-                await self._commit_section(converted, clearable_keys=(*_VACATION_KEYS, *_LOCKOUT_KEYS))
+                await self._commit_section(converted, clearable_keys=(*_VACATION_KEYS, *_SAFETY_KEYS, *_LOCKOUT_KEYS))
                 return await self.async_step_init()
 
         # A re-shown form (warnings) keeps what the occupant typed, so "Submit again" really resubmits it.
@@ -1688,7 +1696,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             vol.Required(key, default=shown_values.get(key, disp[key])): _num(key) for key in _SETPOINT_KEYS
         }
         # Optional vacation setpoints: blank = away -/+ 3 °F (suggested_value so the field can be cleared).
-        for key in _VACATION_KEYS:
+        # Issue #1983: the optional lowest / highest safe temperatures, right after vacation (blank = not set).
+        for key in (*_VACATION_KEYS, *_SAFETY_KEYS):
             schema[vol.Optional(key, description={"suggested_value": shown_values.get(key)})] = _num(key)
         # Issue #1699: optional outdoor lockouts (blank = off) and the HVAC season (default Auto).
         for key in _LOCKOUT_KEYS:

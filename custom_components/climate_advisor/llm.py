@@ -69,7 +69,7 @@ from .room_steering_live import STEERING_REASONS
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .scheduler import schedule_from_dict, schedule_limit_warnings
-from .setpoint_combinations import SETPOINT_FIELDS
+from .setpoint_combinations import SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
 from .source_router import second_source_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 from .ventilation import ventilation_configured, ventilation_fractions
@@ -209,7 +209,7 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         findings["weather_entity"] = "weather_no_forecast_warning"
     climate = config.get("climate_entity")
     climate_id = climate if isinstance(climate, str) else None
-    values_f = {k: config[k] for k in SETPOINT_FIELDS if config.get(k) is not None}
+    values_f = {k: config[k] for k in (*SETPOINT_FIELDS, *SAFETY_FIELDS) if config.get(k) is not None}
     findings.update(config_flow._setpoint_warnings(hass, climate_id, values_f))
     fan_errors, fan_warnings = config_flow._whf_setup_findings(hass, config, entry.entry_id, fan_feedback_asked=True)
     findings.update(fan_warnings)
@@ -655,6 +655,7 @@ def _feature_states(
         out["radiator_runs"] = runs
     if (limited := _tou_bank_limited(coordinator)) is not None:
         out.update(limited)
+    out["safety_limits"] = _safety_limits(config)
     out["learning"] = _learning(coordinator, data)
     return out
 
@@ -671,6 +672,20 @@ def _tou_bank_limited(coordinator: Any) -> dict[str, Any] | None:
         return None
     key = "preheat_limited_to" if hold.get("mode") == "heat" else "precool_limited_to"
     return {key: hold.get("target")}
+
+
+def _safety_limits(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Issue #1983: the lowest / highest safe temperatures in force, in the zone's unit, and whether each was set (an
+    unset side is the vacation temperature in force and bounds nothing; a set side bounds every band)."""
+    unit = str(config.get("temp_unit", FAHRENHEIT))
+    limits = safety_limits(config)
+    return {
+        "low": display_temp(limits.low_f, unit),
+        "high": display_temp(limits.high_f, unit),
+        "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+        "low_set": limits.low_set,
+        "high_set": limits.high_set,
+    }
 
 
 def _radiant_overshoot(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any]:

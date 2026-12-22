@@ -579,6 +579,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         steps=(
             GuideStep(_SETPOINTS),
             GuideStep(("vacation_heat", "vacation_cool"), "Optional: the range used while on vacation."),
+            GuideStep(("safety_heat", "safety_cool"), "Optional: the coldest and warmest the house may ever get."),
             GuideStep(
                 ("cool_lockout_outdoor_temp", "heat_lockout_outdoor_temp", "hvac_season"),
                 "Optional: when heating or cooling may run at all.",
@@ -1382,6 +1383,9 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     "vacation_heat_above_away_warning": "saved setpoints re-checked (setpoint_combinations)",
     "vacation_cool_below_away_warning": "saved setpoints re-checked (setpoint_combinations)",
     "vacation_freeze_warning": "saved setpoints re-checked (setpoint_combinations)",
+    "safety_heat_above_heat_warning": "saved setpoints re-checked (setpoint_combinations)",
+    "safety_cool_below_cool_warning": "saved setpoints re-checked (setpoint_combinations)",
+    "safety_heat_freeze_warning": "saved setpoints re-checked (setpoint_combinations)",
     "weather_no_forecast_warning": "the weather service's forecasts are checked (forecast_source)",
     "whf_no_sensors_warning": "the whole-house fan safety checks are re-run on the saved settings",
     "whf_command_only_warning": "the whole-house fan safety checks are re-run on the saved settings",
@@ -1404,6 +1408,10 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "source_entity_conflict": _BLOCKS_SAVE,
     "fireplace_signal_is_control_entity": _BLOCKS_SAVE,
     "lockout_overlap": _BLOCKS_SAVE,
+    # Issue #1983: a number entity can still move a temperature past a saved limit; the band clamp then never inverts
+    # a band (setpoint_combinations.clamp_to_safety), and the safety warnings above are re-checked.
+    "safety_heat_not_below_cool": _BLOCKS_SAVE,
+    "safety_cool_not_above_heat": _BLOCKS_SAVE,
     "room_fireplace_duplicate": _BLOCKS_SAVE,
     "room_name_duplicate": _BLOCKS_SAVE,
     "room_name_invalid": _BLOCKS_SAVE,

@@ -22,6 +22,8 @@ from collections.abc import Mapping
 from typing import Any
 
 from .const import (
+    CONF_SAFETY_COOL,
+    CONF_SAFETY_HEAT,
     CONF_SLEEP_COOL,
     CONF_SLEEP_HEAT,
     CONF_VACATION_COOL,
@@ -53,6 +55,11 @@ TEMPERATURE_SETTING_KEYS: tuple[str, ...] = (
     CONF_VACATION_COOL,
 )
 VACATION_KEYS: frozenset[str] = frozenset({CONF_VACATION_HEAT, CONF_VACATION_COOL})
+# Issue #1983: the optional lowest / highest safe temperatures. Saved on the same page and applied live like the
+# temperatures above, but with no number entity (owner decision: no new entities); blank = not set.
+SAFETY_KEYS: tuple[str, ...] = (CONF_SAFETY_HEAT, CONF_SAFETY_COOL)
+# The settings that are optional: missing from a saved entry means cleared.
+_OPTIONAL_KEYS: frozenset[str] = VACATION_KEYS | frozenset(SAFETY_KEYS)
 
 # Each setting's (heat, cool) pair: the heating temperature must stay below the cooling one of the same pair.
 PAIRS: dict[str, tuple[str, str]] = {
@@ -142,13 +149,14 @@ def changes(config: Mapping[str, Any], data: Mapping[str, Any]) -> dict[str, tup
     """``{key: (before, after)}`` for the temperature settings ``data`` (a saved entry) changes in ``config``.
 
     A required setting missing from ``data`` is not a change (the zone keeps its value); a vacation temperature missing
-    from ``data`` was cleared in Configure (blank again: Away -/+ 3 °F).
+    from ``data`` was cleared in Configure (blank again: Away -/+ 3 °F), and so was a missing safe temperature (Issue
+    #1983: not set again).
     """
     out: dict[str, tuple[float | None, float | None]] = {}
-    for key in TEMPERATURE_SETTING_KEYS:
+    for key in (*TEMPERATURE_SETTING_KEYS, *SAFETY_KEYS):
         new = _num(data.get(key))
         old = _num(config.get(key))
-        if new is None and key not in VACATION_KEYS:
+        if new is None and key not in _OPTIONAL_KEYS:
             continue
         if new != old:
             out[key] = (old, new)

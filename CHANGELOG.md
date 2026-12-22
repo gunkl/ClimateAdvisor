@@ -3,13 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.76] — 2026-12-22
+## [1.0.78] — 2026-12-22
 
 ### Added
 - **#1984: Each time-of-use schedule can limit its pre-heat and pre-cool.** Before a high-cost period Climate Advisor pre-heats to the top of your comfort range (or pre-cools to the bottom). Two new settings on each schedule, "Pre-heat no higher than" and "Pre-cool no lower than", stop it sooner: with a comfort range of 21–24 °C and a limit of 22 °C the house is pre-heated to 22 °C, the pre-heat starts later, and Status, the plan, the chart and the assistant say 22 °C. While you are away the limit applies to the pre-heat above the Away or Vacation temperature the same way. A limit at or below your heating temperature means no pre-heat for that schedule (the form warns, and the activity report says why). Leave them blank for no limit; schedules you already have work exactly as before. The Settings tab shows each schedule's limits.
 
 ### Developer
 - #1984: Time-of-use schedules may now carry temperature fields (`preheat_max`, `precool_min`, absolute °F), reversing the Issue #786 rule (owner decision 2026-12-22). New activity event `tou_bank_limited`; `TOUPhaseResolution.limited` / `limit_f`; three pending scenarios.
+
+## [1.0.76] — 2026-12-22
+
+### Added
+- **#1983: Lowest and highest safe temperatures.** Configure → Temperature Setpoints has two new optional settings, Lowest Safe Temperature and Highest Safe Temperature. When set, no heating temperature Climate Advisor uses goes below the lowest one (comfort, away, sleep, vacation and a time-of-use widening included), and no cooling temperature goes above the highest one. The Heat and Cool Threshold sensors show `at_safety_limit` while a safe temperature sets the edge. The page refuses a lowest safe temperature at or above a cooling temperature (and the mirror), and warns when a safe temperature overrides another temperature on the page or is low enough for pipes to freeze. They apply at once, without a reload. Left blank, nothing changes.
 
 ## [1.0.75] — 2026-12-22
 

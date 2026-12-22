@@ -201,6 +201,8 @@ class TestConfigViewTemperatureUnits:
         "sleep_cool",
         "vacation_heat",  # Issue #1347
         "vacation_cool",  # Issue #1347
+        "safety_heat",  # Issue #1983
+        "safety_cool",  # Issue #1983
         "cool_lockout_outdoor_temp",  # Issue #1699
         "heat_lockout_outdoor_temp",  # Issue #1699
         "threshold_hot",

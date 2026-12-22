@@ -3157,6 +3157,7 @@ class AutomationEngine:
                 now=when,
                 tou_expansion_f=self._active_tou_av_window().expansion_f if away else 0.0,
                 stopped_early=self.stop_early_active(when) is True,
+                safety_hold=None,  # the band this hold is measured against: no hold of its own
             )
             return tou_peak_off_hold(base.floor, base.ceiling, peak, day_mode=c.hvac_mode, config=self.config)
         except Exception:  # noqa: BLE001 - a band read must never break
@@ -7152,7 +7153,7 @@ class AutomationEngine:
                 occupancy_mode=self._occupancy_mode,
                 in_sleep_window=self.stop_early_active(dt_util.now()) or _in_sleep_window(dt_util.now(), self.config),
                 aggressive_savings=bool(self.config.get("aggressive_savings", False)),
-                tou_peak=self._active_tou_peak(),  # Issue #1984: a "Lower" high-cost period in force
+                tou_peak=self._active_tou_peak(),  # Issue #1984: a "Lower" (or "Off") high-cost period in force
             )
             # Issue #1371: an overnight pre-cool in force is kept, not overwritten by the plain sleep band.
             _held = self._hold_pre_cool_band(_band)
@@ -16204,7 +16205,7 @@ class AutomationEngine:
             occupancy_mode=self._occupancy_mode,
             in_sleep_window=True,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
-            tou_peak=self._active_tou_peak(),  # Issue #1984: bedtime inside a "Lower" high-cost period
+            tou_peak=self._active_tou_peak(),  # Issue #1984: bedtime inside a "Lower" (or "Off") high-cost period
         )
 
         # Issue #498: bedtime no longer decides for itself whether nat-vent/WHF "can still
@@ -16684,7 +16685,7 @@ class AutomationEngine:
             occupancy_mode=self._occupancy_mode,
             in_sleep_window=False,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
-            tou_peak=self._active_tou_peak(),  # Issue #1984: wake-up inside a "Lower" high-cost period
+            tou_peak=self._active_tou_peak(),  # Issue #1984: wake-up inside a "Lower" (or "Off") high-cost period
         )
         # Issue #591 (found via further investigation of wakeup_preserves_whf_manual_override):
         # handle_morning_wakeup() itself is reachable from multiple overlapping trigger paths,

@@ -6303,7 +6303,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         elif widening_after and not widening_before:
             await self._reapply_classification_after_tou_change()  # an Away/Vacation period starts applying: widen
         elif self._tou_peak_now(now) != peak_before:
-            # Issue #1984: a "Lower" period starts or stops applying (its enable entity): the band now
+            # Issue #1984: a "Lower" (or "Off") period starts or stops applying (its enable entity): the band now
             await self._async_tou_peak_check(source="enable entity")
         self._push_tou_bank_card_status()
 
@@ -6461,7 +6461,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         await self._reapply_classification_after_tou_change()
         self._push_tou_bank_card_status()
 
-    # ── Issue #1984 (part B): a "Lower" high-cost period starts and ends on time ───────────────────────────────────
+    # ── Issue #1984 (parts B and C): a "Lower" or "Off" high-cost period starts and ends on time ──────────────────────
     # Occupant view: a schedule set to Lower heats the house 2.2 °C (4 °F) cooler from the period's start, and the
     # normal range comes back at its end on time, not at the next 30-minute cycle. One precise timer for the next
     # start or end of a high-cost period (only while a schedule has a non-Normal choice), and the 5-minute bank tick
@@ -6519,7 +6519,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return
         if self._suppress_during_startup_coalescing("time-of-use period edge"):
             return  # the coalesced first write applies the band of the moment
+        # The away / vacation bank's own end timer (#899) is due at this same instant when the period starts. The
+        # re-resolve below sees the period under way and cancels it, so its band write would be lost until the next
+        # cycle (the bank held up to 30 minutes into the high-cost period). Run it here instead, once.
+        av_start = getattr(self, "_tou_av_stop_timer_schedule_start", None)
+        av_due = isinstance(av_start, datetime) and av_start <= dt_util.now()
         self._resolve_tou_schedule_state()  # re-arms the timer for the following edge
+        if av_due and getattr(self, "_tou_av_stop_timer_schedule_start", None) is None:
+            occ = self._occupancy_mode
+            if occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+                _LOGGER.info("TOU period start: ending the away/vacation bank on time (schedule start %s)", av_start)
+                await self._fire_tou_av_window_start(occ)
         await self._async_tou_peak_check(source="edge timer")
         self._push_tou_bank_card_status()
 
@@ -6539,7 +6549,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
 
     async def _async_tou_peak_check(self, *, source: str) -> bool:
-        """Write the band now when a "Lower" high-cost period started or ended since the band was last applied
+        """Write the band now when a "Lower" or "Off" high-cost period started or ended since the band was last applied
         (Issue #1984). Data-driven: the band the engine would arm now against the one it last applied, judged only on
         the period (the lowered context and, inside a period, its edges), so nothing else ever triggers it. Once per
         (period, band): a write the engine defers (a door / window pause, an override) is not retried every tick.
@@ -16536,7 +16546,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._sync_tou_away_vacation_state()
         self._maybe_emit_tou_active_window_event()
         self._note_tou_bank_limit(self._tou_phase_resolution)
-        self._sync_tou_peak_timer(now)  # Issue #1984: the next start / end of a "Lower" high-cost period
+        self._sync_tou_peak_timer(now)  # Issue #1984: the next start / end of a "Lower" (or "Off") high-cost period
 
     def _note_tou_bank_limit(self, res: Any) -> None:
         """Issue #1984: log and record, once per bank, that a schedule's pre-heat / pre-cool limit shaped it.
@@ -16905,7 +16915,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 now=bank.ends,
                 tou_expansion_f=float(res.expansion_f or 0.0) if away else 0.0,
                 safety_hold=self._engine_planned_safety_hold(occ, bank.ends),  # Issue #1985
-                # Issue #1984: a bank ends as its high-cost period starts, so a "Lower" period's band follows it
+                # Issue #1984: a bank ends as its high-cost period starts, so a Lower / Off period's band follows it
                 tou_peak=self._tou_peak_now(bank.ends),
             )
             return CurrentHold(
@@ -17210,7 +17220,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     async def _async_tou_peak_backstop(self) -> None:
         """The 5-minute backstop for the high-cost period edge timer (Issue #1984): a lost timer (a restart, a
-        clock change) still starts and ends a "Lower" period within five minutes. Cheap no-op unless a schedule that
+        clock change) still starts and ends a Lower / Off period within five minutes. Cheap no-op unless a schedule that
         applies has a non-Normal choice."""
         try:
             if (
@@ -26762,6 +26772,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 ),
                 stopped_early=ae is not None and ae.stop_early_active(now) is True,
                 tou_peak=peak,
+                # The hold the engine arms now (#1985): a "When away" Off hold reads as its own line, not this one
+                safety_hold=self._engine_safety_hold_now(now),
             )
         except Exception:  # noqa: BLE001 - Status falls back to the plain high-cost line
             return None
@@ -29274,7 +29286,7 @@ def _compute_target_band_schedule(
                 else:
                     upper = sleep_cool
 
-        # Issue #1984 (part B): a "Lower" high-cost period covering this hour, as select_comfort_band() applies it.
+        # Issue #1984 (part B): a Lower / Off high-cost period covering this hour, as select_comfort_band() applies it.
         for _peak in tou_peaks:
             if _peak.covers(ts):
                 _occ = occupancy_mode if occupancy_mode == OCCUPANCY_VACATION or ts_date == now_date else OCCUPANCY_HOME

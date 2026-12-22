@@ -2370,6 +2370,8 @@ def _render_tou_peak_floor_reached(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1984 (part C): during a high-cost period set to Off the room reached the safe temperature the thermostat
     is held at (the lowest on a heating day, the highest on a cooling day); the thermostat itself heats (cools) there.
     Observation only: Climate Advisor sent nothing."""
+    if p.get("limit_f") is None:
+        raise ValueError("no held limit")  # a record without its temperature: the plain fallback label
     schedule_id = p.get("schedule_id", "")
     label = _m(
         "tou_peak_floor_reached",

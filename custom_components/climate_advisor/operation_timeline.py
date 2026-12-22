@@ -1260,7 +1260,10 @@ def build_segments(snap: TimelineSnapshot, end: datetime) -> list[Segment]:
         cuts.add(snap.tou_precondition_start)
     if snap.tou_schedule_start is not None and start < snap.tou_schedule_start < end:
         cuts.add(snap.tou_schedule_start)
-    for peak_start, peak_end in snap.tou_peaks:  # Issue #1984: a "Lower" period's band starts and ends on time
+    for (
+        peak_start,
+        peak_end,
+    ) in snap.tou_peaks:  # Issue #1984: a "Lower" (or "Off") period's band starts and ends on time
         for cut in (peak_start, peak_end):
             if start < cut < end:
                 cuts.add(cut)
@@ -2791,12 +2794,12 @@ def build_timeline(
         side = "ceiling" if pseg.mode == "cool" else "floor"
         fam = "cool" if side == "ceiling" else "heat"
         lowered = pseg.ceiling if side == "ceiling" else pseg.floor
-        kind = "off_" if pseg.context == "tou_peak_off" else ""
+        off_part = "off_" if pseg.context == "tou_peak_off" else ""
         if peak_start > now:
             add(
                 peak_start,
                 StepKind.SETPOINT_CHANGE,
-                f"setpoint_change.tou_peak_{kind}{fam}_start",
+                f"setpoint_change.tou_peak_{off_part}{fam}_start",
                 "medium",
                 {"t": peak_start, "edge": lowered, "end": peak_end},
                 target_f=lowered,

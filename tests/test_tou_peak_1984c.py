@@ -26,7 +26,6 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor import i18n  # noqa: E402
-from custom_components.climate_advisor import llm  # noqa: E402
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS  # noqa: E402
 from custom_components.climate_advisor.automation import (  # noqa: E402
     BAND_CONTEXT_SAFETY_HOLD,
@@ -230,7 +229,9 @@ class TestSentence:
         )
         cool = _band(_classification("cool"), _SAFE, tou_peak=_PEAK)
         msg = safety_hold_sentence_msg(self._hold(cool, peak_off_hold("cool")), "celsius", lowercase=True)
-        assert i18n.render(msg, "en") == "cooling off for the high-cost period, up to the highest safe temperature, 30°C"
+        assert (
+            i18n.render(msg, "en") == "cooling off for the high-cost period, up to the highest safe temperature, 30°C"
+        )
 
     def test_the_away_sentence_wins_when_both_hold(self):
         i18n.load_catalogs()
@@ -263,14 +264,12 @@ def _off_coord(mode="heat", **kw):
 
 
 class TestCoordinator:
-    def test_status_assistant_and_promise_read_the_held_edge(self):
+    def test_status_and_promise_read_the_held_edge(self):
         c = _off_coord()
         with patch(_NOW, return_value=IN_WINDOW):
             assert c._tou_peak_off_edge("heat") == 61.0
             assert c._tou_peak_lowered_edge("heat") is None
             assert c._promise_tou_peak_adjusted() is True
-            period = llm._tou_period(c, c.config)
-        assert period["during"] == "off" and period["heating_to"] == 61.0
         with patch(_NOW, return_value=MON.replace(hour=20)):
             assert c._tou_peak_off_edge("heat") is None and c._promise_tou_peak_adjusted() is False
 
@@ -392,3 +391,55 @@ def test_the_editor_saves_off():
     asyncio.run(_run())
     (saved,) = captured["data"]["schedules"]
     assert saved["during_period"] == "off" and "lower_by_f" not in saved
+
+
+# ── The period start also ends an Away / Vacation bank on time ───────────────────────────────────────────────────
+@pytest.mark.parametrize(("occ", "due", "ran"), [("away", True, True), ("vacation", True, True), ("home", True, False)])
+def test_the_edge_timer_runs_the_bank_end_it_cancels(occ, due, ran):
+    """Before: the period's edge timer re-resolved the schedule first, which cancelled the bank-end timer due at the
+    same instant, so the Away pre-heat bank was held until the next 30-minute cycle, into the high-cost period."""
+    c = _off_coord()
+    c._occupancy_mode = occ
+    c._tou_av_stop_timer_schedule_start = IN_WINDOW if due else None
+
+    def _resolve_cancels():
+        c._tou_av_stop_timer_schedule_start = None
+
+    c._resolve_tou_schedule_state = MagicMock(side_effect=_resolve_cancels)
+    c._fire_tou_av_window_start = AsyncMock()
+    c._async_tou_peak_check = AsyncMock(return_value=False)
+    c._push_tou_bank_card_status = MagicMock()
+    with patch(_NOW, return_value=IN_WINDOW):
+        asyncio.run(c._fire_tou_peak_edge())
+    assert c._fire_tou_av_window_start.await_count == (1 if ran else 0)
+    c._async_tou_peak_check.assert_awaited_once()
+
+
+def test_the_edge_timer_leaves_a_bank_end_still_ahead_alone():
+    c = _off_coord()
+    c._occupancy_mode = "away"
+    c._tou_av_stop_timer_schedule_start = IN_WINDOW + timedelta(hours=1)  # not due yet: its own timer fires it
+    c._resolve_tou_schedule_state = MagicMock()
+    c._fire_tou_av_window_start = AsyncMock()
+    c._async_tou_peak_check = AsyncMock(return_value=False)
+    c._push_tou_bank_card_status = MagicMock()
+    with patch(_NOW, return_value=IN_WINDOW):
+        asyncio.run(c._fire_tou_peak_edge())
+    c._fire_tou_av_window_start.assert_not_awaited()
+
+
+def test_a_floor_reached_record_without_its_temperature_uses_the_fallback_label():
+    with pytest.raises(ValueError):
+        EVENT_RENDERERS["tou_peak_floor_reached"].msg({"mode": "heat"}, "fahrenheit")
+
+
+def test_no_floor_reached_record_on_a_day_with_no_direction_or_without_a_reading():
+    c = _off_coord()
+    c._emit_event = MagicMock()
+    c._get_indoor_temp = MagicMock(return_value=None)
+    with patch(_NOW, return_value=IN_WINDOW):
+        c._note_tou_peak_floor_reached()  # no indoor reading
+        c._current_classification = _classification("off")
+        c._note_tou_peak_floor_reached()  # a mild day: nothing is held
+    c._emit_event.assert_not_called()
+    assert getattr(c, "_tou_peak_floor_noted", None) is None

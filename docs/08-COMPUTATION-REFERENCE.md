@@ -5578,6 +5578,26 @@ The decisions read `overlay_rates(base, mode, source_rates, scale)`: the mode's 
 
 Early turn-down after a source change: kept while `emitter_stop_early_minutes(new stepper, indoor now, day floor, minutes_to_drop = minutes left) >= minutes left`, else ended. After-heat: `after_heat_s = clamp(3 * tau_e, 1 h, 12 h)` for radiators / underfloor (prior `tau_e` 1 h / 3 h), 0 otherwise.
 
+## Two thermostats: the backup takeover wait (Issue #1983)
+
+When the thermostat in use (**U**) stops responding (`unavailable`, `unknown` or no state), the other one (**O**) may stand in for it only after U has been unresponsive for the zone's whole `backup_takeover_delay_seconds` (default 120 s, 60-3600 s). The wait is strict: no exception below any temperature (owner decision), also after a restart. While it runs O is held in the router (`SourceHold(O, "takeover", stands_in_for=U)`), so every plan keeps U as the lead and commands land on U, which drops them while offline.
+
+| Situation | What happens | Tests |
+|---|---|---|
+| U (selected first, leading, Main or Second) stops responding; O off | O held at once, before any handler of the change runs; the wait starts | `tests/test_backup_takeover_1983.py::test_a_command_during_the_wait_lands_on_the_silent_thermostat` |
+| A command (cycle, setpoint) during the wait | Sent to U; nothing reaches O | same |
+| U back within the wait | Hold and wait end; nothing sent to O, no notice | `test_back_within_the_wait_sends_nothing_to_the_backup` |
+| Wait over, U still out | Hold released, re-route: O takes the job at the carried target; `notify.heat_source_takeover` once per outage | `test_after_the_wait_the_backup_takes_over_and_the_user_is_told_once` |
+| U back after the takeover | Re-route: U takes the job back, O turned off once | `test_after_the_wait_the_backup_takes_over_and_the_user_is_told_once` |
+| U unavailable or missing at setup, O off or unavailable | Held from setup; O takes over only if U is still out when the wait ends | `test_a_restart_with_the_thermostat_offline_waits_too` |
+| U unavailable at setup, O already in a mode other than Off | Not held: O keeps running | `test_a_backup_already_running_at_start_is_not_held` |
+| Heat source switched to O, or to Both, during the wait | O runs at once (the hold counts only while O stands in for U) | `test_choosing_the_backup_explicitly_runs_it_at_once` |
+| Both | No hold; unchanged (the source still responding keeps running) | `test_both_has_no_hold` |
+| Job the missing source cannot do (by the modes it last reported), e.g. cooling with a heat-only boiler out | No hold: the other source does that job anyway | `tests/test_source_holds_1983.py::test_a_takeover_hold_counts_only_for_a_job_the_missing_source_can_do` |
+| U flaps (back, then out again) | Each new outage restarts the wait | `test_each_new_outage_restarts_the_wait` |
+| Delay changed during a wait | Re-armed for the new delay minus the time already waited (at least 0) | `test_a_delay_change_mid_wait_re_arms_for_the_time_left` |
+| Observe-only (Automation off) | Holds and waits run; nothing is sent to a thermostat | `test_observe_only_sends_nothing` |
+
 ## Fireplace (Issue #1545)
 
 One `FireplaceSession` per zone (`fireplace.py`, pure; the coordinator glue is `_fireplace_step()`), driven by the user's signal (`fireplace_entity`: `switch` / `input_boolean` / `binary_sensor`; `signal_reading()` maps `on` / `off`, anything else is unreadable). Persisted under the additive state key `fireplace` (an older file without it reads as no fire); restored before setup and pushed to the engine (`set_fireplace_state(lock, circulating)`), then the live signal is read 1 s after setup and on every signal / room-sensor change and the 5-minute thermal tick. Climate Advisor never turns a fireplace on and never regulates it.

@@ -970,6 +970,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
             coordinator.apply_schedule_time(key, value)
     # Issue #1546: the heat source selector, saved in Settings or by the select entity, also applies live.
     coordinator.apply_heat_source(entry.data.get(CONF_HEAT_SOURCE))
+    # Issue #1983: the backup takeover delay applies live too (a running wait is re-armed for the time left).
+    coordinator.apply_backup_takeover(entry.data)
     # Issue #1882: the fireplace blower option applies live too.
     coordinator.apply_fireplace_blower_circulation(
         entry.data.get(CONF_FIREPLACE_BLOWER_CIRCULATION, DEFAULT_FIREPLACE_BLOWER_CIRCULATION)

@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "Verwarmingsvermogen",
   "settings.heat_source.description": "Welke thermostaat verwarmt en koelt: Hoofd, Tweede of Beide. Je automatiseringen kunnen dit ook instellen met de entiteit Warmtebron. Geldt meteen.",
   "settings.heat_source.label": "Warmtebron",
+  "settings.backup_takeover_delay_seconds.description": "Hoe lang de gebruikte thermostaat niet moet reageren voordat de andere het overneemt, ook na een herstart. Een korte wifi-onderbreking verandert dan niets. Geldt meteen.",
+  "settings.backup_takeover_delay_seconds.label": "Vertraging overname",
   "settings.heating_system.description": "Waarmee deze zone wordt verwarmd. Kies het zelf: Climate Advisor raadt het nooit. Luchtverwarming (warme lucht via kanalen en roosters: luchtverwarmer of warmtepomp) is de standaard en verandert niets. Bij radiatoren of vloerverwarming begint Climate Advisor op de achtergrond een model te leren van hoe langzaam de warmte de kamer bereikt, en laat op het tabblad Debug zien hoe goed het voorspelt. Je kunt het daarna kiezen als voorspellingsengine; tot die tijd verandert er niets aan hoe het huis wordt aangestuurd.",
   "settings.heating_system.label": "Verwarmingssysteem",
   "settings.home_toggle_entity.description": "Een entiteit die aangeeft of er iemand thuis is. AAN = thuis, UIT = weg. Climate Advisor past bij afwezigheid verlaagde temperaturen toe.",

@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "Puissance de chauffage",
   "settings.heat_source.description": "Quel thermostat chauffe et refroidit : Principal, Second ou Les deux. Vos automatisations peuvent aussi le régler avec l’entité Source de chaleur. S’applique tout de suite.",
   "settings.heat_source.label": "Source de chaleur",
+  "settings.backup_takeover_delay_seconds.description": "Combien de temps le thermostat utilisé doit rester sans réponse avant que l’autre prenne le relais, y compris après un redémarrage. Une courte coupure Wi-Fi ne change alors rien. S’applique tout de suite.",
+  "settings.backup_takeover_delay_seconds.label": "Délai avant relève",
   "settings.heating_system.description": "Ce qui chauffe cette zone. Choisissez-le vous-même : Climate Advisor ne le devine jamais. L’air pulsé (air chaud soufflé par des conduits et des bouches : générateur d’air chaud ou pompe à chaleur) est le réglage par défaut et ne change rien. Pour des radiateurs ou un chauffage au sol, Climate Advisor commence à apprendre, en arrière-plan, un modèle de la lenteur avec laquelle votre chaleur atteint la pièce, et montre la qualité de ses prévisions dans l’onglet Débogage. Vous pouvez ensuite le choisir comme moteur de prévision ; tant que vous ne le faites pas, rien ne change dans la régulation de la maison.",
   "settings.heating_system.label": "Système de chauffage",
   "settings.home_toggle_entity.description": "Une entité qui indique si quelqu’un est à la maison. ON = présent, OFF = absent. Climate Advisor applique les températures réduites en cas d’absence.",

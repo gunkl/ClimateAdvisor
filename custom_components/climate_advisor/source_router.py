@@ -28,13 +28,24 @@ running. The grace deadlines live in a store the coordinator keeps across a relo
 restart forgets them, so a source left running is taken back at start. A failover after the source in use went
 unavailable is handled by the next re-route (``AutomationEngine.reroute_heat_sources``).
 
+Source holds (Issue #1983): any feature can say "this source may not run now" with a ``SourceHold``; every plan the
+router makes (``initialize`` / ``plan`` / ``note_job`` / ``refresh``) plans around the holds in force. The backup
+takeover uses ``HOLD_TAKEOVER``: when the source in use stops responding, the other one is held until the source has
+been unavailable for the zone's whole takeover delay (the strict wait, also after a restart), so a command sent during
+a short Wi-Fi drop lands on the silent thermostat (which drops it, exactly as a one-thermostat zone's would) instead of
+starting the backup. A takeover hold counts only while the held source would stand in for the missing one (it comes
+second in the selection's order, the selection is not Both, and the missing source can do the job by the modes it
+last reported). A held source can be let through (``lift``) until a named source is available again; the holds and
+lifts live in memory only and are rebuilt from the live thermostats at start. With no hold, every plan is exactly the
+plan without holds.
+
 Pure: no Home Assistant state or service access, no clock (callers pass ``now``; elapsed time is real seconds via
 ``time_utils.seconds_since``, Issue #1244), no logging.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -53,8 +64,12 @@ FANNED_SERVICES: frozenset[str] = frozenset({"set_hvac_mode", "set_temperature",
 #: How long a mode write the router sent a source counts as its own when the change comes back (cloud lag).
 OWN_ECHO_WINDOW_S = 120.0
 #: How long the source in use must stay unavailable before the other one takes over (a short cloud blip is not a
-#: failure); a source coming back is routed to again at once.
+#: failure); a source coming back is routed to again at once. The default of the zone's
+#: ``backup_takeover_delay_seconds`` setting (Issue #1983; ``const.DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS``, the same
+#: number).
 SOURCE_FAILOVER_CONFIRM_S = 120.0
+#: Issue #1983: the hold reason of the backup takeover (the source may not stand in for one that stopped responding).
+HOLD_TAKEOVER = "takeover"
 _UNAVAILABLE = frozenset({"unavailable", "unknown"})
 #: hvac_action values that say the equipment is not running (the mirror of hvac_action.HVAC_ACTION_REPORTS_NOT_RUNNING).
 _ACTION_NOT_RUNNING = frozenset({"idle", "off"})
@@ -121,17 +136,76 @@ def order_for(selection: str, main: str, second: str) -> tuple[str, str]:
     return (second, main) if selection == HEAT_SOURCE_SECOND else (main, second)
 
 
-def plan_for(selection: str, views: Mapping[str, SourceView], main: str, second: str, mode: str) -> SourcePlan:
+@dataclass(frozen=True)
+class SourceHold:
+    """ "This source may not run now" (Issue #1983): ``entity`` is held for ``reason`` (a ``HOLD_*`` code).
+
+    ``stands_in_for``: the hold counts only while ``entity`` would run in place of that source (the takeover hold).
+    ``since``: when the hold started (the caller's clock; the router keeps no clock)."""
+
+    entity: str
+    reason: str
+    stands_in_for: str | None = None
+    since: datetime | None = None
+
+
+def holds_in_force(
+    selection: str,
+    holds: Iterable[SourceHold],
+    main: str,
+    second: str,
+    mode: str,
+    known_modes: Mapping[str, frozenset[str]],
+    lifted: Collection[str] = (),
+) -> frozenset[str]:
+    """The sources that may not run ``mode`` now (Issue #1983).
+
+    A hold counts unless its entity is ``lifted``. One with ``stands_in_for`` counts only when the selection is not
+    Both, that source comes first in ``order_for(selection)`` and it can do ``mode`` by ``known_modes`` (its last-known
+    hvac_modes; unknown or empty = can do everything; Off always)."""
+    first = order_for(selection, main, second)[0]
+    blocked: set[str] = set()
+    for hold in holds:
+        if hold.entity in lifted:
+            continue
+        missing = hold.stands_in_for
+        if missing is not None:
+            if selection == HEAT_SOURCE_BOTH or missing != first or missing == hold.entity:
+                continue
+            modes = known_modes.get(missing) or frozenset()
+            if mode != MODE_OFF and modes and mode not in modes:
+                continue
+        blocked.add(hold.entity)
+    return frozenset(blocked)
+
+
+def plan_for(
+    selection: str,
+    views: Mapping[str, SourceView],
+    main: str,
+    second: str,
+    mode: str,
+    holds: Iterable[SourceHold] = (),
+    known_modes: Mapping[str, frozenset[str]] | None = None,
+    lifted: Collection[str] = (),
+) -> SourcePlan:
     """Which sources run ``mode`` (the routing table of Issue #1546).
 
     Off: none are active and the lead is the preferred available source. Otherwise the capable available sources
     in preference order: all of them with Both, the first one otherwise. When no available source can do the job the
     preferred available one is the lead anyway, exactly as a one-thermostat zone would command it (the engine's zone
     capability normally prevents that, a zone can cool only if one of its sources can).
+
+    Issue #1983: a source held now (``holds_in_force``) is never chosen. When every source still allowed is
+    unavailable, the first allowed one is the lead (commands go to it and an offline thermostat drops them, exactly as
+    a one-thermostat zone's would); the plan is never empty. No hold in force: exactly the plan without holds.
     """
     order = order_for(selection, main, second)
-    usable = [e for e in order if views.get(e) is not None and views[e].available]
-    preferred = usable[0] if usable else order[0]
+    held = tuple(holds)
+    blocked = holds_in_force(selection, held, main, second, mode, known_modes or {}, lifted) if held else frozenset()
+    allowed = [e for e in order if e not in blocked]
+    usable = [e for e in allowed if views.get(e) is not None and views[e].available]
+    preferred = usable[0] if usable else (allowed[0] if allowed else order[0])
     if mode == MODE_OFF:
         return SourcePlan(mode, (), preferred)
     capable = [e for e in usable if views[e].can_do(mode)]
@@ -183,6 +257,12 @@ class SourceRouter:
     _hand_mode: dict[str, str] = field(default_factory=dict)
     #: Issue #1862: the last mode sent to each source that it has not reported a mode change since (no window).
     _unanswered_mode: dict[str, str] = field(default_factory=dict)
+    #: Issue #1983: the holds, keyed ``(entity, reason)``; the modes each source reported the last time it was
+    #: available (a held takeover counts only for a job the missing source can do); and the lifted sources, each
+    #: mapped to the sources whose return ends the lift.
+    _holds: dict[tuple[str, str], SourceHold] = field(default_factory=dict)
+    _known_modes: dict[str, frozenset[str]] = field(default_factory=dict)
+    _lifted: dict[str, frozenset[str]] = field(default_factory=dict)
 
     @property
     def sources(self) -> tuple[str, str]:
@@ -201,7 +281,7 @@ class SourceRouter:
         left unhandled, so the startup re-route (or the first command) turns it off once, unless it is in grace.
         """
         mode = job_from_live(selection, views, self.main, self.second)
-        plan = plan_for(selection, views, self.main, self.second, mode)
+        plan = self._plan_for(selection, views, mode)
         self.job = mode
         self.lead = plan.lead
         self.active = plan.active
@@ -215,11 +295,11 @@ class SourceRouter:
 
     def plan(self, selection: str, views: Mapping[str, SourceView], mode: str | None = None) -> SourcePlan:
         """The plan for ``mode`` (default: the current job), without changing anything."""
-        return plan_for(selection, views, self.main, self.second, mode or self.job or MODE_OFF)
+        return self._plan_for(selection, views, mode or self.job or MODE_OFF)
 
     def note_job(self, selection: str, views: Mapping[str, SourceView], mode: str) -> SourcePlan:
         """A mode is about to be commanded: it becomes the job, and the lead follows it."""
-        plan = plan_for(selection, views, self.main, self.second, mode)
+        plan = self._plan_for(selection, views, mode)
         self.job = mode
         self.lead = plan.lead
         self._touch_epoch(selection, plan)
@@ -227,10 +307,86 @@ class SourceRouter:
 
     def refresh(self, selection: str, views: Mapping[str, SourceView]) -> SourcePlan:
         """Re-plan the current job (a selection change, a source going unavailable or coming back)."""
-        plan = plan_for(selection, views, self.main, self.second, self.job or MODE_OFF)
+        plan = self._plan_for(selection, views, self.job or MODE_OFF)
         self.lead = plan.lead
         self._touch_epoch(selection, plan)
         return plan
+
+    def _plan_for(self, selection: str, views: Mapping[str, SourceView], mode: str) -> SourcePlan:
+        """``plan_for`` with this router's holds, known modes and lifts (Issue #1983)."""
+        self.note_views(views)
+        return plan_for(
+            selection,
+            views,
+            self.main,
+            self.second,
+            mode,
+            tuple(self._holds.values()),
+            self._known_modes,
+            frozenset(self._lifted),
+        )
+
+    def note_views(self, views: Mapping[str, SourceView]) -> None:
+        """Remember the modes each available source reports, and end each lift once a source it waits for is back."""
+        for entity in self.sources:
+            view = views.get(entity)
+            if view is not None and view.available:
+                self._known_modes[entity] = view.hvac_modes
+        for entity, until_back in list(self._lifted.items()):
+            if any(views.get(e) is not None and views[e].available for e in until_back):
+                self._lifted.pop(entity, None)
+
+    # ---- Issue #1983: source holds ("this source may not run now") ------------------------------------------------
+
+    def set_hold(self, hold: SourceHold) -> bool:
+        """Hold ``hold.entity`` for ``hold.reason`` (replaces a hold of the same entity and reason). True when the
+        hold is new or its source changed (re-setting the same hold keeps its ``since``)."""
+        key = (hold.entity, hold.reason)
+        old = self._holds.get(key)
+        if old is not None and old.stands_in_for == hold.stands_in_for:
+            return False
+        self._holds[key] = hold
+        return True
+
+    def clear_hold(self, entity: str, reason: str) -> bool:
+        """End the hold of ``entity`` for ``reason``. True when there was one."""
+        return self._holds.pop((entity, reason), None) is not None
+
+    def clear_holds_for(self, stands_in_for: str) -> list[SourceHold]:
+        """The source ``stands_in_for`` is back: end every hold that waited for it, and every lift that waited for it.
+        Returns the holds ended."""
+        ended = [h for h in self._holds.values() if h.stands_in_for == stands_in_for]
+        for hold in ended:
+            self._holds.pop((hold.entity, hold.reason), None)
+        for entity, until_back in list(self._lifted.items()):
+            if stands_in_for in until_back:
+                self._lifted.pop(entity, None)
+        return ended
+
+    def holds(self) -> tuple[SourceHold, ...]:
+        """Every hold set now (in force or not), oldest first."""
+        return tuple(self._holds.values())
+
+    def hold(self, entity: str, reason: str) -> SourceHold | None:
+        """The hold of ``entity`` for ``reason``, or None."""
+        return self._holds.get((entity, reason))
+
+    def held_out(self, selection: str, mode: str) -> frozenset[str]:
+        """The sources a plan for ``mode`` may not choose now (the holds in force, lifts applied)."""
+        return holds_in_force(
+            selection, self._holds.values(), self.main, self.second, mode, self._known_modes, frozenset(self._lifted)
+        )
+
+    def lift(self, entity: str, until_back: frozenset[str]) -> bool:
+        """Let ``entity`` run despite its holds until one of ``until_back`` is available again. True when changed."""
+        if self._lifted.get(entity) == until_back:
+            return False
+        self._lifted[entity] = frozenset(until_back)
+        return True
+
+    def lifted(self) -> frozenset[str]:
+        """The sources let through despite their holds."""
+        return frozenset(self._lifted)
 
     def _touch_epoch(self, selection: str, plan: SourcePlan) -> None:
         """A new job family, selection or set of sources in use starts a new epoch: each source not in use may be

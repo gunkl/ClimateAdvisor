@@ -471,3 +471,94 @@ async def test_a_fan_pressed_beside_the_split_cooling_by_hand_turns_the_split_of
         await house.advance(seconds=1)
     assert house.fan.is_on, "the occupant's newer fan press must win"
     assert _mode(house, _SPLIT) == "off", "the split's grace must not keep the AC running beside the fan"
+
+
+# ------------------------------------------------------------------ Issue #1983: the backup takeover (strict wait)
+
+
+def _sim_thermostat(house, title: str | None = None):
+    """The simulated thermostat entity object of the boiler (default) or of the sim entry titled ``title``."""
+    entry_id = house.sim_entry.entry_id
+    if title is not None:
+        entry_id = next(e.entry_id for e in house.hass.config_entries.async_entries(SIM_DOMAIN) if e.title == title)
+    return house.hass.data["ca_dev_thermostat_sim"][entry_id]["thermostat_entity"]
+
+
+async def _boiler_available(house, available: bool) -> None:
+    thermostat = _sim_thermostat(house)
+    thermostat._attr_available = available
+    thermostat.async_write_ha_state()
+    await house._drain()
+
+
+async def test_a_command_to_the_offline_boiler_during_the_wait_does_not_raise_and_skips_the_split(make_house):
+    """Issue #1983: the boiler (in use) drops off the network; the split stays off for the whole 2-minute wait."""
+    house = await _house(make_house)
+    engine = house.coordinator.automation_engine
+    assert _mode(house, CLIMATE_ENTITY) == "heat" and _mode(house, _SPLIT) == "off"
+    mark = len(house.calls)
+    await _boiler_available(house, False)
+    assert _mode(house, CLIMATE_ENTITY) == "unavailable"
+    await house.advance(seconds=30)
+    # a cycle's command meanwhile: real Home Assistant skips the unavailable boiler, nothing raises
+    await engine._set_temperature(70.0, reason="cycle", mode="heat")
+    await house._drain()
+    await house.advance(seconds=60)
+    assert engine.climate_entity == CLIMATE_ENTITY
+    assert _commands(house, _SPLIT, mark) == []
+    assert _mode(house, _SPLIT) == "off"
+    assert any(c.service == "set_temperature" for c in _commands(house, CLIMATE_ENTITY, mark))
+    assert not [n for n in house.notifications if "until it is back" in n.data.get("message", "")]  # no takeover
+
+
+async def test_the_real_timer_hands_heating_to_the_split_after_the_delay_and_back(make_house):
+    house = await _house(make_house, backup_takeover_delay_seconds=300)
+    engine = house.coordinator.automation_engine
+    mark = len(house.calls)
+    await _boiler_available(house, False)
+    await house.advance(minutes=4)
+    assert _mode(house, _SPLIT) == "off" and _commands(house, _SPLIT, mark) == []  # 4 of 5 minutes
+    await house.advance(minutes=2)
+    assert engine.climate_entity == _SPLIT
+    assert _mode(house, _SPLIT) == "heat"
+    assert all(c.origin.startswith("ca:") for c in _commands(house, _SPLIT, mark))
+    assert len([n for n in house.notifications if "until it is back" in n.data.get("message", "")]) == 1
+    # The boiler is back: it takes heating back and the split is turned off once.
+    mark = len(house.calls)
+    await _boiler_available(house, True)
+    await house.advance(minutes=2)
+    assert engine.climate_entity == CLIMATE_ENTITY
+    assert _mode(house, CLIMATE_ENTITY) == "heat"
+    offs = [c for c in _commands(house, _SPLIT, mark) if c.data.get("hvac_mode") == "off"]
+    assert len(offs) == 1 and _mode(house, _SPLIT) == "off"
+
+
+async def test_a_restart_with_the_boiler_offline_waits_the_whole_delay(make_house):
+    house = await _house(make_house)
+    mark = len(house.calls)
+
+    async def _boiler_drops(h) -> None:
+        await _boiler_available(h, False)
+
+    await house.restart(settle=False, while_down=_boiler_drops)
+    coordinator = house.coordinator
+    hold = coordinator.automation_engine.source_router.hold(_SPLIT, "takeover")
+    assert hold is not None and hold.stands_in_for == CLIMATE_ENTITY
+    await house.advance(seconds=100)
+    assert _mode(house, _SPLIT) == "off" and _commands(house, _SPLIT, mark) == []
+    await house.advance(seconds=30)
+    assert coordinator.automation_engine.source_router.holds() == ()  # the wait is over: the split may run
+    await house.advance(seconds=300)  # the startup window ends and the day's plan is applied: on the split
+    assert _mode(house, _SPLIT) == "heat"
+    assert coordinator.automation_engine.climate_entity == _SPLIT
+
+
+async def test_the_delay_setting_is_saved_in_seconds_and_applies_without_a_reload(make_house):
+    house = await _house(make_house)
+    coordinator = house.coordinator
+    house.hass.config_entries.async_update_entry(
+        house.ca_entry, data={**house.ca_entry.data, "backup_takeover_delay_seconds": 600}
+    )
+    await house._drain()
+    assert house.coordinator is coordinator  # live: no reload
+    assert coordinator._backup_delay_s() == 600.0

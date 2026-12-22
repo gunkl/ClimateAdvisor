@@ -921,6 +921,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         steps=(
             GuideStep(("second_climate_entity", "second_heating_system", "heat_source")),
             GuideStep(("second_main_sensor_location",), "Optional, with a main sensor away from the thermostats."),
+            GuideStep(
+                ("backup_takeover_delay_seconds",),
+                "Optional: how long the thermostat in use may stop responding before the other one takes over.",
+            ),
         ),
         doc="docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546",
         aliases=("two thermostats", "second thermostat", "extra thermostat", "heat source", "heat pump", "boiler"),

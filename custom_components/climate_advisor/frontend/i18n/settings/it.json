@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "Potenza di riscaldamento",
   "settings.heat_source.description": "Quale termostato riscalda e raffresca: Principale, Secondo o Entrambi. Le tue automazioni possono impostarla anche con l’entità Fonte di calore. Si applica subito.",
   "settings.heat_source.label": "Fonte di calore",
+  "settings.backup_takeover_delay_seconds.description": "Per quanto tempo il termostato in uso deve restare senza risposta prima che subentri l’altro, anche dopo un riavvio. Così una breve caduta del Wi-Fi non cambia nulla. Si applica subito.",
+  "settings.backup_takeover_delay_seconds.label": "Ritardo del subentro",
   "settings.heating_system.description": "Ciò che riscalda questa zona. Sceglierlo manualmente: Climate Advisor non lo indovina mai. L’aria forzata (aria calda soffiata da canali e bocchette: generatore di aria calda o pompa di calore) è l’impostazione predefinita e non cambia nulla. Per termosifoni o riscaldamento a pavimento, Climate Advisor inizia a imparare in background un modello di quanto lentamente il calore raggiunge la stanza e mostra quanto bene prevede nella scheda Debug. Puoi poi sceglierlo come motore di previsione; finché non lo fai, non cambia nulla nel controllo della casa.",
   "settings.heating_system.label": "Sistema di riscaldamento",
   "settings.home_toggle_entity.description": "Un’entità che indica se c’è qualcuno in casa. ON = in casa, OFF = fuori. Climate Advisor applica le temperature ridotte quando sei fuori.",

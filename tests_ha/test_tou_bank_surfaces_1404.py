@@ -106,3 +106,21 @@ async def test_metric_install_quotes_the_bank_in_celsius(make_house):
     assert hold is not None and hold["target"] == pytest.approx(20.0, abs=0.1)
     assert body["ca_target_cool"] == pytest.approx(20.0, abs=0.1)
     assert hold["text"].startswith("Pre-cooling to 20°C until the 3:00 PM high-cost period")
+
+
+async def test_a_schedule_limit_holds_the_pre_cool_short_and_every_surface_says_so(make_house):
+    """Issue #1984: "Pre-cool no lower than 22 °C" (71.6 °F) on the schedule. The thermostat is told cool 22 °C instead
+    of the comfort floor (20 °C), the Status sentence and the hold quote 22 °C, the hold is marked limited, and the
+    activity record says the pre-cool was limited by the schedule."""
+    config = {**_CONFIG, "schedules": [{**_PEAK, "precool_min": 71.6}]}
+    house = await make_house(**_HOT, units="metric", ca_config=config)
+    await house.advance_to(datetime(2026, 7, 15, 14, 25, tzinfo=UTC))
+    coord = house.coordinator
+    assert house.thermostat.setpoint_f == pytest.approx(71.6, abs=0.5)
+    body = await _status(house.hass, house.ca_entry.entry_id)
+    hold = body["current_hold"]
+    assert hold is not None and hold["limited"] is True
+    assert hold["target"] == pytest.approx(22.0, abs=0.1)
+    assert hold["text"].startswith("Pre-cooling to 22°C until the 3:00 PM high-cost period")
+    events = [e for e in coord._event_log if e.get("type") == "tou_bank_limited"]
+    assert len(events) == 1 and events[0]["skipped"] is False and events[0]["target"] == pytest.approx(71.6)

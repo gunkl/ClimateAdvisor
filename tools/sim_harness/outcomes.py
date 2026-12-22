@@ -578,6 +578,12 @@ def _map_event_to_outcome(
     if event_type == "tou_precondition_applied":
         return None  # handled via check_assertion custom types only
 
+    # Issue #1984: a schedule's pre-heat / pre-cool limit capped or skipped a time-of-use bank. Same reasoning as
+    # tou_precondition_applied: not a decisions-list outcome (it is noted when the bank is resolved, which can be at
+    # any cycle); asserted through ``event_emitted``. Purely additive: only schedules with a limit emit it.
+    if event_type == "tou_bank_limited":
+        return None  # handled via event_emitted only
+
     # --- Natural ventilation exit events ---
     if event_type == "nat_vent_comfort_floor_exit":
         return ProductionDecision(ts_str, event_type, "nat_vent_comfort_floor_exit")

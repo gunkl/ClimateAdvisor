@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "溫控器未變更（{mode}）",
   "activity.timeline_limited": "注意：此時段內的事件超過 {limit} 筆，僅顯示最近的 {limit} 筆。",
   "activity.tou_av_precondition": "{action, select, cool {預冷} heat {預熱} other {預先調溫}}，因應排定的尖峰時段（{occupancy}）{has_schedule, select, yes {（{schedule_id}）} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {預熱} cool {預冷} other {預先調溫}}受排程限制，因應尖峰時段{has_schedule, select, yes {（{schedule_id}）} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {不預熱：排程的上限等於或低於暖氣溫度} cool {不預冷：排程的下限等於或高於冷氣溫度} other {不預先調溫：排程的限制沒有留下空間}}",
   "activity.tou_precondition": "{action, select, cool {預冷} heat {預熱} other {預先調溫}}，因應排定的尖峰時段{has_schedule, select, yes {（{schedule_id}）} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- 未套用：{why}",
   "activity.tou_window_active": "時間電價尖峰時段進行中",

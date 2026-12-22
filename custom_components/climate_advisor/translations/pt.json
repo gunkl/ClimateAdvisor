@@ -501,7 +501,7 @@
       },
       "scheduler": {
         "title": "Agendador de tarifas",
-        "description": "Defina até {max} horários de custo por tarifa horária ({count} definidos atualmente). O Climate Advisor pré-arrefece ou pré-aquece automaticamente antes de um período de custo elevado, usando o seu intervalo de conforto e a taxa de resposta aprendida — não há temperaturas para definir aqui.",
+        "description": "Defina até {max} horários de custo por tarifa horária ({count} definidos atualmente). O Climate Advisor pré-arrefece ou pré-aquece automaticamente antes de um período de custo elevado, usando o seu intervalo de conforto e a taxa de resposta aprendida. Cada horário pode limitar até onde pré-aquece ou pré-arrefece.",
         "data": {
           "manage": "Gerir horário"
         },
@@ -511,7 +511,7 @@
       },
       "scheduler_edit": {
         "title": "Agendador de tarifas",
-        "description": "Sem campos de temperatura — o Climate Advisor ajusta-se automaticamente ao seu intervalo de conforto antes de uma janela de custo elevado.",
+        "description": "O Climate Advisor pré-aquece ou pré-arrefece em direção ao seu intervalo de conforto antes de um período de custo elevado, de acordo com a rapidez com que a sua casa aquece e arrefece. Cada agendamento pode limitar até onde vai.",
         "data": {
           "name": "Nome",
           "days": "Dias",
@@ -519,7 +519,9 @@
           "end": "Fim",
           "delete_schedule": "Eliminar este horário",
           "applies_to": "Setpoint alterado pelo TOU",
-          "condition_entity": "Só quando isto estiver ligado"
+          "condition_entity": "Só quando isto estiver ligado",
+          "preheat_max": "Pré-aquecer no máximo até",
+          "precool_min": "Pré-arrefecer no mínimo até"
         },
         "data_description": {
           "name": "Um nome curto para este horário de tarifa (por exemplo, «Ponta de verão»).",
@@ -528,7 +530,9 @@
           "end": "Quando termina o período de custo elevado. Tem de ser diferente da hora de início.",
           "delete_schedule": "Ative e envie para eliminar este horário.",
           "applies_to": "O setpoint que este horário pode alterar, antes e durante o período de custo elevado: o de arrefecimento nos dias de arrefecimento e o de aquecimento nos dias de aquecimento. Escolha Só arrefecimento se o seu aquecimento não for elétrico (p. ex., uma caldeira a gás), para que o setpoint de aquecimento nunca seja alterado. Predefinição: arrefecimento e aquecimento.",
-          "condition_entity": "Opcional. O horário só se aplica enquanto este sensor binário, input boolean ou interruptor estiver ligado (por exemplo, um auxiliar de «época alta»). Deixe em branco para aplicar sempre. Se a entidade não existir ou estiver indisponível, o horário aplica-se na mesma."
+          "condition_entity": "Opcional. O horário só se aplica enquanto este sensor binário, input boolean ou interruptor estiver ligado (por exemplo, um auxiliar de «época alta»). Deixe em branco para aplicar sempre. Se a entidade não existir ou estiver indisponível, o horário aplica-se na mesma.",
+          "preheat_max": "Opcional. Nos dias de aquecimento, o Climate Advisor pré-aquece antes deste período, até ao topo do seu intervalo de conforto. Defina uma temperatura para parar mais abaixo. Igual ou abaixo da sua temperatura de aquecimento de conforto, não há pré-aquecimento. Deixe em branco para não ter limite.",
+          "precool_min": "Opcional. Nos dias de arrefecimento, o Climate Advisor pré-arrefece antes deste período, até ao fundo do seu intervalo de conforto. Defina uma temperatura para parar mais acima. Igual ou acima da sua temperatura de arrefecimento de conforto, não há pré-arrefecimento. Deixe em branco para não ter limite."
         }
       },
       "notifications": {
@@ -732,6 +736,8 @@
       "room_schedule_invalid": "Escolha uma hora de início e uma de fim diferentes.",
       "room_occupancy_required": "Escolha o sinal de utilização da divisão.",
       "room_offset_large_warning": "Um só termóstato aquece e arrefece todas as divisões, por isso um desvio tão grande pode deixar outras divisões demasiado quentes ou demasiado frias. Envie novamente para manter.",
+      "tou_preheat_limit_low": "Isto é igual ou inferior à sua temperatura de aquecimento de conforto, por isso não há pré-aquecimento antes deste período enquanto está em casa. Envie novamente para manter.",
+      "tou_precool_limit_high": "Isto é igual ou superior à sua temperatura de arrefecimento de conforto, por isso não há pré-arrefecimento antes deste período enquanto está em casa. Envie novamente para manter.",
       "room_sleep_duplicate": "Outra divisão já orienta o aquecimento e o arrefecimento durante o sono. Só uma divisão pode ser o sensor do quarto.",
       "room_fireplace_duplicate": "Outro cômodo já tem a lareira. Só um cômodo pode tê-la.",
       "away_off_needs_safety_limits": "Defina primeiro as temperaturas mínima e máxima seguras (Temperaturas definidas): um termóstato em Desligado é mantido nelas.",

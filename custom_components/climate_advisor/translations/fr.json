@@ -501,7 +501,7 @@
       },
       "scheduler": {
         "title": "Planificateur heures pleines/creuses",
-        "description": "Définissez jusqu’à {max} plannings tarifaires horaires ({count} actuellement définis). Climate Advisor prérefroidit ou préchauffe automatiquement avant une période à tarif élevé, en utilisant votre plage de confort et la vitesse de réaction apprise : aucune température à régler ici.",
+        "description": "Définissez jusqu’à {max} plannings tarifaires horaires ({count} actuellement définis). Climate Advisor prérefroidit ou préchauffe automatiquement avant une période à tarif élevé, en utilisant votre plage de confort et la vitesse de réaction apprise. Chaque planning peut limiter jusqu’où il préchauffe ou prérefroidit.",
         "data": {
           "manage": "Gérer le planning"
         },
@@ -511,7 +511,7 @@
       },
       "scheduler_edit": {
         "title": "Planificateur heures pleines/creuses",
-        "description": "Aucun champ de température : Climate Advisor se rapproche automatiquement de votre plage de confort avant une période à tarif élevé.",
+        "description": "Climate Advisor préchauffe ou prérefroidit vers votre plage de confort avant une période à tarif élevé, en fonction de la vitesse à laquelle votre logement chauffe et refroidit. Chaque programme peut limiter jusqu’où il va.",
         "data": {
           "name": "Nom",
           "days": "Jours",
@@ -519,7 +519,9 @@
           "end": "Fin",
           "delete_schedule": "Supprimer ce planning",
           "applies_to": "Consigne modifiée par le TOU",
-          "condition_entity": "Seulement si ceci est activé"
+          "condition_entity": "Seulement si ceci est activé",
+          "preheat_max": "Préchauffer au plus à",
+          "precool_min": "Prérefroidir au moins à"
         },
         "data_description": {
           "name": "Un nom court pour ce planning tarifaire (p. ex. \"Pointe d’été\").",
@@ -528,7 +530,9 @@
           "end": "Fin de la période à tarif élevé. Doit être différente de l’heure de début.",
           "delete_schedule": "Activez et validez pour supprimer ce planning.",
           "applies_to": "La consigne que ce planning peut modifier, avant et pendant sa période à tarif élevé : la consigne de climatisation les jours de climatisation, la consigne de chauffage les jours de chauffage. Choisissez Climatisation uniquement si votre chauffage n'est pas électrique (p. ex. une chaudière au gaz) : la consigne de chauffage n'est alors jamais modifiée. Par défaut : climatisation et chauffage.",
-          "condition_entity": "Facultatif. Le planning ne s'applique que lorsque ce capteur binaire, input boolean ou interrupteur est activé (par exemple une entrée « saison de pointe »). Laissez vide pour toujours l'appliquer. Si l'entité est absente ou indisponible, le planning s'applique quand même."
+          "condition_entity": "Facultatif. Le planning ne s'applique que lorsque ce capteur binaire, input boolean ou interrupteur est activé (par exemple une entrée « saison de pointe »). Laissez vide pour toujours l'appliquer. Si l'entité est absente ou indisponible, le planning s'applique quand même.",
+          "preheat_max": "Facultatif. Les jours de chauffage, Climate Advisor préchauffe avant cette période, jusqu’au haut de votre plage de confort. Indiquez une température pour s’arrêter plus bas. À votre température de chauffage confort ou en dessous, il n’y a pas de préchauffage. Laissez vide pour aucune limite.",
+          "precool_min": "Facultatif. Les jours de climatisation, Climate Advisor prérefroidit avant cette période, jusqu’au bas de votre plage de confort. Indiquez une température pour s’arrêter plus haut. À votre température de refroidissement confort ou au-dessus, il n’y a pas de prérefroidissement. Laissez vide pour aucune limite."
         }
       },
       "notifications": {
@@ -732,6 +736,8 @@
       "room_schedule_invalid": "Choisissez une heure de début et une heure de fin différentes.",
       "room_occupancy_required": "Choisissez le signal d’occupation de la pièce.",
       "room_offset_large_warning": "Un seul thermostat chauffe et refroidit toutes les pièces : un décalage aussi grand peut laisser d’autres pièces trop chaudes ou trop froides. Validez à nouveau pour conserver ce choix.",
+      "tou_preheat_limit_low": "Cette valeur est égale ou inférieure à votre température de chauffage confort : il n’y a donc pas de préchauffage avant cette période quand vous êtes chez vous. Validez à nouveau pour conserver ce choix.",
+      "tou_precool_limit_high": "Cette valeur est égale ou supérieure à votre température de refroidissement confort : il n’y a donc pas de prérefroidissement avant cette période quand vous êtes chez vous. Validez à nouveau pour conserver ce choix.",
       "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre.",
       "room_fireplace_duplicate": "Une autre pièce contient déjà la cheminée. Une seule pièce peut l'avoir.",
       "away_off_needs_safety_limits": "Réglez d’abord les températures minimale et maximale sûres (Consignes de température) : un thermostat réglé sur Arrêt y est maintenu.",

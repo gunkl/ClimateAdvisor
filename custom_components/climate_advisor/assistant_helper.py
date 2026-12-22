@@ -376,7 +376,18 @@ ROOM_FIELD_VALUES: Final[dict[str, RoomReader]] = {
 # Room settings that are a temperature difference in the zone's unit.
 _ROOM_DELTA_KEYS: Final = frozenset({"room_target_offset"})
 # Settings stored per time-of-use schedule (``entry.data["schedules"]``, Issue #786) under the form's own names.
-SCHEDULE_FIELDS: Final[tuple[str, ...]] = ("name", "days", "start", "end", "applies_to", "condition_entity")
+SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
+    "name",
+    "days",
+    "start",
+    "end",
+    "applies_to",
+    "condition_entity",
+    "preheat_max",
+    "precool_min",
+)
+# Schedule settings that are an absolute temperature (stored in °F, shown in the zone's unit; Issue #1984).
+_SCHEDULE_TEMP_KEYS: Final = frozenset({"preheat_max", "precool_min"})
 
 
 def _unique_label(name: str, taken: Mapping[str, Any]) -> str:
@@ -403,9 +414,11 @@ def _per_item_value(key: str, config: Mapping[str, Any], unit: str) -> dict[str,
     values: dict[str, Any] = {}
     for item in items:
         value = ROOM_FIELD_VALUES[key](item, unit) if per_room else item.get(key)
+        if key in _SCHEDULE_TEMP_KEYS and isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = display_temp(float(value), unit)
         values[_unique_label(str(item.get("name") or item.get("id") or what), values)] = shown_value(key, value)
     out: dict[str, Any] = {"current_value": values, "current_value_note": f"one value per {what}"}
-    if key in _ROOM_DELTA_KEYS:
+    if key in _ROOM_DELTA_KEYS or key in _SCHEDULE_TEMP_KEYS:
         out["current_unit"] = CELSIUS if unit == CELSIUS else FAHRENHEIT
     return out
 
@@ -944,8 +957,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         needs=("The days and times of your high-rate periods.",),
         steps=(
             GuideStep(
-                ("name", "days", "start", "end", "applies_to", "condition_entity"),
-                "Add a schedule (TOU Scheduler > Add) per high-rate period, up to 5.",
+                ("name", "days", "start", "end", "applies_to", "condition_entity", "preheat_max", "precool_min"),
+                "Add a schedule (TOU Scheduler > Add) per high-rate period, up to 5. Optional, per schedule: how far "
+                "its pre-heat or pre-cool may go.",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),
@@ -1389,6 +1403,8 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     "whf_entity_shared_zone": "the whole-house fan safety checks are re-run on the saved settings",
     "thermostat_shared_zone": "every zone's thermostat is compared",
     "room_offset_large_warning": "each saved room's target offset is re-checked (room_targets.offset_is_large)",
+    "tou_preheat_limit_low": "each saved schedule's limits are re-checked (scheduler.schedule_limit_warnings)",
+    "tou_precool_limit_high": "each saved schedule's limits are re-checked (scheduler.schedule_limit_warnings)",
 }
 _BLOCKS_SAVE = "a form input check that blocks saving, so a saved zone never holds it"
 SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {

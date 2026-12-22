@@ -697,7 +697,7 @@ The entity id above is what a zone titled "Living Room" gets; check yours under 
 
 ## TOU Scheduler
 
-Time-of-use schedules mark when electricity is expensive. Before a high-cost period, Climate Advisor pre-cools or pre-heats within your comfort range, so the heat or AC runs less while power costs more. There are no temperatures to set. You can have up to 5 schedules.
+Time-of-use schedules mark when electricity is expensive. Before a high-cost period, Climate Advisor pre-cools or pre-heats within your comfort range, so the heat or AC runs less while power costs more. Each schedule can limit how far it pre-heats or pre-cools (blank: up to the edge of your comfort range). You can have up to 5 schedules.
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
@@ -708,6 +708,8 @@ Time-of-use schedules mark when electricity is expensive. Before a high-cost per
 | **Ends** `end` | When the high-cost period ends. Must differ from the start. | 21:00 | A time of day |
 | **TOU changes this setpoint** `applies_to` | Which setpoint the schedule may move: cooling on cooling days, heating on heating days. Choose Cooling only if your heating is not electric (a gas furnace), so heating is never changed. | Cooling and heating | Cooling and heating, Cooling only, Heating only |
 | **Only while this is on** `condition_entity` | The schedule applies only while this entity is on, for example a "peak season" helper. If the entity is missing or unavailable, the schedule still applies. | Blank (always applies) | A `binary_sensor`, `input_boolean` or `switch` |
+| **Pre-heat no higher than** `preheat_max` | On heating days, the pre-heat before this period stops at this temperature instead of the top of your comfort range. At or below your Comfort heating temperature there is no pre-heat (the form warns; submit again to keep it). While away it limits the pre-heat above the Away or Vacation heating temperature the same way. | Blank (no limit) | A temperature in the zone's unit |
+| **Pre-cool no lower than** `precool_min` | On cooling days, the pre-cool before this period stops at this temperature instead of the bottom of your comfort range. At or above your Comfort cooling temperature there is no pre-cool (the form warns; submit again to keep it). While away it limits the pre-cool below the Away or Vacation cooling temperature the same way. | Blank (no limit) | A temperature in the zone's unit |
 | **Delete this schedule** `delete_schedule` | Turn on and submit to delete the schedule you are editing. Shown only when editing. | Off | On, Off |
 
 ## Notifications

@@ -15,11 +15,18 @@ automation engine and coordinator *consult*, never merged into either). Owns:
 
 Root request (Issue #11 comment, DeppressedCabbage): pre-cool/pre-heat a few degrees
 before a scheduled high electricity-rate window. This module generalizes that to
-arbitrary day-of-week/time windows without any user-authored temperature field — the
-banking target is always the home's own existing comfort-band edge (or the sleep-window
-edge, if the pre-conditioning lead time overlaps the sleep schedule), and the lead time is
-computed from the home's own learned thermal response rate. See
-``docs/scheduler-spec.md`` for the full contract once written.
+arbitrary day-of-week/time windows. The banking target is the home's own existing comfort-band edge (or the
+sleep-window edge, if the pre-conditioning lead time overlaps the sleep schedule), and the lead time is
+computed from the home's own learned thermal response rate. See ``docs/scheduler-spec.md``.
+
+**Schedules may carry temperature fields (Issue #1984, owner decision 2026-12-22 — reverses the Issue #786
+rule "schedules carry no temperature fields").** #786 kept every temperature off the schedule so the bank always
+went to the comfort-band edge. Occupants with a high-cost period asked to pre-heat less than the whole comfort range
+(Sergio, #1984: comfort 21-24 °C, pre-heat only to 22 °C), and the owner chose to put the numbers on each schedule so
+a morning and an evening period can differ. A schedule may now carry ``preheat_max`` ("Pre-heat no higher than") and
+``precool_min`` ("Pre-cool no lower than"): absolute temperatures in °F, blank = no limit (the #786 behaviour, byte
+for byte). They only ever LIMIT the bank (``cap_bank_target()``); the bank never goes past the comfort-band edge. The
+same schedule record is where the "during the period" choice and its "lower by" amount go next (#1984 part B).
 
 **Coast phase needs no code here (or anywhere) — confirmed, not assumed** (Issue #786
 plan prerequisite check, ``tests/test_tou_precondition.py``): ``automation.py``'s
@@ -54,6 +61,8 @@ from typing import Any
 from . import i18n
 from .automation import _in_sleep_window
 from .const import (
+    DEFAULT_COMFORT_COOL,
+    DEFAULT_COMFORT_HEAT,
     DEFAULT_SETBACK_COOL,
     DEFAULT_SETBACK_HEAT,
     OCCUPANCY_VACATION,
@@ -84,6 +93,10 @@ APPLIES_TO_VALUES = (APPLIES_TO_BOTH, APPLIES_TO_COOL, APPLIES_TO_HEAT)
 # Issue #1565: the domains a schedule's enable entity may come from (on = the schedule applies).
 CONDITION_ENTITY_DOMAINS = ("binary_sensor", "input_boolean", "switch")
 
+# Issue #1984: the schedule editor's limit warnings (strings.json options.error.<key>).
+WARN_PREHEAT_LIMIT_LOW = "tou_preheat_limit_low"
+WARN_PRECOOL_LIMIT_HIGH = "tou_precool_limit_high"
+
 # Issues #1558/#1565: why a schedule was skipped this cycle -- one code each, worded once by schedule_skip_sentence().
 SKIP_CONDITION_OFF = "condition_off"
 SKIP_NOT_APPLIED_HEAT = "not_applied_heat"
@@ -109,9 +122,11 @@ _LOOKAHEAD = timedelta(minutes=_TOU_LEAD_MIN_CEIL)
 
 @dataclass(frozen=True)
 class Schedule:
-    """One user-authored cost_period schedule (Issue #786 requirement 5/6 — no
-    temperature fields; only day-of-week/time/cost-tag, plus which days it pre-conditions on (#1558) and an
-    optional entity that enables it (#1565))."""
+    """One user-authored cost_period schedule: day-of-week/time/cost-tag, which days it pre-conditions on (#1558),
+    an optional entity that enables it (#1565) and, since #1984, optional limits on its pre-heat / pre-cool.
+
+    Issue #786 kept temperature fields off schedules; the owner reversed that on 2026-12-22 (#1984, see the module
+    docstring). Every optional field defaults to the behaviour before it existed and is stored only when set."""
 
     id: str
     name: str
@@ -123,12 +138,24 @@ class Schedule:
     applies_to: str = APPLIES_TO_BOTH
     # Issue #1565: the schedule applies only while this entity is on (None = always). Missing/unavailable = applies.
     condition_entity: str | None = None
+    # Issue #1984: "Pre-heat no higher than" / "Pre-cool no lower than" -- absolute temperatures in °F (stored in °F
+    # whatever the zone's unit, like every setpoint). None = no limit: the bank goes to the comfort-band edge.
+    preheat_max: float | None = None
+    precool_min: float | None = None
 
+
+# Issue #1984: the schedule fields that are absolute temperatures (°F stored, shown in the zone's unit).
+SCHEDULE_TEMP_FIELDS: tuple[str, ...] = ("preheat_max", "precool_min")
 
 # Issues #1558/#1565: the single list of schedule fields. Required fields are always stored; optional ones only when
 # they differ from their default, so a schedule the occupant never changed is stored exactly as before.
 SCHEDULE_FIELDS: tuple[str, ...] = tuple(f.name for f in fields(Schedule))
-SCHEDULE_OPTIONAL_DEFAULTS: dict[str, Any] = {"applies_to": APPLIES_TO_BOTH, "condition_entity": None}
+SCHEDULE_OPTIONAL_DEFAULTS: dict[str, Any] = {
+    "applies_to": APPLIES_TO_BOTH,
+    "condition_entity": None,
+    "preheat_max": None,
+    "precool_min": None,
+}
 SCHEDULE_REQUIRED_FIELDS: tuple[str, ...] = tuple(f for f in SCHEDULE_FIELDS if f not in SCHEDULE_OPTIONAL_DEFAULTS)
 
 
@@ -155,7 +182,20 @@ def schedule_from_dict(raw: Any) -> Schedule | None:
         values["applies_to"] = APPLIES_TO_BOTH
     entity = values.get("condition_entity")
     values["condition_entity"] = entity if isinstance(entity, str) and entity else None
+    for key in SCHEDULE_TEMP_FIELDS:
+        values[key] = _limit_value(values.get(key))  # Issue #1984: anything but a finite number = no limit
     return Schedule(**values)
+
+
+def _limit_value(raw: Any) -> float | None:
+    """A stored pre-heat / pre-cool limit as a °F float; None (no limit) for a blank or unreadable value."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        value = float(raw)
+    except TypeError, ValueError:
+        return None
+    return value if math.isfinite(value) else None
 
 
 def schedule_to_dict(schedule: Schedule) -> dict[str, Any]:
@@ -290,6 +330,29 @@ class TOUPhaseResolution:
     # whole window instead of following the live indoor reading.
     split_key: tuple | None = None
     frozen: bool = False  # True when target/expansion_f/precondition_start come from the frozen resolution
+    # Issue #1984: the schedule's "Pre-heat no higher than" / "Pre-cool no lower than" limit shaped this bank --
+    # the target was lowered (raised) to the limit, or, when the limit is at or past the edge in force at the period
+    # start, there is no bank at all (``phase`` NONE, ``target`` and ``precondition_start`` None, the schedule's
+    # identity kept so the skip can be reported). ``limit_f`` is that limit (°F, on the thermostat's step for
+    # Away/Vacation); both stay at their defaults when no limit applies, so a schedule without one resolves exactly as
+    # before.
+    limited: bool = False
+    limit_f: float | None = None
+
+
+def snap_to_step(value_f: float, step: float, unit: str | None, *, down: bool | None = None) -> float:
+    """``value_f`` (°F) on the thermostat's step grid IN THE THERMOSTAT'S UNIT, back in °F (Issue #1410).
+
+    ``down=None`` rounds to the nearest step (half-up, not Python's round-half-to-even); ``down=True`` rounds down and
+    ``down=False`` up (Issue #1984: a limit is never overshot by its rounding). A value already on the grid is kept.
+    """
+    native = from_fahrenheit(value_f, unit or "fahrenheit")
+    if down is None:
+        snapped = math.floor(native / step + 0.5) * step
+    else:
+        ratio = round(native / step, 9)  # fp noise must not push an on-grid value to the next step
+        snapped = (math.floor(ratio) if down else math.ceil(ratio)) * step
+    return round(to_fahrenheit(snapped, unit or "fahrenheit"), 6)
 
 
 def quantize_split_delta(edge_f: float, half_f: float, mode: str, step: float, unit: str | None) -> tuple[float, float]:
@@ -304,9 +367,7 @@ def quantize_split_delta(edge_f: float, half_f: float, mode: str, step: float, u
     """
 
     def _snap(value_f: float) -> float:
-        native = from_fahrenheit(value_f, unit or "fahrenheit")
-        snapped = math.floor(native / step + 0.5) * step  # half-up, not Python's round-half-to-even
-        return round(to_fahrenheit(snapped, unit or "fahrenheit"), 6)
+        return snap_to_step(value_f, step, unit)
 
     if mode == "cool":
         target = _snap(edge_f - half_f)
@@ -315,6 +376,51 @@ def quantize_split_delta(edge_f: float, half_f: float, mode: str, step: float, u
         target = _snap(edge_f + half_f)
         expansion = edge_f - _snap(edge_f - half_f)
     return target, max(0.0, round(expansion, 6))
+
+
+def schedule_limit(schedule: Schedule, mode: str) -> float | None:
+    """The schedule's limit for a ``mode`` bank (Issue #1984): "Pre-heat no higher than" on a heat day, "Pre-cool
+    no lower than" on a cool day; None when that limit is blank."""
+    if mode == "heat":
+        return schedule.preheat_max
+    if mode == "cool":
+        return schedule.precool_min
+    return None
+
+
+def cap_bank_target(target_f: float, mode: str, limit_f: float | None) -> float:
+    """The bank target after the schedule's limit (Issue #1984): a heat bank goes no higher than ``limit_f``, a cool
+    bank no lower. A blank limit (None) leaves ``target_f`` unchanged. Never moves the target past the comfort-band
+    edge it was resolved to: the limit only ever makes the bank smaller."""
+    if limit_f is None:
+        return target_f
+    if mode == "heat":
+        return min(target_f, limit_f)
+    if mode == "cool":
+        return max(target_f, limit_f)
+    return target_f
+
+
+def bank_skipped_by_limit(target_f: float, mode: str, edge_f: float) -> bool:
+    """A capped bank is no bank (Issue #1984): a heat target at or below the heating edge that will be in force at the
+    period start (a cool target at or above the cooling edge) would pre-heat (pre-cool) nothing."""
+    return target_f <= edge_f if mode == "heat" else target_f >= edge_f
+
+
+def schedule_limit_warnings(schedule: Schedule, config: dict) -> dict[str, str]:
+    """The schedule editor's limit warnings, keyed by form field (Issue #1984; re-run by the assistant's check_setup).
+
+    A "Pre-heat no higher than" at or below the Comfort heating temperature (a "Pre-cool no lower than" at or above the
+    Comfort cooling temperature) means no pre-heat (pre-cool) at all while someone is home and awake. Allowed (the
+    occupant may want exactly that), so it is a warning, not an error."""
+    out: dict[str, str] = {}
+    comfort_heat = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+    comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+    if schedule.preheat_max is not None and schedule.preheat_max <= comfort_heat:
+        out["preheat_max"] = WARN_PREHEAT_LIMIT_LOW
+    if schedule.precool_min is not None and schedule.precool_min >= comfort_cool:
+        out["precool_min"] = WARN_PRECOOL_LIMIT_HIGH
+    return out
 
 
 def _parse_hhmm(value: str) -> float:
@@ -465,6 +571,11 @@ def resolve_tou_phase(
     ``house_stepper`` (Issue #1517): the primary prediction engine's own house model (engine-neutral
     ``HouseStepper``; ``None`` while it is still learning or for a first-order primary). With ``outdoor_at`` the lead
     time is then stepped through that model (thermal mass and sun) instead of either formula.
+
+    Issue #1984: the chosen schedule's "Pre-heat no higher than" / "Pre-cool no lower than" caps the target
+    (``cap_bank_target``), and the lead time is sized for the capped target. A limit at or past the edge in force at
+    the period start (the comfort or sleep floor on a heat day, the ceiling on a cool day) means no bank: phase NONE
+    with ``limited=True``.
     """
     if current_indoor_temp is None or hvac_mode not in ("heat", "cool"):
         return TOUPhaseResolution(TOUPhase.NONE, None, None, None, None, None)
@@ -485,22 +596,37 @@ def resolve_tou_phase(
     schedule_start, schedule = candidates[0]
 
     in_sleep_window_at_start = _in_sleep_window(schedule_start, config)
+    floor_at_start = resolve_comfort_heat(
+        comfort_heat_raw=float(config.get("comfort_heat", 68.0)),
+        sleep_heat=float(config.get("sleep_heat", 64.0)),
+        in_sleep_window=in_sleep_window_at_start,
+    )
+    ceiling_at_start = resolve_comfort_cool(
+        comfort_cool_raw=float(config.get("comfort_cool", 74.0)),
+        sleep_cool=float(config.get("sleep_cool", 72.0)),
+        in_sleep_window=in_sleep_window_at_start,
+    )
     if hvac_mode == "cool":
-        target = resolve_comfort_heat(
-            comfort_heat_raw=float(config.get("comfort_heat", 68.0)),
-            sleep_heat=float(config.get("sleep_heat", 64.0)),
-            in_sleep_window=in_sleep_window_at_start,
-        )
+        target = floor_at_start
+        edge_in_force = ceiling_at_start  # the edge the house coasts from once the period starts
         rate = thermal_model.get("k_active_cool")
         mode = "cool"
     else:
-        target = resolve_comfort_cool(
-            comfort_cool_raw=float(config.get("comfort_cool", 74.0)),
-            sleep_cool=float(config.get("sleep_cool", 72.0)),
-            in_sleep_window=in_sleep_window_at_start,
-        )
+        target = ceiling_at_start
+        edge_in_force = floor_at_start
         rate = thermal_model.get("k_active_heat")
         mode = "heat"
+
+    # Issue #1984: the schedule's own "Pre-heat no higher than" / "Pre-cool no lower than" limit.
+    limit = schedule_limit(schedule, mode)
+    limited = limit is not None and cap_bank_target(target, mode, limit) != target
+    target = cap_bank_target(target, mode, limit)
+    if limit is not None and bank_skipped_by_limit(target, mode, edge_in_force):
+        # The limit is at or past the edge in force at the period start: nothing to bank. The schedule's identity
+        # stays so the skip can be reported; no lead window, so nothing acts on it.
+        return TOUPhaseResolution(
+            TOUPhase.NONE, None, mode, schedule.id, schedule_start, None, limited=True, limit_f=limit
+        )
 
     delta_t = abs(current_indoor_temp - target)
     fallback_minutes = float(config.get("default_tou_lead_minutes", _TOU_LEAD_MIN_FALLBACK))
@@ -525,7 +651,16 @@ def resolve_tou_phase(
 
     precondition_start = schedule_start - timedelta(minutes=lead_minutes)
     phase = TOUPhase.PRECONDITIONING if precondition_start <= now < schedule_start else TOUPhase.NONE
-    return TOUPhaseResolution(phase, target, mode, schedule.id, schedule_start, precondition_start)
+    return TOUPhaseResolution(
+        phase,
+        target,
+        mode,
+        schedule.id,
+        schedule_start,
+        precondition_start,
+        limited=limited,
+        limit_f=limit if limited else None,
+    )
 
 
 def resolve_tou_away_vacation_phase(
@@ -602,6 +737,11 @@ def resolve_tou_away_vacation_phase(
     ``split_key`` matches this window's key and the window has not ended, its ``target``, ``expansion_f`` and
     ``precondition_start`` are reused instead of being re-derived from the live indoor reading, so the value does
     not creep from cycle to cycle. Home/Guest (``resolve_tou_phase()``) is unchanged.
+
+    Issue #1984: the schedule's "Pre-heat no higher than" / "Pre-cool no lower than" caps the snapped target (the
+    limit itself snapped to the step, never past it: down for heat, up for cool), and the lead time is sized for the
+    capped depth. A limit at or past the setback edge means no bank (phase NONE, ``limited=True``); the widening
+    during the period (``expansion_f``) is unchanged either way.
     """
     if hvac_mode not in ("heat", "cool"):
         return TOUPhaseResolution(TOUPhase.NONE, None, None, None, None, None)
@@ -667,7 +807,11 @@ def resolve_tou_away_vacation_phase(
     # Issue #1410 (C23): the thermostat's own step, in its unit.
     unit = config.get("temp_unit", "fahrenheit")
     step = resolve_step(target_temp_step, unit)
-    split_key = (schedule.id, schedule_start, window_end, mode, occupancy_mode, edge, step, unit)
+    # Issue #1984: the schedule's limit, on the thermostat's step and never past it (a heat limit rounds down, a cool
+    # limit up). Part of the split key, so a changed limit re-derives a frozen window.
+    raw_limit = schedule_limit(schedule, mode)
+    limit = snap_to_step(raw_limit, step, unit, down=mode == "heat") if raw_limit is not None else None
+    split_key = (schedule.id, schedule_start, window_end, mode, occupancy_mode, edge, step, unit, limit)
     if frozen is not None and frozen.split_key == split_key and now < window_end:
         precondition_start = frozen.precondition_start
         phase = (
@@ -678,6 +822,23 @@ def resolve_tou_away_vacation_phase(
         return replace(frozen, phase=phase, frozen=True)
 
     target, expansion = quantize_split_delta(edge, half, mode, step, unit)
+    limited = limit is not None and cap_bank_target(target, mode, limit) != target
+    target = cap_bank_target(target, mode, limit)
+    if limit is not None and bank_skipped_by_limit(target, mode, edge):
+        # No pre-heat / pre-cool past the setback edge; the widening during the period (the other half) stays.
+        return TOUPhaseResolution(
+            TOUPhase.NONE,
+            None,
+            mode,
+            schedule.id,
+            schedule_start,
+            None,
+            expansion_f=expansion,
+            window_end=window_end,
+            split_key=split_key,
+            limited=True,
+            limit_f=limit,
+        )
 
     fallback_minutes = float(config.get("default_tou_lead_minutes", _TOU_LEAD_MIN_FALLBACK))
     _outdoor_start = outdoor_at(schedule_start) if outdoor_at is not None else None
@@ -720,4 +881,6 @@ def resolve_tou_away_vacation_phase(
         expansion_f=expansion,
         window_end=window_end,
         split_key=split_key,
+        limited=limited,
+        limit_f=limit if limited else None,
     )

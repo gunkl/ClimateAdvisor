@@ -4185,6 +4185,7 @@ This logic table MUST be kept current for any changes to automation behavior.
 | All×E8/E9 (RF timer does not survive restart — clean-slate) | test_fan_remote.py | TestRestartCleanSlate |
 | All×E9 (coordinator dispatch: event → shared `handle_fan_manual_override()`) | test_fan_remote.py | TestCoordinatorFanRemoteDispatch |
 | Any C×any E, during a configured `cost_period` schedule's lead-time window (TOU scheduler, Issue #786 — orthogonal to day classification, not a new C/E code) | test_scheduler.py, test_tou_precondition.py, test_target_band.py, test_status_sensors.py, tools/simulations/pending/issue_786_*.json | Pre-conditions toward the comfort-band floor/ceiling (whichever `resolve_comfort_heat()`/`resolve_comfort_cool()` resolves) ahead of a scheduled `cost_tag="high"` window; zero new "coast" code once the window starts — see [TOU Scheduler Spec](scheduler-spec.md) |
+| Any C×any E, a bank whose schedule has "Pre-heat no higher than" / "Pre-cool no lower than" (Issue #1984) | test_tou_preheat_limit_1984.py, tests_ha/test_tou_preheat_limit_1984.py, tests_ha/test_tou_bank_surfaces_1404.py, tools/simulations/pending/tou_home_*_1984.json | The bank target is capped at the schedule's limit (Away / Vacation: the limit snapped to the thermostat's step toward the setback edge); a limit at or past the setpoint in force at the period start means no bank (`TOUPhase.NONE`, `limited`). Recorded once per bank as `tou_bank_limited` — see [TOU Scheduler Spec, Pre-heat and pre-cool limits](scheduler-spec.md#pre-heat-and-pre-cool-limits-issue-1984) |
 
 ---
 

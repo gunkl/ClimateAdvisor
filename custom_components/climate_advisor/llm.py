@@ -70,6 +70,7 @@ from .room_steering_live import STEERING_REASONS
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
+from .scheduler import schedule_from_dict, schedule_limit_warnings
 from .setpoint_combinations import SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
 from .source_router import normalize_backup_takeover, second_source_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
@@ -222,6 +223,7 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         advice = ah.warning_advice(raw or key)
         out.append(ah.problem("setting", advice, advice, setting=field, check=key))
     out.extend(_room_offset_problems(config, texts))
+    out.extend(_schedule_limit_problems(config, texts))
     out.extend(_blower_problems(hass, entry))
     out.extend(ah.radiant_only_setting_problems(config))
     out.extend(ah.assistant_entity_problems(config, lambda entity_id: _state(hass, entity_id), texts))
@@ -266,6 +268,19 @@ def _room_offset_problems(config: Mapping[str, Any], texts: Mapping[str, str]) -
         for room in stored_rooms(config)
         if room_targets.offset_is_large(room_targets.room_target_offset_f(room), unit)
     ]
+
+
+def _schedule_limit_problems(config: Mapping[str, Any], texts: Mapping[str, str]) -> list[dict[str, Any]]:
+    """The TOU schedule form's pre-heat / pre-cool limit warnings (Issue #1984), re-run on each saved schedule."""
+    out: list[dict[str, Any]] = []
+    for raw in config.get("schedules") or []:
+        schedule = schedule_from_dict(raw)
+        if schedule is None:
+            continue
+        for field, key in schedule_limit_warnings(schedule, dict(config)).items():
+            advice = ah.warning_advice(texts.get(f"{ah.DOMAIN_PREFIX}options.error.{key}") or key)
+            out.append(ah.problem("setting", advice, advice, setting=field, check=key, schedule=schedule.name))
+    return out
 
 
 def _check_zone(
@@ -632,10 +647,12 @@ def _feature_states(
         out["heat_source"] = {
             "use": _entity_text(texts, "select.heat_source.state", str(use)) if use else None,
             "second_thermostat": second,
-            # Issue #1983: the Backup takeover choice as the form shows it, and the outage now (None: none)
+            # Issue #1983: the Backup takeover choice as the form shows it
             "backup_takeover": texts.get(f"{ah.DOMAIN_PREFIX}selector.backup_takeover.options.{policy}") or policy,
-            "outage": _outage(coordinator, config),
         }
+        # Issue #1983: the outage now, only while a thermostat is out (the budget keeps idle fields out)
+        if (outage := _outage(coordinator, config)) is not None:
+            out["heat_source"]["outage"] = outage
     if ventilation_configured(config):
         out["ventilator"] = _ventilator(hass, coordinator, config, texts)
     if config.get("sleep_indoor_temp_entity"):
@@ -644,6 +661,8 @@ def _feature_states(
         out["radiant_overshoot_control"] = _radiant_overshoot(coordinator, config)
     if (runs := _radiator_runs(coordinator)) is not None:
         out["radiator_runs"] = runs
+    if (limited := _tou_bank_limited(coordinator)) is not None:
+        out.update(limited)
     out["safety_limits"] = _safety_limits(config)
     if (away_off := _away_off(coordinator, config, texts, second)) is not None:
         out["away_off"] = away_off
@@ -705,6 +724,20 @@ def _outage(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | Non
         "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
         "room_readable": view.get("room_readable"),
     }
+
+
+def _tou_bank_limited(coordinator: Any) -> dict[str, Any] | None:
+    """Issue #1984: while a time-of-use pre-heat (pre-cool) is held short of the comfort range by its schedule's
+    "Pre-heat no higher than" ("Pre-cool no lower than"), the temperature it is limited to (the zone's unit)."""
+    hold_fn = getattr(coordinator, "current_hold_payload", None)
+    try:
+        hold = hold_fn() if callable(hold_fn) else None
+    except Exception:  # noqa: BLE001 - a description never fails on one field
+        return None
+    if not isinstance(hold, dict) or hold.get("kind") != "tou_bank" or hold.get("limited") is not True:
+        return None
+    key = "preheat_limited_to" if hold.get("mode") == "heat" else "precool_limited_to"
+    return {key: hold.get("target")}
 
 
 def _safety_limits(config: Mapping[str, Any]) -> dict[str, Any]:

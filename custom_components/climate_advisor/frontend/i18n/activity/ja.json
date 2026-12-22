@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "サーモスタットは変更なし({mode})",
   "activity.timeline_limited": "注意: この期間には {limit} 件を超えるイベントがあります — 直近の {limit} 件のみ表示しています。",
   "activity.tou_av_precondition": "{action, select, cool {予冷} heat {予熱} other {事前調整}}を実施: 高コスト時間帯の前({occupancy}){has_schedule, select, yes {({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {予熱} cool {予冷} other {事前調整}}をスケジュールの制限で抑制: 高コスト時間帯の前{has_schedule, select, yes {({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {予熱なし: スケジュールの上限が暖房温度以下です} cool {予冷なし: スケジュールの下限が冷房温度以上です} other {事前調整なし: スケジュールの制限により蓄える余地がありません}}",
   "activity.tou_precondition": "{action, select, cool {予冷} heat {予熱} other {事前調整}}を実施: 高コスト時間帯の前{has_schedule, select, yes {({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- 適用せず: {why}",
   "activity.tou_window_active": "TOU の高コスト時間帯が有効",

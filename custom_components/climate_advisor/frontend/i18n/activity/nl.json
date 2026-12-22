@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "thermostaat ongewijzigd ({mode})",
   "activity.timeline_limited": "LET OP: de periode bevat meer dan {limit} gebeurtenissen — de laatste {limit} worden getoond.",
   "activity.tou_av_precondition": "{action, select, cool {Voorkoelen} heat {Voorverwarmen} other {Voorconditioneren}} vóór de geplande dure periode ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {Voorverwarmen} cool {Voorkoelen} other {Voorconditioneren}} vóór de dure periode beperkt door het schema{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {geen voorverwarming: de limiet van het schema is gelijk aan of lager dan de verwarmingstemperatuur} cool {geen voorkoeling: de limiet van het schema is gelijk aan of hoger dan de koeltemperatuur} other {geen voorconditionering: de limiet van het schema laat niets over om op te bouwen}}",
   "activity.tou_precondition": "{action, select, cool {Voorkoelen} heat {Voorverwarmen} other {Voorconditioneren}} vóór de geplande dure periode{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- NIET toegepast: {why}",
   "activity.tou_window_active": "Dure periode (tijdgebonden tarief) actief",

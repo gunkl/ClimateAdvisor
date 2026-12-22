@@ -26,7 +26,7 @@ from .const import CONF_GITHUB_REPO, CONF_GITHUB_TOKEN, CONFIG_METADATA, DOMAIN
 from .room_steering import CONF_SCHEDULE_END, CONF_SCHEDULE_START, WHEN_SCHEDULE, parse_clock, room_drives, room_when
 from .room_targets import room_settings_view
 from .rooms import room_has_fireplace, stored_rooms
-from .scheduler import schedule_from_dict, schedule_to_dict
+from .scheduler import SCHEDULE_TEMP_FIELDS, schedule_from_dict, schedule_to_dict
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 
 API_SETTINGS_EXTRA = "/api/climate_advisor/settings_extra"
@@ -110,11 +110,17 @@ def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
             changed[key] = entry
 
     # Issues #1558/#1565: the stored form from the one schedule field list (optional fields appear only when set).
+    # Issue #1984: the pre-heat / pre-cool limits (stored °F) in the zone's unit, with the unit symbol when one is set.
     schedules = []
     for s in config.get("schedules") or []:
         parsed = schedule_from_dict(s)
         if parsed is not None:
-            schedules.append(schedule_to_dict(parsed))
+            row = schedule_to_dict(parsed)
+            for key in SCHEDULE_TEMP_FIELDS:
+                if row.get(key) is not None:
+                    row[key] = display_temp(float(row[key]), unit)
+                    row["unit"] = UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT])
+            schedules.append(row)
 
     repo = config.get(CONF_GITHUB_REPO) or ""
     return {

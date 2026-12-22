@@ -325,6 +325,8 @@
   "settings.tou_applies.heat": "Yalnızca ısıtma",
   "settings.tou_applies_to": "TOU'nun değiştirdiği ayar",
   "settings.tou_condition": "Yalnızca açıkken",
+  "settings.tou_preheat_max": "Ön ısıtma sınırı",
+  "settings.tou_precool_min": "Ön soğutma sınırı",
   "settings.vacation_cool.description": "Tatilde ve soğutma yapılırken sıcaklık. Ayarlanmazsa tatil, dışarıda soğutma sıcaklığının 3°F fazlasını kullanır.",
   "settings.vacation_cool.label": "Tatil soğutma sıcaklığı",
   "settings.vacation_heat.description": "Tatilde ve ısıtma yapılırken sıcaklık. Ayarlanmazsa tatil, dışarıda ısıtma sıcaklığının 3°F azını kullanır.",

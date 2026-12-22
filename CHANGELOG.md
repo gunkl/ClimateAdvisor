@@ -13,6 +13,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Added
 - **#1983: Backup takeover** (Configure, Core settings, shown with an extra thermostat): what happens when the thermostat in use stops responding and the takeover delay has passed. **Right away** (as before): the other thermostat takes over. **Only if too cold or hot**: it stays off unless the room goes past the heating or cooling temperature in force by the **Backup takeover margin** (4 °F / 2.2 °C unless you change it). **Never, just notify**: it stays off unless the room passes your lowest or highest safe temperature (when not set, the vacation temperatures). With every choice it takes over past those safe temperatures, and once it has, it keeps the job until the thermostat in use is back. You get a notification when it stays off, when it takes over (with the room temperature), and, with the last two choices, when the thermostat in use is back. The Status card says which thermostat is not responding and when the other one would start; with Right away the Next Automation card shows when it takes over. The Activity log records each step. Applies at once.
 
+## [1.0.78] — 2026-12-22
+
+### Added
+- **#1984: Each time-of-use schedule can limit its pre-heat and pre-cool.** Before a high-cost period Climate Advisor pre-heats to the top of your comfort range (or pre-cools to the bottom). Two new settings on each schedule, "Pre-heat no higher than" and "Pre-cool no lower than", stop it sooner: with a comfort range of 21–24 °C and a limit of 22 °C the house is pre-heated to 22 °C, the pre-heat starts later, and Status, the plan, the chart and the assistant say 22 °C. While you are away the limit applies to the pre-heat above the Away or Vacation temperature the same way. A limit at or below your heating temperature means no pre-heat for that schedule (the form warns, and the activity report says why). Leave them blank for no limit; schedules you already have work exactly as before. The Settings tab shows each schedule's limits.
+
+### Developer
+- #1984: Time-of-use schedules may now carry temperature fields (`preheat_max`, `precool_min`, absolute °F), reversing the Issue #786 rule (owner decision 2026-12-22). New activity event `tou_bank_limited`; `TOUPhaseResolution.limited` / `limit_f`; three pending scenarios.
+
 ## [1.0.77] — 2026-12-22
 
 ### Fixed

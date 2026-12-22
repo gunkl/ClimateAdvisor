@@ -1,0 +1,190 @@
+{
+  "name": "tou_home_heat_preheat_limit_1984",
+  "description": "Issue #1984: a home on a cold day (indoor 70 F, comfort 68-76 F) with a 16:15 high-cost period whose schedule says 'Pre-heat no higher than 72 F'. Before the change the bank pre-heated to the top of the comfort range (76 F). Now the thermostat is told 72 F, never 76 F, and the bank starts later because the lead time is sized for the smaller rise.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "schedules": [
+      {
+        "id": "peak1",
+        "name": "Weekday Peak",
+        "days": [
+          "all"
+        ],
+        "start": "16:15",
+        "end": "21:00",
+        "cost_tag": "high",
+        "preheat_max": 72.0
+      }
+    ]
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "temp_update",
+      "indoor_f": 70.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:10:00",
+      "type": "temp_update",
+      "indoor_f": 70.0,
+      "outdoor_f": 30.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T15:28:00",
+      "expect": "tou_precondition_not_applied",
+      "reason": "Before the shorter lead window opens nothing is banked (without the limit, a 6 F rise would have opened it at about 13:39)."
+    },
+    {
+      "at": "2026-01-13T15:28:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T11:59:00",
+      "values": [
+        68.0,
+        68.0,
+        68.0,
+        68.0,
+        68.0,
+        68.0,
+        68.0
+      ],
+      "reason": "Until the bank opens the thermostat is only told the 68 F comfort setpoint."
+    },
+    {
+      "at": "2026-01-13T16:10:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T15:28:00",
+      "values": [
+        72.0,
+        72.0,
+        72.0
+      ],
+      "reason": "The bank tells the thermostat 72 F, the schedule's limit, never the 76 F top of the comfort range."
+    },
+    {
+      "at": "2026-01-13T16:10:00",
+      "expect": "tou_precondition_applied",
+      "tou_precondition": {
+        "schedule_id": "peak1",
+        "target": 72.0,
+        "mode": "heat"
+      },
+      "reason": "Banking toward the limited 72 F target."
+    },
+    {
+      "at": "2026-01-13T16:10:00",
+      "expect": "field_equals",
+      "field": "engine_state._next_action.tou_window.start",
+      "value": "15:28",
+      "reason": "The window the plan shows starts at 15:28, sized for the 2 F rise to 72 F (about 47 minutes); the 6 F rise to 76 F would have opened it about two hours earlier."
+    },
+    {
+      "at": "2026-01-13T16:10:00",
+      "expect": "event_emitted",
+      "event": "tou_bank_limited",
+      "payload_subset": {
+        "schedule_id": "peak1",
+        "mode": "heat",
+        "limit_f": 72.0,
+        "target": 72.0,
+        "skipped": false
+      },
+      "reason": "The activity record says the pre-heat was limited by the schedule."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A schedule's pre-heat limit holds the bank at 72 F",
+    "observed_behavior": "The bank target is 72 F and no 76 F write is made.",
+    "expected_behavior": "Occupant view: the house is never pre-heated above the temperature set on the schedule.",
+    "effectiveness": "Fails without the cap in resolve_tou_phase (the bank writes 76 F).",
+    "alignment": "docs/scheduler-spec.md (Pre-heat and pre-cool limits, Issue #1984).",
+    "user_outcome": "If this regressed, a home that asked for 22 C would be pre-heated to 24 C before every high-cost period."
+  },
+  "source": "synthetic: Issue #1984",
+  "issue": 1984
+}

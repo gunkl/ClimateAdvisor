@@ -501,7 +501,7 @@
       },
       "scheduler": {
         "title": "Tarife zamanlayıcı",
-        "description": "En fazla {max} zamana göre maliyet zamanlaması tanımlayın (şu an {count} tanımlı). Climate Advisor, mevcut konfor aralığınızı ve öğrenilen tepki hızını kullanarak yüksek maliyetli bir dönemden önce otomatik olarak ön soğutma veya ön ısıtma yapar; burada ayarlanacak sıcaklık yoktur.",
+        "description": "En fazla {max} zamana göre maliyet zamanlaması tanımlayın (şu an {count} tanımlı). Climate Advisor, mevcut konfor aralığınızı ve öğrenilen tepki hızını kullanarak yüksek maliyetli bir dönemden önce otomatik olarak ön soğutma veya ön ısıtma yapar. Her zamanlama, ön ısıtma veya ön soğutmanın ne kadar ileri gideceğini sınırlayabilir.",
         "data": {
           "manage": "Zamanlamayı yönet"
         },
@@ -511,7 +511,7 @@
       },
       "scheduler_edit": {
         "title": "Tarife zamanlayıcı",
-        "description": "Sıcaklık alanı yok; Climate Advisor, yüksek maliyetli bir aralıktan önce mevcut konfor aralığınıza doğru otomatik olarak hazırlık yapar.",
+        "description": "Climate Advisor, yüksek maliyetli bir dönemden önce evinizin ne kadar hızlı ısınıp soğuduğuna göre konfor aralığınıza doğru ön ısıtma veya ön soğutma yapar. Her program bunun ne kadar ileri gideceğini sınırlayabilir.",
         "data": {
           "name": "Ad",
           "days": "Günler",
@@ -519,7 +519,9 @@
           "end": "Bitiş",
           "delete_schedule": "Bu zamanlamayı sil",
           "applies_to": "TOU'nun değiştirdiği ayar",
-          "condition_entity": "Yalnızca bu açıkken"
+          "condition_entity": "Yalnızca bu açıkken",
+          "preheat_max": "Ön ısıtma en fazla",
+          "precool_min": "Ön soğutma en az"
         },
         "data_description": {
           "name": "Bu zamana göre tarife zamanlaması için kısa bir ad (ör. \"Yaz puantı\").",
@@ -528,7 +530,9 @@
           "end": "Yüksek maliyetli dönemin bitişi. Başlangıç saatinden farklı olmalıdır.",
           "delete_schedule": "Bu zamanlamayı silmek için açın ve gönderin.",
           "applies_to": "Bu programın yüksek maliyetli dönemden önce ve dönem sırasında değiştirebileceği ayar: soğutma günlerinde soğutma ayarı, ısıtma günlerinde ısıtma ayarı. Isıtmanız elektrikli değilse (ör. doğalgaz kombi) Yalnızca soğutma'yı seçin; böylece ısıtma ayarı hiç değiştirilmez. Varsayılan: soğutma ve ısıtma.",
-          "condition_entity": "İsteğe bağlı. Program yalnızca bu ikili sensör, input boolean veya anahtar açıkken uygulanır (örneğin bir yoğun sezon yardımcısı). Her zaman uygulanması için boş bırakın. Varlık yoksa veya kullanılamıyorsa program yine de uygulanır."
+          "condition_entity": "İsteğe bağlı. Program yalnızca bu ikili sensör, input boolean veya anahtar açıkken uygulanır (örneğin bir yoğun sezon yardımcısı). Her zaman uygulanması için boş bırakın. Varlık yoksa veya kullanılamıyorsa program yine de uygulanır.",
+          "preheat_max": "İsteğe bağlı. Isıtma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın üst sınırına kadar ön ısıtma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor ısıtma sıcaklığınıza eşit veya daha düşükse ön ısıtma yapılmaz. Sınır olmaması için boş bırakın.",
+          "precool_min": "İsteğe bağlı. Soğutma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın alt sınırına kadar ön soğutma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor soğutma sıcaklığınıza eşit veya daha yüksekse ön soğutma yapılmaz. Sınır olmaması için boş bırakın."
         }
       },
       "notifications": {
@@ -732,6 +736,8 @@
       "room_schedule_invalid": "Farklı bir başlangıç ve bitiş saati seçin.",
       "room_occupancy_required": "Odanın kullanımda sinyalini seçin.",
       "room_offset_large_warning": "Tek bir termostat tüm odaları ısıtır ve soğutur; bu yüzden bu kadar büyük bir kayma diğer odaları fazla sıcak ya da fazla soğuk bırakabilir. Korumak için yeniden gönderin.",
+      "tou_preheat_limit_low": "Bu, konfor ısıtma sıcaklığınıza eşit veya daha düşük; bu yüzden evdeyken bu dönemden önce ön ısıtma yapılmaz. Korumak için yeniden gönderin.",
+      "tou_precool_limit_high": "Bu, konfor soğutma sıcaklığınıza eşit veya daha yüksek; bu yüzden evdeyken bu dönemden önce ön soğutma yapılmaz. Korumak için yeniden gönderin.",
       "room_sleep_duplicate": "Başka bir oda uykuda ısıtmayı ve soğutmayı zaten yönlendiriyor. Yalnızca bir oda yatak odası sensörü olabilir.",
       "room_fireplace_duplicate": "Başka bir odada zaten şömine var. Şömine yalnızca bir odada olabilir.",
       "away_off_needs_safety_limits": "Önce en düşük ve en yüksek güvenli sıcaklıkları ayarlayın (Sıcaklık Ayarları): Kapalı olarak ayarlı bir termostat bunlarda tutulur.",

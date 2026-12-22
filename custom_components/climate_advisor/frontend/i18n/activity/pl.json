@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "termostat bez zmian ({mode})",
   "activity.timeline_limited": "UWAGA: okno zawiera więcej niż {limit} zdarzeń — pokazano {limit} najnowszych.",
   "activity.tou_av_precondition": "{action, select, cool {Wstępne chłodzenie} heat {Wstępne ogrzewanie} other {Wstępne kondycjonowanie}} przed zaplanowanym okresem wysokich cen ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {Wstępne ogrzewanie} cool {Wstępne chłodzenie} other {Wstępne kondycjonowanie}} przed okresem wysokich cen ograniczone przez harmonogram{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {bez wstępnego ogrzewania: limit harmonogramu jest na poziomie lub poniżej temperatury grzania} cool {bez wstępnego chłodzenia: limit harmonogramu jest na poziomie lub powyżej temperatury chłodzenia} other {bez wstępnego kondycjonowania: limit harmonogramu nie zostawia nic do zgromadzenia}}",
   "activity.tou_precondition": "{action, select, cool {Wstępne chłodzenie} heat {Wstępne ogrzewanie} other {Wstępne kondycjonowanie}} przed zaplanowanym okresem wysokich cen{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- NIE zastosowano: {why}",
   "activity.tou_window_active": "Trwa okres wysokich cen (taryfa strefowa)",

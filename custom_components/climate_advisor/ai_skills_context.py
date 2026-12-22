@@ -2329,6 +2329,21 @@ def _render_tou_precondition_applied(p: dict, unit: str) -> tuple[Cell, Cell]:
 
 
 @_msg_renderer
+def _render_tou_bank_limited(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1984: a schedule's "Pre-heat no higher than" / "Pre-cool no lower than" limit shaped the bank before
+    its high-cost period -- the target is the limit, or (``skipped``) there is no pre-heat / pre-cool at all because
+    the limit is at or past the temperature in force then."""
+    schedule_id = p.get("schedule_id", "")
+    mode = str(p.get("mode") or "")
+    label = _m("tou_bank_limited", action=mode, has_schedule=_yn(schedule_id), schedule_id=schedule_id)
+    if p.get("skipped"):
+        return label, _m("tou_bank_limit_skipped", action=mode)
+    target = p.get("target")
+    settings: Cell = _m("fact_target", target=_tp(target, unit)) if target is not None else ""
+    return label, settings
+
+
+@_msg_renderer
 def _render_tou_schedule_window_active(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Phase 3d / Investigation D: a configured cost_tag="high" TOU schedule window
     became active. Occupant-first framing per CLAUDE.md: distinguishes "this window
@@ -4554,6 +4569,7 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "comfort_band_applied": _render_comfort_band_applied,
     "tou_precondition_applied": _render_tou_precondition_applied,
     "tou_schedule_window_active": _render_tou_schedule_window_active,
+    "tou_bank_limited": _render_tou_bank_limited,
     "tou_av_precondition_applied": _render_tou_av_precondition_applied,
     "tou_precondition_cycle_summary": _render_tou_precondition_cycle_summary,
     "bedtime_setback": _render_bedtime_setback,

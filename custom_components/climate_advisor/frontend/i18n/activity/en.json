@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "thermostat unchanged ({mode})",
   "activity.timeline_limited": "NOTE: window contains more than {limit} events — showing the most recent {limit}.",
   "activity.tou_av_precondition": "{action, select, cool {Pre-cooling} heat {Pre-heating} other {Pre-conditioning}} ahead of scheduled high-cost period ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {Pre-heat} cool {Pre-cool} other {Pre-conditioning}} before the high-cost period limited by the schedule{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {no pre-heat: the limit set on the schedule is at or below the heating temperature} cool {no pre-cool: the limit set on the schedule is at or above the cooling temperature} other {no pre-conditioning: the limit set on the schedule leaves nothing to bank}}",
   "activity.tou_precondition": "{action, select, cool {Pre-cooling} heat {Pre-heating} other {Pre-conditioning}} ahead of scheduled high-cost period{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- NOT applied: {why}",
   "activity.tou_window_active": "TOU high-cost period active",

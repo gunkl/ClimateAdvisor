@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "termostato sin cambios ({mode})",
   "activity.timeline_limited": "NOTA: el periodo contiene más de {limit} eventos — se muestran los {limit} más recientes.",
   "activity.tou_av_precondition": "{action, select, cool {Preenfriamiento} heat {Precalentamiento} other {Acondicionamiento previo}} antes del periodo de coste alto programado ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {Precalentamiento} cool {Preenfriamiento} other {Acondicionamiento previo}} antes del periodo de coste alto limitado por el programa{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {sin precalentamiento: el límite del programa es igual o inferior a la temperatura de calefacción} cool {sin preenfriamiento: el límite del programa es igual o superior a la temperatura de refrigeración} other {sin acondicionamiento previo: el límite del programa no deja nada que acumular}}",
   "activity.tou_precondition": "{action, select, cool {Preenfriamiento} heat {Precalentamiento} other {Acondicionamiento previo}} antes del periodo de coste alto programado{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- NO aplicado: {why}",
   "activity.tou_window_active": "Periodo de coste alto por tarifa activo",

@@ -493,7 +493,7 @@
       },
       "scheduler": {
         "title": "Tariefplanner (TOU)",
-        "description": "Definieer maximaal {max} tijdgebonden tariefschema's ({count} momenteel gedefinieerd). Climate Advisor koelt of verwarmt automatisch voor vóór een periode met hoge kosten, op basis van je bestaande comfortbereik en de geleerde reactiesnelheid — je hoeft hier geen temperaturen in te stellen.",
+        "description": "Definieer maximaal {max} tijdgebonden tariefschema's ({count} momenteel gedefinieerd). Climate Advisor koelt of verwarmt automatisch voor vóór een periode met hoge kosten, op basis van je bestaande comfortbereik en de geleerde reactiesnelheid. Elk schema kan begrenzen hoe ver het voorverwarmt of voorkoelt.",
         "data": {
           "manage": "Schema beheren"
         },
@@ -503,7 +503,7 @@
       },
       "scheduler_edit": {
         "title": "Tariefplanner (TOU)",
-        "description": "Geen temperatuurvelden — Climate Advisor stuurt vóór een periode met hoge kosten automatisch richting je bestaande comfortbereik.",
+        "description": "Climate Advisor verwarmt of koelt vóór een periode met hoge kosten voor richting je comfortbereik, afgestemd op hoe snel je huis opwarmt en afkoelt. Elk schema kan beperken hoe ver dat gaat.",
         "data": {
           "name": "Naam",
           "days": "Dagen",
@@ -511,7 +511,9 @@
           "end": "Eindigt",
           "delete_schedule": "Dit schema verwijderen",
           "applies_to": "Door TOU gewijzigd setpoint",
-          "condition_entity": "Alleen als dit aan staat"
+          "condition_entity": "Alleen als dit aan staat",
+          "preheat_max": "Voorverwarmen tot maximaal",
+          "precool_min": "Voorkoelen tot minimaal"
         },
         "data_description": {
           "name": "Een korte naam voor dit tijdgebonden tariefschema (bijv. ‘Zomerpiek’).",
@@ -520,7 +522,9 @@
           "end": "Wanneer de periode met hoge kosten eindigt. Moet verschillen van de starttijd.",
           "delete_schedule": "Schakel in en verstuur om dit schema te verwijderen.",
           "applies_to": "Welk setpoint dit schema vóór en tijdens de periode met hoge kosten mag wijzigen: het koelsetpoint op koeldagen, het verwarmingssetpoint op verwarmingsdagen. Kies Alleen koelen als uw verwarming niet elektrisch is (bijv. een gasketel), zodat het verwarmingssetpoint nooit wordt gewijzigd. Standaard: koelen en verwarmen.",
-          "condition_entity": "Optioneel. Het schema geldt alleen zolang deze binaire sensor, input boolean of schakelaar aan staat (bijvoorbeeld een helper voor het piekseizoen). Laat leeg om altijd toe te passen. Als de entiteit ontbreekt of niet beschikbaar is, geldt het schema toch."
+          "condition_entity": "Optioneel. Het schema geldt alleen zolang deze binaire sensor, input boolean of schakelaar aan staat (bijvoorbeeld een helper voor het piekseizoen). Laat leeg om altijd toe te passen. Als de entiteit ontbreekt of niet beschikbaar is, geldt het schema toch.",
+          "preheat_max": "Optioneel. Op verwarmingsdagen verwarmt Climate Advisor vóór deze periode voor, tot de bovenkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of onder je comfortverwarmingstemperatuur wordt niet voorverwarmd. Laat leeg voor geen limiet.",
+          "precool_min": "Optioneel. Op koeldagen koelt Climate Advisor vóór deze periode voor, tot de onderkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of boven je comfortkoeltemperatuur wordt niet voorgekoeld. Laat leeg voor geen limiet."
         }
       },
       "notifications": {
@@ -724,6 +728,8 @@
       "room_schedule_invalid": "Kies een begin- en eindtijd die verschillen.",
       "room_occupancy_required": "Kies het in-gebruik-signaal van de kamer.",
       "room_offset_large_warning": "Eén thermostaat verwarmt en koelt alle kamers, dus zo’n grote verschuiving kan andere kamers te warm of te koud laten. Verstuur opnieuw om dit te behouden.",
+      "tou_preheat_limit_low": "Dit is gelijk aan of lager dan je comfortverwarmingstemperatuur, dus er wordt vóór deze periode niet voorverwarmd terwijl je thuis bent. Verstuur opnieuw om dit te behouden.",
+      "tou_precool_limit_high": "Dit is gelijk aan of hoger dan je comfortkoeltemperatuur, dus er wordt vóór deze periode niet voorgekoeld terwijl je thuis bent. Verstuur opnieuw om dit te behouden.",
       "room_sleep_duplicate": "Een andere kamer stuurt al verwarmen en koelen tijdens het slapen. Maar één kamer kan de slaapkamersensor zijn.",
       "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben."
     }

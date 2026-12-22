@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "थर्मोस्टैट में बदलाव नहीं ({mode})",
   "activity.timeline_limited": "नोट: इस अवधि में {limit} से ज़्यादा इवेंट हैं — सबसे हाल के {limit} दिखाए जा रहे हैं।",
   "activity.tou_av_precondition": "तय महंगी अवधि से पहले {action, select, cool {पहले से ठंडा करना} heat {पहले से गर्म करना} other {पहले से तैयार करना}} ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "महंगी अवधि से पहले {action, select, heat {पहले से गर्म करना} cool {पहले से ठंडा करना} other {पहले से तैयार करना}} शेड्यूल की सीमा से सीमित{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {पहले से गर्म नहीं: शेड्यूल की सीमा हीटिंग तापमान के बराबर या उससे कम है} cool {पहले से ठंडा नहीं: शेड्यूल की सीमा कूलिंग तापमान के बराबर या उससे ज़्यादा है} other {पहले से तैयारी नहीं: शेड्यूल की सीमा के कारण कुछ जमा नहीं होता}}",
   "activity.tou_precondition": "तय महंगी अवधि से पहले {action, select, cool {पहले से ठंडा करना} heat {पहले से गर्म करना} other {पहले से तैयार करना}}{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- लागू नहीं हुआ: {why}",
   "activity.tou_window_active": "TOU महंगी अवधि सक्रिय",

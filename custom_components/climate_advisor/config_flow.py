@@ -209,9 +209,11 @@ from .scheduler import (
     COST_TAG_HIGH,
     MAX_SCHEDULES,
     SCHEDULE_FIELDS,
+    SCHEDULE_TEMP_FIELDS,
     WEEKDAY_ABBREVS,
     _parse_hhmm,
     schedule_from_dict,
+    schedule_limit_warnings,
     schedule_to_dict,
 )
 from .setpoint_combinations import (
@@ -1431,6 +1433,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         self._editing_schedule_id: str | None = None
         # Which room (by id) async_step_rooms_edit() is editing; None when adding (Issue #1353).
         self._editing_room_id: str | None = None
+        # Issue #1984: the schedule limit warnings last shown, with the values they were shown for.
+        self._schedule_limits_acknowledged: dict[str, Any] = {}
 
     def _apply_step_input(self, user_input: dict[str, Any], clearable_keys: tuple[str, ...]) -> None:
         """Merge a step's input; treat any omitted clearable optional-entity key as an explicit clear.
@@ -2701,10 +2705,13 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     #
     # Issues #1558/#1565: each schedule may also be limited to cooling or heating days, and enabled by an entity.
     #
-    # No temperature fields anywhere in this section — pre-conditioning banks toward the
-    # home's own existing comfort-band edge automatically, using its learned thermal
-    # response rate, rather than asking the user to configure a target. See
-    # scheduler.py's module docstring and docs/scheduler-spec.md for the full design.
+    # Pre-conditioning banks toward the home's own comfort-band edge, timed from its learned thermal response rate.
+    # Issue #786 kept every temperature field off this form; the owner reversed that rule on 2026-12-22 (Issue #1984):
+    # each schedule may limit its own pre-heat ("Pre-heat no higher than") and pre-cool ("Pre-cool no lower than"),
+    # blank = no limit, so a morning and an evening period can differ. The limits only ever make the bank smaller.
+    # They are absolute temperatures shown in the zone's unit and stored in °F with the setpoints page's no-drift rule.
+    # The "during the period" choice and its "lower by" amount (#1984 part B) go on this same form. See scheduler.py's
+    # module docstring and docs/scheduler-spec.md.
 
     @staticmethod
     def _format_schedule_summary(schedule: dict[str, Any], texts: Mapping[str, str]) -> str:
@@ -2733,6 +2740,17 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         key = "schedule_summary" + {APPLIES_TO_COOL: "_cool", APPLIES_TO_HEAT: "_heat"}.get(applies_to, "")
         key += "_entity" if entity else ""
         return _text(texts, key, name=name, days=days_label, window=window, cost=tag_label, entity=entity or "")
+
+    @staticmethod
+    def _schedule_limit_f(typed: Any, stored_f: float | None, shown: float | None, unit: str) -> float | None:
+        """A submitted pre-heat / pre-cool limit as stored °F (Issue #1984): blank = None (no limit); the value the
+        form showed for the stored one keeps the stored °F exactly (no rounding drift on a re-save of a °C page)."""
+        if typed is None or typed == "":
+            return None
+        value = float(typed)
+        if stored_f is not None and shown is not None and value == shown:
+            return float(stored_f)
+        return round(to_fahrenheit(value, unit), 4)
 
     async def async_step_scheduler(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         """List existing TOU cost-period schedules; choose one to edit, or add a new one."""
@@ -2774,6 +2792,18 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         editing_id = self._editing_schedule_id
         existing = next((s for s in schedules if s["id"] == editing_id), None) if editing_id else None
 
+        # Issue #1984: the pre-heat / pre-cool limits, shown in the zone's unit (°F stored), on the setpoint range.
+        unit = self.config_entry.data.get(CONF_TEMP_UNIT, FAHRENHEIT)
+        is_celsius = unit == CELSIUS
+        limit_lo, limit_hi, _limit_default, limit_step = setpoint_slider_ranges(is_celsius)["comfort_heat"]
+        existing_parsed = schedule_from_dict(existing) if existing is not None else None
+        stored_limits: dict[str, float | None] = {
+            k: getattr(existing_parsed, k) if existing_parsed is not None else None for k in SCHEDULE_TEMP_FIELDS
+        }
+        shown_limits = {
+            k: _display_default(v, is_celsius, limit_lo, limit_hi) for k, v in stored_limits.items() if v is not None
+        }
+
         if user_input is not None:
             if existing is not None and user_input.get("delete_schedule"):
                 schedules = [s for s in schedules if s["id"] != editing_id]
@@ -2814,8 +2844,22 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     "cost_tag": COST_TAG_HIGH,
                     "applies_to": user_input.get("applies_to") or APPLIES_TO_BOTH,
                     "condition_entity": user_input.get("condition_entity") or None,
+                    # Issue #1984: blank (omitted) = no limit; a value left as shown keeps the stored °F exactly.
+                    **{
+                        k: self._schedule_limit_f(user_input.get(k), stored_limits[k], shown_limits.get(k), unit)
+                        for k in SCHEDULE_TEMP_FIELDS
+                    },
                 }
                 parsed = schedule_from_dict(new_schedule)
+                warnings = schedule_limit_warnings(parsed, dict(self.config_entry.data)) if parsed is not None else {}
+                shown = {"warnings": warnings, "values": dict(user_input)}
+                if warnings and getattr(self, "_schedule_limits_acknowledged", {}) != shown:
+                    # Issue #1984: warn, never block (the #1347 pattern); the identical resubmit saves it.
+                    self._schedule_limits_acknowledged = shown
+                    errors.update(warnings)
+                    _LOGGER.info("TOU schedule limit warning shown: %s", sorted(warnings.values()))
+            if not errors:
+                self._schedule_limits_acknowledged = {}
                 new_schedule = {**kept_extra, **schedule_to_dict(parsed)} if parsed is not None else new_schedule
                 if existing is not None:
                     schedules = [new_schedule if s["id"] == editing_id else s for s in schedules]
@@ -2873,6 +2917,24 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 "condition_entity", description={"suggested_value": defaults.get("condition_entity")}
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain=list(CONDITION_ENTITY_DOMAINS))),
         }
+        # Issue #1984: optional pre-heat / pre-cool limits (suggested, not default, so blank = no limit), in the zone's
+        # unit. A re-shown form (warnings, errors) keeps what the occupant typed.
+        limit_values = user_input if user_input is not None else shown_limits
+        limit_selector = selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=limit_lo,
+                max=limit_hi,
+                step=limit_step,
+                unit_of_measurement=UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+                mode=selector.NumberSelectorMode.BOX,
+            )
+        )
+        schema_dict[vol.Optional("preheat_max", description={"suggested_value": limit_values.get("preheat_max")})] = (
+            limit_selector
+        )
+        schema_dict[vol.Optional("precool_min", description={"suggested_value": limit_values.get("precool_min")})] = (
+            limit_selector
+        )
         if existing is not None:
             schema_dict[vol.Optional("delete_schedule", default=False)] = selector.BooleanSelector()
 

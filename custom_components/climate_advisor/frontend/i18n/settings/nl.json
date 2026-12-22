@@ -318,6 +318,8 @@
   "settings.tou_applies.heat": "Alleen verwarmen",
   "settings.tou_applies_to": "Setpoint dat TOU wijzigt",
   "settings.tou_condition": "Alleen als aan",
+  "settings.tou_preheat_max": "Limiet voorverwarmen",
+  "settings.tou_precool_min": "Limiet voorkoelen",
   "settings.vacation_cool.description": "Temperatuur tijdens koelen op vakantie. Indien niet ingesteld, gebruikt vakantie de afwezigheidskoeltemperatuur plus 3 °F.",
   "settings.vacation_cool.label": "Koeltemperatuur tijdens vakantie",
   "settings.vacation_heat.description": "Temperatuur tijdens verwarmen op vakantie. Indien niet ingesteld, gebruikt vakantie de afwezigheidsverwarmingstemperatuur min 3 °F.",

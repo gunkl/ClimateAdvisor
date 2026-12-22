@@ -1808,13 +1808,15 @@ def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: 
     held = hold.safety_hold
     if held is None or not held.any or HOLD_AWAY_OFF not in held.reasons:
         return None
-    sfx = "_lc" if lowercase else ""
     band = hold.band
     if held.heat and held.cool:
-        return i18n.Msg("status.hold.safety_both" + sfx, range=_hold_band_range_msg(band, unit))
+        key = "status.hold.safety_both_lc" if lowercase else "status.hold.safety_both"
+        return i18n.Msg(key, range=_hold_band_range_msg(band, unit))
     if held.heat:
-        return i18n.Msg("status.hold.safety_heat" + sfx, heat=i18n.Temp(band.floor, unit))
-    return i18n.Msg("status.hold.safety_cool" + sfx, cool=i18n.Temp(band.ceiling, unit))
+        key = "status.hold.safety_heat_lc" if lowercase else "status.hold.safety_heat"
+        return i18n.Msg(key, heat=i18n.Temp(band.floor, unit))
+    key = "status.hold.safety_cool_lc" if lowercase else "status.hold.safety_cool"
+    return i18n.Msg(key, cool=i18n.Temp(band.ceiling, unit))
 
 
 def hold_sentence(hold: CurrentHold | None, unit: str) -> str | None:
@@ -2954,7 +2956,7 @@ class AutomationEngine:
 
     def away_off_roles(self, occupancy_mode: str | None = None) -> list[str]:
         """The thermostats set to Off now, as roles (``main`` / ``second``, never entity ids), while in force."""
-        occ = occupancy_mode or getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        occ = str(occupancy_mode or getattr(self, "_occupancy_mode", None) or OCCUPANCY_HOME)
         if not self._away_off_in_force(occ):
             return []
         off = self._away_off_set(occ)
@@ -2976,7 +2978,9 @@ class AutomationEngine:
         if not roles:
             return None
         router = self.source_router
-        ents = [self.main_climate_entity if r == "main" else router.second for r in roles if router or r == "main"]
+        ents = [
+            self.main_climate_entity if r == "main" else (router.second if router is not None else None) for r in roles
+        ]
         hold = self.safety_hold_now()
         return {"sources_off": [e for e in ents if e], "roles": roles, "held": hold.edges if hold else None}
 
@@ -10353,7 +10357,7 @@ class AutomationEngine:
                 occupancy_mode=self._occupancy_mode,
                 now=wake_dt - timedelta(minutes=1),
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
-                safety_hold=self.safety_hold_now(wake_dt - timedelta(minutes=1)),
+                safety_hold=_engine_safety_hold(self, wake_dt - timedelta(minutes=1)),
             )
         except Exception:  # noqa: BLE001 - a read for the comfort detectors must never break the update cycle
             _LOGGER.debug("Pre-wake band unavailable", exc_info=True)
@@ -10760,7 +10764,7 @@ class AutomationEngine:
                 # read-only readers (status, incidents, override matching) must resolve it too.
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
                 stopped_early=self.stop_early_active(dt_util.now()) is True,
-                safety_hold=self.safety_hold_now(),  # Issue #1985: the edges held at the safety limits
+                safety_hold=_engine_safety_hold(self),  # Issue #1985: the edges held at the safety limits
             )
             held = self._hold_pre_cool_band(band)
             band = held if isinstance(held, ComfortBand) else band
@@ -21827,7 +21831,7 @@ class AutomationEngine:
             in_sleep_window=False,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_expansion_f=_tou_expansion,
-            safety_hold=self.safety_hold_now(),  # Issue #1985: a thermostat set to Off while nobody is home
+            safety_hold=_engine_safety_hold(self),  # Issue #1985: a thermostat set to Off while nobody is home
         )
 
         # Issue #899: completed-vs-stopped-early observability — one log site, reached
@@ -21883,7 +21887,7 @@ class AutomationEngine:
             _sig = (mode, round(_band.floor, 2), round(_band.ceiling, 2))
         # Issue #1985: which thermostats are Off while nobody is home (roles, never entity ids) and which edges are held
         _off_roles = self.away_off_roles(_occ_mode_const)
-        _held = self.safety_hold_now()
+        _held = _engine_safety_hold(self)
         _held_edges = _held.edges if _held is not None else None
         _sig = (*_sig, _write_fields["outcome"], _write_fields.get("held_reason"), tuple(_off_roles), _held_edges)
         if self._emit_event_callback and not self._recent_duplicate("occupancy_setback", _sig, window_seconds=600):
@@ -25724,7 +25728,7 @@ class AutomationEngine:
         if getattr(self, "_fireplace_lock", False):
             # Issue #1545: no pre-heat or pre-cool bank while a fireplace burns (#1892: with either hold option).
             return False
-        _held = self.safety_hold_now()
+        _held = _engine_safety_hold(self)
         if _held is not None and (_held.heat if family == zc.FAMILY_HEAT else _held.cool):
             # Issue #1985: the edge is held at the safety limit (the house is already kept at it): no bank
             return False

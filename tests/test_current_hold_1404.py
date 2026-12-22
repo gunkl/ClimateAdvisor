@@ -319,6 +319,7 @@ DISPLAY_CALLERS = {
     "active_thresholds_for",
     "_current_hold_payload",
     "generate_briefing_msg",  # Issue #1341: the Msg builder (generate_briefing renders it)
+    "_away_off_status",  # Issue #1985: the Status sentence for a thermostat set to Off while nobody is home
     "_tldr_msg",
 }
 

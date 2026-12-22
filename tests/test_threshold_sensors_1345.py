@@ -289,4 +289,16 @@ class TestSymmetry:
                         )
                         assert band.context in BAND_CONTEXTS, band
                         seen.add(band.context)
+        # Issue #1985: a thermostat set to Off while nobody is home, held at the safe temperatures
+        from custom_components.climate_advisor.safety_hold import SafetyHold
+
+        held = select_comfort_band(
+            c,
+            _CONFIG,
+            occupancy_mode="vacation",
+            in_sleep_window=False,
+            aggressive_savings=False,
+            safety_hold=SafetyHold(heat=True, cool=True),
+        )
+        seen.add(held.context)
         assert seen == set(BAND_CONTEXTS)

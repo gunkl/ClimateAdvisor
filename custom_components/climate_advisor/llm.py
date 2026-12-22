@@ -646,10 +646,12 @@ def _feature_states(
         out["heat_source"] = {
             "use": _entity_text(texts, "select.heat_source.state", str(use)) if use else None,
             "second_thermostat": second,
-            # Issue #1983: the Backup takeover choice as the form shows it, and the outage now (None: none)
+            # Issue #1983: the Backup takeover choice as the form shows it
             "backup_takeover": texts.get(f"{ah.DOMAIN_PREFIX}selector.backup_takeover.options.{policy}") or policy,
-            "outage": _outage(coordinator, config),
         }
+        # Issue #1983: the outage now, only while a thermostat is out (the budget keeps idle fields out)
+        if (outage := _outage(coordinator, config)) is not None:
+            out["heat_source"]["outage"] = outage
     if ventilation_configured(config):
         out["ventilator"] = _ventilator(hass, coordinator, config, texts)
     if config.get("sleep_indoor_temp_entity"):

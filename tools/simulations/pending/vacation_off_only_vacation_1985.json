@@ -1,0 +1,74 @@
+{
+  "name": "vacation_off_only_vacation_1985",
+  "issue": 1985,
+  "source": "Issue #1985 plan (single thermostat scenarios 1-4)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "description": "Off on vacation only: Away keeps the Away temperature (62 F); Vacation holds the thermostat at the lowest safe temperature (55 F).",
+  "config": {
+    "comfort_heat": 68.0,
+    "comfort_cool": 75.0,
+    "setback_heat": 62.0,
+    "setback_cool": 80.0,
+    "safety_heat": 55.0,
+    "safety_cool": 85.0,
+    "fan_mode": "disabled",
+    "initial_thermostat_mode": "heat",
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "away_strategy_main": "off_vacation"
+  },
+  "events": [
+    {
+      "time": "2026-01-14T06:00:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 15.0
+    },
+    {
+      "time": "2026-01-14T06:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 30.0,
+      "today_low": 15.0,
+      "tomorrow_high": 30.0,
+      "tomorrow_low": 15.0
+    },
+    {
+      "time": "2026-01-14T08:00:00",
+      "type": "occupancy_away"
+    },
+    {
+      "time": "2026-01-14T12:00:00",
+      "type": "occupancy_vacation"
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-14T08:00:30",
+      "expect": "commanded_setpoint_at",
+      "value": 62.0,
+      "track": "integration",
+      "reason": "Away: the Away temperature, as before"
+    },
+    {
+      "at": "2026-01-14T12:00:30",
+      "expect": "commanded_setpoint_at",
+      "value": 55.0,
+      "track": "integration",
+      "reason": "Vacation: held at the lowest safe temperature"
+    }
+  ],
+  "notes": [
+    "Pending: authored with #1985; review before promoting to golden."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Off on vacation only: Away keeps the Away temperature (62 F); Vacation holds the thermostat at the lowest safe temperature (55 F)."
+  }
+}

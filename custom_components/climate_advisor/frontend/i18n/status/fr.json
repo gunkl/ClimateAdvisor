@@ -292,6 +292,15 @@
   "status.next_action.close_windows_before_bed": "{room, select, house {Fermez les fenêtres avant de vous coucher — la maison descendrait à environ {temp} au matin.} other {Fermez les fenêtres avant de vous coucher — la chambre descendrait à environ {temp} au matin.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Gardez les fenêtres fermées cette nuit — ouvertes, la maison descendrait à environ {temp} au matin.} other {Gardez les fenêtres fermées cette nuit — ouvertes, la chambre descendrait à environ {temp} au matin.}}",
   "status.next_automation.natural_ventilation_idle": "Ventilation naturelle (le ventilateur démarre à {temp})",
+  "status.hold.band_safety": "températures sûres",
+  "status.hold.safety_heat": "Chauffage maintenu à la température minimale sûre, {heat}, tant que personne n’est là",
+  "status.hold.safety_heat_lc": "chauffage maintenu à la température minimale sûre, {heat}, tant que personne n’est là",
+  "status.hold.safety_cool": "Climatisation maintenue à la température maximale sûre, {cool}, tant que personne n’est là",
+  "status.hold.safety_cool_lc": "climatisation maintenue à la température maximale sûre, {cool}, tant que personne n’est là",
+  "status.hold.safety_both": "Maintenu aux températures sûres, {range}, tant que personne n’est là",
+  "status.hold.safety_both_lc": "maintenu aux températures sûres, {range}, tant que personne n’est là",
+  "status.hold.away_off_sources_lc": "{sources} éteint tant que personne n’est là ; {others} garde la {label} {range}",
+  "status.auto.away_off_outage": "{source} ne répond pas — {other} est réglé sur Arrêt tant que personne n’est là et ne démarre que si la pièce passe {side, select, heat {sous {low}} cool {au-dessus de {high}} other {sous {low} ou au-dessus de {high}}}",
   "status.hold.band_tou_peak": "plage des heures de pointe",
   "status.auto.tou_high_cost_lower": "heures de pointe en cours{ends} — {mode, select, cool {climatisation relevée à {temp}} other {chauffage abaissé à {temp}}}"
 }

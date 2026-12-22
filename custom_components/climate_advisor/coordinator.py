@@ -78,6 +78,7 @@ from .automation import (
     PreCoolDecision,
     TouBankHold,
     _fan_device_label,
+    _hold_band_range_msg,
     _in_sleep_window,
     _latched,
     _noop_cancel,
@@ -93,6 +94,7 @@ from .automation import (
     compute_pre_cool_target,
     fallback_edges_without_classification,
     hold_after_msg,
+    hold_band_label_msg,
     hold_sentence_msg,
     hvac_outcome_label,
     indoor_resolver_kwargs,
@@ -101,6 +103,7 @@ from .automation import (
     resolve_active_band,
     resolve_pre_cool_modifier,
     resolve_pre_cool_modifier_for_night,
+    safety_hold_sentence_msg,
     sleep_sensor_counts,
     tou_bank_band,
 )
@@ -177,6 +180,8 @@ from .const import (
     COMPANION_SENSOR_REFRESH_SECONDS,
     CONF_AI_ENABLED,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_AWAY_STRATEGY_MAIN,
+    CONF_AWAY_STRATEGY_SECOND,
     CONF_BACKUP_TAKEOVER,
     CONF_BACKUP_TAKEOVER_DELAY,
     CONF_BACKUP_TAKEOVER_MARGIN_F,
@@ -230,6 +235,7 @@ from .const import (
     DAY_TYPE_MILD,
     DAY_TYPE_WARM,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
+    DEFAULT_AWAY_STRATEGY,
     DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS,
     DEFAULT_BACKUP_TAKEOVER_MARGIN_F,
     DEFAULT_COMFORT_COOL,
@@ -595,6 +601,7 @@ from .room_steering import uses_room_steering
 from .room_targets import ComfortTally, restored_tally, room_comfort_from_state, room_comfort_to_state
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import fire_room, main_indoor_entity, stored_rooms
+from .safety_hold import HOLD_AWAY_OFF, SafetyHold
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -3343,10 +3350,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     await self._async_keep_backup_held(entity)
                 return
             changed = await self._async_reroute_heat_sources(f"{entity} is unavailable")
-            if changed:
-                router = self._source_router()
-                if router is not None:
-                    self._notify_takeover_once(entity, self._other_source(router, entity))
+            router = self._source_router()
+            if router is not None and (changed or self._away_off_held(self._other_source(router, entity))):
+                # Issue #1985: the other thermostat set to Off while nobody is home stays off: say so instead
+                self._notify_takeover_once(entity, self._other_source(router, entity))
 
         return _check
 
@@ -3393,7 +3400,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _notify_takeover_once(self, missing: str, other: str, *, room_f: float | None = None) -> None:
         """Tell the user, once per outage, that ``other`` now heats and cools this zone until ``missing`` is back
-        (with ``room_f``: because the room passed its limit, Issue #1983)."""
+        (with ``room_f``: because the room passed its limit, Issue #1983).
+
+        Issue #1985: when ``other`` is set to Off while nobody is home it does not take over (it starts only past a
+        safety limit): the user is told that instead, once."""
+        if self._notify_away_off_outage_once(missing, other):
+            return
         sent = self._source_outage_notices.setdefault(missing, set())
         if "takeover" in sent:
             return
@@ -3511,7 +3523,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._zone_log_id(),
         )
         sent = self._source_outage_notices.setdefault(missing, set())
-        if "held" not in sent:
+        if self._notify_away_off_outage_once(missing, other):
+            pass  # Issue #1985: set to Off while nobody is home; only a safety limit starts it (its own notice)
+        elif "held" not in sent:
             sent.add("held")
             engine = self.automation_engine
             self._notify_in_background(
@@ -3654,9 +3668,134 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._emit_hold_event(
                 hold.entity, None, phase="lifted", cause=cause, reason=hold.reason, room_f=room, limit_f=limit_f
             )
+            if hold.reason == HOLD_AWAY_OFF:
+                self._notify_away_off_lifted(hold.entity, missing, limit_f, crossed)
             await self._async_reroute_heat_sources(f"{hold.entity} lifted ({cause})")
             self.async_update_listeners()
             return
+
+    # ---- Issue #1985: a thermostat set to Off while nobody is home -----------------------------------------------
+
+    def _away_off_held(self, entity: str) -> bool:
+        """True while ``entity`` is held off because it is set to Off while nobody is home (and not let through)."""
+        router = self._source_router()
+        if router is None:
+            return False
+        sync = getattr(self.automation_engine, "sync_away_off_holds", None)
+        if callable(sync):
+            sync()
+        return router.hold(entity, HOLD_AWAY_OFF) is not None and entity not in router.lifted()
+
+    def _notify_away_off_outage_once(self, missing: str, other: str) -> bool:
+        """``missing`` stopped responding and ``other`` is set to Off while nobody is home: tell the user once per
+        outage that ``other`` stays off and starts only past the lowest (or highest) safe temperature. True when
+        ``other`` is held that way (whether or not the notice was sent now)."""
+        if not self._away_off_held(other):
+            return False
+        sent = self._source_outage_notices.setdefault(missing, set())
+        if "away_off" in sent:
+            return True
+        sent.add("away_off")
+        limits = safety_limits(self.config)
+        unit = self._zone_unit()
+        engine = self.automation_engine
+        side = self._outage_side(other)
+        _LOGGER.info(
+            "Away off: %s is not responding; %s stays off while nobody is home (side=%s, low=%.1f, high=%.1f, zone=%s)",
+            missing,
+            other,
+            side,
+            limits.low_f,
+            limits.high_f,
+            self._zone_log_id(),
+        )
+        self._notify_in_background(
+            i18n.Msg("notify.title.entity_unavailable"),
+            i18n.Msg(
+                "notify.heat_source_away_off_held",
+                source=engine._source_name(missing),
+                other=engine._source_name(other),
+                side=side,
+                low=i18n.Temp(limits.low_f, unit),
+                high=i18n.Temp(limits.high_f, unit),
+            ),
+            "entity_health",
+        )
+        self._emit_hold_event(other, missing, phase="held", cause="wait_over", reason=HOLD_AWAY_OFF)
+        return True
+
+    def _notify_away_off_lifted(
+        self, entity: str, missing: frozenset[str], limit_f: float | None, crossed: str | None
+    ) -> None:
+        """A thermostat set to Off while nobody is home was let run because the room passed a safe temperature
+        (Issue #1985): tell the user once per outage."""
+        key = next(iter(sorted(missing)), entity)
+        sent = self._source_outage_notices.setdefault(key, set())
+        if "away_off_lifted" in sent:
+            return
+        sent.add("away_off_lifted")
+        engine = self.automation_engine
+        unit = self._zone_unit()
+        self._notify_in_background(
+            i18n.Msg("notify.title.entity_unavailable"),
+            i18n.Msg(
+                "notify.heat_source_away_off_lifted",
+                other=engine._source_name(entity),
+                source=", ".join(engine._source_name(e) for e in sorted(missing)) or engine._source_name(entity),
+                side="cool" if crossed == "high" else "heat",
+                limit=i18n.Temp(float(limit_f), unit) if limit_f is not None else "",
+            ),
+            "entity_health",
+        )
+
+    def _away_off_status(self) -> CodedText | None:
+        """The Status line while a thermostat is set to Off with nobody home (Issue #1985), else None: the outage
+        line (the thermostat in use is out, the Off one starts only past a safe temperature), the hold line (an edge
+        held at a safe temperature), or the sources line (which thermostats are off and which keep the band)."""
+        ae = self.automation_engine
+        view_fn = getattr(ae, "away_off_view", None)
+        view = view_fn() if callable(view_fn) else None
+        if not isinstance(view, dict):
+            return None
+        unit = self._zone_unit()
+        router = self._source_router()
+        names_off = [ae._source_name(e) for e in view["sources_off"]]
+        if router is not None:
+            others = [e for e in router.sources if e not in view["sources_off"]]
+            out = [e for e in others if is_unavailable_state(getattr(self.hass.states.get(e), "state", None))]
+            held = [e for e in view["sources_off"] if self._away_off_held(e)]
+            if out and held:
+                limits = safety_limits(self.config)
+                return CodedText(
+                    "away_off_outage",
+                    i18n.Msg(
+                        "status.auto.away_off_outage",
+                        source=ae._source_name(out[0]),
+                        other=ae._source_name(held[0]),
+                        side=self._outage_side(held[0]),
+                        low=i18n.Temp(limits.low_f, unit),
+                        high=i18n.Temp(limits.high_f, unit),
+                    ),
+                )
+        hold = self.current_hold()
+        msg = safety_hold_sentence_msg(hold, unit, lowercase=True)
+        if msg is not None:
+            return CodedText("away_off_hold", msg)
+        if router is None or hold is None or hold.bank is not None or hold.fireplace:
+            return None
+        names_on = [ae._source_name(e) for e in router.sources if e not in view["sources_off"]]
+        if not names_on:
+            return None
+        return CodedText(
+            "away_off_sources",
+            i18n.Msg(
+                "status.hold.away_off_sources_lc",
+                sources=", ".join(names_off),
+                others=", ".join(names_on),
+                label=hold_band_label_msg(hold.band, self._occupancy_mode),
+                range=_hold_band_range_msg(hold.band, unit),
+            ),
+        )
 
     def source_outage_view(self) -> dict[str, Any] | None:
         """The zone's backup takeover right now, for Status, Next Automation, describe_zone and diagnostics (None:
@@ -9896,6 +10035,54 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         included). Only a stored True turns it on."""
         return self._fireplace_config().get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD) is True
 
+    def apply_away_strategy(self, data: Mapping[str, Any]) -> bool:
+        """Make a changed "When away" choice take effect at once (Issue #1985, no reload); False when unchanged.
+
+        While nobody is home (the away timer expired, or Vacation) the occupancy handler re-plans the band (held at
+        the safety limits or not) and the thermostats are re-routed, so a thermostat now set to Off is turned off once
+        and one set back to Away temperatures takes its job back. Never raises."""
+        config = getattr(self, "config", None)
+        if not isinstance(config, dict):
+            return False
+        changed = False
+        for key in (CONF_AWAY_STRATEGY_MAIN, CONF_AWAY_STRATEGY_SECOND):
+            new = data.get(key)
+            if new == config.get(key):
+                continue
+            changed = True
+            if new is None:
+                config.pop(key, None)
+            else:
+                config[key] = new
+        if not changed:
+            return False
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        ae = self.automation_engine
+        in_force = occ == OCCUPANCY_VACATION or (
+            occ == OCCUPANCY_AWAY and not getattr(ae, "_away_setback_pending", False)
+        )
+        _LOGGER.info(
+            "When away changed: main=%s extra=%s (zone=%s, occupancy=%s, re-planned now=%s)",
+            config.get(CONF_AWAY_STRATEGY_MAIN, DEFAULT_AWAY_STRATEGY),
+            config.get(CONF_AWAY_STRATEGY_SECOND, DEFAULT_AWAY_STRATEGY),
+            self._zone_log_id(),
+            occ,
+            in_force,
+        )
+        if in_force:
+            self._spawn(self._async_away_strategy_replan(occ))
+        self.async_update_listeners()
+        return True
+
+    async def _async_away_strategy_replan(self, occupancy_mode: str) -> None:
+        """Re-plan the band and the thermostats for a changed "When away" choice (Issue #1985). Never raises."""
+        try:
+            await self._run_occupancy_handler(occupancy_mode)
+        except Exception:  # noqa: BLE001 - a setting change must never break the update listener
+            _LOGGER.warning("When away: re-plan failed", exc_info=True)
+        if self._source_router() is not None:
+            await self._async_reroute_heat_sources("when away changed")
+
     def apply_fireplace_heat_hold(self, raw: Any) -> bool:
         """Make a changed heat-hold option take effect at once (Issue #1892, no reload); False when unchanged.
 
@@ -12464,7 +12651,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             inputs = v4_shadow.with_armed_band(
                 inputs,
                 band_at=band_resolver_for(
-                    self._current_classification, self.config, self._stop_early_bedtime, peak_at=self._tou_peak_now
+                    self._current_classification,
+                    self.config,
+                    self._stop_early_bedtime,
+                    hold_at=self._hold_at(),
+                    peak_at=self._tou_peak_now,
                 ),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
@@ -13460,7 +13651,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_sensor_label="bedroom sensor" if sleep_entity else None,
             sleep_gap_f=self._sleep_gap_f(reading.primary_value, sleep_entity),
             primary_sensor_label="thermostat",
-            band_at=band_resolver_for(c, self.config, self._stop_early_bedtime, peak_at=self._tou_peak_now),
+            band_at=band_resolver_for(
+                c, self.config, self._stop_early_bedtime, hold_at=self._hold_at(), peak_at=self._tou_peak_now
+            ),
             occupancy_mode=self._occupancy_mode,
             day_modes=day_modes,
             day_type=c.day_type,
@@ -14451,7 +14644,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             inputs = cycle["inputs"] = v4_shadow.with_armed_band(
                 inputs,
                 band_at=band_resolver_for(
-                    self._current_classification, self.config, self._stop_early_bedtime, peak_at=self._tou_peak_now
+                    self._current_classification,
+                    self.config,
+                    self._stop_early_bedtime,
+                    hold_at=self._hold_at(),
+                    peak_at=self._tou_peak_now,
                 ),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
@@ -16692,6 +16889,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     occupancy_mode=occ,
                     family="heat" if fire else self._armed_family(now),
                     fireplace=fire,
+                    safety_hold=self._engine_safety_hold_now(now),  # Issue #1985
                 )
             res = self._tou_phase_resolution
             away = occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
@@ -16701,6 +16899,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 occupancy_mode=occ,
                 now=bank.ends,
                 tou_expansion_f=float(res.expansion_f or 0.0) if away else 0.0,
+                safety_hold=self._engine_planned_safety_hold(occ, bank.ends),  # Issue #1985
                 # Issue #1984: a bank ends as its high-cost period starts, so a "Lower" period's band follows it
                 tou_peak=self._tou_peak_now(bank.ends),
             )
@@ -16715,6 +16914,22 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a display read must never break a surface
             _LOGGER.debug("current hold unavailable", exc_info=True)
             return None
+
+    def _engine_safety_hold_now(self, now: datetime | None = None) -> SafetyHold | None:
+        """The engine's ``safety_hold_now`` (Issue #1985), None for an engine without it (a test stub)."""
+        fn = getattr(self.automation_engine, "safety_hold_now", None)
+        hold = fn(now) if callable(fn) else None
+        return hold if isinstance(hold, SafetyHold) else None
+
+    def _engine_planned_safety_hold(self, occupancy_mode: str, at: datetime | None = None) -> SafetyHold | None:
+        """The engine's ``planned_safety_hold`` (Issue #1985), None for an engine without it (a test stub)."""
+        fn = getattr(self.automation_engine, "planned_safety_hold", None)
+        hold = fn(occupancy_mode, at) if callable(fn) else None
+        return hold if isinstance(hold, SafetyHold) else None
+
+    def _hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
+        """``band_resolver_for``'s ``hold_at`` (Issue #1985): the planned hold for any instant and occupancy."""
+        return lambda at, occupancy_mode: self._engine_planned_safety_hold(occupancy_mode, at)
 
     def _armed_family(self, now: datetime) -> str | None:
         """The family the comfort-edge selector armed ("heat"/"cool"), for an occupied, awake home; else None.
@@ -16826,6 +17041,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ae._occupancy_bank_write = self._occupancy_bank_write
         with ae.occupancy_change():  # scoped to this task (a context variable), not engine-wide
             await handler()
+        # Issue #1985: a thermostat set to Off while nobody is home (or back from Off) is re-routed now, also when the
+        # handler's write was deferred (a door open, an override pending); no change of holds: nothing is sent.
+        _sync = getattr(ae, "sync_away_off_holds", None)
+        if self._source_router() is not None and callable(_sync) and _sync() is True:
+            await self._async_reroute_heat_sources(f"occupancy {mode}")
 
     def _append_occupancy_chart_row(self, event: str | None) -> None:
         """Issue #1425: one chart_log row at an occupancy moment -- leaving, coming home (``occupancy_change``) and
@@ -25745,6 +25965,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _outage = self._source_outage_status()
         if _outage is not None:
             return _outage
+        # Issue #1985: a thermostat set to Off while nobody is home (held at a safe temperature, or off)
+        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            _away_off = self._away_off_status()
+            if _away_off is not None:
+                return _away_off
         if self.automation_engine._override_confirm_pending:
             return _status("override_pending")
         # Bug 2 (Issue #321): detect stuck grace before the normal grace-active path

@@ -122,5 +122,7 @@
   "notify.heat_source_held": "{source} ne répond pas. {other} reste éteint sauf si la pièce passe {side, select, heat {sous {low}} cool {au-dessus de {high}} other {sous {low} ou au-dessus de {high}}}.",
   "notify.heat_source_back": "{source} répond de nouveau et reprend son rôle.",
   "notify.bedtime_close_windows": "{room, select, house {Fermez les fenêtres avant de vous coucher — la maison descendrait à environ {temp} au matin.} other {Fermez les fenêtres avant de vous coucher — la chambre descendrait à environ {temp} au matin.}}",
-  "notify.title.bedtime_close_windows": "Climate Advisor — fermez les fenêtres avant le coucher"
+  "notify.title.bedtime_close_windows": "Climate Advisor — fermez les fenêtres avant le coucher",
+  "notify.heat_source_away_off_held": "{source} ne répond pas. {other} est réglé sur Arrêt tant que personne n’est là et ne démarre que si la pièce passe {side, select, heat {sous {low}} cool {au-dessus de {high}} other {sous {low} ou au-dessus de {high}}}.",
+  "notify.heat_source_away_off_lifted": "La pièce a dépassé {limit} : {other}, réglé sur Arrêt tant que personne n’est là, {side, select, cool {refroidit} other {chauffe}} maintenant pour la maintenir jusqu’à ce que {source} réponde de nouveau."
 }

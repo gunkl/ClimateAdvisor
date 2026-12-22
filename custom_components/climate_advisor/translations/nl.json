@@ -180,7 +180,9 @@
       "safety_cool_below_cool_warning": "De hoogste veilige temperatuur is koeler dan een koeltemperatuur op deze pagina, dus Climate Advisor koelt tot de veilige temperatuur in plaats van die. Verstuur opnieuw om dit te behouden.",
       "github_token_invalid": "GitHub heeft dit token geweigerd. Controleer of het niet is verlopen en het bereik issues:write heeft.",
       "github_unreachable": "GitHub was niet bereikbaar om het token te testen. Controleer de verbinding en probeer het opnieuw.",
-      "second_source_same_as_main": "De tweede thermostaat moet een andere thermostaat zijn dan de hoofdthermostaat."
+      "second_source_same_as_main": "De tweede thermostaat moet een andere thermostaat zijn dan de hoofdthermostaat.",
+      "away_off_safety_heat_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de laagste veilige temperatuur is leeg, dus hij wordt op de vakantie-verwarmingstemperatuur gehouden. Stel een laagste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
+      "away_off_safety_cool_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de hoogste veilige temperatuur is leeg, dus hij wordt op de vakantie-koeltemperatuur gehouden. Stel een hoogste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden."
     },
     "abort": {
       "already_configured": "Voor deze thermostaat is al een Climate Advisor-zone ingesteld.",
@@ -469,7 +471,9 @@
           "vacation_toggle_invert": "Vakantieschakelaar omkeren",
           "guest_toggle_entity": "Gastmodus-schakelaar",
           "guest_toggle_invert": "Gastschakelaar omkeren",
-          "welcome_home_debounce_seconds": "Rustperiode ‘Welkom thuis’"
+          "welcome_home_debounce_seconds": "Rustperiode ‘Welkom thuis’",
+          "away_strategy_main": "Hoofdthermostaat bij afwezigheid",
+          "away_strategy_second": "Extra thermostaat bij afwezigheid"
         },
         "data_description": {
           "home_toggle_entity": "Een entiteit (input_boolean, switch, enz.) die aangeeft of er iemand thuis is. AAN = thuis, UIT = weg.",
@@ -478,7 +482,9 @@
           "vacation_toggle_invert": "Schakel in als je schakelaar AAN meldt als je NIET op vakantie bent.",
           "guest_toggle_entity": "Een entiteit die aangeeft dat er gasten zijn. Gaat boven de vakantie- en afwezigheidsmodus — de comforttemperatuur blijft behouden.",
           "guest_toggle_invert": "Schakel in als je schakelaar AAN meldt als er GEEN gasten zijn.",
-          "welcome_home_debounce_seconds": "Minimale tijd tussen ‘Welkom thuis’-notificaties. Als je vertrekt en binnen dit venster terugkeert, wordt de notificatie onderdrukt. Stel in op 0 om altijd te melden."
+          "welcome_home_debounce_seconds": "Minimale tijd tussen ‘Welkom thuis’-notificaties. Als je vertrekt en binnen dit venster terugkeert, wordt de notificatie onderdrukt. Stel in op 0 om altijd te melden.",
+          "away_strategy_main": "Wat de hoofdthermostaat doet zolang er niemand thuis is. Afwezigheidstemperaturen: zoals voorheen. Uit: uitgezet bij afwezigheid (of alleen op vakantie); kan geen andere thermostaat verwarmen of koelen, dan blijft hij op uw laagste of hoogste veilige temperatuur, zodat het huis beschermd blijft, ook zonder wifi of Home Assistant. Een open deur of raam zet de verwarming nog steeds uit, ook onder de laagste veilige temperatuur. De veilige temperaturen stelt u in bij Temperatuurinstellingen; is er een leeg, dan geldt de vakantietemperatuur. Geldt meteen.",
+          "away_strategy_second": "Hetzelfde voor de extra thermostaat. Voorbeeld: de ketel op Uit, de warmtepomp houdt de afwezigheidstemperaturen; reageert de warmtepomp niet meer, dan start de ketel alleen onder de laagste veilige temperatuur. Geldt meteen."
         }
       },
       "schedule": {
@@ -739,7 +745,9 @@
       "tou_preheat_limit_low": "Dit is gelijk aan of lager dan je comfortverwarmingstemperatuur, dus er wordt vóór deze periode niet voorverwarmd terwijl je thuis bent. Verstuur opnieuw om dit te behouden.",
       "tou_precool_limit_high": "Dit is gelijk aan of hoger dan je comfortkoeltemperatuur, dus er wordt vóór deze periode niet voorgekoeld terwijl je thuis bent. Verstuur opnieuw om dit te behouden.",
       "room_sleep_duplicate": "Een andere kamer stuurt al verwarmen en koelen tijdens het slapen. Maar één kamer kan de slaapkamersensor zijn.",
-      "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben."
+      "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben.",
+      "away_off_safety_heat_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de laagste veilige temperatuur is leeg, dus hij wordt op de vakantie-verwarmingstemperatuur gehouden. Stel een laagste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
+      "away_off_safety_cool_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de hoogste veilige temperatuur is leeg, dus hij wordt op de vakantie-koeltemperatuur gehouden. Stel een hoogste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden."
     }
   },
   "issues": {
@@ -1294,6 +1302,13 @@
       "options": {
         "normal": "Normaal",
         "lower": "Verlagen"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Afwezigheidstemperaturen",
+        "off_vacation": "Uit op vakantie",
+        "off_away_vacation": "Uit bij afwezigheid of vakantie"
       }
     }
   },

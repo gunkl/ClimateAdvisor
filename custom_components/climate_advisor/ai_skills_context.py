@@ -1593,6 +1593,27 @@ def _main_sensor_line(cfg: Mapping[str, Any], source: str = THERMOSTAT_SOURCE_MA
     return f"  {key}: {stored} ({note})"
 
 
+_AWAY_STRATEGY_TEXT = {
+    "off_vacation": "Off on vacation (Away temperatures when away)",
+    "off_away_vacation": "Off when away or on vacation",
+}
+
+
+def _away_strategy_lines(cfg: Mapping[str, Any]) -> list[str]:
+    """Issue #1985: one line per thermostat whose "When away" choice is not the default (Away temperatures). A
+    thermostat set to Off is truly off while another can do the job; when none can it is held at the lowest / highest
+    safe temperature (``safety_limits``); an open door or window still turns heating off."""
+    out = []
+    for key, who in (("away_strategy_main", "main thermostat"), ("away_strategy_second", "extra thermostat")):
+        text = _AWAY_STRATEGY_TEXT.get(str(cfg.get(key)))
+        if text:
+            out.append(
+                f"  {key}: {text} — the {who} is off while nobody is home; when no other thermostat can heat (cool)"
+                " it is held at the lowest (highest) safe temperature instead"
+            )
+    return out
+
+
 async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build CONFIGURATION section (sensitive keys stripped)."""
     try:
@@ -1637,6 +1658,7 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             ),
             _thermal_learning_line(coordinator),
             _fireplace_line(coordinator),
+            *_away_strategy_lines(cfg),
             "",
         ]
         return "\n".join(lines)
@@ -2420,6 +2442,12 @@ def _render_occupancy_setback(p: dict, unit: str) -> tuple[Cell, Cell]:
                 target=_tp(float(p["target_f"]), unit),
                 band=settings,
             )
+    # Issue #1985: a thermostat set to Off while nobody is home, and the edges held at the safe temperatures
+    roles = p.get("sources_off")
+    if isinstance(roles, list) and roles:
+        label = _m("occupancy_setback_sources_off", label=label, sources=roles[0] if len(roles) == 1 else "both")
+    if p.get("safety_hold"):
+        settings = _m("occupancy_setback_safety_hold", band=settings)
     return _band_write_not_sent(label, p), settings
 
 

@@ -292,6 +292,15 @@
   "status.next_action.close_windows_before_bed": "{room, select, house {Close the windows before bed — the house would drop to about {temp} by morning.} other {Close the windows before bed — the bedroom would drop to about {temp} by morning.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Keep the windows closed tonight — with them open the house would drop to about {temp} by morning.} other {Keep the windows closed tonight — with them open the bedroom would drop to about {temp} by morning.}}",
   "status.next_automation.natural_ventilation_idle": "Natural ventilation (fan starts at {temp})",
+  "status.hold.band_safety": "safety limits",
+  "status.hold.safety_heat": "Heating held at the lowest safe temperature, {heat}, while nobody is home",
+  "status.hold.safety_heat_lc": "heating held at the lowest safe temperature, {heat}, while nobody is home",
+  "status.hold.safety_cool": "Cooling held at the highest safe temperature, {cool}, while nobody is home",
+  "status.hold.safety_cool_lc": "cooling held at the highest safe temperature, {cool}, while nobody is home",
+  "status.hold.safety_both": "Held at the safe temperatures, {range}, while nobody is home",
+  "status.hold.safety_both_lc": "held at the safe temperatures, {range}, while nobody is home",
+  "status.hold.away_off_sources_lc": "{sources} off while nobody is home; {others} keeps the {label} {range}",
+  "status.auto.away_off_outage": "{source} not responding — {other} is set to Off while nobody is home and starts only if the room goes {side, select, heat {below {low}} cool {above {high}} other {below {low} or above {high}}}",
   "status.hold.band_tou_peak": "high-cost period band",
   "status.auto.tou_high_cost_lower": "TOU high-cost period active{ends} — {mode, select, cool {cooling raised to {temp}} other {heating lowered to {temp}}}"
 }

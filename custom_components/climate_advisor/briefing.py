@@ -30,10 +30,13 @@ from .automation import (
     hold_after_msg,
     hold_sentence_msg,
     resolve_pre_cool_modifier,
+    safety_hold_sentence_msg,
     select_comfort_band,
 )
 from .classifier import DayClassification
 from .const import (
+    CONF_SAFETY_COOL,
+    CONF_SAFETY_HEAT,
     CONF_VACATION_COOL,
     CONF_VACATION_HEAT,
     DAY_TYPE_COLD,
@@ -346,6 +349,7 @@ def _gather_briefing_facts(
     now: datetime | None = None,
     awake_edges: tuple[float, float] | None = None,
     windows: TimelineWindows | None = None,
+    safety_hold: Any | None = None,
 ) -> _BriefingFacts:
     """Gather the briefing's facts once (Issue #1231). ``config`` is the TLDR-shape dict built by
     ``generate_briefing()`` (comfort/setback/sleep_time/wake_time/aggressive_savings)."""
@@ -357,11 +361,17 @@ def _gather_briefing_facts(
     band_cfg = dict(config)
     # Issue #1369: also the optional separate vacation setpoints (#1347), so the vacation band is the one
     # vacation_edges() resolves for the engine rather than always away -/+ 3.
-    for key in ("sleep_heat", "sleep_cool", CONF_VACATION_HEAT, CONF_VACATION_COOL):
+    # Issue #1985: and the safe temperatures, for a band held at them while nobody is home (``safety_hold``).
+    for key in ("sleep_heat", "sleep_cool", CONF_VACATION_HEAT, CONF_VACATION_COOL, CONF_SAFETY_HEAT, CONF_SAFETY_COOL):
         if runtime_config and key in runtime_config:
             band_cfg[key] = runtime_config[key]
     band = select_comfort_band(
-        c, band_cfg, occupancy_mode=occupancy_mode, in_sleep_window=False, aggressive_savings=savings
+        c,
+        band_cfg,
+        occupancy_mode=occupancy_mode,
+        in_sleep_window=False,
+        aggressive_savings=savings,
+        safety_hold=safety_hold if unoccupied else None,  # Issue #1985: the band the thermostat is held at
     )
     vacation_deeper = occupancy_mode == "vacation" and _vacation_band_is_deeper(c, band, config)
     awake_heat, awake_cool = (
@@ -750,6 +760,7 @@ def generate_briefing_msg(
         now=now,
         awake_edges=(awake_heat, awake_cool),
         windows=timeline_windows(timeline, (now or dt_util.now()).date()) if timeline is not None else None,
+        safety_hold=getattr(current_hold, "safety_hold", None),
     )
     if current_hold is not None and hasattr(current_hold, "band"):
         facts = replace(facts, current_hold=current_hold)
@@ -834,6 +845,9 @@ def generate_briefing_msg(
 
     steps: i18n.Msg | None = None
     _bank_line = hold_sentence_msg(facts.current_hold, temp_unit) if facts.current_hold is not None else None
+    if _bank_line is None and facts.current_hold is not None:
+        # Issue #1985: nobody home and a thermostat set to Off is held at a safe temperature instead
+        _bank_line = safety_hold_sentence_msg(facts.current_hold, temp_unit)
     if timeline is not None or _bank_line is not None:
         ops = operations_msgs(timeline, now or dt_util.now()) if timeline is not None else []
         now_msg = i18n.Msg("briefing.ops_now", line=_bank_line) if _bank_line is not None else None

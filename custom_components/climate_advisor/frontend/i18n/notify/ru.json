@@ -122,5 +122,7 @@
   "notify.heat_source_held": "{source} не отвечает. {other} остаётся выключенным, если только комната не {side, select, heat {опустится ниже {low}} cool {поднимется выше {high}} other {опустится ниже {low} или поднимется выше {high}}}.",
   "notify.heat_source_back": "{source} снова отвечает и вернулся к своей работе.",
   "notify.bedtime_close_windows": "{room, select, house {Закройте окна перед сном — к утру дом остыл бы примерно до {temp}.} other {Закройте окна перед сном — к утру спальня остыла бы примерно до {temp}.}}",
-  "notify.title.bedtime_close_windows": "Climate Advisor — закройте окна перед сном"
+  "notify.title.bedtime_close_windows": "Climate Advisor — закройте окна перед сном",
+  "notify.heat_source_away_off_held": "{source} не отвечает. {other} выключен, пока никого нет дома, и включится, только если температура в комнате уйдёт {side, select, heat {опустится ниже {low}} cool {поднимется выше {high}} other {опустится ниже {low} или поднимется выше {high}}}.",
+  "notify.heat_source_away_off_lifted": "Температура в комнате вышла за {limit}, поэтому {other}, выключенный, пока никого нет дома, теперь {side, select, cool {охлаждает} other {греет}}, чтобы удержать её, пока {source} снова не ответит."
 }

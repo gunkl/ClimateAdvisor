@@ -180,7 +180,9 @@
       "safety_cool_below_cool_warning": "最高安全温度低于此页面上的某个制冷温度，因此 Climate Advisor 会制冷到安全温度，而不是那个温度。再次提交可保留此设置。",
       "github_token_invalid": "GitHub 拒绝了此令牌。请检查它是否已过期，以及是否具有 issues:write 权限范围。",
       "github_unreachable": "无法连接 GitHub 来测试令牌。请检查网络连接后重试。",
-      "second_source_same_as_main": "第二个恒温器必须与主恒温器不同。"
+      "second_source_same_as_main": "第二个恒温器必须与主恒温器不同。",
+      "away_off_safety_heat_blank_warning": "有一台温控器设为离家时关闭，且最低安全温度为空，因此改为保持在度假供暖温度。设置最低安全温度可节省更多。再次提交可保留此设置。",
+      "away_off_safety_cool_blank_warning": "有一台温控器设为离家时关闭，且最高安全温度为空，因此改为保持在度假制冷温度。设置最高安全温度可节省更多。再次提交可保留此设置。"
     },
     "abort": {
       "already_configured": "此恒温器已配置了 Climate Advisor 区域。",
@@ -469,7 +471,9 @@
           "vacation_toggle_invert": "反转度假开关",
           "guest_toggle_entity": "访客模式开关",
           "guest_toggle_invert": "反转访客开关",
-          "welcome_home_debounce_seconds": "欢迎回家静默期"
+          "welcome_home_debounce_seconds": "欢迎回家静默期",
+          "away_strategy_main": "离家时主温控器",
+          "away_strategy_second": "离家时附加温控器"
         },
         "data_description": {
           "home_toggle_entity": "表示是否有人在家的实体（input_boolean、开关等）。开 = 在家，关 = 离家。",
@@ -478,7 +482,9 @@
           "vacation_toggle_invert": "如果您的开关在没有度假时报告“开”，请启用此项。",
           "guest_toggle_entity": "表示有访客在家的实体。优先于度假和离家模式，并保持舒适温度。",
           "guest_toggle_invert": "如果您的开关在没有访客时报告“开”，请启用此项。",
-          "welcome_home_debounce_seconds": "两次欢迎回家通知之间的最短间隔。如果您在此时间内离开又返回，则不会发送通知。设为 0 则始终通知。"
+          "welcome_home_debounce_seconds": "两次欢迎回家通知之间的最短间隔。如果您在此时间内离开又返回，则不会发送通知。设为 0 则始终通知。",
+          "away_strategy_main": "家中无人时主温控器的做法。离家温度：与以前相同。关闭：离家时（或仅度假时）关闭；如果没有其他温控器能供暖或制冷，则改为保持在您的最低或最高安全温度，即使 Wi-Fi 或 Home Assistant 停止工作，房屋也受到保护。门窗打开时仍会关闭供暖，即使低于最低安全温度。安全温度在温度设定点中设置；留空时使用度假温度。立即生效。",
+          "away_strategy_second": "附加温控器同样如此。例如：锅炉关闭，热泵保持离家温度；如果热泵无响应，锅炉只在低于最低安全温度时启动。立即生效。"
         }
       },
       "schedule": {
@@ -739,7 +745,9 @@
       "tou_preheat_limit_low": "该值等于或低于您的舒适制热温度，因此您在家时此时段之前不会预热。再次提交可保留此设置。",
       "tou_precool_limit_high": "该值等于或高于您的舒适制冷温度，因此您在家时此时段之前不会预冷。再次提交可保留此设置。",
       "room_sleep_duplicate": "已有另一个房间在睡眠期间调节制热和制冷。只有一个房间可以作为卧室传感器。",
-      "room_fireplace_duplicate": "另一个房间已经有壁炉。只能有一个房间有壁炉。"
+      "room_fireplace_duplicate": "另一个房间已经有壁炉。只能有一个房间有壁炉。",
+      "away_off_safety_heat_blank_warning": "有一台温控器设为离家时关闭，且最低安全温度为空，因此改为保持在度假供暖温度。设置最低安全温度可节省更多。再次提交可保留此设置。",
+      "away_off_safety_cool_blank_warning": "有一台温控器设为离家时关闭，且最高安全温度为空，因此改为保持在度假制冷温度。设置最高安全温度可节省更多。再次提交可保留此设置。"
     }
   },
   "issues": {
@@ -1294,6 +1302,13 @@
       "options": {
         "normal": "正常",
         "lower": "调低"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "离家温度",
+        "off_vacation": "度假时关闭",
+        "off_away_vacation": "离家或度假时关闭"
       }
     }
   },

@@ -292,6 +292,15 @@
   "status.next_action.close_windows_before_bed": "{room, select, house {Yatmadan önce pencereleri kapatın — ev sabaha kadar yaklaşık {temp} sıcaklığa düşer.} other {Yatmadan önce pencereleri kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Bu gece pencereleri kapalı tutun — açık kalırsa ev sabaha kadar yaklaşık {temp} sıcaklığa düşer.} other {Bu gece pencereleri kapalı tutun — açık kalırsa yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer.}}",
   "status.next_automation.natural_ventilation_idle": "Doğal havalandırma (fan {temp} sıcaklığında başlar)",
+  "status.hold.band_safety": "güvenli sıcaklıklar",
+  "status.hold.safety_heat": "Evde kimse yokken ısıtma en düşük güvenli sıcaklıkta, {heat}, tutuluyor",
+  "status.hold.safety_heat_lc": "evde kimse yokken ısıtma en düşük güvenli sıcaklıkta, {heat}, tutuluyor",
+  "status.hold.safety_cool": "Evde kimse yokken soğutma en yüksek güvenli sıcaklıkta, {cool}, tutuluyor",
+  "status.hold.safety_cool_lc": "evde kimse yokken soğutma en yüksek güvenli sıcaklıkta, {cool}, tutuluyor",
+  "status.hold.safety_both": "Evde kimse yokken güvenli sıcaklıklarda, {range}, tutuluyor",
+  "status.hold.safety_both_lc": "evde kimse yokken güvenli sıcaklıklarda, {range}, tutuluyor",
+  "status.hold.away_off_sources_lc": "Evde kimse yokken {sources} kapalı; {others} {label} {range} değerini koruyor",
+  "status.auto.away_off_outage": "{source} yanıt vermiyor — {other} evde kimse yokken Kapalı olarak ayarlı ve yalnızca oda {side, select, heat {{low} altına düşmedikçe} cool {{high} üstüne çıkmadıkça} other {{low} altına düşmedikçe veya {high} üstüne çıkmadıkça}} giderse çalışır",
   "status.hold.band_tou_peak": "yüksek tarifeli dönem aralığı",
   "status.auto.tou_high_cost_lower": "yüksek tarifeli dönem etkin{ends} — {mode, select, cool {soğutma {temp} değerine yükseltildi} other {ısıtma {temp} değerine düşürüldü}}"
 }

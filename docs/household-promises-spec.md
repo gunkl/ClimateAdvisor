@@ -95,6 +95,10 @@ Everything else keeps `P7_SLACK_F` = 1.0°F. **No clock reset:** an excused read
 
 Tunable numbers live in `PromiseNumbers` (e.g. `P5_BLIND_CONTINUE_MIN=35`, `P6_MAX_FLIPS=2`, `P7_MAX_MIN=45`, `P10_MAX_SWITCHES=2`, `P10_WINDOW_MIN=180`); each is deliberately looser than production's own allowance and `tests/test_promise_numbers.py` walks the legal configuration grid to prove it.
 
+### Deferred: the house is not left far below the safety minimum while nobody is home (Issue #1985)
+
+Issue #1985 proposed a promise P11: while nobody is home the house does not stay more than 2.5 °F (1.4 °C) below the safety minimum (or above the safety maximum) for more than 45 minutes, with exceptions for an open door or window, automation off, a zone that cannot heat or cool, or equipment already running. The owner deferred it until the related decisions (open window wins, strict backup wait, the Vacation fallback) are folded in; it is not built and the watchdog does not check it.
+
 ### P10 heat_cool_settles (Issue #1368)
 
 **Occupant first:** with the heat setpoint above the cool setpoint (comfort 74/72) the furnace and the AC took turns all day: 8-40 heat/cool switches per generated day, against 0-5 for a normal 68/74 band. Nothing reported it. P10 is the owner's thrashed-controls rule G2 ("it settles") for the heat/cool family: Climate Advisor must stop switching and reach a stable mode.

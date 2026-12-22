@@ -292,6 +292,15 @@
   "status.next_action.close_windows_before_bed": "{room, select, house {睡前请关窗——否则到早上室内会降到约{temp}。} other {睡前请关窗——否则到早上卧室会降到约{temp}。}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {今晚请保持关窗——开着窗到早上室内会降到约{temp}。} other {今晚请保持关窗——开着窗到早上卧室会降到约{temp}。}}",
   "status.next_automation.natural_ventilation_idle": "自然通风（风扇在{temp}时启动）",
+  "status.hold.band_safety": "安全温度",
+  "status.hold.safety_heat": "家中无人期间，供暖保持在最低安全温度 {heat}",
+  "status.hold.safety_heat_lc": "家中无人期间，供暖保持在最低安全温度 {heat}",
+  "status.hold.safety_cool": "家中无人期间，制冷保持在最高安全温度 {cool}",
+  "status.hold.safety_cool_lc": "家中无人期间，制冷保持在最高安全温度 {cool}",
+  "status.hold.safety_both": "家中无人期间，保持在安全温度 {range}",
+  "status.hold.safety_both_lc": "家中无人期间，保持在安全温度 {range}",
+  "status.hold.away_off_sources_lc": "家中无人期间 {sources} 关闭；{others} 保持{label} {range}",
+  "status.auto.away_off_outage": "{source} 无响应 — {other} 设为离家时关闭，仅当室温{side, select, heat {低于 {low}} cool {高于 {high}} other {低于 {low} 或高于 {high}}}时才启动",
   "status.hold.band_tou_peak": "高价时段范围",
   "status.auto.tou_high_cost_lower": "高价时段进行中{ends} — {mode, select, cool {制冷调高到 {temp}} other {供暖调低到 {temp}}}"
 }

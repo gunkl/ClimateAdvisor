@@ -826,6 +826,16 @@ When multiple toggles are active simultaneously, the highest-priority mode wins.
 4. Else if **home** toggle is **off** → mode = `away`.
 5. Else → mode = `home`.
 
+**Off while nobody is home (Issue #1985).** Per thermostat, `away_strategy_main` / `away_strategy_second` choose what Away and Vacation do: `setback` (the rows above), `off_vacation` (Off in `vacation` only) or `off_away_vacation` (Off in `away` and `vacation`; `guest` and `home` never). Away applies only once the 15-minute away timer has fired. The band while a thermostat is set to Off (`safety_hold.held_edges`, before `clamp_band_to_safety`):
+
+| Who can still do the job | Floor | Ceiling | Router |
+|---|---|---|---|
+| Another thermostat can heat and cool | away / vacation floor | away / vacation ceiling | the one set to Off is held out (`HOLD_AWAY_OFF`) |
+| Another thermostat can heat only | away / vacation floor | `max(ceiling, safety high)` | held out of heating only (`SourceHold.modes`) |
+| Nobody else (one thermostat, both Off, or the other unavailable) | `min(floor, safety low)` | `max(ceiling, safety high)` | not held out (it is kept at the safe temperatures) |
+
+The safe temperatures are `setpoint_combinations.safety_limits(config)` (a blank one is the Vacation temperature in force; the forms warn, `away_off_safety_heat_blank_warning` / `away_off_safety_cool_blank_warning`, saved on resubmit). The active edge is the ceiling on a `cool` day, else the floor. An open door or window still pauses heating, even below the safety minimum (owner decision). With the other thermostat unavailable, the one set to Off is released only when the room passes the safety minimum (maximum when cooling), whatever the Backup takeover choice (`RELEASE_LIMITS["away_off"]`), and goes back to Off when the other one returns. Tests: `tests/test_safety_hold_1985.py`, `tests/test_band_safety_hold_1985.py`, `tests/test_away_off_1985.py`.
+
 ### 6a. Occupancy-Aware Automation Guards (Issue #85)
 
 The automation engine tracks `_occupancy_mode` internally (synced by the coordinator). All temperature-setting code paths check occupancy before applying comfort temps:

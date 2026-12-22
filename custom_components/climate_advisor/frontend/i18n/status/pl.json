@@ -292,6 +292,15 @@
   "status.next_action.close_windows_before_bed": "{room, select, house {Zamknij okna przed snem — do rana dom spadłby do ok. {temp}.} other {Zamknij okna przed snem — do rana sypialnia spadłaby do ok. {temp}.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Nie otwieraj dziś okien na noc — przy otwartych dom spadłby do rana do ok. {temp}.} other {Nie otwieraj dziś okien na noc — przy otwartych sypialnia spadłaby do rana do ok. {temp}.}}",
   "status.next_automation.natural_ventilation_idle": "Wentylacja naturalna (wentylator ruszy przy {temp})",
+  "status.hold.band_safety": "bezpieczne temperatury",
+  "status.hold.safety_heat": "Ogrzewanie utrzymane na najniższej bezpiecznej temperaturze, {heat}, gdy nikogo nie ma w domu",
+  "status.hold.safety_heat_lc": "ogrzewanie utrzymane na najniższej bezpiecznej temperaturze, {heat}, gdy nikogo nie ma w domu",
+  "status.hold.safety_cool": "Chłodzenie utrzymane na najwyższej bezpiecznej temperaturze, {cool}, gdy nikogo nie ma w domu",
+  "status.hold.safety_cool_lc": "chłodzenie utrzymane na najwyższej bezpiecznej temperaturze, {cool}, gdy nikogo nie ma w domu",
+  "status.hold.safety_both": "Utrzymane na bezpiecznych temperaturach, {range}, gdy nikogo nie ma w domu",
+  "status.hold.safety_both_lc": "utrzymane na bezpiecznych temperaturach, {range}, gdy nikogo nie ma w domu",
+  "status.hold.away_off_sources_lc": "{sources} wyłączony, gdy nikogo nie ma w domu; {others} utrzymuje {label} {range}",
+  "status.auto.away_off_outage": "{source} nie odpowiada — {other} ma ustawione Wyłączony, gdy nikogo nie ma w domu, i włączy się tylko, jeśli temperatura w pomieszczeniu spadnie lub wzrośnie {side, select, heat {spadnie poniżej {low}} cool {wzrośnie powyżej {high}} other {spadnie poniżej {low} lub wzrośnie powyżej {high}}}",
   "status.hold.band_tou_peak": "zakres okresu wysokiej taryfy",
   "status.auto.tou_high_cost_lower": "okres wysokiej taryfy trwa{ends} — {mode, select, cool {chłodzenie podniesione do {temp}} other {ogrzewanie obniżone do {temp}}}"
 }

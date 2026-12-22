@@ -39,6 +39,8 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_AWAY_STRATEGY_MAIN,
+    CONF_AWAY_STRATEGY_SECOND,
     CONF_BACKUP_TAKEOVER,
     CONF_BACKUP_TAKEOVER_DELAY,
     CONF_BACKUP_TAKEOVER_MARGIN_F,
@@ -200,6 +202,7 @@ from .const import (
     github_repo_valid,
 )
 from .indoor_temp import discover_companion_temp_sensors, forced_air_thermostats
+from .safety_hold import AWAY_STRATEGY_OPTIONS, away_strategy
 from .schedule_times import SCHEDULE_TIME_KEYS
 from .scheduler import (
     ALL_DAYS,
@@ -224,8 +227,10 @@ from .scheduler import (
     schedule_to_dict,
 )
 from .setpoint_combinations import (
+    AWAY_OFF_STRATEGIES,
     SETPOINT_SANITY_MAX_F,
     SETPOINT_SANITY_MIN_F,
+    away_off_blank_limit_warnings,
     safety_limit_errors,
     setpoint_combination_findings,
 )
@@ -665,6 +670,12 @@ HVAC_SEASON_SELECTOR = "hvac_season"
 HEATING_SYSTEM_SELECTOR = "heating_system"  # Issue #1775: forced air / radiators / underfloor
 HEAT_SOURCE_SELECTOR = "heat_source"  # Issue #1546: Main / Second / Both
 BACKUP_TAKEOVER_SELECTOR = "backup_takeover"  # Issue #1983: Right away / Only if too cold or hot / Never
+AWAY_STRATEGY_SELECTOR = (
+    "away_strategy"  # Issue #1985: Away temperatures / Off on vacation / Off when away or on vacation
+)
+_AWAY_STRATEGY_KEYS: tuple[str, ...] = (CONF_AWAY_STRATEGY_MAIN, CONF_AWAY_STRATEGY_SECOND)
+
+
 # Issue #1546 / #890 / #1882 / #1892 / #1915: settings that apply to the running zone without a reload (the entry's
 # update listener).
 LIVE_SETTING_KEYS: frozenset[str] = frozenset(
@@ -674,6 +685,8 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
         CONF_BACKUP_TAKEOVER,  # Issue #1983
         CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
         CONF_BACKUP_TAKEOVER_MARGIN_F,  # Issue #1983
+        CONF_AWAY_STRATEGY_MAIN,  # Issue #1985
+        CONF_AWAY_STRATEGY_SECOND,  # Issue #1985
         CONF_FIREPLACE_BLOWER_CIRCULATION,
         CONF_FIREPLACE_HEAT_HOLD,
         *TEMPERATURE_SETTING_KEYS,
@@ -1012,6 +1025,7 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     _whf_acknowledged: dict[str, str] = {}
 
     _setpoints_acknowledged: dict[str, Any] = {}
+    _occupancy_acknowledged: dict[str, Any] = {}
     # Issue #1860: the weather service whose "no forecast" warning was last shown (a resubmit with it is accepted).
     _weather_acknowledged: str | None = None
 
@@ -1022,6 +1036,7 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._whf_acknowledged: dict[str, str] = {}
         # Issue #1347: the setpoint warnings last shown, with the values they were shown for.
         self._setpoints_acknowledged: dict[str, Any] = {}
+        self._occupancy_acknowledged: dict[str, Any] = {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         """Handle the initial setup step — core entities, heating system (Issue #1888) and notify service."""
@@ -1436,6 +1451,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     # Class-level default so a flow built without __init__ (tests) still works; only ever re-assigned.
     _whf_acknowledged: dict[str, str] = {}
     _setpoints_acknowledged: dict[str, Any] = {}
+    _occupancy_acknowledged: dict[str, Any] = {}
     # Issue #1336: the failed AI limit checks shown by async_step_ai_limits_warning.
     _ai_limits_text: str = ""
     # Issue #1353: the room async_step_rooms_edit() edits (None: none picked).
@@ -1449,6 +1465,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         """Initialize the options flow."""
         # Issue #1347: the setpoint warnings last shown, with the values they were shown for.
         self._setpoints_acknowledged: dict[str, Any] = {}
+        self._occupancy_acknowledged: dict[str, Any] = {}
         # Scratch space used only within a single section's commit — see
         # _commit_section(). Not carried across steps: each section persists
         # immediately on submit (Issue #557), so there is no multi-step
@@ -1569,7 +1586,12 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     section.pop(CONF_SECOND_HEATING_SYSTEM, None)
                     section.pop(CONF_HEAT_SOURCE, None)
                     section.pop(CONF_SECOND_MAIN_SENSOR_LOCATION, None)
-                    _backup_keys = (CONF_BACKUP_TAKEOVER, CONF_BACKUP_TAKEOVER_DELAY, CONF_BACKUP_TAKEOVER_MARGIN_F)
+                    _backup_keys = (
+                        CONF_BACKUP_TAKEOVER,
+                        CONF_BACKUP_TAKEOVER_DELAY,
+                        CONF_BACKUP_TAKEOVER_MARGIN_F,
+                        CONF_AWAY_STRATEGY_SECOND,  # Issue #1985: the extra thermostat's "When away" goes with it
+                    )
                     for _key in _backup_keys:  # Issue #1983
                         section.pop(_key, None)
                     self._removed.update(
@@ -1760,7 +1782,10 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     converted[key] = float(cast("float", stored_f[key]))  # key in disp: stored value is set
                 else:
                     converted[key] = to_fahrenheit(converted[key], unit)
-            warnings = _setpoint_warnings(self.hass, current.get("climate_entity"), converted)
+            # Issue #1985: the stored "When away" choices too, so a blank safe temperature while a thermostat is set to
+            # Off gets its warning (the held edge then uses the Vacation temperature in force).
+            _with_away = {**{k: current.get(k) for k in _AWAY_STRATEGY_KEYS}, **converted}
+            warnings = _setpoint_warnings(self.hass, current.get("climate_entity"), _with_away)
             shown = {"warnings": warnings, "values": dict(user_input)}
             if lockout_thresholds_overlap(
                 converted.get(CONF_COOL_LOCKOUT_OUTDOOR_TEMP), converted.get(CONF_HEAT_LOCKOUT_OUTDOOR_TEMP)
@@ -2676,15 +2701,45 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_occupancy(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         """Occupancy awareness configuration."""
+        errors: dict[str, str] = {}
+        current = self.config_entry.data
+        has_second = bool(current.get(CONF_SECOND_CLIMATE_ENTITY))
         if user_input is not None:
             if CONF_WELCOME_HOME_DEBOUNCE in user_input:
                 user_input[CONF_WELCOME_HOME_DEBOUNCE] = int(user_input[CONF_WELCOME_HOME_DEBOUNCE] * 60)
-            await self._commit_section(
-                user_input, clearable_keys=(CONF_HOME_TOGGLE, CONF_VACATION_TOGGLE, CONF_GUEST_TOGGLE)
-            )
-            return await self.async_step_init()
+            # Issue #1985: the "When away" choices, normalized. Off with a safe temperature blank is a warning (saved on
+            # the identical resubmit, the #1347 rule): the held edge then uses the Vacation temperature in force.
+            for key in _AWAY_STRATEGY_KEYS:
+                if key in user_input:
+                    user_input[key] = away_strategy(user_input, key)
+            if not has_second:
+                user_input.pop(CONF_AWAY_STRATEGY_SECOND, None)
+            blank = away_off_blank_limit_warnings({**current, **user_input})
+            if blank:
+                field = next(k for k in _AWAY_STRATEGY_KEYS if user_input.get(k, current.get(k)) in AWAY_OFF_STRATEGIES)
+                acknowledged: dict[str, Any] = {"warnings": blank, "values": dict(user_input)}
+                if self._occupancy_acknowledged != acknowledged:
+                    self._occupancy_acknowledged = acknowledged
+                    errors[field] = next(iter(blank.values()))
+            if not errors:
+                self._occupancy_acknowledged = {}
+                await self._commit_section(
+                    user_input, clearable_keys=(CONF_HOME_TOGGLE, CONF_VACATION_TOGGLE, CONF_GUEST_TOGGLE)
+                )
+                return await self.async_step_init()
 
-        current = self.config_entry.data
+        strategy_fields: dict[Any, Any] = {}
+        for key in (CONF_AWAY_STRATEGY_MAIN, CONF_AWAY_STRATEGY_SECOND) if has_second else (CONF_AWAY_STRATEGY_MAIN,):
+            shown = user_input.get(key) if user_input is not None else None
+            strategy_fields[vol.Optional(key, default=away_strategy({key: shown or current.get(key)}, key))] = (
+                selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=list(AWAY_STRATEGY_OPTIONS),
+                        translation_key=AWAY_STRATEGY_SELECTOR,
+                        mode=selector.SelectSelectorMode.LIST,
+                    )
+                )
+            )
 
         return self.async_show_form(
             step_id="occupancy",
@@ -2732,8 +2787,10 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
+                    **strategy_fields,
                 }
             ),
+            errors=errors,
         )
 
     # ---- Schedule ----

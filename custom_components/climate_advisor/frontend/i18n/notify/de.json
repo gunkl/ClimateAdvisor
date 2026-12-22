@@ -122,5 +122,7 @@
   "notify.heat_source_held": "{source} antwortet nicht. {other} bleibt aus, außer der Raum {side, select, heat {fällt unter {low}} cool {steigt über {high}} other {fällt unter {low} oder steigt über {high}}}.",
   "notify.heat_source_back": "{source} antwortet wieder und übernimmt seine Aufgabe wieder.",
   "notify.bedtime_close_windows": "{room, select, house {Schließen Sie die Fenster vor dem Schlafengehen — das Haus würde bis morgen auf etwa {temp} abkühlen.} other {Schließen Sie die Fenster vor dem Schlafengehen — das Schlafzimmer würde bis morgen auf etwa {temp} abkühlen.}}",
-  "notify.title.bedtime_close_windows": "Climate Advisor — Fenster vor dem Schlafengehen schließen"
+  "notify.title.bedtime_close_windows": "Climate Advisor — Fenster vor dem Schlafengehen schließen",
+  "notify.heat_source_away_off_held": "{source} antwortet nicht. {other} steht auf Aus, solange niemand zu Hause ist, und startet nur, wenn der Raum {side, select, heat {fällt unter {low}} cool {steigt über {high}} other {fällt unter {low} oder steigt über {high}}} geht.",
+  "notify.heat_source_away_off_lifted": "Der Raum hat {limit} überschritten, daher {side, select, cool {kühlt} other {heizt}} {other}, das auf Aus steht, solange niemand zu Hause ist, jetzt, um sie zu halten, bis {source} wieder antwortet."
 }

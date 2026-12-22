@@ -292,6 +292,15 @@
   "status.next_action.close_windows_before_bed": "{room, select, house {Chiudi le finestre prima di dormire — la casa scenderebbe a circa {temp} entro il mattino.} other {Chiudi le finestre prima di dormire — la camera scenderebbe a circa {temp} entro il mattino.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Tieni le finestre chiuse stanotte — aperte, la casa scenderebbe a circa {temp} entro il mattino.} other {Tieni le finestre chiuse stanotte — aperte, la camera scenderebbe a circa {temp} entro il mattino.}}",
   "status.next_automation.natural_ventilation_idle": "Ventilazione naturale (la ventola parte a {temp})",
+  "status.hold.band_safety": "temperature sicure",
+  "status.hold.safety_heat": "Riscaldamento mantenuto alla temperatura minima sicura, {heat}, finché non c’è nessuno",
+  "status.hold.safety_heat_lc": "riscaldamento mantenuto alla temperatura minima sicura, {heat}, finché non c’è nessuno",
+  "status.hold.safety_cool": "Raffrescamento mantenuto alla temperatura massima sicura, {cool}, finché non c’è nessuno",
+  "status.hold.safety_cool_lc": "raffrescamento mantenuto alla temperatura massima sicura, {cool}, finché non c’è nessuno",
+  "status.hold.safety_both": "Mantenuto alle temperature sicure, {range}, finché non c’è nessuno",
+  "status.hold.safety_both_lc": "mantenuto alle temperature sicure, {range}, finché non c’è nessuno",
+  "status.hold.away_off_sources_lc": "{sources} spento finché non c’è nessuno; {others} mantiene l’{label} {range}",
+  "status.auto.away_off_outage": "{source} non risponde — {other} è impostato su Spento finché non c’è nessuno e parte solo se la stanza va {side, select, heat {scenda sotto {low}} cool {salga sopra {high}} other {scenda sotto {low} o salga sopra {high}}}",
   "status.hold.band_tou_peak": "intervallo del periodo a tariffa alta",
   "status.auto.tou_high_cost_lower": "periodo a tariffa alta attivo{ends} — {mode, select, cool {raffrescamento alzato a {temp}} other {riscaldamento abbassato a {temp}}}"
 }

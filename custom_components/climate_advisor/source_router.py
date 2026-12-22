@@ -44,6 +44,11 @@ When a held source may run anyway is the release-limit table (``RELEASE_LIMITS``
 past the threshold in force by the margin / Never: past the lowest or highest safe temperature); a reason with no row
 of its own uses the safe temperatures. An Off job never releases. The coordinator runs the one check for every reason.
 
+Issue #1985: a hold can be limited to some job modes (``SourceHold.modes``): a thermostat set to Off while nobody is
+home is held only for the families another thermostat can do (``HOLD_AWAY_OFF``). Its release-limit row is the safety
+limits whatever the Backup takeover choice: a thermostat set to Off starts only once the room passes the lowest (or
+highest) safe temperature.
+
 Pure: no Home Assistant state or service access, no clock (callers pass ``now``; elapsed time is real seconds via
 ``time_utils.seconds_since``, Issue #1244), no logging.
 """
@@ -75,6 +80,9 @@ OWN_ECHO_WINDOW_S = 120.0
 SOURCE_FAILOVER_CONFIRM_S = 120.0
 #: Issue #1983: the hold reason of the backup takeover (the source may not stand in for one that stopped responding).
 HOLD_TAKEOVER = "takeover"
+#: Issue #1985: the hold reason of a thermostat set to Off while nobody is home ("When away": Off on vacation / Off
+#: when away or on vacation; ``safety_hold.py``).
+HOLD_AWAY_OFF = "away_off"
 #: Issue #1983: the zone's Backup takeover choice -- what happens once the wait is over and the source in use is still
 #: out: the other one takes over (Right away, the default), only past the margin or a safety limit (Only if too cold or
 #: hot), or only past a safety limit (Never, just notify).
@@ -164,12 +172,14 @@ class SourceHold:
     """ "This source may not run now" (Issue #1983): ``entity`` is held for ``reason`` (a ``HOLD_*`` code).
 
     ``stands_in_for``: the hold counts only while ``entity`` would run in place of that source (the takeover hold).
-    ``since``: when the hold started (the caller's clock; the router keeps no clock)."""
+    ``since``: when the hold started (the caller's clock; the router keeps no clock).
+    ``modes`` (Issue #1985): the hold counts only for a job in these modes; None (the default) counts for every job."""
 
     entity: str
     reason: str
     stands_in_for: str | None = None
     since: datetime | None = None
+    modes: frozenset[str] | None = None
 
 
 def holds_in_force(
@@ -185,11 +195,14 @@ def holds_in_force(
 
     A hold counts unless its entity is ``lifted``. One with ``stands_in_for`` counts only when the selection is not
     Both, that source comes first in ``order_for(selection)`` and it can do ``mode`` by ``known_modes`` (its last-known
-    hvac_modes; unknown or empty = can do everything; Off always)."""
+    hvac_modes; unknown or empty = can do everything; Off always). One with ``modes`` counts only for a job in them
+    (Issue #1985)."""
     first = order_for(selection, main, second)[0]
     blocked: set[str] = set()
     for hold in holds:
         if hold.entity in lifted:
+            continue
+        if hold.modes is not None and mode not in hold.modes:
             continue
         missing = hold.stands_in_for
         if missing is not None:
@@ -309,7 +322,16 @@ def _takeover_row(policy: str, job: str, t: LimitInputs) -> ReleaseLimit | None:
 
 #: One row per hold reason (Issue #1983): ``(policy, job, inputs) -> ReleaseLimit | None``. A reason with no row of its
 #: own uses the safety limits (``_safety_row``); a feature adding a hold reason adds its row here, never a second check.
-RELEASE_LIMITS: dict[str, Callable[[str, str, LimitInputs], ReleaseLimit | None]] = {HOLD_TAKEOVER: _takeover_row}
+def _away_off_row(_policy: str, job: str, t: LimitInputs) -> ReleaseLimit | None:
+    """A thermostat set to Off while nobody is home (``HOLD_AWAY_OFF``, Issue #1985): only past the lowest (heating)
+    or highest (cooling) safe temperature, whatever the zone's Backup takeover choice."""
+    return _safety_row(BACKUP_TAKEOVER_NEVER, job, t)
+
+
+RELEASE_LIMITS: dict[str, Callable[[str, str, LimitInputs], ReleaseLimit | None]] = {
+    HOLD_TAKEOVER: _takeover_row,
+    HOLD_AWAY_OFF: _away_off_row,
+}
 
 
 def release_limit(reason: str, policy: str, job: str, inputs: LimitInputs) -> ReleaseLimit | None:
@@ -446,7 +468,7 @@ class SourceRouter:
         hold is new or its source changed (re-setting the same hold keeps its ``since``)."""
         key = (hold.entity, hold.reason)
         old = self._holds.get(key)
-        if old is not None and old.stands_in_for == hold.stands_in_for:
+        if old is not None and old.stands_in_for == hold.stands_in_for and old.modes == hold.modes:
             return False
         self._holds[key] = hold
         return True
@@ -490,6 +512,10 @@ class SourceRouter:
     def lifted(self) -> frozenset[str]:
         """The sources let through despite their holds."""
         return frozenset(self._lifted)
+
+    def known_modes(self) -> dict[str, frozenset[str]]:
+        """The modes each source reported the last time it was available (a copy; Issue #1985)."""
+        return dict(self._known_modes)
 
     def _touch_epoch(self, selection: str, plan: SourcePlan) -> None:
         """A new job family, selection or set of sources in use starts a new epoch: each source not in use may be

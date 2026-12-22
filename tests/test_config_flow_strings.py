@@ -40,6 +40,8 @@ _HELPER_BUILT_KEYS = {
             "comfort_deadband_cool_f",
             "comfort_deadband_cold_f",
         },
+        # Issue #1985: the occupancy step builds its "When away" fields in a loop.
+        "occupancy": {"away_strategy_main", "away_strategy_second"},
         # Issue #1347: the setpoints schema is built in a loop over _SETPOINT_KEYS / _VACATION_KEYS.
         "setpoints": {
             "comfort_heat",

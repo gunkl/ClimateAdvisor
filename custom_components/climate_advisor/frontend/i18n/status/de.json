@@ -292,6 +292,15 @@
   "status.next_action.close_windows_before_bed": "{room, select, house {Schließen Sie die Fenster vor dem Schlafengehen — das Haus würde bis morgen auf etwa {temp} abkühlen.} other {Schließen Sie die Fenster vor dem Schlafengehen — das Schlafzimmer würde bis morgen auf etwa {temp} abkühlen.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Lassen Sie die Fenster heute Nacht geschlossen — offen würde das Haus bis morgen auf etwa {temp} abkühlen.} other {Lassen Sie die Fenster heute Nacht geschlossen — offen würde das Schlafzimmer bis morgen auf etwa {temp} abkühlen.}}",
   "status.next_automation.natural_ventilation_idle": "Natürliche Lüftung (Ventilator startet bei {temp})",
+  "status.hold.band_safety": "sichere Temperaturen",
+  "status.hold.safety_heat": "Heizung auf der niedrigsten sicheren Temperatur {heat} gehalten, solange niemand zu Hause ist",
+  "status.hold.safety_heat_lc": "Heizung auf der niedrigsten sicheren Temperatur {heat} gehalten, solange niemand zu Hause ist",
+  "status.hold.safety_cool": "Kühlung auf der höchsten sicheren Temperatur {cool} gehalten, solange niemand zu Hause ist",
+  "status.hold.safety_cool_lc": "Kühlung auf der höchsten sicheren Temperatur {cool} gehalten, solange niemand zu Hause ist",
+  "status.hold.safety_both": "Auf den sicheren Temperaturen {range} gehalten, solange niemand zu Hause ist",
+  "status.hold.safety_both_lc": "auf den sicheren Temperaturen {range} gehalten, solange niemand zu Hause ist",
+  "status.hold.away_off_sources_lc": "{sources} aus, solange niemand zu Hause ist; {others} hält den {label} {range}",
+  "status.auto.away_off_outage": "{source} antwortet nicht — {other} steht auf Aus, solange niemand zu Hause ist, und startet nur, wenn der Raum {side, select, heat {fällt unter {low}} cool {steigt über {high}} other {fällt unter {low} oder steigt über {high}}} geht",
   "status.hold.band_tou_peak": "Hochtarif-Bereich",
   "status.auto.tou_high_cost_lower": "Hochtarifzeitraum aktiv{ends} — {mode, select, cool {Kühlung auf {temp} angehoben} other {Heizung auf {temp} abgesenkt}}"
 }

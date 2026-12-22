@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Години пік закінчуються: повертає опалення до {edge}.",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "Години пік закінчуються: повертає опалення до {edge}.",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Години пік закінчуються: повертає охолодження до {edge}.",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Години пік закінчуються: повертає охолодження до {edge}."
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Години пік закінчуються: повертає охолодження до {edge}.",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}: Години пік: вимикає опалення, щонайменше {edge} (до {end}).",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "Години пік: вимикає опалення, щонайменше {edge} (до {end}).",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Години пік: вимикає охолодження, щонайбільше {edge} (до {end}).",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Години пік: вимикає охолодження, щонайбільше {edge} (до {end}).",
+  "timeline.next_automation.tou_peak_off_start.heat": "Початок високого тарифу — опалення вимкнено до {temp}",
+  "timeline.next_automation.tou_peak_off_start.cool": "Початок високого тарифу — охолодження вимкнено до {temp}"
 }

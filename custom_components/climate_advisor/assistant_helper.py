@@ -976,7 +976,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 ("during_period", "lower_by_f"),
-                "Optional, per schedule: what happens during the period (Normal, or Lower by an amount).",
+                "Optional, per schedule: what happens during the period (Normal, Lower by an amount, or Off).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),

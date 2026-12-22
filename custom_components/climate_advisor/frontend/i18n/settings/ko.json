@@ -396,5 +396,6 @@
   "settings.tou_during_period": "기간 중 동작",
   "settings.tou_during.normal": "보통",
   "settings.tou_during.lower": "낮춤",
-  "settings.tou_lower_by": "낮출 폭"
+  "settings.tou_lower_by": "낮출 폭",
+  "settings.tou_during.off": "끔"
 }

@@ -396,5 +396,6 @@
   "settings.tou_during_period": "خلال الفترة",
   "settings.tou_during.normal": "عادي",
   "settings.tou_during.lower": "خفض",
-  "settings.tou_lower_by": "الخفض بمقدار"
+  "settings.tou_lower_by": "الخفض بمقدار",
+  "settings.tou_during.off": "إيقاف"
 }

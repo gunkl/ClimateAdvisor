@@ -302,5 +302,10 @@
   "status.hold.away_off_sources_lc": "{sources} éteint tant que personne n’est là ; {others} garde la {label} {range}",
   "status.auto.away_off_outage": "{source} ne répond pas — {other} est réglé sur Arrêt tant que personne n’est là et ne démarre que si la pièce passe {side, select, heat {sous {low}} cool {au-dessus de {high}} other {sous {low} ou au-dessus de {high}}}",
   "status.hold.band_tou_peak": "plage des heures de pointe",
-  "status.auto.tou_high_cost_lower": "heures de pointe en cours{ends} — {mode, select, cool {climatisation relevée à {temp}} other {chauffage abaissé à {temp}}}"
+  "status.auto.tou_high_cost_lower": "heures de pointe en cours{ends} — {mode, select, cool {climatisation relevée à {temp}} other {chauffage abaissé à {temp}}}",
+  "status.auto.tou_high_cost_off": "heures de pointe en cours{ends} — {mode, select, cool {climatisation coupée jusqu’à {temp}} other {chauffage coupé jusqu’à {temp}}}",
+  "status.hold.peak_off_heat": "Chauffage coupé pendant les heures de pointe, jusqu’à la température minimale sûre, {heat}",
+  "status.hold.peak_off_heat_lc": "chauffage coupé pendant les heures de pointe, jusqu’à la température minimale sûre, {heat}",
+  "status.hold.peak_off_cool": "Climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}",
+  "status.hold.peak_off_cool_lc": "climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}"
 }

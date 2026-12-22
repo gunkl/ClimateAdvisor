@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: As horas de ponta terminam: volta a pôr o aquecimento em {edge}.",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "As horas de ponta terminam: volta a pôr o aquecimento em {edge}.",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: As horas de ponta terminam: volta a pôr o arrefecimento em {edge}.",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "As horas de ponta terminam: volta a pôr o arrefecimento em {edge}."
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "As horas de ponta terminam: volta a pôr o arrefecimento em {edge}.",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}: Horas de ponta: desliga o aquecimento, no mínimo {edge}, até às {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "Horas de ponta: desliga o aquecimento, no mínimo {edge}, até às {end}.",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Horas de ponta: desliga o arrefecimento, no máximo {edge}, até às {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Horas de ponta: desliga o arrefecimento, no máximo {edge}, até às {end}.",
+  "timeline.next_automation.tou_peak_off_start.heat": "Começa a tarifa alta — aquecimento desligado até {temp}",
+  "timeline.next_automation.tou_peak_off_start.cool": "Começa a tarifa alta — arrefecimento desligado até {temp}"
 }

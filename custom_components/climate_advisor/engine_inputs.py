@@ -61,9 +61,11 @@ TOU_AV_INACTIVE = TouAvWindow()
 
 # Issue #1984 (part B): what a time-of-use schedule does DURING its high-cost period (``Schedule.during_period``).
 # "normal" = the band as usual (every schedule saved before this existed); "lower" = heating lowered (cooling raised)
-# by the schedule's "Lower by" amount, never past the lowest (highest) safe temperature. Part C adds "off".
+# by the schedule's "Lower by" amount, never past the lowest (highest) safe temperature; "off" (part C) = heating
+# (cooling) off down to the lowest (up to the highest) safe temperature, held there by the thermostat itself.
 DURING_NORMAL = "normal"
 DURING_LOWER = "lower"
+DURING_OFF = "off"
 
 
 @dataclass(frozen=True)

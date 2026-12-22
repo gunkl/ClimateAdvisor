@@ -302,5 +302,10 @@
   "status.hold.away_off_sources_lc": "誰もいない間は {sources} をオフ、{others} が{label} {range} を保ちます",
   "status.auto.away_off_outage": "{source} が応答しません — {other} は不在中オフに設定されており、室温が {side, select, heat {{low} を下回らない} cool {{high} を上回らない} other {{low} を下回るか {high} を上回らない}} になった場合にのみ起動します",
   "status.hold.band_tou_peak": "高料金時間帯の範囲",
-  "status.auto.tou_high_cost_lower": "高料金時間帯{ends} — {mode, select, cool {冷房を{temp}に上げています} other {暖房を{temp}に下げています}}"
+  "status.auto.tou_high_cost_lower": "高料金時間帯{ends} — {mode, select, cool {冷房を{temp}に上げています} other {暖房を{temp}に下げています}}",
+  "status.auto.tou_high_cost_off": "高料金時間帯{ends} — {mode, select, cool {{temp}まで冷房オフ} other {{temp}まで暖房オフ}}",
+  "status.hold.peak_off_heat": "高料金時間帯のため、暖房は最低安全温度 {heat} までオフです",
+  "status.hold.peak_off_heat_lc": "高料金時間帯のため、暖房は最低安全温度 {heat} までオフです",
+  "status.hold.peak_off_cool": "高料金時間帯のため、冷房は最高安全温度 {cool} までオフです",
+  "status.hold.peak_off_cool_lc": "高料金時間帯のため、冷房は最高安全温度 {cool} までオフです"
 }

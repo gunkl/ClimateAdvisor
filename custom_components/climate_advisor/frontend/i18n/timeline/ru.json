@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Пиковые часы заканчиваются: возвращает отопление на {edge}.",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "Пиковые часы заканчиваются: возвращает отопление на {edge}.",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Пиковые часы заканчиваются: возвращает охлаждение на {edge}.",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Пиковые часы заканчиваются: возвращает охлаждение на {edge}."
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Пиковые часы заканчиваются: возвращает охлаждение на {edge}.",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}: Пиковые часы: выключает отопление, не ниже {edge} (до {end}).",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "Пиковые часы: выключает отопление, не ниже {edge} (до {end}).",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Пиковые часы: выключает охлаждение, не выше {edge} (до {end}).",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Пиковые часы: выключает охлаждение, не выше {edge} (до {end}).",
+  "timeline.next_automation.tou_peak_off_start.heat": "Начало высокого тарифа — отопление выключено до {temp}",
+  "timeline.next_automation.tou_peak_off_start.cool": "Начало высокого тарифа — охлаждение выключено до {temp}"
 }

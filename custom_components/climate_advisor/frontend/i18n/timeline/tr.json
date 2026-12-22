@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Puant saatler bitiyor: ısıtmayı yeniden {edge} değerine ayarlar.",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "Puant saatler bitiyor: ısıtmayı yeniden {edge} değerine ayarlar.",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Puant saatler bitiyor: soğutmayı yeniden {edge} değerine ayarlar.",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Puant saatler bitiyor: soğutmayı yeniden {edge} değerine ayarlar."
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Puant saatler bitiyor: soğutmayı yeniden {edge} değerine ayarlar.",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}: Puant saatler: ısıtmayı kapatır, en az {edge} ({end} saatine kadar).",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "Puant saatler: ısıtmayı kapatır, en az {edge} ({end} saatine kadar).",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Puant saatler: soğutmayı kapatır, en fazla {edge} ({end} saatine kadar).",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Puant saatler: soğutmayı kapatır, en fazla {edge} ({end} saatine kadar).",
+  "timeline.next_automation.tou_peak_off_start.heat": "Yüksek tarife başlıyor — ısıtma {temp} değerine kadar kapalı",
+  "timeline.next_automation.tou_peak_off_start.cool": "Yüksek tarife başlıyor — soğutma {temp} değerine kadar kapalı"
 }

@@ -302,5 +302,10 @@
   "status.hold.away_off_sources_lc": "{sources} aus, solange niemand zu Hause ist; {others} hält den {label} {range}",
   "status.auto.away_off_outage": "{source} antwortet nicht — {other} steht auf Aus, solange niemand zu Hause ist, und startet nur, wenn der Raum {side, select, heat {fällt unter {low}} cool {steigt über {high}} other {fällt unter {low} oder steigt über {high}}} geht",
   "status.hold.band_tou_peak": "Hochtarif-Bereich",
-  "status.auto.tou_high_cost_lower": "Hochtarifzeitraum aktiv{ends} — {mode, select, cool {Kühlung auf {temp} angehoben} other {Heizung auf {temp} abgesenkt}}"
+  "status.auto.tou_high_cost_lower": "Hochtarifzeitraum aktiv{ends} — {mode, select, cool {Kühlung auf {temp} angehoben} other {Heizung auf {temp} abgesenkt}}",
+  "status.auto.tou_high_cost_off": "Hochtarifzeitraum aktiv{ends} — {mode, select, cool {Kühlung aus bis {temp}} other {Heizung aus bis {temp}}}",
+  "status.hold.peak_off_heat": "Heizung während des Hochtarifs aus, bis zur niedrigsten sicheren Temperatur {heat}",
+  "status.hold.peak_off_heat_lc": "Heizung während des Hochtarifs aus, bis zur niedrigsten sicheren Temperatur {heat}",
+  "status.hold.peak_off_cool": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}",
+  "status.hold.peak_off_cool_lc": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}"
 }

@@ -535,7 +535,7 @@
           "condition_entity": "Opcional. O horário só se aplica enquanto este sensor binário, input boolean ou interruptor estiver ligado (por exemplo, um auxiliar de «época alta»). Deixe em branco para aplicar sempre. Se a entidade não existir ou estiver indisponível, o horário aplica-se na mesma.",
           "preheat_max": "Opcional. Nos dias de aquecimento, o Climate Advisor pré-aquece antes deste período, até ao topo do seu intervalo de conforto. Defina uma temperatura para parar mais abaixo. Igual ou abaixo da sua temperatura de aquecimento de conforto, não há pré-aquecimento. Deixe em branco para não ter limite.",
           "precool_min": "Opcional. Nos dias de arrefecimento, o Climate Advisor pré-arrefece antes deste período, até ao fundo do seu intervalo de conforto. Defina uma temperatura para parar mais acima. Igual ou acima da sua temperatura de arrefecimento de conforto, não há pré-arrefecimento. Deixe em branco para não ter limite.",
-          "during_period": "O que acontece durante este período de tarifa alta. Normal: o seu intervalo de conforto habitual. Reduzir: o aquecimento é ajustado mais baixo (o arrefecimento mais alto) no valor abaixo durante todo o período, nunca além da sua temperatura segura mínima (máxima); o intervalo normal volta quando o período termina.",
+          "during_period": "O que acontece durante este período de tarifa alta. Normal: o seu intervalo de conforto habitual. Reduzir: o aquecimento é ajustado mais baixo (o arrefecimento mais alto) no valor abaixo durante todo o período, nunca além da sua temperatura segura mínima (máxima); o intervalo normal volta quando o período termina. Desligado: o aquecimento fica desligado até à sua temperatura segura mínima (o arrefecimento até à máxima; se não estiverem definidas, as temperaturas de férias), onde o próprio termóstato aquece ou arrefece, até o período terminar.",
           "lower_by_f": "Usado apenas quando Durante o período é Reduzir: quanto mais baixo o aquecimento (ou mais alto o arrefecimento) é ajustado neste período. Predefinição 2,2 °C (4 °F)."
         }
       },
@@ -1299,7 +1299,8 @@
     "schedule_during_period": {
       "options": {
         "normal": "Normal",
-        "lower": "Reduzir"
+        "lower": "Reduzir",
+        "off": "Desligado"
       }
     },
     "away_strategy": {

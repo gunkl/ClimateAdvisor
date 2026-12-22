@@ -26,9 +26,10 @@ went to the comfort-band edge. Occupants with a high-cost period asked to pre-he
 a morning and an evening period can differ. A schedule may now carry ``preheat_max`` ("Pre-heat no higher than") and
 ``precool_min`` ("Pre-cool no lower than"): absolute temperatures in °F, blank = no limit (the #786 behaviour, byte
 for byte). They only ever LIMIT the bank (``cap_bank_target()``); the bank never goes past the comfort-band edge. The
-same record carries what happens DURING the period (#1984 part B): ``during_period`` Normal (default) or Lower, and
-its ``lower_by_f`` amount (a °F difference, default 4 °F). ``peak_at()`` reads them for the instant asked; the band
-itself is lowered by ``automation.apply_tou_peak()``, never past the lowest safe temperature.
+same record carries what happens DURING the period (#1984 part B): ``during_period`` Normal (default), Lower or
+(part C) Off, and its ``lower_by_f`` amount (a °F difference, default 4 °F, used only by Lower). ``peak_at()`` reads
+them for the instant asked; the band itself is lowered by ``automation.apply_tou_peak()`` (Lower), never past the
+lowest safe temperature, or held at the safety limit by ``safety_hold`` (Off).
 
 **Coast phase needs no code here (or anywhere) — confirmed, not assumed** (Issue #786
 plan prerequisite check, ``tests/test_tou_precondition.py``): ``automation.py``'s
@@ -74,7 +75,7 @@ from .const import (
     TOU_SETBACK_PRECOND_MAX_DELTA_F,
     is_unavailable_state,
 )
-from .engine_inputs import DURING_LOWER, DURING_NORMAL, TOU_PEAK_NONE, TouPeak
+from .engine_inputs import DURING_LOWER, DURING_NORMAL, DURING_OFF, TOU_PEAK_NONE, TouPeak
 from .nat_vent_gate import resolve_comfort_cool, resolve_comfort_heat
 from .own_write_echo import resolve_step
 from .setpoint_combinations import vacation_edges
@@ -101,7 +102,7 @@ CONDITION_ENTITY_DOMAINS = ("binary_sensor", "input_boolean", "switch")
 
 # Issue #1984 (part B): what a schedule does during its high-cost period (``Schedule.during_period``). The form offers
 # these; a stored value this build does not know (a later build's choice, after a downgrade) reads as Normal.
-DURING_PERIOD_VALUES: tuple[str, ...] = (DURING_NORMAL, DURING_LOWER)
+DURING_PERIOD_VALUES: tuple[str, ...] = (DURING_NORMAL, DURING_LOWER, DURING_OFF)  # Off: Issue #1984 part C
 # "Lower by" (a °F difference): how far a Lower period lowers heating (raises cooling). Default 4 °F (2.2 °C).
 LOWER_BY_DEFAULT_F = TOU_LOWER_BY_DEFAULT_F
 LOWER_BY_MIN_F = TOU_LOWER_BY_MIN_F
@@ -156,9 +157,10 @@ class Schedule:
     # whatever the zone's unit, like every setpoint). None = no limit: the bank goes to the comfort-band edge.
     preheat_max: float | None = None
     precool_min: float | None = None
-    # Issue #1984 (part B): what happens DURING the high-cost period -- DURING_NORMAL (the band as usual) or
+    # Issue #1984 (parts B and C): what happens DURING the high-cost period -- DURING_NORMAL (the band as usual),
     # DURING_LOWER (heating lowered / cooling raised by ``lower_by_f``, never past the lowest / highest safe
-    # temperature). ``lower_by_f`` is a °F difference, used only by Lower.
+    # temperature) or DURING_OFF (heating off down to the lowest safe temperature on a heating day, cooling off up
+    # to the highest on a cooling day). ``lower_by_f`` is a °F difference, used only by Lower.
     during_period: str = DURING_NORMAL
     lower_by_f: float = LOWER_BY_DEFAULT_F
 

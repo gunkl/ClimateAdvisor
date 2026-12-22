@@ -535,7 +535,7 @@
           "condition_entity": "Opcional. El horario solo se aplica mientras este sensor binario, input boolean o interruptor esté activado (por ejemplo, un ayudante de «temporada alta»). Déjelo vacío para aplicarlo siempre. Si la entidad no existe o no está disponible, el horario se aplica igualmente.",
           "preheat_max": "Opcional. En días de calefacción, Climate Advisor precalienta antes de este periodo, hasta el máximo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por debajo de tu temperatura de calefacción de confort no hay precalentamiento. Déjalo en blanco para no poner límite.",
           "precool_min": "Opcional. En días de refrigeración, Climate Advisor preenfría antes de este periodo, hasta el mínimo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por encima de tu temperatura de refrigeración de confort no hay preenfriamiento. Déjalo en blanco para no poner límite.",
-          "during_period": "Qué ocurre durante este periodo de tarifa alta. Normal: su rango de confort de siempre. Reducir: la calefacción se ajusta más baja (la refrigeración más alta) en la cantidad de abajo durante todo el periodo, nunca más allá de su temperatura segura mínima (máxima); el rango normal vuelve al terminar el periodo.",
+          "during_period": "Qué ocurre durante este periodo de tarifa alta. Normal: su rango de confort de siempre. Reducir: la calefacción se ajusta más baja (la refrigeración más alta) en la cantidad de abajo durante todo el periodo, nunca más allá de su temperatura segura mínima (máxima); el rango normal vuelve al terminar el periodo. Apagado: la calefacción queda apagada hasta su temperatura segura mínima (la refrigeración hasta la máxima; si no están definidas, las temperaturas de vacaciones), donde el propio termostato calienta o enfría, hasta que termina el periodo.",
           "lower_by_f": "Solo se usa si Durante el periodo es Reducir: cuánto más baja se ajusta la calefacción (o más alta la refrigeración) durante este periodo. Por defecto 2,2 °C (4 °F)."
         }
       },
@@ -1299,7 +1299,8 @@
     "schedule_during_period": {
       "options": {
         "normal": "Normal",
-        "lower": "Reducir"
+        "lower": "Reducir",
+        "off": "Apagado"
       }
     },
     "away_strategy": {

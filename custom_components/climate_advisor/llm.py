@@ -70,7 +70,7 @@ from .room_steering_live import STEERING_REASONS
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
-from .scheduler import schedule_from_dict, schedule_limit_warnings
+from .scheduler import DURING_OFF, schedule_from_dict, schedule_limit_warnings
 from .setpoint_combinations import SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
 from .source_router import normalize_backup_takeover, second_source_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
@@ -757,14 +757,16 @@ def _safety_limits(config: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
-    """Issue #1984 (part B): while a high-cost period whose schedule says Lower changes the band, what it does
-    (``during``), until when, and the heating (cooling) temperature it holds (the zone's unit). None otherwise."""
+    """Issue #1984 (parts B and C): while a high-cost period whose schedule says Lower (or Off) changes the band, what
+    it does (``during``), until when, and the heating (cooling) temperature it holds (the zone's unit; for Off the safe
+    temperature heating or cooling is off to). None otherwise."""
     try:
         peak = coordinator._tou_peak_now()
         if not getattr(peak, "adjusts", False):
             return None
         mode = getattr(getattr(coordinator, "_current_classification", None), "hvac_mode", None)
-        edge = coordinator._tou_peak_lowered_edge(mode) if mode in ("heat", "cool") else None
+        reader = coordinator._tou_peak_off_edge if peak.during == DURING_OFF else coordinator._tou_peak_lowered_edge
+        edge = reader(mode) if mode in ("heat", "cool") else None
     except Exception:  # noqa: BLE001 - a description never fails on one field
         return None
     if edge is None:

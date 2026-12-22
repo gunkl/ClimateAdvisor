@@ -396,5 +396,6 @@
   "settings.tou_during_period": "W trakcie okresu",
   "settings.tou_during.normal": "Normalnie",
   "settings.tou_during.lower": "Obniż",
-  "settings.tou_lower_by": "Obniż o"
+  "settings.tou_lower_by": "Obniż o",
+  "settings.tou_during.off": "Wyłączone"
 }

@@ -535,7 +535,7 @@
           "condition_entity": "Facoltativo. La pianificazione vale solo mentre questo sensore binario, input boolean o interruttore è attivo (ad esempio un helper per l'alta stagione). Lascia vuoto per applicarla sempre. Se l'entità manca o non è disponibile, la pianificazione vale comunque.",
           "preheat_max": "Facoltativo. Nei giorni di riscaldamento Climate Advisor preriscalda prima di questo periodo, fino al limite superiore del tuo intervallo di comfort. Imposta una temperatura per fermarti prima. Se è pari o inferiore alla tua temperatura di riscaldamento comfort, non c’è preriscaldamento. Lascia vuoto per nessun limite.",
           "precool_min": "Facoltativo. Nei giorni di raffrescamento Climate Advisor preraffredda prima di questo periodo, fino al limite inferiore del tuo intervallo di comfort. Imposta una temperatura per fermarti prima. Se è pari o superiore alla tua temperatura di raffrescamento comfort, non c’è preraffreddamento. Lascia vuoto per nessun limite.",
-          "during_period": "Cosa succede durante questo periodo a tariffa alta. Normale: il solito intervallo di comfort. Abbassa: il riscaldamento viene impostato più basso (il raffrescamento più alto) del valore qui sotto per tutto il periodo, mai oltre la temperatura di sicurezza minima (massima); l'intervallo normale torna alla fine del periodo.",
+          "during_period": "Cosa succede durante questo periodo a tariffa alta. Normale: il solito intervallo di comfort. Abbassa: il riscaldamento viene impostato più basso (il raffrescamento più alto) del valore qui sotto per tutto il periodo, mai oltre la temperatura di sicurezza minima (massima); l'intervallo normale torna alla fine del periodo. Spento: il riscaldamento resta spento fino alla temperatura minima sicura (il raffrescamento fino alla massima; se non impostate, le temperature di vacanza), dove è il termostato stesso a scaldare o raffreddare, fino alla fine del periodo.",
           "lower_by_f": "Usato solo se Durante il periodo è Abbassa: di quanto il riscaldamento viene abbassato (o il raffrescamento alzato) in questo periodo. Predefinito 2,2 °C (4 °F)."
         }
       },
@@ -1299,7 +1299,8 @@
     "schedule_during_period": {
       "options": {
         "normal": "Normale",
-        "lower": "Abbassa"
+        "lower": "Abbassa",
+        "off": "Spento"
       }
     },
     "away_strategy": {

@@ -203,5 +203,11 @@
   "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: 피크 시간대가 끝나 난방을 {edge}(으)로 되돌립니다.",
   "timeline.step_short.setpoint_change.tou_peak_heat_end": "피크 시간대가 끝나 난방을 {edge}(으)로 되돌립니다.",
   "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: 피크 시간대가 끝나 냉방을 {edge}(으)로 되돌립니다.",
-  "timeline.step_short.setpoint_change.tou_peak_cool_end": "피크 시간대가 끝나 냉방을 {edge}(으)로 되돌립니다."
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "피크 시간대가 끝나 냉방을 {edge}(으)로 되돌립니다.",
+  "timeline.step.setpoint_change.tou_peak_off_heat_start": "{t}: 피크 시간대라서 {end}까지 난방을 끕니다(최저 {edge}).",
+  "timeline.step_short.setpoint_change.tou_peak_off_heat_start": "피크 시간대라서 {end}까지 난방을 끕니다(최저 {edge}).",
+  "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: 피크 시간대라서 {end}까지 냉방을 끕니다(최고 {edge}).",
+  "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "피크 시간대라서 {end}까지 냉방을 끕니다(최고 {edge}).",
+  "timeline.next_automation.tou_peak_off_start.heat": "고요금 시간대 시작 — {temp}까지 난방 끔",
+  "timeline.next_automation.tou_peak_off_start.cool": "고요금 시간대 시작 — {temp}까지 냉방 끔"
 }

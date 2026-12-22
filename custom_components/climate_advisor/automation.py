@@ -256,6 +256,7 @@ from .economizer_lifecycle import (
 )
 from .engine_inputs import (
     DURING_LOWER,
+    DURING_OFF,
     EMPTY_ENGINE_INPUTS,
     TOU_PEAK_NONE,
     EngineFacts,
@@ -403,6 +404,7 @@ from .rooms import BEDROOM_SENSOR_STEER_ID, bedroom_room_id, stored_rooms
 from .safety_hold import (
     FAMILY_MODES,
     HOLD_AWAY_OFF,
+    HOLD_PEAK_OFF,
     SafetyHold,
     away_off_hold,
     away_off_source_modes,
@@ -410,6 +412,7 @@ from .safety_hold import (
     held_active_edge,
     held_edges,
     merge_holds,
+    peak_off_hold,
 )
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
 from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, clamp_to_safety, safety_limits, vacation_edges
@@ -1140,6 +1143,9 @@ BAND_CONTEXT_SAFETY_HOLD = "safety_hold"
 # Issue #1984 (part B): a home / guest band lowered (heating) or raised (cooling) for a high-cost period whose schedule
 # says "Lower". A Heat/Cool Threshold ``context`` value, so a one-way name (automations may read it).
 BAND_CONTEXT_TOU_PEAK_LOWER = "tou_peak_lower"
+# Issue #1984 (part C): a band held at the lowest (heating day) or highest (cooling day) safe temperature for a
+# high-cost period whose schedule says "Off" (``safety_hold.HOLD_PEAK_OFF``). A one-way name, like the one above.
+BAND_CONTEXT_TOU_PEAK_OFF = "tou_peak_off"
 BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_PREFER_SAVINGS,
@@ -1149,7 +1155,10 @@ BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_TOU_EXPANSION,
     BAND_CONTEXT_SAFETY_HOLD,
     BAND_CONTEXT_TOU_PEAK_LOWER,
+    BAND_CONTEXT_TOU_PEAK_OFF,
 )
+# Issue #1984: the contexts of a band a high-cost period changed (Lower, Off).
+TOU_PEAK_BAND_CONTEXTS: frozenset[str] = frozenset({BAND_CONTEXT_TOU_PEAK_LOWER, BAND_CONTEXT_TOU_PEAK_OFF})
 
 
 # Issue #1872: how long heating runs are kept (the start guard reads 3 h) and how many at most.
@@ -1184,6 +1193,32 @@ def awake_comfort_edges(config: dict, *, aggressive_savings: bool) -> tuple[floa
     return comfort_heat - margin, comfort_cool + margin
 
 
+def tou_peak_off_hold(
+    floor_f: float, ceiling_f: float, peak: TouPeak, *, day_mode: str | None, config: dict
+) -> SafetyHold | None:
+    """The hold a high-cost period set to Off puts on the band ``[floor_f, ceiling_f]`` (Issue #1984, part C; pure).
+
+    Occupant view: during a period set to Off the thermostat is set to heat at the lowest safe temperature on a heating
+    day (to cool at the highest on a cooling day), so heating (cooling) stays off unless the house gets that far, and
+    the thermostat itself guards it even with Wi-Fi or Home Assistant down. Any occupancy: Away and Vacation are held
+    too, but only when the safe temperature is further out than their (widened) edge; otherwise nothing changes.
+
+    ``safety_hold.peak_off_hold`` names the edge (the day's direction only); this returns it only when it moves that
+    edge (``held_edges`` never moves an edge inward, so Off never makes the house warmer, or cooler in summer, than it
+    would be anyway). None: not an Off period, a day with no heating or cooling direction, or nothing to hold. The
+    safe temperatures are ``setpoint_combinations.safety_limits()`` (the occupant's, else the Vacation temperatures).
+    """
+    if peak.during != DURING_OFF:
+        return None
+    hold = peak_off_hold(day_mode)
+    if hold is None:
+        return None
+    limits = safety_limits(config)
+    if held_edges(floor_f, ceiling_f, hold, (limits.low_f, limits.high_f)) == (float(floor_f), float(ceiling_f)):
+        return None
+    return hold
+
+
 def apply_tou_peak(
     band: ComfortBand, peak: TouPeak, *, day_mode: str | None, occupancy_mode: str, config: dict
 ) -> ComfortBand:
@@ -1199,7 +1234,25 @@ def apply_tou_peak(
     ``setpoint_combinations.safety_limits()`` (the occupant's lowest / highest safe temperature, else the Vacation
     temperatures; never the Away ones); ``select_comfort_band()`` then runs the one safety clamp
     (``clamp_band_to_safety``) on the result, as on every band.
+
+    Off (part C): the edge of the day's direction held at the safe temperature (``tou_peak_off_hold``), any occupancy,
+    context ``tou_peak_off``. ``select_comfort_band()`` applies Off through its safety-hold branch (so it merges with a
+    thermostat set to Off while nobody is home); this branch gives the chart the same numbers.
     """
+    if peak.during == DURING_OFF:
+        hold = tou_peak_off_hold(band.floor, band.ceiling, peak, day_mode=day_mode, config=config)
+        if hold is None:
+            return band
+        _limits = safety_limits(config)
+        floor, ceiling = held_edges(band.floor, band.ceiling, hold, (_limits.low_f, _limits.high_f))
+        return replace(
+            band,
+            floor=floor,
+            ceiling=ceiling,
+            active=held_active_edge(hold, day_mode, band.active),
+            reason=_tou_peak_off_reason(day_mode, floor, ceiling, config),
+            context=BAND_CONTEXT_TOU_PEAK_OFF,
+        )
     if (
         peak.during != DURING_LOWER
         or day_mode not in ("heat", "cool")
@@ -1232,6 +1285,17 @@ def apply_tou_peak(
         active="floor" if day_mode == "heat" else "ceiling",
         reason=reason,
         context=BAND_CONTEXT_TOU_PEAK_LOWER,
+    )
+
+
+def _tou_peak_off_reason(day_mode: str | None, floor: float, ceiling: float, config: dict) -> Any:
+    """The band reason of a high-cost period set to Off (Issue #1984, part C)."""
+    _unit = config.get("temp_unit", "fahrenheit")
+    return _R(
+        "reason_tou_peak_off",
+        mode=str(day_mode or ""),
+        floor=_band_num(floor, _unit),
+        ceiling=_band_num(ceiling, _unit),
     )
 
 
@@ -1291,7 +1355,9 @@ def select_comfort_band(
     ``tou_peak`` (Issue #1984, part B; default none): the high-cost period IN FORCE for the band asked about, with
     its schedule's "during the period" choice. Applied (``apply_tou_peak``) after the #899 widening and before the
     safety clamp; Home / Guest only, awake or asleep. The caller passes it only inside the period
-    (``resolve_active_band`` checks ``TouPeak.covers``).
+    (``resolve_active_band`` checks ``TouPeak.covers``). Part C: a period set to Off becomes a safety hold of the
+    day's edge (``tou_peak_off_hold``, any occupancy, only when it moves the edge), merged with ``safety_hold`` and
+    applied by the same branch; a hold that is only the period's is labelled ``tou_peak_off``.
     """
     setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
     setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
@@ -1335,11 +1401,32 @@ def select_comfort_band(
         context = ctx
 
     _unit = config.get("temp_unit", "fahrenheit")
+    # Issue #1984 (part C): a high-cost period set to Off holds the day's edge at the safe temperature, through the
+    # same hold as a thermostat set to Off while nobody is home (merged with it when both are in force).
+    _peak_hold = (
+        tou_peak_off_hold(floor, ceiling, tou_peak, day_mode=classification.hvac_mode, config=config)
+        if tou_peak.adjusts
+        else None
+    )
+    if _peak_hold is not None:
+        safety_hold = _peak_hold.merge(safety_hold)
     if safety_hold is not None and safety_hold.any:
         # Issue #1985: the hold replaces the (widened) edge; the reason names the held band.
         _limits = safety_limits(config)
         floor, ceiling = held_edges(floor, ceiling, safety_hold, (_limits.low_f, _limits.high_f))
         active = held_active_edge(safety_hold, classification.hvac_mode, active)
+        if safety_hold.reasons == (HOLD_PEAK_OFF,):
+            # Issue #1984: only the high-cost period holds it
+            return clamp_band_to_safety(
+                ComfortBand(
+                    floor=floor,
+                    ceiling=ceiling,
+                    active=active,
+                    reason=_tou_peak_off_reason(classification.hvac_mode, floor, ceiling, config),
+                    context=BAND_CONTEXT_TOU_PEAK_OFF,
+                ),
+                config,
+            )
         return clamp_band_to_safety(
             ComfortBand(
                 floor=floor,
@@ -1805,7 +1892,7 @@ def hold_band_label_msg(band: ComfortBand, occupancy_mode: str) -> i18n.Msg:
     ctx = getattr(band, "context", "")
     if ctx == BAND_CONTEXT_SAFETY_HOLD:
         return i18n.Msg("status.hold.band_safety")  # Issue #1985
-    if ctx == BAND_CONTEXT_TOU_PEAK_LOWER:
+    if ctx in TOU_PEAK_BAND_CONTEXTS:
         return i18n.Msg("status.hold.band_tou_peak")  # Issue #1984: the band lowered for a high-cost period
     if ctx == BAND_CONTEXT_VACATION or (ctx == BAND_CONTEXT_TOU_EXPANSION and occupancy_mode == OCCUPANCY_VACATION):
         return i18n.Msg("status.hold.band_vacation")
@@ -1890,13 +1977,25 @@ def hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = 
 def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = False) -> i18n.Msg | None:
     """The sentence every surface quotes while a thermostat set to Off while nobody is home is held at the safety
     limits instead (Issue #1985), or None: 'Heating held at the safety minimum, 50°F, while nobody is home' (cooling,
-    both). Only without a bank or a fire hold (those own the sentence then); #1984 adds its own high-cost variants."""
+    both). Only without a bank or a fire hold (those own the sentence then).
+
+    Issue #1984 (part C): a hold that is only a high-cost period's set to Off has its own variant, worded by the edge
+    the thermostat is armed on: 'Heating off for the high-cost period, down to the lowest safe temperature, 61°F'
+    (cooling: up to the highest)."""
     if hold is None or hold.bank is not None or hold.fireplace:
         return None
     held = hold.safety_hold
-    if held is None or not held.any or HOLD_AWAY_OFF not in held.reasons:
+    if held is None or not held.any:
         return None
     band = hold.band
+    if HOLD_AWAY_OFF not in held.reasons:
+        if HOLD_PEAK_OFF not in held.reasons:
+            return None
+        if band.active == "ceiling":
+            key = "status.hold.peak_off_cool_lc" if lowercase else "status.hold.peak_off_cool"
+            return i18n.Msg(key, cool=i18n.Temp(band.ceiling, unit))
+        key = "status.hold.peak_off_heat_lc" if lowercase else "status.hold.peak_off_heat"
+        return i18n.Msg(key, heat=i18n.Temp(band.floor, unit))
     if held.heat and held.cool:
         key = "status.hold.safety_both_lc" if lowercase else "status.hold.safety_both"
         return i18n.Msg(key, range=_hold_band_range_msg(band, unit))
@@ -3016,31 +3115,53 @@ class AutomationEngine:
 
     def safety_hold_now(self, now: datetime | None = None) -> SafetyHold | None:
         """The edges held at the zone's safety limits right now (Issue #1985; section S of the #1985 plan): the
-        "When away" hold merged with #1984's peak-hours hold (``_peak_off_hold``, None until #1984). None: no hold
-        (every band byte-identical). Read-only; never raises."""
-        del now  # the away hold follows the live occupancy; #1984's hold reads the clock
+        "When away" hold merged with #1984's high-cost period set to Off (``_peak_off_hold``). None: no hold (every
+        band byte-identical). Read-only; never raises."""
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
         try:
-            away = self._away_off_hold_for(getattr(self, "_occupancy_mode", OCCUPANCY_HOME), planned=False)
+            away = self._away_off_hold_for(occ, planned=False)  # the away hold follows the live occupancy
         except Exception:  # noqa: BLE001 - a display / band read must never break
             _LOGGER.debug("Away off: hold read failed", exc_info=True)
             away = None
-        return merge_holds((away, self._peak_off_hold()))
+        return merge_holds((away, self._peak_off_hold(now, occ)))
 
     def planned_safety_hold(self, occupancy_mode: str, at: datetime | None = None) -> SafetyHold | None:
         """The same answer for a future instant ``at`` in ``occupancy_mode`` (the plan, the chart, the band after a
         time-of-use bank), from the settings and today's thermostats (the away timer is not waited for). Read-only;
         never raises."""
-        del at
         try:
             away = self._away_off_hold_for(occupancy_mode, planned=True)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Away off: planned hold read failed", exc_info=True)
             away = None
-        return merge_holds((away, self._peak_off_hold()))
+        return merge_holds((away, self._peak_off_hold(at, occupancy_mode)))
 
-    def _peak_off_hold(self) -> SafetyHold | None:
-        """#1984's peak-hours hold (``safety_hold.HOLD_PEAK_OFF``); None until #1984 fills it in."""
-        return None
+    def _peak_off_hold(self, at: datetime | None = None, occupancy_mode: str | None = None) -> SafetyHold | None:
+        """The hold of a high-cost period set to Off in force at ``at`` (default now; Issue #1984, part C;
+        ``safety_hold.HOLD_PEAK_OFF``): the day's edge at the safe temperature, when it moves the band that would be
+        in force without it (``tou_peak_off_hold``; the band from ``resolve_active_band`` with no hold and no period).
+        The period is the one passed in for this decision (``_active_tou_peak``), so a later period is read by the
+        band resolvers from their own ``tou_peak``. None outside an Off period. Read-only; never raises."""
+        try:
+            peak = self._active_tou_peak(at)
+            c = getattr(self, "_current_classification", None)
+            if peak.during != DURING_OFF or c is None:
+                return None
+            when = at or dt_util.now()
+            occ = str(occupancy_mode or getattr(self, "_occupancy_mode", OCCUPANCY_HOME))
+            away = occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
+            base = resolve_active_band(
+                c,
+                self.config,
+                occupancy_mode=occ,
+                now=when,
+                tou_expansion_f=self._active_tou_av_window().expansion_f if away else 0.0,
+                stopped_early=self.stop_early_active(when) is True,
+            )
+            return tou_peak_off_hold(base.floor, base.ceiling, peak, day_mode=c.hvac_mode, config=self.config)
+        except Exception:  # noqa: BLE001 - a band read must never break
+            _LOGGER.debug("TOU period Off: hold read failed", exc_info=True)
+            return None
 
     def away_off_roles(self, occupancy_mode: str | None = None) -> list[str]:
         """The thermostats set to Off now, as roles (``main`` / ``second``, never entity ids), while in force."""

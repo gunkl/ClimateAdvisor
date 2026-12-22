@@ -8,7 +8,8 @@ An open door or window still turns heating off (owner rule 3; the safety minimum
 Two pieces:
 
 * :class:`SafetyHold` -- which band edges are held at the safety limits and why (``HOLD_AWAY_OFF`` here,
-  ``HOLD_PEAK_OFF`` for #1984). ``select_comfort_band(..., safety_hold=...)`` applies it last
+  ``HOLD_PEAK_OFF`` for #1984's high-cost period set to Off, :func:`peak_off_hold`).
+  ``select_comfort_band(..., safety_hold=...)`` applies it last
   (:func:`held_edges`, :func:`held_active_edge`); ``None`` is a no-op, so every band is byte-identical without it.
 * the #1985 "When away" policy: each thermostat's choice (:func:`away_strategy`), whether Off is in force for the
   occupancy (:func:`off_while`), which thermostats are Off (:func:`away_off_sources`), the families each Off one is
@@ -48,6 +49,7 @@ __all__ = [
     "held_active_edge",
     "held_edges",
     "off_while",
+    "peak_off_hold",
 ]
 
 #: Issue #1984: the hold reason of the peak-hours Off (``_peak_off_hold``); reasons are listed in this order.
@@ -105,6 +107,18 @@ class SafetyHold:
             sorted(r for r in reasons if r not in _REASON_ORDER)
         )
         return SafetyHold(heat=self.heat or other.heat, cool=self.cool or other.cool, reasons=ordered)
+
+
+def peak_off_hold(day_mode: str | None) -> SafetyHold | None:
+    """The edge a high-cost period set to Off holds (Issue #1984, part C): on a heating day the floor (heating off down
+    to the lowest safe temperature), on a cooling day the ceiling (cooling off up to the highest). Only the day's own
+    direction, so the active family stays the day's (no switch to cooling at the highest safe temperature on a
+    heating day). None on a day with no heating or cooling direction (as Lower and the bank: nothing changes)."""
+    if day_mode == "heat":
+        return SafetyHold(heat=True, reasons=(HOLD_PEAK_OFF,))
+    if day_mode == "cool":
+        return SafetyHold(cool=True, reasons=(HOLD_PEAK_OFF,))
+    return None
 
 
 def merge_holds(holds: Iterable[SafetyHold | None]) -> SafetyHold | None:

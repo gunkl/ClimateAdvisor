@@ -396,5 +396,6 @@
   "settings.tou_during_period": "Во время периода",
   "settings.tou_during.normal": "Обычно",
   "settings.tou_during.lower": "Снизить",
-  "settings.tou_lower_by": "Снизить на"
+  "settings.tou_lower_by": "Снизить на",
+  "settings.tou_during.off": "Выключено"
 }

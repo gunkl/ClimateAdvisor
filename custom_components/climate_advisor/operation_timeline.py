@@ -362,6 +362,22 @@ SENTENCES: dict[str, Sentence] = dict(
             "the lowered band is select_comfort_band(tou_peak), the same call the engine makes in the period (#1984)",
         ),
         _s(
+            "setpoint_change.tou_peak_off_heat_start",
+            "{t}: high-cost period, CA turns heating off down to {edge} until {end}.",
+            {"t": "time", "edge": "temp", "end": "time"},
+            "the schedule's 'during the period' choice (scheduler.peak_windows) + the band then in force",
+            "at home or as a guest, on a heating day, for a schedule set to Off; {edge} = the lowest safe temperature",
+            "the held band is select_comfort_band(tou_peak), the safety hold the engine arms in the period (#1984)",
+        ),
+        _s(
+            "setpoint_change.tou_peak_off_cool_start",
+            "{t}: high-cost period, CA turns cooling off up to {edge} until {end}.",
+            {"t": "time", "edge": "temp", "end": "time"},
+            "the schedule's 'during the period' choice (scheduler.peak_windows) + the band then in force",
+            "at home or as a guest, on a cooling day, for a schedule set to Off; {edge} = the highest safe temperature",
+            "the held band is select_comfort_band(tou_peak), the safety hold the engine arms in the period (#1984)",
+        ),
+        _s(
             "setpoint_change.tou_peak_cool_end",
             "{t}: the high-cost period ends, CA sets cooling back to {edge}.",
             {"t": "time", "edge": "temp"},
@@ -2760,21 +2776,27 @@ def build_timeline(
     # Issue #1984 (part B): a "Lower" high-cost period at home lowers heating (raises cooling) for its hours.
     # Data-driven: a step only where the engine's own band (``band_at``) carries the lowered context, so a period
     # that changes nothing (Away, an off day, a band already at the safety limit) has none. The start drops once
-    # behind; the end stays while ahead.
+    # behind; the end stays while ahead. Part C: a period set to Off (context ``tou_peak_off``, the edge held at the
+    # safe temperature) gets its own start step; the end step is shared.
     for peak_start, peak_end in snap.tou_peaks:
         if peak_end <= now or peak_end <= peak_start:
             continue
         pseg = index.at(max(peak_start, now))
-        if pseg is None or pseg.context != "tou_peak_lower" or pseg.occupancy not in ("home", "guest"):
+        if (
+            pseg is None
+            or pseg.context not in ("tou_peak_lower", "tou_peak_off")
+            or pseg.occupancy not in ("home", "guest")
+        ):
             continue
         side = "ceiling" if pseg.mode == "cool" else "floor"
         fam = "cool" if side == "ceiling" else "heat"
         lowered = pseg.ceiling if side == "ceiling" else pseg.floor
+        kind = "off_" if pseg.context == "tou_peak_off" else ""
         if peak_start > now:
             add(
                 peak_start,
                 StepKind.SETPOINT_CHANGE,
-                f"setpoint_change.tou_peak_{fam}_start",
+                f"setpoint_change.tou_peak_{kind}{fam}_start",
                 "medium",
                 {"t": peak_start, "edge": lowered, "end": peak_end},
                 target_f=lowered,
@@ -3302,6 +3324,8 @@ _LIVE_REASONS = frozenset(
         "setpoint_change.tou_peak_heat_end",
         "setpoint_change.tou_peak_cool_start",
         "setpoint_change.tou_peak_cool_end",
+        "setpoint_change.tou_peak_off_heat_start",  # Issue #1984 (part C): a period set to Off
+        "setpoint_change.tou_peak_off_cool_start",
     }
 )
 

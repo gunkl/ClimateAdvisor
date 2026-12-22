@@ -396,5 +396,6 @@
   "settings.tou_during_period": "Durante el periodo",
   "settings.tou_during.normal": "Normal",
   "settings.tou_during.lower": "Reducir",
-  "settings.tou_lower_by": "Reducir en"
+  "settings.tou_lower_by": "Reducir en",
+  "settings.tou_during.off": "Apagado"
 }

@@ -302,5 +302,10 @@
   "status.hold.away_off_sources_lc": "家中無人期間 {sources} 關閉；{others} 維持{label} {range}",
   "status.auto.away_off_outage": "{source} 無回應 — {other} 設為離家時關閉，僅在室溫{side, select, heat {低於 {low}} cool {高於 {high}} other {低於 {low} 或高於 {high}}}時才啟動",
   "status.hold.band_tou_peak": "高價時段範圍",
-  "status.auto.tou_high_cost_lower": "高價時段進行中{ends} — {mode, select, cool {冷氣調高到 {temp}} other {暖氣調低到 {temp}}}"
+  "status.auto.tou_high_cost_lower": "高價時段進行中{ends} — {mode, select, cool {冷氣調高到 {temp}} other {暖氣調低到 {temp}}}",
+  "status.auto.tou_high_cost_off": "高價時段進行中{ends} — {mode, select, cool {冷氣關閉，直到 {temp}} other {暖氣關閉，直到 {temp}}}",
+  "status.hold.peak_off_heat": "高價時段內暖氣關閉，直到最低安全溫度 {heat}",
+  "status.hold.peak_off_heat_lc": "高價時段內暖氣關閉，直到最低安全溫度 {heat}",
+  "status.hold.peak_off_cool": "高價時段內冷氣關閉，直到最高安全溫度 {cool}",
+  "status.hold.peak_off_cool_lc": "高價時段內冷氣關閉，直到最高安全溫度 {cool}"
 }

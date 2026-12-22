@@ -302,5 +302,10 @@
   "status.hold.away_off_sources_lc": "Evde kimse yokken {sources} kapalı; {others} {label} {range} değerini koruyor",
   "status.auto.away_off_outage": "{source} yanıt vermiyor — {other} evde kimse yokken Kapalı olarak ayarlı ve yalnızca oda {side, select, heat {{low} altına düşmedikçe} cool {{high} üstüne çıkmadıkça} other {{low} altına düşmedikçe veya {high} üstüne çıkmadıkça}} giderse çalışır",
   "status.hold.band_tou_peak": "yüksek tarifeli dönem aralığı",
-  "status.auto.tou_high_cost_lower": "yüksek tarifeli dönem etkin{ends} — {mode, select, cool {soğutma {temp} değerine yükseltildi} other {ısıtma {temp} değerine düşürüldü}}"
+  "status.auto.tou_high_cost_lower": "yüksek tarifeli dönem etkin{ends} — {mode, select, cool {soğutma {temp} değerine yükseltildi} other {ısıtma {temp} değerine düşürüldü}}",
+  "status.auto.tou_high_cost_off": "yüksek tarifeli dönem etkin{ends} — {mode, select, cool {soğutma {temp} değerine kadar kapalı} other {ısıtma {temp} değerine kadar kapalı}}",
+  "status.hold.peak_off_heat": "Yüksek tarifeli dönemde ısıtma en düşük güvenli sıcaklığa, {heat}, kadar kapalı",
+  "status.hold.peak_off_heat_lc": "yüksek tarifeli dönemde ısıtma en düşük güvenli sıcaklığa, {heat}, kadar kapalı",
+  "status.hold.peak_off_cool": "Yüksek tarifeli dönemde soğutma en yüksek güvenli sıcaklığa, {cool}, kadar kapalı",
+  "status.hold.peak_off_cool_lc": "yüksek tarifeli dönemde soğutma en yüksek güvenli sıcaklığa, {cool}, kadar kapalı"
 }

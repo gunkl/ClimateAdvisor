@@ -396,5 +396,6 @@
   "settings.tou_during_period": "时段内",
   "settings.tou_during.normal": "正常",
   "settings.tou_during.lower": "调低",
-  "settings.tou_lower_by": "调低幅度"
+  "settings.tou_lower_by": "调低幅度",
+  "settings.tou_during.off": "关闭"
 }

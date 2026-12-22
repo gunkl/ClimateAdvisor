@@ -4,7 +4,7 @@ Occupant view: comfort 68-75 °F on a heating day, a 14:00-19:00 high-cost perio
 period: Lower", "Lower by 4 °F". From 14:00 heating is set to 64 °F, never below the lowest safe temperature (when none
 is set, the Vacation heating temperature; never the Away one), and at 19:00 it goes back to 68 °F on time. Status, the
 plan, Next Automation, the chart and the assistant say so. Normal (the default, every schedule saved before) changes
-nothing. Away / Vacation are unchanged (their band is already widened for the period). Off is part C.
+nothing. Away / Vacation are unchanged (their band is already widened for the period). Off: test_tou_peak_1984c.py.
 """
 
 from __future__ import annotations
@@ -90,11 +90,11 @@ class TestStorage:
         assert schedule_to_dict(_s(during_period="lower")) == LOWER  # the default amount is not stored
 
     def test_unknown_choice_reads_normal_and_the_amount_is_clamped(self):
-        assert _s(during_period="off").during_period == DURING_NORMAL  # Off is part C: not offered yet
+        assert _s(during_period="later_choice").during_period == DURING_NORMAL  # a later build's choice
         assert _s(during_period="lower", lower_by_f=50).lower_by_f == 10.0
         assert _s(during_period="lower", lower_by_f=0.1).lower_by_f == 1.0
         assert _s(during_period="lower", lower_by_f="junk").lower_by_f == LOWER_BY_DEFAULT_F
-        assert DURING_PERIOD_VALUES == ("normal", "lower")
+        assert DURING_PERIOD_VALUES == ("normal", "lower", "off")  # Off: part C
 
 
 # ── The period in force (scheduler) ──────────────────────────────────────────────────────────────────────────────

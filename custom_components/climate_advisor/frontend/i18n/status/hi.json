@@ -302,5 +302,10 @@
   "status.hold.away_off_sources_lc": "घर पर कोई न होने तक {sources} बंद; {others} {label} {range} बनाए रखता है",
   "status.auto.away_off_outage": "{source} जवाब नहीं दे रहा — {other} घर पर कोई न होने तक बंद पर सेट है और कमरा {side, select, heat {{low} से नीचे न जाए} cool {{high} से ऊपर न जाए} other {{low} से नीचे या {high} से ऊपर न जाए}} जाने पर ही चालू होगा",
   "status.hold.band_tou_peak": "उच्च-दर अवधि की सीमा",
-  "status.auto.tou_high_cost_lower": "उच्च-दर अवधि सक्रिय{ends} — {mode, select, cool {कूलिंग {temp} तक बढ़ाई} other {हीटिंग {temp} तक घटाई}}"
+  "status.auto.tou_high_cost_lower": "उच्च-दर अवधि सक्रिय{ends} — {mode, select, cool {कूलिंग {temp} तक बढ़ाई} other {हीटिंग {temp} तक घटाई}}",
+  "status.auto.tou_high_cost_off": "उच्च-दर अवधि सक्रिय{ends} — {mode, select, cool {कूलिंग {temp} तक बंद} other {हीटिंग {temp} तक बंद}}",
+  "status.hold.peak_off_heat": "उच्च-दर अवधि में हीटिंग न्यूनतम सुरक्षित तापमान, {heat}, तक बंद है",
+  "status.hold.peak_off_heat_lc": "उच्च-दर अवधि में हीटिंग न्यूनतम सुरक्षित तापमान, {heat}, तक बंद है",
+  "status.hold.peak_off_cool": "उच्च-दर अवधि में कूलिंग अधिकतम सुरक्षित तापमान, {cool}, तक बंद है",
+  "status.hold.peak_off_cool_lc": "उच्च-दर अवधि में कूलिंग अधिकतम सुरक्षित तापमान, {cool}, तक बंद है"
 }

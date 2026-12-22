@@ -3445,7 +3445,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             state = self.hass.states.get(entity)
             if state is None or is_unavailable_state(state.state):
                 continue
-            value = (state.attributes or {}).get("current_temperature")
+            value = state.attributes.get("current_temperature") if state.attributes else None
             if isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(float(value)):
                 return float(value)
         return None

@@ -37,6 +37,18 @@ import custom_components.climate_advisor.automation as _auto_mod  # noqa: E402
 _REAL_NOW = datetime.datetime(2026, 6, 17, 14, 0, 0, tzinfo=datetime.UTC)
 
 
+def _local_iso(*wall: int) -> str:
+    """Issue #1982: this wall-clock time in the household's zone (Home Assistant's, the matrix's CA_TEST_HA_TZ), as the
+    row should show it."""
+    return datetime.datetime(*wall, tzinfo=_act_mod.dt_util.DEFAULT_TIME_ZONE).isoformat()
+
+
+def _stored_utc(*wall: int) -> str:
+    """Issue #1982: the same instant as the event payload stores it (UTC, #1199), so a row that forgot to convert to
+    local time would show a different wall clock in every zone but UTC."""
+    return datetime.datetime.fromisoformat(_local_iso(*wall)).astimezone(datetime.UTC).isoformat()
+
+
 def _make_event(
     event_type: str,
     hours_ago: float = 1.0,
@@ -1179,6 +1191,7 @@ class TestFanOwnershipAnnotations:
         )
         assert "user turned off" not in ev.lower()
 
+    @pytest.mark.tz_sensitive
     def test_fan_cancel_renderer_manual_origin_carryforward_wording_1205(self):
         """Issue #1205: the label says a person turned the fan off AND that it is now held off, per origin kind."""
         render = _act_mod.EVENT_RENDERERS["fan_cancel"]
@@ -1186,7 +1199,7 @@ class TestFanOwnershipAnnotations:
             {
                 "trigger": "manual_origin_carryforward",
                 "manual_origin_kind": "takeover",
-                "manual_origin_started": "2026-11-01T14:05:00+00:00",
+                "manual_origin_started": _stored_utc(2026, 11, 1, 14, 5),
             },
             "fahrenheit",
         )
@@ -1198,7 +1211,7 @@ class TestFanOwnershipAnnotations:
             {
                 "trigger": "manual_origin_carryforward",
                 "manual_origin_kind": "restart",
-                "manual_origin_started": "2026-11-01T14:05:00+00:00",
+                "manual_origin_started": _stored_utc(2026, 11, 1, 14, 5),
             },
             "fahrenheit",
         )
@@ -1306,14 +1319,16 @@ class TestStuckGraceRecoveredRenderer:
     are different failure shapes and must not share a misleading "(expired ...)" label.
     """
 
+    @pytest.mark.tz_sensitive
     def test_original_issue_321_shape_unchanged(self):
         """No `reason` key (the pre-existing Issue #321 call site) → original 'expired' wording."""
+        grace_end = _local_iso(2026, 6, 12, 13, 0)
         ev, st = _act_mod.EVENT_RENDERERS["stuck_grace_recovered"](
-            {"grace_end_time": "2026-06-12T13:00:00+00:00"},
+            {"grace_end_time": _stored_utc(2026, 6, 12, 13, 0)},
             "fahrenheit",
         )
         assert "expired" in ev
-        assert "2026-06-12T13:00:00+00:00" in ev
+        assert grace_end in ev
         assert st == ""
 
     def test_grace_without_override_shape(self):
@@ -2001,12 +2016,14 @@ class TestIssue913PlainLanguageLabels:
         )
         assert "stuck" not in ev.lower()
 
+    @pytest.mark.tz_sensitive
     def test_stuck_grace_recovered_expired_new_label(self):
+        grace_end = _local_iso(2026, 6, 12, 13, 0)
         ev, _st = self._render(
             "stuck_grace_recovered",
-            {"grace_end_time": "2026-06-12T13:00:00+00:00"},
+            {"grace_end_time": _stored_utc(2026, 6, 12, 13, 0)},
         )
-        assert ev == "Grace period recovered (expired 2026-06-12T13:00:00+00:00)", (
+        assert ev == f"Grace period recovered (expired {grace_end})", (
             f"Issue #913: label must drop 'stuck' and read 'Grace period recovered (expired ...)'. Got: {ev!r}"
         )
         assert "stuck" not in ev.lower()

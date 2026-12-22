@@ -37,7 +37,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import cache
 from types import ModuleType
 from typing import Any
@@ -87,8 +87,17 @@ UNDERFLOOR_TAU_H = 3.0
 TAUS: tuple[float, ...] = (0.25, 0.5, 1.0, 2.0, 3.0, 4.0, 6.0)
 OUTDOORS: tuple[float, ...] = (20.0, 35.0, 50.0)
 SETPOINT_F = 70.0
-#: Aware clock origin (local zone = UTC under the HA stubs); minute 0 is midnight.
-CLOCK0 = datetime(2026, 1, 5, 0, 0, tzinfo=UTC)
+
+
+def clock0() -> datetime:
+    """The aware clock origin: minute 0 is midnight on the household's clock, Home Assistant's zone (UTC unless
+    ``CA_TEST_HA_TZ`` names one, tools/tz_unit_matrix.py). The plant's sun runs on the same clock minutes and
+    production reads the hour of the sun from ``dt_util.as_local(now)``, so both see the same hour in any zone
+    (Issue #1982)."""
+    _production()  # installs the HA stubs, whose dt_util carries Home Assistant's zone
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+    return datetime(2026, 1, 5, 0, 0, tzinfo=dt_util.DEFAULT_TIME_ZONE)
 
 
 def is_underfloor(tau_h: float) -> bool:
@@ -472,11 +481,12 @@ def drop_run(
     cap = early.cap(tau_h) if early is not None else 0.0
     early_at: int | None = None
     rec: list[tuple[float, bool]] = []
+    origin = clock0()
     for t in range(tdrop + 180):
         clock = t + offset
         target = low if t >= tdrop else setpoint
         if early is not None and early_at is None and t < tdrop and t % 5 == 0 and tdrop - t <= cap:
-            now = CLOCK0 + timedelta(minutes=clock)
+            now = origin + timedelta(minutes=clock)
             mins = tl.emitter_stop_early_minutes(
                 scaled,
                 indoor=p.reading,

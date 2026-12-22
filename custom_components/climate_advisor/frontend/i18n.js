@@ -205,6 +205,15 @@
   function time(d, lang) {
     return fmtInstant(d, lang, { hour: 'numeric', minute: '2-digit' }) || BAD;
   }
+  // Issue #1982: a zone-free wall clock ("06:30" / "06:30:00", e.g. a wake-time setting, already in Home Assistant's
+  // zone) in time()'s format and the user's 12/24 h setting, as written: never shifted by timeZone() or the browser's.
+  function wallTime(hhmm, lang) {
+    var m = /^\s*(\d{1,2}):(\d{2})/.exec(hhmm == null ? '' : String(hhmm));
+    if (!m || +m[1] > 23 || +m[2] > 59) return null;
+    var f = dtf(lang, { hour: 'numeric', minute: '2-digit' }, 'UTC');
+    if (!f) return null;
+    try { return f.format(new Date(Date.UTC(2000, 0, 1, +m[1], +m[2]))).replace(/[\u202f\u00a0]/g, ' '); } catch (e) { return null; }
+  }
   // Same zone as time()/date(): hour labels (night-card axis, chart ticks) follow timeZone(), never the browser zone.
   function hour(d, lang) {
     return fmtInstant(d, lang, { hour: 'numeric' }) || String(toDate(d).getUTCHours());
@@ -603,7 +612,7 @@
     esc: esc,
     iso: iso,
     fmt: {
-      number: number, time: time, hour: hour, date: date, dateYear: dateYear, calendarDay: calendarDay, dateTime: dateTime, intl: intl, duration: duration, list: list,
+      number: number, time: time, wallTime: wallTime, hour: hour, date: date, dateYear: dateYear, calendarDay: calendarDay, dateTime: dateTime, intl: intl, duration: duration, list: list,
       temp: temp, tempDelta: tempDelta
     },
     t: function (key, params) { return renderKey(key, params, CAI18N.lang); },

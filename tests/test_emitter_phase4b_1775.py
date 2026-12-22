@@ -18,6 +18,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import operation_timeline as ot
 from custom_components.climate_advisor import prediction_engines as pe
@@ -168,7 +169,9 @@ def test_cooling_acts_on_the_air_at_once_while_the_emitter_state_decays() -> Non
 
 
 # ------------------------------------------------------------------------------- how early the heating may stop
-_AT = datetime(2026, 1, 15, 21, 0, tzinfo=TZ)
+# 21:00 on the household's clock (Home Assistant's zone): the stop's coast is stepped at that hour of the sun, the
+# hour _edge_coast_minutes uses, in every zone of the timezone matrix (Issue #1982).
+_AT = datetime(2026, 1, 15, 21, 0, tzinfo=dt_util.DEFAULT_TIME_ZONE)
 
 
 def _early(
@@ -207,6 +210,7 @@ def _edge_coast_minutes(stepper: HouseStepper, *, indoor: float = 70.0, tol: flo
     return minutes
 
 
+@pytest.mark.tz_sensitive  # Issue #1982: the coast is stepped at 21:00 on the household's clock
 def test_the_stop_comes_a_coast_before_the_drop() -> None:
     stepper = _emitter_stepper(1.0)
     early = _early(stepper)

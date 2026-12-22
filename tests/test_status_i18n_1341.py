@@ -12,11 +12,12 @@ from __future__ import annotations
 import asyncio
 import copy
 import pickle
-from datetime import UTC, datetime
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import api as api_mod
 from custom_components.climate_advisor import i18n
@@ -55,9 +56,12 @@ from custom_components.climate_advisor.status_text import (
 )
 from tests.test_status_sensors import _compute_automation_status, _make_automation_engine
 
-NOW = datetime(2026, 7, 13, 14, 0, tzinfo=UTC)
-PEAK = datetime(2026, 7, 13, 16, 15, tzinfo=UTC)
-PEAK_END = datetime(2026, 7, 13, 21, 0, tzinfo=UTC)
+# Issue #1982: the sentences quote Home Assistant's local clock, so these are wall-clock times in the household's zone
+# (the matrix's CA_TEST_HA_TZ), not UTC.
+HA_TZ = dt_util.DEFAULT_TIME_ZONE
+NOW = datetime(2026, 7, 13, 14, 0, tzinfo=HA_TZ)
+PEAK = datetime(2026, 7, 13, 16, 15, tzinfo=HA_TZ)
+PEAK_END = datetime(2026, 7, 13, 21, 0, tzinfo=HA_TZ)
 
 
 @pytest.fixture
@@ -130,6 +134,7 @@ def _away_hold(*, widened: bool = False) -> CurrentHold:
     return CurrentHold(tou_bank_band(schedule, 77.0, "cool"), schedule, bank, after, OCCUPANCY_AWAY)
 
 
+@pytest.mark.tz_sensitive
 class TestHoldMessages:
     def test_english_is_unchanged(self) -> None:
         assert hold_sentence(_away_hold(), "fahrenheit") == (

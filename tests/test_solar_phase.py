@@ -16,7 +16,9 @@ Test classes:
 from __future__ import annotations
 
 import sys
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
+
+import pytest
 
 # ── HA module stubs ──────────────────────────────────────────────────────────
 if "homeassistant" not in sys.modules:
@@ -29,6 +31,8 @@ if "homeassistant" not in sys.modules:
 # Use try/except so the module imports successfully and pytest can collect all
 # 28 tests. Tests that depend on missing symbols will fail at assertion time,
 # which is the correct TDD starting state.
+from homeassistant.util import dt as dt_util  # noqa: E402
+
 from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
 from custom_components.climate_advisor.classifier import (  # noqa: E402
     ForecastSnapshot,
@@ -38,6 +42,9 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     REJECT_SMALL_DELTA,
     REJECT_TOO_FEW_SAMPLES,
 )
+
+# Issue #1982: the chart-log windows are built on the household's clock; run in every zone of the timezone matrix.
+pytestmark = pytest.mark.tz_sensitive
 from custom_components.climate_advisor.learning import LearningEngine  # noqa: E402
 
 # New constants — do not exist until Phase 2 implementation. Sentinel _MISSING
@@ -116,7 +123,9 @@ def _make_daytime_window(
     assert len(t_indoor_values) == n_entries, "t_indoor_values must have exactly n_entries elements"
 
     if date is None:
-        date = datetime(2026, 5, 1, start_hour, 0, 0, tzinfo=UTC)
+        # Issue #1982: the hours are the household's clock (Home Assistant's zone), which the estimator reads the peak
+        # hour on, so a 15:00 peak is a 15:00 peak in every zone of the timezone matrix.
+        date = datetime(2026, 5, 1, start_hour, 0, 0, tzinfo=dt_util.DEFAULT_TIME_ZONE)
 
     entries = []
     for i in range(n_entries):
@@ -755,8 +764,3 @@ class TestMildDayDynamicScheduling:
         """
         assert MILD_WINDOW_OPEN_HOUR == 10, f"MILD_WINDOW_OPEN_HOUR should be 10, got {MILD_WINDOW_OPEN_HOUR}"
         assert MILD_WINDOW_CLOSE_HOUR == 17, f"MILD_WINDOW_CLOSE_HOUR should be 17, got {MILD_WINDOW_CLOSE_HOUR}"
-
-
-# ── pytest import guard ───────────────────────────────────────────────────────
-
-import pytest  # noqa: E402 — must come after sys.modules manipulation

@@ -4,6 +4,10 @@ Occupant view: with a ventilator named in the zone's settings, its hours stay ou
 Advisor learns a heat-recovery rate (``k_vent_mech``) and an outdoor-air rate (``k_vent_bypass``) of its own, records
 the ventilator on every chart row (``vent_on`` / ``vent_bypass``) and forecasts with those rates. It never commands
 the ventilator.
+
+Issue #1982: every clock time here is on the household's clock (Home Assistant's zone, ``_TZ``): the usual pattern
+and the planned periods are the home's local hours, so the tests hold in every zone of the matrix (Kolkata's
+half-hour offset included).
 """
 
 from __future__ import annotations
@@ -24,6 +28,8 @@ if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
 
     _install_ha_stubs()
+
+from homeassistant.util import dt as dt_util  # noqa: E402
 
 from custom_components.climate_advisor import ventilation as vent  # noqa: E402
 from custom_components.climate_advisor.chart_log import ChartStateLog  # noqa: E402
@@ -46,7 +52,10 @@ VENT = "switch.erv"
 BYPASS = "binary_sensor.erv_bypass"
 LEVEL = "input_number.erv_speed"
 VENT_KEYS = ("ventilation_entity", "ventilation_outdoor_air_entity", "ventilation_level_entity")
-_NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+pytestmark = pytest.mark.tz_sensitive
+
+_TZ = dt_util.DEFAULT_TIME_ZONE  # the household's zone for this run (Issue #1982)
+_NOW = datetime(2026, 12, 10, 12, 0, tzinfo=_TZ)
 
 
 def _coord_cls():
@@ -154,7 +163,7 @@ class TestChartColumns:
 
 def _night(k: float, *, vent_rows: tuple[int, int] = (0, 0), bypass=False, start_h=0, hours=7.0, step=15):
     """A closed-house night, windows shut, HVAC idle: rows every ``step`` minutes, ventilator on in rows [a, b)."""
-    t0 = datetime(2026, 12, 9, start_h, 0, tzinfo=UTC)
+    t0 = datetime(2026, 12, 9, start_h, 0, tzinfo=_TZ)
     rows = []
     t_in, t_out = 70.0, 40.0
     n = int(hours * 60 / step) + 1
@@ -201,10 +210,10 @@ class TestPassiveWindowsExcludeVentilation:
         # 00:00-07:00, ventilator on 02:00-02:45 (rows 8..11); its 60-minute tail runs to 03:45
         rows = _night(-0.03, vent_rows=(8, 12))
         coord = _fit_coord(rows)
-        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=UTC))):
+        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
             windows = coord._extract_passive_windows(rows, 30)
         used = {r["ts"] for w in windows for r in w}
-        lo, hi = datetime(2026, 12, 9, 2, tzinfo=UTC), datetime(2026, 12, 9, 3, 45, tzinfo=UTC)
+        lo, hi = datetime(2026, 12, 9, 2, tzinfo=_TZ), datetime(2026, 12, 9, 3, 45, tzinfo=_TZ)
         assert used, "the quiet hours after the tail still make a passive window"
         assert not any(lo <= datetime.fromisoformat(t) < hi for t in used)
         assert hi.isoformat() in used  # the house is settled again 60 minutes after the last ventilator row
@@ -214,7 +223,7 @@ class TestPassiveWindowsExcludeVentilation:
         for r in rows:
             del r["vent_on"], r["vent_bypass"]  # an older row: unknown, read as not running
         coord = _fit_coord(rows)
-        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=UTC))):
+        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
             windows = coord._extract_passive_windows(rows, 30)
         assert len(windows) == 1 and len(windows[0]) == len(rows)
 
@@ -227,7 +236,7 @@ class TestVentilatorFits:
     def test_fit_commits_its_own_kind(self, kind, bypass, mode):
         rows = _night(-0.12, vent_rows=(0, 10**6), bypass=bypass)
         coord = _fit_coord(rows)
-        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=UTC))):
+        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
             assert coord._extract_passive_windows(rows, 30) == []  # never a passive window
             coord._run_mech_vent_chart_log_fit(kind, backfill=True)
         obs = coord.learning.record_thermal_observation.call_args[0][0]
@@ -237,7 +246,7 @@ class TestVentilatorFits:
     def test_recovery_fit_ignores_bypass_rows(self):
         rows = _night(-0.12, vent_rows=(0, 10**6), bypass=True)
         coord = _fit_coord(rows)
-        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=UTC))):
+        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
             coord._run_mech_vent_chart_log_fit(vent.KIND_RECOVERY, backfill=True)
         coord.learning.record_thermal_observation.assert_not_called()
 

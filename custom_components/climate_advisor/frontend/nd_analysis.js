@@ -319,7 +319,9 @@
       if (ks) {
         var ph = E.solar_phase_offset_h && E.solar_phase_offset_h.active ? E.solar_phase_offset_h.value : 0;
         // solar noon is 13:00 plus the learned phase offset; formatted as a locale time (12/24 h per the viewer's HA setting)
-        var peak = CAI18N.fmt.time(new Date(2000, 0, 1, 13 + Math.floor(ph), Math.round((ph % 1) * 60)));
+        // Issue #1982: a wall-clock hour (Home Assistant's zone), not an instant: wallTime, never shifted by the browser's zone
+        var pm = ((13 * 60 + Math.round(ph * 60)) % 1440 + 1440) % 1440;
+        var peak = CAI18N.fmt.wallTime(String(Math.floor(pm / 60)).padStart(2, '0') + ':' + String(pm % 60).padStart(2, '0'));
         row(T('model.sun', { gain: nf(rateDisp(ks.value), 1) + eu, peak: peak }), T('model.raw_sun', { gain: nf(rateDisp(ks.value), 3) + eu }), calib(ks.confidence));
         sum.push(T('model.sum_sun', { gain: nf(rateDisp(ks.value), 1) + eu }));
       }

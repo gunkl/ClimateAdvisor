@@ -142,6 +142,7 @@ def test_a_stored_message_field_is_re_rendered_from_its_key():
     assert record_en(label) == "Comfort band applied (heat) -- whole-house fan running"
 
 
+@pytest.mark.tz_sensitive
 def test_timeline_wire_rows_carry_event_and_settings_messages():
     now = datetime.datetime(2026, 6, 17, 14, 0, tzinfo=datetime.UTC)
     log = [
@@ -155,7 +156,10 @@ def test_timeline_wire_rows_carry_event_and_settings_messages():
     ]
     wire = ctx.build_event_timeline_wire(log, {"temp_unit": "fahrenheit"}, 24, now, newest_first=True)
     rows = wire["rows"]
-    assert [r["time"] for r in rows] == sorted((r["time"] for r in rows), reverse=True)
+    # Newest first, judged on the instant: the shown "Wed 06-17 23:30" text does not sort across local midnight, which
+    # this 14:00 UTC log crosses in a zone like Lord Howe (Issue #1982).
+    instants = [datetime.datetime.fromisoformat(r["ts"]) for r in rows]
+    assert len(instants) == 2 and instants == sorted(instants, reverse=True)
     cancel = next(r for r in rows if r["event"].startswith("Fan cancel"))
     assert i18n.render(i18n.Msg.from_wire(cancel["event_msg"]), "en") == cancel["event"]
     assert cancel["settings"] == "fan: on->off"

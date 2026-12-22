@@ -5,6 +5,9 @@ reset cancelled it. After midnight it was re-decided on the new day's classifica
 AFTER the hot one, so the house usually got no overnight banking before the hot day it was meant to prepare for.
 The mirror: after midnight a night before a MILD day was pre-cooled because the day after that was hot (AC running
 at 02:30 for nothing). Now a night is always judged on the day it wakes into.
+
+Issue #1982: every clock time here is the household's wall clock (Home Assistant's zone), so the tests hold in any
+zone of the timezone matrix, not only when Home Assistant runs in UTC.
 """
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-from datetime import UTC, date, datetime, time
+from datetime import date, datetime, time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -23,6 +26,8 @@ if "homeassistant" not in sys.modules:
 
     install_ha_stubs()
 
+from homeassistant.util import dt as dt_util  # noqa: E402
+
 from custom_components.climate_advisor.automation import (  # noqa: E402
     HOT_DAY_PRE_COOL_MODIFIER,
     PreCoolDecision,
@@ -31,6 +36,8 @@ from custom_components.climate_advisor.automation import (  # noqa: E402
 )
 from custom_components.climate_advisor.coordinator import _compute_pre_cool_trigger_time_pure  # noqa: E402
 
+pytestmark = pytest.mark.tz_sensitive
+
 _CFG = {"comfort_cool": 74.0, "sleep_cool": 78.0, "sleep_time": "22:30", "wake_time": "06:30", "threshold_hot": 85}
 _D = date(2026, 7, 15)  # warm day
 _HOT = date(2026, 7, 16)  # the hot day the pre-cool banks for
@@ -38,7 +45,8 @@ _DEC = PreCoolDecision(_HOT, -3.0, 70.0, 55.0)  # decided on Jul 15 (forecast 70
 
 
 def _at(d: date, h: int, m: int = 0) -> datetime:
-    return datetime.combine(d, time(h, m), tzinfo=UTC)
+    """``h:m`` on ``d`` on the household's clock (Home Assistant's zone, Issue #1982)."""
+    return datetime.combine(d, time(h, m), tzinfo=dt_util.DEFAULT_TIME_ZONE)
 
 
 def _c(today_high: float, tomorrow_high: float, setback_modifier: float = 0.0, window_close=None, today_low=60.0):

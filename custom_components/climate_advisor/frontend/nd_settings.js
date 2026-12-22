@@ -184,7 +184,7 @@
     if (!m) return String(hhmmss || '').slice(0, 5);
     var d = new Date(2000, 0, 1, Number(m[1]), Number(m[2]));
     var loc = CAI18N.locale;
-    if (loc && loc.time_format === '12') return CAI18N.fmt.time(d);
+    if (loc && loc.time_format === '12') return CAI18N.fmt.wallTime(hhmmss) || String(hhmmss).slice(0, 5); // Issue #1982: wall clock, not shifted
     try { return new Intl.DateTimeFormat(CAI18N.lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d); } catch (e) { return String(hhmmss).slice(0, 5); }
   }
 

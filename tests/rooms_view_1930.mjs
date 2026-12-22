@@ -15,10 +15,12 @@ let n = 0;
 async function check(name, fn) {
   try { await fn(); n++; } catch (e) { console.error('FAIL ' + name + ': ' + (e && e.stack || e)); process.exit(1); }
 }
-async function boot(lang) {
-  const rt = loadRuntime({ hassLanguage: lang });
+// Issue #1982: the page sits inside Home Assistant, whose zone (hass.config.time_zone) every clock time is shown in.
+// The fixture's instants are written in UTC, so its Home Assistant is set to UTC: the checks then read the same
+// whatever zone the host running them is in. zone null: no Home Assistant reachable.
+async function boot(lang, zone = 'UTC') {
+  const rt = loadRuntime({ hass: zone === null ? null : { language: lang || 'en', config: { time_zone: zone } } });
   await rt.CAI18N.init({});
-  rt.CAI18N.timeZone = () => 'UTC';
   const sb = rt.sandbox;
   sb.CAI18N = rt.CAI18N;
   for (const f of ['ca_warn.js', 'ca_rooms_view.js']) vm.runInContext(fs.readFileSync(path.join(FRONTEND, f), 'utf8'), sb, { filename: f });
@@ -186,6 +188,20 @@ await check('names are escaped everywhere, and every language renders with no ra
     assert.doesNotMatch(out, /dashboard\.(rooms|core)\./, lang);
     assert.doesNotMatch(plain(out), /Between heating runs|Still learning|steer the thermostat|Damper and valve/, lang);
   }
+});
+
+await check('times follow Home Assistant\'s zone, not the browser\'s; a wake-time setting is shown as written (#1982)', async () => {
+  const steerTitle = (html) => html.match(/data-room="liv"><span>Livingroom[\s\S]*?class="car-stl"[^>]*>[\s\S]*?title="([^"]*)"/)[1];
+  const bedroomUntil = (L) => tipOf(li(L.html(fixture({ steering_now: { who: 'bedroom', room_ids: [], setting: 66.0, target: 65.0, push: 1.0, reading: 64.6, until: '06:30:00', reason: 'bedroom_sensor' },
+    steering: Object.assign({}, FIXTURE.steering, { active: false, reason: 'bedroom_sensor' }) })), 'bed')).find((t) => t.startsWith('The bedroom'));
+  // Chicago in January is UTC-6: the 00:00-04:00 UTC push is 6 PM to 10 PM there, whatever the browser's zone
+  const chicago = await boot(undefined, 'America/Chicago');
+  assert.match(steerTitle(chicago.html(fixture())), /^6:00\s?PM to 10:00\s?PM: /);
+  for (const L of [chicago, await boot(undefined, 'Asia/Kolkata'), V]) assert.match(bedroomUntil(L), /until 6:30\s?AM\./);
+  // no Home Assistant reachable: the wall clock the API wrote is shown, as on the rest of the dashboard
+  const bare = await boot(undefined, null);
+  assert.match(steerTitle(bare.html(fixture())), /^12:00\s?AM to 4:00\s?AM: /);
+  assert.match(bedroomUntil(bare), /until 6:30\s?AM\./);
 });
 
 console.log('rooms_view_1930: ' + n + ' checks passed');

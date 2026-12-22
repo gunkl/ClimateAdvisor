@@ -10,12 +10,31 @@ from __future__ import annotations
 import sys
 from datetime import UTC, date, datetime, timedelta
 
+import pytest
+
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
 
     _install_ha_stubs()
 
+from homeassistant.util import dt as dt_util  # noqa: E402
+
 from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
+
+# Issue #1982: hourly forecast moments are placed on the household's calendar (Home Assistant's zone) and the chart
+# points come back in that zone; daily entries stay UTC-midnight day labels (Issue #190). The tests build their hours
+# in Home Assistant's zone so they mean the same days in every zone of the timezone matrix.
+pytestmark = pytest.mark.tz_sensitive
+
+
+def _local(*args: int) -> datetime:
+    """A wall-clock time in Home Assistant's zone (``CA_TEST_HA_TZ``; UTC when unset)."""
+    return datetime(*args, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+
+
+def _chart_ts(iso: str) -> str:
+    """The chart point stamp for a forecast moment: the same instant in Home Assistant's zone."""
+    return dt_util.as_local(datetime.fromisoformat(iso)).isoformat()
 
 
 def _hourly(start: datetime, n: int, temp: float = 60.0, **extra) -> list[dict]:
@@ -57,7 +76,9 @@ class TestUnexpiredHourlyForecast:
 
 
 class TestExtendedHourlyForecast:
-    _NOW = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    @property
+    def _NOW(self) -> datetime:  # midnight, Jan 1, on the household clock
+        return _local(2026, 1, 1, 0, 0)
 
     def test_too_few_daily_entries_keeps_real_only(self):
         hourly = _hourly(self._NOW, 3) + [{"temperature": 1}, {"datetime": "bad", "temperature": 1}]
@@ -90,7 +111,7 @@ class TestExtendedHourlyForecast:
     def test_nothing_beyond_the_hourly_horizon_returns_real(self):
         hourly = _hourly(self._NOW, 48)
         daily = [_daily(date(2026, 1, 1), 60, 40), _daily(date(2026, 1, 2), 60, 40)]
-        hourly[-1] = {**hourly[-1], "datetime": "2026-01-02T23:00:00+00:00"}
+        hourly[-1] = {**hourly[-1], "datetime": _local(2026, 1, 2, 23).isoformat()}
         out = _coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
         assert out == hourly
 
@@ -109,8 +130,8 @@ class TestHumidityFeelsLikeForecast:
             {"datetime": "2026-01-02T16:00:00+00:00", "humidity": 40, "temperature": 85, "wind_speed": 3},
         ]
         humidity, feels = _coord_mod._build_outdoor_humidity_feelslike_forecast(entries, now, "mph")
-        assert humidity == [{"ts": "2026-01-02T16:00:00+00:00", "value": 40.0}]
-        assert len(feels) == 1 and feels[0]["ts"] == "2026-01-02T16:00:00+00:00"
+        assert humidity == [{"ts": _chart_ts("2026-01-02T16:00:00+00:00"), "value": 40.0}]
+        assert len(feels) == 1 and feels[0]["ts"] == _chart_ts("2026-01-02T16:00:00+00:00")
 
     def test_no_humidity_anywhere_is_none(self):
         now = datetime(2026, 1, 2, 12, 0, tzinfo=UTC)

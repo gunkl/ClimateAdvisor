@@ -222,6 +222,15 @@ jobs:
         env:
           CA_UNIT_WORKERS: "4"
 
+      # No AI as a contributor (claude.md, owner rule 2026-12-22): every commit of the pull request (merges included)
+      # is authored and committed by a person or a generic CI bot, with no Co-Authored-By naming an AI. Only the PR's
+      # own range is read (base sha..head sha), never main's history. Here because this job already has full history.
+      - name: No commit credits an AI as a contributor
+        if: github.event_name == 'pull_request'
+        run: >
+          python3 tools/check_commit_identity.py
+          --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.event.pull_request.head.sha }}"
+
   # Issue #1644 (Silver test-coverage): every unit and real-HA slice's coverage, combined, checked per module against
   # tools/coverage_floors.json (a module may not fall below its floor; tools/coverage_ratchet.py). The per-module
   # table goes to the job summary. Runs only when every slice passed: a failed slice's data would be incomplete.

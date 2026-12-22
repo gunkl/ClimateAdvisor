@@ -196,6 +196,14 @@ ci_contains = ["scripts/test_changed_isolated.py", "--strict"]
 commands = [["{py}", "scripts/test_changed_isolated.py", "--base", "{base}", "--strict"]]
 
 [[step]]
+name = "commit-identity"
+ci_job = "isolated"
+requires = ["git"]
+# CI passes the pull request's base and head shas; locally the branch's commits since the base ref.
+ci_contains = ["python3 tools/check_commit_identity.py"]
+commands = [["{py}", "tools/check_commit_identity.py", "--base", "{base}"]]
+
+[[step]]
 name = "ha"
 ci_job = "ha-slice"
 requires = ["uv"]

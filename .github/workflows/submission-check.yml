@@ -131,6 +131,10 @@ jobs:
           anthropic_organization_id: 57f44af8-9979-4335-97d0-0230a761ca09
           anthropic_service_account_id: svac_01217po5WfFdad84kSxqXQbc
           anthropic_workspace_id: wrkspc_01BEPQrHwk2aMtjxDxxm3f82
+          # No AI as a contributor (claude.md): commits made in this job are authored by the generic
+          # github-actions[bot] identity, not claude[bot] (the action's default bot_name).
+          bot_name: "github-actions[bot]"
+          bot_id: "41898282"
           # this job's read-only token, so the action can't comment, push or label
           github_token: ${{ secrets.GITHUB_TOKEN }}
           allowed_non_write_users: "*"

@@ -355,7 +355,7 @@ def _reply_rooms(answer: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _reply_tou(answer: dict[str, Any]) -> list[dict[str, Any]]:
-    schedule, lead = answer["steps"]
+    schedule, lead = answer["steps"][:2]  # later optional steps (e.g. #1984 "During the period") are not in this reply
     help_for = {s["setting"]: s["help"] for step in answer["steps"] for s in step["settings"]}
     zone = answer["zones"][0]
     doc = answer["doc"].rsplit("/", 1)[-1]

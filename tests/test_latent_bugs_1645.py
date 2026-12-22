@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import datetime
 from unittest.mock import patch
 
 import pytest
@@ -23,6 +23,9 @@ from tests.test_pre_cool import _make_classification, _make_engine
 from tests.test_promise_summary import _coord, _stats
 from tests.test_swing_hysteresis_1234 import _T0, _past, _Rig, _settled
 
+# Issue #1982: the pre-cool tests run at 02:30 on the household's clock (Home Assistant's zone), in every zone.
+pytestmark = pytest.mark.tz_sensitive
+
 # ---------------------------------------------------------------------------
 # 1. Pre-cool after a restart: the engine has no classification yet, the coordinator does
 # ---------------------------------------------------------------------------
@@ -30,10 +33,11 @@ from tests.test_swing_hysteresis_1234 import _T0, _past, _Rig, _settled
 
 @pytest.fixture
 def _night(monkeypatch):
-    """02:30, inside the sleep window where the real overnight trigger lands."""
+    """02:30 on the household's clock, inside the sleep window where the real overnight trigger lands."""
     from custom_components.climate_advisor import automation
 
-    monkeypatch.setattr(automation.dt_util, "now", lambda *a, **k: datetime(2026, 7, 2, 2, 30, tzinfo=UTC))
+    at = datetime(2026, 7, 2, 2, 30, tzinfo=automation.dt_util.DEFAULT_TIME_ZONE)  # Issue #1982: HA's zone
+    monkeypatch.setattr(automation.dt_util, "now", lambda *a, **k: at)
 
 
 def _restart_engine():

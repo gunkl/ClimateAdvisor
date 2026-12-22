@@ -10,24 +10,32 @@ Occupant view:
 - #1376: a bedtime after midnight (01:00 -> 07:00) no longer makes the whole day count as sleep hours.
 
 Every test here fails on the pre-fix code.
+
+Issue #1982: every clock time here is the household's wall clock (Home Assistant's zone, ``_TZ``), so the tests hold
+in any zone of the timezone matrix, not only when Home Assistant runs in UTC.
 """
 
 from __future__ import annotations
 
 import asyncio
 import sys
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.automation import _in_sleep_window
 from custom_components.climate_advisor.coordinator import _compute_pre_cool_trigger_time_pure
 from tests.test_pre_cool import _make_classification, _make_engine
 
+pytestmark = pytest.mark.tz_sensitive
+
+_TZ = dt_util.DEFAULT_TIME_ZONE  # the household's zone for this run (Issue #1982)
+
 
 def _clock(monkeypatch, at: datetime) -> list[datetime]:
-    """Pin the stubbed HA clock (default zone UTC) to ``at``; returns a one-item box to move it."""
+    """Pin the stubbed HA clock to ``at`` (household time); returns a one-item box to move it."""
     box = [at]
     dt_mod = sys.modules["homeassistant.util.dt"]
     monkeypatch.setattr(dt_mod, "now", lambda time_zone=None: box[0])
@@ -58,7 +66,7 @@ def _clock(monkeypatch, at: datetime) -> list[datetime]:
     ],
 )
 def test_sleep_window(sleep, wake, at, asleep):
-    now = datetime.combine(datetime(2026, 7, 1).date(), at, tzinfo=UTC)
+    now = datetime.combine(datetime(2026, 7, 1).date(), at, tzinfo=_TZ)
     assert _in_sleep_window(now, {"sleep_time": sleep, "wake_time": wake}) is asleep
 
 
@@ -66,8 +74,8 @@ def test_sleep_window(sleep, wake, at, asleep):
 # #1371 step 1: the trigger lands in the sleep window
 # ---------------------------------------------------------------------------
 
-_NOW = datetime(2026, 7, 1, 8, 0, tzinfo=UTC)
-_TONIGHT_0230 = datetime(2026, 7, 2, 2, 30, tzinfo=UTC)
+_NOW = datetime(2026, 7, 1, 8, 0, tzinfo=_TZ)
+_TONIGHT_0230 = datetime(2026, 7, 2, 2, 30, tzinfo=_TZ)
 
 
 def _trigger(window_close, **config):
@@ -81,13 +89,13 @@ def _trigger(window_close, **config):
     [
         ("warm day: close 10:00 is daytime -> overnight", time(10, 0), {}, _TONIGHT_0230),  # was 10:30 today
         ("mild day: close 17:00 is daytime -> overnight", time(17, 0), {}, _TONIGHT_0230),  # was 17:30 today
-        ("close 23:00 inside the sleep window", time(23, 0), {}, datetime(2026, 7, 1, 23, 30, tzinfo=UTC)),
+        ("close 23:00 inside the sleep window", time(23, 0), {}, datetime(2026, 7, 1, 23, 30, tzinfo=_TZ)),
         ("hot day: no close time -> wake - 4 h", None, {}, _TONIGHT_0230),
         (
             "short night 03:00 -> 05:00: never before bedtime",
             None,
             {"sleep_time": "03:00", "wake_time": "05:00"},
-            datetime(2026, 7, 2, 3, 0, tzinfo=UTC),
+            datetime(2026, 7, 2, 3, 0, tzinfo=_TZ),
         ),
         ("no sleep/wake configured: pre-cool defaults", time(10, 0), {"sleep_time": None, "wake_time": None}, None),
     ],
@@ -110,7 +118,7 @@ def test_trigger_is_overnight(label, window_close, config, expected):
 
 
 def test_handler_skips_during_awake_hours(monkeypatch):
-    _clock(monkeypatch, datetime(2026, 7, 1, 10, 30, tzinfo=UTC))
+    _clock(monkeypatch, datetime(2026, 7, 1, 10, 30, tzinfo=_TZ))
     engine = _make_engine({"sleep_cool": 72.0})
     engine._current_classification = _make_classification(window_close_time=time(10, 0))
     result = asyncio.run(engine.handle_pre_cool(indoor_temp=69.5, nat_vent_just_closed=False))
@@ -119,7 +127,7 @@ def test_handler_skips_during_awake_hours(monkeypatch):
 
 
 def test_handler_fires_at_night(monkeypatch):
-    _clock(monkeypatch, datetime(2026, 7, 2, 2, 30, tzinfo=UTC))
+    _clock(monkeypatch, datetime(2026, 7, 2, 2, 30, tzinfo=_TZ))
     engine = _make_engine({"sleep_cool": 72.0})
     engine._current_classification = _make_classification()
     result = asyncio.run(engine.handle_pre_cool(indoor_temp=76.0, nat_vent_just_closed=False))
@@ -141,7 +149,7 @@ def _cool_writes(engine) -> list[float]:
 
 
 def _pre_cooled_engine(monkeypatch, *, from_mode: str = "cool"):
-    box = _clock(monkeypatch, datetime(2026, 7, 2, 2, 30, tzinfo=UTC))
+    box = _clock(monkeypatch, datetime(2026, 7, 2, 2, 30, tzinfo=_TZ))
     engine = _make_engine({"sleep_cool": 72.0, "sleep_heat": 64.0})
     engine.hass.states.get.return_value.state = from_mode
     engine.hass.states.get.return_value.attributes = {
@@ -160,7 +168,7 @@ def test_cycle_keeps_the_pre_cool_until_wake(monkeypatch):
     engine, c, box, target = _pre_cooled_engine(monkeypatch)
     engine.hass.services.async_call.reset_mock()
 
-    box[0] = datetime(2026, 7, 2, 3, 0, tzinfo=UTC)
+    box[0] = datetime(2026, 7, 2, 3, 0, tzinfo=_TZ)
     asyncio.run(engine.apply_classification(c))
     assert _cool_writes(engine) == [target], "the 30-min cycle must keep the pre-cool ceiling, not sleep_cool 72"
     assert engine._pre_cool_band_in_force is not None, "re-sending the pre-cool ceiling keeps the hold"
@@ -169,7 +177,7 @@ def test_cycle_keeps_the_pre_cool_until_wake(monkeypatch):
 
 def test_hold_ends_at_wake(monkeypatch):
     engine, c, box, target = _pre_cooled_engine(monkeypatch)
-    box[0] = datetime(2026, 7, 2, 6, 45, tzinfo=UTC)
+    box[0] = datetime(2026, 7, 2, 6, 45, tzinfo=_TZ)
     assert engine._pre_cool_band_in_force_now() is None
     assert engine._resolved_comfort_band(c).ceiling != target
 
@@ -228,5 +236,5 @@ def test_scheduled_before_wake_rolls_to_the_coming_night():
     day. The night that banks for the coming hot day is the next one."""
     c = SimpleNamespace(setback_modifier=-3.0, tomorrow_high=70.0, window_close_time=time(10, 0))
     cfg = {"comfort_cool": 74.0, "sleep_cool": 78.0, "sleep_time": "22:30", "wake_time": "06:30"}
-    now = datetime(2026, 7, 1, 5, 0, tzinfo=UTC)
-    assert _compute_pre_cool_trigger_time_pure(c, cfg, now) == datetime(2026, 7, 2, 2, 30, tzinfo=UTC)
+    now = datetime(2026, 7, 1, 5, 0, tzinfo=_TZ)
+    assert _compute_pre_cool_trigger_time_pure(c, cfg, now) == datetime(2026, 7, 2, 2, 30, tzinfo=_TZ)

@@ -12,6 +12,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+from homeassistant.util import dt as dt_util
+
 from tools.sim_harness.run_production import FakeHassSession, run_production_scenario
 from tools.sim_harness.scenario_model import daily_schedule_fires_at, record_pre_cool_fires
 from tools.sim_harness.session import drive_scenario
@@ -56,12 +59,15 @@ def test_coordinator_wakeup_event_is_the_wake_timer_one_write() -> None:
     assert [v for _, v in _setpoints(result, "2026-11-03 06:30")] == [68.0]
 
 
+@pytest.mark.tz_sensitive
 def test_daily_schedule_uses_the_coordinators_time_and_default() -> None:
-    at_2230 = datetime(2026, 7, 16, 22, 30, 5, tzinfo=UTC)
+    # Issue #1982: the timers fire on the household's clock (Home Assistant's zone), so the times are written there.
+    tz = dt_util.DEFAULT_TIME_ZONE
+    at_2230 = datetime(2026, 7, 16, 22, 30, 5, tzinfo=tz)
     assert daily_schedule_fires_at(SimpleNamespace(config={}), "bedtime", at_2230)  # production default 22:30
     assert not daily_schedule_fires_at(SimpleNamespace(config={"sleep_time": "22:00"}), "bedtime", at_2230)
     assert daily_schedule_fires_at(
-        SimpleNamespace(config={"wake_time": "06:30"}), "wakeup", datetime(2026, 7, 17, 6, 30, tzinfo=UTC)
+        SimpleNamespace(config={"wake_time": "06:30"}), "wakeup", datetime(2026, 7, 17, 6, 30, tzinfo=tz)
     )
     assert not daily_schedule_fires_at(None, "bedtime", at_2230)  # engine-only: no timer
     assert not daily_schedule_fires_at(SimpleNamespace(config={}), "pre_cool", at_2230)

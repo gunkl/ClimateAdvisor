@@ -19,6 +19,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import binary_sensor as binary_sensor_platform
 from custom_components.climate_advisor import operation_timeline as ot
@@ -217,6 +218,7 @@ def _coordinator(config: dict | None = None, bypass_state: str | None = "off"):
     return c
 
 
+@pytest.mark.tz_sensitive
 def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monkeypatch) -> None:
     snap = _snap()
     from custom_components.climate_advisor import coordinator as coord_mod
@@ -240,7 +242,10 @@ def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monk
     later = snap.now + timedelta(hours=4)
     monkeypatch.setattr(coord_mod.dt_util, "now", lambda: later)
     assert c.ventilation_recommendation() is None
-    assert [a for a, _b in c.planned_ventilation_hours()] == [later.replace(minute=0, second=0, microsecond=0)]
+    # the live hour is the household's whole hour (Home Assistant's zone, Issue #1982): 21:30 in Los Angeles is
+    # 11:00 in Kolkata, whose hours start at :30 past a Los Angeles hour
+    live_hour = dt_util.as_local(later).replace(minute=0, second=0, microsecond=0)
+    assert [a for a, _b in c.planned_ventilation_hours()] == [live_hour]
 
 
 def test_coordinator_learning_plan_has_no_hours_and_a_failure_keeps_the_last_plan(monkeypatch) -> None:

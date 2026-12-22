@@ -4,15 +4,19 @@ pre-heat / pre-cool / TOU-bank lead comes from stepping THAT model, not from the
 Occupant view: a heavy, sunny house takes much longer to reach the target than a single-rate formula says (the walls
 keep pulling the heat or cool back out), so the bank must start earlier or the house is not ready when the high-price
 period begins. A zone without such a model keeps the leak-aware formula; with no k or no outdoor, the plain one.
+
+Issue #1982: every clock time here is on the household's clock (Home Assistant's zone, ``_TZ``): the stepper places
+the sun on the home's local hour, so "afternoon" and "night" must be the home's, in every zone of the matrix.
 """
 
 from __future__ import annotations
 
 import math
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.nat_vent_plan import compute_nat_vent_plan
@@ -31,12 +35,15 @@ from custom_components.climate_advisor.thermal_lead_time import (
     stepper_lead_minutes_before,
 )
 
+pytestmark = pytest.mark.tz_sensitive
+
+_TZ = dt_util.DEFAULT_TIME_ZONE  # the household's zone for this run (Issue #1982)
 _KW = {"min_minutes": 30.0, "max_minutes": 240.0, "safety_multiplier": 1.3, "fallback_minutes": 45.0}
 _CFG = {"comfort_heat": 68.0, "comfort_cool": 76.0, "sleep_heat": 64.0, "sleep_cool": 72.0, "setback_cool": 80.0}
-_START = datetime(2026, 1, 5, 16, 0, tzinfo=UTC)
-_NOW = datetime(2026, 1, 5, 13, 0, tzinfo=UTC)
+_START = datetime(2026, 1, 5, 16, 0, tzinfo=_TZ)
+_NOW = datetime(2026, 1, 5, 13, 0, tzinfo=_TZ)
 _SCHED = Schedule(id="s1", name="s", days=("all",), start="16:00", end="20:00", cost_tag=COST_TAG_HIGH)
-_AFTERNOON = datetime(2026, 7, 15, 13, 0, tzinfo=UTC)
+_AFTERNOON = datetime(2026, 7, 15, 13, 0, tzinfo=_TZ)
 
 
 def make_stepper(*, k=-0.06, coupling=0.0, mass_rate=0.1, sun=0.0, heat=4.0, cool=4.0) -> HouseStepper:
@@ -91,7 +98,7 @@ class TestStepperLeadMinutes:
         assert _lead(sunny, 80.0, 72.0, cooling=True, out=85.0) > _lead(dark, 80.0, 72.0, cooling=True, out=85.0)
 
     def test_night_has_no_sun_term(self):
-        night = datetime(2026, 7, 15, 22, 0, tzinfo=UTC)
+        night = datetime(2026, 7, 15, 22, 0, tzinfo=_TZ)
         dark, sunny = make_stepper(sun=0.0), make_stepper(sun=3.0)
         assert _lead(sunny, 60.0, 68.0, cooling=False, at=night) == pytest.approx(
             _lead(dark, 60.0, 68.0, cooling=False, at=night)
@@ -145,7 +152,7 @@ class TestStepperLeadMinutes:
     def test_before_settles_the_start_on_the_lead(self):
         # sun only after noon: a run that must end at 17:00 starts late enough to meet some sun
         s = make_stepper(sun=3.0)
-        end = datetime(2026, 7, 15, 17, 0, tzinfo=UTC)
+        end = datetime(2026, 7, 15, 17, 0, tzinfo=_TZ)
         got = stepper_lead_minutes_before(
             s, event_ts=end, start_temp=60.0, target_temp=68.0, cooling=False, outdoor_at=lambda _w: 50.0
         )
@@ -286,7 +293,7 @@ class TestOdeCeilingGuardConsumer:
             "indoor": 72.0,
             "natural_vent_active": False,
             "ceiling_threshold": 76.0,
-            "now": datetime(2026, 7, 15, 12, 0, tzinfo=UTC),
+            "now": datetime(2026, 7, 15, 12, 0, tzinfo=_TZ),
         }
         return OdeCeilingGuardInputs(**{**base, **over})
 

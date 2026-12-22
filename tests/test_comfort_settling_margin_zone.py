@@ -16,6 +16,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.comfort_family_decision import (
     ComfortFamilyInputs,
@@ -271,6 +272,14 @@ class TestStaleHoldReleased:
 # ---------------------------------------------------------------------------
 
 
+def _wall_clock(instant) -> str:
+    """Issue #1982: the 12-hour wall clock of ``instant`` in the household's zone (Home Assistant's, the matrix's
+    CA_TEST_HA_TZ), which is what the label must quote; "3:20 PM" for a UTC home."""
+    t = dt_util.as_local(instant)
+    return f"{t.hour % 12 or 12}:{t.minute:02d} {'AM' if t.hour < 12 else 'PM'}"
+
+
+@pytest.mark.tz_sensitive
 class TestDebugLabel:
     def _label(self, hold, unit="fahrenheit"):
         engine = _make_engine(indoor=67.0, mode="cool")
@@ -286,7 +295,8 @@ class TestDebugLabel:
         # ran 40 min before t0 + window 120 = t0 + 80 min
         assert until1 == (_T0 + timedelta(minutes=80)).isoformat()
         text = _coordinator_class()._comfort_family_hold_label(engine, clock.now, "fahrenheit")
-        assert "(until ~3:20 PM)" in text  # Issue #1341: the one 12-hour formatter, i18n.format_time
+        # Issue #1341: the one 12-hour formatter, i18n.format_time; 3:20 PM in a UTC home.
+        assert f"(until ~{_wall_clock(_T0 + timedelta(minutes=80))})" in text
 
     def test_celsius_user_sees_no_fahrenheit_numbers(self):
         hold = {
@@ -301,7 +311,7 @@ class TestDebugLabel:
         text = self._label(hold, "celsius")
         assert "°C" in text and "°F" not in text and " F " not in text
         assert "1.0°C past floor" in text and "tolerance 2.8°C" in text
-        assert "(until ~3:48 PM)" in text
+        assert f"(until ~{_wall_clock(_T0 + timedelta(minutes=108))})" in text  # 3:48 PM in a UTC home
 
     def test_margin_zone_text(self):
         hold = {

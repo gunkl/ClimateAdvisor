@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.nat_vent_gate import (
@@ -394,14 +395,17 @@ class TestEvalLogKeyResets:
 
 
 class TestGraceStartLog:
+    @pytest.mark.tz_sensitive
     def test_start_line_carries_trigger_source_and_end_time(self, caplog):
+        """Issue #1982: the clock is aware in the household's zone (Home Assistant's, the matrix's CA_TEST_HA_TZ), like
+        dt_util.now(), and the line's end time is that zone's wall clock: 18:45 + 3 h reads 21:45 in every zone."""
         engine = _make_engine()
         caplog.set_level(logging.INFO, logger=_AUTOMATION_LOGGER)
+        local_now = datetime(2026, 10, 11, 18, 45, 34, tzinfo=dt_util.DEFAULT_TIME_ZONE)
         with (
             patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()),
-            patch(f"{_DT_PATH}.now", return_value=datetime(2026, 10, 11, 18, 45, 34)),
+            patch(f"{_DT_PATH}.now", return_value=local_now),
             patch(f"{_DT_PATH}.parse_datetime", side_effect=lambda s: datetime.fromisoformat(s)),
-            patch(f"{_DT_PATH}.as_local", side_effect=lambda x: x),
         ):
             started = engine._start_grace_period_action("manual", trigger="fan_off", duration_override=10800)
 

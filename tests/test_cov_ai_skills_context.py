@@ -50,6 +50,12 @@ class _Raises:
 # Event renderers (what each Activity row says)
 # ---------------------------------------------------------------------------
 
+# Issue #1982: rows show the household's local clock (Home Assistant's zone, the matrix's CA_TEST_HA_TZ), so the
+# instant is 10:00 on Wed 17 June in that zone, and the row must read 10:00 wherever the house is.
+# The payload stores it in UTC (#1199): a row that forgot to convert would read another hour in every zone but UTC.
+_LOCAL_10AM = datetime.datetime(2026, 6, 17, 10, 0, tzinfo=m.dt_util.DEFAULT_TIME_ZONE).isoformat()
+_STORED_10AM = datetime.datetime.fromisoformat(_LOCAL_10AM).astimezone(datetime.UTC).isoformat()
+
 _RENDER_CASES = [
     (
         "tou_schedule_window_active",
@@ -108,15 +114,17 @@ _RENDER_CASES = [
     ("override_cleared", {"was_mode": "heat", "old_setpoint_f": "bad"}, ("Override cleared (was heat)", "")),
     ("override_cleared", {"reason": "fan off"}, ("Override cleared", "fan override — fan off")),
     ("override_self_resolved", {}, ("Override self-resolved (transient)", "")),
-    (
+    pytest.param(
         "entity_unavailable",
-        {"entity_id": "sensor.a", "status": "missing", "down_since": "2026-06-17T10:00:00+00:00", "detail": "gone"},
+        {"entity_id": "sensor.a", "status": "missing", "down_since": _STORED_10AM, "detail": "gone"},
         ("sensor.a not found", "since Wed 06-17 10:00, gone"),
+        marks=pytest.mark.tz_sensitive,
     ),
-    (
+    pytest.param(
         "entity_recovered",
-        {"friendly_name": "Thermostat", "outage_minutes": 12, "down_since": "2026-06-17T10:00:00+00:00"},
+        {"friendly_name": "Thermostat", "outage_minutes": 12, "down_since": _STORED_10AM},
         ("Thermostat available again", "out 12 min, since Wed 06-17 10:00"),
+        marks=pytest.mark.tz_sensitive,
     ),
     (
         "indoor_source_changed",
@@ -227,10 +235,11 @@ _RENDER_CASES = [
         {"hvac_commanded": True, "fan_archetype": "whf"},
         ("Startup coalescing complete -- HVAC commanded", "fan: whf"),
     ),
-    (
+    pytest.param(
         "stuck_grace_recovered",
-        {"grace_end_time": "2026-06-17T10:00:00+00:00"},
-        ("Grace period recovered (expired 2026-06-17T10:00:00+00:00)", ""),
+        {"grace_end_time": _STORED_10AM},
+        (f"Grace period recovered (expired {_LOCAL_10AM})", ""),
+        marks=pytest.mark.tz_sensitive,
     ),
     (
         "invariant_violation",

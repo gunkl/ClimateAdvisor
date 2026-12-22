@@ -27,6 +27,7 @@ def _node(script: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+@pytest.mark.tz_sensitive  # Issue #1982: the Node process runs in the host's zone (TZ); the card must not follow it
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node is not installed")
 def test_the_renderer_node_checks_pass() -> None:
     r = _node("rooms_view_1930.mjs")

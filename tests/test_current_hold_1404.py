@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import ast
 import types
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.automation import (
     BAND_CONTEXT_AWAY,
@@ -41,11 +42,16 @@ from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordina
 from custom_components.climate_advisor.scheduler import TOUPhase, TOUPhaseResolution
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine
 
+# Issue #1982: the sentences quote Home Assistant's local clock, so the instants are wall-clock times in the household's
+# zone (the matrix's CA_TEST_HA_TZ), not UTC: "4:15 PM" is 4:15 PM wherever the house is.
+pytestmark = pytest.mark.tz_sensitive
+HA_TZ = dt_util.DEFAULT_TIME_ZONE
+
 PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
-NOW = datetime(2026, 7, 13, 14, 0, tzinfo=UTC)
-PEAK = datetime(2026, 7, 13, 16, 15, tzinfo=UTC)
-OPEN = datetime(2026, 7, 13, 12, 21, tzinfo=UTC)
-PEAK_END = datetime(2026, 7, 13, 21, 0, tzinfo=UTC)
+NOW = datetime(2026, 7, 13, 14, 0, tzinfo=HA_TZ)
+PEAK = datetime(2026, 7, 13, 16, 15, tzinfo=HA_TZ)
+OPEN = datetime(2026, 7, 13, 12, 21, tzinfo=HA_TZ)
+PEAK_END = datetime(2026, 7, 13, 21, 0, tzinfo=HA_TZ)
 
 
 def _band(floor: float, ceiling: float, context: str = BAND_CONTEXT_COMFORT, active: str = "ceiling") -> ComfortBand:
@@ -359,7 +365,7 @@ def _chart_coord(*, owns: bool = True) -> ClimateAdvisorCoordinator:
     def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True):
         out = []
         for h in range(11, 18):
-            ts = datetime(2026, 7, 13, h, 0, tzinfo=UTC)
+            ts = datetime(2026, 7, 13, h, 0, tzinfo=HA_TZ)
             lower, upper = 60.0, 80.0
             if with_tou_window and OPEN <= ts < PEAK:
                 lower = 77.0  # the #786 shape: the cool bank target on the opposite edge
@@ -424,10 +430,10 @@ def test_chart_draws_the_widened_away_period() -> None:
         window_end=PEAK_END,
     )
     band = [
-        {"ts": datetime(2026, 7, 13, h, 0, tzinfo=UTC).isoformat(), "lower": 60.0, "upper": 80.0}
+        {"ts": datetime(2026, 7, 13, h, 0, tzinfo=HA_TZ).isoformat(), "lower": 60.0, "upper": 80.0}
         for h in (15, 16, 17, 21)
     ]
-    at = datetime(2026, 7, 13, 16, 20, tzinfo=UTC)
+    at = datetime(2026, 7, 13, 16, 20, tzinfo=HA_TZ)
     got = {e["ts"][11:16]: e["upper"] for e in coord._chart_widened_band(band, at)}
     assert got == {"15:00": 80.0, "16:00": 83.0, "17:00": 83.0, "21:00": 80.0}  # 16:00 holds now (16:20)
     coord._occupancy_mode = OCCUPANCY_HOME

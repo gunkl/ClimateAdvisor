@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.75] — 2026-12-22
+
+### Fixed
+- **#1982: The Rooms card shows times in Home Assistant's time zone.** When the browser was in a different zone from Home Assistant, the bedroom sensor's "steers while you sleep, until 6:30 AM" quoted the wake time shifted by the difference between the two zones (for example "until 12:30 AM"). The wake time is now shown as set. With no Home Assistant zone available, the steering, blower test and chart times show the clock the integration sent instead of the browser's.
+
+### Developer
+- #1982: Tests that assumed Home Assistant runs in UTC now give their times in the household's zone and run in the time-zone matrix.
+
 ## [1.0.74] — 2026-12-21
 
 ### Developer

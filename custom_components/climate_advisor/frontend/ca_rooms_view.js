@@ -42,10 +42,11 @@
   function bdi(text) { return '<bdi>' + esc(text) + '</bdi>'; }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function f1(v) { return (Math.round(v * 100) / 100).toFixed(2); }
-  function clock(hhmm) {
-    var m = /^(\d{1,2}):(\d\d)/.exec(hhmm || '');
-    return m ? I().fmt.time(new Date(2000, 0, 1, +m[1], +m[2])) : '';
-  }
+  // Issue #1982: a "06:30:00" setting is already Home Assistant's wall clock; shown as written, never shifted by a zone
+  function clock(hhmm) { return I().fmt.wallTime(hhmm) || ''; }
+  // Issue #1982: an instant from the API, in Home Assistant's zone like the rest of the dashboard (CAI18N.fmt.time);
+  // the ISO string itself is passed so that with no zone known the wall clock it carries is shown, not the browser's
+  function at(iso) { return typeof iso === 'string' && isFinite(Date.parse(iso)) ? I().fmt.time(iso) : ''; }
   function valveZone(p) { return p.heating_system === 'radiators' || p.heating_system === 'underfloor'; }
 
   // Literal keys, so the catalog checker sees them used.
@@ -116,8 +117,7 @@
     var full = isC(ctx) ? 1.1 : 2;
     return '<div class="car-stl" aria-hidden="true">' + segs.map(function (s) {
       var push = Number(s.push) || 0, warm = push >= 0;
-      var t0 = new Date(s.from), t1 = new Date(s.to);
-      var title = T('tl.steer_seg', { from: isNaN(t0) ? '' : I().fmt.time(t0), to: isNaN(t1) ? '' : I().fmt.time(t1), n: delta(push, ctx), dir: warm ? 'warmer' : 'cooler' });
+      var title = T('tl.steer_seg', { from: at(s.from), to: at(s.to), n: delta(push, ctx), dir: warm ? 'warmer' : 'cooler' });
       var op = (0.35 + Math.min(Math.abs(push), full) / full * 0.65).toFixed(2);
       return piece(warm ? 'car-pw' : 'car-pc', s.from, s.to, w, { title: title, style: 'opacity:' + op }, 0.4);
     }).join('') + '</div>';
@@ -309,12 +309,10 @@
     if (!b.learning) return out + '</div></details>';
     var seen = Object.keys(verdicts).filter(function (k) { return verdicts[k].runs > 0; });
     if (b.trial && b.trial.until) {
-      var until = new Date(b.trial.until);
-      out += '<p class="car-note" role="status">' + esc(T('blower.testing', { time: isNaN(until) ? '' : I().fmt.time(until) })) + '</p>';
+      out += '<p class="car-note" role="status">' + esc(T('blower.testing', { time: at(b.trial.until) })) + '</p>';
     }
     if (b.balancing && b.balancing.until) {
-      var bUntil = new Date(b.balancing.until);
-      out += '<p class="car-note" role="status" id="rooms-blower-balancing">' + esc(T('blower.balancing', { time: isNaN(bUntil) ? '' : I().fmt.time(bUntil) })) + '</p>';
+      out += '<p class="car-note" role="status" id="rooms-blower-balancing">' + esc(T('blower.balancing', { time: at(b.balancing.until) })) + '</p>';
     } else if (b.would_help === true) {
       out += '<p class="car-note" role="status" id="rooms-blower-would-help">' + esc(T('blower.would_help')) + '</p>';
     }
@@ -378,8 +376,8 @@
       var y = Y(v).toFixed(1);
       return '<line x1="' + L + '" x2="' + Wd + '" y1="' + y + '" y2="' + y + '" class="car-grid"/><text x="0" y="' + (+y + 3) + '">' + esc(temp(v, ctx)) + '</text>';
     }).join('');
-    var ax = '<text x="' + L + '" y="' + (H - 3) + '">' + esc(I().fmt.time(new Date(t0))) + '</text>'
-      + '<text x="' + Wd + '" y="' + (H - 3) + '" text-anchor="end">' + esc(I().fmt.time(new Date(t1))) + '</text>';
+    var ax = '<text x="' + L + '" y="' + (H - 3) + '">' + esc(at(h.start)) + '</text>'
+      + '<text x="' + Wd + '" y="' + (H - 3) + '" text-anchor="end">' + esc(at(h.end)) + '</text>';
     var aria = T('steer.chart_setpoint_label', { hours: hours, low: temp(lo, ctx), high: temp(hi, ctx) });
     return '<figure class="car-chart" id="rooms-steer-history"><figcaption class="car-note">' + esc(T('steer.chart_setpoint_title', { hours: hours }))
       + ' · ' + esc(T('steer.range', { low: temp(lo, ctx), high: temp(hi, ctx) })) + '</figcaption>'

@@ -28,6 +28,8 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from homeassistant.util import dt as dt_util  # noqa: E402
+
 from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor.automation import AutomationEngine, FanCommandResult  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
@@ -39,7 +41,10 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     INDOOR_BLIND_PUSH_DEBOUNCE_S,
 )
 
-_T0 = datetime(2026, 10, 9, 2, 0, 0, tzinfo=UTC)
+# Issue #1982: the push and the card quote Home Assistant's local clock, so the instants are wall-clock times in the
+# household's zone (the matrix's CA_TEST_HA_TZ), not UTC: "2:30 AM" is 2:30 AM wherever the house is.
+HA_TZ = dt_util.DEFAULT_TIME_ZONE
+_T0 = datetime(2026, 10, 9, 2, 0, 0, tzinfo=HA_TZ)
 _NOW_PATH = "custom_components.climate_advisor.automation.dt_util.now"
 
 
@@ -143,6 +148,7 @@ class _Rig:
 
 
 class TestBlindDetectionAndStop:
+    @pytest.mark.tz_sensitive
     def test_first_blind_tick_alerts_once_and_does_not_stop(self, clock):
         rig = _Rig()
         rig.start_nat_vent()
@@ -153,7 +159,8 @@ class TestBlindDetectionAndStop:
         assert len(started) == 1
         assert started[0]["session"] == "nat_vent"
         assert started[0]["will_stop"] is True
-        assert started[0]["stop_at"] == (_T0 + timedelta(seconds=INDOOR_BLIND_FAN_STOP_S)).isoformat()
+        # stored as a true instant in UTC (Issue #1244), shown in the household's zone below
+        assert started[0]["stop_at"] == (_T0 + timedelta(seconds=INDOOR_BLIND_FAN_STOP_S)).astimezone(UTC).isoformat()
         rig.engine._exit_nat_vent.assert_not_awaited()
         pushes = rig.pushes()
         assert len(pushes) == 1
@@ -664,7 +671,7 @@ class TestFanCardSuffix:
             return coord._append_indoor_blind_suffix(status, card=card)
 
     def test_suffix_names_the_stop_time(self):
-        stop_at = datetime(2026, 10, 9, 2, 30, tzinfo=UTC)
+        stop_at = datetime(2026, 10, 9, 2, 30, tzinfo=HA_TZ)
         out = self._suffix({"stop_at": stop_at, "session": "nat_vent", "since": _T0}, "active")
         assert out == "active (indoor sensor offline — stops 2:30 AM)"
 
@@ -673,7 +680,7 @@ class TestFanCardSuffix:
         assert out == "running (manual override) (indoor sensor offline — no auto-stop)"
 
     def test_past_deadline_says_stop_pending_not_a_time_in_the_past(self):
-        stop_at = datetime(2026, 10, 9, 2, 30, tzinfo=UTC)
+        stop_at = datetime(2026, 10, 9, 2, 30, tzinfo=HA_TZ)
         later = stop_at + timedelta(minutes=7)
         out = self._suffix({"stop_at": stop_at, "session": "nat_vent", "since": _T0}, "active", now=later)
         assert out == "active (indoor sensor offline — stop pending)"

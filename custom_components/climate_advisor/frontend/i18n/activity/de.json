@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "{other} bleibt aus, solange {source} nicht antwortet",
   "activity.heat_source_hold_released": "{other} hat von {source} übernommen, das nicht antwortet{why, select, low { (Raum {room}, unter {limit})} high { (Raum {room}, über {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} antwortet wieder und übernimmt seine Aufgabe wieder",
-  "activity.heat_source_hold_lifted": "{other} ist trotz Sperre gestartet{why, select, low { (Raum {room}, unter {limit})} high { (Raum {room}, über {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} ist trotz Sperre gestartet{why, select, low { (Raum {room}, unter {limit})} high { (Raum {room}, über {limit})} other {}}",
+  "activity.reason_tou_peak_lower": "Hochtarifzeitraum: {mode, select, cool {Kühlung angehoben} other {Heizung abgesenkt}} um {by} [{floor}/{ceiling}]"
 }

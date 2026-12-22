@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "जब तक {source} जवाब नहीं देता, {other} बंद रहता है",
   "activity.heat_source_hold_released": "{other} ने {source} से काम संभाला, जो जवाब नहीं दे रहा{why, select, low { (कमरा {room}, {limit} से नीचे)} high { (कमरा {room}, {limit} से ऊपर)} other {}}",
   "activity.heat_source_hold_back": "{source} फिर से जवाब दे रहा है और उसे अपना काम वापस मिल गया",
-  "activity.heat_source_hold_lifted": "{other} रोक के बावजूद शुरू हुआ{why, select, low { (कमरा {room}, {limit} से नीचे)} high { (कमरा {room}, {limit} से ऊपर)} other {}}"
+  "activity.heat_source_hold_lifted": "{other} रोक के बावजूद शुरू हुआ{why, select, low { (कमरा {room}, {limit} से नीचे)} high { (कमरा {room}, {limit} से ऊपर)} other {}}",
+  "activity.reason_tou_peak_lower": "उच्च-दर अवधि: {mode, select, cool {कूलिंग बढ़ाई} other {हीटिंग घटाई}} {by} [{floor}/{ceiling}]"
 }

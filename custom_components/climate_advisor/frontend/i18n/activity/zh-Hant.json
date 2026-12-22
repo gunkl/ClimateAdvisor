@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "{source} 無回應期間，{other} 保持關閉",
   "activity.heat_source_hold_released": "{other} 接手了無回應的 {source}{why, select, low {（室溫 {room}，低於 {limit}）} high {（室溫 {room}，高於 {limit}）} other {}}",
   "activity.heat_source_hold_back": "{source} 已恢復回應，重新承擔其工作",
-  "activity.heat_source_hold_lifted": "{other} 在保持狀態下仍已啟動{why, select, low {（室溫 {room}，低於 {limit}）} high {（室溫 {room}，高於 {limit}）} other {}}"
+  "activity.heat_source_hold_lifted": "{other} 在保持狀態下仍已啟動{why, select, low {（室溫 {room}，低於 {limit}）} high {（室溫 {room}，高於 {limit}）} other {}}",
+  "activity.reason_tou_peak_lower": "高價時段：{mode, select, cool {冷氣調高} other {暖氣調低}} {by} [{floor}/{ceiling}]"
 }

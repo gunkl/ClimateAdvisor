@@ -382,5 +382,9 @@
   "settings.rooms.balance_entity": "Сигнал вкл./выкл. выравнивания",
   "settings.rooms.not_used": "Не используется",
   "settings.rooms.fireplace": "Есть камин",
-  "settings.rooms.fireplace_value": "{has, select, yes {Да} other {Нет}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Да} other {Нет}}",
+  "settings.tou_during_period": "Во время периода",
+  "settings.tou_during.normal": "Обычно",
+  "settings.tou_during.lower": "Снизить",
+  "settings.tou_lower_by": "Снизить на"
 }

@@ -517,7 +517,9 @@
           "condition_entity": "Only while this is on",
           "preheat_max": "Pre-heat no higher than",
           "precool_min": "Pre-cool no lower than",
-          "delete_schedule": "Delete this schedule"
+          "delete_schedule": "Delete this schedule",
+          "during_period": "During the period",
+          "lower_by_f": "Lower by"
         },
         "data_description": {
           "name": "A short name for this time-of-use schedule (e.g. \"Summer Peak\").",
@@ -528,7 +530,9 @@
           "condition_entity": "Optional. The schedule applies only while this binary sensor, input boolean or switch is on (for example a peak-season helper). Leave blank to always apply. If the entity is missing or unavailable, the schedule still applies.",
           "preheat_max": "Optional. On heating days Climate Advisor pre-heats before this period, up to the top of your comfort range. Set a temperature to stop lower. At or below your comfort heating temperature there is no pre-heat. Leave blank for no limit.",
           "precool_min": "Optional. On cooling days Climate Advisor pre-cools before this period, down to the bottom of your comfort range. Set a temperature to stop higher. At or above your comfort cooling temperature there is no pre-cool. Leave blank for no limit.",
-          "delete_schedule": "Turn on and submit to delete this schedule."
+          "delete_schedule": "Turn on and submit to delete this schedule.",
+          "during_period": "What happens during this High-cost period. Normal: your comfort range as usual. Lower: heating is set lower (cooling higher) by the amount below for the whole period, never past your lowest (highest) safe temperature; the normal range comes back when the period ends.",
+          "lower_by_f": "Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. Default 2.2 °C (4 °F)."
         }
       },
       "notifications": {
@@ -1284,6 +1288,12 @@
         "high": "High",
         "normal": "Normal",
         "low": "Low"
+      }
+    },
+    "schedule_during_period": {
+      "options": {
+        "normal": "Normal",
+        "lower": "Lower"
       }
     }
   },

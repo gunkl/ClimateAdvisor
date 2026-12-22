@@ -382,5 +382,9 @@
   "settings.rooms.balance_entity": "Sygnał wł./wył. wyrównywania",
   "settings.rooms.not_used": "Nieużywany",
   "settings.rooms.fireplace": "Ma kominek",
-  "settings.rooms.fireplace_value": "{has, select, yes {Tak} other {Nie}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Tak} other {Nie}}",
+  "settings.tou_during_period": "W trakcie okresu",
+  "settings.tou_during.normal": "Normalnie",
+  "settings.tou_during.lower": "Obniż",
+  "settings.tou_lower_by": "Obniż o"
 }

@@ -48,6 +48,7 @@ from .const import (
     EMITTER_HEATING_SYSTEMS,
     ENGINE_EMITTER,
     REDACTED_CONFIG_KEYS,
+    TOU_LOWER_BY_DEFAULT_F,
     UNAVAILABLE_STATES,
 )
 from .temperature import CELSIUS, FAHRENHEIT, display_delta, display_temp
@@ -385,9 +386,19 @@ SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
     "condition_entity",
     "preheat_max",
     "precool_min",
+    "during_period",
+    "lower_by_f",
 )
 # Schedule settings that are an absolute temperature (stored in °F, shown in the zone's unit; Issue #1984).
 _SCHEDULE_TEMP_KEYS: Final = frozenset({"preheat_max", "precool_min"})
+# Schedule settings that are a temperature difference (stored in °F, shown in the zone's unit; Issue #1984 part B).
+_SCHEDULE_DELTA_KEYS: Final = frozenset({"lower_by_f"})
+# Schedule settings stored only when they differ from their default (Issue #1984 part B; scheduler.Schedule): the value
+# in force for a schedule that does not store one.
+_SCHEDULE_IMPLIED_DEFAULTS: Final[dict[str, Any]] = {
+    "during_period": "normal",
+    "lower_by_f": TOU_LOWER_BY_DEFAULT_F,
+}
 
 
 def _unique_label(name: str, taken: Mapping[str, Any]) -> str:
@@ -413,12 +424,14 @@ def _per_item_value(key: str, config: Mapping[str, Any], unit: str) -> dict[str,
         }
     values: dict[str, Any] = {}
     for item in items:
-        value = ROOM_FIELD_VALUES[key](item, unit) if per_room else item.get(key)
+        value = ROOM_FIELD_VALUES[key](item, unit) if per_room else item.get(key, _SCHEDULE_IMPLIED_DEFAULTS.get(key))
         if key in _SCHEDULE_TEMP_KEYS and isinstance(value, (int, float)) and not isinstance(value, bool):
             value = display_temp(float(value), unit)
+        if key in _SCHEDULE_DELTA_KEYS and isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = display_delta(float(value), unit)
         values[_unique_label(str(item.get("name") or item.get("id") or what), values)] = shown_value(key, value)
     out: dict[str, Any] = {"current_value": values, "current_value_note": f"one value per {what}"}
-    if key in _ROOM_DELTA_KEYS or key in _SCHEDULE_TEMP_KEYS:
+    if key in _ROOM_DELTA_KEYS or key in _SCHEDULE_TEMP_KEYS or key in _SCHEDULE_DELTA_KEYS:
         out["current_unit"] = CELSIUS if unit == CELSIUS else FAHRENHEIT
     return out
 
@@ -953,6 +966,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("name", "days", "start", "end", "applies_to", "condition_entity", "preheat_max", "precool_min"),
                 "Add a schedule (TOU Scheduler > Add) per high-rate period, up to 5. Optional, per schedule: how far "
                 "its pre-heat or pre-cool may go.",
+            ),
+            GuideStep(
+                ("during_period", "lower_by_f"),
+                "Optional, per schedule: what happens during the period (Normal, or Lower by an amount).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),

@@ -291,5 +291,7 @@
   "status.zone_lockout.heat_season": "التدفئة متوقفة: التبريد فقط مسموح به",
   "status.next_action.close_windows_before_bed": "{room, select, house {أغلق النوافذ قبل النوم — ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح.} other {أغلق النوافذ قبل النوم — ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {أبقِ النوافذ مغلقة الليلة — إن فُتحت ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح.} other {أبقِ النوافذ مغلقة الليلة — إن فُتحت ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح.}}",
-  "status.next_automation.natural_ventilation_idle": "تهوية طبيعية (تبدأ المروحة عند {temp})"
+  "status.next_automation.natural_ventilation_idle": "تهوية طبيعية (تبدأ المروحة عند {temp})",
+  "status.hold.band_tou_peak": "نطاق فترة الذروة",
+  "status.auto.tou_high_cost_lower": "فترة الذروة نشطة{ends} — {mode, select, cool {رُفع التبريد إلى {temp}} other {خُفضت التدفئة إلى {temp}}}"
 }

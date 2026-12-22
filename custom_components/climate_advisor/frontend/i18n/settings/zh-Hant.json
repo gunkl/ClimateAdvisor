@@ -382,5 +382,9 @@
   "settings.rooms.balance_entity": "平衡開關訊號",
   "settings.rooms.not_used": "未使用",
   "settings.rooms.fireplace": "有壁爐",
-  "settings.rooms.fireplace_value": "{has, select, yes {是} other {否}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {是} other {否}}",
+  "settings.tou_during_period": "時段內",
+  "settings.tou_during.normal": "正常",
+  "settings.tou_during.lower": "調低",
+  "settings.tou_lower_by": "調低幅度"
 }

@@ -291,5 +291,7 @@
   "status.zone_lockout.heat_season": "Riscaldamento spento: consentito solo raffrescamento",
   "status.next_action.close_windows_before_bed": "{room, select, house {Chiudi le finestre prima di dormire — la casa scenderebbe a circa {temp} entro il mattino.} other {Chiudi le finestre prima di dormire — la camera scenderebbe a circa {temp} entro il mattino.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Tieni le finestre chiuse stanotte — aperte, la casa scenderebbe a circa {temp} entro il mattino.} other {Tieni le finestre chiuse stanotte — aperte, la camera scenderebbe a circa {temp} entro il mattino.}}",
-  "status.next_automation.natural_ventilation_idle": "Ventilazione naturale (la ventola parte a {temp})"
+  "status.next_automation.natural_ventilation_idle": "Ventilazione naturale (la ventola parte a {temp})",
+  "status.hold.band_tou_peak": "intervallo del periodo a tariffa alta",
+  "status.auto.tou_high_cost_lower": "periodo a tariffa alta attivo{ends} — {mode, select, cool {raffrescamento alzato a {temp}} other {riscaldamento abbassato a {temp}}}"
 }

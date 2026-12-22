@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "{other} resta spento finché {source} non risponde",
   "activity.heat_source_hold_released": "{other} è subentrato a {source}, che non risponde{why, select, low { (stanza a {room}, sotto {limit})} high { (stanza a {room}, sopra {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} risponde di nuovo e riprende il suo compito",
-  "activity.heat_source_hold_lifted": "{other} è partito nonostante il blocco{why, select, low { (stanza a {room}, sotto {limit})} high { (stanza a {room}, sopra {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} è partito nonostante il blocco{why, select, low { (stanza a {room}, sotto {limit})} high { (stanza a {room}, sopra {limit})} other {}}",
+  "activity.reason_tou_peak_lower": "periodo a tariffa alta: {mode, select, cool {raffrescamento alzato} other {riscaldamento abbassato}} di {by} [{floor}/{ceiling}]"
 }

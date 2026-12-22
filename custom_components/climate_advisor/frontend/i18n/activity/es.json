@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "{other} sigue apagado mientras {source} no responde",
   "activity.heat_source_hold_released": "{other} tomó el relevo de {source}, que no responde{why, select, low { (habitación a {room}, por debajo de {limit})} high { (habitación a {room}, por encima de {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} vuelve a responder y recupera su función",
-  "activity.heat_source_hold_lifted": "{other} arrancó pese a su bloqueo{why, select, low { (habitación a {room}, por debajo de {limit})} high { (habitación a {room}, por encima de {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} arrancó pese a su bloqueo{why, select, low { (habitación a {room}, por debajo de {limit})} high { (habitación a {room}, por encima de {limit})} other {}}",
+  "activity.reason_tou_peak_lower": "periodo de tarifa alta: {mode, select, cool {refrigeración subida} other {calefacción bajada}} en {by} [{floor}/{ceiling}]"
 }

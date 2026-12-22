@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "{source}이(가) 응답하지 않는 동안 {other}은(는) 꺼진 채 유지",
   "activity.heat_source_hold_released": "응답하지 않는 {source} 대신 {other}이(가) 이어받음{why, select, low { (실내 {room}, {limit} 미만)} high { (실내 {room}, {limit} 초과)} other {}}",
   "activity.heat_source_hold_back": "{source}이(가) 다시 응답하여 원래 역할로 돌아옴",
-  "activity.heat_source_hold_lifted": "{other}이(가) 보류 중에도 시작됨{why, select, low { (실내 {room}, {limit} 미만)} high { (실내 {room}, {limit} 초과)} other {}}"
+  "activity.heat_source_hold_lifted": "{other}이(가) 보류 중에도 시작됨{why, select, low { (실내 {room}, {limit} 미만)} high { (실내 {room}, {limit} 초과)} other {}}",
+  "activity.reason_tou_peak_lower": "고요금 시간대: {mode, select, cool {냉방 높임} other {난방 낮춤}} {by} [{floor}/{ceiling}]"
 }

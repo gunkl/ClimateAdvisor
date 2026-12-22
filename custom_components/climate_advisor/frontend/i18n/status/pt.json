@@ -291,5 +291,7 @@
   "status.zone_lockout.heat_season": "Aquecimento desligado: só arrefecimento permitido",
   "status.next_action.close_windows_before_bed": "{room, select, house {Feche as janelas antes de dormir — a casa desceria para cerca de {temp} de manhã.} other {Feche as janelas antes de dormir — o quarto desceria para cerca de {temp} de manhã.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Mantenha as janelas fechadas esta noite — abertas, a casa desceria para cerca de {temp} de manhã.} other {Mantenha as janelas fechadas esta noite — abertas, o quarto desceria para cerca de {temp} de manhã.}}",
-  "status.next_automation.natural_ventilation_idle": "Ventilação natural (a ventoinha arranca a {temp})"
+  "status.next_automation.natural_ventilation_idle": "Ventilação natural (a ventoinha arranca a {temp})",
+  "status.hold.band_tou_peak": "intervalo do período de tarifa alta",
+  "status.auto.tou_high_cost_lower": "período de tarifa alta ativo{ends} — {mode, select, cool {arrefecimento subido para {temp}} other {aquecimento baixado para {temp}}}"
 }

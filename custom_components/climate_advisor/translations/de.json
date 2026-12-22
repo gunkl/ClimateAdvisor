@@ -517,7 +517,9 @@
           "applies_to": "Vom Tarif geänderter Sollwert",
           "condition_entity": "Nur wenn dies an ist",
           "preheat_max": "Vorheizen höchstens auf",
-          "precool_min": "Vorkühlen mindestens auf"
+          "precool_min": "Vorkühlen mindestens auf",
+          "during_period": "Während des Zeitraums",
+          "lower_by_f": "Absenken um"
         },
         "data_description": {
           "name": "Ein kurzer Name für diesen Tarifplan (z. B. „Sommerspitze“).",
@@ -528,7 +530,9 @@
           "applies_to": "Welchen Sollwert dieser Zeitplan vor und während seiner Hochpreisphase ändern darf: an Kühltagen den Kühlsollwert, an Heiztagen den Heizsollwert. Wählen Sie Nur Kühlen, wenn Ihre Heizung nicht elektrisch ist (z. B. eine Gasheizung) – dann wird der Heizsollwert nie geändert. Standard: Kühlen und Heizen.",
           "condition_entity": "Optional. Der Zeitplan gilt nur, solange dieser Binärsensor, Input Boolean oder Schalter an ist (zum Beispiel ein Helfer für die Hochsaison). Leer lassen, damit er immer gilt. Fehlt die Entität oder ist sie nicht verfügbar, gilt der Zeitplan trotzdem.",
           "preheat_max": "Optional. An Heiztagen heizt Climate Advisor vor diesem Zeitraum vor, bis zum oberen Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder unter deiner Komfort-Heiztemperatur, wird nicht vorgeheizt. Leer lassen für keine Grenze.",
-          "precool_min": "Optional. An Kühltagen kühlt Climate Advisor vor diesem Zeitraum vor, bis zum unteren Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder über deiner Komfort-Kühltemperatur, wird nicht vorgekühlt. Leer lassen für keine Grenze."
+          "precool_min": "Optional. An Kühltagen kühlt Climate Advisor vor diesem Zeitraum vor, bis zum unteren Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder über deiner Komfort-Kühltemperatur, wird nicht vorgekühlt. Leer lassen für keine Grenze.",
+          "during_period": "Was während dieses Hochtarifzeitraums passiert. Normal: Ihr üblicher Komfortbereich. Absenken: Die Heizung wird für den ganzen Zeitraum um den Wert unten niedriger (die Kühlung höher) eingestellt, nie über Ihre niedrigste (höchste) sichere Temperatur hinaus; am Ende des Zeitraums gilt wieder der normale Bereich.",
+          "lower_by_f": "Nur bei Während des Zeitraums = Absenken: um wie viel die Heizung niedriger (oder die Kühlung höher) eingestellt wird. Standard 2,2 °C (4 °F)."
         }
       },
       "notifications": {
@@ -1284,6 +1288,12 @@
         "high": "Hoch",
         "normal": "Normal",
         "low": "Niedrig"
+      }
+    },
+    "schedule_during_period": {
+      "options": {
+        "normal": "Normal",
+        "lower": "Absenken"
       }
     }
   },

@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "{other} остаётся выключенным, пока {source} не отвечает",
   "activity.heat_source_hold_released": "{other} взял работу у {source}, который не отвечает{why, select, low { (комната {room}, ниже {limit})} high { (комната {room}, выше {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} снова отвечает и вернулся к своей работе",
-  "activity.heat_source_hold_lifted": "{other} запустился несмотря на блокировку{why, select, low { (комната {room}, ниже {limit})} high { (комната {room}, выше {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} запустился несмотря на блокировку{why, select, low { (комната {room}, ниже {limit})} high { (комната {room}, выше {limit})} other {}}",
+  "activity.reason_tou_peak_lower": "период высокого тарифа: {mode, select, cool {охлаждение повышено} other {отопление снижено}} на {by} [{floor}/{ceiling}]"
 }

@@ -382,5 +382,9 @@
   "settings.rooms.balance_entity": "Ein/Aus-Signal für den Ausgleich",
   "settings.rooms.not_used": "Nicht verwendet",
   "settings.rooms.fireplace": "Hat den Kamin",
-  "settings.rooms.fireplace_value": "{has, select, yes {Ja} other {Nein}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Ja} other {Nein}}",
+  "settings.tou_during_period": "Während des Zeitraums",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Absenken",
+  "settings.tou_lower_by": "Absenken um"
 }

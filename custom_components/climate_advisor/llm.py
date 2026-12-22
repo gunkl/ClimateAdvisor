@@ -662,6 +662,8 @@ def _feature_states(
         out["radiator_runs"] = runs
     if (limited := _tou_bank_limited(coordinator)) is not None:
         out.update(limited)
+    if (period := _tou_period(coordinator, config)) is not None:
+        out["time_of_use_period"] = period
     out["safety_limits"] = _safety_limits(config)
     out["learning"] = _learning(coordinator, data)
     return out
@@ -716,6 +718,28 @@ def _safety_limits(config: Mapping[str, Any]) -> dict[str, Any]:
         "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
         "low_set": limits.low_set,
         "high_set": limits.high_set,
+    }
+
+
+def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Issue #1984 (part B): while a high-cost period whose schedule says Lower changes the band, what it does
+    (``during``), until when, and the heating (cooling) temperature it holds (the zone's unit). None otherwise."""
+    try:
+        peak = coordinator._tou_peak_now()
+        if not getattr(peak, "adjusts", False):
+            return None
+        mode = getattr(getattr(coordinator, "_current_classification", None), "hvac_mode", None)
+        edge = coordinator._tou_peak_lowered_edge(mode) if mode in ("heat", "cool") else None
+    except Exception:  # noqa: BLE001 - a description never fails on one field
+        return None
+    if edge is None:
+        return None
+    unit = config.get("temp_unit", FAHRENHEIT)
+    end = getattr(peak, "end", None)
+    return {
+        "during": peak.during,
+        "until": end.isoformat() if end is not None else None,
+        ("heating_to" if mode == "heat" else "cooling_to"): display_temp(float(edge), unit),
     }
 
 

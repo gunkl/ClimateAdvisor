@@ -382,5 +382,9 @@
   "settings.rooms.balance_entity": "Balancing on/off signal",
   "settings.rooms.not_used": "Not used",
   "settings.rooms.fireplace": "Has the fireplace",
-  "settings.rooms.fireplace_value": "{has, select, yes {Yes} other {No}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Yes} other {No}}",
+  "settings.tou_during_period": "During the period",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Lower",
+  "settings.tou_lower_by": "Lower by"
 }

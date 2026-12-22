@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.80] — 2026-12-22
+
+### Added
+- **#1984: Choose what happens during each high-cost period: Normal or Lower.** Each time-of-use schedule now has "During the period". Normal (the default, and every schedule saved before) keeps your comfort range as usual. Lower sets heating lower (cooling higher) at home by the schedule's "Lower by" amount (default 2.2 °C / 4 °F) for the whole period, and never below your lowest safe temperature (or above your highest). When the period ends, the normal range comes back on time. Status, the plan, Next Automation, the chart, the assistant and the Settings tab all show the lowered temperature. Away and Vacation are unchanged.
+
+### Developer
+- #1984 part B: `scheduler.Schedule` gains `during_period` (`normal` / `lower`; PR C adds `off`) and `lower_by_f` (°F difference), both stored only when not the default. `engine_inputs.TouPeak` / `EngineFacts.tou_peak`, `scheduler.peak_at` / `peak_windows` / `peak_edges`, `automation.apply_tou_peak` (inside `select_comfort_band`, before `clamp_band_to_safety`, bounded by `setpoint_combinations.safety_limits`), band context `tou_peak_lower`, a period edge timer plus a 5-minute backstop in the coordinator, plan steps `setpoint_change.tou_peak_heat_start` / `_heat_end` / `_cool_start` / `_cool_end`, describe_zone `time_of_use_period`, and the comfort-kept promise excuse `Reading.tou_peak_adjusted`. Pending scenarios `tou_home_heat_period_lower_restores_on_time_1984`, `tou_home_period_lower_manual_change_returns_to_period_band_1984`.
+
 ## [1.0.79] — 2026-12-22
 
 ### Added

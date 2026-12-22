@@ -517,7 +517,9 @@
           "applies_to": "Door TOU gewijzigd setpoint",
           "condition_entity": "Alleen als dit aan staat",
           "preheat_max": "Voorverwarmen tot maximaal",
-          "precool_min": "Voorkoelen tot minimaal"
+          "precool_min": "Voorkoelen tot minimaal",
+          "during_period": "Tijdens de periode",
+          "lower_by_f": "Verlagen met"
         },
         "data_description": {
           "name": "Een korte naam voor dit tijdgebonden tariefschema (bijv. ‘Zomerpiek’).",
@@ -528,7 +530,9 @@
           "applies_to": "Welk setpoint dit schema vóór en tijdens de periode met hoge kosten mag wijzigen: het koelsetpoint op koeldagen, het verwarmingssetpoint op verwarmingsdagen. Kies Alleen koelen als uw verwarming niet elektrisch is (bijv. een gasketel), zodat het verwarmingssetpoint nooit wordt gewijzigd. Standaard: koelen en verwarmen.",
           "condition_entity": "Optioneel. Het schema geldt alleen zolang deze binaire sensor, input boolean of schakelaar aan staat (bijvoorbeeld een helper voor het piekseizoen). Laat leeg om altijd toe te passen. Als de entiteit ontbreekt of niet beschikbaar is, geldt het schema toch.",
           "preheat_max": "Optioneel. Op verwarmingsdagen verwarmt Climate Advisor vóór deze periode voor, tot de bovenkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of onder je comfortverwarmingstemperatuur wordt niet voorverwarmd. Laat leeg voor geen limiet.",
-          "precool_min": "Optioneel. Op koeldagen koelt Climate Advisor vóór deze periode voor, tot de onderkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of boven je comfortkoeltemperatuur wordt niet voorgekoeld. Laat leeg voor geen limiet."
+          "precool_min": "Optioneel. Op koeldagen koelt Climate Advisor vóór deze periode voor, tot de onderkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of boven je comfortkoeltemperatuur wordt niet voorgekoeld. Laat leeg voor geen limiet.",
+          "during_period": "Wat er gebeurt tijdens deze periode met hoog tarief. Normaal: uw gewone comfortbereik. Verlagen: de verwarming wordt de hele periode met de waarde hieronder lager gezet (de koeling hoger), nooit voorbij uw laagste (hoogste) veilige temperatuur; aan het einde van de periode komt het normale bereik terug.",
+          "lower_by_f": "Alleen gebruikt als Tijdens de periode Verlagen is: hoeveel lager de verwarming (of hoger de koeling) wordt gezet tijdens deze periode. Standaard 2,2 °C (4 °F)."
         }
       },
       "notifications": {
@@ -1284,6 +1288,12 @@
         "high": "Hoog",
         "normal": "Normaal",
         "low": "Laag"
+      }
+    },
+    "schedule_during_period": {
+      "options": {
+        "normal": "Normaal",
+        "lower": "Verlagen"
       }
     }
   },

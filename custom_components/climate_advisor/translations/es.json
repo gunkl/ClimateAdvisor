@@ -517,7 +517,9 @@
           "applies_to": "Consigna que cambia el TOU",
           "condition_entity": "Solo si esto está activado",
           "preheat_max": "Precalentar como máximo a",
-          "precool_min": "Preenfriar como mínimo a"
+          "precool_min": "Preenfriar como mínimo a",
+          "during_period": "Durante el periodo",
+          "lower_by_f": "Reducir en"
         },
         "data_description": {
           "name": "Un nombre corto para este horario de tarifa por franjas (p. ej., \"Punta de verano\").",
@@ -528,7 +530,9 @@
           "applies_to": "Qué consigna puede cambiar este horario, antes y durante su periodo de tarifa alta: la de refrigeración en los días de refrigeración y la de calefacción en los días de calefacción. Elija Solo refrigeración si su calefacción no es eléctrica (p. ej., una caldera de gas): así la consigna de calefacción nunca se cambia. Predeterminado: refrigeración y calefacción.",
           "condition_entity": "Opcional. El horario solo se aplica mientras este sensor binario, input boolean o interruptor esté activado (por ejemplo, un ayudante de «temporada alta»). Déjelo vacío para aplicarlo siempre. Si la entidad no existe o no está disponible, el horario se aplica igualmente.",
           "preheat_max": "Opcional. En días de calefacción, Climate Advisor precalienta antes de este periodo, hasta el máximo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por debajo de tu temperatura de calefacción de confort no hay precalentamiento. Déjalo en blanco para no poner límite.",
-          "precool_min": "Opcional. En días de refrigeración, Climate Advisor preenfría antes de este periodo, hasta el mínimo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por encima de tu temperatura de refrigeración de confort no hay preenfriamiento. Déjalo en blanco para no poner límite."
+          "precool_min": "Opcional. En días de refrigeración, Climate Advisor preenfría antes de este periodo, hasta el mínimo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por encima de tu temperatura de refrigeración de confort no hay preenfriamiento. Déjalo en blanco para no poner límite.",
+          "during_period": "Qué ocurre durante este periodo de tarifa alta. Normal: su rango de confort de siempre. Reducir: la calefacción se ajusta más baja (la refrigeración más alta) en la cantidad de abajo durante todo el periodo, nunca más allá de su temperatura segura mínima (máxima); el rango normal vuelve al terminar el periodo.",
+          "lower_by_f": "Solo se usa si Durante el periodo es Reducir: cuánto más baja se ajusta la calefacción (o más alta la refrigeración) durante este periodo. Por defecto 2,2 °C (4 °F)."
         }
       },
       "notifications": {
@@ -1284,6 +1288,12 @@
         "high": "Alta",
         "normal": "Normal",
         "low": "Baja"
+      }
+    },
+    "schedule_during_period": {
+      "options": {
+        "normal": "Normal",
+        "lower": "Reducir"
       }
     }
   },

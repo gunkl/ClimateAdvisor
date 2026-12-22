@@ -382,5 +382,9 @@
   "settings.rooms.balance_entity": "균형 조절 켜기/끄기 신호",
   "settings.rooms.not_used": "사용 안 함",
   "settings.rooms.fireplace": "벽난로가 있는 방",
-  "settings.rooms.fireplace_value": "{has, select, yes {예} other {아니요}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {예} other {아니요}}",
+  "settings.tou_during_period": "기간 중 동작",
+  "settings.tou_during.normal": "보통",
+  "settings.tou_during.lower": "낮춤",
+  "settings.tou_lower_by": "낮출 폭"
 }

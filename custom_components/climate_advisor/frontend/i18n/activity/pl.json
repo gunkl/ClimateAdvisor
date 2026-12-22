@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "{other} pozostaje wyłączony, dopóki {source} nie odpowiada",
   "activity.heat_source_hold_released": "{other} przejął zadanie od {source}, który nie odpowiada{why, select, low { (pokój {room}, poniżej {limit})} high { (pokój {room}, powyżej {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} znów odpowiada i wraca do swojego zadania",
-  "activity.heat_source_hold_lifted": "{other} uruchomił się mimo blokady{why, select, low { (pokój {room}, poniżej {limit})} high { (pokój {room}, powyżej {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} uruchomił się mimo blokady{why, select, low { (pokój {room}, poniżej {limit})} high { (pokój {room}, powyżej {limit})} other {}}",
+  "activity.reason_tou_peak_lower": "okres wysokiej taryfy: {mode, select, cool {chłodzenie podniesione} other {ogrzewanie obniżone}} o {by} [{floor}/{ceiling}]"
 }

@@ -613,5 +613,6 @@
   "activity.heat_source_hold_held": "{other} blijft uit zolang {source} niet reageert",
   "activity.heat_source_hold_released": "{other} heeft het overgenomen van {source}, die niet reageert{why, select, low { (kamer {room}, onder {limit})} high { (kamer {room}, boven {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} reageert weer en heeft zijn taak terug",
-  "activity.heat_source_hold_lifted": "{other} is ondanks de blokkade gestart{why, select, low { (kamer {room}, onder {limit})} high { (kamer {room}, boven {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} is ondanks de blokkade gestart{why, select, low { (kamer {room}, onder {limit})} high { (kamer {room}, boven {limit})} other {}}",
+  "activity.reason_tou_peak_lower": "periode met hoog tarief: {mode, select, cool {koeling verhoogd} other {verwarming verlaagd}} met {by} [{floor}/{ceiling}]"
 }

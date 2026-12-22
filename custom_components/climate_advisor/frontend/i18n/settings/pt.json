@@ -382,5 +382,9 @@
   "settings.rooms.balance_entity": "Sinal de ligar/desligar do equilíbrio",
   "settings.rooms.not_used": "Não usado",
   "settings.rooms.fireplace": "Tem a lareira",
-  "settings.rooms.fireplace_value": "{has, select, yes {Sim} other {Não}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Sim} other {Não}}",
+  "settings.tou_during_period": "Durante o período",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Reduzir",
+  "settings.tou_lower_by": "Reduzir em"
 }

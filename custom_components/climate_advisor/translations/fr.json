@@ -517,7 +517,9 @@
           "applies_to": "Consigne modifiée par le TOU",
           "condition_entity": "Seulement si ceci est activé",
           "preheat_max": "Préchauffer au plus à",
-          "precool_min": "Prérefroidir au moins à"
+          "precool_min": "Prérefroidir au moins à",
+          "during_period": "Pendant la période",
+          "lower_by_f": "Réduire de"
         },
         "data_description": {
           "name": "Un nom court pour ce planning tarifaire (p. ex. \"Pointe d’été\").",
@@ -528,7 +530,9 @@
           "applies_to": "La consigne que ce planning peut modifier, avant et pendant sa période à tarif élevé : la consigne de climatisation les jours de climatisation, la consigne de chauffage les jours de chauffage. Choisissez Climatisation uniquement si votre chauffage n'est pas électrique (p. ex. une chaudière au gaz) : la consigne de chauffage n'est alors jamais modifiée. Par défaut : climatisation et chauffage.",
           "condition_entity": "Facultatif. Le planning ne s'applique que lorsque ce capteur binaire, input boolean ou interrupteur est activé (par exemple une entrée « saison de pointe »). Laissez vide pour toujours l'appliquer. Si l'entité est absente ou indisponible, le planning s'applique quand même.",
           "preheat_max": "Facultatif. Les jours de chauffage, Climate Advisor préchauffe avant cette période, jusqu’au haut de votre plage de confort. Indiquez une température pour s’arrêter plus bas. À votre température de chauffage confort ou en dessous, il n’y a pas de préchauffage. Laissez vide pour aucune limite.",
-          "precool_min": "Facultatif. Les jours de climatisation, Climate Advisor prérefroidit avant cette période, jusqu’au bas de votre plage de confort. Indiquez une température pour s’arrêter plus haut. À votre température de refroidissement confort ou au-dessus, il n’y a pas de prérefroidissement. Laissez vide pour aucune limite."
+          "precool_min": "Facultatif. Les jours de climatisation, Climate Advisor prérefroidit avant cette période, jusqu’au bas de votre plage de confort. Indiquez une température pour s’arrêter plus haut. À votre température de refroidissement confort ou au-dessus, il n’y a pas de prérefroidissement. Laissez vide pour aucune limite.",
+          "during_period": "Ce qui se passe pendant cette période de pointe. Normal : votre plage de confort habituelle. Réduit : le chauffage est réglé plus bas (la climatisation plus haut) de la valeur ci-dessous pendant toute la période, jamais au-delà de votre température de sécurité minimale (maximale) ; la plage normale revient à la fin de la période.",
+          "lower_by_f": "Utilisé seulement si Pendant la période vaut Réduit : de combien le chauffage est abaissé (ou la climatisation relevée) pendant cette période. Par défaut 2,2 °C (4 °F)."
         }
       },
       "notifications": {
@@ -1284,6 +1288,12 @@
         "high": "Haute",
         "normal": "Normale",
         "low": "Basse"
+      }
+    },
+    "schedule_during_period": {
+      "options": {
+        "normal": "Normal",
+        "lower": "Réduit"
       }
     }
   },

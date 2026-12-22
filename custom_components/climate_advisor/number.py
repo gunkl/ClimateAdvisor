@@ -26,7 +26,7 @@ from . import config_flow
 from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
-from .setpoint_combinations import SETPOINT_FIELDS
+from .setpoint_combinations import AWAY_STRATEGY_FIELDS, SAFETY_FIELDS, SETPOINT_FIELDS
 from .temperature import CELSIUS, FAHRENHEIT
 from .temperature_settings import TEMPERATURE_SETTING_KEYS, refusal, shown, stored_f
 from .zone_registry import ClimateAdvisorConfigEntry
@@ -101,7 +101,10 @@ class ClimateAdvisorTemperatureSetting(ClimateAdvisorEntity, NumberEntity):
     def _log_findings(self, coordinator: ClimateAdvisorCoordinator) -> None:
         """Log what the options form would have warned about (saved anyway, as a resubmit there saves it)."""
         config = coordinator.config
-        values_f = {k: config[k] for k in SETPOINT_FIELDS if config.get(k) is not None}
+        # Issue #1985: the safe temperatures and "When away" choices too (a blank one while a thermostat is set to Off)
+        values_f = {
+            k: config[k] for k in (*SETPOINT_FIELDS, *SAFETY_FIELDS, *AWAY_STRATEGY_FIELDS) if config.get(k) is not None
+        }
         try:
             findings = config_flow._setpoint_warnings(self.hass, config.get("climate_entity"), values_f)
         except Exception:  # noqa: BLE001 - a warning read must never fail a saved change

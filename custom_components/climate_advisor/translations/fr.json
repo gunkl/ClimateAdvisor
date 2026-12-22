@@ -180,7 +180,9 @@
       "safety_cool_below_cool_warning": "La température maximale sûre est plus basse qu’une température de climatisation de cette page : Climate Advisor refroidit donc à la température sûre au lieu de celle-ci. Validez à nouveau pour conserver ce choix.",
       "github_token_invalid": "GitHub a refusé ce jeton. Vérifiez qu’il n’a pas expiré et qu’il a la portée issues:write.",
       "github_unreachable": "Impossible de joindre GitHub pour tester le jeton. Vérifiez la connexion et réessayez.",
-      "second_source_same_as_main": "Le second thermostat doit être différent du thermostat principal."
+      "second_source_same_as_main": "Le second thermostat doit être différent du thermostat principal.",
+      "away_off_safety_heat_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température minimale sûre est vide : il est donc maintenu à la température de chauffage de vacances. Réglez une température minimale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix.",
+      "away_off_safety_cool_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température maximale sûre est vide : il est donc maintenu à la température de climatisation de vacances. Réglez une température maximale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix."
     },
     "abort": {
       "already_configured": "Ce thermostat a déjà une zone Climate Advisor configurée.",
@@ -481,7 +483,7 @@
           "guest_toggle_entity": "Une entité qui indique la présence d’invités. Prévaut sur les modes vacances et absence ; la température de confort est maintenue.",
           "guest_toggle_invert": "À activer si votre interrupteur indique ON lorsque vous n’avez PAS d’invités.",
           "welcome_home_debounce_seconds": "Délai minimal entre deux notifications « Bienvenue à la maison ». Si vous partez et revenez dans ce délai, la notification est supprimée. Mettez 0 pour toujours notifier.",
-          "away_strategy_main": "Ce que fait le thermostat principal quand personne n’est là. Températures d’absence : comme avant. Arrêt : éteint en absence (ou seulement en vacances) ; si aucun autre thermostat ne peut chauffer ou refroidir, il est maintenu à votre température minimale ou maximale sûre, pour que la maison reste protégée même sans Wi-Fi ni Home Assistant. Une porte ou une fenêtre ouverte coupe toujours le chauffage, même sous la température minimale sûre. Nécessite les deux températures sûres (Consignes de température). S’applique tout de suite.",
+          "away_strategy_main": "Ce que fait le thermostat principal quand personne n’est là. Températures d’absence : comme avant. Arrêt : éteint en absence (ou seulement en vacances) ; si aucun autre thermostat ne peut chauffer ou refroidir, il est maintenu à votre température minimale ou maximale sûre, pour que la maison reste protégée même sans Wi-Fi ni Home Assistant. Une porte ou une fenêtre ouverte coupe toujours le chauffage, même sous la température minimale sûre. Les températures sûres se règlent dans Consignes de température ; si l’une est vide, la température de vacances est utilisée. S’applique tout de suite.",
           "away_strategy_second": "La même chose pour le thermostat supplémentaire. Exemple : la chaudière sur Arrêt, la pompe à chaleur aux températures d’absence ; si la pompe à chaleur ne répond plus, la chaudière ne démarre que sous la température minimale sûre. S’applique tout de suite."
         }
       },
@@ -744,8 +746,8 @@
       "tou_precool_limit_high": "Cette valeur est égale ou supérieure à votre température de refroidissement confort : il n’y a donc pas de prérefroidissement avant cette période quand vous êtes chez vous. Validez à nouveau pour conserver ce choix.",
       "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre.",
       "room_fireplace_duplicate": "Une autre pièce contient déjà la cheminée. Une seule pièce peut l'avoir.",
-      "away_off_needs_safety_limits": "Réglez d’abord les températures minimale et maximale sûres (Consignes de température) : un thermostat réglé sur Arrêt y est maintenu.",
-      "safety_limits_used_by_away_off": "Un thermostat est réglé sur Arrêt quand personne n’est là et il est maintenu à cette température. Remettez-le sur Températures d’absence (Présence) avant de l’effacer."
+      "away_off_safety_heat_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température minimale sûre est vide : il est donc maintenu à la température de chauffage de vacances. Réglez une température minimale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix.",
+      "away_off_safety_cool_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température maximale sûre est vide : il est donc maintenu à la température de climatisation de vacances. Réglez une température maximale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix."
     }
   },
   "issues": {

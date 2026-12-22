@@ -71,7 +71,7 @@ from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .scheduler import schedule_from_dict, schedule_limit_warnings
-from .setpoint_combinations import SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
+from .setpoint_combinations import AWAY_STRATEGY_FIELDS, SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
 from .source_router import normalize_backup_takeover, second_source_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 from .ventilation import ventilation_configured, ventilation_fractions
@@ -211,7 +211,10 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         findings["weather_entity"] = "weather_no_forecast_warning"
     climate = config.get("climate_entity")
     climate_id = climate if isinstance(climate, str) else None
-    values_f = {k: config[k] for k in (*SETPOINT_FIELDS, *SAFETY_FIELDS) if config.get(k) is not None}
+    # Issue #1985: and the "When away" choices, for the blank-safe-temperature warning while a thermostat is set to Off
+    values_f = {
+        k: config[k] for k in (*SETPOINT_FIELDS, *SAFETY_FIELDS, *AWAY_STRATEGY_FIELDS) if config.get(k) is not None
+    }
     findings.update(config_flow._setpoint_warnings(hass, climate_id, values_f))
     fan_errors, fan_warnings = config_flow._whf_setup_findings(hass, config, entry.entry_id, fan_feedback_asked=True)
     findings.update(fan_warnings)

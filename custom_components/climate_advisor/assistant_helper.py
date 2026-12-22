@@ -669,8 +669,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             # thermostat can do the job, so the form asks for both safe temperatures first.
             GuideStep(
                 ("away_strategy_main", "away_strategy_second"),
-                note="Optional. Set the lowest and highest safe temperatures under Temperature Setpoints first. An "
-                "open door or window still turns heating off, even below the lowest safe temperature.",
+                note="Optional. A thermostat set to Off is held at the lowest and highest safe temperatures "
+                "(Temperature Setpoints); left blank, the Vacation temperatures are used instead. An open door or "
+                "window still turns heating off, even below the lowest safe temperature.",
             ),
         ),
         doc="docs/configuration-options.md#occupancy",
@@ -1414,6 +1415,9 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     "safety_heat_above_heat_warning": "saved setpoints re-checked (setpoint_combinations)",
     "safety_cool_below_cool_warning": "saved setpoints re-checked (setpoint_combinations)",
     "safety_heat_freeze_warning": "saved setpoints re-checked (setpoint_combinations)",
+    # Issue #1985: a thermostat set to Off while nobody is home with a safe temperature blank
+    "away_off_safety_heat_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
+    "away_off_safety_cool_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
     "weather_no_forecast_warning": "the weather service's forecasts are checked (forecast_source)",
     "whf_no_sensors_warning": "the whole-house fan safety checks are re-run on the saved settings",
     "whf_command_only_warning": "the whole-house fan safety checks are re-run on the saved settings",
@@ -1440,9 +1444,6 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     # a band (setpoint_combinations.clamp_to_safety), and the safety warnings above are re-checked.
     "safety_heat_not_below_cool": _BLOCKS_SAVE,
     "safety_cool_not_above_heat": _BLOCKS_SAVE,
-    # Issue #1985: Off while nobody is home needs both safe temperatures (the options form re-checks the entry)
-    "away_off_needs_safety_limits": _BLOCKS_SAVE,
-    "safety_limits_used_by_away_off": _BLOCKS_SAVE,
     "room_fireplace_duplicate": _BLOCKS_SAVE,
     "room_name_duplicate": _BLOCKS_SAVE,
     "room_name_invalid": _BLOCKS_SAVE,

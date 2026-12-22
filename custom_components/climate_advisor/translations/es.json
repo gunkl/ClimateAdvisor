@@ -180,7 +180,9 @@
       "safety_cool_below_cool_warning": "La temperatura máxima segura es más baja que una temperatura de refrigeración de esta página, así que Climate Advisor enfría hasta la temperatura segura en lugar de esa. Envía de nuevo para conservarla.",
       "github_token_invalid": "GitHub rechazó este token. Comprueba que no haya caducado y que tenga el permiso issues:write.",
       "github_unreachable": "No se pudo contactar con GitHub para probar el token. Comprueba la conexión e inténtalo de nuevo.",
-      "second_source_same_as_main": "El segundo termostato debe ser distinto del termostato principal."
+      "second_source_same_as_main": "El segundo termostato debe ser distinto del termostato principal.",
+      "away_off_safety_heat_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura mínima segura está vacía, así que se mantiene en la temperatura de calefacción de vacaciones. Configure una temperatura mínima segura para ahorrar más. Envía de nuevo para conservarla.",
+      "away_off_safety_cool_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura máxima segura está vacía, así que se mantiene en la temperatura de refrigeración de vacaciones. Configure una temperatura máxima segura para ahorrar más. Envía de nuevo para conservarla."
     },
     "abort": {
       "already_configured": "Este termostato ya tiene una zona de Climate Advisor configurada.",
@@ -481,7 +483,7 @@
           "guest_toggle_entity": "Una entidad que indica que hay invitados. Prevalece sobre los modos vacaciones y ausencia; se mantiene la temperatura de confort.",
           "guest_toggle_invert": "Actívalo si tu interruptor informa ON cuando NO hay invitados.",
           "welcome_home_debounce_seconds": "Tiempo mínimo entre notificaciones de «Bienvenido a casa». Si sales y vuelves dentro de este margen, la notificación se suprime. Pon 0 para notificar siempre.",
-          "away_strategy_main": "Qué hace el termostato principal mientras no hay nadie. Temperaturas de ausencia: como antes. Apagado: se apaga en ausencia (o solo en vacaciones); si ningún otro termostato puede calentar o enfriar, se mantiene en su temperatura mínima o máxima segura, para que la casa siga protegida aunque fallen el Wi-Fi o Home Assistant. Una puerta o ventana abierta sigue apagando la calefacción, incluso por debajo de la temperatura mínima segura. Necesita ambas temperaturas seguras (Consignas de temperatura). Se aplica al momento.",
+          "away_strategy_main": "Qué hace el termostato principal mientras no hay nadie. Temperaturas de ausencia: como antes. Apagado: se apaga en ausencia (o solo en vacaciones); si ningún otro termostato puede calentar o enfriar, se mantiene en su temperatura mínima o máxima segura, para que la casa siga protegida aunque fallen el Wi-Fi o Home Assistant. Una puerta o ventana abierta sigue apagando la calefacción, incluso por debajo de la temperatura mínima segura. Las temperaturas seguras se configuran en Consignas de temperatura; si una está vacía, se usa la temperatura de vacaciones. Se aplica al momento.",
           "away_strategy_second": "Lo mismo para el termostato adicional. Ejemplo: la caldera en Apagado y la bomba de calor con las temperaturas de ausencia; si la bomba de calor deja de responder, la caldera solo arranca por debajo de la temperatura mínima segura. Se aplica al momento."
         }
       },
@@ -744,8 +746,8 @@
       "tou_precool_limit_high": "Es igual o superior a tu temperatura de refrigeración de confort, así que no hay preenfriamiento antes de este periodo mientras estás en casa. Envía de nuevo para conservarlo.",
       "room_sleep_duplicate": "Otra habitación ya dirige la calefacción y la refrigeración durante el sueño. Solo una habitación puede ser el sensor del dormitorio.",
       "room_fireplace_duplicate": "Otra habitación ya tiene la chimenea. Solo una habitación puede tenerla.",
-      "away_off_needs_safety_limits": "Primero configure las temperaturas mínima y máxima seguras (Consignas de temperatura): un termostato en Apagado se mantiene en ellas.",
-      "safety_limits_used_by_away_off": "Un termostato está en Apagado mientras no hay nadie y se mantiene en esta temperatura. Vuelva a ponerlo en Temperaturas de ausencia (Ocupación) antes de borrarla."
+      "away_off_safety_heat_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura mínima segura está vacía, así que se mantiene en la temperatura de calefacción de vacaciones. Configure una temperatura mínima segura para ahorrar más. Envía de nuevo para conservarla.",
+      "away_off_safety_cool_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura máxima segura está vacía, así que se mantiene en la temperatura de refrigeración de vacaciones. Configure una temperatura máxima segura para ahorrar más. Envía de nuevo para conservarla."
     }
   },
   "issues": {

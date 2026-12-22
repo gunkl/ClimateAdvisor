@@ -180,7 +180,9 @@
       "safety_cool_below_cool_warning": "En yüksek güvenli sıcaklık bu sayfadaki bir soğutma sıcaklığından daha düşük; bu yüzden Climate Advisor onun yerine güvenli sıcaklığa kadar soğutur. Korumak için yeniden gönderin.",
       "github_token_invalid": "GitHub bu belirteci reddetti. Süresinin dolmadığını ve issues:write kapsamına sahip olduğunu kontrol edin.",
       "github_unreachable": "Belirteci test etmek için GitHub'a ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.",
-      "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır."
+      "second_source_same_as_main": "İkinci termostat ana termostattan farklı bir termostat olmalıdır.",
+      "away_off_safety_heat_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en düşük güvenli sıcaklık boş, bu yüzden bunun yerine tatil ısıtma sıcaklığında tutuluyor. Daha fazla tasarruf için en düşük güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin.",
+      "away_off_safety_cool_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en yüksek güvenli sıcaklık boş, bu yüzden bunun yerine tatil soğutma sıcaklığında tutuluyor. Daha fazla tasarruf için en yüksek güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin."
     },
     "abort": {
       "already_configured": "Bu termostat için zaten bir Climate Advisor bölgesi yapılandırılmış.",
@@ -481,7 +483,7 @@
           "guest_toggle_entity": "Misafirlerin bulunduğunu bildiren bir varlık. Tatil ve evde yokken modlarını geçersiz kılar; konfor sıcaklığı korunur.",
           "guest_toggle_invert": "Anahtarınız misafir YOKKEN AÇIK bildiriyorsa bunu açın.",
           "welcome_home_debounce_seconds": "Eve hoş geldiniz bildirimleri arasındaki asgari süre. Bu süre içinde çıkıp dönerseniz bildirim bastırılır. Her zaman bildirmek için 0 yapın.",
-          "away_strategy_main": "Evde kimse yokken ana termostatın ne yaptığı. Evde yokken sıcaklıkları: eskisi gibi. Kapalı: evde yokken (ya da yalnızca tatilde) kapatılır; başka hiçbir termostat ısıtamıyor veya soğutamıyorsa bunun yerine en düşük ya da en yüksek güvenli sıcaklığınızda tutulur, böylece Wi-Fi veya Home Assistant çalışmasa da ev korunur. Açık bir kapı veya pencere, en düşük güvenli sıcaklığın altında bile ısıtmayı yine kapatır. İki güvenli sıcaklık da gerekir (Sıcaklık Ayarları). Hemen uygulanır.",
+          "away_strategy_main": "Evde kimse yokken ana termostatın ne yaptığı. Evde yokken sıcaklıkları: eskisi gibi. Kapalı: evde yokken (ya da yalnızca tatilde) kapatılır; başka hiçbir termostat ısıtamıyor veya soğutamıyorsa bunun yerine en düşük ya da en yüksek güvenli sıcaklığınızda tutulur, böylece Wi-Fi veya Home Assistant çalışmasa da ev korunur. Açık bir kapı veya pencere, en düşük güvenli sıcaklığın altında bile ısıtmayı yine kapatır. Güvenli sıcaklıklar Sıcaklık Ayarları'nda belirlenir; boş olan için tatil sıcaklığı kullanılır. Hemen uygulanır.",
           "away_strategy_second": "Ek termostat için de aynısı. Örnek: kazan Kapalı, ısı pompası evde yokken sıcaklıklarını koruyor; ısı pompası yanıt vermezse kazan yalnızca en düşük güvenli sıcaklığın altında çalışır. Hemen uygulanır."
         }
       },
@@ -744,8 +746,8 @@
       "tou_precool_limit_high": "Bu, konfor soğutma sıcaklığınıza eşit veya daha yüksek; bu yüzden evdeyken bu dönemden önce ön soğutma yapılmaz. Korumak için yeniden gönderin.",
       "room_sleep_duplicate": "Başka bir oda uykuda ısıtmayı ve soğutmayı zaten yönlendiriyor. Yalnızca bir oda yatak odası sensörü olabilir.",
       "room_fireplace_duplicate": "Başka bir odada zaten şömine var. Şömine yalnızca bir odada olabilir.",
-      "away_off_needs_safety_limits": "Önce en düşük ve en yüksek güvenli sıcaklıkları ayarlayın (Sıcaklık Ayarları): Kapalı olarak ayarlı bir termostat bunlarda tutulur.",
-      "safety_limits_used_by_away_off": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve bu sıcaklıkta tutuluyor. Silmeden önce onu yeniden Evde yokken sıcaklıklarına (Doluluk) alın."
+      "away_off_safety_heat_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en düşük güvenli sıcaklık boş, bu yüzden bunun yerine tatil ısıtma sıcaklığında tutuluyor. Daha fazla tasarruf için en düşük güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin.",
+      "away_off_safety_cool_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en yüksek güvenli sıcaklık boş, bu yüzden bunun yerine tatil soğutma sıcaklığında tutuluyor. Daha fazla tasarruf için en yüksek güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin."
     }
   },
   "issues": {

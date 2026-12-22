@@ -257,3 +257,21 @@ def test_guests_never_hold():
     coord, hass, scheduler = _one(away_strategy_main="off_away_vacation")
     _occupancy(coord, scheduler, "guest")
     assert coord.automation_engine.safety_hold_now() is None
+
+
+def test_single_thermostat_off_with_no_safety_limits_is_held_at_the_vacation_temperatures():
+    from custom_components.climate_advisor.setpoint_combinations import vacation_edges
+
+    coord, hass, scheduler, _events = build_headless_coordinator(
+        config={"fan_mode": "disabled", "away_strategy_main": "off_vacation"},
+        climate_entity=DAIKIN,
+        climate_state="heat",
+        climate_attributes={"current_temperature": 68.0, "hvac_modes": SPLIT_MODES, "temperature": 68.0},
+        start_time=NOW,
+        skip_startup_coalesce=True,
+    )
+    _occupancy(coord, scheduler, "vacation")
+    assert coord.automation_engine.safety_hold_now() == SafetyHold(heat=True, cool=True, reasons=(sr.HOLD_AWAY_OFF,))
+    heat_f, cool_f = vacation_edges(coord.config)
+    th = active_thresholds_for(coord)
+    assert (float(th["heat"]), float(th["cool"])) == (heat_f, cool_f)

@@ -74,6 +74,13 @@ WARN_VACATION_FREEZE = "vacation_freeze_warning"
 WARN_SAFETY_HEAT_ABOVE_HEAT = "safety_heat_above_heat_warning"
 WARN_SAFETY_COOL_BELOW_COOL = "safety_cool_below_cool_warning"
 WARN_SAFETY_HEAT_FREEZE = "safety_heat_freeze_warning"
+# Issue #1985: a thermostat set to Off while nobody is home with a safe temperature blank: the held edge then uses the
+# Vacation temperature in force (``safety_limits``), which saves less than a lower (higher) safe temperature would.
+WARN_AWAY_OFF_SAFETY_HEAT_BLANK = "away_off_safety_heat_blank_warning"
+WARN_AWAY_OFF_SAFETY_COOL_BLANK = "away_off_safety_cool_blank_warning"
+# The "When away" choices that turn a thermostat Off (``safety_hold.AWAY_STRATEGY_OFF_*``; a test keeps them equal).
+AWAY_OFF_STRATEGIES: tuple[str, ...] = ("off_vacation", "off_away_vacation")
+AWAY_STRATEGY_FIELDS: tuple[str, ...] = ("away_strategy_main", "away_strategy_second")
 
 # Issue #1983: hard errors (they block saving). A lowest safe temperature at or above a cooling temperature in force
 # (or a highest safe temperature at or below a heating one) would make the safety clamp lift the heating edge past the
@@ -96,6 +103,8 @@ WARNING_PRIORITY: tuple[str, ...] = (
     WARN_SAFETY_HEAT_FREEZE,
     WARN_SAFETY_HEAT_ABOVE_HEAT,
     WARN_SAFETY_COOL_BELOW_COOL,
+    WARN_AWAY_OFF_SAFETY_HEAT_BLANK,
+    WARN_AWAY_OFF_SAFETY_COOL_BLANK,
 )
 
 SETPOINT_FIELDS: tuple[str, ...] = (
@@ -331,7 +340,29 @@ def setpoint_combination_findings(
         if cools and high < max(cools) - eps:
             add(CONF_SAFETY_COOL, WARN_SAFETY_COOL_BELOW_COOL)
 
+    # 5. Issue #1985: a thermostat set to Off while nobody is home with a safe temperature blank.
+    for field, key in away_off_blank_limit_warnings(values_f).items():
+        add(field, key)
+
     return {field: min(keys, key=WARNING_PRIORITY.index) for field, keys in found.items()}
+
+
+def away_off_chosen(values: Mapping[str, Any]) -> bool:
+    """Issue #1985: whether a "When away" choice (``away_strategy_main`` / ``away_strategy_second``) is an Off."""
+    return any(values.get(key) in AWAY_OFF_STRATEGIES for key in AWAY_STRATEGY_FIELDS)
+
+
+def away_off_blank_limit_warnings(values: Mapping[str, Any]) -> dict[str, str]:
+    """Issue #1985: ``{safety field: warning}`` for each blank safe temperature while a thermostat is set to Off when
+    nobody is home. Never blocks: the held edge then uses the Vacation temperature in force (``safety_limits``)."""
+    if not away_off_chosen(values):
+        return {}
+    out: dict[str, str] = {}
+    if _num(values.get(CONF_SAFETY_HEAT)) is None:
+        out[CONF_SAFETY_HEAT] = WARN_AWAY_OFF_SAFETY_HEAT_BLANK
+    if _num(values.get(CONF_SAFETY_COOL)) is None:
+        out[CONF_SAFETY_COOL] = WARN_AWAY_OFF_SAFETY_COOL_BLANK
+    return out
 
 
 # Issue #1514: the band each heat/cool finding is keyed on, as the runtime log names it.

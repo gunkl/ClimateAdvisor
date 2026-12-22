@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.76] — 2026-12-22
+
+### Developer
+- #1989: Two more test files (chart hold history #1406, pre-cool "ran" record #1417) used UTC times next to helpers that #1982 moved to the household's zone, so they failed in Chicago, Kolkata and Lord Howe. Their times are now household times and they run in the time-zone matrix. Nothing changes in the integration.
+
 ## [1.0.75] — 2026-12-22
 
 ### Fixed

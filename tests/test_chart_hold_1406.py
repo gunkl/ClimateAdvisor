@@ -28,7 +28,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor.const import OCCUPANCY_HOME  # noqa: E402
-from tests.test_current_hold_1404 import NOW, OPEN, PEAK, _chart_coord, _coordinator  # noqa: E402
+from tests.test_current_hold_1404 import HA_TZ, NOW, OPEN, PEAK, _chart_coord, _coordinator  # noqa: E402
 from tests.test_forecast_chart_integration import (  # noqa: E402
     _NOW,
     _daily_6day_forecast,
@@ -57,7 +57,12 @@ def _hold_at(coord, at: datetime) -> tuple[tuple, dict]:
         return coord._target_band_lower_upper_now(), coord._read_chart_hold()
 
 
+@pytest.mark.tz_sensitive
 class TestRowHold:
+    """Issue #1989: the bank window (OPEN-PEAK, 12:21-16:15) and the high-cost period (to 21:00) are wall-clock times
+    in the household's zone (``HA_TZ``, from #1982), so every instant here is written in that zone too. An instant in
+    UTC is a different wall-clock hour in Chicago or Kolkata (11:30 UTC is 17:00 in Kolkata, inside the period)."""
+
     def test_away_cool_bank_row_records_the_hold(self) -> None:
         """Bank owns the thermostat: lower/upper keep the schedule's 77-80, the hold is what the chart draws, 60-77."""
         band, hold = _hold_at(_chart_coord(), NOW)
@@ -79,7 +84,7 @@ class TestRowHold:
         def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True):
             out = []
             for h in range(11, 18):
-                ts = datetime(2026, 7, 13, h, 0, tzinfo=UTC)
+                ts = datetime(2026, 7, 13, h, 0, tzinfo=HA_TZ)
                 upper = 63.0 if with_tou_window and OPEN <= ts < PEAK else 80.0
                 out.append({"ts": ts.isoformat(), "lower": 60.0, "upper": upper})
             return out
@@ -91,7 +96,7 @@ class TestRowHold:
 
     def test_no_bank_row_carries_no_hold(self) -> None:
         """Before the bank window the chart draws the band schedule itself: nothing is added to the row."""
-        band, hold = _hold_at(_chart_coord(), datetime(2026, 7, 13, 11, 30, tzinfo=UTC))
+        band, hold = _hold_at(_chart_coord(), datetime(2026, 7, 13, 11, 30, tzinfo=HA_TZ))
         assert band == (60.0, 80.0)
         assert hold == {}
 
@@ -109,7 +114,7 @@ class TestRowHold:
 
     def test_away_widened_period_records_the_widened_edge(self) -> None:
         """During the high-cost period the Away band is widened by its 3 F expansion: the thermostat holds cool 83."""
-        band, hold = _hold_at(_chart_coord(), datetime(2026, 7, 13, 17, 30, tzinfo=UTC))
+        band, hold = _hold_at(_chart_coord(), datetime(2026, 7, 13, 17, 30, tzinfo=HA_TZ))
         assert band == (60.0, 80.0)
         assert hold == {"hold_lower": 60.0, "hold_upper": 83.0}
 
@@ -117,7 +122,7 @@ class TestRowHold:
         coord = _chart_coord()
         coord._occupancy_mode = OCCUPANCY_HOME
         coord.automation_engine._occupancy_mode = OCCUPANCY_HOME
-        _band, hold = _hold_at(coord, datetime(2026, 7, 13, 17, 30, tzinfo=UTC))
+        _band, hold = _hold_at(coord, datetime(2026, 7, 13, 17, 30, tzinfo=HA_TZ))
         assert hold == {}  # Home is never widened
 
     def test_celsius_install_stores_internal_fahrenheit(self) -> None:

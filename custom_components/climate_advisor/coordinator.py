@@ -26766,8 +26766,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 now=now,
                 # Part C: Off reaches Away / Vacation too, past their widened edge (#899), as the engine arms it
                 tou_expansion_f=(
-                    ae._active_tou_av_window().expansion_f
-                    if ae is not None and self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
+                    getattr(self, "_tou_av_window", TOU_AV_INACTIVE).expansion_f  # the coordinator owns it (#1443)
+                    if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
                     else 0.0
                 ),
                 stopped_early=ae is not None and ae.stop_early_active(now) is True,

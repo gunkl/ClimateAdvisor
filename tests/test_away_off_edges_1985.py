@@ -64,7 +64,10 @@ def test_no_sentence_without_an_away_hold():
     assert safety_hold_sentence_msg(None, "fahrenheit") is None
     assert safety_hold_sentence_msg(_hold(None), "fahrenheit") is None
     assert safety_hold_sentence_msg(_hold(SafetyHold()), "fahrenheit") is None
-    assert safety_hold_sentence_msg(_hold(SafetyHold(heat=True, reasons=("peak_off",))), "fahrenheit") is None
+    assert safety_hold_sentence_msg(_hold(SafetyHold(heat=True, reasons=("other_reason",))), "fahrenheit") is None
+    # Issue #1984 part C: a time-of-use Off hold has its own sentence
+    peak = safety_hold_sentence_msg(_hold(SafetyHold(heat=True, reasons=("peak_off",))), "fahrenheit")
+    assert peak is not None and peak.key == "status.hold.peak_off_heat"
     bank = TouBankHold(target=70.0, mode="heat", ends=datetime(2026, 12, 22, 17, tzinfo=UTC))
     assert safety_hold_sentence_msg(_hold(SafetyHold(heat=True, reasons=_AWAY), bank=bank), "fahrenheit") is None
     assert safety_hold_sentence_msg(_hold(SafetyHold(heat=True, reasons=_AWAY), fireplace=True), "fahrenheit") is None

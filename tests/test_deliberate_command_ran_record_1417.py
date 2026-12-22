@@ -13,7 +13,7 @@ Real ``AutomationEngine`` with the stub thermostats of the pre-cool and ceiling-
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -22,9 +22,9 @@ from custom_components.climate_advisor.automation import HvacCommandResult
 from tests.test_ceiling_guard_state_skip_r6 import _NOW as _CG_NOW
 from tests.test_ceiling_guard_state_skip_r6 import _run as _run_ceiling_guard
 from tests.test_pre_cool import _make_classification
-from tests.test_pre_cool_overnight_1371 import _pre_cooled_engine
+from tests.test_pre_cool_overnight_1371 import _TZ, _pre_cooled_engine
 
-_WAKE = datetime(2026, 7, 2, 6, 30, tzinfo=UTC)
+_WAKE = datetime(2026, 7, 2, 6, 30, tzinfo=_TZ)
 
 
 def _mode_writes(engine) -> list[str]:
@@ -48,6 +48,7 @@ def _wake_at(engine, box, indoor: float, at: datetime = _WAKE) -> None:
     asyncio.run(engine.handle_morning_wakeup())
 
 
+@pytest.mark.tz_sensitive  # Issue #1982: the pre-cool night on the household clock
 class TestPreCool:
     def test_same_mode_pre_cool_records_cool(self, monkeypatch):
         engine, _c, box, _target = _pre_cooled_engine(monkeypatch)  # cool already armed
@@ -59,13 +60,13 @@ class TestPreCool:
 
     def test_the_held_pre_cool_cycle_refreshes_the_record(self, monkeypatch):
         engine, c, box, _target = _pre_cooled_engine(monkeypatch)
-        box[0] = datetime(2026, 7, 2, 6, 0, tzinfo=UTC)
+        box[0] = datetime(2026, 7, 2, 6, 0, tzinfo=_TZ)
         asyncio.run(engine.apply_classification(c))  # the 30-minute cycle keeps (re-sends) the pre-cool
         assert engine.minutes_since_deliberate_command("cool", _WAKE) == pytest.approx(30.0, abs=0.5)
 
     def test_wake_up_after_a_same_mode_pre_cool_keeps_cool(self, monkeypatch):
         engine, c, box, _target = _pre_cooled_engine(monkeypatch)
-        box[0] = datetime(2026, 7, 2, 6, 0, tzinfo=UTC)
+        box[0] = datetime(2026, 7, 2, 6, 0, tzinfo=_TZ)
         asyncio.run(engine.apply_classification(c))
         _wake_at(engine, box, 69.0)
         assert "heat" not in _mode_writes(engine), "the furnace must not be armed on a hot morning after a pre-cool"

@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "Isıtma gücü",
   "settings.heat_source.description": "Hangi termostatın ısıtıp soğuttuğu: Ana, İkinci veya İkisi. Otomasyonların bunu Isı kaynağı varlığıyla da ayarlayabilir. Hemen uygulanır.",
   "settings.heat_source.label": "Isı kaynağı",
+  "settings.backup_takeover_delay_seconds.description": "Kullanılan termostat, diğeri devralmadan önce bu kadar süre yanıt vermemelidir; yeniden başlatmadan sonra da. Böylece kısa bir Wi-Fi kesintisi hiçbir şeyi değiştirmez. Hemen uygulanır.",
+  "settings.backup_takeover_delay_seconds.label": "Yedeğe geçiş gecikmesi",
   "settings.heating_system.description": "Bu bölgeyi neyin ısıttığı. Kendiniz seçin: Climate Advisor bunu asla tahmin etmez. Havalı ısıtma (kanallar ve menfezler üzerinden üflenen sıcak hava: sıcak hava jeneratörü veya ısı pompası) varsayılandır ve hiçbir şeyi değiştirmez. Radyatörler veya yerden ısıtma için Climate Advisor, ısının odaya ne kadar yavaş ulaştığına dair bir modeli arka planda öğrenmeye başlar ve Debug sekmesinde ne kadar iyi tahmin ettiğini gösterir. Ardından tahmin motoru olarak seçebilirsiniz; seçene kadar evin denetiminde hiçbir şey değişmez.",
   "settings.heating_system.label": "Isıtma sistemi",
   "settings.home_toggle_entity.description": "Evde birinin olup olmadığını gösteren varlık. AÇIK = evde, KAPALI = dışarıda. Climate Advisor dışarıdayken tasarruf sıcaklıklarını uygular.",

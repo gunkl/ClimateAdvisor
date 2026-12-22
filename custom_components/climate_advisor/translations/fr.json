@@ -221,6 +221,7 @@
           "second_climate_entity": "Second thermostat",
           "second_heating_system": "Système de chauffage du second thermostat",
           "heat_source": "Source de chaleur",
+          "backup_takeover_delay_seconds": "Délai avant relève",
           "zone_name": "Nom de la zone"
         },
         "data_description": {
@@ -232,6 +233,7 @@
           "second_climate_entity": "Un autre thermostat qui chauffe ou refroidit le même espace, par exemple un split de pompe à chaleur à côté d’une chaudière avec radiateurs. Climate Advisor ajoute alors un sélecteur de source de chaleur pour choisir lequel fonctionne. Laissez vide pour un seul thermostat.",
           "second_heating_system": "Ce avec quoi le second thermostat chauffe. Le système de chauffage ci-dessus est celui du thermostat principal.",
           "heat_source": "Quel thermostat chauffe et refroidit : Principal, Second ou Les deux. Vos automatisations peuvent aussi le régler avec l’entité Source de chaleur. S’applique tout de suite.",
+          "backup_takeover_delay_seconds": "Combien de temps le thermostat utilisé doit rester sans réponse avant que l’autre prenne le relais, y compris après un redémarrage. Une courte coupure Wi-Fi ne change alors rien. S’applique tout de suite.",
           "zone_name": "Le nom affiché pour cette zone dans le tableau de bord et la liste des appareils. Renommer ne modifie pas les identifiants d’entité."
         }
       },

@@ -9,6 +9,10 @@ Pure module: no Home Assistant imports, every temperature internal Fahrenheit. T
 converts the submitted display values to °F, reads the thermostat's capabilities and limits, and
 calls :func:`setpoint_combination_findings`.
 
+Issue #1983 adds the zone's optional lowest / highest safe temperatures: :func:`safety_limits` is the one resolver
+(blank = the Vacation temperatures in force), :func:`clamp_to_safety` keeps a band inside the limits the occupant set,
+:func:`safety_limit_errors` names the two combinations the page refuses, and the findings warn about the rest.
+
 Two band thresholds:
 
 * **Inverted (heat at or above cool) - proven.** Tier-A generated-day harness (real production engine,
@@ -25,9 +29,13 @@ Two band thresholds:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from .const import (
+    CONF_SAFETY_COOL,
+    CONF_SAFETY_HEAT,
     CONF_VACATION_COOL,
     CONF_VACATION_HEAT,
     DEFAULT_SETBACK_COOL,
@@ -62,6 +70,16 @@ WARN_SLEEP_COOL_ABOVE_AWAY = "sleep_cool_above_away_warning"
 WARN_VACATION_HEAT_ABOVE_AWAY = "vacation_heat_above_away_warning"
 WARN_VACATION_COOL_BELOW_AWAY = "vacation_cool_below_away_warning"
 WARN_VACATION_FREEZE = "vacation_freeze_warning"
+# Issue #1983: the lowest / highest safe temperatures.
+WARN_SAFETY_HEAT_ABOVE_HEAT = "safety_heat_above_heat_warning"
+WARN_SAFETY_COOL_BELOW_COOL = "safety_cool_below_cool_warning"
+WARN_SAFETY_HEAT_FREEZE = "safety_heat_freeze_warning"
+
+# Issue #1983: hard errors (they block saving). A lowest safe temperature at or above a cooling temperature in force
+# (or a highest safe temperature at or below a heating one) would make the safety clamp lift the heating edge past the
+# cooling edge of the same band.
+ERROR_SAFETY_HEAT_NOT_BELOW_COOL = "safety_heat_not_below_cool"
+ERROR_SAFETY_COOL_NOT_ABOVE_HEAT = "safety_cool_not_above_heat"
 
 # Most severe first: when one field has several findings, the first in this list is shown.
 WARNING_PRIORITY: tuple[str, ...] = (
@@ -75,6 +93,9 @@ WARNING_PRIORITY: tuple[str, ...] = (
     WARN_VACATION_HEAT_ABOVE_AWAY,
     WARN_VACATION_COOL_BELOW_AWAY,
     WARN_VACATION_FREEZE,
+    WARN_SAFETY_HEAT_FREEZE,
+    WARN_SAFETY_HEAT_ABOVE_HEAT,
+    WARN_SAFETY_COOL_BELOW_COOL,
 )
 
 SETPOINT_FIELDS: tuple[str, ...] = (
@@ -87,6 +108,8 @@ SETPOINT_FIELDS: tuple[str, ...] = (
     CONF_VACATION_HEAT,
     CONF_VACATION_COOL,
 )
+# Issue #1983: the two optional safety limits, checked on the same page but outside the band rules above.
+SAFETY_FIELDS: tuple[str, ...] = (CONF_SAFETY_HEAT, CONF_SAFETY_COOL)
 
 
 def _num(value: Any) -> float | None:
@@ -98,7 +121,7 @@ def _num(value: Any) -> float | None:
         return None
 
 
-def vacation_edges(config: dict) -> tuple[float, float]:
+def vacation_edges(config: Mapping[str, Any]) -> tuple[float, float]:
     """The vacation ``(heat, cool)`` setpoints in °F — the ONE place they are derived.
 
     The optional ``vacation_heat``/``vacation_cool`` when set, otherwise the away setpoint ∓
@@ -112,6 +135,110 @@ def vacation_edges(config: dict) -> tuple[float, float]:
     if cool is None:
         cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL)) + VACATION_SETBACK_EXTRA
     return heat, cool
+
+
+@dataclass(frozen=True)
+class SafetyLimits:
+    """The zone's lowest and highest safe temperatures in force, °F (Issue #1983).
+
+    ``low_f`` / ``high_f``: the occupant's value when set, else the Vacation heating / cooling temperature in force
+    (owner decision 2026-12-22; ``vacation_edges``, so Away -/+ 3 °F when Vacation is blank too). ``low_set`` /
+    ``high_set`` are True only when the occupant set that side: the band clamp acts only then, while a backup or hold
+    that needs a limit uses the value in force either way.
+    """
+
+    low_f: float
+    high_f: float
+    low_set: bool
+    high_set: bool
+
+
+def _limit_num(value: Any) -> float | None:
+    """A stored safety limit (°F), or None when not set. Only a real number counts (never a bool or an object)."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    return _num(value)
+
+
+def _set_limits(config: Mapping[str, Any]) -> tuple[float | None, float | None]:
+    """The lowest / highest safe temperatures the occupant set (°F), None for a side left blank."""
+    return _limit_num(config.get(CONF_SAFETY_HEAT)), _limit_num(config.get(CONF_SAFETY_COOL))
+
+
+def safety_limits(config: Mapping[str, Any]) -> SafetyLimits:
+    """The lowest / highest safe temperatures in force (°F) -- the ONE place they are derived (Issue #1983).
+
+    Every reader (the band clamp here, the backup takeover's safety limit, a hold at the safety minimum) calls this and
+    adds no fallback of its own. Each side falls back on its own.
+    """
+    low, high = _set_limits(config)
+    vac_heat, vac_cool = vacation_edges(config)
+    return SafetyLimits(
+        low_f=low if low is not None else vac_heat,
+        high_f=high if high is not None else vac_cool,
+        low_set=low is not None,
+        high_set=high is not None,
+    )
+
+
+def clamp_to_safety(floor_f: float, ceiling_f: float, config: Mapping[str, Any]) -> tuple[float, float]:
+    """``(floor, ceiling)`` kept inside the safe range the occupant SET (Issue #1983); unchanged for an unset side.
+
+    floor = max(floor, low) when the lowest safe temperature is set; ceiling = min(ceiling, high) when the highest is.
+    The page refuses a limit that crosses a temperature of the other side; for a band built elsewhere (an overnight
+    pre-cool ceiling) that still meets it, the safety edge wins and the other edge moves to it, so the band is never
+    inverted.
+    """
+    low, high = _set_limits(config)
+    floor, ceiling = float(floor_f), float(ceiling_f)
+    if low is not None and floor < low:
+        floor = low
+        if ceiling < floor:
+            ceiling = floor
+    if high is not None and ceiling > high:
+        ceiling = high
+        if floor > ceiling:
+            floor = ceiling
+    return floor, ceiling
+
+
+def _heat_temperatures_in_force(values_f: Mapping[str, Any]) -> list[float]:
+    """The comfort, away, sleep and vacation heating temperatures in force among ``values_f`` (°F)."""
+    out = [v for k in ("comfort_heat", "setback_heat", "sleep_heat") if (v := _num(values_f.get(k))) is not None]
+    if (vh := _num(values_f.get(CONF_VACATION_HEAT))) is not None:
+        out.append(vh)
+    elif (ah := _num(values_f.get("setback_heat"))) is not None:
+        out.append(ah - VACATION_SETBACK_EXTRA)
+    return out
+
+
+def _cool_temperatures_in_force(values_f: Mapping[str, Any]) -> list[float]:
+    """The comfort, away, sleep and vacation cooling temperatures in force among ``values_f`` (°F)."""
+    out = [v for k in ("comfort_cool", "setback_cool", "sleep_cool") if (v := _num(values_f.get(k))) is not None]
+    if (vc := _num(values_f.get(CONF_VACATION_COOL))) is not None:
+        out.append(vc)
+    elif (ac := _num(values_f.get("setback_cool"))) is not None:
+        out.append(ac + VACATION_SETBACK_EXTRA)
+    return out
+
+
+def safety_limit_errors(values_f: Mapping[str, Any]) -> dict[str, str]:
+    """``{field: error_key}`` for safety limits that cannot be saved (Issue #1983); empty when none.
+
+    Refused: the lowest safe temperature at or above any cooling temperature in force (the highest safe one included),
+    and the mirror for the highest safe temperature. ``values_f`` is the submitted page in °F.
+    """
+    eps = COMPARE_EPSILON_F
+    low = _num(values_f.get(CONF_SAFETY_HEAT))
+    high = _num(values_f.get(CONF_SAFETY_COOL))
+    out: dict[str, str] = {}
+    cools = _cool_temperatures_in_force(values_f) + ([high] if high is not None else [])
+    heats = _heat_temperatures_in_force(values_f) + ([low] if low is not None else [])
+    if low is not None and cools and low > min(cools) - eps:
+        out[CONF_SAFETY_HEAT] = ERROR_SAFETY_HEAT_NOT_BELOW_COOL
+    if high is not None and heats and high < max(heats) + eps and CONF_SAFETY_HEAT not in out:
+        out[CONF_SAFETY_COOL] = ERROR_SAFETY_COOL_NOT_ABOVE_HEAT
+    return out
 
 
 def setpoint_combination_findings(
@@ -163,8 +290,8 @@ def setpoint_combination_findings(
                 add(field, WARN_BAND_NARROW)
 
     # 2. Outside what the thermostat accepts: it would hold a different temperature than commanded.
-    for field in SETPOINT_FIELDS:
-        value = v[field]
+    safety = {k: _num(values_f.get(k)) for k in SAFETY_FIELDS}
+    for field, value in (*v.items(), *safety.items()):
         if value is None:
             continue
         if (thermostat_min_f is not None and value < thermostat_min_f - eps) or (
@@ -189,6 +316,20 @@ def setpoint_combination_findings(
             add("sleep_cool", WARN_SLEEP_COOL_ABOVE_AWAY)
         if vc_set is not None and ac is not None and vc_set < ac - eps:
             add(CONF_VACATION_COOL, WARN_VACATION_COOL_BELOW_AWAY)
+
+    # 4. Issue #1983: a safety limit that overrides a temperature set on this page (Climate Advisor then holds the
+    # safety value instead), and a lowest safe temperature low enough for pipes to freeze.
+    low, high = safety[CONF_SAFETY_HEAT], safety[CONF_SAFETY_COOL]
+    if can_heat and low is not None:
+        heats = _heat_temperatures_in_force(values_f)
+        if heats and low > min(heats) + eps:
+            add(CONF_SAFETY_HEAT, WARN_SAFETY_HEAT_ABOVE_HEAT)
+        if low < VACATION_FREEZE_ADVISORY_F - eps:
+            add(CONF_SAFETY_HEAT, WARN_SAFETY_HEAT_FREEZE)
+    if can_cool and high is not None:
+        cools = _cool_temperatures_in_force(values_f)
+        if cools and high < max(cools) - eps:
+            add(CONF_SAFETY_COOL, WARN_SAFETY_COOL_BELOW_COOL)
 
     return {field: min(keys, key=WARNING_PRIORITY.index) for field, keys in found.items()}
 

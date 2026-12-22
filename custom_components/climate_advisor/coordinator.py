@@ -614,6 +614,7 @@ from .setpoint_combinations import (
     BAND_LABELS,
     MIN_HEAT_COOL_GAP_F,
     WARN_BAND_INVERTED,
+    clamp_to_safety,
     narrow_band_findings,
     vacation_edges,
 )
@@ -28000,6 +28001,10 @@ def _compute_target_band_schedule(
                     upper = pre_cool_target
                 else:
                     upper = sleep_cool
+
+        # Issue #1983: the lowest / highest safe temperatures the occupant set bound the band, as the engine's
+        # select_comfort_band() arms it (a no-op when unset).
+        lower, upper = clamp_to_safety(lower, upper, config)
 
         # Issue #786: TOU pre-conditioning override — additive, applied after whichever
         # branch above computed the base band (see docstring).

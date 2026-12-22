@@ -102,9 +102,10 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 | `radiant_overshoot_control` | `enabled`, `acting` (`reason` overshoot / bedtime, `lowered_by`, `unit`, `until`, or null) | the zone's `emitter_overshoot_control` setting and `AutomationEngine.coast_adjustment_view()` (the Heat Threshold's `coast_adjusted`, Issue #1956); radiator and underfloor zones only |
 | `bedroom_sensor_in_charge` | bool | `coordinator.data["sleep_indoor_sensor_active"]`; zones with a bedroom sensor |
 | `radiator_runs` | `runs_watched`, `undisturbed_runs`, `average_overshoot` (text, user's unit), `minutes_to_peak`, `overshoot_correction`, `overshoot_correction_learned`, `bedtime_early_stop_fraction` | `coordinator.emitter_runs_view()` (Issue #1956, the Debug tab's numbers); radiator / underfloor zones only |
+| `safety_limits` | `low`, `high` (the zone's unit), `unit`, `low_set`, `high_set` | `setpoint_combinations.safety_limits()` (Issue #1983): the lowest / highest safe temperatures in force; a side not set is the vacation temperature in force and bounds no band; always |
 | `learning` | `thermal_learning_switch`, `learning_now`, `not_learning_because`, `pending_suggestions` (count) | `coordinator.thermal_learning_status()`, `coordinator.data["pending_suggestions"]`; always |
 
-Tests: `tests_ha/test_assistant_describe_1943.py`, `tests_ha/test_assistant_radiator_runs_1956.py`.
+Tests: `tests_ha/test_assistant_describe_1943.py`, `tests_ha/test_assistant_radiator_runs_1956.py`, `tests/test_safety_limits_1983.py`.
 
 ## Keeping it complete (Issue #1943)
 

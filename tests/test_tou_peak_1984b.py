@@ -311,7 +311,7 @@ def test_the_plan_names_the_start_and_the_end():
         tou_peaks=((start, end),),
     )
     steps = [s for s in build_timeline(snap).steps if s.kind == StepKind.SETPOINT_CHANGE and "tou_peak" in s.reason]
-    assert [s.reason for s in steps] == ["setpoint_change.tou_peak_start", "setpoint_change.tou_peak_end"]
+    assert [s.reason for s in steps] == ["setpoint_change.tou_peak_heat_start", "setpoint_change.tou_peak_heat_end"]
     assert [s.ts for s in steps] == [start, end]
     assert "lowers heating to 64" in steps[0].text and "sets heating back to 68" in steps[1].text
     assert next_automation_label(steps[0], "fahrenheit") == "High-cost period starts — heating lowered to 64°F"

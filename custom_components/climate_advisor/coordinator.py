@@ -2252,6 +2252,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._tou_av_stop_timer_schedule_start: datetime | None = None
         # Issue #1405: the Home/Guest mirror of the T_start guard timer (the bank ends at the cost window's start).
         self._tou_home_end_timer_cancel: Any | None = None
+        # Issue #1984 (part B): the high-cost period edge timer, the schedules that apply this cycle, and the last
+        # period band the checks re-applied (once per period and band).
+        self._tou_peak_timer_cancel: Any | None = None
+        self._tou_peak_timer_key: datetime | None = None
+        self._tou_kept_schedules: tuple[Schedule, ...] = ()
+        self._tou_peak_reapplied_key: tuple[Any, ...] | None = None
         self._tou_home_end_timer_key: tuple | None = None
         # Issue #899: cycle-summary observability (snapshot-and-diff of the existing
         # hvac_runtime_minutes/fan-runtime counters across one TOU window's active span).

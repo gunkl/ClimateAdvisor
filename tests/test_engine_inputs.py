@@ -42,6 +42,7 @@ class _Coord:
     """The coordinator attributes engine_facts reads, with the coordinator's own engine_facts builder."""
 
     engine_facts = ClimateAdvisorCoordinator.engine_facts
+    _tou_peak_now = ClimateAdvisorCoordinator._tou_peak_now  # Issue #1984: the high-cost period in force
 
     def __init__(self) -> None:
         self._thermal_model: dict = {}

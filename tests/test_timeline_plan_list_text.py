@@ -48,6 +48,10 @@ EXPECTED_OPENING: dict[str, tuple[str, str]] = {  # key -> (actor, how the row s
     "resume_schedule": ("ca", "Your change ends: resumes the schedule ("),
     "setpoint_change.tou_expansion_start": ("ca", "High-cost period: widens the "),
     "setpoint_change.tou_expansion_end": ("ca", "The high-cost period ends: returns to the "),
+    "setpoint_change.tou_peak_heat_start": ("ca", "High-cost period: lowers heating to "),  # Issue #1984
+    "setpoint_change.tou_peak_cool_start": ("ca", "High-cost period: raises cooling to "),
+    "setpoint_change.tou_peak_heat_end": ("ca", "The high-cost period ends: sets heating back to "),
+    "setpoint_change.tou_peak_cool_end": ("ca", "The high-cost period ends: sets cooling back to "),
     "briefing_send.default": ("ca", "Sends the daily briefing."),
     "ceiling_guard.default": ("ca", "Switches the AC on to hold the "),
     "natvent_start.predicted": ("ca", "Starts the "),

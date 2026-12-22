@@ -192,12 +192,16 @@
   "timeline.next_automation.natvent_start.predicted_idle": "Ventilation naturelle (le ventilateur démarre à {temp})",
   "timeline.room.bedroom": "la chambre",
   "timeline.room.house": "la maison",
-  "timeline.step.setpoint_change.tou_peak_start": "{t} : heures de pointe, CA {side, select, ceiling {relève la climatisation à {edge}} other {abaisse le chauffage à {edge}}} jusqu’à {end}.",
-  "timeline.step.setpoint_change.tou_peak_end": "{t} : fin des heures de pointe, CA {side, select, ceiling {remet la climatisation à {edge}} other {remet le chauffage à {edge}}}.",
-  "timeline.step_short.setpoint_change.tou_peak_start": "Heures de pointe, CA {side, select, ceiling {relève la climatisation à {edge}} other {abaisse le chauffage à {edge}}} jusqu’à {end}.",
-  "timeline.step_short.setpoint_change.tou_peak_end": "Fin des heures de pointe, CA {side, select, ceiling {remet la climatisation à {edge}} other {remet le chauffage à {edge}}}.",
   "timeline.next_automation.tou_peak_start.heat": "Début des heures de pointe : chauffage abaissé à {temp}",
   "timeline.next_automation.tou_peak_start.cool": "Début des heures de pointe : climatisation relevée à {temp}",
   "timeline.next_automation.tou_peak_end.heat": "Fin des heures de pointe : chauffage remis à {temp}",
-  "timeline.next_automation.tou_peak_end.cool": "Fin des heures de pointe : climatisation remise à {temp}"
+  "timeline.next_automation.tou_peak_end.cool": "Fin des heures de pointe : climatisation remise à {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t} : Heures de pointe : abaisse le chauffage à {edge} jusqu’à {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "Heures de pointe : abaisse le chauffage à {edge} jusqu’à {end}.",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t} : Heures de pointe : relève la climatisation à {edge} jusqu’à {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "Heures de pointe : relève la climatisation à {edge} jusqu’à {end}.",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t} : Les heures de pointe se terminent : remet le chauffage à {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "Les heures de pointe se terminent : remet le chauffage à {edge}.",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t} : Les heures de pointe se terminent : remet la climatisation à {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Les heures de pointe se terminent : remet la climatisation à {edge}."
 }

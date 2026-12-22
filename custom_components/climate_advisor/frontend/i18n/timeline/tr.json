@@ -192,12 +192,16 @@
   "timeline.next_automation.natvent_start.predicted_idle": "Doğal havalandırma (fan {temp} sıcaklığında başlar)",
   "timeline.room.bedroom": "yatak odası",
   "timeline.room.house": "ev",
-  "timeline.step.setpoint_change.tou_peak_start": "{t}: yüksek tarifeli dönem, CA {end} saatine kadar {side, select, ceiling {soğutmayı {edge} değerine yükseltir} other {ısıtmayı {edge} değerine düşürür}}.",
-  "timeline.step.setpoint_change.tou_peak_end": "{t}: yüksek tarifeli dönem biter, CA {side, select, ceiling {soğutmayı yeniden {edge} değerine ayarlar} other {ısıtmayı yeniden {edge} değerine ayarlar}}.",
-  "timeline.step_short.setpoint_change.tou_peak_start": "Yüksek tarifeli dönem, CA {end} saatine kadar {side, select, ceiling {soğutmayı {edge} değerine yükseltir} other {ısıtmayı {edge} değerine düşürür}}.",
-  "timeline.step_short.setpoint_change.tou_peak_end": "Yüksek tarifeli dönem biter, CA {side, select, ceiling {soğutmayı yeniden {edge} değerine ayarlar} other {ısıtmayı yeniden {edge} değerine ayarlar}}.",
   "timeline.next_automation.tou_peak_start.heat": "Yüksek tarife başlıyor — ısıtma {temp} değerine düşürüldü",
   "timeline.next_automation.tou_peak_start.cool": "Yüksek tarife başlıyor — soğutma {temp} değerine yükseltildi",
   "timeline.next_automation.tou_peak_end.heat": "Yüksek tarife bitiyor — ısıtma yeniden {temp}",
-  "timeline.next_automation.tou_peak_end.cool": "Yüksek tarife bitiyor — soğutma yeniden {temp}"
+  "timeline.next_automation.tou_peak_end.cool": "Yüksek tarife bitiyor — soğutma yeniden {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}: Puant saatler: ısıtmayı {edge} değerine düşürür ({end} saatine kadar).",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "Puant saatler: ısıtmayı {edge} değerine düşürür ({end} saatine kadar).",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}: Puant saatler: soğutmayı {edge} değerine yükseltir ({end} saatine kadar).",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "Puant saatler: soğutmayı {edge} değerine yükseltir ({end} saatine kadar).",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Puant saatler bitiyor: ısıtmayı yeniden {edge} değerine ayarlar.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "Puant saatler bitiyor: ısıtmayı yeniden {edge} değerine ayarlar.",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Puant saatler bitiyor: soğutmayı yeniden {edge} değerine ayarlar.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Puant saatler bitiyor: soğutmayı yeniden {edge} değerine ayarlar."
 }

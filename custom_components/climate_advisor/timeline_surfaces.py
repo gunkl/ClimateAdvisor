@@ -473,12 +473,9 @@ def _label_key(step: TimelineStep) -> str | None:
         return "tou_expansion_start"
     if k == StepKind.SETPOINT_CHANGE and step.reason == "setpoint_change.tou_expansion_end":
         return "tou_expansion_end"
-    if k == StepKind.SETPOINT_CHANGE and step.reason in (
-        "setpoint_change.tou_peak_start",
-        "setpoint_change.tou_peak_end",
-    ):
-        edge = "start" if step.reason.endswith("_start") else "end"
-        return f"tou_peak_{edge}.{'cool' if step.facts.get('side') == 'ceiling' else 'heat'}"
+    if k == StepKind.SETPOINT_CHANGE and step.reason.startswith("setpoint_change.tou_peak_"):
+        fam, _, edge = step.reason.removeprefix("setpoint_change.tou_peak_").partition("_")  # heat_start -> start.heat
+        return f"tou_peak_{edge}.{fam}" if fam in ("heat", "cool") and edge in ("start", "end") else None
     return None
 
 

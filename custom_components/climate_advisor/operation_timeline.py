@@ -338,19 +338,33 @@ SENTENCES: dict[str, Sentence] = dict(
             "the end is the schedule's own window end",
         ),
         _s(
-            "setpoint_change.tou_peak_start",
-            "{t}: high-cost period, CA {side, select, ceiling {raises cooling to {edge}} other {lowers heating to "
-            "{edge}}} until {end}.",
-            {"t": "time", "side": "text", "edge": "temp", "end": "time"},
+            "setpoint_change.tou_peak_heat_start",
+            "{t}: high-cost period, CA lowers heating to {edge} until {end}.",
+            {"t": "time", "edge": "temp", "end": "time"},
             "the schedule's 'during the period' choice (scheduler.peak_windows) + the band then in force",
-            "only at home or as a guest, on a heating or cooling day, for a schedule set to Lower",
+            "only at home or as a guest, on a heating day, for a schedule set to Lower",
             "the lowered band is select_comfort_band(tou_peak), the same call the engine makes in the period (#1984)",
         ),
         _s(
-            "setpoint_change.tou_peak_end",
-            "{t}: the high-cost period ends, CA {side, select, ceiling {sets cooling back to {edge}} other {sets "
-            "heating back to {edge}}}.",
-            {"t": "time", "side": "text", "edge": "temp"},
+            "setpoint_change.tou_peak_heat_end",
+            "{t}: the high-cost period ends, CA sets heating back to {edge}.",
+            {"t": "time", "edge": "temp"},
+            "the period's end + the band in force after it",
+            "paired with the period's start step",
+            "the end is the schedule's own window end; the edge timer writes it on time (#1984)",
+        ),
+        _s(
+            "setpoint_change.tou_peak_cool_start",
+            "{t}: high-cost period, CA raises cooling to {edge} until {end}.",
+            {"t": "time", "edge": "temp", "end": "time"},
+            "the schedule's 'during the period' choice (scheduler.peak_windows) + the band then in force",
+            "only at home or as a guest, on a cooling day, for a schedule set to Lower",
+            "the lowered band is select_comfort_band(tou_peak), the same call the engine makes in the period (#1984)",
+        ),
+        _s(
+            "setpoint_change.tou_peak_cool_end",
+            "{t}: the high-cost period ends, CA sets cooling back to {edge}.",
+            {"t": "time", "edge": "temp"},
             "the period's end + the band in force after it",
             "paired with the period's start step",
             "the end is the schedule's own window end; the edge timer writes it on time (#1984)",
@@ -2754,14 +2768,15 @@ def build_timeline(
         if pseg is None or pseg.context != "tou_peak_lower" or pseg.occupancy not in ("home", "guest"):
             continue
         side = "ceiling" if pseg.mode == "cool" else "floor"
+        fam = "cool" if side == "ceiling" else "heat"
         lowered = pseg.ceiling if side == "ceiling" else pseg.floor
         if peak_start > now:
             add(
                 peak_start,
                 StepKind.SETPOINT_CHANGE,
-                "setpoint_change.tou_peak_start",
+                f"setpoint_change.tou_peak_{fam}_start",
                 "medium",
-                {"t": peak_start, "side": side, "edge": lowered, "end": peak_end},
+                {"t": peak_start, "edge": lowered, "end": peak_end},
                 target_f=lowered,
                 mode=pseg.mode,
             )
@@ -2771,9 +2786,9 @@ def build_timeline(
             add(
                 peak_end,
                 StepKind.SETPOINT_CHANGE,
-                "setpoint_change.tou_peak_end",
+                f"setpoint_change.tou_peak_{fam}_end",
                 "medium",
-                {"t": peak_end, "side": side, "edge": back},
+                {"t": peak_end, "edge": back},
                 target_f=back,
                 mode=pseg.mode,
             )
@@ -3283,8 +3298,10 @@ _LIVE_REASONS = frozenset(
         "natvent_start.predicted_idle",
         "setpoint_change.tou_expansion_start",
         "setpoint_change.tou_expansion_end",
-        "setpoint_change.tou_peak_start",  # Issue #1984: the period follows the live schedule reader
-        "setpoint_change.tou_peak_end",
+        "setpoint_change.tou_peak_heat_start",  # Issue #1984: the period follows the live schedule reader
+        "setpoint_change.tou_peak_heat_end",
+        "setpoint_change.tou_peak_cool_start",
+        "setpoint_change.tou_peak_cool_end",
     }
 )
 

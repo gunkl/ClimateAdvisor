@@ -192,12 +192,16 @@
   "timeline.next_automation.natvent_start.predicted_idle": "Ventilación natural (el ventilador arranca a {temp})",
   "timeline.room.bedroom": "el dormitorio",
   "timeline.room.house": "la casa",
-  "timeline.step.setpoint_change.tou_peak_start": "{t}: periodo de tarifa alta, CA {side, select, ceiling {sube la refrigeración a {edge}} other {baja la calefacción a {edge}}} hasta {end}.",
-  "timeline.step.setpoint_change.tou_peak_end": "{t}: termina el periodo de tarifa alta, CA {side, select, ceiling {vuelve a poner la refrigeración en {edge}} other {vuelve a poner la calefacción en {edge}}}.",
-  "timeline.step_short.setpoint_change.tou_peak_start": "Periodo de tarifa alta, CA {side, select, ceiling {sube la refrigeración a {edge}} other {baja la calefacción a {edge}}} hasta {end}.",
-  "timeline.step_short.setpoint_change.tou_peak_end": "Termina el periodo de tarifa alta, CA {side, select, ceiling {vuelve a poner la refrigeración en {edge}} other {vuelve a poner la calefacción en {edge}}}.",
   "timeline.next_automation.tou_peak_start.heat": "Empieza la tarifa alta — calefacción bajada a {temp}",
   "timeline.next_automation.tou_peak_start.cool": "Empieza la tarifa alta — refrigeración subida a {temp}",
   "timeline.next_automation.tou_peak_end.heat": "Termina la tarifa alta — calefacción de nuevo a {temp}",
-  "timeline.next_automation.tou_peak_end.cool": "Termina la tarifa alta — refrigeración de nuevo a {temp}"
+  "timeline.next_automation.tou_peak_end.cool": "Termina la tarifa alta — refrigeración de nuevo a {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}: Horas punta: baja la calefacción a {edge} hasta las {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "Horas punta: baja la calefacción a {edge} hasta las {end}.",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}: Horas punta: sube la refrigeración a {edge} hasta las {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "Horas punta: sube la refrigeración a {edge} hasta las {end}.",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Terminan las horas punta: vuelve a poner la calefacción en {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "Terminan las horas punta: vuelve a poner la calefacción en {edge}.",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Terminan las horas punta: vuelve a poner la refrigeración en {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Terminan las horas punta: vuelve a poner la refrigeración en {edge}."
 }

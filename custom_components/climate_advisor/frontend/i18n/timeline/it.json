@@ -192,12 +192,16 @@
   "timeline.next_automation.natvent_start.predicted_idle": "Ventilazione naturale (la ventola parte a {temp})",
   "timeline.room.bedroom": "la camera",
   "timeline.room.house": "la casa",
-  "timeline.step.setpoint_change.tou_peak_start": "{t}: periodo a tariffa alta, CA {side, select, ceiling {alza il raffrescamento a {edge}} other {abbassa il riscaldamento a {edge}}} fino alle {end}.",
-  "timeline.step.setpoint_change.tou_peak_end": "{t}: finisce il periodo a tariffa alta, CA {side, select, ceiling {riporta il raffrescamento a {edge}} other {riporta il riscaldamento a {edge}}}.",
-  "timeline.step_short.setpoint_change.tou_peak_start": "Periodo a tariffa alta, CA {side, select, ceiling {alza il raffrescamento a {edge}} other {abbassa il riscaldamento a {edge}}} fino alle {end}.",
-  "timeline.step_short.setpoint_change.tou_peak_end": "Finisce il periodo a tariffa alta, CA {side, select, ceiling {riporta il raffrescamento a {edge}} other {riporta il riscaldamento a {edge}}}.",
   "timeline.next_automation.tou_peak_start.heat": "Inizia la tariffa alta — riscaldamento abbassato a {temp}",
   "timeline.next_automation.tou_peak_start.cool": "Inizia la tariffa alta — raffrescamento alzato a {temp}",
   "timeline.next_automation.tou_peak_end.heat": "Finisce la tariffa alta — riscaldamento di nuovo a {temp}",
-  "timeline.next_automation.tou_peak_end.cool": "Finisce la tariffa alta — raffrescamento di nuovo a {temp}"
+  "timeline.next_automation.tou_peak_end.cool": "Finisce la tariffa alta — raffrescamento di nuovo a {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}: Ore di punta: abbassa il riscaldamento a {edge} fino alle {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "Ore di punta: abbassa il riscaldamento a {edge} fino alle {end}.",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}: Ore di punta: alza il raffrescamento a {edge} fino alle {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "Ore di punta: alza il raffrescamento a {edge} fino alle {end}.",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Le ore di punta finiscono: riporta il riscaldamento a {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "Le ore di punta finiscono: riporta il riscaldamento a {edge}.",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Le ore di punta finiscono: riporta il raffrescamento a {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Le ore di punta finiscono: riporta il raffrescamento a {edge}."
 }

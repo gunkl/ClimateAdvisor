@@ -192,12 +192,16 @@
   "timeline.next_automation.natvent_start.predicted_idle": "Natural ventilation (fan starts at {temp})",
   "timeline.room.bedroom": "the bedroom",
   "timeline.room.house": "the house",
-  "timeline.step.setpoint_change.tou_peak_start": "{t}: high-cost period, CA {side, select, ceiling {raises cooling to {edge}} other {lowers heating to {edge}}} until {end}.",
-  "timeline.step.setpoint_change.tou_peak_end": "{t}: the high-cost period ends, CA {side, select, ceiling {sets cooling back to {edge}} other {sets heating back to {edge}}}.",
-  "timeline.step_short.setpoint_change.tou_peak_start": "High-cost period, CA {side, select, ceiling {raises cooling to {edge}} other {lowers heating to {edge}}} until {end}.",
-  "timeline.step_short.setpoint_change.tou_peak_end": "The high-cost period ends, CA {side, select, ceiling {sets cooling back to {edge}} other {sets heating back to {edge}}}.",
   "timeline.next_automation.tou_peak_start.heat": "High-cost period starts — heating lowered to {temp}",
   "timeline.next_automation.tou_peak_start.cool": "High-cost period starts — cooling raised to {temp}",
   "timeline.next_automation.tou_peak_end.heat": "High-cost period ends — heating back to {temp}",
-  "timeline.next_automation.tou_peak_end.cool": "High-cost period ends — cooling back to {temp}"
+  "timeline.next_automation.tou_peak_end.cool": "High-cost period ends — cooling back to {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}: high-cost period, CA lowers heating to {edge} until {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "High-cost period: lowers heating to {edge} until {end}.",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}: high-cost period, CA raises cooling to {edge} until {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "High-cost period: raises cooling to {edge} until {end}.",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: the high-cost period ends, CA sets heating back to {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "The high-cost period ends: sets heating back to {edge}.",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: the high-cost period ends, CA sets cooling back to {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "The high-cost period ends: sets cooling back to {edge}."
 }

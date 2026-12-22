@@ -3122,6 +3122,7 @@ class AutomationEngine:
         # is a clean slate (offset 0, applied unknown) exactly like the manual-override state.
         self._remote_target_f: float | None = None  # comfort target of the last setpoint write (internal F)
         self._remote_target_mode: str | None = None  # "heat" | "cool" of that write
+        self._comfort_target_in_flight_f: float | None = None  # target of an adjusted write being sent (Issue #2000)
         self._remote_offset_f: float = 0.0  # offset magnitude beyond the target in the gap direction (>= 0)
         self._remote_offset_applied_f: float | None = None  # magnitude last commanded to the thermostat; None=unknown
         self._remote_context_key: str | None = None  # "<context>:<entity>" the offset belongs to; None = no context
@@ -8408,6 +8409,9 @@ class AutomationEngine:
         self._pending_setpoint_single = temperature  # COMMANDED value (target + offset): what verify compares
         self._pending_setpoint_target = _target_f  # comfort target: what re-asserting writers pass back in
         self._pending_setpoint_mode = mode
+        # Issue #2000: the thermostat's state echo arrives while the call below is awaited, before the ``*_applied_f``
+        # values are recorded, so the target behind an adjusted setpoint is readable from here on.
+        self._comfort_target_in_flight_f = _target_f if abs(temperature - _target_f) > 1e-6 else None
         self._note_overcool_before_write(
             _target_f, mode, _offset_f, abs(_overcool_term_f), temperature, _now, limiter_f=abs(_limiter_term_f)
         )
@@ -8482,6 +8486,8 @@ class AutomationEngine:
                 self._note_hvac_command_ok(mode)
         finally:
             self._temp_command_pending = False
+            if self._write_seq == _my_seq:  # a newer write owns it now (Issue #2000)
+                self._comfort_target_in_flight_f = None
 
         async def _check_single_setpoint_accepted() -> None:
             # Architecture-reset Step 2: reuses the SAME pure decision already built for
@@ -9375,7 +9381,12 @@ class AutomationEngine:
         While the outer loop holds a non-zero offset the thermostat is set to ``target + offset`` (heat) /
         ``target - offset`` (cool), so a reader that judges "the thermostat is set at the band edge" (the P7 deadband
         excuse, the incident row's "target vs commanded") must use the target, not the raised setpoint. A pure read.
+        While such a write is on its way the thermostat can already show the new setpoint (Issue #2000), so the target
+        of the write in flight counts too.
         """
+        in_flight = getattr(self, "_comfort_target_in_flight_f", None)
+        if isinstance(in_flight, (int, float)) and not isinstance(in_flight, bool):
+            return float(in_flight)
         applied = self._remote_offset_applied_f
         target = self._remote_target_f
         if self._overcool_applied_f > 1e-6:  # Issue #1694: humid overcool lowers the setpoint the same way

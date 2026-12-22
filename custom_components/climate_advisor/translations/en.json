@@ -497,7 +497,7 @@
       },
       "scheduler": {
         "title": "TOU Scheduler",
-        "description": "Define up to {max} time-of-use cost schedules ({count} currently defined). Climate Advisor automatically pre-cools or pre-heats before a High-cost period using your existing comfort range and learned response rate — there are no temperatures to set here.",
+        "description": "Define up to {max} time-of-use cost schedules ({count} currently defined). Climate Advisor automatically pre-cools or pre-heats before a High-cost period using your existing comfort range and learned response rate. Each schedule can limit how far it pre-heats or pre-cools.",
         "data": {
           "manage": "Manage schedule"
         },
@@ -507,7 +507,7 @@
       },
       "scheduler_edit": {
         "title": "TOU Scheduler",
-        "description": "No temperature fields — Climate Advisor banks toward your existing comfort range automatically before a High-cost window.",
+        "description": "Climate Advisor pre-heats or pre-cools toward your comfort range before a High-cost period, timed from how fast your home heats and cools. Each schedule can limit how far it goes.",
         "data": {
           "name": "Name",
           "days": "Days",
@@ -515,6 +515,8 @@
           "end": "Ends",
           "applies_to": "TOU changes this setpoint",
           "condition_entity": "Only while this is on",
+          "preheat_max": "Pre-heat no higher than",
+          "precool_min": "Pre-cool no lower than",
           "delete_schedule": "Delete this schedule"
         },
         "data_description": {
@@ -524,6 +526,8 @@
           "end": "When the High-cost period ends. Must differ from the start time.",
           "applies_to": "Which setpoint this schedule may change, before and during its High-cost period: the cooling setpoint on cooling days, the heating setpoint on heating days. Choose Cooling only if your heating is not electric (e.g. a gas furnace), so the heating setpoint is never changed. Default: cooling and heating.",
           "condition_entity": "Optional. The schedule applies only while this binary sensor, input boolean or switch is on (for example a peak-season helper). Leave blank to always apply. If the entity is missing or unavailable, the schedule still applies.",
+          "preheat_max": "Optional. On heating days Climate Advisor pre-heats before this period, up to the top of your comfort range. Set a temperature to stop lower. At or below your comfort heating temperature there is no pre-heat. Leave blank for no limit.",
+          "precool_min": "Optional. On cooling days Climate Advisor pre-cools before this period, down to the bottom of your comfort range. Set a temperature to stop higher. At or above your comfort cooling temperature there is no pre-cool. Leave blank for no limit.",
           "delete_schedule": "Turn on and submit to delete this schedule."
         }
       },
@@ -728,6 +732,8 @@
       "room_schedule_invalid": "Pick a start and an end time that differ.",
       "room_occupancy_required": "Pick the room's In use signal.",
       "room_offset_large_warning": "One thermostat heats and cools every room, so an offset this large can leave other rooms too warm or too cold. Submit again to keep it.",
+      "tou_preheat_limit_low": "This is at or below your comfort heating temperature, so there is no pre-heat before this period while you are home. Submit again to keep this.",
+      "tou_precool_limit_high": "This is at or above your comfort cooling temperature, so there is no pre-cool before this period while you are home. Submit again to keep this.",
       "room_sleep_duplicate": "Another room already steers heating and cooling during sleep. Only one room can be the bedroom sensor.",
       "room_fireplace_duplicate": "Another room already has the fireplace. Only one room can have it."
     }

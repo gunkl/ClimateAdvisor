@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "thermostat inchangé ({mode})",
   "activity.timeline_limited": "REMARQUE : la période contient plus de {limit} événements — affichage des {limit} plus récents.",
   "activity.tou_av_precondition": "{action, select, cool {Prérefroidissement} heat {Préchauffage} other {Préconditionnement}} avant la période tarifaire chère programmée ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {Préchauffage} cool {Prérefroidissement} other {Préconditionnement}} avant la période tarifaire chère limité par le programme{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {pas de préchauffage : la limite du programme est égale ou inférieure à la température de chauffage} cool {pas de prérefroidissement : la limite du programme est égale ou supérieure à la température de refroidissement} other {pas de préconditionnement : la limite du programme ne laisse rien à stocker}}",
   "activity.tou_precondition": "{action, select, cool {Prérefroidissement} heat {Préchauffage} other {Préconditionnement}} avant la période tarifaire chère programmée{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- NON appliqué : {why}",
   "activity.tou_window_active": "Période tarifaire chère active",

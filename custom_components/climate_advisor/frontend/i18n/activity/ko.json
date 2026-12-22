@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "온도 조절기 변경 없음 ({mode})",
   "activity.timeline_limited": "참고: 해당 기간에 이벤트가 {limit}건을 넘습니다 — 최근 {limit}건만 표시합니다.",
   "activity.tou_av_precondition": "{action, select, cool {사전 냉방} heat {사전 난방} other {사전 조절}} 실시: 요금이 비싼 시간대 이전 ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {사전 난방} cool {사전 냉방} other {사전 조절}}을 일정의 제한으로 줄임: 요금이 비싼 시간대 이전{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {사전 난방 없음: 일정의 상한이 난방 온도 이하입니다} cool {사전 냉방 없음: 일정의 하한이 냉방 온도 이상입니다} other {사전 조절 없음: 일정의 제한으로 저장할 여유가 없습니다}}",
   "activity.tou_precondition": "{action, select, cool {사전 냉방} heat {사전 난방} other {사전 조절}} 실시: 요금이 비싼 시간대 이전{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- 적용 안 됨: {why}",
   "activity.tou_window_active": "TOU 고비용 시간대 진행 중",

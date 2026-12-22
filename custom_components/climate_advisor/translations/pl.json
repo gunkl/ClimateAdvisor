@@ -497,7 +497,7 @@
       },
       "scheduler": {
         "title": "Harmonogram taryf (TOU)",
-        "description": "Zdefiniuj do {max} harmonogramów taryf strefowych (obecnie zdefiniowano: {count}). Climate Advisor automatycznie schładza lub nagrzewa dom przed okresem wysokich kosztów, na podstawie Twojego zakresu komfortu i wyuczonego tempa reakcji — nie ma tu temperatur do ustawienia.",
+        "description": "Zdefiniuj do {max} harmonogramów taryf strefowych (obecnie zdefiniowano: {count}). Climate Advisor automatycznie schładza lub nagrzewa dom przed okresem wysokich kosztów, na podstawie Twojego zakresu komfortu i wyuczonego tempa reakcji. Każdy harmonogram może ograniczyć, jak mocno wstępnie grzeje lub chłodzi.",
         "data": {
           "manage": "Zarządzaj harmonogramem"
         },
@@ -507,7 +507,7 @@
       },
       "scheduler_edit": {
         "title": "Harmonogram taryf (TOU)",
-        "description": "Bez pól temperatury — przed oknem wysokich kosztów Climate Advisor automatycznie dąży do Twojego zakresu komfortu.",
+        "description": "Przed okresem wysokich cen Climate Advisor wstępnie ogrzewa lub chłodzi dom w stronę Twojego zakresu komfortu, zależnie od tego, jak szybko dom się nagrzewa i chłodzi. Każdy harmonogram może ograniczyć, jak daleko to idzie.",
         "data": {
           "name": "Nazwa",
           "days": "Dni",
@@ -515,7 +515,9 @@
           "end": "Koniec",
           "delete_schedule": "Usuń ten harmonogram",
           "applies_to": "Nastawa zmieniana przez TOU",
-          "condition_entity": "Tylko gdy to jest włączone"
+          "condition_entity": "Tylko gdy to jest włączone",
+          "preheat_max": "Ogrzewaj wstępnie maks. do",
+          "precool_min": "Chłodź wstępnie min. do"
         },
         "data_description": {
           "name": "Krótka nazwa tego harmonogramu taryfy strefowej (np. „Letni szczyt”).",
@@ -524,7 +526,9 @@
           "end": "Kiedy kończy się okres wysokich kosztów. Musi różnić się od godziny początku.",
           "delete_schedule": "Włącz i zatwierdź, aby usunąć ten harmonogram.",
           "applies_to": "Którą nastawę ten harmonogram może zmieniać przed okresem wysokich kosztów i w jego trakcie: nastawę chłodzenia w dni chłodzenia, nastawę ogrzewania w dni ogrzewania. Wybierz Tylko chłodzenie, jeśli ogrzewanie nie jest elektryczne (np. piec gazowy) – wtedy nastawa ogrzewania nigdy się nie zmienia. Domyślnie: chłodzenie i ogrzewanie.",
-          "condition_entity": "Opcjonalne. Harmonogram obowiązuje tylko wtedy, gdy ten czujnik binarny, input boolean lub przełącznik jest włączony (na przykład pomocnik „sezon szczytowy”). Pozostaw puste, aby obowiązywał zawsze. Jeśli encji brak lub jest niedostępna, harmonogram i tak obowiązuje."
+          "condition_entity": "Opcjonalne. Harmonogram obowiązuje tylko wtedy, gdy ten czujnik binarny, input boolean lub przełącznik jest włączony (na przykład pomocnik „sezon szczytowy”). Pozostaw puste, aby obowiązywał zawsze. Jeśli encji brak lub jest niedostępna, harmonogram i tak obowiązuje.",
+          "preheat_max": "Opcjonalne. W dni grzania Climate Advisor wstępnie ogrzewa przed tym okresem, aż do górnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się niżej. Na poziomie lub poniżej Twojej temperatury komfortowego grzania nie ma wstępnego ogrzewania. Zostaw puste, aby nie było limitu.",
+          "precool_min": "Opcjonalne. W dni chłodzenia Climate Advisor wstępnie chłodzi przed tym okresem, aż do dolnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się wyżej. Na poziomie lub powyżej Twojej temperatury komfortowego chłodzenia nie ma wstępnego chłodzenia. Zostaw puste, aby nie było limitu."
         }
       },
       "notifications": {
@@ -728,6 +732,8 @@
       "room_schedule_invalid": "Wybierz różne godziny rozpoczęcia i zakończenia.",
       "room_occupancy_required": "Wybierz sygnał używania pomieszczenia.",
       "room_offset_large_warning": "Jeden termostat grzeje i chłodzi wszystkie pomieszczenia, więc tak duże przesunięcie może zostawić inne pomieszczenia zbyt ciepłe lub zbyt zimne. Zatwierdź ponownie, aby to zachować.",
+      "tou_preheat_limit_low": "To jest na poziomie lub poniżej Twojej temperatury komfortowego grzania, więc gdy jesteś w domu, przed tym okresem nie ma wstępnego ogrzewania. Zatwierdź ponownie, aby to zachować.",
+      "tou_precool_limit_high": "To jest na poziomie lub powyżej Twojej temperatury komfortowego chłodzenia, więc gdy jesteś w domu, przed tym okresem nie ma wstępnego chłodzenia. Zatwierdź ponownie, aby to zachować.",
       "room_sleep_duplicate": "Inny pokój już steruje ogrzewaniem i chłodzeniem w czasie snu. Tylko jeden pokój może być czujnikiem sypialni.",
       "room_fireplace_duplicate": "Inny pokój ma już kominek. Tylko jeden pokój może go mieć."
     }

@@ -497,7 +497,7 @@
       },
       "scheduler": {
         "title": "Programador de tarifas por franjas",
-        "description": "Define hasta {max} horarios de tarifa por franjas horarias ({count} definidos actualmente). Climate Advisor preenfría o precalienta automáticamente antes de un periodo de tarifa alta usando tu rango de confort y la velocidad de respuesta aprendida; aquí no hay temperaturas que configurar.",
+        "description": "Define hasta {max} horarios de tarifa por franjas horarias ({count} definidos actualmente). Climate Advisor preenfría o precalienta automáticamente antes de un periodo de tarifa alta usando tu rango de confort y la velocidad de respuesta aprendida. Cada horario puede limitar hasta dónde precalienta o preenfría.",
         "data": {
           "manage": "Gestionar horario"
         },
@@ -507,7 +507,7 @@
       },
       "scheduler_edit": {
         "title": "Programador de tarifas por franjas",
-        "description": "Sin campos de temperatura: Climate Advisor se acerca automáticamente a tu rango de confort antes de un periodo de tarifa alta.",
+        "description": "Climate Advisor precalienta o preenfría hacia tu rango de confort antes de un periodo de tarifa alta, según lo rápido que tu casa se calienta y se enfría. Cada programa puede limitar hasta dónde llega.",
         "data": {
           "name": "Nombre",
           "days": "Días",
@@ -515,7 +515,9 @@
           "end": "Termina",
           "delete_schedule": "Eliminar este horario",
           "applies_to": "Consigna que cambia el TOU",
-          "condition_entity": "Solo si esto está activado"
+          "condition_entity": "Solo si esto está activado",
+          "preheat_max": "Precalentar como máximo a",
+          "precool_min": "Preenfriar como mínimo a"
         },
         "data_description": {
           "name": "Un nombre corto para este horario de tarifa por franjas (p. ej., \"Punta de verano\").",
@@ -524,7 +526,9 @@
           "end": "Cuándo termina el periodo de tarifa alta. Debe ser distinta de la hora de inicio.",
           "delete_schedule": "Actívalo y envía para eliminar este horario.",
           "applies_to": "Qué consigna puede cambiar este horario, antes y durante su periodo de tarifa alta: la de refrigeración en los días de refrigeración y la de calefacción en los días de calefacción. Elija Solo refrigeración si su calefacción no es eléctrica (p. ej., una caldera de gas): así la consigna de calefacción nunca se cambia. Predeterminado: refrigeración y calefacción.",
-          "condition_entity": "Opcional. El horario solo se aplica mientras este sensor binario, input boolean o interruptor esté activado (por ejemplo, un ayudante de «temporada alta»). Déjelo vacío para aplicarlo siempre. Si la entidad no existe o no está disponible, el horario se aplica igualmente."
+          "condition_entity": "Opcional. El horario solo se aplica mientras este sensor binario, input boolean o interruptor esté activado (por ejemplo, un ayudante de «temporada alta»). Déjelo vacío para aplicarlo siempre. Si la entidad no existe o no está disponible, el horario se aplica igualmente.",
+          "preheat_max": "Opcional. En días de calefacción, Climate Advisor precalienta antes de este periodo, hasta el máximo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por debajo de tu temperatura de calefacción de confort no hay precalentamiento. Déjalo en blanco para no poner límite.",
+          "precool_min": "Opcional. En días de refrigeración, Climate Advisor preenfría antes de este periodo, hasta el mínimo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por encima de tu temperatura de refrigeración de confort no hay preenfriamiento. Déjalo en blanco para no poner límite."
         }
       },
       "notifications": {
@@ -728,6 +732,8 @@
       "room_schedule_invalid": "Elige una hora de inicio y una de fin distintas.",
       "room_occupancy_required": "Elige la señal de uso de la habitación.",
       "room_offset_large_warning": "Un solo termostato calienta y enfría todas las habitaciones, así que un desfase tan grande puede dejar otras habitaciones demasiado calientes o demasiado frías. Envía de nuevo para conservarlo.",
+      "tou_preheat_limit_low": "Es igual o inferior a tu temperatura de calefacción de confort, así que no hay precalentamiento antes de este periodo mientras estás en casa. Envía de nuevo para conservarlo.",
+      "tou_precool_limit_high": "Es igual o superior a tu temperatura de refrigeración de confort, así que no hay preenfriamiento antes de este periodo mientras estás en casa. Envía de nuevo para conservarlo.",
       "room_sleep_duplicate": "Otra habitación ya dirige la calefacción y la refrigeración durante el sueño. Solo una habitación puede ser el sensor del dormitorio.",
       "room_fireplace_duplicate": "Otra habitación ya tiene la chimenea. Solo una habitación puede tenerla."
     }

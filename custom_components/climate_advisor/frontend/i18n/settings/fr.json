@@ -325,6 +325,8 @@
   "settings.tou_applies.heat": "Chauffage uniquement",
   "settings.tou_applies_to": "Consigne modifiée par le TOU",
   "settings.tou_condition": "Seulement si activé",
+  "settings.tou_preheat_max": "Limite de préchauffage",
+  "settings.tou_precool_min": "Limite de prérefroidissement",
   "settings.vacation_cool.description": "Température en climatisation pendant les vacances (ticket n° 1347). Si non définie, les vacances utilisent la température d’absence en climatisation plus 3 °F.",
   "settings.vacation_cool.label": "Température de vacances en climatisation",
   "settings.vacation_heat.description": "Température en chauffage pendant les vacances (ticket n° 1347). Si non définie, les vacances utilisent la température d’absence en chauffage moins 3 °F.",

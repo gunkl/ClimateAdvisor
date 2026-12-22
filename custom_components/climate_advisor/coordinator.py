@@ -16190,6 +16190,54 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         self._sync_tou_away_vacation_state()
         self._maybe_emit_tou_active_window_event()
+        self._note_tou_bank_limit(self._tou_phase_resolution)
+
+    def _note_tou_bank_limit(self, res: Any) -> None:
+        """Issue #1984: log and record, once per bank, that a schedule's pre-heat / pre-cool limit shaped it.
+
+        Occupant view: the Activity record says "Pre-heat before the high-cost period limited by the schedule" with the
+        target, or, when the limit is at or below the heating temperature in force at the period start, "no pre-heat:
+        the limit set on the schedule is at or below the heating temperature", so a bank that is smaller than the
+        comfort range (or absent) is explained. Noted when the bank is resolved (it can be before the bank opens)."""
+        if res is None or getattr(res, "limited", False) is not True or res.schedule_id is None:
+            return
+        skipped = res.target is None
+        key = (res.schedule_id, res.schedule_start, res.mode, skipped, res.target, self._occupancy_mode)
+        if key == getattr(self, "_tou_limit_noted", None):
+            return
+        self._tou_limit_noted = key
+        if skipped:
+            _LOGGER.info(
+                "TOU bank skipped: %s limit at or %s the %s edge (schedule=%s, mode=%s, limit_f=%.1f, start=%s)",
+                "pre-heat" if res.mode == "heat" else "pre-cool",
+                "below" if res.mode == "heat" else "above",
+                "heating" if res.mode == "heat" else "cooling",
+                res.schedule_id,
+                res.mode,
+                res.limit_f,
+                res.schedule_start,
+            )
+        else:
+            _LOGGER.info(
+                "TOU bank limited: target capped by the schedule's %s limit (schedule=%s, mode=%s, target_f=%.1f, "
+                "start=%s)",
+                "pre-heat" if res.mode == "heat" else "pre-cool",
+                res.schedule_id,
+                res.mode,
+                res.target,
+                res.schedule_start,
+            )
+        self._emit_event(
+            "tou_bank_limited",
+            {
+                "schedule_id": res.schedule_id,
+                "mode": res.mode,
+                "limit_f": res.limit_f,
+                "target": res.target,
+                "skipped": skipped,
+                "start": res.schedule_start.isoformat() if isinstance(res.schedule_start, datetime) else None,
+            },
+        )
 
     def _stored_schedules(self, raw_schedules: list[Any]) -> list[Schedule]:
         """The stored schedules as ``Schedule`` objects (Issues #1558/#1565: tolerant of fields this build lacks).
@@ -16276,6 +16324,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         key = getattr(res, "split_key", None)
         if isinstance(key, tuple) and res.target is not None:
             return round(abs(float(res.target) - float(key[5])) + float(res.expansion_f or 0.0), 4)
+        if isinstance(key, tuple) and getattr(res, "limited", False) is True:
+            return round(float(res.expansion_f or 0.0), 4)  # Issue #1984: no bank (the limit), the widening only
         return 2.0 * (res.expansion_f or 0.0)
 
     def _freeze_tou_av_split(self, res: Any, now: datetime) -> None:
@@ -16520,10 +16570,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _lang = i18n.hass_language(getattr(self, "hass", None))
         _text_msg = hold_sentence_msg(hold, unit)
         _after_msg = hold_after_msg(hold, unit)
+        _res = getattr(self, "_tou_phase_resolution", None)
         return {
             "kind": "tou_bank",
             "mode": hold.bank.mode,
             "target": display_temp(hold.bank.target, unit),
+            # Issue #1984: the target is the schedule's pre-heat / pre-cool limit, not the comfort-band edge.
+            "limited": bool(
+                _res is not None
+                and getattr(_res, "limited", False) is True
+                and getattr(_res, "schedule_id", None) == hold.bank.schedule_id
+            ),
             "ends": hold.bank.ends.isoformat(),
             "schedule_id": hold.bank.schedule_id,
             "heat": display_temp(hold.band.floor, unit),
@@ -16815,6 +16872,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         resolution = getattr(self, "_tou_phase_resolution", None)
         if resolution is None or resolution.schedule_id is None:
             return None
+        if resolution.target is None or resolution.precondition_start is None:
+            return None  # Issue #1984: the schedule's limit leaves nothing to bank, so there is no bank window to draw
         if not self._tou_bank_family_allowed(resolution.mode):
             # Issue #1544: the bank is suppressed in a family the zone cannot use now (phase 1), so the chart band,
             # the predicted curve and the plan never draw or simulate it: the schedule band holds.

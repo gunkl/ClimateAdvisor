@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "термостат без изменений ({mode})",
   "activity.timeline_limited": "ВНИМАНИЕ: окно содержит более {limit} событий — показаны {limit} самых новых.",
   "activity.tou_av_precondition": "{action, select, cool {Предварительное охлаждение} heat {Предварительный нагрев} other {Предварительное кондиционирование}} перед запланированным периодом высокой стоимости ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "{action, select, heat {Предварительный нагрев} cool {Предварительное охлаждение} other {Предварительное кондиционирование}} перед периодом высокой стоимости — с ограничением расписания{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {без прогрева: граница расписания равна температуре отопления или ниже} cool {без предохлаждения: граница расписания равна температуре охлаждения или выше} other {без предварительного кондиционирования: граница расписания не оставляет запаса}}",
   "activity.tou_precondition": "{action, select, cool {Предварительное охлаждение} heat {Предварительный нагрев} other {Предварительное кондиционирование}} перед запланированным периодом высокой стоимости{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- НЕ применено: {why}",
   "activity.tou_window_active": "Идёт период высокой стоимости (тариф по времени суток)",

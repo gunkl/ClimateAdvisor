@@ -539,6 +539,8 @@
   "activity.thermostat_unchanged_mode": "termostat değişmedi ({mode})",
   "activity.timeline_limited": "NOT: aralıkta {limit} olaydan fazlası var — en son {limit} olay gösteriliyor.",
   "activity.tou_av_precondition": "Planlı yüksek maliyetli dönemden önce {action, select, cool {ön soğutma} heat {ön ısıtma} other {ön koşullandırma}} ({occupancy}){has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limited": "Yüksek maliyetli dönemden önce {action, select, heat {ön ısıtma} cool {ön soğutma} other {ön koşullandırma}} program sınırıyla kısıtlandı{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.tou_bank_limit_skipped": "{action, select, heat {ön ısıtma yok: programın sınırı ısıtma sıcaklığına eşit veya daha düşük} cool {ön soğutma yok: programın sınırı soğutma sıcaklığına eşit veya daha yüksek} other {ön koşullandırma yok: programın sınırı depolanacak bir şey bırakmıyor}}",
   "activity.tou_precondition": "Planlı yüksek maliyetli dönemden önce {action, select, cool {ön soğutma} heat {ön ısıtma} other {ön koşullandırma}}{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.tou_precondition_not_applied": "{label} -- UYGULANMADI: {why}",
   "activity.tou_window_active": "TOU yüksek maliyetli dönem etkin",

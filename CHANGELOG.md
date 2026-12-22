@@ -3,13 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.76] — 2026-12-22
+## [1.0.77] — 2026-12-22
 
 ### Fixed
 - **#1983: A short Wi-Fi drop no longer starts the other thermostat.** In a zone with two thermostats, when the thermostat in use stopped responding for a moment, the next command could go straight to the other one (a pellet boiler, for example), which then started without any notification. After a restart with the thermostat offline, the other one took over at once. Now the other thermostat takes over only after the one in use has been unresponsive for the whole **Backup takeover delay**, also after a restart, and you are always told when it does. Meanwhile commands go to the thermostat in use, as in a zone with one thermostat. Picking the other thermostat (or Both) yourself still makes it run at once.
 
 ### Added
 - **#1983: Backup takeover delay** (Configure, Core settings, shown with an extra thermostat): how long the thermostat in use must stay unresponsive before the other one takes over. 2 minutes unless you change it, 1 to 60 minutes. Applies at once.
+
+## [1.0.76] — 2026-12-22
+
+### Added
+- **#1983: Lowest and highest safe temperatures.** Configure → Temperature Setpoints has two new optional settings, Lowest Safe Temperature and Highest Safe Temperature. When set, no heating temperature Climate Advisor uses goes below the lowest one (comfort, away, sleep, vacation and a time-of-use widening included), and no cooling temperature goes above the highest one. The Heat and Cool Threshold sensors show `at_safety_limit` while a safe temperature sets the edge. The page refuses a lowest safe temperature at or above a cooling temperature (and the mirror), and warns when a safe temperature overrides another temperature on the page or is low enough for pipes to freeze. They apply at once, without a reload. Left blank, nothing changes.
 
 ## [1.0.75] — 2026-12-22
 

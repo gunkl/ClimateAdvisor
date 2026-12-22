@@ -316,6 +316,8 @@
   "settings.tou_applies.heat": "僅限暖氣",
   "settings.tou_applies_to": "時間電價調整設定溫度的對象",
   "settings.tou_condition": "僅在開啟時",
+  "settings.tou_preheat_max": "預熱上限",
+  "settings.tou_precool_min": "預冷下限",
   "settings.vacation_cool.description": "度假且使用冷氣時的溫度。未設定時，度假使用離家冷氣溫度加 3°F。",
   "settings.vacation_cool.label": "度假冷氣溫度",
   "settings.vacation_heat.description": "度假且使用暖氣時的溫度。未設定時，度假使用離家暖氣溫度減 3°F。",

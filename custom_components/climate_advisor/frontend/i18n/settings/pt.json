@@ -316,6 +316,8 @@
   "settings.tou_applies.heat": "Só aquecimento",
   "settings.tou_applies_to": "Setpoint alterado pelo TOU",
   "settings.tou_condition": "Só quando ligado",
+  "settings.tou_preheat_max": "Limite de pré-aquecimento",
+  "settings.tou_precool_min": "Limite de pré-arrefecimento",
   "settings.vacation_cool.description": "Temperatura de arrefecimento em férias. Se não estiver definida, as férias usam a temperatura de arrefecimento de ausência mais 3 °F.",
   "settings.vacation_cool.label": "Temperatura de férias (arrefecimento)",
   "settings.vacation_heat.description": "Temperatura de aquecimento em férias. Se não estiver definida, as férias usam a temperatura de aquecimento de ausência menos 3 °F.",

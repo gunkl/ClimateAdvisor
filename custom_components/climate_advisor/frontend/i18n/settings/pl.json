@@ -316,6 +316,8 @@
   "settings.tou_applies.heat": "Tylko ogrzewanie",
   "settings.tou_applies_to": "Nastawa zmieniana przez TOU",
   "settings.tou_condition": "Tylko gdy włączone",
+  "settings.tou_preheat_max": "Limit wstępnego grzania",
+  "settings.tou_precool_min": "Limit wstępnego chłodzenia",
   "settings.vacation_cool.description": "Temperatura podczas chłodzenia na wakacjach. Gdy nie ustawiono, na wakacjach używana jest temperatura chłodzenia podczas nieobecności plus 3°F.",
   "settings.vacation_cool.label": "Temperatura chłodzenia podczas wakacji",
   "settings.vacation_heat.description": "Temperatura podczas grzania na wakacjach. Gdy nie ustawiono, na wakacjach używana jest temperatura grzania podczas nieobecności minus 3°F.",

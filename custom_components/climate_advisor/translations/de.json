@@ -484,7 +484,7 @@
       },
       "scheduler": {
         "title": "Tarif-Zeitplaner (TOU)",
-        "description": "Lege bis zu {max} zeitvariable Tarifpläne fest ({count} aktuell definiert). Climate Advisor kühlt oder heizt vor einer Hochpreisphase automatisch vor, anhand deines vorhandenen Komfortbereichs und der gelernten Reaktionsrate — hier musst du keine Temperaturen einstellen.",
+        "description": "Lege bis zu {max} zeitvariable Tarifpläne fest ({count} aktuell definiert). Climate Advisor kühlt oder heizt vor einer Hochpreisphase automatisch vor, anhand deines vorhandenen Komfortbereichs und der gelernten Reaktionsrate. Jeder Plan kann begrenzen, wie weit er vorheizt oder vorkühlt.",
         "data": {
           "manage": "Zeitplan verwalten"
         },
@@ -494,7 +494,7 @@
       },
       "scheduler_edit": {
         "title": "Tarif-Zeitplaner (TOU)",
-        "description": "Keine Temperaturfelder — Climate Advisor steuert vor einem Hochpreisfenster automatisch auf deinen vorhandenen Komfortbereich hin.",
+        "description": "Climate Advisor heizt oder kühlt vor einem Hochpreiszeitraum auf deinen Komfortbereich vor, abgestimmt darauf, wie schnell dein Zuhause warm und kühl wird. Jeder Zeitplan kann begrenzen, wie weit das geht.",
         "data": {
           "name": "Name",
           "days": "Tage",
@@ -502,7 +502,9 @@
           "end": "Endet",
           "delete_schedule": "Diesen Zeitplan löschen",
           "applies_to": "Vom Tarif geänderter Sollwert",
-          "condition_entity": "Nur wenn dies an ist"
+          "condition_entity": "Nur wenn dies an ist",
+          "preheat_max": "Vorheizen höchstens auf",
+          "precool_min": "Vorkühlen mindestens auf"
         },
         "data_description": {
           "name": "Ein kurzer Name für diesen Tarifplan (z. B. „Sommerspitze“).",
@@ -511,7 +513,9 @@
           "end": "Wann die Hochpreisphase endet. Muss sich von der Startzeit unterscheiden.",
           "delete_schedule": "Aktivieren und absenden, um diesen Zeitplan zu löschen.",
           "applies_to": "Welchen Sollwert dieser Zeitplan vor und während seiner Hochpreisphase ändern darf: an Kühltagen den Kühlsollwert, an Heiztagen den Heizsollwert. Wählen Sie Nur Kühlen, wenn Ihre Heizung nicht elektrisch ist (z. B. eine Gasheizung) – dann wird der Heizsollwert nie geändert. Standard: Kühlen und Heizen.",
-          "condition_entity": "Optional. Der Zeitplan gilt nur, solange dieser Binärsensor, Input Boolean oder Schalter an ist (zum Beispiel ein Helfer für die Hochsaison). Leer lassen, damit er immer gilt. Fehlt die Entität oder ist sie nicht verfügbar, gilt der Zeitplan trotzdem."
+          "condition_entity": "Optional. Der Zeitplan gilt nur, solange dieser Binärsensor, Input Boolean oder Schalter an ist (zum Beispiel ein Helfer für die Hochsaison). Leer lassen, damit er immer gilt. Fehlt die Entität oder ist sie nicht verfügbar, gilt der Zeitplan trotzdem.",
+          "preheat_max": "Optional. An Heiztagen heizt Climate Advisor vor diesem Zeitraum vor, bis zum oberen Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder unter deiner Komfort-Heiztemperatur, wird nicht vorgeheizt. Leer lassen für keine Grenze.",
+          "precool_min": "Optional. An Kühltagen kühlt Climate Advisor vor diesem Zeitraum vor, bis zum unteren Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder über deiner Komfort-Kühltemperatur, wird nicht vorgekühlt. Leer lassen für keine Grenze."
         }
       },
       "notifications": {
@@ -710,6 +714,8 @@
       "room_schedule_invalid": "Wähle eine Start- und eine Endzeit, die sich unterscheiden.",
       "room_occupancy_required": "Wähle das Belegt-Signal des Raums.",
       "room_offset_large_warning": "Ein Thermostat heizt und kühlt alle Räume, daher kann ein so großer Versatz andere Räume zu warm oder zu kalt lassen. Sende erneut ab, um das beizubehalten.",
+      "tou_preheat_limit_low": "Das liegt bei oder unter deiner Komfort-Heiztemperatur, daher wird vor diesem Zeitraum nicht vorgeheizt, während du zu Hause bist. Sende erneut ab, um das beizubehalten.",
+      "tou_precool_limit_high": "Das liegt bei oder über deiner Komfort-Kühltemperatur, daher wird vor diesem Zeitraum nicht vorgekühlt, während du zu Hause bist. Sende erneut ab, um das beizubehalten.",
       "room_sleep_duplicate": "Ein anderer Raum steuert bereits Heizen und Kühlen während des Schlafs. Nur ein Raum kann der Schlafzimmersensor sein.",
       "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben."
     }

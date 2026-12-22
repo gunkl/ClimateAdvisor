@@ -23,6 +23,8 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from homeassistant.util import dt as dt_util  # noqa: E402
+
 from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
     OBS_TYPE_HVAC_COOL,
@@ -168,8 +170,14 @@ class TestTickSamplerPeak:
         assert coord._pending_observations[obs_type]["peak_indoor_f"] == expected
 
 
+def _local(*args: int) -> datetime:
+    """A wall-clock time in Home Assistant's zone (``CA_TEST_HA_TZ``; UTC when unset)."""
+    return datetime(*args, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+
+
 def _rows(spec: list[tuple[int, str]], *, windows_open: bool = False, t0: datetime | None = None) -> list[dict]:
-    t0 = t0 or datetime(2026, 1, 1, 1, 0, 0, tzinfo=UTC)
+    # Issue #1982: 01:00 on the household's clock, a night hour the solar guard keeps in every zone.
+    t0 = t0 or _local(2026, 1, 1, 1, 0, 0)
     return [
         {
             "ts": (t0 + timedelta(minutes=m)).isoformat(),
@@ -184,6 +192,7 @@ def _rows(spec: list[tuple[int, str]], *, windows_open: bool = False, t0: dateti
     ]
 
 
+@pytest.mark.tz_sensitive  # Issue #1982: the decay extractors' solar guard reads the household's hour
 class TestSettlingHvac:
     @staticmethod
     def _spec():
@@ -222,7 +231,7 @@ class TestSettlingHvac:
         assert windows
         first = datetime.fromisoformat(windows[0][0]["ts"])
         # old: 01:40, ten minutes early (window timed from the last heating row instead of the off edge)
-        assert first == datetime(2026, 1, 1, 1, 50, tzinfo=UTC)
+        assert first == _local(2026, 1, 1, 1, 50)
 
     def test_vent_window_windows_exclude_the_settle_window(self):
         coord = object.__new__(ClimateAdvisorCoordinator)
@@ -231,4 +240,4 @@ class TestSettlingHvac:
         windows = coord._extract_ventilated_windows(rows, 3650, fan_state=False)
         assert windows
         first = datetime.fromisoformat(windows[0][0]["ts"])
-        assert first >= datetime(2026, 1, 1, 1, 40, tzinfo=UTC)
+        assert first >= _local(2026, 1, 1, 1, 40)

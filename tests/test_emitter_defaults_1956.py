@@ -19,6 +19,10 @@ import pytest
 
 from tools.sim_harness import emitter_sweep as es
 
+# Issue #1982: the plant's sun and production's hour of the sun both run on the household's clock (es.clock0); run in
+# every zone of the timezone matrix.
+pytestmark = pytest.mark.tz_sensitive
+
 LIM_TAUS = (0.25, 1.0, 3.0, 4.0, 6.0)
 EARLY_TAUS = (0.5, 2.0, 4.0, 6.0)
 OUTS = (20.0, 50.0)
@@ -140,7 +144,7 @@ def test_fraction_one_is_the_production_early_stop() -> None:
     house = es.HOUSES["tight"]
     stepper = es.house_stepper(house.model(), 2.0)
     scaled = es.house_stepper(house.model(), 2.0, coast_scale=0.75)
-    now = es.CLOCK0.replace(hour=21)
+    now = es.clock0().replace(hour=21)
     kw: dict[str, Any] = dict(
         indoor=69.8, comfort_floor=70.0, tolerance_f=1.0, outdoor_at=lambda _t: 35.0, now=now, minutes_to_drop=90.0
     )

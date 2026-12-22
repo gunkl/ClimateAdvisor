@@ -12,12 +12,13 @@ from __future__ import annotations
 import dataclasses
 import json
 import math
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import cache
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import emitter_shadow
 from custom_components.climate_advisor import prediction_engines as pe
@@ -38,8 +39,12 @@ from tools.sim_harness.scenario_model import v4_model_from_spec
 RADIATORS = {"primary_engine": "emitter", "heating_system": "radiators"}
 UNDERFLOOR = {"primary_engine": "emitter", "heating_system": "underfloor"}
 V4_CFG = {"primary_engine": "v4"}
-_AT = datetime(2026, 1, 15, 3, 0, tzinfo=UTC)  # night: no sun term in the way
+# Night on the household's clock (Home Assistant's zone, which the steppers read the hour of the sun on): no sun term
+# in the way in any zone of the timezone matrix (Issue #1982).
+_AT = datetime(2026, 1, 15, 3, 0, tzinfo=dt_util.DEFAULT_TIME_ZONE)
 _OUT = 38.0
+
+pytestmark = pytest.mark.tz_sensitive  # Issue #1982: the hours are the household's clock
 
 
 # ---------------------------------------------------------------------------------------------- priors per type

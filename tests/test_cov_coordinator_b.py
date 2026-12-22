@@ -24,12 +24,29 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from homeassistant.util import dt as dt_util  # noqa: E402
+
 from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
 
 ClimateAdvisorCoordinator = _coord_mod.ClimateAdvisorCoordinator
 _LOG = "custom_components.climate_advisor.coordinator"
 
-_NOW = datetime(2026, 1, 2, 6, 0, 0, tzinfo=UTC)
+# Issue #1982: the night / daytime hours below are the household's clock (Home Assistant's zone), the zone the solar
+# guard and the daytime window read, so the tests mean the same hours in every zone of the timezone matrix.
+pytestmark = pytest.mark.tz_sensitive
+
+
+def _local(*args: int) -> datetime:
+    """A wall-clock time in Home Assistant's zone (``CA_TEST_HA_TZ``; UTC when unset)."""
+    return datetime(*args, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+
+
+def _naive_utc(ts: datetime) -> datetime:
+    """The naive stamp an older chart log row holds for ``ts``: the coordinator reads a naive stamp as UTC."""
+    return ts.astimezone(UTC).replace(tzinfo=None)
+
+
+_NOW = _local(2026, 1, 2, 6, 0, 0)
 
 
 def _decay_rows(
@@ -50,7 +67,7 @@ def _decay_rows(
         h = i * step_min / 60.0
         ts = t0 + timedelta(minutes=i * step_min)
         if naive:
-            ts = ts.replace(tzinfo=None)
+            ts = _naive_utc(ts)
         rows.append(
             {
                 "ts": ts.isoformat(),
@@ -97,7 +114,7 @@ def night_now(frozen_now):
 class TestPassiveChartLogFit:
     def test_short_night_window_commits_endpoint_rate(self, night_now, caplog):
         """A 4 h closed-house night with naive stamps: too short for block OLS, so the endpoint rate is recorded."""
-        rows = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4, naive=True)
+        rows = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, naive=True)
         coord = _fit_coord(rows)
         with caplog.at_level(logging.INFO, logger=_LOG):
             coord._run_passive_chart_log_fit(backfill=True)
@@ -114,7 +131,7 @@ class TestPassiveChartLogFit:
         assert "committed 1 observations (backfill)" in caplog.text
 
     def test_already_recorded_window_is_not_counted(self, night_now, caplog):
-        rows = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4)
+        rows = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4)
         coord = _fit_coord(rows, record_returns=False)
         with caplog.at_level(logging.INFO, logger=_LOG):
             coord._run_passive_chart_log_fit()
@@ -123,7 +140,7 @@ class TestPassiveChartLogFit:
 
     def test_long_night_uses_block_ols(self, night_now):
         """A 7 h clean decay gives block OLS a good fit that agrees with the endpoint: block_ols, medium grade."""
-        rows = _decay_rows(t0=datetime(2025, 12, 31, 22, 0, tzinfo=UTC), hours=7, step_min=10)
+        rows = _decay_rows(t0=_local(2025, 12, 31, 22, 0), hours=7, step_min=10)
         coord = _fit_coord(rows)
         coord._run_passive_chart_log_fit()
         obs = coord.learning.record_thermal_observation.call_args.args[0]
@@ -133,7 +150,7 @@ class TestPassiveChartLogFit:
 
     def test_flat_window_yields_no_estimate(self, night_now):
         """Indoor that does not move by 1 °F gives neither estimator anything: nothing is recorded."""
-        rows = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4, k=-0.001)
+        rows = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, k=-0.001)
         coord = _fit_coord(rows)
         coord._run_passive_chart_log_fit()
         coord.learning.record_thermal_observation.assert_not_called()
@@ -146,7 +163,7 @@ class TestPassiveChartLogFit:
         coord._run_passive_chart_log_fit()
         # only daytime rows: the solar guard rejects them
         coord._chart_log = SimpleNamespace(
-            _entries=_decay_rows(t0=datetime(2026, 1, 1, 10, 0, tzinfo=UTC), hours=4),
+            _entries=_decay_rows(t0=_local(2026, 1, 1, 10, 0), hours=4),
         )
         coord._run_passive_chart_log_fit()
         coord.learning.record_thermal_observation.assert_not_called()
@@ -155,7 +172,7 @@ class TestPassiveChartLogFit:
 class TestExtractPassiveWindows:
     def test_skips_bad_rows_and_splits_on_missing_reading(self, night_now):
         coord = _fit_coord([])
-        good = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4, naive=True)
+        good = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, naive=True)
         rows = (
             [{"ts": ""}, {"ts": "not-a-date"}, {"ts": "2025-11-01T00:00:00+00:00", "indoor": 70, "outdoor": 40}]
             + good[:2]
@@ -169,7 +186,7 @@ class TestExtractPassiveWindows:
 
     def test_heating_row_breaks_window(self, night_now):
         coord = _fit_coord([])
-        rows = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4)
+        rows = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4)
         rows[4] = {**rows[4], "hvac": "heating"}
         windows = coord._extract_passive_windows(rows, 2)
         # after the heating row the house is still coasting, so the remainder is too short to count
@@ -179,7 +196,7 @@ class TestExtractPassiveWindows:
 class TestPassiveEndpointEstimate:
     def test_rejects_short_flat_and_bad_windows(self):
         coord = _fit_coord([])
-        t0 = datetime(2026, 1, 2, 0, 0, tzinfo=UTC)
+        t0 = _local(2026, 1, 2, 0, 0)
         bad_ts = [{"ts": "x", "indoor": 70.0, "outdoor": 40.0}, {"ts": "y", "indoor": 66.0, "outdoor": 40.0}]
         assert coord._passive_endpoint_estimate(bad_ts) is None
         flat = _decay_rows(t0=t0, hours=4, k=-0.001)
@@ -189,7 +206,7 @@ class TestPassiveEndpointEstimate:
 
     def test_naive_window_estimates(self):
         coord = _fit_coord([])
-        rows = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4, naive=True)
+        rows = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, naive=True)
         window = [{"ts": r["ts"], "indoor": r["indoor"], "outdoor": r["outdoor"]} for r in rows]
         est = coord._passive_endpoint_estimate(window)
         assert est["source"] == "endpoint"
@@ -197,15 +214,16 @@ class TestPassiveEndpointEstimate:
 
     def test_no_root_found_returns_none(self):
         coord = _fit_coord([])
-        rows = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4)
+        rows = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4)
         with patch.object(_coord_mod, "compute_k_passive_endpoint", return_value=None):
             assert coord._passive_endpoint_estimate(rows) is None
 
 
 class TestSolarHour:
     def test_naive_day_and_bad_input(self):
-        assert ClimateAdvisorCoordinator._is_solar_hour("2026-01-02T12:00:00") is True
-        assert ClimateAdvisorCoordinator._is_solar_hour("2026-01-02T03:00:00") is False
+        """A naive stamp is read as UTC and judged on the household's clock: local noon is daytime, 03:00 is not."""
+        assert ClimateAdvisorCoordinator._is_solar_hour(_naive_utc(_local(2026, 1, 2, 12)).isoformat()) is True
+        assert ClimateAdvisorCoordinator._is_solar_hour(_naive_utc(_local(2026, 1, 2, 3)).isoformat()) is False
         assert ClimateAdvisorCoordinator._is_solar_hour("garbage") is False
 
 
@@ -216,7 +234,7 @@ class TestSolarHour:
 
 class TestVentChartLogFit:
     def test_windows_only_night_commits_endpoint(self, night_now, caplog):
-        rows = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4, windows_open=True, k=-0.3, naive=True)
+        rows = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, windows_open=True, k=-0.3, naive=True)
         coord = _fit_coord(rows)
         with caplog.at_level(logging.INFO, logger=_LOG):
             coord._run_vent_window_chart_log_fit(backfill=True)
@@ -228,7 +246,7 @@ class TestVentChartLogFit:
         assert "chart_log vent_window: committed 1 observations (backfill)" in caplog.text
 
     def test_fan_night_already_recorded(self, night_now, caplog):
-        rows = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4, windows_open=True, fan=True, k=-0.5)
+        rows = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, windows_open=True, fan=True, k=-0.5)
         coord = _fit_coord(rows, record_returns=False)
         with caplog.at_level(logging.INFO, logger=_LOG):
             coord._run_vent_fan_chart_log_fit()
@@ -237,9 +255,7 @@ class TestVentChartLogFit:
         assert "committed" not in caplog.text
 
     def test_long_vent_night_uses_block_ols(self, night_now):
-        rows = _decay_rows(
-            t0=datetime(2025, 12, 31, 22, 0, tzinfo=UTC), hours=7, step_min=10, windows_open=True, k=-0.2
-        )
+        rows = _decay_rows(t0=_local(2025, 12, 31, 22, 0), hours=7, step_min=10, windows_open=True, k=-0.2)
         coord = _fit_coord(rows)
         coord._run_vent_window_chart_log_fit(days=5)
         obs = coord.learning.record_thermal_observation.call_args.args[0]
@@ -252,18 +268,18 @@ class TestVentChartLogFit:
         coord._chart_log = SimpleNamespace(_entries=[])
         coord._run_vent_window_chart_log_fit()
         # closed windows: no ventilated window
-        coord._chart_log = SimpleNamespace(_entries=_decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4))
+        coord._chart_log = SimpleNamespace(_entries=_decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4))
         coord._run_vent_window_chart_log_fit()
         # flat open-window night: a window, but no estimate
         coord._chart_log = SimpleNamespace(
-            _entries=_decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4, windows_open=True, k=-0.001)
+            _entries=_decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, windows_open=True, k=-0.001)
         )
         coord._run_vent_window_chart_log_fit()
         coord.learning.record_thermal_observation.assert_not_called()
 
     def test_extract_skips_bad_rows(self, night_now):
         coord = _fit_coord([])
-        good = _decay_rows(t0=datetime(2026, 1, 2, 0, 0, tzinfo=UTC), hours=4, windows_open=True, naive=True)
+        good = _decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, windows_open=True, naive=True)
         rows = (
             [{"ts": ""}, {"ts": "nope"}, {"ts": "2025-10-01T00:00:00+00:00", "indoor": 70, "outdoor": 40}]
             + [{"ts": good[0]["ts"], "indoor": None, "outdoor": 40, "windows_open": True}]
@@ -274,7 +290,7 @@ class TestVentChartLogFit:
 
     def test_vent_endpoint_rejections(self):
         coord = _fit_coord([])
-        t0 = datetime(2026, 1, 2, 0, 0, tzinfo=UTC)
+        t0 = _local(2026, 1, 2, 0, 0)
         assert coord._vent_endpoint_estimate([{"ts": "a", "indoor": 70.0}, {"ts": "b", "indoor": 60.0}]) is None
         assert coord._vent_endpoint_estimate(_decay_rows(t0=t0, hours=4, k=-0.001)) is None
         assert coord._vent_endpoint_estimate(_decay_rows(t0=t0, hours=1, k=-0.5)) is None
@@ -322,7 +338,7 @@ def _solar_rows(day: datetime, *, naive: bool = False) -> list[dict]:
     for i in range(12):  # 09:00 .. 14:30, closed and idle, warming with the sun
         ts = day.replace(hour=9) + timedelta(minutes=30 * i)
         if naive:
-            ts = ts.replace(tzinfo=None)
+            ts = _naive_utc(ts)
         rows.append(
             {
                 "ts": ts.isoformat(),
@@ -346,7 +362,7 @@ class TestSolarPhaseChartLogFit:
         return coord
 
     def test_skips_without_chart_log(self, frozen_now, caplog):
-        frozen_now(datetime(2026, 1, 2, 18, 0, tzinfo=UTC))
+        frozen_now(_local(2026, 1, 2, 18, 0))
         coord = self._coord([])
         coord._chart_log = None
         with caplog.at_level(logging.DEBUG, logger=_LOG):
@@ -357,11 +373,11 @@ class TestSolarPhaseChartLogFit:
         assert "chart_log empty" in caplog.text
 
     def test_window_committed_with_ewma_log(self, frozen_now, caplog):
-        frozen_now(datetime(2026, 1, 2, 18, 0, tzinfo=UTC))
+        frozen_now(_local(2026, 1, 2, 18, 0))
         rows = (
             [{"ts": ""}, {"ts": "bad"}, {"ts": "2025-06-01T10:00:00+00:00", "indoor": 70, "outdoor": 60}]
-            + _solar_rows(datetime(2026, 1, 2, tzinfo=UTC), naive=True)
-            + [{"ts": "2026-01-02T15:00:00+00:00", "indoor": None, "outdoor": 60}]
+            + _solar_rows(_local(2026, 1, 2), naive=True)
+            + [{"ts": _local(2026, 1, 2, 15).isoformat(), "indoor": None, "outdoor": 60}]
         )
         coord = self._coord(rows)
         with (
@@ -376,10 +392,10 @@ class TestSolarPhaseChartLogFit:
         assert "1/1 windows committed (backfill) (0 rejected)" in caplog.text
 
     def test_rejected_and_already_counted_windows(self, frozen_now, caplog):
-        frozen_now(datetime(2026, 1, 2, 18, 0, tzinfo=UTC))
-        day1 = _solar_rows(datetime(2026, 1, 1, tzinfo=UTC))
-        day2 = _solar_rows(datetime(2026, 1, 2, tzinfo=UTC))
-        gap = [{"ts": "2026-01-01T16:00:00+00:00", "indoor": None, "outdoor": 50.0}]
+        frozen_now(_local(2026, 1, 2, 18, 0))
+        day1 = _solar_rows(_local(2026, 1, 1))
+        day2 = _solar_rows(_local(2026, 1, 2))
+        gap = [{"ts": _local(2026, 1, 1, 16).isoformat(), "indoor": None, "outdoor": 50.0}]
         coord = self._coord(day1 + gap + day2, update_returns=False)
         with (
             patch.object(_coord_mod, "_estimate_solar_phase_offset", side_effect=[(None, "flat"), (2.0, None)]),
@@ -390,8 +406,8 @@ class TestSolarPhaseChartLogFit:
         assert "0/2 windows committed (backfill) (1 rejected)" in caplog.text
 
     def test_as_local_failure_ends_the_window(self, frozen_now, caplog):
-        frozen_now(datetime(2026, 1, 2, 18, 0, tzinfo=UTC))
-        coord = self._coord(_solar_rows(datetime(2026, 1, 2, tzinfo=UTC)))
+        frozen_now(_local(2026, 1, 2, 18, 0))
+        coord = self._coord(_solar_rows(_local(2026, 1, 2)))
         with (
             patch.object(_coord_mod.dt_util, "as_local", side_effect=RuntimeError("tz")),
             caplog.at_level(logging.INFO, logger=_LOG),
@@ -413,7 +429,7 @@ class TestAcDutySolarPhaseFit:
         assert stub._solar_phase_ac_backfill is False
 
     def test_bad_rows_rejected_days_and_no_estimate(self, frozen_now, caplog):
-        frozen_now(datetime(2026, 6, 20, 12, 0, tzinfo=UTC))
+        frozen_now(_local(2026, 6, 20, 12, 0))
         learning = SimpleNamespace(
             _state=SimpleNamespace(thermal_model_cache={"solar_phase_offset_ac_h": 2.5}),
             update_ac_duty_solar_phase_offset=MagicMock(return_value=True),
@@ -437,7 +453,7 @@ class TestAcDutySolarPhaseFit:
         assert stub._solar_phase_ac_backfill is True
 
     def test_missing_ts_key_skipped_and_unreadable_newest(self, frozen_now, caplog):
-        frozen_now(datetime(2026, 6, 20, 12, 0, tzinfo=UTC))
+        frozen_now(_local(2026, 6, 20, 12, 0))
         learning = MagicMock(spec=["update_ac_duty_solar_phase_offset"])
         rows = [{"hvac": "cooling"}]
         stub = SimpleNamespace(_chart_log=SimpleNamespace(_entries=rows), learning=learning, _solar_phase_ac_backfill=0)

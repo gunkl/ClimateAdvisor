@@ -609,5 +609,9 @@
   "activity.blower_trial_started": "风机测试：风机单独运行几分钟，以了解它能否使各房间温度更均匀",
   "activity.blower_trial_ended": "风机测试已结束",
   "activity.blower_balance_started": "风机单独运行，使各房间温度更均匀",
-  "activity.blower_balance_ended": "风机平衡运行已结束"
+  "activity.blower_balance_ended": "风机平衡运行已结束",
+  "activity.heat_source_hold_held": "{source} 无响应期间，{other} 保持关闭",
+  "activity.heat_source_hold_released": "{other} 接管了无响应的 {source}{why, select, low {（室温 {room}，低于 {limit}）} high {（室温 {room}，高于 {limit}）} other {}}",
+  "activity.heat_source_hold_back": "{source} 已恢复响应，重新承担其工作",
+  "activity.heat_source_hold_lifted": "{other} 在保持状态下仍已启动{why, select, low {（室温 {room}，低于 {limit}）} high {（室温 {room}，高于 {limit}）} other {}}"
 }

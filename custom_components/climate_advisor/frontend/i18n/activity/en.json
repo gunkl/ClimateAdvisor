@@ -609,5 +609,9 @@
   "activity.blower_trial_started": "Blower test: the blower runs on its own for a few minutes to learn whether it evens out the rooms",
   "activity.blower_trial_ended": "Blower test ended",
   "activity.blower_balance_started": "Blower on by itself to even out the rooms",
-  "activity.blower_balance_ended": "Blower balancing ended"
+  "activity.blower_balance_ended": "Blower balancing ended",
+  "activity.heat_source_hold_held": "{other} stays off while {source} is not responding",
+  "activity.heat_source_hold_released": "{other} took over from {source}, which is not responding{why, select, low { (room {room}, below {limit})} high { (room {room}, above {limit})} other {}}",
+  "activity.heat_source_hold_back": "{source} is responding again and has its job back",
+  "activity.heat_source_hold_lifted": "{other} started despite its hold{why, select, low { (room {room}, below {limit})} high { (room {room}, above {limit})} other {}}"
 }

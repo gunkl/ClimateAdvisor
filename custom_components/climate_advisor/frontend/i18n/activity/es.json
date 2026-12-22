@@ -609,5 +609,9 @@
   "activity.blower_trial_started": "Prueba del ventilador: funciona solo unos minutos para saber si iguala las habitaciones",
   "activity.blower_trial_ended": "Terminó la prueba del ventilador",
   "activity.blower_balance_started": "Ventilador encendido solo para igualar las habitaciones",
-  "activity.blower_balance_ended": "Terminó el equilibrado con el ventilador"
+  "activity.blower_balance_ended": "Terminó el equilibrado con el ventilador",
+  "activity.heat_source_hold_held": "{other} sigue apagado mientras {source} no responde",
+  "activity.heat_source_hold_released": "{other} tomó el relevo de {source}, que no responde{why, select, low { (habitación a {room}, por debajo de {limit})} high { (habitación a {room}, por encima de {limit})} other {}}",
+  "activity.heat_source_hold_back": "{source} vuelve a responder y recupera su función",
+  "activity.heat_source_hold_lifted": "{other} arrancó pese a su bloqueo{why, select, low { (habitación a {room}, por debajo de {limit})} high { (habitación a {room}, por encima de {limit})} other {}}"
 }

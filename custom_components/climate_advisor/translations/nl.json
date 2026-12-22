@@ -222,6 +222,8 @@
           "second_heating_system": "Verwarmingssysteem van de tweede thermostaat",
           "heat_source": "Warmtebron",
           "backup_takeover_delay_seconds": "Vertraging overname",
+          "backup_takeover": "Overname door reserve",
+          "backup_takeover_margin_f": "Marge voor overname",
           "zone_name": "Zonenaam"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "Waarmee de tweede thermostaat verwarmt. Het verwarmingssysteem hierboven hoort bij de hoofdthermostaat.",
           "heat_source": "Welke thermostaat verwarmt en koelt: Hoofd, Tweede of Beide. Je automatiseringen kunnen dit ook instellen met de entiteit Warmtebron. Geldt meteen.",
           "backup_takeover_delay_seconds": "Hoe lang de gebruikte thermostaat niet moet reageren voordat de andere het overneemt, ook na een herstart. Een korte wifi-onderbreking verandert dan niets. Geldt meteen.",
+          "backup_takeover": "Wat er gebeurt als de gebruikte thermostaat niet meer reageert. Meteen: de andere neemt het over zodra de vertraging voorbij is. Alleen bij te koud of te warm: hij neemt het alleen over als de kamer de geldende verwarmings- of koeltemperatuur met de marge overschrijdt. Nooit, alleen melden: je krijgt een melding en de andere blijft uit. Wat je ook kiest, hij neemt het toch over als de kamer je laagste of hoogste veilige temperatuur passeert. Geldt meteen.",
+          "backup_takeover_margin_f": "Bij Alleen bij te koud of te warm: hoe ver de kamer voorbij de geldende verwarmings- of koeltemperatuur mag gaan voordat de andere thermostaat het overneemt. Geldt meteen.",
           "zone_name": "De naam van deze zone in het dashboard en de apparatenlijst. Hernoemen verandert de entiteits-ID's niet."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Streeftemperatuur bij koelen tijdens de slaapuren (als je thuis bent).",
           "vacation_heat": "Verwarmingstemperatuur terwijl de vakantieschakelaar aan staat. Laat leeg om de verwarming bij afwezigheid min 3 °F (ongeveer 1,5 °C) te gebruiken.",
           "vacation_cool": "Koeltemperatuur terwijl de vakantieschakelaar aan staat. Laat leeg om de koeling bij afwezigheid plus 3 °F (ongeveer 1,5 °C) te gebruiken.",
-          "safety_heat": "Kouder mag het huis niet worden. Als die is ingesteld, komt geen verwarmingstemperatuur die Climate Advisor gebruikt eronder, ook die voor afwezigheid, vakantie en tariefperiodes niet. Laat leeg voor geen grens: waar Climate Advisor er een nodig heeft, gebruikt het de verwarmingstemperatuur tijdens vakantie.",
-          "safety_cool": "Warmer mag het huis niet worden. Als die is ingesteld, komt geen koeltemperatuur die Climate Advisor gebruikt erboven, ook die voor afwezigheid, vakantie en tariefperiodes niet. Laat leeg voor geen grens: waar Climate Advisor er een nodig heeft, gebruikt het de koeltemperatuur tijdens vakantie.",
+          "safety_heat": "Kouder mag het huis niet worden. Als die is ingesteld, komt geen verwarmingstemperatuur die Climate Advisor gebruikt eronder, ook die voor afwezigheid, vakantie en tariefperiodes niet. Laat leeg voor geen grens: waar Climate Advisor er een nodig heeft, gebruikt het de verwarmingstemperatuur tijdens vakantie. Met een tweede thermostaat neemt de reserve het eronder over, ook als Overname door reserve op Nooit staat.",
+          "safety_cool": "Warmer mag het huis niet worden. Als die is ingesteld, komt geen koeltemperatuur die Climate Advisor gebruikt erboven, ook die voor afwezigheid, vakantie en tariefperiodes niet. Laat leeg voor geen grens: waar Climate Advisor er een nodig heeft, gebruikt het de koeltemperatuur tijdens vakantie. Met een tweede thermostaat neemt de reserve het erboven over, ook als Overname door reserve op Nooit staat.",
           "cool_lockout_outdoor_temp": "Climate Advisor koelt niet zolang het buiten kouder is dan dit, en staat koelen 2 °C (3,6 °F) erboven weer toe. Een huis dat meer dan de tolerantie van de dag warmer is dan de koeltemperatuur, wordt toch gekoeld. Leeg laten voor geen blokkering.",
           "heat_lockout_outdoor_temp": "Climate Advisor verwarmt niet zolang het buiten warmer is dan dit, en staat verwarmen 2 °C (3,6 °F) eronder weer toe. Een huis dat meer dan de tolerantie van de dag kouder is dan de verwarmingstemperatuur, wordt toch verwarmd. Moet minstens 2 °C (3,6 °F) boven de koelblokkering liggen. Leeg laten voor geen blokkering.",
           "hvac_season": "Wat de thermostaat mag gebruiken. Uw keuze blijft staan tot u die wijzigt; ze volgt de kalender niet. Alleen verwarmen (bijvoorbeeld in de winter): Climate Advisor schakelt nooit naar koelen en raadt op warme dagen in plaats daarvan ramen of zonwering aan. Alleen koelen is het omgekeerde. Komt het huis ver buiten zijn comfortbereik, dan gebruikt Climate Advisor de geblokkeerde stand toch, tot het huis weer binnen het bereik is."
@@ -1250,6 +1254,13 @@
         "main": "Hoofdthermostaat",
         "second": "Tweede thermostaat",
         "both": "Beide"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "Meteen",
+        "if_needed": "Alleen bij te koud of te warm",
+        "never": "Nooit, alleen melden"
       }
     },
     "room_drives": {

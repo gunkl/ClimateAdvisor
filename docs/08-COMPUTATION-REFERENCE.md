@@ -5599,6 +5599,35 @@ When the thermostat in use (**U**) stops responding (`unavailable`, `unknown` or
 | Delay changed during a wait | Re-armed for the new delay minus the time already waited (at least 0) | `test_a_delay_change_mid_wait_re_arms_for_the_time_left` |
 | Observe-only (Automation off) | Holds and waits run; nothing is sent to a thermostat | `test_observe_only_sends_nothing` |
 
+### After the wait: the Backup takeover choice
+
+`backup_takeover` (`immediate` Right away, default / `if_needed` Only if too cold or hot / `never` Never, just notify) decides what the end of the wait does; `backup_takeover_margin_f` (default 4 °F, 1-10 °F) is the Only if too cold or hot margin. The policies apply only after the wait (the wait stays strict). While O is held after the wait, `_async_source_hold_check` (on every state change of either thermostat, every indoor reading through `_async_run_temp_reactive_checks`, and every update) lets it run once the room passes its release limit (`source_router.RELEASE_LIMITS`, one row per hold reason; a reason with no row of its own uses the safety limits) and no allowed source is available and able to do the job:
+
+| Job | Only if too cold or hot releases when | Never releases when |
+|---|---|---|
+| heat | room < max(heat threshold in force - margin, lowest safe temperature in force) | room < lowest safe temperature in force |
+| cool | room > min(cool threshold in force + margin, highest safe temperature in force) | room > highest safe temperature in force |
+| off / fan only / dry | never | never |
+
+The threshold in force is `active_thresholds_for` (the Heat / Cool Threshold sensors' numbers: sleep, away, vacation, time-of-use and the fire hold included). The safe temperatures in force are `safety_limits` (blank: the Vacation temperatures in force, owner decision). The room temperature is the zone's indoor reading, else an available thermostat's `current_temperature`; with neither, O stays held and Status says the room cannot be read. A release is latched: O keeps the job until U is back.
+
+| Situation | What happens | Tests |
+|---|---|---|
+| Right away, wait over | O takes over (`notify.heat_source_takeover`); Activity `heat_source_hold` released (`wait_over`) | `tests/test_backup_takeover_policies_1983.py::test_right_away_sends_no_back_notice_but_records_the_return` |
+| Right away, during the wait | Status: "U not responding — O takes over at {time}"; Next Automation: "O takes over heating and cooling" at the wait's deadline | `tests/test_backup_takeover_policies_1983.py::test_right_away_shows_when_the_boiler_takes_over` |
+| Only if too cold or hot / Never, wait over | O stays held; `notify.heat_source_held` once ("stays off unless the room goes below X"); Activity held; Status `heat_source_held` | `tests/test_backup_takeover_policies_1983.py::test_only_if_too_cold_holds_the_boiler_until_the_room_passes_the_margin_then_latches` |
+| Only if too cold or hot, room past the margin | O takes over at the carried target; `notify.heat_source_takeover_limit` with the room temperature; Activity released (`room_low` / `room_high`) | same; `tests/test_backup_takeover_policies_1983.py::test_the_margin_follows_the_setting` |
+| Never, room past the safe temperature (set, or the Vacation fallback) | O takes over; Activity released (`safety_low` / `safety_high`) | `tests/test_backup_takeover_policies_1983.py::test_never_with_a_lowest_safe_temperature`, `tests/test_backup_takeover_policies_1983.py::test_never_starts_the_boiler_only_below_the_vacation_temperature_when_no_safe_temperature_is_set` |
+| Room past the safe temperature during the wait | Nothing until the wait is over (strict), then O takes over at once | `tests/test_backup_takeover_policies_1983.py::test_the_wait_stays_strict_below_the_safety_limit` |
+| Room recovers after a release | O keeps the job until U is back | `tests/test_backup_takeover_policies_1983.py::test_only_if_too_cold_holds_the_boiler_until_the_room_passes_the_margin_then_latches` |
+| U back after an outage notice | U takes the job back; Activity back; `notify.heat_source_back` only for Only if too cold or hot / Never | same; `tests/test_backup_takeover_policies_1983.py::test_right_away_sends_no_back_notice_but_records_the_return` |
+| Job Off (door/window pause, whole-house fan, Off day) | No release, whatever the room | `tests/test_backup_takeover_policies_1983.py::test_an_off_job_never_starts_the_boiler` |
+| Room cannot be read | O stays held; Status `heat_source_held_blind` | `tests/test_backup_takeover_policies_1983.py::test_a_room_that_cannot_be_read_keeps_the_boiler_off_and_status_says_so` |
+| Choice changed to Right away after the wait | O takes over at once (`setting`) | `tests/test_backup_takeover_policies_1983.py::test_changing_never_to_right_away_after_the_wait_lets_the_boiler_take_over_now` |
+| Stricter choice after a takeover | O keeps the job | `tests/test_backup_takeover_policies_1983.py::test_a_stricter_choice_never_stops_a_boiler_that_took_over` |
+| Outage shorter than the wait | Log line only: no notice, no Activity row | `tests/test_backup_takeover_policies_1983.py::test_a_blip_leaves_no_activity_row_and_no_notice` |
+| Another hold reason (#1985's later) past a safety limit | The source is lifted (runs despite its hold) until a missing allowed source is back; Activity lifted | `tests/test_backup_takeover_policies_1983.py::test_another_hold_reason_is_lifted_past_the_safety_limit_until_the_missing_source_is_back` |
+
 ## Fireplace (Issue #1545)
 
 One `FireplaceSession` per zone (`fireplace.py`, pure; the coordinator glue is `_fireplace_step()`), driven by the user's signal (`fireplace_entity`: `switch` / `input_boolean` / `binary_sensor`; `signal_reading()` maps `on` / `off`, anything else is unreadable). Persisted under the additive state key `fireplace` (an older file without it reads as no fire); restored before setup and pushed to the engine (`set_fireplace_state(lock, circulating)`), then the live signal is read 1 s after setup and on every signal / room-sensor change and the 5-minute thermal tick. Climate Advisor never turns a fireplace on and never regulates it.

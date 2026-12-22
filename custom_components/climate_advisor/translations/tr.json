@@ -222,6 +222,8 @@
           "second_heating_system": "İkinci termostatın ısıtma sistemi",
           "heat_source": "Isı kaynağı",
           "backup_takeover_delay_seconds": "Yedeğe geçiş gecikmesi",
+          "backup_takeover": "Yedeğin devralması",
+          "backup_takeover_margin_f": "Devralma payı",
           "zone_name": "Bölge adı"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "İkinci termostatın neyle ısıttığı. Yukarıdaki ısıtma sistemi ana termostata aittir.",
           "heat_source": "Hangi termostatın ısıtıp soğuttuğu: Ana, İkinci veya İkisi. Otomasyonların bunu Isı kaynağı varlığıyla da ayarlayabilir. Hemen uygulanır.",
           "backup_takeover_delay_seconds": "Kullanılan termostat, diğeri devralmadan önce bu kadar süre yanıt vermemelidir; yeniden başlatmadan sonra da. Böylece kısa bir Wi-Fi kesintisi hiçbir şeyi değiştirmez. Hemen uygulanır.",
+          "backup_takeover": "Kullanılan termostat yanıt vermeyi bıraktığında ne olacağı. Hemen: gecikme geçince diğeri devralır. Yalnızca çok soğuk veya sıcaksa: yalnızca oda geçerli ısıtma veya soğutma sıcaklığını pay kadar aşarsa devralır. Asla, yalnızca bildir: bir bildirim alırsınız ve diğeri kapalı kalır. Ne seçerseniz seçin, oda en düşük veya en yüksek güvenli sıcaklığınızı geçerse yine devralır. Hemen uygulanır.",
+          "backup_takeover_margin_f": "Yalnızca çok soğuk veya sıcaksa ile: diğer termostat devralmadan önce odanın geçerli ısıtma veya soğutma sıcaklığını ne kadar aşabileceği. Hemen uygulanır.",
           "zone_name": "Bu bölgenin panoda ve cihaz listesinde gösterilen adı. Yeniden adlandırma varlık kimliklerini değiştirmez."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Uyku saatlerinde (evdeyken) soğutmadaki hedef sıcaklık.",
           "vacation_heat": "Tatil anahtarı açıkken ısıtma sıcaklığı. Evde yokken ısıtmadan 3 °F (yaklaşık 1,5 °C) düşük değeri kullanmak için boş bırakın.",
           "vacation_cool": "Tatil anahtarı açıkken soğutma sıcaklığı. Evde yokken soğutmadan 3 °F (yaklaşık 1,5 °C) yüksek değeri kullanmak için boş bırakın.",
-          "safety_heat": "Evin inebileceği en soğuk sıcaklık. Ayarlandığında Climate Advisor'ın kullandığı hiçbir ısıtma sıcaklığı, dışarıda, tatil ve tarife dönemi sıcaklıkları dahil, bunun altına inmez. Sınır koymamak için boş bırakın: Climate Advisor'ın bir sınıra ihtiyaç duyduğu yerde tatil ısıtma sıcaklığı kullanılır.",
-          "safety_cool": "Evin çıkabileceği en sıcak sıcaklık. Ayarlandığında Climate Advisor'ın kullandığı hiçbir soğutma sıcaklığı, dışarıda, tatil ve tarife dönemi sıcaklıkları dahil, bunun üstüne çıkmaz. Sınır koymamak için boş bırakın: Climate Advisor'ın bir sınıra ihtiyaç duyduğu yerde tatil soğutma sıcaklığı kullanılır.",
+          "safety_heat": "Evin inebileceği en soğuk sıcaklık. Ayarlandığında Climate Advisor'ın kullandığı hiçbir ısıtma sıcaklığı, dışarıda, tatil ve tarife dönemi sıcaklıkları dahil, bunun altına inmez. Sınır koymamak için boş bırakın: Climate Advisor'ın bir sınıra ihtiyaç duyduğu yerde tatil ısıtma sıcaklığı kullanılır. İkinci bir termostat varsa, Yedeğin devralması Asla olsa bile bunun altında yedek devralır.",
+          "safety_cool": "Evin çıkabileceği en sıcak sıcaklık. Ayarlandığında Climate Advisor'ın kullandığı hiçbir soğutma sıcaklığı, dışarıda, tatil ve tarife dönemi sıcaklıkları dahil, bunun üstüne çıkmaz. Sınır koymamak için boş bırakın: Climate Advisor'ın bir sınıra ihtiyaç duyduğu yerde tatil soğutma sıcaklığı kullanılır. İkinci bir termostat varsa, Yedeğin devralması Asla olsa bile bunun üstünde yedek devralır.",
           "cool_lockout_outdoor_temp": "Dışarısı bundan soğukken Climate Advisor soğutmaz ve bunun 2 °C (3,6 °F) üstünde yeniden soğutmaya izin verir. Soğutma sıcaklığından günün toleransından fazla sıcak bir ev yine de soğutulur. Kilit istemiyorsanız boş bırakın.",
           "heat_lockout_outdoor_temp": "Dışarısı bundan sıcakken Climate Advisor ısıtmaz ve bunun 2 °C (3,6 °F) altında yeniden ısıtmaya izin verir. Isıtma sıcaklığından günün toleransından fazla soğuk bir ev yine de ısıtılır. Soğutma kilidinden en az 2 °C (3,6 °F) yüksek olmalıdır. Kilit istemiyorsanız boş bırakın.",
           "hvac_season": "Termostatın neleri kullanabileceği. Seçiminiz siz değiştirene kadar geçerli kalır; takvime göre değişmez. Yalnızca ısıtma (örneğin kışın): Climate Advisor asla soğutmaya geçmez, sıcak günlerde bunun yerine pencere veya perde önerir. Yalnızca soğutma bunun tersidir. Ev konfor aralığının çok dışına çıkarsa Climate Advisor, ev aralığa dönene kadar engellenen modu yine de kullanır."
@@ -1250,6 +1254,13 @@
         "main": "Ana termostat",
         "second": "İkinci termostat",
         "both": "İkisi"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "Hemen",
+        "if_needed": "Yalnızca çok soğuk veya sıcaksa",
+        "never": "Asla, yalnızca bildir"
       }
     },
     "room_drives": {

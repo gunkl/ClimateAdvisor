@@ -609,5 +609,9 @@
   "activity.blower_trial_started": "ब्लोअर परीक्षण: यह जानने के लिए कि क्या इससे कमरों का तापमान बराबर होता है, ब्लोअर कुछ मिनट अकेले चलता है",
   "activity.blower_trial_ended": "ब्लोअर परीक्षण समाप्त",
   "activity.blower_balance_started": "कमरों का तापमान बराबर करने के लिए ब्लोअर अकेले चालू",
-  "activity.blower_balance_ended": "ब्लोअर से संतुलन समाप्त"
+  "activity.blower_balance_ended": "ब्लोअर से संतुलन समाप्त",
+  "activity.heat_source_hold_held": "जब तक {source} जवाब नहीं देता, {other} बंद रहता है",
+  "activity.heat_source_hold_released": "{other} ने {source} से काम संभाला, जो जवाब नहीं दे रहा{why, select, low { (कमरा {room}, {limit} से नीचे)} high { (कमरा {room}, {limit} से ऊपर)} other {}}",
+  "activity.heat_source_hold_back": "{source} फिर से जवाब दे रहा है और उसे अपना काम वापस मिल गया",
+  "activity.heat_source_hold_lifted": "{other} रोक के बावजूद शुरू हुआ{why, select, low { (कमरा {room}, {limit} से नीचे)} high { (कमरा {room}, {limit} से ऊपर)} other {}}"
 }

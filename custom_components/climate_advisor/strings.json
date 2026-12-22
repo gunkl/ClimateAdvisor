@@ -222,6 +222,8 @@
           "second_heating_system": "Extra heating system",
           "heat_source": "Heat source",
           "backup_takeover_delay_seconds": "Backup takeover delay",
+          "backup_takeover": "Backup takeover",
+          "backup_takeover_margin_f": "Backup takeover margin",
           "zone_name": "Zone Name"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "What the second thermostat heats with. The Heating system above belongs to the main thermostat.",
           "heat_source": "Which thermostat heats and cools: Main, Second or Both. Your automations can also set it with the Heat source entity. Applies at once.",
           "backup_takeover_delay_seconds": "How long the thermostat in use must stay unresponsive before the other one takes over, also after a restart. A short Wi-Fi drop then changes nothing. Applies at once.",
+          "backup_takeover": "What happens when the thermostat in use stops responding. Right away: the other one takes over once the delay has passed. Only if too cold or hot: it takes over only if the room goes past the heating or cooling temperature in force by the margin. Never, just notify: you get a notice and the other one stays off. Whatever you pick, it still takes over if the room passes your lowest or highest safe temperature. Applies at once.",
+          "backup_takeover_margin_f": "Used with Only if too cold or hot: how far past the heating or cooling temperature in force the room may go before the other thermostat takes over. Applies at once.",
           "zone_name": "The name shown for this zone in the dashboard and device list. Renaming does not change entity IDs."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Target temperature when cooling during sleep hours (when home).",
           "vacation_heat": "Heating temperature while the vacation switch is on. Leave blank to use away heating minus 3 °F (about 1.5 °C).",
           "vacation_cool": "Cooling temperature while the vacation switch is on. Leave blank to use away cooling plus 3 °F (about 1.5 °C).",
-          "safety_heat": "The coldest the house may get. When set, no heating temperature Climate Advisor uses goes below it, the away, vacation and time-of-use ones included. Leave blank to set no limit: where Climate Advisor needs one, it uses the vacation heating temperature.",
-          "safety_cool": "The warmest the house may get. When set, no cooling temperature Climate Advisor uses goes above it, the away, vacation and time-of-use ones included. Leave blank to set no limit: where Climate Advisor needs one, it uses the vacation cooling temperature.",
+          "safety_heat": "The coldest the house may get. When set, no heating temperature Climate Advisor uses goes below it, the away, vacation and time-of-use ones included. Leave blank to set no limit: where Climate Advisor needs one, it uses the vacation heating temperature. With a second thermostat, the backup takes over below it, even with Backup takeover set to Never.",
+          "safety_cool": "The warmest the house may get. When set, no cooling temperature Climate Advisor uses goes above it, the away, vacation and time-of-use ones included. Leave blank to set no limit: where Climate Advisor needs one, it uses the vacation cooling temperature. With a second thermostat, the backup takes over above it, even with Backup takeover set to Never.",
           "cool_lockout_outdoor_temp": "Climate Advisor does not cool while it is colder than this outside, and allows cooling again 2 °C (3.6 °F) above it. A house hotter than the cooling temperature by more than the day's overshoot tolerance still gets cooling. Leave blank for no lockout.",
           "heat_lockout_outdoor_temp": "Climate Advisor does not heat while it is warmer than this outside, and allows heating again 2 °C (3.6 °F) below it. A house colder than the heating temperature by more than the day's overshoot tolerance still gets heating. Must be at least 2 °C (3.6 °F) above the cooling lockout. Leave blank for no lockout.",
           "hvac_season": "Which the thermostat may use. Your choice stays until you change it; it doesn't follow the calendar. Heating only (for example in winter): Climate Advisor never switches to cooling and suggests windows or blinds on warm days instead. Cooling only is the reverse. If the house goes far past its comfort range, Climate Advisor still uses the blocked one until the house is back in range."
@@ -1250,6 +1254,13 @@
         "main": "Main thermostat",
         "second": "Second thermostat",
         "both": "Both"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "Right away",
+        "if_needed": "Only if too cold or hot",
+        "never": "Never, just notify"
       }
     },
     "room_drives": {

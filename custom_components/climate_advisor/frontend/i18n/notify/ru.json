@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — объект недоступен",
   "notify.title.fireplace": "Climate Advisor — камин ({zone})",
   "notify.title.fireplace_extreme": "Climate Advisor — очень жарко у камина ({zone})",
+  "notify.title.heat_source_back": "Climate Advisor — термостат снова отвечает",
   "notify.title.humid_windows_close": "Climate Advisor — на улице влажно, закройте окна",
   "notify.title.invariant_violated": "Climate Advisor — нарушено условие безопасности",
   "notify.title.stall_off_target": "Climate Advisor — дом вне диапазона комфорта",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "Climate Advisor выключил вентилятор для всего дома, потому что после него были включены обогрев/охлаждение. Вентилятор и обогрев/охлаждение никогда не работают вместе, приоритет у самого последнего изменения.",
   "notify.whf_stopped_sealed": "Climate Advisor выключил вентилятор для всего дома, потому что все отслеживаемые двери и окна закрыты. Он не включит вентилятор снова, пока не откроется окно.",
   "notify.heat_source_takeover": "{source} недоступен, поэтому {other} греет и охлаждает эту зону, пока он не вернётся.",
+  "notify.heat_source_takeover_limit": "{source} всё ещё не отвечает, а в комнате {temp}, поэтому {other} теперь отапливает и охлаждает эту зону, пока тот не вернётся.",
+  "notify.heat_source_held": "{source} не отвечает. {other} остаётся выключенным, если только комната не {side, select, heat {опустится ниже {low}} cool {поднимется выше {high}} other {опустится ниже {low} или поднимется выше {high}}}.",
+  "notify.heat_source_back": "{source} снова отвечает и вернулся к своей работе.",
   "notify.bedtime_close_windows": "{room, select, house {Закройте окна перед сном — к утру дом остыл бы примерно до {temp}.} other {Закройте окна перед сном — к утру спальня остыла бы примерно до {temp}.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — закройте окна перед сном"
 }

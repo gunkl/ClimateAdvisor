@@ -3136,6 +3136,30 @@ def _render_blower_balance_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
 
 
 @_msg_renderer
+def _render_heat_source_hold(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1983: a thermostat held while the one in use stopped responding (only after the wait is over): held
+    (it stays off by the zone's Backup takeover choice), released (it took over: the wait, the choice, or the room
+    passed its limit), back (the thermostat in use is responding again) or lifted (any other hold let through past
+    a safety limit)."""
+    phase = str(p.get("phase") or "")
+    other = str(p.get("entity") or "")
+    source = str(p.get("for") or "")
+    cause = str(p.get("cause") or "")
+    why = "low" if cause.endswith("_low") else "high" if cause.endswith("_high") else "none"
+    room, limit = p.get("room_f"), p.get("limit_f")
+    temps = {"room": _tp(room, unit, 1), "limit": _tp(limit, unit, 1)} if room is not None and limit is not None else {}
+    if not temps:
+        why = "none"
+    if phase == "held":
+        return _m("heat_source_hold_held", other=other, source=source), _join([])
+    if phase == "back":
+        return _m("heat_source_hold_back", source=source), _join([])
+    if phase == "lifted":
+        return _m("heat_source_hold_lifted", other=other, why=why, **temps), _join([])
+    return _m("heat_source_hold_released", other=other, source=source, why=why, **temps), _join([])
+
+
+@_msg_renderer
 def _render_thermal_learning_paused(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1545: the zone's Thermal learning switch was turned off; the thermal models stop learning."""
     return _m("thermal_learning_paused"), _join([])
@@ -4626,6 +4650,7 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "blower_trial_started": _render_blower_trial_started,
     "blower_trial_ended": _render_blower_trial_ended,
     "blower_balance_started": _render_blower_balance_started,
+    "heat_source_hold": _render_heat_source_hold,  # Issue #1983
     "blower_balance_ended": _render_blower_balance_ended,
     "thermal_learning_resumed": _render_thermal_learning_resumed,
     "thermal_learning_pause_ended": _render_thermal_learning_pause_ended,
@@ -4778,6 +4803,7 @@ _NO_DEDUP: frozenset[str] = frozenset(
         "blower_trial_ended",
         "blower_balance_started",
         "blower_balance_ended",
+        "heat_source_hold",
         "humidity_source_changed",
         "forecast_model_changed",
         "entity_unavailable",

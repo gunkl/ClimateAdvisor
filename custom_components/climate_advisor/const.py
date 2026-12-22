@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.78"
+VERSION = "1.0.79"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -408,6 +408,13 @@ CONF_BACKUP_TAKEOVER_DELAY = "backup_takeover_delay_seconds"
 DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS = 120
 MIN_BACKUP_TAKEOVER_DELAY_SECONDS = 60
 MAX_BACKUP_TAKEOVER_DELAY_SECONDS = 3600
+# Issue #1983: what happens once the wait is over (``source_router.BACKUP_TAKEOVER_OPTIONS``: Right away, Only if too
+# cold or hot, Never, just notify) and, for Only if too cold or hot, how far past the heating / cooling temperature in
+# force the room may go (a °F difference, shown in the zone's unit). Options only, shown with a second thermostat.
+CONF_BACKUP_TAKEOVER = "backup_takeover"
+DEFAULT_BACKUP_TAKEOVER = "immediate"  # source_router.DEFAULT_BACKUP_TAKEOVER
+CONF_BACKUP_TAKEOVER_MARGIN_F = "backup_takeover_margin_f"
+DEFAULT_BACKUP_TAKEOVER_MARGIN_F = 4.0
 
 # Fan control configuration
 CONF_FAN_ENTITY = "fan_entity"
@@ -1212,6 +1219,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "The coldest the house may get. When set, no heating temperature Climate Advisor uses goes below it."
             " When not set, nothing changes and the vacation heating temperature is used where a limit is needed."
+            " With a second thermostat, the backup takes over below it, even with Backup takeover set to Never."
         ),
         "category": "setpoints",
         "display_transform": "temp_abs",
@@ -1221,6 +1229,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "The warmest the house may get. When set, no cooling temperature Climate Advisor uses goes above it."
             " When not set, nothing changes and the vacation cooling temperature is used where a limit is needed."
+            " With a second thermostat, the backup takes over above it, even with Backup takeover set to Never."
         ),
         "category": "setpoints",
         "display_transform": "temp_abs",
@@ -1284,6 +1293,28 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "core",
         "default": "main",
+    },
+    CONF_BACKUP_TAKEOVER: {
+        "label": "Backup takeover",
+        "description": (
+            "What happens when the thermostat in use stops responding. Right away: the other one takes over once the"
+            " delay has passed. Only if too cold or hot: it takes over only if the room goes past the heating or"
+            " cooling temperature in force by the margin. Never, just notify: you get a notice and the other one"
+            " stays off. Whatever you pick, it still takes over if the room passes your lowest or highest safe"
+            " temperature. Applies at once."
+        ),
+        "category": "core",
+        "default": DEFAULT_BACKUP_TAKEOVER,
+    },
+    CONF_BACKUP_TAKEOVER_MARGIN_F: {
+        "label": "Backup takeover margin",
+        "description": (
+            "Used with Only if too cold or hot: how far past the heating or cooling temperature in force the room may"
+            " go before the other thermostat takes over. Applies at once."
+        ),
+        "category": "core",
+        "display_transform": "temp_delta",
+        "default": DEFAULT_BACKUP_TAKEOVER_MARGIN_F,
     },
     "backup_takeover_delay_seconds": {
         "label": "Backup takeover delay",

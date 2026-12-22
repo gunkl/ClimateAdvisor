@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — 实体不可用",
   "notify.title.fireplace": "Climate Advisor — 壁炉（{zone}）",
   "notify.title.fireplace_extreme": "Climate Advisor — 壁炉附近非常热（{zone}）",
+  "notify.title.heat_source_back": "Climate Advisor — 温控器已恢复响应",
   "notify.title.humid_windows_close": "Climate Advisor — 室外潮湿，请关上窗户",
   "notify.title.invariant_violated": "Climate Advisor — 出现了不应发生的状态",
   "notify.title.stall_off_target": "Climate Advisor — 室温偏离舒适范围",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "由于供暖/制冷在其之后开启，Climate Advisor关闭了全屋换气扇。风扇与供暖/制冷从不同时运行，以最近的操作为准。",
   "notify.whf_stopped_sealed": "由于所有受监测的门窗都已关闭，Climate Advisor关闭了全屋换气扇。在有窗户打开之前，它不会重新启动风扇。",
   "notify.heat_source_takeover": "{source}不可用，因此在它恢复之前由{other}为此区域供暖和制冷。",
+  "notify.heat_source_takeover_limit": "{source} 仍无响应，房间为 {temp}，因此在它恢复之前，{other} 现在负责此区域的供暖和制冷。",
+  "notify.heat_source_held": "{source} 无响应。除非房间{side, select, heat {低于 {low}} cool {高于 {high}} other {低于 {low} 或高于 {high}}}，否则 {other} 保持关闭。",
+  "notify.heat_source_back": "{source} 已恢复响应，重新承担其工作。",
   "notify.bedtime_close_windows": "{room, select, house {睡前请关窗——否则到早上室内会降到约{temp}。} other {睡前请关窗——否则到早上卧室会降到约{temp}。}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — 睡前请关窗"
 }

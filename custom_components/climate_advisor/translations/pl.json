@@ -222,6 +222,8 @@
           "second_heating_system": "System grzewczy drugiego termostatu",
           "heat_source": "Źródło ciepła",
           "backup_takeover_delay_seconds": "Opóźnienie przejęcia",
+          "backup_takeover": "Przejęcie przez zapasowy",
+          "backup_takeover_margin_f": "Margines przejęcia",
           "zone_name": "Nazwa strefy"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "Czym grzeje drugi termostat. System grzewczy powyżej należy do głównego termostatu.",
           "heat_source": "Który termostat grzeje i chłodzi: Główny, Drugi lub Oba. Twoje automatyzacje mogą to też ustawiać encją Źródło ciepła. Działa od razu.",
           "backup_takeover_delay_seconds": "Jak długo używany termostat musi nie odpowiadać, zanim zadanie przejmie drugi, także po ponownym uruchomieniu. Krótka przerwa w Wi-Fi niczego wtedy nie zmienia. Działa od razu.",
+          "backup_takeover": "Co się dzieje, gdy używany termostat przestaje odpowiadać. Od razu: drugi przejmuje zadanie po upływie opóźnienia. Tylko gdy za zimno lub za ciepło: przejmuje tylko, gdy pokój przekroczy obowiązującą temperaturę grzania lub chłodzenia o margines. Nigdy, tylko powiadom: dostajesz powiadomienie, a drugi pozostaje wyłączony. Cokolwiek wybierzesz, i tak przejmie, gdy pokój przekroczy Twoją najniższą lub najwyższą bezpieczną temperaturę. Działa od razu.",
+          "backup_takeover_margin_f": "Dla opcji Tylko gdy za zimno lub za ciepło: o ile pokój może przekroczyć obowiązującą temperaturę grzania lub chłodzenia, zanim zadanie przejmie drugi termostat. Działa od razu.",
           "zone_name": "Nazwa tej strefy na pulpicie i w liście urządzeń. Zmiana nazwy nie zmienia identyfikatorów encji."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Temperatura docelowa przy chłodzeniu w godzinach snu (gdy ktoś jest w domu).",
           "vacation_heat": "Temperatura ogrzewania, gdy włączony jest przełącznik wakacji. Zostaw puste, aby użyć temperatury ogrzewania podczas nieobecności minus 3 °F (ok. 1,5 °C).",
           "vacation_cool": "Temperatura chłodzenia, gdy włączony jest przełącznik wakacji. Zostaw puste, aby użyć temperatury chłodzenia podczas nieobecności plus 3 °F (ok. 1,5 °C).",
-          "safety_heat": "Najzimniej, jak może być w domu. Gdy jest ustawiona, żadna temperatura ogrzewania używana przez Climate Advisor nie spada poniżej niej, także dla nieobecności, wakacji i okresów taryfowych. Zostaw puste, aby nie ustawiać limitu: tam, gdzie Climate Advisor go potrzebuje, używa temperatury ogrzewania podczas wakacji.",
-          "safety_cool": "Najcieplej, jak może być w domu. Gdy jest ustawiona, żadna temperatura chłodzenia używana przez Climate Advisor jej nie przekracza, także dla nieobecności, wakacji i okresów taryfowych. Zostaw puste, aby nie ustawiać limitu: tam, gdzie Climate Advisor go potrzebuje, używa temperatury chłodzenia podczas wakacji.",
+          "safety_heat": "Najzimniej, jak może być w domu. Gdy jest ustawiona, żadna temperatura ogrzewania używana przez Climate Advisor nie spada poniżej niej, także dla nieobecności, wakacji i okresów taryfowych. Zostaw puste, aby nie ustawiać limitu: tam, gdzie Climate Advisor go potrzebuje, używa temperatury ogrzewania podczas wakacji. Przy drugim termostacie zapasowy przejmuje poniżej niej, nawet gdy Przejęcie przez zapasowy ustawiono na Nigdy.",
+          "safety_cool": "Najcieplej, jak może być w domu. Gdy jest ustawiona, żadna temperatura chłodzenia używana przez Climate Advisor jej nie przekracza, także dla nieobecności, wakacji i okresów taryfowych. Zostaw puste, aby nie ustawiać limitu: tam, gdzie Climate Advisor go potrzebuje, używa temperatury chłodzenia podczas wakacji. Przy drugim termostacie zapasowy przejmuje powyżej niej, nawet gdy Przejęcie przez zapasowy ustawiono na Nigdy.",
           "cool_lockout_outdoor_temp": "Climate Advisor nie chłodzi, gdy na zewnątrz jest zimniej niż ta wartość, i znów pozwala chłodzić 2 °C (3,6 °F) powyżej niej. Dom cieplejszy od temperatury chłodzenia o więcej niż dzienna tolerancja i tak zostanie schłodzony. Zostaw puste, aby nie blokować.",
           "heat_lockout_outdoor_temp": "Climate Advisor nie grzeje, gdy na zewnątrz jest cieplej niż ta wartość, i znów pozwala grzać 2 °C (3,6 °F) poniżej niej. Dom zimniejszy od temperatury ogrzewania o więcej niż dzienna tolerancja i tak zostanie ogrzany. Musi być co najmniej 2 °C (3,6 °F) powyżej blokady chłodzenia. Zostaw puste, aby nie blokować.",
           "hvac_season": "Czego termostat może używać. Wybór obowiązuje, dopóki go nie zmienisz; nie zależy od kalendarza. Tylko ogrzewanie (na przykład zimą): Climate Advisor nigdy nie przełącza na chłodzenie, a w ciepłe dni zamiast tego radzi okna lub rolety. Tylko chłodzenie działa odwrotnie. Jeśli dom wyjdzie daleko poza swój zakres komfortu, Climate Advisor i tak użyje zablokowanego trybu, aż dom wróci do zakresu."
@@ -1250,6 +1254,13 @@
         "main": "Główny termostat",
         "second": "Drugi termostat",
         "both": "Oba"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "Od razu",
+        "if_needed": "Tylko gdy za zimno lub za ciepło",
+        "never": "Nigdy, tylko powiadom"
       }
     },
     "room_drives": {

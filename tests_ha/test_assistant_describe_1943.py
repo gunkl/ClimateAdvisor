@@ -197,12 +197,16 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
             "temp_unit": "celsius",
         },
     )
-    texts = await llm._texts(hass, "en", "entity")
+    texts = await llm._texts(hass, "en", "entity", "selector")
     zone = llm._describe(hass, entry, texts)
     assert zone["plan_today"] == ["step in en"] * llm.PLAN_TODAY_MAX_LINES
     assert zone["briefing"] == "A cold day."
     assert zone["holds"] == [i18n.render_en(hold)]
-    assert zone["heat_source"] == {"use": "Second", "second_thermostat": "climate.second"}
+    assert zone["heat_source"] == {
+        "use": "Second",
+        "second_thermostat": "climate.second",
+        "backup_takeover": "Right away",  # Issue #1983; no outage field while both thermostats respond
+    }
     assert zone["outdoor_air_blocked_by"] == ["Too humid outside", "Outdoor air not suitable"]
     assert zone["fan_held"] == "The whole-house fan is off: the outside air is humid"
     # Issue #1940: "should the whole-house fan run now?", the reason in the entity's own English words

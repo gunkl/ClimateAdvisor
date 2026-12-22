@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — 엔티티를 사용할 수 없음",
   "notify.title.fireplace": "Climate Advisor — 벽난로 ({zone})",
   "notify.title.fireplace_extreme": "Climate Advisor — 벽난로 근처가 매우 덥습니다 ({zone})",
+  "notify.title.heat_source_back": "Climate Advisor — 온도조절기가 다시 응답함",
   "notify.title.humid_windows_close": "Climate Advisor — 밖이 습합니다. 창문을 닫으세요",
   "notify.title.invariant_violated": "Climate Advisor — 있을 수 없는 상태 감지",
   "notify.title.stall_off_target": "Climate Advisor — 집이 쾌적 범위를 벗어남",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "난방/냉방이 나중에 켜졌으므로 Climate Advisor가 집 전체 환기 송풍기를 껐습니다. 송풍기와 난방/냉방은 동시에 작동하지 않으며, 가장 최근 조작이 우선합니다.",
   "notify.whf_stopped_sealed": "모니터링 중인 모든 문과 창문이 닫혀 있어 Climate Advisor가 집 전체 환기 송풍기를 껐습니다. 창문이 열릴 때까지 송풍기를 다시 켜지 않습니다.",
   "notify.heat_source_takeover": "{source}을(를) 사용할 수 없어 돌아올 때까지 {other}이(가) 이 구역을 난방하고 냉방합니다.",
+  "notify.heat_source_takeover_limit": "{source}이(가) 여전히 응답하지 않고 방이 {temp}이므로, 돌아올 때까지 {other}이(가) 이 구역의 난방과 냉방을 맡습니다.",
+  "notify.heat_source_held": "{source}이(가) 응답하지 않습니다. 방이 {side, select, heat {{low} 아래로 내려가지} cool {{high} 위로 올라가지} other {{low} 아래로 내려가거나 {high} 위로 올라가지}} 않는 한 {other}은(는) 꺼진 채로 있습니다.",
+  "notify.heat_source_back": "{source}이(가) 다시 응답하여 원래 역할로 돌아왔습니다.",
   "notify.bedtime_close_windows": "{room, select, house {잠들기 전에 창문을 닫으세요 — 아침에는 집이 약 {temp}까지 내려갑니다.} other {잠들기 전에 창문을 닫으세요 — 아침에는 침실이 약 {temp}까지 내려갑니다.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — 잠들기 전에 창문을 닫으세요"
 }

@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — entité indisponible",
   "notify.title.fireplace": "Climate Advisor — cheminée ({zone})",
   "notify.title.fireplace_extreme": "Climate Advisor — très chaud près de la cheminée ({zone})",
+  "notify.title.heat_source_back": "Climate Advisor — le thermostat répond de nouveau",
   "notify.title.humid_windows_close": "Climate Advisor — air humide dehors, fermez les fenêtres",
   "notify.title.invariant_violated": "Climate Advisor — règle de sécurité enfreinte",
   "notify.title.stall_off_target": "Climate Advisor — maison hors plage de confort",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "Climate Advisor a éteint le ventilateur de toute la maison car le chauffage/la climatisation a été allumé après lui. Le ventilateur et le chauffage/la climatisation ne fonctionnent jamais ensemble, et le changement le plus récent l’emporte.",
   "notify.whf_stopped_sealed": "Climate Advisor a éteint le ventilateur de toute la maison car toutes les portes et fenêtres surveillées sont fermées. Il ne le redémarrera pas tant qu’une fenêtre ne s’ouvre pas.",
   "notify.heat_source_takeover": "{source} n’est pas disponible, donc {other} chauffe et refroidit cette zone jusqu’à son retour.",
+  "notify.heat_source_takeover_limit": "{source} ne répond toujours pas et la pièce est à {temp}, donc {other} chauffe et refroidit maintenant cette zone jusqu’à son retour.",
+  "notify.heat_source_held": "{source} ne répond pas. {other} reste éteint sauf si la pièce passe {side, select, heat {sous {low}} cool {au-dessus de {high}} other {sous {low} ou au-dessus de {high}}}.",
+  "notify.heat_source_back": "{source} répond de nouveau et reprend son rôle.",
   "notify.bedtime_close_windows": "{room, select, house {Fermez les fenêtres avant de vous coucher — la maison descendrait à environ {temp} au matin.} other {Fermez les fenêtres avant de vous coucher — la chambre descendrait à environ {temp} au matin.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — fermez les fenêtres avant le coucher"
 }

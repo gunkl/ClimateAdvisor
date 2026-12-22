@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "制热功率",
   "settings.heat_source.description": "由哪个恒温器供暖和制冷：主、第二个或两者。你的自动化也可以通过热源实体设置它。立即生效。",
   "settings.heat_source.label": "热源",
+  "settings.backup_takeover_delay_seconds.description": "正在使用的温控器持续无响应这么久后，另一台才接管，重启后也一样。短暂的 Wi-Fi 中断不会改变任何东西。立即生效。",
+  "settings.backup_takeover_delay_seconds.label": "备用接管延迟",
   "settings.heating_system.description": "这个区域靠什么供暖。请自行选择，Climate Advisor 从不猜测。强制送风（通过风管和出风口送出暖风：热风炉或热泵）为默认值，不会改变任何东西。选择暖气片或地暖后，Climate Advisor 会在后台开始学习热量到达房间有多慢的模型，并在调试标签页中显示它的预测效果。之后您可以选择它作为预测引擎；在您选择之前，房屋的控制方式不会有任何变化。",
   "settings.heating_system.label": "供暖方式",
   "settings.home_toggle_entity.description": "表示是否有人在家的实体。ON = 在家，OFF = 离家。离家时，Climate Advisor 会应用节能温度。",

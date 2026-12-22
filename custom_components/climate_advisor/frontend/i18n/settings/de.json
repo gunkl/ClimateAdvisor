@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "Heizleistung",
   "settings.heat_source.description": "Welches Thermostat heizt und kühlt: Haupt, Zweites oder Beide. Deine Automationen können sie auch über die Entität Wärmequelle setzen. Gilt sofort.",
   "settings.heat_source.label": "Wärmequelle",
+  "settings.backup_takeover_delay_seconds.description": "Wie lange das Thermostat in Betrieb nicht antworten muss, bevor das andere übernimmt, auch nach einem Neustart. Ein kurzer WLAN-Ausfall ändert dann nichts. Gilt sofort.",
+  "settings.backup_takeover_delay_seconds.label": "Verzögerung der Übernahme",
   "settings.heating_system.description": "Womit diese Zone geheizt wird. Wähle es selbst aus: Climate Advisor errät es nie. Warmluft (über Kanäle und Auslässe geblasen: Lufterhitzer oder Wärmepumpe) ist die Voreinstellung und ändert nichts. Bei Heizkörpern oder Fußbodenheizung beginnt Climate Advisor im Hintergrund, ein Modell dafür zu lernen, wie langsam die Wärme im Raum ankommt, und zeigt im Debug-Tab, wie gut es vorhersagt. Du kannst es dann als Vorhersage-Engine wählen; bis dahin ändert sich an der Steuerung des Hauses nichts.",
   "settings.heating_system.label": "Heizsystem",
   "settings.home_toggle_entity.description": "Eine Entität, die anzeigt, ob jemand zuhause ist. EIN = zuhause, AUS = abwesend. Climate Advisor wendet bei Abwesenheit Absenktemperaturen an.",

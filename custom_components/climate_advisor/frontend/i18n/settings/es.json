@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "Potencia de calefacción",
   "settings.heat_source.description": "Qué termostato calienta y enfría: Principal, Segundo o Ambos. Tus automatizaciones también pueden cambiarlo con la entidad Fuente de calor. Se aplica al momento.",
   "settings.heat_source.label": "Fuente de calor",
+  "settings.backup_takeover_delay_seconds.description": "Cuánto tiempo debe estar sin responder el termostato en uso antes de que el otro tome el relevo, también tras un reinicio. Así, un corte breve de Wi-Fi no cambia nada. Se aplica al momento.",
+  "settings.backup_takeover_delay_seconds.label": "Retraso del relevo",
   "settings.heating_system.description": "Lo que calienta esta zona. Elígelo tú: Climate Advisor nunca lo adivina. El aire forzado (aire caliente soplado por conductos y rejillas: generador de aire caliente o bomba de calor) es el valor predeterminado y no cambia nada. Con radiadores o suelo radiante, Climate Advisor empieza a aprender en segundo plano un modelo de lo lento que llega el calor a la habitación y muestra lo bien que predice en la pestaña Depuración. Después puedes elegirlo como motor de predicción; hasta entonces no cambia nada en el control de la casa.",
   "settings.heating_system.label": "Sistema de calefacción",
   "settings.home_toggle_entity.description": "Una entidad que indica si hay alguien en casa. ON = en casa, OFF = fuera. Climate Advisor aplica las temperaturas de ahorro cuando estás fuera.",

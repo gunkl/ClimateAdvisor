@@ -39,6 +39,7 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_BACKUP_TAKEOVER_DELAY,
     CONF_BLOWER_BALANCE_LEARNING,
     CONF_BLOWER_BALANCE_RUNS,
     CONF_BLOWER_BALANCE_START_SPREAD_F,
@@ -132,6 +133,7 @@ from .const import (
     DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
     DEFAULT_AI_TASK_ENTITY,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
+    DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS,
     DEFAULT_BLOWER_BALANCE_LEARNING,
     DEFAULT_BLOWER_BALANCE_RUNS,
     DEFAULT_BLOWER_TRIALS_WHEN_HOME,
@@ -641,6 +643,7 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
     {
         *SCHEDULE_TIME_KEYS,
         CONF_HEAT_SOURCE,
+        CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
         CONF_FIREPLACE_BLOWER_CIRCULATION,
         CONF_FIREPLACE_HEAT_HOLD,
         *TEMPERATURE_SETTING_KEYS,
@@ -649,13 +652,23 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
 )
 
 
+def _backup_delay_minutes(stored: Any) -> int:
+    """The stored backup takeover delay (seconds) as the form's whole minutes, 1-60 (Issue #1983)."""
+    try:
+        seconds = float(stored) if stored is not None else float(DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS)
+    except TypeError, ValueError:
+        seconds = float(DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS)
+    return int(min(60, max(1, round(seconds / 60))))
+
+
 def commit_zone_settings(
     hass: HomeAssistant, entry: config_entries.ConfigEntry, data: dict[str, Any], *, cleared: int = 0
 ) -> None:
     """Save a zone's settings the way every options section does (Issues #573, #890, #1864).
 
     Writes ``data`` as the entry's data. A save that changes only settings that apply live (wake-up time, bedtime,
-    heat source, the fireplace blower, the fireplace heat hold, the eight setpoint temperatures) needs no reload; any
+    heat source, the backup takeover delay, the fireplace blower, the fireplace heat hold, the eight setpoint
+    temperatures) needs no reload; any
     other change raises the zone's "reload_needed" Repairs notice, so the occupant reloads Climate Advisor when ready.
     Shared by the options flow and the Repairs fix steps that change a setting (``repairs.py``), so a fix saves exactly
     as the options screen would.
@@ -665,8 +678,8 @@ def commit_zone_settings(
     hass.config_entries.async_update_entry(entry, data=data)
     if live_only:
         _LOGGER.info(
-            "Options section saved (wake-up time / bedtime / heat source / fireplace blower / fireplace heat hold /"
-            " temperatures only) — applied without a reload"
+            "Options section saved (wake-up time / bedtime / heat source / backup takeover / fireplace blower /"
+            " fireplace heat hold / temperatures only) — applied without a reload"
         )
         return
     # Issue #812: entry-scoped issue_id + data={"entry_id": ...} so a multi-zone install's Repairs "Fix" targets THIS
@@ -1490,6 +1503,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         current: Mapping[str, Any] = self.config_entry.data
 
         if user_input is not None:
+            if CONF_BACKUP_TAKEOVER_DELAY in user_input:
+                # Issue #1983: shown in minutes, stored in seconds (the manual-change pause pattern)
+                user_input[CONF_BACKUP_TAKEOVER_DELAY] = int(float(user_input[CONF_BACKUP_TAKEOVER_DELAY]) * 60)
             notify_svc = user_input.get("notify_service", "")
             if not _NOTIFY_SERVICE_RE.match(notify_svc):
                 errors["notify_service"] = "invalid_notify_service"
@@ -1520,8 +1536,14 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     section.pop(CONF_SECOND_HEATING_SYSTEM, None)
                     section.pop(CONF_HEAT_SOURCE, None)
                     section.pop(CONF_SECOND_MAIN_SENSOR_LOCATION, None)
+                    section.pop(CONF_BACKUP_TAKEOVER_DELAY, None)  # Issue #1983
                     self._removed.update(
-                        {CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE, CONF_SECOND_MAIN_SENSOR_LOCATION}
+                        {
+                            CONF_SECOND_HEATING_SYSTEM,
+                            CONF_HEAT_SOURCE,
+                            CONF_SECOND_MAIN_SENSOR_LOCATION,
+                            CONF_BACKUP_TAKEOVER_DELAY,
+                        }
                     )
                 elif CONF_HEAT_SOURCE in section:
                     section[CONF_HEAT_SOURCE] = normalize_heat_source(section[CONF_HEAT_SOURCE])
@@ -1568,6 +1590,21 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     options=list(HEAT_SOURCE_OPTIONS),
                     translation_key=HEAT_SOURCE_SELECTOR,
                     mode=selector.SelectSelectorMode.LIST,
+                )
+            )
+            # Issue #1983: how long the thermostat in use must stay unresponsive before the other one takes over.
+            second_fields[
+                vol.Optional(
+                    CONF_BACKUP_TAKEOVER_DELAY,
+                    default=_backup_delay_minutes(current.get(CONF_BACKUP_TAKEOVER_DELAY)),
+                )
+            ] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=1,
+                    max=60,
+                    step=1,
+                    unit_of_measurement="minutes",
+                    mode=selector.NumberSelectorMode.BOX,
                 )
             )
 

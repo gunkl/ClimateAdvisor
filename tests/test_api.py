@@ -27,6 +27,7 @@ from custom_components.climate_advisor.const import (
     ATTR_TREND,
     ATTR_TREND_MAGNITUDE,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_BACKUP_TAKEOVER_DELAY,
     CONF_MANUAL_GRACE_PERIOD,
     CONF_OVERRIDE_CONFIRM_PERIOD,
     CONF_SENSOR_DEBOUNCE,
@@ -218,6 +219,7 @@ class TestConfigViewDisplayTransform:
         CONF_AUTOMATION_GRACE_PERIOD,
         CONF_OVERRIDE_CONFIRM_PERIOD,
         CONF_WELCOME_HOME_DEBOUNCE,
+        CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
     )
 
     def test_seconds_keys_have_display_transform(self):

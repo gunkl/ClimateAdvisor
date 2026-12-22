@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "Heating Power",
   "settings.heat_source.description": "Which thermostat heats and cools: Main, Second or Both. Your automations can also set it with the Heat source entity. Applies at once.",
   "settings.heat_source.label": "Heat source",
+  "settings.backup_takeover_delay_seconds.description": "How long the thermostat in use must stay unresponsive before the other one takes over, also after a restart. A short Wi-Fi drop then changes nothing. Applies at once.",
+  "settings.backup_takeover_delay_seconds.label": "Backup takeover delay",
   "settings.heating_system.description": "What heats this zone. Choose it yourself; Climate Advisor never guesses. Forced air (warm air blown through ducts and vents: furnace or heat pump) is the default and changes nothing. For radiators or underfloor heating, Climate Advisor starts learning a model of how slowly your heat reaches the room, in the background, and shows how well it predicts on the Debug tab. You can then choose it as the prediction engine; until you do, nothing changes in how the house is controlled.",
   "settings.heating_system.label": "Heating system",
   "settings.home_toggle_entity.description": "An entity that indicates whether someone is home. ON = home, OFF = away. Climate Advisor applies setback temperatures when away.",

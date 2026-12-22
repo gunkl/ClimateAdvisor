@@ -43,6 +43,7 @@ DEVICE_KEYWORDS = re.compile(
 # issue -> why a record that matches a keyword is NOT a device-quirk fix that needs a profile test. One line each.
 KEYWORD_EXCLUSIONS: dict[int, str] = {
     1973: "the device-profile registry and this check themselves, not a fix for one device",
+    1983: "the takeover wait of the zone's source router: any thermostat can go unavailable, no device behaves oddly",
 }
 
 

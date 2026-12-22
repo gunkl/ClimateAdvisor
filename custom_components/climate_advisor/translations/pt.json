@@ -221,6 +221,7 @@
           "second_climate_entity": "Segundo termóstato",
           "second_heating_system": "Sistema de aquecimento do segundo termóstato",
           "heat_source": "Fonte de calor",
+          "backup_takeover_delay_seconds": "Atraso da substituição",
           "zone_name": "Nome da zona"
         },
         "data_description": {
@@ -232,6 +233,7 @@
           "second_climate_entity": "Outro termóstato que aquece ou arrefece o mesmo espaço, por exemplo um split de bomba de calor ao lado de uma caldeira com radiadores. O Climate Advisor acrescenta então um seletor de fonte de calor para escolher qual funciona. Deixe vazio se houver só um termóstato.",
           "second_heating_system": "Com o que o segundo termóstato aquece. O sistema de aquecimento acima é o do termóstato principal.",
           "heat_source": "Que termóstato aquece e arrefece: Principal, Segundo ou Ambos. As suas automatizações também o podem definir com a entidade Fonte de calor. Aplica-se de imediato.",
+          "backup_takeover_delay_seconds": "Quanto tempo o termostato em uso tem de ficar sem responder antes de o outro assumir, também após um reinício. Assim, uma breve falha de Wi-Fi não muda nada. Aplica-se de imediato.",
           "zone_name": "O nome mostrado para esta zona no painel e na lista de dispositivos. Mudar o nome não altera os IDs das entidades."
         }
       },

@@ -221,6 +221,7 @@
           "second_climate_entity": "Secondo termostato",
           "second_heating_system": "Impianto di riscaldamento del secondo termostato",
           "heat_source": "Fonte di calore",
+          "backup_takeover_delay_seconds": "Ritardo del subentro",
           "zone_name": "Nome della zona"
         },
         "data_description": {
@@ -232,6 +233,7 @@
           "second_climate_entity": "Un altro termostato che riscalda o raffresca lo stesso spazio, per esempio uno split a pompa di calore accanto a una caldaia con radiatori. Climate Advisor aggiunge allora un selettore della fonte di calore per scegliere quale funziona. Lascia vuoto se hai un solo termostato.",
           "second_heating_system": "Con che cosa riscalda il secondo termostato. L’impianto di riscaldamento qui sopra è quello del termostato principale.",
           "heat_source": "Quale termostato riscalda e raffresca: Principale, Secondo o Entrambi. Le tue automazioni possono impostarla anche con l’entità Fonte di calore. Si applica subito.",
+          "backup_takeover_delay_seconds": "Per quanto tempo il termostato in uso deve restare senza risposta prima che subentri l’altro, anche dopo un riavvio. Così una breve caduta del Wi-Fi non cambia nulla. Si applica subito.",
           "zone_name": "Il nome mostrato per questa zona nella dashboard e nell’elenco dei dispositivi. Rinominare non cambia gli ID delle entità."
         }
       },

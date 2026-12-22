@@ -176,6 +176,8 @@
   "settings.heat_power_kw.label": "Moc ogrzewania",
   "settings.heat_source.description": "Który termostat grzeje i chłodzi: Główny, Drugi lub Oba. Twoje automatyzacje mogą to też ustawiać encją Źródło ciepła. Działa od razu.",
   "settings.heat_source.label": "Źródło ciepła",
+  "settings.backup_takeover_delay_seconds.description": "Jak długo używany termostat musi nie odpowiadać, zanim zadanie przejmie drugi, także po ponownym uruchomieniu. Krótka przerwa w Wi-Fi niczego wtedy nie zmienia. Działa od razu.",
+  "settings.backup_takeover_delay_seconds.label": "Opóźnienie przejęcia",
   "settings.heating_system.description": "Czym ogrzewana jest ta strefa. Wybierz go sam: Climate Advisor nigdy go nie zgaduje. Nawiew ciepłego powietrza (kanałami i kratkami: nagrzewnica lub pompa ciepła) to ustawienie domyślne i nic nie zmienia. Przy grzejnikach lub ogrzewaniu podłogowym Climate Advisor zaczyna w tle uczyć się modelu tego, jak wolno ciepło dociera do pomieszczenia, i pokazuje na karcie Debugowanie, jak dobrze przewiduje. Możesz go potem wybrać jako silnik prognoz; dopóki tego nie zrobisz, nic się nie zmienia w sterowaniu domem.",
   "settings.heating_system.label": "System grzewczy",
   "settings.home_toggle_entity.description": "Encja wskazująca, czy ktoś jest w domu. ON = w domu, OFF = poza domem. Climate Advisor stosuje obniżone temperatury, gdy nikogo nie ma.",

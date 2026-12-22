@@ -221,6 +221,7 @@
           "second_climate_entity": "İkinci termostat",
           "second_heating_system": "İkinci termostatın ısıtma sistemi",
           "heat_source": "Isı kaynağı",
+          "backup_takeover_delay_seconds": "Yedeğe geçiş gecikmesi",
           "zone_name": "Bölge adı"
         },
         "data_description": {
@@ -232,6 +233,7 @@
           "second_climate_entity": "Aynı alanı ısıtan veya soğutan başka bir termostat, örneğin radyatörlü bir kazanın yanındaki ısı pompalı split klima. Climate Advisor bu durumda hangisinin çalışacağını seçmen için bir ısı kaynağı seçici ekler. Tek termostat varsa boş bırak.",
           "second_heating_system": "İkinci termostatın neyle ısıttığı. Yukarıdaki ısıtma sistemi ana termostata aittir.",
           "heat_source": "Hangi termostatın ısıtıp soğuttuğu: Ana, İkinci veya İkisi. Otomasyonların bunu Isı kaynağı varlığıyla da ayarlayabilir. Hemen uygulanır.",
+          "backup_takeover_delay_seconds": "Kullanılan termostat, diğeri devralmadan önce bu kadar süre yanıt vermemelidir; yeniden başlatmadan sonra da. Böylece kısa bir Wi-Fi kesintisi hiçbir şeyi değiştirmez. Hemen uygulanır.",
           "zone_name": "Bu bölgenin panoda ve cihaz listesinde gösterilen adı. Yeniden adlandırma varlık kimliklerini değiştirmez."
         }
       },

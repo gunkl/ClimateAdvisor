@@ -39,13 +39,18 @@ last reported). A held source can be let through (``lift``) until a named source
 lifts live in memory only and are rebuilt from the live thermostats at start. With no hold, every plan is exactly the
 plan without holds.
 
+When a held source may run anyway is the release-limit table (``RELEASE_LIMITS``, one row per hold reason, read by
+``release_limit``): the takeover row follows the zone's Backup takeover choice (Right away / Only if too cold or hot:
+past the threshold in force by the margin / Never: past the lowest or highest safe temperature); a reason with no row
+of its own uses the safe temperatures. An Off job never releases. The coordinator runs the one check for every reason.
+
 Pure: no Home Assistant state or service access, no clock (callers pass ``now``; elapsed time is real seconds via
 ``time_utils.seconds_since``, Issue #1244), no logging.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -70,6 +75,18 @@ OWN_ECHO_WINDOW_S = 120.0
 SOURCE_FAILOVER_CONFIRM_S = 120.0
 #: Issue #1983: the hold reason of the backup takeover (the source may not stand in for one that stopped responding).
 HOLD_TAKEOVER = "takeover"
+#: Issue #1983: the zone's Backup takeover choice -- what happens once the wait is over and the source in use is still
+#: out: the other one takes over (Right away, the default), only past the margin or a safety limit (Only if too cold or
+#: hot), or only past a safety limit (Never, just notify).
+BACKUP_TAKEOVER_IMMEDIATE = "immediate"
+BACKUP_TAKEOVER_IF_NEEDED = "if_needed"
+BACKUP_TAKEOVER_NEVER = "never"
+BACKUP_TAKEOVER_OPTIONS: tuple[str, str, str] = (
+    BACKUP_TAKEOVER_IMMEDIATE,
+    BACKUP_TAKEOVER_IF_NEEDED,
+    BACKUP_TAKEOVER_NEVER,
+)
+DEFAULT_BACKUP_TAKEOVER = BACKUP_TAKEOVER_IMMEDIATE
 _UNAVAILABLE = frozenset({"unavailable", "unknown"})
 #: hvac_action values that say the equipment is not running (the mirror of hvac_action.HVAC_ACTION_REPORTS_NOT_RUNNING).
 _ACTION_NOT_RUNNING = frozenset({"idle", "off"})
@@ -79,6 +96,12 @@ _ACTION_RUNNING = frozenset({"heating", "cooling"})
 def normalize_heat_source(value: object) -> str:
     """The stored selector as one of ``HEAT_SOURCE_OPTIONS`` (anything else, or unset, is Main)."""
     return value if isinstance(value, str) and value in HEAT_SOURCE_OPTIONS else DEFAULT_HEAT_SOURCE
+
+
+def normalize_backup_takeover(value: object) -> str:
+    """The stored Backup takeover choice as one of ``BACKUP_TAKEOVER_OPTIONS`` (anything else, or unset, is Right
+    away, Issue #1983)."""
+    return value if isinstance(value, str) and value in BACKUP_TAKEOVER_OPTIONS else DEFAULT_BACKUP_TAKEOVER
 
 
 def second_source_of(config: Mapping[str, Any], main: str, key: str) -> str | None:
@@ -213,6 +236,86 @@ def plan_for(
     if not active:
         return SourcePlan(mode, (preferred,), preferred)
     return SourcePlan(mode, active, active[0])
+
+
+# ---- Issue #1983: when a held source may run anyway (the release-limit table) ---------------------------------------
+
+
+@dataclass(frozen=True)
+class ReleaseLimit:
+    """How far the room may go before a held source is let run: below ``low_f`` (a heating job) or above ``high_f``
+    (a cooling job), °F; None for a side that does not apply. ``basis``: ``"margin"`` (the Only if too cold or hot
+    margin decided it) or ``"safety"`` (the lowest / highest safe temperature)."""
+
+    low_f: float | None
+    high_f: float | None
+    basis: str
+
+    def crossed(self, room_f: float) -> str | None:
+        """``"low"`` / ``"high"`` when ``room_f`` is past that limit, else None."""
+        if self.low_f is not None and room_f < self.low_f:
+            return "low"
+        if self.high_f is not None and room_f > self.high_f:
+            return "high"
+        return None
+
+
+@dataclass(frozen=True)
+class LimitInputs:
+    """What every release-limit row reads, °F: the heating / cooling thresholds in force, the safety limits in force
+    (``setpoint_combinations.safety_limits``) and the Only if too cold or hot margin."""
+
+    heat_threshold_f: float | None
+    cool_threshold_f: float | None
+    safety_low_f: float
+    safety_high_f: float
+    margin_f: float
+
+
+#: The job families a held source can be let run for; Off (a door/window pause, the whole-house fan, an Off day) and
+#: the fan-only / dry jobs never release: nothing would run on a healthy zone either.
+_HEAT_JOBS = frozenset({"heat", "heat_cool", "auto"})
+_COOL_JOBS = frozenset({"cool", "heat_cool", "auto"})
+
+
+def _safety_row(_policy: str, job: str, t: LimitInputs) -> ReleaseLimit | None:
+    """The default row: the safety limits in force."""
+    low = t.safety_low_f if job in _HEAT_JOBS else None
+    high = t.safety_high_f if job in _COOL_JOBS else None
+    return ReleaseLimit(low, high, "safety") if low is not None or high is not None else None
+
+
+def _takeover_row(policy: str, job: str, t: LimitInputs) -> ReleaseLimit | None:
+    """The backup takeover (``HOLD_TAKEOVER``): Only if too cold or hot releases past the threshold in force by the
+    margin, never colder / warmer than the safety limit; Never (and Right away, whose hold the wait ends anyway) past
+    the safety limit only."""
+    if policy != BACKUP_TAKEOVER_IF_NEEDED:
+        return _safety_row(policy, job, t)
+    low: float | None = None
+    high: float | None = None
+    by_margin = False
+    if job in _HEAT_JOBS:
+        low = t.safety_low_f
+        if t.heat_threshold_f is not None and t.heat_threshold_f - t.margin_f > t.safety_low_f:
+            low, by_margin = t.heat_threshold_f - t.margin_f, True
+    if job in _COOL_JOBS:
+        high = t.safety_high_f
+        if t.cool_threshold_f is not None and t.cool_threshold_f + t.margin_f < t.safety_high_f:
+            high, by_margin = t.cool_threshold_f + t.margin_f, True
+    if low is None and high is None:
+        return None
+    return ReleaseLimit(low, high, "margin" if by_margin else "safety")
+
+
+#: One row per hold reason (Issue #1983): ``(policy, job, inputs) -> ReleaseLimit | None``. A reason with no row of its
+#: own uses the safety limits (``_safety_row``); a feature adding a hold reason adds its row here, never a second check.
+RELEASE_LIMITS: dict[str, Callable[[str, str, LimitInputs], ReleaseLimit | None]] = {HOLD_TAKEOVER: _takeover_row}
+
+
+def release_limit(reason: str, policy: str, job: str, inputs: LimitInputs) -> ReleaseLimit | None:
+    """When a source held for ``reason`` may run ``job`` anyway (the release-limit table); None: never for this job."""
+    row = RELEASE_LIMITS.get(reason, _safety_row)
+    return row(normalize_backup_takeover(policy), job, inputs)
 
 
 def job_from_live(selection: str, views: Mapping[str, SourceView], main: str, second: str) -> str:

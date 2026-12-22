@@ -220,6 +220,7 @@ class TestConfigViewTemperatureUnits:
         "comfort_deadband_cold_f",
         "room_idle_margin_f",  # Issue #1587
         "blower_balance_start_spread_f",  # Issue #1587
+        "backup_takeover_margin_f",  # Issue #1983
     )
 
     def _settings(self, config: dict) -> dict[str, dict]:

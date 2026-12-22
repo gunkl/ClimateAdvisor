@@ -610,5 +610,9 @@
   "activity.blower_trial_ended": "Test du ventilateur terminé",
   "activity.blower_balance_started": "Ventilateur seul pour équilibrer les pièces",
   "activity.blower_balance_ended": "Équilibrage par le ventilateur terminé",
+  "activity.heat_source_hold_held": "{other} reste éteint tant que {source} ne répond pas",
+  "activity.heat_source_hold_released": "{other} a pris le relais de {source}, qui ne répond pas{why, select, low { (pièce à {room}, sous {limit})} high { (pièce à {room}, au-dessus de {limit})} other {}}",
+  "activity.heat_source_hold_back": "{source} répond de nouveau et reprend son rôle",
+  "activity.heat_source_hold_lifted": "{other} a démarré malgré son blocage{why, select, low { (pièce à {room}, sous {limit})} high { (pièce à {room}, au-dessus de {limit})} other {}}",
   "activity.reason_tou_peak_lower": "période de pointe : {mode, select, cool {climatisation relevée} other {chauffage abaissé}} de {by} [{floor}/{ceiling}]"
 }

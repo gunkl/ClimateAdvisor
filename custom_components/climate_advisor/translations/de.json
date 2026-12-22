@@ -222,6 +222,8 @@
           "second_heating_system": "Heizsystem des zweiten Thermostats",
           "heat_source": "Wärmequelle",
           "backup_takeover_delay_seconds": "Verzögerung der Übernahme",
+          "backup_takeover": "Ersatzübernahme",
+          "backup_takeover_margin_f": "Abstand der Übernahme",
           "zone_name": "Zonenname"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "Womit das zweite Thermostat heizt. Das Heizsystem oben gehört zum Hauptthermostat.",
           "heat_source": "Welches Thermostat heizt und kühlt: Haupt, Zweites oder Beide. Deine Automationen können sie auch über die Entität Wärmequelle setzen. Gilt sofort.",
           "backup_takeover_delay_seconds": "Wie lange das Thermostat in Betrieb nicht antworten muss, bevor das andere übernimmt, auch nach einem Neustart. Ein kurzer WLAN-Ausfall ändert dann nichts. Gilt sofort.",
+          "backup_takeover": "Was passiert, wenn das Thermostat in Betrieb nicht mehr antwortet. Sofort: Das andere übernimmt, sobald die Verzögerung vorbei ist. Nur wenn zu kalt oder zu warm: Es übernimmt nur, wenn der Raum die geltende Heiz- oder Kühltemperatur um den Abstand überschreitet. Nie, nur benachrichtigen: Du bekommst eine Nachricht und das andere bleibt aus. Egal was du wählst, es übernimmt trotzdem, wenn der Raum deine niedrigste oder höchste sichere Temperatur überschreitet. Gilt sofort.",
+          "backup_takeover_margin_f": "Bei Nur wenn zu kalt oder zu warm: wie weit der Raum über die geltende Heiz- oder Kühltemperatur hinausgehen darf, bevor das andere Thermostat übernimmt. Gilt sofort.",
           "zone_name": "Der Name dieser Zone im Dashboard und in der Geräteliste. Eine Umbenennung ändert die Entitäts-IDs nicht."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Zieltemperatur beim Kühlen während der Schlafenszeit (wenn jemand zu Hause ist).",
           "vacation_heat": "Heiztemperatur, solange der Urlaubsschalter an ist. Leer lassen, um die Abwesenheitstemperatur minus 3 °F (ca. 1,5 °C) zu verwenden.",
           "vacation_cool": "Kühltemperatur, solange der Urlaubsschalter an ist. Leer lassen, um die Abwesenheitstemperatur plus 3 °F (ca. 1,5 °C) zu verwenden.",
-          "safety_heat": "So kalt darf das Haus höchstens werden. Ist sie gesetzt, liegt keine Heiztemperatur, die Climate Advisor verwendet, darunter, auch nicht die für Abwesenheit, Urlaub und Tarifzeiten. Leer lassen für keine Grenze: Wo Climate Advisor eine braucht, nimmt es die Urlaubstemperatur beim Heizen.",
-          "safety_cool": "So warm darf das Haus höchstens werden. Ist sie gesetzt, liegt keine Kühltemperatur, die Climate Advisor verwendet, darüber, auch nicht die für Abwesenheit, Urlaub und Tarifzeiten. Leer lassen für keine Grenze: Wo Climate Advisor eine braucht, nimmt es die Urlaubstemperatur beim Kühlen.",
+          "safety_heat": "So kalt darf das Haus höchstens werden. Ist sie gesetzt, liegt keine Heiztemperatur, die Climate Advisor verwendet, darunter, auch nicht die für Abwesenheit, Urlaub und Tarifzeiten. Leer lassen für keine Grenze: Wo Climate Advisor eine braucht, nimmt es die Urlaubstemperatur beim Heizen. Mit einem zweiten Thermostat übernimmt das Ersatzgerät darunter, auch wenn Ersatzübernahme auf Nie steht.",
+          "safety_cool": "So warm darf das Haus höchstens werden. Ist sie gesetzt, liegt keine Kühltemperatur, die Climate Advisor verwendet, darüber, auch nicht die für Abwesenheit, Urlaub und Tarifzeiten. Leer lassen für keine Grenze: Wo Climate Advisor eine braucht, nimmt es die Urlaubstemperatur beim Kühlen. Mit einem zweiten Thermostat übernimmt das Ersatzgerät darüber, auch wenn Ersatzübernahme auf Nie steht.",
           "cool_lockout_outdoor_temp": "Climate Advisor kühlt nicht, solange es draußen kälter ist als dieser Wert, und erlaubt das Kühlen 2 °C (3,6 °F) darüber wieder. Ein Haus, das um mehr als die Tagestoleranz über der Kühltemperatur liegt, wird trotzdem gekühlt. Leer lassen für keine Sperre.",
           "heat_lockout_outdoor_temp": "Climate Advisor heizt nicht, solange es draußen wärmer ist als dieser Wert, und erlaubt das Heizen 2 °C (3,6 °F) darunter wieder. Ein Haus, das um mehr als die Tagestoleranz unter der Heiztemperatur liegt, wird trotzdem geheizt. Muss mindestens 2 °C (3,6 °F) über der Kühlsperre liegen. Leer lassen für keine Sperre.",
           "hvac_season": "Was der Thermostat nutzen darf. Ihre Wahl gilt, bis Sie sie ändern; sie folgt nicht dem Kalender. Nur Heizen (zum Beispiel im Winter): Climate Advisor schaltet nie auf Kühlen und empfiehlt an warmen Tagen stattdessen Fenster oder Jalousien. Nur Kühlen ist das Gegenteil. Liegt das Haus weit außerhalb seines Komfortbereichs, nutzt Climate Advisor die gesperrte Seite trotzdem, bis das Haus wieder im Bereich ist."
@@ -1254,6 +1258,13 @@
         "main": "Hauptthermostat",
         "second": "Zweites Thermostat",
         "both": "Beide"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "Sofort",
+        "if_needed": "Nur wenn zu kalt oder zu warm",
+        "never": "Nie, nur benachrichtigen"
       }
     },
     "room_drives": {

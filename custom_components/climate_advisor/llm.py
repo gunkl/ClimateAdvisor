@@ -47,6 +47,7 @@ from .const import (
     ATTR_FORECAST_HIGH_TOMORROW,
     ATTR_FORECAST_LOW_TOMORROW,
     ATTR_LEARNING_SUGGESTIONS,
+    CONF_BACKUP_TAKEOVER,
     CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_FIREPLACE_ROOM_SENSOR,
     CONF_HEATING_SYSTEM,
@@ -70,7 +71,7 @@ from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .scheduler import schedule_from_dict, schedule_limit_warnings
 from .setpoint_combinations import SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
-from .source_router import second_source_of
+from .source_router import normalize_backup_takeover, second_source_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 from .ventilation import ventilation_configured, ventilation_fractions
 
@@ -641,10 +642,16 @@ def _feature_states(
     second = second_source_of(config, climate if isinstance(climate, str) else "", CONF_SECOND_CLIMATE_ENTITY)
     if second is not None:
         use = _read(coordinator, "heat_source_setting")
+        policy = normalize_backup_takeover(config.get(CONF_BACKUP_TAKEOVER))
         out["heat_source"] = {
             "use": _entity_text(texts, "select.heat_source.state", str(use)) if use else None,
             "second_thermostat": second,
+            # Issue #1983: the Backup takeover choice as the form shows it
+            "backup_takeover": texts.get(f"{ah.DOMAIN_PREFIX}selector.backup_takeover.options.{policy}") or policy,
         }
+        # Issue #1983: the outage now, only while a thermostat is out (the budget keeps idle fields out)
+        if (outage := _outage(coordinator, config)) is not None:
+            out["heat_source"]["outage"] = outage
     if ventilation_configured(config):
         out["ventilator"] = _ventilator(hass, coordinator, config, texts)
     if config.get("sleep_indoor_temp_entity"):
@@ -660,6 +667,30 @@ def _feature_states(
     out["safety_limits"] = _safety_limits(config)
     out["learning"] = _learning(coordinator, data)
     return out
+
+
+def _outage(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Issue #1983: the backup takeover right now (``coordinator.source_outage_view``) in the zone's unit: which
+    thermostat stopped responding, the one held, the state (``confirming`` / ``held`` / ``taken_over``), when it takes
+    over (Right away) and the room temperatures that would start it; None when nothing is out."""
+    view = _read(coordinator, "source_outage_view")
+    if not isinstance(view, dict):
+        return None
+    unit = str(config.get("temp_unit", FAHRENHEIT))
+
+    def _temp(value: Any) -> Any:
+        return display_temp(float(value), unit) if isinstance(value, int | float) else None
+
+    return {
+        "not_responding": view.get("source"),
+        "backup": view.get("other"),
+        "state": view.get("state"),
+        "takes_over_at": view.get("takes_over_at"),
+        "starts_below": _temp(view.get("low_f")),
+        "starts_above": _temp(view.get("high_f")),
+        "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+        "room_readable": view.get("room_readable"),
+    }
 
 
 def _tou_bank_limited(coordinator: Any) -> dict[str, Any] | None:
@@ -974,7 +1005,7 @@ class DescribeZoneTool(Tool):
         visible = [e for e in (picked or []) if self._visible(hass, llm_context, e)]
         if zone and not visible:
             return _unknown_zone(hass, str(zone)) if picked is None else _error(f"Zone {zone!r} is not available.")
-        texts = await _texts(hass, i18n.DEFAULT_LANGUAGE, "entity")
+        texts = await _texts(hass, i18n.DEFAULT_LANGUAGE, "entity", "selector")
         zones: list[dict[str, Any]] = []
         for entry in visible:
             described = _describe(hass, entry, texts)

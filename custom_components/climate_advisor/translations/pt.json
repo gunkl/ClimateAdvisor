@@ -222,6 +222,8 @@
           "second_heating_system": "Sistema de aquecimento do segundo termóstato",
           "heat_source": "Fonte de calor",
           "backup_takeover_delay_seconds": "Atraso da substituição",
+          "backup_takeover": "Substituição de reserva",
+          "backup_takeover_margin_f": "Margem da substituição",
           "zone_name": "Nome da zona"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "Com o que o segundo termóstato aquece. O sistema de aquecimento acima é o do termóstato principal.",
           "heat_source": "Que termóstato aquece e arrefece: Principal, Segundo ou Ambos. As suas automatizações também o podem definir com a entidade Fonte de calor. Aplica-se de imediato.",
           "backup_takeover_delay_seconds": "Quanto tempo o termostato em uso tem de ficar sem responder antes de o outro assumir, também após um reinício. Assim, uma breve falha de Wi-Fi não muda nada. Aplica-se de imediato.",
+          "backup_takeover": "O que acontece quando o termostato em uso deixa de responder. De imediato: o outro assume quando o atraso passar. Só se estiver frio ou calor demais: só assume se a divisão passar a temperatura de aquecimento ou arrefecimento em vigor pela margem. Nunca, só avisar: recebe um aviso e o outro fica desligado. Seja qual for a escolha, ele assume na mesma se a divisão passar a sua temperatura segura mais baixa ou mais alta. Aplica-se de imediato.",
+          "backup_takeover_margin_f": "Com Só se estiver frio ou calor demais: quanto a divisão pode passar da temperatura de aquecimento ou arrefecimento em vigor antes de o outro termostato assumir. Aplica-se de imediato.",
           "zone_name": "O nome mostrado para esta zona no painel e na lista de dispositivos. Mudar o nome não altera os IDs das entidades."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Temperatura-alvo ao arrefecer durante as horas de sono (quando está em casa).",
           "vacation_heat": "Temperatura de aquecimento enquanto o interruptor de férias está ligado. Deixe em branco para usar o aquecimento em ausência menos 3 °F (cerca de 1,5 °C).",
           "vacation_cool": "Temperatura de arrefecimento enquanto o interruptor de férias está ligado. Deixe em branco para usar o arrefecimento em ausência mais 3 °F (cerca de 1,5 °C).",
-          "safety_heat": "O mais fria que a casa pode ficar. Quando definida, nenhuma temperatura de aquecimento usada pelo Climate Advisor fica abaixo dela, incluindo as de ausência, férias e períodos tarifários. Deixe em branco para não definir limite: onde o Climate Advisor precisar de um, usa a temperatura de férias (aquecimento).",
-          "safety_cool": "O mais quente que a casa pode ficar. Quando definida, nenhuma temperatura de arrefecimento usada pelo Climate Advisor fica acima dela, incluindo as de ausência, férias e períodos tarifários. Deixe em branco para não definir limite: onde o Climate Advisor precisar de um, usa a temperatura de férias (arrefecimento).",
+          "safety_heat": "O mais fria que a casa pode ficar. Quando definida, nenhuma temperatura de aquecimento usada pelo Climate Advisor fica abaixo dela, incluindo as de ausência, férias e períodos tarifários. Deixe em branco para não definir limite: onde o Climate Advisor precisar de um, usa a temperatura de férias (aquecimento). Com um segundo termostato, o de reserva assume abaixo dela, mesmo com Substituição de reserva em Nunca.",
+          "safety_cool": "O mais quente que a casa pode ficar. Quando definida, nenhuma temperatura de arrefecimento usada pelo Climate Advisor fica acima dela, incluindo as de ausência, férias e períodos tarifários. Deixe em branco para não definir limite: onde o Climate Advisor precisar de um, usa a temperatura de férias (arrefecimento). Com um segundo termostato, o de reserva assume acima dela, mesmo com Substituição de reserva em Nunca.",
           "cool_lockout_outdoor_temp": "O Climate Advisor não arrefece enquanto estiver mais frio do que isto lá fora, e volta a permitir 2 °C (3,6 °F) acima. Uma casa mais quente do que a temperatura de arrefecimento em mais do que a tolerância do dia é arrefecida na mesma. Deixe vazio para nenhum bloqueio.",
           "heat_lockout_outdoor_temp": "O Climate Advisor não aquece enquanto estiver mais quente do que isto lá fora, e volta a permitir 2 °C (3,6 °F) abaixo. Uma casa mais fria do que a temperatura de aquecimento em mais do que a tolerância do dia é aquecida na mesma. Tem de ficar pelo menos 2 °C (3,6 °F) acima do bloqueio de arrefecimento. Deixe vazio para nenhum bloqueio.",
           "hvac_season": "O que o termóstato pode usar. A sua escolha mantém-se até a alterar; não segue o calendário. Só aquecimento (por exemplo, no inverno): o Climate Advisor nunca muda para arrefecimento e, nos dias quentes, sugere antes janelas ou estores. Só arrefecimento é o inverso. Se a casa se afastar muito do seu intervalo de conforto, o Climate Advisor usa mesmo assim o modo bloqueado até a casa voltar ao intervalo."
@@ -1254,6 +1258,13 @@
         "main": "Termóstato principal",
         "second": "Segundo termóstato",
         "both": "Ambos"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "De imediato",
+        "if_needed": "Só se estiver frio ou calor demais",
+        "never": "Nunca, só avisar"
       }
     },
     "room_drives": {

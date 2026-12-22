@@ -39,7 +39,9 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_BACKUP_TAKEOVER,
     CONF_BACKUP_TAKEOVER_DELAY,
+    CONF_BACKUP_TAKEOVER_MARGIN_F,
     CONF_BLOWER_BALANCE_LEARNING,
     CONF_BLOWER_BALANCE_RUNS,
     CONF_BLOWER_BALANCE_START_SPREAD_F,
@@ -227,7 +229,13 @@ from .setpoint_combinations import (
     safety_limit_errors,
     setpoint_combination_findings,
 )
-from .source_router import DEFAULT_HEAT_SOURCE, HEAT_SOURCE_OPTIONS, normalize_heat_source
+from .source_router import (
+    BACKUP_TAKEOVER_OPTIONS,
+    DEFAULT_HEAT_SOURCE,
+    HEAT_SOURCE_OPTIONS,
+    normalize_backup_takeover,
+    normalize_heat_source,
+)
 from .temperature import (
     CELSIUS,
     FAHRENHEIT,
@@ -574,6 +582,8 @@ _DELTA_FIELDS_F: dict[str, tuple[float, float, float]] = {
     # Issue #1587: Configure > Rooms > Room settings (stored now, used by later steps).
     CONF_ROOM_IDLE_MARGIN_F: (0.5, 10.0, 2.0),
     CONF_BLOWER_BALANCE_START_SPREAD_F: (0.5, 10.0, 2.0),
+    # Issue #1983: Configure > Core, with a second thermostat (Only if too cold or hot).
+    CONF_BACKUP_TAKEOVER_MARGIN_F: (1.0, 10.0, 4.0),
 }
 # Issue #1984 (part B): a schedule's "Lower by" (a °F difference stored on the schedule, not a zone setting).
 _LOWER_BY_BOUNDS_F: tuple[float, float, float] = (LOWER_BY_MIN_F, LOWER_BY_MAX_F, LOWER_BY_DEFAULT_F)
@@ -654,13 +664,16 @@ _LOCKOUT_KEYS: tuple[str, ...] = (CONF_COOL_LOCKOUT_OUTDOOR_TEMP, CONF_HEAT_LOCK
 HVAC_SEASON_SELECTOR = "hvac_season"
 HEATING_SYSTEM_SELECTOR = "heating_system"  # Issue #1775: forced air / radiators / underfloor
 HEAT_SOURCE_SELECTOR = "heat_source"  # Issue #1546: Main / Second / Both
+BACKUP_TAKEOVER_SELECTOR = "backup_takeover"  # Issue #1983: Right away / Only if too cold or hot / Never
 # Issue #1546 / #890 / #1882 / #1892 / #1915: settings that apply to the running zone without a reload (the entry's
 # update listener).
 LIVE_SETTING_KEYS: frozenset[str] = frozenset(
     {
         *SCHEDULE_TIME_KEYS,
         CONF_HEAT_SOURCE,
+        CONF_BACKUP_TAKEOVER,  # Issue #1983
         CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
+        CONF_BACKUP_TAKEOVER_MARGIN_F,  # Issue #1983
         CONF_FIREPLACE_BLOWER_CIRCULATION,
         CONF_FIREPLACE_HEAT_HOLD,
         *TEMPERATURE_SETTING_KEYS,
@@ -684,7 +697,7 @@ def commit_zone_settings(
     """Save a zone's settings the way every options section does (Issues #573, #890, #1864).
 
     Writes ``data`` as the entry's data. A save that changes only settings that apply live (wake-up time, bedtime,
-    heat source, the backup takeover delay, the fireplace blower, the fireplace heat hold, the eight setpoint
+    heat source, the backup takeover settings, the fireplace blower, the fireplace heat hold, the eight setpoint
     temperatures) needs no reload; any
     other change raises the zone's "reload_needed" Repairs notice, so the occupant reloads Climate Advisor when ready.
     Shared by the options flow and the Repairs fix steps that change a setting (``repairs.py``), so a fix saves exactly
@@ -1523,6 +1536,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             if CONF_BACKUP_TAKEOVER_DELAY in user_input:
                 # Issue #1983: shown in minutes, stored in seconds (the manual-change pause pattern)
                 user_input[CONF_BACKUP_TAKEOVER_DELAY] = int(float(user_input[CONF_BACKUP_TAKEOVER_DELAY]) * 60)
+            if CONF_BACKUP_TAKEOVER_MARGIN_F in user_input:
+                # Issue #1983: shown in the unit the form was drawn in, stored as a °F difference (no drift)
+                user_input = delta_fields_to_fahrenheit(user_input, current, current.get(CONF_TEMP_UNIT, FAHRENHEIT))
             notify_svc = user_input.get("notify_service", "")
             if not _NOTIFY_SERVICE_RE.match(notify_svc):
                 errors["notify_service"] = "invalid_notify_service"
@@ -1553,17 +1569,22 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     section.pop(CONF_SECOND_HEATING_SYSTEM, None)
                     section.pop(CONF_HEAT_SOURCE, None)
                     section.pop(CONF_SECOND_MAIN_SENSOR_LOCATION, None)
-                    section.pop(CONF_BACKUP_TAKEOVER_DELAY, None)  # Issue #1983
+                    _backup_keys = (CONF_BACKUP_TAKEOVER, CONF_BACKUP_TAKEOVER_DELAY, CONF_BACKUP_TAKEOVER_MARGIN_F)
+                    for _key in _backup_keys:  # Issue #1983
+                        section.pop(_key, None)
                     self._removed.update(
                         {
                             CONF_SECOND_HEATING_SYSTEM,
                             CONF_HEAT_SOURCE,
                             CONF_SECOND_MAIN_SENSOR_LOCATION,
-                            CONF_BACKUP_TAKEOVER_DELAY,
+                            *_backup_keys,
                         }
                     )
-                elif CONF_HEAT_SOURCE in section:
-                    section[CONF_HEAT_SOURCE] = normalize_heat_source(section[CONF_HEAT_SOURCE])
+                else:
+                    if CONF_HEAT_SOURCE in section:
+                        section[CONF_HEAT_SOURCE] = normalize_heat_source(section[CONF_HEAT_SOURCE])
+                    if CONF_BACKUP_TAKEOVER in section:
+                        section[CONF_BACKUP_TAKEOVER] = normalize_backup_takeover(section[CONF_BACKUP_TAKEOVER])
                 await self._commit_section(section, clearable_keys=(CONF_SECOND_CLIMATE_ENTITY,))
                 if new_climate and self.config_entry.unique_id != new_climate:
                     # The unique id is the thermostat, so setup's duplicate check keeps seeing the right one.
@@ -1621,6 +1642,34 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     max=60,
                     step=1,
                     unit_of_measurement="minutes",
+                    mode=selector.NumberSelectorMode.BOX,
+                )
+            )
+            # Issue #1983: what happens once that wait is over, and the margin Only if too cold or hot uses.
+            second_fields[
+                vol.Optional(
+                    CONF_BACKUP_TAKEOVER,
+                    default=normalize_backup_takeover(current.get(CONF_BACKUP_TAKEOVER)),
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(BACKUP_TAKEOVER_OPTIONS),
+                    translation_key=BACKUP_TAKEOVER_SELECTOR,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            )
+            _shown_unit = self.config_entry.data.get(CONF_TEMP_UNIT, FAHRENHEIT)
+            _m_default, _m_lo, _m_hi, _m_step = delta_field_display(
+                CONF_BACKUP_TAKEOVER_MARGIN_F, current.get(CONF_BACKUP_TAKEOVER_MARGIN_F), _shown_unit == CELSIUS
+            )
+            second_fields[vol.Optional(CONF_BACKUP_TAKEOVER_MARGIN_F, default=_m_default)] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=_m_lo,
+                    max=_m_hi,
+                    step=_m_step,
+                    unit_of_measurement=UnitOfTemperature.CELSIUS
+                    if _shown_unit == CELSIUS
+                    else UnitOfTemperature.FAHRENHEIT,
                     mode=selector.NumberSelectorMode.BOX,
                 )
             )

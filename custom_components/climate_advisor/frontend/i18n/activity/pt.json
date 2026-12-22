@@ -610,5 +610,9 @@
   "activity.blower_trial_ended": "Terminou o teste da ventoinha",
   "activity.blower_balance_started": "Ventoinha ligada sozinha para equilibrar as divisões",
   "activity.blower_balance_ended": "Terminou o equilíbrio com a ventoinha",
+  "activity.heat_source_hold_held": "{other} fica desligado enquanto {source} não responde",
+  "activity.heat_source_hold_released": "{other} assumiu no lugar de {source}, que não responde{why, select, low { (divisão a {room}, abaixo de {limit})} high { (divisão a {room}, acima de {limit})} other {}}",
+  "activity.heat_source_hold_back": "{source} voltou a responder e retomou a sua função",
+  "activity.heat_source_hold_lifted": "{other} arrancou apesar do bloqueio{why, select, low { (divisão a {room}, abaixo de {limit})} high { (divisão a {room}, acima de {limit})} other {}}",
   "activity.reason_tou_peak_lower": "período de tarifa alta: {mode, select, cool {arrefecimento subido} other {aquecimento baixado}} em {by} [{floor}/{ceiling}]"
 }

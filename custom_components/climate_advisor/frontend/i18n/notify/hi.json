@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — एंटिटी अनुपलब्ध",
   "notify.title.fireplace": "Climate Advisor — फ़ायरप्लेस ({zone})",
   "notify.title.fireplace_extreme": "Climate Advisor — फ़ायरप्लेस के पास बहुत गर्मी ({zone})",
+  "notify.title.heat_source_back": "Climate Advisor — थर्मोस्टैट फिर से जवाब दे रहा है",
   "notify.title.humid_windows_close": "Climate Advisor — बाहर नमी है, खिड़कियाँ बंद करें",
   "notify.title.invariant_violated": "Climate Advisor — असंभव स्थिति पाई गई",
   "notify.title.stall_off_target": "Climate Advisor — घर आराम सीमा से बाहर",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "Climate Advisor ने पूरे घर का पंखा बंद कर दिया क्योंकि उसके बाद हीटिंग/कूलिंग चालू की गई थी। पंखा और हीटिंग/कूलिंग कभी एक साथ नहीं चलाए जाते, और सबसे हाल का बदलाव मान्य होता है।",
   "notify.whf_stopped_sealed": "Climate Advisor ने पूरे घर का पंखा बंद कर दिया क्योंकि निगरानी वाले सभी दरवाज़े और खिड़कियाँ बंद हैं। कोई खिड़की खुलने तक वह पंखा दोबारा चालू नहीं करेगा।",
   "notify.heat_source_takeover": "{source} उपलब्ध नहीं है, इसलिए उसके लौटने तक {other} इस ज़ोन को गर्म और ठंडा करता है।",
+  "notify.heat_source_takeover_limit": "{source} अब भी जवाब नहीं दे रहा और कमरा {temp} पर है, इसलिए उसके लौटने तक {other} अब इस ज़ोन को गर्म और ठंडा करता है।",
+  "notify.heat_source_held": "{source} जवाब नहीं दे रहा। {other} बंद रहेगा, जब तक कमरा {side, select, heat {{low} से नीचे न जाए} cool {{high} से ऊपर न जाए} other {{low} से नीचे या {high} से ऊपर न जाए}}।",
+  "notify.heat_source_back": "{source} फिर से जवाब दे रहा है और उसे अपना काम वापस मिल गया।",
   "notify.bedtime_close_windows": "{room, select, house {सोने से पहले खिड़कियाँ बंद करें — सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा।} other {सोने से पहले खिड़कियाँ बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — सोने से पहले खिड़कियाँ बंद करें"
 }

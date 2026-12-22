@@ -610,5 +610,9 @@
   "activity.blower_trial_ended": "انتهى اختبار مروحة النفخ",
   "activity.blower_balance_started": "تشغيل مروحة النفخ وحدها لموازنة حرارة الغرف",
   "activity.blower_balance_ended": "انتهت موازنة الغرف بمروحة النفخ",
+  "activity.heat_source_hold_held": "يبقى {other} متوقفًا ما دام {source} لا يستجيب",
+  "activity.heat_source_hold_released": "تولى {other} العمل بدل {source} الذي لا يستجيب{why, select, low { (الغرفة {room}، دون {limit})} high { (الغرفة {room}، فوق {limit})} other {}}",
+  "activity.heat_source_hold_back": "{source} يستجيب من جديد واستعاد مهمته",
+  "activity.heat_source_hold_lifted": "بدأ {other} رغم الإيقاف{why, select, low { (الغرفة {room}، دون {limit})} high { (الغرفة {room}، فوق {limit})} other {}}",
   "activity.reason_tou_peak_lower": "فترة الذروة: {mode, select, cool {رفع التبريد} other {خفض التدفئة}} بمقدار {by} [{floor}/{ceiling}]"
 }

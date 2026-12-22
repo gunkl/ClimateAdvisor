@@ -562,3 +562,43 @@ async def test_the_delay_setting_is_saved_in_seconds_and_applies_without_a_reloa
     await house._drain()
     assert house.coordinator is coordinator  # live: no reload
     assert coordinator._backup_delay_s() == 600.0
+
+
+# ------------------------------------------------------------- Issue #1983 (policies): the Backup takeover choice
+
+
+async def test_never_keeps_the_split_off_after_the_wait_and_right_away_hands_over_at_once(make_house):
+    """Issue #1983: with Backup takeover = Never, just notify the split stays off after the wait (the room is far
+    above the vacation temperature); Status and the assistant say so. Switching to Right away, saved like any
+    setting and applied without a reload, lets the split take over at once."""
+    from homeassistant.setup import async_setup_component
+
+    from tests_ha.test_assistant_helper_1864 import DESCRIBE, _call, _ours
+
+    house = await _house(make_house, backup_takeover="never")
+    assert await async_setup_component(house.hass, "homeassistant", {})
+    assert await async_setup_component(house.hass, "llm", {})
+    coordinator = house.coordinator
+    engine = coordinator.automation_engine
+    mark = len(house.calls)
+    await _boiler_available(house, False)
+    await house.advance(minutes=3)
+    assert engine.source_router.hold(_SPLIT, "takeover") is not None
+    assert _mode(house, _SPLIT) == "off" and _commands(house, _SPLIT, mark) == []
+    held = [n for n in house.notifications if "stays off unless" in n.data.get("message", "")]
+    assert len(held) == 1
+    assert coordinator._compute_automation_status().code in ("heat_source_held", "heat_source_held_blind")
+    tools, _ = await _ours(house.hass, "homeassistant")
+    (zone,) = (await _call(house.hass, tools[DESCRIBE], zone=house.ca_entry.title)).data["zones"]
+    assert zone["heat_source"]["backup_takeover"] == "Never, just notify"
+    assert zone["heat_source"]["outage"]["state"] == "held"
+    assert zone["heat_source"]["outage"]["not_responding"] == CLIMATE_ENTITY
+
+    house.hass.config_entries.async_update_entry(
+        house.ca_entry, data={**house.ca_entry.data, "backup_takeover": "immediate"}
+    )
+    await house._drain()
+    await house.advance(seconds=30)
+    assert house.coordinator is coordinator  # live: no reload
+    assert engine.climate_entity == _SPLIT and _mode(house, _SPLIT) == "heat"
+    assert len([n for n in house.notifications if "until it is back" in n.data.get("message", "")]) == 1

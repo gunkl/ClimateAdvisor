@@ -222,6 +222,8 @@
           "second_heating_system": "Système de chauffage du second thermostat",
           "heat_source": "Source de chaleur",
           "backup_takeover_delay_seconds": "Délai avant relève",
+          "backup_takeover": "Relève de secours",
+          "backup_takeover_margin_f": "Marge de relève",
           "zone_name": "Nom de la zone"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "Ce avec quoi le second thermostat chauffe. Le système de chauffage ci-dessus est celui du thermostat principal.",
           "heat_source": "Quel thermostat chauffe et refroidit : Principal, Second ou Les deux. Vos automatisations peuvent aussi le régler avec l’entité Source de chaleur. S’applique tout de suite.",
           "backup_takeover_delay_seconds": "Combien de temps le thermostat utilisé doit rester sans réponse avant que l’autre prenne le relais, y compris après un redémarrage. Une courte coupure Wi-Fi ne change alors rien. S’applique tout de suite.",
+          "backup_takeover": "Ce qui se passe quand le thermostat utilisé ne répond plus. Tout de suite : l’autre prend le relais une fois le délai écoulé. Seulement s’il fait trop froid ou trop chaud : il prend le relais seulement si la pièce dépasse de la marge la température de chauffage ou de refroidissement en vigueur. Jamais, juste prévenir : vous recevez une notification et l’autre reste éteint. Quel que soit votre choix, il prend quand même le relais si la pièce dépasse votre température minimale ou maximale sûre. S’applique tout de suite.",
+          "backup_takeover_margin_f": "Avec Seulement s’il fait trop froid ou trop chaud : de combien la pièce peut dépasser la température de chauffage ou de refroidissement en vigueur avant que l’autre thermostat prenne le relais. S’applique tout de suite.",
           "zone_name": "Le nom affiché pour cette zone dans le tableau de bord et la liste des appareils. Renommer ne modifie pas les identifiants d’entité."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Température cible en climatisation pendant les heures de sommeil (lorsque vous êtes à la maison).",
           "vacation_heat": "Température de chauffage lorsque l’interrupteur de vacances est activé. Laissez vide pour utiliser la température d’absence en chauffage moins 3 °F (environ 1,5 °C).",
           "vacation_cool": "Température de climatisation lorsque l’interrupteur de vacances est activé. Laissez vide pour utiliser la température d’absence en climatisation plus 3 °F (environ 1,5 °C).",
-          "safety_heat": "Le plus froid que la maison puisse devenir. Une fois définie, aucune température de chauffage utilisée par Climate Advisor ne descend en dessous, y compris celles d’absence, de vacances et des plages tarifaires. Laissez vide pour ne fixer aucune limite : là où Climate Advisor en a besoin, il utilise la température de vacances en chauffage.",
-          "safety_cool": "Le plus chaud que la maison puisse devenir. Une fois définie, aucune température de climatisation utilisée par Climate Advisor ne la dépasse, y compris celles d’absence, de vacances et des plages tarifaires. Laissez vide pour ne fixer aucune limite : là où Climate Advisor en a besoin, il utilise la température de vacances en climatisation.",
+          "safety_heat": "Le plus froid que la maison puisse devenir. Une fois définie, aucune température de chauffage utilisée par Climate Advisor ne descend en dessous, y compris celles d’absence, de vacances et des plages tarifaires. Laissez vide pour ne fixer aucune limite : là où Climate Advisor en a besoin, il utilise la température de vacances en chauffage. Avec un second thermostat, l’appareil de secours prend le relais en dessous, même si Relève de secours est réglé sur Jamais.",
+          "safety_cool": "Le plus chaud que la maison puisse devenir. Une fois définie, aucune température de climatisation utilisée par Climate Advisor ne la dépasse, y compris celles d’absence, de vacances et des plages tarifaires. Laissez vide pour ne fixer aucune limite : là où Climate Advisor en a besoin, il utilise la température de vacances en climatisation. Avec un second thermostat, l’appareil de secours prend le relais au-dessus, même si Relève de secours est réglé sur Jamais.",
           "cool_lockout_outdoor_temp": "Climate Advisor ne climatise pas tant qu'il fait plus froid que cette valeur dehors, et l'autorise de nouveau 2 °C (3,6 °F) au-dessus. Une maison plus chaude que la température de climatisation de plus que la tolérance du jour est quand même climatisée. Laisser vide pour aucun verrouillage.",
           "heat_lockout_outdoor_temp": "Climate Advisor ne chauffe pas tant qu'il fait plus chaud que cette valeur dehors, et l'autorise de nouveau 2 °C (3,6 °F) en dessous. Une maison plus froide que la température de chauffage de plus que la tolérance du jour est quand même chauffée. Doit être au moins 2 °C (3,6 °F) au-dessus du verrouillage de climatisation. Laisser vide pour aucun verrouillage.",
           "hvac_season": "Ce que le thermostat peut utiliser. Votre choix reste en place jusqu’à ce que vous le changiez ; il ne suit pas le calendrier. Chauffage seul (par exemple en hiver) : Climate Advisor ne passe jamais en climatisation et propose plutôt fenêtres ou stores les jours chauds. Climatisation seule est l’inverse. Si la maison s’éloigne fortement de sa plage de confort, Climate Advisor utilise quand même le mode bloqué jusqu’à ce qu’elle y revienne."
@@ -1254,6 +1258,13 @@
         "main": "Thermostat principal",
         "second": "Second thermostat",
         "both": "Les deux"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "Tout de suite",
+        "if_needed": "Seulement s’il fait trop froid ou trop chaud",
+        "never": "Jamais, juste prévenir"
       }
     },
     "room_drives": {

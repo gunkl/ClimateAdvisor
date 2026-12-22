@@ -25,6 +25,8 @@ EXPECTED_KEYS = {
     "second_heating_system",  # Issue #1546
     "heat_source",  # Issue #1546
     "backup_takeover_delay_seconds",  # Issue #1983
+    "backup_takeover",  # Issue #1983
+    "backup_takeover_margin_f",  # Issue #1983
     "second_main_sensor_location",  # Issue #1546 with #1838
     "vacation_cool",  # Issue #1347
     "safety_heat",  # Issue #1983

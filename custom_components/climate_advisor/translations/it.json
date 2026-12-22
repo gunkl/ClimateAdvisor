@@ -222,6 +222,8 @@
           "second_heating_system": "Impianto di riscaldamento del secondo termostato",
           "heat_source": "Fonte di calore",
           "backup_takeover_delay_seconds": "Ritardo del subentro",
+          "backup_takeover": "Subentro di riserva",
+          "backup_takeover_margin_f": "Margine del subentro",
           "zone_name": "Nome della zona"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "Con che cosa riscalda il secondo termostato. L’impianto di riscaldamento qui sopra è quello del termostato principale.",
           "heat_source": "Quale termostato riscalda e raffresca: Principale, Secondo o Entrambi. Le tue automazioni possono impostarla anche con l’entità Fonte di calore. Si applica subito.",
           "backup_takeover_delay_seconds": "Per quanto tempo il termostato in uso deve restare senza risposta prima che subentri l’altro, anche dopo un riavvio. Così una breve caduta del Wi-Fi non cambia nulla. Si applica subito.",
+          "backup_takeover": "Cosa succede quando il termostato in uso smette di rispondere. Subito: l’altro subentra appena è passato il ritardo. Solo se fa troppo freddo o caldo: subentra solo se la stanza supera del margine la temperatura di riscaldamento o raffrescamento in vigore. Mai, avvisa soltanto: ricevi un avviso e l’altro resta spento. Qualunque cosa scegli, subentra comunque se la stanza supera la tua temperatura sicura più bassa o più alta. Si applica subito.",
+          "backup_takeover_margin_f": "Con Solo se fa troppo freddo o caldo: di quanto la stanza può superare la temperatura di riscaldamento o raffrescamento in vigore prima che subentri l’altro termostato. Si applica subito.",
           "zone_name": "Il nome mostrato per questa zona nella dashboard e nell’elenco dei dispositivi. Rinominare non cambia gli ID delle entità."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Temperatura desiderata in raffreddamento durante le ore notturne (quando sei in casa).",
           "vacation_heat": "Temperatura di riscaldamento mentre l’interruttore vacanza è attivo. Lasciare vuoto per usare il riscaldamento in assenza meno 3 °F (circa 1,5 °C).",
           "vacation_cool": "Temperatura di raffreddamento mentre l’interruttore vacanza è attivo. Lasciare vuoto per usare il raffreddamento in assenza più 3 °F (circa 1,5 °C).",
-          "safety_heat": "Il freddo massimo che la casa può raggiungere. Se impostata, nessuna temperatura di riscaldamento usata da Climate Advisor scende sotto di essa, comprese quelle di assenza, vacanza e fasce tariffarie. Lascia vuoto per non fissare limiti: dove Climate Advisor ne ha bisogno, usa la temperatura di vacanza in riscaldamento.",
-          "safety_cool": "Il caldo massimo che la casa può raggiungere. Se impostata, nessuna temperatura di raffrescamento usata da Climate Advisor la supera, comprese quelle di assenza, vacanza e fasce tariffarie. Lascia vuoto per non fissare limiti: dove Climate Advisor ne ha bisogno, usa la temperatura di vacanza in raffrescamento.",
+          "safety_heat": "Il freddo massimo che la casa può raggiungere. Se impostata, nessuna temperatura di riscaldamento usata da Climate Advisor scende sotto di essa, comprese quelle di assenza, vacanza e fasce tariffarie. Lascia vuoto per non fissare limiti: dove Climate Advisor ne ha bisogno, usa la temperatura di vacanza in riscaldamento. Con un secondo termostato, quello di riserva subentra al di sotto, anche con Subentro di riserva su Mai.",
+          "safety_cool": "Il caldo massimo che la casa può raggiungere. Se impostata, nessuna temperatura di raffrescamento usata da Climate Advisor la supera, comprese quelle di assenza, vacanza e fasce tariffarie. Lascia vuoto per non fissare limiti: dove Climate Advisor ne ha bisogno, usa la temperatura di vacanza in raffrescamento. Con un secondo termostato, quello di riserva subentra al di sopra, anche con Subentro di riserva su Mai.",
           "cool_lockout_outdoor_temp": "Climate Advisor non raffresca finché fuori fa più freddo di questo valore, e lo consente di nuovo 2 °C (3,6 °F) sopra. Una casa più calda della temperatura di raffrescamento di più della tolleranza del giorno viene comunque raffrescata. Lascia vuoto per nessun blocco.",
           "heat_lockout_outdoor_temp": "Climate Advisor non riscalda finché fuori fa più caldo di questo valore, e lo consente di nuovo 2 °C (3,6 °F) sotto. Una casa più fredda della temperatura di riscaldamento di più della tolleranza del giorno viene comunque riscaldata. Deve essere almeno 2 °C (3,6 °F) sopra il blocco del raffrescamento. Lascia vuoto per nessun blocco.",
           "hvac_season": "Cosa può usare il termostato. La scelta resta finché non la cambi; non segue il calendario. Solo riscaldamento (ad esempio in inverno): Climate Advisor non passa mai al raffrescamento e nei giorni caldi suggerisce invece finestre o tende. Solo raffrescamento è l’opposto. Se la casa va molto oltre il suo intervallo di comfort, Climate Advisor usa comunque la modalità bloccata finché la casa non rientra."
@@ -1254,6 +1258,13 @@
         "main": "Termostato principale",
         "second": "Secondo termostato",
         "both": "Entrambi"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "Subito",
+        "if_needed": "Solo se fa troppo freddo o caldo",
+        "never": "Mai, avvisa soltanto"
       }
     },
     "room_drives": {

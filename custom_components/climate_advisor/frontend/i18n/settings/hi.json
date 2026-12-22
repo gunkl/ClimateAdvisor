@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "छुट्टी पर बंद",
   "settings.enum.away_strategy_second.off_vacation": "छुट्टी पर बंद",
   "settings.enum.away_strategy_main.off_away_vacation": "बाहर या छुट्टी पर बंद",
-  "settings.enum.away_strategy_second.off_away_vacation": "बाहर या छुट्टी पर बंद"
+  "settings.enum.away_strategy_second.off_away_vacation": "बाहर या छुट्टी पर बंद",
+  "settings.tou_during_period": "अवधि के दौरान",
+  "settings.tou_during.normal": "सामान्य",
+  "settings.tou_during.lower": "कम करें",
+  "settings.tou_lower_by": "इतना कम करें"
 }

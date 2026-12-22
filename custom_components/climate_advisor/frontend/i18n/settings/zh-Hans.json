@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "度假时关闭",
   "settings.enum.away_strategy_second.off_vacation": "度假时关闭",
   "settings.enum.away_strategy_main.off_away_vacation": "离家或度假时关闭",
-  "settings.enum.away_strategy_second.off_away_vacation": "离家或度假时关闭"
+  "settings.enum.away_strategy_second.off_away_vacation": "离家或度假时关闭",
+  "settings.tou_during_period": "时段内",
+  "settings.tou_during.normal": "正常",
+  "settings.tou_during.lower": "调低",
+  "settings.tou_lower_by": "调低幅度"
 }

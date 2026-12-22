@@ -300,5 +300,7 @@
   "status.hold.safety_both": "घर पर कोई न होने तक सुरक्षित तापमानों, {range}, पर रखा गया है",
   "status.hold.safety_both_lc": "घर पर कोई न होने तक सुरक्षित तापमानों, {range}, पर रखा गया है",
   "status.hold.away_off_sources_lc": "घर पर कोई न होने तक {sources} बंद; {others} {label} {range} बनाए रखता है",
-  "status.auto.away_off_outage": "{source} जवाब नहीं दे रहा — {other} घर पर कोई न होने तक बंद पर सेट है और कमरा {side, select, heat {{low} से नीचे न जाए} cool {{high} से ऊपर न जाए} other {{low} से नीचे या {high} से ऊपर न जाए}} जाने पर ही चालू होगा"
+  "status.auto.away_off_outage": "{source} जवाब नहीं दे रहा — {other} घर पर कोई न होने तक बंद पर सेट है और कमरा {side, select, heat {{low} से नीचे न जाए} cool {{high} से ऊपर न जाए} other {{low} से नीचे या {high} से ऊपर न जाए}} जाने पर ही चालू होगा",
+  "status.hold.band_tou_peak": "उच्च-दर अवधि की सीमा",
+  "status.auto.tou_high_cost_lower": "उच्च-दर अवधि सक्रिय{ends} — {mode, select, cool {कूलिंग {temp} तक बढ़ाई} other {हीटिंग {temp} तक घटाई}}"
 }

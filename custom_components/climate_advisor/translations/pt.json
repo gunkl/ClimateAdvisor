@@ -521,7 +521,9 @@
           "applies_to": "Setpoint alterado pelo TOU",
           "condition_entity": "Só quando isto estiver ligado",
           "preheat_max": "Pré-aquecer no máximo até",
-          "precool_min": "Pré-arrefecer no mínimo até"
+          "precool_min": "Pré-arrefecer no mínimo até",
+          "during_period": "Durante o período",
+          "lower_by_f": "Reduzir em"
         },
         "data_description": {
           "name": "Um nome curto para este horário de tarifa (por exemplo, «Ponta de verão»).",
@@ -532,7 +534,9 @@
           "applies_to": "O setpoint que este horário pode alterar, antes e durante o período de custo elevado: o de arrefecimento nos dias de arrefecimento e o de aquecimento nos dias de aquecimento. Escolha Só arrefecimento se o seu aquecimento não for elétrico (p. ex., uma caldeira a gás), para que o setpoint de aquecimento nunca seja alterado. Predefinição: arrefecimento e aquecimento.",
           "condition_entity": "Opcional. O horário só se aplica enquanto este sensor binário, input boolean ou interruptor estiver ligado (por exemplo, um auxiliar de «época alta»). Deixe em branco para aplicar sempre. Se a entidade não existir ou estiver indisponível, o horário aplica-se na mesma.",
           "preheat_max": "Opcional. Nos dias de aquecimento, o Climate Advisor pré-aquece antes deste período, até ao topo do seu intervalo de conforto. Defina uma temperatura para parar mais abaixo. Igual ou abaixo da sua temperatura de aquecimento de conforto, não há pré-aquecimento. Deixe em branco para não ter limite.",
-          "precool_min": "Opcional. Nos dias de arrefecimento, o Climate Advisor pré-arrefece antes deste período, até ao fundo do seu intervalo de conforto. Defina uma temperatura para parar mais acima. Igual ou acima da sua temperatura de arrefecimento de conforto, não há pré-arrefecimento. Deixe em branco para não ter limite."
+          "precool_min": "Opcional. Nos dias de arrefecimento, o Climate Advisor pré-arrefece antes deste período, até ao fundo do seu intervalo de conforto. Defina uma temperatura para parar mais acima. Igual ou acima da sua temperatura de arrefecimento de conforto, não há pré-arrefecimento. Deixe em branco para não ter limite.",
+          "during_period": "O que acontece durante este período de tarifa alta. Normal: o seu intervalo de conforto habitual. Reduzir: o aquecimento é ajustado mais baixo (o arrefecimento mais alto) no valor abaixo durante todo o período, nunca além da sua temperatura segura mínima (máxima); o intervalo normal volta quando o período termina.",
+          "lower_by_f": "Usado apenas quando Durante o período é Reduzir: quanto mais baixo o aquecimento (ou mais alto o arrefecimento) é ajustado neste período. Predefinição 2,2 °C (4 °F)."
         }
       },
       "notifications": {
@@ -1290,6 +1294,12 @@
         "high": "Alta",
         "normal": "Normal",
         "low": "Baixa"
+      }
+    },
+    "schedule_during_period": {
+      "options": {
+        "normal": "Normal",
+        "lower": "Reduzir"
       }
     },
     "away_strategy": {

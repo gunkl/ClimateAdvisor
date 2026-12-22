@@ -300,5 +300,7 @@
   "status.hold.safety_both": "집에 아무도 없는 동안 안전 온도 {range}로 유지 중",
   "status.hold.safety_both_lc": "집에 아무도 없는 동안 안전 온도 {range}로 유지 중",
   "status.hold.away_off_sources_lc": "집에 아무도 없는 동안 {sources} 꺼짐, {others}이(가) {label} {range} 유지",
-  "status.auto.away_off_outage": "{source} 응답 없음 — {other}은(는) 외출 중 꺼짐으로 설정되어 있으며 실내 온도가 {side, select, heat {{low} 아래로 내려가지} cool {{high} 위로 올라가지} other {{low} 아래로 내려가거나 {high} 위로 올라가지}}일 때만 켜집니다"
+  "status.auto.away_off_outage": "{source} 응답 없음 — {other}은(는) 외출 중 꺼짐으로 설정되어 있으며 실내 온도가 {side, select, heat {{low} 아래로 내려가지} cool {{high} 위로 올라가지} other {{low} 아래로 내려가거나 {high} 위로 올라가지}}일 때만 켜집니다",
+  "status.hold.band_tou_peak": "고요금 시간대 범위",
+  "status.auto.tou_high_cost_lower": "고요금 시간대 진행 중{ends} — {mode, select, cool {냉방을 {temp}로 높임} other {난방을 {temp}로 낮춤}}"
 }

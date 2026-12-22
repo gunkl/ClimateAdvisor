@@ -616,5 +616,6 @@
   "activity.heat_source_hold_lifted": "{other} arrancou apesar do bloqueio{why, select, low { (divisão a {room}, abaixo de {limit})} high { (divisão a {room}, acima de {limit})} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {termóstato principal} second {termóstato extra} other {ambos os termóstatos}} desligado",
   "activity.occupancy_setback_safety_hold": "{band}, mantido nas temperaturas seguras",
-  "activity.reason_band_safety_hold": "intervalo das temperaturas seguras [{floor}/{ceiling}] (ninguém em casa, ativo={active})"
+  "activity.reason_band_safety_hold": "intervalo das temperaturas seguras [{floor}/{ceiling}] (ninguém em casa, ativo={active})",
+  "activity.reason_tou_peak_lower": "período de tarifa alta: {mode, select, cool {arrefecimento subido} other {aquecimento baixado}} em {by} [{floor}/{ceiling}]"
 }

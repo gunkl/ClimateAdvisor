@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Tatilde kapalı",
   "settings.enum.away_strategy_second.off_vacation": "Tatilde kapalı",
   "settings.enum.away_strategy_main.off_away_vacation": "Evde yokken veya tatilde kapalı",
-  "settings.enum.away_strategy_second.off_away_vacation": "Evde yokken veya tatilde kapalı"
+  "settings.enum.away_strategy_second.off_away_vacation": "Evde yokken veya tatilde kapalı",
+  "settings.tou_during_period": "Dönem boyunca",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Düşür",
+  "settings.tou_lower_by": "Düşürme miktarı"
 }

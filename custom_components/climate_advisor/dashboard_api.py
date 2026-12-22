@@ -26,7 +26,7 @@ from .const import CONF_GITHUB_REPO, CONF_GITHUB_TOKEN, CONFIG_METADATA, DOMAIN
 from .room_steering import CONF_SCHEDULE_END, CONF_SCHEDULE_START, WHEN_SCHEDULE, parse_clock, room_drives, room_when
 from .room_targets import room_settings_view
 from .rooms import room_has_fireplace, stored_rooms
-from .scheduler import SCHEDULE_TEMP_FIELDS, schedule_from_dict, schedule_to_dict
+from .scheduler import DURING_LOWER, SCHEDULE_TEMP_FIELDS, schedule_from_dict, schedule_to_dict
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 
 API_SETTINGS_EXTRA = "/api/climate_advisor/settings_extra"
@@ -120,6 +120,11 @@ def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
                 if row.get(key) is not None:
                     row[key] = display_temp(float(row[key]), unit)
                     row["unit"] = UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT])
+            # Issue #1984 (part B): a Lower period's "Lower by" in the zone's unit (a difference), default included.
+            row.pop("lower_by_f", None)
+            if parsed.during_period == DURING_LOWER:
+                row["lower_by"] = display_delta(float(parsed.lower_by_f), unit)
+                row["unit"] = UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT])
             schedules.append(row)
 
     repo = config.get(CONF_GITHUB_REPO) or ""

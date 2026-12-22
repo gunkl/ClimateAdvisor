@@ -191,5 +191,17 @@
   "timeline.step_short.natvent_start.predicted_idle": "窓による冷却を準備し、{room}が{on}に達すると{fan}を始動します。",
   "timeline.next_automation.natvent_start.predicted_idle": "自然換気（ファンは{temp}で始動）",
   "timeline.room.bedroom": "寝室",
-  "timeline.room.house": "家"
+  "timeline.room.house": "家",
+  "timeline.next_automation.tou_peak_start.heat": "高料金時間帯の開始 — 暖房を{temp}に下げます",
+  "timeline.next_automation.tou_peak_start.cool": "高料金時間帯の開始 — 冷房を{temp}に上げます",
+  "timeline.next_automation.tou_peak_end.heat": "高料金時間帯の終了 — 暖房を{temp}に戻します",
+  "timeline.next_automation.tou_peak_end.cool": "高料金時間帯の終了 — 冷房を{temp}に戻します",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}：ピーク時間帯のため、{end}まで暖房を{edge}に下げます。",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "ピーク時間帯のため、{end}まで暖房を{edge}に下げます。",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}：ピーク時間帯のため、{end}まで冷房を{edge}に上げます。",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "ピーク時間帯のため、{end}まで冷房を{edge}に上げます。",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}：ピーク時間帯が終了し、暖房を{edge}に戻します。",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "ピーク時間帯が終了し、暖房を{edge}に戻します。",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}：ピーク時間帯が終了し、冷房を{edge}に戻します。",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "ピーク時間帯が終了し、冷房を{edge}に戻します。"
 }

@@ -63,6 +63,10 @@ NEXT_AUTOMATION_LABEL_KEYS: dict[str, str] = {
         "tou_bank_end",  # Issue #1404: the end of a time-of-use bank (its high-cost period starts)
         "tou_expansion_start",  # Issue #1404 (mirror): the away/vacation widening for the high-cost period...
         "tou_expansion_end",  # ...and its end
+        "tou_peak_start.heat",  # Issue #1984: a "Lower" high-cost period lowers heating...
+        "tou_peak_start.cool",  # ...or raises cooling...
+        "tou_peak_end.heat",  # ...and the normal range comes back at its end
+        "tou_peak_end.cool",
     )
 }
 NEXT_AUTOMATION_NONE_KEY = "timeline.next_automation.none"  # "No more actions today"
@@ -469,6 +473,9 @@ def _label_key(step: TimelineStep) -> str | None:
         return "tou_expansion_start"
     if k == StepKind.SETPOINT_CHANGE and step.reason == "setpoint_change.tou_expansion_end":
         return "tou_expansion_end"
+    if k == StepKind.SETPOINT_CHANGE and step.reason.startswith("setpoint_change.tou_peak_"):
+        fam, _, edge = step.reason.removeprefix("setpoint_change.tou_peak_").partition("_")  # heat_start -> start.heat
+        return f"tou_peak_{edge}.{fam}" if fam in ("heat", "cool") and edge in ("start", "end") else None
     return None
 
 
@@ -481,6 +488,10 @@ _TEMP_LABELS = frozenset(
         "preheat_start.tou",
         "tou_expansion_start",
         "tou_expansion_end",
+        "tou_peak_start.heat",
+        "tou_peak_start.cool",
+        "tou_peak_end.heat",
+        "tou_peak_end.cool",
         "natvent_start.predicted_idle",  # Issue #1876: "fan starts at {temp}" = the cycling on-point (target_f)
     }
 )

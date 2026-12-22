@@ -8,6 +8,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Added
 - **#1985: Off while nobody is home.** Configure → Occupancy has a new choice per thermostat, **Main thermostat when away** and **Extra thermostat when away** (the second only with an extra thermostat): **Away temperatures** (as before), **Off on vacation**, or **Off when away or on vacation**. A thermostat set to Off is turned off (15 minutes after everyone leaves, at once for Vacation) while another thermostat can heat and cool; the other one keeps the Away or Vacation temperatures. When nothing else can heat (or cool), it is kept at your lowest (or highest) safe temperature instead of truly off, so the house stays protected even if Wi-Fi or Home Assistant goes down. With two thermostats, if the one keeping the job stops responding, the one set to Off starts only when the room passes a safe temperature, whatever the Backup takeover choice, and goes back to Off when the other is back; you get a notification for both. An open door or window still turns heating off, even below the lowest safe temperature. Both safe temperatures (Temperature Setpoints) must be set first. Status, the daily briefing and the Activity log say when a thermostat is off or held at a safe temperature. Applies at once.
 
+## [1.0.80] — 2026-12-22
+
+### Added
+- **#1984: Choose what happens during each high-cost period: Normal or Lower.** Each time-of-use schedule now has "During the period". Normal (the default, and every schedule saved before) keeps your comfort range as usual. Lower sets heating lower (cooling higher) at home by the schedule's "Lower by" amount (default 2.2 °C / 4 °F) for the whole period, and never below your lowest safe temperature (or above your highest). When the period ends, the normal range comes back on time. Status, the plan, Next Automation, the chart, the assistant and the Settings tab all show the lowered temperature. Away and Vacation are unchanged.
+
+### Developer
+- #1984 part B: `scheduler.Schedule` gains `during_period` (`normal` / `lower`; PR C adds `off`) and `lower_by_f` (°F difference), both stored only when not the default. `engine_inputs.TouPeak` / `EngineFacts.tou_peak`, `scheduler.peak_at` / `peak_windows` / `peak_edges`, `automation.apply_tou_peak` (inside `select_comfort_band`, before `clamp_band_to_safety`, bounded by `setpoint_combinations.safety_limits`), band context `tou_peak_lower`, a period edge timer plus a 5-minute backstop in the coordinator, plan steps `setpoint_change.tou_peak_heat_start` / `_heat_end` / `_cool_start` / `_cool_end`, describe_zone `time_of_use_period`, and the comfort-kept promise excuse `Reading.tou_peak_adjusted`. Pending scenarios `tou_home_heat_period_lower_restores_on_time_1984`, `tou_home_period_lower_manual_change_returns_to_period_band_1984`.
+
 ## [1.0.79] — 2026-12-22
 
 ### Added

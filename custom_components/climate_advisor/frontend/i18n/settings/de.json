@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Aus im Urlaub",
   "settings.enum.away_strategy_second.off_vacation": "Aus im Urlaub",
   "settings.enum.away_strategy_main.off_away_vacation": "Aus bei Abwesenheit oder Urlaub",
-  "settings.enum.away_strategy_second.off_away_vacation": "Aus bei Abwesenheit oder Urlaub"
+  "settings.enum.away_strategy_second.off_away_vacation": "Aus bei Abwesenheit oder Urlaub",
+  "settings.tou_during_period": "Während des Zeitraums",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Absenken",
+  "settings.tou_lower_by": "Absenken um"
 }

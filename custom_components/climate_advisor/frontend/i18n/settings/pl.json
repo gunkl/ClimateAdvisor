@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Wyłączony na urlopie",
   "settings.enum.away_strategy_second.off_vacation": "Wyłączony na urlopie",
   "settings.enum.away_strategy_main.off_away_vacation": "Wyłączony pod nieobecność lub na urlopie",
-  "settings.enum.away_strategy_second.off_away_vacation": "Wyłączony pod nieobecność lub na urlopie"
+  "settings.enum.away_strategy_second.off_away_vacation": "Wyłączony pod nieobecność lub na urlopie",
+  "settings.tou_during_period": "W trakcie okresu",
+  "settings.tou_during.normal": "Normalnie",
+  "settings.tou_during.lower": "Obniż",
+  "settings.tou_lower_by": "Obniż o"
 }

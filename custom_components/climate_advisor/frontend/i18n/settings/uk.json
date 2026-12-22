@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Вимкнено у відпустці",
   "settings.enum.away_strategy_second.off_vacation": "Вимкнено у відпустці",
   "settings.enum.away_strategy_main.off_away_vacation": "Вимкнено під час відсутності чи відпустки",
-  "settings.enum.away_strategy_second.off_away_vacation": "Вимкнено під час відсутності чи відпустки"
+  "settings.enum.away_strategy_second.off_away_vacation": "Вимкнено під час відсутності чи відпустки",
+  "settings.tou_during_period": "Під час періоду",
+  "settings.tou_during.normal": "Звичайно",
+  "settings.tou_during.lower": "Знизити",
+  "settings.tou_lower_by": "Знизити на"
 }

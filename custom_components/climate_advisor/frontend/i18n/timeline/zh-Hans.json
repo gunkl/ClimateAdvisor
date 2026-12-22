@@ -191,5 +191,17 @@
   "timeline.step_short.natvent_start.predicted_idle": "保持开窗降温就绪，{room}达到{on}时启动{fan}。",
   "timeline.next_automation.natvent_start.predicted_idle": "自然通风（风扇在{temp}时启动）",
   "timeline.room.bedroom": "卧室",
-  "timeline.room.house": "室内"
+  "timeline.room.house": "室内",
+  "timeline.next_automation.tou_peak_start.heat": "高价时段开始 — 供暖调低到 {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "高价时段开始 — 制冷调高到 {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "高价时段结束 — 供暖恢复到 {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "高价时段结束 — 制冷恢复到 {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}：高峰时段：将供暖调低至 {edge}，直到{end}。",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "高峰时段：将供暖调低至 {edge}，直到{end}。",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}：高峰时段：将制冷调高至 {edge}，直到{end}。",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "高峰时段：将制冷调高至 {edge}，直到{end}。",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}：高峰时段结束：将供暖恢复至 {edge}。",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "高峰时段结束：将供暖恢复至 {edge}。",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}：高峰时段结束：将制冷恢复至 {edge}。",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "高峰时段结束：将制冷恢复至 {edge}。"
 }

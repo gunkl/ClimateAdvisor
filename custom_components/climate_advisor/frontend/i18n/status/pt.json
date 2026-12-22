@@ -300,5 +300,7 @@
   "status.hold.safety_both": "Mantido nas temperaturas seguras, {range}, enquanto não há ninguém em casa",
   "status.hold.safety_both_lc": "mantido nas temperaturas seguras, {range}, enquanto não há ninguém em casa",
   "status.hold.away_off_sources_lc": "{sources} desligado enquanto não há ninguém em casa; {others} mantém o {label} {range}",
-  "status.auto.away_off_outage": "{source} não responde — {other} está em Desligado enquanto não há ninguém em casa e só arranca se a divisão passar {side, select, heat {desça abaixo de {low}} cool {suba acima de {high}} other {desça abaixo de {low} ou suba acima de {high}}}"
+  "status.auto.away_off_outage": "{source} não responde — {other} está em Desligado enquanto não há ninguém em casa e só arranca se a divisão passar {side, select, heat {desça abaixo de {low}} cool {suba acima de {high}} other {desça abaixo de {low} ou suba acima de {high}}}",
+  "status.hold.band_tou_peak": "intervalo do período de tarifa alta",
+  "status.auto.tou_high_cost_lower": "período de tarifa alta ativo{ends} — {mode, select, cool {arrefecimento subido para {temp}} other {aquecimento baixado para {temp}}}"
 }

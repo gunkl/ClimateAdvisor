@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Uit op vakantie",
   "settings.enum.away_strategy_second.off_vacation": "Uit op vakantie",
   "settings.enum.away_strategy_main.off_away_vacation": "Uit bij afwezigheid of vakantie",
-  "settings.enum.away_strategy_second.off_away_vacation": "Uit bij afwezigheid of vakantie"
+  "settings.enum.away_strategy_second.off_away_vacation": "Uit bij afwezigheid of vakantie",
+  "settings.tou_during_period": "Tijdens de periode",
+  "settings.tou_during.normal": "Normaal",
+  "settings.tou_during.lower": "Verlagen",
+  "settings.tou_lower_by": "Verlagen met"
 }

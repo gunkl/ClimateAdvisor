@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "休暇中はオフ",
   "settings.enum.away_strategy_second.off_vacation": "休暇中はオフ",
   "settings.enum.away_strategy_main.off_away_vacation": "不在中・休暇中はオフ",
-  "settings.enum.away_strategy_second.off_away_vacation": "不在中・休暇中はオフ"
+  "settings.enum.away_strategy_second.off_away_vacation": "不在中・休暇中はオフ",
+  "settings.tou_during_period": "期間中の動作",
+  "settings.tou_during.normal": "通常",
+  "settings.tou_during.lower": "下げる",
+  "settings.tou_lower_by": "下げる幅"
 }

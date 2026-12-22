@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Desligado em férias",
   "settings.enum.away_strategy_second.off_vacation": "Desligado em férias",
   "settings.enum.away_strategy_main.off_away_vacation": "Desligado na ausência ou férias",
-  "settings.enum.away_strategy_second.off_away_vacation": "Desligado na ausência ou férias"
+  "settings.enum.away_strategy_second.off_away_vacation": "Desligado na ausência ou férias",
+  "settings.tou_during_period": "Durante o período",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Reduzir",
+  "settings.tou_lower_by": "Reduzir em"
 }

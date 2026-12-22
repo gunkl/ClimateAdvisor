@@ -183,6 +183,9 @@ _NOT_SETTINGS = {
     # Issue #1984: a schedule's pre-heat / pre-cool limits (inside "schedules"), not zone settings
     "preheat_max",
     "precool_min",
+    # Issue #1984 (part B): a schedule's "during the period" choice and its "Lower by" (inside "schedules")
+    "during_period",
+    "lower_by_f",
     # Issue #1353: fields of one room (inside "rooms"), not zone settings
     "room_manage",
     "room_name",

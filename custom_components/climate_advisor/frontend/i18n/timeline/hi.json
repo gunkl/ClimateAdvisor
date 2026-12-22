@@ -191,5 +191,17 @@
   "timeline.step_short.natvent_start.predicted_idle": "खिड़की से ठंडक तैयार रखता है और {room} {on} पर पहुँचने पर {fan} चलाता है।",
   "timeline.next_automation.natvent_start.predicted_idle": "प्राकृतिक वेंटिलेशन (पंखा {temp} पर चलेगा)",
   "timeline.room.bedroom": "शयनकक्ष",
-  "timeline.room.house": "घर"
+  "timeline.room.house": "घर",
+  "timeline.next_automation.tou_peak_start.heat": "उच्च-दर अवधि शुरू — हीटिंग {temp} तक घटाई",
+  "timeline.next_automation.tou_peak_start.cool": "उच्च-दर अवधि शुरू — कूलिंग {temp} तक बढ़ाई",
+  "timeline.next_automation.tou_peak_end.heat": "उच्च-दर अवधि समाप्त — हीटिंग फिर {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "उच्च-दर अवधि समाप्त — कूलिंग फिर {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}: पीक समय: {end} तक हीटिंग {edge} तक घटाता है।",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "पीक समय: {end} तक हीटिंग {edge} तक घटाता है।",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}: पीक समय: {end} तक कूलिंग {edge} तक बढ़ाता है।",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "पीक समय: {end} तक कूलिंग {edge} तक बढ़ाता है।",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: पीक समय समाप्त होता है: हीटिंग फिर {edge} पर सेट करता है।",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "पीक समय समाप्त होता है: हीटिंग फिर {edge} पर सेट करता है।",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: पीक समय समाप्त होता है: कूलिंग फिर {edge} पर सेट करता है।",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "पीक समय समाप्त होता है: कूलिंग फिर {edge} पर सेट करता है।"
 }

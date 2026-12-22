@@ -254,7 +254,16 @@ from .economizer_lifecycle import (
     EconomizerLifecycleState,
     derive_economizer_lifecycle_state,
 )
-from .engine_inputs import EMPTY_ENGINE_INPUTS, EngineFacts, EngineInputs, StaticEngineInputs, TouAvWindow
+from .engine_inputs import (
+    DURING_LOWER,
+    EMPTY_ENGINE_INPUTS,
+    TOU_PEAK_NONE,
+    EngineFacts,
+    EngineInputs,
+    StaticEngineInputs,
+    TouAvWindow,
+    TouPeak,
+)
 from .fan_drift_reconciliation import FanDriftInputs, FanDriftOutcome, decide_fan_drift_reconciliation
 from .fan_lifecycle import (
     FanCyclingState,
@@ -1128,6 +1137,9 @@ BAND_CONTEXT_TOU_EXPANSION = "tou_expansion"
 # Issue #1985: an edge held at the zone's lowest / highest safe temperature instead of a thermostat being turned off
 # (``safety_hold.py``: a thermostat set to Off while nobody is home, #1984's peak-hours Off).
 BAND_CONTEXT_SAFETY_HOLD = "safety_hold"
+# Issue #1984 (part B): a home / guest band lowered (heating) or raised (cooling) for a high-cost period whose schedule
+# says "Lower". A Heat/Cool Threshold ``context`` value, so a one-way name (automations may read it).
+BAND_CONTEXT_TOU_PEAK_LOWER = "tou_peak_lower"
 BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_PREFER_SAVINGS,
@@ -1136,6 +1148,7 @@ BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_VACATION,
     BAND_CONTEXT_TOU_EXPANSION,
     BAND_CONTEXT_SAFETY_HOLD,
+    BAND_CONTEXT_TOU_PEAK_LOWER,
 )
 
 
@@ -1171,6 +1184,57 @@ def awake_comfort_edges(config: dict, *, aggressive_savings: bool) -> tuple[floa
     return comfort_heat - margin, comfort_cool + margin
 
 
+def apply_tou_peak(
+    band: ComfortBand, peak: TouPeak, *, day_mode: str | None, occupancy_mode: str, config: dict
+) -> ComfortBand:
+    """``band`` adjusted for a high-cost period's "during the period" choice (Issue #1984, part B; pure).
+
+    Occupant view: a schedule set to Lower heats the house ``peak.lower_by_f`` cooler (cools it that much warmer) for
+    the whole high-cost period, never below the lowest safe temperature (above the highest), then the normal range
+    returns at the period's end. Normal, Away / Vacation (their band is already widened for the period, Issue #899)
+    and a day with no heating or cooling direction (``day_mode`` not heat / cool, as the bank) leave ``band`` as is.
+
+    Monotone: the floor is never raised and the ceiling never lowered against ``band``, so a band already at or past
+    the safety limit (or bad settings) makes this a no-op, never a comfort boost. The limit in force is
+    ``setpoint_combinations.safety_limits()`` (the occupant's lowest / highest safe temperature, else the Vacation
+    temperatures; never the Away ones); ``select_comfort_band()`` then runs the one safety clamp
+    (``clamp_band_to_safety``) on the result, as on every band.
+    """
+    if (
+        peak.during != DURING_LOWER
+        or day_mode not in ("heat", "cool")
+        or occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
+    ):
+        return band
+    limits = safety_limits(config)
+    lower_by = max(0.0, float(peak.lower_by_f))
+    floor, ceiling = band.floor, band.ceiling
+    if day_mode == "heat":
+        floor = min(band.floor, max(band.floor - lower_by, limits.low_f))
+        moved = band.floor - floor
+    else:
+        ceiling = max(band.ceiling, min(band.ceiling + lower_by, limits.high_f))
+        moved = ceiling - band.ceiling
+    if moved <= 0:
+        return band
+    _unit = config.get("temp_unit", "fahrenheit")
+    reason = _R(
+        "reason_tou_peak_lower",
+        mode=day_mode,
+        floor=_band_num(floor, _unit),
+        ceiling=_band_num(ceiling, _unit),
+        by=f"{display_delta(moved, _unit, 1):.1f}",
+    )
+    return replace(
+        band,
+        floor=floor,
+        ceiling=ceiling,
+        active="floor" if day_mode == "heat" else "ceiling",
+        reason=reason,
+        context=BAND_CONTEXT_TOU_PEAK_LOWER,
+    )
+
+
 def select_comfort_band(
     classification: DayClassification,
     config: dict,
@@ -1180,6 +1244,7 @@ def select_comfort_band(
     aggressive_savings: bool,
     tou_expansion_f: float = 0.0,
     safety_hold: SafetyHold | None = None,
+    tou_peak: TouPeak = TOU_PEAK_NONE,
 ) -> ComfortBand:
     """Compute the comfort band for the current plan — pure, no HA state access.
 
@@ -1222,6 +1287,11 @@ def select_comfort_band(
     the active edge is the ceiling on a cooling day, else the floor (``held_active_edge``), so the thermostat itself
     guards the lowest safe temperature during an outage; ``context`` is ``safety_hold``. Always an explicit input
     from the caller, never derived here (the fireplace's Away edges call this with someone home).
+
+    ``tou_peak`` (Issue #1984, part B; default none): the high-cost period IN FORCE for the band asked about, with
+    its schedule's "during the period" choice. Applied (``apply_tou_peak``) after the #899 widening and before the
+    safety clamp; Home / Guest only, awake or asleep. The caller passes it only inside the period
+    (``resolve_active_band`` checks ``TouPeak.covers``).
     """
     setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
     setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
@@ -1296,11 +1366,15 @@ def select_comfort_band(
         has_tou=_yn_flag(tou_expansion_f),
         tou=f"{display_delta(tou_expansion_f, _unit, 1):.1f}" if tou_expansion_f else "",
     )
+    band = ComfortBand(floor=floor, ceiling=ceiling, active=active, reason=reason, context=context)
+    if tou_peak.adjusts:
+        # Issue #1984 (part B): a "Lower" high-cost period, after the widening (Away / Vacation are left as widened).
+        band = apply_tou_peak(
+            band, tou_peak, day_mode=classification.hvac_mode, occupancy_mode=occupancy_mode, config=config
+        )
     # Issue #1983: the lowest / highest safe temperatures the occupant set bound every band (a no-op when unset). Last,
     # after the TOU widening, so a widened Away / Vacation edge never passes them; the reason names the band as chosen.
-    return clamp_band_to_safety(
-        ComfortBand(floor=floor, ceiling=ceiling, active=active, reason=reason, context=context), config
-    )
+    return clamp_band_to_safety(band, config)
 
 
 def compute_pre_cool_target(config: dict, setback_modifier: float) -> float:
@@ -1489,11 +1563,15 @@ def resolve_active_band(
     tou_expansion_f: float = 0.0,
     stopped_early: bool = False,
     safety_hold: SafetyHold | None = None,
+    tou_peak: TouPeak = TOU_PEAK_NONE,
 ) -> ComfortBand:
     """The comfort band the thermostat is armed with right now (Issue #1080).
 
     ``safety_hold`` (Issue #1985): the edges held at the safety limits (``AutomationEngine.safety_hold_now``),
     forwarded to ``select_comfort_band``; None for a band without one.
+
+    ``tou_peak`` (Issue #1984, part B): the high-cost period and its "during the period" choice; applied only when it
+    covers ``now`` (``TouPeak.covers``), so a reader asking about another instant never gets a period it is outside.
 
     ``stopped_early`` (Issue #1775, phase 4b): the radiator / underfloor primary has already lowered the heating
     setpoint ahead of bedtime (``AutomationEngine.stop_early_active``), so the sleep band is what is armed.
@@ -1513,6 +1591,7 @@ def resolve_active_band(
         aggressive_savings=bool(config.get("aggressive_savings", False)),
         tou_expansion_f=tou_expansion_f,
         safety_hold=safety_hold,
+        tou_peak=tou_peak if tou_peak.covers(now) else TOU_PEAK_NONE,
     )
 
 
@@ -1521,6 +1600,7 @@ def band_resolver_for(
     config: dict,
     stopped_early_until: Callable[[], datetime | None] | None = None,
     hold_at: Callable[[datetime, str], SafetyHold | None] | None = None,
+    peak_at: Callable[[datetime], TouPeak] | None = None,
 ) -> Callable[[datetime, str], ComfortBand]:
     """``(instant, occupancy_mode) -> ComfortBand`` for the operation timeline (Issue #1230 R3a).
 
@@ -1533,10 +1613,14 @@ def band_resolver_for(
 
     ``hold_at`` (Issue #1985): ``(instant, occupancy_mode) -> SafetyHold | None``
     (``AutomationEngine.planned_safety_hold``), so Away and Vacation spans show the band held at the safety limits.
+
+    ``peak_at`` (Issue #1984, part B): the high-cost period in force at an instant (``scheduler.peak_at`` over the
+    schedules that apply), so the plan and the chart show a Lower period's band for exactly its hours.
     """
 
     def _band(at: datetime, occupancy_mode: str) -> ComfortBand:
         until = stopped_early_until() if stopped_early_until is not None else None
+        peak = peak_at(at) if peak_at is not None else TOU_PEAK_NONE
         return select_comfort_band(
             classification,
             config,
@@ -1544,6 +1628,7 @@ def band_resolver_for(
             in_sleep_window=(until is not None and at < until) or _in_sleep_window(at, config),
             aggressive_savings=bool(config.get("aggressive_savings", False)),
             safety_hold=hold_at(at, occupancy_mode) if hold_at is not None else None,
+            tou_peak=peak if peak.covers(at) else TOU_PEAK_NONE,
         )
 
     return _band
@@ -1609,6 +1694,7 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
             tou_expansion_f=(ae._active_tou_av_window().expansion_f if ae is not None else 0.0),
             stopped_early=ae is not None and ae.stop_early_active(now) is True,
             safety_hold=_engine_safety_hold(ae, now),  # Issue #1985
+            tou_peak=ae._active_tou_peak(now) if ae is not None else TOU_PEAK_NONE,  # Issue #1984
         )
         # Issue #1371: a held overnight pre-cool is what the thermostat is armed with, so the status API and the
         # threshold sensors quote it (the same substitution apply_classification() makes).
@@ -1719,6 +1805,8 @@ def hold_band_label_msg(band: ComfortBand, occupancy_mode: str) -> i18n.Msg:
     ctx = getattr(band, "context", "")
     if ctx == BAND_CONTEXT_SAFETY_HOLD:
         return i18n.Msg("status.hold.band_safety")  # Issue #1985
+    if ctx == BAND_CONTEXT_TOU_PEAK_LOWER:
+        return i18n.Msg("status.hold.band_tou_peak")  # Issue #1984: the band lowered for a high-cost period
     if ctx == BAND_CONTEXT_VACATION or (ctx == BAND_CONTEXT_TOU_EXPANSION and occupancy_mode == OCCUPANCY_VACATION):
         return i18n.Msg("status.hold.band_vacation")
     if ctx in (BAND_CONTEXT_AWAY, BAND_CONTEXT_TOU_EXPANSION):
@@ -3868,6 +3956,13 @@ class AutomationEngine:
     def _active_tou_av_window(self) -> TouAvWindow:
         """The active Away/Vacation TOU window (Issue #899), as passed in for this decision (Issue #1443)."""
         return self._facts(dt_util.now()).tou_av
+
+    def _active_tou_peak(self, at: datetime | None = None) -> TouPeak:
+        """The high-cost period in force and its "during the period" choice (Issue #1984, part B), as passed in for
+        this decision (Issue #1443); ``TOU_PEAK_NONE`` outside it, or when ``at`` (default now) is outside it."""
+        now = dt_util.now()
+        peak = getattr(self._facts(now), "tou_peak", TOU_PEAK_NONE)
+        return peak if isinstance(peak, TouPeak) and peak.covers(at or now) else TOU_PEAK_NONE
 
     # ------------------------------------------------------------------
     # Issue #1443: engine-owned state the coordinator reports into. The coordinator decides WHEN (an observation or a
@@ -6936,6 +7031,7 @@ class AutomationEngine:
                 occupancy_mode=self._occupancy_mode,
                 in_sleep_window=self.stop_early_active(dt_util.now()) or _in_sleep_window(dt_util.now(), self.config),
                 aggressive_savings=bool(self.config.get("aggressive_savings", False)),
+                tou_peak=self._active_tou_peak(),  # Issue #1984: a "Lower" high-cost period in force
             )
             # Issue #1371: an overnight pre-cool in force is kept, not overwritten by the plain sleep band.
             _held = self._hold_pre_cool_band(_band)
@@ -10358,6 +10454,7 @@ class AutomationEngine:
                 now=wake_dt - timedelta(minutes=1),
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
                 safety_hold=_engine_safety_hold(self, wake_dt - timedelta(minutes=1)),
+                tou_peak=self._active_tou_peak(wake_dt - timedelta(minutes=1)),
             )
         except Exception:  # noqa: BLE001 - a read for the comfort detectors must never break the update cycle
             _LOGGER.debug("Pre-wake band unavailable", exc_info=True)
@@ -10765,6 +10862,7 @@ class AutomationEngine:
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
                 stopped_early=self.stop_early_active(dt_util.now()) is True,
                 safety_hold=_engine_safety_hold(self),  # Issue #1985: the edges held at the safety limits
+                tou_peak=self._active_tou_peak(),  # Issue #1984: a restore goes to the period's band
             )
             held = self._hold_pre_cool_band(band)
             band = held if isinstance(held, ComfortBand) else band
@@ -15985,6 +16083,7 @@ class AutomationEngine:
             occupancy_mode=self._occupancy_mode,
             in_sleep_window=True,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
+            tou_peak=self._active_tou_peak(),  # Issue #1984: bedtime inside a "Lower" high-cost period
         )
 
         # Issue #498: bedtime no longer decides for itself whether nat-vent/WHF "can still
@@ -16464,6 +16563,7 @@ class AutomationEngine:
             occupancy_mode=self._occupancy_mode,
             in_sleep_window=False,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
+            tou_peak=self._active_tou_peak(),  # Issue #1984: wake-up inside a "Lower" high-cost period
         )
         # Issue #591 (found via further investigation of wakeup_preserves_whf_manual_override):
         # handle_morning_wakeup() itself is reachable from multiple overlapping trigger paths,

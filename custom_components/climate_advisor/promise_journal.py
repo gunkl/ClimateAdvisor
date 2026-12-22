@@ -102,6 +102,10 @@ class Reading:
     # Issue #1545: True while a fireplace burns and heating is held at the Away range (someone home). P7 does not judge
     # comfort then, as for Away (the fire warms the house; the hold is the occupant's choice). None = unknown.
     fireplace_hold: bool | None = None
+    # Issue #1984 (part B): True while a high-cost period whose schedule says Lower holds the house below (above) the
+    # comfort range at home. P7 does not judge comfort then, as for the fireplace hold: the savings are the occupant's
+    # choice, and the lowered band never passes the lowest / highest safe temperature. None = unknown.
+    tou_peak_adjusted: bool | None = None
     # Issue #1546: with a second thermostat, what the zone's equipment does (cooling if any source cools, else heating
     # if any heats, else the lead's report; ``AutomationEngine.zone_hvac_action``). Only the AC / whole-house-fan mutex
     # (P2) reads it; every other check keeps the lead's ``hvac_action`` / mode / setpoint. None (one thermostat): P2
@@ -543,6 +547,7 @@ class PromiseJournal:
             or last.serves_heat != new.serves_heat
             or last.serves_cool != new.serves_cool
             or last.fireplace_hold != new.fireplace_hold
+            or last.tou_peak_adjusted != new.tou_peak_adjusted
             or (last.indoor_f is None) != (new.indoor_f is None)
         ):
             return True

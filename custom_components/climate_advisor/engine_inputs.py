@@ -59,6 +59,48 @@ class TouAvWindow:
 
 TOU_AV_INACTIVE = TouAvWindow()
 
+# Issue #1984 (part B): what a time-of-use schedule does DURING its high-cost period (``Schedule.during_period``).
+# "normal" = the band as usual (every schedule saved before this existed); "lower" = heating lowered (cooling raised)
+# by the schedule's "Lower by" amount, never past the lowest (highest) safe temperature. Part C adds "off".
+DURING_NORMAL = "normal"
+DURING_LOWER = "lower"
+
+
+@dataclass(frozen=True)
+class TouPeak:
+    """The high-cost period in force and what its schedule does during it (Issue #1984, part B).
+
+    ``TOU_PEAK_NONE`` outside a period, or inside one whose schedule says Normal (nothing changes). ``start`` /
+    ``end`` are the period's own instants: a reader asked about another instant applies the peak only inside them
+    (``covers``). ``lower_by_f`` is the schedule's "Lower by" amount (a °F difference).
+    """
+
+    during: str = DURING_NORMAL
+    schedule_id: str | None = None
+    start: datetime | None = None
+    end: datetime | None = None
+    lower_by_f: float = 0.0
+
+    @property
+    def adjusts(self) -> bool:
+        """True when the period changes the band (any choice but Normal)."""
+        return self.during != DURING_NORMAL
+
+    def covers(self, at: datetime | None) -> bool:
+        """The peak adjusts the band at ``at``: a non-Normal choice and ``start <= at < end`` (unknown edges or
+        instant: True, the caller already asked about the instant it was built for)."""
+        if not self.adjusts:
+            return False
+        if at is None or self.start is None or self.end is None:
+            return True
+        try:
+            return self.start <= at < self.end
+        except TypeError:  # naive vs aware: not the same clock
+            return False
+
+
+TOU_PEAK_NONE = TouPeak()
+
 
 def _parse_forecast_dt(dt_str: str | None) -> datetime | None:
     """Parse an ISO 8601 forecast datetime string; return None on failure."""
@@ -153,6 +195,7 @@ class EngineFacts:
     outdoor_today_peak: float | None = None  # today's observed outdoor peak so far, #540
     outdoor_today_sample_count: int = 0
     tou_av: TouAvWindow = TOU_AV_INACTIVE  # the active Away/Vacation TOU window, #899
+    tou_peak: TouPeak = TOU_PEAK_NONE  # the high-cost period in force and its "during the period" choice, #1984
     # Issue #1690 (#1507 H0): the filtered dew points (humidity_facts: same-device pairing, glitch / freshness / unit
     # checks, 15-minute median) and the names of the humid latches that are on. None / empty = unknown = today's
     # behaviour. No decision reads them yet (the #1507 wave-2/3 rules will).
@@ -178,6 +221,7 @@ def build_engine_facts(
     outdoor_history: list[tuple[str, float]] | None,
     tou_av: TouAvWindow | None,
     outdoor_today: tuple[float | None, int] | None = None,
+    tou_peak: TouPeak | None = None,
     indoor_dew_point_f: float | None = None,
     outdoor_dew_point_f: float | None = None,
     humid_latches: frozenset[str] | None = None,
@@ -206,6 +250,7 @@ def build_engine_facts(
         outdoor_today_peak=peak,
         outdoor_today_sample_count=count,
         tou_av=tou_av if isinstance(tou_av, TouAvWindow) else TOU_AV_INACTIVE,
+        tou_peak=tou_peak if isinstance(tou_peak, TouPeak) else TOU_PEAK_NONE,
         indoor_dew_point_f=indoor_dew_point_f,
         outdoor_dew_point_f=outdoor_dew_point_f,
         humid_latches=frozenset(humid_latches or ()),
@@ -238,6 +283,7 @@ class StaticEngineInputs:
     today_peak: float | None = None
     today_sample_count: int = 0
     tou_av: TouAvWindow = TOU_AV_INACTIVE
+    tou_peak: TouPeak = TOU_PEAK_NONE  # Issue #1984
     indoor_f: float | None = None
     humidity: float | None = None
     outdoor_f: float | None = None
@@ -251,6 +297,7 @@ class StaticEngineInputs:
             hourly_forecast=self.hourly_forecast,
             outdoor_history=None,
             tou_av=self.tou_av,
+            tou_peak=self.tou_peak,
             outdoor_today=(self.today_peak, self.today_sample_count),
             indoor_dew_point_f=dew_point_f(self.indoor_f, self.humidity),
             outdoor_dew_point_f=dew_point_f(self.outdoor_f, self.outdoor_humidity),

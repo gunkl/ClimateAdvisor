@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Off on vacation",
   "settings.enum.away_strategy_second.off_vacation": "Off on vacation",
   "settings.enum.away_strategy_main.off_away_vacation": "Off when away or on vacation",
-  "settings.enum.away_strategy_second.off_away_vacation": "Off when away or on vacation"
+  "settings.enum.away_strategy_second.off_away_vacation": "Off when away or on vacation",
+  "settings.tou_during_period": "During the period",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Lower",
+  "settings.tou_lower_by": "Lower by"
 }

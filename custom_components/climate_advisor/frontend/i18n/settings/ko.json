@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "휴가 중 꺼짐",
   "settings.enum.away_strategy_second.off_vacation": "휴가 중 꺼짐",
   "settings.enum.away_strategy_main.off_away_vacation": "외출·휴가 중 꺼짐",
-  "settings.enum.away_strategy_second.off_away_vacation": "외출·휴가 중 꺼짐"
+  "settings.enum.away_strategy_second.off_away_vacation": "외출·휴가 중 꺼짐",
+  "settings.tou_during_period": "기간 중 동작",
+  "settings.tou_during.normal": "보통",
+  "settings.tou_during.lower": "낮춤",
+  "settings.tou_lower_by": "낮출 폭"
 }

@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Arrêt en vacances",
   "settings.enum.away_strategy_second.off_vacation": "Arrêt en vacances",
   "settings.enum.away_strategy_main.off_away_vacation": "Arrêt en absence ou en vacances",
-  "settings.enum.away_strategy_second.off_away_vacation": "Arrêt en absence ou en vacances"
+  "settings.enum.away_strategy_second.off_away_vacation": "Arrêt en absence ou en vacances",
+  "settings.tou_during_period": "Pendant la période",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Réduit",
+  "settings.tou_lower_by": "Réduire de"
 }

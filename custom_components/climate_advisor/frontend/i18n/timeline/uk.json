@@ -191,5 +191,17 @@
   "timeline.step_short.natvent_start.predicted_idle": "Тримає охолодження через вікна напоготові й запустить {fan}, коли {room} досягне {on}.",
   "timeline.next_automation.natvent_start.predicted_idle": "Природна вентиляція (вентилятор запуститься при {temp})",
   "timeline.room.bedroom": "спальня",
-  "timeline.room.house": "будинок"
+  "timeline.room.house": "будинок",
+  "timeline.next_automation.tou_peak_start.heat": "Початок високого тарифу — опалення знижено до {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "Початок високого тарифу — охолодження піднято до {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "Кінець високого тарифу — опалення знову {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "Кінець високого тарифу — охолодження знову {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}: Години пік: знижує опалення до {edge} (до {end}).",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "Години пік: знижує опалення до {edge} (до {end}).",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}: Години пік: піднімає охолодження до {edge} (до {end}).",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "Години пік: піднімає охолодження до {edge} (до {end}).",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: Години пік закінчуються: повертає опалення до {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "Години пік закінчуються: повертає опалення до {edge}.",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: Години пік закінчуються: повертає охолодження до {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "Години пік закінчуються: повертає охолодження до {edge}."
 }

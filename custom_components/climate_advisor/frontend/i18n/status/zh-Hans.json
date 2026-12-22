@@ -300,5 +300,7 @@
   "status.hold.safety_both": "家中无人期间，保持在安全温度 {range}",
   "status.hold.safety_both_lc": "家中无人期间，保持在安全温度 {range}",
   "status.hold.away_off_sources_lc": "家中无人期间 {sources} 关闭；{others} 保持{label} {range}",
-  "status.auto.away_off_outage": "{source} 无响应 — {other} 设为离家时关闭，仅当室温{side, select, heat {低于 {low}} cool {高于 {high}} other {低于 {low} 或高于 {high}}}时才启动"
+  "status.auto.away_off_outage": "{source} 无响应 — {other} 设为离家时关闭，仅当室温{side, select, heat {低于 {low}} cool {高于 {high}} other {低于 {low} 或高于 {high}}}时才启动",
+  "status.hold.band_tou_peak": "高价时段范围",
+  "status.auto.tou_high_cost_lower": "高价时段进行中{ends} — {mode, select, cool {制冷调高到 {temp}} other {供暖调低到 {temp}}}"
 }

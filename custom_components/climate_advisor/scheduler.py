@@ -26,7 +26,9 @@ went to the comfort-band edge. Occupants with a high-cost period asked to pre-he
 a morning and an evening period can differ. A schedule may now carry ``preheat_max`` ("Pre-heat no higher than") and
 ``precool_min`` ("Pre-cool no lower than"): absolute temperatures in °F, blank = no limit (the #786 behaviour, byte
 for byte). They only ever LIMIT the bank (``cap_bank_target()``); the bank never goes past the comfort-band edge. The
-same schedule record is where the "during the period" choice and its "lower by" amount go next (#1984 part B).
+same record carries what happens DURING the period (#1984 part B): ``during_period`` Normal (default) or Lower, and
+its ``lower_by_f`` amount (a °F difference, default 4 °F). ``peak_at()`` reads them for the instant asked; the band
+itself is lowered by ``automation.apply_tou_peak()``, never past the lowest safe temperature.
 
 **Coast phase needs no code here (or anywhere) — confirmed, not assumed** (Issue #786
 plan prerequisite check, ``tests/test_tou_precondition.py``): ``automation.py``'s
@@ -66,9 +68,13 @@ from .const import (
     DEFAULT_SETBACK_COOL,
     DEFAULT_SETBACK_HEAT,
     OCCUPANCY_VACATION,
+    TOU_LOWER_BY_DEFAULT_F,
+    TOU_LOWER_BY_MAX_F,
+    TOU_LOWER_BY_MIN_F,
     TOU_SETBACK_PRECOND_MAX_DELTA_F,
     is_unavailable_state,
 )
+from .engine_inputs import DURING_LOWER, DURING_NORMAL, TOU_PEAK_NONE, TouPeak
 from .nat_vent_gate import resolve_comfort_cool, resolve_comfort_heat
 from .own_write_echo import resolve_step
 from .setpoint_combinations import vacation_edges
@@ -92,6 +98,14 @@ APPLIES_TO_HEAT = "heat"
 APPLIES_TO_VALUES = (APPLIES_TO_BOTH, APPLIES_TO_COOL, APPLIES_TO_HEAT)
 # Issue #1565: the domains a schedule's enable entity may come from (on = the schedule applies).
 CONDITION_ENTITY_DOMAINS = ("binary_sensor", "input_boolean", "switch")
+
+# Issue #1984 (part B): what a schedule does during its high-cost period (``Schedule.during_period``). The form offers
+# these; a stored value this build does not know (a later build's choice, after a downgrade) reads as Normal.
+DURING_PERIOD_VALUES: tuple[str, ...] = (DURING_NORMAL, DURING_LOWER)
+# "Lower by" (a °F difference): how far a Lower period lowers heating (raises cooling). Default 4 °F (2.2 °C).
+LOWER_BY_DEFAULT_F = TOU_LOWER_BY_DEFAULT_F
+LOWER_BY_MIN_F = TOU_LOWER_BY_MIN_F
+LOWER_BY_MAX_F = TOU_LOWER_BY_MAX_F
 
 # Issue #1984: the schedule editor's limit warnings (strings.json options.error.<key>).
 WARN_PREHEAT_LIMIT_LOW = "tou_preheat_limit_low"
@@ -142,6 +156,11 @@ class Schedule:
     # whatever the zone's unit, like every setpoint). None = no limit: the bank goes to the comfort-band edge.
     preheat_max: float | None = None
     precool_min: float | None = None
+    # Issue #1984 (part B): what happens DURING the high-cost period -- DURING_NORMAL (the band as usual) or
+    # DURING_LOWER (heating lowered / cooling raised by ``lower_by_f``, never past the lowest / highest safe
+    # temperature). ``lower_by_f`` is a °F difference, used only by Lower.
+    during_period: str = DURING_NORMAL
+    lower_by_f: float = LOWER_BY_DEFAULT_F
 
 
 # Issue #1984: the schedule fields that are absolute temperatures (°F stored, shown in the zone's unit).
@@ -155,6 +174,8 @@ SCHEDULE_OPTIONAL_DEFAULTS: dict[str, Any] = {
     "condition_entity": None,
     "preheat_max": None,
     "precool_min": None,
+    "during_period": DURING_NORMAL,
+    "lower_by_f": LOWER_BY_DEFAULT_F,
 }
 SCHEDULE_REQUIRED_FIELDS: tuple[str, ...] = tuple(f for f in SCHEDULE_FIELDS if f not in SCHEDULE_OPTIONAL_DEFAULTS)
 
@@ -184,6 +205,14 @@ def schedule_from_dict(raw: Any) -> Schedule | None:
     values["condition_entity"] = entity if isinstance(entity, str) and entity else None
     for key in SCHEDULE_TEMP_FIELDS:
         values[key] = _limit_value(values.get(key))  # Issue #1984: anything but a finite number = no limit
+    # Issue #1984 (part B): an unknown choice is Normal (nothing changes); "Lower by" outside its range is clamped
+    # into it, and an unreadable one is the default.
+    if values.get("during_period") not in DURING_PERIOD_VALUES:
+        values["during_period"] = DURING_NORMAL
+    lower_by = _limit_value(values.get("lower_by_f"))
+    values["lower_by_f"] = (
+        LOWER_BY_DEFAULT_F if lower_by is None else min(LOWER_BY_MAX_F, max(LOWER_BY_MIN_F, float(lower_by)))
+    )
     return Schedule(**values)
 
 
@@ -517,6 +546,76 @@ def resolve_active_schedules(schedules: list[Schedule], now: datetime) -> Schedu
         active_schedule_ids=tuple(s.id for s in active),
         schedule_end=_schedule_end_datetime(winner, now),
     )
+
+
+def _occurrences(schedule: Schedule, now: datetime, horizon: timedelta) -> list[tuple[datetime, datetime]]:
+    """``(start, end)`` of each window of ``schedule`` that is under way at ``now`` or starts before ``now + horizon``
+    (Issue #1984). Civil time, midnight-safe: a window belongs to the weekday it starts on, as in
+    ``is_schedule_active_at``."""
+    if not schedule.days:
+        return []
+    start_h = _parse_hhmm(schedule.start)
+    hour, minute = int(start_h), round((start_h - int(start_h)) * 60)
+    duration = timedelta(hours=_schedule_duration_hours(schedule))
+    out: list[tuple[datetime, datetime]] = []
+    days = 2 + int(horizon.total_seconds() // 86400)
+    for offset in range(-1, days + 1):
+        start = datetime.combine((now + timedelta(days=offset)).date(), dt_time(hour, minute), tzinfo=now.tzinfo)
+        if not _days_match(schedule.days, _weekday_abbrev(start)):
+            continue
+        end = start + duration
+        if end > now and start < now + horizon:
+            out.append((start, end))
+    return out
+
+
+def peak_at(schedules: Iterable[Schedule], at: datetime) -> TouPeak:
+    """The high-cost period in force at ``at`` and what its schedule does during it (Issue #1984, part B).
+
+    The winner is the first ``high`` schedule covering ``at`` (the list order, as ``resolve_active_schedules``), among
+    the schedules that apply (the caller passes ``filter_schedules().kept``, so a skipped schedule never adjusts
+    anything). ``TOU_PEAK_NONE`` when none covers ``at`` or the winner says Normal.
+    """
+    for schedule in schedules:
+        if schedule.cost_tag != COST_TAG_HIGH or not is_schedule_active_at(schedule, at):
+            continue
+        if schedule.during_period == DURING_NORMAL:
+            return TOU_PEAK_NONE
+        end = _schedule_end_datetime(schedule, at)
+        start = end - timedelta(hours=_schedule_duration_hours(schedule))
+        return TouPeak(
+            during=schedule.during_period,
+            schedule_id=schedule.id,
+            start=start,
+            end=end,
+            lower_by_f=float(schedule.lower_by_f),
+        )
+    return TOU_PEAK_NONE
+
+
+def peak_windows(schedules: Iterable[Schedule], now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
+    """The non-Normal high-cost periods under way at ``now`` or starting within ``horizon``, in time order (Issue
+    #1984): what the plan and the chart draw. A window whose start is won by another schedule is left out."""
+    kept = list(schedules)
+    found: list[TouPeak] = []
+    for schedule in kept:
+        if schedule.cost_tag != COST_TAG_HIGH or schedule.during_period == DURING_NORMAL:
+            continue
+        for start, _end in _occurrences(schedule, now, horizon):
+            peak = peak_at(kept, max(start, now))
+            if peak.schedule_id == schedule.id and peak not in found:
+                found.append(peak)
+    return tuple(sorted(found, key=lambda p: p.start or now))
+
+
+def peak_edges(schedules: Iterable[Schedule], now: datetime, horizon: timedelta) -> tuple[datetime, ...]:
+    """Every future start and end of a ``high`` window within ``horizon`` -- the instants at which the period's band
+    can change (Issue #1984: the precise edge timer). Empty when no schedule has a non-Normal choice."""
+    kept = [s for s in schedules if s.cost_tag == COST_TAG_HIGH]
+    if not any(s.during_period != DURING_NORMAL for s in kept):
+        return ()
+    edges = {t for s in kept for occ in _occurrences(s, now, horizon) for t in occ if now < t <= now + horizon}
+    return tuple(sorted(edges))
 
 
 def _next_start_within(schedule: Schedule, now: datetime, lookahead: timedelta) -> datetime | None:

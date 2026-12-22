@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "Spento in vacanza",
   "settings.enum.away_strategy_second.off_vacation": "Spento in vacanza",
   "settings.enum.away_strategy_main.off_away_vacation": "Spento in assenza o vacanza",
-  "settings.enum.away_strategy_second.off_away_vacation": "Spento in assenza o vacanza"
+  "settings.enum.away_strategy_second.off_away_vacation": "Spento in assenza o vacanza",
+  "settings.tou_during_period": "Durante il periodo",
+  "settings.tou_during.normal": "Normale",
+  "settings.tou_during.lower": "Abbassa",
+  "settings.tou_lower_by": "Abbassa di"
 }

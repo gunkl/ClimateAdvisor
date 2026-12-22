@@ -616,5 +616,6 @@
   "activity.heat_source_hold_lifted": "بدأ {other} رغم الإيقاف{why, select, low { (الغرفة {room}، دون {limit})} high { (الغرفة {room}، فوق {limit})} other {}}",
   "activity.occupancy_setback_sources_off": "{label}؛ {sources, select, main {منظم الحرارة الرئيسي} second {منظم الحرارة الإضافي} other {كلا منظمي الحرارة}} متوقف",
   "activity.occupancy_setback_safety_hold": "{band}، مثبت على درجات الحرارة الآمنة",
-  "activity.reason_band_safety_hold": "نطاق درجات الحرارة الآمنة [{floor}/{ceiling}] (لا أحد في المنزل، النشط={active})"
+  "activity.reason_band_safety_hold": "نطاق درجات الحرارة الآمنة [{floor}/{ceiling}] (لا أحد في المنزل، النشط={active})",
+  "activity.reason_tou_peak_lower": "فترة الذروة: {mode, select, cool {رفع التبريد} other {خفض التدفئة}} بمقدار {by} [{floor}/{ceiling}]"
 }

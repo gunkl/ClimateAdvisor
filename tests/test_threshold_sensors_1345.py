@@ -301,4 +301,17 @@ class TestSymmetry:
             safety_hold=SafetyHold(heat=True, cool=True),
         )
         seen.add(held.context)
+        # Issue #1984 (part B): a "Lower" high-cost period at home labels its band tou_peak_lower.
+        from custom_components.climate_advisor.engine_inputs import DURING_LOWER, TouPeak  # noqa: PLC0415
+
+        band = select_comfort_band(
+            c,
+            _CONFIG,
+            occupancy_mode="home",
+            in_sleep_window=False,
+            aggressive_savings=False,
+            tou_peak=TouPeak(during=DURING_LOWER, schedule_id="s", lower_by_f=4.0),
+        )
+        assert band.context in BAND_CONTEXTS, band
+        seen.add(band.context)
         assert seen == set(BAND_CONTEXTS)

@@ -300,5 +300,7 @@
   "status.hold.safety_both": "誰もいない間、安全温度 {range} に保っています",
   "status.hold.safety_both_lc": "誰もいない間、安全温度 {range} に保っています",
   "status.hold.away_off_sources_lc": "誰もいない間は {sources} をオフ、{others} が{label} {range} を保ちます",
-  "status.auto.away_off_outage": "{source} が応答しません — {other} は不在中オフに設定されており、室温が {side, select, heat {{low} を下回らない} cool {{high} を上回らない} other {{low} を下回るか {high} を上回らない}} になった場合にのみ起動します"
+  "status.auto.away_off_outage": "{source} が応答しません — {other} は不在中オフに設定されており、室温が {side, select, heat {{low} を下回らない} cool {{high} を上回らない} other {{low} を下回るか {high} を上回らない}} になった場合にのみ起動します",
+  "status.hold.band_tou_peak": "高料金時間帯の範囲",
+  "status.auto.tou_high_cost_lower": "高料金時間帯{ends} — {mode, select, cool {冷房を{temp}に上げています} other {暖房を{temp}に下げています}}"
 }

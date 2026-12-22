@@ -392,5 +392,9 @@
   "settings.enum.away_strategy_main.off_vacation": "إيقاف في العطلة",
   "settings.enum.away_strategy_second.off_vacation": "إيقاف في العطلة",
   "settings.enum.away_strategy_main.off_away_vacation": "إيقاف عند الغياب أو العطلة",
-  "settings.enum.away_strategy_second.off_away_vacation": "إيقاف عند الغياب أو العطلة"
+  "settings.enum.away_strategy_second.off_away_vacation": "إيقاف عند الغياب أو العطلة",
+  "settings.tou_during_period": "خلال الفترة",
+  "settings.tou_during.normal": "عادي",
+  "settings.tou_during.lower": "خفض",
+  "settings.tou_lower_by": "الخفض بمقدار"
 }

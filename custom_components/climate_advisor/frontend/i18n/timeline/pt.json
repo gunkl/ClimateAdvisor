@@ -191,5 +191,17 @@
   "timeline.step_short.natvent_start.predicted_idle": "Mantém o arrefecimento pelas janelas pronto e liga a {fan} quando {room} chega a {on}.",
   "timeline.next_automation.natvent_start.predicted_idle": "Ventilação natural (a ventoinha arranca a {temp})",
   "timeline.room.bedroom": "o quarto",
-  "timeline.room.house": "a casa"
+  "timeline.room.house": "a casa",
+  "timeline.next_automation.tou_peak_start.heat": "Começa a tarifa alta — aquecimento baixado para {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "Começa a tarifa alta — arrefecimento subido para {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "Termina a tarifa alta — aquecimento de volta a {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "Termina a tarifa alta — arrefecimento de volta a {temp}",
+  "timeline.step.setpoint_change.tou_peak_heat_start": "{t}: Horas de ponta: baixa o aquecimento para {edge} até às {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_start": "Horas de ponta: baixa o aquecimento para {edge} até às {end}.",
+  "timeline.step.setpoint_change.tou_peak_cool_start": "{t}: Horas de ponta: sobe o arrefecimento para {edge} até às {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_start": "Horas de ponta: sobe o arrefecimento para {edge} até às {end}.",
+  "timeline.step.setpoint_change.tou_peak_heat_end": "{t}: As horas de ponta terminam: volta a pôr o aquecimento em {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_heat_end": "As horas de ponta terminam: volta a pôr o aquecimento em {edge}.",
+  "timeline.step.setpoint_change.tou_peak_cool_end": "{t}: As horas de ponta terminam: volta a pôr o arrefecimento em {edge}.",
+  "timeline.step_short.setpoint_change.tou_peak_cool_end": "As horas de ponta terminam: volta a pôr o arrefecimento em {edge}."
 }

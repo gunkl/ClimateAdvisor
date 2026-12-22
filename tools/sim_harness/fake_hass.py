@@ -561,6 +561,10 @@ class _FakeServices:
             return
 
         existing = self._states.get(entity_id)
+        if domain == "climate" and existing is not None and existing.state in ("unavailable", "unknown"):
+            # Issue #1983: real Home Assistant skips an entity that is not available in a service call (no error,
+            # nothing changes), so a command to an offline thermostat is dropped.
+            return
         old_mode = existing.state if existing is not None else None
         state_str = existing.state if existing is not None else "off"
         attrs = dict(existing.attributes) if existing is not None else {}

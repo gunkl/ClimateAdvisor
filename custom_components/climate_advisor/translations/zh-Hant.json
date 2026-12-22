@@ -218,6 +218,7 @@
           "second_climate_entity": "第二個恆溫器",
           "second_heating_system": "第二個恆溫器的供暖系統",
           "heat_source": "熱源",
+          "backup_takeover_delay_seconds": "備用接手延遲",
           "zone_name": "區域名稱"
         },
         "data_description": {
@@ -229,6 +230,7 @@
           "second_climate_entity": "為同一空間供暖或製冷的另一個恆溫器，例如帶暖氣片的鍋爐旁邊的熱泵分離式冷氣。設定後，Climate Advisor 會新增熱源選擇器，用來選擇由哪一個運轉。只有一個恆溫器時請留空。",
           "second_heating_system": "第二個恆溫器用什麼供暖。上方的供暖系統屬於主恆溫器。",
           "heat_source": "由哪個恆溫器供暖和製冷：主、第二個或兩者。你的自動化也可以透過熱源實體設定它。立即生效。",
+          "backup_takeover_delay_seconds": "正在使用的溫控器持續無回應這麼久後，另一台才接手，重新啟動後也一樣。短暫的 Wi-Fi 中斷不會改變任何事。立即生效。",
           "zone_name": "此區域在儀表板與裝置清單中顯示的名稱。重新命名不會變更實體 ID。"
         }
       },

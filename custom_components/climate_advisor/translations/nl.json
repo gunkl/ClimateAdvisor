@@ -218,6 +218,7 @@
           "second_climate_entity": "Tweede thermostaat",
           "second_heating_system": "Verwarmingssysteem van de tweede thermostaat",
           "heat_source": "Warmtebron",
+          "backup_takeover_delay_seconds": "Vertraging overname",
           "zone_name": "Zonenaam"
         },
         "data_description": {
@@ -229,6 +230,7 @@
           "second_climate_entity": "Een andere thermostaat die dezelfde ruimte verwarmt of koelt, bijvoorbeeld een split-warmtepomp naast een ketel met radiatoren. Climate Advisor voegt dan een keuze voor de warmtebron toe om te kiezen welke draait. Laat leeg bij één thermostaat.",
           "second_heating_system": "Waarmee de tweede thermostaat verwarmt. Het verwarmingssysteem hierboven hoort bij de hoofdthermostaat.",
           "heat_source": "Welke thermostaat verwarmt en koelt: Hoofd, Tweede of Beide. Je automatiseringen kunnen dit ook instellen met de entiteit Warmtebron. Geldt meteen.",
+          "backup_takeover_delay_seconds": "Hoe lang de gebruikte thermostaat niet moet reageren voordat de andere het overneemt, ook na een herstart. Een korte wifi-onderbreking verandert dan niets. Geldt meteen.",
           "zone_name": "De naam van deze zone in het dashboard en de apparatenlijst. Hernoemen verandert de entiteits-ID's niet."
         }
       },

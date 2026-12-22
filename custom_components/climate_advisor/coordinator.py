@@ -174,6 +174,7 @@ from .const import (
     COMPANION_SENSOR_REFRESH_SECONDS,
     CONF_AI_ENABLED,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_BACKUP_TAKEOVER_DELAY,
     CONF_BRIEFING_NOTIFICATIONS_ENABLED,
     CONF_COOL_POWER_KW,
     CONF_ENERGY_RATE,
@@ -224,6 +225,7 @@ from .const import (
     DAY_TYPE_MILD,
     DAY_TYPE_WARM,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
+    DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MODE,
@@ -270,8 +272,10 @@ from .const import (
     ISSUE_THERMOSTAT_RECALIBRATION,
     ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE,
     ISSUE_WEATHER_NO_FORECAST,
+    MAX_BACKUP_TAKEOVER_DELAY_SECONDS,
     MAX_PLAUSIBLE_OUTDOOR_F,
     MAX_WEATHER_BIAS_APPLY_F,
+    MIN_BACKUP_TAKEOVER_DELAY_SECONDS,
     MIN_PLAUSIBLE_OUTDOOR_F,
     MIN_WEATHER_BIAS_APPLY_F,
     NAT_VENT_CUTOFF_REASON_SUSTAIN_S,
@@ -619,9 +623,14 @@ from .setpoint_combinations import (
 )
 from .source_learning_store import SourceLearningStore
 from .source_router import (
-    SOURCE_FAILOVER_CONFIRM_S,
+    HEAT_SOURCE_BOTH,
+    HOLD_TAKEOVER,
+    MODE_OFF,
+    SourceHold,
     SourceRouter,
+    SourceView,
     normalize_heat_source,
+    order_for,
     second_source_of,
     source_running,
 )
@@ -1679,9 +1688,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
-        # Issue #1546: the pending failover confirmation and the sources whose take-over was already announced.
-        self._unsub_source_failover: Callable[[], None] | None = None
-        self._source_takeover_notified: set[str] = set()
+        # Issue #1546 / #1983: one pending takeover wait per source that stopped responding (and when it started),
+        # and the outage notices already sent per source (cleared when it is back).
+        self._source_failover_unsubs: dict[str, Callable[[], None]] = {}
+        self._source_failover_since: dict[str, datetime] = {}
+        self._source_outage_notices: dict[str, set[str]] = {}
         self._source_grace_timers: dict[str, Callable[[], None]] = {}
         self._resolved_sensors: list[str] = []
         # Restart-cause diagnostics (Issue #403): set True when a homeassistant.restart/stop
@@ -2994,7 +3005,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     async def _async_source_state_changed(self, event: Event) -> None:
         """A state change of either thermostat of a two-source zone (Issue #1546): the source in use gets today's
-        handling (``_async_thermostat_changed``), the other one ``_async_other_source_changed``; then availability."""
+        handling (``_async_thermostat_changed``), the other one ``_async_other_source_changed``; then availability.
+
+        Issue #1983: a source that stopped responding (or is back) changes the takeover holds FIRST, before any handler
+        of this change can send a command, so a command sent during the wait never lands on the backup."""
+        ended = self._note_source_availability(event)
         entity = event.data.get("entity_id")
         if entity == self.automation_engine.climate_entity:
             await self._async_thermostat_changed(event)
@@ -3009,7 +3024,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             and old_state.state != new_state.state
         ):
             router.note_shown_mode(str(entity))  # Issue #1862: only the first mode change after a write is its echo
-        await self._async_source_availability_changed(event)
+        await self._async_source_availability_changed(event, ended=ended)
         self._source_observe(dt_util.now(), tick=False)  # Issue #1546 (part 2): a run starting or ending on a source
 
     @_whf_safety_after_event(_whf_after_thermostat_event)
@@ -3118,60 +3133,271 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._zone_log_id(),
         )
 
-    async def _async_source_availability_changed(self, event: Event) -> None:
+    # ---- Issue #1983: the backup takeover (the strict wait) -------------------------------------------------------
+
+    def _backup_delay_s(self) -> float:
+        """The zone's backup takeover delay in seconds (``backup_takeover_delay_seconds``, 1-60 min, default 2 min)."""
+        raw = (getattr(self, "config", None) or {}).get(
+            CONF_BACKUP_TAKEOVER_DELAY, DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS
+        )
+        try:
+            value = float(raw)
+        except TypeError, ValueError:
+            return float(DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS)
+        if not math.isfinite(value) or value <= 0:
+            return float(DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS)
+        return min(max(value, float(MIN_BACKUP_TAKEOVER_DELAY_SECONDS)), float(MAX_BACKUP_TAKEOVER_DELAY_SECONDS))
+
+    @staticmethod
+    def _other_source(router: SourceRouter, entity: str) -> str:
+        """The zone's other thermostat."""
+        return router.second if entity == router.main else router.main
+
+    def _takeover_hold_for(self, missing: str) -> SourceHold | None:
+        """The takeover hold waiting for ``missing`` to come back, or None."""
+        router = self._source_router()
+        if router is None:
+            return None
+        hold = router.hold(self._other_source(router, missing), HOLD_TAKEOVER)
+        return hold if hold is not None and hold.stands_in_for == missing else None
+
+    def _hold_backup_for(self, missing: str, now: datetime, *, at_start: bool = False) -> bool:
+        """Hold the other thermostat while ``missing`` is out (Issue #1983), when it would stand in for it: the
+        selection is not Both, ``missing`` comes first in it and leads (or the job is not decided yet), and the other
+        one is not in use already (``at_start``: whoever the router made the lead from the live states). True when
+        held (new or kept)."""
+        router = self._source_router()
+        if router is None:
+            return False
+        selection = self.automation_engine.heat_source_selection()
+        other = self._other_source(router, missing)
+        if selection == HEAT_SOURCE_BOTH or order_for(selection, router.main, router.second)[0] != missing:
+            return False
+        if other in router.active:
+            return False
+        if not at_start and router.lead is not None and router.lead != missing and missing not in router.active:
+            return False
+        router.set_hold(SourceHold(other, HOLD_TAKEOVER, stands_in_for=missing, since=now))
+        return True
+
+    def _note_source_availability(self, event: Event) -> list[SourceHold]:
+        """Set or clear the takeover holds for a source that stopped responding or is back (Issue #1983). Synchronous,
+        so it runs before any handler of the same change can command. Returns the holds a return ended."""
+        router = self._source_router()
+        if router is None:
+            return []
+        entity = str(event.data.get("entity_id"))
+        if entity not in router.sources:
+            return []
+        old_state, new_state = event.data.get("old_state"), event.data.get("new_state")
+        was_ok = old_state is not None and not is_unavailable_state(old_state.state)
+        is_ok = new_state is not None and not is_unavailable_state(new_state.state)
+        if is_ok and not was_ok:
+            ended = router.clear_holds_for(entity)
+            self._cancel_source_failover(entity)
+            if ended:
+                _LOGGER.info(
+                    "Backup takeover: %s is responding again within the wait; %s stays off (zone=%s)",
+                    entity,
+                    ", ".join(h.entity for h in ended),
+                    self._zone_log_id(),
+                )
+            return ended
+        if was_ok and not is_ok:
+            router.note_views({entity: SourceView.from_state(entity, old_state)})  # the modes it last reported
+            self._hold_backup_for(entity, dt_util.now())
+        return []
+
+    async def _async_source_availability_changed(self, event: Event, *, ended: list[SourceHold] | None = None) -> None:
         """A source went unavailable or came back (Issue #1546). The source in use going unavailable is confirmed
-        after ``SOURCE_FAILOVER_CONFIRM_S`` (a short cloud blip is not a failure), then the other source takes over
-        and the user is told; a source coming back is routed to again at once."""
+        after the zone's backup takeover delay (a short cloud blip is not a failure), then the other source takes over
+        and the user is told; a source coming back is routed to again at once.
+
+        Issue #1983: while the wait runs the other source is held (``_note_source_availability``), so nothing starts
+        it early, whatever command is sent meanwhile; a source that reports for the first time (no earlier state) is
+        routed to only when it ended a hold."""
         new_state = event.data.get("new_state")
         old_state = event.data.get("old_state")
         entity = str(event.data.get("entity_id"))
         was_ok = old_state is not None and not is_unavailable_state(old_state.state)
         is_ok = new_state is not None and not is_unavailable_state(new_state.state)
-        if was_ok == is_ok or old_state is None:
+        if was_ok == is_ok:
             return
         if is_ok:
-            self._source_takeover_notified.discard(entity)
+            self._source_outage_notices.pop(entity, None)
+            if old_state is None and (not ended or self._startup_coalesce_active):
+                return  # a first report at start: the startup re-route decides
             await self._async_reroute_heat_sources(f"{entity} is available again")
+            return
+        if old_state is None:
+            return
+        delay = self._backup_delay_s()
+        if self._takeover_hold_for(entity) is not None:
+            _LOGGER.info(
+                "Backup takeover: %s stopped responding; the other thermostat stays off for %ds (zone=%s)",
+                entity,
+                int(delay),
+                self._zone_log_id(),
+            )
+            self._arm_source_failover(entity, delay)
             return
         if entity != self.automation_engine.climate_entity:
             await self._async_reroute_heat_sources(f"{entity} is unavailable")
             return
-        self._cancel_source_failover()
-        self._unsub_source_failover = _call_later(
-            self, SOURCE_FAILOVER_CONFIRM_S, self._zone_scoped(self._async_source_failover_check(entity))
+        self._arm_source_failover(entity, delay)
+
+    def _arm_source_failover(self, entity: str, seconds: float, *, since: datetime | None = None) -> None:
+        """(Re)start the takeover wait for ``entity``: the check runs in ``seconds``. ``since``: when the wait began
+        (default now; a delay change re-arms for the time left)."""
+        self._cancel_source_failover(entity)
+        self._source_failover_since[entity] = since or dt_util.now()
+        self._source_failover_unsubs[entity] = _call_later(
+            self, max(0.0, seconds), self._zone_scoped(self._async_source_failover_check(entity))
         )
 
+    def _arm_source_outages_at_start(self) -> None:
+        """At start (setup, restart, reload; Issue #1983): each source that is unavailable or has no state yet holds the
+        other one for the whole wait, from now, unless the other one already shows a heating/cooling mode (it is
+        already doing the job: it took over before the restart, or Both)."""
+        router = self._source_router()
+        if router is None:
+            return
+        now = dt_util.now()
+        for missing in router.sources:
+            state = self.hass.states.get(missing)
+            if state is not None and not is_unavailable_state(state.state):
+                continue
+            other_state = self.hass.states.get(self._other_source(router, missing))
+            if (
+                other_state is not None
+                and not is_unavailable_state(other_state.state)
+                and other_state.state != MODE_OFF
+            ):
+                continue
+            if not self._hold_backup_for(missing, now, at_start=True):
+                continue
+            if router.lead is not None:
+                # the router already planned from the live states (a read during setup): re-plan with the hold, so
+                # the missing source leads again; the other one is off or unavailable, so nothing is sent
+                engine = self.automation_engine
+                router.refresh(engine.heat_source_selection(), engine._source_views(router))
+            delay = self._backup_delay_s()
+            _LOGGER.info(
+                "Backup takeover: %s is not responding at start; the other thermostat stays off for %ds (zone=%s)",
+                missing,
+                int(delay),
+                self._zone_log_id(),
+            )
+            self._arm_source_failover(missing, delay, since=now)
+
     def _async_source_failover_check(self, entity: str) -> Callable[[Any], Any]:
-        """The confirmation timer's callback: still unavailable, so re-route and tell the user once per outage."""
+        """The wait's callback: still unavailable, so the other source takes over (re-route) and the user is told once
+        per outage."""
 
         async def _check(_now: Any) -> None:
-            self._unsub_source_failover = None
+            self._source_failover_unsubs.pop(entity, None)
+            self._source_failover_since.pop(entity, None)
             state = self.hass.states.get(entity)
             if state is not None and not is_unavailable_state(state.state):
                 return
-            changed = await self._async_reroute_heat_sources(f"{entity} is unavailable")
-            if not changed or entity in self._source_takeover_notified:
+            if self._takeover_hold_for(entity) is not None:
+                await self._async_authorize_takeover(entity, cause="wait_over")
                 return
-            self._source_takeover_notified.add(entity)
-            engine = self.automation_engine
-            self._notify_in_background(
-                i18n.Msg("notify.title.entity_unavailable"),
-                i18n.Msg(
-                    "notify.heat_source_takeover",
-                    source=engine._source_name(entity),
-                    other=engine._source_name(engine.climate_entity),
-                ),
-                "entity_health",
-            )
+            changed = await self._async_reroute_heat_sources(f"{entity} is unavailable")
+            if changed:
+                router = self._source_router()
+                if router is not None:
+                    self._notify_takeover_once(entity, self._other_source(router, entity))
 
         return _check
 
-    def _cancel_source_failover(self) -> None:
-        """Cancel a pending failover confirmation (also the unload sweep's entry)."""
-        unsub = getattr(self, "_unsub_source_failover", None)
-        self._unsub_source_failover = None
-        if unsub is not None:
-            unsub()
+    async def _async_authorize_takeover(self, missing: str, *, cause: str) -> None:
+        """The wait is over and ``missing`` is still out: release the hold and re-route, so the other thermostat takes
+        the job at the carried target; tell the user once (whether or not the re-route changed anything)."""
+        router = self._source_router()
+        if router is None:
+            return
+        other = self._other_source(router, missing)
+        router.clear_hold(other, HOLD_TAKEOVER)
+        _LOGGER.info(
+            "Backup takeover: %s still not responding after the wait; %s takes over (cause=%s, delay=%ds, zone=%s)",
+            missing,
+            other,
+            cause,
+            int(self._backup_delay_s()),
+            self._zone_log_id(),
+        )
+        await self._async_reroute_heat_sources(f"{missing} is unavailable")
+        other_state = self.hass.states.get(other)
+        if other_state is None or is_unavailable_state(other_state.state):
+            _LOGGER.warning(
+                "Backup takeover: %s is not responding either; nothing can take over (zone=%s)",
+                other,
+                self._zone_log_id(),
+            )
+            return
+        self._notify_takeover_once(missing, other)
+        self.async_update_listeners()
+
+    def _notify_takeover_once(self, missing: str, other: str) -> None:
+        """Tell the user, once per outage, that ``other`` now heats and cools this zone until ``missing`` is back."""
+        sent = self._source_outage_notices.setdefault(missing, set())
+        if "takeover" in sent:
+            return
+        sent.add("takeover")
+        engine = self.automation_engine
+        self._notify_in_background(
+            i18n.Msg("notify.title.entity_unavailable"),
+            i18n.Msg(
+                "notify.heat_source_takeover", source=engine._source_name(missing), other=engine._source_name(other)
+            ),
+            "entity_health",
+        )
+
+    def apply_backup_takeover(self, data: Mapping[str, Any]) -> bool:
+        """Make a changed backup takeover delay take effect at once (Issue #1983, no reload); False when unchanged.
+
+        A wait that is running is re-armed for the time left: the new delay minus the time already waited (at least
+        0, so a shorter delay that has already passed lets the other thermostat take over now). Never raises."""
+        config = getattr(self, "config", None)
+        if not isinstance(config, dict):
+            return False
+        new = data.get(CONF_BACKUP_TAKEOVER_DELAY)
+        if new == config.get(CONF_BACKUP_TAKEOVER_DELAY):
+            return False
+        before = self._backup_delay_s()
+        if new is None:
+            config.pop(CONF_BACKUP_TAKEOVER_DELAY, None)
+        else:
+            config[CONF_BACKUP_TAKEOVER_DELAY] = new
+        delay = self._backup_delay_s()
+        _LOGGER.info(
+            "Backup takeover delay changed %ds -> %ds (zone=%s, waits running=%d)",
+            int(before),
+            int(delay),
+            self._zone_log_id(),
+            len(self._source_failover_unsubs),
+        )
+        try:
+            now = dt_util.now()
+            for entity in list(self._source_failover_unsubs):
+                since = self._source_failover_since.get(entity) or now
+                self._arm_source_failover(entity, max(0.0, delay - seconds_since(since, now=now)), since=since)
+        except Exception:  # noqa: BLE001 - a setting change must never break the update listener
+            _LOGGER.warning("Backup takeover: re-arming the wait failed", exc_info=True)
+        self.async_update_listeners()
+        return True
+
+    def _cancel_source_failover(self, entity: str | None = None) -> None:
+        """Cancel the takeover wait of ``entity``, or every wait (the unload sweep's entry)."""
+        unsubs = getattr(self, "_source_failover_unsubs", None)
+        if not unsubs:
+            return
+        for key in [entity] if entity is not None else list(unsubs):
+            unsub = unsubs.pop(key, None)
+            self._source_failover_since.pop(key, None)
+            if unsub is not None:
+                unsub()
 
     def _current_hvac_mode(self) -> str | None:
         """Live thermostat mode read, shared by the door/window FSM evaluation
@@ -3648,6 +3874,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._unsub_listeners.append(self._cancel_source_failover)
             self._unsub_listeners.append(self._cancel_source_grace_timers)
             self._adopt_source_grace()
+            # Issue #1983: a source that is out at start holds the other one for the whole wait (the strict wait),
+            # before the startup re-route or any command can hand the job over.
+            self._arm_source_outages_at_start()
 
         # Listeners: the fireplace signal and the fireplace-room sensor (Issue #1545)
         self._subscribe_fireplace_listeners()

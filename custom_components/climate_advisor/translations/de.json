@@ -218,6 +218,7 @@
           "second_climate_entity": "Zweites Thermostat",
           "second_heating_system": "Heizsystem des zweiten Thermostats",
           "heat_source": "Wärmequelle",
+          "backup_takeover_delay_seconds": "Verzögerung der Übernahme",
           "zone_name": "Zonenname"
         },
         "data_description": {
@@ -229,6 +230,7 @@
           "second_climate_entity": "Ein weiteres Thermostat, das denselben Raum heizt oder kühlt, zum Beispiel ein Split-Klimagerät neben einem Kessel mit Heizkörpern. Climate Advisor fügt dann eine Auswahl der Wärmequelle hinzu, mit der du festlegst, welches läuft. Leer lassen bei nur einem Thermostat.",
           "second_heating_system": "Womit das zweite Thermostat heizt. Das Heizsystem oben gehört zum Hauptthermostat.",
           "heat_source": "Welches Thermostat heizt und kühlt: Haupt, Zweites oder Beide. Deine Automationen können sie auch über die Entität Wärmequelle setzen. Gilt sofort.",
+          "backup_takeover_delay_seconds": "Wie lange das Thermostat in Betrieb nicht antworten muss, bevor das andere übernimmt, auch nach einem Neustart. Ein kurzer WLAN-Ausfall ändert dann nichts. Gilt sofort.",
           "zone_name": "Der Name dieser Zone im Dashboard und in der Geräteliste. Eine Umbenennung ändert die Entitäts-IDs nicht."
         }
       },

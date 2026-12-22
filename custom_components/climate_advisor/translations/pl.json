@@ -218,6 +218,7 @@
           "second_climate_entity": "Drugi termostat",
           "second_heating_system": "System grzewczy drugiego termostatu",
           "heat_source": "Źródło ciepła",
+          "backup_takeover_delay_seconds": "Opóźnienie przejęcia",
           "zone_name": "Nazwa strefy"
         },
         "data_description": {
@@ -229,6 +230,7 @@
           "second_climate_entity": "Inny termostat, który ogrzewa lub chłodzi to samo pomieszczenie, na przykład klimatyzator split z pompą ciepła obok kotła z grzejnikami. Climate Advisor dodaje wtedy wybór źródła ciepła, którym wybierasz, który działa. Zostaw puste przy jednym termostacie.",
           "second_heating_system": "Czym grzeje drugi termostat. System grzewczy powyżej należy do głównego termostatu.",
           "heat_source": "Który termostat grzeje i chłodzi: Główny, Drugi lub Oba. Twoje automatyzacje mogą to też ustawiać encją Źródło ciepła. Działa od razu.",
+          "backup_takeover_delay_seconds": "Jak długo używany termostat musi nie odpowiadać, zanim zadanie przejmie drugi, także po ponownym uruchomieniu. Krótka przerwa w Wi-Fi niczego wtedy nie zmienia. Działa od razu.",
           "zone_name": "Nazwa tej strefy na pulpicie i w liście urządzeń. Zmiana nazwy nie zmienia identyfikatorów encji."
         }
       },

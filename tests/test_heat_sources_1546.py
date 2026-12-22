@@ -565,6 +565,8 @@ def test_async_set_heat_source_writes_the_entry_then_applies():
 
 
 def test_unavailable_lead_fails_over_after_confirmation_and_notifies_once():
+    # Issue #1983: the confirmation is now the zone's backup takeover delay (default 2 minutes) and strict: the boiler
+    # is held meanwhile (tests/test_backup_takeover_1983.py covers commands sent during the wait).
     coord, hass, scheduler, _ = _coordinator(main="heat")
     engine = coord.automation_engine
     with scheduler.installed():
@@ -770,6 +772,7 @@ def test_heat_source_alone_is_a_live_setting():
     from custom_components.climate_advisor.config_flow import LIVE_SETTING_KEYS
 
     assert "heat_source" in LIVE_SETTING_KEYS and "wake_time" in LIVE_SETTING_KEYS
+    assert "backup_takeover_delay_seconds" in LIVE_SETTING_KEYS  # Issue #1983: applied by apply_backup_takeover
     assert "second_climate_entity" not in LIVE_SETTING_KEYS  # adding / removing a thermostat reloads the zone
 
 
@@ -991,9 +994,10 @@ def test_core_shows_the_extra_heating_system_and_heat_source_only_with_a_second_
     keys = _core_keys(asyncio.run(flow.async_step_core(None)))
     assert "second_climate_entity" in keys
     assert "second_heating_system" not in keys and "heat_source" not in keys
+    assert "backup_takeover_delay_seconds" not in keys  # Issue #1983: only with a second thermostat
     flow, _ = _options({**_CORE, "second_climate_entity": SECOND})
     keys = _core_keys(asyncio.run(flow.async_step_core(None)))
-    assert {"second_heating_system", "heat_source"} <= keys
+    assert {"second_heating_system", "heat_source", "backup_takeover_delay_seconds"} <= keys
 
 
 def test_core_removing_then_adding_the_second_thermostat_in_one_session_keeps_its_settings():

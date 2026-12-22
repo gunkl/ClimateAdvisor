@@ -638,6 +638,9 @@ def test_the_debug_view_and_the_planning_log(caplog):
     assert status["planning"]["heat"] == {"source": "second", "basis": "in_use", "scale": 1.0}
     assert status["both_needed"] == {"runs": sl.BOTH_MIN_RUNS, "hours": sl.BOTH_MIN_HOURS}
     assert "heat_source_learning" in coord.get_debug_state()
+    # Issue #1983: setup may already have logged the planning source (the second thermostat reports after setup, so
+    # the main one is held for it meanwhile and planning already follows it); start from a clean log memory
+    coord._source_planning_logged.clear()
     with caplog.at_level("INFO"):
         coord._note_source_planning()
         coord._note_source_planning()

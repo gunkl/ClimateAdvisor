@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.75"
+VERSION = "1.0.76"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -396,6 +396,13 @@ DEFAULT_BLOWER_TRIALS_WHEN_HOME = False
 CONF_SECOND_CLIMATE_ENTITY = "second_climate_entity"
 CONF_SECOND_HEATING_SYSTEM = "second_heating_system"
 CONF_HEAT_SOURCE = "heat_source"  # the selector (Main / Second / Both), stored in the entry like wake_time (#890)
+# Issue #1983: how long the thermostat in use must stay unresponsive before the other one may take over (the strict
+# wait, also after a restart). Options only, shown with a second thermostat; stored in seconds, shown in minutes.
+# The default equals ``source_router.SOURCE_FAILOVER_CONFIRM_S`` (the pre-#1983 fixed confirmation).
+CONF_BACKUP_TAKEOVER_DELAY = "backup_takeover_delay_seconds"
+DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS = 120
+MIN_BACKUP_TAKEOVER_DELAY_SECONDS = 60
+MAX_BACKUP_TAKEOVER_DELAY_SECONDS = 3600
 
 # Fan control configuration
 CONF_FAN_ENTITY = "fan_entity"
@@ -1254,6 +1261,17 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "core",
         "default": "main",
+    },
+    "backup_takeover_delay_seconds": {
+        "label": "Backup takeover delay",
+        "time_unit": "min",
+        "description": (
+            "How long the thermostat in use must stay unresponsive before the other one takes over, also after a"
+            " restart. A short Wi-Fi drop then changes nothing. Applies at once."
+        ),
+        "category": "core",
+        "display_transform": "seconds_to_minutes",
+        "default": DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS,
     },
     "hvac_season": {
         "label": "Heating and cooling allowed",

@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "Test della ventola: funziona da sola per qualche minuto per capire se uniforma le stanze",
   "activity.blower_trial_ended": "Test della ventola terminato",
   "activity.blower_balance_started": "Ventola da sola per uniformare le stanze",
-  "activity.blower_balance_ended": "Uniformazione con la ventola terminata"
+  "activity.blower_balance_ended": "Uniformazione con la ventola terminata",
+  "activity.reason_tou_peak_lower": "periodo a tariffa alta: {mode, select, cool {raffrescamento alzato} other {riscaldamento abbassato}} di {by} [{floor}/{ceiling}]"
 }

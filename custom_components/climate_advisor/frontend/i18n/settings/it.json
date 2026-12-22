@@ -373,5 +373,9 @@
   "settings.rooms.balance_entity": "Segnale acceso/spento del bilanciamento",
   "settings.rooms.not_used": "Non usato",
   "settings.rooms.fireplace": "Ha il camino",
-  "settings.rooms.fireplace_value": "{has, select, yes {Sì} other {No}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Sì} other {No}}",
+  "settings.tou_during_period": "Durante il periodo",
+  "settings.tou_during.normal": "Normale",
+  "settings.tou_during.lower": "Abbassa",
+  "settings.tou_lower_by": "Abbassa di"
 }

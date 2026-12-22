@@ -373,5 +373,9 @@
   "settings.rooms.balance_entity": "إشارة تشغيل/إيقاف الموازنة",
   "settings.rooms.not_used": "غير مستخدم",
   "settings.rooms.fireplace": "فيها المدفأة",
-  "settings.rooms.fireplace_value": "{has, select, yes {نعم} other {لا}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {نعم} other {لا}}",
+  "settings.tou_during_period": "خلال الفترة",
+  "settings.tou_during.normal": "عادي",
+  "settings.tou_during.lower": "خفض",
+  "settings.tou_lower_by": "الخفض بمقدار"
 }

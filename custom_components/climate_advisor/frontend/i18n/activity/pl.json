@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "Test dmuchawy: dmuchawa pracuje sama przez kilka minut, aby sprawdzić, czy wyrównuje temperaturę w pokojach",
   "activity.blower_trial_ended": "Zakończono test dmuchawy",
   "activity.blower_balance_started": "Dmuchawa pracuje sama, aby wyrównać pokoje",
-  "activity.blower_balance_ended": "Zakończono wyrównywanie dmuchawą"
+  "activity.blower_balance_ended": "Zakończono wyrównywanie dmuchawą",
+  "activity.reason_tou_peak_lower": "okres wysokiej taryfy: {mode, select, cool {chłodzenie podniesione} other {ogrzewanie obniżone}} o {by} [{floor}/{ceiling}]"
 }

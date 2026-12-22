@@ -373,5 +373,9 @@
   "settings.rooms.balance_entity": "Aan/uit-signaal voor balanceren",
   "settings.rooms.not_used": "Niet gebruikt",
   "settings.rooms.fireplace": "Heeft de open haard",
-  "settings.rooms.fireplace_value": "{has, select, yes {Ja} other {Nee}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Ja} other {Nee}}",
+  "settings.tou_during_period": "Tijdens de periode",
+  "settings.tou_during.normal": "Normaal",
+  "settings.tou_during.lower": "Verlagen",
+  "settings.tou_lower_by": "Verlagen met"
 }

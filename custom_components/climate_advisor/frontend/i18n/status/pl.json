@@ -287,5 +287,7 @@
   "status.zone_lockout.heat_season": "Ogrzewanie wyłączone: dozwolone tylko chłodzenie",
   "status.next_action.close_windows_before_bed": "{room, select, house {Zamknij okna przed snem — do rana dom spadłby do ok. {temp}.} other {Zamknij okna przed snem — do rana sypialnia spadłaby do ok. {temp}.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Nie otwieraj dziś okien na noc — przy otwartych dom spadłby do rana do ok. {temp}.} other {Nie otwieraj dziś okien na noc — przy otwartych sypialnia spadłaby do rana do ok. {temp}.}}",
-  "status.next_automation.natural_ventilation_idle": "Wentylacja naturalna (wentylator ruszy przy {temp})"
+  "status.next_automation.natural_ventilation_idle": "Wentylacja naturalna (wentylator ruszy przy {temp})",
+  "status.hold.band_tou_peak": "zakres okresu wysokiej taryfy",
+  "status.auto.tou_high_cost_lower": "okres wysokiej taryfy trwa{ends} — {mode, select, cool {chłodzenie podniesione do {temp}} other {ogrzewanie obniżone do {temp}}}"
 }

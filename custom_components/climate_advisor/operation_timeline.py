@@ -338,6 +338,24 @@ SENTENCES: dict[str, Sentence] = dict(
             "the end is the schedule's own window end",
         ),
         _s(
+            "setpoint_change.tou_peak_start",
+            "{t}: high-cost period, CA {side, select, ceiling {raises cooling to {edge}} other {lowers heating to "
+            "{edge}}} until {end}.",
+            {"t": "time", "side": "text", "edge": "temp", "end": "time"},
+            "the schedule's 'during the period' choice (scheduler.peak_windows) + the band then in force",
+            "only at home or as a guest, on a heating or cooling day, for a schedule set to Lower",
+            "the lowered band is select_comfort_band(tou_peak), the same call the engine makes in the period (#1984)",
+        ),
+        _s(
+            "setpoint_change.tou_peak_end",
+            "{t}: the high-cost period ends, CA {side, select, ceiling {sets cooling back to {edge}} other {sets "
+            "heating back to {edge}}}.",
+            {"t": "time", "side": "text", "edge": "temp"},
+            "the period's end + the band in force after it",
+            "paired with the period's start step",
+            "the end is the schedule's own window end; the edge timer writes it on time (#1984)",
+        ),
+        _s(
             "briefing_send.default",
             "{t}: CA sends the daily briefing.",
             {"t": "time"},
@@ -804,6 +822,9 @@ class TimelineSnapshot:
     tou_av_start: datetime | None = None
     tou_av_end: datetime | None = None
     tou_av_expansion_f: float | None = None
+    # Issue #1984 (part B): the "Lower" high-cost periods ahead, as (start, end). The band during them comes from
+    # ``band_at`` (the engine's resolver reads the period); these only cut the segments and name the steps.
+    tou_peaks: Sequence[tuple[datetime, datetime]] = ()
     ceiling_breach: datetime | None = (
         None  # R3b: nat_vent_plan ceiling_breach_time (AC switches on to hold the ceiling)
     )
@@ -1209,6 +1230,10 @@ def build_segments(snap: TimelineSnapshot, end: datetime) -> list[Segment]:
         cuts.add(snap.tou_precondition_start)
     if snap.tou_schedule_start is not None and start < snap.tou_schedule_start < end:
         cuts.add(snap.tou_schedule_start)
+    for peak_start, peak_end in snap.tou_peaks:  # Issue #1984: a "Lower" period's band starts and ends on time
+        for cut in (peak_start, peak_end):
+            if start < cut < end:
+                cuts.add(cut)
     ordered = sorted(cuts)
     segments: list[Segment] = []
     for i, cut in enumerate(ordered):
@@ -2718,6 +2743,40 @@ def build_timeline(
                 target_f=aseg.ceiling if widen_ceiling else aseg.floor,
                 mode=day_mode,
             )
+    # Issue #1984 (part B): a "Lower" high-cost period at home lowers heating (raises cooling) for its hours.
+    # Data-driven: a step only where the engine's own band (``band_at``) carries the lowered context, so a period
+    # that changes nothing (Away, an off day, a band already at the safety limit) has none. The start drops once
+    # behind; the end stays while ahead.
+    for peak_start, peak_end in snap.tou_peaks:
+        if peak_end <= now or peak_end <= peak_start:
+            continue
+        pseg = index.at(max(peak_start, now))
+        if pseg is None or pseg.context != "tou_peak_lower" or pseg.occupancy not in ("home", "guest"):
+            continue
+        side = "ceiling" if pseg.mode == "cool" else "floor"
+        lowered = pseg.ceiling if side == "ceiling" else pseg.floor
+        if peak_start > now:
+            add(
+                peak_start,
+                StepKind.SETPOINT_CHANGE,
+                "setpoint_change.tou_peak_start",
+                "medium",
+                {"t": peak_start, "side": side, "edge": lowered, "end": peak_end},
+                target_f=lowered,
+                mode=pseg.mode,
+            )
+        after = index.at(peak_end) if peak_end < end else None
+        if after is not None and after.start >= peak_end:
+            back = after.ceiling if side == "ceiling" else after.floor
+            add(
+                peak_end,
+                StepKind.SETPOINT_CHANGE,
+                "setpoint_change.tou_peak_end",
+                "medium",
+                {"t": peak_end, "side": side, "edge": back},
+                target_f=back,
+                mode=pseg.mode,
+            )
     if snap.briefing_time is not None:
         for offset in (0, 1):
             at = datetime.combine(now.date() + timedelta(days=offset), snap.briefing_time, tzinfo=now.tzinfo)
@@ -3224,6 +3283,8 @@ _LIVE_REASONS = frozenset(
         "natvent_start.predicted_idle",
         "setpoint_change.tou_expansion_start",
         "setpoint_change.tou_expansion_end",
+        "setpoint_change.tou_peak_start",  # Issue #1984: the period follows the live schedule reader
+        "setpoint_change.tou_peak_end",
     }
 )
 

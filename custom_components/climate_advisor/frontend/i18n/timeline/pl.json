@@ -191,5 +191,13 @@
   "timeline.step_short.natvent_start.predicted_idle": "Utrzymuje gotowość chłodzenia przez okna i uruchomi {fan}, gdy {room} osiągnie {on}.",
   "timeline.next_automation.natvent_start.predicted_idle": "Wentylacja naturalna (wentylator ruszy przy {temp})",
   "timeline.room.bedroom": "sypialnia",
-  "timeline.room.house": "dom"
+  "timeline.room.house": "dom",
+  "timeline.step.setpoint_change.tou_peak_start": "{t}: okres wysokiej taryfy, CA {side, select, ceiling {podnosi chłodzenie do {edge}} other {obniża ogrzewanie do {edge}}} do {end}.",
+  "timeline.step.setpoint_change.tou_peak_end": "{t}: okres wysokiej taryfy się kończy, CA {side, select, ceiling {przywraca chłodzenie do {edge}} other {przywraca ogrzewanie do {edge}}}.",
+  "timeline.step_short.setpoint_change.tou_peak_start": "Okres wysokiej taryfy, CA {side, select, ceiling {podnosi chłodzenie do {edge}} other {obniża ogrzewanie do {edge}}} do {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_end": "Okres wysokiej taryfy się kończy, CA {side, select, ceiling {przywraca chłodzenie do {edge}} other {przywraca ogrzewanie do {edge}}}.",
+  "timeline.next_automation.tou_peak_start.heat": "Początek wysokiej taryfy — ogrzewanie obniżone do {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "Początek wysokiej taryfy — chłodzenie podniesione do {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "Koniec wysokiej taryfy — ogrzewanie z powrotem na {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "Koniec wysokiej taryfy — chłodzenie z powrotem na {temp}"
 }

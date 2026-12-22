@@ -2259,6 +2259,11 @@ DEFAULT_TOU_LEAD_MINUTES = 45  # fallback lead time when k_active_heat/k_active_
 # when the home's passive thermal rate (k_passive) isn't confidently known yet — see
 # scheduler.py's resolve_tou_away_vacation_phase() docstring.
 TOU_SETBACK_PRECOND_MAX_DELTA_F = 6.0
+# Issue #1984 (part B): a time-of-use schedule's "Lower by" (a °F difference stored on the schedule): how far a "Lower"
+# high-cost period lowers heating (raises cooling). Default 4 °F (2.2 °C); the schedule editor allows 1-10 °F.
+TOU_LOWER_BY_DEFAULT_F = 4.0
+TOU_LOWER_BY_MIN_F = 1.0
+TOU_LOWER_BY_MAX_F = 10.0
 DEFAULT_SETBACK_DEPTH_F = 4.0  # preserved fallback (current heat setback)
 DEFAULT_SETBACK_DEPTH_COOL_F = 3.0  # preserved fallback (current cool setback)
 

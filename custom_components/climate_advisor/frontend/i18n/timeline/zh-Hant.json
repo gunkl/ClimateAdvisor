@@ -191,5 +191,13 @@
   "timeline.step_short.natvent_start.predicted_idle": "保持開窗降溫就緒，{room}達到{on}時啟動{fan}。",
   "timeline.next_automation.natvent_start.predicted_idle": "自然通風（風扇在{temp}時啟動）",
   "timeline.room.bedroom": "臥室",
-  "timeline.room.house": "室內"
+  "timeline.room.house": "室內",
+  "timeline.step.setpoint_change.tou_peak_start": "{t}：高價時段，CA {side, select, ceiling {把冷氣調高到 {edge}} other {把暖氣調低到 {edge}}}，直到 {end}。",
+  "timeline.step.setpoint_change.tou_peak_end": "{t}：高價時段結束，CA {side, select, ceiling {把冷氣恢復到 {edge}} other {把暖氣恢復到 {edge}}}。",
+  "timeline.step_short.setpoint_change.tou_peak_start": "高價時段，CA {side, select, ceiling {把冷氣調高到 {edge}} other {把暖氣調低到 {edge}}}，直到 {end}。",
+  "timeline.step_short.setpoint_change.tou_peak_end": "高價時段結束，CA {side, select, ceiling {把冷氣恢復到 {edge}} other {把暖氣恢復到 {edge}}}。",
+  "timeline.next_automation.tou_peak_start.heat": "高價時段開始 — 暖氣調低到 {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "高價時段開始 — 冷氣調高到 {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "高價時段結束 — 暖氣恢復到 {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "高價時段結束 — 冷氣恢復到 {temp}"
 }

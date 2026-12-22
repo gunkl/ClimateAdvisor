@@ -287,5 +287,7 @@
   "status.zone_lockout.heat_season": "Отопление выключено: разрешено только охлаждение",
   "status.next_action.close_windows_before_bed": "{room, select, house {Закройте окна перед сном — к утру дом остыл бы примерно до {temp}.} other {Закройте окна перед сном — к утру спальня остыла бы примерно до {temp}.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Не открывайте окна на ночь — с открытыми дом к утру остыл бы примерно до {temp}.} other {Не открывайте окна на ночь — с открытыми спальня к утру остыла бы примерно до {temp}.}}",
-  "status.next_automation.natural_ventilation_idle": "Естественная вентиляция (вентилятор включится при {temp})"
+  "status.next_automation.natural_ventilation_idle": "Естественная вентиляция (вентилятор включится при {temp})",
+  "status.hold.band_tou_peak": "диапазон периода высокого тарифа",
+  "status.auto.tou_high_cost_lower": "период высокого тарифа идёт{ends} — {mode, select, cool {охлаждение повышено до {temp}} other {отопление снижено до {temp}}}"
 }

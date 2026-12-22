@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "송풍기 테스트: 방 온도가 고르게 되는지 알아보기 위해 몇 분간 송풍기만 작동",
   "activity.blower_trial_ended": "송풍기 테스트 종료",
   "activity.blower_balance_started": "방 온도를 고르게 하려고 송풍기만 작동",
-  "activity.blower_balance_ended": "송풍기 균형 운전 종료"
+  "activity.blower_balance_ended": "송풍기 균형 운전 종료",
+  "activity.reason_tou_peak_lower": "고요금 시간대: {mode, select, cool {냉방 높임} other {난방 낮춤}} {by} [{floor}/{ceiling}]"
 }

@@ -373,5 +373,9 @@
   "settings.rooms.balance_entity": "Signal marche/arrêt de l'équilibrage",
   "settings.rooms.not_used": "Non utilisé",
   "settings.rooms.fireplace": "Contient la cheminée",
-  "settings.rooms.fireplace_value": "{has, select, yes {Oui} other {Non}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Oui} other {Non}}",
+  "settings.tou_during_period": "Pendant la période",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Réduit",
+  "settings.tou_lower_by": "Réduire de"
 }

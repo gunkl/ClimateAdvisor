@@ -511,7 +511,9 @@
           "applies_to": "TOU'nun değiştirdiği ayar",
           "condition_entity": "Yalnızca bu açıkken",
           "preheat_max": "Ön ısıtma en fazla",
-          "precool_min": "Ön soğutma en az"
+          "precool_min": "Ön soğutma en az",
+          "during_period": "Dönem boyunca",
+          "lower_by_f": "Düşürme miktarı"
         },
         "data_description": {
           "name": "Bu zamana göre tarife zamanlaması için kısa bir ad (ör. \"Yaz puantı\").",
@@ -522,7 +524,9 @@
           "applies_to": "Bu programın yüksek maliyetli dönemden önce ve dönem sırasında değiştirebileceği ayar: soğutma günlerinde soğutma ayarı, ısıtma günlerinde ısıtma ayarı. Isıtmanız elektrikli değilse (ör. doğalgaz kombi) Yalnızca soğutma'yı seçin; böylece ısıtma ayarı hiç değiştirilmez. Varsayılan: soğutma ve ısıtma.",
           "condition_entity": "İsteğe bağlı. Program yalnızca bu ikili sensör, input boolean veya anahtar açıkken uygulanır (örneğin bir yoğun sezon yardımcısı). Her zaman uygulanması için boş bırakın. Varlık yoksa veya kullanılamıyorsa program yine de uygulanır.",
           "preheat_max": "İsteğe bağlı. Isıtma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın üst sınırına kadar ön ısıtma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor ısıtma sıcaklığınıza eşit veya daha düşükse ön ısıtma yapılmaz. Sınır olmaması için boş bırakın.",
-          "precool_min": "İsteğe bağlı. Soğutma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın alt sınırına kadar ön soğutma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor soğutma sıcaklığınıza eşit veya daha yüksekse ön soğutma yapılmaz. Sınır olmaması için boş bırakın."
+          "precool_min": "İsteğe bağlı. Soğutma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın alt sınırına kadar ön soğutma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor soğutma sıcaklığınıza eşit veya daha yüksekse ön soğutma yapılmaz. Sınır olmaması için boş bırakın.",
+          "during_period": "Bu yüksek tarifeli dönemde ne olacağı. Normal: her zamanki konfor aralığınız. Düşür: ısıtma tüm dönem boyunca aşağıdaki değer kadar düşük (soğutma yüksek) ayarlanır, en düşük (en yüksek) güvenli sıcaklığınızı asla geçmez; dönem bitince normal aralık geri gelir.",
+          "lower_by_f": "Yalnızca Dönem boyunca Düşür ise kullanılır: bu dönemde ısıtmanın ne kadar düşük (veya soğutmanın ne kadar yüksek) ayarlanacağı. Varsayılan 2,2 °C (4 °F)."
         }
       },
       "notifications": {
@@ -1271,6 +1275,12 @@
         "high": "Yüksek",
         "normal": "Normal",
         "low": "Düşük"
+      }
+    },
+    "schedule_during_period": {
+      "options": {
+        "normal": "Normal",
+        "lower": "Düşür"
       }
     }
   },

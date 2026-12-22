@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "Prueba del ventilador: funciona solo unos minutos para saber si iguala las habitaciones",
   "activity.blower_trial_ended": "Terminó la prueba del ventilador",
   "activity.blower_balance_started": "Ventilador encendido solo para igualar las habitaciones",
-  "activity.blower_balance_ended": "Terminó el equilibrado con el ventilador"
+  "activity.blower_balance_ended": "Terminó el equilibrado con el ventilador",
+  "activity.reason_tou_peak_lower": "periodo de tarifa alta: {mode, select, cool {refrigeración subida} other {calefacción bajada}} en {by} [{floor}/{ceiling}]"
 }

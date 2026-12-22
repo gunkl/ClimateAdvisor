@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "送風ファンのテスト：部屋の温度差がそろうかを確かめるため、数分間送風ファンだけを動かします",
   "activity.blower_trial_ended": "送風ファンのテストを終了しました",
   "activity.blower_balance_started": "部屋の温度差をそろえるため送風ファンだけを運転",
-  "activity.blower_balance_ended": "送風ファンによるバランス運転を終了"
+  "activity.blower_balance_ended": "送風ファンによるバランス運転を終了",
+  "activity.reason_tou_peak_lower": "高料金時間帯：{mode, select, cool {冷房を上げる} other {暖房を下げる}} {by} [{floor}/{ceiling}]"
 }

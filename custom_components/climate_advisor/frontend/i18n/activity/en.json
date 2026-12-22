@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "Blower test: the blower runs on its own for a few minutes to learn whether it evens out the rooms",
   "activity.blower_trial_ended": "Blower test ended",
   "activity.blower_balance_started": "Blower on by itself to even out the rooms",
-  "activity.blower_balance_ended": "Blower balancing ended"
+  "activity.blower_balance_ended": "Blower balancing ended",
+  "activity.reason_tou_peak_lower": "high-cost period: {mode, select, cool {cooling raised} other {heating lowered}} by {by} [{floor}/{ceiling}]"
 }

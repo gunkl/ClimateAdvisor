@@ -191,5 +191,13 @@
   "timeline.step_short.natvent_start.predicted_idle": "Houdt raamkoeling klaar en start de {fan} zodra {room} {on} bereikt.",
   "timeline.next_automation.natvent_start.predicted_idle": "Natuurlijke ventilatie (ventilator start bij {temp})",
   "timeline.room.bedroom": "de slaapkamer",
-  "timeline.room.house": "het huis"
+  "timeline.room.house": "het huis",
+  "timeline.step.setpoint_change.tou_peak_start": "{t}: periode met hoog tarief, CA {side, select, ceiling {zet de koeling hoger op {edge}} other {zet de verwarming lager op {edge}}} tot {end}.",
+  "timeline.step.setpoint_change.tou_peak_end": "{t}: de periode met hoog tarief eindigt, CA {side, select, ceiling {zet de koeling terug op {edge}} other {zet de verwarming terug op {edge}}}.",
+  "timeline.step_short.setpoint_change.tou_peak_start": "Periode met hoog tarief, CA {side, select, ceiling {zet de koeling hoger op {edge}} other {zet de verwarming lager op {edge}}} tot {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_end": "De periode met hoog tarief eindigt, CA {side, select, ceiling {zet de koeling terug op {edge}} other {zet de verwarming terug op {edge}}}.",
+  "timeline.next_automation.tou_peak_start.heat": "Hoog tarief begint — verwarming verlaagd naar {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "Hoog tarief begint — koeling verhoogd naar {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "Hoog tarief eindigt — verwarming terug naar {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "Hoog tarief eindigt — koeling terug naar {temp}"
 }

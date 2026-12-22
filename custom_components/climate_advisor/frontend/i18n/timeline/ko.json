@@ -191,5 +191,13 @@
   "timeline.step_short.natvent_start.predicted_idle": "창문 냉방을 준비해 두고 {room} 온도가 {on}에 도달하면 {fan}을(를) 켭니다.",
   "timeline.next_automation.natvent_start.predicted_idle": "자연 환기 (팬은 {temp}에서 시작)",
   "timeline.room.bedroom": "침실",
-  "timeline.room.house": "집"
+  "timeline.room.house": "집",
+  "timeline.step.setpoint_change.tou_peak_start": "{t}: 고요금 시간대라 CA가 {end}까지 {side, select, ceiling {냉방을 {edge}로 높입니다} other {난방을 {edge}로 낮춥니다}}.",
+  "timeline.step.setpoint_change.tou_peak_end": "{t}: 고요금 시간대가 끝나고 CA가 {side, select, ceiling {냉방을 {edge}로 되돌립니다} other {난방을 {edge}로 되돌립니다}}.",
+  "timeline.step_short.setpoint_change.tou_peak_start": "고요금 시간대라 CA가 {end}까지 {side, select, ceiling {냉방을 {edge}로 높입니다} other {난방을 {edge}로 낮춥니다}}.",
+  "timeline.step_short.setpoint_change.tou_peak_end": "고요금 시간대가 끝나고 CA가 {side, select, ceiling {냉방을 {edge}로 되돌립니다} other {난방을 {edge}로 되돌립니다}}.",
+  "timeline.next_automation.tou_peak_start.heat": "고요금 시간대 시작 — 난방을 {temp}로 낮춤",
+  "timeline.next_automation.tou_peak_start.cool": "고요금 시간대 시작 — 냉방을 {temp}로 높임",
+  "timeline.next_automation.tou_peak_end.heat": "고요금 시간대 종료 — 난방을 {temp}로 되돌림",
+  "timeline.next_automation.tou_peak_end.cool": "고요금 시간대 종료 — 냉방을 {temp}로 되돌림"
 }

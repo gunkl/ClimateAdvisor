@@ -191,5 +191,13 @@
   "timeline.step_short.natvent_start.predicted_idle": "Держит охлаждение через окна наготове и включит {fan}, когда {room} достигнет {on}.",
   "timeline.next_automation.natvent_start.predicted_idle": "Естественная вентиляция (вентилятор включится при {temp})",
   "timeline.room.bedroom": "спальня",
-  "timeline.room.house": "дом"
+  "timeline.room.house": "дом",
+  "timeline.step.setpoint_change.tou_peak_start": "{t}: период высокого тарифа, CA {side, select, ceiling {повышает охлаждение до {edge}} other {снижает отопление до {edge}}} до {end}.",
+  "timeline.step.setpoint_change.tou_peak_end": "{t}: период высокого тарифа заканчивается, CA {side, select, ceiling {возвращает охлаждение на {edge}} other {возвращает отопление на {edge}}}.",
+  "timeline.step_short.setpoint_change.tou_peak_start": "Период высокого тарифа, CA {side, select, ceiling {повышает охлаждение до {edge}} other {снижает отопление до {edge}}} до {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_end": "Период высокого тарифа заканчивается, CA {side, select, ceiling {возвращает охлаждение на {edge}} other {возвращает отопление на {edge}}}.",
+  "timeline.next_automation.tou_peak_start.heat": "Начало высокого тарифа — отопление снижено до {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "Начало высокого тарифа — охлаждение повышено до {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "Конец высокого тарифа — отопление снова {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "Конец высокого тарифа — охлаждение снова {temp}"
 }

@@ -373,5 +373,9 @@
   "settings.rooms.balance_entity": "Сигнал увімк./вимк. вирівнювання",
   "settings.rooms.not_used": "Не використовується",
   "settings.rooms.fireplace": "Має камін",
-  "settings.rooms.fireplace_value": "{has, select, yes {Так} other {Ні}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Так} other {Ні}}",
+  "settings.tou_during_period": "Під час періоду",
+  "settings.tou_during.normal": "Звичайно",
+  "settings.tou_during.lower": "Знизити",
+  "settings.tou_lower_by": "Знизити на"
 }

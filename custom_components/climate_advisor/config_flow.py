@@ -205,6 +205,11 @@ from .scheduler import (
     APPLIES_TO_VALUES,
     CONDITION_ENTITY_DOMAINS,
     COST_TAG_HIGH,
+    DURING_NORMAL,
+    DURING_PERIOD_VALUES,
+    LOWER_BY_DEFAULT_F,
+    LOWER_BY_MAX_F,
+    LOWER_BY_MIN_F,
     MAX_SCHEDULES,
     SCHEDULE_FIELDS,
     SCHEDULE_TEMP_FIELDS,
@@ -568,6 +573,8 @@ _DELTA_FIELDS_F: dict[str, tuple[float, float, float]] = {
     CONF_ROOM_IDLE_MARGIN_F: (0.5, 10.0, 2.0),
     CONF_BLOWER_BALANCE_START_SPREAD_F: (0.5, 10.0, 2.0),
 }
+# Issue #1984 (part B): a schedule's "Lower by" (a °F difference stored on the schedule, not a zone setting).
+_LOWER_BY_BOUNDS_F: tuple[float, float, float] = (LOWER_BY_MIN_F, LOWER_BY_MAX_F, LOWER_BY_DEFAULT_F)
 _DELTA_STEP_F = 0.5
 _DELTA_STEP_C = 0.1
 
@@ -579,7 +586,14 @@ def delta_field_display(key: str, stored_f: float | None, is_celsius: bool) -> t
     the °F range still displays inside the displayed range (and the whole °F range stays
     reachable — submit-time conversion clamps back to the °F bounds).
     """
-    lo_f, hi_f, default_f = _DELTA_FIELDS_F[key]
+    return _delta_display(_DELTA_FIELDS_F[key], stored_f, is_celsius)
+
+
+def _delta_display(
+    bounds_f: tuple[float, float, float], stored_f: float | None, is_celsius: bool
+) -> tuple[float, float, float, float]:
+    """``delta_field_display`` for any ``(min_f, max_f, default_f)`` (a zone setting or a schedule field, #1984)."""
+    lo_f, hi_f, default_f = bounds_f
     value_f = default_f if stored_f is None else float(stored_f)
     if not is_celsius:
         return value_f, lo_f, hi_f, _DELTA_STEP_F
@@ -599,23 +613,26 @@ def delta_fields_to_fahrenheit(user_input: dict[str, Any], stored: Any, unit: st
     must never rewrite 8.0 °F as 8.01 °F. Otherwise the value is converted (scale only) and
     clamped to the field's °F bounds.
     """
-    is_celsius = unit == CELSIUS
     result = dict(user_input)
-    for key, (lo_f, hi_f, default_f) in _DELTA_FIELDS_F.items():
-        if key not in user_input:
-            continue
-        stored_f = stored.get(key)
-        if stored_f is None:
-            stored_f = default_f
-        shown = delta_field_display(key, stored_f, is_celsius)[0]
-        submitted = float(user_input[key])
-        if submitted == shown:
-            result[key] = float(stored_f)
-        elif is_celsius:
-            result[key] = min(hi_f, max(lo_f, round(submitted * 9.0 / 5.0, 2)))
-        else:
-            result[key] = submitted
+    for key, bounds_f in _DELTA_FIELDS_F.items():
+        if key in user_input:
+            result[key] = _delta_to_fahrenheit(user_input[key], stored.get(key), bounds_f, unit)
     return result
+
+
+def _delta_to_fahrenheit(submitted_raw: Any, stored_f: Any, bounds_f: tuple[float, float, float], unit: str) -> float:
+    """One submitted display-unit delta as stored °F, with the no-drift rule (``delta_fields_to_fahrenheit``)."""
+    lo_f, hi_f, default_f = bounds_f
+    is_celsius = unit == CELSIUS
+    if stored_f is None:
+        stored_f = default_f
+    shown = _delta_display(bounds_f, stored_f, is_celsius)[0]
+    submitted = float(submitted_raw)
+    if submitted == shown:
+        return float(stored_f)
+    if is_celsius:
+        return min(hi_f, max(lo_f, round(submitted * 9.0 / 5.0, 2)))
+    return submitted
 
 
 _SETPOINT_KEYS: tuple[str, ...] = (
@@ -2673,8 +2690,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     # each schedule may limit its own pre-heat ("Pre-heat no higher than") and pre-cool ("Pre-cool no lower than"),
     # blank = no limit, so a morning and an evening period can differ. The limits only ever make the bank smaller.
     # They are absolute temperatures shown in the zone's unit and stored in °F with the setpoints page's no-drift rule.
-    # The "during the period" choice and its "lower by" amount (#1984 part B) go on this same form. See scheduler.py's
-    # module docstring and docs/scheduler-spec.md.
+    # The "during the period" choice (Normal / Lower) and its "Lower by" amount (#1984 part B) are on this same form,
+    # per schedule (owner decision 2026-12-22), so a morning period can be Lower and an evening one Normal. See
+    # scheduler.py's module docstring and docs/scheduler-spec.md.
 
     @staticmethod
     def _format_schedule_summary(schedule: dict[str, Any], texts: Mapping[str, str]) -> str:
@@ -2766,6 +2784,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         shown_limits = {
             k: _display_default(v, is_celsius, limit_lo, limit_hi) for k, v in stored_limits.items() if v is not None
         }
+        # Issue #1984 (part B): "Lower by", a °F difference shown in the zone's unit.
+        stored_lower_by = float(existing_parsed.lower_by_f) if existing_parsed is not None else LOWER_BY_DEFAULT_F
 
         if user_input is not None:
             if existing is not None and user_input.get("delete_schedule"):
@@ -2812,6 +2832,14 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         k: self._schedule_limit_f(user_input.get(k), stored_limits[k], shown_limits.get(k), unit)
                         for k in SCHEDULE_TEMP_FIELDS
                     },
+                    # Issue #1984 (part B): what happens during the period, and its "Lower by" (a °F difference,
+                    # no-drift: a value left as shown keeps the stored °F). Default values are dropped when stored.
+                    "during_period": user_input.get("during_period") or DURING_NORMAL,
+                    "lower_by_f": (
+                        _delta_to_fahrenheit(user_input["lower_by_f"], stored_lower_by, _LOWER_BY_BOUNDS_F, unit)
+                        if user_input.get("lower_by_f") is not None
+                        else stored_lower_by
+                    ),
                 }
                 parsed = schedule_from_dict(new_schedule)
                 warnings = schedule_limit_warnings(parsed, dict(self.config_entry.data)) if parsed is not None else {}
@@ -2897,6 +2925,31 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         )
         schema_dict[vol.Optional("precool_min", description={"suggested_value": limit_values.get("precool_min")})] = (
             limit_selector
+        )
+        # Issue #1984 (part B): what happens during the high-cost period (Normal / Lower) and the Lower amount.
+        during_default = defaults.get("during_period")
+        schema_dict[
+            vol.Optional(
+                "during_period",
+                default=during_default if during_default in DURING_PERIOD_VALUES else DURING_NORMAL,
+            )
+        ] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(DURING_PERIOD_VALUES),
+                mode=selector.SelectSelectorMode.DROPDOWN,
+                translation_key="schedule_during_period",  # labels: strings.json selector.schedule_during_period
+            )
+        )
+        lower_shown, lower_lo, lower_hi, lower_step = _delta_display(_LOWER_BY_BOUNDS_F, stored_lower_by, is_celsius)
+        lower_default = user_input.get("lower_by_f", lower_shown) if user_input is not None else lower_shown
+        schema_dict[vol.Optional("lower_by_f", default=lower_default)] = selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=lower_lo,
+                max=lower_hi,
+                step=lower_step,
+                unit_of_measurement=UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+                mode=selector.NumberSelectorMode.BOX,
+            )
         )
         if existing is not None:
             schema_dict[vol.Optional("delete_schedule", default=False)] = selector.BooleanSelector()

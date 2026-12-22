@@ -373,5 +373,9 @@
   "settings.rooms.balance_entity": "Dengeleme açma/kapama sinyali",
   "settings.rooms.not_used": "Kullanılmıyor",
   "settings.rooms.fireplace": "Şömine bu odada",
-  "settings.rooms.fireplace_value": "{has, select, yes {Evet} other {Hayır}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Evet} other {Hayır}}",
+  "settings.tou_during_period": "Dönem boyunca",
+  "settings.tou_during.normal": "Normal",
+  "settings.tou_during.lower": "Düşür",
+  "settings.tou_lower_by": "Düşürme miktarı"
 }

@@ -373,5 +373,9 @@
   "settings.rooms.balance_entity": "संतुलन चालू/बंद संकेत",
   "settings.rooms.not_used": "उपयोग नहीं",
   "settings.rooms.fireplace": "इसमें फ़ायरप्लेस है",
-  "settings.rooms.fireplace_value": "{has, select, yes {हाँ} other {नहीं}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {हाँ} other {नहीं}}",
+  "settings.tou_during_period": "अवधि के दौरान",
+  "settings.tou_during.normal": "सामान्य",
+  "settings.tou_during.lower": "कम करें",
+  "settings.tou_lower_by": "इतना कम करें"
 }

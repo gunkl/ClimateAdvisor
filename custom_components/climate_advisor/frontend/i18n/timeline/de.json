@@ -191,5 +191,13 @@
   "timeline.step_short.natvent_start.predicted_idle": "Hält die Fensterkühlung bereit und startet {fan}, sobald {room} {on} erreicht.",
   "timeline.next_automation.natvent_start.predicted_idle": "Natürliche Lüftung (Ventilator startet bei {temp})",
   "timeline.room.bedroom": "das Schlafzimmer",
-  "timeline.room.house": "das Haus"
+  "timeline.room.house": "das Haus",
+  "timeline.step.setpoint_change.tou_peak_start": "{t}: Hochtarifzeitraum, CA {side, select, ceiling {hebt die Kühlung auf {edge} an} other {senkt die Heizung auf {edge} ab}} bis {end}.",
+  "timeline.step.setpoint_change.tou_peak_end": "{t}: Der Hochtarifzeitraum endet, CA {side, select, ceiling {stellt die Kühlung wieder auf {edge}} other {stellt die Heizung wieder auf {edge}}}.",
+  "timeline.step_short.setpoint_change.tou_peak_start": "Hochtarifzeitraum, CA {side, select, ceiling {hebt die Kühlung auf {edge} an} other {senkt die Heizung auf {edge} ab}} bis {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_end": "Der Hochtarifzeitraum endet, CA {side, select, ceiling {stellt die Kühlung wieder auf {edge}} other {stellt die Heizung wieder auf {edge}}}.",
+  "timeline.next_automation.tou_peak_start.heat": "Hochtarif beginnt — Heizung auf {temp} abgesenkt",
+  "timeline.next_automation.tou_peak_start.cool": "Hochtarif beginnt — Kühlung auf {temp} angehoben",
+  "timeline.next_automation.tou_peak_end.heat": "Hochtarif endet — Heizung wieder auf {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "Hochtarif endet — Kühlung wieder auf {temp}"
 }

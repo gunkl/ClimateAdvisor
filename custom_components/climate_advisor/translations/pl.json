@@ -511,7 +511,9 @@
           "applies_to": "Nastawa zmieniana przez TOU",
           "condition_entity": "Tylko gdy to jest włączone",
           "preheat_max": "Ogrzewaj wstępnie maks. do",
-          "precool_min": "Chłodź wstępnie min. do"
+          "precool_min": "Chłodź wstępnie min. do",
+          "during_period": "W trakcie okresu",
+          "lower_by_f": "Obniż o"
         },
         "data_description": {
           "name": "Krótka nazwa tego harmonogramu taryfy strefowej (np. „Letni szczyt”).",
@@ -522,7 +524,9 @@
           "applies_to": "Którą nastawę ten harmonogram może zmieniać przed okresem wysokich kosztów i w jego trakcie: nastawę chłodzenia w dni chłodzenia, nastawę ogrzewania w dni ogrzewania. Wybierz Tylko chłodzenie, jeśli ogrzewanie nie jest elektryczne (np. piec gazowy) – wtedy nastawa ogrzewania nigdy się nie zmienia. Domyślnie: chłodzenie i ogrzewanie.",
           "condition_entity": "Opcjonalne. Harmonogram obowiązuje tylko wtedy, gdy ten czujnik binarny, input boolean lub przełącznik jest włączony (na przykład pomocnik „sezon szczytowy”). Pozostaw puste, aby obowiązywał zawsze. Jeśli encji brak lub jest niedostępna, harmonogram i tak obowiązuje.",
           "preheat_max": "Opcjonalne. W dni grzania Climate Advisor wstępnie ogrzewa przed tym okresem, aż do górnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się niżej. Na poziomie lub poniżej Twojej temperatury komfortowego grzania nie ma wstępnego ogrzewania. Zostaw puste, aby nie było limitu.",
-          "precool_min": "Opcjonalne. W dni chłodzenia Climate Advisor wstępnie chłodzi przed tym okresem, aż do dolnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się wyżej. Na poziomie lub powyżej Twojej temperatury komfortowego chłodzenia nie ma wstępnego chłodzenia. Zostaw puste, aby nie było limitu."
+          "precool_min": "Opcjonalne. W dni chłodzenia Climate Advisor wstępnie chłodzi przed tym okresem, aż do dolnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się wyżej. Na poziomie lub powyżej Twojej temperatury komfortowego chłodzenia nie ma wstępnego chłodzenia. Zostaw puste, aby nie było limitu.",
+          "during_period": "Co dzieje się w tym okresie wysokiej taryfy. Normalnie: zwykły zakres komfortu. Obniż: ogrzewanie jest ustawiane niżej (chłodzenie wyżej) o wartość poniżej przez cały okres, nigdy poza najniższą (najwyższą) bezpieczną temperaturę; po zakończeniu okresu wraca normalny zakres.",
+          "lower_by_f": "Używane tylko, gdy W trakcie okresu to Obniż: o ile niżej ustawiane jest ogrzewanie (lub wyżej chłodzenie) w tym okresie. Domyślnie 2,2 °C (4 °F)."
         }
       },
       "notifications": {
@@ -1271,6 +1275,12 @@
         "high": "Wysoki",
         "normal": "Normalny",
         "low": "Niski"
+      }
+    },
+    "schedule_during_period": {
+      "options": {
+        "normal": "Normalnie",
+        "lower": "Obniż"
       }
     }
   },

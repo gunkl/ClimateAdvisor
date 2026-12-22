@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "Teste da ventoinha: funciona sozinha alguns minutos para saber se equilibra as divisões",
   "activity.blower_trial_ended": "Terminou o teste da ventoinha",
   "activity.blower_balance_started": "Ventoinha ligada sozinha para equilibrar as divisões",
-  "activity.blower_balance_ended": "Terminou o equilíbrio com a ventoinha"
+  "activity.blower_balance_ended": "Terminou o equilíbrio com a ventoinha",
+  "activity.reason_tou_peak_lower": "período de tarifa alta: {mode, select, cool {arrefecimento subido} other {aquecimento baixado}} em {by} [{floor}/{ceiling}]"
 }

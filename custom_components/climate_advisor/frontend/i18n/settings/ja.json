@@ -373,5 +373,9 @@
   "settings.rooms.balance_entity": "バランス調整のオン/オフ信号",
   "settings.rooms.not_used": "使用しない",
   "settings.rooms.fireplace": "暖炉がある部屋",
-  "settings.rooms.fireplace_value": "{has, select, yes {はい} other {いいえ}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {はい} other {いいえ}}",
+  "settings.tou_during_period": "期間中の動作",
+  "settings.tou_during.normal": "通常",
+  "settings.tou_during.lower": "下げる",
+  "settings.tou_lower_by": "下げる幅"
 }

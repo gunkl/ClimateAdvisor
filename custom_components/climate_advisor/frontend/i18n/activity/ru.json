@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "Тест вентилятора: вентилятор несколько минут работает сам, чтобы узнать, выравнивает ли он температуру в комнатах",
   "activity.blower_trial_ended": "Тест вентилятора завершён",
   "activity.blower_balance_started": "Вентилятор работает сам, чтобы выровнять комнаты",
-  "activity.blower_balance_ended": "Выравнивание вентилятором завершено"
+  "activity.blower_balance_ended": "Выравнивание вентилятором завершено",
+  "activity.reason_tou_peak_lower": "период высокого тарифа: {mode, select, cool {охлаждение повышено} other {отопление снижено}} на {by} [{floor}/{ceiling}]"
 }

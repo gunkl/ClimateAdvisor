@@ -191,5 +191,13 @@
   "timeline.step_short.natvent_start.predicted_idle": "Mantiene listo el enfriamiento por ventanas y arranca el {fan} cuando {room} llega a {on}.",
   "timeline.next_automation.natvent_start.predicted_idle": "Ventilación natural (el ventilador arranca a {temp})",
   "timeline.room.bedroom": "el dormitorio",
-  "timeline.room.house": "la casa"
+  "timeline.room.house": "la casa",
+  "timeline.step.setpoint_change.tou_peak_start": "{t}: periodo de tarifa alta, CA {side, select, ceiling {sube la refrigeración a {edge}} other {baja la calefacción a {edge}}} hasta {end}.",
+  "timeline.step.setpoint_change.tou_peak_end": "{t}: termina el periodo de tarifa alta, CA {side, select, ceiling {vuelve a poner la refrigeración en {edge}} other {vuelve a poner la calefacción en {edge}}}.",
+  "timeline.step_short.setpoint_change.tou_peak_start": "Periodo de tarifa alta, CA {side, select, ceiling {sube la refrigeración a {edge}} other {baja la calefacción a {edge}}} hasta {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_end": "Termina el periodo de tarifa alta, CA {side, select, ceiling {vuelve a poner la refrigeración en {edge}} other {vuelve a poner la calefacción en {edge}}}.",
+  "timeline.next_automation.tou_peak_start.heat": "Empieza la tarifa alta — calefacción bajada a {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "Empieza la tarifa alta — refrigeración subida a {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "Termina la tarifa alta — calefacción de nuevo a {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "Termina la tarifa alta — refrigeración de nuevo a {temp}"
 }

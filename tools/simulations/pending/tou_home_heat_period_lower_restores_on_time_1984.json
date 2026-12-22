@@ -1,0 +1,193 @@
+{
+  "name": "tou_home_heat_period_lower_restores_on_time_1984",
+  "description": "Issue #1984 (part B): a home on a cold day (comfort 68-76 F) with a 14:10-17:10 high-cost period whose schedule says 'During the period: Lower' (Lower by the default 4 F; 'Pre-heat no higher than 68 F', so no pre-heat). From 14:10 the heating setpoint is 64 F; at 17:10 the 68 F comfort setpoint comes back on time (the period edge timer), between the 30-minute cycles (17:00 and 17:30), not at the next one.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "schedules": [
+      {
+        "id": "peak1",
+        "name": "Afternoon Peak",
+        "days": [
+          "all"
+        ],
+        "start": "14:10",
+        "end": "17:10",
+        "cost_tag": "high",
+        "preheat_max": 68.0,
+        "during_period": "lower"
+      }
+    ]
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:20:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 30.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T14:09:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Before the period the thermostat holds the 68 F comfort heating setpoint (no pre-heat: the schedule's limit is 68 F)."
+    },
+    {
+      "at": "2026-01-13T14:15:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T14:05:00",
+      "values": [
+        64.0
+      ],
+      "reason": "One write at the period's start, at 14:10 itself (the edge timer), between the 14:00 and 14:30 cycles."
+    },
+    {
+      "at": "2026-01-13T14:11:00",
+      "expect": "commanded_setpoint_at",
+      "value": 64.0,
+      "reason": "During the period heating is lowered by 4 F to 64 F."
+    },
+    {
+      "at": "2026-01-13T17:09:00",
+      "expect": "commanded_setpoint_at",
+      "value": 64.0,
+      "reason": "Held at 64 F for the whole period."
+    },
+    {
+      "at": "2026-01-13T17:11:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "At 17:10 the normal 68 F returns on time (edge timer), before the 17:30 cycle."
+    },
+    {
+      "at": "2026-01-13T17:15:00",
+      "expect": "setpoint_writes",
+      "since": "2026-01-13T17:05:00",
+      "values": [
+        68.0
+      ],
+      "reason": "One write at the period's end, at 17:10 itself (the edge timer): 68 F, between the 17:00 and 17:30 cycles."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A Lower period lowers heating by 4 F and restores the comfort setpoint at its end on time",
+    "observed_behavior": "64 F from 14:10 to 17:10, 68 F from 17:10.",
+    "expected_behavior": "Occupant view: the house is heated 4 F cooler during the high-cost period, and back to normal as the period ends.",
+    "effectiveness": "Fails without apply_tou_peak in select_comfort_band (68 F all afternoon) or without the edge timer (64 F only at 14:30, 68 F only at 17:30).",
+    "alignment": "docs/scheduler-spec.md (During the period, Issue #1984 part B).",
+    "user_outcome": "If this regressed, the savings the occupant chose would not happen, or the house would stay cool after the period ended."
+  },
+  "source": "synthetic: Issue #1984",
+  "issue": 1984
+}

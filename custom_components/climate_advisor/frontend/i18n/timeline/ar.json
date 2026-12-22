@@ -191,5 +191,13 @@
   "timeline.step_short.natvent_start.predicted_idle": "يُبقي التبريد عبر النوافذ جاهزًا ويشغّل {fan} عندما تصل حرارة {room} إلى {on}.",
   "timeline.next_automation.natvent_start.predicted_idle": "تهوية طبيعية (تبدأ المروحة عند {temp})",
   "timeline.room.bedroom": "غرفة النوم",
-  "timeline.room.house": "المنزل"
+  "timeline.room.house": "المنزل",
+  "timeline.step.setpoint_change.tou_peak_start": "{t}: فترة الذروة، {side, select, ceiling {يرفع CA التبريد إلى {edge}} other {يخفض CA التدفئة إلى {edge}}} حتى {end}.",
+  "timeline.step.setpoint_change.tou_peak_end": "{t}: تنتهي فترة الذروة، {side, select, ceiling {يعيد CA التبريد إلى {edge}} other {يعيد CA التدفئة إلى {edge}}}.",
+  "timeline.step_short.setpoint_change.tou_peak_start": "فترة الذروة، {side, select, ceiling {يرفع CA التبريد إلى {edge}} other {يخفض CA التدفئة إلى {edge}}} حتى {end}.",
+  "timeline.step_short.setpoint_change.tou_peak_end": "تنتهي فترة الذروة، {side, select, ceiling {يعيد CA التبريد إلى {edge}} other {يعيد CA التدفئة إلى {edge}}}.",
+  "timeline.next_automation.tou_peak_start.heat": "بدء فترة الذروة — خفض التدفئة إلى {temp}",
+  "timeline.next_automation.tou_peak_start.cool": "بدء فترة الذروة — رفع التبريد إلى {temp}",
+  "timeline.next_automation.tou_peak_end.heat": "انتهاء فترة الذروة — التدفئة تعود إلى {temp}",
+  "timeline.next_automation.tou_peak_end.cool": "انتهاء فترة الذروة — التبريد يعود إلى {temp}"
 }

@@ -609,5 +609,6 @@
   "activity.blower_trial_started": "Üfleyici testi: odaları eşitleyip eşitlemediğini öğrenmek için üfleyici birkaç dakika tek başına çalışıyor",
   "activity.blower_trial_ended": "Üfleyici testi sona erdi",
   "activity.blower_balance_started": "Odaları eşitlemek için üfleyici tek başına çalışıyor",
-  "activity.blower_balance_ended": "Üfleyiciyle dengeleme sona erdi"
+  "activity.blower_balance_ended": "Üfleyiciyle dengeleme sona erdi",
+  "activity.reason_tou_peak_lower": "yüksek tarifeli dönem: {mode, select, cool {soğutma yükseltildi} other {ısıtma düşürüldü}} {by} [{floor}/{ceiling}]"
 }

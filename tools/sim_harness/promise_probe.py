@@ -533,7 +533,20 @@ class FakeHassPromiseSource:
             # Issue #1544: as production's reading (``_promise_reading_now``): the families the zone serves.
             serves_heat=self._serves("heat"),
             serves_cool=self._serves("cool"),
+            tou_peak_adjusted=self._tou_peak_adjusted(),
         )
+
+    def _tou_peak_adjusted(self) -> bool | None:
+        """Issue #1984: a "Lower" high-cost period lowers the band now, as production's reading takes it
+        (``coordinator._promise_tou_peak_adjusted``); None without a coordinator."""
+        coord = self._s.coordinator
+        fn = getattr(coord, "_promise_tou_peak_adjusted", None) if coord is not None else None
+        if not callable(fn):
+            return None
+        try:
+            return fn()
+        except Exception:  # noqa: BLE001 - a probe never breaks a run
+            return None
 
     def _serves(self, family: str) -> bool | None:
         """Whether the engine's zone can run ``family`` now (``zone_service().defends()``, the judging view production's

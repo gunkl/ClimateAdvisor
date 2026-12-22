@@ -287,5 +287,7 @@
   "status.zone_lockout.heat_season": "हीटिंग बंद: केवल कूलिंग की अनुमति",
   "status.next_action.close_windows_before_bed": "{room, select, house {सोने से पहले खिड़कियाँ बंद करें — सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा।} other {सोने से पहले खिड़कियाँ बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {आज रात खिड़कियाँ बंद रखें — खुली रहीं तो सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा।} other {आज रात खिड़कियाँ बंद रखें — खुली रहीं तो सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।}}",
-  "status.next_automation.natural_ventilation_idle": "प्राकृतिक वेंटिलेशन (पंखा {temp} पर चलेगा)"
+  "status.next_automation.natural_ventilation_idle": "प्राकृतिक वेंटिलेशन (पंखा {temp} पर चलेगा)",
+  "status.hold.band_tou_peak": "उच्च-दर अवधि की सीमा",
+  "status.auto.tou_high_cost_lower": "उच्च-दर अवधि सक्रिय{ends} — {mode, select, cool {कूलिंग {temp} तक बढ़ाई} other {हीटिंग {temp} तक घटाई}}"
 }

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.81] — 2026-12-22
+
+### Fixed
+- **#2000: "Promises missed" no longer blames Climate Advisor for two kinds of normal night.** It could say the house stayed outside your comfort range while Climate Advisor was in control when the bedroom correction had just raised the thermostat as planned, or when your own thermostat change had been on hold for 3 hours and the hold had just ended. Real misses are still reported. How the house is heated and cooled does not change. Entries already in the list stay until they are 30 days old.
+
 ## [1.0.80] — 2026-12-22
 
 ### Added

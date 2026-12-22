@@ -47,7 +47,7 @@ from __future__ import annotations
 import logging
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -1295,7 +1295,13 @@ def _p7_runs(inp: PromiseInput, cfg: PromiseConfig) -> list[dict[str, Any]]:
     # Issue #1412: the away and nat-vent timelines start from the state marks carried past the window, so a state that
     # began before the window still governs the readings inside it (the other P7 inputs use the window's marks only).
     state_marks = tuple(sorted(inp.carried_state_marks, key=lambda m: m.ts)) + marks
-    occ_ts = sorted(o.ts for o in occupant_actions(inp))
+    # Issue #2000: what the oldest readings follow may itself have left the window; the context before it still counts.
+    commands = (*inp.prior_commands, *inp.commands)
+    if inp.prior_readings:
+        seen = replace(inp, readings=(*inp.prior_readings, *rs), commands=commands)
+        occ_ts = sorted(o.ts for o in _compute_occupant_actions(seen))
+    else:
+        occ_ts = sorted(o.ts for o in occupant_actions(inp))
     widen = NUMBERS.P7_AGGRESSIVE_WIDEN_F if cfg.aggressive_savings else 0.0
     excl = timedelta(minutes=NUMBERS.P7_EXCLUSION_MIN)
     # Issue #1245: a HELD arrival restore (whf_session / blower_hold) also ends the away timeline: the occupant is
@@ -1306,12 +1312,16 @@ def _p7_runs(inp: PromiseInput, cfg: PromiseConfig) -> list[dict[str, Any]]:
         frozenset({"occupancy_comfort_restored", "occupancy_comfort_restore_held"}),
     )
     vent_tl = _state_timeline(state_marks, frozenset({"nat_vent_activated"}), NAT_VENT_END_KINDS)
-    off_cmd_ts = sorted(c.ts for c in inp.commands if c.origin == "ca" and c.automation_enabled is False)
-    restart_ts = sorted(m.ts for m in marks if m.kind in ("system_restarted", "startup_coalesced"))
+    off_cmd_ts = sorted(c.ts for c in commands if c.origin == "ca" and c.automation_enabled is False)
+    restart_ts = sorted(m.ts for m in (*inp.prior_marks, *marks) if m.kind in ("system_restarted", "startup_coalesced"))
     window = timedelta(minutes=NUMBERS.P7_OVERSHOOT_WINDOW_MIN)
     # Newest earlier reading that was heating / cooling, per reading index (the overshoot excuse).
     last_eq: dict[str, list[datetime | None]] = {"heating": [], "cooling": []}
     seen_eq: dict[str, datetime | None] = {"heating": None, "cooling": None}
+    for r in inp.prior_readings:
+        e = equipment(r)
+        if e in seen_eq:
+            seen_eq[e] = r.ts
     for r in rs:
         for k in last_eq:
             last_eq[k].append(seen_eq[k])

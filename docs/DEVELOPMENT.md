@@ -336,7 +336,7 @@ re-staging files are in [claude.md, Pre-commit Hooks](../claude.md#pre-commit-ho
 | `validate.yml` | `unit (K/10)` | One tenth of the unit tier each, balanced by measured test times (`CA_UNIT_SHARD=K/10`, `CA_UNIT_WORKERS=4`), in parallel, with coverage | via the gate |
 | `validate.yml` | `coverage` | Combines every unit and real-HA slice's coverage and runs the per-module ratchet (`tools/coverage_ratchet.py check`); table in the job summary | via the gate |
 | `validate.yml` | `typing` | Strict mypy ratchet (`tools/typing_ratchet.py --base <base branch>`) in the real-HA environment; table in the job summary | via the gate |
-| `validate.yml` | `isolated` | Changed unit test files, each alone (`CA_UNIT_WORKERS=4`) | via the gate |
+| `validate.yml` | `isolated` | Changed unit test files, each alone (`CA_UNIT_WORKERS=4`); on a pull request also `tools/check_commit_identity.py`, which fails a commit in the PR authored, committed or co-authored by an AI identity (claude.md, "No AI as a contributor") | via the gate |
 | `validate.yml` | `ha-real` | The gate: passes only when all four `ha-real (K/4)` slices pass | yes |
 | `validate.yml` | `ha-real (K/4)` | One quarter of the real-HA tier each (`CA_HA_SHARD=K/4`, `CA_HA_WORKERS=4`, `--durations=15`, 8-minute cap), in parallel, with coverage | via the gate |
 | `validate.yml` | `ci-timing` | Warning only (Issue #1745): after every job, `scripts/ci_job_times.sh warn` emits a `::warning::` annotation for any job in the run that finished having used more than 75% of its `timeout-minutes`. Never fails; not required | no |
@@ -395,7 +395,7 @@ local reproduction, the root cause with evidence, the regression origin, and the
 plain-English diagnosis comment on the issue. Only when it can demonstrate a fix (a regression test shown to fail
 without it, the version bump, CHANGELOG, fix_history, translations, `tools/validate.py`) does it open a **draft** PR
 whose body starts "Fixes #N."; otherwise it labels the issue `needs-human`. It never merges, deploys, pushes to `main`,
-edits workflows or goldens, or adds AI attribution: the owner reviews the draft and decides. Run it by hand for one
+edits workflows or goldens, or credits an AI as a commit author or co-author: the owner reviews the draft and decides. Run it by hand for one
 issue with **Actions → Nightly failure auto-diagnosis → Run workflow** (the issue number). For a timeout the prompt
 tells Claude the diagnosis is about runtime: which job and shard, how long it ran against earlier runs (`gh run list` /
 `gh run view --json jobs`), and what grew (per-seed timings, the `perf-report-<shard>` artifact, recent changes). It

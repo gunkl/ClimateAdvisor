@@ -158,7 +158,11 @@ def test_assistant_job_copies_the_docs_job_patterns():
     # the README demo's content is the owner's (2026-12-19): the job neither reads nor judges it
     assert "assistant_demo" not in prompt and "never judge its content" in prompt
     assert "assistant_demo" not in _step(job, "Gather")["run"]
-    assert "NO AI attribution" in prompt and "${{ steps.check.outputs.tag }}" in prompt
+    # no AI as a contributor (claude.md, 2026-12-22): no Co-Authored-By or AI author; same git identity as the docs job
+    assert (
+        "NO AI as a contributor" in prompt and "Co-Authored-By" in prompt and "${{ steps.check.outputs.tag }}" in prompt
+    )
+    assert agent["with"]["bot_name"] == action["with"]["bot_name"] == "github-actions[bot]"
     gather = _step(job, "Gather")["run"]
     assert "tools/assistant_coverage.py" in gather and "git diff --stat" in gather and "CHANGELOG.md" in gather
     assert _step(job, "fails")["if"] == "${{ failure() }}"

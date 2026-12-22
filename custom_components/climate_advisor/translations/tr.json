@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Tatil anahtarını ters çevir",
           "guest_toggle_entity": "Misafir modu anahtarı",
           "guest_toggle_invert": "Misafir anahtarını ters çevir",
-          "welcome_home_debounce_seconds": "Eve hoş geldiniz sessiz süresi"
+          "welcome_home_debounce_seconds": "Eve hoş geldiniz sessiz süresi",
+          "away_strategy_main": "Evde yokken ana termostat",
+          "away_strategy_second": "Evde yokken ek termostat"
         },
         "data_description": {
           "home_toggle_entity": "Evde birinin olup olmadığını bildiren bir varlık (input_boolean, switch vb.). AÇIK = evde, KAPALI = dışarıda.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "Anahtarınız tatilde DEĞİLKEN AÇIK bildiriyorsa bunu açın.",
           "guest_toggle_entity": "Misafirlerin bulunduğunu bildiren bir varlık. Tatil ve evde yokken modlarını geçersiz kılar; konfor sıcaklığı korunur.",
           "guest_toggle_invert": "Anahtarınız misafir YOKKEN AÇIK bildiriyorsa bunu açın.",
-          "welcome_home_debounce_seconds": "Eve hoş geldiniz bildirimleri arasındaki asgari süre. Bu süre içinde çıkıp dönerseniz bildirim bastırılır. Her zaman bildirmek için 0 yapın."
+          "welcome_home_debounce_seconds": "Eve hoş geldiniz bildirimleri arasındaki asgari süre. Bu süre içinde çıkıp dönerseniz bildirim bastırılır. Her zaman bildirmek için 0 yapın.",
+          "away_strategy_main": "Evde kimse yokken ana termostatın ne yaptığı. Evde yokken sıcaklıkları: eskisi gibi. Kapalı: evde yokken (ya da yalnızca tatilde) kapatılır; başka hiçbir termostat ısıtamıyor veya soğutamıyorsa bunun yerine en düşük ya da en yüksek güvenli sıcaklığınızda tutulur, böylece Wi-Fi veya Home Assistant çalışmasa da ev korunur. Açık bir kapı veya pencere, en düşük güvenli sıcaklığın altında bile ısıtmayı yine kapatır. İki güvenli sıcaklık da gerekir (Sıcaklık Ayarları). Hemen uygulanır.",
+          "away_strategy_second": "Ek termostat için de aynısı. Örnek: kazan Kapalı, ısı pompası evde yokken sıcaklıklarını koruyor; ısı pompası yanıt vermezse kazan yalnızca en düşük güvenli sıcaklığın altında çalışır. Hemen uygulanır."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Odanın kullanımda sinyalini seçin.",
       "room_offset_large_warning": "Tek bir termostat tüm odaları ısıtır ve soğutur; bu yüzden bu kadar büyük bir kayma diğer odaları fazla sıcak ya da fazla soğuk bırakabilir. Korumak için yeniden gönderin.",
       "room_sleep_duplicate": "Başka bir oda uykuda ısıtmayı ve soğutmayı zaten yönlendiriyor. Yalnızca bir oda yatak odası sensörü olabilir.",
-      "room_fireplace_duplicate": "Başka bir odada zaten şömine var. Şömine yalnızca bir odada olabilir."
+      "room_fireplace_duplicate": "Başka bir odada zaten şömine var. Şömine yalnızca bir odada olabilir.",
+      "away_off_needs_safety_limits": "Önce en düşük ve en yüksek güvenli sıcaklıkları ayarlayın (Sıcaklık Ayarları): Kapalı olarak ayarlı bir termostat bunlarda tutulur.",
+      "safety_limits_used_by_away_off": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve bu sıcaklıkta tutuluyor. Silmeden önce onu yeniden Evde yokken sıcaklıklarına (Doluluk) alın."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "Yüksek",
         "normal": "Normal",
         "low": "Düşük"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Evde yokken sıcaklıkları",
+        "off_vacation": "Tatilde kapalı",
+        "off_away_vacation": "Evde yokken veya tatilde kapalı"
       }
     }
   },

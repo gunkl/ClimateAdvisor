@@ -291,5 +291,14 @@
   "status.zone_lockout.heat_season": "Опалення вимкнено: дозволено лише охолодження",
   "status.next_action.close_windows_before_bed": "{room, select, house {Зачиніть вікна перед сном — до ранку будинок охолов би приблизно до {temp}.} other {Зачиніть вікна перед сном — до ранку спальня охолола б приблизно до {temp}.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Тримайте вікна зачиненими цієї ночі — з відчиненими будинок до ранку охолов би приблизно до {temp}.} other {Тримайте вікна зачиненими цієї ночі — з відчиненими спальня до ранку охолола б приблизно до {temp}.}}",
-  "status.next_automation.natural_ventilation_idle": "Природна вентиляція (вентилятор запуститься при {temp})"
+  "status.next_automation.natural_ventilation_idle": "Природна вентиляція (вентилятор запуститься при {temp})",
+  "status.hold.band_safety": "безпечні температури",
+  "status.hold.safety_heat": "Опалення тримається на найнижчій безпечній температурі, {heat}, поки нікого немає вдома",
+  "status.hold.safety_heat_lc": "опалення тримається на найнижчій безпечній температурі, {heat}, поки нікого немає вдома",
+  "status.hold.safety_cool": "Охолодження тримається на найвищій безпечній температурі, {cool}, поки нікого немає вдома",
+  "status.hold.safety_cool_lc": "охолодження тримається на найвищій безпечній температурі, {cool}, поки нікого немає вдома",
+  "status.hold.safety_both": "Тримається в межах безпечних температур, {range}, поки нікого немає вдома",
+  "status.hold.safety_both_lc": "тримається в межах безпечних температур, {range}, поки нікого немає вдома",
+  "status.hold.away_off_sources_lc": "{sources} вимкнено, поки нікого немає вдома; {others} тримає {label} {range}",
+  "status.auto.away_off_outage": "{source} не відповідає — {other} вимкнено, поки нікого немає вдома, і він увімкнеться, лише якщо температура в кімнаті вийде {side, select, heat {опуститься нижче {low}} cool {підніметься вище {high}} other {опуститься нижче {low} або підніметься вище {high}}}"
 }

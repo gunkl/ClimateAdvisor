@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "反转度假开关",
           "guest_toggle_entity": "访客模式开关",
           "guest_toggle_invert": "反转访客开关",
-          "welcome_home_debounce_seconds": "欢迎回家静默期"
+          "welcome_home_debounce_seconds": "欢迎回家静默期",
+          "away_strategy_main": "离家时主温控器",
+          "away_strategy_second": "离家时附加温控器"
         },
         "data_description": {
           "home_toggle_entity": "表示是否有人在家的实体（input_boolean、开关等）。开 = 在家，关 = 离家。",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "如果您的开关在没有度假时报告“开”，请启用此项。",
           "guest_toggle_entity": "表示有访客在家的实体。优先于度假和离家模式，并保持舒适温度。",
           "guest_toggle_invert": "如果您的开关在没有访客时报告“开”，请启用此项。",
-          "welcome_home_debounce_seconds": "两次欢迎回家通知之间的最短间隔。如果您在此时间内离开又返回，则不会发送通知。设为 0 则始终通知。"
+          "welcome_home_debounce_seconds": "两次欢迎回家通知之间的最短间隔。如果您在此时间内离开又返回，则不会发送通知。设为 0 则始终通知。",
+          "away_strategy_main": "家中无人时主温控器的做法。离家温度：与以前相同。关闭：离家时（或仅度假时）关闭；如果没有其他温控器能供暖或制冷，则改为保持在您的最低或最高安全温度，即使 Wi-Fi 或 Home Assistant 停止工作，房屋也受到保护。门窗打开时仍会关闭供暖，即使低于最低安全温度。需要两个安全温度（温度设定点）。立即生效。",
+          "away_strategy_second": "附加温控器同样如此。例如：锅炉关闭，热泵保持离家温度；如果热泵无响应，锅炉只在低于最低安全温度时启动。立即生效。"
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "请选择房间的使用中信号。",
       "room_offset_large_warning": "一台恒温器为所有房间制热和制冷，因此这么大的偏移可能让其他房间过热或过冷。再次提交可保留此设置。",
       "room_sleep_duplicate": "已有另一个房间在睡眠期间调节制热和制冷。只有一个房间可以作为卧室传感器。",
-      "room_fireplace_duplicate": "另一个房间已经有壁炉。只能有一个房间有壁炉。"
+      "room_fireplace_duplicate": "另一个房间已经有壁炉。只能有一个房间有壁炉。",
+      "away_off_needs_safety_limits": "请先设置最低和最高安全温度（温度设定点）：设为关闭的温控器会保持在这些温度。",
+      "safety_limits_used_by_away_off": "有一台温控器设为离家时关闭，并保持在此温度。清除前请先将其改回离家温度（在家状态）。"
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "高",
         "normal": "普通",
         "low": "低"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "离家温度",
+        "off_vacation": "度假时关闭",
+        "off_away_vacation": "离家或度假时关闭"
       }
     }
   },

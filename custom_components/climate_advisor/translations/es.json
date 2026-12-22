@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Invertir el interruptor de vacaciones",
           "guest_toggle_entity": "Interruptor del modo invitados",
           "guest_toggle_invert": "Invertir el interruptor de invitados",
-          "welcome_home_debounce_seconds": "Periodo de calma de «Bienvenido a casa»"
+          "welcome_home_debounce_seconds": "Periodo de calma de «Bienvenido a casa»",
+          "away_strategy_main": "Termostato principal en ausencia",
+          "away_strategy_second": "Termostato adicional en ausencia"
         },
         "data_description": {
           "home_toggle_entity": "Una entidad (input_boolean, switch, etc.) que indica si hay alguien en casa. ON = en casa, OFF = fuera.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "Actívalo si tu interruptor informa ON cuando NO estás de vacaciones.",
           "guest_toggle_entity": "Una entidad que indica que hay invitados. Prevalece sobre los modos vacaciones y ausencia; se mantiene la temperatura de confort.",
           "guest_toggle_invert": "Actívalo si tu interruptor informa ON cuando NO hay invitados.",
-          "welcome_home_debounce_seconds": "Tiempo mínimo entre notificaciones de «Bienvenido a casa». Si sales y vuelves dentro de este margen, la notificación se suprime. Pon 0 para notificar siempre."
+          "welcome_home_debounce_seconds": "Tiempo mínimo entre notificaciones de «Bienvenido a casa». Si sales y vuelves dentro de este margen, la notificación se suprime. Pon 0 para notificar siempre.",
+          "away_strategy_main": "Qué hace el termostato principal mientras no hay nadie. Temperaturas de ausencia: como antes. Apagado: se apaga en ausencia (o solo en vacaciones); si ningún otro termostato puede calentar o enfriar, se mantiene en su temperatura mínima o máxima segura, para que la casa siga protegida aunque fallen el Wi-Fi o Home Assistant. Una puerta o ventana abierta sigue apagando la calefacción, incluso por debajo de la temperatura mínima segura. Necesita ambas temperaturas seguras (Consignas de temperatura). Se aplica al momento.",
+          "away_strategy_second": "Lo mismo para el termostato adicional. Ejemplo: la caldera en Apagado y la bomba de calor con las temperaturas de ausencia; si la bomba de calor deja de responder, la caldera solo arranca por debajo de la temperatura mínima segura. Se aplica al momento."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Elige la señal de uso de la habitación.",
       "room_offset_large_warning": "Un solo termostato calienta y enfría todas las habitaciones, así que un desfase tan grande puede dejar otras habitaciones demasiado calientes o demasiado frías. Envía de nuevo para conservarlo.",
       "room_sleep_duplicate": "Otra habitación ya dirige la calefacción y la refrigeración durante el sueño. Solo una habitación puede ser el sensor del dormitorio.",
-      "room_fireplace_duplicate": "Otra habitación ya tiene la chimenea. Solo una habitación puede tenerla."
+      "room_fireplace_duplicate": "Otra habitación ya tiene la chimenea. Solo una habitación puede tenerla.",
+      "away_off_needs_safety_limits": "Primero configure las temperaturas mínima y máxima seguras (Consignas de temperatura): un termostato en Apagado se mantiene en ellas.",
+      "safety_limits_used_by_away_off": "Un termostato está en Apagado mientras no hay nadie y se mantiene en esta temperatura. Vuelva a ponerlo en Temperaturas de ausencia (Ocupación) antes de borrarla."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "Alta",
         "normal": "Normal",
         "low": "Baja"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Temperaturas de ausencia",
+        "off_vacation": "Apagado en vacaciones",
+        "off_away_vacation": "Apagado en ausencia o vacaciones"
       }
     }
   },

@@ -395,7 +395,7 @@ def test_another_hold_reason_is_lifted_past_the_safety_limit_until_the_missing_s
     coord, hass, scheduler, _ = _zone(safety_heat=60.0)
     router = coord.automation_engine.source_router
     with scheduler.installed():
-        router.set_hold(sr.SourceHold(BOILER, "away_off"))  # e.g. turned off while away (#1985)
+        router.set_hold(sr.SourceHold(BOILER, "peak_off"))  # e.g. turned off for a high-cost period (#1984)
         hass.states.async_set(DAIKIN, "unavailable", {})
         scheduler.advance_by(130)  # the takeover wait is over; the boiler is still held for the other reason
         router.clear_hold(BOILER, sr.HOLD_TAKEOVER)

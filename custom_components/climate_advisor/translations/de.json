@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Urlaubsschalter umkehren",
           "guest_toggle_entity": "Gastmodus-Schalter",
           "guest_toggle_invert": "Gastschalter umkehren",
-          "welcome_home_debounce_seconds": "Ruhezeit für „Willkommen zuhause“"
+          "welcome_home_debounce_seconds": "Ruhezeit für „Willkommen zuhause“",
+          "away_strategy_main": "Hauptthermostat bei Abwesenheit",
+          "away_strategy_second": "Zusatzthermostat bei Abwesenheit"
         },
         "data_description": {
           "home_toggle_entity": "Eine Entität (input_boolean, switch usw.), die anzeigt, ob jemand zu Hause ist. EIN = zu Hause, AUS = abwesend.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "Aktiviere dies, wenn dein Schalter EIN meldet, wenn du NICHT im Urlaub bist.",
           "guest_toggle_entity": "Eine Entität, die anzeigt, dass Gäste da sind. Hat Vorrang vor Urlaubs- und Abwesenheitsmodus — die Komforttemperatur wird gehalten.",
           "guest_toggle_invert": "Aktiviere dies, wenn dein Schalter EIN meldet, wenn KEINE Gäste da sind.",
-          "welcome_home_debounce_seconds": "Mindestabstand zwischen „Willkommen zuhause“-Benachrichtigungen. Gehst du und kommst innerhalb dieser Zeit zurück, wird die Benachrichtigung unterdrückt. Mit 0 wird immer benachrichtigt."
+          "welcome_home_debounce_seconds": "Mindestabstand zwischen „Willkommen zuhause“-Benachrichtigungen. Gehst du und kommst innerhalb dieser Zeit zurück, wird die Benachrichtigung unterdrückt. Mit 0 wird immer benachrichtigt.",
+          "away_strategy_main": "Was das Hauptthermostat tut, solange niemand zu Hause ist. Abwesenheitstemperaturen: wie bisher. Aus: bei Abwesenheit ausgeschaltet (oder nur im Urlaub); kann kein anderes Thermostat heizen oder kühlen, wird es stattdessen auf Ihrer niedrigsten oder höchsten sicheren Temperatur gehalten, damit das Haus auch ohne WLAN oder Home Assistant geschützt bleibt. Eine offene Tür oder ein offenes Fenster schaltet die Heizung weiterhin ab, auch unter der niedrigsten sicheren Temperatur. Braucht beide sicheren Temperaturen (Temperatur-Sollwerte). Gilt sofort.",
+          "away_strategy_second": "Dasselbe für das zusätzliche Thermostat. Beispiel: der Kessel auf Aus, die Wärmepumpe hält die Abwesenheitstemperaturen; antwortet die Wärmepumpe nicht mehr, startet der Kessel nur unter der niedrigsten sicheren Temperatur. Gilt sofort."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Wähle das Belegt-Signal des Raums.",
       "room_offset_large_warning": "Ein Thermostat heizt und kühlt alle Räume, daher kann ein so großer Versatz andere Räume zu warm oder zu kalt lassen. Sende erneut ab, um das beizubehalten.",
       "room_sleep_duplicate": "Ein anderer Raum steuert bereits Heizen und Kühlen während des Schlafs. Nur ein Raum kann der Schlafzimmersensor sein.",
-      "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben."
+      "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben.",
+      "away_off_needs_safety_limits": "Legen Sie zuerst die niedrigste und höchste sichere Temperatur fest (Temperatur-Sollwerte): Ein Thermostat auf Aus wird darauf gehalten.",
+      "safety_limits_used_by_away_off": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und wird auf dieser Temperatur gehalten. Stellen Sie es wieder auf Abwesenheitstemperaturen (Anwesenheit), bevor Sie sie löschen."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "Hoch",
         "normal": "Normal",
         "low": "Niedrig"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Abwesenheitstemperaturen",
+        "off_vacation": "Aus im Urlaub",
+        "off_away_vacation": "Aus bei Abwesenheit oder Urlaub"
       }
     }
   },

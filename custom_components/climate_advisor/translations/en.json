@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Invert Vacation Toggle",
           "guest_toggle_entity": "Guest Mode Toggle",
           "guest_toggle_invert": "Invert Guest Toggle",
-          "welcome_home_debounce_seconds": "Welcome Home Quiet Period"
+          "welcome_home_debounce_seconds": "Welcome Home Quiet Period",
+          "away_strategy_main": "Main thermostat when away",
+          "away_strategy_second": "Extra thermostat when away"
         },
         "data_description": {
           "home_toggle_entity": "An entity (input_boolean, switch, etc.) that indicates whether someone is home. ON = home, OFF = away.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "Enable if your toggle reports ON when you're NOT on vacation.",
           "guest_toggle_entity": "An entity that indicates guests are present. Overrides vacation and away modes — comfort temperature is maintained.",
           "guest_toggle_invert": "Enable if your toggle reports ON when guests are NOT present.",
-          "welcome_home_debounce_seconds": "Minimum time between welcome home notifications. If you leave and return within this window, the notification is suppressed. Set to 0 to always notify."
+          "welcome_home_debounce_seconds": "Minimum time between welcome home notifications. If you leave and return within this window, the notification is suppressed. Set to 0 to always notify.",
+          "away_strategy_main": "What the main thermostat does while nobody is home. Away temperatures: as before. Off: turned off while away (or only on vacation); if no other thermostat can heat or cool, it is kept at your lowest or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is down. An open door or window still turns heating off, even below the lowest safe temperature. Needs both safe temperatures (Temperature Setpoints). Applies at once.",
+          "away_strategy_second": "The same for the extra thermostat. Example: the boiler Off, the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature. Applies at once."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Pick the room's In use signal.",
       "room_offset_large_warning": "One thermostat heats and cools every room, so an offset this large can leave other rooms too warm or too cold. Submit again to keep it.",
       "room_sleep_duplicate": "Another room already steers heating and cooling during sleep. Only one room can be the bedroom sensor.",
-      "room_fireplace_duplicate": "Another room already has the fireplace. Only one room can have it."
+      "room_fireplace_duplicate": "Another room already has the fireplace. Only one room can have it.",
+      "away_off_needs_safety_limits": "Set the lowest and highest safe temperatures (Temperature Setpoints) first: a thermostat set to Off is kept at them.",
+      "safety_limits_used_by_away_off": "A thermostat is set to Off while nobody is home and is kept at this temperature. Set it back to Away temperatures (Occupancy) before clearing this."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "High",
         "normal": "Normal",
         "low": "Low"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Away temperatures",
+        "off_vacation": "Off on vacation",
+        "off_away_vacation": "Off when away or on vacation"
       }
     }
   },

@@ -611,5 +611,8 @@
   "activity.heat_source_hold_held": "يبقى {other} متوقفًا ما دام {source} لا يستجيب",
   "activity.heat_source_hold_released": "تولى {other} العمل بدل {source} الذي لا يستجيب{why, select, low { (الغرفة {room}، دون {limit})} high { (الغرفة {room}، فوق {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} يستجيب من جديد واستعاد مهمته",
-  "activity.heat_source_hold_lifted": "بدأ {other} رغم الإيقاف{why, select, low { (الغرفة {room}، دون {limit})} high { (الغرفة {room}، فوق {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "بدأ {other} رغم الإيقاف{why, select, low { (الغرفة {room}، دون {limit})} high { (الغرفة {room}، فوق {limit})} other {}}",
+  "activity.occupancy_setback_sources_off": "{label}؛ {sources, select, main {منظم الحرارة الرئيسي} second {منظم الحرارة الإضافي} other {كلا منظمي الحرارة}} متوقف",
+  "activity.occupancy_setback_safety_hold": "{band}، مثبت على درجات الحرارة الآمنة",
+  "activity.reason_band_safety_hold": "نطاق درجات الحرارة الآمنة [{floor}/{ceiling}] (لا أحد في المنزل، النشط={active})"
 }

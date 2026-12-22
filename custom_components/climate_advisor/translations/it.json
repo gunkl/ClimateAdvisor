@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Inverti l’interruttore vacanza",
           "guest_toggle_entity": "Interruttore modalità ospiti",
           "guest_toggle_invert": "Inverti l’interruttore ospiti",
-          "welcome_home_debounce_seconds": "Periodo di quiete per «Bentornato a casa»"
+          "welcome_home_debounce_seconds": "Periodo di quiete per «Bentornato a casa»",
+          "away_strategy_main": "Termostato principale in assenza",
+          "away_strategy_second": "Termostato aggiuntivo in assenza"
         },
         "data_description": {
           "home_toggle_entity": "Un’entità (input_boolean, switch, ecc.) che indica se qualcuno è in casa. ON = in casa, OFF = fuori.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "Attiva se il tuo interruttore riporta ON quando NON sei in vacanza.",
           "guest_toggle_entity": "Un’entità che indica la presenza di ospiti. Ha la precedenza sulle modalità vacanza e assenza: viene mantenuta la temperatura di comfort.",
           "guest_toggle_invert": "Attiva se il tuo interruttore riporta ON quando NON ci sono ospiti.",
-          "welcome_home_debounce_seconds": "Tempo minimo tra due notifiche «Bentornato a casa». Se esci e rientri entro questo periodo, la notifica viene soppressa. Impostare 0 per notificare sempre."
+          "welcome_home_debounce_seconds": "Tempo minimo tra due notifiche «Bentornato a casa». Se esci e rientri entro questo periodo, la notifica viene soppressa. Impostare 0 per notificare sempre.",
+          "away_strategy_main": "Cosa fa il termostato principale quando non c’è nessuno. Temperature di assenza: come prima. Spento: spento in assenza (o solo in vacanza); se nessun altro termostato può riscaldare o raffrescare, viene invece mantenuto alla temperatura minima o massima sicura, così la casa resta protetta anche senza Wi-Fi o Home Assistant. Una porta o finestra aperta spegne comunque il riscaldamento, anche sotto la temperatura minima sicura. Servono entrambe le temperature sicure (Temperature impostate). Si applica subito.",
+          "away_strategy_second": "Lo stesso per il termostato aggiuntivo. Esempio: la caldaia su Spento, la pompa di calore alle temperature di assenza; se la pompa di calore smette di rispondere, la caldaia parte solo sotto la temperatura minima sicura. Si applica subito."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Scegli il segnale di utilizzo della stanza.",
       "room_offset_large_warning": "Un solo termostato scalda e raffresca tutte le stanze, quindi uno scostamento così grande può lasciare altre stanze troppo calde o troppo fredde. Invia di nuovo per mantenerlo.",
       "room_sleep_duplicate": "Un’altra stanza guida già riscaldamento e raffrescamento durante il sonno. Solo una stanza può essere il sensore della camera da letto.",
-      "room_fireplace_duplicate": "Un'altra stanza ha già il camino. Solo una stanza può averlo."
+      "room_fireplace_duplicate": "Un'altra stanza ha già il camino. Solo una stanza può averlo.",
+      "away_off_needs_safety_limits": "Imposta prima le temperature minima e massima sicure (Temperature impostate): un termostato su Spento viene mantenuto a quei valori.",
+      "safety_limits_used_by_away_off": "Un termostato è su Spento quando non c’è nessuno ed è mantenuto a questa temperatura. Rimettilo su Temperature di assenza (Presenza) prima di cancellarla."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "Alta",
         "normal": "Normale",
         "low": "Bassa"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Temperature di assenza",
+        "off_vacation": "Spento in vacanza",
+        "off_away_vacation": "Spento in assenza o vacanza"
       }
     }
   },

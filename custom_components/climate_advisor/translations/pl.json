@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Odwróć przełącznik wakacji",
           "guest_toggle_entity": "Przełącznik trybu gości",
           "guest_toggle_invert": "Odwróć przełącznik gości",
-          "welcome_home_debounce_seconds": "Przerwa między powitaniami w domu"
+          "welcome_home_debounce_seconds": "Przerwa między powitaniami w domu",
+          "away_strategy_main": "Główny termostat pod nieobecność",
+          "away_strategy_second": "Dodatkowy termostat pod nieobecność"
         },
         "data_description": {
           "home_toggle_entity": "Encja (input_boolean, switch itp.) wskazująca, czy ktoś jest w domu. WŁ. = w domu, WYŁ. = poza domem.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "Włącz, jeśli przełącznik pokazuje WŁ., gdy NIE jesteś na wakacjach.",
           "guest_toggle_entity": "Encja wskazująca, że w domu są goście. Ma pierwszeństwo przed trybem wakacyjnym i nieobecności — utrzymywana jest temperatura komfortu.",
           "guest_toggle_invert": "Włącz, jeśli przełącznik pokazuje WŁ., gdy NIE ma gości.",
-          "welcome_home_debounce_seconds": "Minimalny odstęp między powiadomieniami powitalnymi. Jeśli wyjdziesz i wrócisz w tym czasie, powiadomienie zostanie pominięte. Ustaw 0, aby powiadamiać zawsze."
+          "welcome_home_debounce_seconds": "Minimalny odstęp między powiadomieniami powitalnymi. Jeśli wyjdziesz i wrócisz w tym czasie, powiadomienie zostanie pominięte. Ustaw 0, aby powiadamiać zawsze.",
+          "away_strategy_main": "Co robi główny termostat, gdy nikogo nie ma w domu. Temperatury nieobecności: jak dotąd. Wyłączony: wyłączany pod nieobecność (lub tylko na urlopie); jeśli żaden inny termostat nie może grzać ani chłodzić, jest zamiast tego utrzymywany na najniższej lub najwyższej bezpiecznej temperaturze, by dom był chroniony nawet bez Wi-Fi czy Home Assistant. Otwarte drzwi lub okno nadal wyłączają ogrzewanie, nawet poniżej najniższej bezpiecznej temperatury. Wymaga obu bezpiecznych temperatur (Ustawienia temperatur). Działa od razu.",
+          "away_strategy_second": "To samo dla dodatkowego termostatu. Przykład: kocioł Wyłączony, pompa ciepła utrzymuje temperatury nieobecności; jeśli pompa ciepła przestanie odpowiadać, kocioł włączy się tylko poniżej najniższej bezpiecznej temperatury. Działa od razu."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Wybierz sygnał używania pomieszczenia.",
       "room_offset_large_warning": "Jeden termostat grzeje i chłodzi wszystkie pomieszczenia, więc tak duże przesunięcie może zostawić inne pomieszczenia zbyt ciepłe lub zbyt zimne. Zatwierdź ponownie, aby to zachować.",
       "room_sleep_duplicate": "Inny pokój już steruje ogrzewaniem i chłodzeniem w czasie snu. Tylko jeden pokój może być czujnikiem sypialni.",
-      "room_fireplace_duplicate": "Inny pokój ma już kominek. Tylko jeden pokój może go mieć."
+      "room_fireplace_duplicate": "Inny pokój ma już kominek. Tylko jeden pokój może go mieć.",
+      "away_off_needs_safety_limits": "Najpierw ustaw najniższą i najwyższą bezpieczną temperaturę (Ustawienia temperatur): termostat ustawiony na Wyłączony jest na nich utrzymywany.",
+      "safety_limits_used_by_away_off": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, i jest utrzymywany na tej temperaturze. Przed jej usunięciem przywróć Temperatury nieobecności (Obecność)."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "Wysoki",
         "normal": "Normalny",
         "low": "Niski"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Temperatury nieobecności",
+        "off_vacation": "Wyłączony na urlopie",
+        "off_away_vacation": "Wyłączony pod nieobecność lub na urlopie"
       }
     }
   },

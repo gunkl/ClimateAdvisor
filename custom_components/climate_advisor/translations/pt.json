@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Inverter alternância de férias",
           "guest_toggle_entity": "Alternância do modo de convidados",
           "guest_toggle_invert": "Inverter alternância de convidados",
-          "welcome_home_debounce_seconds": "Período de silêncio de boas-vindas"
+          "welcome_home_debounce_seconds": "Período de silêncio de boas-vindas",
+          "away_strategy_main": "Termóstato principal na ausência",
+          "away_strategy_second": "Termóstato extra na ausência"
         },
         "data_description": {
           "home_toggle_entity": "Uma entidade (input_boolean, switch, etc.) que indica se há alguém em casa. LIGADO = em casa, DESLIGADO = ausente.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "Ative se a sua alternância indicar LIGADO quando NÃO está de férias.",
           "guest_toggle_entity": "Uma entidade que indica a presença de convidados. Tem prioridade sobre os modos de férias e ausência — a temperatura de conforto é mantida.",
           "guest_toggle_invert": "Ative se a sua alternância indicar LIGADO quando NÃO há convidados.",
-          "welcome_home_debounce_seconds": "Tempo mínimo entre notificações de boas-vindas. Se sair e regressar dentro deste intervalo, a notificação é suprimida. Defina 0 para notificar sempre."
+          "welcome_home_debounce_seconds": "Tempo mínimo entre notificações de boas-vindas. Se sair e regressar dentro deste intervalo, a notificação é suprimida. Defina 0 para notificar sempre.",
+          "away_strategy_main": "O que o termóstato principal faz enquanto não há ninguém em casa. Temperaturas de ausência: como antes. Desligado: desligado na ausência (ou só em férias); se nenhum outro termóstato puder aquecer ou arrefecer, fica antes na sua temperatura mínima ou máxima segura, para a casa continuar protegida mesmo sem Wi-Fi ou Home Assistant. Uma porta ou janela aberta continua a desligar o aquecimento, mesmo abaixo da temperatura mínima segura. Precisa das duas temperaturas seguras (Temperaturas definidas). Aplica-se de imediato.",
+          "away_strategy_second": "O mesmo para o termóstato extra. Exemplo: a caldeira em Desligado e a bomba de calor nas temperaturas de ausência; se a bomba de calor deixar de responder, a caldeira só arranca abaixo da temperatura mínima segura. Aplica-se de imediato."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Escolha o sinal de utilização da divisão.",
       "room_offset_large_warning": "Um só termóstato aquece e arrefece todas as divisões, por isso um desvio tão grande pode deixar outras divisões demasiado quentes ou demasiado frias. Envie novamente para manter.",
       "room_sleep_duplicate": "Outra divisão já orienta o aquecimento e o arrefecimento durante o sono. Só uma divisão pode ser o sensor do quarto.",
-      "room_fireplace_duplicate": "Outro cômodo já tem a lareira. Só um cômodo pode tê-la."
+      "room_fireplace_duplicate": "Outro cômodo já tem a lareira. Só um cômodo pode tê-la.",
+      "away_off_needs_safety_limits": "Defina primeiro as temperaturas mínima e máxima seguras (Temperaturas definidas): um termóstato em Desligado é mantido nelas.",
+      "safety_limits_used_by_away_off": "Um termóstato está em Desligado enquanto não há ninguém em casa e é mantido nesta temperatura. Volte a pô-lo em Temperaturas de ausência (Ocupação) antes de a apagar."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "Alta",
         "normal": "Normal",
         "low": "Baixa"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Temperaturas de ausência",
+        "off_vacation": "Desligado em férias",
+        "off_away_vacation": "Desligado na ausência ou férias"
       }
     }
   },

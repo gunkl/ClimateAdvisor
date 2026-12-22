@@ -291,5 +291,14 @@
   "status.zone_lockout.heat_season": "暖房オフ：冷房のみ許可",
   "status.next_action.close_windows_before_bed": "{room, select, house {就寝前に窓を閉めてください — 朝には家が約{temp}まで下がります。} other {就寝前に窓を閉めてください — 朝には寝室が約{temp}まで下がります。}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {今夜は窓を閉めたままにしてください — 開けていると朝には家が約{temp}まで下がります。} other {今夜は窓を閉めたままにしてください — 開けていると朝には寝室が約{temp}まで下がります。}}",
-  "status.next_automation.natural_ventilation_idle": "自然換気（ファンは{temp}で始動）"
+  "status.next_automation.natural_ventilation_idle": "自然換気（ファンは{temp}で始動）",
+  "status.hold.band_safety": "安全温度",
+  "status.hold.safety_heat": "誰もいない間、暖房を最低安全温度 {heat} に保っています",
+  "status.hold.safety_heat_lc": "誰もいない間、暖房を最低安全温度 {heat} に保っています",
+  "status.hold.safety_cool": "誰もいない間、冷房を最高安全温度 {cool} に保っています",
+  "status.hold.safety_cool_lc": "誰もいない間、冷房を最高安全温度 {cool} に保っています",
+  "status.hold.safety_both": "誰もいない間、安全温度 {range} に保っています",
+  "status.hold.safety_both_lc": "誰もいない間、安全温度 {range} に保っています",
+  "status.hold.away_off_sources_lc": "誰もいない間は {sources} をオフ、{others} が{label} {range} を保ちます",
+  "status.auto.away_off_outage": "{source} が応答しません — {other} は不在中オフに設定されており、室温が {side, select, heat {{low} を下回らない} cool {{high} を上回らない} other {{low} を下回るか {high} を上回らない}} になった場合にのみ起動します"
 }

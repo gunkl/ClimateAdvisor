@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "反轉度假開關",
           "guest_toggle_entity": "訪客模式開關",
           "guest_toggle_invert": "反轉訪客開關",
-          "welcome_home_debounce_seconds": "歡迎回家通知靜默時間"
+          "welcome_home_debounce_seconds": "歡迎回家通知靜默時間",
+          "away_strategy_main": "離家時主溫控器",
+          "away_strategy_second": "離家時附加溫控器"
         },
         "data_description": {
           "home_toggle_entity": "表示是否有人在家的實體（input_boolean、switch 等）。開啟 = 在家，關閉 = 離家。",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "若您的開關在您「沒有」度假時回報「開啟」，請啟用此選項。",
           "guest_toggle_entity": "表示有訪客在場的實體。會優先於度假與離家模式，維持舒適溫度。",
           "guest_toggle_invert": "若您的開關在「沒有」訪客時回報「開啟」，請啟用此選項。",
-          "welcome_home_debounce_seconds": "兩次歡迎回家通知之間的最短時間。若您在此時間內離開又回來，就不會傳送通知。設為 0 則每次都通知。"
+          "welcome_home_debounce_seconds": "兩次歡迎回家通知之間的最短時間。若您在此時間內離開又回來，就不會傳送通知。設為 0 則每次都通知。",
+          "away_strategy_main": "家中無人時主溫控器的做法。離家溫度：與以前相同。關閉：離家時（或僅度假時）關閉；如果沒有其他溫控器能開暖氣或冷氣，則改為維持在您的最低或最高安全溫度，即使 Wi-Fi 或 Home Assistant 停止運作，房屋也受到保護。門窗開啟時仍會關閉暖氣，即使低於最低安全溫度。需要兩個安全溫度（溫度設定點）。立即生效。",
+          "away_strategy_second": "附加溫控器同樣如此。例如：鍋爐關閉，熱泵維持離家溫度；如果熱泵無回應，鍋爐只在低於最低安全溫度時啟動。立即生效。"
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "請選擇房間的使用中訊號。",
       "room_offset_large_warning": "一台溫控器為所有房間提供暖氣和冷氣，因此這麼大的偏移可能讓其他房間太熱或太冷。若要保留此設定，請再次傳送。",
       "room_sleep_duplicate": "已有另一個房間在睡眠期間調節暖氣和冷氣。只有一個房間可以作為臥室感測器。",
-      "room_fireplace_duplicate": "另一個房間已經有壁爐。只能有一個房間有壁爐。"
+      "room_fireplace_duplicate": "另一個房間已經有壁爐。只能有一個房間有壁爐。",
+      "away_off_needs_safety_limits": "請先設定最低和最高安全溫度（溫度設定點）：設為關閉的溫控器會維持在這些溫度。",
+      "safety_limits_used_by_away_off": "有一台溫控器設為離家時關閉，並維持在此溫度。清除前請先將其改回離家溫度（在家狀態）。"
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "高",
         "normal": "一般",
         "low": "低"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "離家溫度",
+        "off_vacation": "度假時關閉",
+        "off_away_vacation": "離家或度假時關閉"
       }
     }
   },

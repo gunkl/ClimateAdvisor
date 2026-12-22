@@ -611,5 +611,8 @@
   "activity.heat_source_hold_held": "{other} stays off while {source} is not responding",
   "activity.heat_source_hold_released": "{other} took over from {source}, which is not responding{why, select, low { (room {room}, below {limit})} high { (room {room}, above {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} is responding again and has its job back",
-  "activity.heat_source_hold_lifted": "{other} started despite its hold{why, select, low { (room {room}, below {limit})} high { (room {room}, above {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} started despite its hold{why, select, low { (room {room}, below {limit})} high { (room {room}, above {limit})} other {}}",
+  "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {main thermostat} second {extra thermostat} other {both thermostats}} off",
+  "activity.occupancy_setback_safety_hold": "{band}, held at the safe temperatures",
+  "activity.reason_band_safety_hold": "safe temperatures band [{floor}/{ceiling}] (nobody home, active={active})"
 }

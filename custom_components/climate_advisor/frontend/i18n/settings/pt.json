@@ -380,5 +380,15 @@
   "settings.rooms.balance_entity": "Sinal de ligar/desligar do equilíbrio",
   "settings.rooms.not_used": "Não usado",
   "settings.rooms.fireplace": "Tem a lareira",
-  "settings.rooms.fireplace_value": "{has, select, yes {Sim} other {Não}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Sim} other {Não}}",
+  "settings.away_strategy_main.label": "Termóstato principal na ausência",
+  "settings.away_strategy_main.description": "O que o termóstato principal faz enquanto não há ninguém em casa. Temperaturas de ausência: como antes. Desligado: desligado na ausência (ou só em férias); se nenhum outro termóstato puder aquecer ou arrefecer, fica antes na sua temperatura mínima ou máxima segura, para a casa continuar protegida mesmo sem Wi-Fi ou Home Assistant. Uma porta ou janela aberta continua a desligar o aquecimento, mesmo abaixo da temperatura mínima segura. Precisa das duas temperaturas seguras (Temperaturas definidas). Aplica-se de imediato.",
+  "settings.away_strategy_second.label": "Termóstato extra na ausência",
+  "settings.away_strategy_second.description": "O mesmo para o termóstato extra. Exemplo: a caldeira em Desligado e a bomba de calor nas temperaturas de ausência; se a bomba de calor deixar de responder, a caldeira só arranca abaixo da temperatura mínima segura. Aplica-se de imediato.",
+  "settings.enum.away_strategy_main.setback": "Temperaturas de ausência",
+  "settings.enum.away_strategy_second.setback": "Temperaturas de ausência",
+  "settings.enum.away_strategy_main.off_vacation": "Desligado em férias",
+  "settings.enum.away_strategy_second.off_vacation": "Desligado em férias",
+  "settings.enum.away_strategy_main.off_away_vacation": "Desligado na ausência ou férias",
+  "settings.enum.away_strategy_second.off_away_vacation": "Desligado na ausência ou férias"
 }

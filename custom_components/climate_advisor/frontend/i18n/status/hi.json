@@ -291,5 +291,14 @@
   "status.zone_lockout.heat_season": "हीटिंग बंद: केवल कूलिंग की अनुमति",
   "status.next_action.close_windows_before_bed": "{room, select, house {सोने से पहले खिड़कियाँ बंद करें — सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा।} other {सोने से पहले खिड़कियाँ बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {आज रात खिड़कियाँ बंद रखें — खुली रहीं तो सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा।} other {आज रात खिड़कियाँ बंद रखें — खुली रहीं तो सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।}}",
-  "status.next_automation.natural_ventilation_idle": "प्राकृतिक वेंटिलेशन (पंखा {temp} पर चलेगा)"
+  "status.next_automation.natural_ventilation_idle": "प्राकृतिक वेंटिलेशन (पंखा {temp} पर चलेगा)",
+  "status.hold.band_safety": "सुरक्षित तापमान",
+  "status.hold.safety_heat": "घर पर कोई न होने तक हीटिंग न्यूनतम सुरक्षित तापमान, {heat}, पर रखी गई है",
+  "status.hold.safety_heat_lc": "घर पर कोई न होने तक हीटिंग न्यूनतम सुरक्षित तापमान, {heat}, पर रखी गई है",
+  "status.hold.safety_cool": "घर पर कोई न होने तक कूलिंग अधिकतम सुरक्षित तापमान, {cool}, पर रखी गई है",
+  "status.hold.safety_cool_lc": "घर पर कोई न होने तक कूलिंग अधिकतम सुरक्षित तापमान, {cool}, पर रखी गई है",
+  "status.hold.safety_both": "घर पर कोई न होने तक सुरक्षित तापमानों, {range}, पर रखा गया है",
+  "status.hold.safety_both_lc": "घर पर कोई न होने तक सुरक्षित तापमानों, {range}, पर रखा गया है",
+  "status.hold.away_off_sources_lc": "घर पर कोई न होने तक {sources} बंद; {others} {label} {range} बनाए रखता है",
+  "status.auto.away_off_outage": "{source} जवाब नहीं दे रहा — {other} घर पर कोई न होने तक बंद पर सेट है और कमरा {side, select, heat {{low} से नीचे न जाए} cool {{high} से ऊपर न जाए} other {{low} से नीचे या {high} से ऊपर न जाए}} जाने पर ही चालू होगा"
 }

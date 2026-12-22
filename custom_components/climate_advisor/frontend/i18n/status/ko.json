@@ -291,5 +291,14 @@
   "status.zone_lockout.heat_season": "난방 꺼짐: 냉방만 허용",
   "status.next_action.close_windows_before_bed": "{room, select, house {잠들기 전에 창문을 닫으세요 — 아침에는 집이 약 {temp}까지 내려갑니다.} other {잠들기 전에 창문을 닫으세요 — 아침에는 침실이 약 {temp}까지 내려갑니다.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {오늘 밤에는 창문을 닫아 두세요 — 열어 두면 아침에는 집이 약 {temp}까지 내려갑니다.} other {오늘 밤에는 창문을 닫아 두세요 — 열어 두면 아침에는 침실이 약 {temp}까지 내려갑니다.}}",
-  "status.next_automation.natural_ventilation_idle": "자연 환기 (팬은 {temp}에서 시작)"
+  "status.next_automation.natural_ventilation_idle": "자연 환기 (팬은 {temp}에서 시작)",
+  "status.hold.band_safety": "안전 온도",
+  "status.hold.safety_heat": "집에 아무도 없는 동안 난방을 최저 안전 온도 {heat}로 유지 중",
+  "status.hold.safety_heat_lc": "집에 아무도 없는 동안 난방을 최저 안전 온도 {heat}로 유지 중",
+  "status.hold.safety_cool": "집에 아무도 없는 동안 냉방을 최고 안전 온도 {cool}로 유지 중",
+  "status.hold.safety_cool_lc": "집에 아무도 없는 동안 냉방을 최고 안전 온도 {cool}로 유지 중",
+  "status.hold.safety_both": "집에 아무도 없는 동안 안전 온도 {range}로 유지 중",
+  "status.hold.safety_both_lc": "집에 아무도 없는 동안 안전 온도 {range}로 유지 중",
+  "status.hold.away_off_sources_lc": "집에 아무도 없는 동안 {sources} 꺼짐, {others}이(가) {label} {range} 유지",
+  "status.auto.away_off_outage": "{source} 응답 없음 — {other}은(는) 외출 중 꺼짐으로 설정되어 있으며 실내 온도가 {side, select, heat {{low} 아래로 내려가지} cool {{high} 위로 올라가지} other {{low} 아래로 내려가거나 {high} 위로 올라가지}}일 때만 켜집니다"
 }

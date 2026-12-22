@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Vakantieschakelaar omkeren",
           "guest_toggle_entity": "Gastmodus-schakelaar",
           "guest_toggle_invert": "Gastschakelaar omkeren",
-          "welcome_home_debounce_seconds": "Rustperiode ‘Welkom thuis’"
+          "welcome_home_debounce_seconds": "Rustperiode ‘Welkom thuis’",
+          "away_strategy_main": "Hoofdthermostaat bij afwezigheid",
+          "away_strategy_second": "Extra thermostaat bij afwezigheid"
         },
         "data_description": {
           "home_toggle_entity": "Een entiteit (input_boolean, switch, enz.) die aangeeft of er iemand thuis is. AAN = thuis, UIT = weg.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "Schakel in als je schakelaar AAN meldt als je NIET op vakantie bent.",
           "guest_toggle_entity": "Een entiteit die aangeeft dat er gasten zijn. Gaat boven de vakantie- en afwezigheidsmodus — de comforttemperatuur blijft behouden.",
           "guest_toggle_invert": "Schakel in als je schakelaar AAN meldt als er GEEN gasten zijn.",
-          "welcome_home_debounce_seconds": "Minimale tijd tussen ‘Welkom thuis’-notificaties. Als je vertrekt en binnen dit venster terugkeert, wordt de notificatie onderdrukt. Stel in op 0 om altijd te melden."
+          "welcome_home_debounce_seconds": "Minimale tijd tussen ‘Welkom thuis’-notificaties. Als je vertrekt en binnen dit venster terugkeert, wordt de notificatie onderdrukt. Stel in op 0 om altijd te melden.",
+          "away_strategy_main": "Wat de hoofdthermostaat doet zolang er niemand thuis is. Afwezigheidstemperaturen: zoals voorheen. Uit: uitgezet bij afwezigheid (of alleen op vakantie); kan geen andere thermostaat verwarmen of koelen, dan blijft hij op uw laagste of hoogste veilige temperatuur, zodat het huis beschermd blijft, ook zonder wifi of Home Assistant. Een open deur of raam zet de verwarming nog steeds uit, ook onder de laagste veilige temperatuur. Vereist beide veilige temperaturen (Temperatuurinstellingen). Geldt meteen.",
+          "away_strategy_second": "Hetzelfde voor de extra thermostaat. Voorbeeld: de ketel op Uit, de warmtepomp houdt de afwezigheidstemperaturen; reageert de warmtepomp niet meer, dan start de ketel alleen onder de laagste veilige temperatuur. Geldt meteen."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Kies het in-gebruik-signaal van de kamer.",
       "room_offset_large_warning": "Eén thermostaat verwarmt en koelt alle kamers, dus zo’n grote verschuiving kan andere kamers te warm of te koud laten. Verstuur opnieuw om dit te behouden.",
       "room_sleep_duplicate": "Een andere kamer stuurt al verwarmen en koelen tijdens het slapen. Maar één kamer kan de slaapkamersensor zijn.",
-      "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben."
+      "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben.",
+      "away_off_needs_safety_limits": "Stel eerst de laagste en hoogste veilige temperatuur in (Temperatuurinstellingen): een thermostaat op Uit wordt daarop gehouden.",
+      "safety_limits_used_by_away_off": "Een thermostaat staat op Uit zolang er niemand thuis is en wordt op deze temperatuur gehouden. Zet hem terug op Afwezigheidstemperaturen (Aanwezigheid) voordat u dit wist."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "Hoog",
         "normal": "Normaal",
         "low": "Laag"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Afwezigheidstemperaturen",
+        "off_vacation": "Uit op vakantie",
+        "off_away_vacation": "Uit bij afwezigheid of vakantie"
       }
     }
   },

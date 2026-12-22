@@ -27,6 +27,8 @@ EXPECTED_KEYS = {
     "backup_takeover_delay_seconds",  # Issue #1983
     "backup_takeover",  # Issue #1983
     "backup_takeover_margin_f",  # Issue #1983
+    "away_strategy_main",  # Issue #1985
+    "away_strategy_second",  # Issue #1985
     "second_main_sensor_location",  # Issue #1546 with #1838
     "vacation_cool",  # Issue #1347
     "safety_heat",  # Issue #1983

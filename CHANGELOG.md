@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.81] — 2026-12-22
+
+### Added
+- **#1985: Off while nobody is home.** Configure → Occupancy has a new choice per thermostat, **Main thermostat when away** and **Extra thermostat when away** (the second only with an extra thermostat): **Away temperatures** (as before), **Off on vacation**, or **Off when away or on vacation**. A thermostat set to Off is turned off (15 minutes after everyone leaves, at once for Vacation) while another thermostat can heat and cool; the other one keeps the Away or Vacation temperatures. When nothing else can heat (or cool), it is kept at your lowest (or highest) safe temperature instead of truly off, so the house stays protected even if Wi-Fi or Home Assistant goes down. With two thermostats, if the one keeping the job stops responding, the one set to Off starts only when the room passes a safe temperature, whatever the Backup takeover choice, and goes back to Off when the other is back; you get a notification for both. An open door or window still turns heating off, even below the lowest safe temperature. Both safe temperatures (Temperature Setpoints) must be set first. Status, the daily briefing and the Activity log say when a thermostat is off or held at a safe temperature. Applies at once.
+
 ## [1.0.79] — 2026-12-22
 
 ### Added

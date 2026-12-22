@@ -619,6 +619,18 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 | **Guest Mode Toggle** `guest_toggle_entity` | While on, comfort temperatures are kept even when the house is marked away or on vacation. | Blank | An `input_boolean`, `binary_sensor` or `switch` |
 | **Invert Guest Toggle** `guest_toggle_invert` | Turn on if your toggle is on when there are no guests. | Off | On, Off |
 | **Welcome Home Quiet Period** `welcome_home_debounce_seconds` | The shortest time between two "welcome home" notifications. Coming back within this window sends none. 0 always notifies. Configure only. | 60 minutes | 0–480 minutes, in steps of 5 |
+| **Main thermostat when away** `away_strategy_main` | What the main thermostat does while nobody is home (Issue #1985). **Away temperatures**: as before. **Off on vacation** / **Off when away or on vacation**: the thermostat is turned off, 15 minutes after everyone leaves (at once for Vacation). If no other thermostat can heat (or cool) right now, it is kept at your lowest (or highest) safe temperature instead of truly off, so the house stays protected even if Wi-Fi or Home Assistant goes down. An open door or window still turns heating off, even below the lowest safe temperature. Needs both safe temperatures (Temperature Setpoints). Applies at once. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation |
+| **Extra thermostat when away** `away_strategy_second` | The same for the extra thermostat (only with an extra thermostat). Example: the boiler Off and the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature and stops once the room is back above it. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation |
+
+### Off while nobody is home, held at the safe temperatures (Issue #1985)
+
+- **One thermostat**: set to Off, it cannot be truly off (nothing else heats), so its band becomes the safe temperatures: heating only below the lowest safe temperature, cooling only above the highest. Status reads "Heating held at the lowest safe temperature, … while nobody is home".
+- **Two thermostats**: the one set to Off is turned off while the other can do the job, and the other keeps the Away (or Vacation) temperatures. If the other stops responding, the one set to Off starts only once the room passes a safe temperature, whatever the Backup takeover choice, and is released again when the other is back. A notification says so.
+- **Both set to Off**: both are held at the safe temperatures (the main thermostat heats and cools).
+- **Open door or window**: heating still turns off, even below the lowest safe temperature (as today).
+- **Time-of-use savings windows** never pre-heat or pre-cool a thermostat set to Off.
+- When nobody is home the safe temperatures are the lowest / highest safe temperatures you set; Climate Advisor refuses Off until both are set.
+- A household promise for this ("the house never sits far below the safety minimum while nobody is home") is deferred by the owner until the related decisions settle.
 
 ## Schedule
 

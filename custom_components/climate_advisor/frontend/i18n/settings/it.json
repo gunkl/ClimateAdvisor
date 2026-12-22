@@ -380,5 +380,15 @@
   "settings.rooms.balance_entity": "Segnale acceso/spento del bilanciamento",
   "settings.rooms.not_used": "Non usato",
   "settings.rooms.fireplace": "Ha il camino",
-  "settings.rooms.fireplace_value": "{has, select, yes {Sì} other {No}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Sì} other {No}}",
+  "settings.away_strategy_main.label": "Termostato principale in assenza",
+  "settings.away_strategy_main.description": "Cosa fa il termostato principale quando non c’è nessuno. Temperature di assenza: come prima. Spento: spento in assenza (o solo in vacanza); se nessun altro termostato può riscaldare o raffrescare, viene invece mantenuto alla temperatura minima o massima sicura, così la casa resta protetta anche senza Wi-Fi o Home Assistant. Una porta o finestra aperta spegne comunque il riscaldamento, anche sotto la temperatura minima sicura. Servono entrambe le temperature sicure (Temperature impostate). Si applica subito.",
+  "settings.away_strategy_second.label": "Termostato aggiuntivo in assenza",
+  "settings.away_strategy_second.description": "Lo stesso per il termostato aggiuntivo. Esempio: la caldaia su Spento, la pompa di calore alle temperature di assenza; se la pompa di calore smette di rispondere, la caldaia parte solo sotto la temperatura minima sicura. Si applica subito.",
+  "settings.enum.away_strategy_main.setback": "Temperature di assenza",
+  "settings.enum.away_strategy_second.setback": "Temperature di assenza",
+  "settings.enum.away_strategy_main.off_vacation": "Spento in vacanza",
+  "settings.enum.away_strategy_second.off_vacation": "Spento in vacanza",
+  "settings.enum.away_strategy_main.off_away_vacation": "Spento in assenza o vacanza",
+  "settings.enum.away_strategy_second.off_away_vacation": "Spento in assenza o vacanza"
 }

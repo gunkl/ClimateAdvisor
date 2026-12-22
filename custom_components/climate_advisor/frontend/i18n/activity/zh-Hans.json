@@ -611,5 +611,8 @@
   "activity.heat_source_hold_held": "{source} 无响应期间，{other} 保持关闭",
   "activity.heat_source_hold_released": "{other} 接管了无响应的 {source}{why, select, low {（室温 {room}，低于 {limit}）} high {（室温 {room}，高于 {limit}）} other {}}",
   "activity.heat_source_hold_back": "{source} 已恢复响应，重新承担其工作",
-  "activity.heat_source_hold_lifted": "{other} 在保持状态下仍已启动{why, select, low {（室温 {room}，低于 {limit}）} high {（室温 {room}，高于 {limit}）} other {}}"
+  "activity.heat_source_hold_lifted": "{other} 在保持状态下仍已启动{why, select, low {（室温 {room}，低于 {limit}）} high {（室温 {room}，高于 {limit}）} other {}}",
+  "activity.occupancy_setback_sources_off": "{label}；{sources, select, main {主温控器} second {附加温控器} other {两台温控器}}关闭",
+  "activity.occupancy_setback_safety_hold": "{band}，保持在安全温度",
+  "activity.reason_band_safety_hold": "安全温度范围 [{floor}/{ceiling}]（家中无人，启用={active}）"
 }

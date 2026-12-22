@@ -639,6 +639,13 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                     "welcome_home_debounce_seconds",
                 )
             ),
+            # Issue #1985: a thermostat set to Off while nobody is home is held at the safe temperatures when no other
+            # thermostat can do the job, so the form asks for both safe temperatures first.
+            GuideStep(
+                ("away_strategy_main", "away_strategy_second"),
+                note="Optional. Set the lowest and highest safe temperatures under Temperature Setpoints first. An "
+                "open door or window still turns heating off, even below the lowest safe temperature.",
+            ),
         ),
         doc="docs/configuration-options.md#occupancy",
         aliases=("away mode", "home", "vacation", "guest", "occupancy", "presence"),
@@ -1400,6 +1407,9 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     # a band (setpoint_combinations.clamp_to_safety), and the safety warnings above are re-checked.
     "safety_heat_not_below_cool": _BLOCKS_SAVE,
     "safety_cool_not_above_heat": _BLOCKS_SAVE,
+    # Issue #1985: Off while nobody is home needs both safe temperatures (the options form re-checks the entry)
+    "away_off_needs_safety_limits": _BLOCKS_SAVE,
+    "safety_limits_used_by_away_off": _BLOCKS_SAVE,
     "room_fireplace_duplicate": _BLOCKS_SAVE,
     "room_name_duplicate": _BLOCKS_SAVE,
     "room_name_invalid": _BLOCKS_SAVE,

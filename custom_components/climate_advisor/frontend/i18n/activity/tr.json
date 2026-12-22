@@ -611,5 +611,8 @@
   "activity.heat_source_hold_held": "{source} yanıt vermediği sürece {other} kapalı kalır",
   "activity.heat_source_hold_released": "{other}, yanıt vermeyen {source} yerine devraldı{why, select, low { (oda {room}, {limit} altında)} high { (oda {room}, {limit} üstünde)} other {}}",
   "activity.heat_source_hold_back": "{source} yeniden yanıt veriyor ve görevine döndü",
-  "activity.heat_source_hold_lifted": "{other} bekletmeye rağmen başladı{why, select, low { (oda {room}, {limit} altında)} high { (oda {room}, {limit} üstünde)} other {}}"
+  "activity.heat_source_hold_lifted": "{other} bekletmeye rağmen başladı{why, select, low { (oda {room}, {limit} altında)} high { (oda {room}, {limit} üstünde)} other {}}",
+  "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {ana termostat} second {ek termostat} other {iki termostat}} kapalı",
+  "activity.occupancy_setback_safety_hold": "{band}, güvenli sıcaklıklarda tutuluyor",
+  "activity.reason_band_safety_hold": "güvenli sıcaklık aralığı [{floor}/{ceiling}] (evde kimse yok, etkin={active})"
 }

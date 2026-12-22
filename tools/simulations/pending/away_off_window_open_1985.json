@@ -1,0 +1,91 @@
+{
+  "name": "away_off_window_open_1985",
+  "issue": 1985,
+  "source": "Issue #1985 plan (single thermostat scenarios 1-4)",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "description": "Off when away with a window left open: heating stays paused even below the lowest safe temperature (owner decision: an open door or window wins, as today); it resumes at the safe minimum when the window closes.",
+  "config": {
+    "comfort_heat": 68.0,
+    "comfort_cool": 75.0,
+    "setback_heat": 62.0,
+    "setback_cool": 80.0,
+    "safety_heat": 55.0,
+    "safety_cool": 85.0,
+    "fan_mode": "disabled",
+    "initial_thermostat_mode": "heat",
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "away_strategy_main": "off_away_vacation",
+    "door_window_sensors": [
+      "binary_sensor.living_room_window"
+    ],
+    "sensor_debounce_seconds": 60
+  },
+  "events": [
+    {
+      "time": "2026-01-14T06:00:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 15.0
+    },
+    {
+      "time": "2026-01-14T06:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 30.0,
+      "today_low": 15.0,
+      "tomorrow_high": 30.0,
+      "tomorrow_low": 15.0
+    },
+    {
+      "time": "2026-01-14T08:00:00",
+      "type": "occupancy_away"
+    },
+    {
+      "time": "2026-01-14T09:00:00",
+      "type": "sensor_open",
+      "entity": "binary_sensor.living_room_window"
+    },
+    {
+      "time": "2026-01-14T13:00:00",
+      "type": "temp_update",
+      "indoor_f": 52.0,
+      "outdoor_f": 18.0
+    },
+    {
+      "time": "2026-01-14T14:00:00",
+      "type": "sensor_close",
+      "entity": "binary_sensor.living_room_window"
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-14T13:59:00",
+      "since": "2026-01-14T09:05:00",
+      "expect": "setpoint_writes",
+      "values": [],
+      "track": "integration",
+      "reason": "The window wins: nothing heats while it is open, even at 52 F below the safe minimum"
+    },
+    {
+      "at": "2026-01-14T14:10:00",
+      "expect": "commanded_setpoint_at",
+      "value": 55.0,
+      "track": "integration",
+      "reason": "Window closed: back to the safe minimum"
+    }
+  ],
+  "notes": [
+    "Pending: authored with #1985; review before promoting to golden."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Off when away with a window left open: heating stays paused even below the lowest safe temperature (owner decision: an open door or window wins, as today); it resumes at the safe minimum when the window closes."
+  }
+}

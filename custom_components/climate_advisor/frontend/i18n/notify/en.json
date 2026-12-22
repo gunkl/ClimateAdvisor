@@ -122,5 +122,7 @@
   "notify.heat_source_held": "{source} is not responding. {other} stays off unless the room goes {side, select, heat {below {low}} cool {above {high}} other {below {low} or above {high}}}.",
   "notify.heat_source_back": "{source} is responding again and has its job back.",
   "notify.bedtime_close_windows": "{room, select, house {Close the windows before bed — the house would drop to about {temp} by morning.} other {Close the windows before bed — the bedroom would drop to about {temp} by morning.}}",
-  "notify.title.bedtime_close_windows": "Climate Advisor — close the windows before bed"
+  "notify.title.bedtime_close_windows": "Climate Advisor — close the windows before bed",
+  "notify.heat_source_away_off_held": "{source} is not responding. {other} is set to Off while nobody is home and starts only if the room goes {side, select, heat {below {low}} cool {above {high}} other {below {low} or above {high}}}.",
+  "notify.heat_source_away_off_lifted": "The room passed {limit}, so {other}, set to Off while nobody is home, now {side, select, cool {cools} other {heats}} to hold it until {source} responds again."
 }

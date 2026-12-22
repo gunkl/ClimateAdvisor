@@ -611,5 +611,8 @@
   "activity.heat_source_hold_held": "{other} reste éteint tant que {source} ne répond pas",
   "activity.heat_source_hold_released": "{other} a pris le relais de {source}, qui ne répond pas{why, select, low { (pièce à {room}, sous {limit})} high { (pièce à {room}, au-dessus de {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} répond de nouveau et reprend son rôle",
-  "activity.heat_source_hold_lifted": "{other} a démarré malgré son blocage{why, select, low { (pièce à {room}, sous {limit})} high { (pièce à {room}, au-dessus de {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} a démarré malgré son blocage{why, select, low { (pièce à {room}, sous {limit})} high { (pièce à {room}, au-dessus de {limit})} other {}}",
+  "activity.occupancy_setback_sources_off": "{label} ; {sources, select, main {thermostat principal} second {thermostat supplémentaire} other {les deux thermostats}} éteint",
+  "activity.occupancy_setback_safety_hold": "{band}, maintenu aux températures sûres",
+  "activity.reason_band_safety_hold": "plage des températures sûres [{floor}/{ceiling}] (personne à la maison, actif={active})"
 }

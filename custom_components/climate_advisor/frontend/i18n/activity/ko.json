@@ -611,5 +611,8 @@
   "activity.heat_source_hold_held": "{source}이(가) 응답하지 않는 동안 {other}은(는) 꺼진 채 유지",
   "activity.heat_source_hold_released": "응답하지 않는 {source} 대신 {other}이(가) 이어받음{why, select, low { (실내 {room}, {limit} 미만)} high { (실내 {room}, {limit} 초과)} other {}}",
   "activity.heat_source_hold_back": "{source}이(가) 다시 응답하여 원래 역할로 돌아옴",
-  "activity.heat_source_hold_lifted": "{other}이(가) 보류 중에도 시작됨{why, select, low { (실내 {room}, {limit} 미만)} high { (실내 {room}, {limit} 초과)} other {}}"
+  "activity.heat_source_hold_lifted": "{other}이(가) 보류 중에도 시작됨{why, select, low { (실내 {room}, {limit} 미만)} high { (실내 {room}, {limit} 초과)} other {}}",
+  "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {메인 온도조절기} second {추가 온도조절기} other {두 온도조절기 모두}} 꺼짐",
+  "activity.occupancy_setback_safety_hold": "{band}, 안전 온도로 유지",
+  "activity.reason_band_safety_hold": "안전 온도 범위 [{floor}/{ceiling}] (집에 아무도 없음, 활성={active})"
 }

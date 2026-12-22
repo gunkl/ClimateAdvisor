@@ -65,6 +65,7 @@ from .const import (
     COMPANION_PROOF_FINER_RATIO,
     COMPANION_PROOF_MIN_ATTR_VALUES,
     COMPANION_PROOF_MIN_COMP_VALUES,
+    CONF_AWAY_STRATEGY_SECOND,
     CONF_BLOWER_BALANCE_LEARNING,
     CONF_BLOWER_BALANCE_RUNS,
     CONF_BLOWER_BALANCE_START_SPREAD_F,
@@ -725,7 +726,7 @@ def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
         if not stored_rooms(config):
             return False
         return key not in BLOWER_BALANCE_KEYS or bool(forced_air_thermostats(config))
-    if key in (CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE) and has_second is None:
+    if key in (CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE, CONF_AWAY_STRATEGY_SECOND) and has_second is None:
         return False
     if key == CONF_MAIN_SENSOR_LOCATION:
         return main_sensor_is_separate(config)

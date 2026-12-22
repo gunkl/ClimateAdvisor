@@ -291,5 +291,14 @@
   "status.zone_lockout.heat_season": "التدفئة متوقفة: التبريد فقط مسموح به",
   "status.next_action.close_windows_before_bed": "{room, select, house {أغلق النوافذ قبل النوم — ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح.} other {أغلق النوافذ قبل النوم — ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {أبقِ النوافذ مغلقة الليلة — إن فُتحت ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح.} other {أبقِ النوافذ مغلقة الليلة — إن فُتحت ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح.}}",
-  "status.next_automation.natural_ventilation_idle": "تهوية طبيعية (تبدأ المروحة عند {temp})"
+  "status.next_automation.natural_ventilation_idle": "تهوية طبيعية (تبدأ المروحة عند {temp})",
+  "status.hold.band_safety": "درجات الحرارة الآمنة",
+  "status.hold.safety_heat": "التدفئة مثبتة على أدنى درجة حرارة آمنة، {heat}، ما دام لا أحد في المنزل",
+  "status.hold.safety_heat_lc": "التدفئة مثبتة على أدنى درجة حرارة آمنة، {heat}، ما دام لا أحد في المنزل",
+  "status.hold.safety_cool": "التبريد مثبت على أعلى درجة حرارة آمنة، {cool}، ما دام لا أحد في المنزل",
+  "status.hold.safety_cool_lc": "التبريد مثبت على أعلى درجة حرارة آمنة، {cool}، ما دام لا أحد في المنزل",
+  "status.hold.safety_both": "مثبت على درجات الحرارة الآمنة، {range}، ما دام لا أحد في المنزل",
+  "status.hold.safety_both_lc": "مثبت على درجات الحرارة الآمنة، {range}، ما دام لا أحد في المنزل",
+  "status.hold.away_off_sources_lc": "{sources} متوقف ما دام لا أحد في المنزل؛ {others} يحافظ على {label} {range}",
+  "status.auto.away_off_outage": "{source} لا يستجيب — {other} مضبوط على إيقاف ما دام لا أحد في المنزل ولا يعمل إلا إذا أصبحت الغرفة {side, select, heat {تنخفض الغرفة دون {low}} cool {ترتفع الغرفة فوق {high}} other {تنخفض الغرفة دون {low} أو ترتفع فوق {high}}}"
 }

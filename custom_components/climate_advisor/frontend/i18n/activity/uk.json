@@ -611,5 +611,8 @@
   "activity.heat_source_hold_held": "{other} лишається вимкненим, поки {source} не відповідає",
   "activity.heat_source_hold_released": "{other} перебрав роботу від {source}, який не відповідає{why, select, low { (кімната {room}, нижче {limit})} high { (кімната {room}, вище {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} знову відповідає і повернувся до своєї роботи",
-  "activity.heat_source_hold_lifted": "{other} запустився попри блокування{why, select, low { (кімната {room}, нижче {limit})} high { (кімната {room}, вище {limit})} other {}}"
+  "activity.heat_source_hold_lifted": "{other} запустився попри блокування{why, select, low { (кімната {room}, нижче {limit})} high { (кімната {room}, вище {limit})} other {}}",
+  "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {основний термостат} second {додатковий термостат} other {обидва термостати}} вимкнено",
+  "activity.occupancy_setback_safety_hold": "{band}, у межах безпечних температур",
+  "activity.reason_band_safety_hold": "діапазон безпечних температур [{floor}/{ceiling}] (нікого вдома, активний={active})"
 }

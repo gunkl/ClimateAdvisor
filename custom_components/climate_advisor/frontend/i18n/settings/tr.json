@@ -380,5 +380,15 @@
   "settings.rooms.balance_entity": "Dengeleme açma/kapama sinyali",
   "settings.rooms.not_used": "Kullanılmıyor",
   "settings.rooms.fireplace": "Şömine bu odada",
-  "settings.rooms.fireplace_value": "{has, select, yes {Evet} other {Hayır}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Evet} other {Hayır}}",
+  "settings.away_strategy_main.label": "Evde yokken ana termostat",
+  "settings.away_strategy_main.description": "Evde kimse yokken ana termostatın ne yaptığı. Evde yokken sıcaklıkları: eskisi gibi. Kapalı: evde yokken (ya da yalnızca tatilde) kapatılır; başka hiçbir termostat ısıtamıyor veya soğutamıyorsa bunun yerine en düşük ya da en yüksek güvenli sıcaklığınızda tutulur, böylece Wi-Fi veya Home Assistant çalışmasa da ev korunur. Açık bir kapı veya pencere, en düşük güvenli sıcaklığın altında bile ısıtmayı yine kapatır. İki güvenli sıcaklık da gerekir (Sıcaklık Ayarları). Hemen uygulanır.",
+  "settings.away_strategy_second.label": "Evde yokken ek termostat",
+  "settings.away_strategy_second.description": "Ek termostat için de aynısı. Örnek: kazan Kapalı, ısı pompası evde yokken sıcaklıklarını koruyor; ısı pompası yanıt vermezse kazan yalnızca en düşük güvenli sıcaklığın altında çalışır. Hemen uygulanır.",
+  "settings.enum.away_strategy_main.setback": "Evde yokken sıcaklıkları",
+  "settings.enum.away_strategy_second.setback": "Evde yokken sıcaklıkları",
+  "settings.enum.away_strategy_main.off_vacation": "Tatilde kapalı",
+  "settings.enum.away_strategy_second.off_vacation": "Tatilde kapalı",
+  "settings.enum.away_strategy_main.off_away_vacation": "Evde yokken veya tatilde kapalı",
+  "settings.enum.away_strategy_second.off_away_vacation": "Evde yokken veya tatilde kapalı"
 }

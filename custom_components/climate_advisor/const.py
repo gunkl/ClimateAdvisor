@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.79"
+VERSION = "1.0.81"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -415,6 +415,12 @@ CONF_BACKUP_TAKEOVER = "backup_takeover"
 DEFAULT_BACKUP_TAKEOVER = "immediate"  # source_router.DEFAULT_BACKUP_TAKEOVER
 CONF_BACKUP_TAKEOVER_MARGIN_F = "backup_takeover_margin_f"
 DEFAULT_BACKUP_TAKEOVER_MARGIN_F = 4.0
+# Issue #1985: what each thermostat does while nobody is home ("When away"; ``safety_hold.AWAY_STRATEGY_OPTIONS``:
+# Away temperatures / Off on vacation / Off when away or on vacation). Options only (Configure -> Occupancy); the
+# second one is shown once an extra thermostat is saved and removed with it. Default: Away temperatures (today).
+CONF_AWAY_STRATEGY_MAIN = "away_strategy_main"
+CONF_AWAY_STRATEGY_SECOND = "away_strategy_second"
+DEFAULT_AWAY_STRATEGY = "setback"  # safety_hold.DEFAULT_AWAY_STRATEGY
 
 # Fan control configuration
 CONF_FAN_ENTITY = "fan_entity"
@@ -1284,6 +1290,28 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "core",
         "default": DEFAULT_HEATING_SYSTEM,
+    },
+    "away_strategy_main": {  # Issue #1985
+        "label": "Main thermostat when away",
+        "description": (
+            "What the main thermostat does while nobody is home. Away temperatures: as before. Off: turned off "
+            "while away (or only on vacation); if no other thermostat can heat or cool, it is kept at your lowest "
+            "or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is "
+            "down. An open door or window still turns heating off, even below the lowest safe temperature. Needs "
+            "both safe temperatures (Temperature Setpoints). Applies at once."
+        ),
+        "category": "occupancy",
+        "default": "setback",
+    },
+    "away_strategy_second": {  # Issue #1985
+        "label": "Extra thermostat when away",
+        "description": (
+            "The same for the extra thermostat. Example: the boiler Off, the heat pump keeping the Away "
+            "temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe "
+            "temperature. Applies at once."
+        ),
+        "category": "occupancy",
+        "default": "setback",
     },
     "heat_source": {
         "label": "Heat source",

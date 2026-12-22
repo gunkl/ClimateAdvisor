@@ -469,7 +469,9 @@
           "vacation_toggle_invert": "Inverser l’interrupteur de vacances",
           "guest_toggle_entity": "Interrupteur du mode invités",
           "guest_toggle_invert": "Inverser l’interrupteur d’invités",
-          "welcome_home_debounce_seconds": "Délai de calme avant « Bienvenue à la maison »"
+          "welcome_home_debounce_seconds": "Délai de calme avant « Bienvenue à la maison »",
+          "away_strategy_main": "Thermostat principal en absence",
+          "away_strategy_second": "Thermostat supplémentaire en absence"
         },
         "data_description": {
           "home_toggle_entity": "Une entité (input_boolean, switch, etc.) qui indique si quelqu’un est à la maison. ON = à la maison, OFF = absent.",
@@ -478,7 +480,9 @@
           "vacation_toggle_invert": "À activer si votre interrupteur indique ON lorsque vous n’êtes PAS en vacances.",
           "guest_toggle_entity": "Une entité qui indique la présence d’invités. Prévaut sur les modes vacances et absence ; la température de confort est maintenue.",
           "guest_toggle_invert": "À activer si votre interrupteur indique ON lorsque vous n’avez PAS d’invités.",
-          "welcome_home_debounce_seconds": "Délai minimal entre deux notifications « Bienvenue à la maison ». Si vous partez et revenez dans ce délai, la notification est supprimée. Mettez 0 pour toujours notifier."
+          "welcome_home_debounce_seconds": "Délai minimal entre deux notifications « Bienvenue à la maison ». Si vous partez et revenez dans ce délai, la notification est supprimée. Mettez 0 pour toujours notifier.",
+          "away_strategy_main": "Ce que fait le thermostat principal quand personne n’est là. Températures d’absence : comme avant. Arrêt : éteint en absence (ou seulement en vacances) ; si aucun autre thermostat ne peut chauffer ou refroidir, il est maintenu à votre température minimale ou maximale sûre, pour que la maison reste protégée même sans Wi-Fi ni Home Assistant. Une porte ou une fenêtre ouverte coupe toujours le chauffage, même sous la température minimale sûre. Nécessite les deux températures sûres (Consignes de température). S’applique tout de suite.",
+          "away_strategy_second": "La même chose pour le thermostat supplémentaire. Exemple : la chaudière sur Arrêt, la pompe à chaleur aux températures d’absence ; si la pompe à chaleur ne répond plus, la chaudière ne démarre que sous la température minimale sûre. S’applique tout de suite."
         }
       },
       "schedule": {
@@ -729,7 +733,9 @@
       "room_occupancy_required": "Choisissez le signal d’occupation de la pièce.",
       "room_offset_large_warning": "Un seul thermostat chauffe et refroidit toutes les pièces : un décalage aussi grand peut laisser d’autres pièces trop chaudes ou trop froides. Validez à nouveau pour conserver ce choix.",
       "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre.",
-      "room_fireplace_duplicate": "Une autre pièce contient déjà la cheminée. Une seule pièce peut l'avoir."
+      "room_fireplace_duplicate": "Une autre pièce contient déjà la cheminée. Une seule pièce peut l'avoir.",
+      "away_off_needs_safety_limits": "Réglez d’abord les températures minimale et maximale sûres (Consignes de température) : un thermostat réglé sur Arrêt y est maintenu.",
+      "safety_limits_used_by_away_off": "Un thermostat est réglé sur Arrêt quand personne n’est là et il est maintenu à cette température. Remettez-le sur Températures d’absence (Présence) avant de l’effacer."
     }
   },
   "issues": {
@@ -1278,6 +1284,13 @@
         "high": "Haute",
         "normal": "Normale",
         "low": "Basse"
+      }
+    },
+    "away_strategy": {
+      "options": {
+        "setback": "Températures d’absence",
+        "off_vacation": "Arrêt en vacances",
+        "off_away_vacation": "Arrêt en absence ou en vacances"
       }
     }
   },

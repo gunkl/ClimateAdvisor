@@ -380,5 +380,15 @@
   "settings.rooms.balance_entity": "Señal de encendido/apagado del equilibrado",
   "settings.rooms.not_used": "No se usa",
   "settings.rooms.fireplace": "Tiene la chimenea",
-  "settings.rooms.fireplace_value": "{has, select, yes {Sí} other {No}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Sí} other {No}}",
+  "settings.away_strategy_main.label": "Termostato principal en ausencia",
+  "settings.away_strategy_main.description": "Qué hace el termostato principal mientras no hay nadie. Temperaturas de ausencia: como antes. Apagado: se apaga en ausencia (o solo en vacaciones); si ningún otro termostato puede calentar o enfriar, se mantiene en su temperatura mínima o máxima segura, para que la casa siga protegida aunque fallen el Wi-Fi o Home Assistant. Una puerta o ventana abierta sigue apagando la calefacción, incluso por debajo de la temperatura mínima segura. Necesita ambas temperaturas seguras (Consignas de temperatura). Se aplica al momento.",
+  "settings.away_strategy_second.label": "Termostato adicional en ausencia",
+  "settings.away_strategy_second.description": "Lo mismo para el termostato adicional. Ejemplo: la caldera en Apagado y la bomba de calor con las temperaturas de ausencia; si la bomba de calor deja de responder, la caldera solo arranca por debajo de la temperatura mínima segura. Se aplica al momento.",
+  "settings.enum.away_strategy_main.setback": "Temperaturas de ausencia",
+  "settings.enum.away_strategy_second.setback": "Temperaturas de ausencia",
+  "settings.enum.away_strategy_main.off_vacation": "Apagado en vacaciones",
+  "settings.enum.away_strategy_second.off_vacation": "Apagado en vacaciones",
+  "settings.enum.away_strategy_main.off_away_vacation": "Apagado en ausencia o vacaciones",
+  "settings.enum.away_strategy_second.off_away_vacation": "Apagado en ausencia o vacaciones"
 }

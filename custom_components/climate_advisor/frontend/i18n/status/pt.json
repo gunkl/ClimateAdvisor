@@ -291,5 +291,14 @@
   "status.zone_lockout.heat_season": "Aquecimento desligado: só arrefecimento permitido",
   "status.next_action.close_windows_before_bed": "{room, select, house {Feche as janelas antes de dormir — a casa desceria para cerca de {temp} de manhã.} other {Feche as janelas antes de dormir — o quarto desceria para cerca de {temp} de manhã.}}",
   "status.next_action.keep_closed_tonight": "{room, select, house {Mantenha as janelas fechadas esta noite — abertas, a casa desceria para cerca de {temp} de manhã.} other {Mantenha as janelas fechadas esta noite — abertas, o quarto desceria para cerca de {temp} de manhã.}}",
-  "status.next_automation.natural_ventilation_idle": "Ventilação natural (a ventoinha arranca a {temp})"
+  "status.next_automation.natural_ventilation_idle": "Ventilação natural (a ventoinha arranca a {temp})",
+  "status.hold.band_safety": "temperaturas seguras",
+  "status.hold.safety_heat": "Aquecimento mantido na temperatura mínima segura, {heat}, enquanto não há ninguém em casa",
+  "status.hold.safety_heat_lc": "aquecimento mantido na temperatura mínima segura, {heat}, enquanto não há ninguém em casa",
+  "status.hold.safety_cool": "Arrefecimento mantido na temperatura máxima segura, {cool}, enquanto não há ninguém em casa",
+  "status.hold.safety_cool_lc": "arrefecimento mantido na temperatura máxima segura, {cool}, enquanto não há ninguém em casa",
+  "status.hold.safety_both": "Mantido nas temperaturas seguras, {range}, enquanto não há ninguém em casa",
+  "status.hold.safety_both_lc": "mantido nas temperaturas seguras, {range}, enquanto não há ninguém em casa",
+  "status.hold.away_off_sources_lc": "{sources} desligado enquanto não há ninguém em casa; {others} mantém o {label} {range}",
+  "status.auto.away_off_outage": "{source} não responde — {other} está em Desligado enquanto não há ninguém em casa e só arranca se a divisão passar {side, select, heat {desça abaixo de {low}} cool {suba acima de {high}} other {desça abaixo de {low} ou suba acima de {high}}}"
 }

@@ -380,5 +380,15 @@
   "settings.rooms.balance_entity": "Сигнал вкл./выкл. выравнивания",
   "settings.rooms.not_used": "Не используется",
   "settings.rooms.fireplace": "Есть камин",
-  "settings.rooms.fireplace_value": "{has, select, yes {Да} other {Нет}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {Да} other {Нет}}",
+  "settings.away_strategy_main.label": "Основной термостат при отсутствии",
+  "settings.away_strategy_main.description": "Что делает основной термостат, пока никого нет дома. Температуры отсутствия: как раньше. Выкл.: выключается при отсутствии (или только в отпуске); если ни один другой термостат не может греть или охлаждать, он вместо этого держит вашу минимальную или максимальную безопасную температуру, так что дом защищён даже без Wi-Fi или Home Assistant. Открытая дверь или окно по-прежнему выключают отопление, даже ниже минимальной безопасной температуры. Нужны обе безопасные температуры (Уставки температуры). Применяется сразу.",
+  "settings.away_strategy_second.label": "Дополнительный термостат при отсутствии",
+  "settings.away_strategy_second.description": "То же для дополнительного термостата. Пример: котёл выключен, тепловой насос держит температуры отсутствия; если тепловой насос перестанет отвечать, котёл включится только ниже минимальной безопасной температуры. Применяется сразу.",
+  "settings.enum.away_strategy_main.setback": "Температуры отсутствия",
+  "settings.enum.away_strategy_second.setback": "Температуры отсутствия",
+  "settings.enum.away_strategy_main.off_vacation": "Выкл. в отпуске",
+  "settings.enum.away_strategy_second.off_vacation": "Выкл. в отпуске",
+  "settings.enum.away_strategy_main.off_away_vacation": "Выкл. при отсутствии или в отпуске",
+  "settings.enum.away_strategy_second.off_away_vacation": "Выкл. при отсутствии или в отпуске"
 }

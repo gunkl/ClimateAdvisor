@@ -380,5 +380,15 @@
   "settings.rooms.balance_entity": "إشارة تشغيل/إيقاف الموازنة",
   "settings.rooms.not_used": "غير مستخدم",
   "settings.rooms.fireplace": "فيها المدفأة",
-  "settings.rooms.fireplace_value": "{has, select, yes {نعم} other {لا}}"
+  "settings.rooms.fireplace_value": "{has, select, yes {نعم} other {لا}}",
+  "settings.away_strategy_main.label": "المنظم الرئيسي عند الغياب",
+  "settings.away_strategy_main.description": "ما يفعله منظم الحرارة الرئيسي ما دام لا أحد في المنزل. درجات حرارة الغياب: كما كان. إيقاف: يُطفأ أثناء الغياب (أو في العطلة فقط)؛ وإذا لم يستطع أي منظم آخر التدفئة أو التبريد، يُثبَّت بدلًا من ذلك على أدنى أو أعلى درجة حرارة آمنة لديك، فيبقى المنزل محميًا حتى لو تعطل Wi-Fi أو Home Assistant. الباب أو النافذة المفتوحة توقف التدفئة دائمًا، حتى تحت أدنى درجة حرارة آمنة. يتطلب درجتي الحرارة الآمنتين (نقاط ضبط الحرارة). يُطبَّق فورًا.",
+  "settings.away_strategy_second.label": "المنظم الإضافي عند الغياب",
+  "settings.away_strategy_second.description": "الأمر نفسه لمنظم الحرارة الإضافي. مثال: المرجل على إيقاف، والمضخة الحرارية تحافظ على درجات حرارة الغياب؛ إذا توقفت المضخة الحرارية عن الاستجابة، لا يعمل المرجل إلا تحت أدنى درجة حرارة آمنة. يُطبَّق فورًا.",
+  "settings.enum.away_strategy_main.setback": "درجات حرارة الغياب",
+  "settings.enum.away_strategy_second.setback": "درجات حرارة الغياب",
+  "settings.enum.away_strategy_main.off_vacation": "إيقاف في العطلة",
+  "settings.enum.away_strategy_second.off_vacation": "إيقاف في العطلة",
+  "settings.enum.away_strategy_main.off_away_vacation": "إيقاف عند الغياب أو العطلة",
+  "settings.enum.away_strategy_second.off_away_vacation": "إيقاف عند الغياب أو العطلة"
 }

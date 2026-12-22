@@ -68,6 +68,7 @@ from .learning_exclusion import (
 )
 from .room_steering_live import STEERING_REASONS
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
+from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .setpoint_combinations import SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
 from .source_router import normalize_backup_takeover, second_source_of
@@ -644,7 +645,41 @@ def _feature_states(
     if (runs := _radiator_runs(coordinator)) is not None:
         out["radiator_runs"] = runs
     out["safety_limits"] = _safety_limits(config)
+    if (away_off := _away_off(coordinator, config, texts, second)) is not None:
+        out["away_off"] = away_off
     out["learning"] = _learning(coordinator, data)
+    return out
+
+
+def _away_off(
+    coordinator: Any, config: Mapping[str, Any], texts: Mapping[str, str], second: str | None
+) -> dict[str, Any] | None:
+    """Issue #1985: each thermostat's "When away" choice as the form shows it, whether it is in force now, the
+    thermostats off now, the edges held at the safe temperatures (``heating`` / ``cooling`` / ``both`` / None) and
+    the safe temperatures in the zone's unit. None when every choice is Away temperatures (the default)."""
+    main = away_strategy(config, "away_strategy_main")
+    extra = away_strategy(config, "away_strategy_second") if second is not None else None
+    if main == AWAY_STRATEGY_SETBACK and extra in (None, AWAY_STRATEGY_SETBACK):
+        return None
+
+    def _word(code: str) -> str:
+        return texts.get(f"{ah.DOMAIN_PREFIX}selector.away_strategy.options.{code}") or code
+
+    engine = getattr(coordinator, "automation_engine", None)
+    view = _read(engine, "away_off_view") if engine is not None else None
+    view = view if isinstance(view, dict) else None
+    unit = str(config.get("temp_unit", FAHRENHEIT))
+    limits = safety_limits(config)
+    out: dict[str, Any] = {
+        "main": _word(main),
+        "in_force": view is not None,
+        "sources_off": list(view["sources_off"]) if view else [],
+        "held": {"heat": "heating", "cool": "cooling", "both": "both"}.get(str(view.get("held"))) if view else None,
+        "safety_minimum": display_temp(limits.low_f, unit),
+        "safety_maximum": display_temp(limits.high_f, unit),
+    }
+    if extra is not None:
+        out["extra"] = _word(extra)
     return out
 
 

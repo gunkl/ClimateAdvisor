@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.79] — 2026-12-22
+
+### Added
+- **#1983: Backup takeover** (Configure, Core settings, shown with an extra thermostat): what happens when the thermostat in use stops responding and the takeover delay has passed. **Right away** (as before): the other thermostat takes over. **Only if too cold or hot**: it stays off unless the room goes past the heating or cooling temperature in force by the **Backup takeover margin** (4 °F / 2.2 °C unless you change it). **Never, just notify**: it stays off unless the room passes your lowest or highest safe temperature (when not set, the vacation temperatures). With every choice it takes over past those safe temperatures, and once it has, it keeps the job until the thermostat in use is back. You get a notification when it stays off, when it takes over (with the room temperature), and, with the last two choices, when the thermostat in use is back. The Status card says which thermostat is not responding and when the other one would start; with Right away the Next Automation card shows when it takes over. The Activity log records each step. Applies at once.
+
 ## [1.0.77] — 2026-12-22
 
 ### Fixed

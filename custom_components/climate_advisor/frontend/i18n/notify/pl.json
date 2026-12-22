@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — encja niedostępna",
   "notify.title.fireplace": "Climate Advisor — kominek ({zone})",
   "notify.title.fireplace_extreme": "Climate Advisor — bardzo gorąco przy kominku ({zone})",
+  "notify.title.heat_source_back": "Climate Advisor — termostat znów odpowiada",
   "notify.title.humid_windows_close": "Climate Advisor — wilgotno na zewnątrz, zamknij okna",
   "notify.title.invariant_violated": "Climate Advisor — naruszono zasadę bezpieczeństwa",
   "notify.title.stall_off_target": "Climate Advisor — dom poza zakresem komfortu",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "Climate Advisor wyłączył wentylator całego domu, ponieważ po nim włączono ogrzewanie/chłodzenie. Wentylator i ogrzewanie/chłodzenie nigdy nie działają razem, a obowiązuje ostatnia zmiana.",
   "notify.whf_stopped_sealed": "Climate Advisor wyłączył wentylator całego domu, ponieważ wszystkie monitorowane drzwi i okna są zamknięte. Nie uruchomi go ponownie, dopóki nie zostanie otwarte okno.",
   "notify.heat_source_takeover": "{source} jest niedostępny, więc {other} grzeje i chłodzi tę strefę, dopóki nie wróci.",
+  "notify.heat_source_takeover_limit": "{source} nadal nie odpowiada, a w pokoju jest {temp}, więc {other} grzeje i chłodzi teraz tę strefę, dopóki tamten nie wróci.",
+  "notify.heat_source_held": "{source} nie odpowiada. {other} pozostaje wyłączony, chyba że pokój {side, select, heat {spadnie poniżej {low}} cool {wzrośnie powyżej {high}} other {spadnie poniżej {low} lub wzrośnie powyżej {high}}}.",
+  "notify.heat_source_back": "{source} znów odpowiada i wraca do swojego zadania.",
   "notify.bedtime_close_windows": "{room, select, house {Zamknij okna przed snem — do rana dom spadłby do ok. {temp}.} other {Zamknij okna przed snem — do rana sypialnia spadłaby do ok. {temp}.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — zamknij okna przed snem"
 }

@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — エンティティが利用できません",
   "notify.title.fireplace": "Climate Advisor — 暖炉（{zone}）",
   "notify.title.fireplace_extreme": "Climate Advisor — 暖炉の近くがとても暑くなっています（{zone}）",
+  "notify.title.heat_source_back": "Climate Advisor — サーモスタットが再び応答",
   "notify.title.humid_windows_close": "Climate Advisor — 外が湿っています。窓を閉めてください",
   "notify.title.invariant_violated": "Climate Advisor — あり得ない状態を検出",
   "notify.title.stall_off_target": "Climate Advisor — 室温が快適範囲外です",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "暖房/冷房がファンの後にオンになったため、Climate Advisorは全館換気ファンをオフにしました。ファンと暖房/冷房は同時に動かさず、最後の操作が優先されます。",
   "notify.whf_stopped_sealed": "監視対象のドアと窓がすべて閉まったため、Climate Advisorは全館換気ファンをオフにしました。窓が開くまで、ファンは再開しません。",
   "notify.heat_source_takeover": "{source}が使用できないため、復帰するまで{other}がこのゾーンの暖房と冷房をします。",
+  "notify.heat_source_takeover_limit": "{source} はまだ応答せず、部屋は {temp} です。そのため {other} が、戻るまでこのゾーンの暖房と冷房を行います。",
+  "notify.heat_source_held": "{source} が応答しません。部屋が{side, select, heat {{low} を下回らない} cool {{high} を上回らない} other {{low} を下回るか {high} を上回らない}}限り、{other} は止まったままです。",
+  "notify.heat_source_back": "{source} が再び応答し、役割に戻りました。",
   "notify.bedtime_close_windows": "{room, select, house {就寝前に窓を閉めてください — 朝には家が約{temp}まで下がります。} other {就寝前に窓を閉めてください — 朝には寝室が約{temp}まで下がります。}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — 就寝前に窓を閉めてください"
 }

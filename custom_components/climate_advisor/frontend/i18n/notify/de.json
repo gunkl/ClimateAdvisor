@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — Entität nicht verfügbar",
   "notify.title.fireplace": "Climate Advisor — Kamin ({zone})",
   "notify.title.fireplace_extreme": "Climate Advisor — sehr heiß am Kamin ({zone})",
+  "notify.title.heat_source_back": "Climate Advisor — Thermostat antwortet wieder",
   "notify.title.humid_windows_close": "Climate Advisor — draußen feucht, Fenster schließen",
   "notify.title.invariant_violated": "Climate Advisor — Sicherheitsregel verletzt",
   "notify.title.stall_off_target": "Climate Advisor — Haus außerhalb des Komfortbereichs",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "Climate Advisor hat den Hausventilator ausgeschaltet, weil Heizen/Kühlen danach eingeschaltet wurde. Ventilator und Heizen/Kühlen laufen nie zusammen, und die jüngste Änderung gilt.",
   "notify.whf_stopped_sealed": "Climate Advisor hat den Hausventilator ausgeschaltet, weil alle überwachten Türen und Fenster geschlossen sind. Er startet ihn erst wieder, wenn ein Fenster geöffnet wird.",
   "notify.heat_source_takeover": "{source} ist nicht erreichbar, daher heizt und kühlt {other} diese Zone, bis es wieder da ist.",
+  "notify.heat_source_takeover_limit": "{source} antwortet noch immer nicht und der Raum hat {temp}, deshalb heizt und kühlt {other} diese Zone jetzt, bis es zurück ist.",
+  "notify.heat_source_held": "{source} antwortet nicht. {other} bleibt aus, außer der Raum {side, select, heat {fällt unter {low}} cool {steigt über {high}} other {fällt unter {low} oder steigt über {high}}}.",
+  "notify.heat_source_back": "{source} antwortet wieder und übernimmt seine Aufgabe wieder.",
   "notify.bedtime_close_windows": "{room, select, house {Schließen Sie die Fenster vor dem Schlafengehen — das Haus würde bis morgen auf etwa {temp} abkühlen.} other {Schließen Sie die Fenster vor dem Schlafengehen — das Schlafzimmer würde bis morgen auf etwa {temp} abkühlen.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — Fenster vor dem Schlafengehen schließen"
 }

@@ -607,5 +607,9 @@
   "activity.blower_trial_started": "Test della ventola: funziona da sola per qualche minuto per capire se uniforma le stanze",
   "activity.blower_trial_ended": "Test della ventola terminato",
   "activity.blower_balance_started": "Ventola da sola per uniformare le stanze",
-  "activity.blower_balance_ended": "Uniformazione con la ventola terminata"
+  "activity.blower_balance_ended": "Uniformazione con la ventola terminata",
+  "activity.heat_source_hold_held": "{other} resta spento finché {source} non risponde",
+  "activity.heat_source_hold_released": "{other} è subentrato a {source}, che non risponde{why, select, low { (stanza a {room}, sotto {limit})} high { (stanza a {room}, sopra {limit})} other {}}",
+  "activity.heat_source_hold_back": "{source} risponde di nuovo e riprende il suo compito",
+  "activity.heat_source_hold_lifted": "{other} è partito nonostante il blocco{why, select, low { (stanza a {room}, sotto {limit})} high { (stanza a {room}, sopra {limit})} other {}}"
 }

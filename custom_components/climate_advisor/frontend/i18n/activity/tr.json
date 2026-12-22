@@ -607,5 +607,9 @@
   "activity.blower_trial_started": "Üfleyici testi: odaları eşitleyip eşitlemediğini öğrenmek için üfleyici birkaç dakika tek başına çalışıyor",
   "activity.blower_trial_ended": "Üfleyici testi sona erdi",
   "activity.blower_balance_started": "Odaları eşitlemek için üfleyici tek başına çalışıyor",
-  "activity.blower_balance_ended": "Üfleyiciyle dengeleme sona erdi"
+  "activity.blower_balance_ended": "Üfleyiciyle dengeleme sona erdi",
+  "activity.heat_source_hold_held": "{source} yanıt vermediği sürece {other} kapalı kalır",
+  "activity.heat_source_hold_released": "{other}, yanıt vermeyen {source} yerine devraldı{why, select, low { (oda {room}, {limit} altında)} high { (oda {room}, {limit} üstünde)} other {}}",
+  "activity.heat_source_hold_back": "{source} yeniden yanıt veriyor ve görevine döndü",
+  "activity.heat_source_hold_lifted": "{other} bekletmeye rağmen başladı{why, select, low { (oda {room}, {limit} altında)} high { (oda {room}, {limit} üstünde)} other {}}"
 }

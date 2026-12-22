@@ -607,5 +607,9 @@
   "activity.blower_trial_started": "Gebläsetest: Das Gebläse läuft einige Minuten allein, um zu lernen, ob es die Räume angleicht",
   "activity.blower_trial_ended": "Gebläsetest beendet",
   "activity.blower_balance_started": "Gebläse läuft allein, um die Räume anzugleichen",
-  "activity.blower_balance_ended": "Raumangleichung per Gebläse beendet"
+  "activity.blower_balance_ended": "Raumangleichung per Gebläse beendet",
+  "activity.heat_source_hold_held": "{other} bleibt aus, solange {source} nicht antwortet",
+  "activity.heat_source_hold_released": "{other} hat von {source} übernommen, das nicht antwortet{why, select, low { (Raum {room}, unter {limit})} high { (Raum {room}, über {limit})} other {}}",
+  "activity.heat_source_hold_back": "{source} antwortet wieder und übernimmt seine Aufgabe wieder",
+  "activity.heat_source_hold_lifted": "{other} ist trotz Sperre gestartet{why, select, low { (Raum {room}, unter {limit})} high { (Raum {room}, über {limit})} other {}}"
 }

@@ -607,5 +607,9 @@
   "activity.blower_trial_started": "Тест вентилятора: вентилятор кілька хвилин працює сам, щоб дізнатися, чи вирівнює він температуру в кімнатах",
   "activity.blower_trial_ended": "Тест вентилятора завершено",
   "activity.blower_balance_started": "Вентилятор працює сам, щоб вирівняти кімнати",
-  "activity.blower_balance_ended": "Вирівнювання вентилятором завершено"
+  "activity.blower_balance_ended": "Вирівнювання вентилятором завершено",
+  "activity.heat_source_hold_held": "{other} лишається вимкненим, поки {source} не відповідає",
+  "activity.heat_source_hold_released": "{other} перебрав роботу від {source}, який не відповідає{why, select, low { (кімната {room}, нижче {limit})} high { (кімната {room}, вище {limit})} other {}}",
+  "activity.heat_source_hold_back": "{source} знову відповідає і повернувся до своєї роботи",
+  "activity.heat_source_hold_lifted": "{other} запустився попри блокування{why, select, low { (кімната {room}, нижче {limit})} high { (кімната {room}, вище {limit})} other {}}"
 }

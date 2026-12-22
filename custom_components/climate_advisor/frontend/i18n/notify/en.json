@@ -76,6 +76,7 @@
   "notify.title.entity_unavailable": "Climate Advisor — entity unavailable",
   "notify.title.fireplace": "Climate Advisor — fireplace ({zone})",
   "notify.title.fireplace_extreme": "Climate Advisor — very hot near the fireplace ({zone})",
+  "notify.title.heat_source_back": "Climate Advisor — thermostat responding again",
   "notify.title.humid_windows_close": "Climate Advisor — humid outside, close the windows",
   "notify.title.invariant_violated": "Climate Advisor — invariant violated",
   "notify.title.stall_off_target": "Climate Advisor — house off-target",
@@ -117,6 +118,9 @@
   "notify.whf_stopped_rule2": "Climate Advisor turned off the whole-house fan because the heating/cooling was turned on after it. The fan and the heating/cooling are never run together, and the most recent change wins.",
   "notify.whf_stopped_sealed": "Climate Advisor turned off the whole-house fan because every monitored door and window is closed. It will not restart the fan until a window opens.",
   "notify.heat_source_takeover": "{source} is unavailable, so {other} now heats and cools this zone until it is back.",
+  "notify.heat_source_takeover_limit": "{source} is still not responding and the room is at {temp}, so {other} now heats and cools this zone until it is back.",
+  "notify.heat_source_held": "{source} is not responding. {other} stays off unless the room goes {side, select, heat {below {low}} cool {above {high}} other {below {low} or above {high}}}.",
+  "notify.heat_source_back": "{source} is responding again and has its job back.",
   "notify.bedtime_close_windows": "{room, select, house {Close the windows before bed — the house would drop to about {temp} by morning.} other {Close the windows before bed — the bedroom would drop to about {temp} by morning.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — close the windows before bed"
 }

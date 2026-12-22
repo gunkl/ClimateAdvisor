@@ -222,6 +222,8 @@
           "second_heating_system": "Sistema de calefacción del segundo termostato",
           "heat_source": "Fuente de calor",
           "backup_takeover_delay_seconds": "Retraso del relevo",
+          "backup_takeover": "Relevo de respaldo",
+          "backup_takeover_margin_f": "Margen del relevo",
           "zone_name": "Nombre de la zona"
         },
         "data_description": {
@@ -234,6 +236,8 @@
           "second_heating_system": "Con qué calienta el segundo termostato. El sistema de calefacción de arriba es el del termostato principal.",
           "heat_source": "Qué termostato calienta y enfría: Principal, Segundo o Ambos. Tus automatizaciones también pueden cambiarlo con la entidad Fuente de calor. Se aplica al momento.",
           "backup_takeover_delay_seconds": "Cuánto tiempo debe estar sin responder el termostato en uso antes de que el otro tome el relevo, también tras un reinicio. Así, un corte breve de Wi-Fi no cambia nada. Se aplica al momento.",
+          "backup_takeover": "Qué pasa cuando el termostato en uso deja de responder. Enseguida: el otro toma el relevo cuando pasa el retraso. Solo si hace demasiado frío o calor: toma el relevo solo si la habitación supera en el margen la temperatura de calefacción o refrigeración vigente. Nunca, solo avisar: recibes un aviso y el otro sigue apagado. Elijas lo que elijas, toma el relevo igualmente si la habitación pasa tu temperatura segura más baja o más alta. Se aplica al momento.",
+          "backup_takeover_margin_f": "Con Solo si hace demasiado frío o calor: cuánto puede pasar la habitación de la temperatura de calefacción o refrigeración vigente antes de que el otro termostato tome el relevo. Se aplica al momento.",
           "zone_name": "El nombre que se muestra para esta zona en el panel y en la lista de dispositivos. Cambiar el nombre no modifica los ID de entidad."
         }
       },
@@ -264,8 +268,8 @@
           "sleep_cool": "Temperatura objetivo en refrigeración durante las horas de sueño (cuando estás en casa).",
           "vacation_heat": "Temperatura de calefacción mientras el interruptor de vacaciones está activado. Déjalo en blanco para usar la calefacción de ausencia menos 3 °F (unos 1,5 °C).",
           "vacation_cool": "Temperatura de refrigeración mientras el interruptor de vacaciones está activado. Déjalo en blanco para usar la refrigeración de ausencia más 3 °F (unos 1,5 °C).",
-          "safety_heat": "Lo más fría que puede llegar a estar la casa. Si se define, ninguna temperatura de calefacción que use Climate Advisor baja de ella, incluidas las de ausencia, vacaciones y franjas de tarifa. Déjala en blanco para no fijar límite: donde Climate Advisor necesite uno, usa la temperatura de vacaciones en calefacción.",
-          "safety_cool": "Lo más cálida que puede llegar a estar la casa. Si se define, ninguna temperatura de refrigeración que use Climate Advisor la supera, incluidas las de ausencia, vacaciones y franjas de tarifa. Déjala en blanco para no fijar límite: donde Climate Advisor necesite uno, usa la temperatura de vacaciones en refrigeración.",
+          "safety_heat": "Lo más fría que puede llegar a estar la casa. Si se define, ninguna temperatura de calefacción que use Climate Advisor baja de ella, incluidas las de ausencia, vacaciones y franjas de tarifa. Déjala en blanco para no fijar límite: donde Climate Advisor necesite uno, usa la temperatura de vacaciones en calefacción. Con un segundo termostato, el de respaldo toma el relevo por debajo de ella, aunque Relevo de respaldo esté en Nunca.",
+          "safety_cool": "Lo más cálida que puede llegar a estar la casa. Si se define, ninguna temperatura de refrigeración que use Climate Advisor la supera, incluidas las de ausencia, vacaciones y franjas de tarifa. Déjala en blanco para no fijar límite: donde Climate Advisor necesite uno, usa la temperatura de vacaciones en refrigeración. Con un segundo termostato, el de respaldo toma el relevo por encima de ella, aunque Relevo de respaldo esté en Nunca.",
           "cool_lockout_outdoor_temp": "Climate Advisor no enfría mientras fuera haga más frío que esto, y vuelve a permitirlo 2 °C (3,6 °F) por encima. Una casa más caliente que la temperatura de refrigeración en más de la tolerancia del día se enfría igualmente. Déjalo vacío para no bloquear.",
           "heat_lockout_outdoor_temp": "Climate Advisor no calienta mientras fuera haga más calor que esto, y vuelve a permitirlo 2 °C (3,6 °F) por debajo. Una casa más fría que la temperatura de calefacción en más de la tolerancia del día se calienta igualmente. Debe estar al menos 2 °C (3,6 °F) por encima del bloqueo de refrigeración. Déjalo vacío para no bloquear.",
           "hvac_season": "Qué puede usar el termostato. Su elección se mantiene hasta que la cambie; no sigue el calendario. Solo calefacción (por ejemplo, en invierno): Climate Advisor nunca cambia a refrigeración y, en días cálidos, sugiere en su lugar ventanas o persianas. Solo refrigeración es lo contrario. Si la casa se aleja mucho de su rango de confort, Climate Advisor usa igualmente el modo bloqueado hasta que la casa vuelva al rango."
@@ -1244,6 +1248,13 @@
         "main": "Termostato principal",
         "second": "Segundo termostato",
         "both": "Ambos"
+      }
+    },
+    "backup_takeover": {
+      "options": {
+        "immediate": "Enseguida",
+        "if_needed": "Solo si hace demasiado frío o calor",
+        "never": "Nunca, solo avisar"
       }
     },
     "room_drives": {

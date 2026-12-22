@@ -26,6 +26,9 @@ Attrs = tuple[tuple[str, Scalar], ...]
 
 # ── Retention (design section 2.3) ─────────────────────────────────────────────
 JOURNAL_MAX_AGE = timedelta(hours=3)
+# Issue #2000: evidence kept this much longer than the window and handed over apart from it (``PromiseInput.prior_*``).
+# P7 excuses a reading for P7_EXCLUSION_MIN after what it follows, so the oldest reading needs that much history.
+JOURNAL_CONTEXT = timedelta(minutes=60)
 MAX_READINGS = 400
 MAX_COMMANDS = 128
 MAX_MARKS = 128
@@ -168,6 +171,11 @@ class PromiseInput:
     # window or evicted by the cap), time-ordered. A state timeline starts from these, so a state that began before
     # the window (an Away setback, a nat-vent session) still governs the readings inside it.
     carried_state_marks: tuple[Mark, ...] = ()
+    # Issue #2000: the JOURNAL_CONTEXT before the window, time-ordered. Never judged: it only says what the oldest
+    # readings in the window followed (an occupant's change, an observe-only command, a restart).
+    prior_readings: tuple[Reading, ...] = ()
+    prior_commands: tuple[Command, ...] = ()
+    prior_marks: tuple[Mark, ...] = ()
 
 
 # event type -> payload keys read into Mark.attrs. A test asserts every mapped type exists in
@@ -512,6 +520,7 @@ class PromiseJournal:
         self._commands: deque[Command] = deque(maxlen=MAX_COMMANDS)
         self._marks: deque[Mark] = deque(maxlen=MAX_MARKS)
         self._episode_marks: deque[Mark] = deque(maxlen=MAX_EPISODE_MARKS)
+        self._prior_marks: deque[Mark] = deque(maxlen=MAX_MARKS)  # Issue #2000: marks that left the window lately
         # Issue #1412: per STATE_MARK_FAMILIES family, the newest of its marks that has left the window.
         self._state_before_window: dict[str, Mark] = {}
         self._latest: Reading | None = None
@@ -578,6 +587,7 @@ class PromiseJournal:
 
     def _leaves_window(self, mark: Mark) -> None:
         """Remember ``mark`` if it sets a lasting state and is its family's newest to leave the window (#1412)."""
+        self._prior_marks.append(mark)
         family = _STATE_FAMILY_OF.get(mark.kind)
         if family is None:
             return
@@ -600,6 +610,7 @@ class PromiseJournal:
         self._commands.clear()
         self._marks.clear()
         self._episode_marks.clear()
+        self._prior_marks.clear()
         self._state_before_window.clear()
         self._notices.clear()
         self._latest = None
@@ -608,16 +619,20 @@ class PromiseJournal:
     def window(self, now: datetime) -> PromiseInput:
         """Prune by age and return an immutable snapshot."""
         cutoff = now - self._max_age
-        self._prune(self._readings, cutoff)
-        self._prune(self._commands, cutoff)
+        context_cutoff = cutoff - JOURNAL_CONTEXT
+        self._prune(self._readings, context_cutoff)
+        self._prune(self._commands, context_cutoff)
         while self._marks and self._marks[0].ts < cutoff:
             self._leaves_window(self._marks.popleft())
-        readings = tuple(self._readings)
+        self._prune(self._prior_marks, context_cutoff)
+        readings = tuple(r for r in self._readings if r.ts >= cutoff)
         marks = tuple(self._marks)
-        # Open episodes are never aged out: keep their marks until an end mark closes them.
+        # Open episodes are never aged out: keep their marks until an end mark closes them. A closed one keeps its
+        # marks while it still covers part of the window (Issue #2000): a 3 h hold lost its opening mark the moment it
+        # ended, and the readings inside it then looked as if Climate Advisor had been in control.
         eps = derive_episodes(tuple(self._episode_marks), readings)
-        open_starts = [e.start_ts for e in eps if e.end_ts is None]
-        ep_cutoff = min([cutoff, *[s - timedelta(microseconds=1) for s in open_starts]])
+        kept_starts = [e.start_ts for e in eps if e.end_ts is None or e.end_ts >= cutoff]
+        ep_cutoff = min([cutoff, *[s - timedelta(microseconds=1) for s in kept_starts]])
         self._prune(self._episode_marks, ep_cutoff)
         eps = derive_episodes(tuple(self._episode_marks), readings)
         eps = tuple(e for e in eps if e.end_ts is None or e.end_ts >= cutoff)
@@ -625,12 +640,15 @@ class PromiseJournal:
             now=now,
             latest=self._latest,
             readings=readings,
-            commands=tuple(self._commands),
+            commands=tuple(c for c in self._commands if c.ts >= cutoff),
             marks=marks,
             episodes=eps,
             observe_notices=tuple((o, c) for o, c in self._notices),
             # Older than every mark still in the window, so these followed by ``marks`` stay time-ordered.
             carried_state_marks=tuple(sorted(self._state_before_window.values(), key=lambda m: m.ts)),
+            prior_readings=tuple(r for r in self._readings if r.ts < cutoff),
+            prior_commands=tuple(c for c in self._commands if c.ts < cutoff),
+            prior_marks=tuple(self._prior_marks),
         )
 
     @staticmethod

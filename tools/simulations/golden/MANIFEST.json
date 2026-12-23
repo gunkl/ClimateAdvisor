@@ -1077,5 +1077,25 @@
     "sha256": "4fb59ac110907b3d1e01e24020ecf8b008f37f0bf653a97abfc6836423d7f6fa",
     "signed": "2026-12-23",
     "issue": 1985
+  },
+  "comfort_period_starts_early_2004": {
+    "sha256": "121109e0a7e2dc7472f353639569e0a12958884f21783a753260d7f4b9739933",
+    "signed": "2026-12-23",
+    "issue": 2004
+  },
+  "comfort_period_starts_early_after_high_cost_period_2004": {
+    "sha256": "3273fa90c6d0bfb5e55a516a2478c6b7551407b0829cfdb662a5cec0ab2b70ca",
+    "signed": "2026-12-23",
+    "issue": 2004
+  },
+  "comfort_period_starts_early_not_while_away_2004": {
+    "sha256": "a7a2dffc850b43fa1fe61dec647ed10ea48e7dc7ee27c4db14df7443aa8fe1a0",
+    "signed": "2026-12-23",
+    "issue": 2004
+  },
+  "awake_schedule_starts_early_2008": {
+    "sha256": "32bac637d7ee0a9f8ae4a228fca986529ee589d371573e92bff939ac3316538e",
+    "signed": "2026-12-23",
+    "issue": 2008
   }
 }

@@ -1018,7 +1018,7 @@ class FakeHass:
     # HA async helpers used by AutomationEngine
     # ------------------------------------------------------------------
 
-    def async_create_task(self, coro: Any) -> None:
+    def async_create_task(self, coro: Any, name: str | None = None) -> None:
         """Hand a coroutine to the scheduler; never silently drop it."""
         if self._scheduler is not None:
             self._scheduler.enqueue_task(coro)

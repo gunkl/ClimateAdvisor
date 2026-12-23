@@ -1649,6 +1649,7 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f"  sleep_time:      {schedule_time(cfg, CONF_SLEEP_TIME, 'unknown')}",
             # Issue #2008: with an awake schedule the two times above are the coming ones; other days differ
             f"  awake_schedule:  {cfg.get('awake_schedule_entity') or 'none (the same times every day)'}",
+            f"  awake_start_early: {cfg.get('awake_start_early', False)}",
             f"  briefing_time:   {cfg.get('briefing_time', 'unknown')}",
             f"  ai_enabled:      {cfg.get('ai_enabled', 'unknown')}",
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",
@@ -2351,6 +2352,14 @@ def _render_tou_precondition_applied(p: dict, unit: str) -> tuple[Cell, Cell]:
     target = p.get("target")
     settings: Cell = _m("fact_target", target=_tp(target, unit)) if target is not None else ""
     return label, settings
+
+
+@_msg_renderer
+def _render_early_start(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issues #2004 / #2008: heating or cooling started ahead of a schedule's set time ("Start early")."""
+    ready = i18n.Time(dt_util.as_local(datetime.datetime.fromisoformat(p["ready_at"])))
+    label = _m("early_start", mode=str(p.get("mode") or ""), time=ready, learning=_yn(p.get("learning")))
+    return label, _m("fact_target", target=_tp(p.get("target"), unit))
 
 
 @_msg_renderer
@@ -4644,6 +4653,7 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "comfort_band_applied": _render_comfort_band_applied,
     "tou_precondition_applied": _render_tou_precondition_applied,
     "tou_schedule_window_active": _render_tou_schedule_window_active,
+    "early_start": _render_early_start,
     "tou_bank_limited": _render_tou_bank_limited,
     "tou_peak_floor_reached": _render_tou_peak_floor_reached,
     "tou_av_precondition_applied": _render_tou_av_precondition_applied,

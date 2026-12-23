@@ -997,5 +997,85 @@
     "sha256": "e6d8e1181cb22a286ad3861f832ebf6a915de30a8c44bc402ee4138bcbe9df0a",
     "signed": "2026-12-10",
     "issue": 1879
+  },
+  "away_off_single_cold_day_1985": {
+    "sha256": "07bd9983d70af556f7b27892f7bb2292df0002514f7949b2a0602be0522ac4a9",
+    "signed": "2026-12-23",
+    "issue": 1985
+  },
+  "away_off_tou_no_bank_1985": {
+    "sha256": "c1012c5631fbc0037d8334e96be58125dbc45e136100ef039d118ef1038b8f49",
+    "signed": "2026-12-23",
+    "issue": 1985
+  },
+  "away_off_window_open_1985": {
+    "sha256": "a7342efa8e8967bce8799687d04aae101ca85b3645564d9be46870d9c1eefad7",
+    "signed": "2026-12-23",
+    "issue": 1985
+  },
+  "comfort_period_ends_during_manual_change_2004": {
+    "sha256": "2e12754f166472948a8985fb745e2ded456dc1079deaba14097339d76103831a",
+    "signed": "2026-12-23",
+    "issue": 2004
+  },
+  "comfort_period_starts_and_ends_on_time_2004": {
+    "sha256": "8ac8ca4ee28f83bea96fa73f44d34074145f60257caac5e2e0f59fbabab9e061",
+    "signed": "2026-12-23",
+    "issue": 2004
+  },
+  "comfort_period_waits_while_away_and_unreadable_2004": {
+    "sha256": "a605541da4d8e6730278d1a401b4a00ba65abc6b3ff34c838cb4f42b864897d2",
+    "signed": "2026-12-23",
+    "issue": 2004
+  },
+  "safety_min_limits_tou_away_widening_1983": {
+    "sha256": "e4bfa1a7b8e95f2217212309ba647bb8e9ab98b35713c4625b5743468a4b5ee1",
+    "signed": "2026-12-23",
+    "issue": 1983
+  },
+  "tou_away_heat_period_off_never_warmer_1984": {
+    "sha256": "abd87d8043c5c64adef6fd6a58d37241d4dca499ed54b63a43b96dfb27eda053",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_home_cool_period_off_holds_safety_max_1984": {
+    "sha256": "567b1ba0d12ce29bd7f9ec3b8fd76810d7b0fb8b91cd1c123bd474fd96e7e89a",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_home_cool_precool_limit_1984": {
+    "sha256": "589179540c4f2c43db05f55231fb3c612cecc2e51d8aa7e4e44c5d15b2705085",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_home_heat_period_lower_restores_on_time_1984": {
+    "sha256": "c5931ce3beee1ac393354a5e4ac8986f351f17e3bbbb3f7b42e0240615ee4974",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_home_heat_period_off_holds_safety_min_celsius_1984": {
+    "sha256": "1e6722d835576e637dadf634cccf0d36f765837c5848b455a0f73bf878520ea2",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_home_heat_preheat_limit_1984": {
+    "sha256": "f2db6027d9b983ad2483f501ca195800ea57f9d22e34876a2eec0f2574493658",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_home_heat_preheat_limit_at_floor_no_bank_1984": {
+    "sha256": "5159e754acd630625ed4fffb15b5169dfa5b996dc9fd1b8c4f87d995a43af451",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_home_period_lower_manual_change_returns_to_period_band_1984": {
+    "sha256": "8251e877e649f310baed2d27418740dcea649cd983a88907b69f8f32adf0021b",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "vacation_off_only_vacation_1985": {
+    "sha256": "4fb59ac110907b3d1e01e24020ecf8b008f37f0bf653a97abfc6836423d7f6fa",
+    "signed": "2026-12-23",
+    "issue": 1985
   }
 }

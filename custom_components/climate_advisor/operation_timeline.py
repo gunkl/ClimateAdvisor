@@ -629,7 +629,11 @@ def _en(msg: i18n.Msg) -> str:
 def when(dt: datetime, ref: datetime | None = None) -> i18n.Time | i18n.Msg:
     """A step's time as a message parameter: the clock time, with the weekday when it is not the reference day.
 
-    ``dt`` must be an aware local datetime (the plan's own times are). English: ``7:30 PM`` / ``Thu 6:30 AM``."""
+    With ``ref`` (the plan's local now) ``dt`` is shown on ref's clock, whatever zone it is stored in (Issue #1970: the
+    weather pre-cool trigger is UTC); without it ``dt`` must already be local. English: ``7:30 PM`` / ``Thu 6:30 AM``.
+    """
+    if ref is not None and ref.tzinfo is not None and dt.tzinfo is not None:
+        dt = dt.astimezone(ref.tzinfo)
     if ref is not None and dt.date() != ref.date():
         return i18n.Msg(
             "timeline.when.other_day",

@@ -95,6 +95,20 @@
           "fan_entity": "De ventilator, schakelaar of aan/uit-helper die Climate Advisor aan- en uitzet (alleen voor de huisventilatormodus). Met een helper kan uw eigen automatisering elke ventilator laten draaien."
         }
       },
+      "linked_zone": {
+        "title": "Gekoppelde zones",
+        "description": "Voor een kamer met eigen verwarming of koeling in een huis dat ook door een andere zone wordt bediend. Koppel de kamer aan die hoofdzone (maximaal 5 kamers per hoofdzone). Laat Hoofdzone leeg voor een gewone zone.",
+        "data": {
+          "linked_main_zone": "Hoofdzone",
+          "linked_follow_occupancy": "Thuis/weg volgen",
+          "linked_follow_high_cost": "Piekuren volgen"
+        },
+        "data_description": {
+          "linked_main_zone": "De zone die deze kamer ook verwarmt of koelt. De kamer houdt eigen temperaturen, tijden en leergegevens, en leert het eigen apparaat los van de warmte van de hoofdzone.",
+          "linked_follow_occupancy": "Aan: deze kamer gebruikt de schakelaars van de hoofdzone voor thuis/weg, vakantie en gasten. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
+          "linked_follow_high_cost": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik."
+        }
+      },
       "occupancy": {
         "title": "Aanwezigheidsdetectie",
         "description": "Stel schakelaarentiteiten in die Climate Advisor vertellen wie er thuis is. Alle velden zijn optioneel — laat ze leeg als je deze functie niet gebruikt.",
@@ -205,6 +219,7 @@
           "schedule": "Schema",
           "scheduler": "Tariefplanner (TOU)",
           "comfort_periods": "Comfortperiodes",
+          "linked_zone": "Gekoppelde zones",
           "notifications": "Notificaties",
           "advanced": "Leren en gedrag",
           "classification_thresholds": "Drempels voor dagtypen",
@@ -576,6 +591,20 @@
           "delete_period": "Schakel in en verstuur om deze periode te verwijderen."
         }
       },
+      "linked_zone": {
+        "title": "Gekoppelde zones",
+        "description": "Voor een kamer met eigen verwarming of koeling in een huis dat ook door een andere zone wordt bediend. Koppel de kamer aan die hoofdzone (maximaal 5 kamers per hoofdzone). Laat Hoofdzone leeg voor een gewone zone.",
+        "data": {
+          "linked_main_zone": "Hoofdzone",
+          "linked_follow_occupancy": "Thuis/weg volgen",
+          "linked_follow_high_cost": "Piekuren volgen"
+        },
+        "data_description": {
+          "linked_main_zone": "De zone die deze kamer ook verwarmt of koelt. De kamer houdt eigen temperaturen, tijden en leergegevens, en leert het eigen apparaat los van de warmte van de hoofdzone.",
+          "linked_follow_occupancy": "Aan: deze kamer gebruikt de schakelaars van de hoofdzone voor thuis/weg, vakantie en gasten. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
+          "linked_follow_high_cost": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik."
+        }
+      },
       "notifications": {
         "title": "Notificatievoorkeuren",
         "description": "Kies welke notificaties je ontvangt en via welke kanalen. Pushnotificaties gaan naar je mobiele app; e-mailnotificaties lopen via de service send_email. Veiligheidsmeldingen (bijvoorbeeld de huisventilator die draait terwijl verwarming of airco aan is) worden altijd gestuurd en hebben geen schakelaar.",
@@ -823,6 +852,10 @@
           "weather_no_forecast_warning": "Deze weerdienst geeft geen dagelijkse, tweemaal daagse of uurlijkse voorspelling. Climate Advisor zou elke dag dus plannen op basis van de huidige buitentemperatuur. Verstuur opnieuw om hem te behouden of kies een andere weerdienst."
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "Een hoofdzone is verwijderd",
+      "description": "{zone} was gekoppeld aan {main}, die is verwijderd. {zone} is weer een gewone zone en gebruikt de eigen instellingen voor aanwezigheid en piekuren. Open Configureren en dan Gekoppelde zones om de kamer aan een andere zone te koppelen."
     },
     "reload_needed": {
       "title": "Herladen vereist om configuratiewijzigingen toe te passen.",

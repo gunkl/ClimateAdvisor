@@ -93,6 +93,7 @@ from .const import (
     THERMOSTAT_SOURCE_MAIN,
     is_unavailable_state,
 )
+from .linked_zones import LINK_KEYS, main_zone_id
 from .rooms import stored_rooms
 from .source_router import second_source_of
 from .temperature import is_sensor_stale, read_attribute_temp_f, read_sensor_state_f, stale_check_applies

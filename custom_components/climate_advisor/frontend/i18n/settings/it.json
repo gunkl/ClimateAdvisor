@@ -405,5 +405,13 @@
   "settings.periods.heat": "Temperatura di riscaldamento",
   "settings.periods.cool": "Temperatura di raffreddamento",
   "settings.heating_output_entity.description": "Facoltativo, funzione di prova. Un numero o sensore da 0 a 100 che indica con quale potenza lavora il riscaldamento, per una caldaia o pompa di calore che modula (per esempio il livello di modulazione). Climate Advisor impara così la casa dalla potenza reale invece di contare ogni minuto di riscaldamento come piena potenza. Finché non è leggibile, il tempo di riscaldamento resta fuori dall'apprendimento. Vale per il termostato principale e non cambia alcun controllo; le previsioni considerano ancora il riscaldamento tutto acceso o spento. Lascialo vuoto se il riscaldamento è solo acceso o spento.",
-  "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa"
+  "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa",
+  "settings.linked_main_zone.label": "Zona principale",
+  "settings.linked_main_zone.description": "La zona che riscalda o raffresca anche questa stanza. La stanza mantiene temperature, orari e apprendimento propri e impara il proprio apparecchio separatamente dal calore della zona principale.",
+  "settings.linked_follow_occupancy.label": "Segui casa/fuori",
+  "settings.linked_follow_occupancy.description": "Attivo: questa stanza usa gli interruttori casa/fuori, vacanza e ospiti della zona principale. Se la zona principale non ne ha, restano in uso quelli della stanza.",
+  "settings.linked_follow_high_cost.label": "Segui le ore di punta",
+  "settings.linked_follow_high_cost.description": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza.",
+  "settings.group.linked.title": "Zone collegate",
+  "settings.group.linked.blurb": "La zona principale di questa stanza e ciò che usa da essa."
 }

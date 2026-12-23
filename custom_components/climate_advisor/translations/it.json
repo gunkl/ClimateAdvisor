@@ -95,6 +95,20 @@
           "fan_entity": "Il ventilatore, l’interruttore o l’aiutante on/off che Climate Advisor accende e spegne (solo per la modalità ventilatore per tutta la casa). Usa un aiutante per far girare qualsiasi ventilatore con la tua automazione."
         }
       },
+      "linked_zone": {
+        "title": "Zone collegate",
+        "description": "Per una stanza con riscaldamento o raffrescamento proprio in una casa servita anche da un'altra zona. Collegala a quella zona principale (fino a 5 stanze per zona principale). Lascia vuoto «Zona principale» per una zona normale.",
+        "data": {
+          "linked_main_zone": "Zona principale",
+          "linked_follow_occupancy": "Segui casa/fuori",
+          "linked_follow_high_cost": "Segui le ore di punta"
+        },
+        "data_description": {
+          "linked_main_zone": "La zona che riscalda o raffresca anche questa stanza. La stanza mantiene temperature, orari e apprendimento propri e impara il proprio apparecchio separatamente dal calore della zona principale.",
+          "linked_follow_occupancy": "Attivo: questa stanza usa gli interruttori casa/fuori, vacanza e ospiti della zona principale. Se la zona principale non ne ha, restano in uso quelli della stanza.",
+          "linked_follow_high_cost": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza."
+        }
+      },
       "occupancy": {
         "title": "Rilevamento della presenza",
         "description": "Configura le entità interruttore che indicano a Climate Advisor chi è in casa. Tutti i campi sono facoltativi: lasciali vuoti se non usi quella funzione.",
@@ -205,6 +219,7 @@
           "schedule": "Programma",
           "scheduler": "Pianificatore tariffe a fasce orarie",
           "comfort_periods": "Periodi di comfort",
+          "linked_zone": "Zone collegate",
           "notifications": "Notifiche",
           "advanced": "Apprendimento e comportamento",
           "classification_thresholds": "Soglie dei tipi di giornata",
@@ -576,6 +591,20 @@
           "delete_period": "Attiva e invia per eliminare questo periodo."
         }
       },
+      "linked_zone": {
+        "title": "Zone collegate",
+        "description": "Per una stanza con riscaldamento o raffrescamento proprio in una casa servita anche da un'altra zona. Collegala a quella zona principale (fino a 5 stanze per zona principale). Lascia vuoto «Zona principale» per una zona normale.",
+        "data": {
+          "linked_main_zone": "Zona principale",
+          "linked_follow_occupancy": "Segui casa/fuori",
+          "linked_follow_high_cost": "Segui le ore di punta"
+        },
+        "data_description": {
+          "linked_main_zone": "La zona che riscalda o raffresca anche questa stanza. La stanza mantiene temperature, orari e apprendimento propri e impara il proprio apparecchio separatamente dal calore della zona principale.",
+          "linked_follow_occupancy": "Attivo: questa stanza usa gli interruttori casa/fuori, vacanza e ospiti della zona principale. Se la zona principale non ne ha, restano in uso quelli della stanza.",
+          "linked_follow_high_cost": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza."
+        }
+      },
       "notifications": {
         "title": "Preferenze di notifica",
         "description": "Scegli quali notifiche ricevere e su quali canali. Le notifiche push vanno alla tua app mobile; quelle via e-mail passano dal servizio send_email. Gli avvisi di sicurezza (ad esempio il ventilatore della casa acceso insieme a riscaldamento o aria condizionata) vengono sempre inviati e non hanno un interruttore.",
@@ -823,6 +852,10 @@
           "weather_no_forecast_warning": "Questo servizio meteo non fornisce previsioni giornaliere, due volte al giorno o orarie: Climate Advisor pianificherebbe quindi ogni giornata in base alla temperatura esterna attuale. Invia di nuovo per mantenerlo oppure scegli un altro servizio meteo."
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "Una zona principale è stata rimossa",
+      "description": "{zone} era collegata a {main}, che è stata eliminata. {zone} è di nuovo una zona normale e usa le proprie impostazioni di presenza e ore di punta. Per collegarla a un'altra zona, apri Configura e poi Zone collegate."
     },
     "reload_needed": {
       "title": "Ricaricamento necessario per applicare le modifiche alla configurazione.",

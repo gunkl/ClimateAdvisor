@@ -24,7 +24,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
 
-from . import ai_settings_sync, i18n, log_capture, room_steering, rooms, zone_registry
+from . import ai_settings_sync, i18n, linked_zones, linked_zones_live, log_capture, room_steering, rooms, zone_registry
 from .ai_limits import preferred_ai_task_entity
 from .api import API_VIEWS, ZONELESS_VIEWS
 from .const import (

@@ -1901,28 +1901,26 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "category": "schedule",
     },
     CONF_LINKED_MAIN_ZONE: {  # Issue #1986
-        "label": "Main zone",
+        "label": "Main Zone",
         "description": (
-            "Makes this zone a room of another zone: a room with its own heating or cooling inside a home that the "
-            "main zone also serves. It keeps its own temperatures, schedule and learning, and learns its own device "
-            "apart from the warmth that comes from the main zone. Leave blank for an ordinary zone."
+            "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and "
+            "learning, and learns its own device apart from the main zone's warmth."
         ),
         "category": "linked",
     },
     CONF_LINKED_FOLLOW_OCCUPANCY: {
-        "label": "Follow the main zone's home and away",
+        "label": "Follow Home and Away",
         "description": (
-            "This room uses the main zone's Home/Away, Vacation and Guest toggles instead of its own. If the main "
-            "zone has none, this room's own stay in use."
+            "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has "
+            "none, this room's own stay in use."
         ),
         "category": "linked",
         "default": True,
     },
     CONF_LINKED_FOLLOW_HIGH_COST: {
-        "label": "Follow the main zone's high-cost hours",
+        "label": "Follow High-Cost Hours",
         "description": (
-            "This room uses the main zone's TOU schedules instead of its own. If the main zone has none, this room's "
-            "own stay in use."
+            "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use."
         ),
         "category": "linked",
         "default": True,

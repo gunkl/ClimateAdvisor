@@ -95,6 +95,20 @@
           "fan_entity": "Climate Advisor가 켜고 끄는 팬, 스위치 또는 켜기/끄기 도우미입니다(전체 환기 팬 모드에서만). 도우미를 쓰면 직접 만든 자동화로 어떤 팬이든 돌릴 수 있습니다."
         }
       },
+      "linked_zone": {
+        "title": "연결된 구역",
+        "description": "다른 구역도 함께 담당하는 집에서 자체 난방이나 냉방이 있는 방에 사용합니다. 그 메인 구역에 연결하세요(메인 구역당 최대 5개 방). 일반 구역이면 메인 구역을 비워 두세요.",
+        "data": {
+          "linked_main_zone": "메인 구역",
+          "linked_follow_occupancy": "재실/외출 따르기",
+          "linked_follow_high_cost": "피크 시간대 따르기"
+        },
+        "data_description": {
+          "linked_main_zone": "이 방도 함께 난방하거나 냉방하는 구역입니다. 방은 자체 온도, 일정, 학습을 유지하며, 자체 기기의 효과를 메인 구역의 열과 따로 학습합니다.",
+          "linked_follow_occupancy": "켜짐: 이 방은 메인 구역의 재실/외출, 휴가, 손님 토글을 사용합니다. 메인 구역에 없으면 방 자체의 토글을 계속 사용합니다.",
+          "linked_follow_high_cost": "켜짐: 이 방은 메인 구역의 TOU 일정을 사용합니다. 메인 구역에 없으면 방 자체의 일정을 계속 사용합니다."
+        }
+      },
       "occupancy": {
         "title": "재실 인식",
         "description": "집에 누가 있는지 Climate Advisor에 알려 주는 토글 엔터티를 설정하세요. 모든 항목은 선택 사항이며, 사용하지 않는 기능은 비워 두세요.",
@@ -205,6 +219,7 @@
           "schedule": "일정",
           "scheduler": "TOU 스케줄러",
           "comfort_periods": "쾌적 시간대",
+          "linked_zone": "연결된 구역",
           "notifications": "알림",
           "advanced": "학습 및 동작",
           "classification_thresholds": "날씨 유형 임계값",
@@ -576,6 +591,20 @@
           "delete_period": "켜고 제출하면 이 시간대를 삭제합니다."
         }
       },
+      "linked_zone": {
+        "title": "연결된 구역",
+        "description": "다른 구역도 함께 담당하는 집에서 자체 난방이나 냉방이 있는 방에 사용합니다. 그 메인 구역에 연결하세요(메인 구역당 최대 5개 방). 일반 구역이면 메인 구역을 비워 두세요.",
+        "data": {
+          "linked_main_zone": "메인 구역",
+          "linked_follow_occupancy": "재실/외출 따르기",
+          "linked_follow_high_cost": "피크 시간대 따르기"
+        },
+        "data_description": {
+          "linked_main_zone": "이 방도 함께 난방하거나 냉방하는 구역입니다. 방은 자체 온도, 일정, 학습을 유지하며, 자체 기기의 효과를 메인 구역의 열과 따로 학습합니다.",
+          "linked_follow_occupancy": "켜짐: 이 방은 메인 구역의 재실/외출, 휴가, 손님 토글을 사용합니다. 메인 구역에 없으면 방 자체의 토글을 계속 사용합니다.",
+          "linked_follow_high_cost": "켜짐: 이 방은 메인 구역의 TOU 일정을 사용합니다. 메인 구역에 없으면 방 자체의 일정을 계속 사용합니다."
+        }
+      },
       "notifications": {
         "title": "알림 환경설정",
         "description": "받을 알림과 알림 채널을 선택하세요. 푸시 알림은 모바일 앱으로, 이메일 알림은 send_email 서비스를 통해 전송됩니다. 안전 알림(예: 난방이나 냉방과 함께 전체 환기 팬이 작동)은 항상 전송되며 스위치가 없습니다.",
@@ -823,6 +852,10 @@
           "weather_no_forecast_warning": "이 날씨 서비스는 일별, 하루 두 번, 시간별 예보를 하나도 제공하지 않으므로 Climate Advisor가 현재 바깥 온도로 하루 계획을 세우게 됩니다. 그대로 사용하려면 다시 제출하거나 다른 날씨 서비스를 선택하세요."
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "메인 구역이 삭제되었습니다",
+      "description": "{zone} 구역은 삭제된 {main} 구역에 연결되어 있었습니다. {zone} 구역은 다시 일반 구역이 되어 자체 재실 및 피크 시간대 설정을 사용합니다. 다른 구역에 연결하려면 구성에서 연결된 구역을 여세요."
     },
     "reload_needed": {
       "title": "구성 변경을 적용하려면 다시 불러오기가 필요합니다.",

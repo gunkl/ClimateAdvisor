@@ -109,6 +109,13 @@ def follows_occupancy(own: Mapping[str, Any], main: Mapping[str, Any] | None) ->
     )
 
 
+def follows_high_cost(own: Mapping[str, Any], main: Mapping[str, Any] | None) -> bool:
+    """Whether a room zone uses its main zone's TOU schedules (the main zone has any)."""
+    return (
+        main is not None and own.get(CONF_LINKED_FOLLOW_HIGH_COST, True) is not False and bool(main.get(SCHEDULES_KEY))
+    )
+
+
 def running_settings(own: Mapping[str, Any], main: Mapping[str, Any] | None) -> dict[str, Any]:
     """The settings a zone runs with: its own, less what it takes from its main zone.
 
@@ -124,7 +131,7 @@ def running_settings(own: Mapping[str, Any], main: Mapping[str, Any] | None) -> 
                 out[key] = main[key]
             else:
                 out.pop(key, None)
-    if own.get(CONF_LINKED_FOLLOW_HIGH_COST, True) is not False and main.get(SCHEDULES_KEY):
+    if follows_high_cost(own, main):
         out[SCHEDULES_KEY] = copy.deepcopy(main[SCHEDULES_KEY])
     return out
 

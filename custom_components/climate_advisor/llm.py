@@ -42,6 +42,7 @@ from . import (
 )
 from . import assistant_helper as ah
 from . import emitter_limiter as el
+from .arrival_window_live import ArrivalWindowLive
 from .blower_learning import WOULD_HELP_KEY
 from .comfort_periods import active_period, stored_periods
 from .const import (
@@ -649,6 +650,10 @@ def _feature_states(
         out["fireplace"] = fireplace
     if (steering := _steering(coordinator, config)) is not None:
         out["steering"] = steering
+    arrival = getattr(coordinator, "arrival", None)
+    window = arrival.describe() if isinstance(arrival, ArrivalWindowLive) else None
+    if window is not None:
+        out["arrival_window"] = {k: v for k, v in window.items() if k != "target_f"}
     blocks = _read(coordinator, "outdoor_air_blocks")
     if isinstance(blocks, list) and blocks:
         reason_path = "binary_sensor.windows_recommended.state_attributes.reason.state"

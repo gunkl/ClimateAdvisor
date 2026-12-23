@@ -320,6 +320,20 @@ class TestSymmetry:
         )
         assert band.context in BAND_CONTEXTS and band.floor == target.floor, band
         seen.add(band.context)
+        # Issue #1981: an empty house kept ready for an arrival labels its band arrival.
+        from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, ArrivalSpan  # noqa: PLC0415
+
+        span = ArrivalSpan(at, at + timedelta(hours=4), at + timedelta(hours=6), True, lambda: at)
+        band = select_comfort_band(
+            c,
+            {**_CONFIG, ARRIVAL_KEY: span},
+            occupancy_mode="away",
+            in_sleep_window=False,
+            aggressive_savings=False,
+            at=at,
+        )
+        assert band.context in BAND_CONTEXTS and band.floor == _CONFIG["comfort_heat"], band
+        seen.add(band.context)
         # Issue #1984 (part B): a "Lower" high-cost period at home labels its band tou_peak_lower.
         from custom_components.climate_advisor.engine_inputs import DURING_LOWER, TouPeak  # noqa: PLC0415
 

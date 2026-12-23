@@ -1650,6 +1650,7 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             # Issue #2008: with an awake schedule the two times above are the coming ones; other days differ
             f"  awake_schedule:  {cfg.get('awake_schedule_entity') or 'none (the same times every day)'}",
             f"  awake_start_early: {cfg.get('awake_start_early', False)}",
+            f"  arrival_grace_minutes: {cfg.get('arrival_grace_minutes', 15)}",
             f"  briefing_time:   {cfg.get('briefing_time', 'unknown')}",
             f"  ai_enabled:      {cfg.get('ai_enabled', 'unknown')}",
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",
@@ -2360,6 +2361,38 @@ def _render_early_start(p: dict, unit: str) -> tuple[Cell, Cell]:
     ready = i18n.Time(dt_util.as_local(datetime.datetime.fromisoformat(p["ready_at"])))
     label = _m("early_start", mode=str(p.get("mode") or ""), time=ready, learning=_yn(p.get("learning")))
     return label, _m("fact_target", target=_tp(p.get("target"), unit))
+
+
+def _arrival_times(p: dict) -> dict[str, Any]:
+    first, last = (i18n.Time(dt_util.as_local(datetime.datetime.fromisoformat(p[k]))) for k in ("earliest", "latest"))
+    return {"from": first, "until": last}
+
+
+@_msg_renderer
+def _render_arrival_window_set(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1981: somebody is expected home in this window."""
+    return _m("arrival_window_set", **_arrival_times(p)), ""
+
+
+@_msg_renderer
+def _render_arrival_preheat_started(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1981: the empty house started getting ready."""
+    target = p.get("target")
+    label = _m("arrival_preheat_started", mode=str(p.get("mode") or "none"), **_arrival_times(p))
+    return label, _m("fact_target", target=_tp(target, unit)) if target is not None else ""
+
+
+@_msg_renderer
+def _render_arrival_window_expired(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1981: the window and its grace are over and nobody arrived."""
+    occupancy = str(p.get("occupancy") or "away")
+    return _m("arrival_window_expired", until=_arrival_times(p)["until"], occupancy=occupancy), ""
+
+
+@_msg_renderer
+def _render_arrival_window_cleared(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1981: somebody arrived, or the window was replaced or cleared."""
+    return _m("arrival_window_cleared", reason=str(p.get("reason") or "service")), ""
 
 
 @_msg_renderer
@@ -4654,6 +4687,10 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "tou_precondition_applied": _render_tou_precondition_applied,
     "tou_schedule_window_active": _render_tou_schedule_window_active,
     "early_start": _render_early_start,
+    "arrival_window_set": _render_arrival_window_set,
+    "arrival_preheat_started": _render_arrival_preheat_started,
+    "arrival_window_expired": _render_arrival_window_expired,
+    "arrival_window_cleared": _render_arrival_window_cleared,
     "tou_bank_limited": _render_tou_bank_limited,
     "tou_peak_floor_reached": _render_tou_peak_floor_reached,
     "tou_av_precondition_applied": _render_tou_av_precondition_applied,

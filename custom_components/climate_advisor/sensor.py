@@ -545,6 +545,12 @@ class ClimateAdvisorOccupancySensor(ClimateAdvisorBaseSensor):
         """Initialize the occupancy mode sensor."""
         super().__init__(coordinator, entry, ATTR_OCCUPANCY_MODE)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The arrival window (Issue #1981), or None when there is none."""
+        arrival = getattr(self.coordinator, "arrival", None)
+        return {"arrival_window": arrival.describe() if arrival is not None else None}
+
 
 class ClimateAdvisorLastActionTimeSensor(ClimateAdvisorBaseSensor):
     """Sensor showing when the last HVAC action was taken (diagnostic: about Climate Advisor itself, #1637).

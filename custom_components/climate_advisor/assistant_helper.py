@@ -757,9 +757,16 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "(Temperature Setpoints); left blank, the Vacation temperatures are used instead. An open door or "
                 "window still turns heating off, even below the lowest safe temperature.",
             ),
+            # Issue #1981
+            GuideStep(
+                ("arrival_grace_minutes",),
+                note="Optional. To come home to a comfortable house, let a button or automation call the action "
+                "climate_advisor.set_arrival_window with the earliest and latest arrival. The house is comfortable "
+                "at the earliest time, and goes back to away this many minutes after the latest if nobody came.",
+            ),
         ),
         doc="docs/configuration-options.md#occupancy",
-        aliases=("away mode", "home", "vacation", "guest", "occupancy", "presence"),
+        aliases=("away mode", "arrival", "coming home", "home", "vacation", "guest", "occupancy", "presence"),
         entities=("sensor.occupancy_mode",),
     ),
     "doors_windows": FeatureGuide(

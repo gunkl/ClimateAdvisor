@@ -1,0 +1,217 @@
+"""Issue #1981: the arrival window on a running zone, and every place that tells the occupant.
+
+A real coordinator on the simulator's virtual clock. Tuesday 13 January 2026, 08:00, nobody home: comfort 68-76 F,
+away 60-82 F, a room at 61 F and a home that is not learned yet.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from custom_components.climate_advisor import ai_skills_context as asc
+from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, ArrivalWindowError
+from custom_components.climate_advisor.automation import resolve_active_band
+from custom_components.climate_advisor.comfort_periods import saved_config
+from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
+from custom_components.climate_advisor.timeline_surfaces import next_automation
+from tests.test_start_early_live import CONFIG, _day
+from tools.sim_harness.build_coordinator import build_headless_coordinator
+
+START = datetime(2026, 1, 13, 8, 0, tzinfo=UTC)
+H = timedelta(hours=1)
+ZONE = {**CONFIG, "setback_heat": 60.0, "setback_cool": 82.0}
+
+
+class Zone:
+    def __init__(self, config=None, *, occupancy="away", indoor=61.0):
+        self.c, self.hass, self.clock, self.log = build_headless_coordinator(
+            {**ZONE, **(config or {})},
+            start_time=START,
+            climate_attributes={"current_temperature": indoor},
+            skip_startup_coalesce=True,
+        )
+        self.c._current_classification = _day()
+        self.occupancy(occupancy)
+        self.arrival = self.c.arrival
+
+    def occupancy(self, mode):
+        self.c._occupancy_mode = mode
+        self.c.automation_engine.set_occupancy_mode(mode)
+
+    def set(self, first, last):
+        with self.clock.installed():
+            asyncio.run(self.arrival.async_set(START + first, START + last))
+
+    def to(self, ahead):
+        with self.clock.installed():
+            self.clock.advance_to(START + ahead)
+
+    def band(self, at=None):
+        with self.clock.installed():
+            now = at or self.clock.now()
+            engine, mode = self.c.automation_engine, self.c._occupancy_mode
+            return resolve_active_band(
+                self.c._current_classification,
+                self.c.config,
+                occupancy_mode=mode,
+                now=now,
+                safety_hold=engine.planned_safety_hold(mode, now),
+                tou_peak=self.c._tou_peak_now(now),
+            )
+
+    def events(self):
+        return [name for name, _p, _t in self.log if name.startswith("arrival")]
+
+
+def test_the_empty_house_gets_ready_and_goes_back_when_nobody_comes():
+    zone = Zone()
+    zone.set(9 * H, 11 * H)
+    assert zone.events() == ["arrival_window_set"]
+    assert (zone.band().floor, zone.band().context) == (60.0, "away")
+    plan = zone.arrival.plan
+    assert plan.mode == "heat" and plan.goal == 68.0 and START + 5 * H <= plan.start_at < START + 9 * H
+    with zone.clock.installed():
+        zone.c._timeline_shadow_run("test")
+        assert "arrival" in str(next_automation(zone.c._surface_timeline(live=False), START, "fahrenheit"))
+
+    zone.to(9 * H - timedelta(minutes=5))
+    assert zone.arrival.preparing and zone.events().count("arrival_preheat_started") == 1
+    assert (zone.band().floor, zone.band().context) == (68.0, "arrival")
+    with zone.clock.installed():
+        assert zone.c._compute_automation_status().code == "arrival"
+    assert zone.c._build_state_dict()["arrival_window"]["started_at"]
+    assert ARRIVAL_KEY not in saved_config(zone.c.config)
+
+    zone.to(11 * H + timedelta(minutes=14))
+    assert zone.arrival.preparing
+    zone.to(11 * H + timedelta(minutes=16))
+    assert zone.arrival.window is None and zone.events()[-1] == "arrival_window_expired"
+    assert zone.band().floor == 60.0
+    assert "arrival_window" not in zone.c._build_state_dict()
+
+
+def test_nobody_came_sends_one_notice():
+    zone = Zone()
+    sent = []
+
+    async def _notify(message, *_args, **_kwargs):
+        sent.append(message.key)
+
+    zone.c.automation_engine._notify = _notify
+    zone.set(H, 2 * H)
+    zone.to(4 * H)
+    assert sent.count("notify.arrival_expired") == 1
+
+
+def test_somebody_arriving_ends_the_window():
+    zone = Zone()
+    zone.set(2 * H, 4 * H)
+    zone.to(3 * H)
+    with zone.clock.installed():
+        zone.occupancy("home")
+        zone.arrival.occupancy_changed("away", "home")
+    assert zone.arrival.window is None and zone.events()[-1] == "arrival_window_cleared"
+
+
+def test_a_window_set_at_home_is_kept_and_does_nothing_until_the_house_is_empty():
+    zone = Zone(occupancy="home", indoor=68.0)
+    zone.set(6 * H, 8 * H)
+    assert zone.arrival.window is not None and ARRIVAL_KEY not in zone.c.config
+    zone.to(H)
+    with zone.clock.installed():
+        zone.occupancy("away")
+        zone.arrival.occupancy_changed("home", "away")
+    assert ARRIVAL_KEY in zone.c.config
+    zone.to(6 * H + timedelta(minutes=1))
+    assert zone.band().floor == 68.0
+
+
+def test_a_window_nobody_left_for_ends_quietly():
+    zone = Zone(occupancy="home", indoor=68.0)
+    sent = []
+    zone.c.automation_engine._notify = lambda *a, **k: sent.append(a)
+    zone.set(H, 2 * H)
+    zone.to(3 * H)
+    assert zone.arrival.window is None
+    assert [a for a in sent if "arrival" in str(a[0].key)] == []
+
+
+def test_a_window_next_month_is_only_kept():
+    zone = Zone()
+    zone.set(timedelta(days=30), timedelta(days=30, hours=3))
+    assert zone.arrival.plan is None and ARRIVAL_KEY not in zone.c.config
+    assert zone.arrival.describe()["state"] == "set" and zone.arrival.view("en")["text"].startswith("Arrival expected")
+
+
+def test_a_new_window_replaces_the_old_and_a_bad_one_changes_nothing():
+    zone = Zone()
+    zone.set(5 * H, 6 * H)
+    kept = zone.arrival.window
+    with pytest.raises(ArrivalWindowError):
+        zone.set(5 * H, 18 * H)
+    assert zone.arrival.window == kept
+    zone.set(7 * H, 8 * H)
+    assert zone.arrival.window.earliest == START + 7 * H
+    assert zone.events() == ["arrival_window_set", "arrival_window_cleared", "arrival_window_set"]
+
+
+def test_clearing_brings_the_away_temperatures_back():
+    zone = Zone()
+    zone.set(timedelta(minutes=10), 4 * H)
+    assert zone.band().floor == 68.0
+    with zone.clock.installed():
+        assert asyncio.run(zone.arrival.async_clear()) is True
+        assert asyncio.run(zone.arrival.async_clear()) is False
+    assert zone.band().floor == 60.0
+
+
+def test_a_restart_goes_on_with_the_window():
+    zone = Zone()
+    zone.set(H, 4 * H)
+    zone.to(H)
+    saved = zone.arrival.to_state()
+    again = Zone()
+    again.to(H)
+    again.arrival.restore(saved)
+    with again.clock.installed():
+        again.arrival.resolve()
+    assert again.arrival.preparing and again.band().floor == 68.0
+    assert "arrival_preheat_started" not in again.events()
+
+
+def test_a_window_at_the_wake_up_warms_to_the_morning_not_the_night():
+    zone = Zone({"wake_time": "17:00", "sleep_time": "09:00"})
+    zone.set(9 * H, 11 * H)
+    zone.to(9 * H - timedelta(minutes=20))
+    assert zone.arrival.preparing and zone.band().floor == 68.0
+
+
+def test_a_thermostat_off_while_away_comes_back_for_the_arrival():
+    zone = Zone({"away_strategy_main": "off_away_vacation", "safety_heat": 50.0, "safety_cool": 90.0})
+    assert zone.band().floor == 50.0
+    zone.set(timedelta(minutes=10), 4 * H)
+    assert zone.band().floor == 68.0
+
+
+def test_the_chart_draws_the_arrival_hours():
+    zone = Zone()
+    zone.set(6 * H, 8 * H)
+    hours = [START + n * H for n in range(12)]
+    with zone.clock.installed():
+        rows = _compute_target_band_schedule(
+            hours, zone.c.config, "away", START, classification=zone.c._current_classification
+        )
+    lows = [row["lower"] for row in rows]
+    assert lows[0] == 60.0 and lows[6] == lows[8] == 68.0 and lows[9] == 60.0
+
+
+@pytest.mark.parametrize(
+    "event", ["arrival_window_set", "arrival_preheat_started", "arrival_window_expired", "arrival_window_cleared"]
+)
+def test_every_event_reads_well_in_the_activity_list(event):
+    payload = {"earliest": START.isoformat(), "latest": (START + H).isoformat(), "mode": "heat", "target": 68.0}
+    label, _facts = asc.EVENT_RENDERERS[event](payload, "fahrenheit")
+    assert "rrival" in str(label) or "arrived" in str(label)

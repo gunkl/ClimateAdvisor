@@ -620,5 +620,9 @@
   "activity.reason_tou_peak_lower": "high-cost period: {mode, select, cool {cooling raised} other {heating lowered}} by {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "high-cost period: {mode, select, cool {cooling off} other {heating off}} at the safe temperature [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "High-cost period: the room reached the {mode, select, cool {highest safe temperature, {limit}; the thermostat cools from here} other {lowest safe temperature, {limit}; the thermostat heats from here}}{has_schedule, select, yes { ({schedule_id})} other {}}",
-  "activity.early_start": "Started {mode, select, cool {cooling} other {heating}} early, to be ready by {time}{learning, select, yes { (fixed lead: this home is not learned well enough yet)} other {}}"
+  "activity.early_start": "Started {mode, select, cool {cooling} other {heating}} early, to be ready by {time}{learning, select, yes { (fixed lead: this home is not learned well enough yet)} other {}}",
+  "activity.arrival_window_set": "Arrival expected between {from} and {until}",
+  "activity.arrival_preheat_started": "Started getting ready for an arrival between {from} and {until}{mode, select, heat { (heating)} cool { (cooling)} other {}}",
+  "activity.arrival_window_expired": "Nobody arrived by {until}: back to the {occupancy, select, vacation {Vacation} other {Away}} temperatures",
+  "activity.arrival_window_cleared": "Arrival window ended: {reason, select, arrived {somebody is home} replaced {a new one was set} other {it was cleared}}"
 }

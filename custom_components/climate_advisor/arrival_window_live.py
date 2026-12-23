@@ -17,7 +17,7 @@ this module knows the household:
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -109,6 +109,14 @@ class ArrivalWindowLive:
         span = self._coord.config.get(ARRIVAL_KEY)
         return isinstance(span, ArrivalSpan) and span.started
 
+    def times(self) -> tuple[datetime, datetime, datetime] | None:
+        """For the plan (local): the house starts getting ready, the window opens, back to Away if nobody arrives."""
+        span = self._coord.config.get(ARRIVAL_KEY)
+        if not isinstance(span, ArrivalSpan):
+            return None
+        first, opens, last = (dt_util.as_local(t) for t in (span.start, span.earliest, span.until))
+        return first, opens, last
+
     def describe(self) -> dict[str, Any] | None:
         """The window for the services, the Occupancy sensor and the assistant (local times), or None."""
         window = self.window
@@ -145,6 +153,19 @@ class ArrivalWindowLive:
             "comfortable": i18n.Time(dt_util.as_local(late if late is not None else window.earliest)),
         }
 
+    def view(self, lang: str) -> dict[str, Any] | None:
+        """The Occupancy card's line while a window is set, whoever is home (``{text, text_msg}``)."""
+        window = self.window
+        if window is None:
+            return None
+        opens, ends = dt_util.as_local(window.earliest), dt_util.as_local(window.latest)
+        msg = i18n.Msg(
+            "dashboard.status.arrival_preparing" if self.preparing else "dashboard.status.arrival_set",
+            **({} if self.preparing else {"date": i18n.Date(opens)}),
+            **{"from": i18n.Time(opens), "until": i18n.Time(ends)},
+        )
+        return {"text": i18n.render(msg, lang), "text_msg": msg.to_wire()}
+
     # ---- life cycle ----
 
     def restore(self, raw: Any) -> None:
@@ -152,6 +173,15 @@ class ArrivalWindowLive:
 
     def to_state(self) -> dict[str, str] | None:
         return self.window.to_state() if self.window is not None else None
+
+    def apply_setting(self, data: Mapping[str, Any]) -> None:
+        """The grace was saved: it applies at once, without a reload."""
+        grace = data.get(CONF_ARRIVAL_GRACE_MINUTES, DEFAULT_ARRIVAL_GRACE_MINUTES)
+        if grace == self._coord.config.get(CONF_ARRIVAL_GRACE_MINUTES, DEFAULT_ARRIVAL_GRACE_MINUTES):
+            return
+        self._coord.config[CONF_ARRIVAL_GRACE_MINUTES] = grace
+        if self.window is not None:
+            self._coord._spawn(self._coord.async_request_refresh())  # noqa: SLF001
 
     def unload(self) -> None:
         if self._cancel is not None:
@@ -252,7 +282,7 @@ class ArrivalWindowLive:
             house_stepper=stepper,
             heating_system=system,
         )
-        if found.state == STATE_NONE or found.start_at is None or not c._tou_bank_family_allowed(found.mode):  # noqa: SLF001
+        if found.state == STATE_NONE or found.start_at is None or not self._can(found.mode, now):
             return ArrivalPlan(ready_at, ready_at)
         start = found.start_at
         for peak in peaks:
@@ -267,6 +297,16 @@ class ArrivalWindowLive:
             found.learning,
             self._late(found, max(begun, now), model, stepper, system) if found.capped or start > ready_at else None,
         )
+
+    def _can(self, mode: str | None, now: datetime) -> bool:
+        """Whether the zone can heat (cool) for the arrival. Asked as if getting ready had begun: a thermostat set to
+        Off while nobody is home is on again then."""
+        c = self._coord
+        c.config[ARRIVAL_KEY] = ArrivalSpan(now, now, now + _BEFORE, True, lambda: now)
+        try:
+            return c._tou_bank_family_allowed(mode)  # noqa: SLF001
+        finally:
+            c.config.pop(ARRIVAL_KEY, None)
 
     def _late(
         self, found: EarlyStart, start: datetime, model: Any, stepper: Any, system: str | None
@@ -358,6 +398,7 @@ class ArrivalWindowLive:
             and not c._suppress_during_startup_coalescing("arrival window")  # noqa: SLF001
             and not (self.preparing and c.automation_engine._manual_override_active)  # noqa: SLF001 - a manual change stays
         ):
+            c._resolve_tou_schedule_state()  # noqa: SLF001 - a bank for the empty house starts or stops with it
             await c._run_occupancy_handler(mode)  # noqa: SLF001
         await c._async_save_state()  # noqa: SLF001
         c._spawn(c.async_request_refresh())  # noqa: SLF001

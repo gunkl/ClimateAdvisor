@@ -149,7 +149,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "de": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -301,7 +302,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "es": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -453,7 +455,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "fr": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -605,7 +608,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "hi": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -757,7 +761,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "it": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -909,7 +914,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "ja": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1061,7 +1067,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "ko": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1213,7 +1220,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "nl": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1365,7 +1373,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "pl": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1517,7 +1526,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "pt": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1669,7 +1679,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "ru": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1821,7 +1832,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "tr": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1973,7 +1985,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "uk": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -2125,7 +2138,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "zh-Hans": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -2277,7 +2291,8 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   },
   "zh-Hant": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -2429,6 +2444,7 @@
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
     "briefing.warm.windows_open_morning": "0729461f3ad6",
-    "briefing.with_comfort_periods": "1bd444e15d51"
+    "briefing.with_comfort_periods": "1bd444e15d51",
+    "briefing.with_high_cost_period": "8092da385d9f"
   }
 }

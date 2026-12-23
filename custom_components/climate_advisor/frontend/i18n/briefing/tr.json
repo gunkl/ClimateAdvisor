@@ -148,5 +148,6 @@
   "briefing.warm.pre_cool": "Yarının sıcağından önce soğuk ısıl kütle biriktirmek için bu gece siz uyurken evi {target} değerine kadar soğutacağım — böylece klima devreye girmeden önce ev daha uzun süre idare eder.",
   "briefing.warm.windows_open_morning": "Serin sabah havasını yakalamak için pencereler açık — çapraz havalandırma klima olmadan konforu korur.",
   "briefing.tldr.windows_close_before_bed": "  {room, select, house {Pencereler: Yatmadan önce kapatın — ev sabaha kadar yaklaşık {temp} sıcaklığa düşer} other {Pencereler: Yatmadan önce kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer}}",
-  "briefing.with_comfort_periods": "{body}\n\nYukarıda listelenen bir konfor dönemi sırasında bunun yerine o dönemin sıcaklıklarını koruyacağım."
+  "briefing.with_comfort_periods": "{body}\n\nYukarıda listelenen bir konfor dönemi sırasında bunun yerine o dönemin sıcaklıklarını koruyacağım.",
+  "briefing.with_high_cost_period": "{body}\n\nYüksek tarifeli dönem bitene kadar bunun yerine yukarıda gösterilen sıcaklığı koruyacağım."
 }

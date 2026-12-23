@@ -148,5 +148,6 @@
   "briefing.warm.pre_cool": "今夜は就寝中に家を{target}まで冷やし、明日の暑さに備えて冷気を蓄えておきます。これにより、エアコンが作動するまで家の涼しさが長く続きます。",
   "briefing.warm.windows_open_morning": "涼しい朝の空気を取り込むため窓が開いています。エアコンなしでも、風通しで快適に過ごせます。",
   "briefing.tldr.windows_close_before_bed": "  {room, select, house {窓：就寝前に閉める — 朝には家が約{temp}まで下がります} other {窓：就寝前に閉める — 朝には寝室が約{temp}まで下がります}}",
-  "briefing.with_comfort_periods": "{body}\n\n上記の快適時間帯の間は、その時間帯の温度を保ちます。"
+  "briefing.with_comfort_periods": "{body}\n\n上記の快適時間帯の間は、その時間帯の温度を保ちます。",
+  "briefing.with_high_cost_period": "{body}\n\n高料金時間帯が終わるまでは、上に表示した温度を保ちます。"
 }

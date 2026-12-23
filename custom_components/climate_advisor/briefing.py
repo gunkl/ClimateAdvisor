@@ -841,6 +841,10 @@ def generate_briefing_msg(
 
     if body is not None and periods and not facts.unoccupied:
         body = i18n.Msg("briefing.with_comfort_periods", body=body)
+    _awake_hold = _awake_held_band(facts)
+    if body is not None and _awake_hold is not None and _awake_hold.context in TOU_PEAK_BAND_CONTEXTS:
+        # Issue #1984: the day's plan quotes the usual temperature ("I'll hold 68 through the day"); Lower / Off is held
+        body = i18n.Msg("briefing.with_high_cost_period", body=body)
 
     _LOGGER.debug("Dispatched %s day plan", c.day_type)
 
@@ -949,6 +953,16 @@ def _band_msg(floor: float, ceiling: float, temp_unit: str) -> i18n.Msg:
         lo=int(f"{from_fahrenheit(floor, temp_unit):.0f}"),
         hi=i18n.Temp(ceiling, temp_unit),
     )
+
+
+def _awake_held_band(facts: _BriefingFacts) -> ComfortBand | None:
+    """The awake band the thermostat holds now, at home. Issue #1984 / #2004: a high-cost period set to Lower or Off,
+    or a comfort period, moves it for its hours. None when nobody is home, while asleep (the text is about the awake
+    band), and under a pre-heat / pre-cool or a fireplace hold (their own lines say so)."""
+    hold = facts.current_hold
+    if hold is None or facts.unoccupied or facts.asleep_now or getattr(hold, "bank", None) is not None:
+        return None
+    return hold.band if getattr(hold.band, "context", "") in _AWAKE_BAND_CONTEXTS else None
 
 
 def _held_band_msg(facts: _BriefingFacts, floor: float, ceiling: float, temp_unit: str) -> i18n.Msg:
@@ -1122,11 +1136,7 @@ def _tldr_msg(
         else:
             if c.hvac_mode in ("heat", "cool") and getattr(_hold, "family", None) in ("heat", "cool"):
                 _day_mode = _hold.family
-            # Issue #1984 / #2004: a high-cost period set to Lower or Off, or a comfort period, moves the awake band
-            # for its hours: quote the band in force, not the normal comfort temperature. Not while asleep (the row is
-            # the awake band) nor under a fireplace hold (its own line says so).
-            if getattr(_hold.band, "context", "") in _AWAKE_BAND_CONTEXTS and not facts.asleep_now:
-                _band = _hold.band
+            _band = _awake_held_band(facts) or _band
     if _bank is not None:
         # Issue #1404: a time-of-use bank owns the thermostat: the row quotes what it is told and what follows.
         hvac_row = i18n.Msg(

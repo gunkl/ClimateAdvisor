@@ -148,5 +148,6 @@
   "briefing.warm.pre_cool": "Tonight I'll cool the home to {target} while you sleep to build up cold thermal mass before tomorrow's heat — so the house coasts longer before the AC needs to kick in.",
   "briefing.warm.windows_open_morning": "Windows are open to catch the cool morning air — cross-ventilation keeps things comfortable without the AC.",
   "briefing.tldr.windows_close_before_bed": "  {room, select, house {Windows: Close before bed — the house would drop to about {temp} by morning} other {Windows: Close before bed — the bedroom would drop to about {temp} by morning}}",
-  "briefing.with_comfort_periods": "{body}\n\nDuring a comfort period listed above, I'll hold its temperatures instead."
+  "briefing.with_comfort_periods": "{body}\n\nDuring a comfort period listed above, I'll hold its temperatures instead.",
+  "briefing.with_high_cost_period": "{body}\n\nUntil the high-cost period ends, I'll hold the temperature shown above instead."
 }

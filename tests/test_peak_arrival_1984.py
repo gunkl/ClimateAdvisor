@@ -8,8 +8,10 @@ Occupant view: the house is empty, heating is off for the 14:00-19:00 high-cost 
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -30,6 +32,10 @@ from custom_components.climate_advisor.scheduler import (  # noqa: E402
 )
 from tests.test_config_flow import FULL_CONFIG, _make_options_flow  # noqa: E402
 from tests.test_tou_peak_1984c import _NOW, IN_WINDOW, MON, OFF, _off_coord  # noqa: E402
+from tools.sim_harness.promise_probe import PromiseProbe  # noqa: E402
+from tools.sim_harness.run_production import run_production_scenario  # noqa: E402
+
+GOLDEN = Path(__file__).resolve().parents[1] / "tools" / "simulations" / "golden"
 
 COMFORT = {**OFF, "on_arrival": "comfort"}
 DAY = timedelta(hours=24)
@@ -200,3 +206,53 @@ def test_back_to_normal_drops_the_choice():
     forms, captured = _edit([stored], "s", _fields(during_period="normal", on_arrival="comfort"))
     assert _shown(forms[0])
     assert "on_arrival" not in captured["data"]["schedules"][0]
+
+
+# ── the daily briefing's description of the day ───────────────────────────────
+_NOTE = "Until the high-cost period ends, I'll hold the temperature shown above instead."
+
+
+class _BriefingProbe(PromiseProbe):
+    """The coordinator's own full briefing, read after every step: {(hour, minute): text}."""
+
+    def attach(self, session):
+        super().attach(session)
+        self.session, self.texts = session, {}
+
+    def step(self, label):
+        new = super().step(label)
+        coord, now = self.session.coordinator, self.session.now()
+        if coord is not None and coord.current_classification is not None:
+            self.texts[(now.hour, now.minute)] = coord._build_briefing_text(coord.current_classification)[0]
+        return new
+
+
+@pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
+@pytest.mark.parametrize("choice", ["stay", "comfort"])
+def test_the_day_description_does_not_promise_the_usual_temperature_during_the_period(choice, unit):
+    """Lower holds less than "I'll hold 68°F through the day" says; once Go to comfort lifts it, that is right again."""
+    path = GOLDEN / "tou_home_heat_period_lower_restores_on_time_1984.json"
+    sc = json.loads(path.read_text(encoding="utf-8"))
+    day = sc["events"][0]["time"][:11]
+    for event in sc["events"]:
+        if event["type"] == "classification":
+            event["day_type"] = "cool"  # the day whose description names a temperature
+    sc["config"]["temp_unit"] = unit
+    sc["config"]["schedules"][0]["on_arrival"] = choice
+    sc["events"] += [
+        {"time": f"{day}14:30:00", "type": "occupancy_away"},
+        {"time": f"{day}15:30:00", "type": "occupancy_home"},
+    ]
+    sc["events"].sort(key=lambda e: e["time"])
+    probe = _BriefingProbe(scenario_name=path.stem)
+    run_production_scenario({**sc, "skip_startup_coalesce": True}, use_coordinator=True, probe=probe)
+
+    def between(start, end):
+        texts = [t for at, t in probe.texts.items() if start <= at < end]
+        assert texts and all("through the day" in t for t in texts)
+        return {_NOTE in t for t in texts}
+
+    assert between((12, 0), (14, 0)) == {False}
+    assert between((14, 15), (14, 30)) == {True}
+    assert between((15, 35), (17, 0)) == {choice == "stay"}
+    assert between((17, 15), (18, 0)) == {False}

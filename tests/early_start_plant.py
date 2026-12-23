@@ -76,6 +76,7 @@ def simulate(
     latched: bool = True,
     blocked: Callable[[datetime], str | None] = lambda _at: None,
     heating_system: str | None = None,
+    for_arrival: bool = False,
 ) -> Result:
     outdoor_at = outdoor if callable(outdoor) else (lambda _at: outdoor)
     model = {
@@ -108,6 +109,7 @@ def simulate(
                 latch=latch if latched else None,
                 blocked=blocked(now),
                 heating_system=heating_system,
+                for_arrival=for_arrival,
             )
             latch = got.key
             states.append((now, got))

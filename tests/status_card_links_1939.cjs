@@ -84,6 +84,15 @@ const card = (page, id) => page.evaluate((id) => {
   const browser = await chromium.launch(LAUNCH);
   let checks = 0;
   try {
+    // ---- Issue #1985: the Away banner never claims the away temperatures while every thermostat is off ----
+    for (const [code, claims] of [['active_away', true], ['away_full_off_sources', true], ['away_full_off', false], ['away_off_hold', false]]) {
+      const { page } = await open(browser, STATUS.steering, 520, { occupancy_mode: 'away', status_code: code });
+      const text = await page.evaluate(() => document.getElementById('banners').innerText);
+      if (!/Away/.test(text) || /using the away temperatures/.test(text) !== claims) fail('Away banner with ' + code + ': ' + text);
+      await page.close();
+      checks++;
+    }
+
     // ---- the rooms steer: the card, the links, Back ----
     {
       const { page, errors } = await open(browser, STATUS.steering);

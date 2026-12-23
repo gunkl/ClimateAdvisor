@@ -10303,6 +10303,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("When away: re-plan failed", exc_info=True)
         if self._source_router() is not None:
             await self._async_reroute_heat_sources("when away changed")
+        self._spawn(self.async_request_refresh())  # Status is computed in the refresh: without it, up to 5 minutes old
 
     def apply_fireplace_heat_hold(self, raw: Any) -> bool:
         """Make a changed heat-hold option take effect at once (Issue #1892, no reload); False when unchanged.

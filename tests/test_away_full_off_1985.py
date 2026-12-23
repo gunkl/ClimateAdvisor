@@ -122,6 +122,22 @@ def test_the_choice_applies_at_once_while_away():
     assert ("set_hvac_mode", "off") in _to(hass, DAIKIN, start)
 
 
+def test_status_follows_the_new_choice_at_once(monkeypatch):
+    """Status is computed in the coordinator's refresh; without one it kept the old line for up to 5 minutes."""
+    coord, hass, scheduler = _one()
+    _occupancy(coord, scheduler, "vacation")
+    seen: list[str] = []
+
+    async def _refresh() -> None:
+        seen.append(coord._away_off_status().code)
+
+    monkeypatch.setattr(coord, "async_request_refresh", _refresh)
+    with scheduler.installed():
+        coord.apply_away_strategy({**coord.config, "away_strategy_main": FULL})
+        scheduler.advance_by(1)
+    assert seen == ["away_full_off"]
+
+
 @pytest.mark.parametrize("live", ["heat", "cool", "fan_only", "dry"])
 def test_whatever_mode_it_is_in_it_is_turned_off(live):
     coord, hass, scheduler = _one(away_strategy_main=FULL)

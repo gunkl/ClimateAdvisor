@@ -735,7 +735,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
     "schedule": FeatureGuide(
         title="Wake-up time and bedtime",
         summary="The sleep range applies from bedtime to wake-up time; the comfort temperatures start at the wake-up "
-        "time, not before it. Automations can set both times through the zone's time entities.",
+        "time. To have the house comfortable by then, use an Awake schedule with Start early for wake-up on. "
+        "Automations can set both times through the zone's time entities.",
         steps=(GuideStep(("wake_time", "sleep_time")),),
         doc="docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890",
         aliases=("wake up", "bedtime", "sleep schedule", "schedule"),
@@ -756,7 +757,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         ),
         steps=(
             GuideStep(("awake_schedule_entity",)),
-            GuideStep(("awake_start_early",), "Optional: have the house comfortable by the wake-up time."),
+            GuideStep(
+                ("awake_start_early",),
+                "Optional, off by default: start ahead, so the house is comfortable by the wake-up time.",
+            ),
             GuideStep(note="Change the times in the schedule itself. A day without a block uses the normal times."),
         ),
         doc="docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008",
@@ -775,6 +779,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Different bedtime on Friday",
             "I work shifts, so I sleep at different hours",
             "Can each day have its own wake-up time?",
+            "Have the house warm by the time we get up",
+            "Start heating before the wake-up time",
         ),
     ),
     "day_plan": FeatureGuide(
@@ -844,7 +850,19 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
         ),
         doc="docs/configuration-options.md#occupancy",
-        aliases=("away mode", "arrival", "coming home", "home", "vacation", "guest", "occupancy", "presence"),
+        aliases=(
+            "away mode",
+            "arrival",
+            "coming home",
+            "get home",
+            "heading home",
+            "before i get home",
+            "home",
+            "vacation",
+            "guest",
+            "occupancy",
+            "presence",
+        ),
         entities=("sensor.occupancy_mode",),
         services=("set_arrival_window", "clear_arrival_window"),
         questions=(
@@ -1243,10 +1261,17 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(("second_climate_entity", "second_heating_system", "heat_source")),
             GuideStep(("second_main_sensor_location",), "Optional, with a main sensor away from the thermostats."),
             GuideStep(
-                ("backup_takeover", "backup_takeover_delay_seconds", "backup_takeover_margin_f"),
+                (
+                    "backup_takeover",
+                    "backup_takeover_delay_seconds",
+                    "backup_takeover_margin_f",
+                    "switch_back_delay_seconds",
+                ),
                 "Optional: when the thermostat in use stops responding, how long to wait (2 minutes unless you change "
                 "it) and what then: the other one takes over right away, only when it gets too cold or hot, or never. "
-                "Past a safe temperature it always takes over.",
+                "Past a safe temperature it always takes over. "
+                "When the first one responds again, it gets its job back after responding without a break for 10 "
+                "minutes unless you change it (0: at once).",
             ),
         ),
         doc="docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546",
@@ -1267,6 +1292,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "What happens when one thermostat goes offline?",
             "Start the backup heat only when it gets cold",
             "Wait longer before the backup takes over",
+            "When does it go back to the main thermostat?",
             "Which system heats the house?",
             "Turn off one of the thermostats when we are away",
         ),
@@ -1289,6 +1315,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(
                 note="Rooms and the bedroom sensor move the thermostat only while someone is home, so that the room, "
                 "not the hallway, reaches the temperature that applies."
+            ),
+            GuideStep(
+                note="With Start early on, the temperature of the next wake-up or comfort period applies ahead of its "
+                "time, also in the sleep hours. Never while Away or on Vacation, and it waits for the end of a "
+                "high-cost period set to Lower or Off."
             ),
             GuideStep(note="Guest mode counts as home."),
             GuideStep(
@@ -1318,11 +1349,16 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("period_name", "period_entity", "period_heat", "period_cool"),
                 "Add a period (Comfort periods > Add), up to 5, with the temperatures to use while its schedule is on.",
             ),
-            GuideStep(("period_start_early",), "Optional: be at these temperatures when the period starts."),
+            GuideStep(
+                ("period_start_early",),
+                "Optional, per period, off by default: start ahead, so the house is at these temperatures when the "
+                "period starts. Needs a schedule helper, not a plain on/off entity.",
+            ),
             GuideStep(("period_position",), "Optional: when two are on, the first in the list applies."),
             GuideStep(
-                note="Change the times in the schedule itself. A period starts and ends exactly on time, unless "
-                "Start early is on for it. The Status tab and the schedule card show the week."
+                note="Change the times in the schedule itself. A period starts and ends when its schedule does; "
+                "with Start early on, heating or cooling begins ahead of it. The Status tab and the schedule card show "
+                "the week."
             ),
         ),
         doc="docs/configuration-options.md#comfort-periods",
@@ -1341,6 +1377,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Can it follow a Home Assistant schedule for the temperature?",
             "Other temperatures on weekends",
             "Cooler in the afternoon",
+            "Be at the period's temperature when it starts",
+            "Start warming up before a comfort period",
         ),
     ),
     "time_of_use": FeatureGuide(
@@ -1855,8 +1893,8 @@ def _guide_index() -> tuple[dict[str, _GuideWords], dict[str, float], float]:
             for part in parts:
                 weights.update(dict.fromkeys(_asked_words(part), weight))
         phrases = tuple(frozenset(w) for part in (*names, *guide.questions) if (w := _asked_words(part)))
-        said = tuple(" ".join(w) for name in names if len(w := _words(name)) > 1)
-        index[gid] = _GuideWords(weights, phrases, said)
+        long_names = tuple(" ".join(said_as) for name in names if len(said_as := _words(name)) > 1)
+        index[gid] = _GuideWords(weights, phrases, long_names)
     total = len(index)
     said = Counter(word for words in index.values() for word in words.weights)
     rarity = {word: math.log(1 + total / n) for word, n in said.items()}

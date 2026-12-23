@@ -228,6 +228,7 @@
           "backup_takeover_delay_seconds": "Verzögerung der Übernahme",
           "backup_takeover": "Ersatzübernahme",
           "backup_takeover_margin_f": "Abstand der Übernahme",
+          "switch_back_delay_seconds": "Wartezeit vor dem Zurückwechseln",
           "zone_name": "Zonenname"
         },
         "data_description": {
@@ -243,6 +244,7 @@
           "backup_takeover_delay_seconds": "Wie lange das Thermostat in Betrieb nicht antworten muss, bevor das andere übernimmt, auch nach einem Neustart. Ein kurzer WLAN-Ausfall ändert dann nichts. Gilt sofort.",
           "backup_takeover": "Was passiert, wenn das Thermostat in Betrieb nicht mehr antwortet. Sofort: Das andere übernimmt, sobald die Verzögerung vorbei ist. Nur wenn zu kalt oder zu warm: Es übernimmt nur, wenn der Raum die geltende Heiz- oder Kühltemperatur um den Abstand überschreitet. Nie, nur benachrichtigen: Du bekommst eine Nachricht und das andere bleibt aus. Egal was du wählst, es übernimmt trotzdem, wenn der Raum deine niedrigste oder höchste sichere Temperatur überschreitet. Gilt sofort.",
           "backup_takeover_margin_f": "Bei Nur wenn zu kalt oder zu warm: wie weit der Raum über die geltende Heiz- oder Kühltemperatur hinausgehen darf, bevor das andere Thermostat übernimmt. Gilt sofort.",
+          "switch_back_delay_seconds": "Nachdem das andere Thermostat übernommen hat: wie lange das erste ohne Unterbrechung antworten muss, bevor es seine Aufgabe zurückbekommt. Fällt es wieder aus, beginnt die Wartezeit von vorn. Das andere hält das Haus solange angenehm. 0 wechselt sofort zurück. Gilt sofort.",
           "zone_name": "Der Name dieser Zone im Dashboard und in der Geräteliste. Eine Umbenennung ändert die Entitäts-IDs nicht."
         }
       },

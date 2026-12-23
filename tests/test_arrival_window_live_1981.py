@@ -14,11 +14,12 @@ import pytest
 from custom_components.climate_advisor import ai_skills_context as asc
 from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, ArrivalWindowError
 from custom_components.climate_advisor.automation import resolve_active_band
-from custom_components.climate_advisor.comfort_periods import saved_config
+from custom_components.climate_advisor.comfort_periods import EARLY_KEY, saved_config
 from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tests.early_start_plant import Home, simulate
 from tests.test_start_early_live import CONFIG, _day
+from tests.test_start_early_live import Zone as StartEarlyZone
 from tools.sim_harness.build_coordinator import build_headless_coordinator
 
 START = datetime(2026, 1, 13, 8, 0, tzinfo=UTC)
@@ -277,6 +278,31 @@ def test_a_linked_rooms_own_window_is_not_cleared_with_the_main_one():
         assert asyncio.run(main.arrival.async_clear()) is False
         asyncio.run(room.arrival._async_follow(None))
     assert room.arrival.window is not None and room.arrival.to_state() is not None
+
+
+def test_start_early_and_an_arrival_window_never_act_together():
+    """A period at 71 F from 10:00 with Start early on; everybody leaves at 09:30 and is expected at 09:45."""
+    office = StartEarlyZone({"setback_heat": 60.0, "setback_cool": 82.0})
+    c, arrival = office.c, office.c.arrival
+
+    def _occupancy(old, new):
+        with office.clock.installed():
+            c._occupancy_mode = new
+            c.automation_engine.set_occupancy_mode(new)
+            arrival.occupancy_changed(old, new)
+
+    with office.clock.installed():
+        asyncio.run(arrival.async_set(START + timedelta(minutes=105), START + 3 * H))
+    office.to(START + timedelta(minutes=90))
+    office.resolve()
+    assert c.config.get(EARLY_KEY) is not None and ARRIVAL_KEY not in c.config  # at home: only Start early
+    _occupancy("home", "away")
+    assert c.config.get(EARLY_KEY) is None and ARRIVAL_KEY in c.config  # empty: only the arrival window
+    assert arrival.plan.goal in (None, 68.0)  # comfortable at 09:45, before the period
+    _occupancy("away", "home")
+    assert ARRIVAL_KEY not in c.config and arrival.window is None
+    office.resolve()
+    assert c.config.get(EARLY_KEY) is not None  # home again: Start early goes on
 
 
 def test_clearing_brings_the_away_temperatures_back():

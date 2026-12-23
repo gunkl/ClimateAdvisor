@@ -756,10 +756,18 @@ def _away_off(
 def _outage(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
     """Issue #1983: the backup takeover right now (``coordinator.source_outage_view``) in the zone's unit: which
     thermostat stopped responding, the one held, the state (``confirming`` / ``held`` / ``taken_over``), when it takes
-    over (Right away) and the room temperatures that would start it; None when nothing is out."""
+    over (Right away) and the room temperatures that would start it. ``switching_back``: it is responding again and gets
+    its job back at ``switches_back_at``. None when nothing is out."""
     view = _read(coordinator, "source_outage_view")
     if not isinstance(view, dict):
         return None
+    if view.get("state") == "switching_back":
+        return {
+            "responding_again": view.get("source"),
+            "backup": view.get("other"),
+            "state": "switching_back",
+            "switches_back_at": view.get("switches_back_at"),
+        }
     unit = str(config.get("temp_unit", FAHRENHEIT))
 
     def _temp(value: Any) -> Any:

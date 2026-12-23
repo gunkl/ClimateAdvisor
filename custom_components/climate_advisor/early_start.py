@@ -120,13 +120,18 @@ class EarlyStart:
         return min(held_floor, self.target.floor), min(held_ceiling, self.target.ceiling)
 
 
+# A refresh can land in the instant before the schedule helper reports "on": without this the thermostat would be told
+# the normal temperature and then the period's again.
+HANDOVER = timedelta(minutes=1)
+
+
 @dataclass(frozen=True)
 class EarlyStarts:
     """A zone's early starts, planned and running: what the band, the plan and the chart read (``edges``)."""
 
     starts: tuple[EarlyStart, ...]
     clock: Callable[[], datetime]
-    done: EarlyStart | None = None  # the last one that ended at a wake-up, for the chart's morning ramp
+    done: EarlyStart | None = None  # the last one that reached its set time: the handover, the chart's morning ramp
 
     @property
     def running(self) -> EarlyStart | None:
@@ -141,14 +146,18 @@ class EarlyStarts:
     ) -> tuple[float, float]:
         """The band at ``at``: moved from a start until its set time. A planned one counts only for instants ahead, so
         the thermostat follows the decision to start, not the clock. ``ramp``: how long after a wake-up the chart
-        still draws the band opening; a zone warmed up early is drawn open from the wake-up on."""
+        still draws the band opening; a zone warmed up early is drawn open from the wake-up on. A comfort period's
+        start holds on for ``HANDOVER``, until the schedule helper has switched on."""
         now = self.clock()
-        for start in (*self.starts, *((self.done,) if self.done is not None and ramp else ())):
+        for start in (*self.starts, *((self.done,) if self.done is not None else ())):
             if start.start_at is None or start.state not in (STATE_PLANNED, STATE_RUNNING):
                 continue
             if start.state == STATE_PLANNED and at <= now:
                 continue
-            until = start.target.ready_at + (ramp if start.target.source == SOURCE_WAKE else timedelta(0))
+            if start.target.source == SOURCE_WAKE:
+                until = start.target.ready_at + ramp
+            else:
+                until = start.target.ready_at + (HANDOVER if start.state == STATE_RUNNING else timedelta(0))
             if start.start_at <= at < until:
                 floor, ceiling = start.moved(floor, ceiling)
         return floor, ceiling

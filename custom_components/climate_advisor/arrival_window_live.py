@@ -259,6 +259,8 @@ class ArrivalWindowLive:
             self._emit_event("arrival_window_cleared", reason="arrived")
             self._forget()
             return
+        if self._coord.early is not None:
+            self._coord.early.resolve()  # Start early never runs for an empty house: its plan goes before ours is made
         self.resolve()
 
     # ---- the decision ----

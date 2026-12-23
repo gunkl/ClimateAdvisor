@@ -529,6 +529,8 @@ async def test_a_command_to_the_offline_boiler_during_the_wait_does_not_raise_an
 
 
 async def test_the_real_timer_hands_heating_to_the_split_after_the_delay_and_back(make_house):
+    from custom_components.climate_advisor.llm import _outage as describe_outage
+
     house = await _house(make_house, backup_takeover_delay_seconds=300)
     engine = house.coordinator.automation_engine
     mark = len(house.calls)
@@ -543,7 +545,20 @@ async def test_the_real_timer_hands_heating_to_the_split_after_the_delay_and_bac
     # The boiler is back: it takes heating back and the split is turned off once.
     mark = len(house.calls)
     await _boiler_available(house, True)
-    await house.advance(minutes=2)
+    # Issue #1983: not at once. It has to respond for the whole wait (10 minutes by default); the split keeps heating.
+    await house.advance(minutes=8)
+    assert engine.climate_entity == _SPLIT and _mode(house, _SPLIT) == "heat"
+    assert _mode(house, CLIMATE_ENTITY) == "off"  # it came back heating: turned off, one heat source at a time
+    assert not [n for n in house.notifications if "has its job back" in n.data.get("message", "")]
+    outage = describe_outage(house.coordinator, house.ca_entry.data)  # what the assistant's describe_zone answers
+    assert (outage["responding_again"], outage["backup"], outage["state"]) == (
+        CLIMATE_ENTITY,
+        _SPLIT,
+        "switching_back",
+    )
+    assert outage["switches_back_at"]
+    await house.advance(minutes=3)
+    assert len([n for n in house.notifications if "has its job back" in n.data.get("message", "")]) == 1
     assert engine.climate_entity == CLIMATE_ENTITY
     assert _mode(house, CLIMATE_ENTITY) == "heat"
     offs = [c for c in _commands(house, _SPLIT, mark) if c.data.get("hvac_mode") == "off"]
@@ -579,6 +594,40 @@ async def test_the_delay_setting_is_saved_in_seconds_and_applies_without_a_reloa
     await house._drain()
     assert house.coordinator is coordinator  # live: no reload
     assert coordinator._backup_delay_s() == 600.0
+
+
+async def test_a_restart_during_the_switch_back_wait_gives_the_boiler_its_job_back(make_house):
+    """Issue #1983: the wait is not saved; after a restart the selected thermostat heats, and only that one."""
+    house = await _house(make_house)
+    await _boiler_available(house, False)
+    await house.advance(minutes=3)
+    await _boiler_available(house, True)
+    await house.advance(minutes=1)
+    assert house.coordinator.switch_back.waiting and _mode(house, _SPLIT) == "heat"
+    await house.restart(settle=False)
+    assert not house.coordinator.switch_back.waiting
+    await house.advance(minutes=7)  # the startup window ends
+    assert house.coordinator.automation_engine.climate_entity == CLIMATE_ENTITY
+    assert _mode(house, CLIMATE_ENTITY) == "heat" and _mode(house, _SPLIT) == "off"
+
+
+async def test_the_switch_back_wait_applies_live_and_zero_hands_over_at_once(make_house):
+    """Issue #1983: "Wait before switching back" set to 0, saved like any setting."""
+    house = await _house(make_house)
+    coordinator = house.coordinator
+    house.hass.config_entries.async_update_entry(
+        house.ca_entry, data={**house.ca_entry.data, "switch_back_delay_seconds": 0}
+    )
+    await house._drain()
+    assert house.coordinator is coordinator  # live: no reload
+    await _boiler_available(house, False)
+    await house.advance(minutes=3)
+    assert _mode(house, _SPLIT) == "heat"
+    await _boiler_available(house, True)
+    await house.advance(seconds=30)
+    assert coordinator.automation_engine.climate_entity == CLIMATE_ENTITY
+    assert _mode(house, CLIMATE_ENTITY) == "heat" and _mode(house, _SPLIT) == "off"
+    assert len([n for n in house.notifications if "has its job back" in n.data.get("message", "")]) == 1
 
 
 # ------------------------------------------------------------- Issue #1983 (policies): the Backup takeover choice

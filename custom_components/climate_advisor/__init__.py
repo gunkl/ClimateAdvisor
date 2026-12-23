@@ -978,6 +978,7 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
     coordinator.apply_heat_source(entry.data.get(CONF_HEAT_SOURCE))
     # Issue #1983: the backup takeover delay applies live too (a running wait is re-armed for the time left).
     coordinator.apply_backup_takeover(entry.data)
+    coordinator.switch_back.apply_setting(entry.data)  # and the wait before switching back
     # Issue #1985: each thermostat's "When away" choice applies live too (re-planned at once while nobody is home).
     coordinator.apply_away_strategy(entry.data)
     # Issue #1882: the fireplace blower option applies live too.

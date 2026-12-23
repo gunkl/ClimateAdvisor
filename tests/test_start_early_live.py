@@ -14,9 +14,10 @@ import pytest
 
 from custom_components.climate_advisor import ai_skills_context as asc
 from custom_components.climate_advisor import i18n
+from custom_components.climate_advisor.automation import select_comfort_band
 from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
 from custom_components.climate_advisor.classifier import DayClassification
-from custom_components.climate_advisor.comfort_periods import EARLY_KEY, saved_config, stored_periods
+from custom_components.climate_advisor.comfort_periods import EARLY_KEY, LIVE_KEY, saved_config, stored_periods
 from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.dashboard_api import build_settings_extra
 from custom_components.climate_advisor.early_start import STATE_BLOCKED, STATE_PLANNED, STATE_RUNNING
@@ -310,3 +311,42 @@ def test_the_plan_lists_the_start():
         steps = zone.c._surface_timeline(live=False).steps
     (step,) = [s for s in steps if s.reason == "pre_heat_start.early"]
     assert step.kind == StepKind.PREHEAT_START and step.facts["ready"] == TEN.isoformat()
+
+
+@pytest.mark.parametrize("planned_again", [False, True])
+@pytest.mark.parametrize(
+    ("mode", "indoor", "period", "held"),
+    [
+        ("heat", 68.0, {"heat": 71.0, "cool": 76.0}, (71.0, 76.0)),
+        ("cool", 76.0, {"heat": 68.0, "cool": 73.0}, (68.0, 73.0)),
+    ],
+)
+def test_no_step_back_before_the_schedule_has_switched_on(mode, indoor, period, held, planned_again):
+    """At the set time the schedule helper can read "off" for an instant: a refresh then keeps the temperature."""
+    zone = Zone({"comfort_periods": [{**PERIOD, **period, "start_early": True}]}, indoor=indoor, mode=mode)
+    zone.resolve()
+    zone.to(TEN - timedelta(minutes=30))
+    assert zone.early.running is not None
+
+    def band():
+        found = select_comfort_band(
+            zone.c._current_classification,
+            zone.c.config,
+            occupancy_mode="home",
+            in_sleep_window=False,
+            aggressive_savings=False,
+            at=zone.clock.now(),
+        )
+        return found.floor, found.ceiling
+
+    with zone.clock.installed():
+        assert band() == held
+        zone.clock.advance_to(TEN)
+        zone.c.config[LIVE_KEY].on["schedule.office"] = False
+        if planned_again:
+            zone.early.resolve()
+            assert zone.early.running is None
+        assert band() == held
+        zone.clock.advance_to(TEN + timedelta(minutes=1))
+        zone.c.config[LIVE_KEY].on["schedule.office"] = False
+        assert band() == (68.0, 76.0)  # a schedule that stays off is not followed any longer

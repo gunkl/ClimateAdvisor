@@ -188,6 +188,6 @@ def test_the_briefing_quotes_the_early_start_while_it_runs(cooling, row, unit, m
     monkeypatch.setattr(surfaces, "read_briefing", spy)
     scenario = _early(cooling=cooling)
     run = run_scenario_surfaces(celsius_variant(scenario) if unit == "celsius" else scenario, "early")
-    assert not run.error and [d for d in run.divergences if d.surface == "briefing"] == []
+    assert not run.error and run.divergences == []  # Status, cards, chart and thermostat give it too
     ((family, edge),) = quoted  # one temperature all the way, in whole degrees of the unit
     assert family == row[0] and abs(edge - row[1]) < 1.0

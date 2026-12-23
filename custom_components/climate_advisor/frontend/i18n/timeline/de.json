@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Spitzenzeit: schaltet die Kühlung aus, höchstens {edge}, bis {end}.",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Spitzenzeit: schaltet die Kühlung aus, höchstens {edge}, bis {end}.",
   "timeline.next_automation.tou_peak_off_start.heat": "Hochtarif beginnt — Heizung aus bis {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "Hochtarif beginnt — Kühlung aus bis {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "Hochtarif beginnt — Kühlung aus bis {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: Komfortzeit {name} beginnt, CA hält das Haus zwischen {floor} und {ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: Komfortzeit {name} endet, CA kehrt zu {floor} bis {ceiling} zurück.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "Komfortzeit {name} beginnt: hält das Haus zwischen {floor} und {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "Komfortzeit {name} endet: kehrt zu {floor} bis {ceiling} zurück.",
+  "timeline.next_automation.comfort_period_start": "Komfortzeit {name} beginnt — {floor} bis {ceiling}",
+  "timeline.next_automation.comfort_period_end": "Komfortzeit {name} endet — zurück zu {floor} bis {ceiling}"
 }

@@ -127,5 +127,7 @@
   "notify.heat_source_away_off_lifted": "La habitación pasó de {limit}, así que {other}, en Apagado mientras no hay nadie, ahora {side, select, cool {enfría} other {calienta}} para mantenerla hasta que {source} vuelva a responder.",
   "notify.entity.awake_schedule_entity": "Horario despierto",
   "notify.entity_consequence_awake_schedule": "Hasta que Climate Advisor pueda leerlo, se aplican tu hora de despertarse y tu hora de dormir normales.",
+  "notify.entity.comfort_period": "Horario del periodo de confort",
+  "notify.entity_consequence_comfort_period": "Climate Advisor no puede saber si está activado, así que se aplican tus temperaturas de confort normales hasta que vuelva a informar.",
   "notify.entity.heating_output_entity": "Entidad «potencia de calefacción»"
 }

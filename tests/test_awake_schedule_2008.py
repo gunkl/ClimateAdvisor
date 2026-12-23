@@ -439,3 +439,17 @@ def test_without_a_schedule_the_next_event_is_the_fixed_clock_time():
     assert st.next_schedule_event(config, "sleep_time", now) == _at(21, "22:30")
     assert st.sleep_window_times(config) == ("22:30:00", "06:30:00")
     assert st.next_schedule_event({}, "wake_time", now) is None
+
+
+def test_a_comfort_period_shows_on_the_chart_inside_that_days_own_hours():
+    """Issue #2004 with #2008: Saturday's period from 7:15 shows once the house is awake, not on the sleep band."""
+    from custom_components.climate_advisor.comfort_periods import LIVE_KEY, ComfortPeriod, LivePeriods
+
+    now = _at(25, "12:00")
+    config = _config(comfort_heat=70, comfort_cool=76, sleep_heat=64, sleep_cool=80)
+    period = ComfortPeriod("p", "", "switch.party", 73.0, 78.0)
+    plan = st.sleep_plan(config)
+    live_ = LivePeriods((period,), lambda: now, lambda t: not plan.in_sleep(t), on={"switch.party": True})
+    hours = [_at(25, "14:00"), _at(25, "23:30"), _at(26, "14:00")]
+    band = _compute_target_band_schedule(hours, {**config, LIVE_KEY: live_}, "home", now)
+    assert [(b["lower"], b["upper"]) for b in band] == [(73, 78), (64, 80), (70, 76)]

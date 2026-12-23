@@ -204,6 +204,7 @@
           "occupancy": "Evde olma bilgisi",
           "schedule": "Zamanlama",
           "scheduler": "Tarife zamanlayıcı",
+          "comfort_periods": "Konfor dönemleri",
           "notifications": "Bildirimler",
           "advanced": "Öğrenme ve davranış",
           "classification_thresholds": "Gün tipi eşikleri",
@@ -545,6 +546,36 @@
           "lower_by_f": "Yalnızca Dönem boyunca Düşür ise kullanılır: bu dönemde ısıtmanın ne kadar düşük (veya soğutmanın ne kadar yüksek) ayarlanacağı. Varsayılan 2,2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "Konfor dönemleri",
+        "description": "Belirli saatlerde başka konfor sıcaklıkları kullanın; örneğin daha sıcak bir sabah veya evden çalışma günü. Home Assistant'ta bir zamanlama yardımcısı oluşturun, sonra buraya ekleyin ({max} dönemden {count} tanesi kullanılıyor). İkisi aynı anda açıksa listedeki ilk dönem geçerlidir. Dışarıda, Tatil, uyku saatleri ve termostatta yapılan değişiklik önceliklidir.",
+        "data": {
+          "period_manage": "Dönemi yönet"
+        },
+        "data_description": {
+          "period_manage": "Düzenlenecek bir dönem seçin veya yeni bir tane ekleyin."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "Konfor dönemi",
+        "description": "Zamanlama açıkken bu sıcaklıklar konfor sıcaklıklarınızın yerine geçer. Dönem, zamanlamanın saatinde başlar.",
+        "data": {
+          "period_name": "Ad",
+          "period_entity": "Zamanlama veya açık/kapalı varlığı",
+          "period_heat": "Isıtma sıcaklığı",
+          "period_cool": "Soğutma sıcaklığı",
+          "period_position": "Listedeki sıra",
+          "delete_period": "Bu dönemi sil"
+        },
+        "data_description": {
+          "period_name": "Bu dönem için kısa bir ad (ör. “Sabah”).",
+          "period_entity": "Bu açıkken dönem geçerlidir. Zamanlama yardımcısıyla plan, yaklaşan dönemleri de gösterir. Okunamazsa normal konfor sıcaklıklarınız geçerli olur.",
+          "period_heat": "Bu dönemdeki konforlu ısıtma sıcaklığı. Soğutma sıcaklığından düşük olmalıdır.",
+          "period_cool": "Bu dönemdeki konforlu soğutma sıcaklığı.",
+          "period_position": "1 ilk sıradır. İki dönem aynı anda açıksa ilki geçerlidir.",
+          "delete_period": "Bu dönemi silmek için açın ve gönderin."
+        }
+      },
       "notifications": {
         "title": "Bildirim tercihleri",
         "description": "Hangi bildirimleri ve hangi kanallardan alacağınızı seçin. Anlık bildirimler mobil uygulamanıza gider; e-posta bildirimleri send_email hizmeti üzerinden gider. Güvenlik bildirimleri (örneğin ev fanının ısıtma veya klimayla birlikte çalışması) her zaman gönderilir ve anahtarları yoktur.",
@@ -705,6 +736,7 @@
       "invalid_notify_service": "alan_adı.hizmet biçiminde olmalıdır (ör. notify.mobile_app_phone)",
       "schedule_days_required": "En az bir gün seçin",
       "schedule_start_end_equal": "Başlangıç ve bitiş saati farklı olmalıdır",
+      "period_heat_not_below_cool": "Isıtma sıcaklığı soğutma sıcaklığından düşük olmalıdır.",
       "shadow_same_as_primary": "Karşılaştırma motoru tahmin motorundan farklı olmalıdır. Başka bir motor seçin veya Yok'u seçin.",
       "unknown_engine": "Bu tahmin motoru kullanılamıyor.",
       "github_repo_invalid": "Depo owner/repo biçiminde olmalıdır (ör. myuser/MyRepo).",
@@ -867,6 +899,8 @@
     "token_status_configured": "yapılandırıldı",
     "token_status_not_configured": "yapılandırılmadı",
     "schedule_add_new": "+ Yeni zamanlama ekle",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ Yeni dönem ekle",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, yalnızca soğutma)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, yalnızca ısıtma)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, yalnızca {entity} açıkken)",

@@ -42,6 +42,7 @@ from .code_words import (
     source_w,
     trend_w,
 )
+from .comfort_periods import saved_config
 from .const import (
     AI_SETTINGS_BACKUP_KEY,
     ATTR_AUTOMATION_STATUS,
@@ -1617,7 +1618,7 @@ def _away_strategy_lines(cfg: Mapping[str, Any]) -> list[str]:
 async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build CONFIGURATION section (sensitive keys stripped)."""
     try:
-        cfg: dict[str, Any] = dict(coordinator.config or {})
+        cfg: dict[str, Any] = saved_config(coordinator.config or {})
         cfg.pop(AI_SETTINGS_BACKUP_KEY, None)  # Issue #1336: the zone's own original AI values, not current settings
 
         # Issue #1048: config temperatures are internal degF; show them in the user's unit.

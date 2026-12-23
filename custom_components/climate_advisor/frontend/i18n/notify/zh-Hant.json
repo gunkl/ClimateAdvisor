@@ -127,5 +127,7 @@
   "notify.heat_source_away_off_lifted": "室溫已越過 {limit}，因此設為離家時關閉的 {other} 現在{side, select, cool {開冷氣} other {開暖氣}}以維持該溫度，直到 {source} 再次回應。",
   "notify.entity.awake_schedule_entity": "清醒時間排程",
   "notify.entity_consequence_awake_schedule": "在 Climate Advisor 能讀取它之前，會使用您平常的起床時間和就寢時間。",
+  "notify.entity.comfort_period": "舒適時段排程",
+  "notify.entity_consequence_comfort_period": "Climate Advisor 無法判斷它是否開啟，因此在它恢復之前使用您平時的舒適溫度。",
   "notify.entity.heating_output_entity": "「暖氣輸出」實體"
 }

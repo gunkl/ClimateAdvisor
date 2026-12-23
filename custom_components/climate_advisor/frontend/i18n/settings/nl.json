@@ -401,6 +401,9 @@
   "settings.tou_during.off": "Uit",
   "settings.awake_schedule_entity.description": "Optioneel. Een Home Assistant-schema dat aan staat zolang je huishouden wakker is, zodat elke dag eigen tijden kan hebben: het begin van een blok is de wektijd van die dag en het einde is de bedtijd. Ga je na middernacht naar bed, laat het blok dan doorlopen op de volgende dag. Gaten korter dan 3 uur worden genegeerd. Een dag zonder blok gebruikt de wektijd en bedtijd.",
   "settings.awake_schedule_entity.label": "Wakker-schema",
+  "settings.periods.entity": "Schema of aan/uit-entiteit",
+  "settings.periods.heat": "Verwarmingstemperatuur",
+  "settings.periods.cool": "Koeltemperatuur",
   "settings.heating_output_entity.description": "Optioneel, testfunctie. Een getal of sensor van 0 tot 100 die aangeeft hoe hard de verwarming werkt, voor een ketel of warmtepomp die moduleert (bijvoorbeeld het modulatieniveau). Climate Advisor leert het huis dan van het werkelijke vermogen in plaats van elke verwarmingsminuut als vol vermogen te tellen. Zolang de waarde niet leesbaar is, telt de verwarmingstijd niet mee voor het leren. Geldt voor de hoofdthermostaat en verandert niets aan de regeling; voorspellingen gaan nog steeds uit van volledig aan of uit. Laat leeg als de verwarming alleen aan of uit kan.",
   "settings.heating_output_entity.label": "Verwarmingsvermogen, alfa"
 }

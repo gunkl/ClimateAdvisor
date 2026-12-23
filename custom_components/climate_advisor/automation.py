@@ -27,6 +27,7 @@ from . import emitter_limiter as el
 from . import i18n, room_steering, room_targets
 from .classifier import DayClassification
 from .code_words import band_w, day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
+from .comfort_periods import comfort_setting, saved_config
 from .const import (
     CEILING_ESCALATION_SAVINGS_MARGIN_F,
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
@@ -1179,17 +1180,20 @@ def _parse_iso_utc(value: Any) -> datetime | None:
     return parsed.astimezone(UTC) if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
-def awake_comfort_edges(config: dict, *, aggressive_savings: bool) -> tuple[float, float]:
+def awake_comfort_edges(config: dict, *, aggressive_savings: bool, at: datetime | None = None) -> tuple[float, float]:
     """The occupied-and-awake (home/guest) ``(floor, ceiling)`` the thermostat is armed with (Issue #1087).
 
     ``[comfort_heat, comfort_cool]``, widened on BOTH sides by ``CEILING_ESCALATION_SAVINGS_MARGIN_F``
     when aggressive savings is on. The ONE place the awake edges are derived: ``select_comfort_band()``
     arms them, and the chart's target band (which ramps to and from them) reads them here too, so
     neither can drift from the other.
+
+    ``at`` (Issue #2004, default now): the instant asked about, so a comfort period's temperatures apply for
+    exactly its hours (``comfort_periods.comfort_setting``).
     """
     margin = CEILING_ESCALATION_SAVINGS_MARGIN_F if aggressive_savings else 0.0
-    comfort_heat = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-    comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+    comfort_heat = float(comfort_setting(config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at))
+    comfort_cool = float(comfort_setting(config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at))
     return comfort_heat - margin, comfort_cool + margin
 
 
@@ -1309,8 +1313,11 @@ def select_comfort_band(
     tou_expansion_f: float = 0.0,
     safety_hold: SafetyHold | None = None,
     tou_peak: TouPeak = TOU_PEAK_NONE,
+    at: datetime | None = None,
 ) -> ComfortBand:
     """Compute the comfort band for the current plan — pure, no HA state access.
+
+    ``at`` (Issue #2004, default now): the instant asked about, for the comfort period in force then.
 
     Derives ``[floor, ceiling]`` and the active edge from the classification, occupancy,
     sleep-window state, and savings posture. **No capability mapping** — that is the
@@ -1379,7 +1386,7 @@ def select_comfort_band(
         # (Suppression to a setback edge happens only away/asleep.) `active` is the day's dominant
         # edge for single-mode devices: floor on a heat day, ceiling otherwise.
         active = "floor" if classification.hvac_mode == "heat" else "ceiling"
-        floor, ceiling = awake_comfort_edges(config, aggressive_savings=aggressive_savings)
+        floor, ceiling = awake_comfort_edges(config, aggressive_savings=aggressive_savings, at=at)
         ctx = "comfort"
 
     # Issue #899: TOU away/vacation window expansion — widens only the edge matching the
@@ -1682,6 +1689,7 @@ def resolve_active_band(
         tou_expansion_f=tou_expansion_f,
         safety_hold=safety_hold,
         tou_peak=tou_peak if tou_peak.covers(now) else TOU_PEAK_NONE,
+        at=now,
     )
 
 
@@ -1719,6 +1727,7 @@ def band_resolver_for(
             aggressive_savings=bool(config.get("aggressive_savings", False)),
             safety_hold=hold_at(at, occupancy_mode) if hold_at is not None else None,
             tou_peak=peak if peak.covers(at) else TOU_PEAK_NONE,
+            at=at,
         )
 
     return _band
@@ -1737,7 +1746,7 @@ def fallback_edges_without_classification(now: datetime, config: dict) -> tuple[
         return config.get("sleep_heat", config.get("comfort_heat")), config.get(
             "sleep_cool", config.get("comfort_cool")
         )
-    return config.get("comfort_heat"), config.get("comfort_cool")
+    return comfort_setting(config, "comfort_heat", at=now), comfort_setting(config, "comfort_cool", at=now)
 
 
 def _engine_safety_hold(ae: Any, now: datetime | None = None) -> SafetyHold | None:
@@ -7952,8 +7961,8 @@ class AutomationEngine:
             _band = self._resolved_comfort_band(self._current_classification)
             _band_heat, _band_cool = _band.floor, _band.ceiling
         else:
-            _band_heat = self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT)
-            _band_cool = self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)
+            _band_heat = comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT)
+            _band_cool = comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)
         self._emit_event_callback(
             "incident_detected",
             build_incident_payload(
@@ -8784,13 +8793,13 @@ class AutomationEngine:
         # exists to catch in normal comfort-band writes.
         if skip_setpoint_sanity_check:
             pass
-        elif mode == "cool" and _target_f < (self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT) - 1.0):
+        elif mode == "cool" and _target_f < (comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT) - 1.0):
             _LOGGER.error(
                 "SETPOINT INCONSISTENCY: cool mode but target %.1fF is below comfort_heat threshold",
                 _target_f,
             )
             self._emit_engine_incident("setpoint_mode_inconsistency", {"hvac_mode": mode, "setpoint_f": _target_f})
-        elif mode == "heat" and _target_f > (self.config.get("comfort_cool", DEFAULT_COMFORT_COOL) + 1.0):
+        elif mode == "heat" and _target_f > (comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL) + 1.0):
             _LOGGER.error(
                 "SETPOINT INCONSISTENCY: heat mode but target %.1fF is above comfort_cool threshold",
                 _target_f,
@@ -9651,8 +9660,8 @@ class AutomationEngine:
             band = self._resolved_comfort_band(classification)
             return band.floor, band.ceiling
         return (
-            float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT)),
-            float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT)),
+            float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
         )
 
     def _remote_offset_cap_for(self, target_f: float, mode: str) -> float:
@@ -11029,8 +11038,8 @@ class AutomationEngine:
                 self.climate_entity,
                 exc_info=True,
             )
-            heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-            cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+            heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
+            cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
             return ComfortBand(
                 floor=heat,
                 ceiling=cool,
@@ -11205,7 +11214,7 @@ class AutomationEngine:
             floor_target = (
                 target_override
                 if target_override is not None
-                else (_band.floor if _band is not None else float(self.config["comfort_heat"]))
+                else (_band.floor if _band is not None else float(comfort_setting(self.config, "comfort_heat")))
             )
             _write_result = await self._set_temperature(
                 floor_target, reason=reason, mode="heat", skip_setpoint_sanity_check=skip_setpoint_sanity_check
@@ -11224,7 +11233,7 @@ class AutomationEngine:
             ceiling_target = (
                 target_override
                 if target_override is not None
-                else (_band.ceiling if _band is not None else float(self.config["comfort_cool"]))
+                else (_band.ceiling if _band is not None else float(comfort_setting(self.config, "comfort_cool")))
             )
             _write_result = await self._set_temperature(
                 ceiling_target, reason=reason, mode="cool", skip_setpoint_sanity_check=skip_setpoint_sanity_check
@@ -11818,7 +11827,7 @@ class AutomationEngine:
                     self._current_classification.day_type if self._current_classification else "unknown",
                 )
 
-            comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+            comfort_cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
             nat_vent_delta = float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA))
             nat_vent_threshold = comfort_cool + nat_vent_delta
             # Issue #1872 (fix C): print the floors the decision actually used. The window-open profile's gate reads
@@ -12218,7 +12227,7 @@ class AutomationEngine:
                 # Grace still blocks rapid door-open/close cycling below the comfort ceiling.
                 # Issue #1205: that override is for CA's OWN graces only -- never the occupant's fan-off hold.
                 _indoor = self._get_indoor_temp_f()
-                _cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+                _cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
                 # Issue #244: a contact sensor open while HVAC is idle (door opened with
                 # nothing to pause) must still be re-evaluated so nat-vent can engage when
                 # outdoor later cools below indoor — otherwise the occupant misses free
@@ -12357,7 +12366,7 @@ class AutomationEngine:
             # later paused-reactivation-lockout check also reads it, matching the
             # original code's own unconditional read at its outdoor-rise-exit site.
             indoor = self._get_indoor_temp_f()
-            comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+            comfort_cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
             nat_vent_delta = float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA))
             threshold = comfort_cool + nat_vent_delta
 
@@ -12525,7 +12534,7 @@ class AutomationEngine:
             # Side effects (fan/HVAC calls, event emission, logging) stay here;
             # only the branching condition moved.
             if self._natural_vent_active:
-                comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+                comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
                 indoor = self._get_indoor_temp_f()
                 if indoor is not None and comfort_cool is not None and indoor > comfort_cool:
                     if self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) == FAN_MODE_HVAC:
@@ -12876,7 +12885,7 @@ class AutomationEngine:
                         indoor=indoor,
                         outdoor=outdoor,
                         comfort_heat=comfort_heat,
-                        comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+                        comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
                         nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
                         hysteresis=hysteresis,
                         threshold=threshold,
@@ -12986,7 +12995,7 @@ class AutomationEngine:
                         indoor=indoor,
                         outdoor=outdoor,
                         comfort_heat=comfort_heat,
-                        comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+                        comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
                         nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
                         hysteresis=hysteresis,
                         threshold=threshold,
@@ -13039,8 +13048,8 @@ class AutomationEngine:
                 await self._exit_nat_vent(reason=_R("reason_nv_force_closed"))
                 return
 
-            comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-            comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+            comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
+            comfort_cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
             hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
             sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat))
             in_sleep_window = _in_sleep_window(dt_util.now(), self.config)
@@ -13417,7 +13426,7 @@ class AutomationEngine:
                 )
             return
 
-        comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
         hysteresis_ftc = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
         in_sleep_window = _in_sleep_window(dt_util.now(), self.config)
         sleep_heat_ftc = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat))
@@ -15523,7 +15532,7 @@ class AutomationEngine:
                     self._discard_pause_record_for_manual_change()
                 return
             outdoor = self._last_outdoor_temp
-            comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+            comfort_cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
             nat_vent_delta = float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA))
             indoor = self._get_indoor_temp_f()
             nat_vent_threshold = comfort_cool + nat_vent_delta
@@ -16651,7 +16660,7 @@ class AutomationEngine:
 
         # Morning pre-cool overshoot guard: warn if indoor is below comfort_heat (heat may fire)
         _current_indoor = indoor_temp
-        _comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        _comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
         if _current_indoor is not None:
             if _current_indoor < _comfort_heat:
                 # Issue #874: a setpoint command issued moments ago (e.g. this same
@@ -18671,10 +18680,10 @@ class AutomationEngine:
 
         ``in_sleep_window`` (Issue #1876): ask for the night (True) or day (False) band instead of the one in force
         (the night on-point a predicted or idle night start waits for)."""
-        comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at))
         return nat_vent_band(
             comfort_heat_raw=comfort_heat,
-            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
             sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
             in_sleep_window=_in_sleep_window(at if at is not None else dt_util.now(), self.config)
             if in_sleep_window is None
@@ -18692,7 +18701,9 @@ class AutomationEngine:
         occupancy = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
         classification = getattr(self, "_current_classification", None)
         if occupancy not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) or classification is None:
-            return self._nat_vent_band_now(at), float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+            return self._nat_vent_band_now(at), float(
+                comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)
+            )
         armed = resolve_active_band(classification, self.config, occupancy_mode=occupancy, now=at)
         band = nat_vent_band(
             comfort_heat_raw=float(armed.floor),
@@ -18850,7 +18861,7 @@ class AutomationEngine:
         """
         from .nat_vent_fsm import NatVentFsmInputs
 
-        comfort_heat_raw = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        comfort_heat_raw = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=now))
         _configured_hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
         _hysteresis = hysteresis if hysteresis is not None else _configured_hysteresis
         _paused_by_door = paused_by_door if paused_by_door is not None else bool(self._paused_by_door)
@@ -18863,7 +18874,7 @@ class AutomationEngine:
         if not fan_ownership:
             _override_active = bool(self._manual_override_active)
         _sleep_heat = float(self.config.get(CONF_SLEEP_HEAT, comfort_heat_raw))
-        _comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+        _comfort_cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=now))
         _in_sleep_window_val = _in_sleep_window(now, self.config)
         # Issue #1876 / #1879: every START question carries the live band's cycling inputs (the real edges, the sleep
         # window and the configured hysteresis, read before the profile adjustments below), so a new session never
@@ -18904,7 +18915,7 @@ class AutomationEngine:
             comfort_heat_raw=comfort_heat_raw,
             sleep_heat=_sleep_heat,
             in_sleep_window=_in_sleep_window_val,
-            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=now)),
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             hysteresis=_hysteresis,
             # Issue #757 Phase 6 Step 4 fix: same "whole_house_fan" wrong-default bug
@@ -19221,7 +19232,7 @@ class AutomationEngine:
             outdoor=outdoor,
             indoor=indoor,
             comfort_heat=band.off,
-            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=now)),
             heat_guard_cool=cool_edge,
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             forecast_peak_2h=self._forecast_peak_next_2h(now),
@@ -19852,7 +19863,7 @@ class AutomationEngine:
             outdoor=self._last_outdoor_temp,
             indoor=self._get_indoor_temp_f(),
             comfort_heat=self._nat_vent_reactivation_floor(),
-            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             # Issue #757 Phase 6 Step 4 fix: every other fan_mode config read in this
             # file (25+ call sites, e.g. the old reactivation gate at line ~8073)
@@ -21584,7 +21595,7 @@ class AutomationEngine:
         # thermostat is armed with. The caller's comfort_cool overrides the config value (callers
         # pass the config value; tests pass literals).
         return awake_comfort_edges(
-            {**self.config, "comfort_cool": comfort_cool},
+            saved_config({**self.config, "comfort_cool": comfort_cool}),  # Issue #2004: the caller's value is in force
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
         )[1]
 
@@ -21616,7 +21627,7 @@ class AutomationEngine:
         dispatcher's shape: one snapshot in, one full decision out.
         """
         _thermal = self._control_model()
-        comfort_cool = self.config.get("comfort_cool")
+        comfort_cool = comfort_setting(self.config, "comfort_cool")
         inputs = ClassificationFsmInputs(
             occupancy_mode=self._occupancy_mode,
             manual_override_active=self._manual_override_active,
@@ -21677,7 +21688,7 @@ class AutomationEngine:
         _k_passive = _thermal.get("k_passive")
         _conf = _thermal.get("confidence_k_passive") or _thermal.get("confidence", "none")
         _k_active_cool = _thermal.get("k_active_cool")
-        _comfort_cool_cg = self.config.get("comfort_cool")
+        _comfort_cool_cg = comfort_setting(self.config, "comfort_cool")
         # Issue #1093: the ceiling the decision was made against (savings-adjusted awake ceiling);
         # None only on outcomes that return before the shell reads it.
         _ceiling_cg = outcome_obj.ceiling
@@ -22185,7 +22196,11 @@ class AutomationEngine:
         # warm/mild day). ``handle_occupancy_home()`` has already set the occupancy to home, so this is the home band.
         family = self._comfort_restore_family(c) if c is not None else None
         if family in ("heat", "cool"):  # family is None without a classification
-            comfort_f = self.config["comfort_heat"] if family == "heat" else self.config["comfort_cool"]
+            comfort_f = (
+                comfort_setting(self.config, "comfort_heat")
+                if family == "heat"
+                else comfort_setting(self.config, "comfort_cool")
+            )
             setback_f = self.config["setback_heat"] if family == "heat" else self.config["setback_cool"]
         debounce_seconds = self.config.get(CONF_WELCOME_HOME_DEBOUNCE, DEFAULT_WELCOME_HOME_DEBOUNCE_SECONDS)
         since_notified: float | None = None
@@ -22344,7 +22359,11 @@ class AutomationEngine:
             # Issue #1036: the value the decision used (non-None by construction on this
             # outcome) — a fresh read after the restore await could be None.
             indoor_temp = decision.indoor_temp_f
-            comfort = self.config["comfort_heat"] if family == "heat" else self.config["comfort_cool"]
+            comfort = (
+                comfort_setting(self.config, "comfort_heat")
+                if family == "heat"
+                else comfort_setting(self.config, "comfort_cool")
+            )
             setback = self.config["setback_heat"] if family == "heat" else self.config["setback_cool"]
             _LOGGER.info(
                 "Welcome home notification suppressed — indoor %.1f°F already near comfort %.1f°F"
@@ -22465,7 +22484,7 @@ class AutomationEngine:
                 # Issue #1050: lockstep with _reconcile_fan_physical_drift()'s command read-back.
                 physical_on = self._whf_command_readback_on(fan_mode)
 
-        comfort_heat_raw = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        comfort_heat_raw = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
 
         return FanFsmInputs(
             fan_active=self._fan_active,
@@ -22956,7 +22975,7 @@ class AutomationEngine:
             # Issue #1692: ``_close_windows_advised`` is also set by the humid-air close notice (one push per session).
             return
         indoor = self._get_indoor_temp_f()
-        comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+        comfort_cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
         if indoor is None or indoor <= comfort_cool:
             return
         _now = dt_util.now()
@@ -25394,7 +25413,7 @@ class AutomationEngine:
             natural_vent_active=bool(self._natural_vent_active),
             outdoor=outdoor_temp,
             indoor=indoor_temp,
-            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
             delta=float(self.config.get("economizer_temp_delta", ECONOMIZER_TEMP_DELTA)),
             windows_physically_open=windows_physically_open,
             in_window=in_window,
@@ -25503,7 +25522,7 @@ class AutomationEngine:
         from .economizer_fsm import transition as _economizer_fsm_transition
 
         unit = self._temp_unit
-        comfort_cool = self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)
+        comfort_cool = comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)
         aggressive_savings = self.config.get("aggressive_savings", False)
 
         inputs = self._build_economizer_fsm_inputs(
@@ -26092,7 +26111,7 @@ class AutomationEngine:
         floor = (
             float(self._resolved_comfort_band(c).floor)
             if c is not None
-            else float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+            else float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
         )
         return min(cap, floor)
 

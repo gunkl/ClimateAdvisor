@@ -60,6 +60,8 @@ NEXT_AUTOMATION_LABEL_KEYS: dict[str, str] = {
         "natvent_start.predicted",
         "natvent_start.predicted_idle",
         "ceiling_guard",
+        "comfort_period_start",  # Issue #2004
+        "comfort_period_end",
         "tou_bank_end",  # Issue #1404: the end of a time-of-use bank (its high-cost period starts)
         "tou_expansion_start",  # Issue #1404 (mirror): the away/vacation widening for the high-cost period...
         "tou_expansion_end",  # ...and its end
@@ -471,6 +473,8 @@ def _label_key(step: TimelineStep) -> str | None:
         return step.reason if step.reason in ("natvent_start.predicted", "natvent_start.predicted_idle") else None
     if k == StepKind.CEILING_GUARD:
         return "ceiling_guard"
+    if k == StepKind.SETPOINT_CHANGE and step.reason.startswith("setpoint_change.comfort_period_"):
+        return step.reason.removeprefix("setpoint_change.")  # Issue #2004
     if k == StepKind.SETPOINT_CHANGE and step.reason == "setpoint_change.tou_expansion_start":
         return "tou_expansion_start"
     if k == StepKind.SETPOINT_CHANGE and step.reason == "setpoint_change.tou_expansion_end":
@@ -510,6 +514,9 @@ def next_automation_label_msg(step: TimelineStep, unit: str) -> i18n.Msg | None:
     if key is None:
         return None
     catalog_key = NEXT_AUTOMATION_LABEL_KEYS[key]
+    if key.startswith("comfort_period_"):
+        floor, ceiling = (i18n.Temp(float(step.facts[k]), unit) for k in ("floor", "ceiling"))
+        return i18n.Msg(catalog_key, name=str(step.facts["name"]), floor=floor, ceiling=ceiling)
     if key not in _TEMP_LABELS:
         return i18n.Msg(catalog_key)
     facts = step.facts
@@ -926,6 +933,8 @@ _LEAD_REWRITES: tuple[tuple[str, str, str | None], ...] = (
     ("your change ends and CA ", "your change ends: ", Actor.CA.value),
     ("CA ", "", Actor.CA.value),
 )
+# Issue #2004: "comfort period Morning starts, CA ...": the period's own name comes first, so no fixed lead matches.
+_MID_REWRITES: tuple[tuple[str, str], ...] = ((" starts, CA ", " starts: "), (" ends, CA ", " ends: "))
 
 
 def plan_list_text(text: str, actor: str) -> str:
@@ -941,6 +950,9 @@ def plan_list_text(text: str, actor: str) -> str:
     if m is None:
         return text
     rest = text[m.end() :]
+    if actor == Actor.CA.value:
+        for old, new in _MID_REWRITES:
+            rest = rest.replace(old, new, 1)
     for old, new, who in _LEAD_REWRITES:
         if (who is None or who == actor) and rest.startswith(old):
             rest = new + rest[len(old) :]

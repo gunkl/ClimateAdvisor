@@ -40,6 +40,7 @@ from .schedule_times import (
     normalize_schedule_time,
     parse_schedule_time,
 )
+from .time_utils import seconds_since
 from .week_schedule import WeekScheduleReader
 
 if TYPE_CHECKING:
@@ -202,7 +203,7 @@ class AwakeScheduleLive:
         since = self._unreadable_since
         if since is None or (self._waiting or self._in_use).week is None or not self._coord.hass.is_running:
             return
-        if now - since >= timedelta(minutes=UNREADABLE_GRACE_MINUTES):
+        if seconds_since(since, now=now) >= UNREADABLE_GRACE_MINUTES * 60:
             _LOGGER.warning("The awake schedule %s cannot be read: using the normal times", self._entity)
             self.propose((self._waiting or self._in_use)._replace(week=None))
 

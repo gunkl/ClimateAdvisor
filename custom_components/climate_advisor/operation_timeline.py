@@ -339,6 +339,22 @@ SENTENCES: dict[str, Sentence] = dict(
             "the end is the schedule's own window end",
         ),
         _s(
+            "setpoint_change.comfort_period_start",
+            "{t}: comfort period {name} starts, CA keeps the house between {floor} and {ceiling}.",
+            {"t": "time", "name": "text", "floor": "temp", "ceiling": "temp"},
+            "the comfort periods drawn in a schedule helper (LivePeriods.windows) + the band then in force",
+            "only at home or as a guest, awake",
+            "the band is select_comfort_band(at), the same call the engine makes in the period (#2004)",
+        ),
+        _s(
+            "setpoint_change.comfort_period_end",
+            "{t}: comfort period {name} ends, CA goes back to {floor} to {ceiling}.",
+            {"t": "time", "name": "text", "floor": "temp", "ceiling": "temp"},
+            "the period's end + the band in force after it",
+            "only at home or as a guest, awake, when no other period starts then",
+            "the end is the schedule helper's own (#2004)",
+        ),
+        _s(
             "setpoint_change.tou_peak_heat_start",
             "{t}: high-cost period, CA lowers heating to {edge} until {end}.",
             {"t": "time", "edge": "temp", "end": "time"},
@@ -861,6 +877,8 @@ class TimelineSnapshot:
     # Issue #1984 (part B): the "Lower" high-cost periods ahead, as (start, end). The band during them comes from
     # ``band_at`` (the engine's resolver reads the period); these only cut the segments and name the steps.
     tou_peaks: Sequence[tuple[datetime, datetime]] = ()
+    # Issue #2004: the comfort periods ahead, as (start, end, name). Their band comes from ``band_at`` too.
+    comfort_periods: Sequence[tuple[datetime, datetime, str]] = ()
     ceiling_breach: datetime | None = (
         None  # R3b: nat_vent_plan ceiling_breach_time (AC switches on to hold the ceiling)
     )
@@ -1277,6 +1295,8 @@ def build_segments(snap: TimelineSnapshot, end: datetime) -> list[Segment]:
         for cut in (peak_start, peak_end):
             if start < cut < end:
                 cuts.add(cut)
+    for period_start, period_end, _name in snap.comfort_periods:  # Issue #2004: on time too
+        cuts.update(cut for cut in (period_start, period_end) if start < cut < end)
     ordered = sorted(cuts)
     segments: list[Segment] = []
     for i, cut in enumerate(ordered):
@@ -2835,6 +2855,24 @@ def build_timeline(
                 target_f=back,
                 mode=pseg.mode,
             )
+    # Issue #2004: a comfort period's start and end, where the home is occupied and awake then (otherwise the wake-up,
+    # bedtime or Away step already says what happens). A period that starts as another ends has only its start.
+    period_starts = {start for start, _end, _name in snap.comfort_periods}
+    for period_start, period_end, period_name in snap.comfort_periods:
+        for at, edge in ((period_start, "start"), (period_end, "end")):
+            period_seg = index.at(at) if now < at < end else None
+            if period_seg is None or period_seg.asleep or period_seg.occupancy not in ("home", "guest"):
+                continue
+            if edge == "end" and at in period_starts:
+                continue
+            add(
+                at,
+                StepKind.SETPOINT_CHANGE,
+                f"setpoint_change.comfort_period_{edge}",
+                "medium",
+                {"t": at, "name": period_name, "floor": period_seg.floor, "ceiling": period_seg.ceiling},
+                mode=period_seg.mode,
+            )
     if snap.briefing_time is not None:
         for offset in (0, 1):
             at = datetime.combine(now.date() + timedelta(days=offset), snap.briefing_time, tzinfo=now.tzinfo)
@@ -3350,6 +3388,8 @@ _LIVE_REASONS = frozenset(
         "natvent_start.predicted_idle",
         "setpoint_change.tou_expansion_start",
         "setpoint_change.tou_expansion_end",
+        "setpoint_change.comfort_period_start",  # Issue #2004: follows the live schedule
+        "setpoint_change.comfort_period_end",
         "setpoint_change.tou_peak_heat_start",  # Issue #1984: the period follows the live schedule reader
         "setpoint_change.tou_peak_heat_end",
         "setpoint_change.tou_peak_cool_start",

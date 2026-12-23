@@ -204,6 +204,7 @@
           "occupancy": "Occupancy",
           "schedule": "Schedule",
           "scheduler": "TOU Scheduler",
+          "comfort_periods": "Comfort Periods",
           "notifications": "Notifications",
           "advanced": "Learning & Behavior",
           "classification_thresholds": "Day-Type Thresholds",
@@ -545,6 +546,36 @@
           "lower_by_f": "Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. Default 2.2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "Comfort Periods",
+        "description": "Use other comfort temperatures at set times, for example a warmer morning or a day working from home. Create a schedule helper in Home Assistant, then add it here ({count} of {max} used). If two are on at once, the first in the list applies. Away, Vacation, sleep hours and a change at the thermostat come first.",
+        "data": {
+          "period_manage": "Manage period"
+        },
+        "data_description": {
+          "period_manage": "Choose a period to edit, or add a new one."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "Comfort period",
+        "description": "While the schedule is on, these temperatures replace your comfort temperatures. The period starts at the schedule's time.",
+        "data": {
+          "period_name": "Name",
+          "period_entity": "Schedule or on/off entity",
+          "period_heat": "Heating temperature",
+          "period_cool": "Cooling temperature",
+          "period_position": "Place in the list",
+          "delete_period": "Delete this period"
+        },
+        "data_description": {
+          "period_name": "A short name for this period (e.g. \"Morning\").",
+          "period_entity": "The period applies while this is on. With a schedule helper, the plan also shows the periods ahead. If it cannot be read, your normal comfort temperatures apply.",
+          "period_heat": "The comfort heating temperature during this period. Must be below the cooling temperature.",
+          "period_cool": "The comfort cooling temperature during this period.",
+          "period_position": "1 is first. When two periods are on at once, the first applies.",
+          "delete_period": "Turn on and submit to delete this period."
+        }
+      },
       "notifications": {
         "title": "Notification Preferences",
         "description": "Choose which notifications you receive and on which channels. Push notifications go to your mobile app; email notifications go via the send_email service. Safety notices (for example the whole-house fan running with the heat or AC) are always sent and have no switch.",
@@ -705,6 +736,7 @@
       "invalid_notify_service": "Must be in domain.service format (e.g. notify.mobile_app_phone)",
       "schedule_days_required": "Select at least one day",
       "schedule_start_end_equal": "Start and end time must be different",
+      "period_heat_not_below_cool": "The heating temperature must be below the cooling temperature.",
       "shadow_same_as_primary": "The comparison engine must be different from the prediction engine. Pick another engine or None.",
       "unknown_engine": "That prediction engine is not available.",
       "github_repo_invalid": "Repository must be in owner/repo format (e.g. myuser/MyRepo).",
@@ -867,6 +899,8 @@
     "token_status_configured": "configured",
     "token_status_not_configured": "not configured",
     "schedule_add_new": "+ Add a new schedule",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ Add a new period",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, cooling only)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, heating only)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, only while {entity} is on)",

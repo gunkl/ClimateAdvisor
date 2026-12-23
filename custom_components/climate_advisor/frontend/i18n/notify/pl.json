@@ -127,5 +127,7 @@
   "notify.heat_source_away_off_lifted": "Temperatura w pomieszczeniu przekroczyła {limit}, więc {other}, ustawiony na Wyłączony, gdy nikogo nie ma w domu, teraz {side, select, cool {chłodzi} other {grzeje}}, aby ją utrzymać, dopóki {source} znów nie odpowie.",
   "notify.entity.awake_schedule_entity": "Harmonogram czuwania",
   "notify.entity_consequence_awake_schedule": "Dopóki Climate Advisor nie może go odczytać, obowiązują zwykła godzina pobudki i pora snu.",
+  "notify.entity.comfort_period": "Harmonogram okresu komfortu",
+  "notify.entity_consequence_comfort_period": "Climate Advisor nie wie, czy jest włączony, więc do czasu ponownego odczytu obowiązują Twoje zwykłe temperatury komfortu.",
   "notify.entity.heating_output_entity": "Encja „moc ogrzewania”"
 }

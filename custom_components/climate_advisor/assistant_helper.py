@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any, Final
 
-from . import room_steering, room_targets, rooms
+from . import comfort_periods, room_steering, room_targets, rooms
 from .const import (
     CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_HEATING_SYSTEM,
@@ -183,6 +183,8 @@ STEP_DOC_SECTIONS: Final[dict[str, str]] = {
     "options.schedule": "schedule",
     "options.scheduler": "tou-scheduler",
     "options.scheduler_edit": "tou-scheduler",
+    "options.comfort_periods": "comfort-periods",
+    "options.comfort_periods_edit": "comfort-periods",
     "options.notifications": "notifications",
     "options.advanced": "learning--behavior",
     "options.classification_thresholds": "day-type-thresholds",
@@ -208,6 +210,7 @@ _MENU_OF_STEP: Final[dict[str, str]] = {
     "rooms_edit": "rooms",
     "rooms_settings": "rooms",
     "scheduler_edit": "scheduler",
+    "comfort_periods_edit": "comfort_periods",
     "ai_limits_warning": "ai_settings",
 }
 # Form fields the assistant does not explain, each with the reason: only keys that are truly not a setting.
@@ -217,6 +220,8 @@ SETTING_EXCLUSIONS: Final[dict[str, str]] = {
     "room_manage": _FORM_CONTROL,
     "delete_room": _FORM_CONTROL,
     "delete_schedule": _FORM_CONTROL,
+    "period_manage": _FORM_CONTROL,
+    "delete_period": _FORM_CONTROL,
 }
 
 
@@ -389,6 +394,15 @@ SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
     "during_period",
     "lower_by_f",
 )
+# Settings stored per comfort period (``entry.data["comfort_periods"]``, Issue #2004): form field -> stored value.
+PERIOD_FIELD_VALUES: Final[dict[str, Callable[[comfort_periods.ComfortPeriod, int], Any]]] = {
+    "period_name": lambda p, _place: p.name,
+    "period_entity": lambda p, _place: p.entity,
+    "period_heat": lambda p, _place: p.heat,
+    "period_cool": lambda p, _place: p.cool,
+    "period_position": lambda _p, place: place,
+}
+_PERIOD_TEMP_KEYS: Final = frozenset({"period_heat", "period_cool"})
 # Schedule settings that are an absolute temperature (stored in °F, shown in the zone's unit; Issue #1984).
 _SCHEDULE_TEMP_KEYS: Final = frozenset({"preheat_max", "precool_min"})
 # Schedule settings that are a temperature difference (stored in °F, shown in the zone's unit; Issue #1984 part B).
@@ -406,6 +420,26 @@ def _unique_label(name: str, taken: Mapping[str, Any]) -> str:
     while label in taken:
         label, n = f"{name} ({n})", n + 1
     return label
+
+
+def _period_value(key: str, config: Mapping[str, Any], unit: str) -> dict[str, Any]:
+    """The current value of a comfort-period setting: ``{period name: value}`` in priority order (Issue #2004)."""
+    periods = comfort_periods.stored_periods(config)
+    if not periods:
+        return {
+            "current_value": SHOWN_NOT_SET,
+            "current_value_note": "set per comfort period under Comfort periods; this zone has none",
+        }
+    values: dict[str, Any] = {}
+    for place, period in enumerate(periods, 1):
+        value = PERIOD_FIELD_VALUES[key](period, place)
+        if key in _PERIOD_TEMP_KEYS:
+            value = display_temp(value, unit)
+        values[_unique_label(period.name or period.entity, values)] = shown_value(key, value)
+    out: dict[str, Any] = {"current_value": values, "current_value_note": "one value per comfort period"}
+    if key in _PERIOD_TEMP_KEYS:
+        out["current_unit"] = CELSIUS if unit == CELSIUS else FAHRENHEIT
+    return out
 
 
 def _per_item_value(key: str, config: Mapping[str, Any], unit: str) -> dict[str, Any]:
@@ -454,6 +488,8 @@ def current_fields(key: str, config: Mapping[str, Any], *, title: str | None = N
     unit = str(config.get("temp_unit", "fahrenheit"))
     if key == "zone_name" and title is not None:
         return {"current_value": title}
+    if key in PERIOD_FIELD_VALUES:
+        return _period_value(key, config, unit)
     if key in ROOM_FIELD_VALUES or key in SCHEDULE_FIELDS:
         return _per_item_value(key, config, unit)
     if key in config:
@@ -496,6 +532,8 @@ def explain_setting(
         out["stored_per"] = "room: each room of the zone has its own value (Configure > Rooms, then the room)"
     elif key in SCHEDULE_FIELDS:
         out["stored_per"] = "time-of-use schedule: each schedule has its own value (Configure > TOU Scheduler)"
+    elif key in PERIOD_FIELD_VALUES:
+        out["stored_per"] = "comfort period: each period has its own value (Configure > Comfort periods)"
     out.update(_default_fields(key, unit))
     if config is not None:
         out.update(current_fields(key, config, title=title))
@@ -1006,6 +1044,26 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         aliases=("two thermostats", "second thermostat", "extra thermostat", "heat source", "heat pump", "boiler"),
         entities=("select.heat_source",),
     ),
+    "comfort_periods": FeatureGuide(
+        title="Comfort periods",
+        summary="Other comfort temperatures at set times of the day or week, taken from a schedule helper.",
+        needs=("A schedule helper in Home Assistant (Settings > Devices & services > Helpers), or any on/off entity.",),
+        steps=(
+            GuideStep(
+                ("period_name", "period_entity", "period_heat", "period_cool"),
+                "Add a period (Comfort periods > Add), up to 5, with the temperatures to use while its schedule is on.",
+            ),
+            GuideStep(("period_position",), "Optional: when two are on, the first in the list applies."),
+        ),
+        doc="docs/configuration-options.md#comfort-periods",
+        aliases=(
+            "comfort period",
+            "weekly schedule",
+            "temperature schedule",
+            "different temperatures during the day",
+            "weekday and weekend temperatures",
+        ),
+    ),
     "time_of_use": FeatureGuide(
         title="Time-of-use electricity rates",
         summary="Add your high-rate periods; Climate Advisor pre-heats or pre-cools before each one, using how fast "
@@ -1262,6 +1320,7 @@ OPTIONAL_FEATURES: Final[dict[str, Callable[[Mapping[str, Any]], bool]]] = {
     "room_steering": lambda config: room_steering.uses_room_steering(rooms.stored_rooms(config)),
     "bedroom_sensor": _any_set("sleep_indoor_temp_entity"),
     "two_thermostats": _any_set("second_climate_entity"),
+    "comfort_periods": _any_set("comfort_periods"),
     "time_of_use": _any_set("schedules"),
     "cost_estimate": lambda config: config.get("energy_rate") not in (None, "", 0),
 }
@@ -1533,6 +1592,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "room_sensor_not_temperature": _BLOCKS_SAVE,
     "room_sleep_duplicate": _BLOCKS_SAVE,
     "rooms_max_reached": _BLOCKS_SAVE,
+    "period_heat_not_below_cool": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,

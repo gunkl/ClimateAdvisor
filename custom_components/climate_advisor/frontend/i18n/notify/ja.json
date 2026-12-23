@@ -127,5 +127,7 @@
   "notify.heat_source_away_off_lifted": "室温が {limit} を超えたため、不在中オフに設定されている {other} が、{source} が再び応答するまでそれを保つよう{side, select, cool {冷房} other {暖房}}しています。",
   "notify.entity.awake_schedule_entity": "起きている時間のスケジュール",
   "notify.entity_consequence_awake_schedule": "Climate Advisor が読み取れるようになるまで、通常の起床時刻と就寝時刻が適用されます。",
+  "notify.entity.comfort_period": "快適時間帯のスケジュール",
+  "notify.entity_consequence_comfort_period": "Climate Advisor はこれがオンかどうか判断できないため、再び応答するまで通常の快適温度が適用されます。",
   "notify.entity.heating_output_entity": "「暖房出力」エンティティ"
 }

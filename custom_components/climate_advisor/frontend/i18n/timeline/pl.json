@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Godziny szczytu: wyłącza chłodzenie, maksimum {edge} (do {end}).",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Godziny szczytu: wyłącza chłodzenie, maksimum {edge} (do {end}).",
   "timeline.next_automation.tou_peak_off_start.heat": "Początek wysokiej taryfy — ogrzewanie wyłączone do {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "Początek wysokiej taryfy — chłodzenie wyłączone do {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "Początek wysokiej taryfy — chłodzenie wyłączone do {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: zaczyna się okres komfortu {name}, CA utrzymuje w domu od {floor} do {ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: kończy się okres komfortu {name}, CA wraca do zakresu od {floor} do {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "Zaczyna się okres komfortu {name}: utrzymuje w domu od {floor} do {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "Kończy się okres komfortu {name}: wraca do zakresu od {floor} do {ceiling}.",
+  "timeline.next_automation.comfort_period_start": "Początek okresu komfortu {name} — od {floor} do {ceiling}",
+  "timeline.next_automation.comfort_period_end": "Koniec okresu komfortu {name} — znów od {floor} do {ceiling}"
 }

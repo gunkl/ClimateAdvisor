@@ -29,7 +29,7 @@ def test_the_scope_page_knows_temperatures_can_follow_a_schedule():
     page = _flat("docs/scope-and-extensions.md")
     schedules = page[page.index("- **Schedules:**") : page.index("- **Costing:**")]
     assert "temperatures are entities too" in schedules
-    assert "**Planned (#2004, #2008), not built yet:**" in schedules
+    assert "**Comfort periods (#2004):**" in schedules and "**Planned (#2008), not built yet:**" in schedules
     docs = _flat("docs/configuration-options.md")
     for heading in ("Wake-up time and Bedtime as entities", "Different temperatures through the day"):
         assert heading in schedules and heading in docs

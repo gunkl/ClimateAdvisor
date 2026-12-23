@@ -204,6 +204,7 @@
           "occupancy": "재실 상태",
           "schedule": "일정",
           "scheduler": "TOU 스케줄러",
+          "comfort_periods": "쾌적 시간대",
           "notifications": "알림",
           "advanced": "학습 및 동작",
           "classification_thresholds": "날씨 유형 임계값",
@@ -545,6 +546,36 @@
           "lower_by_f": "기간 중 동작이 낮춤일 때만 사용: 이 기간 동안 난방을 낮추는(또는 냉방을 높이는) 폭. 기본값 2.2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "쾌적 시간대",
+        "description": "정해진 시간에 다른 쾌적 온도를 사용합니다(예: 더 따뜻한 아침, 재택근무일). Home Assistant에서 일정 도우미를 만든 다음 여기에 추가하세요({max}개 중 {count}개 사용 중). 두 개가 동시에 켜져 있으면 목록의 첫 번째가 적용됩니다. 외출, 휴가, 수면 시간, 온도조절기에서 바꾼 설정이 우선합니다.",
+        "data": {
+          "period_manage": "시간대 관리"
+        },
+        "data_description": {
+          "period_manage": "편집할 시간대를 선택하거나 새로 추가하세요."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "쾌적 시간대",
+        "description": "일정이 켜져 있는 동안 이 온도가 평소 쾌적 온도를 대신합니다. 시간대는 일정의 시각에 시작합니다.",
+        "data": {
+          "period_name": "이름",
+          "period_entity": "일정 또는 켜기/끄기 구성요소",
+          "period_heat": "난방 온도",
+          "period_cool": "냉방 온도",
+          "period_position": "목록 순서",
+          "delete_period": "이 시간대 삭제"
+        },
+        "data_description": {
+          "period_name": "이 시간대의 짧은 이름(예: \"아침\").",
+          "period_entity": "이것이 켜져 있는 동안 시간대가 적용됩니다. 일정 도우미를 쓰면 계획에 다가오는 시간대도 표시됩니다. 읽을 수 없으면 평소 쾌적 온도가 적용됩니다.",
+          "period_heat": "이 시간대의 쾌적 난방 온도입니다. 냉방 온도보다 낮아야 합니다.",
+          "period_cool": "이 시간대의 쾌적 냉방 온도입니다.",
+          "period_position": "1이 첫 번째입니다. 두 시간대가 동시에 켜져 있으면 첫 번째가 적용됩니다.",
+          "delete_period": "켜고 제출하면 이 시간대를 삭제합니다."
+        }
+      },
       "notifications": {
         "title": "알림 환경설정",
         "description": "받을 알림과 알림 채널을 선택하세요. 푸시 알림은 모바일 앱으로, 이메일 알림은 send_email 서비스를 통해 전송됩니다. 안전 알림(예: 난방이나 냉방과 함께 전체 환기 팬이 작동)은 항상 전송되며 스위치가 없습니다.",
@@ -705,6 +736,7 @@
       "invalid_notify_service": "domain.service 형식이어야 합니다 (예: notify.mobile_app_phone)",
       "schedule_days_required": "하루 이상 선택하세요",
       "schedule_start_end_equal": "시작 시간과 종료 시간은 달라야 합니다",
+      "period_heat_not_below_cool": "난방 온도는 냉방 온도보다 낮아야 합니다.",
       "shadow_same_as_primary": "비교 엔진은 예측 엔진과 달라야 합니다. 다른 엔진을 선택하거나 ‘없음’을 선택하세요.",
       "unknown_engine": "해당 예측 엔진은 사용할 수 없습니다.",
       "github_repo_invalid": "저장소는 owner/repo 형식이어야 합니다 (예: myuser/MyRepo).",
@@ -867,6 +899,8 @@
     "token_status_configured": "설정됨",
     "token_status_not_configured": "설정되지 않음",
     "schedule_add_new": "+ 새 일정 추가",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ 새 시간대 추가",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, 냉방만)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, 난방만)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, {entity}이(가) 켜져 있을 때만)",

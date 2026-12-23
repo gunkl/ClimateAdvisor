@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t} : Heures de pointe : coupe la climatisation, au plus haut {edge}, jusqu’à {end}.",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Heures de pointe : coupe la climatisation, au plus haut {edge}, jusqu’à {end}.",
   "timeline.next_automation.tou_peak_off_start.heat": "Début des heures de pointe : chauffage coupé jusqu’à {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "Début des heures de pointe : climatisation coupée jusqu’à {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "Début des heures de pointe : climatisation coupée jusqu’à {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t} : la période de confort {name} commence, CA maintient la maison entre {floor} et {ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t} : la période de confort {name} se termine, CA revient à la plage de {floor} à {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "La période de confort {name} commence : maintient la maison entre {floor} et {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "La période de confort {name} se termine : revient à la plage de {floor} à {ceiling}.",
+  "timeline.next_automation.comfort_period_start": "Début de la période de confort {name} : {floor} à {ceiling}",
+  "timeline.next_automation.comfort_period_end": "Fin de la période de confort {name} : retour à {floor} à {ceiling}"
 }

@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: पीक समय: {end} तक कूलिंग बंद करता है (अधिकतम {edge})।",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "पीक समय: {end} तक कूलिंग बंद करता है (अधिकतम {edge})।",
   "timeline.next_automation.tou_peak_off_start.heat": "उच्च-दर अवधि शुरू — हीटिंग {temp} तक बंद",
-  "timeline.next_automation.tou_peak_off_start.cool": "उच्च-दर अवधि शुरू — कूलिंग {temp} तक बंद"
+  "timeline.next_automation.tou_peak_off_start.cool": "उच्च-दर अवधि शुरू — कूलिंग {temp} तक बंद",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: आराम अवधि {name} शुरू होती है, CA घर को {floor} और {ceiling} के बीच रखता है।",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: आराम अवधि {name} समाप्त होती है, CA {floor} से {ceiling} पर लौट आता है।",
+  "timeline.step_short.setpoint_change.comfort_period_start": "आराम अवधि {name} शुरू होती है: घर को {floor} और {ceiling} के बीच रखता है।",
+  "timeline.step_short.setpoint_change.comfort_period_end": "आराम अवधि {name} समाप्त होती है: {floor} से {ceiling} पर लौट आता है।",
+  "timeline.next_automation.comfort_period_start": "आराम अवधि {name} शुरू — {floor} से {ceiling}",
+  "timeline.next_automation.comfort_period_end": "आराम अवधि {name} समाप्त — वापस {floor} से {ceiling}"
 }

@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}：ピーク時間帯のため、{end}まで冷房をオフにします（最高{edge}）。",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "ピーク時間帯のため、{end}まで冷房をオフにします（最高{edge}）。",
   "timeline.next_automation.tou_peak_off_start.heat": "高料金時間帯の開始 — {temp}まで暖房オフ",
-  "timeline.next_automation.tou_peak_off_start.cool": "高料金時間帯の開始 — {temp}まで冷房オフ"
+  "timeline.next_automation.tou_peak_off_start.cool": "高料金時間帯の開始 — {temp}まで冷房オフ",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}：快適時間帯「{name}」が始まり、CAが家を{floor}〜{ceiling}に保ちます。",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}：快適時間帯「{name}」が終わり、CAは{floor}〜{ceiling}に戻ります。",
+  "timeline.step_short.setpoint_change.comfort_period_start": "快適時間帯「{name}」が始まり、家を{floor}〜{ceiling}に保ちます。",
+  "timeline.step_short.setpoint_change.comfort_period_end": "快適時間帯「{name}」が終わり、{floor}〜{ceiling}に戻ります。",
+  "timeline.next_automation.comfort_period_start": "快適時間帯「{name}」の開始 — {floor}〜{ceiling}",
+  "timeline.next_automation.comfort_period_end": "快適時間帯「{name}」の終了 — {floor}〜{ceiling}に戻ります"
 }

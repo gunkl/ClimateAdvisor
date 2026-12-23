@@ -127,5 +127,7 @@
   "notify.heat_source_away_off_lifted": "Der Raum hat {limit} überschritten, daher {side, select, cool {kühlt} other {heizt}} {other}, das auf Aus steht, solange niemand zu Hause ist, jetzt, um sie zu halten, bis {source} wieder antwortet.",
   "notify.entity.awake_schedule_entity": "Wachzeitplan",
   "notify.entity_consequence_awake_schedule": "Bis Climate Advisor ihn lesen kann, gelten deine normale Aufstehzeit und Schlafenszeit.",
+  "notify.entity.comfort_period": "Zeitplan der Komfortzeit",
+  "notify.entity_consequence_comfort_period": "Climate Advisor kann nicht erkennen, ob er an ist. Deshalb gelten deine normalen Komforttemperaturen, bis er sich wieder meldet.",
   "notify.entity.heating_output_entity": "Entität „Heizleistung“"
 }

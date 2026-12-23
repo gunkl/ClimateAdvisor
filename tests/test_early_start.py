@@ -8,13 +8,15 @@ from datetime import datetime, timedelta
 import pytest
 from homeassistant.util import dt as dt_util
 
+from custom_components.climate_advisor.const import HEATING_SYSTEM_OPTIONS
 from custom_components.climate_advisor.early_start import (
+    EARLY_FALLBACK_BY_SYSTEM,
     EARLY_FALLBACK_MINUTES,
     EARLY_MAX_MINUTES,
     EarlyTarget,
     resolve_early_start,
 )
-from tests.early_start_plant import Home, simulate, stepper_for
+from tests.early_start_plant import HEATERS, SENSORS, Home, simulate, stepper_for, warm_up_minutes
 
 pytestmark = pytest.mark.tz_sensitive
 
@@ -116,6 +118,29 @@ class TestTheDecision:
         got = simulate(home, outdoor=40.0, learned=False, heating_system=system, **NIGHT)
         assert got.at_time >= 67.0
         assert got.at_time > simulate(home, outdoor=40.0, learned=False, **NIGHT).at_time + 1.0
+
+    def test_every_heating_system_has_its_own_fixed_lead(self):
+        """A new heating system must be simulated and given a lead, not silently get forced air's 45 minutes."""
+        assert set(EARLY_FALLBACK_BY_SYSTEM) == set(HEATING_SYSTEM_OPTIONS)
+        assert all(30 <= m <= EARLY_MAX_MINUTES for m in EARLY_FALLBACK_BY_SYSTEM.values())
+
+    def test_a_single_room_heater_is_mostly_ready_and_never_hours_early(self):
+        """Issue #2009: electric and gas heaters to heavy stoves, warming one room or measured by several rooms."""
+        needed = [
+            warm_up_minutes(heater, sensor, outdoor=out, start=start, goal=67.5, power=power)
+            for heater in HEATERS
+            for sensor in SENSORS
+            for out in (10, 25, 40, 55)
+            for start in (64, 66)
+            for power in (7.5, 10)
+        ]
+        lead = EARLY_FALLBACK_BY_SYSTEM["room_heater"]
+
+        def ready(minutes):
+            return sum(m <= minutes + 15 for m in needed) / len(needed)
+
+        assert ready(lead) > 0.7 > 0.4 > ready(45)
+        assert max(lead - m for m in needed) <= 120
 
     def test_a_weakly_known_rate_never_shortens_the_slow_lead(self):
         weak = {**MODEL, "heating_rate_f_per_hour": 9.0, "confidence_k_passive": "low"}

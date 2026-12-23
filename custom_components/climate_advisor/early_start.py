@@ -12,9 +12,10 @@ fire, a high-cost period), the reason. Rules that live here:
   mass, sun and radiator / underfloor warm-up; else the leak-aware or plain rate; its confidence gate and out-of-reach
   warning), with the time-of-use bank's own bounds: 30 to 240 minutes.
 * **Nothing learned yet** (no rate): a fixed lead, 45 minutes as the time-of-use bank uses, but 120 for radiators and
-  180 for underfloor heating (``EARLY_FALLBACK_BY_SYSTEM``), whose warm-up the 45 minutes do not cover. A rate that is
-  only weakly known gives the plain formula, never the leak or house-model lead; on radiators and underfloor that
-  formula knows nothing of the warm-up, so the fixed lead is its minimum. ``EarlyStart.learning`` and
+  a single room heater and 180 for underfloor heating (``EARLY_FALLBACK_BY_SYSTEM``), whose warm-up the 45 minutes do
+  not cover. A rate that is
+  only weakly known gives the plain formula, never the leak or house-model lead; on those systems
+  that formula knows nothing of the warm-up, so the fixed lead is its minimum. ``EarlyStart.learning`` and
   ``fixed_lead_minutes`` say so, so the household can be told.
 * **The start is planned from where the room will be**, not from where it is: it drifts toward outdoors until then,
   but not past the band held meanwhile.
@@ -31,14 +32,37 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from .const import HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR
+from .const import (
+    HEATING_SYSTEM_FORCED_AIR,
+    HEATING_SYSTEM_RADIATORS,
+    HEATING_SYSTEM_ROOM_HEATER,
+    HEATING_SYSTEM_UNDERFLOOR,
+)
 from .scheduler import TOU_LEAD_BOUNDS
 from .thermal_lead_time import LEAD_MODEL_CONFIDENCES, compute_lead_minutes_from_rate
 
 EARLY_MIN_MINUTES, EARLY_MAX_MINUTES, EARLY_FALLBACK_MINUTES, EARLY_SAFETY_MULTIPLIER = TOU_LEAD_BOUNDS
+MODE_HEAT = "heat"
+MODE_COOL = "cool"
+
 # Simulated homes with nothing learned (3 powers, 2 leaks, 10-55 F outdoors): ready within 15 minutes of the set time
 # in 42 % of radiator homes with 45 minutes against 96 % with 120; underfloor 12 % against 94 % with 180.
-EARLY_FALLBACK_BY_SYSTEM = {HEATING_SYSTEM_RADIATORS: 120.0, HEATING_SYSTEM_UNDERFLOOR: 180.0}
+# A single room heater (electric, gas, pellet and heavy stoves; heater's room or an average of rooms; 2-4 F to gain):
+# 34 % with 45 minutes, 73 % with 120, never more than two hours early; 150 begins to be (10 % of homes).
+EARLY_FALLBACK_BY_SYSTEM = {
+    HEATING_SYSTEM_FORCED_AIR: EARLY_FALLBACK_MINUTES,
+    HEATING_SYSTEM_RADIATORS: 120.0,
+    HEATING_SYSTEM_UNDERFLOOR: 180.0,
+    HEATING_SYSTEM_ROOM_HEATER: 120.0,
+}
+
+
+def _slow_lead(heating_system: str | None, mode: str) -> float | None:
+    """The fixed lead of a heating system that warms up slowly, or None (forced air, unknown, any cooling)."""
+    lead = EARLY_FALLBACK_BY_SYSTEM.get(heating_system or "", EARLY_FALLBACK_MINUTES)
+    return lead if mode == MODE_HEAT and lead > EARLY_FALLBACK_MINUTES else None
+
+
 # A room this close to the edge it must reach (deg F) needs no early start.
 EARLY_MIN_MOVE_F = 0.5
 
@@ -46,9 +70,6 @@ STATE_NONE = "none"  # nothing to do early: the room will be there, or no change
 STATE_PLANNED = "planned"  # will start at ``start_at``
 STATE_RUNNING = "running"
 STATE_BLOCKED = "blocked"  # would run now, but ``blocked`` forbids it
-
-MODE_HEAT = "heat"
-MODE_COOL = "cool"
 
 _RATE_KEYS = {MODE_HEAT: "heating_rate_f_per_hour", MODE_COOL: "cooling_rate_f_per_hour"}
 
@@ -103,11 +124,11 @@ def _drifted(room: float, hours: float, outdoor: float | None, k_passive: float 
 def fixed_lead_minutes(
     thermal_model: Mapping[str, Any] | None, house_stepper: Any, heating_system: str | None, mode: str = MODE_HEAT
 ) -> float | None:
-    """The fixed lead in use (the shortest one, on radiators and underfloor) while this house is not learned well
+    """The fixed lead in use (the shortest one, on a slow heating system) while this house is not learned well
     enough, or None once it is: what Settings and Status tell the household."""
     model = thermal_model or {}
     trusted = model.get("confidence_k_passive", model.get("confidence", "none")) in LEAD_MODEL_CONFIDENCES
-    slow = EARLY_FALLBACK_BY_SYSTEM.get(heating_system or "") if mode == MODE_HEAT else None
+    slow = _slow_lead(heating_system, mode)
     if trusted and house_stepper is not None:
         return None
     if slow is not None:
@@ -162,7 +183,7 @@ def resolve_early_start(
 
     fixed = fixed_lead_minutes(model, house_stepper, heating_system, mode)
     # A weakly known rate says nothing of a radiator's or a floor's warm-up: never start later than the fixed lead.
-    at_least = fixed if fixed is not None and heating_system in EARLY_FALLBACK_BY_SYSTEM and mode == MODE_HEAT else 0.0
+    at_least = fixed if fixed is not None and _slow_lead(heating_system, mode) is not None else 0.0
 
     def _lead(at: datetime) -> float:
         start = _room_at(at)

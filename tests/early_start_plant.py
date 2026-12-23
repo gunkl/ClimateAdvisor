@@ -4,6 +4,7 @@ Climate Advisor's 5-minute check. The model Climate Advisor uses can be wrong by
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -11,6 +12,7 @@ from datetime import datetime, timedelta
 from custom_components.climate_advisor import predictor_emitter, predictor_v4
 from custom_components.climate_advisor.early_start import EarlyStart, EarlyTarget, resolve_early_start
 from custom_components.climate_advisor.prediction_engines import HouseStepper
+from tools.sim_harness.room_heater_sweep import HEATERS, SENSORS
 
 
 @dataclass(frozen=True)
@@ -138,3 +140,25 @@ def simulate(
         now += timedelta(minutes=1)
         minute += 1
     return Result(at_time, ready, starts, run, states)
+
+
+def warm_up_minutes(heater: str, sensor: str, *, outdoor: float, start: float, goal: float, power: float = 7.5) -> int:
+    """Minutes one heater without ducts (Issue #2009) needs to bring the zone from ``start`` to ``goal`` running
+    flat out: the two-room home of ``tools/sim_harness/room_heater_sweep.py`` (same exchange, mass and power), at
+    night. 600 when it never gets there."""
+    tau, share = HEATERS[heater], SENSORS[sensor]
+    keep, dt = math.exp(-1 / 60.0 / tau), 1 / 60.0
+    near = far = start
+    near_mass = far_mass = start + 1.5  # the walls are still a little warmer than the air after the night's cooling
+    body = 0.0
+    for minute in range(600):
+        if share * near + (1 - share) * far >= goal:
+            return minute
+        body = keep * body + (1 - keep) * power
+        d_near = 0.045 * (outdoor - near) + 1.2 * (far - near) + 0.4 * (near_mass - near) + 0.1
+        d_far = 0.045 * (outdoor - far) + 1.2 / 1.5 * (near - far) + 0.4 * (far_mass - far) + 0.1
+        near_mass += 0.08 * (near - near_mass) * dt
+        far_mass += 0.08 * (far - far_mass) * dt
+        near += (d_near + body) * dt
+        far += d_far * dt
+    return 600

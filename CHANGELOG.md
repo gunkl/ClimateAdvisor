@@ -3,10 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.98] — 2026-12-23
+## [1.0.103] — 2026-12-23
 
 ### Developer
 - #1986: Groundwork for linked zones; nothing changes for any zone yet. A room zone linked to a main zone will record that zone's temperature and heating on its chart rows (`near_f`, `near_u`) and learn its own heater apart from the warmth that comes from there (v4 terms `c_n`, `q_n`; `linked_zones.py`). There is no setting to link zones until the next step. An unlinked zone's fit is identical to 1.0.66, 1.0.74 and 1.0.93 on the same history.
+
+## [1.0.100] — 2026-12-23
+
+### Fixed
+- **#2004: The chart ignored a comfort period's cooling temperature in the hours ahead.** On a mild day, its target line could leave out air conditioning planned during a cooler period, or draw it during a warmer one when none would run. It now uses the temperature in force at each hour. Only the chart was wrong; the thermostat was set correctly.
+
+### Developer
+- The display check reads the engine's cooling limit with the comfort period in force, as the engine does. It used the saved temperature, so it reported every cooling period as wrong.
 
 ## [1.0.95] — 2026-12-23
 

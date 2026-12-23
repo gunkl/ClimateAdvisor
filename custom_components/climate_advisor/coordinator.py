@@ -30963,7 +30963,8 @@ def _walk_forward_regime(
 
     comfort_heat_raw = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
     sleep_heat = float(config.get("sleep_heat", comfort_heat_raw))
-    comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+    saved_cool = comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
+    saved_ceiling = ceiling_threshold
     nat_vent_delta = float(config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA))
     hysteresis = float(config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
     fan_mode = str(config.get(CONF_FAN_MODE, FAN_MODE_DISABLED))
@@ -31014,6 +31015,15 @@ def _walk_forward_regime(
             escalated_to_cool = False  # a fresh calendar day gets a fresh evaluation
             outdoor_rise_closed_today = False
             ceiling_breached_today = False
+
+        # Issue #2004: each hour is judged by the temperatures in force in it, as the live guard is. The ceiling moves
+        # with a comfort period, and an hour where it moves gets a fresh evaluation.
+        hour_cool = float(comfort_setting(config, "comfort_cool", DEFAULT_COMFORT_COOL, at=local_dt))
+        comfort_heat_raw = float(comfort_setting(config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=local_dt))
+        if hour_cool != comfort_cool:
+            escalated_to_cool = False
+        comfort_cool = hour_cool
+        ceiling_threshold = None if saved_ceiling is None else saved_ceiling + hour_cool - saved_cool
 
         day_mode = day_modes.get(day, "off")
 

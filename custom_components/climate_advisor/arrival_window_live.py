@@ -470,7 +470,6 @@ class ArrivalWindowLive:
         if self.preparing and not write:
             # Only the times moved: the plan and the cards follow without a cycle, which would send the same temperature
             # to the thermostat again.
-            c._timeline_shadow_run("arrival")  # noqa: SLF001
-            c._push_tou_bank_card_status()  # noqa: SLF001
+            c._refresh_plan_and_cards("arrival")  # noqa: SLF001
             return
         c._spawn(c.async_request_refresh())  # noqa: SLF001

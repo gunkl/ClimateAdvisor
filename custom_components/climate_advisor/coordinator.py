@@ -7910,6 +7910,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return
         self.async_update_listeners()
 
+    def _refresh_plan_and_cards(self, trigger: str) -> None:
+        """Rebuild the plan and the cards after planned times moved (Issue #1981). Display only, no cycle."""
+        self._timeline_shadow_run(trigger)
+        self._push_tou_bank_card_status()
+
     def _apply_outdoor_temp(self, value: float | None, *, record_history: bool) -> None:
         """Propagate a newly-read outdoor temperature to every downstream consumer.
 

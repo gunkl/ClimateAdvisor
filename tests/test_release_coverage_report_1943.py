@@ -7,6 +7,7 @@ This file's name has no "assistant" in it on purpose: a refresh PR that edits it
 
 from __future__ import annotations
 
+import dataclasses
 import json
 
 from custom_components.climate_advisor import assistant_helper as ah
@@ -79,3 +80,17 @@ def test_main_against_the_current_commit(tmp_path):
     assert cov.main(["--base", "HEAD", "--out", str(out)]) == 0
     text = out.read_text(encoding="utf-8")
     assert "HEAD..main" in text and "0 not covered" in text
+
+
+def test_the_report_lists_the_guides_questions_and_those_that_find_something_else(monkeypatch):
+    texts = cov._flatten(json.loads(STRINGS_TEXT), ah.DOMAIN_PREFIX.rstrip("."), {})
+    items = [
+        cov.Item("setting", "x", "guide fireplace (describe_zone: fireplace)"),
+        cov.Item("setting", "y", "guide ai"),
+    ]
+    (line,) = cov.question_lines(items, ah, texts)
+    assert line.startswith("- fireplace: ") and "FINDS SOMETHING ELSE" not in line
+    assert line in cov.report(items, "a", "b", DOC, [line])
+    asks = dataclasses.replace(ah.FEATURE_GUIDES["fireplace"], questions=("play some jazz",))
+    monkeypatch.setitem(ah.FEATURE_GUIDES, "fireplace", asks)
+    assert cov.question_lines(items, ah, texts)[0].endswith("FINDS SOMETHING ELSE: play some jazz")

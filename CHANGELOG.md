@@ -3,13 +3,31 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.99] — 2026-12-23
+## [1.0.103] — 2026-12-23
 
 ### Added
 - **#1985: A thermostat can be completely off while nobody is home.** Under **When away** in Configure > Occupancy, each thermostat has two more choices: **Completely off on vacation** and **Completely off when away or on vacation**. That thermostat is turned off and never started while nobody is home: not past a safe temperature, not as a backup, and not before high-cost hours. **Nothing protects the house then: pipes can freeze in winter, and it can overheat in summer.** You are asked to confirm, and Status says what is left without protection. It ends when someone is home. It is never the default, and the existing choices work as before.
 
 ### Developer
 - #1985: `HOLD_FULL_OFF` has no release limit and is never ignored by a takeover; the families only that thermostat could do are unserved with reason `away_off`. `AutomationEngine._refuse_full_off_start` is the last check before a climate command is sent. Older versions read the new values as Away temperatures. Two new scenarios are pending review.
+
+## [1.0.101] — 2026-12-23
+
+### Changed
+- **#1943: Home Assistant's assistant finds the right help when you ask in your own words.** Questions such as "Can it be warmer in the morning?", "Turn off the heating while we are away" or "Don't heat during peak hours" used to get "no setting or feature matching". They now get the steps for the feature they are about. When it isn't clear, the assistant sees the closest features instead of an error, and something Climate Advisor doesn't do gets no answer made up for it.
+- #1943: The assistant can explain which temperature applies when several features are on, for example a comfort period while you are away. Its explanations of the safe temperatures, comfort periods, the awake schedule, Off while nobody is home, high-cost periods and the backup thermostat are more complete.
+- #1943: "What have I not configured?" now also mentions a schedule for your wake-up times and bedtimes.
+
+### Developer
+- #1943: Every feature guide has at least three example `questions`, and `tests/test_assistant_plain_questions_1943.py` fails when one of them finds another guide first. `assistant_helper.rank_guides` ranks the guides for a plain question; `no_match_answer` replaces the error. `tools/assistant_coverage.py` lists the questions for the release-time assistant job.
+
+## [1.0.100] — 2026-12-23
+
+### Fixed
+- **#2004: The chart ignored a comfort period's cooling temperature in the hours ahead.** On a mild day, its target line could leave out air conditioning planned during a cooler period, or draw it during a warmer one when none would run. It now uses the temperature in force at each hour. Only the chart was wrong; the thermostat was set correctly.
+
+### Developer
+- The display check reads the engine's cooling limit with the comfort period in force, as the engine does. It used the saved temperature, so it reported every cooling period as wrong.
 
 ## [1.0.95] — 2026-12-23
 

@@ -4,7 +4,8 @@ For the release-time assistant refresh (``.github/workflows/docs-refresh.yml``, 
 entities, services, repair notices and setup warnings added between two git revisions, and for each one what covers it
 on the working tree: the feature guide(s) of ``assistant_helper.FEATURE_GUIDES`` (and the ``describe_zone`` fields
 named like that guide, from the field table in ``docs/assistant-helper.md``), the ``check_setup`` coverage list, or an
-exclusion with its reason. "NOT COVERED" marks an item nothing covers. It only reports: the agent judges each item.
+exclusion with its reason; then those guides' example questions. "NOT COVERED" marks an item nothing covers. It only
+reports: the agent judges each item.
 
 Usage (from the repository root):
     python tools/assistant_coverage.py --base v1.0.54 --head v1.0.58 [--out report.md]
@@ -35,7 +36,9 @@ SERVICES = f"{PKG}/services.yaml"
 HELPER_DOC = "docs/assistant-helper.md"
 NOT_COVERED = "NOT COVERED"
 # Field-name words too common to tie a describe_zone field to a guide.
-_GENERIC_WORDS = frozenset({"air", "sensor", "in", "by", "the", "now", "today", "tomorrow", "high", "low", "zone"})
+_GENERIC_WORDS = frozenset(
+    {"air", "sensor", "in", "by", "the", "now", "today", "tomorrow", "high", "low", "zone", "away"}
+)
 
 Reader = Callable[[str], str | None]
 
@@ -141,7 +144,25 @@ def added_items(
     return items
 
 
-def report(items: list[Item], base: str, head: str, doc: str) -> str:
+def question_lines(items: Iterable[Item], ah: ModuleType, texts: Mapping[str, str]) -> list[str]:
+    """For each guide that covers an added item: its example questions, and any that find something else first."""
+    named = " ".join(i.covered_by for i in items)
+    lines = []
+    for gid, guide in ah.FEATURE_GUIDES.items():
+        if not re.search(rf"\bguide {gid}\b", named):
+            continue
+        lost = []
+        for question in guide.questions:
+            found = ah.resolve_query(question, texts)
+            own = found.items[:1] == (gid,) or (found.kind == "setting" and found.items[0] in guide.settings)
+            if not own:
+                lost.append(question)
+        asked = "; ".join(guide.questions) or "NO QUESTIONS"
+        lines.append(f"- {gid}: {asked}" + (f" | FINDS SOMETHING ELSE: {'; '.join(lost)}" if lost else ""))
+    return lines
+
+
+def report(items: list[Item], base: str, head: str, doc: str, questions: Iterable[str] = ()) -> str:
     lines = [f"# Assistant coverage: what {base}..{head} added", ""]
     if not items:
         lines.append("Nothing added: no new setting, entity, service, repair notice or setup warning.")
@@ -149,6 +170,8 @@ def report(items: list[Item], base: str, head: str, doc: str) -> str:
         lines.append(f"- {item.kind} `{item.key}`: {item.covered_by}")
     missing = sum(not i.covered for i in items)
     lines += ["", f"{len(items)} added, {missing} {NOT_COVERED.lower()}."]
+    if questions := list(questions):
+        lines += ["", "Example questions of those guides (would people ask it another way? add it):", *questions]
     lines += ["", "describe_zone fields (docs/assistant-helper.md): " + ", ".join(describe_fields(doc))]
     return "\n".join(lines) + "\n"
 
@@ -197,7 +220,9 @@ def main(argv: list[str] | None = None) -> int:
     head = inventory(head_read(STRINGS), head_read(SERVICES), ah)
     now = inventory(now_read(STRINGS), now_read(SERVICES), ah)
     doc = now_read(HELPER_DOC) or ""
-    text = report(added_items(base, head, now, ah, doc), args.base, args.head or "main", doc)
+    items = added_items(base, head, now, ah, doc)
+    texts = _flatten(json.loads(now_read(STRINGS) or "{}"), ah.DOMAIN_PREFIX.rstrip("."), {})
+    text = report(items, args.base, args.head or "main", doc, question_lines(items, ah, texts))
     if args.out:
         args.out.write_text(text, encoding="utf-8")
     else:

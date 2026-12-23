@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  暖通空调模式：制热至{target}（{reason, select, outdoor_lockout {制冷已锁定} season {仅允许制热} other {无制冷}}）",
   "briefing.tldr.hvac_off_advisory": "  暖通空调模式：关闭（制热和制冷都不可用）",
   "briefing.tldr.hvac_vacation_band": "  暖通空调模式：度假范围{band}",
+  "briefing.tldr.comfort_period": "  舒适时段“{name}”：{band}，{when, select, now {当前开启} until {至 {end}} other {{start} 至 {end}}}",
   "briefing.tldr.occupancy_away": "  在家状态：离家——节能设置已启用",
   "briefing.tldr.occupancy_guest": "  在家状态：访客——保持舒适",
   "briefing.tldr.occupancy_vacation": "  在家状态：度假——度假温度已启用",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "今晚您睡觉时，我会把家降温至{target}，在明天的高温来临前积蓄冷量——这样空调需要启动前，房子能撑得更久。",
   "briefing.warm.windows_open_morning": "窗户已打开，迎接清凉的晨风——穿堂通风可在不开空调的情况下保持舒适。",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {窗户：睡前关上——否则到早上室内会降到约{temp}} other {窗户：睡前关上——否则到早上卧室会降到约{temp}}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {窗户：睡前关上——否则到早上室内会降到约{temp}} other {窗户：睡前关上——否则到早上卧室会降到约{temp}}}",
+  "briefing.with_comfort_periods": "{body}\n\n在上面列出的舒适时段内，我会改为保持该时段的温度。"
 }

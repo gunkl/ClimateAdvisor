@@ -16199,7 +16199,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             adaptive_thermal_active=adaptive_thermal_active,
             occupancy_mode=self._occupancy_mode,
             nat_vent_plan=self._nat_vent_plan,
-            runtime_config=saved_config(self.config),  # Issue #2004: the day's plan; its steps name the periods
+            runtime_config=saved_config(self.config),  # Issue #2004: the normal temperatures; the periods are listed
             # Issue #847/#430: live readings for the WARM/MILD-day comfort_floor
             # sanity check in _warm_day_plan()/_mild_day_plan().
             current_indoor_temp=self._get_indoor_temp(),
@@ -16233,6 +16233,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1876: the bedtime window advice, when it holds as the briefing is written
             bedtime_close_windows_f=self._bedtime_close_windows_f(),
             bedtime_room=self._bedtime_room(),
+            comfort_periods=live_periods(self.config),  # Issue #2004: today's periods, listed with their temperatures
         )
         return generate_briefing(**briefing_kwargs), generate_briefing(**briefing_kwargs, verbosity="tldr_only")
 

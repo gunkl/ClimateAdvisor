@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  空調模式：暖氣 {target}（{reason, select, outdoor_lockout {冷氣已鎖定} season {僅允許暖氣} other {無冷氣}}）",
   "briefing.tldr.hvac_off_advisory": "  空調模式：關閉（暖氣和冷氣都無法使用）",
   "briefing.tldr.hvac_vacation_band": "  空調模式：度假溫度範圍 {band}",
+  "briefing.tldr.comfort_period": "  舒適時段「{name}」：{band}，{when, select, now {目前開啟} until {至 {end}} other {{start} 至 {end}}}",
   "briefing.tldr.occupancy_away": "  在家狀態：離家，節能溫度啟用中",
   "briefing.tldr.occupancy_guest": "  在家狀態：有訪客，維持舒適溫度",
   "briefing.tldr.occupancy_vacation": "  在家狀態：度假，度假溫度啟用中",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "今晚您睡覺時，我會把家裡降溫到 {target}，先讓屋子「蓄冷」，迎接明天的炎熱，這樣冷氣就能晚一點才需要啟動。",
   "briefing.warm.windows_open_morning": "窗戶已打開，迎接早晨的涼爽空氣，靠空氣對流就能保持舒適，不必開冷氣。",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {窗戶：睡前關上——否則到早上室內會降到約{temp}} other {窗戶：睡前關上——否則到早上臥室會降到約{temp}}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {窗戶：睡前關上——否則到早上室內會降到約{temp}} other {窗戶：睡前關上——否則到早上臥室會降到約{temp}}}",
+  "briefing.with_comfort_periods": "{body}\n\n在上面列出的舒適時段內，我會改為保持該時段的溫度。"
 }

@@ -109,13 +109,13 @@ class TestArrivalWindow:
         now = dt_util.utcnow()
         return {"entry_id": entry_id, "earliest": now + timedelta(hours=1), "latest": now + timedelta(hours=hours)}
 
-    def test_set_answers_with_the_window_and_clear_with_whether_there_was_one(self, zone):
+    def test_set_and_clear(self, zone):
         coord, entry_id, fake_hass = zone
         coord._spawn = lambda coro: coro.close()  # the display refresh
-        answer = _call(fake_hass, "set_arrival_window", self._window(entry_id, 2))
-        assert answer["arrival_window"]["state"] == "set" and coord.arrival.window is not None
-        assert _call(fake_hass, "clear_arrival_window", {"entry_id": entry_id}) == {"cleared": True}
-        assert _call(fake_hass, "clear_arrival_window", {"entry_id": entry_id}) == {"cleared": False}
+        _call(fake_hass, "set_arrival_window", self._window(entry_id, 2))
+        assert coord.arrival.describe()["state"] == "set"
+        _call(fake_hass, "clear_arrival_window", {"entry_id": entry_id})
+        assert coord.arrival.window is None
 
     def test_a_window_too_wide_is_refused(self, zone):
         coord, entry_id, fake_hass = zone

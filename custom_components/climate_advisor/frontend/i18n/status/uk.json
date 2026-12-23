@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {охолоджує першою; ця зона чекає, трохи тепліша за свою ціль} other {гріє першою; ця зона чекає, трохи прохолодніша за свою ціль}}",
   "status.hold.linked_standing_in_main": "{zone} не відповідає, тому ця зона опалює весь будинок",
   "status.hold.linked_standing_in_room": "{zone} не відповідає, тому ця кімната гріє себе сама",
-  "status.auto.early_start": "ранній запуск — {mode, select, cool {охолодження} other {опалення}}, щоб досягти {temp} до {time}{learning, select, yes { (поки з фіксованим запасом: цей дім ще недостатньо вивчено)} other {}}"
+  "status.auto.early_start": "ранній запуск — {mode, select, cool {охолодження} other {опалення}}, щоб досягти {temp} до {time}{learning, select, yes { (поки з фіксованим запасом: цей дім ще недостатньо вивчено)} other {}}",
+  "status.auto.tou_high_cost_arrival": "період високого тарифу триває{ends} — звичайні температури, бо хтось повернувся додому"
 }

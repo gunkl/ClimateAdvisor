@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {refroidit d’abord ; cette zone attend, un peu plus chaude que sa cible} other {chauffe d’abord ; cette zone attend, un peu plus fraîche que sa cible}}",
   "status.hold.linked_standing_in_main": "{zone} ne répond pas, donc cette zone chauffe toute la maison",
   "status.hold.linked_standing_in_room": "{zone} ne répond pas, donc cette pièce se chauffe elle-même",
-  "status.auto.early_start": "démarrage en avance — {mode, select, cool {climatisation} other {chauffage}} pour atteindre {temp} à {time}{learning, select, yes { (avance fixe pour l’instant : ce logement n’est pas encore assez bien connu)} other {}}"
+  "status.auto.early_start": "démarrage en avance — {mode, select, cool {climatisation} other {chauffage}} pour atteindre {temp} à {time}{learning, select, yes { (avance fixe pour l’instant : ce logement n’est pas encore assez bien connu)} other {}}",
+  "status.auto.tou_high_cost_arrival": "heures de pointe en cours{ends} — températures habituelles, car quelqu’un est rentré"
 }

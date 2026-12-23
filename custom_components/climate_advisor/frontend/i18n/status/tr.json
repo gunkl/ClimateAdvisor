@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {önce soğutur; bu bölge hedefinden biraz daha sıcak bekler} other {önce ısıtır; bu bölge hedefinden biraz daha serin bekler}}",
   "status.hold.linked_standing_in_main": "{zone} yanıt vermiyor, bu yüzden tüm evi bu bölge ısıtıyor",
   "status.hold.linked_standing_in_room": "{zone} yanıt vermiyor, bu yüzden bu oda kendini ısıtıyor",
-  "status.auto.early_start": "erken başlıyor — {time} saatinde {temp} için {mode, select, cool {soğutma} other {ısıtma}}{learning, select, yes { (şimdilik sabit süre: bu ev henüz yeterince öğrenilmedi)} other {}}"
+  "status.auto.early_start": "erken başlıyor — {time} saatinde {temp} için {mode, select, cool {soğutma} other {ısıtma}}{learning, select, yes { (şimdilik sabit süre: bu ev henüz yeterince öğrenilmedi)} other {}}",
+  "status.auto.tou_high_cost_arrival": "yüksek tarifeli dönem etkin{ends} — biri eve geldiği için her zamanki sıcaklıklar"
 }

@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {kühlt zuerst; diese Zone wartet etwas über ihrer Zieltemperatur} other {heizt zuerst; diese Zone wartet etwas unter ihrer Zieltemperatur}}",
   "status.hold.linked_standing_in_main": "{zone} antwortet nicht, daher heizt diese Zone das ganze Haus",
   "status.hold.linked_standing_in_room": "{zone} antwortet nicht, daher heizt dieser Raum selbst",
-  "status.auto.early_start": "früherer Start — {mode, select, cool {Kühlen} other {Heizen}}, um bis {time} {temp} zu erreichen{learning, select, yes { (vorerst feste Vorlaufzeit: dieses Zuhause ist noch nicht gut genug gelernt)} other {}}"
+  "status.auto.early_start": "früherer Start — {mode, select, cool {Kühlen} other {Heizen}}, um bis {time} {temp} zu erreichen{learning, select, yes { (vorerst feste Vorlaufzeit: dieses Zuhause ist noch nicht gut genug gelernt)} other {}}",
+  "status.auto.tou_high_cost_arrival": "Hochtarifzeitraum aktiv{ends} — übliche Temperaturen, weil jemand nach Hause gekommen ist"
 }

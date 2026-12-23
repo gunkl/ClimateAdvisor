@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {chłodzi pierwsza; ta strefa czeka, nieco cieplejsza od celu} other {grzeje pierwsza; ta strefa czeka, nieco chłodniejsza od celu}}",
   "status.hold.linked_standing_in_main": "{zone} nie odpowiada, więc ta strefa ogrzewa cały dom",
   "status.hold.linked_standing_in_room": "{zone} nie odpowiada, więc ten pokój ogrzewa się sam",
-  "status.auto.early_start": "wcześniejszy start — {mode, select, cool {chłodzenie} other {ogrzewanie}}, aby osiągnąć {temp} do {time}{learning, select, yes { (na razie stałe wyprzedzenie: ten dom nie jest jeszcze dobrze poznany)} other {}}"
+  "status.auto.early_start": "wcześniejszy start — {mode, select, cool {chłodzenie} other {ogrzewanie}}, aby osiągnąć {temp} do {time}{learning, select, yes { (na razie stałe wyprzedzenie: ten dom nie jest jeszcze dobrze poznany)} other {}}",
+  "status.auto.tou_high_cost_arrival": "okres wysokiej taryfy trwa{ends} — zwykłe temperatury, bo ktoś wrócił do domu"
 }

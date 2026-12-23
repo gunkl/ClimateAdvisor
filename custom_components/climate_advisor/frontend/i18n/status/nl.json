@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {koelt eerst; deze zone wacht, iets warmer dan het doel} other {verwarmt eerst; deze zone wacht, iets koeler dan het doel}}",
   "status.hold.linked_standing_in_main": "{zone} reageert niet, dus deze zone verwarmt het hele huis",
   "status.hold.linked_standing_in_room": "{zone} reageert niet, dus deze kamer verwarmt zichzelf",
-  "status.auto.early_start": "eerder gestart — {mode, select, cool {koelen} other {verwarmen}} om {temp} te bereiken om {time}{learning, select, yes { (voorlopig een vaste tijd: dit huis is nog niet goed genoeg geleerd)} other {}}"
+  "status.auto.early_start": "eerder gestart — {mode, select, cool {koelen} other {verwarmen}} om {temp} te bereiken om {time}{learning, select, yes { (voorlopig een vaste tijd: dit huis is nog niet goed genoeg geleerd)} other {}}",
+  "status.auto.tou_high_cost_arrival": "periode met hoog tarief actief{ends} — gewone temperaturen, omdat er iemand is thuisgekomen"
 }

@@ -845,6 +845,9 @@ class TimelineSnapshot:
     # Issue #1505: the nat-vent gate's settings, so the plan simulation runs the fan in a window hour exactly when the
     # live gate would (``decide_nat_vent_gate``); None = the segment's ceiling stands in for the comfort ceiling.
     comfort_cool: float | None = None
+    # Issue #2004: the comfort ceiling in force at an instant (a comfort period's while it applies), which the live fan
+    # reads; None = ``comfort_cool`` at every hour.
+    comfort_cool_at: Callable[[datetime], float] | None = None
     nat_vent_delta: float = DEFAULT_NATURAL_VENT_DELTA
     nat_vent_hysteresis_f: float = NAT_VENT_HYSTERESIS_F
     aggressive_savings: bool = False
@@ -1471,7 +1474,10 @@ def _forecast_at(snap: TimelineSnapshot, at_epoch: float) -> tuple[float | None,
 
 def _segment_band(snap: TimelineSnapshot, seg: Segment) -> tuple[NatVentBand, float]:
     """The segment's band in force through the one ``nat_vent_band`` (its floor, ramps included, its sleep state)."""
-    comfort_cool = snap.comfort_cool if snap.comfort_cool is not None else seg.ceiling
+    if snap.comfort_cool_at is not None:
+        comfort_cool = snap.comfort_cool_at(seg.start)
+    else:
+        comfort_cool = snap.comfort_cool if snap.comfort_cool is not None else seg.ceiling
     band = nat_vent_band(
         comfort_heat_raw=seg.floor,
         comfort_cool=comfort_cool,

@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {تبرّد أولًا؛ تنتظر هذه المنطقة وهي أدفأ قليلًا من هدفها} other {تدفئ أولًا؛ تنتظر هذه المنطقة وهي أبرد قليلًا من هدفها}}",
   "status.hold.linked_standing_in_main": "{zone} لا تستجيب، لذلك تدفئ هذه المنطقة المنزل كله",
   "status.hold.linked_standing_in_room": "{zone} لا تستجيب، لذلك تدفئ هذه الغرفة نفسها",
-  "status.auto.early_start": "بدء مبكر — {mode, select, cool {التبريد} other {التدفئة}} للوصول إلى {temp} بحلول {time}{learning, select, yes { (مدة ثابتة حاليًا: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}"
+  "status.auto.early_start": "بدء مبكر — {mode, select, cool {التبريد} other {التدفئة}} للوصول إلى {temp} بحلول {time}{learning, select, yes { (مدة ثابتة حاليًا: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}",
+  "status.auto.tou_high_cost_arrival": "فترة الذروة نشطة{ends} — درجات الحرارة المعتادة لأن أحدًا عاد إلى المنزل"
 }

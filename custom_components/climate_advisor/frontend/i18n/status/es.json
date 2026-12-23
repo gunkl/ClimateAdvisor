@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {enfría primero; esta zona espera, un poco más cálida que su objetivo} other {calienta primero; esta zona espera, un poco más fría que su objetivo}}",
   "status.hold.linked_standing_in_main": "{zone} no responde, así que esta zona calienta toda la casa",
   "status.hold.linked_standing_in_room": "{zone} no responde, así que esta habitación se calienta sola",
-  "status.auto.early_start": "empezando antes — {mode, select, cool {refrigeración} other {calefacción}} para llegar a {temp} a las {time}{learning, select, yes { (antelación fija por ahora: esta casa aún no se conoce bien)} other {}}"
+  "status.auto.early_start": "empezando antes — {mode, select, cool {refrigeración} other {calefacción}} para llegar a {temp} a las {time}{learning, select, yes { (antelación fija por ahora: esta casa aún no se conoce bien)} other {}}",
+  "status.auto.tou_high_cost_arrival": "periodo de tarifa alta activo{ends} — temperaturas habituales porque alguien ha llegado a casa"
 }

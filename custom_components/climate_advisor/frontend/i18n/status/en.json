@@ -320,5 +320,6 @@
   "status.hold.linked_first": "{zone} {family, select, cool {cools first; this zone waits, a little warmer than its target} other {heats first; this zone waits, a little cooler than its target}}",
   "status.hold.linked_standing_in_main": "{zone} is not responding, so this zone heats the whole house",
   "status.hold.linked_standing_in_room": "{zone} is not responding, so this room heats itself",
-  "status.auto.early_start": "starting early — {mode, select, cool {cooling} other {heating}} to reach {temp} by {time}{learning, select, yes { (a fixed lead for now: this home is not learned well enough yet)} other {}}"
+  "status.auto.early_start": "starting early — {mode, select, cool {cooling} other {heating}} to reach {temp} by {time}{learning, select, yes { (a fixed lead for now: this home is not learned well enough yet)} other {}}",
+  "status.auto.tou_high_cost_arrival": "TOU high-cost period active{ends} — usual temperatures, because someone came home"
 }

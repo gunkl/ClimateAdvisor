@@ -105,7 +105,7 @@ Point Climate Advisor at your ventilator's on/off and fresh-air (bypass) entitie
 
 ### Two thermostats in one zone
 
-Add an extra thermostat to a zone, for example a heat-pump split next to a boiler with radiators. The zone then gets a **Heat source** entity (Main, Second or Both) that you or your automations set, for example by electricity price, when you leave, or by outdoor temperature. Climate Advisor heats and cools with the thermostat you pick, sends each job to a thermostat that can do it, and turns the other one off unless you pick Both. Each thermostat learns how fast it heats and cools your house, so pre-heating and the turn-down before bedtime are timed for the one in use. If the thermostat in use stops responding for longer than the backup takeover delay (2 minutes unless you change it), the other one takes over and you get a notification; a shorter drop changes nothing. Once the first one is back and steady, it gets its job back. The thermostat's fan runs on the forced-air one. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
+Add an extra thermostat to a zone, for example a heat-pump split next to a boiler with radiators. The zone then gets a **Heat source** entity (Main, Second or Both) that you or your automations set, for example by electricity price, when you leave, or by outdoor temperature. Climate Advisor heats and cools with the thermostat you pick, sends each job to a thermostat that can do it, and turns the other one off unless you pick Both. Each thermostat learns how fast it heats and cools your house, so pre-heating and the turn-down before bedtime are timed for the one in use. If the thermostat in use stops responding for longer than the backup takeover delay (2 minutes unless you change it), the other one takes over and you get a notification; a shorter drop changes nothing. You can also have the backup take over only when the room gets too cold or hot, or never short of your safe temperatures. Once the first one is back and steady, it gets its job back. The thermostat's fan runs on the forced-air one. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
 
 ### Fireplace or wood stove
 
@@ -170,10 +170,11 @@ The setup wizard asks for:
 3. Your comfort, away and sleep temperatures for heating and cooling. If a combination would make heating and cooling fight, a warning appears; press Submit again to keep it anyway.
 4. Where indoor and outdoor temperatures come from: the weather service (outdoor only), a sensor, an input number, or the thermostat (indoor only).
 5. Door and window sensors, and your fan, if any.
-6. Optional home/away, vacation and guest toggles.
-7. The zone name, wake time, bedtime and briefing time.
+6. If you already have a zone: whether this one is a room linked to it.
+7. Optional home/away, vacation and guest toggles.
+8. The zone name, wake time, bedtime and briefing time.
 
-Everything can be changed later under **Configure**, which also has rooms, time-of-use schedules, notifications, learning options, day-type thresholds, AI settings and GitHub Integration. Every option is described in [Configuration options](docs/configuration-options.md).
+Everything can be changed later under **Configure**, which also has rooms, time-of-use schedules, comfort periods, linked zones, notifications, learning options, day-type thresholds, AI settings and GitHub Integration. Every option is described in [Configuration options](docs/configuration-options.md).
 
 ### Thermostat requirements
 
@@ -231,7 +232,7 @@ Up to two thermostats per zone. Registers, dampers and radiator valves are never
 
 ## Entities
 
-Each zone creates 22 sensors, 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, linked zones add their order and House heating selectors, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
+Each zone creates 22 sensors (21 in a zone that only cools), 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, linked zones add their order and House heating selectors, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
 
 | Entity | What it shows |
 |---|---|
@@ -253,7 +254,7 @@ Each zone creates 22 sensors, 1 binary sensor, 2 switches, 2 time entities and 8
 | AI Status | AI state and request counts |
 | `<Room> comfort demand`, `<Room> comfort delta` | Per room: needs heat, needs cooling or satisfied, and how far outside the comfort range it is |
 | Automation (switch) | Off means observe-only: no commands are sent, and no notifications except fireplace and safety notices |
-| Wake-up time, Bedtime (time) | The zone's wake-up time and bedtime, the same values as in Settings. Automations, dashboards and voice assistants can set them. See [Wake-up time and Bedtime as entities](docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890) |
+| Wake-up time, Bedtime (time) | The zone's wake-up time and bedtime, the same values as in Settings. Automations, dashboards and voice assistants can set them. With an [Awake Schedule](docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008) they show the coming times and can't be set. See [Wake-up time and Bedtime as entities](docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890) |
 | Comfortable, Away, Sleep and Vacation heating and cooling temperatures (number) | The zone's eight setpoint temperatures, the same values as in Configure. Automations, dashboards and voice assistants can set them; a change applies at once. See [temperatures as entities](docs/configuration-options.md#comfort-away-sleep-and-vacation-temperatures-as-entities-issue-1915) |
 | Heat source (select) | Zones with two thermostats: Main, Second or Both |
 | Heating order, Cooling order, House heating (select) | [Linked zones](docs/configuration-options.md#linked-zones): who goes first in each room, and what heats the house |
@@ -401,7 +402,7 @@ automation:
 
 The **Climate Advisor** panel in the sidebar has four tabs:
 
-- Status: what Climate Advisor will do next and what you can do, one row of cards (the thermostat, which rooms are steering it, outdoor and today, doors and windows, occupancy and comfort), each opening its details with a click, the temperature chart, the Next 24 hours plan, tonight's bedroom advice and the briefing.
+- Status: what Climate Advisor will do next and what you can do, one row of cards (the thermostat, which rooms are steering it, outdoor and today, doors and windows, occupancy and comfort), each opening its details with a click, the temperature chart, the Next 24 hours plan (with Day and Week calendars when you use schedules), tonight's bedroom advice and the briefing.
 - Analysis: comfort and runtime, your rooms, suggestions, what it has learned about your house, AI reports and prediction accuracy.
 - Debug: internal values and an event log, plus diagnostics and log downloads.
 - Settings: a read-only view of the configuration. Changes are made under **Configure**.
@@ -428,7 +429,7 @@ type: custom:climate-advisor-schedule-card
 entry_id: 01JABCDEFGHJKMNPQRSTVWXYZ  # the zone; the card editor fills this in
 ```
 
-The zone needs a comfort period or awake hours that follow a Home Assistant schedule. The same calendar is on the Status tab, in the **Next 24 hours** card.
+The zone needs a comfort period or awake hours that follow a Home Assistant schedule. The same calendar is on the Status tab, in the **What's coming** card.
 
 <img src="docs/screenshots/schedule_card.png" alt="Schedule card on a dashboard: Saturday with a slow morning, a movie night and the nights around them, each with its times and temperatures" width="390">
 

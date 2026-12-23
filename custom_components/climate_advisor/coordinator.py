@@ -15176,7 +15176,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         None on a v3 zone or while the primary is still learning (the leak-aware formula then applies). Never raises."""
         if _zone_source_router(self) is None:
             main = self._neighbour_forecast(dt_util.now())  # Issue #1986: None for a zone without a link
-            return prediction_engines.control_stepper(self, self.config, near=main.at_hour if main else None)
+            if main is None:
+                return prediction_engines.control_stepper(self, self.config)
+            return prediction_engines.control_stepper(self, self.config, near=main.at_hour)
         # Issue #1546 (part 2): the shared house with the planning sources' own gains and after-heat
         try:
             planned = self._planning_gains(prediction_engines.control_state(self, self.config))

@@ -3,13 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.89] — 2026-12-23
+## [1.0.90] — 2026-12-23
 
 ### Added
 - **#2008: Each day can have its own wake-up time and bedtime.** Create a Home Assistant schedule that is on while your household is awake, one block a day from wake-up to bedtime, and pick it as **Awake Schedule** in Configure > Schedule. The night is the gap between two blocks, so later weekends or shift work need no automation. For a bedtime after midnight, continue the block on the next day. A day without a block, and a schedule that cannot be read, use the normal Wake-up Time and Bedtime. While a schedule is in use, the Wake-up time and Bedtime entities show the coming times and cannot be set. Left empty, nothing changes.
 
 ### Fixed
 - **#2008: The help text for Wake-up Time was wrong.** It said Climate Advisor starts warming or cooling before this time. The comfort temperature starts at the wake-up time, as it always has.
+
+- **#2009: New Heating system choice, Single room heater.** For one heater without ducts, such as a gas wall heater, a pellet stove with a thermostat or an electric heater. The Rooms card no longer suggests turning a valve you don't have: it says rooms away from the heater are normally cooler and points to each room's **Target offset**. Blower features are left out, and an air conditioner in the same zone works as before. Climate Advisor learns how the heater's warmth builds up and fades, like it does for radiators. Changing from Radiators keeps what was learned. Homes on another Heating system don't change. A stove you light by hand can't be controlled.
+
+### Developer
+- #2009: `heating_system` value `room_heater` (`EMITTER_HEATING_SYSTEMS`; `VALVE_HEATING_SYSTEMS` is the valve wording's list). In such a zone the Rooms payload's heating `advice` is `cooler_is_normal` / `warmer_is_normal` instead of `open_more` / `close_a_bit`, and they are not ranked in `suggestions`. An older version reads the value as forced air. Model comparison: `tools/sim_harness/room_heater_sweep.py`.
 
 ## [1.0.88] — 2026-12-23
 

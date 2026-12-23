@@ -273,7 +273,12 @@ async def test_heating_system_is_a_core_setting_that_defaults_to_forced_air_and_
     shown = _shown_values(result)
     assert shown["heating_system"] == "forced_air"
     field = next(k for k in result["data_schema"].schema if str(k) == "heating_system")
-    assert set(result["data_schema"].schema[field].config["options"]) == {"forced_air", "radiators", "underfloor"}
+    assert set(result["data_schema"].schema[field].config["options"]) == {
+        "forced_air",
+        "radiators",
+        "underfloor",
+        "room_heater",
+    }
     with pytest.raises(vol.Invalid):
         result["data_schema"]({**shown, "heating_system": "steam"})
 

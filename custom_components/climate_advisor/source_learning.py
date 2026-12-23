@@ -61,7 +61,7 @@ GAPS_MAX = 1000
 #: constants, i.e. until about 5 % of the heat it stored is left. The time constant is that source's own learned one
 #: (its radiator / underfloor model, ``tau_e``), else the model's prior for the system.
 AFTER_HEAT_TAUS = 3.0
-AFTER_HEAT_DEFAULT_TAU_H: dict[str, float] = {"radiators": 1.0, "underfloor": 3.0}
+AFTER_HEAT_DEFAULT_TAU_H: dict[str, float] = {"radiators": 1.0, "underfloor": 3.0, "room_heater": 0.5}
 AFTER_HEAT_MIN_S = 3600.0
 AFTER_HEAT_MAX_S = 12 * 3600.0
 

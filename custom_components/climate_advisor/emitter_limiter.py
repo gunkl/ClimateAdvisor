@@ -76,12 +76,12 @@ EVENT_ENDED = "overshoot_limit_ended"
 
 
 def run_minimums(heating_system: str | None) -> tuple[float, float]:
-    """``(min_run_min, min_off_min)`` for the zone's heating system (radiators 10/10, underfloor 15/20)."""
+    """``(min_run_min, min_off_min)`` for the zone's heating system (radiators, room heater 10/10; underfloor 15/20)."""
     return _RUN_MINIMUMS.get(str(heating_system or ""), _RUN_MINIMUMS["radiators"])
 
 
 def early_stop_cap_minutes(heating_system: str | None) -> float:
-    """The longest bedtime early stop (radiators 90 min, underfloor 60 min)."""
+    """The longest bedtime early stop (radiators and room heaters 90 min, underfloor 60 min)."""
     return _EARLY_STOP_CAP_MIN.get(str(heating_system or ""), _EARLY_STOP_CAP_MIN["radiators"])
 
 

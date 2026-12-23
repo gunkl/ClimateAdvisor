@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.89"
+VERSION = "1.0.90"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -344,9 +344,20 @@ CONF_HEATING_SYSTEM = "heating_system"
 HEATING_SYSTEM_FORCED_AIR = "forced_air"
 HEATING_SYSTEM_RADIATORS = "radiators"
 HEATING_SYSTEM_UNDERFLOOR = "underfloor"
-HEATING_SYSTEM_OPTIONS = (HEATING_SYSTEM_FORCED_AIR, HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
+# Issue #2009: one heater without ducts (gas wall heater, pellet stove with a thermostat, electric heater). It warms its
+# own room first; learns the radiator / underfloor model like radiators do (its warmth also builds up and fades), but
+# has no valve or register to advise on.
+HEATING_SYSTEM_ROOM_HEATER = "room_heater"
+HEATING_SYSTEM_OPTIONS = (
+    HEATING_SYSTEM_FORCED_AIR,
+    HEATING_SYSTEM_RADIATORS,
+    HEATING_SYSTEM_UNDERFLOOR,
+    HEATING_SYSTEM_ROOM_HEATER,
+)
 DEFAULT_HEATING_SYSTEM = HEATING_SYSTEM_FORCED_AIR
-EMITTER_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
+EMITTER_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR, HEATING_SYSTEM_ROOM_HEATER)
+# The heating with a valve per room: the Rooms advice says "valve" (a register otherwise; neither for a room heater).
+VALVE_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
 # Issue #1987 (alpha): an optional entity giving the main thermostat's real heating output, 0-100, for a boiler or heat
 # pump that modulates. Read only; the nightly fits count heating time by it (``heating_output.py``).
 CONF_HEATING_OUTPUT_ENTITY = "heating_output_entity"
@@ -1274,6 +1285,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             " underfloor heating, Climate Advisor starts learning a model of how slowly your heat reaches the"
             " room, in the background, and shows how well it predicts on the Debug tab. You can then choose it as the"
             " prediction engine; until you do, nothing changes in how the house is controlled."
+            " Single room heater is for one heater without ducts, such as a gas wall heater, a pellet stove with a"
+            " thermostat or an electric heater; Climate Advisor learns it the same way."
         ),
         "category": "core",
         "default": DEFAULT_HEATING_SYSTEM,
@@ -1928,7 +1941,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             " guard, the window-close time and setback depth, and it is the main line on the Status chart and the"
             " Next 24 hours plan. While it is still learning, those decisions use their default behaviour (never the"
             " other engine) and the chart shows the schedule estimate. The Radiator / underfloor model appears here"
-            " once Heating system (under Equipment) is set to radiators or underfloor."
+            " once Heating system (under Equipment) is set to radiators or underfloor. The same goes for a"
+            " single room heater."
         ),
         "category": "advanced",
         "default": DEFAULT_PRIMARY_ENGINE,
@@ -1939,7 +1953,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "An optional second engine drawn as a comparison line next to the main prediction. It must differ from"
             " the prediction engine. Only the prediction engine and the comparison engine run; any other engine is"
             " switched off. The Radiator / underfloor model appears here once Heating system (under Equipment) is set"
-            " to radiators or underfloor."
+            " to radiators or underfloor. The same goes for a single room heater."
         ),
         "category": "advanced",
         "default": DEFAULT_SHADOW_ENGINE,
@@ -2123,7 +2137,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "minutes for radiators, 60 for underfloor), never when the room would fall more than one degree under your "
             "temperature first. Target Temperature, Heat Threshold and the heating group demand show the lowered "
             "value while it acts, also with automation off, so your own automations can follow it. Needs Heating "
-            "system set to radiators or underfloor."
+            "system set to radiators or underfloor. The same goes for a single room heater."
         ),
         "category": "advanced",
     },

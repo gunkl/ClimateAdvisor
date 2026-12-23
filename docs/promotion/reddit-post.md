@@ -14,12 +14,14 @@ Built a custom integration over the past several months that automates HVAC base
 **Highlights:**
 
 - Classifies each day (hot/warm/mild/cool/cold) from the forecast and picks a strategy — pre-cool before a hot day, natural ventilation on mild days, pre-heat before a cold snap
-- Occupancy-aware setbacks (home/away/vacation/guest)
+- Occupancy-aware setbacks (home/away/vacation/guest), or heating off while nobody is home, never past the temperatures you call safe
+- Follows your week: comfort periods and a different wake-up and bedtime each day from your Home Assistant schedules, shown as a calendar. Say when you'll be back and it warms or cools the empty house ahead of time
+- Time-of-use: pre-heats or pre-cools before high-cost hours, then lowers or turns off heating and cooling during them
 - Whole-house fan + HVAC fan-only ventilation support, with an economizer strategy (AC for the initial cool-down, free ventilation to maintain)
 - Physics-based thermal model built from your actual HVAC/ventilation/solar behavior via regression — gets more accurate the longer it runs, works even without HVAC cycles (passive decay observations alone can seed it)
 - Room balancing: per-room targets, the rooms that matter steer the thermostat, and advice on which register to adjust
 - Radiators and underfloor heating: learns how long the stored heat keeps warming the room after the boiler stops
-- Fireplace/wood stove, ERV/HRV and two-thermostat zones supported
+- Single room heaters, fireplace/wood stove, ERV/HRV, two-thermostat zones and rooms with their own mini-split linked to the main zone
 - Daily briefing explaining *why*, not just what — plus a dashboard with prediction-vs-actual charts
 - Ask Home Assistant's assistant about it: today's plan, why the heat is off, how to set up a feature
 - Optional "AI Investigator" that writes reports through whichever AI provider you already use in Home Assistant

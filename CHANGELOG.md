@@ -9,9 +9,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 - **#2004: See your week on the Status tab.** When a zone uses a Home Assistant schedule for its comfort periods or its awake hours, the **Next 24 hours** card gets **Day** and **Week** views: when each comfort period applies, its temperatures, and each night. Hover, tap or tab to a block for the details, including what comes first when two overlap. It is read-only; the times are edited in Home Assistant.
 - **#2004: The same calendar as a card for any dashboard.** Choose **Add card**, then **Climate Advisor schedule**, and pick the zone. Nothing to install.
 - **#2004: `climate_advisor.get_schedule_week`** returns the calendar for scripts and templates. Read-only.
+- **#2004, #2008: Start early.** Each schedule can now have the house ready at its set time instead of starting then. Turn on **Start Early for Wake-up** for your Awake Schedule, or **Start early** on a comfort period that uses a Schedule helper. Climate Advisor works out how far ahead to start from the room, the forecast and what it has learned; until it knows your home well enough it uses a fixed time (45 minutes, or 2 to 3 hours for heating with radiators, a room heater or underfloor) and says so. It never starts early while you are away, while your own thermostat change holds, with a window open, or during a high-cost period set to Lower or Off. Off by default: nothing changes until you turn it on.
 
 ### Developer
 - #2004: `schedule_week.zone_schedule_week` builds the calendar once, for `settings_extra` (`schedule_week`, which replaces the unused `comfort_period_week`) and for the service. `ca_week_view.js` draws it on the Status tab and in the card; both dashboard cards share one base class in `ca_rooms_card.js`.
+- `early_start.py` (pure) and `early_start_live.EarlyStartLive` (`coordinator.early`). The simulator can run Schedule helpers (`sim_schedules`). Four new golden scenarios, signed with the owner's approval of 2026-12-23.
 
 ## [1.0.91] — 2026-12-23
 

@@ -48,6 +48,8 @@
     "door_window_lifecycle.py": 100.0,
     "door_window_open_response.py": 100.0,
     "door_window_pause_entry.py": 100.0,
+    "early_start.py": 98.0,
+    "early_start_live.py": 97.0,
     "economizer_fsm.py": 100.0,
     "economizer_gate.py": 100.0,
     "economizer_lifecycle.py": 100.0,

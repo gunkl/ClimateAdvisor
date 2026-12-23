@@ -29,6 +29,7 @@ from custom_components.climate_advisor.automation import (  # noqa: E402
     resolve_active_band,
 )
 from custom_components.climate_advisor.comfort_periods import (  # noqa: E402
+    EARLY_KEY,
     LIVE_KEY,
     LivePeriods,
     active_period,
@@ -242,6 +243,24 @@ class TestEditor:
         _, captured = _flow({}, "add_new", narrow, narrow)
         assert captured["data"]["comfort_periods"][0]["heat"] == 74.0
 
+    def test_start_early_needs_a_schedule_helper_and_is_saved_only_when_asked_for(self):
+        _, captured = _flow({}, "add_new", _fields())
+        assert "start_early" not in captured["data"]["comfort_periods"][0]
+        early = _fields(period_start_early=True)
+        result, captured = _flow({}, "add_new", {**early, "period_entity": "input_boolean.office"})
+        assert (
+            result["errors"] == {"period_start_early": "period_start_early_needs_schedule"} and "data" not in captured
+        )
+        _, captured = _flow({}, "add_new", early)
+        (saved,) = captured["data"]["comfort_periods"]
+        assert saved["start_early"] is True
+        stored = {"comfort_periods": [saved]}
+        form, _ = _flow(stored, saved["id"])
+        shown = {str(k): k.default() if callable(k.default) else k.default for k in form["data_schema"].schema}
+        assert shown["period_start_early"] is True
+        _, captured = _flow(stored, saved["id"], _fields(period_start_early=False))
+        assert captured["data"]["comfort_periods"][0]["start_early"] is False
+
     def test_no_sixth_period(self):
         five = [{**MORNING, "id": str(i)} for i in range(5)]
         _, captured = _flow({"comfort_periods": five}, "add_new", _fields())
@@ -269,6 +288,7 @@ def test_settings_tab_assistant_and_diagnostics():
         "heat": 22.0,
         "cool": 25.0,
         "unit": "°C",
+        "start_early": False,
     }
     assert len(extra["schedule_week"]["days"]) == 7
     assert build_settings_extra({})["comfort_periods"] == [] and build_settings_extra({})["schedule_week"] is None
@@ -278,8 +298,8 @@ def test_settings_tab_assistant_and_diagnostics():
     assert ah.current_fields("period_position", config)["current_value"] == {"Morning": 1, "Office": 2}
     assert "none" in ah.current_fields("period_name", {})["current_value_note"]
 
-    shared = _config_for_diagnostics({**config, LIVE_KEY: live})
-    assert LIVE_KEY not in shared
+    shared = _config_for_diagnostics({**config, LIVE_KEY: live, EARLY_KEY: object()})
+    assert LIVE_KEY not in shared and EARLY_KEY not in shared
     assert [(p["name"], p["entity"]) for p in shared["comfort_periods"]] == [
         ("period_1", "schedule.period_1"),
         ("period_2", "input_boolean.period_2"),

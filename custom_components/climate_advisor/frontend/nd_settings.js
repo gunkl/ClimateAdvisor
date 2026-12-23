@@ -15,7 +15,7 @@
   function numText(v) { return CAI18N.fmt.number(Number(v), { maximumFractionDigits: 6, useGrouping: false }); }
 
   var G = [
-    ['comfort', ['comfort_heat', 'comfort_cool', 'sleep_heat', 'sleep_cool', 'setback_heat', 'setback_cool', 'safety_heat', 'safety_cool', 'wake_time', 'sleep_time', 'awake_schedule_entity', 'cool_lockout_outdoor_temp', 'heat_lockout_outdoor_temp', 'hvac_season']],
+    ['comfort', ['comfort_heat', 'comfort_cool', 'sleep_heat', 'sleep_cool', 'setback_heat', 'setback_cool', 'safety_heat', 'safety_cool', 'wake_time', 'sleep_time', 'awake_schedule_entity', 'awake_start_early', 'cool_lockout_outdoor_temp', 'heat_lockout_outdoor_temp', 'hvac_season']],
     ['equipment', ['climate_entity', 'weather_entity', 'temp_unit', 'heating_system', 'heating_output_entity', 'second_climate_entity', 'second_heating_system', 'heat_source', 'backup_takeover_delay_seconds', 'backup_takeover', 'backup_takeover_margin_f', 'fan_mode', 'fan_entity', 'fan_remote_entity', 'fan_state_entity', 'fan_state_feedback', 'hvac_fan_restrict_mode', 'fan_min_runtime_per_hour', 'nat_vent_soft_start_enabled', 'humid_air_guard_enabled', 'humid_air_guard_ceiling_f', 'outdoor_air_block_entity', 'ventilation_entity', 'ventilation_outdoor_air_entity', 'ventilation_level_entity']],
     ['sensors', ['indoor_temp_source', 'main_sensor_location', 'second_main_sensor_location', 'outdoor_temp_source', 'thermostat_companion_sensor', 'thermostat_recalibration_guard', 'sleep_indoor_temp_entity', 'indoor_humidity_entity', 'sleep_indoor_humidity_entity', 'outdoor_humidity_entity', 'door_window_sensors', 'sensor_polarity_inverted', 'fireplace_entity', 'fireplace_room_sensor', 'fireplace_off_when_away', 'fireplace_blower_circulation', 'fireplace_heat_hold']],
     // Issue #1911: the zone's room settings, followed in the same card by each room's own settings (renderRooms)
@@ -114,6 +114,7 @@
           return '<div style="border-top:1px solid var(--rule);padding:6px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>' + esc(labelOf(s)) +
             (def ? ' <span class="badge changed">' + esc(T('badge_changed')) + '</span>' : '') + '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(fmt(s)) + '</bdi></span></div>' +
             (def ? '<div class="sub" style="text-align:end">' + esc(def) + '</div>' : '') +
+            (s.key === 'awake_start_early' && s.value ? learningHint() : '') +
             (engNote ? '<div class="sub" style="text-align:end">' + esc(engNote) + '</div>' : '') +
             (showDesc && descOf(s) ? '<div class="sub" style="margin-top:2px;line-height:1.4">' + esc(descOf(s)) + '</div>' : '') + '</div>';
         }).join('') +
@@ -206,13 +207,19 @@
     }).join('') + '</tbody></table></div>' : '<div class="empty">' + esc(T('tou.none')) + '</div>';
   }
 
+  // "Start early" with a home that is not learned well enough yet: which fixed lead it uses until then.
+  function learningHint() {
+    var m = X && X.start_early_fixed_minutes;
+    return m ? '<div class="sub">' + esc(T('start_early.learning', { minutes: m })) + '</div>' : '';
+  }
+
   // Issue #2004: comfort periods in priority order, temperatures already in the zone's unit. Hidden without any.
   function renderPeriods() {
     var list = (X && X.comfort_periods) || [];
     $('set-periods').hidden = !list.length;
-    $('set-periods-body').innerHTML = '<div class="scroll-x"><table><thead><tr><th>' + [T('tou.name'), T('periods.entity'), T('periods.heat'), T('periods.cool')].map(esc).join('</th><th>') + '</th></tr></thead><tbody>' + list.map(function (p) {
-      return '<tr><td><bdi>' + esc(p.name || T('tou.unnamed')) + '</bdi></td><td><bdi>' + esc(p.entity) + '</bdi></td><td class="num">' + esc(withUnit(p.heat, p.unit)) + '</td><td class="num">' + esc(withUnit(p.cool, p.unit)) + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
+    $('set-periods-body').innerHTML = '<div class="scroll-x"><table><thead><tr><th>' + [T('tou.name'), T('periods.entity'), T('periods.heat'), T('periods.cool'), T('periods.start_early')].map(esc).join('</th><th>') + '</th></tr></thead><tbody>' + list.map(function (p) {
+      return '<tr><td><bdi>' + esc(p.name || T('tou.unnamed')) + '</bdi></td><td><bdi>' + esc(p.entity) + '</bdi></td><td class="num">' + esc(withUnit(p.heat, p.unit)) + '</td><td class="num">' + esc(withUnit(p.cool, p.unit)) + '</td><td>' + esc(T(p.start_early ? 'value.on' : 'value.off')) + '</td></tr>';
+    }).join('') + '</tbody></table></div>' + (list.some(function (p) { return p.start_early; }) ? learningHint() : '');
   }
 
   var AI_STATUS = { active: 1, disabled: 1, circuit_open: 1, inactive: 1, error: 1 };

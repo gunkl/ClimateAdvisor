@@ -1,0 +1,202 @@
+{
+  "name": "comfort_period_starts_early_not_while_away_2004",
+  "description": "Issue #2004: the same comfort period with Start early on, but everyone leaves at 08:30 and comes back at 11:00. Nothing starts early in an empty house: the Away temperature holds, and the period applies when they return.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "manual_grace_seconds": 1800,
+    "comfort_periods": [
+      {
+        "id": "office",
+        "name": "Home office",
+        "entity": "schedule.home_office",
+        "heat": 71.0,
+        "cool": 76.0,
+        "start_early": true
+      }
+    ],
+    "sim_schedules": {
+      "schedule.home_office": {
+        "monday": [],
+        "tuesday": [
+          {
+            "from": "10:00:00",
+            "to": "12:00:00"
+          }
+        ],
+        "wednesday": [],
+        "thursday": [],
+        "friday": [],
+        "saturday": [],
+        "sunday": []
+      }
+    }
+  },
+  "thermal_model": {
+    "confidence": "none",
+    "confidence_k_passive": "none"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:30:00",
+      "type": "occupancy_change",
+      "mode": "away"
+    },
+    {
+      "time": "2026-01-13T09:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:00:00",
+      "type": "external_entity_state_change",
+      "entity": "schedule.home_office",
+      "state": "on",
+      "note": "The schedule's block starts."
+    },
+    {
+      "time": "2026-01-13T10:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:00:00",
+      "type": "occupancy_change",
+      "mode": "home"
+    },
+    {
+      "time": "2026-01-13T11:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "external_entity_state_change",
+      "entity": "schedule.home_office",
+      "state": "off",
+      "note": "The schedule's block ends."
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T08:20:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Home: the comfort temperature."
+    },
+    {
+      "at": "2026-01-13T09:20:00",
+      "expect": "commanded_setpoint_at",
+      "value": 60.0,
+      "reason": "Away: nothing starts early in an empty house."
+    },
+    {
+      "at": "2026-01-13T10:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 60.0,
+      "reason": "The period does not apply while away either."
+    },
+    {
+      "at": "2026-01-13T11:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 71.0,
+      "reason": "Back home during the period: its temperature."
+    },
+    {
+      "at": "2026-01-13T12:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "The period ends at its set time."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Start early never heats an empty house",
+    "observed_behavior": "60 F while away, 71 F on return.",
+    "expected_behavior": "Occupant view: no energy is spent warming the office for nobody.",
+    "effectiveness": "Fails if an early start runs while the household is away.",
+    "alignment": "docs/configuration-options.md (Start early).",
+    "user_outcome": "If this regressed, an empty house would be heated for the schedule."
+  },
+  "source": "synthetic: Issue #2004",
+  "issue": 2004
+}

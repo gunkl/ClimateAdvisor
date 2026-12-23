@@ -400,6 +400,7 @@ PERIOD_FIELD_VALUES: Final[dict[str, Callable[[comfort_periods.ComfortPeriod, in
     "period_entity": lambda p, _place: p.entity,
     "period_heat": lambda p, _place: p.heat,
     "period_cool": lambda p, _place: p.cool,
+    "period_start_early": lambda p, _place: p.start_early,
     "period_position": lambda _p, place: place,
 }
 _PERIOD_TEMP_KEYS: Final = frozenset({"period_heat", "period_cool"})
@@ -698,7 +699,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "A Schedule helper (Settings > Devices & Services > Helpers) that is on while the household is awake: one "
             "block a day from wake-up to bedtime. For a bedtime after midnight, continue the block on the next day.",
         ),
-        steps=(GuideStep(("awake_schedule_entity",)),),
+        steps=(
+            GuideStep(("awake_schedule_entity",)),
+            GuideStep(("awake_start_early",), "Optional: have the house comfortable by the wake-up time."),
+        ),
         doc="docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008",
         aliases=("awake schedule", "weekend", "weekly schedule", "schedule helper", "shift work", "sleep in"),
         entities=("time.wake_time", "time.sleep_time"),
@@ -1071,6 +1075,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("period_name", "period_entity", "period_heat", "period_cool"),
                 "Add a period (Comfort periods > Add), up to 5, with the temperatures to use while its schedule is on.",
             ),
+            GuideStep(("period_start_early",), "Optional: be at these temperatures when the period starts."),
             GuideStep(("period_position",), "Optional: when two are on, the first in the list applies."),
         ),
         doc="docs/configuration-options.md#comfort-periods",
@@ -1611,6 +1616,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "room_sleep_duplicate": _BLOCKS_SAVE,
     "rooms_max_reached": _BLOCKS_SAVE,
     "period_heat_not_below_cool": _BLOCKS_SAVE,
+    "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,

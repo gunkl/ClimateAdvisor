@@ -72,7 +72,7 @@ def setback_band(band: list[dict], hours: SetbackHours, plain: Callable[[], list
         hold = hours.hold_now if in_force else hours.hold_at(at)
         held = hold is not None and hold.any
         # A planned pre-heat / pre-cool hour keeps its target, unless the zone is off while away (it never banks).
-        away_off = held and HOLD_AWAY_OFF in hold.reasons
+        away_off = hold is not None and held and HOLD_AWAY_OFF in hold.reasons
         banked = not in_force and not away_off and _within(hours.bank_start, ts, hours.bank_end)
         widen = hours.expansion_f if _within(hours.widen_start, at, hours.widen_end) else 0.0
         if banked or not (held or widen):

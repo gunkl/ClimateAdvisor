@@ -31,6 +31,10 @@ from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor import operation_timeline as ot  # noqa: E402
 from custom_components.climate_advisor import room_balance as rb  # noqa: E402
 from custom_components.climate_advisor import timeline_surfaces as tsurf  # noqa: E402
+from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY  # noqa: E402
+from custom_components.climate_advisor.comfort_periods import LivePeriods, stored_periods  # noqa: E402
+from custom_components.climate_advisor.schedule_week import build_schedule_week  # noqa: E402
+from custom_components.climate_advisor.week_schedule import WEEKDAYS, week_from_response  # noqa: E402
 
 # ------------------------------------------------------------------------------------------------ the past week
 # This block is the Rooms screenshot's simulation, unchanged (same seed, same random draws in the same order), so the
@@ -999,13 +1003,51 @@ def investigation_reports():
     return [week, older]
 
 
+def _weekly(**days):
+    """A Home Assistant schedule helper's week: ``mon=("09:00", "16:00")``, one block a day."""
+    blocks = {name[:3]: [] for name in WEEKDAYS} | {d: [{"from": a, "to": b}] for d, (a, b) in days.items()}
+    return week_from_response({name: blocks[name[:3]] for name in WEEKDAYS})
+
+
+def schedule_week():
+    """The calendar, from the real builder. No period falls inside the charts (Monday 4 PM to Friday 4 PM), whose
+    comfort range is the normal one, and the awake hours on those days are the ones the charts use."""
+    weekday, friday = (6 * 3600 + 1800, 22 * 3600), (6 * 3600 + 1800, 23 * 3600 + 1800)
+    saturday, sunday = (8 * 3600, 23 * 3600 + 1800), (8 * 3600, 22 * 3600)
+    awake = ((weekday,),) * 4 + ((friday,), (saturday,), (sunday,))  # Monday first, seconds after midnight
+    weeks = {
+        "schedule.movie_night": _weekly(fri=("19:00", "23:00"), sat=("20:00", "23:00")),
+        "schedule.weekend_morning": _weekly(sat=("08:00", "11:00"), sun=("08:00", "11:00")),
+        "schedule.home_office": _weekly(mon=("09:00", "16:00")),
+    }
+    periods = [
+        {"id": "movie", "name": "Movie night", "entity": "schedule.movie_night", "heat": 71.0, "cool": 74.0},
+        {"id": "weekend", "name": "Weekend morning", "entity": "schedule.weekend_morning", "heat": 70.0, "cool": 75.0},
+        {"id": "office", "name": "Home office", "entity": "schedule.home_office", "heat": 70.0, "cool": 75.0},
+    ]
+    live = LivePeriods(
+        stored_periods({"comfort_periods": periods}),
+        clock=lambda: NOW_L,
+        on=dict.fromkeys(weeks, False),
+        weeks=weeks,
+    )
+    config = {"temp_unit": UNIT, "comfort_heat": 68.0, "comfort_cool": 74.0, "sleep_heat": 65.0, "sleep_cool": 74.0}
+    return build_schedule_week({**config, AWAKE_WEEK_KEY: awake}, live, NOW_L)
+
+
 def main(out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     answers = {
         "zones": {"zones": [{"entry_id": ZONE, "title": "Main floor"}], "zone_count": 1, "version": VERSION},
         "status": status(),
-        "settings_extra": {"changed": {}, "schedules": [], "github": {"configured": False}, "reload_needed": False},
+        "settings_extra": {
+            "changed": {},
+            "schedules": [],
+            "github": {"configured": False},
+            "reload_needed": False,
+            "schedule_week": schedule_week(),
+        },
         "timeline": timeline,
         "night_strategy": night_strategy(),
         "briefing": {

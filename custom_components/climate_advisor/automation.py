@@ -13,7 +13,7 @@ import logging
 import math
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dt_time
 from enum import Enum
@@ -1071,6 +1071,11 @@ class ComfortBand:
     # (``clamp_band_to_safety``); the context label is unchanged.
     floor_at_safety: bool = False
     ceiling_at_safety: bool = False
+    # Issue #1943: the night (sleep) range is what this band holds, as it is or moved by the overnight pre-cool, a
+    # "Lower" high-cost period or a fire that only pauses cooling. False when something else took its place (an early
+    # start, an edge held at a safe temperature, the fire hold's Away range). ``context`` alone cannot say it: a Lower
+    # period relabels the band. Display only, so two bands with the same edges stay equal.
+    night: bool = field(default=False, compare=False)
 
 
 def clamp_band_to_safety(band: ComfortBand, config: Mapping[str, Any]) -> ComfortBand:
@@ -1478,7 +1483,14 @@ def select_comfort_band(
         has_tou=_yn_flag(tou_expansion_f),
         tou=f"{display_delta(tou_expansion_f, _unit, 1):.1f}" if tou_expansion_f else "",
     )
-    band = ComfortBand(floor=floor, ceiling=ceiling, active=active, reason=reason, context=context)
+    band = ComfortBand(
+        floor=floor,
+        ceiling=ceiling,
+        active=active,
+        reason=reason,
+        context=context,
+        night=context == BAND_CONTEXT_SLEEP,
+    )
     if tou_peak.adjusts:
         # Issue #1984 (part B): a "Lower" high-cost period, after the widening (Away / Vacation are left as widened).
         band = apply_tou_peak(
@@ -16588,6 +16600,7 @@ class AutomationEngine:
             active="ceiling",
             reason=_R("reason_pre_cool_banking", target=self._tp(pre_cool_target, 0)),
             context=BAND_CONTEXT_SLEEP,  # Issue #1371: a night band; keeps #1345 readers on a known context
+            night=True,
         )
 
         _pre_cool_result = await self._apply_comfort_band(

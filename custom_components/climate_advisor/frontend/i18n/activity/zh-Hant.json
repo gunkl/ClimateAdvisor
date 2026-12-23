@@ -615,10 +615,18 @@
   "activity.heat_source_hold_back": "{source} 已恢復回應，重新承擔其工作",
   "activity.heat_source_hold_lifted": "{other} 在保持狀態下仍已啟動{why, select, low {（室溫 {room}，低於 {limit}）} high {（室溫 {room}，高於 {limit}）} other {}}",
   "activity.occupancy_setback_sources_off": "{label}；{sources, select, main {主溫控器} second {附加溫控器} other {兩台溫控器}}關閉",
+  "activity.occupancy_setback_full_off": "{label}；{sources, select, main {主溫控器} second {附加溫控器} other {兩台溫控器}}完全關閉",
   "activity.occupancy_setback_safety_hold": "{band}，維持在安全溫度",
   "activity.reason_band_safety_hold": "安全溫度範圍 [{floor}/{ceiling}]（家中無人，啟用={active}）",
   "activity.reason_tou_peak_lower": "高價時段：{mode, select, cool {冷氣調高} other {暖氣調低}} {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "高價時段：{mode, select, cool {冷氣關閉} other {暖氣關閉}}，直到安全溫度 [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "高價時段：室溫已到{mode, select, cool {最高安全溫度 {limit}，此後由溫控器冷卻} other {最低安全溫度 {limit}，此後由溫控器加熱}}{has_schedule, select, yes {（{schedule_id}）} other {}}",
-  "activity.early_start": "已提早開始{mode, select, cool {製冷} other {供暖}}，以便在 {time} 前準備好{learning, select, yes {（固定時間：還不夠了解這個家）} other {}}"
+  "activity.reason_band_linked_zone": "連結區域範圍 [{floor}/{ceiling}]（啟用={active}）",
+  "activity.early_start": "已提早開始{mode, select, cool {製冷} other {供暖}}，以便在 {time} 前準備好{learning, select, yes {（固定時間：還不夠了解這個家）} other {}}",
+  "activity.arrival_window_set": "預計 {from} 至 {until} 到家",
+  "activity.arrival_preheat_started": "開始為 {from} 至 {until} 的到家做準備{mode, select, heat {（供暖）} cool {（製冷）} other {}}",
+  "activity.arrival_window_expired": "到 {until} 無人到家：恢復{occupancy, select, vacation {度假} other {離家}}溫度",
+  "activity.arrival_window_cleared": "到家時段結束：{reason, select, arrived {有人在家} other {已清除}}",
+  "activity.arrival_band": "為預計到家準備的舒適溫度",
+  "activity.reason_arrival_band": "預計有人到家"
 }

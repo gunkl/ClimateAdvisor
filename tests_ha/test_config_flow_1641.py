@@ -118,6 +118,8 @@ async def test_setup_wizard_recovers_from_every_error_and_creates_the_zone(hass,
     _form(result, "sensors")  # warned once: Climate Advisor cannot see this fan's real state
     assert result["errors"] == {"fan_entity": "whf_command_only_warning"}
     result = await flow.async_configure(result["flow_id"], fan)  # the identical resubmit keeps it
+    _form(result, "linked_zone")  # Issue #1986: asked because there is another zone; left blank here
+    result = await flow.async_configure(result["flow_id"], {})
     _form(result, "occupancy")
 
     result = await flow.async_configure(result["flow_id"], {})
@@ -145,6 +147,7 @@ async def test_setup_wizard_recovers_from_every_error_and_creates_the_zone(hass,
     assert data["indoor_temp_entity"] == "sensor.hall_temperature"
     assert data["fan_entity"] == "fan.hall_whf"
     assert "zone_name" not in data  # the name is the entry title only
+    assert not [key for key in data if key.startswith("linked_")]  # not linked: nothing saved
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
     assert any(call.args[1] is entry for call in skip_zone_setup.await_args_list)
@@ -231,10 +234,12 @@ def no_ai_limit_reader(monkeypatch):
 async def test_every_settings_section_opens_and_saves_its_shown_values(make_house, no_ai_limit_reader) -> None:
     house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
     hass, entry_id = house.hass, house.ca_entry.entry_id
-    from custom_components.climate_advisor.config_flow import OPTIONS_MENU_OPTIONS
+    from custom_components.climate_advisor.config_flow import LINKED_MENU, OPTIONS_MENU_OPTIONS
 
     before = dict(house.ca_entry.data)
     for step in OPTIONS_MENU_OPTIONS:
+        if step in LINKED_MENU:
+            continue  # only offered next to another zone (test_linked_zones_1986.py, test_linked_order_1986.py)
         result = await _open(hass, entry_id, step)
         _form(result, step)
         if step == "scheduler":

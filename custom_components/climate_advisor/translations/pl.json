@@ -95,6 +95,24 @@
           "fan_entity": "Wentylator, przełącznik lub pomocnik wł./wył., który Climate Advisor włącza i wyłącza (tylko w trybie wentylatora całego domu). Pomocnik pozwala Twojej automatyzacji uruchamiać dowolny wentylator."
         }
       },
+      "linked_zone": {
+        "title": "Połączone strefy",
+        "description": "Dla pomieszczenia z własnym ogrzewaniem lub chłodzeniem w domu, który obsługuje też inna strefa. Połącz je z tą strefą główną (do 5 pomieszczeń na strefę główną). Dla zwykłej strefy zostaw pole „Strefa główna” puste.",
+        "data": {
+          "linked_main_zone": "Strefa główna",
+          "linked_follow_occupancy": "Używaj obecności ze strefy głównej",
+          "linked_follow_high_cost": "Używaj godzin szczytu ze strefy głównej",
+          "linked_heating_order": "Kolejność ogrzewania",
+          "linked_cooling_order": "Kolejność chłodzenia"
+        },
+        "data_description": {
+          "linked_main_zone": "Strefa, która też ogrzewa lub chłodzi to pomieszczenie. Pomieszczenie zachowuje własne temperatury, godziny i uczenie, a swoje urządzenie poznaje niezależnie od ciepła ze strefy głównej.",
+          "linked_follow_occupancy": "Wł.: to pomieszczenie używa przełączników obecności, wakacji i gości strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
+          "linked_follow_high_cost": "Wł.: to pomieszczenie używa harmonogramów taryf strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
+          "linked_heating_order": "Kto grzeje pierwszy, gdy ten pokój i strefa główna potrzebują ciepła. Kto czeka, pozostaje nieco chłodniejszy od celu i dołącza, jeśli po godzinie nadal jest chłodno. Używane tylko, gdy Ogrzewanie domu w strefie głównej to Każda strefa według swojej kolejności. Działa od razu.",
+          "linked_cooling_order": "Kto chłodzi pierwszy, gdy ten pokój i strefa główna potrzebują chłodu. Kto czeka, pozostaje nieco cieplejszy od celu i dołącza, jeśli po godzinie nadal jest ciepło. Działa od razu."
+        }
+      },
       "occupancy": {
         "title": "Wykrywanie obecności",
         "description": "Skonfiguruj encje przełączników, które informują Climate Advisor, kto jest w domu. Wszystkie pola są opcjonalne — zostaw puste, jeśli nie korzystasz z tej funkcji.",
@@ -205,6 +223,8 @@
           "schedule": "Harmonogram",
           "scheduler": "Harmonogram taryf (TOU)",
           "comfort_periods": "Okresy komfortu",
+          "linked_zone": "Połączone strefy",
+          "linked_house": "Ogrzewanie domu",
           "notifications": "Powiadomienia",
           "advanced": "Uczenie się i zachowanie",
           "classification_thresholds": "Progi typów dnia",
@@ -478,7 +498,8 @@
           "guest_toggle_invert": "Odwróć przełącznik gości",
           "welcome_home_debounce_seconds": "Przerwa między powitaniami w domu",
           "away_strategy_main": "Główny termostat pod nieobecność",
-          "away_strategy_second": "Dodatkowy termostat pod nieobecność"
+          "away_strategy_second": "Dodatkowy termostat pod nieobecność",
+          "arrival_grace_minutes": "Zapas po oknie przyjazdu"
         },
         "data_description": {
           "home_toggle_entity": "Encja (input_boolean, switch itp.) wskazująca, czy ktoś jest w domu. WŁ. = w domu, WYŁ. = poza domem.",
@@ -488,8 +509,9 @@
           "guest_toggle_entity": "Encja wskazująca, że w domu są goście. Ma pierwszeństwo przed trybem wakacyjnym i nieobecności — utrzymywana jest temperatura komfortu.",
           "guest_toggle_invert": "Włącz, jeśli przełącznik pokazuje WŁ., gdy NIE ma gości.",
           "welcome_home_debounce_seconds": "Minimalny odstęp między powiadomieniami powitalnymi. Jeśli wyjdziesz i wrócisz w tym czasie, powiadomienie zostanie pominięte. Ustaw 0, aby powiadamiać zawsze.",
-          "away_strategy_main": "Co robi główny termostat, gdy nikogo nie ma w domu. Temperatury nieobecności: jak dotąd. Wyłączony: wyłączany pod nieobecność (lub tylko na urlopie); jeśli żaden inny termostat nie może grzać ani chłodzić, jest zamiast tego utrzymywany na najniższej lub najwyższej bezpiecznej temperaturze, by dom był chroniony nawet bez Wi-Fi czy Home Assistant. Otwarte drzwi lub okno nadal wyłączają ogrzewanie, nawet poniżej najniższej bezpiecznej temperatury. Bezpieczne temperatury ustawia się w Ustawieniach temperatur; jeśli któraś jest pusta, używana jest temperatura urlopowa. Działa od razu.",
-          "away_strategy_second": "To samo dla dodatkowego termostatu. Przykład: kocioł Wyłączony, pompa ciepła utrzymuje temperatury nieobecności; jeśli pompa ciepła przestanie odpowiadać, kocioł włączy się tylko poniżej najniższej bezpiecznej temperatury. Działa od razu."
+          "away_strategy_main": "Co robi główny termostat, gdy nikogo nie ma w domu. Temperatury nieobecności: jak dotąd. Wyłączony: wyłączany pod nieobecność (lub tylko na urlopie); jeśli żaden inny termostat nie może grzać ani chłodzić, jest zamiast tego utrzymywany na najniższej lub najwyższej bezpiecznej temperaturze, by dom był chroniony nawet bez Wi-Fi czy Home Assistant. Otwarte drzwi lub okno nadal wyłączają ogrzewanie, nawet poniżej najniższej bezpiecznej temperatury. Bezpieczne temperatury ustawia się w Ustawieniach temperatur; jeśli któraś jest pusta, używana jest temperatura urlopowa. Działa od razu. Całkowicie wyłączony: nigdy się nie uruchamia, gdy nikogo nie ma w domu, nawet jako rezerwa ani po przekroczeniu bezpiecznej temperatury, więc zimą rury mogą zamarznąć, a latem dom może się przegrzać. Kończy się, gdy ktoś jest w domu lub zaczyna się okno przyjazdu.",
+          "away_strategy_second": "To samo dla dodatkowego termostatu. Przykład: kocioł Wyłączony, pompa ciepła utrzymuje temperatury nieobecności; jeśli pompa ciepła przestanie odpowiadać, kocioł włączy się tylko poniżej najniższej bezpiecznej temperatury. Działa od razu.",
+          "arrival_grace_minutes": "Ile minut dom pozostaje komfortowy po zakończeniu okna przyjazdu, gdy nikogo nie ma w domu. Potem wracają temperatury trybu Poza domem lub Wakacje. Okno przyjazdu ustawia się akcją „Ustaw okno przyjazdu”. Działa od razu."
         }
       },
       "schedule": {
@@ -534,7 +556,8 @@
           "preheat_max": "Ogrzewaj wstępnie maks. do",
           "precool_min": "Chłodź wstępnie min. do",
           "during_period": "W trakcie okresu",
-          "lower_by_f": "Obniż o"
+          "lower_by_f": "Obniż o",
+          "on_arrival": "Jeśli ktoś wróci do domu"
         },
         "data_description": {
           "name": "Krótka nazwa tego harmonogramu taryfy strefowej (np. „Letni szczyt”).",
@@ -547,7 +570,8 @@
           "preheat_max": "Opcjonalne. W dni grzania Climate Advisor wstępnie ogrzewa przed tym okresem, aż do górnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się niżej. Na poziomie lub poniżej Twojej temperatury komfortowego grzania nie ma wstępnego ogrzewania. Zostaw puste, aby nie było limitu.",
           "precool_min": "Opcjonalne. W dni chłodzenia Climate Advisor wstępnie chłodzi przed tym okresem, aż do dolnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się wyżej. Na poziomie lub powyżej Twojej temperatury komfortowego chłodzenia nie ma wstępnego chłodzenia. Zostaw puste, aby nie było limitu.",
           "during_period": "Co dzieje się w tym okresie wysokiej taryfy. Normalnie: zwykły zakres komfortu. Obniż: ogrzewanie jest ustawiane niżej (chłodzenie wyżej) o wartość poniżej przez cały okres, nigdy poza najniższą (najwyższą) bezpieczną temperaturę; po zakończeniu okresu wraca normalny zakres. Wyłączone: ogrzewanie pozostaje wyłączone aż do najniższej bezpiecznej temperatury (chłodzenie do najwyższej; gdy nie są ustawione, temperatury urlopowe), przy której termostat sam grzeje lub chłodzi, do końca okresu.",
-          "lower_by_f": "Używane tylko, gdy W trakcie okresu to Obniż: o ile niżej ustawiane jest ogrzewanie (lub wyżej chłodzenie) w tym okresie. Domyślnie 2,2 °C (4 °F)."
+          "lower_by_f": "Używane tylko, gdy W trakcie okresu to Obniż: o ile niżej ustawiane jest ogrzewanie (lub wyżej chłodzenie) w tym okresie. Domyślnie 2,2 °C (4 °F).",
+          "on_arrival": "Co się dzieje, gdy w tym okresie ktoś wraca do pustego domu. Trzymaj się planu: Obniż lub Wyłączone obowiązuje do końca okresu. Wróć do komfortu: zwykłe temperatury wracają od razu (w nocy temperatury snu) i obowiązują do końca okresu."
         }
       },
       "comfort_periods": {
@@ -580,6 +604,42 @@
           "period_start_early": "Wyłączone: ogrzewanie lub chłodzenie zaczyna się z początkiem okresu. Włączone: zaczyna się wcześniej, aby dom miał już wtedy te temperatury. Działa tylko z pomocnikiem „harmonogram”.",
           "period_position": "1 to pierwsze miejsce. Gdy dwa okresy są włączone naraz, obowiązuje pierwszy.",
           "delete_period": "Włącz i zatwierdź, aby usunąć ten okres."
+        }
+      },
+      "linked_zone": {
+        "title": "Połączone strefy",
+        "description": "Dla pomieszczenia z własnym ogrzewaniem lub chłodzeniem w domu, który obsługuje też inna strefa. Połącz je z tą strefą główną (do 5 pomieszczeń na strefę główną). Dla zwykłej strefy zostaw pole „Strefa główna” puste.",
+        "data": {
+          "linked_main_zone": "Strefa główna",
+          "linked_follow_occupancy": "Używaj obecności ze strefy głównej",
+          "linked_follow_high_cost": "Używaj godzin szczytu ze strefy głównej",
+          "linked_heating_order": "Kolejność ogrzewania",
+          "linked_cooling_order": "Kolejność chłodzenia"
+        },
+        "data_description": {
+          "linked_main_zone": "Strefa, która też ogrzewa lub chłodzi to pomieszczenie. Pomieszczenie zachowuje własne temperatury, godziny i uczenie, a swoje urządzenie poznaje niezależnie od ciepła ze strefy głównej.",
+          "linked_follow_occupancy": "Wł.: to pomieszczenie używa przełączników obecności, wakacji i gości strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
+          "linked_follow_high_cost": "Wł.: to pomieszczenie używa harmonogramów taryf strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
+          "linked_heating_order": "Kto grzeje pierwszy, gdy ten pokój i strefa główna potrzebują ciepła. Kto czeka, pozostaje nieco chłodniejszy od celu i dołącza, jeśli po godzinie nadal jest chłodno. Używane tylko, gdy Ogrzewanie domu w strefie głównej to Każda strefa według swojej kolejności. Działa od razu.",
+          "linked_cooling_order": "Kto chłodzi pierwszy, gdy ten pokój i strefa główna potrzebują chłodu. Kto czeka, pozostaje nieco cieplejszy od celu i dołącza, jeśli po godzinie nadal jest ciepło. Działa od razu."
+        }
+      },
+      "linked_house": {
+        "title": "Ogrzewanie domu",
+        "description": "Dla strefy głównej z powiązanymi pokojami: co ogrzewa dom. Gdy to urządzenie przestanie odpowiadać, drugie przejmie pracę zgodnie z ustawieniem przejęcia zapasowego poniżej.",
+        "data": {
+          "linked_house_heating": "Ogrzewanie domu",
+          "backup_takeover_delay_seconds": "Opóźnienie przejęcia",
+          "backup_takeover": "Przejęcie przez zapasowy",
+          "backup_takeover_margin_f": "Margines przejęcia",
+          "switch_back_delay_seconds": "Czas przed powrotem"
+        },
+        "data_description": {
+          "linked_house_heating": "Każda strefa według swojej kolejności: każda strefa grzeje dla siebie, a kto pierwszy, ustawia się w każdym pokoju. Strefa główna ogrzewa dom: własne ogrzewanie pokoi pozostaje wyłączone. Pokoje ogrzewają się same: główne urządzenie pozostaje wyłączone, więc miejsca bez własnego ogrzewania będą chłodniejsze. Przy każdym wyborze strefa nadal grzeje przy najniższej bezpiecznej temperaturze. Chłodzenie się nie zmienia. Działa od razu.",
+          "backup_takeover_delay_seconds": "Jak długo używany termostat musi nie odpowiadać, zanim zadanie przejmie drugi, także po ponownym uruchomieniu. Krótka przerwa w Wi-Fi niczego wtedy nie zmienia. Działa od razu.",
+          "backup_takeover": "Co się dzieje, gdy używany termostat przestaje odpowiadać. Od razu: drugi przejmuje zadanie po upływie opóźnienia. Tylko gdy za zimno lub za ciepło: przejmuje tylko, gdy pokój przekroczy obowiązującą temperaturę grzania lub chłodzenia o margines. Nigdy, tylko powiadom: dostajesz powiadomienie, a drugi pozostaje wyłączony. Cokolwiek wybierzesz, i tak przejmie, gdy pokój przekroczy Twoją najniższą lub najwyższą bezpieczną temperaturę. Działa od razu.",
+          "backup_takeover_margin_f": "Dla opcji Tylko gdy za zimno lub za ciepło: o ile pokój może przekroczyć obowiązującą temperaturę grzania lub chłodzenia, zanim zadanie przejmie drugi termostat. Działa od razu.",
+          "switch_back_delay_seconds": "Gdy drugi termostat przejął zadanie: jak długo pierwszy musi odpowiadać bez przerwy, zanim je odzyska. Jeśli znów przestanie odpowiadać, czekanie zaczyna się od nowa. W tym czasie drugi utrzymuje komfort w domu. 0 oznacza powrót od razu. Działa od razu."
         }
       },
       "notifications": {
@@ -790,7 +850,9 @@
       "room_sleep_duplicate": "Inny pokój już steruje ogrzewaniem i chłodzeniem w czasie snu. Tylko jeden pokój może być czujnikiem sypialni.",
       "room_fireplace_duplicate": "Inny pokój ma już kominek. Tylko jeden pokój może go mieć.",
       "away_off_safety_heat_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najniższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze ogrzewania. Ustaw najniższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować.",
-      "away_off_safety_cool_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najwyższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze chłodzenia. Ustaw najwyższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować."
+      "away_off_safety_cool_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najwyższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze chłodzenia. Ustaw najwyższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować.",
+      "away_full_off_warning": "Całkowicie wyłączony: Climate Advisor nie uruchomi tego termostatu, gdy nikogo nie ma w domu, nawet jako rezerwy ani po przekroczeniu bezpiecznej temperatury. Zimą rury mogą zamarznąć, a latem dom może się przegrzać. Zatwierdź ponownie, aby to zachować.",
+      "schedule_on_arrival_choose": "Wybierz, co ma się stać, jeśli ktoś wróci do domu w tym okresie, i zatwierdź ponownie."
     }
   },
   "issues": {
@@ -830,6 +892,10 @@
           "weather_no_forecast_warning": "Ta usługa pogodowa nie podaje prognozy dziennej, dwa razy dziennej ani godzinowej, więc Climate Advisor planowałby każdy dzień na podstawie bieżącej temperatury na zewnątrz. Zatwierdź ponownie, aby ją zachować, lub wybierz inną usługę pogodową."
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "Usunięto strefę główną",
+      "description": "{zone} była połączona ze strefą {main}, która została usunięta. {zone} jest znowu zwykłą strefą i używa własnych ustawień obecności i godzin szczytu. Aby połączyć ją z inną strefą, otwórz Konfiguruj, a potem Połączone strefy."
     },
     "reload_needed": {
       "title": "Wczytaj ponownie, aby zastosować zmiany konfiguracji.",
@@ -1228,6 +1294,30 @@
           "second": "Drugi",
           "both": "Oba"
         }
+      },
+      "linked_house_heating": {
+        "name": "Ogrzewanie domu",
+        "state": {
+          "each_zone": "Każda strefa według swojej kolejności",
+          "main_zone": "Strefa główna ogrzewa dom",
+          "rooms": "Pokoje ogrzewają się same"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Kolejność ogrzewania",
+        "state": {
+          "together": "Razem",
+          "room_first": "Najpierw ten pokój",
+          "main_first": "Najpierw strefa główna"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Kolejność chłodzenia",
+        "state": {
+          "together": "Razem",
+          "room_first": "Najpierw ten pokój",
+          "main_first": "Najpierw strefa główna"
+        }
       }
     }
   },
@@ -1381,7 +1471,29 @@
       "options": {
         "setback": "Temperatury nieobecności",
         "off_vacation": "Wyłączony na urlopie",
-        "off_away_vacation": "Wyłączony pod nieobecność lub na urlopie"
+        "off_away_vacation": "Wyłączony pod nieobecność lub na urlopie",
+        "full_off_vacation": "Całkowicie wyłączony na urlopie (bez ochrony)",
+        "full_off_away_vacation": "Całkowicie wyłączony pod nieobecność lub na urlopie (bez ochrony)"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Każda strefa według swojej kolejności",
+        "main_zone": "Strefa główna ogrzewa dom",
+        "rooms": "Pokoje ogrzewają się same"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Razem",
+        "room_first": "Najpierw ten pokój",
+        "main_first": "Najpierw strefa główna"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Trzymaj się planu",
+        "comfort": "Wróć do komfortu"
       }
     }
   },
@@ -1467,6 +1579,34 @@
           "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Ustaw okno przyjazdu",
+      "description": "Informuje strefę, kiedy ktoś ma wrócić do domu. Gdy nikogo nie ma, ogrzewa lub chłodzi tak, aby o najwcześniejszej godzinie w domu było komfortowo. Jeśli krótko po najpóźniejszej godzinie nikt nie przyjechał, wracają temperatury trybu Poza domem lub Wakacje. Nowe okno zastępuje poprzednie.",
+      "fields": {
+        "earliest": {
+          "name": "Najwcześniejszy przyjazd",
+          "description": "Od tej godziny w domu jest komfortowo. Godzina, która już minęła, oznacza od teraz."
+        },
+        "latest": {
+          "name": "Najpóźniejszy przyjazd",
+          "description": "Najwyżej 12 godzin po najwcześniejszym przyjeździe."
+        },
+        "entry_id": {
+          "name": "Strefa",
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Usuń okno przyjazdu",
+      "description": "Usuwa okno przyjazdu strefy. Jeśli nikogo nie ma w domu, temperatury trybu Poza domem lub Wakacje wracają od razu.",
+      "fields": {
+        "entry_id": {
+          "name": "Strefa",
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1493,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Tę godzinę ustala harmonogram czuwania {schedule}. Zmień ją tam albo wyczyść „Harmonogram czuwania” w ustawieniach tej strefy (Konfiguruj > Harmonogram), aby ustawić godzinę tutaj."
+    },
+    "arrival_window_order": {
+      "message": "Najpóźniejsza godzina przyjazdu musi być po najwcześniejszej. Nic nie zmieniono."
+    },
+    "arrival_window_past": {
+      "message": "To okno przyjazdu już minęło. Nic nie zmieniono."
+    },
+    "arrival_window_wide": {
+      "message": "Okno przyjazdu może trwać najwyżej 12 godzin. Nic nie zmieniono."
     }
   }
 }

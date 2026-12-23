@@ -1633,7 +1633,8 @@ Follow that pattern exactly for the indoor-temp-read fix (PR10, below).
 
 ## Future: Zone Influence (deferred, not in scope for implementation)
 
-**Status:** Deferred. No implementation authorized by this section. Exists to
+**Status:** Being built as linked zones (Issue #1986, `linked_zones.py`). The sketch
+below is kept as background; it existed to
 confirm the in-scope fixes above don't foreclose it.
 
 **The feature:** letting a user configure which zones thermally influence each

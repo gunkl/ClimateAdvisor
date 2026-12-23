@@ -62,6 +62,8 @@ NEXT_AUTOMATION_LABEL_KEYS: dict[str, str] = {
         "natvent_start.predicted",
         "natvent_start.predicted_idle",
         "ceiling_guard",
+        "arrival_start",  # Issue #1981
+        "arrival_end",
         "comfort_period_start",  # Issue #2004
         "comfort_period_end",
         "tou_bank_end",  # Issue #1404: the end of a time-of-use bank (its high-cost period starts)
@@ -477,6 +479,8 @@ def _label_key(step: TimelineStep) -> str | None:
         return step.reason if step.reason in ("natvent_start.predicted", "natvent_start.predicted_idle") else None
     if k == StepKind.CEILING_GUARD:
         return "ceiling_guard"
+    if k == StepKind.SETPOINT_CHANGE and step.reason.startswith("setpoint_change.arrival_"):
+        return step.reason.removeprefix("setpoint_change.")  # Issue #1981
     if k == StepKind.SETPOINT_CHANGE and step.reason.startswith("setpoint_change.comfort_period_"):
         return step.reason.removeprefix("setpoint_change.")  # Issue #2004
     if k == StepKind.SETPOINT_CHANGE and step.reason == "setpoint_change.tou_expansion_start":

@@ -1,0 +1,180 @@
+{
+  "name": "tou_arrival_go_to_comfort_then_bedtime_1984",
+  "description": "Issue #1984: a 20:10-23:40 high-cost period set to Off with Go to comfort. Home at 21:05 (68 F); at bedtime, 22:30, inside the period, heating goes to the sleep temperature, 64 F, and stays there when the period ends.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "schedules": [
+      {
+        "id": "peak1",
+        "name": "Afternoon Peak",
+        "days": [
+          "all"
+        ],
+        "start": "20:10",
+        "end": "23:40",
+        "cost_tag": "high",
+        "preheat_max": 68.0,
+        "during_period": "off",
+        "on_arrival": "comfort"
+      }
+    ],
+    "safety_heat": 60.8,
+    "safety_cool": 86.0
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T18:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T18:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T18:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T19:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T19:05:00",
+      "type": "occupancy_away"
+    },
+    {
+      "time": "2026-01-13T19:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T20:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T20:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T21:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T21:05:00",
+      "type": "occupancy_home"
+    },
+    {
+      "time": "2026-01-13T21:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T22:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T22:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T23:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T23:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T23:50:00",
+      "type": "temp_update",
+      "indoor_f": 65.0,
+      "outdoor_f": 28.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T21:06:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Home in the evening: the usual 68 F."
+    },
+    {
+      "at": "2026-01-13T22:45:00",
+      "expect": "commanded_setpoint_at",
+      "value": 64.0,
+      "reason": "Bedtime inside the period: the sleep temperature, not the lowest safe one."
+    },
+    {
+      "at": "2026-01-13T23:45:00",
+      "expect": "commanded_setpoint_at",
+      "value": 64.0,
+      "reason": "The period's end changes nothing."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Bedtime during a lifted Off period goes to the sleep temperature",
+    "observed_behavior": "68 F from 21:05, 64 F from 22:30.",
+    "expected_behavior": "Occupant view: a normal evening and night after I come home.",
+    "effectiveness": "Fails if bedtime re-armed the period (60.8 F).",
+    "alignment": "docs/configuration-options.md (If someone comes home: the sleep temperatures at night).",
+    "user_outcome": "If this regressed, the bedroom would cool to the lowest safe temperature after bedtime."
+  },
+  "source": "synthetic: Issue #1984",
+  "issue": 1984
+}

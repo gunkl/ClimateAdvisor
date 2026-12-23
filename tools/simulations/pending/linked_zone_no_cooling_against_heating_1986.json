@@ -1,0 +1,134 @@
+{
+  "name": "linked_zone_no_cooling_against_heating_1986",
+  "description": "Issue #1986: a linked room on a hot day wants cooling while the main zone still heats and is further from its target. The room's cooling is held at the highest safe temperature (86 F) until the main zone is done, then cools to its own 76 F again.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "safety_heat": 58.0,
+    "safety_cool": 86.0
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "temp_update",
+      "indoor_f": 76.5,
+      "outdoor_f": 92.0
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:10:00",
+      "type": "linked_share",
+      "why": "opposite",
+      "family": "cool",
+      "other": "Hallway"
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:10:00",
+      "type": "linked_share",
+      "why": "none"
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T12:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 76.0,
+      "reason": "Before the conflict the room cools to its own 76 F."
+    },
+    {
+      "at": "2026-01-13T12:15:00",
+      "expect": "commanded_setpoint_at",
+      "value": 86.0,
+      "reason": "The other zone heats and is further from its target: cooling waits, held at the highest safe temperature."
+    },
+    {
+      "at": "2026-01-13T13:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 86.0,
+      "reason": "Still waiting."
+    },
+    {
+      "at": "2026-01-13T13:15:00",
+      "expect": "commanded_setpoint_at",
+      "value": 76.0,
+      "reason": "The other zone is done: the room cools to its own target at once."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Linked zones do not heat and cool against each other",
+    "observed_behavior": "86 F from 12:10, 76 F from 13:10.",
+    "expected_behavior": "Occupant view: one zone never cools while another heats; the waiting zone never passes the safe temperature.",
+    "effectiveness": "Fails if the cooling edge is not held, goes past the safe temperature, or does not come back.",
+    "alignment": "docs/configuration-options.md (They never heat and cool against each other); linked_group.py.",
+    "user_outcome": "If this regressed, two systems would fight each other, or a zone would be left hot."
+  },
+  "source": "synthetic: Issue #1986",
+  "issue": 1986
+}

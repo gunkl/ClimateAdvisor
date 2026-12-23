@@ -5,8 +5,8 @@
   "briefing.advisory.hot_close": "外気温が{threshold}を超えたら、今日は閉め切ってください（{already, select, yes {今すぐ} other {{time}頃}}）。暑さを中に入れないためです。",
   "briefing.advisory.hot_lead": "今日の予想最高気温は{high}前後です。{why}ため、家を冷やせるものはありません。暑さを入れないのは窓とブラインド次第です。",
   "briefing.advisory.mild_close": "日中の暖かさを逃がさないよう、{already, select, yes {今すぐ} other {{time}までに}}閉めてください。{why}ため、今夜冷えても何も動きません。",
-  "briefing.advisory.no_cooling": "{reason, select, outdoor_lockout {外が寒い間は冷房を止めています（外気温ロックアウト）} season {冷房はオフです（暖房のみを許可）} other {この家には冷房設備がありません}}",
-  "briefing.advisory.no_heating": "{reason, select, outdoor_lockout {外が暖かい間は暖房を止めています（外気温ロックアウト）} season {暖房はオフです（冷房のみを許可）} other {この家には暖房設備がありません}}",
+  "briefing.advisory.no_cooling": "{reason, select, away_off {誰もいない間、冷房は完全にオフです（あなたの設定）} outdoor_lockout {外が寒い間は冷房を止めています（外気温ロックアウト）} season {冷房はオフです（暖房のみを許可）} other {この家には冷房設備がありません}}",
+  "briefing.advisory.no_heating": "{reason, select, away_off {誰もいない間、暖房は完全にオフです（あなたの設定）} outdoor_lockout {外が暖かい間は暖房を止めています（外気温ロックアウト）} season {暖房はオフです（冷房のみを許可）} other {この家には暖房設備がありません}}",
   "briefing.advisory.reopen": "外気が室温より下がったら（{time}頃）、窓を開けて熱を逃がしましょう。",
   "briefing.advisory.tonight_cooling": "先の予定です。明日は{high}と涼しくなります。",
   "briefing.advisory.warm_no_cooling": "{why}。午後に室温が{ceiling}を超えたら、日の当たる側のブラインドを下ろし、外が涼しくなったら窓を開けてください。",
@@ -101,9 +101,9 @@
   "briefing.tldr.hvac_comfort_band": "  空調モード：快適温度範囲{band}",
   "briefing.tldr.hvac_comfort_band_windows": "  空調モード：快適温度範囲{band}（窓を開ける日）",
   "briefing.tldr.hvac_cool": "  空調モード：{target}で冷房",
-  "briefing.tldr.hvac_cool_advisory": "  空調モード：{target}で冷房（{reason, select, outdoor_lockout {暖房ロック中} season {冷房のみ許可} other {暖房なし}}）",
+  "briefing.tldr.hvac_cool_advisory": "  空調モード：{target}で冷房（{reason, select, away_off {暖房は完全にオフ} outdoor_lockout {暖房ロック中} season {冷房のみ許可} other {暖房なし}}）",
   "briefing.tldr.hvac_heat": "  空調モード：{target}で暖房",
-  "briefing.tldr.hvac_heat_advisory": "  空調モード：{target}で暖房（{reason, select, outdoor_lockout {冷房ロック中} season {暖房のみ許可} other {冷房なし}}）",
+  "briefing.tldr.hvac_heat_advisory": "  空調モード：{target}で暖房（{reason, select, away_off {冷房は完全にオフ} outdoor_lockout {冷房ロック中} season {暖房のみ許可} other {冷房なし}}）",
   "briefing.tldr.hvac_off_advisory": "  空調モード：オフ（暖房も冷房も使えません）",
   "briefing.tldr.hvac_vacation_band": "  空調モード：バケーション用の範囲{band}",
   "briefing.tldr.comfort_period": "  快適時間帯「{name}」：{band}、{when, select, now {現在オン} until {{end}まで} other {{start}〜{end}}}",
@@ -148,5 +148,6 @@
   "briefing.warm.pre_cool": "今夜は就寝中に家を{target}まで冷やし、明日の暑さに備えて冷気を蓄えておきます。これにより、エアコンが作動するまで家の涼しさが長く続きます。",
   "briefing.warm.windows_open_morning": "涼しい朝の空気を取り込むため窓が開いています。エアコンなしでも、風通しで快適に過ごせます。",
   "briefing.tldr.windows_close_before_bed": "  {room, select, house {窓：就寝前に閉める — 朝には家が約{temp}まで下がります} other {窓：就寝前に閉める — 朝には寝室が約{temp}まで下がります}}",
-  "briefing.with_comfort_periods": "{body}\n\n上記の快適時間帯の間は、その時間帯の温度を保ちます。"
+  "briefing.with_comfort_periods": "{body}\n\n上記の快適時間帯の間は、その時間帯の温度を保ちます。",
+  "briefing.with_high_cost_period": "{body}\n\n高料金時間帯が終わるまでは、上に表示した温度を保ちます。"
 }

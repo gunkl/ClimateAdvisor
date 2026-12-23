@@ -133,12 +133,14 @@ _MODE_BY_TYPE = {
     "nat_vent_temperature_check": "direct-callback",
     "activate_fan_min_runtime": "direct-callback",
     "automation_toggle": "direct-callback",
+    "linked_share": "direct-callback",
     "classification": "direct-callback",
     "occupancy_away": "direct-callback",
     "occupancy_home": "direct-callback",
     "occupancy_vacation": "direct-callback",
     "occupancy_change": "direct-callback",
     "occupancy_change_with_override": "direct-callback",
+    "arrival_window": "real-lifecycle",
 }
 
 
@@ -795,6 +797,17 @@ class RealHASession:
                 await handler()
             return "direct-callback"
 
+        if etype == "arrival_window":
+            # Issue #1981: the real action (run_production calls what it calls); no times clears the window.
+            times = {key: f"{event[key]}+00:00" for key in ("earliest", "latest") if event.get(key)}
+            await hass.services.async_call(
+                "climate_advisor",
+                "set_arrival_window" if times else "clear_arrival_window",
+                {"entry_id": coordinator.config_entry.entry_id, **times},
+                blocking=True,
+            )
+            return "real-lifecycle"
+
         if etype in ("bedtime", "wakeup"):
             return await self._scheduled_event(event, etype)
         if etype == "pre_cool":
@@ -883,6 +896,13 @@ class RealHASession:
             from custom_components.climate_advisor.coordinator import switch_automation  # noqa: PLC0415
 
             await switch_automation(coordinator, bool(event.get("enabled", False)))
+            await self._drain()
+            return "direct-callback"
+
+        if etype == "linked_share":
+            from tools.sim_harness.linked_share import apply_linked_share  # noqa: PLC0415
+
+            apply_linked_share(coordinator, event)  # Issue #1986: what the linked zones decided for this zone
             await self._drain()
             return "direct-callback"
 

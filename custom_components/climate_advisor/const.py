@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.102"
+VERSION = "1.0.109"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -305,6 +305,14 @@ CONF_VACATION_TOGGLE = "vacation_toggle_entity"
 CONF_VACATION_TOGGLE_INVERT = "vacation_toggle_invert"
 CONF_GUEST_TOGGLE = "guest_toggle_entity"
 CONF_GUEST_TOGGLE_INVERT = "guest_toggle_invert"
+# Issue #1986: a room zone's link to its main zone (``linked_zones``). An ordinary zone has none of these keys.
+CONF_LINKED_MAIN_ZONE = "linked_main_zone"  # the main zone's config entry id
+CONF_LINKED_FOLLOW_OCCUPANCY = "linked_follow_occupancy"  # default on: use the main zone's home / away / vacation
+CONF_LINKED_FOLLOW_HIGH_COST = "linked_follow_high_cost"  # default on: use the main zone's TOU schedules
+CONF_LINKED_HEATING_ORDER = "linked_heating_order"  # who heats first: linked_group.ORDERS (default together)
+CONF_LINKED_COOLING_ORDER = "linked_cooling_order"  # who cools first, the same options
+# On the main zone: which system heats the house, linked_group.HOUSE_OPTIONS (default each_zone).
+CONF_LINKED_HOUSE_HEATING = "linked_house_heating"
 
 # Occupancy mode values
 OCCUPANCY_HOME = "home"
@@ -608,6 +616,10 @@ MAX_HUMID_AIR_GUARD_CEILING_F = 70.0
 CONF_OUTDOOR_AIR_BLOCK_ENTITY = "outdoor_air_block_entity"
 # Issue #2008: a schedule helper that is on while the household is awake; each day then has its own times.
 CONF_AWAKE_SCHEDULE_ENTITY = "awake_schedule_entity"
+# Issue #1981: how long after an arrival window's end the house waits before it goes back to Away or Vacation.
+CONF_ARRIVAL_GRACE_MINUTES = "arrival_grace_minutes"
+DEFAULT_ARRIVAL_GRACE_MINUTES = 15
+MAX_ARRIVAL_GRACE_MINUTES = 120
 # "Start early": be at the comfort temperature by that wake-up instead of starting then. Off by default.
 CONF_AWAKE_START_EARLY = "awake_start_early"
 # Issue #1914: mechanical ventilation (ERV / HRV) as an input. Any on/off entity; Climate Advisor never commands it.
@@ -1016,6 +1028,7 @@ RECAL_ISSUE_QUIET_DAYS = 7
 # Issue #1860: per-zone Repairs notice (``<this>_<entry_id>``) when the weather service offers no daily, twice-daily
 # or hourly forecast.
 ISSUE_WEATHER_NO_FORECAST = "weather_no_forecast"
+ISSUE_LINKED_MAIN_REMOVED = "linked_main_removed"  # Issue #1986 (id + _<entry_id> of the room zone)
 
 # Issue #1194 (a): remote-sensor outer loop. While the comfort-facing indoor reading comes from a REMOTE
 # sensor (today: the bedroom sensor in the sleep window) CA nudges the thermostat's setpoint so the
@@ -1337,7 +1350,9 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is "
             "down. An open door or window still turns heating off, even below the lowest safe temperature. The "
             "safe temperatures are set under Temperature Setpoints; a blank one uses the Vacation temperature. "
-            "Applies at once."
+            "Applies at once. Completely off: never started while nobody is home, not even as a backup or past a "
+            "safe temperature, so pipes can freeze in winter and the house can overheat in summer. It ends when "
+            "someone is home or an arrival window begins."
         ),
         "category": "occupancy",
         "default": "setback",
@@ -1914,6 +1929,61 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "schedule",
     },
+    CONF_LINKED_MAIN_ZONE: {  # Issue #1986
+        "label": "Main Zone",
+        "description": (
+            "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and "
+            "learning, and learns its own device apart from the main zone's warmth."
+        ),
+        "category": "linked",
+    },
+    CONF_LINKED_FOLLOW_OCCUPANCY: {
+        "label": "Follow Home and Away",
+        "description": (
+            "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has "
+            "none, this room's own stay in use."
+        ),
+        "category": "linked",
+        "default": True,
+    },
+    CONF_LINKED_FOLLOW_HIGH_COST: {
+        "label": "Follow High-Cost Hours",
+        "description": (
+            "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use."
+        ),
+        "category": "linked",
+        "default": True,
+    },
+    CONF_LINKED_HEATING_ORDER: {
+        "label": "Heating Order",
+        "description": (
+            "Who heats first when this room and the main zone both need heat. The one that waits stays a "
+            "little cooler than its target, and joins in if it is still cool after an hour. Only used while "
+            "House Heating on the main zone is Each zone by its own order. Applies at once."
+        ),
+        "category": "linked",
+        "default": "together",
+    },
+    CONF_LINKED_COOLING_ORDER: {
+        "label": "Cooling Order",
+        "description": (
+            "Who cools first when this room and the main zone both need cooling. The one that waits stays a "
+            "little warmer than its target, and joins in if it is still warm after an hour. Applies at once."
+        ),
+        "category": "linked",
+        "default": "together",
+    },
+    CONF_LINKED_HOUSE_HEATING: {
+        "label": "House Heating",
+        "description": (
+            "Each zone by its own order: every zone heats for itself, and who goes first is set on each room. "
+            "Main zone heats the house: the rooms' own heaters stay off. Rooms heat themselves: the main "
+            "equipment stays off, so spaces without their own heater get cooler. Whatever you choose, a zone "
+            "still heats at its lowest safe temperature. Cooling does not change. Applies at once."
+        ),
+        "category": "linked",
+        "default": "each_zone",
+    },
     CONF_AWAKE_SCHEDULE_ENTITY: {  # Issue #2008
         "label": "Awake Schedule",
         "description": (
@@ -1923,6 +1993,14 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "ignored. A day without a block uses the Wake-up Time and Bedtime."
         ),
         "category": "schedule",
+    },
+    CONF_ARRIVAL_GRACE_MINUTES: {
+        "label": "Arrival Window Grace",
+        "description": (
+            "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back "
+            "to the Away or Vacation temperatures."
+        ),
+        "category": "occupancy",
     },
     CONF_AWAKE_START_EARLY: {
         "label": "Start Early for Wake-up",
@@ -3066,6 +3144,7 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "indoor_temp_source": TEMP_SOURCE_CLIMATE_FALLBACK,
     "sensor_polarity_inverted": False,
     CONF_AWAKE_START_EARLY: False,
+    CONF_ARRIVAL_GRACE_MINUTES: DEFAULT_ARRIVAL_GRACE_MINUTES,
     "manual_grace_notify": False,
     "automation_grace_notify": True,
     "fan_mode": DEFAULT_FAN_MODE,
@@ -3155,6 +3234,7 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         "home_toggle_entity",
         "vacation_toggle_entity",
         "guest_toggle_entity",
+        CONF_LINKED_MAIN_ZONE,  # Issue #1986
         "ai_task_entity",
         CONF_FIREPLACE_ENTITY,
         CONF_FIREPLACE_ROOM_SENSOR,

@@ -5,6 +5,11 @@ can do the job. When none can, it is not switched off: it is set to heat at the 
 cool at the highest) and sits idle, so the thermostat itself guards the limit even if Wi-Fi or Home Assistant is down.
 An open door or window still turns heating off (owner rule 3; the safety minimum does not override it).
 
+**Completely off** is the other kind: the thermostat is really off while nobody is home and Climate Advisor never starts
+it, not as a backup and not past a safe temperature. It is held out of every job (``HOLD_FULL_OFF``, a release-limit row
+that never releases), and a family only completely-off thermostats can do is taken away from the zone
+(``zone_capability.REASON_AWAY_OFF``); nothing is held at the safety limits for it.
+
 Two pieces:
 
 * :class:`SafetyHold` -- which band edges are held at the safety limits and why (``HOLD_AWAY_OFF`` here,
@@ -30,9 +35,11 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .source_router import HOLD_AWAY_OFF, SourceView
+from .source_router import HOLD_AWAY_OFF, HOLD_FULL_OFF, SourceView
 
 __all__ = [
+    "AWAY_STRATEGY_FULL_OFF_AWAY_VACATION",
+    "AWAY_STRATEGY_FULL_OFF_VACATION",
     "AWAY_STRATEGY_OFF_AWAY_VACATION",
     "AWAY_STRATEGY_OFF_VACATION",
     "AWAY_STRATEGY_OPTIONS",
@@ -40,12 +47,17 @@ __all__ = [
     "DEFAULT_AWAY_STRATEGY",
     "FAMILY_MODES",
     "HOLD_AWAY_OFF",
+    "HOLD_LINKED",
+    "HOLD_FULL_OFF",
     "HOLD_PEAK_OFF",
     "SafetyHold",
     "away_off_hold",
     "away_off_source_modes",
     "away_off_sources",
     "away_strategy",
+    "full_off_families",
+    "full_off_sources",
+    "full_off_while",
     "held_active_edge",
     "held_edges",
     "off_while",
@@ -54,16 +66,25 @@ __all__ = [
 
 #: Issue #1984: the hold reason of the peak-hours Off (``_peak_off_hold``); reasons are listed in this order.
 HOLD_PEAK_OFF = "peak_off"
-_REASON_ORDER = (HOLD_AWAY_OFF, HOLD_PEAK_OFF)
+#: Issue #1986: another linked zone heats or cools, so this one holds at the safe temperature or a little short of its
+#: target (``linked_group.py``).
+HOLD_LINKED = "linked"
+_REASON_ORDER = (HOLD_AWAY_OFF, HOLD_PEAK_OFF, HOLD_LINKED)
 
 #: The "When away" choice of one thermostat (``away_strategy_main`` / ``away_strategy_second``).
 AWAY_STRATEGY_SETBACK = "setback"  # Away and Vacation temperatures (today's behaviour, the default)
 AWAY_STRATEGY_OFF_VACATION = "off_vacation"  # Away temperatures; Off on vacation
 AWAY_STRATEGY_OFF_AWAY_VACATION = "off_away_vacation"  # Off when away or on vacation
-AWAY_STRATEGY_OPTIONS: tuple[str, str, str] = (
+# Completely off: never started by Climate Advisor, no safe temperature held (an older version that does not know these
+# two reads them as Away temperatures).
+AWAY_STRATEGY_FULL_OFF_VACATION = "full_off_vacation"
+AWAY_STRATEGY_FULL_OFF_AWAY_VACATION = "full_off_away_vacation"
+AWAY_STRATEGY_OPTIONS: tuple[str, ...] = (
     AWAY_STRATEGY_SETBACK,
     AWAY_STRATEGY_OFF_VACATION,
     AWAY_STRATEGY_OFF_AWAY_VACATION,
+    AWAY_STRATEGY_FULL_OFF_VACATION,
+    AWAY_STRATEGY_FULL_OFF_AWAY_VACATION,
 )
 DEFAULT_AWAY_STRATEGY = AWAY_STRATEGY_SETBACK
 
@@ -80,12 +101,14 @@ class SafetyHold:
 
     heat: bool = False  # the floor is held at the lowest safe temperature
     cool: bool = False  # the ceiling is held at the highest safe temperature
-    reasons: tuple[str, ...] = ()  # HOLD_AWAY_OFF / HOLD_PEAK_OFF, in that order
+    reasons: tuple[str, ...] = ()  # HOLD_AWAY_OFF / HOLD_PEAK_OFF / HOLD_LINKED, in that order
+    back_heat_f: float = 0.0  # Issue #1986: the floor this much lower, never past the lowest safe temperature
+    back_cool_f: float = 0.0  # the ceiling this much higher, never past the highest safe temperature
 
     @property
     def any(self) -> bool:
-        """True when at least one edge is held."""
-        return self.heat or self.cool
+        """True when at least one edge is held or moved."""
+        return self.heat or self.cool or self.back_heat_f > 0 or self.back_cool_f > 0
 
     @property
     def edges(self) -> str | None:
@@ -106,7 +129,13 @@ class SafetyHold:
         ordered = tuple(r for r in _REASON_ORDER if r in reasons) + tuple(
             sorted(r for r in reasons if r not in _REASON_ORDER)
         )
-        return SafetyHold(heat=self.heat or other.heat, cool=self.cool or other.cool, reasons=ordered)
+        return SafetyHold(
+            heat=self.heat or other.heat,
+            cool=self.cool or other.cool,
+            reasons=ordered,
+            back_heat_f=max(self.back_heat_f, other.back_heat_f),
+            back_cool_f=max(self.back_cool_f, other.back_cool_f),
+        )
 
 
 def peak_off_hold(day_mode: str | None) -> SafetyHold | None:
@@ -144,16 +173,20 @@ def held_edges(
     low, high = float(limits_f[0]), float(limits_f[1])
     if hold.heat:
         floor = min(floor, low)
+    elif hold.back_heat_f > 0:
+        floor = min(floor, max(low, floor - hold.back_heat_f))
     if hold.cool:
         ceiling = max(ceiling, high)
+    elif hold.back_cool_f > 0:
+        ceiling = max(ceiling, min(high, ceiling + hold.back_cool_f))
     return floor, ceiling
 
 
 def held_active_edge(hold: SafetyHold | None, day_mode: str | None, fallback: str) -> str:
     """The edge the single setpoint arms under a hold: the ceiling on a cooling day (``day_mode == "cool"``), else the
     floor, so on a heating or mild day the thermostat already sits in heat at the lowest safe temperature and guards
-    it by itself during an outage. Without a hold: ``fallback``."""
-    if hold is None or not hold.any:
+    it by itself during an outage. Without an edge held at a safe temperature: ``fallback``."""
+    if hold is None or not (hold.heat or hold.cool):
         return fallback
     return "ceiling" if day_mode == "cool" else "floor"
 
@@ -166,12 +199,49 @@ def away_strategy(config: Mapping[str, Any], key: str) -> str:
 
 def off_while(strategy: str, occupancy_mode: str) -> bool:
     """Whether ``strategy`` turns the thermostat Off for ``occupancy_mode``: Off on vacation (Vacation only), Off when
-    away or on vacation (both); never at home or with guests."""
+    away or on vacation (both), completely off included; never at home or with guests."""
     if occupancy_mode == _VACATION:
-        return strategy in (AWAY_STRATEGY_OFF_VACATION, AWAY_STRATEGY_OFF_AWAY_VACATION)
+        return strategy in (AWAY_STRATEGY_OFF_VACATION, AWAY_STRATEGY_OFF_AWAY_VACATION) or full_off_while(
+            strategy, occupancy_mode
+        )
     if occupancy_mode == _AWAY:
-        return strategy == AWAY_STRATEGY_OFF_AWAY_VACATION
+        return strategy == AWAY_STRATEGY_OFF_AWAY_VACATION or full_off_while(strategy, occupancy_mode)
     return False
+
+
+def full_off_while(strategy: str, occupancy_mode: str) -> bool:
+    """Whether ``strategy`` turns the thermostat completely off for ``occupancy_mode`` (never started)."""
+    if occupancy_mode == _VACATION:
+        return strategy in (AWAY_STRATEGY_FULL_OFF_VACATION, AWAY_STRATEGY_FULL_OFF_AWAY_VACATION)
+    return occupancy_mode == _AWAY and strategy == AWAY_STRATEGY_FULL_OFF_AWAY_VACATION
+
+
+def full_off_sources(
+    config: Mapping[str, Any],
+    occupancy_mode: str,
+    *,
+    main: str,
+    second: str | None,
+    main_key: str = "away_strategy_main",
+    second_key: str = "away_strategy_second",
+) -> frozenset[str]:
+    """The thermostats set to completely off for ``occupancy_mode`` (a subset of :func:`away_off_sources`)."""
+    out: set[str] = set()
+    if full_off_while(away_strategy(config, main_key), occupancy_mode):
+        out.add(main)
+    if second is not None and full_off_while(away_strategy(config, second_key), occupancy_mode):
+        out.add(second)
+    return frozenset(out)
+
+
+def full_off_families(full: frozenset[str], views: Mapping[str, SourceView]) -> frozenset[str]:
+    """The families the zone loses: those no thermostat outside ``full`` can do (one that reports no modes yet counts
+    as able to do both). Empty when nothing is completely off."""
+    if not full:
+        return frozenset()
+    return frozenset(
+        f for f in FAMILY_MODES if not any(view.can_do(f) for entity, view in views.items() if entity not in full)
+    )
 
 
 def away_off_sources(
@@ -201,11 +271,17 @@ def away_off_excluded(off: frozenset[str], views: Mapping[str, SourceView], fami
     return frozenset()
 
 
-def away_off_source_modes(off: frozenset[str], views: Mapping[str, SourceView]) -> dict[str, frozenset[str] | None]:
+def away_off_source_modes(
+    off: frozenset[str], views: Mapping[str, SourceView], full: frozenset[str] = frozenset()
+) -> dict[str, frozenset[str] | None]:
     """Each Off thermostat that is held out of at least one family -> the job modes it is held out of (``SourceHold``
-    ``modes``): None when it is held out of both families (then of every job); absent when it is held out of none."""
+    ``modes``): None when it is held out of both families (then of every job); absent when it is held out of none.
+    One in ``full`` (completely off) is always held out of every job."""
     out: dict[str, frozenset[str] | None] = {}
     for entity in sorted(off):
+        if entity in full:
+            out[entity] = None
+            continue
         families = [f for f in FAMILY_MODES if entity in away_off_excluded(off, views, f)]
         if not families:
             continue
@@ -213,11 +289,16 @@ def away_off_source_modes(off: frozenset[str], views: Mapping[str, SourceView]) 
     return out
 
 
-def away_off_hold(off: frozenset[str], carriers: Mapping[str, Iterable[str]]) -> SafetyHold | None:
+def away_off_hold(
+    off: frozenset[str], carriers: Mapping[str, Iterable[str]], full: frozenset[str] = frozenset()
+) -> SafetyHold | None:
     """The edges to hold: a family whose every carrier (``carriers[family]``: the thermostats that would run it now,
-    holds applied) is set to Off is held at the safety limit. None when no edge is held."""
+    holds applied) is set to Off is held at the safety limit. None when no edge is held. One in
+    ``full`` (completely off) guards nothing: it is no carrier."""
+    off = off - full
     if not off:
         return None
+    carriers = {f: tuple(e for e in c if e not in full) for f, c in carriers.items()}
     held = {f: bool(c) and all(e in off for e in c) for f, c in ((f, tuple(carriers.get(f, ()))) for f in FAMILY_MODES)}
     hold = SafetyHold(heat=held["heat"], cool=held["cool"], reasons=(HOLD_AWAY_OFF,))
     return hold if hold.any else None

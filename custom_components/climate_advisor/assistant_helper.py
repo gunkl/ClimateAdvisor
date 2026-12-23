@@ -188,6 +188,9 @@ STEP_DOC_SECTIONS: Final[dict[str, str]] = {
     "options.scheduler_edit": "tou-scheduler",
     "options.comfort_periods": "comfort-periods",
     "options.comfort_periods_edit": "comfort-periods",
+    "options.linked_zone": "linked-zones",
+    "options.linked_house": "linked-zones",
+    "config.linked_zone": "linked-zones",
     "options.notifications": "notifications",
     "options.advanced": "learning--behavior",
     "options.classification_thresholds": "day-type-thresholds",
@@ -204,6 +207,7 @@ CATEGORY_DOC_SECTIONS: Final[dict[str, str]] = {
     "schedule": "schedule",
     "advanced": "learning--behavior",
     "occupancy": "occupancy",
+    "linked": "linked-zones",
     "notifications": "notifications",
     "ai_settings": "ai-settings",
 }
@@ -396,6 +400,7 @@ SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
     "precool_min",
     "during_period",
     "lower_by_f",
+    "on_arrival",
 )
 # Settings stored per comfort period (``entry.data["comfort_periods"]``, Issue #2004): form field -> stored value.
 PERIOD_FIELD_VALUES: Final[dict[str, Callable[[comfort_periods.ComfortPeriod, int], Any]]] = {
@@ -416,6 +421,7 @@ _SCHEDULE_DELTA_KEYS: Final = frozenset({"lower_by_f"})
 _SCHEDULE_IMPLIED_DEFAULTS: Final[dict[str, Any]] = {
     "during_period": "normal",
     "lower_by_f": TOU_LOWER_BY_DEFAULT_F,
+    "on_arrival": "stay",
 }
 
 
@@ -839,12 +845,34 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("away_strategy_main", "away_strategy_second"),
                 note="Optional. A thermostat set to Off is held at the lowest and highest safe temperatures "
                 "(Temperature Setpoints); left blank, the Vacation temperatures are used instead. An open door or "
-                "window still turns heating off, even below the lowest safe temperature.",
+                "window still turns heating off, even below the lowest safe temperature. Completely off is a separate "
+                "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
+                "so nothing protects against frozen pipes in winter or an overheated house in summer.",
+            ),
+            # Issue #1981
+            GuideStep(
+                ("arrival_grace_minutes",),
+                note="Optional. To come home to a comfortable house, let a button or automation call the action "
+                "climate_advisor.set_arrival_window with the earliest and latest arrival. The house is comfortable "
+                "at the earliest time, and goes back to away this many minutes after the latest if nobody came.",
             ),
         ),
         doc="docs/configuration-options.md#occupancy",
-        aliases=("away mode", "home", "vacation", "guest", "occupancy", "presence"),
+        aliases=(
+            "away mode",
+            "arrival",
+            "coming home",
+            "get home",
+            "heading home",
+            "before i get home",
+            "home",
+            "vacation",
+            "guest",
+            "occupancy",
+            "presence",
+        ),
         entities=("sensor.occupancy_mode",),
+        services=("set_arrival_window", "clear_arrival_window"),
         questions=(
             "Turn off the heating while we are away",
             "What happens when everyone leaves the house?",
@@ -852,7 +880,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Nobody is here for a week",
             "Friends are staying for the weekend",
             "Turn the thermostat off on vacation",
+            "Keep the boiler from ever starting while we are away",
+            "Could the pipes freeze while nobody is home?",
             "Save energy when the house is empty",
+            "Warm the house up before I get home",
+            "I'm heading home, have it comfortable when I arrive",
+            "Expect me between 5 and 7 tonight",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -1246,7 +1279,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ),
                 "Optional: when the thermostat in use stops responding, how long to wait (2 minutes unless you change "
                 "it) and what then: the other one takes over right away, only when it gets too cold or hot, or never. "
-                "Past a safe temperature it always takes over. "
+                "Past a safe temperature it always takes over, unless it is set to completely off while nobody is "
+                "home. "
                 "When the first one responds again, it gets its job back after responding without a break for 10 "
                 "minutes unless you change it (0: at once).",
             ),
@@ -1287,7 +1321,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 note="A high-cost period set to Lower applies while someone is home, awake or asleep, and lowers "
-                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away."
+                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away. If "
+                "its schedule says Go to comfort, it stops applying once someone comes home during it."
             ),
             GuideStep(
                 note="Rooms and the bedroom sensor move the thermostat only while someone is home, so that the room, "
@@ -1298,7 +1333,16 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "time, also in the sleep hours. Never while Away or on Vacation, and it waits for the end of a "
                 "high-cost period set to Lower or Off."
             ),
+            GuideStep(
+                note="A linked zone that leaves heating or cooling to another zone waits off its target, never past "
+                "its lowest or highest safe temperature."
+            ),
             GuideStep(note="Guest mode counts as home."),
+            GuideStep(
+                note="While an arrival is expected (climate_advisor.set_arrival_window), the empty house gets the "
+                "temperatures for someone home, from the warm-up until somebody arrives or the window is over. A "
+                "high-cost period set to Lower or Off still applies."
+            ),
         ),
         doc="docs/configuration-options.md#temperature-setpoints",
         aliases=("which temperature applies", "priority", "comes first", "conflict", "overlap", "several features"),
@@ -1307,6 +1351,73 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Which setting comes first at night?",
             "Two features want a different temperature, which one applies?",
             "Does a comfort period still count during peak hours?",
+            "Is the house warm for my arrival even though it is on away?",
+        ),
+    ),
+    "linked_zones": FeatureGuide(
+        title="Linked zones",
+        summary="A room with its own heating or cooling, inside a home another zone also serves, keeps its own zone "
+        "and is linked to that main zone. It learns its own device apart from the main zone's warmth, and can use the "
+        "main zone's home/away and high-cost hours.",
+        needs=(
+            "Two Climate Advisor zones: the main one, and one for the room with its own thermostat and temperature.",
+        ),
+        steps=(
+            GuideStep(
+                ("linked_main_zone",),
+                "On the room's zone (not the main one), open Linked Zones and choose the main zone. Up to 5 rooms per "
+                "main zone; a room cannot be a main zone itself.",
+            ),
+            GuideStep(
+                ("linked_follow_occupancy", "linked_follow_high_cost"),
+                "Choose whether the room uses the main zone's home/away toggles and high-cost hours. Both start on.",
+            ),
+            GuideStep(
+                ("linked_heating_order", "linked_cooling_order"),
+                "Choose who heats and who cools first: Together, This room first or Main zone first. The one that "
+                "waits stays a little cooler or warmer than its target, and joins in after an hour if it still needs "
+                "to. Also selectors on the room's device.",
+            ),
+            GuideStep(
+                ("linked_house_heating",),
+                "On the main zone, House Heating decides for the whole house: Each zone by its own order, Main zone "
+                "heats the house, or Rooms heat themselves. With Rooms heat themselves, spaces without their own "
+                "heater get cooler, and the main equipment still starts at its lowest safe temperature. Also a "
+                "selector on the main zone's device, so an automation can switch it, for example when electricity is "
+                "cheap.",
+            ),
+            GuideStep(
+                ("backup_takeover", "backup_takeover_delay_seconds"),
+                "On the same page: what happens when the chosen equipment stops responding. One room's device that "
+                "is offline is enough for the main zone to heat the whole house.",
+            ),
+        ),
+        entities=("select.linked_house_heating", "select.linked_heating_order", "select.linked_cooling_order"),
+        doc="docs/configuration-options.md#linked-zones",
+        aliases=(
+            "house heating",
+            "what heats the house",
+            "which zone heats first",
+            "which zone cools first",
+            "heating order",
+            "cooling order",
+            "linked zone",
+            "link zones",
+            "link a room to a zone",
+            "main zone",
+            "subzone",
+            "room with its own heater",
+            "room with its own heat pump",
+            "room with its own mini split",
+        ),
+        questions=(
+            "The bedroom has its own mini split besides the furnace, how do I set that up?",
+            "How do I connect my office zone to the whole house zone?",
+            "Can one room with its own heater use the same home and away switches as the rest of the house?",
+            "My room has its own air conditioner and the central system cools it too",
+            "Can the bedroom unit heat first and the furnace only help when it is not enough?",
+            "I want only the units in the rooms to heat, not the boiler",
+            "Why does one zone wait while the other one is cooling?",
         ),
     ),
     "comfort_periods": FeatureGuide(
@@ -1364,10 +1475,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "its pre-heat or pre-cool may go.",
             ),
             GuideStep(
-                ("during_period", "lower_by_f"),
+                ("during_period", "lower_by_f", "on_arrival"),
                 "Optional, per schedule, during the period: Normal, Lower (heating set lower, cooling higher, by the "
                 "amount you choose) or Off (heating or cooling off until the house reaches a safe temperature). The "
-                "normal range comes back when the period ends.",
+                "normal range comes back when the period ends. For Lower and Off, also choose what happens if someone "
+                "comes home during it: stay with the plan, or go to comfort (your usual temperatures).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),
@@ -1380,6 +1492,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Use less electricity in the high-cost hours",
             "Limit how far it pre-heats",
             "What does it do while the price is high?",
+            "Warm the house again when I get home during peak hours",
+            "I came home and the heating is still lowered for the expensive hours",
         ),
     ),
     "notifications": FeatureGuide(
@@ -2052,6 +2166,7 @@ def guide_answer(
 REPAIR_COVERAGE: Final[dict[str, str]] = {
     "weather_entity_not_found": "open notice listed; the weather service is also reported as missing",
     "weather_no_forecast": "open notice listed; the weather service's forecasts are also checked",
+    "linked_main_removed": "open notice listed",
     "reload_needed": "open notice listed (saved settings not applied until Climate Advisor reloads)",
     "zone_resolution_ambiguous": "open notice listed under the whole install",
     "ai_settings_unified": "open notice listed under the whole install",
@@ -2081,6 +2196,7 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     # Issue #1985: a thermostat set to Off while nobody is home with a safe temperature blank
     "away_off_safety_heat_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
     "away_off_safety_cool_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
+    "away_full_off_warning": "saved When away choices re-checked (setpoint_combinations.away_full_off_warnings)",
     "weather_no_forecast_warning": "the weather service's forecasts are checked (forecast_source)",
     "whf_no_sensors_warning": "the whole-house fan safety checks are re-run on the saved settings",
     "whf_command_only_warning": "the whole-house fan safety checks are re-run on the saved settings",
@@ -2125,6 +2241,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
+    "schedule_on_arrival_choose": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,
     "thresholds_must_be_ascending": _BLOCKS_SAVE,
     "unknown_engine": _BLOCKS_SAVE,

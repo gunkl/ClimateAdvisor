@@ -61,6 +61,8 @@ async def _run_wizard(hass, core: dict) -> dict:
     result = await flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "sensors", result
     result = await flow.async_configure(result["flow_id"], {})
+    if result.get("step_id") == "linked_zone":  # Issue #1986: asked because there is another zone; left blank here
+        result = await flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "occupancy", result
     result = await flow.async_configure(result["flow_id"], {})
     result = await flow.async_configure(result["flow_id"], _SCHEDULE)

@@ -95,6 +95,24 @@
           "fan_entity": "The fan, switch or on/off helper Climate Advisor turns on and off (only for the whole-house fan mode). Use a helper to run any fan from your own automation."
         }
       },
+      "linked_zone": {
+        "title": "Linked Zones",
+        "description": "For a room with its own heating or cooling inside a home that another zone also serves. Link it to that main zone (up to 5 rooms per main zone). Leave Main Zone blank for an ordinary zone.",
+        "data": {
+          "linked_main_zone": "Main Zone",
+          "linked_follow_occupancy": "Follow Home and Away",
+          "linked_follow_high_cost": "Follow High-Cost Hours",
+          "linked_heating_order": "Heating Order",
+          "linked_cooling_order": "Cooling Order"
+        },
+        "data_description": {
+          "linked_main_zone": "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and learning, and learns its own device apart from the main zone's warmth.",
+          "linked_follow_occupancy": "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has none, this room's own stay in use.",
+          "linked_follow_high_cost": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use.",
+          "linked_heating_order": "Who heats first when this room and the main zone both need heat. The one that waits stays a little cooler than its target, and joins in if it is still cool after an hour. Only used while House Heating on the main zone is Each zone by its own order. Applies at once.",
+          "linked_cooling_order": "Who cools first when this room and the main zone both need cooling. The one that waits stays a little warmer than its target, and joins in if it is still warm after an hour. Applies at once."
+        }
+      },
       "occupancy": {
         "title": "Occupancy Awareness",
         "description": "Configure toggle entities that tell Climate Advisor who is home. All fields are optional — leave blank if you don't use that feature.",
@@ -205,6 +223,8 @@
           "schedule": "Schedule",
           "scheduler": "TOU Scheduler",
           "comfort_periods": "Comfort Periods",
+          "linked_zone": "Linked Zones",
+          "linked_house": "House Heating",
           "notifications": "Notifications",
           "advanced": "Learning & Behavior",
           "classification_thresholds": "Day-Type Thresholds",
@@ -478,7 +498,8 @@
           "guest_toggle_invert": "Invert Guest Toggle",
           "welcome_home_debounce_seconds": "Welcome Home Quiet Period",
           "away_strategy_main": "Main thermostat when away",
-          "away_strategy_second": "Extra thermostat when away"
+          "away_strategy_second": "Extra thermostat when away",
+          "arrival_grace_minutes": "Arrival Window Grace"
         },
         "data_description": {
           "home_toggle_entity": "An entity (input_boolean, switch, etc.) that indicates whether someone is home. ON = home, OFF = away.",
@@ -488,8 +509,9 @@
           "guest_toggle_entity": "An entity that indicates guests are present. Overrides vacation and away modes — comfort temperature is maintained.",
           "guest_toggle_invert": "Enable if your toggle reports ON when guests are NOT present.",
           "welcome_home_debounce_seconds": "Minimum time between welcome home notifications. If you leave and return within this window, the notification is suppressed. Set to 0 to always notify.",
-          "away_strategy_main": "What the main thermostat does while nobody is home. Away temperatures: as before. Off: turned off while away (or only on vacation); if no other thermostat can heat or cool, it is kept at your lowest or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; a blank one uses the Vacation temperature. Applies at once.",
-          "away_strategy_second": "The same for the extra thermostat. Example: the boiler Off, the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature. Applies at once."
+          "away_strategy_main": "What the main thermostat does while nobody is home. Away temperatures: as before. Off: turned off while away (or only on vacation); if no other thermostat can heat or cool, it is kept at your lowest or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; a blank one uses the Vacation temperature. Applies at once. Completely off: never started while nobody is home, not even as a backup or past a safe temperature, so pipes can freeze in winter and the house can overheat in summer. It ends when someone is home or an arrival window begins.",
+          "away_strategy_second": "The same for the extra thermostat. Example: the boiler Off, the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature. Applies at once.",
+          "arrival_grace_minutes": "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back to the Away or Vacation temperatures. An arrival window is set with the action Set arrival window. Applies at once."
         }
       },
       "schedule": {
@@ -534,7 +556,8 @@
           "precool_min": "Pre-cool no lower than",
           "delete_schedule": "Delete this schedule",
           "during_period": "During the period",
-          "lower_by_f": "Lower by"
+          "lower_by_f": "Lower by",
+          "on_arrival": "If someone comes home"
         },
         "data_description": {
           "name": "A short name for this time-of-use schedule (e.g. \"Summer Peak\").",
@@ -547,7 +570,8 @@
           "precool_min": "Optional. On cooling days Climate Advisor pre-cools before this period, down to the bottom of your comfort range. Set a temperature to stop higher. At or above your comfort cooling temperature there is no pre-cool. Leave blank for no limit.",
           "delete_schedule": "Turn on and submit to delete this schedule.",
           "during_period": "What happens during this High-cost period. Normal: your comfort range as usual. Lower: heating is set lower (cooling higher) by the amount below for the whole period, never past your lowest (highest) safe temperature; the normal range comes back when the period ends. Off: heating stays off down to your lowest safe temperature (cooling up to your highest; when they are not set, the Vacation temperatures), where the thermostat itself heats or cools, until the period ends.",
-          "lower_by_f": "Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. Default 2.2 °C (4 °F)."
+          "lower_by_f": "Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. Default 2.2 °C (4 °F).",
+          "on_arrival": "What happens when someone comes home to an empty house during this period. Stay with the plan: Lower or Off continues until the period ends. Go to comfort: your usual temperatures come back right away (the sleep temperatures at night), until the period ends."
         }
       },
       "comfort_periods": {
@@ -580,6 +604,42 @@
           "period_start_early": "Off: heating or cooling starts when the period starts. On: it starts ahead, so the house is at these temperatures by then. Works only with a schedule helper.",
           "period_position": "1 is first. When two periods are on at once, the first applies.",
           "delete_period": "Turn on and submit to delete this period."
+        }
+      },
+      "linked_zone": {
+        "title": "Linked Zones",
+        "description": "For a room with its own heating or cooling inside a home that another zone also serves. Link it to that main zone (up to 5 rooms per main zone). Leave Main Zone blank for an ordinary zone.",
+        "data": {
+          "linked_main_zone": "Main Zone",
+          "linked_follow_occupancy": "Follow Home and Away",
+          "linked_follow_high_cost": "Follow High-Cost Hours",
+          "linked_heating_order": "Heating Order",
+          "linked_cooling_order": "Cooling Order"
+        },
+        "data_description": {
+          "linked_main_zone": "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and learning, and learns its own device apart from the main zone's warmth.",
+          "linked_follow_occupancy": "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has none, this room's own stay in use.",
+          "linked_follow_high_cost": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use.",
+          "linked_heating_order": "Who heats first when this room and the main zone both need heat. The one that waits stays a little cooler than its target, and joins in if it is still cool after an hour. Only used while House Heating on the main zone is Each zone by its own order. Applies at once.",
+          "linked_cooling_order": "Who cools first when this room and the main zone both need cooling. The one that waits stays a little warmer than its target, and joins in if it is still warm after an hour. Applies at once."
+        }
+      },
+      "linked_house": {
+        "title": "House Heating",
+        "description": "For a main zone with linked rooms: what heats the house. If that equipment stops responding, the other one takes over the way Backup takeover says below.",
+        "data": {
+          "linked_house_heating": "House Heating",
+          "backup_takeover_delay_seconds": "Backup takeover delay",
+          "backup_takeover": "Backup takeover",
+          "backup_takeover_margin_f": "Backup takeover margin",
+          "switch_back_delay_seconds": "Wait before switching back"
+        },
+        "data_description": {
+          "linked_house_heating": "Each zone by its own order: every zone heats for itself, and who goes first is set on each room. Main zone heats the house: the rooms' own heaters stay off. Rooms heat themselves: the main equipment stays off, so spaces without their own heater get cooler. Whatever you choose, a zone still heats at its lowest safe temperature. Cooling does not change. Applies at once.",
+          "backup_takeover_delay_seconds": "How long the thermostat in use must stay unresponsive before the other one takes over, also after a restart. A short Wi-Fi drop then changes nothing. Applies at once.",
+          "backup_takeover": "What happens when the thermostat in use stops responding. Right away: the other one takes over once the delay has passed. Only if too cold or hot: it takes over only if the room goes past the heating or cooling temperature in force by the margin. Never, just notify: you get a notice and the other one stays off. Whatever you pick, it still takes over if the room passes your lowest or highest safe temperature. Applies at once.",
+          "backup_takeover_margin_f": "Used with Only if too cold or hot: how far past the heating or cooling temperature in force the room may go before the other thermostat takes over. Applies at once.",
+          "switch_back_delay_seconds": "After the other thermostat has taken over: how long the first one must respond without a break before it gets its job back. If it drops out again, the wait starts over. The other one keeps the house comfortable meanwhile. 0 switches back at once. Applies at once."
         }
       },
       "notifications": {
@@ -790,7 +850,9 @@
       "room_sleep_duplicate": "Another room already steers heating and cooling during sleep. Only one room can be the bedroom sensor.",
       "room_fireplace_duplicate": "Another room already has the fireplace. Only one room can have it.",
       "away_off_safety_heat_blank_warning": "A thermostat is set to Off while nobody is home and Lowest Safe Temperature is blank, so it is held at the Vacation heating temperature instead. Set a lowest safe temperature to save more. Submit again to keep this.",
-      "away_off_safety_cool_blank_warning": "A thermostat is set to Off while nobody is home and Highest Safe Temperature is blank, so it is held at the Vacation cooling temperature instead. Set a highest safe temperature to save more. Submit again to keep this."
+      "away_off_safety_cool_blank_warning": "A thermostat is set to Off while nobody is home and Highest Safe Temperature is blank, so it is held at the Vacation cooling temperature instead. Set a highest safe temperature to save more. Submit again to keep this.",
+      "away_full_off_warning": "Completely off: Climate Advisor will not start this thermostat while nobody is home, not even as a backup or past a safe temperature. Pipes can freeze in winter, and the house can overheat in summer. Submit again to keep this.",
+      "schedule_on_arrival_choose": "Choose what happens if someone comes home during this period, then submit again."
     }
   },
   "issues": {
@@ -830,6 +892,10 @@
           "weather_no_forecast_warning": "This weather service gives no daily, twice-daily or hourly forecast, so Climate Advisor would plan each day from the current outdoor temperature. Submit again to keep it, or choose another weather service."
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "A main zone was removed",
+      "description": "{zone} was linked to {main}, which has been deleted. {zone} is an ordinary zone again and uses its own home, away and high-cost settings. To link it to another zone, open Configure, then Linked Zones."
     },
     "reload_needed": {
       "title": "Reload to apply config changes required.",
@@ -1228,6 +1294,30 @@
           "second": "Second",
           "both": "Both"
         }
+      },
+      "linked_house_heating": {
+        "name": "House Heating",
+        "state": {
+          "each_zone": "Each zone by its own order",
+          "main_zone": "Main zone heats the house",
+          "rooms": "Rooms heat themselves"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Heating Order",
+        "state": {
+          "together": "Together",
+          "room_first": "This room first",
+          "main_first": "Main zone first"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Cooling Order",
+        "state": {
+          "together": "Together",
+          "room_first": "This room first",
+          "main_first": "Main zone first"
+        }
       }
     }
   },
@@ -1381,7 +1471,29 @@
       "options": {
         "setback": "Away temperatures",
         "off_vacation": "Off on vacation",
-        "off_away_vacation": "Off when away or on vacation"
+        "off_away_vacation": "Off when away or on vacation",
+        "full_off_vacation": "Completely off on vacation (no protection)",
+        "full_off_away_vacation": "Completely off when away or on vacation (no protection)"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Each zone by its own order",
+        "main_zone": "Main zone heats the house",
+        "rooms": "Rooms heat themselves"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Together",
+        "room_first": "This room first",
+        "main_first": "Main zone first"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Stay with the plan",
+        "comfort": "Go to comfort"
       }
     }
   },
@@ -1467,6 +1579,34 @@
           "description": "The Climate Advisor zone (config entry) this call applies to. Required: with more than one zone configured, HA's service registry has no other way to know which zone a call is meant for."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Set arrival window",
+      "description": "Tell a zone when somebody is expected home. While nobody is home it warms up or cools down so the house is comfortable at the earliest time. If nobody has arrived shortly after the latest time, the Away or Vacation temperatures come back. A new window replaces the one before.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "The Climate Advisor zone (config entry) this call applies to. Required: with more than one zone configured, HA's service registry has no other way to know which zone a call is meant for."
+        },
+        "earliest": {
+          "name": "Earliest arrival",
+          "description": "The house is comfortable from this time on. A time already past means from now on."
+        },
+        "latest": {
+          "name": "Latest arrival",
+          "description": "At most 12 hours after the earliest arrival."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Clear arrival window",
+      "description": "Forget a zone's arrival window. If nobody is home, the Away or Vacation temperatures come back at once.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "The Climate Advisor zone (config entry) this call applies to. Required: with more than one zone configured, HA's service registry has no other way to know which zone a call is meant for."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1493,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "The awake schedule {schedule} sets this time. Change it there, or clear Awake Schedule in this zone's Configure > Schedule to set the time here."
+    },
+    "arrival_window_order": {
+      "message": "The latest arrival time must be after the earliest one. Nothing was changed."
+    },
+    "arrival_window_past": {
+      "message": "This arrival window is already over. Nothing was changed."
+    },
+    "arrival_window_wide": {
+      "message": "An arrival window can be at most 12 hours wide. Nothing was changed."
     }
   }
 }

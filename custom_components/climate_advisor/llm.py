@@ -35,6 +35,7 @@ from . import (
     entity_health,
     forecast_source,
     i18n,
+    linked_zones_live,
     log_capture,
     room_balance,
     room_targets,
@@ -42,6 +43,8 @@ from . import (
 )
 from . import assistant_helper as ah
 from . import emitter_limiter as el
+from .arrival_window_live import ArrivalWindowLive
+from .automation import linked_sentence_msg
 from .blower_learning import WOULD_HELP_KEY
 from .comfort_periods import active_period, stored_periods
 from .const import (
@@ -52,6 +55,10 @@ from .const import (
     CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_FIREPLACE_ROOM_SENSOR,
     CONF_HEATING_SYSTEM,
+    CONF_LINKED_COOLING_ORDER,
+    CONF_LINKED_HEATING_ORDER,
+    CONF_LINKED_HOUSE_HEATING,
+    CONF_LINKED_MAIN_ZONE,
     CONF_SECOND_CLIMATE_ENTITY,
     DEFAULT_EMITTER_OVERSHOOT_CONTROL,
     DEFAULT_HEATING_SYSTEM,
@@ -71,12 +78,20 @@ from .learning_exclusion import (
     REASON_RECAL,
     REASON_SECOND_SOURCE,
 )
+from .linked_group import normalize_house, normalize_order
+from .linked_zones import follows_high_cost, follows_occupancy, main_zone_id
 from .room_steering_live import STEERING_REASONS
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .scheduler import DURING_OFF, schedule_from_dict, schedule_limit_warnings
-from .setpoint_combinations import AWAY_STRATEGY_FIELDS, SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
+from .setpoint_combinations import (
+    AWAY_STRATEGY_FIELDS,
+    SAFETY_FIELDS,
+    SETPOINT_FIELDS,
+    away_full_off_warnings,
+    safety_limits,
+)
 from .source_router import normalize_backup_takeover, second_source_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 from .ventilation import ventilation_configured, ventilation_fractions
@@ -221,6 +236,10 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         k: config[k] for k in (*SETPOINT_FIELDS, *SAFETY_FIELDS, *AWAY_STRATEGY_FIELDS) if config.get(k) is not None
     }
     findings.update(config_flow._setpoint_warnings(hass, climate_id, values_f))
+    has_second = bool(config.get("second_climate_entity"))
+    findings.update(
+        {f: k for f, k in away_full_off_warnings(config).items() if has_second or f != "away_strategy_second"}
+    )
     fan_errors, fan_warnings = config_flow._whf_setup_findings(hass, config, entry.entry_id, fan_feedback_asked=True)
     findings.update(fan_warnings)
     findings.update(fan_errors)
@@ -452,7 +471,8 @@ class ExplainSettingTool(Tool):
         key = found.items[0]
         data = ah.explain_setting(key, texts)
         data["zones"] = [
-            {"zone": entry.title, **ah.current_fields(key, entry.data, title=entry.title)} for entry in entries
+            {"zone": entry.title, **ah.current_fields(key, _with_main_name(hass, entry), title=entry.title)}
+            for entry in entries
         ]
         return ToolResult(data=_scrubbed(hass, data))
 
@@ -650,6 +670,10 @@ def _feature_states(
         out["fireplace"] = fireplace
     if (steering := _steering(coordinator, config)) is not None:
         out["steering"] = steering
+    arrival = getattr(coordinator, "arrival", None)
+    window = arrival.describe() if isinstance(arrival, ArrivalWindowLive) else None
+    if window is not None:
+        out["arrival_window"] = {k: v for k, v in window.items() if k != "target_f"}
     blocks = _read(coordinator, "outdoor_air_blocks")
     if isinstance(blocks, list) and blocks:
         reason_path = "binary_sensor.windows_recommended.state_attributes.reason.state"
@@ -702,6 +726,8 @@ def _feature_states(
             "heat": display_temp(comfort.heat, unit),
             "cool": display_temp(comfort.cool, unit),
         }
+    if (linked := _linked(hass, entry)) is not None:
+        out["linked_zones"] = linked
     if (early := getattr(coordinator, "early", None)) is not None and (start := early.running) is not None:
         out["starting_early"] = {
             "mode": start.mode,
@@ -714,6 +740,42 @@ def _feature_states(
         out["away_off"] = away_off
     out["learning"] = _learning(coordinator, data)
     return out
+
+
+def _with_main_name(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+    """A zone's saved settings with its main zone's name instead of its id (Issue #1986)."""
+    data = dict(entry.data)
+    if main_zone_id(data) is not None:
+        data[CONF_LINKED_MAIN_ZONE] = zone_registry.resolve_zone_display_name(hass, data[CONF_LINKED_MAIN_ZONE])
+    return data
+
+
+def _linked(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any] | None:
+    """The zones this one is linked with (Issue #1986): its rooms, or its main zone and what it uses from there."""
+    out: dict[str, Any]
+    if rooms := linked_zones_live.room_titles(hass, entry.entry_id):
+        out = {"rooms": rooms, "house_heating": _linked_choice(entry.data, CONF_LINKED_HOUSE_HEATING)}
+    else:
+        main = linked_zones_live.main_entry(hass, entry.data)
+        if main is None:
+            return None
+        out = {
+            "main_zone": main.title,
+            "uses_main_zone_home_away": follows_occupancy(entry.data, main.data),
+            "uses_main_zone_high_cost_hours": follows_high_cost(entry.data, main.data),
+            "heating_order": _linked_choice(entry.data, CONF_LINKED_HEATING_ORDER),
+            "cooling_order": _linked_choice(entry.data, CONF_LINKED_COOLING_ORDER),
+        }
+    note = _read(zone_registry.get_coordinator(hass, entry.entry_id), "_linked_note")
+    if note is not None:
+        out["right_now"] = i18n.render_en(linked_sentence_msg(note))
+    return out
+
+
+def _linked_choice(data: Mapping[str, Any], key: str) -> str:
+    """A linked zones choice in the words of the settings page (English)."""
+    normalize = normalize_house if key == CONF_LINKED_HOUSE_HEATING else normalize_order
+    return i18n.render_en(i18n.Msg(f"settings.enum.{key}.{normalize(data.get(key))}"))
 
 
 def _away_off(
@@ -745,6 +807,13 @@ def _away_off(
     }
     if extra is not None:
         out["extra"] = _word(extra)
+    if view and view.get("full_off"):
+        # completely off: never started; ``unprotected``: what nothing in the zone can do now
+        roles = view["roles"]
+        out["never_started"] = [r for r, e in zip(roles, view["sources_off"], strict=False) if e in view["full_off"]]
+        out["unprotected"] = [
+            {"heat": "freezing", "cool": "overheating"}[f] for f in view["unprotected"] if f in ("heat", "cool")
+        ]
     return out
 
 
@@ -811,8 +880,16 @@ def _safety_limits(config: Mapping[str, Any]) -> dict[str, Any]:
 def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
     """Issue #1984 (parts B and C): while a high-cost period whose schedule says Lower (or Off) changes the band, what
     it does (``during``), until when, and the heating (cooling) temperature it holds (the zone's unit; for Off the safe
-    temperature heating or cooling is off to). None otherwise."""
+    temperature heating or cooling is off to). When someone came home during it and the schedule says "Go to comfort",
+    that the usual temperatures are back, and why. None otherwise."""
     try:
+        came_home = coordinator._tou_peak_relaxed()
+        if came_home is not None:  # "Go to comfort": back to the usual temperatures until the period ends
+            return {
+                "during": came_home.during,
+                "until": came_home.end.isoformat() if came_home.end is not None else None,
+                "usual_temperatures_because": "someone_came_home",
+            }
         peak = coordinator._tou_peak_now()
         if not getattr(peak, "adjusts", False):
             return None

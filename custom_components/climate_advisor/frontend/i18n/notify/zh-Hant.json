@@ -125,9 +125,15 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — 睡前請關窗",
   "notify.heat_source_away_off_held": "{source} 無回應。{other} 設為離家時關閉，僅在室溫{side, select, heat {低於 {low}} cool {高於 {high}} other {低於 {low} 或高於 {high}}}時才啟動。",
   "notify.heat_source_away_off_lifted": "室溫已越過 {limit}，因此設為離家時關閉的 {other} 現在{side, select, cool {開冷氣} other {開暖氣}}以維持該溫度，直到 {source} 再次回應。",
+  "notify.heat_source_full_off_held": "{source} 無回應。{other} 在家中無人期間完全關閉，因此在 {source} 恢復回應或有人在家之前，此區域不會開暖氣或冷氣。冬季水管可能結凍。",
   "notify.entity.awake_schedule_entity": "清醒時間排程",
   "notify.entity_consequence_awake_schedule": "在 Climate Advisor 能讀取它之前，會使用您平常的起床時間和就寢時間。",
   "notify.entity.comfort_period": "舒適時段排程",
   "notify.entity_consequence_comfort_period": "Climate Advisor 無法判斷它是否開啟，因此在它恢復之前使用您平時的舒適溫度。",
-  "notify.entity.heating_output_entity": "「暖氣輸出」實體"
+  "notify.entity.heating_output_entity": "「暖氣輸出」實體",
+  "notify.linked_main_stands_in": "{zone} 沒有回應。在其恢復之前，由 {main} 為全屋供暖。",
+  "notify.linked_rooms_stand_in": "{zone} 沒有回應。在其恢復之前，連結的房間自行供暖。",
+  "notify.linked_heating_back": "{zone} 已恢復回應。住宅重新依您選擇的方式供暖。",
+  "notify.arrival_expired": "到 {time} 無人到家，因此家裡已恢復{occupancy, select, vacation {度假} other {離家}}溫度。",
+  "notify.title.arrival_expired": "無人到家"
 }

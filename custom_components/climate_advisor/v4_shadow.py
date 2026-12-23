@@ -32,6 +32,7 @@ from typing import Any, NamedTuple
 from . import i18n
 from .awake_schedule import SleepPlan
 from .const import V4_PREDICT_HORIZON_HOURS, V4_UNUSABLE_WARN_REFITS
+from .linked_zones import NeighbourForecast
 from .remote_offset import RemoteLoopEmulator  # noqa: F401 - Issue #1553: the shared emulated loop (re-exported)
 from .time_utils import seconds_since
 from .window_span import (  # noqa: F401 - the shared rule lives in the engine-neutral module; re-exported here
@@ -1311,7 +1312,7 @@ def mask_sides(inputs: Sequence[Any], *, can_heat: bool, can_cool: bool) -> list
 
 
 # ``automation.BAND_CONTEXT_*`` of the bands the engine arms for an occupied home (no engine import here)
-_ARMED_CONTEXTS = frozenset({"comfort", "prefer_savings", "sleep", "early_start"})
+_ARMED_CONTEXTS = frozenset({"comfort", "prefer_savings", "sleep", "early_start", "arrival"})
 
 
 class OverrideHold(NamedTuple):
@@ -1400,6 +1401,7 @@ def build_inputs(
     horizon_hours: int = V4_PREDICT_HORIZON_HOURS,
     step_min: int = DEFAULT_STEP_MINUTES,
     ventilation: Sequence[tuple[datetime, float, float]] = (),
+    neighbour: NeighbourForecast | None = None,
 ) -> list[Any]:
     """The planned future on the model grid: one ``V4Input`` every ``step_min`` minutes after ``now``.
 
@@ -1418,6 +1420,8 @@ def build_inputs(
     ``ventilation`` (Issue #1914) is the expected mechanical ventilation per clock hour: ``(hour start, share of the
     hour recovering heat, share of the hour bringing outdoor air in)``, each 0..1. A step takes its hour's shares; an
     hour not listed (or no list) is the ventilator off, and then the inputs are exactly what they were without it.
+
+    ``neighbour`` (Issue #1986) is what a linked room zone's main zone is expected to do; None: an ordinary zone.
     """
     p = _predictor()
     pts = sorted((dt.timestamp(), float(temp)) for dt, temp in hourly if dt.tzinfo is not None)
@@ -1456,6 +1460,7 @@ def build_inputs(
                 windows_open=windows_open,
                 fan_running=False,
                 **({"vent": vent, "bypass": bypass} if vent or bypass else {}),
+                **({"near": neighbour.at(t - step_min * 30)} if neighbour is not None else {}),
             )
         )
     return inputs

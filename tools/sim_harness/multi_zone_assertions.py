@@ -64,6 +64,8 @@ KNOWN_SERVICE_NAMES = (
     "reset_learning_data",
     "get_rooms",
     "get_schedule_week",
+    "set_arrival_window",
+    "clear_arrival_window",
 )
 
 ASSERTION_TYPES = frozenset({"cross_zone_isolation", "service_registry_binding", "teardown_cleanup"})

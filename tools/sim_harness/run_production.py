@@ -50,6 +50,7 @@ Event-type → production-method mapping (mirrors simulate.py process_event):
                               reason="user_cancel_fan_override" (Issue #1243)
   classification          → build DayClassification from event fields
                             + run_coro(engine.apply_classification(classification))
+  arrival_window          → coordinator.arrival.async_set(earliest, latest) / async_clear()
   occupancy_away          → engine.set_occupancy_mode("away")
                             + run_coro(engine.handle_occupancy_away())
   occupancy_home          → engine.set_occupancy_mode("home")
@@ -129,7 +130,7 @@ import dataclasses
 import math
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 # Ensure project root on path (support running as a script)
@@ -986,6 +987,15 @@ def _dispatch_event(
         sync_coordinator_occupancy(coordinator, mode)
         run_coro(_occupancy_handler(engine, coordinator, mode))
 
+    elif etype == "arrival_window":
+        # Issue #1981 (additive): the ``set_arrival_window`` action, or ``clear_arrival_window`` without times.
+        if coordinator is not None:
+            if event.get("earliest"):
+                first, last = (datetime.fromisoformat(event[key]).replace(tzinfo=UTC) for key in ("earliest", "latest"))
+                run_coro(coordinator.arrival.async_set(first, last))
+            else:
+                run_coro(coordinator.arrival.async_clear())
+
     elif etype == "occupancy_change_with_override":
         # Set override active, then dispatch occupancy.  Issue #1435 (test-infrastructure change, dispatch only): this
         # branch called the engine handler directly, so with a coordinator it skipped _run_occupancy_handler (the
@@ -1322,6 +1332,12 @@ def _dispatch_event(
             run_coro(switch_automation(coordinator, enabled))
         else:
             engine.dry_run = not enabled
+
+    elif etype == "linked_share" and coordinator is not None:
+        # Issue #1986: what the zones linked with this one decided for it (see ``linked_share``).
+        from tools.sim_harness.linked_share import apply_linked_share  # noqa: PLC0415
+
+        apply_linked_share(coordinator, event)
 
     elif etype == "indoor_unreadable":
         # Issue #1128 I3 (additive): the indoor temperature source drops out (``unreadable`` true,

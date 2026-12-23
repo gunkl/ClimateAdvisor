@@ -125,9 +125,15 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — cierre las ventanas antes de dormir",
   "notify.heat_source_away_off_held": "{source} no responde. {other} está en Apagado mientras no hay nadie y solo arranca si la habitación pasa {side, select, heat {baje de {low}} cool {pase de {high}} other {baje de {low} o pase de {high}}}.",
   "notify.heat_source_away_off_lifted": "La habitación pasó de {limit}, así que {other}, en Apagado mientras no hay nadie, ahora {side, select, cool {enfría} other {calienta}} para mantenerla hasta que {source} vuelva a responder.",
+  "notify.heat_source_full_off_held": "{source} no responde. {other} está totalmente apagado mientras no hay nadie, así que nada calienta ni enfría esta zona hasta que {source} vuelva a responder o haya alguien en casa. Las tuberías pueden congelarse en invierno.",
   "notify.entity.awake_schedule_entity": "Horario despierto",
   "notify.entity_consequence_awake_schedule": "Hasta que Climate Advisor pueda leerlo, se aplican tu hora de despertarse y tu hora de dormir normales.",
   "notify.entity.comfort_period": "Horario del periodo de confort",
   "notify.entity_consequence_comfort_period": "Climate Advisor no puede saber si está activado, así que se aplican tus temperaturas de confort normales hasta que vuelva a informar.",
-  "notify.entity.heating_output_entity": "Entidad «potencia de calefacción»"
+  "notify.entity.heating_output_entity": "Entidad «potencia de calefacción»",
+  "notify.linked_main_stands_in": "{zone} no responde. {main} calienta toda la casa hasta que vuelva.",
+  "notify.linked_rooms_stand_in": "{zone} no responde. Las habitaciones vinculadas se calientan solas hasta que vuelva.",
+  "notify.linked_heating_back": "{zone} vuelve a responder. La casa se calienta de nuevo como elegiste.",
+  "notify.arrival_expired": "Nadie llegó antes de las {time}, así que la casa vuelve a sus temperaturas de {occupancy, select, vacation {Vacaciones} other {Fuera}}.",
+  "notify.title.arrival_expired": "No llegó nadie"
 }

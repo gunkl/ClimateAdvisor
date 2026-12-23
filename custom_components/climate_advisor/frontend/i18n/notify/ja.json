@@ -125,9 +125,15 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — 就寝前に窓を閉めてください",
   "notify.heat_source_away_off_held": "{source} が応答しません。{other} は不在中オフに設定されており、室温が {side, select, heat {{low} を下回らない} cool {{high} を上回らない} other {{low} を下回るか {high} を上回らない}} になった場合にのみ起動します。",
   "notify.heat_source_away_off_lifted": "室温が {limit} を超えたため、不在中オフに設定されている {other} が、{source} が再び応答するまでそれを保つよう{side, select, cool {冷房} other {暖房}}しています。",
+  "notify.heat_source_full_off_held": "{source} が応答しません。{other} は誰もいない間は完全にオフのため、{source} が再び応答するか誰かが在宅になるまで、このゾーンの冷暖房は動きません。冬は水道管が凍結するおそれがあります。",
   "notify.entity.awake_schedule_entity": "起きている時間のスケジュール",
   "notify.entity_consequence_awake_schedule": "Climate Advisor が読み取れるようになるまで、通常の起床時刻と就寝時刻が適用されます。",
   "notify.entity.comfort_period": "快適時間帯のスケジュール",
   "notify.entity_consequence_comfort_period": "Climate Advisor はこれがオンかどうか判断できないため、再び応答するまで通常の快適温度が適用されます。",
-  "notify.entity.heating_output_entity": "「暖房出力」エンティティ"
+  "notify.entity.heating_output_entity": "「暖房出力」エンティティ",
+  "notify.linked_main_stands_in": "{zone} が応答していません。戻るまで {main} が家全体を暖房します。",
+  "notify.linked_rooms_stand_in": "{zone} が応答していません。戻るまで、リンクした部屋が自分で暖房します。",
+  "notify.linked_heating_back": "{zone} が再び応答しています。家は選んだ方法で暖房されます。",
+  "notify.arrival_expired": "{time}までに誰も帰宅しなかったため、家は{occupancy, select, vacation {バケーション} other {不在}}の温度に戻りました。",
+  "notify.title.arrival_expired": "誰も帰宅しませんでした"
 }

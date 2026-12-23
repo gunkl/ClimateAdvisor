@@ -2231,6 +2231,8 @@ class TestOptionsFlowMenu:
             "schedule",
             "scheduler",
             "comfort_periods",
+            "linked_zone",
+            "linked_house",
             "notifications",
             "advanced",
             "classification_thresholds",

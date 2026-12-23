@@ -125,9 +125,15 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — أغلق النوافذ قبل النوم",
   "notify.heat_source_away_off_held": "{source} لا يستجيب. {other} مضبوط على إيقاف ما دام لا أحد في المنزل ولا يعمل إلا إذا أصبحت الغرفة {side, select, heat {تنخفض الغرفة دون {low}} cool {ترتفع الغرفة فوق {high}} other {تنخفض الغرفة دون {low} أو ترتفع فوق {high}}}.",
   "notify.heat_source_away_off_lifted": "تجاوزت الغرفة {limit}، لذا يقوم {other}، المضبوط على إيقاف ما دام لا أحد في المنزل، الآن {side, select, cool {بالتبريد} other {بالتدفئة}} للحفاظ عليها حتى يستجيب {source} من جديد.",
+  "notify.heat_source_full_off_held": "{source} لا يستجيب. {other} متوقف تمامًا ما دام لا أحد في المنزل، لذا لا شيء يدفّئ هذه المنطقة أو يبرّدها حتى يستجيب {source} مجددًا أو يكون أحد في المنزل. قد تتجمد الأنابيب شتاءً.",
   "notify.entity.awake_schedule_entity": "جدول الاستيقاظ",
   "notify.entity_consequence_awake_schedule": "إلى أن يتمكن Climate Advisor من قراءته، يسري وقت الاستيقاظ ووقت النوم المعتادان.",
   "notify.entity.comfort_period": "جدول فترة الراحة",
   "notify.entity_consequence_comfort_period": "لا يستطيع Climate Advisor معرفة ما إذا كان قيد التشغيل، لذلك تُطبَّق درجات حرارة الراحة المعتادة حتى يستجيب من جديد.",
-  "notify.entity.heating_output_entity": "كيان «قدرة التدفئة»"
+  "notify.entity.heating_output_entity": "كيان «قدرة التدفئة»",
+  "notify.linked_main_stands_in": "{zone} لا تستجيب. تدفئ {main} المنزل كله حتى تعود.",
+  "notify.linked_rooms_stand_in": "{zone} لا تستجيب. تدفئ الغرف المرتبطة نفسها حتى تعود.",
+  "notify.linked_heating_back": "{zone} تستجيب من جديد. يُدفّأ المنزل بالطريقة التي اخترتها.",
+  "notify.arrival_expired": "لم يصل أحد بحلول {time}، لذلك عاد المنزل إلى درجات حرارة وضع {occupancy, select, vacation {الإجازة} other {خارج المنزل}}.",
+  "notify.title.arrival_expired": "لم يصل أحد"
 }

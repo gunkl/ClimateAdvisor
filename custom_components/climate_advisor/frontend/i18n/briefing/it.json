@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  Climatizzazione: Riscaldamento a {target} ({reason, select, outdoor_lockout {freddo bloccato} season {consentito solo riscaldamento} other {senza clima}})",
   "briefing.tldr.hvac_off_advisory": "  Climatizzazione: Spenta (né riscaldamento né raffrescamento disponibili)",
   "briefing.tldr.hvac_vacation_band": "  Climatizzazione: intervallo vacanza {band}",
+  "briefing.tldr.comfort_period": "  Periodo di comfort {name}: {band}, {when, select, now {attivo ora} until {fino a {end}} other {da {start} a {end}}}",
   "briefing.tldr.occupancy_away": "  Presenza: fuori casa — riduzione attiva",
   "briefing.tldr.occupancy_guest": "  Presenza: ospiti — comfort mantenuto",
   "briefing.tldr.occupancy_vacation": "  Presenza: vacanza — temperature da vacanza attive",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Stanotte raffredderò la casa a {target} mentre dormi, per accumulare fresco prima del caldo di domani: così la casa regge più a lungo prima che serva il condizionatore.",
   "briefing.warm.windows_open_morning": "Le finestre sono aperte per sfruttare l’aria fresca del mattino: la ventilazione incrociata mantiene il comfort senza condizionatore.",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Finestre: Chiudere prima di dormire — la casa scenderebbe a circa {temp} entro il mattino} other {Finestre: Chiudere prima di dormire — la camera scenderebbe a circa {temp} entro il mattino}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Finestre: Chiudere prima di dormire — la casa scenderebbe a circa {temp} entro il mattino} other {Finestre: Chiudere prima di dormire — la camera scenderebbe a circa {temp} entro il mattino}}",
+  "briefing.with_comfort_periods": "{body}\n\nDurante un periodo di comfort indicato sopra manterrò invece le sue temperature."
 }

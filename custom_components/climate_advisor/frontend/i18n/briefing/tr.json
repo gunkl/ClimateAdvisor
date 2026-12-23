@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  HVAC modu: {target} ısıtma ({reason, select, outdoor_lockout {soğutma kilitli} season {yalnızca ısıtmaya izin var} other {soğutma yok}})",
   "briefing.tldr.hvac_off_advisory": "  HVAC modu: kapalı (ısıtma da soğutma da yok)",
   "briefing.tldr.hvac_vacation_band": "  HVAC modu: tatil aralığı {band}",
+  "briefing.tldr.comfort_period": "  Konfor dönemi {name}: {band}, {when, select, now {şu anda etkin} until {bitiş: {end}} other {{start} – {end}}}",
   "briefing.tldr.occupancy_away": "  Doluluk: evde yok — düşürme etkin",
   "briefing.tldr.occupancy_guest": "  Doluluk: misafir — konfor korunuyor",
   "briefing.tldr.occupancy_vacation": "  Doluluk: tatil — tatil sıcaklıkları etkin",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Yarının sıcağından önce soğuk ısıl kütle biriktirmek için bu gece siz uyurken evi {target} değerine kadar soğutacağım — böylece klima devreye girmeden önce ev daha uzun süre idare eder.",
   "briefing.warm.windows_open_morning": "Serin sabah havasını yakalamak için pencereler açık — çapraz havalandırma klima olmadan konforu korur.",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Pencereler: Yatmadan önce kapatın — ev sabaha kadar yaklaşık {temp} sıcaklığa düşer} other {Pencereler: Yatmadan önce kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Pencereler: Yatmadan önce kapatın — ev sabaha kadar yaklaşık {temp} sıcaklığa düşer} other {Pencereler: Yatmadan önce kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer}}",
+  "briefing.with_comfort_periods": "{body}\n\nYukarıda listelenen bir konfor dönemi sırasında bunun yerine o dönemin sıcaklıklarını koruyacağım."
 }

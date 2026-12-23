@@ -9,7 +9,6 @@
 // (only when they read differently), the bedroom sensor's reading on the Room steering card (on the thermostat card when
 // there is none), outdoor and today on one card: five cards in one row.
 // Usage: node tests/status_card_links_1939.cjs   (needs the playwright package and its Chromium)
-// Usage: node tests/week_view_2004.cjs   (needs the playwright package and its Chromium)
 'use strict';
 const fs = require('fs');
 const path = require('path');

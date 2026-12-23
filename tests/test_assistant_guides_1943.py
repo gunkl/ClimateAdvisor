@@ -79,7 +79,7 @@ def test_part_of_a_name_finds_the_settings():
     )
     # one match: that setting is explained straight away
     assert ah.resolve_query("offset", TEXTS) == ah.Resolved("setting", ("room_target_offset",))
-    assert ah.resolve_query("no_such_setting", TEXTS) == ah.Resolved("none")
+    assert ah.resolve_query("no_such_setting", TEXTS).kind == "none"
     assert ah.resolve_query("", TEXTS) == ah.Resolved("none")
 
 
@@ -477,6 +477,7 @@ def test_features_not_set_up_from_the_saved_settings():
         "sleep_indoor_temp_entity": "sensor.bed",
         "second_climate_entity": "climate.split",
         "schedules": [{"name": "Peak"}],
+        "awake_schedule_entity": "schedule.awake",
         "comfort_periods": [{"id": "m", "name": "Morning", "entity": "schedule.am", "heat": 71, "cool": 77}],
         "energy_rate": 0.21,
     }

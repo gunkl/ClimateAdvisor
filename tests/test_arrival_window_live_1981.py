@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,6 +17,7 @@ from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, Arriva
 from custom_components.climate_advisor.automation import resolve_active_band
 from custom_components.climate_advisor.comfort_periods import EARLY_KEY, saved_config
 from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
+from custom_components.climate_advisor.linked_zones_live import follow_arrival
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tests.early_start_plant import Home, simulate
 from tests.test_start_early_live import CONFIG, _day
@@ -522,3 +524,46 @@ def test_how_often_the_house_is_ready_at_the_start_of_the_window(system, tau_e, 
                 )  # fmt: skip
                 ready.append(got.ready_minutes is not None and got.ready_minutes <= 15)
     assert sum(ready) / len(ready) >= share
+
+
+def _entry(entry_id, zone, **data):
+    entry = SimpleNamespace(entry_id=entry_id, domain="climate_advisor", disabled_by=None, data=data)
+    if zone is not None:
+        entry.runtime_data = zone.c
+    return entry
+
+
+def test_which_main_zones_window_a_room_follows():
+    """Only a loaded, enabled main zone whose home/away the room uses; otherwise the room is on its own."""
+    main, room = Zone(), Zone()
+    main.set(4 * H, 5 * H)
+    house = _entry("main", main, home_toggle_entity="input_boolean.home")
+    bedroom = _entry("room", room, linked_main_zone="main")
+    entries = {"main": house, "room": bedroom}
+    hass = SimpleNamespace(config_entries=SimpleNamespace(async_get_entry=entries.get))
+
+    def _follows():
+        follow_arrival(hass, bedroom)
+        return room.arrival.window is not None and room.arrival in main.arrival._followers
+
+    assert _follows()
+    bedroom.data = {"linked_main_zone": "main", "linked_follow_occupancy": False}
+    assert not _follows() and room.arrival.window is None
+    bedroom.data = {"linked_main_zone": "main"}
+    house.data = {}  # no home/away toggle to follow
+    assert not _follows()
+    house.data = {"home_toggle_entity": "input_boolean.home"}
+    house.disabled_by = "user"
+    assert not _follows()
+    house.disabled_by = None
+    assert _follows()
+    del house.runtime_data  # not loaded
+    assert not _follows()
+    house.runtime_data = main.c
+    assert _follows()
+    del entries["main"]  # deleted
+    assert not _follows() and room.arrival.window is None
+
+    follow_arrival(hass, house)  # an ordinary zone
+    assert main.arrival.window is not None
+    follow_arrival(hass, _entry("gone", None))  # a zone that is not running

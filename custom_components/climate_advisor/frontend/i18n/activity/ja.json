@@ -619,5 +619,6 @@
   "activity.reason_band_safety_hold": "安全温度の範囲 [{floor}/{ceiling}](不在、有効={active})",
   "activity.reason_tou_peak_lower": "高料金時間帯：{mode, select, cool {冷房を上げる} other {暖房を下げる}} {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "高料金時間帯：{mode, select, cool {冷房オフ} other {暖房オフ}}（安全温度まで） [{floor}/{ceiling}]",
-  "activity.tou_peak_floor_reached": "高料金時間帯：室温が{mode, select, cool {最高安全温度 {limit} に達しました。ここからはサーモスタットが冷房します} other {最低安全温度 {limit} に達しました。ここからはサーモスタットが暖房します}}{has_schedule, select, yes {（{schedule_id}）} other {}}"
+  "activity.tou_peak_floor_reached": "高料金時間帯：室温が{mode, select, cool {最高安全温度 {limit} に達しました。ここからはサーモスタットが冷房します} other {最低安全温度 {limit} に達しました。ここからはサーモスタットが暖房します}}{has_schedule, select, yes {（{schedule_id}）} other {}}",
+  "activity.early_start": "{time}までに準備できるよう、早めに{mode, select, cool {冷房} other {暖房}}を開始{learning, select, yes {（固定の時間：この家はまだ十分に学習されていません）} other {}}"
 }

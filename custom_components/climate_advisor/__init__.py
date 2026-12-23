@@ -966,6 +966,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
     coordinator = entry.runtime_data
     if coordinator.awake is not None:
         coordinator.awake.apply_setting(entry.data)  # Issue #2008: before the normal times behind it
+    if coordinator.early is not None:
+        coordinator.early.apply_setting(entry.data)
     for key in SCHEDULE_TIME_KEYS:
         value = entry.data.get(key)
         if value:

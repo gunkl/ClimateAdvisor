@@ -1073,9 +1073,10 @@ class ComfortBand:
     floor_at_safety: bool = False
     ceiling_at_safety: bool = False
     # Issue #1943: the night (sleep) range is what this band holds, as it is or moved by the overnight pre-cool, a
-    # "Lower" high-cost period, a fire that only pauses cooling or a linked zone waiting for another. False when something else took its place (an early
-    # start, an edge held at a safe temperature, the fire hold's Away range). ``context`` alone cannot say it: a Lower
-    # period relabels the band. Display only, so two bands with the same edges stay equal.
+    # "Lower" high-cost period, a fire that only pauses cooling or a linked zone waiting for another. False when
+    # something else took its place (an early start, an edge held at a safe temperature, the fire hold's Away range).
+    # ``context`` alone cannot say it: a Lower period relabels the band. Display only, so two bands with the same
+    # edges stay equal.
     night: bool = field(default=False, compare=False)
 
 

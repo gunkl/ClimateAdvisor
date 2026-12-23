@@ -245,7 +245,7 @@
             T('week.taken_by', { period: iso(nameOf(p.period)), times: iso(weekTimes(p)), winner: iso(nameOf(p.by)) })) + '</li>';
         }).join('') + '</ul></li>';
     }).join('') + '</ol>' + w.untimed.map(function (u) {
-      var text = T('week.' + u.reason, { period: iso(nameOf(u.period)) });
+      var who = { period: iso(nameOf(u.period)) }, text = u.reason === 'on_off' ? T('week.on_off', who) : u.reason === 'empty' ? T('week.empty', who) : T('week.unreadable', who);
       return '<div class="sub" style="margin-top:4px">' + esc(text) + (u.reason === 'unreadable' ? ' ' + ND.warnIcon(T('week.unreadable_effect')) : '') + '</div>';
     }).join('') + '<div class="sub" style="margin-top:8px">' + esc(T('week.foot')) + ' <a href="/config/helpers" target="_blank" rel="noopener">' + esc(T('week.open_helpers')) + '</a></div>';
   }

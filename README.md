@@ -457,7 +457,7 @@ Start with the zone's **Status** and **Last Action Reason** sensors, or the dash
 
 1. Download diagnostics for the zone (**Settings → Devices & services → Climate Advisor → ⋮ → Download diagnostics**, or from the dashboard's Debug tab). Keys, tokens, the notification service and the thermostat's serial number, MAC address and location are removed.
 2. For a problem that builds up over hours, also use **Download logs** in the Debug tab. For more detail, turn on **Enable debug logging** on the integration page, reproduce the problem, then turn it off.
-3. [Open an issue](https://github.com/gunkl/ClimateAdvisor/issues/new/choose) with what you expected, what happened and when, and attach the files.
+3. [Open an issue](https://github.com/gunkl/ClimateAdvisor/issues/new/choose) with what you expected, what happened and when, and attach the files. Never attach `secrets.yaml` or anything from the `.storage` folder: those files can hold passwords and keys.
 
 The [debugging guide](docs/09-DEBUGGING-GUIDE.md) goes further, for advanced users and developers.
 

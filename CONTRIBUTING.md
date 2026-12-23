@@ -24,6 +24,7 @@ Every bug report is one of two kinds, and the issue form asks which.
 
 - Diagnostics for the zone: **Settings → Devices & Services → Climate Advisor → ⋮ → Download diagnostics**, or the dashboard's Debug tab.
 - Logs covering the time it happened (Debug tab → **Download logs**). For more detail, turn on **Enable debug logging**, reproduce the problem, then turn it off.
+- Never attach `secrets.yaml` or anything from the `.storage` folder: those files can hold passwords and keys.
 - When it happened (date, time and time zone), what you expected, what the house did, and anything you did yourself (changed the setpoint, opened a window, switched the fan).
 - Climate Advisor and Home Assistant versions, the thermostat and fan hardware, and the fan mode.
 - **Whether it still happens on the latest version**, and what you checked. Upgrade to the [latest release or pre-release](https://github.com/gunkl/ClimateAdvisor/releases) and watch for it; or read the `CHANGELOG.md` entries since your version and run `python tools/fix_search.py "<topic>"`; or show that the code on `main` still does it (file and function), or that a harness run on `main` reproduces it. A report against an older version that a later release already fixed costs everyone time.

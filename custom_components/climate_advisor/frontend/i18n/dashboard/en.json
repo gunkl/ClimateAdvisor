@@ -1198,5 +1198,6 @@
   "dashboard.status.steer_reason_starting": "Waiting for the next heating or cooling setting",
   "dashboard.status.steer_reason_fireplace_room": "The fireplace room is left out while the fire burns",
   "dashboard.status.outdoor_forecast": "Forecast {forecast}{has_corrected, select, yes { · corrected {corrected}} other {}}",
-  "dashboard.core.settings_periods": "Comfort Periods"
+  "dashboard.core.settings_periods": "Comfort Periods",
+  "dashboard.core.settings_week": "Next 7 days"
 }

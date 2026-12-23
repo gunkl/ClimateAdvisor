@@ -1198,5 +1198,6 @@
   "dashboard.status.steer_reason_starting": "正在等待下一次暖氣或冷氣設定",
   "dashboard.status.steer_reason_fireplace_room": "火燃燒期間壁爐房間被排除",
   "dashboard.status.outdoor_forecast": "預報 {forecast}{has_corrected, select, yes { · 校正後 {corrected}} other {}}",
-  "dashboard.core.settings_periods": "舒適時段"
+  "dashboard.core.settings_periods": "舒適時段",
+  "dashboard.core.settings_week": "未來 7 天"
 }

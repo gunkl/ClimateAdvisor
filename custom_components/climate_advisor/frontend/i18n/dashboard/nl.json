@@ -1198,5 +1198,6 @@
   "dashboard.status.steer_reason_starting": "Wacht op de volgende verwarmings- of koelinstelling",
   "dashboard.status.steer_reason_fireplace_room": "De kamer met de open haard telt niet mee zolang het vuur brandt",
   "dashboard.status.outdoor_forecast": "Voorspelling {forecast}{has_corrected, select, yes { · gecorrigeerd {corrected}} other {}}",
-  "dashboard.core.settings_periods": "Comfortperiodes"
+  "dashboard.core.settings_periods": "Comfortperiodes",
+  "dashboard.core.settings_week": "Komende 7 dagen"
 }

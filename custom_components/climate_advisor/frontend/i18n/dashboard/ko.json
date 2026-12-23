@@ -1198,5 +1198,6 @@
   "dashboard.status.steer_reason_starting": "다음 난방 또는 냉방 설정을 기다리는 중입니다",
   "dashboard.status.steer_reason_fireplace_room": "불이 타는 동안 벽난로 방은 제외됩니다",
   "dashboard.status.outdoor_forecast": "예보 {forecast}{has_corrected, select, yes { · 보정 {corrected}} other {}}",
-  "dashboard.core.settings_periods": "쾌적 시간대"
+  "dashboard.core.settings_periods": "쾌적 시간대",
+  "dashboard.core.settings_week": "앞으로 7일"
 }

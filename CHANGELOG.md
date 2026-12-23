@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.91] — 2026-12-23
+
+### Added
+- **#2004: See your comfort periods for the next 7 days.** When a comfort period uses a Home Assistant schedule, the dashboard's Settings tab shows **Next 7 days**: each day's awake hours, which period applies when, and its heating and cooling temperatures. Where two periods overlap, or one runs into the sleep hours, it says which comes first. Today and the current time are marked. It is read-only, with a link to Home Assistant's helpers, where the times are edited.
+
+### Developer
+- #2004: `schedule_week.build_schedule_week` builds the view; `settings_extra` sends it as `schedule_week` (it replaces `comfort_period_week`, which nothing displayed).
+
 ## [1.0.90] — 2026-12-23
 
 ### Added

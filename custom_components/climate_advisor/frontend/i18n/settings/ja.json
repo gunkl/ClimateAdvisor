@@ -403,5 +403,17 @@
   "settings.periods.heat": "暖房温度",
   "settings.periods.cool": "冷房温度",
   "settings.heating_output_entity.description": "任意の試験機能。出力を調整するボイラーやヒートポンプ向けに、暖房がどれくらいの強さで動いているかを示す 0〜100 の数値またはセンサー（変調レベルなど）を選びます。Climate Advisor は暖房中の時間をすべて最大出力と数える代わりに、実際の出力から家を学習します。読めない間の暖房時間は学習から除外します。メインのサーモスタットに適用され、制御は変わりません。予測では引き続き暖房を全開か停止として扱います。オン・オフだけの暖房では空のままにしてください。",
-  "settings.heating_output_entity.label": "暖房出力 アルファ"
+  "settings.heating_output_entity.label": "暖房出力 アルファ",
+  "settings.week.today": "今日、現在 {time}",
+  "settings.week.awake": "起きている時間 {times}",
+  "settings.week.all_day": "終日",
+  "settings.week.temps": "暖房 {heat}、冷房 {cool}",
+  "settings.week.taken_by": "{period} {times}: {winner} が優先されます",
+  "settings.week.taken_by_sleep": "{period} {times}: 睡眠時間が優先されます",
+  "settings.week.on_off": "{period} はオン/オフのエンティティに従うため、時刻は事前にわかりません。",
+  "settings.week.empty": "{period} にはまだ時刻がありません。スケジュールが空です。",
+  "settings.week.unreadable": "{period}: 現在スケジュールを読み取れません。",
+  "settings.week.unreadable_effect": "再び読み取れるようになるまで、通常の快適温度が適用されます。",
+  "settings.week.foot": "快適時間帯は、誰かが在宅で起きている間に適用されます。時刻は Home Assistant で編集します。",
+  "settings.week.open_helpers": "Home Assistant でヘルパーを開く"
 }

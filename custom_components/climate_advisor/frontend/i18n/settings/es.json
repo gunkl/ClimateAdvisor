@@ -403,5 +403,17 @@
   "settings.periods.heat": "Temperatura de calefacción",
   "settings.periods.cool": "Temperatura de refrigeración",
   "settings.heating_output_entity.description": "Opcional, función de prueba. Un número o sensor de 0 a 100 que indica con qué potencia trabaja la calefacción, para una caldera o bomba de calor que modula (por ejemplo, su nivel de modulación). Climate Advisor aprende entonces la casa a partir de la potencia real en lugar de contar cada minuto de calefacción como plena potencia. Mientras no se pueda leer, el tiempo de calefacción queda fuera del aprendizaje. Se aplica al termostato principal y no cambia ningún control; las previsiones siguen considerando la calefacción encendida del todo o apagada. Déjelo vacío si la calefacción solo se enciende y se apaga.",
-  "settings.heating_output_entity.label": "Potencia de calefacción, alfa"
+  "settings.heating_output_entity.label": "Potencia de calefacción, alfa",
+  "settings.week.today": "Hoy, ahora {time}",
+  "settings.week.awake": "Despierto {times}",
+  "settings.week.all_day": "todo el día",
+  "settings.week.temps": "calefacción {heat}, refrigeración {cool}",
+  "settings.week.taken_by": "{period} {times}: {winner} tiene prioridad",
+  "settings.week.taken_by_sleep": "{period} {times}: las horas de sueño tienen prioridad",
+  "settings.week.on_off": "{period} sigue una entidad de encendido/apagado, así que sus horas no se conocen de antemano.",
+  "settings.week.empty": "{period} aún no tiene horas: su horario está vacío.",
+  "settings.week.unreadable": "{period}: ahora mismo no se puede leer su horario.",
+  "settings.week.unreadable_effect": "Se aplican tus temperaturas de confort normales hasta que se pueda leer de nuevo.",
+  "settings.week.foot": "Los periodos de confort se aplican mientras hay alguien en casa y despierto. Las horas se editan en Home Assistant.",
+  "settings.week.open_helpers": "Abrir los ayudantes en Home Assistant"
 }

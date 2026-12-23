@@ -403,5 +403,17 @@
   "settings.periods.heat": "Isıtma sıcaklığı",
   "settings.periods.cool": "Soğutma sıcaklığı",
   "settings.heating_output_entity.description": "İsteğe bağlı, deneme özelliği. Gücünü ayarlayan bir kazan veya ısı pompası için ısıtmanın ne kadar güçlü çalıştığını gösteren 0 ile 100 arası bir sayı veya sensör (örneğin modülasyon düzeyi). Climate Advisor böylece her ısıtma dakikasını tam güç saymak yerine evi gerçek güçten öğrenir. Okunamadığı sürece ısıtma süresi öğrenmeye katılmaz. Ana termostat için geçerlidir ve hiçbir denetimi değiştirmez; tahminler ısıtmayı hâlâ tam açık veya kapalı sayar. Yalnızca açılıp kapanan ısıtmalarda boş bırakın.",
-  "settings.heating_output_entity.label": "Isıtma gücü, alfa"
+  "settings.heating_output_entity.label": "Isıtma gücü, alfa",
+  "settings.week.today": "Bugün, şimdi {time}",
+  "settings.week.awake": "Uyanık {times}",
+  "settings.week.all_day": "tüm gün",
+  "settings.week.temps": "ısıtma {heat}, soğutma {cool}",
+  "settings.week.taken_by": "{period} {times}: öncelik {winner} döneminde",
+  "settings.week.taken_by_sleep": "{period} {times}: öncelik uyku saatlerinde",
+  "settings.week.on_off": "{period} bir açık/kapalı varlığını izler, bu yüzden saatleri önceden bilinmez.",
+  "settings.week.empty": "{period} için henüz saat yok: zamanlaması boş.",
+  "settings.week.unreadable": "{period}: zamanlaması şu anda okunamıyor.",
+  "settings.week.unreadable_effect": "Yeniden okunabilene kadar normal konfor sıcaklıklarınız geçerlidir.",
+  "settings.week.foot": "Konfor dönemleri, evde uyanık biri varken geçerlidir. Saatler Home Assistant’ta düzenlenir.",
+  "settings.week.open_helpers": "Home Assistant’ta yardımcıları aç"
 }

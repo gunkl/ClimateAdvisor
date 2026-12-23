@@ -403,5 +403,17 @@
   "settings.periods.heat": "Heating temperature",
   "settings.periods.cool": "Cooling temperature",
   "settings.heating_output_entity.description": "Optional, early test feature. A number or sensor from 0 to 100 that says how hard the heating works, for a boiler or heat pump that adjusts its power (for example its modulation level). Climate Advisor then learns the house from the real output instead of counting every heating minute as full power. While it cannot be read, heating time is left out of the learning. It applies to the main thermostat and changes no control; forecasts still picture the heating as fully on or off. Leave it empty for heating that is simply on or off.",
-  "settings.heating_output_entity.label": "Heating Output, alpha"
+  "settings.heating_output_entity.label": "Heating Output, alpha",
+  "settings.week.today": "Today, now {time}",
+  "settings.week.awake": "Awake {times}",
+  "settings.week.all_day": "all day",
+  "settings.week.temps": "heating {heat}, cooling {cool}",
+  "settings.week.taken_by": "{period} {times}: {winner} comes first",
+  "settings.week.taken_by_sleep": "{period} {times}: sleep hours come first",
+  "settings.week.on_off": "{period} follows an on/off entity, so its times aren’t known ahead.",
+  "settings.week.empty": "{period} has no times yet: its schedule is empty.",
+  "settings.week.unreadable": "{period}: its schedule can’t be read right now.",
+  "settings.week.unreadable_effect": "Your normal comfort temperatures apply until it can be read again.",
+  "settings.week.foot": "Comfort periods apply while someone is home and awake. The times are edited in Home Assistant.",
+  "settings.week.open_helpers": "Open helpers in Home Assistant"
 }

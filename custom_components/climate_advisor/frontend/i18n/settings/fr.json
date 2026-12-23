@@ -403,5 +403,17 @@
   "settings.periods.heat": "Température de chauffage",
   "settings.periods.cool": "Température de climatisation",
   "settings.heating_output_entity.description": "Facultatif, fonction d'essai. Un nombre ou capteur de 0 à 100 indiquant à quelle puissance le chauffage travaille, pour une chaudière ou une pompe à chaleur qui module (par exemple son taux de modulation). Climate Advisor apprend alors la maison à partir de la puissance réelle au lieu de compter chaque minute de chauffage à pleine puissance. Tant que la valeur est illisible, le temps de chauffage est exclu de l'apprentissage. Concerne le thermostat principal et ne change aucune commande ; les prévisions considèrent toujours le chauffage comme entièrement allumé ou éteint. Laissez vide pour un chauffage simplement allumé ou éteint.",
-  "settings.heating_output_entity.label": "Puissance de chauffage, alpha"
+  "settings.heating_output_entity.label": "Puissance de chauffage, alpha",
+  "settings.week.today": "Aujourd’hui, maintenant {time}",
+  "settings.week.awake": "Éveil {times}",
+  "settings.week.all_day": "toute la journée",
+  "settings.week.temps": "chauffage {heat}, climatisation {cool}",
+  "settings.week.taken_by": "{period} {times} : {winner} est prioritaire",
+  "settings.week.taken_by_sleep": "{period} {times} : les heures de sommeil sont prioritaires",
+  "settings.week.on_off": "{period} suit une entité marche/arrêt, ses horaires ne sont donc pas connus à l’avance.",
+  "settings.week.empty": "{period} n’a pas encore d’horaires : son planning est vide.",
+  "settings.week.unreadable": "{period} : son planning est illisible pour le moment.",
+  "settings.week.unreadable_effect": "Vos températures de confort habituelles s’appliquent jusqu’à ce qu’il soit de nouveau lisible.",
+  "settings.week.foot": "Les périodes de confort s’appliquent quand quelqu’un est à la maison et éveillé. Les horaires se modifient dans Home Assistant.",
+  "settings.week.open_helpers": "Ouvrir les entrées dans Home Assistant"
 }

@@ -403,5 +403,17 @@
   "settings.periods.heat": "Temperatura de aquecimento",
   "settings.periods.cool": "Temperatura de arrefecimento",
   "settings.heating_output_entity.description": "Opcional, recurso de teste. Um número ou sensor de 0 a 100 que indica com que potência o aquecimento trabalha, para uma caldeira ou bomba de calor que modula (por exemplo, o nível de modulação). O Climate Advisor aprende então a casa a partir da potência real, em vez de contar cada minuto de aquecimento como potência máxima. Enquanto não puder ser lido, o tempo de aquecimento fica fora da aprendizagem. Aplica-se ao termóstato principal e não altera nenhum controle; as previsões continuam a considerar o aquecimento totalmente ligado ou desligado. Deixe vazio se o aquecimento apenas liga e desliga.",
-  "settings.heating_output_entity.label": "Potência do aquecimento, alfa"
+  "settings.heating_output_entity.label": "Potência do aquecimento, alfa",
+  "settings.week.today": "Hoje, agora {time}",
+  "settings.week.awake": "Acordado {times}",
+  "settings.week.all_day": "o dia todo",
+  "settings.week.temps": "aquecimento {heat}, arrefecimento {cool}",
+  "settings.week.taken_by": "{period} {times}: {winner} tem prioridade",
+  "settings.week.taken_by_sleep": "{period} {times}: as horas de sono têm prioridade",
+  "settings.week.on_off": "{period} segue uma entidade ligar/desligar, por isso os horários não são conhecidos com antecedência.",
+  "settings.week.empty": "{period} ainda não tem horários: a programação está vazia.",
+  "settings.week.unreadable": "{period}: a programação não pode ser lida neste momento.",
+  "settings.week.unreadable_effect": "Aplicam-se as temperaturas de conforto normais até voltar a ser possível lê-la.",
+  "settings.week.foot": "Os períodos de conforto aplicam-se enquanto há alguém em casa e acordado. Os horários editam-se no Home Assistant.",
+  "settings.week.open_helpers": "Abrir os auxiliares no Home Assistant"
 }

@@ -403,5 +403,17 @@
   "settings.periods.heat": "Heiztemperatur",
   "settings.periods.cool": "Kühltemperatur",
   "settings.heating_output_entity.description": "Optional, Testfunktion. Eine Zahl oder ein Sensor von 0 bis 100, der angibt, wie stark die Heizung arbeitet, für einen Heizkessel oder eine Wärmepumpe mit regelbarer Leistung (zum Beispiel der Modulationsgrad). Climate Advisor lernt das Haus dann aus der tatsächlichen Leistung, statt jede Heizminute als volle Leistung zu zählen. Solange der Wert nicht lesbar ist, bleibt die Heizzeit beim Lernen außen vor. Gilt für das Hauptthermostat und ändert keine Steuerung; Vorhersagen gehen weiterhin von voll an oder aus. Leer lassen, wenn die Heizung nur an oder aus ist.",
-  "settings.heating_output_entity.label": "Heizleistung, Alpha"
+  "settings.heating_output_entity.label": "Heizleistung, Alpha",
+  "settings.week.today": "Heute, jetzt {time}",
+  "settings.week.awake": "Wach {times}",
+  "settings.week.all_day": "ganztägig",
+  "settings.week.temps": "Heizen {heat}, Kühlen {cool}",
+  "settings.week.taken_by": "{period} {times}: {winner} hat Vorrang",
+  "settings.week.taken_by_sleep": "{period} {times}: Die Schlafenszeit hat Vorrang",
+  "settings.week.on_off": "{period} folgt einer Ein/Aus-Entität, daher sind die Zeiten nicht im Voraus bekannt.",
+  "settings.week.empty": "{period} hat noch keine Zeiten: Der Zeitplan ist leer.",
+  "settings.week.unreadable": "{period}: Der Zeitplan kann gerade nicht gelesen werden.",
+  "settings.week.unreadable_effect": "Bis er wieder gelesen werden kann, gelten Ihre normalen Komforttemperaturen.",
+  "settings.week.foot": "Komfortzeiten gelten, solange jemand zu Hause und wach ist. Die Zeiten werden in Home Assistant bearbeitet.",
+  "settings.week.open_helpers": "Helfer in Home Assistant öffnen"
 }

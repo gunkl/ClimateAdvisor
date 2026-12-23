@@ -1198,5 +1198,6 @@
   "dashboard.status.steer_reason_starting": "次の暖房または冷房の設定を待っています",
   "dashboard.status.steer_reason_fireplace_room": "火が燃えている間は暖炉の部屋を除いています",
   "dashboard.status.outdoor_forecast": "予報 {forecast}{has_corrected, select, yes { · 補正後 {corrected}} other {}}",
-  "dashboard.core.settings_periods": "快適時間帯"
+  "dashboard.core.settings_periods": "快適時間帯",
+  "dashboard.core.settings_week": "今後7日間"
 }

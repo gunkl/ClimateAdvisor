@@ -1198,5 +1198,6 @@
   "dashboard.status.steer_reason_starting": "Esperando el próximo ajuste de calefacción o refrigeración",
   "dashboard.status.steer_reason_fireplace_room": "La habitación de la chimenea queda fuera mientras arde el fuego",
   "dashboard.status.outdoor_forecast": "Previsión {forecast}{has_corrected, select, yes { · corregida {corrected}} other {}}",
-  "dashboard.core.settings_periods": "Periodos de confort"
+  "dashboard.core.settings_periods": "Periodos de confort",
+  "dashboard.core.settings_week": "Próximos 7 días"
 }

@@ -1198,5 +1198,6 @@
   "dashboard.status.steer_reason_starting": "En attente du prochain réglage de chauffage ou de refroidissement",
   "dashboard.status.steer_reason_fireplace_room": "La pièce de la cheminée est mise de côté pendant que le feu brûle",
   "dashboard.status.outdoor_forecast": "Prévision {forecast}{has_corrected, select, yes { · corrigée {corrected}} other {}}",
-  "dashboard.core.settings_periods": "Périodes de confort"
+  "dashboard.core.settings_periods": "Périodes de confort",
+  "dashboard.core.settings_week": "Les 7 prochains jours"
 }

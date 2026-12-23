@@ -311,6 +311,7 @@ CONF_LINKED_FOLLOW_OCCUPANCY = "linked_follow_occupancy"  # default on: use the 
 CONF_LINKED_FOLLOW_HIGH_COST = "linked_follow_high_cost"  # default on: use the main zone's TOU schedules
 CONF_LINKED_HEATING_ORDER = "linked_heating_order"  # who heats first: linked_group.ORDERS (default together)
 CONF_LINKED_COOLING_ORDER = "linked_cooling_order"  # who cools first, the same options
+CONF_LINKED_TURNS_WHEN_HOME = "linked_turns_when_home"  # default off: take turns only while nobody is home
 # On the main zone: which system heats the house, linked_group.HOUSE_OPTIONS (default each_zone).
 CONF_LINKED_HOUSE_HEATING = "linked_house_heating"
 
@@ -1966,6 +1967,18 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "linked",
         "default": "together",
+    },
+    CONF_LINKED_TURNS_WHEN_HOME: {
+        "label": "Take Turns While Home",
+        "description": (
+            "To learn each device on its own, this room and the main zone sometimes take turns: one runs alone for "
+            "about an hour when it needs to run anyway. Off: only while everyone is away, which may be rare in a "
+            "home that hardly cools down during the day. On: also while you are home and awake, up to 4 times a "
+            "day; it learns faster, and the zone that waits may get about 1°F (0.6°C) cooler or warmer than its "
+            "target."
+        ),
+        "category": "linked",
+        "default": False,
     },
     CONF_LINKED_HOUSE_HEATING: {
         "label": "House Heating",

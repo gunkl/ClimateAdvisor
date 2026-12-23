@@ -21,12 +21,13 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n, linked_zones, linked_zones_live, zone_registry
 from . import linked_group as lg
-from .automation import _call_later
+from .automation import _call_later, _in_sleep_window
 from .const import (
     CONF_HEATING_SYSTEM,
     CONF_LINKED_COOLING_ORDER,
     CONF_LINKED_HEATING_ORDER,
     CONF_LINKED_HOUSE_HEATING,
+    CONF_LINKED_TURNS_WHEN_HOME,
     OCCUPANCY_AWAY,
     OCCUPANCY_VACATION,
     is_unavailable_state,
@@ -34,6 +35,7 @@ from .const import (
 from .safety_hold import HOLD_LINKED, SafetyHold
 from .setpoint_combinations import safety_limits
 from .source_switch_back import switch_back_delay_s
+from .time_utils import seconds_since
 
 if TYPE_CHECKING:
     from .coordinator import ClimateAdvisorCoordinator
@@ -41,6 +43,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 _ACTIONS = {"heating": lg.FAMILY_HEAT, "preheating": lg.FAMILY_HEAT, "cooling": lg.FAMILY_COOL}
+_LEARNED_EVERY_S = 3600.0
 _SLOW_HEATING = frozenset({"radiators", "underfloor"})
 
 
@@ -54,6 +57,20 @@ def link_of(config: Mapping[str, Any]) -> lg.Link | None:
         heating=lg.normalize_order(config.get(CONF_LINKED_HEATING_ORDER)),
         cooling=lg.normalize_order(config.get(CONF_LINKED_COOLING_ORDER)),
     )
+
+
+def nobody_home(coordinator: ClimateAdvisorCoordinator) -> bool:
+    """Whether the zone is on Away or Vacation."""
+    return coordinator._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
+
+
+def _undisturbed(coordinator: ClimateAdvisorCoordinator, now: datetime) -> bool:
+    """Whether a zone may take turns at all now: not asleep, no high-cost period or pre-heat, no early start."""
+    if not nobody_home(coordinator) and _in_sleep_window(now, coordinator.config):
+        return False
+    if coordinator._tou_bank_owns_setpoint() or coordinator._tou_peak_now().active:
+        return False
+    return coordinator.early is None or coordinator.early.running is None
 
 
 def holds_for(share: lg.Share) -> tuple[SafetyHold | None, SafetyHold | None]:
@@ -91,6 +108,7 @@ class LinkedGroupRunner:
         self._rooms: list[str] = []
         self._equipment: dict[str, frozenset[str]] = {}
         self._told: str | None = None
+        self._to_learn: dict[str, tuple[datetime, frozenset[str]]] = {}
         self._cancel_timer: Callable[[], None] | None = None
 
     # ---- what the zones ask ----
@@ -146,7 +164,42 @@ class LinkedGroupRunner:
             family = self.group.direction or lg.FAMILY_HEAT
             return "status.hold.linked_opposite", {"zone": name(share.other), "family": family}
         family = lg.FAMILY_HEAT if share.back_heat_f > 0 else lg.FAMILY_COOL
+        if share.why == lg.WHY_TURN:
+            return "status.hold.linked_turn", {"zone": name(share.other), "family": family}
         return "status.hold.linked_first", {"zone": name(share.other), "family": family}
+
+    # ---- taking turns ----
+
+    def to_learn(self, zone: str, coordinator: ClimateAdvisorCoordinator, now: datetime) -> frozenset[str]:
+        """The jobs both devices can do that the room has not been seen doing alone long enough. Read once an hour."""
+        known = self._to_learn.get(zone)
+        if known is None or seconds_since(known[0], now=now) >= _LEARNED_EVERY_S:
+            known = now, linked_zones.still_to_learn(coordinator._chart_log.raw_entries(), now)
+            self._to_learn[zone] = known
+        return known[1] & self.families(coordinator) & self.families(self._main)
+
+    def turns(self, zones: Mapping[str, ClimateAdvisorCoordinator | None], now: datetime) -> dict[str, frozenset[str]]:
+        """Who may take turns now: rooms still learning, while nobody is home or where the room allows it."""
+        main_id, main = str(self._main._entry_id), self._main
+        if not _undisturbed(main, now):
+            return {}
+        rooms = {
+            zone: self.to_learn(zone, room, now)
+            for zone, room in zones.items()
+            if zone != main_id
+            and room is not None
+            and (room.config.get(CONF_LINKED_TURNS_WHEN_HOME) is True or (nobody_home(main) and nobody_home(room)))
+            and _undisturbed(room, now)
+        }
+        return lg.turn_members(main_id, rooms)
+
+    def learning_hint(self, coordinator: ClimateAdvisorCoordinator) -> bool:
+        """Whether to say how a room learns its own device faster: unfinished for what this day needs, turns only
+        while away."""
+        c = coordinator.current_classification
+        if c is None or coordinator.config.get(CONF_LINKED_TURNS_WHEN_HOME) is True:
+            return False
+        return c.hvac_mode in self.to_learn(str(coordinator._entry_id), coordinator, dt_util.now())
 
     # ---- the decision ----
 
@@ -227,7 +280,8 @@ class LinkedGroupRunner:
             views,
             links,
             now=now,
-            home=self._main._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION),
+            home=not all(c is None or nobody_home(c) for c in zones.values()),
+            turns=self.turns(zones, now),
             house=self.house,
             standing_in=self.standing_in,
         )

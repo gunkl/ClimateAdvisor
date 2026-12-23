@@ -28,6 +28,7 @@ Rules, in this order:
    target. It never waits for a zone that cannot do the job now.
 3. **Taking turns.** One zone runs alone for a bounded time while the others hold back, only when that zone needs to run
    anyway and the others are close to their targets. It ends at once when another zone gets too far from its target.
+   Only the zones the caller names take part (``turns``): away by default, at home when the room allows it.
 
 Temperatures are internal degrees F.
 """
@@ -86,7 +87,6 @@ class Link:
     main: str  # the main zone's config entry id
     heating: str = ORDER_TOGETHER
     cooling: str = ORDER_TOGETHER
-    turns_when_home: bool = False
 
     def order(self, family: str) -> str:
         """The choice for heating or cooling."""
@@ -177,15 +177,15 @@ class LinkedGroup:
         *,
         now: datetime,
         home: bool,
-        turns_allowed: bool = False,
+        turns: Mapping[str, frozenset[str]] | None = None,
         house: str = HOUSE_EACH,
         standing_in: frozenset[str] = frozenset(),
     ) -> dict[str, Share]:
         """Each zone's share now. ``views``: the main zone and its room zones; ``links``: the room zones' links.
 
-        ``home``: whether anyone is home. ``turns_allowed``: taking turns may run now (learning not finished, and away
-        or allowed at home; never in sleep hours at home: the caller decides). ``house`` / ``standing_in``: the
-        house-wide heating choice and the zones that heat anyway for an unavailable one (``HouseTakeover``).
+        ``home``: whether anyone is home. ``turns``: for heating and cooling, the zones that may take turns now
+        (:func:`turn_members`). ``house`` / ``standing_in``: the house-wide heating choice and the zones that heat
+        anyway for an unavailable one (``HouseTakeover``).
         """
         shares = {v.zone: NO_SHARE for v in views}
         if len(views) < 2 or not links:
@@ -221,12 +221,13 @@ class LinkedGroup:
         if heats is not None:  # one system heats: no heating order and no heating turn, cooling as always
             views = [replace(v, can=v.can - {FAMILY_HEAT}) for v in views]
         by_zone = {v.zone: v for v in views}
-        self._take_turns(views, now=now, home=home, allowed=turns_allowed and self.direction is None)
+        turns = turns if turns is not None and self.direction is None else {}
+        self._take_turns(views, now=now, home=home, turns=turns)
         for view in views:
             mine = shares[view.zone]
             if mine.why == WHY_OPPOSITE:
                 continue
-            if self.turn is not None:
+            if self.turn is not None and view.zone in turns.get(self.turn.family, ()):
                 if view.zone == self.turn.zone or self.turn.family not in view.can:
                     continue
                 more = _back(self.turn.family, TURN_HOLD_BACK_F, WHY_TURN, self.turn.zone)
@@ -307,7 +308,9 @@ class LinkedGroup:
             return None
         return first
 
-    def _take_turns(self, views: Sequence[ZoneView], *, now: datetime, home: bool, allowed: bool) -> None:
+    def _take_turns(
+        self, views: Sequence[ZoneView], *, now: datetime, home: bool, turns: Mapping[str, frozenset[str]]
+    ) -> None:
         """Rule 3: end the running turn when it is over, else start one when it costs nobody comfort."""
         day = now.date().isoformat()
         if day != self.turns_day:
@@ -315,10 +318,12 @@ class LinkedGroup:
         if self.turn is not None:
             limit = TURN_CUT_HOME_F if home else TURN_CUT_AWAY_F
             family = self.turn.family
+            members = turns.get(family, frozenset())
+            allowed = self.turn.zone in members and len(members) > 1
             others_far = any(
                 (n := v.need_f(family)) is not None and n > limit
                 for v in views
-                if v.zone != self.turn.zone and family in v.can
+                if v.zone != self.turn.zone and v.zone in members and family in v.can
             )
             alone = next((v for v in views if v.zone == self.turn.zone), None)
             over = seconds_since(self.turn.since, now=now) >= self.turn.length_s
@@ -326,16 +331,17 @@ class LinkedGroup:
                 self.turn, self.turn_ended = None, now
             return
         most = TURN_MAX_HOME_PER_DAY if home else TURN_MAX_AWAY_PER_DAY
-        if not allowed or self.turns_today >= most:
+        if not any(turns.values()) or self.turns_today >= most:
             return
         if self.turn_ended is not None and seconds_since(self.turn_ended, now=now) < TURN_GAP_S:
             return
         for view in sorted(views, key=lambda v: self.last_turn.get(v.zone, now - timedelta(days=3650))):
             for family in FAMILIES:
                 need = view.need_f(family)
-                if family not in view.can or need is None or need <= 0:
+                members = turns.get(family, frozenset())
+                if view.zone not in members or family not in view.can or need is None or need <= 0:
                     continue
-                others = [v for v in views if v.zone != view.zone and family in v.can]
+                others = [v for v in views if v.zone != view.zone and v.zone in members and family in v.can]
                 close = all((n := v.need_f(family)) is not None and n <= TURN_OTHERS_CLOSE_F for v in others)
                 if others and close:
                     length = TURN_LENGTH_SLOW_S if view.slow else TURN_LENGTH_S
@@ -343,6 +349,13 @@ class LinkedGroup:
                     self.last_turn[view.zone] = now
                     self.turns_today += 1
                     return
+
+
+def turn_members(main: str, rooms: Mapping[str, Iterable[str]]) -> dict[str, frozenset[str]]:
+    """The zones that may take turns, for heating and for cooling. ``rooms``: the rooms that take part now, with the
+    jobs each still has to learn. The main zone takes part whenever a room does."""
+    out = {f: frozenset(room for room, families in rooms.items() if f in families) for f in FAMILIES}
+    return {f: zones | {main} if zones else zones for f, zones in out.items()}
 
 
 def house_heaters(views: Sequence[ZoneView], links: Mapping[str, Link], house: str) -> frozenset[str] | None:

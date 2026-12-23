@@ -3853,7 +3853,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The Status line while a thermostat is set to Off with nobody home (Issue #1985), else None: the outage
         line (the thermostat in use is out, the Off one starts only past a safe temperature), the hold line (an edge
         held at a safe temperature), or the sources line (which thermostats are off and which keep the band)."""
-        ae = self.automation_engine
+        ae: Any = getattr(self, "automation_engine", None)  # absent while the coordinator is being built
         view_fn = getattr(ae, "away_off_view", None)
         view = view_fn() if callable(view_fn) else None
         if not isinstance(view, dict):
@@ -18478,7 +18478,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _chart_band_off(self) -> bool:
         """Every thermostat is completely off now (Issue #1985): the chart draws no band."""
         off = getattr(getattr(self, "automation_engine", None), "nothing_runs_away", None)
-        return callable(off) and off(self._occupancy_mode) is True
+        return callable(off) and off(getattr(self, "_occupancy_mode", OCCUPANCY_HOME)) is True
 
     def _read_chart_hold(self) -> dict[str, Any]:
         """``band_off`` while every thermostat is completely off (Issue #1985: no band is drawn), else
@@ -25180,6 +25180,22 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         obs["status"] = "committing"
         self._spawn(self._commit_observation(obs_type, force_grade="low"))
 
+    def _away_exception_action(self) -> tuple[str, i18n.Msg] | None:
+        """ "For you" while nobody is home and the house is not on its Away or Vacation temperatures, else None: every
+        thermostat completely off (Issue #1985: it is not "holding steady"), or an arrival being prepared (#1981)."""
+        if self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            return None
+        off = self._away_off_status()
+        if off is not None and off.msg is not None and off.code == "away_full_off":
+            return off.code, i18n.Msg("status.next_action.tou_hold", hold=off.msg)
+        if off is not None and off.msg is not None and off.code == "away_full_off_outage":
+            return off.code, off.msg  # not "nothing needs you": a thermostat stopped responding
+        arrival = getattr(self, "arrival", None)
+        ready = arrival.status_params() if arrival is not None else None
+        if ready is None:
+            return None
+        return "arrival", i18n.Msg("status.next_action.tou_hold", hold=i18n.Msg(_AUTO_STATUS_KEYS["arrival"], **ready))
+
     def _compute_next_action(
         self,
         c: DayClassification | None,
@@ -25279,19 +25295,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _code = "fireplace_hold" if getattr(_bank_hold, "fireplace", False) else "tou_hold"  # Issue #1545
             return _decide(_code, i18n.Msg("status.next_action.tou_hold", hold=_bank_msg))
 
-        # Issue #1985: with nothing left to heat or cool the house is not "holding steady": say what Status says.
-        _off = self._away_off_status()
-        if _off is not None and _off.msg is not None and _off.code == "away_full_off":
-            return _decide(_off.code, i18n.Msg("status.next_action.tou_hold", hold=_off.msg))
-        if _off is not None and _off.msg is not None and _off.code == "away_full_off_outage":
-            return _decide(_off.code, _off.msg)  # not "nothing needs you": a thermostat stopped responding
-
-        # Issue #1981: while the house is made comfortable for an arrival it is not on Away or Vacation temperatures.
-        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) and getattr(self, "arrival", None) is not None:
-            _arriving = self.arrival.status_params()
-            if _arriving is not None:
-                _ready = i18n.Msg(_AUTO_STATUS_KEYS["arrival"], **_arriving)
-                return _decide("arrival", i18n.Msg("status.next_action.tou_hold", hold=_ready))
+        # Nobody home, but the house is not simply on its Away or Vacation temperatures: say what Status says.
+        _not_steady = self._away_exception_action()
+        if _not_steady is not None:
+            return _decide(*_not_steady)
 
         # Occupancy guards (Issue #527): these answer "what should I do" with "nothing —
         # you're not here," which is legitimate comfort-relevant guidance, not automation

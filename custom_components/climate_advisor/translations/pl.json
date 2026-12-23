@@ -510,7 +510,7 @@
           "guest_toggle_entity": "Encja wskazująca, że w domu są goście. Ma pierwszeństwo przed trybem wakacyjnym i nieobecności — utrzymywana jest temperatura komfortu.",
           "guest_toggle_invert": "Włącz, jeśli przełącznik pokazuje WŁ., gdy NIE ma gości.",
           "welcome_home_debounce_seconds": "Minimalny odstęp między powiadomieniami powitalnymi. Jeśli wyjdziesz i wrócisz w tym czasie, powiadomienie zostanie pominięte. Ustaw 0, aby powiadamiać zawsze.",
-          "away_strategy_main": "Co robi główny termostat, gdy nikogo nie ma w domu. Temperatury nieobecności: jak dotąd. Wyłączony: wyłączany pod nieobecność (lub tylko na urlopie); jeśli żaden inny termostat nie może grzać ani chłodzić, jest zamiast tego utrzymywany na najniższej lub najwyższej bezpiecznej temperaturze, by dom był chroniony nawet bez Wi-Fi czy Home Assistant. Otwarte drzwi lub okno nadal wyłączają ogrzewanie, nawet poniżej najniższej bezpiecznej temperatury. Bezpieczne temperatury ustawia się w Ustawieniach temperatur; jeśli któraś jest pusta, używana jest temperatura urlopowa. Działa od razu.",
+          "away_strategy_main": "Co robi główny termostat, gdy nikogo nie ma w domu. Temperatury nieobecności: jak dotąd. Wyłączony: wyłączany pod nieobecność (lub tylko na urlopie); jeśli żaden inny termostat nie może grzać ani chłodzić, jest zamiast tego utrzymywany na najniższej lub najwyższej bezpiecznej temperaturze, by dom był chroniony nawet bez Wi-Fi czy Home Assistant. Otwarte drzwi lub okno nadal wyłączają ogrzewanie, nawet poniżej najniższej bezpiecznej temperatury. Bezpieczne temperatury ustawia się w Ustawieniach temperatur; jeśli któraś jest pusta, używana jest temperatura urlopowa. Działa od razu. Całkowicie wyłączony: nigdy się nie uruchamia, gdy nikogo nie ma w domu, nawet jako rezerwa ani po przekroczeniu bezpiecznej temperatury, więc zimą rury mogą zamarznąć, a latem dom może się przegrzać. Kończy się, gdy ktoś jest w domu lub zaczyna się okno przyjazdu.",
           "away_strategy_second": "To samo dla dodatkowego termostatu. Przykład: kocioł Wyłączony, pompa ciepła utrzymuje temperatury nieobecności; jeśli pompa ciepła przestanie odpowiadać, kocioł włączy się tylko poniżej najniższej bezpiecznej temperatury. Działa od razu."
         }
       },
@@ -850,7 +850,8 @@
       "room_sleep_duplicate": "Inny pokój już steruje ogrzewaniem i chłodzeniem w czasie snu. Tylko jeden pokój może być czujnikiem sypialni.",
       "room_fireplace_duplicate": "Inny pokój ma już kominek. Tylko jeden pokój może go mieć.",
       "away_off_safety_heat_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najniższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze ogrzewania. Ustaw najniższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować.",
-      "away_off_safety_cool_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najwyższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze chłodzenia. Ustaw najwyższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować."
+      "away_off_safety_cool_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najwyższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze chłodzenia. Ustaw najwyższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować.",
+      "away_full_off_warning": "Całkowicie wyłączony: Climate Advisor nie uruchomi tego termostatu, gdy nikogo nie ma w domu, nawet jako rezerwy ani po przekroczeniu bezpiecznej temperatury. Zimą rury mogą zamarznąć, a latem dom może się przegrzać. Zatwierdź ponownie, aby to zachować."
     }
   },
   "issues": {
@@ -1469,7 +1470,9 @@
       "options": {
         "setback": "Temperatury nieobecności",
         "off_vacation": "Wyłączony na urlopie",
-        "off_away_vacation": "Wyłączony pod nieobecność lub na urlopie"
+        "off_away_vacation": "Wyłączony pod nieobecność lub na urlopie",
+        "full_off_vacation": "Całkowicie wyłączony na urlopie (bez ochrony)",
+        "full_off_away_vacation": "Całkowicie wyłączony pod nieobecność lub na urlopie (bez ochrony)"
       }
     },
     "linked_house_heating": {

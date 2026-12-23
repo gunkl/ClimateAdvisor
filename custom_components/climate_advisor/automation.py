@@ -405,17 +405,20 @@ from .rooms import BEDROOM_SENSOR_STEER_ID, bedroom_room_id, stored_rooms
 from .safety_hold import (
     FAMILY_MODES,
     HOLD_AWAY_OFF,
+    HOLD_FULL_OFF,
     HOLD_LINKED,
     HOLD_PEAK_OFF,
     SafetyHold,
     away_off_hold,
     away_off_source_modes,
     away_off_sources,
+    full_off_sources,
     held_active_edge,
     held_edges,
     merge_holds,
     peak_off_hold,
 )
+from .safety_hold import full_off_families as families_lost_to_full_off
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, next_schedule_event, schedule_time, sleep_plan
 from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, clamp_to_safety, safety_limits, vacation_edges
 from .setpoint_verify_decision import (
@@ -2014,7 +2017,9 @@ def linked_sentence_msg(note: tuple[str, dict[str, Any]], *, lowercase: bool = F
     """What a zone does for the zones it is linked with (Issue #1986). Only one sentence starts with a common word;
     the others start with a zone's name and need no mid-sentence variant."""
     key, params = note
-    return i18n.Msg(f"{key}_lc" if lowercase and key == "status.hold.linked_rooms_heat" else key, **params)
+    if lowercase and key == "status.hold.linked_rooms_heat":
+        key = "status.hold.linked_rooms_heat_lc"
+    return i18n.Msg(key, **params)
 
 
 def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = False) -> i18n.Msg | None:
@@ -3093,6 +3098,37 @@ class AutomationEngine:
             return frozenset()
         return away_off_sources(config, occupancy_mode, main=main, second=router.second if router is not None else None)
 
+    def _full_off_set(self, occupancy_mode: str) -> frozenset[str]:
+        """The thermostats set to completely off for ``occupancy_mode`` (entity ids; Issue #1985)."""
+        config = getattr(self, "config", None)
+        if not isinstance(config, dict):
+            return frozenset()
+        router = self.source_router
+        try:
+            main = self.main_climate_entity
+        except AttributeError:
+            return frozenset()
+        return full_off_sources(config, occupancy_mode, main=main, second=router.second if router is not None else None)
+
+    def full_off_now(self) -> frozenset[str]:
+        """The thermostats completely off right now (entity ids): Climate Advisor never starts one. Empty at home,
+        with guests, before the away timer ends and while the house gets ready for an arrival. Never raises."""
+        try:
+            occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+            full = self._full_off_set(occ)
+            return full if full and self._away_off_in_force(occ) else frozenset()
+        except Exception:  # noqa: BLE001 - a policy read must never break a command
+            _LOGGER.warning("Completely off: read failed", exc_info=True)
+            return frozenset()
+
+    def full_off_families(self) -> frozenset[str]:
+        """The families (heat / cool) the zone loses while its completely-off thermostats are off (Issue #1985)."""
+        full = self.full_off_now()
+        if not full:
+            return frozenset()
+        router = self.source_router
+        return families_lost_to_full_off(full, self._capability_views(router) if router is not None else {})
+
     def _capability_views(self, router: SourceRouter) -> dict[str, SourceView]:
         """Both thermostats with the modes they can do: an unavailable one keeps the modes it reported last."""
         views = self._source_views(router)
@@ -3112,10 +3148,11 @@ class AutomationEngine:
         off = self._away_off_set(occupancy_mode)
         if not off:
             return {}
-        return away_off_source_modes(off, self._capability_views(router))
+        return away_off_source_modes(off, self._capability_views(router), self._full_off_set(occupancy_mode))
 
     def sync_away_off_holds(self) -> bool:
-        """Set or clear the router's ``HOLD_AWAY_OFF`` holds from the occupancy and the "When away" choices now
+        """Set or clear the router's ``HOLD_AWAY_OFF`` (Off) and ``HOLD_FULL_OFF`` (completely off) holds from the
+        occupancy and the "When away" choices now
         (Issue #1985). True when a hold changed (the next plan turns the held source off once, ``off_targets``)."""
         router = self.source_router
         if router is None:
@@ -3127,11 +3164,13 @@ class AutomationEngine:
             return False
         changed = False
         now = dt_util.now()
+        full = self.full_off_now()
         for entity in router.sources:
-            if entity in want:
-                changed |= router.set_hold(SourceHold(entity, HOLD_AWAY_OFF, since=now, modes=want[entity]))
-            else:
-                changed |= router.clear_hold(entity, HOLD_AWAY_OFF)
+            for reason in (HOLD_AWAY_OFF, HOLD_FULL_OFF):
+                if entity in want and (entity in full) is (reason == HOLD_FULL_OFF):
+                    changed |= router.set_hold(SourceHold(entity, reason, since=now, modes=want[entity]))
+                else:
+                    changed |= router.clear_hold(entity, reason)
         if changed:
             _LOGGER.info(
                 "Away off: thermostats held off while nobody is home %s (occupancy=%s, zone=%s)",
@@ -3150,15 +3189,21 @@ class AutomationEngine:
         if not off:
             return None
         router = self.source_router
+        full = self._full_off_set(occupancy_mode)
+        if off <= full:
+            return None  # completely off: nothing is held at a safe temperature
         if router is None:
             return SafetyHold(heat=True, cool=True, reasons=(HOLD_AWAY_OFF,))
         if getattr(self, "hass", None) is None:
             return None
         views = self._source_views(router)
         caps = self._capability_views(router)
-        holds = [SourceHold(e, HOLD_AWAY_OFF, modes=m) for e, m in away_off_source_modes(off, caps).items()]
+        holds = [
+            SourceHold(e, HOLD_FULL_OFF if e in full else HOLD_AWAY_OFF, modes=m)
+            for e, m in away_off_source_modes(off, caps, full).items()
+        ]
         if not planned:
-            holds += [h for h in router.holds() if h.reason != HOLD_AWAY_OFF]
+            holds += [h for h in router.holds() if h.reason not in (HOLD_AWAY_OFF, HOLD_FULL_OFF)]
         lifted = router.lifted() if not planned else frozenset()
         selection = self.heat_source_selection()
         carriers = {
@@ -3167,7 +3212,7 @@ class AutomationEngine:
             ).active
             for family in FAMILY_MODES
         }
-        return away_off_hold(off, carriers)
+        return away_off_hold(off, carriers, full)
 
     def safety_hold_now(self, now: datetime | None = None, *, include_linked: bool = True) -> SafetyHold | None:
         """The edges held at the zone's safety limits right now (Issue #1985; section S of the #1985 plan): the
@@ -3261,7 +3306,8 @@ class AutomationEngine:
 
     def away_off_view(self) -> dict[str, Any] | None:
         """The "When away" state for Status, describe_zone and diagnostics (None when nothing is Off now):
-        ``sources_off`` (entity ids), ``roles``, ``held`` (``heat`` / ``cool`` / ``both`` / None)."""
+        ``sources_off`` (entity ids), ``roles``, ``held`` (``heat`` / ``cool`` / ``both`` / None), and, only while a
+        thermostat is completely off, ``full_off`` (entity ids) and ``unprotected`` (the families nothing can do)."""
         roles = self.away_off_roles()
         if not roles:
             return None
@@ -3270,7 +3316,17 @@ class AutomationEngine:
             self.main_climate_entity if r == "main" else (router.second if router is not None else None) for r in roles
         ]
         hold = self.safety_hold_now()
-        return {"sources_off": [e for e in ents if e], "roles": roles, "held": hold.edges if hold else None}
+        view: dict[str, Any] = {
+            "sources_off": [e for e in ents if e],
+            "roles": roles,
+            "held": hold.edges if hold else None,
+        }
+        full = self.full_off_now()
+        if full:
+            zone = self._zone_capability()
+            view["full_off"] = [e for e in view["sources_off"] if e in full]
+            view["unprotected"] = [f for f in zc.FAMILIES if zone.family(f).reason == zc.REASON_AWAY_OFF]
+        return view
 
     def _source_name(self, entity_id: str) -> str:
         """The thermostat's friendly name for a message (its entity id when it has none)."""
@@ -7597,7 +7653,11 @@ class AutomationEngine:
             return None
         state = self.hass.states.get(self.climate_entity)
         live = getattr(state, "state", None)
-        if not isinstance(live, str) or live not in ("heat", "cool", *zc.BAND_MODES) or zone.mode_allowed(live):
+        # Issue #1985: a thermostat set to completely off is turned off from every mode (also fan only or dry)
+        from_any = self.climate_entity in self.full_off_now() and live not in (None, "off", "unavailable", "unknown")
+        if not isinstance(live, str) or (
+            not from_any and (live not in ("heat", "cool", *zc.BAND_MODES) or zone.mode_allowed(live))
+        ):
             return None
         _LOGGER.info(
             "Zone can run neither heat nor cool now — thermostat %s -> off (heat=%s cool=%s) zone=%s",
@@ -22219,9 +22279,26 @@ class AutomationEngine:
             _sig = (mode, round(_band.floor, 2), round(_band.ceiling, 2))
         # Issue #1985: which thermostats are Off while nobody is home (roles, never entity ids) and which edges are held
         _off_roles = self.away_off_roles(_occ_mode_const)
+        _full = self.full_off_now()
+        _router = self.source_router
+        _full_roles = [
+            r
+            for r, e in (
+                ("main", self.main_climate_entity),
+                ("second", _router.second if _router is not None else None),
+            )
+            if e in _full
+        ]
         _held = _engine_safety_hold(self)
         _held_edges = _held.edges if _held is not None else None
-        _sig = (*_sig, _write_fields["outcome"], _write_fields.get("held_reason"), tuple(_off_roles), _held_edges)
+        _sig = (
+            *_sig,
+            _write_fields["outcome"],
+            _write_fields.get("held_reason"),
+            tuple(_off_roles),
+            tuple(_full_roles),
+            _held_edges,
+        )
         if self._emit_event_callback and not self._recent_duplicate("occupancy_setback", _sig, window_seconds=600):
             _payload: dict[str, Any] = {
                 "mode": mode,
@@ -22234,6 +22311,8 @@ class AutomationEngine:
             if _off_roles or _held_edges:
                 _payload["sources_off"] = list(_off_roles)
                 _payload["safety_hold"] = _held_edges
+            if _full_roles:
+                _payload["sources_full_off"] = _full_roles
             if _bank_write is not None:
                 _payload.update(
                     {
@@ -23301,6 +23380,8 @@ class AutomationEngine:
         for _off in _offs:  # the sources not in use go off first, so two sources never fight
             await self._send_source_extra("set_hvac_mode", _off, blocking=blocking)
         entity_id = data.get("entity_id")
+        if self._refuse_full_off_start(domain, service, data):
+            return
         _router = self.source_router if domain == "climate" else None
         if _router is not None and entity_id in _router.sources:
             _router.note_write(str(entity_id), dt_util.now())
@@ -23327,6 +23408,30 @@ class AutomationEngine:
             await self.hass.services.async_call(domain, service, data, context=cmd_context)
         for _svc, _data in _fanout:  # Both: the other sources in use get the same command
             await self._send_source_extra(_svc, _data, blocking=blocking)
+
+    def _full_off_refuses_blower(self, entity: str, what: str) -> bool:
+        """True when ``entity`` is completely off now, so its blower is not started for ``what`` (Issue #1985)."""
+        if entity not in self.full_off_now():
+            return False
+        _LOGGER.info("%s not started: %s is completely off while nobody is home", what, entity)
+        return True
+
+    def _refuse_full_off_start(self, domain: str, service: str, data: dict[str, Any]) -> bool:
+        """The last line for a thermostat set to completely off (Issue #1985): True (nothing is sent) for a command
+        that would start it, a mode other than Off or a temperature. The paths above refuse earlier
+        (``_refuse_capability_blocked``, the router's hold); this one catches whatever they do not. An Off and a fan
+        command pass (the fan's starts are refused where they are decided, its stop must get through)."""
+        if domain != "climate" or service not in ("set_hvac_mode", "set_temperature", "turn_on", "toggle"):
+            return False
+        if data.get("hvac_mode") == "off" or data.get("entity_id") not in self.full_off_now():
+            return False
+        _LOGGER.info(
+            "Not sent: %s is completely off while nobody is home (climate.%s %s)",
+            data.get("entity_id"),
+            service,
+            {k: v for k, v in data.items() if k != "entity_id"},
+        )
+        return True
 
     def _observe_command(self, domain: str, service: str, data: dict[str, Any], kind: str) -> None:
         """Tell the household-promise journal about a command that is about to be sent (Issue #1128).
@@ -23765,6 +23870,9 @@ class AutomationEngine:
         rule as before. The "currently in cool mode" clause and the 'cool' restriction ("heated within 2h") are
         unchanged: heating leaves no condensate on the coil.
         """
+        full = self.full_off_now()
+        if full and self.hvac_fan_thermostat() in full:
+            return HvacFanRestriction("the thermostat is completely off while nobody is home")  # Issue #1985
         restrict = self.config.get(CONF_HVAC_FAN_RESTRICT_MODE, DEFAULT_HVAC_FAN_RESTRICT_MODE)
         if restrict == HVAC_FAN_RESTRICT_BOTH:
             return HvacFanRestriction(None)
@@ -26005,6 +26113,7 @@ class AutomationEngine:
             relock_allowed=relock_allowed,
             use_recorded_release=not decide,
             fireplace_cool_locked=bool(getattr(self, "_fireplace_lock", False)),
+            away_off_families=self.full_off_families(),
         )
         if decide:
             self._announce_zone_safety(zone)
@@ -26322,6 +26431,8 @@ class AutomationEngine:
         selected: never moved to the lead nor copied to the other source.
         """
         target = self._fireplace_blower_thermostat()
+        if on and self._full_off_refuses_blower(target, "Fireplace circulation"):
+            return False
         cs = self.hass.states.get(target)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
         profile = self._fan_profile()
@@ -26388,6 +26499,8 @@ class AutomationEngine:
         whole-house fan. Refused (False) when the thermostat offers no usable on value or no value that leaves the
         blower idle, and in observe-only. The command's echo is Climate Advisor's own (the fan command stamp), never an
         occupant's blower press."""
+        if on and self._full_off_refuses_blower(entity, "Blower balancing"):
+            return False
         cs = self.hass.states.get(entity)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
         profile = self._fan_profile_for(entity)

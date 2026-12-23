@@ -510,7 +510,7 @@
           "guest_toggle_entity": "Uma entidade que indica a presença de convidados. Tem prioridade sobre os modos de férias e ausência — a temperatura de conforto é mantida.",
           "guest_toggle_invert": "Ative se a sua alternância indicar LIGADO quando NÃO há convidados.",
           "welcome_home_debounce_seconds": "Tempo mínimo entre notificações de boas-vindas. Se sair e regressar dentro deste intervalo, a notificação é suprimida. Defina 0 para notificar sempre.",
-          "away_strategy_main": "O que o termóstato principal faz enquanto não há ninguém em casa. Temperaturas de ausência: como antes. Desligado: desligado na ausência (ou só em férias); se nenhum outro termóstato puder aquecer ou arrefecer, fica antes na sua temperatura mínima ou máxima segura, para a casa continuar protegida mesmo sem Wi-Fi ou Home Assistant. Uma porta ou janela aberta continua a desligar o aquecimento, mesmo abaixo da temperatura mínima segura. As temperaturas seguras definem-se em Temperaturas definidas; se uma estiver vazia, é usada a temperatura de férias. Aplica-se de imediato.",
+          "away_strategy_main": "O que o termóstato principal faz enquanto não há ninguém em casa. Temperaturas de ausência: como antes. Desligado: desligado na ausência (ou só em férias); se nenhum outro termóstato puder aquecer ou arrefecer, fica antes na sua temperatura mínima ou máxima segura, para a casa continuar protegida mesmo sem Wi-Fi ou Home Assistant. Uma porta ou janela aberta continua a desligar o aquecimento, mesmo abaixo da temperatura mínima segura. As temperaturas seguras definem-se em Temperaturas definidas; se uma estiver vazia, é usada a temperatura de férias. Aplica-se de imediato. Totalmente desligado: nunca arranca enquanto não há ninguém em casa, nem como reserva nem para lá de uma temperatura segura, por isso os canos podem congelar no inverno e a casa pode sobreaquecer no verão. Termina quando alguém está em casa ou começa uma janela de chegada.",
           "away_strategy_second": "O mesmo para o termóstato extra. Exemplo: a caldeira em Desligado e a bomba de calor nas temperaturas de ausência; se a bomba de calor deixar de responder, a caldeira só arranca abaixo da temperatura mínima segura. Aplica-se de imediato."
         }
       },
@@ -850,7 +850,8 @@
       "room_sleep_duplicate": "Outra divisão já orienta o aquecimento e o arrefecimento durante o sono. Só uma divisão pode ser o sensor do quarto.",
       "room_fireplace_duplicate": "Outro cômodo já tem a lareira. Só um cômodo pode tê-la.",
       "away_off_safety_heat_blank_warning": "Um termóstato está em Desligado enquanto não há ninguém em casa e a temperatura mínima segura está vazia, por isso é mantido na temperatura de aquecimento de férias. Defina uma temperatura mínima segura para poupar mais. Envie novamente para manter.",
-      "away_off_safety_cool_blank_warning": "Um termóstato está em Desligado enquanto não há ninguém em casa e a temperatura máxima segura está vazia, por isso é mantido na temperatura de arrefecimento de férias. Defina uma temperatura máxima segura para poupar mais. Envie novamente para manter."
+      "away_off_safety_cool_blank_warning": "Um termóstato está em Desligado enquanto não há ninguém em casa e a temperatura máxima segura está vazia, por isso é mantido na temperatura de arrefecimento de férias. Defina uma temperatura máxima segura para poupar mais. Envie novamente para manter.",
+      "away_full_off_warning": "Totalmente desligado: o Climate Advisor não liga este termóstato enquanto não há ninguém em casa, nem como reserva nem para lá de uma temperatura segura. Os canos podem congelar no inverno e a casa pode sobreaquecer no verão. Envie novamente para manter."
     }
   },
   "issues": {
@@ -1469,7 +1470,9 @@
       "options": {
         "setback": "Temperaturas de ausência",
         "off_vacation": "Desligado em férias",
-        "off_away_vacation": "Desligado na ausência ou férias"
+        "off_away_vacation": "Desligado na ausência ou férias",
+        "full_off_vacation": "Totalmente desligado em férias (sem proteção)",
+        "full_off_away_vacation": "Totalmente desligado na ausência ou férias (sem proteção)"
       }
     },
     "linked_house_heating": {

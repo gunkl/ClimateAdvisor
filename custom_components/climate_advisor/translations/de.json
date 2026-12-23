@@ -510,7 +510,7 @@
           "guest_toggle_entity": "Eine Entität, die anzeigt, dass Gäste da sind. Hat Vorrang vor Urlaubs- und Abwesenheitsmodus — die Komforttemperatur wird gehalten.",
           "guest_toggle_invert": "Aktiviere dies, wenn dein Schalter EIN meldet, wenn KEINE Gäste da sind.",
           "welcome_home_debounce_seconds": "Mindestabstand zwischen „Willkommen zuhause“-Benachrichtigungen. Gehst du und kommst innerhalb dieser Zeit zurück, wird die Benachrichtigung unterdrückt. Mit 0 wird immer benachrichtigt.",
-          "away_strategy_main": "Was das Hauptthermostat tut, solange niemand zu Hause ist. Abwesenheitstemperaturen: wie bisher. Aus: bei Abwesenheit ausgeschaltet (oder nur im Urlaub); kann kein anderes Thermostat heizen oder kühlen, wird es stattdessen auf Ihrer niedrigsten oder höchsten sicheren Temperatur gehalten, damit das Haus auch ohne WLAN oder Home Assistant geschützt bleibt. Eine offene Tür oder ein offenes Fenster schaltet die Heizung weiterhin ab, auch unter der niedrigsten sicheren Temperatur. Die sicheren Temperaturen stellen Sie unter Temperatur-Sollwerte ein; ist eine leer, gilt die Urlaubstemperatur. Gilt sofort.",
+          "away_strategy_main": "Was das Hauptthermostat tut, solange niemand zu Hause ist. Abwesenheitstemperaturen: wie bisher. Aus: bei Abwesenheit ausgeschaltet (oder nur im Urlaub); kann kein anderes Thermostat heizen oder kühlen, wird es stattdessen auf Ihrer niedrigsten oder höchsten sicheren Temperatur gehalten, damit das Haus auch ohne WLAN oder Home Assistant geschützt bleibt. Eine offene Tür oder ein offenes Fenster schaltet die Heizung weiterhin ab, auch unter der niedrigsten sicheren Temperatur. Die sicheren Temperaturen stellen Sie unter Temperatur-Sollwerte ein; ist eine leer, gilt die Urlaubstemperatur. Gilt sofort. Komplett aus: startet nie, solange niemand zu Hause ist, auch nicht als Ersatz oder jenseits einer sicheren Temperatur; im Winter können also Leitungen einfrieren und im Sommer kann das Haus überhitzen. Es endet, wenn jemand zu Hause ist oder ein Ankunftsfenster beginnt.",
           "away_strategy_second": "Dasselbe für das zusätzliche Thermostat. Beispiel: der Kessel auf Aus, die Wärmepumpe hält die Abwesenheitstemperaturen; antwortet die Wärmepumpe nicht mehr, startet der Kessel nur unter der niedrigsten sicheren Temperatur. Gilt sofort."
         }
       },
@@ -850,7 +850,8 @@
       "room_sleep_duplicate": "Ein anderer Raum steuert bereits Heizen und Kühlen während des Schlafs. Nur ein Raum kann der Schlafzimmersensor sein.",
       "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben.",
       "away_off_safety_heat_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die niedrigste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Heiztemperatur gehalten. Legen Sie eine niedrigste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
-      "away_off_safety_cool_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die höchste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Kühltemperatur gehalten. Legen Sie eine höchste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten."
+      "away_off_safety_cool_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die höchste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Kühltemperatur gehalten. Legen Sie eine höchste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
+      "away_full_off_warning": "Komplett aus: Climate Advisor startet dieses Thermostat nicht, solange niemand zu Hause ist, auch nicht als Ersatz oder jenseits einer sicheren Temperatur. Im Winter können Leitungen einfrieren, im Sommer kann das Haus überhitzen. Sende erneut ab, um das beizubehalten."
     }
   },
   "issues": {
@@ -1469,7 +1470,9 @@
       "options": {
         "setback": "Abwesenheitstemperaturen",
         "off_vacation": "Aus im Urlaub",
-        "off_away_vacation": "Aus bei Abwesenheit oder Urlaub"
+        "off_away_vacation": "Aus bei Abwesenheit oder Urlaub",
+        "full_off_vacation": "Komplett aus im Urlaub (kein Schutz)",
+        "full_off_away_vacation": "Komplett aus bei Abwesenheit oder Urlaub (kein Schutz)"
       }
     },
     "linked_house_heating": {

@@ -84,6 +84,7 @@ TURN_LEARN_DAYS = 60  # over this many days: the seasons change what is worth kn
 USUAL_DAYS = 7  # the main zone's usual running, by hour of day, over this many days
 _USUAL_MAX_ROW_S = 1800.0  # a row speaks for at most this long
 _USUAL_MIN_S = 3600.0  # an hour of day needs this much recorded time
+_USUAL_WITHIN_F = 1.0  # the main zone is expected to run only this close to the temperature it is set to
 
 Near = tuple[float | None, float]
 
@@ -241,10 +242,16 @@ def usual_duty_by_hour(rows: Iterable[Mapping[str, Any]], now: datetime) -> tupl
 
 @dataclass(frozen=True)
 class NeighbourForecast:
-    """What the main zone is expected to do: its forecast path (else its reading now, held) and its usual running."""
+    """What the main zone is expected to do: its forecast path (else its reading now, held) and its usual running.
+
+    The usual running is from days when it was set as usual. It counts only for a job the main zone can do now, and only
+    in hours when its own forecast has it at the temperature it is set to then: not while it is Off, on Away
+    temperatures the house has not cooled down to yet, or held back because the rooms heat themselves."""
 
     path: Sequence[tuple[float, float]] = ()  # (epoch, degrees F), ascending
     usual: Sequence[float] = field(default=(0.0,) * 24)
+    band: Sequence[tuple[float, float, float]] = ()  # (epoch, heat to, cool to), ascending; empty: not known
+    can: frozenset[str] = frozenset({"heat", "cool"})
     now: datetime | None = None
 
     def temp_at(self, epoch: float) -> float | None:
@@ -259,16 +266,33 @@ class NeighbourForecast:
         (t0, v0), (t1, v1) = self.path[i - 1], self.path[i]
         return v0 if t1 <= t0 else v0 + (v1 - v0) * (epoch - t0) / (t1 - t0)
 
+    def _share(self, epoch: float, hour: int) -> float:
+        """The usual heating (less cooling) share of an hour of day, or 0 when it is not to be expected then."""
+        usual = self.usual[hour]
+        if usual == 0.0:
+            return 0.0
+        heats = usual > 0
+        if ("heat" if heats else "cool") not in self.can:
+            return 0.0
+        temp = self.temp_at(epoch)
+        if temp is None or not self.band:
+            return usual
+        i = max(0, bisect.bisect_right(self.band, (epoch, math.inf, math.inf)) - 1)
+        _ts, lower, upper = self.band[i]
+        near = temp <= lower + _USUAL_WITHIN_F if heats else temp >= upper - _USUAL_WITHIN_F
+        return usual if near else 0.0
+
     def at(self, epoch: float) -> Near:
         """``(temperature, share)`` at a moment."""
         assert self.now is not None  # narrowing: a forecast is built with its moment
-        return self.temp_at(epoch), self.usual[datetime.fromtimestamp(epoch, self.now.tzinfo).hour]
+        return self.temp_at(epoch), self._share(epoch, datetime.fromtimestamp(epoch, self.now.tzinfo).hour)
 
     def at_hour(self, hour: float) -> Near:
         """``(temperature, share)`` at the next time the local clock shows ``hour`` (fractional)."""
         assert self.now is not None  # narrowing: as above
         clock = self.now.hour + self.now.minute / 60
-        return self.temp_at(self.now.timestamp() + ((hour - clock) % 24) * 3600), self.usual[int(hour) % 24]
+        epoch = self.now.timestamp() + ((hour - clock) % 24) * 3600
+        return self.temp_at(epoch), self._share(epoch, int(hour) % 24)
 
 
 def forecast(
@@ -277,8 +301,12 @@ def forecast(
     reading_f: float | None,
     path: Iterable[Mapping[str, Any]] | None,
     rows: Iterable[Mapping[str, Any]],
+    band: Iterable[Mapping[str, Any]] | None = None,
+    can: frozenset[str] = frozenset({"heat", "cool"}),
 ) -> NeighbourForecast | None:
-    """The main zone's expected future for a room zone's own forecast; None when its temperature is not known."""
+    """The main zone's expected future for a room zone's own forecast; None when its temperature is not known.
+
+    ``band``: the temperatures it is set to, by the hour; ``can``: the jobs it can do now."""
     points: list[tuple[float, float]] = []
     for item in path or ():
         temp = _num(item.get("temp"))
@@ -293,4 +321,15 @@ def forecast(
         points.append((now.timestamp(), reading))
     if not points:
         return None
-    return NeighbourForecast(path=sorted(points), usual=usual_duty_by_hour(rows, now), now=now)
+    held: list[tuple[float, float, float]] = []
+    for item in band or ():
+        lower, upper = _num(item.get("lower")), _num(item.get("upper"))
+        try:
+            ts = datetime.fromisoformat(str(item.get("ts")))
+        except ValueError:
+            continue
+        if lower is not None and upper is not None and ts.tzinfo is not None:
+            held.append((ts.timestamp(), lower, upper))
+    return NeighbourForecast(
+        path=sorted(points), usual=usual_duty_by_hour(rows, now), band=sorted(held), can=can, now=now
+    )

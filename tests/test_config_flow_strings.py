@@ -30,6 +30,20 @@ _MAX_LABEL_WORDS = 5
 _UNIT_WORDS = re.compile(r"\b(minutes?|mins?|seconds?|secs?|degrees?|usd)\b|°\s*[FC]|\$", re.IGNORECASE)
 _MOJIBAKE = ("Â", "â€", "�")
 # Keys built by shared helpers (the key is a variable at the call site, so the AST cannot see it).
+_BACKUP_KEYS = {
+    "backup_takeover_delay_seconds",
+    "backup_takeover",
+    "backup_takeover_margin_f",
+    "switch_back_delay_seconds",
+}
+# Issue #1986: the linked zone form (_linked_schema), the same in setup and Configure.
+_LINK_KEYS = {
+    "linked_main_zone",
+    "linked_follow_occupancy",
+    "linked_follow_high_cost",
+    "linked_heating_order",
+    "linked_cooling_order",
+}
 _HELPER_BUILT_KEYS = {
     "options": {
         "advanced": {
@@ -42,6 +56,10 @@ _HELPER_BUILT_KEYS = {
         },
         # Issue #1985: the occupancy step builds its "When away" fields in a loop.
         "occupancy": {"away_strategy_main", "away_strategy_second"},
+        # Issue #1983: the Backup takeover fields (_backup_fields), also on a main zone's page (Issue #1986).
+        "core": _BACKUP_KEYS,
+        "linked_house": {"linked_house_heating", *_BACKUP_KEYS},
+        "linked_zone": _LINK_KEYS,
         # Issue #1347: the setpoints schema is built in a loop over _SETPOINT_KEYS / _VACATION_KEYS.
         "setpoints": {
             "comfort_heat",
@@ -61,6 +79,7 @@ _HELPER_BUILT_KEYS = {
         },
     },
     "config": {
+        "linked_zone": _LINK_KEYS,
         "setpoints": {"comfort_heat", "comfort_cool", "setback_heat", "setback_cool", "sleep_heat", "sleep_cool"},
         # Issues #1641/#1646: the setup's first step and the reconfigure step share _core_entities_schema().
         # Issue #1888: setup's first step also asks for the heating system (_core_entities_schema(with_heating_system)).

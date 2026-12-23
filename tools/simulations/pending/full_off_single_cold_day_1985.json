@@ -1,0 +1,89 @@
+{
+  "name": "full_off_single_cold_day_1985",
+  "issue": 1985,
+  "source": "Issue #1985: completely off while nobody is home",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "description": "A single heat pump set to completely off when away, on a cold day: the room falls to 45 F, far below the lowest safe temperature (55 F), and it is never started.",
+  "config": {
+    "comfort_heat": 68.0,
+    "comfort_cool": 75.0,
+    "setback_heat": 62.0,
+    "setback_cool": 80.0,
+    "safety_heat": 55.0,
+    "safety_cool": 85.0,
+    "fan_mode": "disabled",
+    "initial_thermostat_mode": "heat",
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "away_strategy_main": "full_off_away_vacation"
+  },
+  "events": [
+    {
+      "time": "2026-01-14T06:00:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 15.0
+    },
+    {
+      "time": "2026-01-14T06:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 30.0,
+      "today_low": 15.0,
+      "tomorrow_high": 30.0,
+      "tomorrow_low": 15.0
+    },
+    {
+      "time": "2026-01-14T08:00:00",
+      "type": "occupancy_away"
+    },
+    {
+      "time": "2026-01-14T12:00:00",
+      "type": "temp_update",
+      "indoor_f": 54.0,
+      "outdoor_f": 15.0
+    },
+    {
+      "time": "2026-01-14T15:00:00",
+      "type": "temp_update",
+      "indoor_f": 45.0,
+      "outdoor_f": 15.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-14T16:59:00",
+      "expect": "hvac_mode_never_commanded",
+      "forbidden_modes": [
+        "heat",
+        "cool",
+        "heat_cool",
+        "auto",
+        "fan_only"
+      ],
+      "since": "2026-01-14T08:00:01",
+      "track": "integration",
+      "reason": "Completely off: nothing starts it, even at 45 F"
+    },
+    {
+      "at": "2026-01-14T16:59:00",
+      "expect": "last_hvac_mode",
+      "mode": "off",
+      "track": "integration",
+      "reason": "It was turned off and stays off"
+    }
+  ],
+  "notes": [
+    "Pending: authored with #1985; review before promoting to golden."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A single heat pump set to completely off when away, on a cold day: the room falls to 45 F, far below the lowest safe temperature (55 F), and it is never started."
+  }
+}

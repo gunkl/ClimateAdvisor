@@ -256,6 +256,11 @@ class RoomSteeringPublisher:
         band = self._band()
         heat_on, self._latch[MODE_HEAT] = demand_from(view.heating, band, self._latch[MODE_HEAT], now)
         cool_on, self._latch[MODE_COOL] = demand_from(view.cooling, band, self._latch[MODE_COOL], now)
+        # Issue #1985: a side whose every thermostat is completely off while nobody is home asks for nothing, so the
+        # user's own hardware that follows these sensors stays off too.
+        lost = coordinator.automation_engine.full_off_families()
+        if isinstance(lost, frozenset):
+            heat_on, cool_on = heat_on and MODE_HEAT not in lost, cool_on and MODE_COOL not in lost
         # The thermostat the loop steers: with a second thermostat, the source in use (Issue #1546), not the zone's own.
         climate = coordinator.automation_engine._steering_thermostat()
         live = self._hass.states.get(climate) if isinstance(climate, str) and climate else None

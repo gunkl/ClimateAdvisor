@@ -31,6 +31,7 @@ from .const import (
     OCCUPANCY_VACATION,
     is_unavailable_state,
 )
+from .engine_inputs import decide_sync
 from .safety_hold import HOLD_LINKED, SafetyHold
 from .setpoint_combinations import safety_limits
 from .source_switch_back import switch_back_delay_s
@@ -121,7 +122,7 @@ class LinkedGroupRunner:
 
     def name(self, zone_id: str) -> str:
         """The zone's name as shown to the user."""
-        return zone_registry.resolve_zone_display_name(self._main.hass, zone_id)
+        return zone_registry.resolve_zone_display_name(self._main.hass, zone_id) or zone_id
 
     def note(self, coordinator: ClimateAdvisorCoordinator) -> tuple[str, dict[str, Any]] | None:
         """What a zone does for the others now, as ``(message key, parameters)``; None when nothing."""
@@ -160,12 +161,12 @@ class LinkedGroupRunner:
         floor = ceiling = None
         c = coordinator.current_classification
         if c is not None:
-            band = engine._resolved_comfort_band(c, own=True)
+            band = decide_sync(coordinator, engine._resolved_comfort_band, c, own=True)
             floor, ceiling = band.floor, band.ceiling
         runs = coordinator.automation_enabled and not engine._manual_override_active and not engine.is_paused_by_door
         can: frozenset[str] = frozenset()
         if answers and runs and c is not None:
-            capability = engine._zone_capability()
+            capability = decide_sync(coordinator, engine._zone_capability)
             can = frozenset(
                 f
                 for f, side in ((lg.FAMILY_HEAT, capability.heat), (lg.FAMILY_COOL, capability.cool))

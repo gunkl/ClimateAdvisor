@@ -17747,7 +17747,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
         # Issue #1986: the hours this zone leaves its heating or cooling to a linked zone (forecast and chart alike)
         ae = getattr(self, "automation_engine", None)
-        if not isinstance(getattr(ae, "_linked_hold", None), SafetyHold):
+        if ae is None or not isinstance(getattr(ae, "_linked_hold", None), SafetyHold):
             return band
         return linked_band(band, now, ae._linked_hold, ae._linked_hold_ahead, self.config)
 

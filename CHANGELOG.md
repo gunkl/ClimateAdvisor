@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.110] — 2026-12-23
+
+### Fixed
+- **#1378: The chart shows tonight's pre-cool, not the next night's.** On some hot nights the chart's upper edge was about 2 °F away from the temperature your thermostat was holding. It could show a pre-cool on a night that had none, or leave out one that was running. The predicted temperature line uses the same band. The thermostat itself was right.
+
+### Developer
+- `_compute_target_band_schedule` takes the pre-cool in force (`pre_cool_held`) and the instant a planned one starts (`pre_cool_from`). The `chart_band` / `generated` row in `surface_divergences.json` is gone: it named #1089, but tolerated this fault.
+
 ## [1.0.109] — 2026-12-23
 
 ### Added

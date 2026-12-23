@@ -3,13 +3,23 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.94] — 2026-12-23
+## [1.0.97] — 2026-12-23
 
 ### Added
 - **#2004, #2008: Start early.** Each schedule can now have the house ready at its set time instead of starting then. Turn on **Start Early for Wake-up** for your Awake Schedule, or **Start early** on a comfort period that uses a Schedule helper. Climate Advisor works out how far ahead to start from the room, the forecast and what it has learned; until it knows your home well enough it uses a fixed time (45 minutes, or 2 to 3 hours for heating with radiators, a room heater or underfloor) and says so. It never starts early while you are away, while your own thermostat change holds, with a window open, or during a high-cost period set to Lower or Off. Off by default: nothing changes until you turn it on.
 
 ### Developer
 - `early_start.py` (pure) and `early_start_live.EarlyStartLive` (`coordinator.early`). The simulator can run Schedule helpers (`sim_schedules`). Four new golden scenarios, signed with the owner's approval of 2026-12-23.
+
+## [1.0.94] — 2026-12-23
+
+### Fixed
+- **#1984, #2004: The daily briefing gave the wrong temperature during a high-cost or comfort period.** Read or refreshed during one, its HVAC Mode line still showed your normal comfort temperature, for example "Heat at 68°F" while the thermostat was held at 64°F. It now shows the temperature being held.
+- **#1983, #1984, #1985: The chart and plan were wrong for some high-cost hours and for Off while nobody is home.** The chart could draw 55°F where the thermostat was kept at your lowest safe temperature of 58°F, or draw the Away temperatures while heating was off. The plan's high-cost steps now give the temperatures really held, and leave out a step that changes nothing. Only what was shown was wrong; the thermostat was set correctly.
+
+### Developer
+- `chart_setback.setback_band` draws the Away and Vacation hours in the engine's order: widen, hold, then the safe temperatures.
+- Signed 16 scenarios for #1983, #1984, #1985 and #2004 (211 signed in total).
 
 ## [1.0.93] — 2026-12-23
 

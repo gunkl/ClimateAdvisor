@@ -299,6 +299,7 @@ DISPLAY_NAMES = {
     "_active_tou_bank",
     "_chart_display_band",
     "_chart_bank_band",
+    "_chart_widened_band",  # Issue #1984: the hour in force follows the live hold
 }
 # The functions allowed to read the display resolver (all display: cards, payloads, briefing, chart, the bank-refresh).
 DISPLAY_CALLERS = {
@@ -363,7 +364,7 @@ def _chart_coord(*, owns: bool = True) -> ClimateAdvisorCoordinator:
     if not owns:
         coord.automation_engine._paused_by_door = True
 
-    def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True):
+    def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True, with_tou_peaks=True):
         out = []
         for h in range(11, 18):
             ts = datetime(2026, 7, 13, h, 0, tzinfo=HA_TZ)

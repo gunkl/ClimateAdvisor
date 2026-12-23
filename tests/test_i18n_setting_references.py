@@ -65,6 +65,7 @@ REFERENCES: dict[str, list[str]] = {
     "fe:settings.fan_state_entity.description": ["fe:settings.fan_entity.label"],
     "fe:settings.engine_in_use_same": [MENU_LEARNING],
     # Dashboard tabs, Settings groups and settings, buttons, chart controls
+    "fe:dashboard.rooms.blower.home_tests_hint": [TAB_SETTINGS, "fe:settings.blower_trials_when_home.label"],
     "fe:dashboard.chart.cap.door_sensors": [TAB_SETTINGS, "fe:settings.group.sensors.title"],
     "fe:dashboard.chart.cap.humidity_indoor": [TAB_SETTINGS, "fe:settings.group.sensors.title"],
     "fe:dashboard.chart.cap.humidity_outdoor": [TAB_SETTINGS, "fe:settings.group.sensors.title"],

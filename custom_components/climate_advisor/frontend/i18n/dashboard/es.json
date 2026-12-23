@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "Prueba del ventilador: el ventilador funciona solo hasta las {time} para saber si iguala las habitaciones",
   "dashboard.rooms.blower.title": "Ventilador funcionando solo",
   "dashboard.rooms.blower.intro": "Climate Advisor aprende si hacer funcionar el ventilador solo, sin calefacción ni refrigeración, iguala la temperatura de las habitaciones. Aprende de cada vez que el ventilador funciona solo y de pruebas cortas mientras estás fuera.",
+  "dashboard.rooms.blower.home_tests": "También se hacen pruebas cortas mientras estás en casa.",
+  "dashboard.rooms.blower.home_tests_hint": "El aprendizaje del ventilador es lento en una casa que rara vez está vacía. Activa «Pruebas del ventilador en casa» en Configuración para aprender más rápido: hasta {count, number} pruebas cortas al día, nunca durante las horas de sueño.",
   "dashboard.rooms.blower.off": "El aprendizaje de equilibrado con el ventilador está desactivado.",
   "dashboard.rooms.blower.testing": "Hay una prueba del ventilador en curso hasta las {time}.",
   "dashboard.rooms.blower.now": "Ahora mismo ({situation}): {verdict}",

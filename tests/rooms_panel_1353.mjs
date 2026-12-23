@@ -250,6 +250,21 @@ await check('blower section: a test running, nothing measured, learning off, no 
   assert.match(plain(html), /1\.0°C closer/, html);
 });
 
+await check('blower hint: shown under the closed section while unfinished, gone when learned, on or off', async () => {
+  const b = await boot();
+  const base = { learning: true, context: 'heating|closed|longer', trial: null, trials_today: 0, runs_needed: 5, verdicts: verdicts({}) };
+  const render = (extra) => b.rooms.html(blowerPayload(Object.assign({}, base, extra)));
+  let html = render({ home_tests: false, home_tests_hint: 3 });
+  assert.match(html, /<\/details><p class="car-note" id="rooms-blower-hint">/, 'outside the closed section');
+  assert.match(plain(html), /Turn on “Blower Tests While Home” in Settings to learn faster: up to 3 short tests a day/);
+  assert.doesNotMatch(plain(html), /Short tests also run while you are home/);
+  html = render({ home_tests: true, home_tests_hint: null });
+  assert.doesNotMatch(html, /rooms-blower-hint/);
+  assert.match(plain(html), /Short tests also run while you are home\./);
+  assert.doesNotMatch(render({}), /rooms-blower-hint|rooms-blower-home-tests/, 'an older payload');
+  assert.doesNotMatch(b.rooms.html(blowerPayload({ learning: false })), /rooms-blower-hint/);
+});
+
 await check('blower section renders in German, Arabic and Japanese with no raw key', async () => {
   for (const lang of ['de', 'ar', 'ja']) {
     const b = await boot({ lang });

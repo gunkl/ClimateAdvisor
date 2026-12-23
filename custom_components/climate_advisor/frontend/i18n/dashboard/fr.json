@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "Test du ventilateur : le ventilateur tourne seul jusqu'à {time} pour savoir s'il équilibre les pièces",
   "dashboard.rooms.blower.title": "Faire tourner le ventilateur seul",
   "dashboard.rooms.blower.intro": "Climate Advisor apprend si faire tourner le ventilateur seul, sans chauffage ni climatisation, équilibre les températures des pièces. Il apprend de chaque fonctionnement du ventilateur seul et de courts tests pendant votre absence.",
+  "dashboard.rooms.blower.home_tests": "De courts tests ont aussi lieu quand vous êtes à la maison.",
+  "dashboard.rooms.blower.home_tests_hint": "L'apprentissage du ventilateur est lent dans une maison rarement vide. Activez « Essais du ventilateur en présence » dans Paramètres pour apprendre plus vite : jusqu'à {count, number} courts tests par jour, jamais pendant les heures de sommeil.",
   "dashboard.rooms.blower.off": "L'apprentissage de l'équilibrage par le ventilateur est désactivé.",
   "dashboard.rooms.blower.testing": "Un test du ventilateur est en cours jusqu'à {time}.",
   "dashboard.rooms.blower.now": "En ce moment ({situation}) : {verdict}",

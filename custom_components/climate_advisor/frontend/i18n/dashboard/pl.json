@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "Test dmuchawy: dmuchawa pracuje sama do {time}, aby sprawdzić, czy wyrównuje temperaturę w pokojach",
   "dashboard.rooms.blower.title": "Praca samej dmuchawy",
   "dashboard.rooms.blower.intro": "Climate Advisor uczy się, czy praca samej dmuchawy, bez grzania i chłodzenia, wyrównuje temperaturę w pokojach. Uczy się z każdej pracy samej dmuchawy i z krótkich testów podczas nieobecności.",
+  "dashboard.rooms.blower.home_tests": "Krótkie testy odbywają się także, gdy jesteś w domu.",
+  "dashboard.rooms.blower.home_tests_hint": "W domu, który rzadko jest pusty, dmuchawa uczy się powoli. Włącz „Testy dmuchawy przy domownikach” w Ustawieniach, aby uczyć się szybciej: maksymalnie {count, number} krótkie testy dziennie, nigdy w godzinach snu.",
   "dashboard.rooms.blower.off": "Uczenie się wyrównywania temperatury dmuchawą jest wyłączone.",
   "dashboard.rooms.blower.testing": "Test dmuchawy trwa do {time}.",
   "dashboard.rooms.blower.now": "Teraz ({situation}): {verdict}",

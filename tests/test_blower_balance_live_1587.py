@@ -10,8 +10,10 @@ a test still owes survives a restart.
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -616,3 +618,59 @@ def test_attribute_summarises_the_view(co, clock):
     assert attribute["verdict_now"] == bl.VERDICT_UNKNOWN
     assert set(attribute["verdicts"]) == set(bl.ALL_CONTEXTS)
     assert attribute["testing"] is False
+
+
+# ---------------------------------------------------------------- the "learn faster" hint (Blower Tests While Home)
+
+
+def _teach(live, season, sinces=bl._TESTABLE_SINCES, occupancy=bl.OCC_AWAY):
+    for since in sinces:
+        for _ in range(bl.VERDICT_MIN_RUNS):
+            live.store.add(
+                bl.context_key(season, False, since),
+                bl.RunResult(at=T0, improvement_f=1.0, source=bl.SOURCE_TRIAL, occupancy=occupancy),
+            )
+
+
+def test_a_home_that_is_rarely_empty_is_told_how_to_learn_faster(co, clock):
+    live = bbl.BlowerBalanceLive(co)
+    view = live.view()
+    assert view["home_tests"] is False
+    assert view["home_tests_hint"] == bl.TRIAL_MAX_HOME_PER_DAY
+
+    co.config["blower_trials_when_home"] = True
+    view = live.view()
+    assert view["home_tests"] is True and view["home_tests_hint"] is None, "already on: nothing to hint"
+
+
+def test_the_hint_ends_with_this_seasons_learning_not_with_the_other_season(co, clock):
+    live = bbl.BlowerBalanceLive(co)
+    season = live.view()["context"].split("|")[0]
+    other = next(s for s in bl.SEASONS if s != season)
+    _teach(live, other)
+    assert live.view()["home_tests_hint"], "the other season's results do not finish this one"
+    _teach(live, season, bl._TESTABLE_SINCES[:-1])
+    assert live.view()["home_tests_hint"], "one situation is still open"
+    _teach(live, season, bl._TESTABLE_SINCES[-1:])
+    assert live.view()["home_tests_hint"] is None, "open windows and the after-run fan do not keep it up for good"
+
+
+def test_no_hint_when_a_test_could_not_run_or_the_season_is_unknown(co, clock):
+    live = bbl.BlowerBalanceLive(co)
+    co.automation_engine.dry_run = True
+    assert live.view()["home_tests_hint"] is None, "observe-only: no test ever runs"
+    assert bl.tests_unfinished(live.store, None) is False
+
+
+def test_a_result_learned_on_vacation_only_is_still_being_tested(co, clock):
+    live = bbl.BlowerBalanceLive(co)
+    _teach(live, bl.SEASON_HEATING, occupancy=bl.OCC_VACATION)
+    assert bl.tests_unfinished(live.store, bl.SEASON_HEATING) is True
+
+
+def test_the_hint_names_the_setting_as_settings_shows_it_in_every_language():
+    root = Path(bl.__file__).parent / "frontend" / "i18n"
+    for path in sorted((root / "dashboard").glob("*.json")):
+        hint = json.loads(path.read_text(encoding="utf-8"))["dashboard.rooms.blower.home_tests_hint"]
+        labels = json.loads((root / "settings" / path.name).read_text(encoding="utf-8"))
+        assert labels["settings.blower_trials_when_home.label"] in hint, path.name

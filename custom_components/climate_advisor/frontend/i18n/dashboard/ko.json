@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "송풍기 테스트: 방 온도가 고르게 되는지 알아보기 위해 {time}까지 송풍기만 작동합니다",
   "dashboard.rooms.blower.title": "송풍기만 작동",
   "dashboard.rooms.blower.intro": "Climate Advisor는 난방이나 냉방 없이 송풍기만 작동하면 방 온도가 고르게 되는지 학습합니다. 송풍기만 작동한 모든 경우와 외출 중의 짧은 테스트에서 학습합니다.",
+  "dashboard.rooms.blower.home_tests": "집에 있는 동안에도 짧은 테스트를 합니다.",
+  "dashboard.rooms.blower.home_tests_hint": "집이 비는 일이 드물면 송풍기 학습이 느립니다. 설정에서 “재실 중 송풍기 시험”을(를) 켜면 더 빨리 학습합니다. 짧은 테스트는 하루 최대 {count, number}회이며 수면 시간에는 하지 않습니다.",
   "dashboard.rooms.blower.off": "송풍기를 이용한 방 균형 학습이 꺼져 있습니다.",
   "dashboard.rooms.blower.testing": "{time}까지 송풍기 테스트가 진행 중입니다.",
   "dashboard.rooms.blower.now": "현재({situation}): {verdict}",

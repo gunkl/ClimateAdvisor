@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "鼓風機測試：鼓風機單獨運轉到{time}，以了解它能否讓各房間溫度更平均",
   "dashboard.rooms.blower.title": "鼓風機單獨運轉",
   "dashboard.rooms.blower.intro": "Climate Advisor 會學習在不開暖氣也不開冷氣時單獨運轉鼓風機，能否讓各房間溫度更平均。它會從每次鼓風機單獨運轉，以及您離家時的短暫測試中學習。",
+  "dashboard.rooms.blower.home_tests": "您在家時也會進行短暫測試。",
+  "dashboard.rooms.blower.home_tests_hint": "家中很少沒人時，鼓風機學習較慢。在設定中開啟「在家時鼓風機測試」可加快學習：每天最多 {count, number} 次短暫測試，睡眠時間內絕不進行。",
   "dashboard.rooms.blower.off": "鼓風機平衡學習已關閉。",
   "dashboard.rooms.blower.testing": "鼓風機測試進行中，直到{time}。",
   "dashboard.rooms.blower.now": "目前（{situation}）：{verdict}",

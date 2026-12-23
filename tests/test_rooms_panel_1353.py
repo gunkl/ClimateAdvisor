@@ -66,7 +66,7 @@ def test_every_rooms_word_is_translated_with_the_same_arguments_in_every_languag
     # sentence: steer.lab, 5 steer.now.*, 3 steer.why.*; steer.count, off_note, offset_def, legend, blower.learned)
     # #1930 (shared rooms renderer): - 28 (the steering box and tags, the old columns, caption, trend, sub/how, empty
     # and learning words) + 58 (timeline, key, table, Learning, pill, caution, signals section, room_line, how_between)
-    assert len(en) == 147
+    assert len(en) == 149
     for lang in langs:
         cat = _catalog(lang)
         for key, english in en.items():

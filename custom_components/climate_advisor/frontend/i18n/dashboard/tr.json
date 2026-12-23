@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "Üfleyici testi: odaları eşitleyip eşitlemediğini öğrenmek için üfleyici {time} saatine kadar tek başına çalışıyor",
   "dashboard.rooms.blower.title": "Üfleyicinin tek başına çalışması",
   "dashboard.rooms.blower.intro": "Climate Advisor, ısıtma veya soğutma olmadan yalnızca üfleyiciyi çalıştırmanın odaların sıcaklığını eşitleyip eşitlemediğini öğrenir. Üfleyicinin tek başına çalıştığı her seferden ve siz evde yokken yapılan kısa testlerden öğrenir.",
+  "dashboard.rooms.blower.home_tests": "Siz evdeyken de kısa testler yapılır.",
+  "dashboard.rooms.blower.home_tests_hint": "Nadiren boş kalan bir evde üfleyici yavaş öğrenir. Daha hızlı öğrenmesi için Ayarlar'da “Evdeyken üfleyici testleri” seçeneğini açın: günde en fazla {count, number} kısa test, uyku saatlerinde asla.",
   "dashboard.rooms.blower.off": "Üfleyiciyle oda dengeleme öğrenimi kapalı.",
   "dashboard.rooms.blower.testing": "{time} saatine kadar bir üfleyici testi sürüyor.",
   "dashboard.rooms.blower.now": "Şu anda ({situation}): {verdict}",

@@ -691,6 +691,22 @@ def verdict_summary(store: BlowerBalanceStore) -> dict[str, dict[str, Any]]:
     return out
 
 
+# The situations a blower test can teach in any home: doors and windows closed (many homes never have them open for
+# long), and not the thermostat's own after-run fan (a test waits until it has finished).
+_TESTABLE_SINCES = (SINCE_UNDER_30, SINCE_30_120, SINCE_LONGER)
+
+
+def tests_unfinished(store: BlowerBalanceStore, season: str | None) -> bool:
+    """Whether blower tests still have something to teach this season (the "turn on Blower Tests While Home" hint).
+
+    Only the season now counts: a summer situation still open in winter must not keep the hint up. A verdict learned on
+    vacation only is still tested (``trial_refusal``), so it counts as unfinished. An unknown season: no hint."""
+    if season is None:
+        return False
+    verdicts = (store.verdict(context_key(season, False, since)) for since in _TESTABLE_SINCES)
+    return any(v.code == VERDICT_UNKNOWN or v.vacation_only for v in verdicts)
+
+
 # ---------------------------------------------------------------------------
 # Balancing runs and the "blower would help balance" signal (step 5)
 # ---------------------------------------------------------------------------

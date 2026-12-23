@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.86] — 2026-12-23
+
+### Added
+- **#1587: The Rooms card tells you how to make the blower learning faster.** Blower tests run only while the home is away, so a home that is rarely empty learns slowly. While this season's learning is unfinished, the card now says so and names the setting that helps: **Blower Tests While Home** (Settings, off by default), which adds up to 3 short tests a day, never during sleep hours. The hint goes away once the season is learned or the setting is on.
+
 ## [1.0.85] — 2026-12-23
 
 ### Fixed

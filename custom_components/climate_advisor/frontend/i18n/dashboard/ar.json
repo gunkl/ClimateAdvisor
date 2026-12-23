@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "اختبار مروحة النفخ: تعمل مروحة النفخ وحدها حتى {time} لمعرفة ما إذا كانت تُقارب حرارة الغرف",
   "dashboard.rooms.blower.title": "تشغيل مروحة النفخ وحدها",
   "dashboard.rooms.blower.intro": "يتعلم Climate Advisor ما إذا كان تشغيل مروحة النفخ وحدها، دون تدفئة أو تبريد، يُقارب درجات حرارة الغرف. ويتعلم من كل مرة تعمل فيها المروحة وحدها ومن اختبارات قصيرة أثناء غيابك.",
+  "dashboard.rooms.blower.home_tests": "تُجرى اختبارات قصيرة أيضًا أثناء وجودك في المنزل.",
+  "dashboard.rooms.blower.home_tests_hint": "يكون تعلّم المروحة بطيئًا في منزل نادرًا ما يكون خاليًا. شغّل «اختبارات المروحة أثناء الوجود» في الإعدادات للتعلّم أسرع: عدد الاختبارات القصيرة في اليوم {count, number} كحد أقصى، ولا تُجرى أبدًا خلال ساعات النوم.",
   "dashboard.rooms.blower.off": "تعلّم موازنة الغرف بمروحة النفخ متوقف.",
   "dashboard.rooms.blower.testing": "يجري اختبار لمروحة النفخ حتى {time}.",
   "dashboard.rooms.blower.now": "الآن ({situation}): {verdict}",

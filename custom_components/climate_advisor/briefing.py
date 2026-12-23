@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import copy
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Any
 
 from homeassistant.util import dt as dt_util
@@ -34,6 +34,7 @@ from .automation import (
     select_comfort_band,
 )
 from .classifier import DayClassification
+from .comfort_periods import LIVE_KEY, ComfortPeriod, LivePeriods
 from .const import (
     CONF_SAFETY_COOL,
     CONF_SAFETY_HEAT,
@@ -63,6 +64,7 @@ from .nat_vent_plan import (
     resolve_with_fallback,
 )
 from .schedule_times import CONF_SLEEP_TIME, schedule_time
+from .setpoint_combinations import clamp_to_safety
 from .temperature import FAHRENHEIT, format_temp, free_cooling_direction_ok, from_fahrenheit
 from .timeline_surfaces import TimelineWindows, operations_msgs, timeline_windows
 
@@ -202,6 +204,7 @@ class _BriefingFacts:
     # Issue #1876: the bedtime window advice holds: the bedroom by morning with the windows open (internal F)
     bedtime_close_f: float | None = None
     bedtime_room: str = "bedroom"  # Issue #1876 A-F6: "bedroom" with a sleep sensor configured, else "house"
+    periods: tuple[_PeriodFact, ...] = ()  # Issue #2004: what is left of today's comfort periods
     # Issue #1488: the families this zone serves (``AutomationEngine.zone_service()``); the side it cannot serve is
     # advice, never a promise. ``raw_mode`` is the classifier's day mode before it became the mode the zone runs.
     service: zc.ZoneService = zc.FULL_SERVICE
@@ -530,6 +533,7 @@ def generate_briefing_msg(
     outdoor_air_blocked: bool = False,
     bedtime_close_windows_f: float | None = None,
     bedtime_room: str = "bedroom",
+    comfort_periods: LivePeriods | None = None,
 ) -> i18n.Msg:
     """Build the daily climate briefing as ONE message (``briefing.full.<day type>``; ``briefing.tldr`` for
     ``verbosity="tldr_only"``). ``generate_briefing()`` renders it.
@@ -614,6 +618,8 @@ def generate_briefing_msg(
             windows open the bedroom would reach the sleep floor before morning, about this temperature (internal F).
             The Windows row says to close them before bed (advice only). ``bedtime_room``: "bedroom" when a sleep
             sensor is configured, else "house" (the room the projection read).
+        comfort_periods: Issue #2004 -- the zone's comfort periods with their readings. The temperatures above are the
+            normal ones; the summary lists what is left of today's periods, each with its own range and hours.
 
     Returns:
         The briefing message; ``i18n.render(msg, lang)`` is the text for email or notification.
@@ -774,7 +780,11 @@ def generate_briefing_msg(
         facts = replace(facts, service=service, raw_mode=raw_mode)
         if not service.cool:
             facts = replace(facts, pre_cool_target=None, hot_pre_cool_target=None)
-    tldr = _tldr_msg(c, config, temp_unit=temp_unit, facts=facts)
+    now = now or dt_util.now()
+    periods = _todays_periods(comfort_periods, runtime_config or config, now, (wake_time, sleep_time))
+    if periods:
+        facts = replace(facts, periods=periods)
+    tldr = _tldr_msg(c, config, temp_unit=temp_unit, facts=facts, now=now)
 
     if verbosity == "tldr_only":
         _LOGGER.debug("Briefing generated (tldr_only)")
@@ -817,6 +827,9 @@ def generate_briefing_msg(
         body = _cool_day_msg(c, facts, temp_unit=temp_unit)
     elif c.day_type == DAY_TYPE_COLD:
         body = _cold_day_msg(c, facts, temp_unit=temp_unit)
+
+    if body is not None and periods and not facts.unoccupied:
+        body = i18n.Msg("briefing.with_comfort_periods", body=body)
 
     _LOGGER.debug("Dispatched %s day plan", c.day_type)
 
@@ -936,6 +949,64 @@ def _held_band_msg(facts: _BriefingFacts, floor: float, ceiling: float, temp_uni
     if svc.cool and not svc.heat:
         return i18n.Msg("briefing.band_cool_only", ceiling=i18n.Temp(ceiling, temp_unit))
     return _band_msg(floor, ceiling, temp_unit)
+
+
+@dataclass(frozen=True)
+class _PeriodFact:
+    """Issue #2004: one comfort period of today (from now on) with the band it is held at. ``end`` None: a plain
+    on/off entity that is on now, so nobody knows until when."""
+
+    name: str
+    start: datetime
+    end: datetime | None
+    floor: float
+    ceiling: float
+
+
+def _todays_periods(
+    live: LivePeriods | None, config: Mapping[str, Any], now: datetime, edges: tuple[time, time]
+) -> tuple[_PeriodFact, ...]:
+    """What is left of today's comfort periods, as they will be held: home and awake only (``edges``: the wake and
+    sleep times cut a period), with the Prefer savings margin and inside the lowest and highest safe temperatures."""
+    if live is None:
+        return ()
+    end = datetime.combine(now.date() + timedelta(days=1), time(0, 0), tzinfo=now.tzinfo)
+    marks = [datetime.combine(now.date(), e, tzinfo=now.tzinfo) for e in edges]
+    held: list[tuple[datetime, datetime | None, ComfortPeriod]] = []
+    for a, b, period in live.windows(now, end):
+        cuts = [a, *sorted(m for m in marks if a < m < b), b]
+        held += [(x, y, period) for x, y in zip(cuts, cuts[1:], strict=False) if live.active(x) == period]
+    current = live.active(now)
+    if current is not None and not any(start == now for start, _end, _period in held):
+        held.insert(0, (now, None, current))
+    runtime = {**config, LIVE_KEY: live}
+    savings = bool(config.get("aggressive_savings", False))
+    return tuple(
+        _PeriodFact(
+            p.name or p.entity,
+            x,
+            y,
+            *clamp_to_safety(*awake_comfort_edges(runtime, aggressive_savings=savings, at=x), config),
+        )
+        for x, y, p in held
+    )
+
+
+def _periods_msg(facts: _BriefingFacts, now: datetime, temp_unit: str) -> i18n.Msg | None:
+    """The summary's comfort period rows, one per line; None when no period is left today or nobody is home."""
+    out: i18n.Msg | None = None
+    for p in reversed(() if facts.unoccupied else facts.periods):
+        when = "now" if p.end is None else ("until" if p.start <= now else "later")
+        row = i18n.Msg(
+            "briefing.tldr.comfort_period",
+            name=p.name,
+            band=_held_band_msg(facts, p.floor, p.ceiling, temp_unit),
+            when=when,
+            start=_clock(p.start),
+            end=_clock(p.end or p.start),
+        )
+        out = row if out is None else i18n.Msg("briefing.lines", first=row, rest=out)
+    return out
 
 
 def _why_msg(facts: _BriefingFacts, family: str) -> i18n.Msg:
@@ -1073,6 +1144,10 @@ def _tldr_msg(
             "briefing.tldr.hvac_comfort_band_windows" if facts.windows_advice else "briefing.tldr.hvac_comfort_band",
             band=_band_msg(_band.floor, _band.ceiling, temp_unit),
         )
+
+    periods = _periods_msg(facts, now or dt_util.now(), temp_unit)
+    if periods is not None:  # Issue #2004: the row above is the normal temperature; these are the hours it is not held
+        hvac_row = i18n.Msg("briefing.lines", first=hvac_row, rest=periods)
 
     # --- Windows row ---
     # Issue #1231: every close time is the dated one from the facts (``effective_window_close()``), so a cutoff

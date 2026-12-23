@@ -95,6 +95,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -147,7 +148,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "de": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -245,6 +247,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -297,7 +300,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "es": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -395,6 +399,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -447,7 +452,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "fr": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -545,6 +551,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -597,7 +604,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "hi": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -695,6 +703,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -747,7 +756,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "it": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -845,6 +855,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -897,7 +908,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "ja": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -995,6 +1007,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -1047,7 +1060,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "ko": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1145,6 +1159,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -1197,7 +1212,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "nl": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1295,6 +1311,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -1347,7 +1364,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "pl": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1445,6 +1463,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -1497,7 +1516,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "pt": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1595,6 +1615,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -1647,7 +1668,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "ru": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1745,6 +1767,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -1797,7 +1820,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "tr": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -1895,6 +1919,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -1947,7 +1972,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "uk": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -2045,6 +2071,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -2097,7 +2124,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "zh-Hans": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -2195,6 +2223,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -2247,7 +2276,8 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   },
   "zh-Hant": {
     "briefing.advisory.blinds": "c9474d139764",
@@ -2345,6 +2375,7 @@
     "briefing.tldr.bedtime_away": "e6b07f4571bc",
     "briefing.tldr.bedtime_none": "c5c3bd5cd75b",
     "briefing.tldr.bedtime_target": "a04bc42ffcc9",
+    "briefing.tldr.comfort_period": "e9150528c7b7",
     "briefing.tldr.day_type": "914632470e0b",
     "briefing.tldr.hvac_away_band": "ee64ff0abb41",
     "briefing.tldr.hvac_bank_cool": "8c5b998e4f9a",
@@ -2397,6 +2428,7 @@
     "briefing.warm.holds_band": "dadac3d46b82",
     "briefing.warm.plan": "1b4edc413a79",
     "briefing.warm.pre_cool": "8deb8ca851a1",
-    "briefing.warm.windows_open_morning": "0729461f3ad6"
+    "briefing.warm.windows_open_morning": "0729461f3ad6",
+    "briefing.with_comfort_periods": "1bd444e15d51"
   }
 }

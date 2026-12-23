@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  Mode du thermostat : chauffage à {target} ({reason, select, outdoor_lockout {clim verrouillée} season {chauffage seul autorisé} other {sans clim}})",
   "briefing.tldr.hvac_off_advisory": "  Mode du thermostat : arrêt (ni chauffage ni climatisation disponible)",
   "briefing.tldr.hvac_vacation_band": "  Mode du thermostat : plage vacances {band}",
+  "briefing.tldr.comfort_period": "  Période de confort {name} : {band}, {when, select, now {active en ce moment} until {jusqu’à {end}} other {de {start} à {end}}}",
   "briefing.tldr.occupancy_away": "  Présence : absent — baisse active",
   "briefing.tldr.occupancy_guest": "  Présence : invités — confort maintenu",
   "briefing.tldr.occupancy_vacation": "  Présence : vacances — températures de vacances actives",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Cette nuit, je rafraîchirai la maison à {target} pendant que vous dormez pour accumuler du froid avant la chaleur de demain — la maison tiendra ainsi plus longtemps avant que la climatisation ne doive démarrer.",
   "briefing.warm.windows_open_morning": "Les fenêtres sont ouvertes pour profiter de l’air frais du matin — la ventilation traversante garde un bon confort sans climatisation.",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Fenêtres : à fermer avant le coucher — la maison descendrait à environ {temp} au matin} other {Fenêtres : à fermer avant le coucher — la chambre descendrait à environ {temp} au matin}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Fenêtres : à fermer avant le coucher — la maison descendrait à environ {temp} au matin} other {Fenêtres : à fermer avant le coucher — la chambre descendrait à environ {temp} au matin}}",
+  "briefing.with_comfort_periods": "{body}\n\nPendant une période de confort indiquée ci-dessus, je maintiendrai ses températures à la place."
 }

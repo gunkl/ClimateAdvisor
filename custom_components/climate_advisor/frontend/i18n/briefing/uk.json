@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  Режим HVAC: обігрів до {target} ({reason, select, outdoor_lockout {охолодження заблоковане} season {дозволено лише опалення} other {без охолодження}})",
   "briefing.tldr.hvac_off_advisory": "  Режим HVAC: вимкнено (ні обігріву, ні охолодження)",
   "briefing.tldr.hvac_vacation_band": "  Режим HVAC: відпускний діапазон {band}",
+  "briefing.tldr.comfort_period": "  Період комфорту {name}: {band}, {when, select, now {діє зараз} until {до {end}} other {з {start} до {end}}}",
   "briefing.tldr.occupancy_away": "  Присутність: не вдома — зниження активне",
   "briefing.tldr.occupancy_guest": "  Присутність: гості — комфорт збережено",
   "briefing.tldr.occupancy_vacation": "  Присутність: відпустка — відпускні температури",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Сьогодні ввечері я охолоджу дім до {target}, поки Ви спите, щоб накопичити прохолоду перед завтрашньою спекою — тоді дім довше протримається, поки не ввімкнеться кондиціонер.",
   "briefing.warm.windows_open_morning": "Вікна відчинені, щоб впустити прохолодне ранкове повітря — наскрізне провітрювання підтримує комфорт без кондиціонера.",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Вікна: Зачинити перед сном — до ранку будинок охолов би приблизно до {temp}} other {Вікна: Зачинити перед сном — до ранку спальня охолола б приблизно до {temp}}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Вікна: Зачинити перед сном — до ранку будинок охолов би приблизно до {temp}} other {Вікна: Зачинити перед сном — до ранку спальня охолола б приблизно до {temp}}}",
+  "briefing.with_comfort_periods": "{body}\n\nПід час періоду комфорту, зазначеного вище, я триматиму його температури."
 }

@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  Tryb HVAC: grzanie do {target} ({reason, select, outdoor_lockout {chłodzenie zablokowane} season {dozwolone tylko ogrzewanie} other {bez chłodzenia}})",
   "briefing.tldr.hvac_off_advisory": "  Tryb HVAC: wyłączony (brak grzania i chłodzenia)",
   "briefing.tldr.hvac_vacation_band": "  Tryb HVAC: zakres wakacyjny {band}",
+  "briefing.tldr.comfort_period": "  Okres komfortu {name}: {band}, {when, select, now {trwa teraz} until {do {end}} other {od {start} do {end}}}",
   "briefing.tldr.occupancy_away": "  Obecność: poza domem — obniżenie aktywne",
   "briefing.tldr.occupancy_guest": "  Obecność: goście — komfort utrzymany",
   "briefing.tldr.occupancy_vacation": "  Obecność: wakacje — temperatury wakacyjne",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Dziś wieczorem schłodzę dom do {target}, gdy śpisz, aby zgromadzić chłód przed jutrzejszym upałem — dzięki temu dom dłużej wytrzyma, zanim włączy się klimatyzacja.",
   "briefing.warm.windows_open_morning": "Okna są otwarte, by wpuścić chłodne poranne powietrze — przewiew zapewnia komfort bez klimatyzacji.",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Okna: Zamknąć przed snem — do rana dom spadłby do ok. {temp}} other {Okna: Zamknąć przed snem — do rana sypialnia spadłaby do ok. {temp}}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Okna: Zamknąć przed snem — do rana dom spadłby do ok. {temp}} other {Okna: Zamknąć przed snem — do rana sypialnia spadłaby do ok. {temp}}}",
+  "briefing.with_comfort_periods": "{body}\n\nPodczas okresu komfortu wymienionego powyżej będę utrzymywać jego temperatury."
 }

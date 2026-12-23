@@ -211,7 +211,7 @@
     var list = (X && X.comfort_periods) || [];
     $('set-periods').hidden = !list.length;
     $('set-periods-body').innerHTML = '<div class="scroll-x"><table><thead><tr><th>' + [T('tou.name'), T('periods.entity'), T('periods.heat'), T('periods.cool')].map(esc).join('</th><th>') + '</th></tr></thead><tbody>' + list.map(function (p) {
-      return '<tr><td><bdi>' + esc(p.name || T('tou.unnamed')) + '</bdi></td><td><bdi>' + esc(p.entity) + '</bdi></td><td class="num">' + esc(withUnit(p.heat, p.unit)) + '</td><td class="num">' + esc(withUnit(p.cool, p.unit)) + '</td></tr>';
+      return '<tr><td><bdi>' + esc(p.name || T('tou.unnamed')) + '</bdi></td><td style="word-break:break-word"><bdi>' + esc(p.entity) + '</bdi></td><td class="num">' + esc(withUnit(p.heat, p.unit)) + '</td><td class="num">' + esc(withUnit(p.cool, p.unit)) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
 

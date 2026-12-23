@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from .automation import _in_sleep_window
 from .comfort_periods import LIVE_KEY, LivePeriods, period_entities, stored_periods
 from .const import OCCUPANCY_AWAY, OCCUPANCY_VACATION
-from .week_schedule import WeekScheduleReader
+from .week_schedule import Week, WeekScheduleReader
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,8 +34,7 @@ class ComfortPeriodWatch:
 
     def __init__(self, coordinator: Any) -> None:
         self._coordinator = coordinator
-        self._live: LivePeriods | None = None
-        self._reader: WeekScheduleReader | None = None
+        self._live = LivePeriods((), clock=dt_util.now, applies=self._applies)
         self._unsubs: list[Any] = []
         self._started = False
 
@@ -53,9 +52,10 @@ class ComfortPeriodWatch:
         self._unsubs.append(
             async_track_state_change_event(c.hass, entities, c._zone_scoped(self._async_entity_changed))
         )
-        self._reader = WeekScheduleReader(c.hass, self._on_week)
-        self._reader.watch(entities)
-        await self._reader.async_load()
+        reader = WeekScheduleReader(c.hass, lambda entity: self._on_week(entity, reader.week(entity)))
+        reader.watch(entities)
+        self._unsubs.append(reader.unload)
+        await reader.async_load()
         self._started = True
         _LOGGER.info(
             "Comfort periods watched: %s", ", ".join(f"{p.entity} ({p.heat:.1f}-{p.cool:.1f} F)" for p in periods)
@@ -65,8 +65,6 @@ class ComfortPeriodWatch:
         for unsub in self._unsubs:
             unsub()
         self._unsubs = []
-        if self._reader is not None:
-            self._reader.unload()
 
     def _applies(self, at: datetime) -> bool:
         """Occupied and awake at ``at``. Away covers today only, as in the plan and the chart."""
@@ -79,8 +77,6 @@ class ComfortPeriodWatch:
 
     def _read(self, entity: str) -> None:
         live = self._live
-        if live is None:
-            return
         state = self._coordinator.hass.states.get(entity)
         live.on[entity] = _READINGS.get(state.state) if state is not None else None
         changed = getattr(state, "last_changed", None)
@@ -89,18 +85,14 @@ class ComfortPeriodWatch:
         else:
             live.since.pop(entity, None)
 
-    def _on_week(self, entity: str) -> None:
+    def _on_week(self, entity: str, week: Week | None) -> None:
         """A schedule helper's week was read for the first time or edited: the plan follows it."""
-        if self._live is None or self._reader is None:
-            return
-        self._live.weeks[entity] = self._reader.week(entity)
+        self._live.weeks[entity] = week
         if self._started and not self._coordinator._startup_coalesce_active:
             self._coordinator._spawn(self._coordinator.async_request_refresh())
 
     async def _async_entity_changed(self, event: Event[Any]) -> None:
         live, c = self._live, self._coordinator
-        if live is None:
-            return
         entity = event.data["entity_id"]
         before = live.active()
         self._read(entity)

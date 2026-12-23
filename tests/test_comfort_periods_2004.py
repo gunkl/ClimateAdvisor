@@ -321,7 +321,7 @@ class TestWatch:
             _spawn=applied.append,
         )
         watch = runtime.ComfortPeriodWatch(coordinator)
-        watch._live = LivePeriods(stored_periods(coordinator.config), clock=lambda: NOON, applies=watch._applies)
+        watch._live.periods = stored_periods(coordinator.config)
         coordinator.config[LIVE_KEY] = watch._live
 
         def _set(entity, state):
@@ -346,6 +346,18 @@ class TestWatch:
         assert applied == [] and comfort_setting(c.config, "comfort_heat") == CONFIG["comfort_heat"]
         watch._live.weeks["schedule.morning"] = _week("11:00:00", "14:00:00")
         assert comfort_setting(c.config, "comfort_heat", at=NOON + timedelta(days=1)) == tomorrow
+
+    def test_an_edited_schedule_refreshes_the_plan_once_running(self, monkeypatch):
+        watch, c, applied, turn = self._watch(monkeypatch)
+        turn("schedule.morning", "off")
+        watch._on_week("schedule.morning", _week("13:00:00", "14:00:00"))
+        assert applied == []  # the first read, still setting up
+        watch._started = True
+        watch._on_week("schedule.morning", _week("15:00:00", "16:00:00"))
+        assert applied == ["refresh"]
+        assert comfort_setting(c.config, "comfort_heat", at=NOON + timedelta(hours=3, minutes=5)) == 71.0
+        turn("schedule.morning", "off")  # a helper reporting again without a change does nothing
+        assert applied == ["refresh"]
 
     def test_asleep_or_starting_up_writes_nothing(self, monkeypatch):
         for kw in ({"coalescing": True}, {"classification": None}):

@@ -87,6 +87,7 @@ EXPECTED_KEYS = {
     "blower_balance_start_spread_f",
     "blower_trials_when_home",
     "outdoor_air_block_entity",  # Issue #1867
+    "awake_schedule_entity",  # Issue #2008
     "ventilation_entity",  # Issue #1914
     "ventilation_outdoor_air_entity",
     "ventilation_level_entity",

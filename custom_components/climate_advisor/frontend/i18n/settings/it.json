@@ -399,6 +399,8 @@
   "settings.tou_during.lower": "Abbassa",
   "settings.tou_lower_by": "Abbassa di",
   "settings.tou_during.off": "Spento",
+  "settings.awake_schedule_entity.description": "Facoltativo. Una pianificazione di Home Assistant attiva mentre la tua famiglia è sveglia, così ogni giorno può avere i propri orari: l’inizio di un blocco è l’ora della sveglia di quel giorno e la sua fine è l’ora di andare a letto. Se vai a letto dopo mezzanotte, continua il blocco nel giorno successivo. Gli intervalli inferiori a 3 ore vengono ignorati. Un giorno senza blocco usa l’ora della sveglia e l’ora di andare a letto.",
+  "settings.awake_schedule_entity.label": "Pianificazione delle ore di veglia",
   "settings.periods.entity": "Pianificazione o entità on/off",
   "settings.periods.heat": "Temperatura di riscaldamento",
   "settings.periods.cool": "Temperatura di raffreddamento",

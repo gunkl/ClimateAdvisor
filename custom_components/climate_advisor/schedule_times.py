@@ -2,8 +2,12 @@
 
 Occupant view: the Settings "Wake-up time" and "Bedtime" can also be set from Home Assistant ``time`` entities, so an
 automation (a Workday sensor, a school calendar, shift work) can change tomorrow's times. Climate Advisor keeps all
-its forward planning (pre-heat before wake, early turn-down before bedtime, the overnight pre-cool, the briefing,
-the chart's sleep band) and simply plans from whatever times are set.
+its forward planning (the early turn-down before bedtime, the overnight pre-cool, the briefing, the chart's sleep
+band) and simply plans from whatever times are set. The comfort temperatures apply AT the wake-up time; nothing heats
+or cools ahead of it.
+
+Issue #2008: a schedule helper can give every day its own times instead (``awake_schedule``). ``sleep_plan`` is then
+not None, ``schedule_time`` answers with the COMING wake-up or bedtime, and anything about another date asks the plan.
 
 Three rules live here, so every module follows them the same way:
 
@@ -24,6 +28,10 @@ from collections.abc import Callable, Mapping, MutableMapping
 from datetime import datetime, time, timedelta
 from typing import Any
 
+from homeassistant.util import dt as dt_util
+
+from .awake_schedule import SleepPlan, build_plan, week_in_use
+
 CONF_WAKE_TIME = "wake_time"
 CONF_SLEEP_TIME = "sleep_time"
 SCHEDULE_TIME_KEYS: tuple[str, str] = (CONF_WAKE_TIME, CONF_SLEEP_TIME)
@@ -38,9 +46,49 @@ RELEASED_BY: dict[str, str] = {CONF_WAKE_TIME: CONF_SLEEP_TIME, CONF_SLEEP_TIME:
 def schedule_time(config: Mapping[str, Any], key: str, default: Any = None) -> Any:
     """The zone's wake-up time or bedtime (``key`` is CONF_WAKE_TIME or CONF_SLEEP_TIME) as stored, else ``default``.
 
-    The only runtime read of either time (Issue #890): callers keep their own default and their own parsing.
+    The only runtime read of either time (Issue #890): callers keep their own default and their own parsing. While an
+    awake schedule is in use (Issue #2008) it is the coming one; ask ``sleep_plan`` about any other date.
     """
+    plan = sleep_plan(config)
+    if plan is not None:
+        coming = next_schedule_event(config, key, dt_util.now())
+        if coming is not None:
+            return f"{coming.hour:02d}:{coming.minute:02d}:00"
     return config.get(key, default)
+
+
+def _normal_minute(config: Mapping[str, Any], key: str) -> int:
+    at = parse_schedule_time(config.get(key)) or parse_schedule_time(DEFAULT_SCHEDULE_TIMES[key])
+    assert at is not None  # narrowing: the defaults parse
+    return at.hour * 60 + at.minute
+
+
+def sleep_plan(config: Mapping[str, Any]) -> SleepPlan | None:
+    """Every date's own nights while an awake schedule is in use (Issue #2008), or None: the fixed times apply."""
+    days = week_in_use(config)
+    if days is None:
+        return None
+    return build_plan(days, _normal_minute(config, CONF_WAKE_TIME), _normal_minute(config, CONF_SLEEP_TIME))
+
+
+def next_schedule_event(config: Mapping[str, Any], key: str, now: datetime) -> datetime | None:
+    """The first wake-up or bedtime (``key``) after ``now``, or None when there is none."""
+    plan = sleep_plan(config)
+    if plan is None:
+        return _next_at(config.get(key), now)
+    return plan.next_wake(now) if key == CONF_WAKE_TIME else plan.next_bed(now)
+
+
+def sleep_window_times(config: Mapping[str, Any]) -> tuple[Any, Any]:
+    """``(bedtime, wake-up time)`` as the text the prediction models and their archive carry.
+
+    With an awake schedule in use both are the whole week as one text (``SleepPlan.token``), which
+    ``predictor_v4.in_sleep_window`` reads, so a forecast for Saturday uses Saturday's night.
+    """
+    plan = sleep_plan(config)
+    if plan is not None:
+        return plan.token(), plan.token()
+    return config.get(CONF_SLEEP_TIME), config.get(CONF_WAKE_TIME)
 
 
 def parse_schedule_time(raw: Any) -> time | None:
@@ -107,6 +155,8 @@ def time_for_next_event(
     A held wake-up time is released at the next bedtime, a held bedtime at the next wake-up; when the releasing
     event comes before the next event of ``key`` itself, that event uses the held value, else the one in use.
     """
+    if sleep_plan(config) is not None:
+        return schedule_time(config, key, default)
     in_use = config.get(key, default)
     new = (held or {}).get(key)
     if not new:

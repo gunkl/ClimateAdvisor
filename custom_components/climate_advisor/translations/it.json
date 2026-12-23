@@ -1084,6 +1084,32 @@
       "cool_threshold": {
         "name": "Soglia di raffreddamento"
       },
+      "heating_demand": {
+        "name": "Richiesta di riscaldamento",
+        "state_attributes": {
+          "learning": {
+            "name": "Sta ancora imparando"
+          },
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "learned": "Appreso",
+              "standard_model_off": "Il modello standard è disattivato",
+              "house_not_learned": "Sta ancora imparando la casa",
+              "output_not_learned": "Potenza di riscaldamento non ancora misurata",
+              "few_heating_days": "Giorni di riscaldamento ancora insufficienti",
+              "error_too_large": "L'errore recente è troppo grande",
+              "temperature_unknown": "Temperatura sconosciuta",
+              "heating_off": "Il riscaldamento è spento",
+              "held_window_open": "Finestra aperta: mantenuto l'ultimo valore",
+              "held_fireplace": "Fuoco acceso: mantenuto l'ultimo valore"
+            }
+          },
+          "recent_error": {
+            "name": "Errore recente"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} richiesta di comfort",
         "state": {

@@ -1084,6 +1084,32 @@
       "cool_threshold": {
         "name": "冷房のしきい値"
       },
+      "heating_demand": {
+        "name": "暖房の必要度",
+        "state_attributes": {
+          "learning": {
+            "name": "まだ学習中"
+          },
+          "reason": {
+            "name": "理由",
+            "state": {
+              "learned": "学習済み",
+              "standard_model_off": "標準モデルがオフ",
+              "house_not_learned": "家の特性をまだ学習中",
+              "output_not_learned": "暖房能力がまだ測定できていない",
+              "few_heating_days": "暖房した日がまだ足りない",
+              "error_too_large": "最近の誤差が大きすぎる",
+              "temperature_unknown": "温度が不明",
+              "heating_off": "暖房はオフ",
+              "held_window_open": "窓が開いているため前回の値を保持",
+              "held_fireplace": "暖炉の火がついているため前回の値を保持"
+            }
+          },
+          "recent_error": {
+            "name": "最近の誤差"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} 快適性の要求",
         "state": {

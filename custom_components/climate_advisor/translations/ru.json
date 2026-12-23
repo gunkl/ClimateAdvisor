@@ -1084,6 +1084,32 @@
       "cool_threshold": {
         "name": "Порог охлаждения"
       },
+      "heating_demand": {
+        "name": "Потребность в обогреве",
+        "state_attributes": {
+          "learning": {
+            "name": "Ещё учится"
+          },
+          "reason": {
+            "name": "Причина",
+            "state": {
+              "learned": "Изучено",
+              "standard_model_off": "Стандартная модель выключена",
+              "house_not_learned": "Ещё изучает ваш дом",
+              "output_not_learned": "Мощность обогрева ещё не измерена",
+              "few_heating_days": "Пока мало дней с обогревом",
+              "error_too_large": "Недавняя ошибка слишком велика",
+              "temperature_unknown": "Температура неизвестна",
+              "heating_off": "Обогрев выключен",
+              "held_window_open": "Окно открыто: сохранено последнее значение",
+              "held_fireplace": "Горит огонь: сохранено последнее значение"
+            }
+          },
+          "recent_error": {
+            "name": "Недавняя ошибка"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} потребность в комфорте",
         "state": {

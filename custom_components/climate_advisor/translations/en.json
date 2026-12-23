@@ -1084,6 +1084,32 @@
       "cool_threshold": {
         "name": "Cool Threshold"
       },
+      "heating_demand": {
+        "name": "Heating demand",
+        "state_attributes": {
+          "learning": {
+            "name": "Still learning"
+          },
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "learned": "Learned",
+              "standard_model_off": "Standard model is off",
+              "house_not_learned": "Still learning your house",
+              "output_not_learned": "Heating output not measured yet",
+              "few_heating_days": "Not enough heating days yet",
+              "error_too_large": "Recent error is too large",
+              "temperature_unknown": "Temperature unknown",
+              "heating_off": "Heating is off",
+              "held_window_open": "Window open: last value kept",
+              "held_fireplace": "Fire burning: last value kept"
+            }
+          },
+          "recent_error": {
+            "name": "Recent error"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} comfort demand",
         "state": {

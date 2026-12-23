@@ -11,6 +11,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #1984: `peak_arrival.PeakArrival` remembers the last arrival (saved in the zone state) and answers `_tou_peak_now` / `_tou_peak_windows`, so every surface reads the same period. The schedule field `on_arrival` is stored only when it is not the default.
 
+## [1.0.94] — 2026-12-23
+
+### Fixed
+- **#1984, #2004: The daily briefing gave the wrong temperature during a high-cost or comfort period.** Read or refreshed during one, its HVAC Mode line still showed your normal comfort temperature, for example "Heat at 68°F" while the thermostat was held at 64°F. It now shows the temperature being held.
+- **#1983, #1984, #1985: The chart and plan were wrong for some high-cost hours and for Off while nobody is home.** The chart could draw 55°F where the thermostat was kept at your lowest safe temperature of 58°F, or draw the Away temperatures while heating was off. The plan's high-cost steps now give the temperatures really held, and leave out a step that changes nothing. Only what was shown was wrong; the thermostat was set correctly.
+
+### Developer
+- `chart_setback.setback_band` draws the Away and Vacation hours in the engine's order: widen, hold, then the safe temperatures.
+- Signed 16 scenarios for #1983, #1984, #1985 and #2004 (211 signed in total).
+
 ## [1.0.93] — 2026-12-23
 
 ### Fixed

@@ -874,6 +874,9 @@ class TimelineSnapshot:
     tou_av_start: datetime | None = None
     tou_av_end: datetime | None = None
     tou_av_expansion_f: float | None = None
+    # The engine's own (floor, ceiling) at the window's start: widened, then held (Off) and bounded by the safe
+    # temperatures. None: the setback plus the expansion.
+    tou_av_band: tuple[float, float] | None = None
     # Issue #1984 (part B): the "Lower" high-cost periods ahead, as (start, end). The band during them comes from
     # ``band_at`` (the engine's resolver reads the period); these only cut the segments and name the steps.
     tou_peaks: Sequence[tuple[datetime, datetime]] = ()
@@ -1954,7 +1957,7 @@ def zone_masked(snap: TimelineSnapshot) -> TimelineSnapshot:
         raw = snap.day_modes.get(snap.tou_av_start.date())
         widened = "heat" if raw == "heat" else "cool"  # the edge build_timeline widens: the floor only on a heat day
         if not service.serves(widened):
-            changes.update(tou_av_start=None, tou_av_end=None, tou_av_expansion_f=None)
+            changes.update(tou_av_start=None, tou_av_end=None, tou_av_expansion_f=None, tou_av_band=None)
     return replace(snap, **changes)
 
 
@@ -2783,11 +2786,20 @@ def build_timeline(
     ):
         # Issue #1404 (mirror): inside the widened period the start is behind but the return at its end is still ahead,
         # so the plan keeps that step (it used to drop both once the period began).
-        aseg = index.at(max(snap.tou_av_start, now))
+        # Issue #1984: the band after the period is read at its end: a period set to Off holds the band during it.
+        aseg = index.at(snap.tou_av_end) or index.at(max(snap.tou_av_start, now))
+        day_mode, widen_ceiling, tou_edge = "", True, None
         if aseg is not None:
             day_mode = snap.day_modes.get(snap.tou_av_start.date(), aseg.mode)
             widen_ceiling = day_mode != "heat"
-            tou_edge = aseg.ceiling + snap.tou_av_expansion_f if widen_ceiling else aseg.floor - snap.tou_av_expansion_f
+            setback_edge = aseg.ceiling if widen_ceiling else aseg.floor
+            if snap.tou_av_band is not None:
+                tou_edge = snap.tou_av_band[1 if widen_ceiling else 0]
+            else:
+                tou_edge = setback_edge + (snap.tou_av_expansion_f if widen_ceiling else -snap.tou_av_expansion_f)
+            if abs(tou_edge - setback_edge) < 0.05:
+                tou_edge = None  # held at a safe temperature before, during and after: nothing changes, no step
+        if aseg is not None and tou_edge is not None:
             label = "vacation" if snap.occupancy_mode == OCCUPANCY_VACATION else "away"
             if snap.tou_av_start > now:
                 add(

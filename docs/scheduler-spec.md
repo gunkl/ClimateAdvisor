@@ -135,7 +135,7 @@ All hour comparisons use local wall-clock `now.hour + now.minute/60.0` — civil
 - **Warnings.** The schedule editor warns (warn, then save on the second submit) when "Pre-heat no higher than" is at or below the Comfort heating temperature (`tou_preheat_limit_low`) or "Pre-cool no lower than" at or above the Comfort cooling temperature (`tou_precool_limit_high`) (`scheduler.schedule_limit_warnings`); check_setup re-runs the same check on each saved schedule.
 - **Units.** Stored °F, shown in the zone's unit; a value shown and submitted unchanged keeps the stored °F exactly (no drift), a blank removes the key.
 
-Tests: `tests/test_tou_preheat_limit_1984.py`, `tests_ha/test_tou_preheat_limit_1984.py`, `tests_ha/test_tou_bank_surfaces_1404.py::test_a_schedule_limit_holds_the_pre_cool_short_and_every_surface_says_so`. Pending scenarios: `tou_home_heat_preheat_limit_1984`, `tou_home_heat_preheat_limit_at_floor_no_bank_1984`, `tou_home_cool_precool_limit_1984`.
+Tests: `tests/test_tou_preheat_limit_1984.py`, `tests_ha/test_tou_preheat_limit_1984.py`, `tests_ha/test_tou_bank_surfaces_1404.py::test_a_schedule_limit_holds_the_pre_cool_short_and_every_surface_says_so`. Signed scenarios: `tou_home_heat_preheat_limit_1984`, `tou_home_heat_preheat_limit_at_floor_no_bank_1984`, `tou_home_cool_precool_limit_1984`.
 
 ## During the period (Issue #1984 part B)
 
@@ -157,7 +157,7 @@ Tests: `tests/test_tou_preheat_limit_1984.py`, `tests_ha/test_tou_preheat_limit_
 - **On time.** The part B edge timer and backstop, with Off counted like Lower (`TOU_PEAK_BAND_CONTEXTS`). The edge timer also runs the Away / Vacation bank's end (#899) when its own timer, due at the same instant, was cancelled by the re-resolve, so the bank never runs on into the period.
 - **Surfaces.** Status `status.auto.tou_high_cost_off`; hold sentence `status.hold.peak_off_heat` / `_cool` (`safety_hold_sentence_msg`); plan steps `setpoint_change.tou_peak_off_heat_start` / `_cool_start` (Next Automation `tou_peak_off_start.heat|cool`; the end step is Lower's); chart via `apply_tou_peak`; describe_zone `time_of_use_period.during = "off"`; Activity `tou_peak_floor_reached` (`coordinator._note_tou_peak_floor_reached`, from the 5-minute check, within 0.5 °F of the held edge).
 
-Tests: `tests/test_tou_peak_1984b.py`. Pending scenarios: `tou_home_heat_period_lower_restores_on_time_1984`, `tou_home_period_lower_manual_change_returns_to_period_band_1984`.
+Tests: `tests/test_tou_peak_1984b.py`. Signed scenarios: `tou_home_heat_period_lower_restores_on_time_1984`, `tou_home_period_lower_manual_change_returns_to_period_band_1984`.
 
 ## Banking Target Resolution
 

@@ -23,6 +23,9 @@ from homeassistant.util import dt as dt_util
 from . import i18n
 from . import zone_capability as zc
 from .automation import (
+    BAND_CONTEXT_COMFORT,
+    BAND_CONTEXT_PREFER_SAVINGS,
+    TOU_PEAK_BAND_CONTEXTS,
     ComfortBand,
     _in_sleep_window,
     awake_comfort_edges,
@@ -69,6 +72,9 @@ from .temperature import FAHRENHEIT, format_temp, free_cooling_direction_ok, fro
 from .timeline_surfaces import TimelineWindows, operations_msgs, timeline_windows
 
 _LOGGER = logging.getLogger(__name__)
+
+# The awake band as it is, or as a high-cost period (#1984) or a comfort period (#2004) moves it
+_AWAKE_BAND_CONTEXTS = TOU_PEAK_BAND_CONTEXTS | {BAND_CONTEXT_COMFORT, BAND_CONTEXT_PREFER_SAVINGS}
 
 _DAY_TYPE_NAMES = (DAY_TYPE_HOT, DAY_TYPE_WARM, DAY_TYPE_MILD, DAY_TYPE_COOL, DAY_TYPE_COLD)
 
@@ -203,6 +209,7 @@ class _BriefingFacts:
     outdoor_air_blocked: bool = False
     # Issue #1876: the bedtime window advice holds: the bedroom by morning with the windows open (internal F)
     bedtime_close_f: float | None = None
+    asleep_now: bool = False  # Issue #1984: written in the sleep window, when the hold is not the awake band
     bedtime_room: str = "bedroom"  # Issue #1876 A-F6: "bedroom" with a sleep sensor configured, else "house"
     periods: tuple[_PeriodFact, ...] = ()  # Issue #2004: what is left of today's comfort periods
     # Issue #1488: the families this zone serves (``AutomationEngine.zone_service()``); the side it cannot serve is
@@ -769,7 +776,11 @@ def generate_briefing_msg(
         safety_hold=getattr(current_hold, "safety_hold", None),
     )
     if current_hold is not None and hasattr(current_hold, "band"):
-        facts = replace(facts, current_hold=current_hold)
+        facts = replace(
+            facts,
+            current_hold=current_hold,
+            asleep_now=_in_sleep_window_fn is not None and _in_sleep_window_fn(now or dt_util.now()),
+        )
     if humidity is not None and humidity.blocking is not None and humidity.outdoor_dp_f is not None:
         facts = replace(facts, humid_dp=humidity.outdoor_dp_f)  # Issue #1692: the Windows row says why
     if outdoor_air_blocked:
@@ -1108,8 +1119,14 @@ def _tldr_msg(
     if _hold is not None and _bank is None:
         if facts.unoccupied:
             _band = _hold.band
-        elif c.hvac_mode in ("heat", "cool") and getattr(_hold, "family", None) in ("heat", "cool"):
-            _day_mode = _hold.family
+        else:
+            if c.hvac_mode in ("heat", "cool") and getattr(_hold, "family", None) in ("heat", "cool"):
+                _day_mode = _hold.family
+            # Issue #1984 / #2004: a high-cost period set to Lower or Off, or a comfort period, moves the awake band
+            # for its hours: quote the band in force, not the normal comfort temperature. Not while asleep (the row is
+            # the awake band) nor under a fireplace hold (its own line says so).
+            if getattr(_hold.band, "context", "") in _AWAKE_BAND_CONTEXTS and not facts.asleep_now:
+                _band = _hold.band
     if _bank is not None:
         # Issue #1404: a time-of-use bank owns the thermostat: the row quotes what it is told and what follows.
         hvac_row = i18n.Msg(
@@ -1146,7 +1163,7 @@ def _tldr_msg(
         )
 
     periods = _periods_msg(facts, now or dt_util.now(), temp_unit)
-    if periods is not None:  # Issue #2004: the row above is the normal temperature; these are the hours it is not held
+    if periods is not None:  # Issue #2004: the row above is what is held now; these are the hours that differ
         hvac_row = i18n.Msg("briefing.lines", first=hvac_row, rest=periods)
 
     # --- Windows row ---

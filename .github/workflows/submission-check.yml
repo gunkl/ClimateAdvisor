@@ -213,6 +213,16 @@ jobs:
               present planned work as available, even when docs/scope-and-extensions.md describes it: point
               to its issue with "related_issues" instead. Empty when nothing applies, and for anything that
               isn't a request.
+            - Answer the result the person wants at home, not a keyword in the title. Before saying how, look for
+              every entity that could do it, in docs/configuration-options.md and the code (number.py, time.py,
+              select.py, switch.py), not only the first one the scope page names. Then check each item against
+              every part of the request: it must give that result, and what it doesn't give is said plainly.
+            - What they already do. Never suggest a workaround they say they already use, in any wording. Say in
+              "about" that it works and what it still leaves unsolved, in their terms, leave "how_today" empty
+              unless something else helps, and add that gap as a "for_maintainer" item.
+            - When they say a suggestion doesn't fit, believe them. Offer something that does fit, or say plainly
+              what Climate Advisor doesn't do today. Never repurpose a setting that means something else to cover
+              the gap (for example Away, which is for an empty house, as a daytime slot while they are home).
             - "related_issues": up to 3 numbers of open issues from "similar_issues" that track related work.
               The comment says "Related work is tracked in #N", with no dates or promises. Empty when none.
             - A scope verdict as one "for_maintainer" item, first in that list: one of owned, signal, input
@@ -244,7 +254,8 @@ jobs:
               to say in a sentence what they want to get at home.
             Never say yes or no, never call the idea good or bad, and never promise or predict a feature:
             the maintainer decides scope. On round 2 or later, leave "about", "how_today" and
-            "related_issues" empty when "previous_check" already gave the same answer.
+            "related_issues" empty when "previous_check" already gave the same answer; when the author says that
+            answer doesn't fit, give the corrected one.
 
             Write ONLY the file ai-output/ai_review.json, as JSON:
             {"about": "<a short friendly paragraph to the person, for a request; otherwise empty>",

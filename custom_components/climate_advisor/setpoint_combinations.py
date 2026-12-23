@@ -80,6 +80,9 @@ WARN_AWAY_OFF_SAFETY_HEAT_BLANK = "away_off_safety_heat_blank_warning"
 WARN_AWAY_OFF_SAFETY_COOL_BLANK = "away_off_safety_cool_blank_warning"
 # The "When away" choices that turn a thermostat Off (``safety_hold.AWAY_STRATEGY_OFF_*``; a test keeps them equal).
 AWAY_OFF_STRATEGIES: tuple[str, ...] = ("off_vacation", "off_away_vacation")
+# Completely off (``AWAY_STRATEGY_FULL_OFF_*``): no safe temperature is held, so its own warning names the risk.
+AWAY_FULL_OFF_STRATEGIES: tuple[str, ...] = ("full_off_vacation", "full_off_away_vacation")
+WARN_AWAY_FULL_OFF = "away_full_off_warning"
 AWAY_STRATEGY_FIELDS: tuple[str, ...] = ("away_strategy_main", "away_strategy_second")
 
 # Issue #1983: hard errors (they block saving). A lowest safe temperature at or above a cooling temperature in force
@@ -350,6 +353,12 @@ def setpoint_combination_findings(
 def away_off_chosen(values: Mapping[str, Any]) -> bool:
     """Issue #1985: whether a "When away" choice (``away_strategy_main`` / ``away_strategy_second``) is an Off."""
     return any(values.get(key) in AWAY_OFF_STRATEGIES for key in AWAY_STRATEGY_FIELDS)
+
+
+def away_full_off_warnings(values: Mapping[str, Any]) -> dict[str, str]:
+    """Issue #1985: ``{strategy field: warning}`` for each thermostat set to completely off while nobody is home: with
+    nothing else running the pipes can freeze in winter and the house can overheat in summer. Never blocks."""
+    return {k: WARN_AWAY_FULL_OFF for k in AWAY_STRATEGY_FIELDS if values.get(k) in AWAY_FULL_OFF_STRATEGIES}
 
 
 def away_off_blank_limit_warnings(values: Mapping[str, Any]) -> dict[str, str]:

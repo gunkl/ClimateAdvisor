@@ -300,6 +300,10 @@
   "status.hold.safety_both": "家中無人期間，維持在安全溫度 {range}",
   "status.hold.safety_both_lc": "家中無人期間，維持在安全溫度 {range}",
   "status.hold.away_off_sources_lc": "家中無人期間 {sources} 關閉；{others} 維持{label} {range}",
+  "status.hold.full_off_all_lc": "家中無人期間完全關閉 — {gap, select, heat {無防凍保護} cool {無過熱保護} other {無防凍或過熱保護}}",
+  "status.hold.full_off_sources_lc": "家中無人期間 {sources} 完全關閉{has_rest, select, yes {；{rest}} other {}}{gap, select, heat { — 無防凍保護} cool { — 無過熱保護} both { — 無防凍或過熱保護} other {}}",
+  "status.hold.full_off_others_lc": "{others} 維持{label} {range}",
+  "status.hold.full_off_outage_lc": "{source} 無回應 — {other} 在家中無人期間完全關閉且不會啟動，房屋沒有任何保護",
   "status.auto.away_off_outage": "{source} 無回應 — {other} 設為離家時關閉，僅在室溫{side, select, heat {低於 {low}} cool {高於 {high}} other {低於 {low} 或高於 {high}}}時才啟動",
   "status.hold.band_tou_peak": "高價時段範圍",
   "status.auto.tou_high_cost_lower": "高價時段進行中{ends} — {mode, select, cool {冷氣調高到 {temp}} other {暖氣調低到 {temp}}}",
@@ -308,5 +312,6 @@
   "status.hold.peak_off_heat_lc": "高價時段內暖氣關閉，直到最低安全溫度 {heat}",
   "status.hold.peak_off_cool": "高價時段內冷氣關閉，直到最高安全溫度 {cool}",
   "status.hold.peak_off_cool_lc": "高價時段內冷氣關閉，直到最高安全溫度 {cool}",
+  "status.auto.tou_high_cost_arrival": "高價時段進行中{ends} — 有人回家，使用平時的溫度",
   "status.auto.early_start": "提早開始 — {mode, select, cool {製冷} other {供暖}}，以便在 {time} 前達到 {temp}{learning, select, yes {（暫用固定時間：還不夠了解這個家）} other {}}"
 }

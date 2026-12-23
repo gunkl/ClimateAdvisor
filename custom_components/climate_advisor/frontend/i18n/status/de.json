@@ -300,6 +300,10 @@
   "status.hold.safety_both": "Auf den sicheren Temperaturen {range} gehalten, solange niemand zu Hause ist",
   "status.hold.safety_both_lc": "auf den sicheren Temperaturen {range} gehalten, solange niemand zu Hause ist",
   "status.hold.away_off_sources_lc": "{sources} aus, solange niemand zu Hause ist; {others} hält den {label} {range}",
+  "status.hold.full_off_all_lc": "komplett aus, solange niemand zu Hause ist — {gap, select, heat {kein Frostschutz} cool {kein Schutz vor Überhitzung} other {kein Schutz vor Frost oder Überhitzung}}",
+  "status.hold.full_off_sources_lc": "{sources} komplett aus, solange niemand zu Hause ist{has_rest, select, yes {; {rest}} other {}}{gap, select, heat { — kein Frostschutz} cool { — kein Schutz vor Überhitzung} both { — kein Schutz vor Frost oder Überhitzung} other {}}",
+  "status.hold.full_off_others_lc": "{others} hält den {label} {range}",
+  "status.hold.full_off_outage_lc": "{source} antwortet nicht — {other} ist komplett aus, solange niemand zu Hause ist, und startet nicht; nichts schützt das Haus",
   "status.auto.away_off_outage": "{source} antwortet nicht — {other} steht auf Aus, solange niemand zu Hause ist, und startet nur, wenn der Raum {side, select, heat {fällt unter {low}} cool {steigt über {high}} other {fällt unter {low} oder steigt über {high}}} geht",
   "status.hold.band_tou_peak": "Hochtarif-Bereich",
   "status.auto.tou_high_cost_lower": "Hochtarifzeitraum aktiv{ends} — {mode, select, cool {Kühlung auf {temp} angehoben} other {Heizung auf {temp} abgesenkt}}",
@@ -308,5 +312,6 @@
   "status.hold.peak_off_heat_lc": "Heizung während des Hochtarifs aus, bis zur niedrigsten sicheren Temperatur {heat}",
   "status.hold.peak_off_cool": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}",
   "status.hold.peak_off_cool_lc": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}",
+  "status.auto.tou_high_cost_arrival": "Hochtarifzeitraum aktiv{ends} — übliche Temperaturen, weil jemand nach Hause gekommen ist",
   "status.auto.early_start": "früherer Start — {mode, select, cool {Kühlen} other {Heizen}}, um bis {time} {temp} zu erreichen{learning, select, yes { (vorerst feste Vorlaufzeit: dieses Zuhause ist noch nicht gut genug gelernt)} other {}}"
 }

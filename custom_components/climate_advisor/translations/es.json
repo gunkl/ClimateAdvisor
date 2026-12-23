@@ -503,7 +503,7 @@
           "guest_toggle_entity": "Una entidad que indica que hay invitados. Prevalece sobre los modos vacaciones y ausencia; se mantiene la temperatura de confort.",
           "guest_toggle_invert": "Actívalo si tu interruptor informa ON cuando NO hay invitados.",
           "welcome_home_debounce_seconds": "Tiempo mínimo entre notificaciones de «Bienvenido a casa». Si sales y vuelves dentro de este margen, la notificación se suprime. Pon 0 para notificar siempre.",
-          "away_strategy_main": "Qué hace el termostato principal mientras no hay nadie. Temperaturas de ausencia: como antes. Apagado: se apaga en ausencia (o solo en vacaciones); si ningún otro termostato puede calentar o enfriar, se mantiene en su temperatura mínima o máxima segura, para que la casa siga protegida aunque fallen el Wi-Fi o Home Assistant. Una puerta o ventana abierta sigue apagando la calefacción, incluso por debajo de la temperatura mínima segura. Las temperaturas seguras se configuran en Consignas de temperatura; si una está vacía, se usa la temperatura de vacaciones. Se aplica al momento.",
+          "away_strategy_main": "Qué hace el termostato principal mientras no hay nadie. Temperaturas de ausencia: como antes. Apagado: se apaga en ausencia (o solo en vacaciones); si ningún otro termostato puede calentar o enfriar, se mantiene en su temperatura mínima o máxima segura, para que la casa siga protegida aunque fallen el Wi-Fi o Home Assistant. Una puerta o ventana abierta sigue apagando la calefacción, incluso por debajo de la temperatura mínima segura. Las temperaturas seguras se configuran en Consignas de temperatura; si una está vacía, se usa la temperatura de vacaciones. Se aplica al momento. Totalmente apagado: nunca arranca mientras no hay nadie, ni como respaldo ni al pasar una temperatura segura, así que las tuberías pueden congelarse en invierno y la casa puede sobrecalentarse en verano. Termina cuando hay alguien en casa o empieza una ventana de llegada.",
           "away_strategy_second": "Lo mismo para el termostato adicional. Ejemplo: la caldera en Apagado y la bomba de calor con las temperaturas de ausencia; si la bomba de calor deja de responder, la caldera solo arranca por debajo de la temperatura mínima segura. Se aplica al momento."
         }
       },
@@ -549,7 +549,8 @@
           "preheat_max": "Precalentar como máximo a",
           "precool_min": "Preenfriar como mínimo a",
           "during_period": "Durante el periodo",
-          "lower_by_f": "Reducir en"
+          "lower_by_f": "Reducir en",
+          "on_arrival": "Si alguien llega a casa"
         },
         "data_description": {
           "name": "Un nombre corto para este horario de tarifa por franjas (p. ej., \"Punta de verano\").",
@@ -562,7 +563,8 @@
           "preheat_max": "Opcional. En días de calefacción, Climate Advisor precalienta antes de este periodo, hasta el máximo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por debajo de tu temperatura de calefacción de confort no hay precalentamiento. Déjalo en blanco para no poner límite.",
           "precool_min": "Opcional. En días de refrigeración, Climate Advisor preenfría antes de este periodo, hasta el mínimo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por encima de tu temperatura de refrigeración de confort no hay preenfriamiento. Déjalo en blanco para no poner límite.",
           "during_period": "Qué ocurre durante este periodo de tarifa alta. Normal: su rango de confort de siempre. Reducir: la calefacción se ajusta más baja (la refrigeración más alta) en la cantidad de abajo durante todo el periodo, nunca más allá de su temperatura segura mínima (máxima); el rango normal vuelve al terminar el periodo. Apagado: la calefacción queda apagada hasta su temperatura segura mínima (la refrigeración hasta la máxima; si no están definidas, las temperaturas de vacaciones), donde el propio termostato calienta o enfría, hasta que termina el periodo.",
-          "lower_by_f": "Solo se usa si Durante el periodo es Reducir: cuánto más baja se ajusta la calefacción (o más alta la refrigeración) durante este periodo. Por defecto 2,2 °C (4 °F)."
+          "lower_by_f": "Solo se usa si Durante el periodo es Reducir: cuánto más baja se ajusta la calefacción (o más alta la refrigeración) durante este periodo. Por defecto 2,2 °C (4 °F).",
+          "on_arrival": "Qué pasa cuando alguien llega a la casa vacía durante este periodo. Seguir con el plan: Reducir o Apagado continúa hasta que termina el periodo. Volver al confort: las temperaturas habituales vuelven enseguida (de noche, las de sueño) hasta que termina el periodo."
         }
       },
       "comfort_periods": {
@@ -819,7 +821,9 @@
       "room_sleep_duplicate": "Otra habitación ya dirige la calefacción y la refrigeración durante el sueño. Solo una habitación puede ser el sensor del dormitorio.",
       "room_fireplace_duplicate": "Otra habitación ya tiene la chimenea. Solo una habitación puede tenerla.",
       "away_off_safety_heat_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura mínima segura está vacía, así que se mantiene en la temperatura de calefacción de vacaciones. Configure una temperatura mínima segura para ahorrar más. Envía de nuevo para conservarla.",
-      "away_off_safety_cool_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura máxima segura está vacía, así que se mantiene en la temperatura de refrigeración de vacaciones. Configure una temperatura máxima segura para ahorrar más. Envía de nuevo para conservarla."
+      "away_off_safety_cool_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura máxima segura está vacía, así que se mantiene en la temperatura de refrigeración de vacaciones. Configure una temperatura máxima segura para ahorrar más. Envía de nuevo para conservarla.",
+      "schedule_on_arrival_choose": "Elige qué pasa si alguien llega a casa durante este periodo y envía de nuevo.",
+      "away_full_off_warning": "Totalmente apagado: Climate Advisor no arrancará este termostato mientras no haya nadie, ni siquiera como respaldo ni al pasar una temperatura segura. Las tuberías pueden congelarse en invierno y la casa puede sobrecalentarse en verano. Envía de nuevo para conservarlo."
     }
   },
   "issues": {
@@ -1414,7 +1418,15 @@
       "options": {
         "setback": "Temperaturas de ausencia",
         "off_vacation": "Apagado en vacaciones",
-        "off_away_vacation": "Apagado en ausencia o vacaciones"
+        "off_away_vacation": "Apagado en ausencia o vacaciones",
+        "full_off_vacation": "Totalmente apagado en vacaciones (sin protección)",
+        "full_off_away_vacation": "Totalmente apagado en ausencia o vacaciones (sin protección)"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Seguir con el plan",
+        "comfort": "Volver al confort"
       }
     }
   },

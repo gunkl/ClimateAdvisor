@@ -5,8 +5,8 @@
   "briefing.advisory.hot_close": "Cuando la temperatura exterior supere {threshold}, cierra por hoy ({already, select, yes {ahora} other {hacia las {time}}}) para mantener el calor fuera.",
   "briefing.advisory.hot_lead": "El pronóstico de hoy marca una máxima cercana a {high}. {why}, así que nada aquí enfriará la casa: mantener el calor fuera depende de las ventanas y las persianas.",
   "briefing.advisory.mild_close": "Cierra {already, select, yes {ahora} other {antes de las {time}}} para conservar el calor del día. {why}, así que nada se encenderá si la casa se enfría esta noche.",
-  "briefing.advisory.no_cooling": "{reason, select, outdoor_lockout {El aire acondicionado está apagado mientras hace frío fuera (tu bloqueo por temperatura exterior)} season {La refrigeración está apagada (solo permitió calefacción)} other {Aquí no hay equipo de refrigeración}}",
-  "briefing.advisory.no_heating": "{reason, select, outdoor_lockout {La calefacción está apagada mientras hace calor fuera (tu bloqueo por temperatura exterior)} season {La calefacción está apagada (solo permitió refrigeración)} other {Aquí no hay equipo de calefacción}}",
+  "briefing.advisory.no_cooling": "{reason, select, away_off {La refrigeración está totalmente apagada mientras no hay nadie (tu ajuste)} outdoor_lockout {El aire acondicionado está apagado mientras hace frío fuera (tu bloqueo por temperatura exterior)} season {La refrigeración está apagada (solo permitió calefacción)} other {Aquí no hay equipo de refrigeración}}",
+  "briefing.advisory.no_heating": "{reason, select, away_off {La calefacción está totalmente apagada mientras no hay nadie (tu ajuste)} outdoor_lockout {La calefacción está apagada mientras hace calor fuera (tu bloqueo por temperatura exterior)} season {La calefacción está apagada (solo permitió refrigeración)} other {Aquí no hay equipo de calefacción}}",
   "briefing.advisory.reopen": "Cuando el aire exterior baje de la temperatura interior (hacia las {time}), abre para dejar salir el calor.",
   "briefing.advisory.tonight_cooling": "De cara a mañana: hará más fresco, con {high}.",
   "briefing.advisory.warm_no_cooling": "{why}: si la casa pasa de {ceiling} esta tarde, baja las persianas del lado del sol y abre cuando fuera haga más fresco.",
@@ -101,9 +101,9 @@
   "briefing.tldr.hvac_comfort_band": "  Climatización: rango de confort {band}",
   "briefing.tldr.hvac_comfort_band_windows": "  Climatización: rango de confort {band} (día de ventanas)",
   "briefing.tldr.hvac_cool": "  Climatización: Frío a {target}",
-  "briefing.tldr.hvac_cool_advisory": "  Climatización: Frío a {target} ({reason, select, outdoor_lockout {calor bloqueado} season {solo refrigeración permitida} other {sin calefacción}})",
+  "briefing.tldr.hvac_cool_advisory": "  Climatización: Frío a {target} ({reason, select, away_off {calefacción totalmente apagada} outdoor_lockout {calor bloqueado} season {solo refrigeración permitida} other {sin calefacción}})",
   "briefing.tldr.hvac_heat": "  Climatización: Calor a {target}",
-  "briefing.tldr.hvac_heat_advisory": "  Climatización: Calor a {target} ({reason, select, outdoor_lockout {frío bloqueado} season {solo calefacción permitida} other {sin aire}})",
+  "briefing.tldr.hvac_heat_advisory": "  Climatización: Calor a {target} ({reason, select, away_off {refrigeración totalmente apagada} outdoor_lockout {frío bloqueado} season {solo calefacción permitida} other {sin aire}})",
   "briefing.tldr.hvac_off_advisory": "  Climatización: Apagada (sin calefacción ni refrigeración disponibles)",
   "briefing.tldr.hvac_vacation_band": "  Climatización: rango de vacaciones {band}",
   "briefing.tldr.comfort_period": "  Periodo de confort {name}: {band}, {when, select, now {activo ahora} until {hasta {end}} other {de {start} a {end}}}",
@@ -148,5 +148,6 @@
   "briefing.warm.pre_cool": "Esta noche enfriaré la casa a {target} mientras duermes para acumular frío antes del calor de mañana, de modo que la casa aguante más tiempo antes de que haga falta el aire acondicionado.",
   "briefing.warm.windows_open_morning": "Las ventanas están abiertas para aprovechar el aire fresco de la mañana: la ventilación cruzada mantiene el confort sin aire acondicionado.",
   "briefing.tldr.windows_close_before_bed": "  {room, select, house {Ventanas: Cerrar antes de dormir; la casa bajaría a unos {temp} por la mañana} other {Ventanas: Cerrar antes de dormir; el dormitorio bajaría a unos {temp} por la mañana}}",
-  "briefing.with_comfort_periods": "{body}\n\nDurante un periodo de confort de los indicados arriba, mantendré sus temperaturas."
+  "briefing.with_comfort_periods": "{body}\n\nDurante un periodo de confort de los indicados arriba, mantendré sus temperaturas.",
+  "briefing.with_high_cost_period": "{body}\n\nHasta que termine el periodo de tarifa alta, mantendré la temperatura indicada arriba."
 }

@@ -300,6 +300,10 @@
   "status.hold.safety_both": "Maintenu aux températures sûres, {range}, tant que personne n’est là",
   "status.hold.safety_both_lc": "maintenu aux températures sûres, {range}, tant que personne n’est là",
   "status.hold.away_off_sources_lc": "{sources} éteint tant que personne n’est là ; {others} garde la {label} {range}",
+  "status.hold.full_off_all_lc": "complètement éteint tant que personne n’est là — {gap, select, heat {aucune protection contre le gel} cool {aucune protection contre la surchauffe} other {aucune protection contre le gel ni la surchauffe}}",
+  "status.hold.full_off_sources_lc": "{sources} complètement éteint tant que personne n’est là{has_rest, select, yes { ; {rest}} other {}}{gap, select, heat { — aucune protection contre le gel} cool { — aucune protection contre la surchauffe} both { — aucune protection contre le gel ni la surchauffe} other {}}",
+  "status.hold.full_off_others_lc": "{others} garde la {label} {range}",
+  "status.hold.full_off_outage_lc": "{source} ne répond pas — {other} est complètement éteint tant que personne n’est là et ne démarrera pas ; rien ne protège la maison",
   "status.auto.away_off_outage": "{source} ne répond pas — {other} est réglé sur Arrêt tant que personne n’est là et ne démarre que si la pièce passe {side, select, heat {sous {low}} cool {au-dessus de {high}} other {sous {low} ou au-dessus de {high}}}",
   "status.hold.band_tou_peak": "plage des heures de pointe",
   "status.auto.tou_high_cost_lower": "heures de pointe en cours{ends} — {mode, select, cool {climatisation relevée à {temp}} other {chauffage abaissé à {temp}}}",
@@ -308,5 +312,6 @@
   "status.hold.peak_off_heat_lc": "chauffage coupé pendant les heures de pointe, jusqu’à la température minimale sûre, {heat}",
   "status.hold.peak_off_cool": "Climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}",
   "status.hold.peak_off_cool_lc": "climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}",
+  "status.auto.tou_high_cost_arrival": "heures de pointe en cours{ends} — températures habituelles, car quelqu’un est rentré",
   "status.auto.early_start": "démarrage en avance — {mode, select, cool {climatisation} other {chauffage}} pour atteindre {temp} à {time}{learning, select, yes { (avance fixe pour l’instant : ce logement n’est pas encore assez bien connu)} other {}}"
 }

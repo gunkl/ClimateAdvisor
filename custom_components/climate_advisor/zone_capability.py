@@ -38,6 +38,9 @@ REASON_SEASON = "season"
 # Issue #1545: a fireplace burns. Cooling is removed with no safety release (owner ruling 2026-11-13: never use the AC
 # to counter a fire); the band modes go with it, like any policy lock.
 REASON_FIREPLACE = "fireplace"
+# Issue #1985: every thermostat that could do the family is set to completely off while nobody is home. No safety
+# release (the person asked for exactly that); it ends when someone is home or an arrival window begins.
+REASON_AWAY_OFF = "away_off"
 
 SEASON_AUTO = "auto"
 SEASON_HEAT_ONLY = "heat_only"
@@ -227,10 +230,13 @@ def resolve_family(
     relock_allowed: bool = True,
     safety_released: bool | None = None,
     fireplace_locked: bool = False,
+    away_off_locked: bool = False,
 ) -> FamilyAvailability:
     """Availability of one family. See the module docstring for the rules.
 
     ``fireplace_locked`` (Issue #1545): the family is removed while a fireplace burns, with no safety release.
+
+    ``away_off_locked`` (Issue #1985): only completely-off thermostats could do it; removed with no safety release.
 
     The safety release is stateful: ``released_before`` is the family's previous release state and the answer is
     :func:`next_safety_release`. A caller that must not move that state (any path other than the comfort-edge
@@ -238,6 +244,8 @@ def resolve_family(
     """
     if not equipment:
         return FamilyAvailability(family, False, REASON_EQUIPMENT, since=since)
+    if away_off_locked:
+        return FamilyAvailability(family, False, REASON_AWAY_OFF, policy_locked=True, since=since)
     if fireplace_locked:
         return FamilyAvailability(family, False, REASON_FIREPLACE, policy_locked=True, since=since)
     reason: str | None = None
@@ -276,10 +284,13 @@ def resolve_zone_capability(
     relock_allowed: bool = True,
     use_recorded_release: bool = False,
     fireplace_cool_locked: bool = False,
+    away_off_families: frozenset[str] = frozenset(),
 ) -> ZoneCapability:
     """The zone's answer for heat and cool. Equipment only ever narrows; the policies never widen it.
 
     ``fireplace_cool_locked`` (Issue #1545): a fireplace burns, so cooling is removed (no safety release).
+
+    ``away_off_families`` (Issue #1985): the families only a completely-off thermostat could do (no safety release).
 
     ``*_released_before`` is each family's recorded safety-release state. ``use_recorded_release`` answers with it as
     is (every reader except the selector); otherwise the release steps through :func:`next_safety_release`.
@@ -295,6 +306,7 @@ def resolve_zone_capability(
             released_before=heat_released_before,
             relock_allowed=relock_allowed,
             safety_released=heat_released_before if use_recorded_release else None,
+            away_off_locked=FAMILY_HEAT in away_off_families,
             season=season,
             indoor_f=indoor_f,
             floor_f=floor_f,
@@ -310,6 +322,7 @@ def resolve_zone_capability(
             relock_allowed=relock_allowed,
             safety_released=cool_released_before if use_recorded_release else None,
             fireplace_locked=fireplace_cool_locked,
+            away_off_locked=FAMILY_COOL in away_off_families,
             season=season,
             indoor_f=indoor_f,
             floor_f=floor_f,
@@ -340,7 +353,8 @@ class ZoneService:
 
     A family is served when it is available AND no policy lock (outdoor lockout, season) is engaged: the safety
     release is a backstop the selector applies past the tolerance, never something to plan or promise. ``*_reason``
-    names why a family is not served (``equipment`` / ``outdoor_lockout`` / ``season``); None when it is served.
+    names why a family is not served (``equipment`` / ``outdoor_lockout`` / ``season`` / ``away_off``); None when it is
+    served.
 
     ``defended_*`` (None = same as served) is the JUDGING view: a family is defended while it can run right now,
     which includes a policy lock stepping aside for the safety release. Incidents, the Comfort Score, the stall alert

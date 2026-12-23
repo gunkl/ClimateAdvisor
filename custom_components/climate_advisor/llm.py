@@ -79,7 +79,13 @@ from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .scheduler import DURING_OFF, schedule_from_dict, schedule_limit_warnings
-from .setpoint_combinations import AWAY_STRATEGY_FIELDS, SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
+from .setpoint_combinations import (
+    AWAY_STRATEGY_FIELDS,
+    SAFETY_FIELDS,
+    SETPOINT_FIELDS,
+    away_full_off_warnings,
+    safety_limits,
+)
 from .source_router import normalize_backup_takeover, second_source_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 from .ventilation import ventilation_configured, ventilation_fractions
@@ -224,6 +230,10 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         k: config[k] for k in (*SETPOINT_FIELDS, *SAFETY_FIELDS, *AWAY_STRATEGY_FIELDS) if config.get(k) is not None
     }
     findings.update(config_flow._setpoint_warnings(hass, climate_id, values_f))
+    has_second = bool(config.get("second_climate_entity"))
+    findings.update(
+        {f: k for f, k in away_full_off_warnings(config).items() if has_second or f != "away_strategy_second"}
+    )
     fan_errors, fan_warnings = config_flow._whf_setup_findings(hass, config, entry.entry_id, fan_feedback_asked=True)
     findings.update(fan_warnings)
     findings.update(fan_errors)
@@ -773,6 +783,13 @@ def _away_off(
     }
     if extra is not None:
         out["extra"] = _word(extra)
+    if view and view.get("full_off"):
+        # completely off: never started; ``unprotected``: what nothing in the zone can do now
+        roles = view["roles"]
+        out["never_started"] = [r for r, e in zip(roles, view["sources_off"], strict=False) if e in view["full_off"]]
+        out["unprotected"] = [
+            {"heat": "freezing", "cool": "overheating"}[f] for f in view["unprotected"] if f in ("heat", "cool")
+        ]
     return out
 
 
@@ -839,8 +856,16 @@ def _safety_limits(config: Mapping[str, Any]) -> dict[str, Any]:
 def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
     """Issue #1984 (parts B and C): while a high-cost period whose schedule says Lower (or Off) changes the band, what
     it does (``during``), until when, and the heating (cooling) temperature it holds (the zone's unit; for Off the safe
-    temperature heating or cooling is off to). None otherwise."""
+    temperature heating or cooling is off to). When someone came home during it and the schedule says "Go to comfort",
+    that the usual temperatures are back, and why. None otherwise."""
     try:
+        came_home = coordinator._tou_peak_relaxed()
+        if came_home is not None:  # "Go to comfort": back to the usual temperatures until the period ends
+            return {
+                "during": came_home.during,
+                "until": came_home.end.isoformat() if came_home.end is not None else None,
+                "usual_temperatures_because": "someone_came_home",
+            }
         peak = coordinator._tou_peak_now()
         if not getattr(peak, "adjusts", False):
             return None

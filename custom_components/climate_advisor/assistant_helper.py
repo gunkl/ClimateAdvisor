@@ -399,6 +399,7 @@ SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
     "precool_min",
     "during_period",
     "lower_by_f",
+    "on_arrival",
 )
 # Settings stored per comfort period (``entry.data["comfort_periods"]``, Issue #2004): form field -> stored value.
 PERIOD_FIELD_VALUES: Final[dict[str, Callable[[comfort_periods.ComfortPeriod, int], Any]]] = {
@@ -419,6 +420,7 @@ _SCHEDULE_DELTA_KEYS: Final = frozenset({"lower_by_f"})
 _SCHEDULE_IMPLIED_DEFAULTS: Final[dict[str, Any]] = {
     "during_period": "normal",
     "lower_by_f": TOU_LOWER_BY_DEFAULT_F,
+    "on_arrival": "stay",
 }
 
 
@@ -842,7 +844,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("away_strategy_main", "away_strategy_second"),
                 note="Optional. A thermostat set to Off is held at the lowest and highest safe temperatures "
                 "(Temperature Setpoints); left blank, the Vacation temperatures are used instead. An open door or "
-                "window still turns heating off, even below the lowest safe temperature.",
+                "window still turns heating off, even below the lowest safe temperature. Completely off is a separate "
+                "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
+                "so nothing protects against frozen pipes in winter or an overheated house in summer.",
             ),
         ),
         doc="docs/configuration-options.md#occupancy",
@@ -855,6 +859,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Nobody is here for a week",
             "Friends are staying for the weekend",
             "Turn the thermostat off on vacation",
+            "Keep the boiler from ever starting while we are away",
+            "Could the pipes freeze while nobody is home?",
             "Save energy when the house is empty",
         ),
     ),
@@ -1249,7 +1255,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ),
                 "Optional: when the thermostat in use stops responding, how long to wait (2 minutes unless you change "
                 "it) and what then: the other one takes over right away, only when it gets too cold or hot, or never. "
-                "Past a safe temperature it always takes over. "
+                "Past a safe temperature it always takes over, unless it is set to completely off while nobody is "
+                "home. "
                 "When the first one responds again, it gets its job back after responding without a break for 10 "
                 "minutes unless you change it (0: at once).",
             ),
@@ -1290,7 +1297,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 note="A high-cost period set to Lower applies while someone is home, awake or asleep, and lowers "
-                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away."
+                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away. If "
+                "its schedule says Go to comfort, it stops applying once someone comes home during it."
             ),
             GuideStep(
                 note="Rooms and the bedroom sensor move the thermostat only while someone is home, so that the room, "
@@ -1404,10 +1412,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "its pre-heat or pre-cool may go.",
             ),
             GuideStep(
-                ("during_period", "lower_by_f"),
+                ("during_period", "lower_by_f", "on_arrival"),
                 "Optional, per schedule, during the period: Normal, Lower (heating set lower, cooling higher, by the "
                 "amount you choose) or Off (heating or cooling off until the house reaches a safe temperature). The "
-                "normal range comes back when the period ends.",
+                "normal range comes back when the period ends. For Lower and Off, also choose what happens if someone "
+                "comes home during it: stay with the plan, or go to comfort (your usual temperatures).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),
@@ -1420,6 +1429,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Use less electricity in the high-cost hours",
             "Limit how far it pre-heats",
             "What does it do while the price is high?",
+            "Warm the house again when I get home during peak hours",
+            "I came home and the heating is still lowered for the expensive hours",
         ),
     ),
     "notifications": FeatureGuide(
@@ -2122,6 +2133,7 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     # Issue #1985: a thermostat set to Off while nobody is home with a safe temperature blank
     "away_off_safety_heat_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
     "away_off_safety_cool_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
+    "away_full_off_warning": "saved When away choices re-checked (setpoint_combinations.away_full_off_warnings)",
     "weather_no_forecast_warning": "the weather service's forecasts are checked (forecast_source)",
     "whf_no_sensors_warning": "the whole-house fan safety checks are re-run on the saved settings",
     "whf_command_only_warning": "the whole-house fan safety checks are re-run on the saved settings",
@@ -2166,6 +2178,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
+    "schedule_on_arrival_choose": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,
     "thresholds_must_be_ascending": _BLOCKS_SAVE,
     "unknown_engine": _BLOCKS_SAVE,

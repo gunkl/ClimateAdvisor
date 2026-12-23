@@ -300,6 +300,10 @@
   "status.hold.safety_both": "家中无人期间，保持在安全温度 {range}",
   "status.hold.safety_both_lc": "家中无人期间，保持在安全温度 {range}",
   "status.hold.away_off_sources_lc": "家中无人期间 {sources} 关闭；{others} 保持{label} {range}",
+  "status.hold.full_off_all_lc": "家中无人期间完全关闭 — {gap, select, heat {无防冻保护} cool {无过热保护} other {无防冻或过热保护}}",
+  "status.hold.full_off_sources_lc": "家中无人期间 {sources} 完全关闭{has_rest, select, yes {；{rest}} other {}}{gap, select, heat { — 无防冻保护} cool { — 无过热保护} both { — 无防冻或过热保护} other {}}",
+  "status.hold.full_off_others_lc": "{others} 保持{label} {range}",
+  "status.hold.full_off_outage_lc": "{source} 无响应 — {other} 在家中无人期间完全关闭且不会启动，房屋没有任何保护",
   "status.auto.away_off_outage": "{source} 无响应 — {other} 设为离家时关闭，仅当室温{side, select, heat {低于 {low}} cool {高于 {high}} other {低于 {low} 或高于 {high}}}时才启动",
   "status.hold.band_tou_peak": "高价时段范围",
   "status.auto.tou_high_cost_lower": "高价时段进行中{ends} — {mode, select, cool {制冷调高到 {temp}} other {供暖调低到 {temp}}}",
@@ -308,5 +312,6 @@
   "status.hold.peak_off_heat_lc": "高价时段内供暖关闭，直到最低安全温度 {heat}",
   "status.hold.peak_off_cool": "高价时段内制冷关闭，直到最高安全温度 {cool}",
   "status.hold.peak_off_cool_lc": "高价时段内制冷关闭，直到最高安全温度 {cool}",
+  "status.auto.tou_high_cost_arrival": "高价时段进行中{ends} — 有人回家，使用平时的温度",
   "status.auto.early_start": "提前开始 — {mode, select, cool {制冷} other {供暖}}，以便在 {time} 前达到 {temp}{learning, select, yes {（暂用固定时长：还不够了解这个家）} other {}}"
 }

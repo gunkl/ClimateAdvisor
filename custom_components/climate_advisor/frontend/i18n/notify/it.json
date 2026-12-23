@@ -125,6 +125,7 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — chiudi le finestre prima di dormire",
   "notify.heat_source_away_off_held": "{source} non risponde. {other} è impostato su Spento finché non c’è nessuno e parte solo se la stanza va {side, select, heat {scenda sotto {low}} cool {salga sopra {high}} other {scenda sotto {low} o salga sopra {high}}}.",
   "notify.heat_source_away_off_lifted": "La stanza ha superato {limit}, quindi {other}, impostato su Spento finché non c’è nessuno, ora {side, select, cool {raffresca} other {riscalda}} per mantenerla finché {source} non risponde di nuovo.",
+  "notify.heat_source_full_off_held": "{source} non risponde. {other} è completamente spento finché non c’è nessuno, quindi niente riscalda o raffresca questa zona finché {source} non risponde di nuovo o qualcuno è in casa. In inverno le tubature possono congelare.",
   "notify.entity.awake_schedule_entity": "Pianificazione delle ore di veglia",
   "notify.entity_consequence_awake_schedule": "Finché Climate Advisor non riesce a leggerla, valgono la tua normale ora della sveglia e ora di andare a letto.",
   "notify.entity.comfort_period": "Pianificazione del periodo di comfort",

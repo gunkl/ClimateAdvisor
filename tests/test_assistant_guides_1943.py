@@ -283,7 +283,7 @@ def test_radiant_overshoot_guide_says_what_it_needs_and_how_own_automations_foll
     own automation follow it."""
     guide = ah.FEATURE_GUIDES["prediction_engines"]
     assert ah.find_guides("radiant overshoot control") == ["prediction_engines"]
-    assert any("radiators or underfloor" in need for need in guide.needs)
+    assert any("radiators, underfloor or Single room heater" in need for need in guide.needs)
     order = [key for s in guide.steps for key in s.settings]
     assert order.index("heating_system") == order.index("emitter_overshoot_control") - 1
     step = next(s for s in guide.steps if "emitter_overshoot_control" in s.settings)

@@ -12,6 +12,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #2004: `comfort_periods.py` (records, `LivePeriods`, `comfort_setting(config, key, at=)`) and `comfort_period_runtime.ComfortPeriodWatch`. Runtime code reads the comfort temperature in force through `comfort_setting`; `test_every_reader_of_the_saved_comfort_setting_is_a_decision` lists the functions that read the saved setting on purpose.
 
+## [1.0.89] — 2026-12-23
+
+### Added
+- **#2009: New Heating system choice, Single room heater.** For one heater without ducts, such as a gas wall heater, a pellet stove with a thermostat or an electric heater. The Rooms card no longer suggests turning a valve you don't have: it says rooms away from the heater are normally cooler and points to each room's **Target offset**. Blower features are left out, and an air conditioner in the same zone works as before. Climate Advisor learns how the heater's warmth builds up and fades, like it does for radiators. Changing from Radiators keeps what was learned. Homes on another Heating system don't change. A stove you light by hand can't be controlled.
+
+### Developer
+- #2009: `heating_system` value `room_heater` (`EMITTER_HEATING_SYSTEMS`; `VALVE_HEATING_SYSTEMS` is the valve wording's list). In such a zone the Rooms payload's heating `advice` is `cooler_is_normal` / `warmer_is_normal` instead of `open_more` / `close_a_bit`, and they are not ranked in `suggestions`. An older version reads the value as forced air. Model comparison: `tools/sim_harness/room_heater_sweep.py`.
+
 ## [1.0.88] — 2026-12-23
 
 ### Added

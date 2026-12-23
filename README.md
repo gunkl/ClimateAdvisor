@@ -73,7 +73,7 @@ The temperature thresholds between day types can be changed under **Configure �
 Under **Configure → Learning & Behavior** you choose the engine that plans for each zone:
 
 - Standard model (v4), for forced-air and heat-pump homes. It refits a model of your house every night.
-- Radiator / underfloor model, offered when the zone's heating system (under **Configure → Core Settings**) is set to radiators or underfloor heating.
+- Radiator / underfloor model, offered when the zone's heating system (under **Configure → Core Settings**) is set to radiators, underfloor heating or a single room heater.
 - v3, the older engine.
 
 You can also pick a second engine as a comparison line on the chart; it never controls anything. Until the chosen engine has learned enough about your house, Climate Advisor uses its default plan and says so on the chart. See [prediction-engines-spec](docs/prediction-engines-spec.md).
@@ -156,7 +156,7 @@ If you turned off your thermostat's own schedule for Climate Advisor, turn it ba
 
 The setup wizard asks for:
 
-1. The weather entity, the thermostat (`climate` entity), what heats your home (forced air, radiators or underfloor) and a notification service for the briefing.
+1. The weather entity, the thermostat (`climate` entity), what heats your home (forced air, radiators, underfloor or a single room heater) and a notification service for the briefing.
 2. °F or °C.
 3. Your comfort, away and sleep temperatures for heating and cooling. If a combination would make heating and cooling fight, a warning appears; press Submit again to keep it anyway.
 4. Where indoor and outdoor temperatures come from: the weather service (outdoor only), a sensor, an input number, or the thermostat (indoor only).

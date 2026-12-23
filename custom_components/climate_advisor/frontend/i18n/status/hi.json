@@ -312,5 +312,6 @@
   "status.hold.peak_off_heat_lc": "उच्च-दर अवधि में हीटिंग न्यूनतम सुरक्षित तापमान, {heat}, तक बंद है",
   "status.hold.peak_off_cool": "उच्च-दर अवधि में कूलिंग अधिकतम सुरक्षित तापमान, {cool}, तक बंद है",
   "status.hold.peak_off_cool_lc": "उच्च-दर अवधि में कूलिंग अधिकतम सुरक्षित तापमान, {cool}, तक बंद है",
+  "status.auto.tou_high_cost_arrival": "उच्च-दर अवधि सक्रिय{ends} — सामान्य तापमान, क्योंकि कोई घर आया है",
   "status.auto.early_start": "पहले शुरू — {time} तक {temp} पर पहुँचने के लिए {mode, select, cool {कूलिंग} other {हीटिंग}}{learning, select, yes { (अभी तय समय: यह घर अभी अच्छी तरह सीखा नहीं गया है)} other {}}"
 }

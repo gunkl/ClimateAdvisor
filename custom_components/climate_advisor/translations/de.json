@@ -549,7 +549,8 @@
           "preheat_max": "Vorheizen höchstens auf",
           "precool_min": "Vorkühlen mindestens auf",
           "during_period": "Während des Zeitraums",
-          "lower_by_f": "Absenken um"
+          "lower_by_f": "Absenken um",
+          "on_arrival": "Wenn jemand nach Hause kommt"
         },
         "data_description": {
           "name": "Ein kurzer Name für diesen Tarifplan (z. B. „Sommerspitze“).",
@@ -562,7 +563,8 @@
           "preheat_max": "Optional. An Heiztagen heizt Climate Advisor vor diesem Zeitraum vor, bis zum oberen Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder unter deiner Komfort-Heiztemperatur, wird nicht vorgeheizt. Leer lassen für keine Grenze.",
           "precool_min": "Optional. An Kühltagen kühlt Climate Advisor vor diesem Zeitraum vor, bis zum unteren Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder über deiner Komfort-Kühltemperatur, wird nicht vorgekühlt. Leer lassen für keine Grenze.",
           "during_period": "Was während dieses Hochtarifzeitraums passiert. Normal: Ihr üblicher Komfortbereich. Absenken: Die Heizung wird für den ganzen Zeitraum um den Wert unten niedriger (die Kühlung höher) eingestellt, nie über Ihre niedrigste (höchste) sichere Temperatur hinaus; am Ende des Zeitraums gilt wieder der normale Bereich. Aus: Die Heizung bleibt bis zu Ihrer niedrigsten sicheren Temperatur aus (die Kühlung bis zur höchsten; wenn nicht festgelegt, die Urlaubstemperaturen), dort heizt oder kühlt das Thermostat selbst, bis der Zeitraum endet.",
-          "lower_by_f": "Nur bei Während des Zeitraums = Absenken: um wie viel die Heizung niedriger (oder die Kühlung höher) eingestellt wird. Standard 2,2 °C (4 °F)."
+          "lower_by_f": "Nur bei Während des Zeitraums = Absenken: um wie viel die Heizung niedriger (oder die Kühlung höher) eingestellt wird. Standard 2,2 °C (4 °F).",
+          "on_arrival": "Was passiert, wenn während dieses Zeitraums jemand in das leere Haus zurückkommt. Beim Plan bleiben: Absenken oder Aus gilt bis zum Ende des Zeitraums weiter. Auf Komfort gehen: Die üblichen Temperaturen gelten sofort wieder (nachts die Schlaftemperaturen), bis der Zeitraum endet."
         }
       },
       "comfort_periods": {
@@ -820,6 +822,7 @@
       "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben.",
       "away_off_safety_heat_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die niedrigste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Heiztemperatur gehalten. Legen Sie eine niedrigste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
       "away_off_safety_cool_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die höchste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Kühltemperatur gehalten. Legen Sie eine höchste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
+      "schedule_on_arrival_choose": "Wähle, was passiert, wenn während dieses Zeitraums jemand nach Hause kommt, und sende erneut ab.",
       "away_full_off_warning": "Komplett aus: Climate Advisor startet dieses Thermostat nicht, solange niemand zu Hause ist, auch nicht als Ersatz oder jenseits einer sicheren Temperatur. Im Winter können Leitungen einfrieren, im Sommer kann das Haus überhitzen. Sende erneut ab, um das beizubehalten."
     }
   },
@@ -1418,6 +1421,12 @@
         "off_away_vacation": "Aus bei Abwesenheit oder Urlaub",
         "full_off_vacation": "Komplett aus im Urlaub (kein Schutz)",
         "full_off_away_vacation": "Komplett aus bei Abwesenheit oder Urlaub (kein Schutz)"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Beim Plan bleiben",
+        "comfort": "Auf Komfort gehen"
       }
     }
   },

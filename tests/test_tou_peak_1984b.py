@@ -363,7 +363,7 @@ def _drive(flow, pick, *inputs):
 class TestEditor:
     def test_lower_and_its_amount_are_saved_and_normal_stores_nothing(self):
         flow, captured = _make_options_flow({**FULL_CONFIG, "schedules": []})
-        _drive(flow, "add_new", _fields(during_period="lower", lower_by_f=5))
+        _drive(flow, "add_new", _fields(during_period="lower", on_arrival="stay", lower_by_f=5))
         (saved,) = captured["data"]["schedules"]
         assert saved["during_period"] == "lower" and saved["lower_by_f"] == 5.0
         flow, captured = _make_options_flow({**FULL_CONFIG, "schedules": []})
@@ -381,10 +381,10 @@ class TestEditor:
         shown = key.default() if callable(key.default) else key.default
         assert shown == pytest.approx(1.7)
         flow, captured = _make_options_flow(cfg)
-        _drive(flow, "s", _fields(during_period="lower", lower_by_f=shown))
+        _drive(flow, "s", _fields(during_period="lower", on_arrival="stay", lower_by_f=shown))
         assert captured["data"]["schedules"][0]["lower_by_f"] == 3.0  # left as shown: the stored °F exactly
         flow, captured = _make_options_flow(cfg)
-        _drive(flow, "s", _fields(during_period="lower", lower_by_f=2.5))
+        _drive(flow, "s", _fields(during_period="lower", on_arrival="stay", lower_by_f=2.5))
         assert captured["data"]["schedules"][0]["lower_by_f"] == pytest.approx(4.5)
 
 

@@ -399,6 +399,7 @@ SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
     "precool_min",
     "during_period",
     "lower_by_f",
+    "on_arrival",
 )
 # Settings stored per comfort period (``entry.data["comfort_periods"]``, Issue #2004): form field -> stored value.
 PERIOD_FIELD_VALUES: Final[dict[str, Callable[[comfort_periods.ComfortPeriod, int], Any]]] = {
@@ -419,6 +420,7 @@ _SCHEDULE_DELTA_KEYS: Final = frozenset({"lower_by_f"})
 _SCHEDULE_IMPLIED_DEFAULTS: Final[dict[str, Any]] = {
     "during_period": "normal",
     "lower_by_f": TOU_LOWER_BY_DEFAULT_F,
+    "on_arrival": "stay",
 }
 
 
@@ -1295,7 +1297,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 note="A high-cost period set to Lower applies while someone is home, awake or asleep, and lowers "
-                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away."
+                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away. If "
+                "its schedule says Go to comfort, it stops applying once someone comes home during it."
             ),
             GuideStep(
                 note="Rooms and the bedroom sensor move the thermostat only while someone is home, so that the room, "
@@ -1409,10 +1412,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "its pre-heat or pre-cool may go.",
             ),
             GuideStep(
-                ("during_period", "lower_by_f"),
+                ("during_period", "lower_by_f", "on_arrival"),
                 "Optional, per schedule, during the period: Normal, Lower (heating set lower, cooling higher, by the "
                 "amount you choose) or Off (heating or cooling off until the house reaches a safe temperature). The "
-                "normal range comes back when the period ends.",
+                "normal range comes back when the period ends. For Lower and Off, also choose what happens if someone "
+                "comes home during it: stay with the plan, or go to comfort (your usual temperatures).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),
@@ -1425,6 +1429,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Use less electricity in the high-cost hours",
             "Limit how far it pre-heats",
             "What does it do while the price is high?",
+            "Warm the house again when I get home during peak hours",
+            "I came home and the heating is still lowered for the expensive hours",
         ),
     ),
     "notifications": FeatureGuide(
@@ -2172,6 +2178,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
+    "schedule_on_arrival_choose": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,
     "thresholds_must_be_ascending": _BLOCKS_SAVE,
     "unknown_engine": _BLOCKS_SAVE,

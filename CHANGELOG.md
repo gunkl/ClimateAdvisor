@@ -3,6 +3,17 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.106] — 2026-12-23
+
+### Added
+- **#1984: Choose what happens when someone comes home during a high-cost period.** A time-of-use schedule set to Lower or Off during its period now has **If someone comes home**. **Stay with the plan** (the default, as before) keeps Lower or Off until the period ends. **Go to comfort** brings your usual temperatures back as soon as Away or Vacation ends, until the period ends, with the sleep temperatures at night. Status says why. If everyone leaves again, the Away or Vacation temperatures and your Lower or Off choice return.
+
+### Fixed
+- **#1984: The daily briefing's description of the day fits a high-cost period.** Read during a period set to Lower or Off, it could still say "I'll hold 68°F through the day". It now adds that the lower temperature applies until the period ends.
+
+### Developer
+- #1984: `peak_arrival.PeakArrival` remembers the last arrival (saved in the zone state) and answers `_tou_peak_now` / `_tou_peak_windows`, so every surface reads the same period. The schedule field `on_arrival` is stored only when it is not the default.
+
 ## [1.0.105] — 2026-12-23
 
 ### Added

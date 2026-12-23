@@ -148,5 +148,6 @@
   "briefing.warm.pre_cool": "Cette nuit, je rafraîchirai la maison à {target} pendant que vous dormez pour accumuler du froid avant la chaleur de demain — la maison tiendra ainsi plus longtemps avant que la climatisation ne doive démarrer.",
   "briefing.warm.windows_open_morning": "Les fenêtres sont ouvertes pour profiter de l’air frais du matin — la ventilation traversante garde un bon confort sans climatisation.",
   "briefing.tldr.windows_close_before_bed": "  {room, select, house {Fenêtres : à fermer avant le coucher — la maison descendrait à environ {temp} au matin} other {Fenêtres : à fermer avant le coucher — la chambre descendrait à environ {temp} au matin}}",
-  "briefing.with_comfort_periods": "{body}\n\nPendant une période de confort indiquée ci-dessus, je maintiendrai ses températures à la place."
+  "briefing.with_comfort_periods": "{body}\n\nPendant une période de confort indiquée ci-dessus, je maintiendrai ses températures à la place.",
+  "briefing.with_high_cost_period": "{body}\n\nJusqu’à la fin des heures de pointe, je maintiendrai à la place la température indiquée ci-dessus."
 }

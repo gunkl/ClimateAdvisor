@@ -312,5 +312,6 @@
   "status.hold.peak_off_heat_lc": "riscaldamento spento durante la tariffa alta, fino alla temperatura minima sicura, {heat}",
   "status.hold.peak_off_cool": "Raffrescamento spento durante la tariffa alta, fino alla temperatura massima sicura, {cool}",
   "status.hold.peak_off_cool_lc": "raffrescamento spento durante la tariffa alta, fino alla temperatura massima sicura, {cool}",
+  "status.auto.tou_high_cost_arrival": "periodo a tariffa alta attivo{ends} — temperature abituali, perché qualcuno è tornato a casa",
   "status.auto.early_start": "avvio anticipato — {mode, select, cool {raffrescamento} other {riscaldamento}} per raggiungere {temp} entro le {time}{learning, select, yes { (anticipo fisso per ora: questa casa non è ancora conosciuta abbastanza)} other {}}"
 }

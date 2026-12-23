@@ -549,7 +549,8 @@
           "preheat_max": "Pré-aquecer no máximo até",
           "precool_min": "Pré-arrefecer no mínimo até",
           "during_period": "Durante o período",
-          "lower_by_f": "Reduzir em"
+          "lower_by_f": "Reduzir em",
+          "on_arrival": "Se alguém chegar a casa"
         },
         "data_description": {
           "name": "Um nome curto para este horário de tarifa (por exemplo, «Ponta de verão»).",
@@ -562,7 +563,8 @@
           "preheat_max": "Opcional. Nos dias de aquecimento, o Climate Advisor pré-aquece antes deste período, até ao topo do seu intervalo de conforto. Defina uma temperatura para parar mais abaixo. Igual ou abaixo da sua temperatura de aquecimento de conforto, não há pré-aquecimento. Deixe em branco para não ter limite.",
           "precool_min": "Opcional. Nos dias de arrefecimento, o Climate Advisor pré-arrefece antes deste período, até ao fundo do seu intervalo de conforto. Defina uma temperatura para parar mais acima. Igual ou acima da sua temperatura de arrefecimento de conforto, não há pré-arrefecimento. Deixe em branco para não ter limite.",
           "during_period": "O que acontece durante este período de tarifa alta. Normal: o seu intervalo de conforto habitual. Reduzir: o aquecimento é ajustado mais baixo (o arrefecimento mais alto) no valor abaixo durante todo o período, nunca além da sua temperatura segura mínima (máxima); o intervalo normal volta quando o período termina. Desligado: o aquecimento fica desligado até à sua temperatura segura mínima (o arrefecimento até à máxima; se não estiverem definidas, as temperaturas de férias), onde o próprio termóstato aquece ou arrefece, até o período terminar.",
-          "lower_by_f": "Usado apenas quando Durante o período é Reduzir: quanto mais baixo o aquecimento (ou mais alto o arrefecimento) é ajustado neste período. Predefinição 2,2 °C (4 °F)."
+          "lower_by_f": "Usado apenas quando Durante o período é Reduzir: quanto mais baixo o aquecimento (ou mais alto o arrefecimento) é ajustado neste período. Predefinição 2,2 °C (4 °F).",
+          "on_arrival": "O que acontece quando alguém chega à casa vazia durante este período. Manter o plano: Reduzir ou Desligado continua até o período terminar. Voltar ao conforto: as temperaturas habituais voltam de imediato (à noite, as de sono), até o período terminar."
         }
       },
       "comfort_periods": {
@@ -820,6 +822,7 @@
       "room_fireplace_duplicate": "Outro cômodo já tem a lareira. Só um cômodo pode tê-la.",
       "away_off_safety_heat_blank_warning": "Um termóstato está em Desligado enquanto não há ninguém em casa e a temperatura mínima segura está vazia, por isso é mantido na temperatura de aquecimento de férias. Defina uma temperatura mínima segura para poupar mais. Envie novamente para manter.",
       "away_off_safety_cool_blank_warning": "Um termóstato está em Desligado enquanto não há ninguém em casa e a temperatura máxima segura está vazia, por isso é mantido na temperatura de arrefecimento de férias. Defina uma temperatura máxima segura para poupar mais. Envie novamente para manter.",
+      "schedule_on_arrival_choose": "Escolha o que acontece se alguém chegar a casa durante este período e envie novamente.",
       "away_full_off_warning": "Totalmente desligado: o Climate Advisor não liga este termóstato enquanto não há ninguém em casa, nem como reserva nem para lá de uma temperatura segura. Os canos podem congelar no inverno e a casa pode sobreaquecer no verão. Envie novamente para manter."
     }
   },
@@ -1418,6 +1421,12 @@
         "off_away_vacation": "Desligado na ausência ou férias",
         "full_off_vacation": "Totalmente desligado em férias (sem proteção)",
         "full_off_away_vacation": "Totalmente desligado na ausência ou férias (sem proteção)"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Manter o plano",
+        "comfort": "Voltar ao conforto"
       }
     }
   },

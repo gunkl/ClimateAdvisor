@@ -14,6 +14,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #1984: `peak_arrival.PeakArrival` remembers the last arrival (saved in the zone state) and answers `_tou_peak_now` / `_tou_peak_windows`, so every surface reads the same period. The schedule field `on_arrival` is stored only when it is not the default.
 
+## [1.0.105] — 2026-12-23
+
+### Added
+- **#1985: A thermostat can be completely off while nobody is home.** Under **When away** in Configure > Occupancy, each thermostat has two more choices: **Completely off on vacation** and **Completely off when away or on vacation**. That thermostat is turned off and never started while nobody is home: not past a safe temperature, not as a backup, and not before high-cost hours. **Nothing protects the house then: pipes can freeze in winter, and it can overheat in summer.** You are asked to confirm, and Status says what is left without protection. It ends when someone is home. It is never the default, and the existing choices work as before.
+
+### Developer
+- #1985: `HOLD_FULL_OFF` has no release limit and is never ignored by a takeover; the families only that thermostat could do are unserved with reason `away_off`. `AutomationEngine._refuse_full_off_start` is the last check before a climate command is sent. Older versions read the new values as Away temperatures. Two new scenarios are pending review.
+
 ## [1.0.104] — 2026-12-23
 
 ### Added

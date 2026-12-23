@@ -1598,6 +1598,10 @@ _AWAY_STRATEGY_TEXT = {
     "off_vacation": "Off on vacation (Away temperatures when away)",
     "off_away_vacation": "Off when away or on vacation",
 }
+_AWAY_FULL_OFF_TEXT = {
+    "full_off_vacation": "Completely off on vacation (Away temperatures when away)",
+    "full_off_away_vacation": "Completely off when away or on vacation",
+}
 
 
 def _away_strategy_lines(cfg: Mapping[str, Any]) -> list[str]:
@@ -1611,6 +1615,12 @@ def _away_strategy_lines(cfg: Mapping[str, Any]) -> list[str]:
             out.append(
                 f"  {key}: {text} — the {who} is off while nobody is home; when no other thermostat can heat (cool)"
                 " it is held at the lowest (highest) safe temperature instead"
+            )
+        full = _AWAY_FULL_OFF_TEXT.get(str(cfg.get(key)))
+        if full:
+            out.append(
+                f"  {key}: {full} — Climate Advisor never starts the {who} while nobody is home, not as a backup and"
+                " not past a safe temperature: no freeze or overheating protection from it, by the user's choice"
             )
     return out
 
@@ -2476,8 +2486,16 @@ def _render_occupancy_setback(p: dict, unit: str) -> tuple[Cell, Cell]:
             )
     # Issue #1985: a thermostat set to Off while nobody is home, and the edges held at the safe temperatures
     roles = p.get("sources_off")
-    if isinstance(roles, list) and roles:
-        label = _m("occupancy_setback_sources_off", label=label, sources=roles[0] if len(roles) == 1 else "both")
+    full = p.get("sources_full_off")
+    full = full if isinstance(full, list) else []
+    if isinstance(roles, list):
+        held = [r for r in roles if r not in full]
+        if held:
+            label = _m("occupancy_setback_sources_off", label=label, sources=held[0] if len(held) == 1 else "both")
+    if full:
+        label = _m("occupancy_setback_full_off", label=label, sources=full[0] if len(full) == 1 else "both")
+        if p.get("held_reason") == "no_capable_mode":
+            return label, ""  # nothing in the zone holds the band, by the user's choice: not a failed write
     if p.get("safety_hold"):
         settings = _m("occupancy_setback_safety_hold", band=settings)
     return _band_write_not_sent(label, p), settings

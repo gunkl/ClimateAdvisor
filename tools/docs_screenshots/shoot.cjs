@@ -6,7 +6,8 @@
 //   python tools/docs_screenshots/payloads.py OUT_DIR
 //   node tools/docs_screenshots/shoot.cjs custom_components/climate_advisor/frontend OUT_DIR docs/screenshots
 //
-// Writes status.png, forecast_3d.png, forecast_24h.png, ai.png, ai_investigation.png and rooms.png. Exits non-zero,
+// Writes status.png, forecast_3d.png, forecast_24h.png, ai.png, ai_investigation.png, rooms.png, schedule.png and
+// schedule_card.png. Exits non-zero,
 // naming the problem, when the page throws, asks for an API answer there is no file for, or a view does not render
 // (an error box, a "Loading..." left behind, a raw message key on screen), so the nightly job notices.
 // Locally the preinstalled `playwright`; in CI `playwright-core` with the runner's Chrome (CA_CHROME).
@@ -60,6 +61,7 @@ const srv = http.createServer((q, r) => {
     missing.add(q.method + ' ' + ep + (u.search || ''));
     r.writeHead(404, { 'content-type': TYPES['.json'] }); return r.end('{}');
   }
+  if (p === CARD_PAGE) { r.writeHead(200, { 'content-type': TYPES['.html'] }); return r.end(cardPage()); }
   // Serve only files inside the frontend folder (no "../" escapes from the request path).
   const f = path.resolve(FE, '.' + path.posix.normalize('/' + p.replace('/climate_advisor/frontend/', '')));
   if (!f.startsWith(FE + path.sep)) { r.writeHead(403); return r.end(); }
@@ -69,6 +71,24 @@ const srv = http.createServer((q, r) => {
   }
   r.writeHead(404); r.end();
 });
+
+// A stand-in for a Home Assistant dashboard (dark theme): the shipped card script, and a `hass` that answers the card's
+// one service call with the same calendar the Status tab gets.
+const CARD_PAGE = '/ha_dashboard.html';
+const cardPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+body{margin:0;padding:16px;width:420px;box-sizing:border-box;font-family:Roboto,system-ui,sans-serif;font-size:14px;background:#111;color-scheme:dark;
+--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--card-background-color:#1c1c1c;--divider-color:#333;--secondary-background-color:#282828}</style>
+<script>customElements.define('ha-card', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML =
+'<style>:host{display:block;box-sizing:border-box;background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:12px}</style><slot></slot>'; } });</script>
+<script type="module" src="/climate_advisor/frontend/ca_rooms_card.js?v=docs"></script></head><body><script type="module">
+await customElements.whenDefined('climate-advisor-schedule-card');
+const week = ${JSON.stringify(JSON.parse(fs.readFileSync(path.join(DATA, 'settings_extra.json'), 'utf8')).schedule_week)};
+const card = document.createElement('climate-advisor-schedule-card');
+card.setConfig({ type: 'custom:climate-advisor-schedule-card', entry_id: 'main_floor' });
+document.body.appendChild(card);
+card.hass = { locale: { language: 'en' }, themes: { darkMode: true }, entities: {}, devices: {}, states: {},
+  services: { climate_advisor: { get_schedule_week: {} } }, callWS: () => Promise.resolve({ response: { week } }) };
+</script></body></html>`;
 
 const PAGE = `http://localhost:${PORT}/climate_advisor/frontend/new_dashboard.html`;
 
@@ -138,6 +158,40 @@ async function shootStatus(browser) {
   await ctx.close();
 }
 
+// schedule.png: the Status tab's week with one period's details open. schedule_card.png: the same calendar as the card
+// for any dashboard, in one dashboard column (twice the pixels, so it stays sharp at that small size).
+async function shootSchedule(browser) {
+  const { ctx, page } = await openPage(browser, '#status');
+  await page.waitForSelector('#status-plan [data-view="week"]', { timeout: 15000 });
+  await page.click('#status-plan [data-view="week"]');
+  await page.$eval('#status-plan', e => window.scrollTo(0, Math.max(0, Math.floor(e.getBoundingClientRect().top + window.scrollY) - 8)));
+  await settle(page);
+  await page.locator('#status-week .wi-btn', { hasText: 'Home office' }).hover();
+  await settle(page);
+  await check(page, 'schedule.png', '#status-plan');
+  const r = await page.$eval('#status-plan', e => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; });
+  await page.screenshot({ path: path.join(OUT, 'schedule.png'), clip: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.round(v)])) });
+  await ctx.close();
+
+  const card = await browser.newContext({ viewport: { width: 420, height: 700 }, deviceScaleFactor: 2, colorScheme: 'dark',
+    timezoneId: 'America/Chicago', locale: 'en-US' });
+  const cp = await card.newPage();
+  cp.on('pageerror', e => problems.push(`schedule_card.png: page error: ${e.message}`));
+  cp.on('console', m => { if (m.type() === 'error') problems.push('schedule_card.png: console error: ' + m.text()); });
+  await cp.clock.setFixedTime(new Date(NOW_ISO));
+  await cp.goto(`http://localhost:${PORT}${CARD_PAGE}`);
+  const el = cp.locator('climate-advisor-schedule-card');
+  await el.locator('.wi-btn').first().waitFor({ timeout: 15000 });
+  await settle(cp);
+  await el.locator('[data-day="2"]').click(); // Saturday: a slow morning, a film in the evening and a late night
+  await cp.mouse.move(0, 0);
+  await settle(cp);
+  const text = await el.locator('ha-card').innerText();
+  if (/dashboard\.[a-z_]+\.|could not|Loading/i.test(text)) problems.push('schedule_card.png: ' + text.slice(0, 120));
+  await el.screenshot({ path: path.join(OUT, 'schedule_card.png') });
+  await card.close();
+}
+
 async function shootAnalysis(browser) {
   const { ctx, page } = await openPage(browser, '#analysis');
   await page.waitForSelector('#an-kpis .tile', { timeout: 15000 });
@@ -184,6 +238,7 @@ srv.listen(PORT, async () => {
     fs.mkdirSync(OUT, { recursive: true });
     browser = await chromium.launch(LAUNCH);
     await shootStatus(browser);
+    await shootSchedule(browser);
     await shootAnalysis(browser);
   } catch (e) {
     problems.push('failed: ' + (e && e.stack || e));

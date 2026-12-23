@@ -28,6 +28,10 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 ![Rooms: a 24-hour strip per room showing when it was below, in or above its own target, heating runs and which rooms steered the thermostat; how far each room sits from its target between heating runs; and which register to adjust first](docs/screenshots/rooms.png)
 
+**Your week**
+
+![Your week on the Status tab: a calendar of the next seven days with each night, weekend mornings, movie nights and a home office day, and the open block's times and temperatures](docs/screenshots/schedule.png)
+
 ## Ask Home Assistant's assistant
 
 Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: today's plan, what it is doing and why, which registers to adjust, how to set up each feature, what you haven't set up yet and what to fix.
@@ -40,16 +44,21 @@ It works with the AI conversation agent you already have; see [Assistant options
 
 - Each morning it classifies the day from the forecast (hot, warm, mild, cool or cold) and sends a short briefing: what it will do, and what you can do, such as opening the windows in the morning.
 - It keeps the house inside your comfort range by setting one heat or cool setpoint at the edge of the range, and changes it at wake-up, bedtime and when you leave or come home.
+- Your week, your temperatures: a warmer morning, a day working from home, later nights at the weekend. It follows your Home Assistant schedules, can start early so the house is ready on time, and shows the week ahead as a calendar, on the Status tab or any dashboard. See [Comfort periods](docs/configuration-options.md#comfort-periods).
 - If you change the thermostat yourself, it leaves your change alone for a while before going back to its plan.
 - When a door or window has been open past its delay, it pauses heating and cooling (unless you turned them on yourself) and resumes when it closes. A sensor that stops reporting keeps the pause.
 - When the outside air can do the job, it runs a whole-house fan or the thermostat's fan instead of the AC. Any fan can be the whole-house fan, through your own automation.
 - Give it an on/off entity that is on while the outdoor air is poor (air quality, pollen, smoke) and it keeps the windows shut and its fan off for outdoor air while it is on. See [Outdoor air not suitable](docs/configuration-options.md#outdoor-air-not-suitable-issue-1867).
 - It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks. After about two weeks it offers suggestions on the Analysis tab.
+- Save more while you're out or power is expensive: turn heating or cooling down or off, and it steps in at the lowest and highest temperatures you call safe. Set it for [away and vacation](docs/configuration-options.md#off-while-nobody-is-home-held-at-the-safe-temperatures-issue-1985) and for each [high-cost period](docs/configuration-options.md#tou-scheduler).
+- Come home to comfort: say when you expect to be back, and it warms or cools the empty house ahead of time. See [Arrival window](docs/configuration-options.md#arrival-window).
 - With radiators or underfloor heating it learns how far and how long each room keeps warming after the heat stops, and starts the bedtime turn-down early so the room lands on target. An early test option, off by default, also stops the heating sooner so the stored heat doesn't carry the room past your temperature; the Status tab says when it's acting. See [Radiant overshoot control](docs/configuration-options.md#learning--behavior).
 - It works with a fireplace or wood stove: while the fire burns it holds heating at your Away range, keeps cooling and its own fans off, and spreads the fire's heat with the furnace blower.
 - It balances your rooms: each room gets its own target, the rooms that matter steer the thermostat, and it tells you which register to open or close. On forced-air systems it learns when running the blower alone evens the house out, and does it for you.
 - It works with a ventilator (ERV or HRV): it learns what the ventilator does to the house and tells you when bringing outdoor air in would save energy.
+- It suits homes heated by a single room heater, such as a gas wall heater or a pellet stove. For a heat pump, boiler or valve that turns up and down, it tells your automation how much heat the house needs right now. See [Heating demand](docs/configuration-options.md#heating-demand-issue-1987).
 - A zone can have two thermostats, for example a boiler and a heat-pump split. You choose which one runs, or both.
+- Rooms with their own heating or cooling, such as a bedroom mini-split, work with the rest of the house: link up to five to a main zone and choose who goes first, or what heats the whole house. See [Linked zones](docs/configuration-options.md#linked-zones).
 - It warns you when the thermostat, weather source or a sensor stops responding.
 - You can ask Home Assistant's assistant about it, by voice or chat: what it is doing and why, whether it is set up right, and what a setting does. See [Ask Home Assistant's assistant](#ask-home-assistants-assistant).
 - Turn its Automation switch off and it keeps planning and reporting without sending any commands (observe-only). It also stops sending notifications, apart from fireplace and safety notices.
@@ -96,7 +105,7 @@ Point Climate Advisor at your ventilator's on/off and fresh-air (bypass) entitie
 
 ### Two thermostats in one zone
 
-Add an extra thermostat to a zone, for example a heat-pump split next to a boiler with radiators. The zone then gets a **Heat source** entity (Main, Second or Both) that you or your automations set, for example by electricity price, when you leave, or by outdoor temperature. Climate Advisor heats and cools with the thermostat you pick, sends each job to a thermostat that can do it, and turns the other one off unless you pick Both. Each thermostat learns how fast it heats and cools your house, so pre-heating and the turn-down before bedtime are timed for the one in use. If the thermostat in use stops responding for longer than the backup takeover delay (2 minutes unless you change it), the other one takes over and you get a notification; a shorter drop changes nothing. The thermostat's fan runs on the forced-air one. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
+Add an extra thermostat to a zone, for example a heat-pump split next to a boiler with radiators. The zone then gets a **Heat source** entity (Main, Second or Both) that you or your automations set, for example by electricity price, when you leave, or by outdoor temperature. Climate Advisor heats and cools with the thermostat you pick, sends each job to a thermostat that can do it, and turns the other one off unless you pick Both. Each thermostat learns how fast it heats and cools your house, so pre-heating and the turn-down before bedtime are timed for the one in use. If the thermostat in use stops responding for longer than the backup takeover delay (2 minutes unless you change it), the other one takes over and you get a notification; a shorter drop changes nothing. Once the first one is back and steady, it gets its job back. The thermostat's fan runs on the forced-air one. See [Two thermostats in one zone](docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546).
 
 ### Fireplace or wood stove
 
@@ -222,7 +231,7 @@ Up to two thermostats per zone. Registers, dampers and radiator valves are never
 
 ## Entities
 
-Each zone creates 22 sensors, 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
+Each zone creates 22 sensors, 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, linked zones add their order and House heating selectors, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
 
 | Entity | What it shows |
 |---|---|
@@ -247,6 +256,7 @@ Each zone creates 22 sensors, 1 binary sensor, 2 switches, 2 time entities and 8
 | Wake-up time, Bedtime (time) | The zone's wake-up time and bedtime, the same values as in Settings. Automations, dashboards and voice assistants can set them. See [Wake-up time and Bedtime as entities](docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890) |
 | Comfortable, Away, Sleep and Vacation heating and cooling temperatures (number) | The zone's eight setpoint temperatures, the same values as in Configure. Automations, dashboards and voice assistants can set them; a change applies at once. See [temperatures as entities](docs/configuration-options.md#comfort-away-sleep-and-vacation-temperatures-as-entities-issue-1915) |
 | Heat source (select) | Zones with two thermostats: Main, Second or Both |
+| Heating order, Cooling order, House heating (select) | [Linked zones](docs/configuration-options.md#linked-zones): who goes first in each room, and what heats the house |
 | Blower would help balance (binary sensor) | Zones with rooms and a forced-air system: `on` when running the blower alone would even out the rooms now |
 | Outdoor-air ventilation recommended (binary sensor) | Zones with a ventilator bypass entity: `on` when bringing outdoor air in would save heating or cooling |
 | Whole-house fan recommended (binary sensor) | Zones with the whole-house fan mode: `on` when Climate Advisor's own fan decision says the fan should run now, whoever runs it and whether or not automation is on. Attributes: `reason`, `detail`, `fan_running` |
@@ -419,6 +429,8 @@ entry_id: 01JABCDEFGHJKMNPQRSTVWXYZ  # the zone; the card editor fills this in
 ```
 
 The zone needs a comfort period or awake hours that follow a Home Assistant schedule. The same calendar is on the Status tab, in the **Next 24 hours** card.
+
+<img src="docs/screenshots/schedule_card.png" alt="Schedule card on a dashboard: Saturday with a slow morning, a movie night and the nights around them, each with its times and temperatures" width="390">
 
 ## Troubleshooting
 

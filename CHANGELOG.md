@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.107] — 2026-12-23
+
+### Fixed
+- **#2004: During a comfort period with its own cooling temperature, the plan gives the right window and fan times.** The plan, Next Automation and the briefing still used your normal cooling temperature for when to close the windows, when air conditioning takes over and when to reopen them. In a 76 °F home with a 73 °F period, the plan could say 2 PM when air conditioning would take over at 10 AM. The thermostat and the fan themselves already followed the period.
+
 ## [1.0.106] — 2026-12-23
 
 ### Added

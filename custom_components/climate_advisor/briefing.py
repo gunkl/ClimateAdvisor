@@ -38,7 +38,7 @@ from .automation import (
     select_comfort_band,
 )
 from .classifier import DayClassification
-from .comfort_periods import LIVE_KEY, ComfortPeriod, LivePeriods
+from .comfort_periods import LIVE_KEY, ComfortPeriod, LivePeriods, comfort_setting
 from .const import (
     CONF_SAFETY_COOL,
     CONF_SAFETY_HEAT,
@@ -365,6 +365,7 @@ def _gather_briefing_facts(
     awake_edges: tuple[float, float] | None = None,
     windows: TimelineWindows | None = None,
     safety_hold: Any | None = None,
+    comfort_periods: LivePeriods | None = None,
 ) -> _BriefingFacts:
     """Gather the briefing's facts once (Issue #1231). ``config`` is the TLDR-shape dict built by
     ``generate_briefing()`` (comfort/setback/sleep_time/wake_time/aggressive_savings)."""
@@ -501,7 +502,11 @@ def _gather_briefing_facts(
         hot_evening_open=hot_evening_open,
         pre_cool_target=pre_cool_target,
         hot_pre_cool_target=hot_pre_cool_target,
-        economizer_threshold=config["comfort_cool"] + ECONOMIZER_TEMP_DELTA,
+        # Issue #2004: the comfort temperature in force when the windows close, a comfort period's while it applies
+        economizer_threshold=comfort_setting(
+            {**config, LIVE_KEY: comfort_periods}, "comfort_cool", at=close.at if close is not None else now
+        )
+        + ECONOMIZER_TEMP_DELTA,
         vacation_deeper=vacation_deeper,
         open_at=open_at,
         window_veto=window_veto,
@@ -778,6 +783,7 @@ def generate_briefing_msg(
         now=now,
         awake_edges=(awake_heat, awake_cool),
         windows=timeline_windows(timeline, (now or dt_util.now()).date()) if timeline is not None else None,
+        comfort_periods=comfort_periods,
         safety_hold=getattr(current_hold, "safety_hold", None),
     )
     if current_hold is not None and hasattr(current_hold, "band"):

@@ -83,6 +83,9 @@ HOLD_TAKEOVER = "takeover"
 #: Issue #1985: the hold reason of a thermostat set to Off while nobody is home ("When away": Off on vacation / Off
 #: when away or on vacation; ``safety_hold.py``).
 HOLD_AWAY_OFF = "away_off"
+#: Issue #1983: the hold reason of a thermostat that is responding again while the backup that took over still has the
+#: job (the wait before switching back; ``source_switch_back.py``).
+HOLD_SWITCH_BACK = "switch_back"
 #: Issue #1983: the zone's Backup takeover choice -- what happens once the wait is over and the source in use is still
 #: out: the other one takes over (Right away, the default), only past the margin or a safety limit (Only if too cold or
 #: hot), or only past a safety limit (Never, just notify).
@@ -165,6 +168,11 @@ class SourcePlan:
 def order_for(selection: str, main: str, second: str) -> tuple[str, str]:
     """The two sources, preferred first: Second puts the second one first; Main and Both put the main one first."""
     return (second, main) if selection == HEAT_SOURCE_SECOND else (main, second)
+
+
+def is_first_choice(selection: str, entity: str, main: str, second: str) -> bool:
+    """True when ``entity`` comes first in ``selection``."""
+    return order_for(selection, main, second)[0] == entity
 
 
 @dataclass(frozen=True)
@@ -544,6 +552,10 @@ class SourceRouter:
             self._handled.add(entity)
             out.append(entity)
         return out
+
+    def forget_off(self, entity: str) -> None:
+        """``entity`` may have been switched on out of sight (it was not responding): it may be turned off once more."""
+        self._handled.discard(entity)
 
     def adopt_grace_store(self, store: dict[str, datetime]) -> None:
         """Keep the grace deadlines in ``store`` (the coordinator's, kept across a reload of the zone)."""

@@ -228,6 +228,7 @@
           "backup_takeover_delay_seconds": "Backup takeover delay",
           "backup_takeover": "Backup takeover",
           "backup_takeover_margin_f": "Backup takeover margin",
+          "switch_back_delay_seconds": "Wait before switching back",
           "zone_name": "Zone Name"
         },
         "data_description": {
@@ -243,6 +244,7 @@
           "backup_takeover_delay_seconds": "How long the thermostat in use must stay unresponsive before the other one takes over, also after a restart. A short Wi-Fi drop then changes nothing. Applies at once.",
           "backup_takeover": "What happens when the thermostat in use stops responding. Right away: the other one takes over once the delay has passed. Only if too cold or hot: it takes over only if the room goes past the heating or cooling temperature in force by the margin. Never, just notify: you get a notice and the other one stays off. Whatever you pick, it still takes over if the room passes your lowest or highest safe temperature. Applies at once.",
           "backup_takeover_margin_f": "Used with Only if too cold or hot: how far past the heating or cooling temperature in force the room may go before the other thermostat takes over. Applies at once.",
+          "switch_back_delay_seconds": "After the other thermostat has taken over: how long the first one must respond without a break before it gets its job back. If it drops out again, the wait starts over. The other one keeps the house comfortable meanwhile. 0 switches back at once. Applies at once.",
           "zone_name": "The name shown for this zone in the dashboard and device list. Renaming does not change entity IDs."
         }
       },
